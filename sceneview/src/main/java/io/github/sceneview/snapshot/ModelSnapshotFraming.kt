@@ -64,22 +64,19 @@ internal fun frameSnapshot(
     val tanY = tan(Math.toRadians(verticalFovDegrees / 2.0)) * fill
     val tanX = tanY * aspect
 
+    val half = halfExtent.toDoubles()
     val xs = DoubleArray(8)
     val ys = DoubleArray(8)
     val zs = DoubleArray(8)
     var i = 0
     for (sx in intArrayOf(-1, 1)) for (sy in intArrayOf(-1, 1)) for (sz in intArrayOf(-1, 1)) {
-        val p = doubleArrayOf(
-            sx * halfExtent.x.toDouble(),
-            sy * halfExtent.y.toDouble(),
-            sz * halfExtent.z.toDouble(),
-        )
+        val p = doubleArrayOf(sx * half[0], sy * half[1], sz * half[2])
         xs[i] = dot(p, right)
         ys[i] = dot(p, up)
         zs[i] = dot(p, back)
         i++
     }
-    val radius = sqrt(dot(halfExtent.toDoubles(), halfExtent.toDoubles()))
+    val radius = sqrt(dot(half, half))
     // A point-sized model still gets a camera at a finite, non-zero distance.
     val scale = if (radius > 1e-6) radius else 1.0
     val maxZ = zs.max()
@@ -94,7 +91,8 @@ internal fun frameSnapshot(
     val shiftX = axisShift(xs, zs, tanX, distance)
     val shiftY = axisShift(ys, zs, tanY, distance)
 
-    val target = DoubleArray(3) { center.component(it) + right[it] * shiftX + up[it] * shiftY }
+    val origin = center.toDoubles()
+    val target = DoubleArray(3) { origin[it] + right[it] * shiftX + up[it] * shiftY }
     val eye = DoubleArray(3) { target[it] + back[it] * distance }
 
     val nearest = distance - maxZ
@@ -133,12 +131,6 @@ private fun axisShift(a: DoubleArray, z: DoubleArray, tan: Double, distance: Dou
 private fun dot(a: DoubleArray, b: DoubleArray) = a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 
 private fun Position.toDoubles() = doubleArrayOf(x.toDouble(), y.toDouble(), z.toDouble())
-
-private fun Position.component(index: Int): Double = when (index) {
-    0 -> x.toDouble()
-    1 -> y.toDouble()
-    else -> z.toDouble()
-}
 
 private fun DoubleArray.toPosition() = Position(this[0].toFloat(), this[1].toFloat(), this[2].toFloat())
 

@@ -1,7 +1,6 @@
 package io.github.sceneview.loaders
 
 import android.content.Context
-import android.util.Log
 import androidx.annotation.MainThread
 import com.google.android.filament.Engine
 import com.google.android.filament.Material
@@ -11,6 +10,7 @@ import com.google.android.filament.TextureSampler
 import com.google.android.filament.gltfio.MaterialProvider.MaterialKey
 import com.google.android.filament.gltfio.UbershaderProvider
 import io.github.sceneview.isValid
+import io.github.sceneview.material.handleOf
 import io.github.sceneview.material.kMaterialDefaultMetallic
 import io.github.sceneview.material.kMaterialDefaultReflectance
 import io.github.sceneview.material.kMaterialDefaultRoughness
@@ -32,7 +32,6 @@ import io.github.sceneview.safeDestroyMaterialInstance
 import io.github.sceneview.texture.TextureSampler2D
 import io.github.sceneview.utils.loadFileBuffer
 import io.github.sceneview.utils.readBuffer
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -41,7 +40,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.nio.Buffer
 
-private const val kMaterialsAssetFolder = "materials"
 private const val TAG = "MaterialLoader"
 
 /**
@@ -61,49 +59,21 @@ class MaterialLoader(
 
     val ubershaderProvider = UbershaderProvider(engine)
 
-    private val opaqueColoredMaterial by lazy {
-        createMaterial("$kMaterialsAssetFolder/opaque_colored.filamat")
-    }
-    private val transparentColoredMaterial by lazy {
-        createMaterial("$kMaterialsAssetFolder/transparent_colored.filamat")
-    }
-    private val opaqueUnlitColoredMaterial by lazy {
-        createMaterial("$kMaterialsAssetFolder/opaque_unlit_colored.filamat")
-    }
-    private val transparentUnlitColoredMaterial by lazy {
-        createMaterial("$kMaterialsAssetFolder/transparent_unlit_colored.filamat")
-    }
-    private val opaqueTexturedMaterial by lazy {
-        createMaterial("$kMaterialsAssetFolder/opaque_textured.filamat")
-    }
-    private val transparentTexturedMaterial by lazy {
-        createMaterial("$kMaterialsAssetFolder/transparent_textured.filamat")
-    }
-    private val imageTextureMaterial by lazy {
-        createMaterial("$kMaterialsAssetFolder/image_texture.filamat")
-    }
-    private val videoTextureMaterial by lazy {
-        createMaterial("$kMaterialsAssetFolder/video_texture.filamat")
-    }
-    private val videoTextureChromaKeyMaterial by lazy {
-        createMaterial("$kMaterialsAssetFolder/video_texture_chroma_key.filamat")
-    }
+    private val opaqueColoredMaterial by bundledMaterial("opaque_colored")
+    private val transparentColoredMaterial by bundledMaterial("transparent_colored")
+    private val opaqueUnlitColoredMaterial by bundledMaterial("opaque_unlit_colored")
+    private val transparentUnlitColoredMaterial by bundledMaterial("transparent_unlit_colored")
+    private val opaqueTexturedMaterial by bundledMaterial("opaque_textured")
+    private val transparentTexturedMaterial by bundledMaterial("transparent_textured")
+    private val imageTextureMaterial by bundledMaterial("image_texture")
+    private val videoTextureMaterial by bundledMaterial("video_texture")
+    private val videoTextureChromaKeyMaterial by bundledMaterial("video_texture_chroma_key")
 
-    private val viewTextureLitMaterial by lazy {
-        createMaterial("$kMaterialsAssetFolder/view_texture_lit.filamat")
-    }
-    private val viewTextureUnlitMaterial by lazy {
-        createMaterial("$kMaterialsAssetFolder/view_texture_unlit.filamat")
-    }
-    private val occlusionMaterial by lazy {
-        createMaterial("$kMaterialsAssetFolder/occlusion.filamat")
-    }
-    private val semanticsOverlayMaterial by lazy {
-        createMaterial("$kMaterialsAssetFolder/semantics_overlay.filamat")
-    }
-    private val splatMaterial by lazy {
-        createMaterial("$kMaterialsAssetFolder/splat.filamat")
-    }
+    private val viewTextureLitMaterial by bundledMaterial("view_texture_lit")
+    private val viewTextureUnlitMaterial by bundledMaterial("view_texture_unlit")
+    private val occlusionMaterial by bundledMaterial("occlusion")
+    private val semanticsOverlayMaterial by bundledMaterial("semantics_overlay")
+    private val splatMaterial by bundledMaterial("splat")
 
     private val materials = java.util.Collections.synchronizedList(mutableListOf<Material>())
     private val materialInstances = java.util.Collections.synchronizedList(mutableListOf<MaterialInstance>())
@@ -187,6 +157,9 @@ class MaterialLoader(
         }
     }
 
+    /** A material shipped in the SDK's own assets, created the first time an instance needs it. */
+    private fun bundledMaterial(name: String) = lazy { createMaterial("materials/$name.filamat") }
+
     /**
      * Creates and returns a [Material] object from Filamat asset file.
      *
@@ -246,14 +219,7 @@ class MaterialLoader(
      */
     fun loadMaterialAsync(fileLocation: String, onResult: (Material?) -> Unit): Job =
         coroutineScope.launch {
-            val material = try {
-                loadMaterial(fileLocation)
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (error: Exception) {
-                Log.w(TAG, "Could not load $fileLocation", error)
-                null
-            }
+            val material = loadOrNull(TAG, "Could not load $fileLocation") { loadMaterial(fileLocation) }
             withContext(Dispatchers.Main) { onResult(material) }
         }
 
@@ -563,21 +529,13 @@ class MaterialLoader(
         orderTexture: Texture,
         textureSize: Int,
         instanceOffset: Int = 0
-    ): MaterialInstance = createInstance(splatMaterial).apply {
-        val dataSampler = TextureSampler(
-            TextureSampler.MinFilter.NEAREST,
-            TextureSampler.MagFilter.NEAREST,
-            TextureSampler.WrapMode.CLAMP_TO_EDGE
-        )
-        setTexture("splatPositionScale", positionScaleTexture, dataSampler)
-        setTexture("splatColorOpacity", colorOpacityTexture, dataSampler)
-        setTexture("splatRotationScale", rotationScaleTexture, dataSampler)
-        setTexture("splatOrder", orderTexture, dataSampler)
-        setParameter("texWidth", textureSize)
-        setParameter("instanceOffset", instanceOffset)
-        // createView's PBR Neutral; SplatNode flips it for a Filmic (AR) view.
-        setParameter("inverseFilmic", false)
-    }
+    ): MaterialInstance = splatInstance(
+        textureSize, instanceOffset,
+        "splatPositionScale" to positionScaleTexture,
+        "splatColorOpacity" to colorOpacityTexture,
+        "splatRotationScale" to rotationScaleTexture,
+        "splatOrder" to orderTexture,
+    )
 
     /**
      * The pre-anisotropic signature, kept for binary compatibility. Since the splat material
@@ -600,14 +558,22 @@ class MaterialLoader(
         colorOpacityTexture: Texture,
         textureSize: Int,
         instanceOffset: Int = 0
+    ): MaterialInstance = splatInstance(
+        textureSize, instanceOffset,
+        "splatPositionScale" to positionScaleTexture,
+        "splatColorOpacity" to colorOpacityTexture,
+    )
+
+    /** Texels are fetched by integer coordinate: no filter may blend a splat with its neighbours. */
+    private fun splatInstance(
+        textureSize: Int, instanceOffset: Int, vararg data: Pair<String, Texture>
     ): MaterialInstance = createInstance(splatMaterial).apply {
         val dataSampler = TextureSampler(
             TextureSampler.MinFilter.NEAREST,
             TextureSampler.MagFilter.NEAREST,
             TextureSampler.WrapMode.CLAMP_TO_EDGE
         )
-        setTexture("splatPositionScale", positionScaleTexture, dataSampler)
-        setTexture("splatColorOpacity", colorOpacityTexture, dataSampler)
+        data.forEach { (name, texture) -> setTexture(name, texture, dataSampler) }
         setParameter("texWidth", textureSize)
         setParameter("instanceOffset", instanceOffset)
         // createView's PBR Neutral; SplatNode flips it for a Filmic (AR) view.
@@ -615,11 +581,10 @@ class MaterialLoader(
     }
 
     fun destroyMaterial(material: Material) {
-        if (material in materials) {
+        claimAndDestroy(materials, material) {
             // Filament destroys the material's default instance along with the material.
-            materialRegistry.forgetMaterial(material)
-            engine.safeDestroyMaterial(material)
-            materials -= material
+            materialRegistry.forgetMaterial(it)
+            engine.safeDestroyMaterial(it)
         }
     }
 
@@ -659,9 +624,9 @@ class MaterialLoader(
      * removes an instance from this list, right before it is destroyed.
      */
     internal fun tracks(materialInstance: MaterialInstance): Boolean {
-        val handle = runCatching { materialInstance.nativeObject }.getOrNull() ?: return false
+        val handle = handleOf(materialInstance) { it.nativeObject } ?: return false
         return synchronized(materialInstances) {
-            materialInstances.any { runCatching { it.nativeObject }.getOrNull() == handle }
+            materialInstances.any { tracked -> handleOf(tracked) { it.nativeObject } == handle }
         }
     }
 
@@ -678,9 +643,7 @@ class MaterialLoader(
         coroutineScope.cancel()
 
         materialInstances.toList().forEach { destroyMaterialInstance(it) }
-        materialInstances.clear()
         materials.toList().forEach { destroyMaterial(it) }
-        materials.clear()
 
         ubershaderProvider.destroyMaterials()
         ubershaderProvider.destroy()
@@ -705,12 +668,11 @@ class MaterialLoader(
  * library.
  */
 internal fun <T : Any> MutableList<T>.removeTracked(target: T, nativeHandle: (T) -> Long): T? {
-    fun handleOf(item: T): Long? = runCatching { nativeHandle(item) }.getOrNull()?.takeIf { it != 0L }
     synchronized(this) {
         var index = indexOfFirst { it === target }
         if (index < 0) {
-            val handle = handleOf(target) ?: return null
-            index = indexOfFirst { handleOf(it) == handle }
+            val handle = handleOf(target, nativeHandle) ?: return null
+            index = indexOfFirst { handleOf(it, nativeHandle) == handle }
         }
         return if (index < 0) null else removeAt(index)
     }

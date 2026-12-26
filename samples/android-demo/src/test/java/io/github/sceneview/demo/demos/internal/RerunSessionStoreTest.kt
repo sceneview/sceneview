@@ -1,13 +1,11 @@
 package io.github.sceneview.demo.demos.internal
 
-
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -22,6 +20,9 @@ import java.util.zip.ZipOutputStream
 class RerunSessionStoreTest {
     @get:Rule
     val folder = TemporaryFolder()
+
+    /** The `.rrd` reader of an import that must not need one. An `Error`: the store turns an `Exception` into `Unreadable`. */
+    private val noRrd: (ByteArray) -> RerunCapturePack = { throw AssertionError("not a .rrd") }
 
     // ── The scan file ─────────────────────────────────────────────────────────
 
@@ -65,6 +66,8 @@ class RerunSessionStoreTest {
             at = start + capture.files()[index].second.size
         }
         assertTrue(RerunScanFile.looksLikeOne(file.copyOf(64)))
+        // Header fields, padding and directory included: a scan file saved by any version is the same bytes.
+        assertEquals("db41d874157a43cf51b92e240116b6a0f0ad253be6306af30363077388f5acd2", RerunSessionStore.sha256Of(file))
     }
 
     @Test
@@ -218,7 +221,6 @@ class RerunSessionStoreTest {
     @Test
     fun `a scan file imports as a session titled after it, and an empty one is refused`() {
         val store = RerunSessionStore(folder.newFolder("sessions"))
-        val noRrd: (ByteArray) -> RerunCapturePack = { fail("not a .rrd"); error("") }
 
         val imported = store.import("kitchen.svscan", RerunScanFile.write(bundled()), noRrd)
         assertEquals("kitchen", imported.title)
@@ -226,16 +228,16 @@ class RerunSessionStoreTest {
         assertEquals(bundled(), store.capture(imported.id))
 
         val empty = RerunCapturePack(bundled().manifest, ByteArray(0), ByteArray(0))
-        assertThrows<RerunImportFailure.Empty> { store.import("empty.svscan", RerunScanFile.write(empty), noRrd) }
-        assertThrows<RerunImportFailure.Unreadable> { store.import("broken.svscan", "PK".toByteArray(), noRrd) }
-        assertThrows<RerunImportFailure.Unsupported> { store.import("notes.txt", "hello".toByteArray(), noRrd) }
-        assertThrows<RerunImportFailure.RrdCompressed> {
+        assertThrows(RerunImportFailure.Empty::class.java) { store.import("empty.svscan", RerunScanFile.write(empty), noRrd) }
+        assertThrows(RerunImportFailure.Unreadable::class.java) { store.import("broken.svscan", "PK".toByteArray(), noRrd) }
+        assertThrows(RerunImportFailure.Unsupported::class.java) { store.import("notes.txt", "hello".toByteArray(), noRrd) }
+        assertThrows(RerunImportFailure.RrdCompressed::class.java) {
             store.import("take.rrd", "RRF2".toByteArray(), readRrd = {
                 throw RerunImportFailure.RrdCompressed("take.rrd")
             })
         }
         // Any other exception from the reader is an unreadable file.
-        assertThrows<RerunImportFailure.Unreadable> {
+        assertThrows(RerunImportFailure.Unreadable::class.java) {
             store.import("bad.rrd", "RRF2".toByteArray(), readRrd = { error("boom") })
         }
         assertEquals(1, store.list().size)
@@ -243,7 +245,6 @@ class RerunSessionStoreTest {
 
     @Test
     fun `an object scan shared as a file opens as an object, and an old file as a room (#4683)`() {
-        val noRrd: (ByteArray) -> RerunCapturePack = { fail("not a .rrd"); error("") }
         val shareRoot = folder.newFolder("share")
         for (photos in listOf(true, false)) {
             val sent = RerunShareCopy.write(bundled(), "Mug", shareRoot, photos, ScanScope.Object)
@@ -275,7 +276,6 @@ class RerunSessionStoreTest {
 
     @Test
     fun `a scan file opens under the title it was saved with, colons included (#4695)`() {
-        val noRrd: (ByteArray) -> RerunCapturePack = { fail("not a .rrd"); error("") }
         val title = "Object · Oct 19, 12:16 PM"
         val shareRoot = folder.newFolder("share")
         for (photos in listOf(true, false)) {
@@ -321,7 +321,6 @@ class RerunSessionStoreTest {
     @Test
     fun `the same file opened twice is one session, a different file is another (#4680)`() {
         val store = RerunSessionStore(folder.newFolder("sessions"))
-        val noRrd: (ByteArray) -> RerunCapturePack = { fail("not a .rrd"); error("") }
         val file = RerunScanFile.write(bundled())
 
         val first = store.import("Example scan.svscan", file, noRrd, nowMillis = 1_000L)
@@ -348,7 +347,6 @@ class RerunSessionStoreTest {
     @Test
     fun `two imports of one file racing each other keep one session (#4680)`() {
         val root = folder.newFolder("sessions")
-        val noRrd: (ByteArray) -> RerunCapturePack = { error("not a .rrd") }
         val file = RerunScanFile.write(bundled())
         // Two stores on one directory, as two activities each hold one.
         val stores = listOf(RerunSessionStore(root), RerunSessionStore(root))
@@ -366,26 +364,5 @@ class RerunSessionStoreTest {
         assertEquals(1, RerunSessionStore(root).list().size)
     }
 
-    private inline fun <reified T : Throwable> assertThrows(block: () -> Unit) {
-        try {
-            block()
-        } catch (expected: Throwable) {
-            assertTrue("expected ${T::class.simpleName}, got $expected", expected is T)
-            return
-        }
-        fail("expected ${T::class.simpleName}")
-    }
-
-    /** The bundled sample's three files, as a capture. */
-    private fun bundled(): RerunCapturePack {
-        val dir = listOf(
-            File("src/main/assets/${RerunReplayAssets.DIR}"),
-            File("samples/android-demo/src/main/assets/${RerunReplayAssets.DIR}"),
-        ).first { it.isDirectory }
-        return RerunCapturePack(
-            manifest = File(dir, "showcase-manifest.json").readBytes(),
-            log = File(dir, "showcase-session.jsonl").readBytes(),
-            media = File(dir, "showcase-media.bin").readBytes(),
-        ).also { assertNotNull(it.open()) }
-    }
+    private fun bundled(): RerunCapturePack = FakeRerunImageCodec.showcase()
 }

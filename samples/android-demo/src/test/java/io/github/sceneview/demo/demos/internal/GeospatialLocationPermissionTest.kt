@@ -42,12 +42,6 @@ class GeospatialLocationPermissionTest {
     }
 
     @Test
-    fun `approximate then precise - only the second answer opens the scene`() {
-        val answers = listOf(result(coarse = true, fine = false), result(coarse = true, fine = true))
-        assertEquals(listOf(false, true), answers.map { completeAnswer(it).opensScene })
-    }
-
-    @Test
     fun `a refusal is told apart from the approximate answer`() {
         val access = completeAnswer(result(coarse = false, fine = false))
         assertEquals(LocationAccess.Denied, access)

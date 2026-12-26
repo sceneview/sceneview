@@ -13,8 +13,6 @@ import io.github.sceneview.ModelLoadState
 import io.github.sceneview.SceneScope
 import io.github.sceneview.ar.*
 import io.github.sceneview.demo.common.LocalMotionSensorSilent
-import io.github.sceneview.demo.ARCameraInitScrim
-import io.github.sceneview.demo.AR_CAMERA_INIT_SCRIM_TIMEOUT_MS
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.LocalDemoChromeBottomInset
 import io.github.sceneview.demo.R
@@ -22,6 +20,7 @@ import io.github.sceneview.demo.common.DemoStatusBanner
 import io.github.sceneview.demo.common.DemoStatusTone
 import io.github.sceneview.demo.common.placement.PLACEMENT_GESTURE_HINT_MS
 import io.github.sceneview.demo.common.placement.PlacementActionCard
+import io.github.sceneview.demo.common.placement.PlacementCameraStartup
 import io.github.sceneview.demo.common.placement.PlacementCard
 import io.github.sceneview.demo.common.placement.PlacementModel
 import io.github.sceneview.demo.common.placement.PlacementPreviewSheet
@@ -45,43 +44,27 @@ import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelLoader
 import kotlinx.coroutines.delay
-import java.io.File
 
-/** One TV, automatically placed on the first usable wall. The SDK owns all placement decisions. */
-@Composable
-fun WallPlacementDemo(onBack: () -> Unit, playbackDataset: File? = rememberArPlaybackDataset()) {
-    RestartableWallPlacement(onBack, playbackDataset, model = null)
-}
-
+/** [model], automatically placed on the first usable wall. The SDK owns all placement decisions. */
 @Composable
 internal fun WallPlacementForModel(model: PlacementModel, onBack: () -> Unit) {
-    RestartableWallPlacement(onBack, rememberArPlaybackDataset(), model)
-}
-
-@Composable
-private fun RestartableWallPlacement(onBack: () -> Unit, playbackDataset: File?, model: PlacementModel?) {
     var sessionKey by remember { mutableIntStateOf(0) }
     key(sessionKey) {
-        WallPlacementExperience(onBack, playbackDataset, model, onRestart = { sessionKey++ })
+        WallPlacementExperience(onBack, model, onRestart = { sessionKey++ })
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun WallPlacementExperience(
-    onBack: () -> Unit,
-    playbackDataset: File?,
-    model: PlacementModel?,
-    onRestart: () -> Unit,
-) {
+private fun WallPlacementExperience(onBack: () -> Unit, model: PlacementModel, onRestart: () -> Unit) {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
     val state = rememberAutoPlacementState()
     val modelLoad = rememberPlacementModelLoadState(modelLoader, model)
     val instance = (modelLoad as? ModelLoadState.Ready)?.instance
-    val assetReady = model == null || instance != null
-    val scaleLabel = if (model?.sizeIsMeasured == true) {
+    val assetReady = instance != null
+    val scaleLabel = if (model.sizeIsMeasured) {
         R.string.ar_scale_actual_size_percent
     } else {
         R.string.ar_scale_preview_size
@@ -111,12 +94,6 @@ private fun WallPlacementExperience(
         if (state.phase == PlacementPhase.ADJUSTING) showHint = false
         if (state.phase != PlacementPhase.PLACED && state.phase != PlacementPhase.ADJUSTING) invalidMove = false
     }
-    LaunchedEffect(state.phase, availability) {
-        if (state.phase == PlacementPhase.INITIALIZING && availability == null) {
-            delay(AR_CAMERA_INIT_SCRIM_TIMEOUT_MS)
-            state.cameraFailed()
-        }
-    }
     fun reset() {
         invalidMove = false
         state.resetPlacement(SystemClock.uptimeMillis())
@@ -125,21 +102,16 @@ private fun WallPlacementExperience(
     val card = when (state.phase) {
         PlacementPhase.NO_SURFACE -> PlacementCard.NO_SURFACE
         PlacementPhase.RECOVERY_FAILED -> PlacementCard.RECOVERY_FAILED
-        // CAMERA_ERROR is raised only when AR never started, which is exactly when the SDK
-        // already shows its own full-screen "Couldn't start AR" retry. A second card here
-        // stacked two competing "Try again" buttons. iOS leaves this to ARExperienceContainer.
+        // PlacementCameraStartup owns CAMERA_ERROR on the scene, and steps aside for the SDK's
+        // own "Couldn't start AR" retry. A second card here stacked two "Try again" buttons.
         else -> null
     }
     DemoScaffold(
         monitorArMotionSensors = true,
-        title = stringResource(if (model == null) R.string.wall_title else R.string.demo_ar_placement_title),
+        title = stringResource(R.string.demo_ar_placement_title),
         onBack = onBack,
         controls = {
-            if (model == null) {
-                Text(stringResource(R.string.wall_preview_size), style = MaterialTheme.typography.bodyMedium)
-            } else {
-                ShowroomModelTitle(model)
-            }
+            ShowroomModelTitle(model)
             Text(stringResource(scaleLabel, (state.scaleFactor * 100).toInt()))
             TextButton(onClick = ::reset, enabled = state.hasPlacement) {
                 Text(stringResource(R.string.wall_reset))
@@ -191,12 +163,10 @@ private fun WallPlacementExperience(
                 }
             }
             DemoStatusBanner(text, tone = DemoStatusTone.Guidance)
-            if (model != null) {
-                PlacementStatusPill(
-                    model,
-                    visible = card == null && assetReady && state.phase != PlacementPhase.CAMERA_ERROR,
-                )
-            }
+            PlacementStatusPill(
+                model,
+                visible = card == null && assetReady && state.phase != PlacementPhase.CAMERA_ERROR,
+            )
             PlacementActionCard(card, { show3D = assetReady },
                 { state.keepScanning(SystemClock.uptimeMillis()) }, ::reset, onRestart,
                 surface = PlacementSurface.WALL)
@@ -215,15 +185,10 @@ private fun WallPlacementExperience(
             // No synthetic wall shadow. See the documented renderer parity limitation.
             groundShadows = false,
             coachingContentPadding = PaddingValues(bottom = LocalDemoChromeBottomInset.current),
-            playbackDataset = playbackDataset,
             onARCoreAvailability = { availability = it },
             onTrackingFailureChanged = { trackingFailure = it },
         ) { placement ->
-            if (model == null) {
-                AutoPlacementNode(placement, state,
-                    onInvalidMove = { invalidMove = it },
-                ) { opacity -> WallTV(opacity) }
-            } else if (instance != null) {
+            if (instance != null) {
                 AutoPlacementModel(
                     placement = placement,
                     state = state,
@@ -238,34 +203,28 @@ private fun WallPlacementExperience(
                 )
             }
         }
-        // Keyed on the first camera frame, not on INITIALIZING: untracked start-up frames
-        // already show the camera, and the coaching overlay speaks over them.
-        ARCameraInitScrim(state.phase == PlacementPhase.INITIALIZING && !state.hasCameraFrame, availability)
+        PlacementCameraStartup(state, availability, replaying = rememberArPlaybackDataset() != null, onRestart = onRestart)
     }
     if (show3D) {
-        if (model == null) {
-            WallTvPreviewSheet(engine, modelLoader, materialLoader, onDismiss = { show3D = false })
-        } else {
-            // Each scene owns a different instance; the AR anchor still owns its model's entities.
-            val previewLoad = rememberPlacementModelLoadState(modelLoader, model)
-            val previewInstance = (previewLoad as? ModelLoadState.Ready)?.instance
-            PlacementPreviewSheet(
-                title = placementTitle(model),
-                subjectExtent = remember(previewInstance) { previewInstance?.extentScaledTo(1f) },
-                engine = engine,
-                modelLoader = modelLoader,
-                materialLoader = materialLoader,
-                onDismiss = { show3D = false },
-            ) {
-                previewInstance?.let {
-                    Node(rotation = DemoMath.placementRotationFor(model.assetLocation)) {
-                        ModelNode(
-                            modelInstance = it,
-                            scaleToUnits = 1f,
-                            centerOrigin = Position(0f),
-                            autoAnimate = false,
-                        )
-                    }
+        // Each scene owns a different instance; the AR anchor still owns its model's entities.
+        val previewLoad = rememberPlacementModelLoadState(modelLoader, model)
+        val previewInstance = (previewLoad as? ModelLoadState.Ready)?.instance
+        PlacementPreviewSheet(
+            title = placementTitle(model),
+            subjectExtent = remember(previewInstance) { previewInstance?.extentScaledTo(1f) },
+            engine = engine,
+            modelLoader = modelLoader,
+            materialLoader = materialLoader,
+            onDismiss = { show3D = false },
+        ) {
+            previewInstance?.let {
+                Node(rotation = DemoMath.placementRotationFor(model.assetLocation)) {
+                    ModelNode(
+                        modelInstance = it,
+                        scaleToUnits = 1f,
+                        centerOrigin = Position(0f),
+                        autoAnimate = false,
+                    )
                 }
             }
         }
@@ -320,18 +279,15 @@ internal fun WallTvPreviewSheet(
         modelLoader = modelLoader,
         materialLoader = materialLoader,
         onDismiss = onDismiss,
-    ) { WallTV(selectable = false) }
+    ) { WallTV() }
 }
 
 /**
  * Same authored geometry/materials as iOS; the base size is a 0.3 m preview, not a 55-inch claim.
- *
- * [selectable] routes a touch on the TV to the placement: in AR its parts are editable so a drag
- * on them reaches `AutoPlacementNode`'s pivot. SceneView never hands a touch on an editable node
- * to the camera, so the orbit-only preview passes `false` (#3884).
+ * Not editable: SceneView never hands a touch on an editable node to the orbiting camera (#3884).
  */
 @Composable
-private fun SceneScope.WallTV(opacity: Float = 1f, selectable: Boolean = true) {
+private fun SceneScope.WallTV() {
     val body = remember(materialLoader) {
         materialLoader.createColorInstance(Color(0xFF20242A).copy(alpha = 0f), metallic = 0f, roughness = 0.8f)
     }
@@ -339,13 +295,12 @@ private fun SceneScope.WallTV(opacity: Float = 1f, selectable: Boolean = true) {
         materialLoader.createColorInstance(Color(0xFF06080C).copy(alpha = 0f), metallic = 0f, roughness = 0.15f)
     }
     SideEffect {
-        body.setColor(Color(0xFF20242A).copy(alpha = opacity))
-        screen.setColor(Color(0xFF06080C).copy(alpha = opacity))
+        body.setColor(Color(0xFF20242A))
+        screen.setColor(Color(0xFF06080C))
     }
     Node(scale = Scale(WALL_TV_SCALE)) {
-        // The whole TV moves and scales as one: only the parent node takes gestures.
         val fixedChild: CubeNodeImpl.() -> Unit = {
-            isEditable = selectable
+            isEditable = false
             isPositionEditable = false
             isRotationEditable = false
             isScaleEditable = false

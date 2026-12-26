@@ -7,9 +7,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * 2026 walkthrough, 03:24: after measuring a room, switching to another mode left the room's
- * labels and its "Wall 6 · 0 cm" readout on screen, piling up under the new mode's. Only the mode
- * on screen draws its figures and fills the card; the others stay on the board for undo.
+ * Only the mode on screen draws its figures and fills the card; the others stay on the board for
+ * undo, but out of the camera view, where their labels would pile up under the new mode's.
  */
 class MeasureModeSwitchLabelsTest {
 

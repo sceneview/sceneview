@@ -1,7 +1,7 @@
 package io.github.sceneview.ar.arcore
 
 import io.github.sceneview.ar.node.computeAabb
-import io.github.sceneview.ar.node.pointCloudNextPowerOfTwo
+import io.github.sceneview.ar.node.nextPowerOfTwo
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -102,14 +102,14 @@ class PointCloudGeometryTest {
         assert(box.halfExtent.all { it > 0f }) { "half-extents must be > 0, got ${box.halfExtent.toList()}" }
     }
 
-    // ── pointCloudNextPowerOfTwo ────────────────────────────────────────────────────────────────────────
+    // ── nextPowerOfTwo ────────────────────────────────────────────────────────────────────────
 
     @Test
-    fun `pointCloudNextPowerOfTwo rounds up`() {
-        assertEquals(1, pointCloudNextPowerOfTwo(0))
-        assertEquals(1, pointCloudNextPowerOfTwo(1))
-        assertEquals(256, pointCloudNextPowerOfTwo(256))
-        assertEquals(512, pointCloudNextPowerOfTwo(257))
-        assertEquals(1024, pointCloudNextPowerOfTwo(1000))
+    fun `nextPowerOfTwo rounds up`() {
+        assertEquals(1, nextPowerOfTwo(0))
+        assertEquals(1, nextPowerOfTwo(1))
+        assertEquals(256, nextPowerOfTwo(256))
+        assertEquals(512, nextPowerOfTwo(257))
+        assertEquals(1024, nextPowerOfTwo(1000))
     }
 }

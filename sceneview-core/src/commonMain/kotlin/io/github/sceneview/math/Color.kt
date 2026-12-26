@@ -1,7 +1,6 @@
 package io.github.sceneview.math
 
 import dev.romainguy.kotlin.math.Float3
-import dev.romainguy.kotlin.math.Float4
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -10,7 +9,7 @@ import kotlin.math.pow
 /**
  * sRGB to linear conversion using the precise piecewise sRGB transfer function.
  */
-private fun srgbToLinear(v: Float): Float =
+internal fun srgbToLinear(v: Float): Float =
     if (v <= 0.04045f) v / 12.92f
     else ((v + 0.055f) / 1.055f).pow(2.4f)
 
@@ -57,12 +56,7 @@ fun Color.luminance(): Float = 0.2126f * x + 0.7152f * y + 0.0722f * z
 fun lerpColor(start: Color, end: Color, fraction: Float): Color {
     val s = start.toLinearSpace()
     val e = end.toLinearSpace()
-    return Color(
-        s.x + (e.x - s.x) * fraction,
-        s.y + (e.y - s.y) * fraction,
-        s.z + (e.z - s.z) * fraction,
-        s.w + (e.w - s.w) * fraction
-    ).toSrgbSpace()
+    return (s + (e - s) * fraction).toSrgbSpace()
 }
 
 /**
@@ -79,21 +73,25 @@ fun Color.withAlpha(alpha: Float): Color = Color(x, y, z, alpha)
  * @return An sRGB [Color] with alpha = 1.0
  */
 fun hsvToRgb(h: Float, s: Float, v: Float): Color {
-    val c = v * s
-    val hPrime = (h % 360f) / 60f
-    val x = c * (1f - abs(hPrime % 2f - 1f))
-    val m = v - c
+    val chroma = v * s
+    return hueToRgb(h, chroma, v - chroma)
+}
 
-    val (r1, g1, b1) = when {
-        hPrime < 1f -> Float3(c, x, 0f)
-        hPrime < 2f -> Float3(x, c, 0f)
-        hPrime < 3f -> Float3(0f, c, x)
-        hPrime < 4f -> Float3(0f, x, c)
-        hPrime < 5f -> Float3(x, 0f, c)
-        else -> Float3(c, 0f, x)
+/** RGB of hue [h] in degrees at the given [chroma], with [m] added to every channel. */
+private fun hueToRgb(h: Float, chroma: Float, m: Float): Color {
+    val hPrime = (h % 360f) / 60f
+    val x = chroma * (1f - abs(hPrime % 2f - 1f))
+
+    val (r, g, b) = when {
+        hPrime < 1f -> Float3(chroma, x, 0f)
+        hPrime < 2f -> Float3(x, chroma, 0f)
+        hPrime < 3f -> Float3(0f, chroma, x)
+        hPrime < 4f -> Float3(0f, x, chroma)
+        hPrime < 5f -> Float3(x, 0f, chroma)
+        else -> Float3(chroma, 0f, x)
     }
 
-    return Color(r1 + m, g1 + m, b1 + m, 1.0f)
+    return Color(r + m, g + m, b + m, 1.0f)
 }
 
 /**
@@ -102,29 +100,20 @@ fun hsvToRgb(h: Float, s: Float, v: Float): Color {
  * @return A [Float3] where x = hue (0..360), y = saturation (0..1), z = value (0..1).
  */
 fun Color.toHsv(): Float3 {
-    val r = x
-    val g = y
-    val b = z
+    val cMax = max(x, max(y, z))
+    val delta = cMax - min(x, min(y, z))
+    return Float3(hue(cMax, delta), if (cMax == 0f) 0f else delta / cMax, cMax)
+}
 
-    val cMax = max(r, max(g, b))
-    val cMin = min(r, min(g, b))
-    val delta = cMax - cMin
-
+/** Hue (0..360) of a color whose largest channel is [cMax], [delta] above its smallest one. */
+private fun Color.hue(cMax: Float, delta: Float): Float {
     val hue = when {
         delta == 0f -> 0f
-        cMax == r -> 60f * (((g - b) / delta) % 6f)
-        cMax == g -> 60f * (((b - r) / delta) + 2f)
-        else -> 60f * (((r - g) / delta) + 4f)
+        cMax == x -> 60f * (((y - z) / delta) % 6f)
+        cMax == y -> 60f * (((z - x) / delta) + 2f)
+        else -> 60f * (((x - y) / delta) + 4f)
     }
-
-    val saturation = if (cMax == 0f) 0f else delta / cMax
-    val value = cMax
-
-    return Float3(
-        if (hue < 0f) hue + 360f else hue,
-        saturation,
-        value
-    )
+    return if (hue < 0f) hue + 360f else hue
 }
 
 /**
@@ -136,21 +125,8 @@ fun Color.toHsv(): Float3 {
  * @return An sRGB [Color] with alpha = 1.0.
  */
 fun hslToRgb(h: Float, s: Float, l: Float): Color {
-    val c = (1f - abs(2f * l - 1f)) * s
-    val hPrime = (h % 360f) / 60f
-    val x = c * (1f - abs(hPrime % 2f - 1f))
-    val m = l - c / 2f
-
-    val (r1, g1, b1) = when {
-        hPrime < 1f -> Float3(c, x, 0f)
-        hPrime < 2f -> Float3(x, c, 0f)
-        hPrime < 3f -> Float3(0f, c, x)
-        hPrime < 4f -> Float3(0f, x, c)
-        hPrime < 5f -> Float3(x, 0f, c)
-        else -> Float3(c, 0f, x)
-    }
-
-    return Color(r1 + m, g1 + m, b1 + m, 1.0f)
+    val chroma = (1f - abs(2f * l - 1f)) * s
+    return hueToRgb(h, chroma, l - chroma / 2f)
 }
 
 /**
@@ -159,29 +135,12 @@ fun hslToRgb(h: Float, s: Float, l: Float): Color {
  * @return A [Float3] where x = hue (0..360), y = saturation (0..1), z = lightness (0..1).
  */
 fun Color.toHsl(): Float3 {
-    val r = x
-    val g = y
-    val b = z
-
-    val cMax = max(r, max(g, b))
-    val cMin = min(r, min(g, b))
+    val cMax = max(x, max(y, z))
+    val cMin = min(x, min(y, z))
     val delta = cMax - cMin
     val l = (cMax + cMin) / 2f
-
-    val hue = when {
-        delta == 0f -> 0f
-        cMax == r -> 60f * (((g - b) / delta) % 6f)
-        cMax == g -> 60f * (((b - r) / delta) + 2f)
-        else -> 60f * (((r - g) / delta) + 4f)
-    }
-
     val saturation = if (delta == 0f) 0f else delta / (1f - abs(2f * l - 1f))
-
-    return Float3(
-        if (hue < 0f) hue + 360f else hue,
-        saturation.coerceIn(0f, 1f),
-        l
-    )
+    return Float3(hue(cMax, delta), saturation.coerceIn(0f, 1f), l)
 }
 
 /**

@@ -8,6 +8,7 @@ import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -26,9 +28,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.ContentCopy
@@ -48,6 +52,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,7 +65,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.collapse
+import androidx.compose.ui.semantics.expand
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -73,6 +83,7 @@ import io.github.sceneview.demo.DemoEntry
 import io.github.sceneview.demo.DemoScaffoldTestTags
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.DemoModalBottomSheet
+import io.github.sceneview.demo.theme.Atelier
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.theme.SignatureDot
 import io.github.sceneview.demo.theme.withAtelierMono
@@ -97,8 +108,12 @@ internal fun DemoCodeSheet(
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val dependency = remember(recipe) { recipe.dependencyBlock(BuildConfig.VERSION_NAME) }
     val lineCount = remember(recipe.kotlinCode) { recipe.kotlinCode.count { it == '\n' } + 1 }
-    val highlighted = remember(recipe.kotlinCode, isDark) {
-        highlightKotlin(recipe.kotlinCode, isDark = isDark)
+    // The imports fold away so that the sheet opens on the scene. They are always copied.
+    val importCount = remember(recipe.kotlinCode) { leadingImports(recipe.kotlinCode).count }
+    var importsShown by rememberSaveable(recipe.slug) { mutableStateOf(false) }
+    val highlighted = remember(recipe.kotlinCode, isDark, importsShown) {
+        val code = recipe.kotlinCode
+        highlightKotlin(if (importsShown) code else code.drop(leadingImports(code).length), isDark = isDark)
     }
 
     var copiedTarget by remember { mutableStateOf<CopiedTarget?>(null) }
@@ -155,7 +170,7 @@ internal fun DemoCodeSheet(
                         )
                     }
                     Text(
-                        text = stringResource(R.string.demo_code_sheet_title),
+                        text = stringResource(demo.titleRes),
                         style = SceneViewTokens.Type.title,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
@@ -227,7 +242,7 @@ internal fun DemoCodeSheet(
             }
 
             // Syntax-highlighted Kotlin snippet card.
-            val codeBg = if (isDark) Color(0xFF141310) else Color(0xFFFAF8F4)
+            val codeBg = if (isDark) Color(0xFF0D1119) else Color(0xFFFBFCFD)
             Surface(
                 shape = RoundedCornerShape(SceneViewTokens.Radius.lg),
                 color = codeBg,
@@ -283,6 +298,9 @@ internal fun DemoCodeSheet(
                                 ),
                             )
                         }
+                    }
+                    if (importCount > 0) {
+                        ImportsRow(importCount, importsShown, onToggle = { importsShown = !importsShown })
                     }
                     val codeScroll = rememberScrollState()
                     Box(
@@ -412,6 +430,51 @@ internal fun DemoCodeSheet(
     }
 }
 
+/** The import lines a snippet opens with: how many, and how many characters come before the code. */
+internal class LeadingImports(val count: Int, val length: Int)
+
+internal fun leadingImports(code: String): LeadingImports {
+    var count = 0
+    var length = 0
+    var read = 0
+    for (line in code.lineSequence()) {
+        read += line.length + 1
+        when {
+            line.startsWith("import ") -> { count++; length = read }
+            line.isBlank() -> if (count > 0) length = read
+            else -> return LeadingImports(count, if (count > 0) length else 0)
+        }
+    }
+    return LeadingImports(0, 0) // Nothing but imports: there is no code to fold them for.
+}
+
+@Composable
+private fun ImportsRow(count: Int, shown: Boolean, onToggle: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = SceneViewTokens.Layout.touchTarget)
+            .clickable(role = Role.Button, onClick = onToggle)
+            .semantics {
+                if (shown) collapse { onToggle(); true } else expand { onToggle(); true }
+            }
+            .testTag(DemoScaffoldTestTags.CODE_IMPORTS)
+            .padding(horizontal = SceneViewTokens.Space.md),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
+    ) {
+        Icon(
+            if (shown) Icons.Filled.KeyboardArrowDown else Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(18.dp),
+        )
+        Text(
+            pluralStringResource(R.plurals.demo_code_imports, count, count),
+            style = MaterialTheme.typography.bodySmall.withAtelierMono(),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
 /** Long lines fade into [ground] on the side that scrolls on: the code goes further, it is not cut. */
 private fun Modifier.scrollEdgeFade(state: ScrollState, ground: Color): Modifier = drawWithContent {
     drawContent()
@@ -454,12 +517,12 @@ private val KOTLIN_TOKEN = Regex(
 
 /** Lightweight, zero-allocation-loop syntax highlighter calibrated for SceneView's Atelier themes. */
 internal fun highlightKotlin(code: String, isDark: Boolean): AnnotatedString {
-    val baseColor = if (isDark) Color(0xFFEBE7DF) else Color(0xFF1B1A17)
+    val baseColor = if (isDark) Atelier.InkText else Atelier.Ink
     val keywordColor = if (isDark) Color(0xFF8BA8FF) else Color(0xFF1346D1)
     val annotationColor = if (isDark) Color(0xFFE0B46B) else Color(0xFF8F5700)
     val typeColor = if (isDark) Color(0xFF6CD6B2) else Color(0xFF0A6B49)
     val stringColor = if (isDark) Color(0xFF9ED48B) else Color(0xFF2B6B22)
-    val commentColor = if (isDark) Color(0xFF8A8479) else Color(0xFF6B675E)
+    val commentColor = if (isDark) Color(0xFF8A93A3) else Color(0xFF626B79)
 
     return buildAnnotatedString {
         append(code)

@@ -192,6 +192,7 @@ import io.github.sceneview.demo.ui.viewer.rememberShowroomStage
 import io.github.sceneview.demo.ui.viewer.showroomIsDark
 import dev.romainguy.kotlin.math.length
 import io.github.sceneview.demo.demos.internal.DemoMath
+import io.github.sceneview.demo.demos.internal.PhoenixFlight
 import io.github.sceneview.demo.demos.internal.SurpriseRolls
 import io.github.sceneview.demo.demos.internal.drawFullyOpaqueMaskedMaterials
 import io.github.sceneview.demo.ui.GlassPill
@@ -480,11 +481,13 @@ internal val BUNDLED_VIEWER_MODELS = listOf(
     bundledSubject("models/khronos_materials_variants_shoe.glb", "Materials Variants Shoe", R.string.demo_model_desc_shoe),
     bundledSubject("models/khronos_diffuse_transmission_plant.glb", "Diffuse Transmission Plant", R.string.demo_model_desc_plant),
     bundledSubject(
-        "models/phoenix_bird.glb",
+        PhoenixFlight.ASSET,
         "Phoenix",
         R.string.demo_model_desc_phoenix,
         frontYaw = -135f,
         scale = 0.001f,
+        restFill = 0.84f,
+        airborne = true,
     ),
 ) + DemoSubjects.surprise.filter { subject ->
     subject.assetPath !in setOf(
@@ -510,12 +513,16 @@ private fun bundledSubject(
     @StringRes description: Int,
     frontYaw: Float = CATALOGUE_FRONT_YAW,
     scale: Float = 1f,
+    restFill: Float = 1f,
+    airborne: Boolean = false,
 ) = BundledViewerModel(
     assetPath = assetPath,
     displayName = title,
     description = description,
     frontYaw = frontYaw,
     scale = scale,
+    restFill = restFill,
+    airborne = airborne,
 )
 
 /** Bundled subjects open three-quarter like their picker thumbnails. */
@@ -1072,9 +1079,10 @@ private fun SingleModelSection(
                 )
             }
     }
+    val restFill = stageOwner?.restFill ?: 1f
+    val phoenix = stageOwner?.assetPath == PhoenixFlight.ASSET
     val modelCenter = bounds?.center ?: Position(0f, 0f, 0f)
-    // The showroom under the subject: its floor at the box's base, its contact shadows on the
-    // UNTURNED footprint (the shadow quads turn with the model), every size in its radius.
+    // Contact shadows use the unturned footprint because their quads turn with the model.
     val footprint = remember(activeModelInstance, modelScale) {
         val instance = activeModelInstance ?: return@remember null
         runCatching { instance.model.restPoseBoundingBox.toAabb() }.getOrNull()?.takeUnless { it.isEmpty }
@@ -1094,7 +1102,10 @@ private fun SingleModelSection(
         )
     }.takeUnless { openedFile != null && file.converting }
 
-    val stageFloorY = bounds?.let { it.center.y - it.halfExtent.y } ?: 0f
+    // Both the opaque plane and the mirror use this height, including during a downstroke.
+    val stageFloorY = bounds?.let {
+        if (phoenix) PhoenixFlight.floorY(it.center.y) else it.center.y - it.halfExtent.y
+    } ?: 0f
     val stageRadius = bounds?.let { length(it.halfExtent) } ?: 1f
     // Live auto-fit distance, written by the scene block (which knows the chrome insets) so the
     // "Camera distance" slider below can display it. 1.4 m until the bounds are measurable.
@@ -1373,7 +1384,10 @@ private fun SingleModelSection(
         topOverlay = if (homeState != null && homeLockupFits()) {
             {
                 AnimatedVisibility(visible = !gestureSeen && !homeError, enter = fadeIn(), exit = fadeOut()) {
-                    HomeComposeLockup(onSnippetShown = { snippetShown = it })
+                    HomeComposeLockup(
+                        modelName = codeNameOf(selectedModel.takeIf { streamedFileUrl == null }),
+                        onSnippetShown = { snippetShown = it },
+                    )
                 }
             }
         } else null,
@@ -1421,7 +1435,8 @@ private fun SingleModelSection(
             DockItem(Icons.Outlined.WbSunny, stringResource(R.string.home_scene_light), {
                 environmentSheetOpen = true; logControl("lighting")
             }),
-        ) + (if (animationNames.isNotEmpty()) listOf(
+        ) + (
+            if (dockAnimates(animationNames, home = homeState != null, presented = presentedInstance != null)) listOf(
             DockItem(
                 icon = Icons.Outlined.PlayCircle,
                 label = stringResource(R.string.viewer_dock_animate),
@@ -1585,10 +1600,11 @@ private fun SingleModelSection(
         // whole window, and gets its band back on the way out.
         val fullScreen = LocalDemoFullScreen.current
         val navigationBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val modelBand = viewerModelBand(home = homeState != null)
         val bottomInset = if (fullScreen) {
             navigationBottom
         } else {
-            maxOf(SETTINGS_FAB_RESERVED_SPACE + navigationBottom, sheetCover)
+            maxOf(modelBand.bottom, sheetCover)
         }
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             // A phone held sideways (#4326): the lens projects into the area the chrome and the
@@ -1607,16 +1623,26 @@ private fun SingleModelSection(
                 null
             }
             val restingAspect = sceneFrame?.restingAspect
-            val homeFramingTop = if (homeState != null && homeLockupFits()) topInset + HOME_LOCKUP_TOP_RESERVE else topInset
-            val framing = remember(bounds, maxWidth, maxHeight, homeFramingTop, bottomInset, restingAspect, homeState != null) {
-                val extents = bounds?.extents ?: return@remember null
+            // The bundled posters show the first, folded pose. Hold their exact shot while
+            // it is still, then let the existing framing settle make room for the wingbeat.
+            // A restored turn, clip position or sheet already needs the live framing.
+            val posterPose = restFill < 1f && homeState != null && sheetCover == 0.dp &&
+                (!homeStagePresented.value || (!spinning && !clipPlaying)) &&
+                homeState.yaw == 0f && animationProgress == 0f
+            val framing = remember(
+                bounds, maxWidth, maxHeight, modelBand.top, bottomInset, restingAspect,
+                homeState != null, restFill, posterPose, phoenix,
+            ) {
                 viewerHomeFraming(
-                    extents = extents,
+                    extents = bounds?.extents ?: return@remember null,
                     viewportWidth = maxWidth.value,
                     viewportHeight = maxHeight.value,
-                    topInset = homeFramingTop.value,
+                    topInset = modelBand.top.value,
                     bottomInset = bottomInset.value,
                     restingAspect = restingAspect,
+                    restFill = restFill,
+                    posterPose = posterPose,
+                    phoenix = phoenix,
                     fill = if (homeState != null) HOME_VIEWER_FILL else DemoMath.VIEWER_FILL,
                     horizontalFill = if (homeState != null) HOME_VIEWER_HORIZONTAL_FILL else DemoMath.VIEWER_HORIZONTAL_FILL,
                 )
@@ -1983,6 +2009,7 @@ private fun SingleModelSection(
                             yawDegrees = yaw,
                             showFloor = showroomStaged,
                             shadowAlpha = fitProgress.value,
+                            contactCore = stageOwner?.airborne != true,
                         )
                     }
                     // The ground grid every viewer shares (#4651), on the floor the model settles onto.
@@ -2374,6 +2401,13 @@ internal fun viewerBackAction(
 
 internal fun animationBarOpenAfterPresentation(wasOpen: Boolean, animationNames: List<String>): Boolean =
     wasOpen && animationNames.isNotEmpty()
+
+/**
+ * Whether the dock offers Animate. The clips are only known once the model is on screen: until
+ * then Home keeps the word of its poster, or the item reads Animate, Spin, then Animate again.
+ */
+internal fun dockAnimates(animationNames: List<String>, home: Boolean, presented: Boolean): Boolean =
+    animationNames.isNotEmpty() || (home && !presented)
 
 /** The question disappears with the suggestion, even if the user never dismissed it. */
 internal fun unitSheetSuggestion(
@@ -3074,36 +3108,68 @@ internal fun viewerHomeFraming(
     restingAspect: Float?,
     fill: Float = DemoMath.VIEWER_FILL,
     horizontalFill: Float = DemoMath.VIEWER_HORIZONTAL_FILL,
+    restFill: Float = 1f,
+    posterPose: Boolean = false,
+    phoenix: Boolean = false,
 ): DemoMath.ViewerFraming {
-    // Low for a car, higher for a watch: the pitch follows the subject's longest side.
-    val pitch = ShowroomMath.pitchDegrees(maxOf(extents.x, extents.y, extents.z))
-    return if (restingAspect != null) {
-        DemoMath.viewerFraming(
-            extentX = extents.x, extentY = extents.y, extentZ = extents.z,
-            viewportWidth = restingAspect, viewportHeight = 1f,
-            topInset = 0f, bottomInset = 0f,
-            verticalFovDegrees = verticalFovDegreesForFocalLength(VIEWER_FOCAL_LENGTH_MM),
-            fill = fill,
-            horizontalFill = horizontalFill,
-            pitchDegrees = pitch,
-        )
-    } else {
-        DemoMath.viewerFraming(
-            extentX = extents.x, extentY = extents.y, extentZ = extents.z,
-            viewportWidth = viewportWidth, viewportHeight = viewportHeight,
-            topInset = topInset, bottomInset = bottomInset,
-            verticalFovDegrees = verticalFovDegreesForFocalLength(VIEWER_FOCAL_LENGTH_MM),
-            fill = fill,
-            horizontalFill = horizontalFill,
-            pitchDegrees = pitch,
-        )
-    }
+    val box = if (posterPose) extents * restFill else extents
+    return DemoMath.viewerFraming(
+        extentX = box.x, extentY = box.y, extentZ = box.z,
+        viewportWidth = restingAspect ?: viewportWidth,
+        viewportHeight = if (restingAspect == null) viewportHeight else 1f,
+        topInset = if (restingAspect == null) topInset else 0f,
+        bottomInset = if (restingAspect == null) bottomInset else 0f,
+        verticalFovDegrees = verticalFovDegreesForFocalLength(VIEWER_FOCAL_LENGTH_MM),
+        fill = fill,
+        horizontalFill = horizontalFill,
+        pitchDegrees = ShowroomMath.pitchDegrees(maxOf(box.x, box.y, box.z)),
+        verticalFitScale = if (posterPose) 1f else restFill,
+        spinProfile = if (phoenix && !posterPose) PhoenixFlight.profile else emptyList(),
+    )
 }
+
+/**
+ * The variable a developer would hold [model] in: `phoenix`, `motoHelmet`, `airJordan1`. A name
+ * too long for the pill keeps its last word: "Diffuse Transmission Plant" is `plant`. `model` for a
+ * file that is not in the catalogue, and for a name Kotlin would not compile.
+ */
+internal fun codeNameOf(model: BundledViewerModel?): String {
+    val words = model?.displayName.orEmpty().lowercase().split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }
+    val wholeName = words.joinToString("") { it.replaceFirstChar(Char::uppercase) }.replaceFirstChar(Char::lowercase)
+    val name = if (wholeName.length <= MAX_CODE_NAME_LENGTH) wholeName else words.last()
+    return name.takeIf { it.firstOrNull() in 'a'..'z' && it !in KOTLIN_KEYWORDS } ?: "model"
+}
+
+/** The words Kotlin never takes as a name. */
+private val KOTLIN_KEYWORDS = setOf(
+    "as", "break", "class", "continue", "do", "else", "false", "for", "fun", "if", "in", "interface", "is", "null",
+    "object", "package", "return", "super", "this", "throw", "true", "try", "typealias", "typeof", "val", "var",
+    "when", "while",
+)
+
+/** With ten letters, the whole snippet still shows on a 360 dp wide phone. */
+private const val MAX_CODE_NAME_LENGTH = 10
 
 private const val LIVE_FPS_CHECK_MILLIS = 250L
 private val HOME_LOCKUP_TOP_RESERVE = 48.dp
 private const val HOME_VIEWER_FILL = 0.76f
 private const val HOME_VIEWER_HORIZONTAL_FILL = 0.84f
+
+/** The heights the chrome covers at the [top] and [bottom] of an upright scene. */
+internal data class ViewerModelBand(val top: Dp, val bottom: Dp) {
+    /** How far below the middle of the scene the camera puts the model: in the middle of what is left. */
+    val modelOffset: Dp get() = (top - bottom) / 2
+}
+
+/**
+ * What the viewer's camera frames the model between, and [home]'s still is placed by. The navigation
+ * bar is part of it: three buttons hold the model higher than a gesture bar does.
+ */
+@Composable
+internal fun viewerModelBand(home: Boolean): ViewerModelBand = ViewerModelBand(
+    top = LocalDemoChromeTopInset.current + if (home && homeLockupFits()) HOME_LOCKUP_TOP_RESERVE else 0.dp,
+    bottom = SETTINGS_FAB_RESERVED_SPACE + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
+)
 
 /** Large text puts the gesture hint over the model: it leaves, and the scene stays clear. */
 @Composable
@@ -3124,11 +3190,12 @@ private const val HOME_LOCKUP_MIN_HEIGHT_DP = 600
 internal fun homeCodePillShown(snippetShown: Boolean): Boolean = !snippetShown || !homeLockupFits()
 
 /**
- * Compact editorial headline + tappable one-line Compose snippet floating cleanly above the Phoenix.
+ * Compact editorial headline + tappable one-line Compose snippet floating cleanly above the model.
+ * [modelName] is the model on stage, as code would name it ([codeNameOf]).
  * [onSnippetShown] says whether the snippet is there to open the code; the "Code" pill is, otherwise.
  */
 @Composable
-internal fun HomeComposeLockup(onSnippetShown: (Boolean) -> Unit = {}) {
+internal fun HomeComposeLockup(modelName: String, onSnippetShown: (Boolean) -> Unit = {}) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         // Large text on a narrow window: the headline wraps, and the snippet, a preview of the code
         // that it opens, leaves to the "Code" pill rather than being cut.
@@ -3178,7 +3245,7 @@ internal fun HomeComposeLockup(onSnippetShown: (Boolean) -> Unit = {}) {
                 )
                 Spacer(Modifier.size(6.dp))
                 Text(
-                    text = stringResource(R.string.home_hero_compose_snippet),
+                    text = stringResource(R.string.home_hero_compose_snippet, modelName),
                     style = MaterialTheme.typography.labelSmall.withAtelierMono(),
                     color = LocalStageChrome.current.onGlass,
                     maxLines = 1,

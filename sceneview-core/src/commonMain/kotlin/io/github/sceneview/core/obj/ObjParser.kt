@@ -1,8 +1,10 @@
 package io.github.sceneview.core.obj
 
+import io.github.sceneview.core.threemf.FloatArrayBuilder
 import io.github.sceneview.core.threemf.IntArrayBuilder
 import io.github.sceneview.core.threemf.ThreeMfUnit
-import kotlin.math.sqrt
+import io.github.sceneview.core.threemf.addAreaNormal
+import io.github.sceneview.core.threemf.writeUnitNormal
 
 internal object ObjParser {
     fun parse(bytes: ByteArray, unit: ThreeMfUnit, resolver: ((String) -> ByteArray?)?): ObjModel {
@@ -10,18 +12,14 @@ internal object ObjParser {
         objLines(bytes) { tokens, line -> state.read(tokens, line) }
         if (state.groups.isEmpty()) objError("OBJ contains no faces")
         val materials = LinkedHashMap<String, ObjMaterial>()
-        if (resolver != null) {
-            for (path in state.libraries) {
-                resolver(path)?.let { ObjMtl.read(it, materials) }
-            }
-        }
+        for (path in state.libraries) resolver?.invoke(path)?.let { ObjMtl.read(it, materials) }
         return ObjModel(unit, state.finish(), materials)
     }
 
     private class State {
-        val positions = ObjFloats()
-        val normals = ObjFloats()
-        val uv = ObjFloats()
+        val positions = FloatArrayBuilder()
+        val normals = FloatArrayBuilder()
+        val uv = FloatArrayBuilder()
         val groups = LinkedHashMap<Pair<String, String>, Group>()
         val libraries = LinkedHashSet<String>()
         private var objectName = ""
@@ -40,24 +38,13 @@ internal object ObjParser {
                 "o" -> { objectName = tokens.rest(); groupName = "" }
                 "g" -> groupName = tokens.rest()
                 "usemtl" -> material = tokens.rest().ifEmpty { null }
-                "mtllib" -> {
-                    var path = tokens.next(quoted = true)
-                    while (path != null) {
-                        libraries += path.replace('\\', '/')
-                        path = tokens.next(quoted = true)
-                    }
-                }
+                "mtllib" -> generateSequence { tokens.next(quoted = true) }.forEach { libraries += it.replace('\\', '/') }
                 "f" -> face(tokens, line)
             }
         }
 
         private fun face(tokens: ObjTokens, line: Int) {
-            val corners = ArrayList<Corner>()
-            var token = tokens.next()
-            while (token != null) {
-                corners += corner(token, line)
-                token = tokens.next()
-            }
+            val corners = generateSequence { tokens.next() }.mapTo(ArrayList()) { corner(it, line) }
             if (corners.size > 3 && corners.first().position == corners.last().position) {
                 corners.removeAt(corners.lastIndex)
             }
@@ -65,7 +52,7 @@ internal object ObjParser {
             val group = groups.getOrPut(objectName to groupName) {
                 Group(listOf(objectName, groupName).filter { it.isNotEmpty() }.joinToString("/").ifEmpty { "default" })
             }
-            val triangles = ObjTriangulation.triangulate(corners.map { it.position }, positions, line)
+            val triangles = ObjTriangulation.triangulate(IntArray(corners.size) { corners[it].position }, positions, line)
             for (index in triangles) {
                 val corner = corners[index]
                 group.corners.add(corner.position)
@@ -102,30 +89,14 @@ internal object ObjParser {
 
         fun finish(): List<ObjGroup> {
             val packed = groups.values.map { it to it.corners.toArray() }
-            // Area-weighted sums in double precision avoid overflow on large but finite positions.
-            val smooth = DoubleArray(positions.size)
+            val points = positions.toArray()
+            val smooth = DoubleArray(points.size)
             for ((_, corners) in packed) {
-                for (at in corners.indices step 9) accumulate(corners, at, smooth)
+                for (at in corners.indices step 9) {
+                    addAreaNormal(points, corners[at] * 3, corners[at + 3] * 3, corners[at + 6] * 3, smooth)
+                }
             }
             return packed.map { (group, corners) -> expand(group, corners, smooth) }
-        }
-
-        private fun accumulate(corners: IntArray, at: Int, smooth: DoubleArray) {
-            val a = corners[at] * 3
-            val b = corners[at + 3] * 3
-            val c = corners[at + 6] * 3
-            val ux = positions[b].toDouble() - positions[a]
-            val uy = positions[b + 1].toDouble() - positions[a + 1]
-            val uz = positions[b + 2].toDouble() - positions[a + 2]
-            val vx = positions[c].toDouble() - positions[a]
-            val vy = positions[c + 1].toDouble() - positions[a + 1]
-            val vz = positions[c + 2].toDouble() - positions[a + 2]
-            for (corner in 0 until 3) {
-                val offset = corners[at + corner * 3] * 3
-                smooth[offset] += uy * vz - uz * vy
-                smooth[offset + 1] += uz * vx - ux * vz
-                smooth[offset + 2] += ux * vy - uy * vx
-            }
         }
 
         private fun expand(group: Group, corners: IntArray, smooth: DoubleArray): ObjGroup {
@@ -141,10 +112,7 @@ internal object ObjParser {
                 val x = if (normal >= 0) normals[normal].toDouble() else smooth[vertex]
                 val y = if (normal >= 0) normals[normal + 1].toDouble() else smooth[vertex + 1]
                 val z = if (normal >= 0) normals[normal + 2].toDouble() else smooth[vertex + 2]
-                val length = sqrt(x * x + y * y + z * z)
-                outNormals[at] = if (length > 0.0) (x / length).toFloat() else 0f
-                outNormals[at + 1] = if (length > 0.0) (y / length).toFloat() else 1f
-                outNormals[at + 2] = if (length > 0.0) (z / length).toFloat() else 0f
+                writeUnitNormal(outNormals, at, x, y, z)
                 val texture = corners[at + 1] * 2
                 if (outUv != null && texture >= 0) {
                     outUv[at / 3 * 2] = uv[texture]
@@ -160,5 +128,5 @@ internal object ObjParser {
         val materials = ArrayList<String?>()
     }
 
-    private data class Corner(val position: Int, val texture: Int, val normal: Int)
+    private class Corner(val position: Int, val texture: Int, val normal: Int)
 }

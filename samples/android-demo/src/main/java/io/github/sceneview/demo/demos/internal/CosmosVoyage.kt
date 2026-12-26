@@ -79,7 +79,6 @@ internal enum class VoyageExit {
  * @param caption shown under the scene from [CosmosVoyageCamera.CAPTION_LEAD_SECONDS] before this
  *   key on, so it is read as the move it names begins; null keeps the previous one.
  */
-@Suppress("LongParameterList")
 internal class VoyageKey(
     val at: Float,
     val anchor: VoyageAnchor,
@@ -227,12 +226,6 @@ internal object CosmosVoyage {
         return SHOTS[(index + 1) % SHOTS.size].scene
     }
 
-    /** How the voyage arrives in [scene]: out of a jump, or by the scene's own fade-in. */
-    fun arrivesByWarp(scene: CosmosScene): Boolean {
-        val index = SHOTS.indexOfFirst { it.scene == scene }
-        return SHOTS[(index - 1 + SHOTS.size) % SHOTS.size].exit == VoyageExit.Warp
-    }
-
     /**
      * The light streaks of a jump: straight strokes parallel to the view axis, in the camera's
      * own frame, ahead of and behind it (the same mesh reads right whichever way the node's
@@ -303,7 +296,6 @@ internal object CosmosVoyage {
  *    viewport the focal length shortens in proportion so the width still fits. Wider screens
  *    keep the vertical framing and see more on the sides.
  */
-@Suppress("TooManyFunctions")
 internal class CosmosVoyageCamera(private val rig: CosmosRig = CosmosRig()) {
 
     /** Eye, target, up — nine floats, as [CosmosFraming.pose]. */
@@ -444,7 +436,7 @@ internal class CosmosVoyageCamera(private val rig: CosmosRig = CosmosRig()) {
         val ny = wobble(time, 0.29f, 0.71f, 1.53f, 1.7f)
         val nr = wobble(time, 0.23f, 0.61f, 1.37f, 2.9f)
         for (i in 0..2) pose[3 + i] += (basis[i] * nx + basis[3 + i] * ny) * swing
-        rollUp(nr * degrees * 0.5f)
+        rollInto(pose, 0, nr * degrees * 0.5f)
     }
 
     // ─── Sampling ────────────────────────────────────────────────────────────────────────────
@@ -521,19 +513,17 @@ internal class CosmosVoyageCamera(private val rig: CosmosRig = CosmosRig()) {
             }
             VoyageAnchor.Planet -> {
                 val p = rig.planetPosition(sceneTime, aspect)
-                vd[0] = p[0]
-                vd[1] = p[1]
-                vd[2] = p[2]
                 // y: the spin axis (the spin itself turns about it, so it drops out).
                 rotateInto(rig.planetRotation(sceneTime, aspect), 0f, 1f, 0f, vb)
                 // x: away from the star, in the ring plane.
-                val lift = vd[0] * vb[0] + vd[1] * vb[1] + vd[2] * vb[2]
-                normalizeInto(va, vd[0] - vb[0] * lift, vd[1] - vb[1] * lift, vd[2] - vb[2] * lift)
+                val lift = p[0] * vb[0] + p[1] * vb[1] + p[2] * vb[2]
+                setNormalized(va, p[0] - vb[0] * lift, p[1] - vb[1] * lift, p[2] - vb[2] * lift)
                 // z = x × y.
-                crossNormalized(va, vb, vc)
+                crossInto(va, vb, vc)
+                setNormalized(vc, vc[0], vc[1], vc[2])
                 for (i in 0..2) {
-                    out[o + i] = vd[i] + va[i] * e[0] + vb[i] * e[1] + vc[i] * e[2]
-                    out[o + 3 + i] = vd[i] + va[i] * g[0] + vb[i] * g[1] + vc[i] * g[2]
+                    out[o + i] = p[i] + va[i] * e[0] + vb[i] * e[1] + vc[i] * e[2]
+                    out[o + 3 + i] = p[i] + va[i] * g[0] + vb[i] * g[1] + vc[i] * g[2]
                     out[o + 6 + i] = vb[i]
                 }
             }
@@ -571,28 +561,11 @@ internal class CosmosVoyageCamera(private val rig: CosmosRig = CosmosRig()) {
         pose[8] = basis[5]
     }
 
-    /** Turns the pose's up vector about its view axis by [degrees]. */
-    private fun rollUp(degrees: Float) {
-        rollInto(pose, 0, degrees)
-    }
-
     /** Turns the up vector of the pose at [o] in [p] about its own view axis by [degrees]. */
     private fun rollInto(p: FloatArray, o: Int, degrees: Float) {
-        normalizeInto(vd, p[o + 3] - p[o], p[o + 4] - p[o + 1], p[o + 5] - p[o + 2])
-        val a = degrees * CosmosSystem.DEG
-        val c = cos(a)
-        val s = sin(a)
-        val ux = p[o + 6]
-        val uy = p[o + 7]
-        val uz = p[o + 8]
-        // Rodrigues, about the forward axis: clockwise for the viewer is a positive turn about it.
-        val kx = vd[1] * uz - vd[2] * uy
-        val ky = vd[2] * ux - vd[0] * uz
-        val kz = vd[0] * uy - vd[1] * ux
-        val kd = vd[0] * ux + vd[1] * uy + vd[2] * uz
-        p[o + 6] = ux * c + kx * s + vd[0] * kd * (1f - c)
-        p[o + 7] = uy * c + ky * s + vd[1] * kd * (1f - c)
-        p[o + 8] = uz * c + kz * s + vd[2] * kd * (1f - c)
+        setNormalized(vd, p[o + 3] - p[o], p[o + 4] - p[o + 1], p[o + 5] - p[o + 2])
+        // Clockwise for the viewer is a positive turn about the forward axis.
+        rotateAbout(p[o + 6], p[o + 7], p[o + 8], vd, 0, degrees * CosmosSystem.DEG, p, o + 6)
     }
 
     companion object {
@@ -691,7 +664,6 @@ internal fun orbitPose(pose: FloatArray, yawDegrees: Float, pitchDegrees: Float,
  * ([x], [y], [z]) turned by [angle] radians about the unit axis at [axis][[ao]], into
  * [out] at [oo].
  */
-@Suppress("LongParameterList")
 private fun rotateAbout(
     x: Float,
     y: Float,
@@ -720,26 +692,10 @@ private fun distance(a: FloatArray, ao: Int, b: FloatArray, bo: Int): Float {
     return sqrt(dx * dx + dy * dy + dz * dz)
 }
 
-private fun normalizeInto(out: FloatArray, x: Float, y: Float, z: Float) {
-    val l = sqrt(x * x + y * y + z * z).coerceAtLeast(1e-9f)
-    out[0] = x / l
-    out[1] = y / l
-    out[2] = z / l
-}
-
-private fun crossNormalized(a: FloatArray, b: FloatArray, out: FloatArray) {
-    normalizeInto(out, a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
-}
-
 /** A smooth pseudo-random sway in about [-1, 1]: three sines at unrelated rates. */
 private fun wobble(t: Float, f1: Float, f2: Float, f3: Float, phase: Float): Float {
     val tau = 2f * Math.PI.toFloat()
     return 0.6f * sin(tau * f1 * t + phase) +
         0.3f * sin(tau * f2 * t + phase * 2.3f) +
         0.1f * sin(tau * f3 * t + phase * 3.7f)
-}
-
-private fun smoothstep(edge0: Float, edge1: Float, x: Float): Float {
-    val t = ((x - edge0) / (edge1 - edge0)).coerceIn(0f, 1f)
-    return t * t * (3f - 2f * t)
 }

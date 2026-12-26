@@ -1,14 +1,7 @@
 package io.github.sceneview
 
-import androidx.compose.runtime.AbstractApplier
-import androidx.compose.runtime.BroadcastFrameClock
-import androidx.compose.runtime.Composition
-import androidx.compose.runtime.Recomposer
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.snapshots.Snapshot
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.runCurrent
+import io.github.sceneview.testing.HeadlessComposition
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -17,7 +10,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class SceneAnimationFrameCompositionTest {
 
@@ -30,18 +22,7 @@ class SceneAnimationFrameCompositionTest {
         var presentedValue = 0
         var presentations = 0
         val driver = mutableStateOf<((Long) -> Unit)?>(null)
-        val clock = BroadcastFrameClock()
-        val recomposer = Recomposer(backgroundScope.coroutineContext + clock)
-        backgroundScope.launch(clock) { recomposer.runRecomposeAndApplyChanges() }
-        val composition = Composition(NoNodes(), recomposer)
-        composition.setContent { AnimationFrameInvalidationEffect(gate, driver.value != null) }
-
-        fun recompose() {
-            Snapshot.sendApplyNotifications()
-            runCurrent()
-            clock.sendFrame(0L)
-            runCurrent()
-        }
+        val composition = HeadlessComposition(this) { AnimationFrameInvalidationEffect(gate, driver.value != null) }
 
         fun tick(now: Long) {
             if (!isSceneRenderingEnabled(policy, gate.isDirty, driver.value != null) &&
@@ -60,21 +41,21 @@ class SceneAnimationFrameCompositionTest {
         }
 
         try {
-            recompose()
+            composition.frame()
             tick(1_000_000_000L)
             tick(2_000_000_000L)
             assertTrue("start with a parked scene just after a presentation", gate.isSettled)
             presentations = 0
 
             driver.value = { editedValue++ } // Direct edits with no independent invalidation.
-            recompose()
+            composition.frame()
             val period = vsyncPeriodNanos(60f)
             repeat(20) { index -> tick(2_000_000_000L + (index + 1) * period) }
             assertEquals(20, editedValue)
             assertEquals("the cap must reject all ticks of this short animation", 0, presentations)
 
             driver.value = null
-            recompose()
+            composition.frame()
             assertTrue("the final edit must remain pending after the driver is cleared", gate.isDirty)
             assertFalse("the scene must not park before presenting the final edit", gate.isSettled)
             repeat(120) { index -> tick(2_000_000_000L + (index + 21) * period) }
@@ -84,15 +65,6 @@ class SceneAnimationFrameCompositionTest {
             assertTrue("the scene must park again after its settle tail", gate.isSettled)
         } finally {
             composition.dispose()
-            recomposer.cancel()
         }
-    }
-
-    private class NoNodes : AbstractApplier<Unit>(Unit) {
-        override fun insertTopDown(index: Int, instance: Unit) = Unit
-        override fun insertBottomUp(index: Int, instance: Unit) = Unit
-        override fun remove(index: Int, count: Int) = Unit
-        override fun move(from: Int, to: Int, count: Int) = Unit
-        override fun onClear() = Unit
     }
 }

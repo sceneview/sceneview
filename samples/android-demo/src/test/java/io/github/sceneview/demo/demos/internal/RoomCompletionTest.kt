@@ -1,7 +1,4 @@
 package io.github.sceneview.demo.demos.internal
-import io.github.sceneview.demo.demos.internal.englishCaptureCopy
-import io.github.sceneview.demo.demos.internal.englishScanCopy
-
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

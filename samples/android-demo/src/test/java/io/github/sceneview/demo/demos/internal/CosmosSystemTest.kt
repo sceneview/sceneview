@@ -1,11 +1,11 @@
 package io.github.sceneview.demo.demos.internal
 
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sqrt
 
@@ -31,10 +31,10 @@ class CosmosSystemTest {
 
     @Test
     fun `a flight starts and lands exactly on its two poses`() {
-        val from = CosmosSystem.pose(CosmosFocus.System, 3f, portrait)
-        val to = CosmosSystem.pose(CosmosFocus.Planet, 3f, portrait)
-        val start = CosmosSystem.blend(from, to, 0f)
-        val end = CosmosSystem.blend(from, to, 1f)
+        val from = CosmosRig().pose(CosmosFocus.System, 3f, portrait)
+        val to = CosmosRig().pose(CosmosFocus.Planet, 3f, portrait)
+        val start = CosmosRig().blend(from, to, 0f)
+        val end = CosmosRig().blend(from, to, 1f)
         for (i in 0 until 6) {
             assertEquals(from[i], start[i], 1e-4f)
             assertEquals(to[i], end[i], 1e-4f)
@@ -43,11 +43,11 @@ class CosmosSystemTest {
 
     @Test
     fun `a flight goes round the star, never through it`() {
-        val from = CosmosSystem.pose(CosmosFocus.Star, 3f, portrait)
-        val to = CosmosSystem.pose(CosmosFocus.Planet, 3f, portrait)
+        val from = CosmosRig().pose(CosmosFocus.Star, 3f, portrait)
+        val to = CosmosRig().pose(CosmosFocus.Planet, 3f, portrait)
         val closest = minOf(length(from), length(to))
         for (i in 0..50) {
-            val eye = CosmosSystem.blend(from, to, i / 50f)
+            val eye = CosmosRig().blend(from, to, i / 50f)
             assertTrue("eye stays outside the star", length(eye) >= closest - 1e-3f)
         }
     }
@@ -56,10 +56,10 @@ class CosmosSystemTest {
     fun `the overview frames the whole orbit, rings included`() {
         for (aspect in floatArrayOf(portrait, 1f, 2400f / 1080f)) {
             for (time in floatArrayOf(0f, 3f, 17f, 60f)) {
-                val pose = CosmosSystem.systemPose(time, aspect)
+                val pose = CosmosRig().systemPose(time, aspect)
                 for (step in 0 until 72) {
                     val t = time + step * 60f / 72f
-                    val s = CosmosSystem.project(pose, aspect, CosmosSystem.planetPosition(t, aspect))
+                    val s = CosmosSystem.project(pose, aspect, CosmosRig().planetPosition(t, aspect))
                     assertNotNull(s)
                     assertTrue("x inside at aspect $aspect", abs(s!![0]) < 1f)
                     assertTrue("y inside at aspect $aspect", abs(s[1]) < 1f)
@@ -73,8 +73,8 @@ class CosmosSystemTest {
         val width = 1080f
         val height = 2400f
         val time = 3f
-        val pose = CosmosSystem.systemPose(time, width / height)
-        val s = CosmosSystem.project(pose, width / height, CosmosSystem.planetPosition(time, width / height))!!
+        val pose = CosmosRig().systemPose(time, width / height)
+        val s = CosmosSystem.project(pose, width / height, CosmosRig().planetPosition(time, width / height))!!
         val px = (s[0] + 1f) * 0.5f * width
         val py = (1f - s[1]) * 0.5f * height
         assertEquals(CosmosFocus.Planet, CosmosSystem.hit(pose, time, width, height, px, py, minRadiusPx = 84f))
@@ -85,7 +85,7 @@ class CosmosSystemTest {
     @Test
     fun `the planet stays on its orbit`() {
         for (time in floatArrayOf(0f, 1f, 30f)) {
-            assertEquals(CosmosSystem.ORBIT_RADIUS, length(CosmosSystem.planetPosition(time, portrait)), 1e-4f)
+            assertEquals(CosmosSystem.ORBIT_RADIUS, length(CosmosRig().planetPosition(time, portrait)), 1e-4f)
         }
     }
 
@@ -94,9 +94,9 @@ class CosmosSystemTest {
         // QA captures taken right after a tap must show the end pose, not a pose mid-flight.
         val rig = CosmosRig()
         val flight = CosmosFlight(rig)
-        flight.record(CosmosSystem.pose(CosmosFocus.System, 0f, portrait), 0f)
+        flight.record(CosmosRig().pose(CosmosFocus.System, 0f, portrait), 0f)
         flight.start()
-        val target = CosmosSystem.pose(CosmosFocus.Planet, 0f, portrait)
+        val target = CosmosRig().pose(CosmosFocus.Planet, 0f, portrait)
         val landed = flight.advance(1_000_000L, target, instant = true)
         for (i in target.indices) assertEquals(target[i], landed[i], 0f)
     }
@@ -105,10 +105,10 @@ class CosmosSystemTest {
     fun `a live flight leaves from the pose on screen`() {
         val rig = CosmosRig()
         val flight = CosmosFlight(rig)
-        val from = CosmosSystem.pose(CosmosFocus.System, 0f, portrait)
+        val from = CosmosRig().pose(CosmosFocus.System, 0f, portrait)
         flight.record(from, 0f)
         flight.start()
-        val target = CosmosSystem.pose(CosmosFocus.Planet, 0f, portrait)
+        val target = CosmosRig().pose(CosmosFocus.Planet, 0f, portrait)
         val first = flight.advance(1_000_000L, target, instant = false)
         for (i in 0..2) assertEquals(from[i], first[i], 1e-4f)
     }
@@ -119,16 +119,14 @@ class CosmosSystemTest {
         val a = rig.pose(CosmosFocus.System, 1f, portrait)
         val b = rig.pose(CosmosFocus.System, 2f, portrait)
         assertTrue(a === b)
-        val wrapped = CosmosSystem.pose(CosmosFocus.System, 2f, portrait)
-        for (i in wrapped.indices) assertEquals(wrapped[i], b[i], 1e-6f)
+        val fresh = CosmosRig().pose(CosmosFocus.System, 2f, portrait)
+        for (i in fresh.indices) assertEquals(fresh[i], b[i], 1e-6f)
     }
 
     @Test
     fun `quaternion rotation turns x into y about z`() {
-        val q = CosmosSystem.axisAngle(0f, 0f, 1f, (PI / 2).toFloat())
-        val v = CosmosSystem.rotate(q, floatArrayOf(1f, 0f, 0f))
-        assertEquals(0f, v[0], 1e-5f)
-        assertEquals(1f, v[1], 1e-5f)
-        assertEquals(0f, v[2], 1e-5f)
+        val v = FloatArray(3)
+        rotateInto(floatArrayOf(0f, 0f, sqrt(0.5f), sqrt(0.5f)), 1f, 0f, 0f, v)
+        assertArrayEquals(floatArrayOf(0f, 1f, 0f), v, 1e-5f)
     }
 }

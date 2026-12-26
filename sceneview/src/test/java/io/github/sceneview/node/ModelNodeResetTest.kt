@@ -119,6 +119,17 @@ class ModelNodeResetTest {
     }
 
     @Test
+    fun `a tree releases its children before their parent`() {
+        val root = Node(engine, 501)
+        val child = Node(engine, 502).apply { parent = root }
+        Node(engine, 503).parent = child
+
+        root.destroy()
+
+        assertEquals(listOf(503, 502, 501), destroyed.filter { it.first == "entity" }.map { it.second })
+    }
+
+    @Test
     fun `a model camera wrapper leaves its component to the asset owner`() {
         val model = ModelNode(FilamentWithoutJni.modelInstance(engine))
         val camera = model.CameraNode(model.modelInstance, 10).apply {

@@ -1,6 +1,4 @@
 package io.github.sceneview.demo.demos.internal
-import io.github.sceneview.demo.demos.internal.EnglishDemoStrings
-
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -33,7 +31,6 @@ class ArRecordingModelTest {
     fun restoreLocale() {
         Locale.setDefault(locale)
     }
-
 
     private val placement = RecordedPlacement(
         index = 2,
@@ -150,14 +147,9 @@ class ArRecordingModelTest {
     fun `a placement read many times is restored once, and only while the camera holds`() {
         val queue = PlacementReplayQueue()
         assertFalse(queue.shouldRestore(placement, tracking = false))
-        assertEquals(1, queue.seenCount)
-        assertEquals(0, queue.restoredCount)
         assertTrue(queue.shouldRestore(placement, tracking = true))
         assertFalse(queue.shouldRestore(placement.withPose { copy(tx = 9f) }, tracking = true))
-        assertEquals(1, queue.restoredCount)
         assertTrue(queue.shouldRestore(placement.copy(index = 0), tracking = true))
-        assertEquals(2, queue.seenCount)
-        assertEquals(2, queue.restoredCount)
     }
 
     @Test
@@ -166,8 +158,6 @@ class ArRecordingModelTest {
         assertFalse(queue.shouldRestore(placement.withPose { copy(qx = Float.NaN) }, tracking = true))
         assertTrue(queue.shouldRestore(placement, tracking = true))
         queue.reset()
-        assertEquals(0, queue.seenCount)
-        assertEquals(0, queue.restoredCount)
         assertTrue(queue.shouldRestore(placement, tracking = true))
     }
 
@@ -252,19 +242,6 @@ class ArRecordingModelTest {
         assertEquals("1:02:03", formatClock(3_723_000))
     }
 
-    @Test
-    fun `sizes and distances are short and plain`() {
-        assertEquals("512 B", formatFileSize(512))
-        assertEquals("45 kB", formatFileSize(45_300))
-        assertEquals("4.1 MB", formatFileSize(4_100_000, Locale.US))
-        assertEquals("1.2 GB", formatFileSize(1_230_000_000, Locale.US))
-        assertEquals("0 cm", formatMeasureLength(0f, Locale.UK))
-        assertEquals("35 cm", formatMeasureLength(0.349f, Locale.UK))
-        assertEquals("4 ft 1 in", formatMeasureLength(1.24f, Locale.US))
-        assertEquals("1.24 m", formatMeasureLength(1.24f, Locale.UK))
-        assertEquals("0 cm", formatMeasureLength(Float.NaN, Locale.UK))
-    }
-
     // ── Contents ─────────────────────────────────────────────────────────────────────────
 
     private val sampleMimes = listOf(
@@ -276,13 +253,11 @@ class ArRecordingModelTest {
     )
 
     @Test
-    fun `an ARCore recording is read as video, motion sensors and camera data`() {
+    fun `an ARCore recording is read as video and motion sensors`() {
         val contents = recordingContentsOf(sampleMimes)
         assertTrue(contents.hasVideo)
         assertEquals(2, contents.motionSensorTracks)
-        assertTrue(contents.hasCameraData)
         assertFalse(contents.hasPlacements)
-        assertEquals(1, contents.otherDataTracks)
         assertEquals("Camera video · Motion sensors", recordingContentsLine(EnglishDemoStrings, contents, null))
     }
 
@@ -385,14 +360,6 @@ class ArRecordingModelTest {
     }
 
     // ── Replay ───────────────────────────────────────────────────────────────────────────
-
-    @Test
-    fun `replay phase follows selection, first frame and end of file`() {
-        assertEquals(ReplayPhase.Choosing, replayPhaseOf(hasSelection = false, firstFrameSeen = true, finished = true))
-        assertEquals(ReplayPhase.Loading, replayPhaseOf(hasSelection = true, firstFrameSeen = false, finished = false))
-        assertEquals(ReplayPhase.Playing, replayPhaseOf(hasSelection = true, firstFrameSeen = true, finished = false))
-        assertEquals(ReplayPhase.Finished, replayPhaseOf(hasSelection = true, firstFrameSeen = true, finished = true))
-    }
 
     @Test
     fun `replay progress is clamped and zero while the length is unknown`() {

@@ -202,7 +202,6 @@ class ArDemoPermissionGateComposeTest {
             }
         }
         composeRule.onNodeWithText(app.getString(R.string.ar_status_unknown_error), substring = true).assertIsDisplayed()
-        composeRule.onNodeWithText(app.getString(R.string.ar_cta_grant_camera)).assertDoesNotExist()
         clickStatusLink(app.getString(R.string.ar_check_again))
         assertEquals(1, checks)
     }

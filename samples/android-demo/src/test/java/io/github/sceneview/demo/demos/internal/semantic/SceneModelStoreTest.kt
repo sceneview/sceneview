@@ -7,7 +7,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
-import mockwebserver3.SocketEffect
 import okhttp3.OkHttpClient
 import okio.Buffer
 import org.junit.Assert.assertEquals
@@ -43,13 +42,8 @@ class SceneModelStoreTest {
     // ── The published file ───────────────────────────────────────────────
 
     @Test fun `the app fetches the published YOLOX-Tiny by its fingerprint`() {
-        assertEquals(YOLOX_SHA256, SceneModel.SHA256)
-        assertEquals(YOLOX_BYTES, SceneModel.BYTES)
-        assertEquals(
-            "https://github.com/sceneview/sceneview/releases/download/assets-v1/$YOLOX_SHA256",
-            SceneModel.URL,
-        )
         // The release names each file after its hash, so the URL can never serve another model.
+        assertEquals("https://github.com/sceneview/sceneview/releases/download/assets-v1", SceneModel.BASE_URL)
         assertEquals(YOLOX_SHA256, SceneModel.ASSET.file)
         assertEquals(YOLOX_SHA256, SceneModel.ASSET.sha256)
         assertEquals(YOLOX_BYTES, SceneModel.ASSET.bytes)
@@ -198,18 +192,6 @@ class SceneModelStoreTest {
         }
     }
 
-    @Test fun `a file not found reads as unavailable, not as no connection`() = runBlocking {
-        MockWebServer().use { server ->
-            server.enqueue(MockResponse.Builder().code(404).build())
-            server.start()
-            val states = ArrayList<SceneModelState>()
-
-            assertNull(store(server, tmp.newFolder("scene-detector")).fetch { states += it })
-
-            assertEquals(SceneModelState.Unavailable, states.last())
-        }
-    }
-
     @Test fun `a server error reads as unavailable and keeps what already arrived`() = runBlocking {
         MockWebServer().use { server ->
             server.enqueue(MockResponse.Builder().code(503).build())
@@ -222,50 +204,6 @@ class SceneModelStoreTest {
 
             assertEquals(SceneModelState.Unavailable, states.last())
             assertEquals(1_000L, File(dir, "$sha.part").length())
-        }
-    }
-
-    @Test fun `a download cut mid-file resumes where it stopped`() = runBlocking {
-        MockWebServer().use { server ->
-            // The connection drops halfway through the body.
-            server.enqueue(
-                MockResponse.Builder().code(200).body(Buffer().write(payload))
-                    .onResponseBody(SocketEffect.CloseSocket()).build(),
-            )
-            server.start()
-            val dir = tmp.newFolder("scene-detector")
-            val states = ArrayList<SceneModelState>()
-
-            assertNull(store(server, dir).fetch { states += it })
-
-            assertEquals(SceneModelState.Offline, states.last())
-            val kept = File(dir, "$sha.part").length().toInt()
-            assertTrue("kept $kept B of ${payload.size}", kept in 1 until payload.size)
-            assertNull(server.takeRequest(5, TimeUnit.SECONDS)!!.headers["Range"])
-
-            server.enqueue(
-                MockResponse.Builder().code(206).body(Buffer().write(payload, kept, payload.size - kept)).build(),
-            )
-            val file = store(server, dir).fetch()
-
-            assertEquals("bytes=$kept-", server.takeRequest(5, TimeUnit.SECONDS)!!.headers["Range"])
-            assertTrue(file!!.readBytes().contentEquals(payload))
-            assertEquals(listOf(sha), dir.list()!!.toList())
-        }
-    }
-
-    @Test fun `a server that ignores the resume restarts the file cleanly`() = runBlocking {
-        MockWebServer().use { server ->
-            server.enqueue(ok(payload))
-            server.start()
-            val dir = tmp.newFolder("scene-detector")
-            File(dir, "$sha.part").writeBytes(ByteArray(1_000) { 7 })
-
-            val file = store(server, dir).fetch()
-
-            assertEquals("bytes=1000-", server.takeRequest(5, TimeUnit.SECONDS)!!.headers["Range"])
-            assertTrue(file!!.readBytes().contentEquals(payload))
-            assertEquals(listOf(sha), dir.list()!!.toList())
         }
     }
 

@@ -10,6 +10,7 @@ import io.github.sceneview.demo.demos.viewerPlacementHandoff
 import io.github.sceneview.demo.ui.viewer.BundledViewerModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -26,6 +27,7 @@ class PlacementContinuityTest {
             val handoff = requireNotNull(viewerPlacementHandoff(model, model.assetPath))
             val row = requireNotNull(handoff.placementRow())
             assertEquals(model.assetPath, row.assetLocation)
+            assertNotNull("${model.assetPath} has no picture", placementThumbnailResFor(row))
             assertFalse(row.usesStandIn)
             val saved = with(BundledViewerModelSaver) { SaverScope { true }.save(model) }
             val viewer = requireNotNull(BundledViewerModelSaver.restore(requireNotNull(saved)))

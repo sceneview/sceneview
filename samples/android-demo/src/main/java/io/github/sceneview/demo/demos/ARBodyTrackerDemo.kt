@@ -60,7 +60,6 @@ import io.github.sceneview.demo.demos.squat.SquatFrame
 import io.github.sceneview.demo.demos.squat.SquatPhase
 import io.github.sceneview.demo.demos.squat.SquatPosePipeline
 import io.github.sceneview.demo.demos.squat.SquatVoice
-import io.github.sceneview.demo.rememberArPlaybackDataset
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.ConnectedChoiceRow
 import io.github.sceneview.rememberEngine
@@ -112,9 +111,6 @@ fun ARBodyTrackerDemo(onBack: () -> Unit) {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
-
-    // Replay a recorded ARCore dataset when the device-QA harness deep-links this demo.
-    val arPlaybackDataset = rememberArPlaybackDataset()
 
     var frontCamera by rememberSaveable { mutableStateOf(true) }
     // Set when a front-camera session could not start (no FRONT config on this phone's ARCore
@@ -224,7 +220,6 @@ fun ARBodyTrackerDemo(onBack: () -> Unit) {
                     engine = engine,
                     modelLoader = modelLoader,
                     materialLoader = materialLoader,
-                    playbackDataset = arPlaybackDataset,
                     planeRenderer = false,
                     // Front by default: the user faces the screen. Feature *and* config — the
                     // feature alone leaves the session on the back camera (#1436).

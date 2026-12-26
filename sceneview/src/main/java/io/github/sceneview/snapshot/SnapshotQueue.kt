@@ -133,34 +133,17 @@ internal suspend fun <F : Any> awaitFence(
     timeoutMs: Long,
 ): FenceAwaitResult {
     if (!isEngineValid()) return FenceAwaitResult.ENGINE_GONE
-    val fence = try {
-        createFence()
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: Throwable) {
-        return FenceAwaitResult.CREATE_FAILED
-    } ?: return FenceAwaitResult.CREATE_FAILED
+    val fence = unlessItThrows(createFence) ?: return FenceAwaitResult.CREATE_FAILED
 
     try {
-        try {
-            flush()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Throwable) {
-            return FenceAwaitResult.FLUSH_FAILED
-        }
+        unlessItThrows(flush) ?: return FenceAwaitResult.FLUSH_FAILED
         return withTimeoutOrNull(timeoutMs) {
             var status: FenceStatus
             do {
                 delay(pollMs)
                 if (!isEngineValid()) return@withTimeoutOrNull FenceAwaitResult.ENGINE_GONE
-                status = try {
-                    pollFence(fence)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Throwable) {
-                    return@withTimeoutOrNull FenceAwaitResult.WAIT_FAILED
-                }
+                status = unlessItThrows { pollFence(fence) }
+                    ?: return@withTimeoutOrNull FenceAwaitResult.WAIT_FAILED
             } while (status == FenceStatus.TIMEOUT_EXPIRED)
 
             if (status == FenceStatus.CONDITION_SATISFIED) FenceAwaitResult.REACHED
@@ -169,6 +152,15 @@ internal suspend fun <F : Any> awaitFence(
     } finally {
         if (isEngineValid()) destroyFence(fence)
     }
+}
+
+/** What [call] returns, or `null` when it throws — a cancellation excepted, which is rethrown. */
+private inline fun <T> unlessItThrows(call: () -> T): T? = try {
+    call()
+} catch (e: CancellationException) {
+    throw e
+} catch (_: Throwable) {
+    null
 }
 
 /**
@@ -182,13 +174,13 @@ internal fun shouldCache(result: SnapshotResult.Rendered, isAlive: Boolean): Boo
 /**
  * The request queue of a [ModelSnapshot], without Filament: one render at a time in the order
  * asked, the cache, and the difference between a caller giving up (its cancellation is rethrown,
- * the next request goes on) and [cancel] stopping everything (the request in progress and those
+ * the next request goes on) and [stop] ending everything (the request in progress and those
  * queued get [SNAPSHOT_DESTROYED]).
  *
  * @param cache the thumbnail cache, `null` when disabled.
  * @param isAlive whether renders may still run, checked before each and after it returns.
  * @param dispatcher where requests are serialised and renders run: the main thread in production.
- * @param render renders one key. Cancelled when its caller gives up or on [cancel]; the next
+ * @param render renders one key. Cancelled when its caller gives up or on [stop]; the next
  * request starts only once it has returned.
  */
 internal class SnapshotQueue(
@@ -199,11 +191,8 @@ internal class SnapshotQueue(
 ) {
     private val lock = Mutex()
 
-    /** Runs the renders, so [cancel] can stop one mid-load. */
+    /** Runs the renders, so [stop] can cancel one mid-load. */
     private val renderScope = CoroutineScope(SupervisorJob() + dispatcher)
-
-    /** A request holds the queue: a render may still be using Filament. */
-    val isBusy: Boolean get() = lock.isLocked
 
     /**
      * One request: from the cache, or queued and rendered. Logs a failure, and caches only what
@@ -220,7 +209,7 @@ internal class SnapshotQueue(
                 val result = try {
                     job.await()
                 } catch (_: CancellationException) {
-                    // The caller gave up: rethrown. Otherwise cancel() stopped the render.
+                    // The caller gave up: rethrown. Otherwise stop() cancelled the render.
                     currentCoroutineContext().ensureActive()
                     SnapshotResult.Failed(SNAPSHOT_DESTROYED)
                 } catch (e: Exception) {
@@ -240,19 +229,15 @@ internal class SnapshotQueue(
         }
     }
 
-    /** Stops the render in progress; it and every later request get [SNAPSHOT_DESTROYED]. */
-    fun cancel() {
-        renderScope.cancel()
-    }
-
     /**
-     * [cancel]s, then hands [releaseWhenIdle] the condition its release waits on: the render in
-     * progress, stopped, may still hold its model until its cleanup has run on the next main-thread
-     * turn, and the requests queued behind it still have to be turned away. Releasing the Filament
-     * objects before then would destroy what that render is still removing.
+     * Stops the render in progress; it and every later request get [SNAPSHOT_DESTROYED]. Then hands
+     * [releaseWhenIdle] the condition its release waits on: the stopped render may still hold its
+     * model until its cleanup has run on the next main-thread turn, and the requests queued behind
+     * it still have to be turned away. Releasing the Filament objects before then would destroy
+     * what that render is still removing.
      */
     fun stop(releaseWhenIdle: (isBusy: () -> Boolean) -> Unit) {
-        cancel()
-        releaseWhenIdle { isBusy }
+        renderScope.cancel()
+        releaseWhenIdle { lock.isLocked }
     }
 }

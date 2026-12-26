@@ -114,14 +114,12 @@ android {
         minSdk 28
         targetSdk 36
         versionCode project.hasProperty('versionCode') ? project.property('versionCode').toInteger() : 350
-        versionName project.hasProperty('versionName') ? project.property('versionName') : "4.83.0"
+        versionName project.hasProperty('versionName') ? project.property('versionName') : "4.83.1"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
 
         // The key MUST NEVER be committed — see the resolution block above.
         manifestPlaceholders["arcoreApiKey"] = arcoreApiKey
-        // The home hero keys a rung that crashed in a driver to the Filament that failed there.
-        buildConfigField "String", "FILAMENT_VERSION", "\"${libs.versions.filament.get()}\""
     }
 
     signingConfigs {

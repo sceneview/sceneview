@@ -653,8 +653,6 @@ class ModelSnapshot @MainThread constructor(
     @MainThread
     private fun release() {
         if (!lifetime.release()) return
-        cache?.evictAll()
-        queue.cancel()
         releaseTarget()
         ownModelLoader?.destroy()
         ownModelLoader = null
@@ -701,8 +699,6 @@ class ModelSnapshot @MainThread constructor(
     @MainThread
     private fun releaseWithoutEngine() {
         if (!lifetime.release()) return
-        cache?.evictAll()
-        queue.cancel()
         target?.let { old ->
             target = null
             old.pending?.complete(null)

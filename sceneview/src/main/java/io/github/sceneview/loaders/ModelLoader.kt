@@ -675,8 +675,9 @@ class ModelLoader(
                 // Every vertex of a skinned mesh is moved by its joints: off the main thread.
                 val (restPose, animationData) = withContext(Dispatchers.Default) {
                     val loaded = resources.toMap()
-                    gltf.framingData(loaded::get)
+                    gltf.framingData(loaded::get, GltfLimits.RIGID_VERTICES_OFF_MAIN)
                 }
+                val hasSkins = gltf.hasSkins
                 // Read now, detached: the Main block below then holds neither `gltf` nor `source`,
                 // which both keep the whole GLB (its BIN chunk included) reachable (#5271).
                 val emissiveStrengths = gltf.emissiveStrengths()
@@ -718,8 +719,7 @@ class ModelLoader(
                     }
                     // The authored glow AR scales from (#4950): Filament cannot read it back.
                     EmissiveScale.record(model, emissiveStrengths)
-                    RestPoseBounds.record(model, restPose)
-                    AnimationEnvelopes.record(model, animationData)
+                    recordFraming(model, restPose, hasSkins, animationData)
                     onLoadBegun(model)
                 }
             }
@@ -1725,7 +1725,23 @@ class ModelLoader(
         EmissiveScale.record(model, gltf.emissiveStrengths())
         // Read before `releaseSourceData`, while the external buffers are at hand.
         val (restPose, animationData) = gltf.framingData(resolved::get)
-        RestPoseBounds.record(model, restPose)
+        recordFraming(model, restPose, gltf.hasSkins, animationData)
+    }
+
+    /**
+     * Records what [model] is framed from. Without skins, [restPose] is its vertices measured in
+     * place of gltfio's corners, which can but tighten the box: outside gltfio's, it is dropped.
+     */
+    private fun recordFraming(
+        model: Model,
+        restPose: FloatArray?,
+        hasSkins: Boolean,
+        animationData: GltfAnimationData?,
+    ) {
+        val trusted = restPose?.takeIf {
+            hasSkins || model.boundingBox.let { gltfio -> GltfRestPose.within(it, gltfio.center, gltfio.halfExtent) }
+        }
+        RestPoseBounds.record(model, trusted)
         AnimationEnvelopes.record(model, animationData)
     }
 

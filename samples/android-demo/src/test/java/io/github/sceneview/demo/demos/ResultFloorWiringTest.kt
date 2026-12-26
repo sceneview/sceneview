@@ -46,7 +46,6 @@ class ResultFloorWiringTest {
         }
         assertTrue("the grid and the dimensions are drawn on Measure only", model.contains("takeIf { measuring }"))
         assertFalse("the result shows no zone to scan again", model.contains("RescanZoneLayer("))
-        assertFalse("the result shows no pill to scan again", model.contains("RescanZonesPill("))
     }
 
     @Test

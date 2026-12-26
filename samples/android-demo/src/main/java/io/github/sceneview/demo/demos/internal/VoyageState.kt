@@ -14,7 +14,7 @@ import java.util.Locale
  * four ways back:
  * - a touch or a drag in the scene ([takeOver]): the voyage waits for [IDLE_RESUME_SECONDS] of
  *   calm — time to look at the world just tapped — then jumps on to the next scene;
- * - a dock tab ([pick]): the scene picked is shown still, and after [AUTO_START_SECONDS] of calm
+ * - the scene switch ([pick]): the scene picked is shown still, and after [AUTO_START_SECONDS] of calm
  *   the voyage takes off into that scene's own shot ([inPlace]);
  * - Animate or reduced motion off ([hold]): the voyage pauses, and once they are back it resumes
  *   after [AUTO_START_SECONDS] of calm — unless it had been stopped;
@@ -42,13 +42,13 @@ internal class VoyageState(autoplayEnabled: Boolean, motionAvailable: Boolean = 
     var idleSeconds = STOPPED
         private set
 
-    /** How much calm [idleSeconds] waits for: longer after a touch in the scene than after a tab. */
+    /** How much calm [idleSeconds] waits for: longer after a touch in the scene than after a pick. */
     var calmSeconds = IDLE_RESUME_SECONDS
         private set
 
     /**
      * Whether the next take-off plays the scene on screen rather than the next one: the user picked
-     * it in the dock, so the voyage shows it before moving on.
+     * it in the scene switch, so the voyage shows it before moving on.
      */
     var inPlace = false
         private set
@@ -109,7 +109,7 @@ internal class VoyageState(autoplayEnabled: Boolean, motionAvailable: Boolean = 
         inPlace = false
     }
 
-    /** A dock tab: the scene picked is shown still, then the voyage takes off from it on its own. */
+    /** The scene switch: the scene picked is shown still, then the voyage takes off from it on its own. */
     fun pick(flight: CosmosFlight) {
         handBack(flight)
         // Keep the drag through the outgoing scene's last draw. The incoming scene resets it.
@@ -205,7 +205,7 @@ internal class VoyageState(autoplayEnabled: Boolean, motionAvailable: Boolean = 
         /** Seconds without a touch in the scene before the voyage jumps on to the next scene. */
         const val IDLE_RESUME_SECONDS = 8f
 
-        /** Seconds a scene picked in the dock, or Animate back on, stays still before the voyage goes on. */
+        /** Seconds a scene just picked, or Animate back on, stays still before the voyage goes on. */
         const val AUTO_START_SECONDS = 4f
 
         /** How far the free camera may be dragged above or below its framing, in degrees. */

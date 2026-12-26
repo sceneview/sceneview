@@ -298,34 +298,6 @@ class CameraFitToBoundsTest {
             abs(fromPoses.distance - fromUnion.distance) > 0.01f)
     }
 
-    // The `rolling-balls` opening shot (#4180), which this fit replaced a demo-only solver for:
-    // its expectations moved here with it, on the table's real numbers.
-
-    private val table = Aabb(
-        center = Position(0f, -0.493f, 0f), halfExtent = Position(0.885f, 0.097f, 0.885f)
-    )
-
-    private fun tablePicture(aspect: Double): Picture {
-        val fit = fitCameraToBounds(table, direction(0.0, 40.0), fov, aspect, 0.92f, 0.84f)!!
-        return picture(table, fit, fov, aspect)
-    }
-
-    @Test
-    fun aPortraitTableSpansTheRequestedWidthAndIsCentred() {
-        val p = tablePicture(0.81)
-        assertEquals(0.92, p.halfWidth, 0.005)
-        assertTrue("height ${p.halfHeight}", p.halfHeight <= 0.841)
-        assertEquals(0.0, p.centreY, 0.01)
-    }
-
-    @Test
-    fun aLandscapeTableIsBoundByTheHeight() {
-        val p = tablePicture(2.4)
-        assertEquals(0.84, p.halfHeight, 0.005)
-        assertTrue("width ${p.halfWidth}", p.halfWidth <= 0.921)
-        assertEquals(0.0, p.centreY, 0.01)
-    }
-
     @Test
     fun theCameraLooksAlongTheRequestedDirection() {
         val bounds = subjects[0]

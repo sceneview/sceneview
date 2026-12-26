@@ -5,7 +5,6 @@
      references resolve identically. See issue #1870 and
      `samples/android-demo/demo-fragments/README.md`. -->
 <resources>
-    <string name="app_name">SceneView Demo</string>
     <!-- GlassActionPill with a subject: "<subject> · <label>". The separator keeps its spaces. -->
     <string name="glass_pill_subject_separator">" · "</string>
     <string name="glass_pill_subject_label">%1$s · %2$s</string>
@@ -17,7 +16,6 @@
 
     <!-- Navigation -->
     <string name="tab_about">About</string>
-    <string name="tab_ar_view">AR</string>
 
     <!-- Explore screen -->
     <string name="explore_search_placeholder">Search 3D models on %1$s</string>
@@ -42,8 +40,6 @@
     <string name="explore_remove_query">Remove %s</string>
     <string name="explore_search_results">Search results</string>
     <string name="explore_search_no_results">No results for "%s"</string>
-    <!-- Source picker chip row (#2645): label preceding the Sketchfab | Icosa
-         Gallery | Poly Haven chips that let the user switch model catalog. -->
     <!-- Defensive banner shown when SketchfabConfig.apiKey is null (#1909).
          End-user release builds with a missing or revoked secret would
          otherwise silently render an Explore tab without carousels and a
@@ -72,8 +68,6 @@
     <!-- Multi-source generalization of sketchfab_streaming_from (#2645): %s is
          the origin catalog display name (Sketchfab / Icosa Gallery / Poly Haven). -->
     <string name="gallery_streaming_from">Streaming from %s · rendering in SceneView</string>
-    <!-- Shown instead of the "· N polys" form when the source exposes no face count
-         (e.g. Poly Haven) — never show a misleading "0 polys". -->
     <string name="sketchfab_could_not_open">Couldn\'t open this model</string>
     <string name="sketchfab_download_failed">Download failed</string>
     <string name="sketchfab_heavy_model_warning">Heavy model (%1$s polygons) — may take a moment</string>
@@ -82,23 +76,13 @@
     <string name="gallery_open_in_model_viewer_app">Open in 3D AR Model Viewer</string>
     <string name="gallery_get_model_viewer_app">Get 3D AR Model Viewer</string>
 
-    <!-- AR screen -->
-
     <!-- AR launcher screen -->
-    <string name="ar_experiences_title">Augmented reality</string>
-    <string name="ar_experiences_tagline">Put 3D in your room: place it, measure it, ask about it.</string>
-    <string name="ar_status_ready">AR supported on this device.</string>
     <string name="ar_status_not_installed">AR works on this device — ARCore will install on first launch.</string>
     <string name="ar_status_apk_old">AR works on this device — an ARCore update is available.</string>
     <string name="ar_status_unsupported">Live AR is not supported on this device, but you can still explore the AR demos below to see how the SDK is used.</string>
     <string name="ar_status_unknown_error">Couldn\'t check AR availability. Try one of the demos below to see how the SDK is used.</string>
     <string name="ar_status_checking">Checking AR availability…</string>
     <string name="ar_check_again">Check again</string>
-    <string name="ar_cta_checking">Checking…</string>
-    <string name="ar_cta_grant_camera">Grant Camera Access</string>
-    <string name="ar_cta_start_camera">Place a model in your room</string>
-    <!-- Section header above the curated AR demo grid (#2231). -->
-    <string name="ar_featured_section">Featured</string>
     <string name="ar_pick_a_model">Pick a model</string>
     <!-- Canonical placement picker (PlacementModelPicker.kt) — shared by the AR View
          tab and the `ar-placement` demo (#2482). -->
@@ -116,7 +100,6 @@
     <string name="ar_status_scanning">Scanning for surfaces…</string>
     <!-- Placement coaching copy lives in strings_demo_ar_placement.xml (`ar_place_*`). -->
     <string name="ar_permission_required_title">Camera permission is required to run AR</string>
-    <string name="ar_permission_required_subtitle">Grant the permission in system settings, then return to this tab.</string>
     <string name="ar_permission_allow_subtitle">Allow camera access to start this demo.</string>
     <string name="ar_permission_fallback_subtitle">Allow camera access to start AR. If no permission dialog appears, you can also allow it in system settings.</string>
     <string name="ar_permission_blocked_subtitle">Camera access is off for this app. Turn it on in system settings — the demo starts when you come back.</string>
@@ -124,21 +107,12 @@
     <string name="ar_permission_allow">Allow camera</string>
     <string name="ar_permission_open_settings">Open settings</string>
 
-    <!-- Featured AR demos on the AR launcher -->
-
     <!-- Samples screen -->
     <string name="samples_back">Back</string>
     <string name="samples_chip_preview">Preview</string>
     <string name="samples_chip_soon">Soon</string>
     <string name="samples_chip_in_review">In review</string>
-    <!-- Freshness markers (#3566). Drawn in release builds, unlike "In review":
-         they are addressed to users, not to whoever runs the sign-off pass. -->
-    <string name="samples_chip_new">New</string>
-    <string name="samples_chip_updated">Updated</string>
 
-    <!-- What's new (Samples tab card + sheet). Only chrome strings live here —
-         the release content itself is parsed at runtime from the bundled
-         CHANGELOG.md, so it can never go stale by someone forgetting an edit. -->
     <!-- Show more / Show less under a folded list (ui/ShowMore.kt). -->
     <plurals name="show_more_count">
         <item quantity="one">Show %d more</item>
@@ -148,6 +122,9 @@
     <!-- TalkBack state of the Show more / Show less button. -->
     <string name="show_more_state_expanded">Expanded</string>
     <string name="show_more_state_collapsed">Collapsed</string>
+    <!-- What's new (Samples tab card + sheet). Only chrome strings live here —
+         the release content itself is parsed at runtime from the bundled
+         CHANGELOG.md, so it can never go stale by someone forgetting an edit. -->
     <string name="about_whats_new_version">What\'s new in %1$s</string>
     <string name="whats_new_title">What\'s new</string>
     <string name="whats_new_card_subtitle_fallback">Recently shipped and fixed in SceneView</string>
@@ -173,9 +150,6 @@
     <string name="whats_new_since_mark_seen">Got it</string>
     <string name="whats_new_since_mark_seen_hint">You can revisit these updates from the home screen.</string>
     <string name="whats_new_since_open_demo">Open %s</string>
-    <string name="whats_new_since_action">What\'s new</string>
-
-    <!-- Sample categories (legacy keys kept for accessibility / cross-platform docs) -->
 
     <!-- Catalog section headers — one per DemoCategory key, drawn as a full-span
          header on Home and as the category label in search results. -->
@@ -186,14 +160,8 @@
     <string name="category_understand">Scan &amp; understand</string>
     <string name="category_dev_tools">Developer tools</string>
 
-    <!-- Sample demo titles (legacy keys preserved for backwards compatibility) -->
-
     <!-- Demo placeholder -->
     <string name="demo_coming_soon">Coming soon</string>
-
-    <!-- Demo UI controls -->
-
-    <!-- Image Detection demo -->
 
     <!-- About screen -->
     <string name="about_identity_version">Version %1$s</string>
@@ -282,8 +250,6 @@
     <string name="credits_row_subtitle">by %1$s — CC-BY 4.0</string>
     <string name="credits_row_open_cd">Open Sketchfab page</string>
 
-    <!-- Stage 3 per-demo offline indicator chip (DemoScaffold v2) -->
-
     <!-- DemoScaffold v2 bottom-sheet settings (#1154) -->
     <!-- Identity-pill asset-source suffix (DemoScaffold top row). -->
     <string name="demo_source_streamed">Streamed</string>
@@ -316,7 +282,6 @@
     <string name="demo_settings_reset_cd">Reset demo settings to defaults</string>
     <!-- The settings sheet has no scrim to tap (#3827), so it carries its own close. -->
     <string name="demo_settings_close_cd">Close settings</string>
-    <!-- Predictable per-demo reset action (#1966) -->
     <!--
         Labeled "Reset demo", not "Reset": since #3328 it sits in the same sheet as the
         header's settings-scoped "Reset", and two identically-labeled buttons doing
@@ -325,17 +290,6 @@
     <string name="demo_reset_action">Reset demo</string>
     <string name="demo_reset_cd">Reset this demo to its initial state</string>
     <string name="demo_reset_done">Demo reset — ready to try again</string>
-    <!--
-      These two sit either side of a heart icon. Neither carries padding
-      whitespace: aapt strips leading and trailing spaces from an unquoted
-      string, which is exactly how "Made with <heart>by Thomas Gorisse" reached
-      production. The gap is a layout concern and is set on the Icon. #3237
-    -->
-
-    <!-- Update banner -->
-
-    <!-- Error states -->
-
     <!-- Accessibility -->
     <string name="cd_back_button">Navigate back</string>
 
@@ -348,10 +302,10 @@
     <string name="tracking_failure_insufficient_features">Not enough detail — point at a more textured surface</string>
     <string name="tracking_failure_camera_unavailable">Camera unavailable — close other camera apps</string>
 
-    <!-- In-app bug report — lightweight, permission-free (successor of #1932/#2188) -->
     <!-- Opens the demo's recipe on sceneview.dev: one short Kotlin file to copy. -->
     <string name="demo_get_code">Get the code</string>
     <string name="demo_view_source">View source</string>
+    <!-- In-app bug report — lightweight, permission-free (successor of #1932/#2188) -->
     <string name="feedback_action_cd">Send feedback</string>
     <!-- Generic close a11y label — also reused by GalleryModelViewerScreen. -->
     <string name="feedback_cd_close">Close</string>
@@ -395,9 +349,9 @@
     <!-- "Open with SceneView" (#3482): the label Android shows in the app chooser and the
          share sheet when another app hands over a supported model file. -->
     <string name="open_model_filter_label">Open in SceneView Demo</string>
-    <!-- Shown when a handed-over file cannot be read, or is not a model this app opens. -->
     <!-- A deep link to a demo removed with no replacement (DeepLinkRouter.REMOVED_DEMO_IDS). %1$s is its old title. -->
     <string name="deep_link_removed_demo">%1$s was removed from the SceneView demo app</string>
+    <!-- Shown when a handed-over file cannot be read, or is not a model this app opens. -->
     <string name="open_model_failed">Couldn\'t open that file — SceneView reads .3mf, .glb, .gltf, .stl, .obj and .ply</string>
     <string name="ar_placement_floor">Floor</string>
     <string name="ar_placement_wall">Wall</string>
@@ -434,7 +388,6 @@
     <string name="spatial_error_version">Unsupported payload version. Expected version 1.</string>
     <string name="spatial_error_payload">Invalid spatial payload. Check the version, fields and object kind.</string>
     <string name="spatial_share_link">Share link</string>
-    <string name="demo_model_car_concept">Car Concept</string>
     <string name="demo_model_phoenix">Phoenix</string>
     <string name="demo_model_plant">Diffuse Transmission Plant</string>
     <string name="demo_model_desc_car_concept">Graphite clearcoat and pearl paint</string>

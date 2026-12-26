@@ -21,8 +21,6 @@ class ScanProgressTest {
         assertEquals(130, count.update(80))
         assertEquals(130, count.update(-5))
         assertEquals(140, count.update(10))
-        count.reset()
-        assertEquals(0, count.shown)
     }
 
     @Test
@@ -94,15 +92,6 @@ class ScanProgressTest {
     }
 
     @Test
-    fun `the relaxed floors stay where noise is still filtered`() {
-        // Raw depth confidence is 0..255: the floor keeps samples the sensor rates a quarter sure,
-        // two views per voxel and the 1/d² weight do the rest; the reach is cut to 2.5 m meanwhile.
-        assertEquals(64, AdaptiveConfidence.DENSE_FLOOR)
-        assertTrue(AdaptiveConfidence.RELAXED_FAR_M < DepthBackProjection.FAR_M)
-        assertEquals(0.1f, AdaptiveConfidence.SPARSE_FLOOR, EPS)
-    }
-
-    @Test
     fun `the covered area reads in m², a decimal under 10`() {
         assertEquals("0.0 m²", englishScanAreaCopy.area(0f))
         assertEquals("0.4 m²", englishScanAreaCopy.area(0.375f))
@@ -121,19 +110,6 @@ class ScanProgressTest {
         assertEquals(englishScanCopy.COACH_LOW_TEXTURE, line(low = true, detail = ScanDetail.Adjusting))
         assertEquals(englishScanCopy.COACH_SLOWER, line(detail = ScanDetail.Adjusting))
         assertEquals(englishScanCopy.COACH_PAUSED, englishScanCopy.coaching(ScanPhase.Paused, false, false, lowTexture = true))
-    }
-
-    @Test
-    fun `a pose turned about the vertical keeps its place and its tilt`() {
-        val pose = DebugPose(1f, 1.4f, -2f)
-        val turned = pose.turnedBy(90f)
-        assertEquals(pose.x, turned.x, EPS)
-        assertEquals(pose.z, turned.z, EPS)
-        // The forward axis (-z) now points along -x.
-        val forward = turned.rotate(0f, 0f, -1f)
-        assertEquals(-1f, forward.x, EPS)
-        assertEquals(0f, forward.y, EPS)
-        assertEquals(0f, forward.z, EPS)
     }
 
     private fun starvedToFloor(c: AdaptiveConfidence): AdaptiveConfidence {

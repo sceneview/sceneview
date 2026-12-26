@@ -7,7 +7,6 @@ import java.nio.Buffer
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.charset.CharacterCodingException
-import java.nio.charset.CodingErrorAction
 
 /**
  * The external `buffers[].uri` of a glTF or GLB payload: the resources a model cannot load
@@ -52,12 +51,8 @@ internal object GltfBufferUris {
         val declared = (source as? ByteBuffer)
             ?.let { runCatching { declaredUris(it) }.getOrNull() }
             ?: return Kinds(external.filter { it.endsWith(".bin", ignoreCase = true) }.toSet(), emptySet())
-        return Kinds(
-            buffers = external.filter { decodedUri(it) in declared.buffers }.toSet(),
-            images = external.filter { uri ->
-                decodedUri(uri).let { it in declared.images && it !in declared.buffers }
-            }.toSet(),
-        )
+        val (buffers, others) = external.partition { decodedUri(it) in declared.buffers }
+        return Kinds(buffers.toSet(), others.filter { decodedUri(it) in declared.images }.toSet())
     }
 
     /**
@@ -67,20 +62,14 @@ internal object GltfBufferUris {
      * own name is never found. `null` when decoding changes nothing, or yields bytes a JNI string
      * cannot carry (see [isUnfeedable]).
      */
-    fun cgltfKey(uri: String): String? {
-        val decoded = decodedBytes(uri) ?: return null
-        return feedable(decoded)
-    }
+    fun cgltfKey(uri: String): String? = decodedBytes(uri)?.let(::feedable)
 
     /**
      * Whether cgltf looks [uri] up by a key no resource can be fed under: decoding it changes it,
      * into bytes that are not UTF-8, hold a NUL (where cgltf's C string ends), or a character
      * outside the BMP (which JNI encodes otherwise than UTF-8). Such a buffer is left without data.
      */
-    fun isUnfeedable(uri: String): Boolean {
-        val decoded = decodedBytes(uri) ?: return false
-        return feedable(decoded) == null
-    }
+    fun isUnfeedable(uri: String): Boolean = decodedBytes(uri)?.let { feedable(it) == null } == true
 
     /** The bytes `cgltf_decode_uri` turns [uri] into, `null` when they are those of [uri]. */
     private fun decodedBytes(uri: String): ByteArray? {
@@ -101,17 +90,11 @@ internal object GltfBufferUris {
         return decoded.toByteArray().takeUnless { it.contentEquals(bytes) }
     }
 
-    private fun feedable(decoded: ByteArray): String? {
-        val key = try {
-            Charsets.UTF_8.newDecoder()
-                .onMalformedInput(CodingErrorAction.REPORT)
-                .onUnmappableCharacter(CodingErrorAction.REPORT)
-                .decode(ByteBuffer.wrap(decoded))
-                .toString()
-        } catch (_: CharacterCodingException) {
-            return null
-        }
-        return key.takeIf { it.none { c -> c == '\u0000' || c.isSurrogate() } }
+    private fun feedable(decoded: ByteArray): String? = try {
+        decoded.decodeToString(throwOnInvalidSequence = true)
+            .takeIf { it.none { c -> c == '\u0000' || c.isSurrogate() } }
+    } catch (_: CharacterCodingException) {
+        null
     }
 
     private fun hexValue(byte: Byte): Int = Character.digit(byte.toInt().toChar(), HEX_RADIX)

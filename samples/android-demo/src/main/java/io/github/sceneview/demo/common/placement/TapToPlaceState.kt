@@ -1,57 +1,27 @@
 package io.github.sceneview.demo.common.placement
 
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.google.ar.core.TrackingFailureReason
 import io.github.sceneview.ar.ARCoreAvailability
+import io.github.sceneview.ar.AssetTicket
+import io.github.sceneview.ar.AutoPlacementState
+
+/** The SDK's phase, under the name the placement demos import. */
+typealias PlacementPhase = io.github.sceneview.ar.PlacementPhase
 
 /**
- * The asset the session places. Resolved by the host from the armed picker row, offered to
- * the session with an [AssetTicket] so a stale resolution can never populate the scene
- * ([#2476](https://github.com/sceneview/sceneview/issues/2476) made permanent).
- */
-@Immutable
-data class PlacementSpec(
-    /**
-     * `file://…` URI for a streamed asset OR `assets/`-relative path for a bundled
-     * GLB. Loaded via `rememberModelInstance(modelLoader, fileLocation = …)` — the
-     * named-param overload that scheme-detects both forms
-     * ([#1422](https://github.com/sceneview/sceneview/issues/1422) /
-     * [#2302](https://github.com/sceneview/sceneview/issues/2302) overload trap).
-     */
-    val assetLocation: String,
-    val displayName: String,
-    /**
-     * The object's real-world size in metres, passed to `ModelNode(scaleToUnits = …)`.
-     * This is what 100 % means on the pinch readout — see
-     * [PlacementModel.realWorldSizeMeters] (#3326).
-     */
-    val realWorldSizeMeters: Float = 0.3f,
-    /**
-     * Whether [realWorldSizeMeters] was measured rather than assumed — decides between
-     * "Actual size" and "Preview size" on the read-out ([scaleLabelMode]).
-     */
-    val sizeIsMeasured: Boolean = false,
-)
-
-/** Which edit gesture is live on the placed model. */
-enum class PlacementGesture { MOVING, ROTATING, SCALING }
-
-/**
- * Hoisted, Compose-observable mirror of the session — created by the host via
- * [rememberTapToPlaceState], written by the session, read by the overlays and the dock.
+ * Hoisted, Compose-observable mirror of the session: created by the host, written by the session,
+ * read by the overlays and the dock.
  *
- * The *decisions* live in [AutoPlacementController] (pure, JVM-tested); this class only
+ * The *decisions* live in [AutoPlacementState] (pure, JVM-tested); this class only
  * exposes what the UI needs to draw. The SDK owns the anchor.
  */
 @Stable
 class TapToPlaceState internal constructor() {
-    internal val controller = AutoPlacementController()
+    internal val controller = AutoPlacementState()
 
     /** True once the first `onSessionUpdated` frame arrived (drives the init scrim). */
     var cameraReady: Boolean by mutableStateOf(false)
@@ -81,9 +51,6 @@ class TapToPlaceState internal constructor() {
     /** Demo presentation clock, independent of the SDK's ten-second timeout. */
     internal var searchStartedAtMillis: Long? by mutableStateOf(null)
 
-    var activeGesture: PlacementGesture? by mutableStateOf(null)
-        internal set
-
     /** Live pinch percentage of real-world size, `null` when no pinch is in flight (#3326). */
     var scalePercent: Int? by mutableStateOf(null)
         internal set
@@ -92,8 +59,8 @@ class TapToPlaceState internal constructor() {
     var isRealWorldSize: Boolean by mutableStateOf(false)
         internal set
 
-    /** Whether the placed asset's size is measured — "Actual size" — or a preview. */
-    var scaleLabel: ScaleLabelMode by mutableStateOf(ScaleLabelMode.PREVIEW)
+    /** The placed asset's size was measured: the read-out says "Actual size", not "Preview size". */
+    var sizeIsMeasured: Boolean by mutableStateOf(false)
         internal set
 
     /** A one-finger drag is off every usable surface: "Keep the object on a surface." */
@@ -108,7 +75,7 @@ class TapToPlaceState internal constructor() {
         internal set
 
     /** The asset currently offered to the session, or `null` while it is still resolving. */
-    internal var spec: PlacementSpec? by mutableStateOf(null)
+    internal var spec: PlacementModel? by mutableStateOf(null)
 
     internal var modelInstance: io.github.sceneview.model.ModelInstance? by mutableStateOf(null)
     internal var assetRetry: Int by mutableStateOf(0)
@@ -124,10 +91,10 @@ class TapToPlaceState internal constructor() {
      * Offer a resolved asset. Refused when [ticket] is stale — a dismissed session or a
      * superseded selection — which is the only way an async result reaches the scene.
      */
-    internal fun offerAsset(ticket: AssetTicket, spec: PlacementSpec): Boolean {
+    internal fun offerAsset(ticket: AssetTicket, spec: PlacementModel): Boolean {
         if (!controller.acceptsAsset(ticket)) return false
         this.spec = spec
-        scaleLabel = scaleLabelMode(spec.sizeIsMeasured)
+        sizeIsMeasured = spec.sizeIsMeasured
         // A placed object swaps its asset in place.
         if (!controller.hasPlacement) controller.requestPlacement()
         return true
@@ -183,13 +150,9 @@ class TapToPlaceState internal constructor() {
     }
 
     private fun clearGestureFeedback() {
-        activeGesture = null
         scalePercent = null
         isRealWorldSize = false
         dragOffSurface = false
         lastPlacedAtMillis = 0L
     }
 }
-
-@Composable
-fun rememberTapToPlaceState(): TapToPlaceState = remember { TapToPlaceState() }

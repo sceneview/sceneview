@@ -21,9 +21,9 @@ import com.google.android.filament.Skybox
 import io.github.sceneview.SceneView
 import io.github.sceneview.collision.HitResult
 import io.github.sceneview.environment.Environment
+import io.github.sceneview.gesture.animatedZoomDistance
 import io.github.sceneview.loaders.EnvironmentLoader
 import io.github.sceneview.loaders.ModelLoader
-import io.github.sceneview.math.Position
 import io.github.sceneview.model.ModelInstance
 import io.github.sceneview.model.isDestroyed
 import io.github.sceneview.model.model
@@ -66,14 +66,9 @@ public actual fun SceneViewer(
 
     val filamentEnvironment = rememberEnvironment(engine, environmentLoader, environment, onError)
 
-    // The image-based light is shared state owned by the Environment, and Filament has
-    // no "authored intensity" to read back — `indirectLight.intensity` is simply the
-    // last value written. So the baseline is captured ONCE per Environment and every
-    // later multiplier is applied to that, never to the live value.
-    //
-    // Scaling the live value instead compounds: a slider moved 1.0 -> 0.5 -> 1.0 leaves
-    // the scene at half ambient with the control back at neutral, and a single pass
-    // through 0f latches ambient at zero forever, since 0 * x is 0 for every later x.
+    // Filament keeps no authored intensity: `intensity` is the last value written. So multiply
+    // a baseline captured once per Environment. Scaling the live value compounds, and one 0
+    // latches at 0.
     val authoredAmbient = remember(filamentEnvironment) {
         filamentEnvironment.indirectLight?.intensity
     }
@@ -154,35 +149,22 @@ private fun rememberModelInstance(
         key2 = model,
     ) {
         value = when (model) {
-            // `loadModelInstance`, NOT `createModelInstance`: the latter is @MainThread
-            // and reads the asset on the CALLING thread (ModelLoader.createModel ->
-            // context.assets.readBuffer), so the whole file landed on the main thread
-            // here. The suspending overload reads through Dispatchers.IO and hops back
-            // to Main for the JNI call alone. Sibling resolution is preserved — its
-            // default resolver walks the same asset folder, so a .gltf with external
-            // .bin/textures still loads.
+            // `loadModelInstance`, not `createModelInstance`: that one reads the asset on the
+            // main thread.
             is ModelSource.Asset -> runCatching {
                 modelLoader.loadModelInstance(model.path)
-            }.orReport("loading asset '${model.path}'", currentOnError)
+            }.orReport(model.loadDescription(), currentOnError)
 
-            // No IO: the caller already holds the bytes. Straight to the JNI call, on
-            // the main thread, which is where this block already is.
             is ModelSource.Bytes -> runCatching {
                 modelLoader.createModelInstance(ByteBuffer.wrap(model.bytes))
-            }.orReport("parsing ${model.bytes.size} in-memory bytes", currentOnError)
+            }.orReport(model.loadDescription(), currentOnError)
 
             is ModelSource.Url -> {
-                // `runCatching` OUTSIDE the IO block, not inside it. Inlining `orReport`
-                // into `withContext(Dispatchers.IO)` put the app's `onError` lambda on an
-                // IO thread — and only on this branch, so a handler that worked for a
-                // failed asset crashed for a failed download with "Can't create handler
-                // inside thread that has not called Looper.prepare()". A public callback
-                // must have one thread, and for a Compose API that thread is main.
+                // `runCatching` outside the IO block, so `onError` runs on the main thread.
                 val bytes = runCatching {
                     withContext(Dispatchers.IO) { fetchModelBytes(model.url) }
-                }.orReport("downloading ${model.url}", currentOnError)
+                }.orReport(model.loadDescription(), currentOnError)
                 bytes?.let {
-                    // Back on the composition (main) thread — the Filament JNI contract.
                     runCatching {
                         modelLoader.createModelInstance(ByteBuffer.wrap(it))
                     }.orReport("parsing the model downloaded from ${model.url}", currentOnError)
@@ -202,21 +184,8 @@ private fun rememberModelInstance(
 }
 
 /**
- * Unwraps a [Result], reporting a failure instead of discarding it.
- *
- * A failed load still leaves the viewport showing the environment — pixel-identical to a
- * load still in progress. This is the one place that becomes observable: always to
- * logcat, and to the app's `onError` when it supplied one.
- *
- * **Both shapes of failure land here**, and the second one is not optional. A missing
- * asset throws (`AssetManager.open`), which `runCatching` catches. A *malformed* one does
- * not: `createModelInstance` raised `IllegalArgumentException` when Filament refused to
- * parse the buffer, but the suspending `loadModelInstance` this now calls returns a plain
- * `null` for the same input. Handling only the exception would have turned the
- * off-main-thread fix into a silent failure for every unparseable model.
- *
- * [CancellationException] is rethrown: a cancelled coroutine is not a failure, and
- * swallowing it would break structured concurrency.
+ * Reports a failure: an exception, or the `null` that `loadModelInstance` returns for a file
+ * Filament cannot parse. [CancellationException] is rethrown: it is not a failure.
  */
 private fun <T : Any> Result<T?>.orReport(
     what: String,
@@ -241,14 +210,17 @@ private fun report(what: String, cause: Throwable?, onError: ((SceneViewerError)
 
 private const val TAG = "SceneViewer"
 
+/** Distance ratio of one double-tap: it halves the distance, a two-finger tap doubles it back. */
+private const val DOUBLE_TAP_ZOOM_FACTOR = 2f
+
+/** The platform's own double-tap zoom timing, in milliseconds. */
+private const val DOUBLE_TAP_ZOOM_DURATION_MS = 300L
+
 /**
  * Maps the portable [EnvironmentSource] onto a Filament [Environment].
  *
- * The neutral fallback is built **inside the branches that use it**, not once up front.
- * Building it is not free: `createEnvironment` reads `environments/neutral/neutral_ibl.ktx`
- * out of assets synchronously and uploads it as a cubemap, and a hoisted `val` paid that
- * on every [EnvironmentSource.Color] scene only to drop the result — a colour background
- * has no image-based light, so the fallback was never reachable from that branch.
+ * The neutral fallback is built only in the branches that use it: it reads an asset and uploads
+ * a cubemap.
  */
 @Composable
 private fun rememberEnvironment(
@@ -321,9 +293,8 @@ private fun rememberEnvironment(
  * every orbit would end in a spurious tap, since a drag also ends with `ACTION_UP`.
  *
  * Two taps inside the platform's double-tap window zoom in, a two-finger tap zooms out — the
- * Maps / Photos convention (#3608). `:sceneview` itself toggles between a close-up and home. Both are animated and both respect
- * [CameraState.gesturesEnabled]. The `onTap` callback still fires for every tap, double-tap
- * included: the camera adds a behaviour, it does not take one away.
+ * Maps / Photos convention. Both are animated and both respect [CameraState.gesturesEnabled].
+ * `onTap` still fires for every tap, double-tap included.
  *
  * Always returns `false`: this observes events, it does not consume them.
  */
@@ -337,9 +308,7 @@ private fun rememberGestureHandler(
     val currentOnTap by rememberUpdatedState(onTap)
     val currentState by rememberUpdatedState(state)
 
-    val touchSlop = with(LocalContext.current) {
-        ViewConfiguration.get(this).scaledTouchSlop.toFloat()
-    }
+    val touchSlop = ViewConfiguration.get(LocalContext.current).scaledTouchSlop.toFloat()
     val doubleTapTimeoutMs = ViewConfiguration.getDoubleTapTimeout().toLong()
     // The zoom animation outlives the touch event that started it, so it needs a scope tied to
     // the composition rather than to the handler.
@@ -368,8 +337,7 @@ private fun rememberGestureHandler(
                 var progress = 0f
                 while (progress < 1f) {
                     val now = withFrameMillis { it }
-                    progress = ((now - startedAt).toFloat() / DOUBLE_TAP_ZOOM_DURATION_MS)
-                        .coerceIn(0f, 1f)
+                    progress = (now - startedAt).toFloat() / DOUBLE_TAP_ZOOM_DURATION_MS
                     cameraState.distance = animatedZoomDistance(start, target, progress)
                 }
             }
@@ -420,8 +388,7 @@ private fun rememberGestureHandler(
                         }
                         lastSpan = span
                     } else {
-                        cameraState.azimuth -= (event.x - lastX) * ORBIT_DEGREES_PER_PIXEL
-                        cameraState.elevation += (event.y - lastY) * ORBIT_DEGREES_PER_PIXEL
+                        cameraState.orbitBy(event.x - lastX, event.y - lastY)
                     }
                     lastX = event.x
                     lastY = event.y
@@ -483,9 +450,8 @@ private fun rememberOrbitCameraNode(
     val cameraNode = rememberCameraNode(engine)
 
     LaunchedEffect(cameraNode, state.target, state.distance, state.azimuth, state.elevation) {
-        val eye = orbitEyePosition(state.target, state.distance, state.azimuth, state.elevation)
-        cameraNode.position = Position(x = eye.x, y = eye.y, z = eye.z)
-        cameraNode.lookAt(Position(state.target.x, state.target.y, state.target.z))
+        cameraNode.position = state.orbitEye()
+        cameraNode.lookAt(state.target)
     }
 
     return cameraNode

@@ -59,17 +59,22 @@ internal class WebLifecycleFixture {
                 getRenderableManager: function() { return rm; },
                 getLightManager: function() { return rm; },
                 createAssetLoader: function() { return loader; },
+                createIblFromKtx1: function() { return {}; },
+                createSkyFromKtx1: function() { return {}; },
                 createMaterial: function() { return {createInstance: function() {
                     return {setTextureParameter: function() {}, setFloatParameter: function() {}};
                 }}; }
             };
             ['Entity','Material','MaterialInstance','Texture','VertexBuffer','IndexBuffer',
-             'Renderer','View','Scene','ColorGrading','CameraComponent','SwapChain'].forEach(function(kind) {
+             'Renderer','View','Scene','ColorGrading','CameraComponent','SwapChain',
+             'IndirectLight','Skybox'].forEach(function(kind) {
                 f.engine['destroy' + kind] = function() { f.freed.push(kind); };
             });
             f.scene = {
                 addEntities: function(es) { es.forEach(function(e) { f.visible.add(e); }); },
-                removeEntities: function(es) { es.forEach(function(e) { f.visible.delete(e); }); }
+                removeEntities: function(es) { es.forEach(function(e) { f.visible.delete(e); }); },
+                setIndirectLight: function(light) { f.indirectLight = light; },
+                setSkybox: function(sky) { f.skybox = sky; }
             };
             function builder(kind) {
                 var b = {};

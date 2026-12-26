@@ -38,7 +38,7 @@
 <script src="/assets/v2.js?v=5.7" defer></script>
 <script src="/assets/scene-gate.js?v=5.7"></script>
 <script type="text/plain" data-scene-src="/js/filament/filament.js"></script>
-<script type="text/plain" data-scene-src="/js/sceneview.js?v=4.83.0"></script>
+<script type="text/plain" data-scene-src="/js/sceneview.js?v=4.83.1"></script>
 <script src="/assets/hero-fit.js" defer></script>
 <script src="/assets/model-input.js" defer></script>
 <script src="/assets/spatial.js" defer></script><script src="/assets/site-data.js?v=5.7" defer></script></head>
@@ -64,6 +64,7 @@
 <h1>A little space to <em>experiment</em></h1>
 <p>Inspect a living scene. Bring your own model. See what changes.</p></section>
 <section class="playground-layout">
+<div class="playground-stage-col">
 <div class="spatial-stage lab-stage" data-viewer="playground" data-environment="neutral">
 <div class="scene-viewport">
 <div class="stage-grid" aria-hidden="true"></div>
@@ -88,7 +89,36 @@
 <div class="stage-bottom"><span data-gesture-hint></span>
 <a data-model-credit href="https://sketchfab.com/3d-models/phoenix-bird-844ba0cf144a413ea92c779f18912042">Animated Phoenix · NORBERTO-3D · CC BY 4.0</a></div>
 </div>
-<aside class="inspector">
+<section class="playground-code-panel" aria-labelledby="playground-code-title">
+<div class="playground-code-head">
+<h2 id="playground-code-title">Code for this scene</h2>
+<p class="note">Kotlin runs natively on Android (Stable); JavaScript runs in the browser (Alpha). <a href="/view.html">Browse 63 models in 3D</a> · <a href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo">Android demo</a> · <a href="/docs/quickstart/">Android quickstart</a> · <a href="/docs/quickstart-web/">Web quickstart</a></p>
+</div>
+<div data-code-tabs class="playground-code">
+<div class="code-tabs-inline" role="tablist" aria-label="Code language">
+<button type="button" class="code-tab-btn" id="playground-kt-tab" role="tab" aria-selected="true" aria-controls="playground-kt" tabindex="0">Kotlin (Compose)</button>
+<button type="button" class="code-tab-btn" id="playground-js-tab" role="tab" aria-selected="false" aria-controls="playground-js" tabindex="-1">JavaScript</button></div>
+<div class="code-block" id="playground-kt" role="tabpanel" aria-labelledby="playground-kt-tab">
+<div class="code-bar"><span>Kotlin · Android Compose</span><button type="button" data-copy>Copy code</button></div>
+<pre tabindex="0" class="code"><code id="playground-kotlin">import androidx.compose.runtime.Composable
+import io.github.sceneview.SceneView
+import io.github.sceneview.rememberModelInstance
+
+@Composable
+fun ModelScreen() {
+    SceneView {
+        rememberModelInstance(modelLoader, "https://sceneview.dev/web-demo/models/phoenix_bird.glb")?.let {
+            ModelNode(modelInstance = it, scaleToUnits = 1f, autoAnimate = true)
+        }
+    }
+}</code></pre></div>
+<div class="code-block" id="playground-js" role="tabpanel" aria-labelledby="playground-js-tab" hidden>
+<div class="code-bar"><span>JavaScript · current scene</span><button type="button" data-copy>Copy code</button></div>
+<pre tabindex="0" class="code"><code id="playground-code">// The two scripts to load first: sceneview.dev/docs/quickstart-web
+const viewer = await SceneView.create("canvas", { autoRotate: true });
+await viewer.loadModel("https://sceneview.dev/web-demo/models/phoenix_bird.glb");</code></pre></div></div></section>
+</div>
+<aside class="inspector card">
 
 <h2>Make it yours</h2>
 <label for="model-search">Search sample models</label>
@@ -119,36 +149,7 @@
 <input id="model-file" disabled type="file" accept=".glb,.3mf" class="file-input">
 <p class="note"><span id="drop-note" hidden>Or drop a file onto the scene. </span>Files stay in your browser.</p></div>
 <button class="text-link" id="share-scene" disabled type="button">Copy scene link</button>
-<p id="share-status" class="note" role="status"></p></aside></section>
-<section class="section compose-section">
-<div><h2>Code for this scene</h2>
-<p>Kotlin shows the selected model in a native Android screen: paste the file in your app, the model loads from its link. JavaScript shows it on a web page. Android is the stable SDK for native 3D and AR; Web is Alpha.</p>
-<p>Looking for a product to inspect? <a href="/view.html">Browse 63 models in 3D</a>, then open one in the viewer.</p>
-<p><a href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo">Try the Android demo on Google Play</a></p>
-<a class="text-link" href="/docs/quickstart/">Android quickstart</a> · <a class="text-link" href="/docs/quickstart-web/">Web quickstart</a></div>
-<div data-code-tabs class="playground-code">
-<div class="code-tabs-inline" role="tablist" aria-label="Code language">
-<button type="button" class="code-tab-btn" id="playground-kt-tab" role="tab" aria-selected="true" aria-controls="playground-kt" tabindex="0">Kotlin (Compose)</button>
-<button type="button" class="code-tab-btn" id="playground-js-tab" role="tab" aria-selected="false" aria-controls="playground-js" tabindex="-1">JavaScript</button></div>
-<div class="code-block" id="playground-kt" role="tabpanel" aria-labelledby="playground-kt-tab">
-<div class="code-bar"><span>Kotlin · Android Compose</span><button type="button" data-copy>Copy code</button></div>
-<pre tabindex="0" class="code"><code id="playground-kotlin">import androidx.compose.runtime.Composable
-import io.github.sceneview.SceneView
-import io.github.sceneview.rememberModelInstance
-
-@Composable
-fun ModelScreen() {
-    SceneView {
-        rememberModelInstance(modelLoader, "https://sceneview.dev/web-demo/models/phoenix_bird.glb")?.let {
-            ModelNode(modelInstance = it, scaleToUnits = 1f, autoAnimate = true)
-        }
-    }
-}</code></pre></div>
-<div class="code-block" id="playground-js" role="tabpanel" aria-labelledby="playground-js-tab" hidden>
-<div class="code-bar"><span>JavaScript · current scene</span><button type="button" data-copy>Copy code</button></div>
-<pre tabindex="0" class="code"><code id="playground-code">// The two scripts to load first: sceneview.dev/docs/quickstart-web
-const viewer = await SceneView.create("canvas", { autoRotate: true });
-await viewer.loadModel("https://sceneview.dev/web-demo/models/phoenix_bird.glb");</code></pre></div></div></section></main>
+<p id="share-status" class="note" role="status"></p></aside></section></main>
 <footer class="site-footer">
 <div class="footer-top">
 <a class="brand" href="/"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView<small>Make room for another dimension.</small></span></a>

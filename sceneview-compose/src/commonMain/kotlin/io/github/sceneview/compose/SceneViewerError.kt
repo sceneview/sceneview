@@ -9,7 +9,7 @@ package io.github.sceneview.compose
  * app wants (a retry button, a placeholder, a toast).
  *
  * Handling it is optional. With no `onError` the failure is still written to the
- * platform log under the `SceneViewer` tag, exactly as before; nothing throws, and the
+ * platform log under the `SceneViewer` tag; nothing throws, and the
  * viewport keeps rendering.
  *
  * The constructor is public so an app can unit-test its own handler — a retry button

@@ -123,6 +123,14 @@ class BoxTest {
     }
 
     @Test
+    fun makeCopyKeepsTheRotation() {
+        val original = Box().apply { setRotation(Quaternion.axisAngle(Vector3(0f, 0f, 1f), 30f)) }
+        val copied = original.makeCopy().getRotation()
+        assertClose(original.getRotation().z, copied.z)
+        assertClose(original.getRotation().w, copied.w)
+    }
+
+    @Test
     fun makeCopyIsIndependent() {
         val original = Box(Vector3(2f, 2f, 2f), Vector3(0f, 0f, 0f))
         val copy = original.makeCopy()

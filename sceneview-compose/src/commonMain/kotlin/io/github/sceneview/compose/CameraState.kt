@@ -11,12 +11,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import dev.romainguy.kotlin.math.Float3
 
-// File-scope and private, NOT an `internal companion object`. A companion `const val`
-// is emitted as a static field on the OUTER class, and the companion's `internal`
-// visibility is invisible from the outer class's metadata — so these three landed in
-// the committed binary-compatibility-validator dump as public static fields. Removing
-// a published field is a binary break, which would have frozen three implementation
-// details into the ABI of a brand-new artifact.
+// File-scope: a companion `const val` is a public static field of `CameraState`, so part of the ABI.
 private const val MIN_DISTANCE = 0.01f
 
 // Stop just short of the poles: at exactly ±90° the up vector and the view direction
@@ -57,14 +52,8 @@ public class CameraState internal constructor(
             _distance = value.coerceAtLeast(MIN_DISTANCE)
         }
 
-    private var _azimuth by mutableFloatStateOf(azimuth)
-
     /** Horizontal orbit angle, in degrees. Wraps, so it is never clamped. */
-    public var azimuth: Float
-        get() = _azimuth
-        set(value) {
-            _azimuth = value
-        }
+    public var azimuth: Float by mutableFloatStateOf(azimuth)
 
     private var _elevation by mutableFloatStateOf(elevation.coerceIn(MIN_ELEVATION, MAX_ELEVATION))
 
