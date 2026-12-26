@@ -43,7 +43,7 @@ function uiCapabilities(mimeTypes: string[]): ClientCapabilities {
 type ListedTool = { name: string; _meta?: { ui?: { resourceUri?: string } } };
 type CallResult = { _meta?: { ui?: { resourceUri?: string } }; content?: unknown[] };
 
-const VIEWER_ARGS = { modelUrl: "https://example.com/chair.glb" };
+const VIEWER_ARGS = { modelUrl: "https://sceneview.dev/chair.glb" };
 
 describe("model tools on the anonymous HTTP surface", () => {
   const name = "generate_3d_model";

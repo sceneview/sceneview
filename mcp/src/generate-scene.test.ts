@@ -272,4 +272,26 @@ describe("version interpolation (#3054)", () => {
     );
     expect(generateScene("a spinning chair").code).not.toContain("rotationAngle");
   });
+
+  it("gives the shapes the number, the color and the motion asked for, in AR too", () => {
+    const { code, elements, notes, isAR } = generateScene("3 blue spinning cubes in AR");
+    expect(isAR).toBe(true);
+    expect(elements.filter((each) => each.nodeType === "CubeNode")).toHaveLength(3);
+    expect(code).toContain("createColorInstance(Color.Blue");
+    expect(code).not.toContain("Color.Red");
+    expect(code.match(/rotation = Rotation\(y = rotationAngle\)/g)).toHaveLength(3);
+    expect(notes.join(" ")).toContain("rotationAngle");
+  });
+
+  it("takes the color of each object, and no color from another one", () => {
+    const { code } = generateScene("a red sofa and two shiny green balls");
+    expect(code).toContain("createColorInstance(Color.Red");
+    expect(code).toContain("createColorInstance(Color.Green");
+    expect(generateScene("a cube that is yellow").code).toContain("Color.Yellow");
+    expect(generateScene("3 chairs around a red cube").elements).toHaveLength(5);
+  });
+
+  it("does not announce a motion that the code does not have", () => {
+    expect(generateScene("a spinning desk").notes.join(" ")).not.toMatch(/spin|animat/i);
+  });
 });

@@ -41,9 +41,9 @@ export function clearModelSearchCache(): void {
 }
 
 interface SearchBudget {
-  /** Whether any catalog answered: without one, "no result" would be a lie. */
+  /** Whether any catalog sent a list we could read: without one, "no result" would be a lie. */
   reached: boolean;
-  /** A catalog that did not answer: the result is partial, so it is not kept. */
+  /** A catalog or a file host that is down: the result is partial, so it is not kept. */
   partial: boolean;
   deadline: number;
   remaining: number;
@@ -82,9 +82,13 @@ async function request(budget: SearchBudget, url: string, range?: string): Promi
     // A redirect is a refusal, not a page to follow. workerd rejects `redirect: "error"`.
     redirect: "manual",
     signal: AbortSignal.timeout(Math.min(TIMEOUT_MS, timeLeft)),
+  }).catch((error) => {
+    budget.partial = true;
+    throw error;
   });
-  budget.reached = true;
   if (!response.ok) {
+    // A 404 is an answer. A busy or broken server is not: the file may be there in a minute.
+    if (response.status === 429 || response.status >= 500) budget.partial = true;
     await response.body?.cancel();
     throw new Error(`HTTP ${response.status}`);
   }
@@ -120,9 +124,11 @@ async function bytes(response: Response, cap: number, headerOnly = false): Promi
 }
 
 async function json<T>(budget: SearchBudget, url: string): Promise<T> {
-  return JSON.parse(
+  const value = JSON.parse(
     new TextDecoder().decode(await bytes(await request(budget, url), MAX_JSON))
   ) as T;
+  budget.reached = true;
+  return value;
 }
 
 /** An armchair is a chair, but a chair is not hair, and "portable" is not a table. */
@@ -458,11 +464,17 @@ async function collect(
   return results.slice(0, count);
 }
 
-/** The verified models for a query. Throws when no catalog answers at all. */
-export async function searchKeyless(query: string, count: number): Promise<ModelResult[]> {
+/**
+ * The verified models for a query. `partial` when a catalog or a file host did not answer, so an
+ * empty list proves nothing. Throws when no catalog answers at all.
+ */
+export async function searchKeyless(
+  query: string,
+  count: number
+): Promise<{ results: ModelResult[]; partial: boolean }> {
   const key = `${count} ${query.toLowerCase()}`;
   const hit = cached<ModelResult[]>(key);
-  if (hit) return hit;
+  if (hit) return { results: hit, partial: false };
   const budget: SearchBudget = {
     deadline: Date.now() + SEARCH_TIMEOUT_MS,
     remaining: MAX_REQUESTS,
@@ -471,7 +483,8 @@ export async function searchKeyless(query: string, count: number): Promise<Model
   };
   const results = await searchCatalogs(budget, query, count);
   if (!results.length && !budget.reached) throw new Error("No model catalog answered");
-  return budget.partial ? results : remember(key, results);
+  if (!budget.partial) remember(key, results);
+  return { results, partial: budget.partial };
 }
 
 async function searchCatalogs(
@@ -479,13 +492,21 @@ async function searchCatalogs(
   query: string,
   count: number
 ): Promise<ModelResult[]> {
-  const ranked = MODEL_CATALOG.map((entry) => ({
-    ...entry,
-    rank: score(query, [entry.name, entry.id, ...entry.tags].join(" ")),
-    about: score(subject(query), [entry.name, entry.id, ...entry.tags].join(" ")),
-    source: "SceneView",
-  }))
-    .filter((entry) => entry.rank > 0)
+  // Without its adjectives: a skyline shares only "low poly" with a "low-poly pine tree".
+  const things =
+    (query.match(/[a-z0-9]+/gi) ?? []).filter((word) => !DESCRIPTIONS.test(word)).join(" ") ||
+    query;
+  const ranked = MODEL_CATALOG.map((entry) => {
+    const text = [entry.name, entry.id, ...entry.tags].join(" ");
+    return {
+      ...entry,
+      rank: score(query, text),
+      about: score(subject(query), text),
+      named: score(things, text),
+      source: "SceneView",
+    };
+  })
+    .filter((entry) => entry.named > 0)
     .sort((a, b) => b.rank - a.rank);
   const library = (entries: Candidate[]) => {
     // Group alternate served filenames for the same catalog model.
@@ -497,7 +518,7 @@ async function searchCatalogs(
     }
     return collect(budget, [...groups.values()].slice(0, count * 2), count);
   };
-  // A model that only shares an adjective, a skyline for "low poly tree", waits for the end.
+  // A model that shares another word of the query, a toy car for "toy car racing", waits for the end.
   const own = await library(ranked.filter((entry) => entry.about > 0));
   if (own.length >= count) return own;
   const unavailable = () => {

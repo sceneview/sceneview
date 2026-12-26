@@ -4,3 +4,7 @@
 
 <!-- category: Fixed -->
 - **`sceneview-mcp` finds what an assistant asks for, however it writes it ([#6075](https://github.com/sceneview/sceneview/pull/6075)).** `get_api_surface` takes several names, full paths and members, returns a class with its members, and gives the import that compiles for `Quaternion`, `Anchor` or `Frame`. Without filters it is an index that fits in an answer. `get_sample` finds a sample without its exact id, and `debug_issue` understands "the model is not visible".
+- **`search_models` no longer calls an outage an empty result ([#6075](https://github.com/sceneview/sceneview/pull/6075)).** When a catalog or a file host is down it says so and does not keep the answer, and "low-poly pine tree" no longer returns a city skyline.
+- **`generate_scene`, `migrate_code` and `view_3d_model` do what they say ([#6075](https://github.com/sceneview/sceneview/pull/6075)).** "3 blue spinning cubes in AR" gives three blue cubes that spin. A migration leaves texts and comments alone and adds the import it needs. A model that the inline viewer may not load is refused, with a link that opens it.
+- **`sceneview-mcp` starts with pnpm ([#6075](https://github.com/sceneview/sceneview/pull/6075)).** `zod` is now a declared dependency.
+- **`rememberModelInstance` documentation:** when the path changes it returns the previous model until the new one is ready, not `null`.
