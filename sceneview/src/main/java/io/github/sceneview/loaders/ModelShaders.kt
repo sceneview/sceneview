@@ -36,11 +36,15 @@ import kotlin.coroutines.resume
  * skinned. `Material.compile` is not used: it takes families of variants, a dozen programs for the
  * one that is drawn.
  *
- * Nothing is waited for when no view draws with the engine, or when the driver cannot compile
- * beside the frames (Filament then answers at once and compiles at the first draw, as before).
- * A view that has not drawn yet is waited for, briefly: its lights are only known to Filament once
- * it has drawn a frame. Every wait is bounded, and a program that is not ready when the model is
- * handed out is built at its first draw, as before.
+ * Only a picture that is already on screen is protected. While no view of the engine has drawn a
+ * frame, the model is handed out at once and its programs are built by the first frame, with the
+ * scene's own: nothing moves yet that building them could hold, and waiting would only show the
+ * first picture later (300 ms later on the emulator trials of #3717). Filament also only knows a
+ * view's lights once it has drawn.
+ *
+ * Nothing is waited for either when the driver cannot compile beside the frames (Filament then
+ * answers at once and compiles at the first draw, as before). The wait is bounded, and a program
+ * that is not ready when the model is handed out is built at its first draw, as before.
  */
 internal class ModelShaders(private val engine: Engine) {
 
@@ -55,7 +59,7 @@ internal class ModelShaders(private val engine: Engine) {
     @MainThread
     suspend fun prepare(model: Model) {
         if (!enabled || silent || !engine.isValid) return
-        val views = withTimeoutOrNull(FIRST_FRAME_MS) { drawnViews() }.orEmpty()
+        val views = EngineRenderInvalidators.views(engine).filter { it.hasPresented }.mapNotNull { it.view }
         if (views.isEmpty() || !engine.isValid || model.isReleased) return
         val renderables = engine.renderableManager
         var animated = model.instance.skinCount > 0
@@ -110,19 +114,6 @@ internal class ModelShaders(private val engine: Engine) {
         }
     }
 
-    /**
-     * The views of this engine that have drawn a frame, waiting for one while some view is there
-     * that has not drawn yet. Empty when no view draws with this engine.
-     */
-    private suspend fun drawnViews(): List<View> {
-        while (true) {
-            val invalidators = EngineRenderInvalidators.views(engine)
-            val drawn = invalidators.filter { it.hasPresented }.mapNotNull { it.view }
-            if (drawn.isNotEmpty() || invalidators.none { it.view != null }) return drawn
-            delay(FRAME_MS)
-        }
-    }
-
     /** Whether what [this] draws receives shadows: shadows on, and a light of its scene casts some. */
     private fun View.receivesShadows(): Boolean {
         if (!isShadowingEnabled) return false
@@ -143,9 +134,6 @@ internal class ModelShaders(private val engine: Engine) {
          * programs still missing are built at their first draw: the work done is not lost.
          */
         const val BUDGET_MS = 3_000L
-
-        /** How long a view that has not drawn yet is waited for. */
-        const val FIRST_FRAME_MS = 1_000L
 
         const val FRAME_MS = 16L
     }
