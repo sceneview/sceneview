@@ -388,7 +388,7 @@ jobs:
         # silently diverge — exactly what maestro.sh's pin exists to prevent.
         run: |
           set -euo pipefail
-          MAESTRO_VERSION="2.6.1" curl -fsSL "https://get.maestro.mobile.dev" | bash
+          curl -fsSL "https://get.maestro.mobile.dev" | MAESTRO_VERSION="2.6.1" bash
           test -x "$HOME/.maestro/bin/maestro"
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
 
@@ -614,7 +614,7 @@ jobs:
         # is get.maestro.mobile.dev (get.maestro.dev does not resolve).
         run: |
           set -euo pipefail
-          MAESTRO_VERSION="2.6.1" curl -fsSL "https://get.maestro.mobile.dev" | bash
+          curl -fsSL "https://get.maestro.mobile.dev" | MAESTRO_VERSION="2.6.1" bash
           test -x "$HOME/.maestro/bin/maestro"
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
 

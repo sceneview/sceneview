@@ -106,7 +106,7 @@ maestro_ensure() {
   # the GCS-hosted install.sh). `get.maestro.dev` does NOT resolve — it broke
   # the Device QA CI Maestro install (run 25979438767). `set -o pipefail` at
   # the top of this file makes a curl DNS failure propagate through the pipe.
-  if ! MAESTRO_VERSION="$MAESTRO_VERSION" curl -fsSL "https://get.maestro.mobile.dev" | bash >&2; then
+  if ! curl -fsSL "https://get.maestro.mobile.dev" | MAESTRO_VERSION="$MAESTRO_VERSION" bash >&2; then
     echo "[maestro] install failed (offline or unsupported host?)" >&2
     return 1
   fi
