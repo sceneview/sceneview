@@ -25,6 +25,8 @@ import io.github.sceneview.utils.FileCache
 import io.github.sceneview.utils.fileCacheDir
 import io.github.sceneview.utils.loadFileBuffer
 import io.github.sceneview.utils.readBuffer
+import io.github.sceneview.utils.readFailureReason
+import io.github.sceneview.utils.withoutQueryOrFragment
 import io.github.sceneview.whenBackendIdle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -397,9 +399,9 @@ class EnvironmentLoader(
      * cannot be read or is none of these (an `.exr`, a KTX2).
      */
     @io.github.sceneview.ExperimentalSceneViewApi
-    suspend fun loadEnvironment(url: String): Environment? = panoramaOrNull {
+    suspend fun loadEnvironment(url: String): Environment? = panoramaOrNull(url) {
         val buffer = context.loadFileBuffer(url) ?: run {
-            Log.w(TAG, "Environment not loaded, the file cannot be read: $url")
+            Log.w(TAG, "Environment not loaded, the file cannot be read: ${url.withoutQueryOrFragment()}")
             return@panoramaOrNull null
         }
         if (buffer.isKtx1()) return@panoramaOrNull buildOnMain { createKTX1Environment(iblBuffer = buffer) }
@@ -428,7 +430,7 @@ class EnvironmentLoader(
      * never used instead, and the default main light is a soft overhead one.
      */
     @io.github.sceneview.ExperimentalSceneViewApi
-    suspend fun loadEquirectEnvironment(url: String): Environment? = panoramaOrNull {
+    suspend fun loadEquirectEnvironment(url: String): Environment? = panoramaOrNull(url) {
         val buffer = context.loadFileBuffer(url) ?: return@panoramaOrNull null
         loadEquirectEnvironment(buffer)
     }
@@ -497,18 +499,24 @@ class EnvironmentLoader(
         buildPanorama(image)
     }
 
-    private suspend fun panoramaOrNull(block: suspend () -> Environment?): Environment? =
+    private suspend fun panoramaOrNull(url: String? = null, block: suspend () -> Environment?): Environment? =
         try {
             block()
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: OutOfMemoryError) {
-            Log.w(TAG, "Panorama ran out of memory", error)
+            logPanoramaFailure("Panorama ran out of memory", url, error)
             null
         } catch (error: Exception) {
-            Log.w(TAG, "Panorama load failed", error)
+            logPanoramaFailure("Panorama load failed", url, error)
             null
         }
+
+    private fun logPanoramaFailure(message: String, url: String?, error: Throwable) {
+        // Decoding an in-memory bitmap or buffer can report its dimensions. A fetcher can echo a signed URL.
+        if (url == null) Log.w(TAG, message, error)
+        else Log.w(TAG, "$message for ${url.withoutQueryOrFragment()}: ${error.readFailureReason()}")
+    }
 
     private suspend fun buildPanorama(image: EquirectImage): Environment? = buildOnMain {
         fun cubemap(source: PanoramaCube, mipmaps: Boolean): Texture {
@@ -824,12 +832,20 @@ internal suspend fun <T : Any> buildOnMainUnlessGone(
 ) { if (canBuild() && isEngineValid()) build() else null }
 
 /** What [load] returns, or `null` once its failure is logged. A cancellation is rethrown. */
-internal inline fun <T> loadOrNull(tag: String, failure: String, load: () -> T?): T? = try {
+internal inline fun <T> loadOrNull(
+    tag: String,
+    location: String? = null,
+    failure: String = "Could not load",
+    load: () -> T?,
+): T? = try {
     load()
 } catch (cancellation: CancellationException) {
     throw cancellation
 } catch (error: Exception) {
-    Log.w(tag, failure, error)
+    // Keep the call site of a failing app callback. Its message, causes and suppressed errors can contain credentials.
+    val frames = Throwable("It failed here").apply { stackTrace = error.stackTrace }
+    val path = location?.let { " ${it.withoutQueryOrFragment()}" }.orEmpty()
+    Log.w(tag, "$failure$path: ${error.readFailureReason()}", frames)
     null
 }
 

@@ -50,6 +50,7 @@ import io.github.sceneview.safeDestroyLight
 import io.github.sceneview.safeDestroyScene
 import io.github.sceneview.safeDestroyTexture
 import io.github.sceneview.utils.readBuffer
+import io.github.sceneview.utils.withoutQueryOrFragment
 import io.github.sceneview.verticalFovDegreesForFocalLength
 import io.github.sceneview.whenBackendIdle
 import io.github.sceneview.whenIdle
@@ -416,7 +417,7 @@ class ModelSnapshot @MainThread constructor(
         }
         // A shared loader destroyed before this request: loading on it calls into freed objects.
         if (!modelLoader.isLoadable) return SnapshotResult.Failed(LOADER_DESTROYED)
-        val model = modelLoader.loadModel(key.fileLocation)
+        val model = modelLoader.loadModelForSnapshot(key.fileLocation)
             ?: return SnapshotResult.Failed("could not load the model")
         // Asked after every suspension, before the next call on the model: meanwhile this
         // snapshotter may have been destroyed, or a shared loader's clear() or destroy() may have
@@ -433,7 +434,8 @@ class ModelSnapshot @MainThread constructor(
             // the load): rendered, as most models are not quantized, but not cached, so a wrongly
             // framed image is not kept.
             if (extensions == null) {
-                Log.w(TAG, "${key.fileLocation}: could not read its glTF to check for $KHR_MESH_QUANTIZATION")
+                val path = key.fileLocation.withoutQueryOrFragment()
+                Log.w(TAG, "$path: could not read its glTF to check for $KHR_MESH_QUANTIZATION")
             }
             if (extensions != null && KHR_MESH_QUANTIZATION in extensions) {
                 return SnapshotResult.Failed(
@@ -457,7 +459,10 @@ class ModelSnapshot @MainThread constructor(
             interruption()?.let { return SnapshotResult.Failed(it) }
             textureWait?.failure?.let { return it }
             val texturesReady = textureWait != null
-            if (!texturesReady) Log.w(TAG, "${key.fileLocation}: textures still loading after $TEXTURE_TIMEOUT_MS ms")
+            if (!texturesReady) {
+                val path = key.fileLocation.withoutQueryOrFragment()
+                Log.w(TAG, "$path: textures still loading after $TEXTURE_TIMEOUT_MS ms")
+            }
             // Skinned models: pose the skin once, at rest.
             runCatching { model.instance?.animator?.updateBoneMatrices() }
             if (!frame(model, key)) {
@@ -761,7 +766,7 @@ class ModelSnapshot @MainThread constructor(
                                 // Immutable: it is shared with the cache and every caller.
                                 CapturedFrame(drawn.copy(Bitmap.Config.ARGB_8888, false).also { drawn.recycle() })
                             }.getOrElse {
-                                CapturedFrame(null, SnapshotResult.Failed("the image could not be copied: $it"))
+                                CapturedFrame(null, SnapshotResult.Failed("the image could not be copied", it))
                             }
                         )
                     }

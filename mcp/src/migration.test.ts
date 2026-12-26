@@ -20,6 +20,12 @@ describe("MIGRATION_GUIDE", () => {
     expect(MIGRATION_GUIDE).toContain("rememberModelInstance");
   });
 
+  it("explains how to handle a failed read in a coroutine", () => {
+    expect(MIGRATION_GUIDE).toMatch(/IOException.*loadModel.*loadModelInstance.*null/);
+    expect(MIGRATION_GUIDE).toMatch(/loadInstancedModel.*empty list/);
+    expect(MIGRATION_GUIDE).toContain("awaitModelInstance");
+  });
+
   it("covers removed nodes", () => {
     expect(MIGRATION_GUIDE).toContain("TransformableNode");
     expect(MIGRATION_GUIDE).toContain("PlacementNode");
