@@ -268,10 +268,14 @@ fun LightingDemo(onBack: () -> Unit) {
     )
     val loadedEnvironment = presentedEnvironment?.resource
 
-    // Atomic stage commitment by construction: skybox, IBL, lights, shadow, backdrop and status
-    // pill ALWAYS read `activeStage`, which only advances when `presentedEnvironment` actually
-    // holds `wantedEnvironmentFile`. Until then, the complete previous stage stays untouched —
-    // never an orange sunset light on Image, never a mismatched hour label, never a blank veil.
+    // Wakes the on-demand loop for Recenter's ease home and stage label synchronization.
+    val renderInvalidator = rememberRenderInvalidator()
+    val recenter = rememberCameraRecenter()
+
+    // Atomic stage commitment by construction: skybox, IBL, lights, shadow and backdrop ALWAYS
+    // read `activeStage`, which only advances when `presentedEnvironment` actually holds
+    // `wantedEnvironmentFile`. Until then, the complete previous stage stays untouched — never
+    // an orange sunset light on Image, never a mismatched sky, never a blank veil.
     var committedStage by remember {
         mutableStateOf(
             CommittedLightingStage(
@@ -292,8 +296,20 @@ fun LightingDemo(onBack: () -> Unit) {
         wantedShowSky = showSky,
         presentedFile = presentedEnvironment?.file,
     )
+    // Keep the status pill (`peekHeader`) synchronized with the 3D frame actually presented on
+    // the TextureSurface: `onFrame` runs before each Filament `render(view)`, so waiting two
+    // `onFrame` ticks after `activeStage` changes guarantees the new rig's pixels have already
+    // been rendered and swapped to screen before the status text flips, even on slow GPUs.
+    var renderedStage by remember { mutableStateOf(activeStage) }
+    val queuedStage = remember { arrayOf(activeStage) }
+    val pendingStageFrames = remember { intArrayOf(0) }
     SideEffect {
         if (committedStage != activeStage) committedStage = activeStage
+        if (queuedStage[0] != activeStage) {
+            queuedStage[0] = activeStage
+            pendingStageFrames[0] = 2
+            renderInvalidator.requestRender()
+        }
     }
 
     // "Scene ready" is the subject under the rig's own light, not the empty first frames (#4459).
@@ -399,10 +415,6 @@ fun LightingDemo(onBack: () -> Unit) {
         LightingStage.RIM_ELEVATION_DEGREES,
     )
 
-    // Wakes the on-demand loop for Recenter's ease home, which `SceneView` cannot see happen.
-    val renderInvalidator = rememberRenderInvalidator()
-    val recenter = rememberCameraRecenter()
-
     val selectRig: (LightingRig) -> Unit = { next ->
         if (next != rig) {
             io.github.sceneview.demo.telemetry.logSampleModeChange(sampleId, next.analyticsMode)
@@ -417,16 +429,16 @@ fun LightingDemo(onBack: () -> Unit) {
     DemoScaffold(
         themedStage = true,
         title = stringResource(R.string.demo_lighting_title),
-        modeCode = activeStage.rig.code,
+        modeCode = renderedStage.rig.code,
         onBack = onBack,
         firstFrameRendered = firstFrame.rendered,
         sceneReady = firstFrame.sceneReady,
         contentIssue = firstFrame.contentIssue,
         loadingLabel = stringResource(R.string.demo_lighting_loading),
-        peekHeader = if (compactHeight) null else when (activeStage.rig) {
+        peekHeader = if (compactHeight) null else when (renderedStage.rig) {
             LightingRig.Image -> stringResource(
                 R.string.demo_lighting_status_image,
-                stringResource(activeStage.environmentOption.label),
+                stringResource(renderedStage.environmentOption.label),
                 environmentRotation.toInt(),
             )
             LightingRig.Studio -> stringResource(
@@ -437,8 +449,8 @@ fun LightingDemo(onBack: () -> Unit) {
             )
             LightingRig.Sun -> stringResource(
                 R.string.demo_lighting_status_sun,
-                "%.1f".format(lightingStrings.locale, activeStage.hour),
-                LightingStage.periodLabel(activeStage.hour, lightingStrings),
+                "%.1f".format(lightingStrings.locale, renderedStage.hour),
+                LightingStage.periodLabel(renderedStage.hour, lightingStrings),
             )
         },
         bottomOverlay = if (compactHeight) null else {
@@ -707,6 +719,14 @@ fun LightingDemo(onBack: () -> Unit) {
                 onFrame = { frameTimeNanos ->
                     firstFrame.onFrame(frameTimeNanos)
                     if (probeEnabled) cameraPosition = cameraNode.worldPosition
+                    if (pendingStageFrames[0] > 0) {
+                        pendingStageFrames[0] -= 1
+                        if (pendingStageFrames[0] == 0) {
+                            renderedStage = queuedStage[0]
+                        } else {
+                            renderInvalidator.requestRender()
+                        }
+                    }
                 },
                 engine = engine,
                 view = view,
