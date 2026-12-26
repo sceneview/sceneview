@@ -7,22 +7,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.rounded.ScreenRotationAlt
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -40,28 +33,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import com.google.android.filament.Colors
 import com.google.android.filament.LightManager
 import com.google.android.filament.MaterialInstance
 import com.google.android.filament.View
-import dev.romainguy.kotlin.math.Float4
-import dev.romainguy.kotlin.math.rotation as rotationMatrix
-import dev.romainguy.kotlin.math.transpose
 import io.github.sceneview.Aabb
 import io.github.sceneview.CameraFit
 import io.github.sceneview.FrameRatePolicy
 import io.github.sceneview.SceneScope
 import io.github.sceneview.SceneView
-import io.github.sceneview.demo.DEMO_MIN_VISIBLE_FRACTION
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.rememberCameraRecenter
-import io.github.sceneview.demo.LocalDemoSceneCover
 import io.github.sceneview.demo.MIN_RESERVED_SCENE_HEIGHT
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.DemoStatusCard
@@ -69,7 +55,8 @@ import io.github.sceneview.demo.common.DemoStatusTone
 import io.github.sceneview.demo.common.StageSkyFog
 import io.github.sceneview.demo.common.rememberStageSkybox
 import io.github.sceneview.demo.common.themedStageSky
-import io.github.sceneview.demo.demoContentPadding
+import io.github.sceneview.demo.demoFreeAspect
+import io.github.sceneview.demo.demoSceneFrame
 import io.github.sceneview.demo.demos.internal.TrayBallDrag
 import io.github.sceneview.demo.demos.internal.TrayMotion
 import io.github.sceneview.demo.demos.internal.TrayMotion.Tilt
@@ -87,7 +74,6 @@ import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
 import io.github.sceneview.math.Size
 import io.github.sceneview.math.Transform
-import io.github.sceneview.math.toQuaternion
 import io.github.sceneview.node.CubeNode as CubeNodeImpl
 import io.github.sceneview.node.FloorProvider
 import io.github.sceneview.node.Node as NodeImpl
@@ -313,7 +299,6 @@ fun RollingBallsDemo(onBack: () -> Unit) {
     }
     val cameraNode = rememberCameraNode(engine)
     val firstFrame = rememberFirstFrameState(engine)
-    val counts = stringResource(R.string.demo_rolling_balls_counts, liveBodyCount, collisions)
     val board = rememberBoardMaterials(materialLoader, sky.floor)
     LaunchedEffect(board, sky.floor) {
         board.floor.setSrgbColor(sky.floor)
@@ -430,8 +415,7 @@ fun RollingBallsDemo(onBack: () -> Unit) {
                         grip.velocity.add(event.eventTime, x, z)
                         val (vx, vz) = grip.velocity.velocity(event.eventTime)
                         simulation.moveHeld(Position(x, grip.planeY, z), Position(vx, 0f, vz))
-                        simulation.restartSettle()
-                        simulationMoving = true
+                        wake()
                     }
                     true
                 }
@@ -496,8 +480,6 @@ fun RollingBallsDemo(onBack: () -> Unit) {
         title = stringResource(R.string.demo_rolling_balls_title),
         onBack = onBack,
         firstFrameRendered = firstFrame.rendered,
-        // The live count is a developer readout: it stays in the settings sheet, off the stage.
-        peekHeader = null,
         // The scene is full-frame under the chrome and these controls: the stage runs edge to
         // edge, and the board is framed in the band they leave free through `contentPadding` —
         // see the `scene` slot. Nothing here resizes the viewport.
@@ -554,10 +536,7 @@ fun RollingBallsDemo(onBack: () -> Unit) {
                 GlassActionPill(
                     icon = Icons.Outlined.Palette,
                     label = stringResource(R.string.demo_rolling_balls_board_chip),
-                    onClick = {
-                        boardFinish = boardFinish.next
-                        renderInvalidator.requestRender()
-                    },
+                    onClick = { boardFinish = boardFinish.next },
                 )
                 GlassActionPill(
                     icon = Icons.Filled.Refresh,
@@ -588,7 +567,10 @@ fun RollingBallsDemo(onBack: () -> Unit) {
         },
         dock = listOf(recenterDockItem(recenter)),
         controls = {
-            Text(counts, style = MaterialTheme.typography.labelLarge)
+            Text(
+                stringResource(R.string.demo_rolling_balls_counts, liveBodyCount, collisions),
+                style = MaterialTheme.typography.labelLarge,
+            )
             Spacer(modifier = Modifier.height(SceneViewTokens.Space.xs))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -625,10 +607,7 @@ fun RollingBallsDemo(onBack: () -> Unit) {
                         TrayStage.BoardFinish.HinokiEbony -> R.string.demo_rolling_balls_board_hinoki
                     }
                     OutlinedButton(
-                        onClick = {
-                            boardFinish = finish
-                            renderInvalidator.requestRender()
-                        },
+                        onClick = { boardFinish = finish },
                         enabled = boardFinish != finish,
                     ) { Text(stringResource(labelRes)) }
                 }
@@ -669,32 +648,13 @@ fun RollingBallsDemo(onBack: () -> Unit) {
             // SDK as `contentPadding`, so the camera treats the band they leave free as its
             // viewport — the board is drawn, and picked, there, and follows the sheet wherever
             // the finger takes it. The surface is not resized and the user's orbit is not touched.
-            val safe = WindowInsets.safeDrawing.asPaddingValues()
-            val layoutDirection = LocalLayoutDirection.current
-            val cover = demoContentPadding(
-                cover = LocalDemoSceneCover.current,
-                sceneHeight = maxHeight,
-                left = safe.calculateLeftPadding(layoutDirection),
-                right = safe.calculateRightPadding(layoutDirection),
-                statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
-                compactHeight = compactHeight,
-            )
-            // Framed in the band the chrome leaves free, not the whole screen. The SDK never lets
-            // that band go below a tenth of the view; the same floor here keeps the two in step.
-            val visibleHeight = (maxHeight - cover.calculateTopPadding() - cover.calculateBottomPadding())
-                .coerceAtLeast(maxHeight * DEMO_MIN_VISIBLE_FRACTION)
+            val cover = demoSceneFrame().contentPadding
             // The hint sits at the foot of that band. Under a sheet dragged all the way up, or in
             // landscape, the band is barely taller than the hint and the board is all it has
             // room for.
+            val visibleHeight = maxHeight - cover.calculateTopPadding() - cover.calculateBottomPadding()
             val hintFits = visibleHeight >= MIN_RESERVED_SCENE_HEIGHT + TRAY_HINT_CLEARANCE
-            val visibleWidth = maxWidth -
-                cover.calculateLeftPadding(layoutDirection) -
-                cover.calculateRightPadding(layoutDirection)
-            val aspect = if (visibleWidth.value > 0f && visibleHeight.value > 0f) {
-                visibleWidth.value / visibleHeight.value
-            } else {
-                0.5f
-            }
+            val aspect = demoFreeAspect(maxWidth, maxHeight, cover)
             val framing = remember(aspect) { trayFraming(aspect) }
             // One manipulator for the life of the screen: it carries the user's orbit, and a
             // framing that changes under it — the sheet, a window resize — re-fits the board
@@ -1188,27 +1148,9 @@ private class TrayCameraManipulator(
     override fun update(deltaTime: Float) = orbit.update(deltaTime)
 }
 
-/**
- * Gravity expressed in the tilted tray's own frame.
- *
- * The tray pivot is rotated by `Rotation(pitch, 0, roll)`; a vector that is constant in world
- * space is therefore the inverse of that rotation applied to it inside the tray. We build the
- * rotation through the exact same `toQuaternion()` call [io.github.sceneview.node.Node.rotation]
- * uses and invert it by transposing the matrix (a rotation matrix is orthonormal), so the result
- * cannot drift from whatever Euler order the SDK settles on.
- *
- * At zero tilt this returns `(0, PhysicsBody.GRAVITY, 0)` exactly, which is what keeps the
- * untouched demo bit-identical to its previous behaviour.
- */
-internal fun trayLocalGravity(pitchDegrees: Float, rollDegrees: Float): Position {
-    if (pitchDegrees == 0f && rollDegrees == 0f) {
-        return Position(0f, PhysicsBody.GRAVITY, 0f)
-    }
-    val trayRotation = rotationMatrix(Rotation(pitchDegrees, 0f, rollDegrees).toQuaternion())
-    val local = transpose(trayRotation) * Float4(0f, PhysicsBody.GRAVITY, 0f, 0f)
-    return Position(local.x, local.y, local.z)
-}
-
+/** Gravity in the tilted tray's own frame, where the simulation keeps its floor flat. */
+internal fun trayLocalGravity(pitchDegrees: Float, rollDegrees: Float): Position =
+    TrayBallDrag.toTrayFrame(pitchDegrees, rollDegrees, Position(0f, PhysicsBody.GRAVITY, 0f))
 
 /** Balls on the tray at once; past it a drop recycles the oldest, so Drop never goes dead. */
 private const val PHYSICS_MAX_BODIES = 30

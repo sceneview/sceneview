@@ -125,23 +125,15 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
     // Leave a fading trace of the tip's path: the chaos is the path, not the instant.
     var showTrail by remember { mutableStateOf(true) }
 
-    // World-space hinge, on top of a stand whose base sits on the floor (y = 0). High enough
-    // that the longest possible swing (both arms hanging straight down) still clears the base.
-    val pivot = remember { Position(0f, PIVOT_HEIGHT, 0f) }
-
     // Keep the immutable release pose separate from the frame-driven state. The scene nodes use
     // this pose at construction, before the first rendered frame; previously they were created at
     // the world origin and only moved after the frame loop had yielded twice, so the tip bob read
     // as a stray ball rolling into the pendulum on launch (#4650).
     val releaseState = remember(length1, length2, gravity, generation) {
-        pendulumReleaseState(length1, length2, gravity, pivot)
+        pendulumReleaseState(length1, length2, gravity)
     }
-    // Keyed on generation too: a Release with unchanged sliders builds a release pose equal to the
-    // last one, so `releaseState` alone would keep the swing going instead of letting go again.
-    var state by remember(releaseState, generation) { mutableStateOf(releaseState) }
     val releaseLeadArm = remember(releaseState) { armTransform(releaseState.pivot, releaseState.joint) }
     val releaseTrailArm = remember(releaseState) { armTransform(releaseState.joint, releaseState.tip) }
-    val (releaseJoint, releaseTip) = remember(releaseState) { pendulumInitialBodyPositions(releaseState) }
 
     val engine = rememberEngine()
     val view = rememberView(engine)
@@ -450,7 +442,7 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
                 SphereNode(
                     radius = JOINT_BOB_RADIUS,
                     materialInstance = leadBobMaterial,
-                    position = releaseJoint,
+                    position = releaseState.joint,
                     apply = {
                         isShadowCaster = true
                         jointBobRef = this
@@ -460,7 +452,7 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
                 SphereNode(
                     radius = TIP_BOB_RADIUS,
                     materialInstance = trailBobMaterial,
-                    position = releaseTip,
+                    position = releaseState.tip,
                     apply = {
                         isShadowCaster = true
                         tipBobRef = this
@@ -470,14 +462,12 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
                 SphereNode(
                     radius = 0.05f,
                     materialInstance = hingeMaterial,
-                    position = pivot,
+                    position = releaseState.pivot,
                     apply = { isShadowCaster = true },
                 )
                 // The tip's recent path. Seeded as a short stub at the release point
                 // and rewritten in place every frame by the loop below — same point
                 // count every time, so the upload reuses its index buffer.
-                // The immutable release pose, rather than frame-driven `state`, keeps the first
-                // picture correct without recomposing the scene on every simulation step.
                 if (showTrail) {
                     val seed = remember(releaseState, generation) { trailSeed(releaseState.tip) }
                     TubeNode(
@@ -509,6 +499,7 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
                     val arm2 = trailArmRef ?: return@LaunchedEffect
                     val bobJoint = jointBobRef ?: return@LaunchedEffect
                     val bobTip = tipBobRef ?: return@LaunchedEffect
+                    var state = releaseState
                     val trailPoints = ArrayDeque(trailSeed(state.tip))
                     trailRef?.updateGeometry(points = trailPoints.toList())
                     var lastNanos = withFrameNanos { it }
@@ -619,7 +610,6 @@ internal fun pendulumReleaseState(
     length1: Float,
     length2: Float,
     gravity: Float,
-    pivot: Position = Position(0f, PIVOT_HEIGHT, 0f),
 ) = DoublePendulumState(
     link1 = DoublePendulumLink(
         length = length1,
@@ -631,14 +621,10 @@ internal fun pendulumReleaseState(
         mass = PENDULUM_TIP_MASS,
         angle = PENDULUM_RELEASE_ANGLE_2,
     ),
-    pivot = pivot,
+    pivot = Position(0f, PIVOT_HEIGHT, 0f),
     gravity = gravity,
     damping = PENDULUM_DAMPING,
 )
-
-/** Dynamic bodies present in the pendulum scene before its frame loop starts. */
-internal fun pendulumInitialBodyPositions(state: DoublePendulumState): List<Position> =
-    listOf(state.joint, state.tip)
 
 /** What the Settings sliders can set them to. */
 internal val PENDULUM_LENGTH_1_RANGE = 0.3f..0.65f
@@ -698,6 +684,8 @@ private const val TRAIL_RADIAL_SEGMENTS = 6
 private fun trailSeed(at: Position): List<Position> =
     List(TRAIL_POINTS) { i -> Position(at.x, at.y + i * 1e-4f, at.z) }
 
+private data class ArmTransform(val position: Position, val rotation: Rotation, val scale: Scale)
+
 /**
  * Position, orient and stretch a unit-tall arm box so its two ends sit at
  * [from] and [to] in world space.
@@ -707,8 +695,6 @@ private fun trailSeed(at: Position): List<Position> =
  * +Y points from [from] toward [to]. (The pendulum swings in the XY plane, so
  * Z rotation alone fully orients the arm.)
  */
-private data class ArmTransform(val position: Position, val rotation: Rotation, val scale: Scale)
-
 private fun armTransform(from: Position, to: Position): ArmTransform {
     val dx = to.x - from.x
     val dy = to.y - from.y

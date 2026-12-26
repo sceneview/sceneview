@@ -155,12 +155,7 @@ fun RollingBallsTableDemo(onBack: () -> Unit) {
       Box(modifier = Modifier.fillMaxSize()) {
         // key(generation) forces full recomposition on reset so previous bodies are torn down.
         key(generation) {
-            // Per-slot SphereNode refs, indexed by ball position in the for-loop. The array is
-            // re-allocated every time `ballCount` changes so abandoned slots can't accumulate
-            // stale refs the way the previous `mutableListOf + activeBallNodes += this`
-            // approach did — recompositions that don't change `ballCount` (slider, theme,
-            // parent state) used to leak references → growing AABB → triangle-test count
-            // re-bloat (#1842). Each ball writes its own slot via `nodeRefs[i] = this`.
+            // One slot per ball, filled by its `apply` below, for the collider's region cull (#1842).
             val nodeRefs = remember(ballCount, generation) { arrayOfNulls<SphereNode>(ballCount) }
 
             // The depth collider is created OUTSIDE the for-loop so its lifetime tracks the
@@ -208,11 +203,9 @@ fun RollingBallsTableDemo(onBack: () -> Unit) {
                 // stride 4 → ~900 quads after edge-cull). Tune refreshIntervalMs lower for a
                 // "live" surface, higher for cheaper.
                 val depthMeshNode = rememberDepthMesh(refreshIntervalMs = 200L)
-                // Keep the collider active and show its grey surface only for debugging (#1875).
-                // TODO(#1875): switch to a fully transparent occlusion material instance once
-                // MaterialLoader.createOcclusionInstance() lands (#1776 / #1832) so the depth
-                // mesh can still depth-write (occluding virtual balls behind real geometry)
-                // without contributing visible pixels.
+                // Hidden, the mesh still feeds the collider.
+                // TODO(#1875): draw it with MaterialLoader.createOcclusionInstance() instead, so that
+                // real objects hide the balls behind them.
                 SideEffect {
                     depthMeshNode.isVisible = showDepthMesh
                 }
@@ -283,11 +276,7 @@ fun RollingBallsTableDemo(onBack: () -> Unit) {
                         position = spawn.position,
                         apply = {
                             nodeRef = this
-                            // Write into our per-slot ref array. The slot is keyed by `i` so
-                            // re-running this `apply` on recomposition simply overwrites the
-                            // SAME slot rather than appending → no stale-ref leak (#1842). The
-                            // array itself is `remember(ballCount, generation)` so abandoned
-                            // slots disappear when the ball count changes.
+                            // Runs once, when the node is created.
                             if (i < nodeRefs.size) nodeRefs[i] = this
                         },
                     )
@@ -450,30 +439,8 @@ internal fun publishCollisionRegion(
  * Exposed `internal` so JVM tests can pin the slot-skipping logic without standing up a Filament
  * Engine to hydrate a real [SphereNode] (#1842).
  */
-internal fun packCentres(
-    slotCount: Int,
-    slotAt: (Int) -> FloatArray?,
-): FloatArray? {
-    // Count populated slots so the centres array is sized exactly — skipping the array
-    // length avoids surfacing null-slot sentinels to setBodiesRegion's distance test.
-    val resolved = arrayOfNulls<FloatArray>(slotCount)
-    var populated = 0
-    for (i in 0 until slotCount) {
-        val triple = slotAt(i)
-        if (triple != null) {
-            resolved[i] = triple
-            populated++
-        }
-    }
-    if (populated == 0) return null
-    val centres = FloatArray(populated * 3)
-    var j = 0
-    for (i in 0 until slotCount) {
-        val triple = resolved[i] ?: continue
-        centres[j] = triple[0]
-        centres[j + 1] = triple[1]
-        centres[j + 2] = triple[2]
-        j += 3
-    }
-    return centres
+internal fun packCentres(slotCount: Int, slotAt: (Int) -> FloatArray?): FloatArray? {
+    val centres = (0 until slotCount).mapNotNull(slotAt)
+    if (centres.isEmpty()) return null
+    return FloatArray(centres.size * 3) { centres[it / 3][it % 3] }
 }
