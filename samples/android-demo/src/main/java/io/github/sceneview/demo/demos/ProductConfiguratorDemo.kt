@@ -30,7 +30,6 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.TouchApp
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -138,7 +137,6 @@ import io.github.sceneview.rememberView
 import io.github.sceneview.toAabb
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -147,7 +145,6 @@ private enum class ConfiguratorTrayTab { Parts, Editions }
 
 private const val HERO_SPIN_MILLIS: Int = 36_000
 private const val PART_PULSE_DURATION_MS: Int = 420
-private const val PICK_FEEDBACK_TIMEOUT_MS: Long = 2_200L
 private const val CONFIGURATOR_FILL: Float = 0.88f
 
 /**
@@ -209,17 +206,9 @@ fun ProductConfiguratorDemo(onBack: () -> Unit) {
     var selectedVariantIndex by rememberSaveable { mutableIntStateOf(-1) }
     var autoOrbit by rememberSaveable { mutableStateOf(true) }
     var userPausedOrbit by remember { mutableStateOf(false) }
-    var pickingPart by remember { mutableStateOf(false) }
-    var tapFeedbackToken by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(defaultVariantIndex) {
         if (selectedVariantIndex < 0 && defaultVariantIndex >= 0) selectedVariantIndex = defaultVariantIndex
-    }
-    LaunchedEffect(tapFeedbackToken) {
-        if (tapFeedbackToken > 0 && pickingPart) {
-            delay(PICK_FEEDBACK_TIMEOUT_MS)
-            pickingPart = false
-        }
     }
 
     val partOverrides = remember { mutableStateMapOf<String, PartStyleOverride>() }
@@ -356,7 +345,6 @@ fun ProductConfiguratorDemo(onBack: () -> Unit) {
 
     val resetAll: () -> Unit = {
         cancelPulse(restorePart = false)
-        pickingPart = false
         watchNode?.let { resetAllPartOverrides(it, partOverrides, ownedMaterials, materialLoader) }
         if (modelInstance != null && defaultVariantIndex in variantNames.indices) {
             modelInstance.applyMaterialVariant(defaultVariantIndex)
@@ -427,7 +415,6 @@ fun ProductConfiguratorDemo(onBack: () -> Unit) {
         bottomOverlay = {
             ConfiguratorBottomPanel(
                 selectedPartLabel = selectedPartDisplay,
-                pickingPart = pickingPart,
                 selectedOverride = activeOverride,
                 activeRole = activeRole,
                 activeTab = activeTab,
@@ -505,14 +492,12 @@ fun ProductConfiguratorDemo(onBack: () -> Unit) {
                     if (showroom.onFrame(cameraNode.worldPosition)) renderInvalidator.requestRender()
                 }
             }
-            // Immediate tactile & status feedback while the first tap waits for background triangle parsing.
+            // The watch answers the finger at once, even when its triangles are still being read.
             val gestureListener = rememberOnGestureListener(
                 onSingleTapConfirmed = { _, node ->
                     if (node != null) {
                         haptic.selection()
                         userPausedOrbit = true
-                        pickingPart = true
-                        tapFeedbackToken++
                     }
                 },
             )
@@ -558,7 +543,6 @@ fun ProductConfiguratorDemo(onBack: () -> Unit) {
                             centerOrigin = Position(),
                             autoAnimate = false,
                             onPartTap = { hit ->
-                                pickingPart = false
                                 // Bezel Frame's bounding box covers the whole watch; ignore non-exact box hits.
                                 if (!hit.isExact) return@ModelNode
                                 selectPart(resolveTappedConfiguratorPart(hit.part, hit.part.node.parts), playHaptic = false)
@@ -575,7 +559,6 @@ fun ProductConfiguratorDemo(onBack: () -> Unit) {
 @Composable
 private fun ConfiguratorBottomPanel(
     selectedPartLabel: String?,
-    pickingPart: Boolean,
     selectedOverride: PartStyleOverride,
     activeRole: ConfiguratorPartRole?,
     activeTab: ConfiguratorTrayTab,
@@ -595,7 +578,6 @@ private fun ConfiguratorBottomPanel(
     val finishLabel = stringResource(selectedOverride.finish.labelRes)
     val colorLabel = selectedOverride.swatch?.let { stringResource(it.labelRes) }
     val summaryText = when {
-        pickingPart -> stringResource(R.string.product_configurator_picking)
         selectedPartLabel == null -> stringResource(R.string.product_configurator_tap_hint)
         colorLabel != null && selectedOverride.finish != ConfiguratorFinish.Original ->
             stringResource(R.string.product_configurator_part_summary_both, selectedPartLabel, finishLabel, colorLabel)
@@ -619,7 +601,6 @@ private fun ConfiguratorBottomPanel(
                     horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
                 ) {
                     when {
-                        pickingPart -> CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
                         selectedPartLabel == null -> Icon(Icons.Filled.TouchApp, null, Modifier.size(16.dp), MaterialTheme.colorScheme.primary)
                         else -> Box(Modifier.size(10.dp).clip(CircleShape).background(selectedOverride.swatch?.previewColor ?: MaterialTheme.colorScheme.primary))
                     }

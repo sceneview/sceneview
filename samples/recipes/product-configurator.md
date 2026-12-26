@@ -10,7 +10,7 @@
 
 Needs SceneView 4.84 or later: `onPartTap`, `ModelPart`, and `ModelPartHit` do not exist before it.
 
-Chronograph Watch by Darmstadt Graphics Group GmbH (Eric Chadwick), CC-BY 4.0, is loaded from the SceneView model library.
+Chronograph Watch by Darmstadt Graphics Group GmbH (Eric Chadwick), CC-BY 4.0, is loaded from the SceneView model library. The app needs the `INTERNET` permission.
 
 ```kotlin
 import androidx.compose.foundation.layout.Arrangement
@@ -83,7 +83,9 @@ fun ProductConfigurator() {
                     modelInstance = instance,
                     scaleToUnits = 1f,
                     onPartTap = { hit ->
-                        if (hit.isExact) selected = hit.part
+                        // The glass is what the finger meets first: the dial is under it.
+                        val dial = hit.part.node.parts.find { it.name == "Watch Face" }
+                        if (hit.isExact) selected = if (hit.part.name == "Glass Face") dial else hit.part
                     },
                     apply = { if (watchNode !== this) watchNode = this },
                 )
