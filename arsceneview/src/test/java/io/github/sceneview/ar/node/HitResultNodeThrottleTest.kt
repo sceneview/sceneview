@@ -83,7 +83,7 @@ class HitResultNodeThrottleTest {
         assertFalse(
             "The first hit test must fire even with a positive refresh interval (#2186)",
             hitResultRefreshThrottled(
-                now = 1_000L,
+                now = 50L,
                 lastHitTestTimestampMs = 0L,
                 refreshIntervalMs = 200L,
             ),
