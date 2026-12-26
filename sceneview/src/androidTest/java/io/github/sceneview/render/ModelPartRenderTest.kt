@@ -13,6 +13,7 @@ import com.google.android.filament.Camera
 import com.google.android.filament.IndirectLight
 import com.google.android.filament.LightManager
 import com.google.android.filament.Skybox
+import com.google.android.filament.View
 import io.github.sceneview.SceneNodeManager
 import io.github.sceneview.collision.CollisionSystem
 import io.github.sceneview.gesture.GestureDetector
@@ -75,6 +76,9 @@ class ModelPartRenderTest {
                 setProjection(28.0, WIDTH.toDouble() / HEIGHT, 0.1, 20.0, Camera.Fov.VERTICAL)
                 lookAt(0.3, 0.35, 2.6, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0)
             }
+            // Temporal dithering changes every frame by a level or two, and FXAA makes up to a hundred
+            // of them on an edge. Without it, two frames of a still scene are the same to the pixel.
+            harness.view.dithering = View.Dithering.NONE
             harness.scene.skybox = Skybox.Builder().color(0.25f, 0.27f, 0.3f, 1f).build(engine)
             ambient = IndirectLight.Builder().irradiance(1, floatArrayOf(1f, 1f, 1f)).intensity(35_000f).build(engine)
             harness.scene.indirectLight = ambient
@@ -131,7 +135,7 @@ class ModelPartRenderTest {
 
     /** Taps the middle of what is drawn of each part of the left robot. Returns those that show. */
     private fun tapEveryPart(pose: String): Set<ModelPart> {
-        val untouched = settled()
+        val untouched = capture()
         val owners = arrayOfNulls<ModelPart>(WIDTH * HEIGHT)
         val middles = LinkedHashMap<ModelPart, Pixel>()
         for (part in robot.parts) {
@@ -209,7 +213,7 @@ class ModelPartRenderTest {
     fun aTapBesideTheModelOrADoubleTapIsNotAPartTap() {
         val tapped = mutableListOf<ModelPart>()
         harness.runOnMain { robot.onPartTap = { tapped += it } }
-        val untouched = settled()
+        val untouched = capture()
         harness.runOnMain { robot.parts.forEach { it.setColor(MARK) } }
         val drawn = changes(untouched, capture()).toSet()
         harness.runOnMain { robot.parts.forEach { it.reset() } }
@@ -306,17 +310,6 @@ class ModelPartRenderTest {
     private fun capture(): Bitmap {
         harness.runOnMain { harness.renderFrames(3) }
         return harness.capturePixels()
-    }
-
-    /** The first frames after a scene is built, or a pose changed, are not all alike. */
-    private fun settled(): Bitmap {
-        var last = capture()
-        repeat(20) {
-            val next = capture()
-            if (changes(last, next).isEmpty()) return next
-            last = next
-        }
-        throw AssertionError("the picture never settles")
     }
 
     private fun changes(before: Bitmap, after: Bitmap): Set<Pixel> = buildSet {
