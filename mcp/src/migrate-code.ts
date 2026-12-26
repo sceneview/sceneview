@@ -10,9 +10,8 @@
 import {
   blankCommentsAndStrings,
   closingBracket,
-  findCalls,
-  LIGHT_BUILDER_CALL,
   lineOf,
+  misplacedLightBlocks,
 } from "./kotlin-scan.js";
 import { declareChildNodes } from "./migrate-child-nodes.js";
 
@@ -237,11 +236,11 @@ const ON_TAP_AR_PLANE_EXPLANATION =
 function moveLightNodeBlocks(code: string, changes: MigrationChange[]): string {
   let result = code;
   // Last call first, so that the offsets of the others stay valid.
-  for (const call of findCalls(blankCommentsAndStrings(code), "LightNode").reverse()) {
+  for (const call of misplacedLightBlocks(code).reverse()) {
     if (!call.lambda) continue;
     const args = result.slice(call.open + 1, call.close);
     const block = result.slice(call.lambda.open, call.lambda.close + 1);
-    if (/\bapply\s*=/.test(args) || !LIGHT_BUILDER_CALL.test(block)) continue;
+    if (/\bapply\s*=/.test(args)) continue;
     const before = result.slice(call.start, call.lambda.close + 1);
     const separator = args.trim() ? `${args.trimEnd().replace(/,$/, "")}, ` : "";
     const after = `LightNode(${separator}apply = ${block})`;

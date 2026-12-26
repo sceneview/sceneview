@@ -235,6 +235,21 @@ export function lineOf(code: string, offset: number): number {
   return code.slice(0, offset).split("\n").length;
 }
 
+export const ENGINE_ARGUMENT = /^(?:engine\s*=(?!=)|(?:\w+\.)*engine$)/;
+
 /** Filament light settings. They belong to `apply`, not to the block that declares child nodes. */
 export const LIGHT_BUILDER_CALL =
   /\b(?:intensity|intensityCandela|color|direction|position|castShadows|castLight|falloff|spotLightCone|sunAngularRadius|sunHaloSize|sunHaloFalloff|shadowOptions|lightChannel)\s*\(/;
+
+/** The node constructor takes a builder. Only the composable takes children. */
+export function misplacedLightBlocks(code: string): KotlinCall[] {
+  const blanked = blankCommentsAndStrings(code);
+  return findCalls(blanked, "LightNode").filter(({ open, close, lambda }) => {
+    if (!lambda) return false;
+    const block = blanked.slice(lambda.open, lambda.close + 1);
+    if (!LIGHT_BUILDER_CALL.test(withoutCallbacks(block))) return false;
+    return !splitArguments(blanked, open, close).some(({ start, end }) =>
+      ENGINE_ARGUMENT.test(blanked.slice(start, end).trim())
+    );
+  });
+}

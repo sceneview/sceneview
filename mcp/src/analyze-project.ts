@@ -23,7 +23,7 @@
 import { constants, promises as fs, type Stats } from "node:fs";
 import path from "node:path";
 import { LATEST_SCENEVIEW_RELEASE } from "./generated/version.js";
-import { blankCommentsAndStrings, findCalls, LIGHT_BUILDER_CALL, lineOf } from "./kotlin-scan.js";
+import { lineOf, misplacedLightBlocks } from "./kotlin-scan.js";
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
@@ -1159,12 +1159,10 @@ function scanFileForAntiPatterns(
 ): void {
   // A LightNode block may declare children. Only light builder calls are misplaced.
   if (language === "kotlin" && contents.includes("LightNode")) {
-    const code = blankCommentsAndStrings(contents);
-    for (const { start, lambda } of findCalls(code, "LightNode")) {
-      if (!lambda || !LIGHT_BUILDER_CALL.test(code.slice(lambda.open, lambda.close))) continue;
+    for (const { start } of misplacedLightBlocks(contents)) {
       warnings.push({
         file,
-        line: lineOf(code, start),
+        line: lineOf(contents, start),
         type: "api/light-node-trailing-lambda",
         message:
           "The trailing lambda of `LightNode` declares child nodes. Pass light settings as " +

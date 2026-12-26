@@ -142,6 +142,14 @@ view.setBackground(drawable)`;
     expect(migrateCode(code).migratedCode).toBe(code);
   });
 
+  it("leaves light settings in a child or a node constructor", () => {
+    const code = `LightNode(type = LightManager.Type.POINT) {
+      LightNode(type = LightManager.Type.POINT, apply = { intensity(500f) })
+    }
+    val sun = LightNode(engine, LightManager.Type.SUN) { intensity(100_000f) }`;
+    expect(migrateCode(code).migratedCode).toBe(code);
+  });
+
   it("removes Sceneform imports instead of inventing a SceneView one", () => {
     const result = migrateCode(`import com.google.ar.sceneform.Node`);
     expect(result.migratedCode).toBe("/* removed import: com.google.ar.sceneform.Node */");

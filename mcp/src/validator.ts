@@ -5,6 +5,7 @@ import {
   blankCommentsAndStrings,
   closingBracket,
   composeStates,
+  ENGINE_ARGUMENT,
   enclosingBlockEnd,
   findCalls,
   headersAround,
@@ -112,7 +113,7 @@ function composableCalls(code: string): ComposableCall[] {
     ) {
       continue;
     }
-    const passesEngine = args.some((arg) => /^(?:engine\s*=(?!=)|(?:\w+\.)*engine$)/.test(arg));
+    const passesEngine = args.some((arg) => ENGINE_ARGUMENT.test(arg));
     // `remember(engine) { SphereNode(engine, …) }` is the node class, not the composable. So is
     // `ImageNode(materialLoader, …)`.
     const isClass =
@@ -653,7 +654,8 @@ const RULES: Rule[] = [
       const issues: ValidationIssue[] = [];
       for (const call of composableCalls(code)) {
         // A trailing lambda that only declares child nodes is correct.
-        if (call.name !== "LightNode" || !LIGHT_BUILDER_CALL.test(call.lambda ?? "")) continue;
+        if (call.name !== "LightNode" || !call.lambda) continue;
+        if (!LIGHT_BUILDER_CALL.test(withoutCallbacks(call.lambda))) continue;
         issues.push({
           severity: "error",
           rule: "api/light-node-trailing-lambda",
