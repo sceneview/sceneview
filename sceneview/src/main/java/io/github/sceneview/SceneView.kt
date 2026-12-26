@@ -358,11 +358,8 @@ fun SceneView(
      */
     renderInvalidator: RenderInvalidator? = null,
     /**
-     * One-line rendering quality preset applied to [view]. [RenderQuality.Default], the
-     * out-of-the-box look, unless you provide another one with [LocalRenderQuality]. Use
-     * [RenderQuality.Adaptive] to keep that look fluid on a weak phone, [RenderQuality.Cinematic]
-     * for hero shots on capable devices, or [RenderQuality.Performance] for the cheapest frame.
-     * Individual [view] settings can still be tweaked after the preset is applied.
+     * Uses [LocalRenderQuality] unless specified. The default is [RenderQuality.Default].
+     * Choose [RenderQuality.Adaptive] to trade detail for speed during motion.
      */
     renderQuality: RenderQuality = LocalRenderQuality.current,
     /**
@@ -683,21 +680,8 @@ fun SceneView(
         view.blendMode = if (isOpaque) BlendMode.OPAQUE else BlendMode.TRANSLUCENT
         frameRateGate.requestRender()
     }
-    val adaptiveQuality = remember(view, renderer) {
-        AdaptiveQuality(view, readFrames = renderer::getFrameInfoHistory)
-    }
-    val heldSavings = LocalAdaptiveSavings.current
-    // A side effect runs before the launched one below: leaving Adaptive gives back what it had
-    // lowered, then the new preset is written.
-    SideEffect {
-        adaptiveQuality.isEnabled = renderQuality == RenderQuality.Adaptive
-        adaptiveQuality.held = heldSavings
-    }
-    // A caller's view may outlive this composable: it leaves with the options it came with. It may
-    // also be destroyed already.
-    DisposableEffect(adaptiveQuality) {
-        onDispose { runCatching { adaptiveQuality.isEnabled = false } }
-    }
+
+    val adaptive = rememberAdaptiveQuality(renderQuality, scene, view, renderer, frameRatePolicy, frameRateGate)
 
     // Keyed `LaunchedEffect` so the preset is reapplied ONLY when `renderQuality`
     // actually changes (#1078). The previous unkeyed `SideEffect` ran on every
@@ -1220,7 +1204,7 @@ fun SceneView(
         }
     }
 
-    LaunchedEffect(engine, renderer, view, scene) {
+    LaunchedEffect(engine, renderer, view, scene, adaptive) {
         while (true) {
             when {
                 // Not resumed — withdraw the cadence vote, then park until the lifecycle observer
@@ -1267,17 +1251,20 @@ fun SceneView(
                         // it always runs, so loads, node ticks and the manipulator keep advancing
                         // whether or not the frame reaches the screen.
                         shouldPresent = {
+                            val gesture = gestureInFlightRef.get()
+                            val loading = modelLoader.isLoading
+                            val coasting = cameraPending || gestureDetector.isCoasting
                             val active = isSceneFrameActive(
-                                gestureInFlight = gestureInFlightRef.get(),
+                                gestureInFlight = gesture,
                                 cameraMoved = cameraMoved,
                                 // A node edit coasting after release moves the scene with no
                                 // finger down and, in a scene with no manipulator, no camera.
-                                cameraPending = cameraPending || gestureDetector.isCoasting,
+                                cameraPending = coasting,
                                 hasActiveNode = frameActivity.hasActiveNode,
                                 // Not `progress < 1f`: Filament reports 0 for a loader that was
                                 // never asked for an async load, which read as "loading" for the
                                 // lifetime of every procedural scene. See [isAsyncLoadPending].
-                                isLoading = modelLoader.isLoading,
+                                isLoading = loading,
                                 isMirroring = surfaceMirrorer?.mirroredSurfaces?.isNotEmpty() == true,
                                 hasAnimationFrame = currentOnAnimationFrame.value != null,
                                 // Exactly the condition of the work this guard waits for — the
@@ -1293,13 +1280,6 @@ fun SceneView(
                                     autoFitPending = autoFitState.isFramingPending
                                 )
                             )
-                            // `Continuous` means the scene may move in ways the library cannot see.
-                            adaptiveQuality.beforeFrame(
-                                active = active || policy is FrameRatePolicy.Continuous,
-                                changed = frameRateGate.isDirty,
-                                isLoading = modelLoader.isLoading,
-                                frameTimeNanos = frameTimeNanos
-                            )
                             // The vote is a hint to the display, not a gate on this frame: it asks
                             // the panel for the cadence the next few frames will want. Recomputed
                             // every frame but only pushed across JNI on a change — see
@@ -1309,7 +1289,7 @@ fun SceneView(
                             )
                             // Both questions of [FrameRatePolicy] — the mode and the optional cap —
                             // in the order that keeps them independent. See [shouldPresentFrame].
-                            shouldPresentFrame(
+                            val present = shouldPresentFrame(
                                 policy = policy,
                                 frameTimeNanos = frameTimeNanos,
                                 lastPresentNanos = lastPresentNanosRef.get(),
@@ -1318,6 +1298,12 @@ fun SceneView(
                                 // VRR panel which vsyncs those are changes under us.
                                 vsyncPeriodNanos = vsyncPeriodNanos(sceneRenderer.refreshRate)
                             ) { frameRateGate.shouldRender(active, frameTimeNanos) }
+                            if (present) adaptive?.beforeFrame(
+                                frameTimeNanos, active || policy is FrameRatePolicy.Continuous,
+                                frameRateGate.askedCount, loading,
+                                interacting = gesture || cameraMoved || coasting
+                            )
+                            present
                         }
                     ) {
                         currentOnAnimationFrame.value?.invoke(frameTimeNanos)
@@ -1458,13 +1444,7 @@ fun SceneView(
                     if (presented) {
                         frameRateGate.didRender(frameTimeNanos)
                         lastPresentNanosRef.set(frameTimeNanos)
-                        // The picture a scene stops on always has its whole look.
-                        val changesNextFrame = adaptiveQuality.afterFrame(policy)
-                        if (changesNextFrame ||
-                            (frameRateGate.isSettled && adaptiveQuality.owesFullLook)
-                        ) {
-                            frameRateGate.requestRender()
-                        }
+                        adaptive?.afterFrame()
                     }
 
                     lastFrameTimeNanosRef.set(frameTimeNanos)

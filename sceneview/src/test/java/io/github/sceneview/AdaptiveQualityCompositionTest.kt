@@ -1,0 +1,67 @@
+package io.github.sceneview
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import com.google.android.filament.Renderer
+import com.google.android.filament.Scene
+import com.google.android.filament.View
+import io.github.sceneview.node.FilamentWithoutJni
+import io.github.sceneview.testing.HeadlessComposition
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@OptIn(ExperimentalSceneViewApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(instrumentedPackages = ["com.google.android.filament"])
+class AdaptiveQualityCompositionTest {
+    @Test
+    fun onlyAdaptiveProbesTheGpuAndInstallsFrameHooksAndLeavingItRestoresTheView() = runTest {
+        val scene = Scene.wrap(1L)
+        val view = View.wrap(1L)
+        val original = view.dynamicResolutionOptions
+        val renderer = Renderer.wrap(1L, FilamentWithoutJni.engine())
+        val gate = FrameRateGate()
+        val preset = mutableStateOf<RenderQuality?>(null)
+        val policy = mutableStateOf<FrameRatePolicy>(FrameRatePolicy.Continuous())
+        var probes = 0
+        var hook: AdaptiveQuality? = null
+        val composition = HeadlessComposition(this) {
+            assertEquals(RenderQuality.Default, LocalRenderQuality.current)
+            CompositionLocalProvider(LocalAdaptiveSavings provides AdaptiveSavings(0.67f)) {
+                hook = rememberAdaptiveQuality(
+                    preset.value ?: LocalRenderQuality.current, scene, view, renderer, policy.value, gate
+                ) { probes++; true }
+            }
+        }
+        try {
+            for (quality in listOf(null, RenderQuality.Cinematic, RenderQuality.Performance)) {
+                preset.value = quality
+                composition.frame()
+                assertNull(hook)
+            }
+            assertEquals(0, probes)
+            preset.value = RenderQuality.Adaptive
+            composition.frame()
+            assertEquals(1, probes)
+            checkNotNull(hook).beforeFrame(1_000_000_000L, true, 1, false, true)
+            assertEquals(0.67f, view.dynamicResolutionOptions.maxScale, 0f)
+            val active = hook
+            policy.value = FrameRatePolicy.OnDemand()
+            composition.frame()
+            assertSame(active, hook)
+            assertEquals(0.67f, view.dynamicResolutionOptions.maxScale, 0f)
+            preset.value = RenderQuality.Default
+            composition.frame()
+            assertNull(hook)
+            assertSame(original, view.dynamicResolutionOptions)
+        } finally {
+            composition.dispose()
+        }
+    }
+}

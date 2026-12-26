@@ -1,29 +1,28 @@
-// `RenderQuality.Adaptive`: the look of `RenderQuality.Default`, with less of it while the scene moves
-// on a phone that cannot draw it at 30 fps. [QualityLadder] decides from what frames cost and
-// [SceneMotion] tells a moving scene from one at rest, both without a Filament object, so plain JVM
-// tests run them. [AdaptiveQuality] connects them to a Filament view and renderer.
 @file:OptIn(ExperimentalSceneViewApi::class)
 
 package io.github.sceneview
 
 import android.util.Log
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ProvidableCompositionLocal
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.google.android.filament.Renderer
+import com.google.android.filament.Scene
 import com.google.android.filament.View
 import com.google.android.filament.View.AmbientOcclusionOptions
+import com.google.android.filament.View.DynamicResolutionOptions
 import com.google.android.filament.View.QualityLevel
 import com.google.android.filament.View.ShadowType
 import io.github.sceneview.utils.GlRenderer
 import io.github.sceneview.utils.OpenGL
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
-/**
- * What [RenderQuality.Adaptive] leaves out while a scene moves.
- *
- * @property resolutionScale share of the view's width and height that is rendered, then upscaled.
- * @property hardShadows shadows without a penumbra (`ShadowType.PCF`).
- * @property noAmbientOcclusion no SSAO.
- */
+/** Fixed settings for comparing resolution, PCF shadows and SSAO individually or together. */
 @ExperimentalSceneViewApi
 data class AdaptiveSavings(
     val resolutionScale: Float = 1f,
@@ -31,445 +30,253 @@ data class AdaptiveSavings(
     val noAmbientOcclusion: Boolean = false,
 )
 
-/**
- * Holds [RenderQuality.Adaptive] at these savings, whatever a frame costs: to see on a fast phone
- * what a slow one shows, or to measure one saving alone. `null`, the default, lets it measure.
- *
- * ```kotlin
- * CompositionLocalProvider(LocalAdaptiveSavings provides AdaptiveSavings(resolutionScale = 0.5f)) {
- *     SceneView(renderQuality = RenderQuality.Adaptive) { … }
- * }
- * ```
- */
+/** Overrides [RenderQuality.Adaptive] during motion for comparisons. Leave null to measure. */
 @ExperimentalSceneViewApi
 val LocalAdaptiveSavings: ProvidableCompositionLocal<AdaptiveSavings?> = staticCompositionLocalOf { null }
 
-private val NO_SAVINGS = AdaptiveSavings()
+internal fun GlRenderer.isCpuRasterizer(): Boolean =
+    listOf("SwiftShader", "llvmpipe", "softpipe").any {
+        renderer.contains(it, ignoreCase = true) || version.contains(it, ignoreCase = true)
+    }
 
-/** What a moving scene is drawn with, from the whole [RenderQuality.Default] look to the cheapest one. */
-internal enum class QualityStep(
-    val savings: AdaptiveSavings,
-    /** How far over budget a frame has to be to go one step further. 1.2 is 25 fps. */
-    val lateAt: Float,
-) {
-    Full(NO_SAVINGS, lateAt = 1f),
-    LowerResolution(AdaptiveSavings(resolutionScale = 0.67f), lateAt = 1.2f),
-    Cheapest(
-        AdaptiveSavings(resolutionScale = 0.5f, hardShadows = true, noAmbientOcclusion = true),
-        lateAt = Float.POSITIVE_INFINITY,
-    ),
+// This probe creates an EGL context. Run it once off the render thread, only for Adaptive.
+private val hardwareRendering by lazy {
+    runCatching { OpenGL.queryRenderer() }.getOrNull()?.isCpuRasterizer() == false
 }
 
-/** What a frame may cost before it counts as late: 30 fps. */
-internal const val ADAPTIVE_FRAME_BUDGET_NANOS: Long = 33_333_333L
+@Composable
+internal fun rememberAdaptiveQuality(
+    quality: RenderQuality,
+    scene: Scene,
+    view: View,
+    renderer: Renderer,
+    policy: FrameRatePolicy,
+    gate: FrameRateGate,
+    probe: suspend () -> Boolean = { withContext(Dispatchers.Default) { hardwareRendering } },
+): AdaptiveQuality? {
+    if (quality != RenderQuality.Adaptive) return null
+    val supported = produceState(false) { value = probe() }
+    if (!supported.value) return null
+    val held = LocalAdaptiveSavings.current
+    val adaptive = remember(scene, view, renderer, policy.maxFps, held) {
+        AdaptiveQuality(policy.maxFps, renderer::getFrameInfoHistory, ViewQuality(view)::write, held) {
+            Log.i("SceneView", "Adaptive quality: $it")
+        }
+    }
+    // Continuous bypasses the gate. Switching back to OnDemand must still present a sharp frame.
+    LaunchedEffect(adaptive, policy) { gate.requestRender() }
+    DisposableEffect(adaptive) {
+        // The caller may reuse this view with another preset or destroy it with the scene.
+        onDispose { runCatching { adaptive.restore() } }
+    }
+    return adaptive
+}
 
-/** Frames in a row that decide a step down, and then whether it was worth it. */
-internal const val FRAMES_TO_JUDGE: Int = 5
-
-/** Easy frames in a row that decide a step back up. */
-internal const val EASY_FRAMES_TO_STEP_UP: Int = 30
-
-/**
- * A frame is easy below this share of the budget. Full resolution draws 2.2 times the pixels of 67 %:
- * with 0.4, a scene limited by its pixels still fits the budget once back up, and stays there.
- */
-private const val EASY_BUDGET_SHARE = 0.4f
-
-/** A step that leaves more than this share of what a frame cost before is not worth its look. */
-private const val WORTHWHILE_SHARE = 0.85f
-
-/** A step up that lasts less than this came too early. */
-private const val STEP_UP_HOLDS_NANOS = 10_000_000_000L
-
-/** How long the next step up waits after one that came too early: 2 s, 8 s, then never more than 30 s. */
-private const val FIRST_STEP_UP_DELAY_NANOS = 2_000_000_000L
-private const val LONGEST_STEP_UP_DELAY_NANOS = 30_000_000_000L
-
-/** How long the scene keeps its whole look once every step proved useless. */
-private const val USELESS_STEPS_DELAY_NANOS = 60_000_000_000L
-
-/** Far in the past, and far enough from `Long.MIN_VALUE` for a subtraction to hold. */
+private const val MS = 1_000_000L
+private const val REST = 300 * MS // Shorter than the on-demand gate's settle window.
 private const val NEVER = Long.MIN_VALUE / 2
 
+private enum class Step(val savings: AdaptiveSavings) {
+    Full(AdaptiveSavings()),
+    Reduced(AdaptiveSavings(0.67f)),
+    Minimum(AdaptiveSavings(0.5f, hardShadows = true, noAmbientOcclusion = true)),
+}
+
 /**
- * Chooses the [QualityStep] from what each frame costs.
- *
- * Every step down is on trial for [FRAMES_TO_JUDGE] frames. One that saves nothing is skipped for the
- * next one, and when that one saves nothing either, the scene goes back to the last step that helped:
- * a scene slowed by its draw calls, or by an app that has fixed the resolution itself, does not lose
- * its look for nothing.
- *
- * Fixed steps rather than Filament's own dynamic resolution, whose target is the display's refresh
- * rate: on a 90 or 120 Hz phone it softens a scene that runs perfectly well at 60.
- *
- * Main thread only.
+ * Main thread. The clock comes from the render loop and Filament's completed frames. Each scene
+ * learns its own moving quality, retained across gestures. An idle frame always uses full quality.
  */
-internal class QualityLadder(
-    start: QualityStep = QualityStep.Full,
+internal class AdaptiveQuality(
+    maxFps: Int?,
+    private val readFrames: (Array<Renderer.FrameInfo>) -> Int,
+    private val write: (AdaptiveSavings) -> Unit,
+    private val held: AdaptiveSavings? = null,
     private val log: (String) -> Unit = {},
 ) {
+    // At most 30 fps, even on a 120 Hz display. Round up to tolerate nanosecond rounding at 30.
+    private val fps = minOf(maxFps ?: 30, 30)
+    private val budget = (1_000_000_000L + fps - 1) / fps
+    private val frames = Array(4) { Renderer.FrameInfo() }
+    private var readFrom = NEVER
+    private var lastChange = NEVER
+    private var lastMotion = NEVER
+    private var lastRequest = 0
+    private var measure = false
+    private var interacting = false
+    private var written = Step.Full.savings
 
-    var step: QualityStep = start
-        private set
-
-    /** The last frames drawn at [step], and how many there were in all. */
-    private val costs = LongArray(FRAMES_TO_JUDGE)
-    private var frames = 0
+    private var step = Step.Full
+    private var confirmed = step
+    private var baseline = 0L
+    private var retryAt = NEVER
+    private var upgradedAt = NEVER
+    private var upgradeDelay = 0L
+    private var upgradeAt = NEVER
+    private val costs = LongArray(6) // Five slow shader compilations alone must never trigger a drop.
+    private var samples = 0
     private var easyFrames = 0
 
-    /** What a frame cost before the step on trial. 0 when none is. */
-    private var costBeforeTrial = 0L
-    private var lastWorthwhile = start
-    private var noTrialBefore = NEVER
-
-    private var steppedUpAt = NEVER
-    private var stepUpDelay = 0L
-    private var noStepUpBefore = NEVER
-
-    /** Records a frame drawn at [step] at the time [now]. Returns `true` when [step] changed. */
-    fun onFrame(costNanos: Long, budgetNanos: Long, now: Long): Boolean {
-        costs[frames % costs.size] = costNanos
-        frames++
-        easyFrames = if (costNanos < budgetNanos * EASY_BUDGET_SHARE) easyFrames + 1 else 0
-        if (frames < costs.size) return false
-
-        // The fastest of the last five: over a limit, all five are.
-        val cost = costs.min()
-        val isLate = cost > budgetNanos * step.lateAt.toDouble()
-        if (costBeforeTrial > 0L) {
-            if (cost > costBeforeTrial * WORTHWHILE_SHARE) return dropTrial(cost, isLate, now)
-            log("$step brought a frame from ${costBeforeTrial.ms} to ${cost.ms} ms")
-            costBeforeTrial = 0L
-            lastWorthwhile = step
+    /** Called after the frame cap and the gate. A single occasional invalidation isn't motion. */
+    fun beforeFrame(now: Long, active: Boolean, requests: Int, loading: Boolean, interacting: Boolean) {
+        val changed = requests != lastRequest
+        lastRequest = requests
+        if (active || (changed && now - lastChange < REST)) lastMotion = now
+        if (changed) lastChange = now
+        val moving = now - lastMotion < REST
+        // Don't repeat a failed experiment in the middle of the same orbit.
+        if (!this.interacting && now >= retryAt) retryAt = NEVER
+        this.interacting = interacting
+        if (loading || readFrom == NEVER) resetWindow(now + 500 * MS)
+        if (!moving) resetWindow(now)
+        val next = if (moving) held ?: step.savings else Step.Full.savings
+        if (next != written) {
+            write(next)
+            written = next
+            resetWindow(now + 200 * MS) // A new shader variant may compile after a switch.
         }
-        return when {
-            isLate && now >= noTrialBefore -> {
-                stepDown(cost, now)
-                true
-            }
-            easyFrames >= EASY_FRAMES_TO_STEP_UP && step != QualityStep.Full && now >= noStepUpBefore -> {
-                steppedUpAt = now
-                moveTo(QualityStep.entries[step.ordinal - 1], cost)
-                lastWorthwhile = step
-                true
-            }
-            else -> false
+        measure = moving && (active || changed) && held == null && now >= readFrom
+    }
+
+    fun restore() {
+        if (written != Step.Full.savings) write(Step.Full.savings)
+    }
+
+    /** Filament returns overlapping batches, newest first. Only consume each timing once. */
+    fun afterFrame() {
+        if (!measure) return
+        for (i in readFrames(frames) - 1 downTo 0) {
+            val frame = frames[i]
+            if (frame.beginFrame < readFrom || frame.gpuFrameDuration <= 0L) continue
+            readFrom = frame.beginFrame + 1
+            if (sample(frame.gpuFrameDuration, frame.beginFrame)) break
         }
     }
 
-    private fun stepDown(cost: Long, now: Long) {
-        // Soon after a step up, that one came too early. Later, it is a new slowdown.
-        stepUpDelay = if (now - steppedUpAt < STEP_UP_HOLDS_NANOS) {
-            (stepUpDelay * 4).coerceIn(FIRST_STEP_UP_DELAY_NANOS, LONGEST_STEP_UP_DELAY_NANOS)
-        } else {
-            0L
-        }
-        noStepUpBefore = now + stepUpDelay
-        costBeforeTrial = cost
-        moveTo(QualityStep.entries[step.ordinal + 1], cost)
-    }
-
-    /** The step on trial saved nothing: on to the next one, or back to the last that helped. */
-    private fun dropTrial(cost: Long, isLate: Boolean, now: Long): Boolean {
-        log("$step saved nothing: ${costBeforeTrial.ms} then ${cost.ms} ms")
-        if (isLate) {
-            moveTo(QualityStep.entries[step.ordinal + 1], cost)
-        } else {
-            costBeforeTrial = 0L
-            noTrialBefore = now + USELESS_STEPS_DELAY_NANOS
-            moveTo(lastWorthwhile, cost)
-        }
-        return true
-    }
-
-    private fun moveTo(next: QualityStep, cost: Long) {
-        log("$step to $next, a frame takes ${cost.ms} ms")
-        step = next
-        frames = 0
+    private fun resetWindow(from: Long) {
+        readFrom = maxOf(readFrom, from)
+        samples = 0
         easyFrames = 0
     }
 
-    private val Long.ms get() = this / 1_000_000
-}
-
-/**
- * How long a scene stays unchanged before it counts as at rest. Shorter than
- * [SETTLE_DURATION_NANOS], so the frames that end the settle window have the whole look.
- */
-internal const val REST_AFTER_NANOS: Long = 300_000_000L
-
-/**
- * Tells a scene in motion from one at rest, or changing now and then.
- *
- * A change counts as motion only when another one came less than [REST_AFTER_NANOS] before it. A
- * clock that redraws once a second therefore always keeps the whole look, instead of a blurred
- * frame then a sharp one at every tick.
- */
-internal class SceneMotion {
-
-    private var lastMotionNanos = NEVER
-    private var lastChangeNanos = NEVER
-
-    /**
-     * @param active a gesture, an animation, a load: something is known to be moving.
-     * @param changed something asked for this frame.
-     */
-    fun isMoving(active: Boolean, changed: Boolean, frameTimeNanos: Long): Boolean {
-        if (active || (changed && frameTimeNanos - lastChangeNanos < REST_AFTER_NANOS)) {
-            lastMotionNanos = frameTimeNanos
+    private fun sample(duration: Long, now: Long): Boolean {
+        costs[samples++ % costs.size] = duration
+        // At 67% a pixel-bound scene needs 2.23 times the work to return to full resolution.
+        easyFrames = if (!interacting && duration < budget * 0.4) easyFrames + 1 else 0
+        if (samples < costs.size) return false
+        val cost = costs.min() // Even the fastest frame must miss the target.
+        val late = when (step) {
+            Step.Full -> cost > budget
+            Step.Reduced -> cost > budget * 6 / 5 // Accept 25 fps before changing shading.
+            Step.Minimum -> false
         }
-        if (changed) lastChangeNanos = frameTimeNanos
-        return frameTimeNanos - lastMotionNanos < REST_AFTER_NANOS
-    }
-}
-
-/** The step a scene ended on, for the next one to start at. */
-internal class QualityMemory {
-    var step: QualityStep = QualityStep.Full
-}
-
-/** Shared by every scene of the process: the phone is the same. */
-private val processMemory = QualityMemory()
-
-/** After a load, or the start of the scene: its first frames still compile shaders and upload textures. */
-private const val IGNORED_AFTER_LOAD_NANOS = 500_000_000L
-
-/** After a change of options, whose first frames may compile shaders too. */
-private const val IGNORED_AFTER_WRITE_NANOS = 200_000_000L
-
-/**
- * Drives a view for [RenderQuality.Adaptive]: reads what its last frames cost, and lowers or gives
- * back its options through a [QualityLadder].
- *
- * - The cost is Filament's `gpuFrameDuration`. It is GPU time where the driver has a timer Filament
- *   trusts. On Adreno and older Mali it is the time between two fences, which also counts the driver's
- *   thread: draw calls, uploads, shader compilation. So the frames around a model load are not read, and
- *   a step that saves nothing is undone.
- * - An option the app has set itself is never touched ([ViewQuality]).
- * - A scene at rest always has its whole look.
- * - The next scene starts at the step this one ended on: on a weak phone, only the first scene of the
- *   app is slow at first.
- * - No timer means no data, so nothing changes. A CPU rasteriser (emulator without a GPU, CI) is left
- *   alone: its captures must not depend on the machine's load.
- *
- * Main thread only, like every Filament call.
- *
- * @param readFrames `Renderer.getFrameInfoHistory`: fills the array with the last frames whose GPU
- * work is over, newest first, and returns how many.
- */
-internal class AdaptiveQuality(
-    private val view: View,
-    private val readFrames: (Array<Renderer.FrameInfo>) -> Int,
-    private val memory: QualityMemory = processMemory,
-    private val isCpuRasterizer: () -> Boolean = { cpuRasterizer },
-) {
-
-    private var viewQuality = ViewQuality(view)
-    private var ladder = QualityLadder()
-    private var motion = SceneMotion()
-    private var written = NO_SAVINGS
-
-    private val frames = Array(4) { Renderer.FrameInfo() }
-    private var lastFrameId = 0
-    private var readFrom = NEVER
-    private var hasStarted = false
-    private var atRest = false
-    private var isOnCpu = false
-
-    /** Off, the view gets back every option this class lowered. */
-    var isEnabled: Boolean = false
-        set(value) {
-            if (isOnCpu || field == value) return
-            field = value
-            if (value) {
-                viewQuality = ViewQuality(view)
-                ladder = QualityLadder(start = memory.step) { Log.i(TAG, "Adaptive quality: $it") }
-                motion = SceneMotion()
-                hasStarted = false
-                atRest = false
+        // Fence timing can include driver or upload work. Keep only a measurable win.
+        if (baseline > 0) {
+            log("$step: ${baseline / MS} to ${cost / MS} ms")
+            if (cost <= baseline * 0.85) {
+                confirmed = step
+                baseline = 0
+            } else if (late) {
+                return changeTo(Step.Minimum)
             } else {
-                write(NO_SAVINGS)
+                baseline = 0
+                retryAt = now + 60_000 * MS
+                return changeTo(confirmed)
             }
         }
-
-    /** [LocalAdaptiveSavings]. */
-    var held: AdaptiveSavings? = null
-
-    /** `true` when the last frame was drawn with less than the whole look: the scene must not stop on it. */
-    val owesFullLook: Boolean get() = written != NO_SAVINGS
-
-    /** Call before each frame, with what [SceneMotion.isMoving] needs. */
-    fun beforeFrame(active: Boolean, changed: Boolean, isLoading: Boolean, frameTimeNanos: Long) {
-        if (!isEnabled) return
-        if (isLoading || !hasStarted) ignoreUntil(frameTimeNanos + IGNORED_AFTER_LOAD_NANOS)
-        hasStarted = true
-        atRest = !motion.isMoving(active, changed, frameTimeNanos)
-        val savings = if (atRest) NO_SAVINGS else held ?: ladder.step.savings
-        if (savings != written) {
-            write(savings)
-            ignoreUntil(frameTimeNanos + IGNORED_AFTER_WRITE_NANOS)
+        if (late && retryAt == NEVER) {
+            // A premature upgrade backs off for 2, 8, then 30 seconds. Forget it after 10 good seconds.
+            upgradeDelay = if (now - upgradedAt < 10_000 * MS) {
+                (upgradeDelay * 4).coerceIn(2_000 * MS, 30_000 * MS)
+            } else 0L
+            upgradeAt = now + upgradeDelay
+            baseline = cost
+            return changeTo(if (step == Step.Full) Step.Reduced else Step.Minimum)
         }
-    }
-
-    /**
-     * Call after each presented frame. Returns `true` when the next one is drawn differently, so the
-     * caller owes the scene that frame.
-     */
-    fun afterFrame(policy: FrameRatePolicy): Boolean {
-        if (!isEnabled || held != null) return false
-        // The whole look of a scene at rest says nothing about the current step.
-        if (atRest && ladder.step != QualityStep.Full) return false
-        // From the oldest to the newest.
-        for (i in readFrames(frames) - 1 downTo 0) {
-            val frame = frames[i]
-            if (frame.frameId <= lastFrameId) continue
-            lastFrameId = frame.frameId
-            // `beginFrame` is on the clock of the frame times: `System.nanoTime()`.
-            if (frame.beginFrame < readFrom || frame.gpuFrameDuration <= 0L) continue
-            if (ladder.onFrame(frame.gpuFrameDuration, frameBudgetNanos(policy), frame.beginFrame)) {
-                if (isCpuRasterizer()) {
-                    Log.i(TAG, "Adaptive quality: off, this device has no GPU")
-                    isEnabled = false
-                    isOnCpu = true
-                    return false
-                }
-                memory.step = ladder.step
-                return true
-            }
+        if (step != Step.Full && easyFrames >= 30 && now >= upgradeAt) {
+            upgradedAt = now
+            confirmed = if (step == Step.Minimum) Step.Reduced else Step.Full
+            return changeTo(confirmed)
         }
         return false
     }
 
-    private fun ignoreUntil(nanos: Long) {
-        readFrom = maxOf(readFrom, nanos)
-    }
-
-    private fun write(savings: AdaptiveSavings) {
-        viewQuality.write(savings)
-        written = savings
-    }
-
-    private companion object {
-        const val TAG = "SceneView"
-
-        /** Read once per process, and only on a device that needs a step down. */
-        val cpuRasterizer: Boolean by lazy { OpenGL.queryRenderer()?.isCpuRasterizer() ?: true }
+    private fun changeTo(next: Step): Boolean {
+        log("$step to $next")
+        step = next
+        return true
     }
 }
 
-/** A scene capped below 30 fps is on time as long as it holds its own cap. */
-internal fun frameBudgetNanos(policy: FrameRatePolicy): Long =
-    policy.maxFps?.let { maxOf(ADAPTIVE_FRAME_BUDGET_NANOS, 1_000_000_000L / it) } ?: ADAPTIVE_FRAME_BUDGET_NANOS
-
-/** SwiftShader, whether alone, behind the emulator's translator or under ANGLE, and Mesa's rasterisers. */
-internal fun GlRenderer.isCpuRasterizer(): Boolean =
-    listOf("SwiftShader", "llvmpipe", "softpipe").any { name ->
-        renderer.contains(name, ignoreCase = true) || version.contains(name, ignoreCase = true)
-    }
-
-/**
- * Lowers the options of [view] and gives them back.
- *
- * Only an option still at its `SceneView` default is lowered, so a view tuned by the app keeps its
- * tuning. An option the app writes while it is lowered belongs to the app from then on, with one
- * blind spot: SSAO turned off while it already is off cannot be told apart from what was written here,
- * and comes back. A switch in the app should pass [RenderQuality.Default] with it.
- */
+/** Only restore options we still own. Filament's Java getters return the live option objects. */
 internal class ViewQuality(private val view: View) {
-
-    private val shadows = LoweredOption(
-        isDefault = { view.isShadowingEnabled && view.shadowType == CREATION_SHADOW_TYPE },
-        lower = { view.shadowType = ShadowType.PCF },
-        isLowered = { view.shadowType == ShadowType.PCF },
-        restore = { view.shadowType = CREATION_SHADOW_TYPE },
-    )
-    private val ambientOcclusion = LoweredOption(
-        isDefault = { view.ambientOcclusionOptions.isSceneViewDefault() },
-        lower = { view.ambientOcclusionOptions = view.ambientOcclusionOptions.apply { enabled = false } },
-        isLowered = { !view.ambientOcclusionOptions.enabled },
-        restore = { view.ambientOcclusionOptions = view.ambientOcclusionOptions.apply { enabled = true } },
-    )
-
+    private var shadows = false
+    private var occlusion: AmbientOcclusionOptions? = null
+    private var appControlsOcclusion = false
+    private var original: DynamicResolutionOptions? = null
+    private var scaled: DynamicResolutionOptions? = null
     private var scale = 1f
-    private var isResolutionReleased = false
-    private var appMinScale = 0f
-    private var appMaxScale = 0f
-    private var appHomogeneousScaling = false
-    private var appUpscaling = QualityLevel.LOW
 
     fun write(savings: AdaptiveSavings) {
-        shadows.set(lowered = savings.hardShadows)
-        ambientOcclusion.set(lowered = savings.noAmbientOcclusion)
-        writeResolution(savings.resolutionScale)
-    }
-
-    private fun writeResolution(newScale: Float) {
-        if (isResolutionReleased || newScale == scale) return
-        val options = view.dynamicResolutionOptions
-        if (scale < 1f) {
-            if (!options.enabled || options.minScale != scale || options.maxScale != scale) {
-                isResolutionReleased = true
-                scale = 1f
-                return
+        if (shadows && !savings.hardShadows) {
+            if (view.shadowType == ShadowType.PCF) view.shadowType = CREATION_SHADOW_TYPE
+            shadows = false
+        } else if (!shadows && savings.hardShadows && view.isShadowingEnabled &&
+            view.shadowType == CREATION_SHADOW_TYPE
+        ) {
+            view.shadowType = ShadowType.PCF
+            shadows = true
+        }
+        if (savings.noAmbientOcclusion && !appControlsOcclusion) {
+            val options = view.ambientOcclusionOptions
+            if (options.isSceneViewDefault()) {
+                occlusion = options
+                view.ambientOcclusionOptions = options.apply { enabled = false }
             }
         } else {
-            // Dynamic resolution is off by default: on, it is the app's own.
-            if (options.enabled) return
-            appMinScale = options.minScale
-            appMaxScale = options.maxScale
-            appHomogeneousScaling = options.homogeneousScaling
-            appUpscaling = options.quality
+            occlusion?.let {
+                if (view.ambientOcclusionOptions === it && !it.enabled) {
+                    view.ambientOcclusionOptions = it.apply { enabled = true }
+                } else appControlsOcclusion = true
+            }
+            occlusion = null
         }
-        val lowered = newScale < 1f
-        // Equal bounds make Filament's scaler a fixed scale; MEDIUM is its sharp SGSR upscaling.
-        view.dynamicResolutionOptions = options.apply {
-            enabled = lowered
-            minScale = if (lowered) newScale else appMinScale
-            maxScale = if (lowered) newScale else appMaxScale
-            homogeneousScaling = lowered || appHomogeneousScaling
-            quality = if (lowered) QualityLevel.MEDIUM else appUpscaling
+        if (scale != savings.resolutionScale) resolution(savings.resolutionScale)
+    }
+
+    private fun resolution(next: Float) {
+        val current = view.dynamicResolutionOptions
+        if (scaled == null) {
+            if (current.enabled || current.homogeneousScaling || current.quality != defaultScale.quality ||
+                current.minScale != defaultScale.minScale || current.maxScale != defaultScale.maxScale ||
+                current.sharpness != defaultScale.sharpness
+            ) return
+            original = current
+        } else if (current !== scaled || !current.enabled || current.minScale != scale ||
+            current.maxScale != scale || !current.homogeneousScaling || current.quality != QualityLevel.MEDIUM ||
+            current.sharpness != defaultScale.sharpness
+        ) {
+            return // The app took over.
         }
-        scale = newScale
+        // Pin both bounds so Filament's refresh-rate target cannot lower the scale again.
+        scaled = if (next < 1f) DynamicResolutionOptions().apply {
+            enabled = true
+            minScale = next
+            maxScale = next
+            homogeneousScaling = true
+            quality = QualityLevel.MEDIUM
+        } else null
+        view.dynamicResolutionOptions = scaled ?: checkNotNull(original)
+        scale = next
     }
 }
 
-/** One on/off option of [ViewQuality]. */
-private class LoweredOption(
-    private val isDefault: () -> Boolean,
-    private val lower: () -> Unit,
-    private val isLowered: () -> Boolean,
-    private val restore: () -> Unit,
-) {
-    private var lowered = false
-    private var released = false
+private val defaultScale = DynamicResolutionOptions()
+private val defaults = AmbientOcclusionOptions()
 
-    fun set(lowered: Boolean) {
-        if (released || lowered == this.lowered) return
-        when {
-            lowered && !isDefault() -> return
-            lowered -> lower()
-            isLowered() -> restore()
-            else -> released = true
-        }
-        this.lowered = lowered
-    }
-}
-
-/** On, with the quality [applyCreationRenderDefaults] gave it and nothing else changed. */
-internal fun AmbientOcclusionOptions.isSceneViewDefault(): Boolean {
-    val default = AmbientOcclusionOptions()
-    return enabled &&
-        quality == CREATION_SSAO_QUALITY &&
-        upsampling == CREATION_SSAO_QUALITY &&
-        aoType == default.aoType &&
-        lowPassFilter == default.lowPassFilter &&
-        radius == default.radius &&
-        power == default.power &&
-        bias == default.bias &&
-        resolution == default.resolution &&
-        intensity == default.intensity &&
-        bilateralThreshold == default.bilateralThreshold &&
-        minHorizonAngleRad == default.minHorizonAngleRad &&
-        bentNormals == default.bentNormals &&
-        ssctEnabled == default.ssctEnabled
-}
+internal fun AmbientOcclusionOptions.isSceneViewDefault() =
+    enabled && quality == CREATION_SSAO_QUALITY && upsampling == CREATION_SSAO_QUALITY &&
+        aoType == defaults.aoType && lowPassFilter == defaults.lowPassFilter &&
+        radius == defaults.radius && power == defaults.power && bias == defaults.bias &&
+        resolution == defaults.resolution && intensity == defaults.intensity &&
+        bilateralThreshold == defaults.bilateralThreshold && minHorizonAngleRad == defaults.minHorizonAngleRad &&
+        !bentNormals && !ssctEnabled

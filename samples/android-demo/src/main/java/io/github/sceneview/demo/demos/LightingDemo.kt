@@ -168,13 +168,11 @@ fun LightingDemo(onBack: () -> Unit) {
         probeEnabled = enabled
         if (enabled) probeEnvironmentRequested = true
     }
-    // What `RenderQuality.Default` renders with: FXAA, and no 4× MSAA on top of it.
     var ssaoEnabled by remember { mutableStateOf(true) }
     var msaaEnabled by remember { mutableStateOf(false) }
     var fxaaEnabled by remember { mutableStateOf(true) }
     var ditheringEnabled by remember { mutableStateOf(true) }
-    // On from the first of these switches: the frame is then exactly what they say, on a phone where
-    // `RenderQuality.Adaptive` would lower it too.
+    // Stop adapting as soon as the user takes control of these settings.
     var frameTuned by remember { mutableStateOf(false) }
     var fogEnabled by remember { mutableStateOf(false) }
     var fogDensity by remember { mutableFloatStateOf(DEFAULT_FOG_DENSITY) }
@@ -761,8 +759,7 @@ fun LightingDemo(onBack: () -> Unit) {
                     )
                 }
             }
-            // Placed after `SceneView`, whose quality preset writes these options too, and keyed
-            // like it: the switches have the last word.
+            // Apply the switches after SceneView applies its preset.
             LaunchedEffect(view, frameTuned, ssaoEnabled, msaaEnabled, fxaaEnabled) {
                 view.ambientOcclusionOptions = view.ambientOcclusionOptions.apply { enabled = ssaoEnabled }
                 view.multiSampleAntiAliasingOptions =

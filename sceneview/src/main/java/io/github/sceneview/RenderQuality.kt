@@ -16,10 +16,10 @@ import com.google.android.filament.View.ShadowType
  * dynamic resolution, etc. individually.
  *
  * Choose the preset based on what the user is doing in the scene:
- * - [Default] — the out-of-the-box look, on every phone: a single product model reads as a studio
- *   product shot (soft shadows, tuned SSAO, subtle bloom, PBR Neutral tone mapping).
- * - [Adaptive] — the same look, with less of it while the scene moves on a phone that cannot draw it
- *   at 30 fps.
+ * - [Default] — the out-of-the-box look: a single product model reads as a studio product shot
+ *   (soft shadows, tuned SSAO, subtle bloom, PBR Neutral tone mapping) at a cost a mid-range
+ *   phone (Adreno 618 class) holds at 60 fps.
+ * - [Adaptive] starts with [Default] and can reduce detail during motion to improve frame rate.
  * - [Cinematic] for hero shots and marketing captures on flagship GPUs: 4× MSAA, high-quality
  *   SSAO, contact-hardening shadows, a HIGH HDR buffer.
  * - [Performance] for low-end Android devices, many-model scenes or battery-sensitive flows —
@@ -51,8 +51,7 @@ enum class RenderQuality {
     Cinematic,
 
     /**
-     * The out-of-the-box `SceneView` look, a premium product shot, identical on every phone and
-     * whatever frame rate it gets there. [Adaptive] starts from it and keeps a weak phone fluid.
+     * The out-of-the-box `SceneView` look: a premium product shot at mid-range cost.
      *
      * - Shadows: on, soft (`ShadowType.DPCF`) from a high key light
      *   ([DEFAULT_MAIN_LIGHT_DIRECTION])
@@ -88,43 +87,22 @@ enum class RenderQuality {
     Performance,
 
     /**
-     * [Default], kept fluid on a phone that cannot draw it at 30 fps.
+     * Starts each Android [SceneView] at [Default]. After warm-up, six consecutive frames over
+     * the 30 fps budget lower the moving scene to 67% resolution on each axis. If it still misses
+     * 25 fps, it tries 50%, PCF shadows and no SSAO. A lower frame rate cap relaxes both targets.
      *
-     * The cost of every frame is read back. As long as it stays under 33 ms, and whenever the scene
-     * is at rest, the picture is exactly [Default]. After five late frames in a row, a scene that
-     * **moves** is drawn with less, one step at a time:
+     * A step must save at least 15%. Upgrades wait for sustained headroom outside a gesture.
+     * [FrameRatePolicy.OnDemand] restores full detail before parking. [FrameRatePolicy.Continuous]
+     * treats the scene as moving. Use [Default] for repeatable screenshots and manual switches.
      *
-     * 1. 67 % of the width and height, upscaled;
-     * 2. if that is not enough for 25 fps: 50 %, `ShadowType.PCF` shadows and no SSAO.
-     *
-     * A step that saves nothing is undone, because the slowness is elsewhere (draw calls, uploads).
-     * The look comes back once frames are cheap again. The next scene starts at the step the last one
-     * ended on.
-     *
-     * **It only lowers what you left at its default.** A shadow filter, SSAO or
-     * `dynamicResolutionOptions` you set yourself is never touched, and an option you write while it
-     * is lowered is yours from then on. One thing cannot be seen: SSAO turned off while it is
-     * lowered comes back at rest, so an SSAO switch should pass [Default] along.
-     *
-     * Use it for a whole app with [LocalRenderQuality]. Only the `SceneView` composable measures:
-     * applied to a [View] by hand ([applyRenderQuality]) or to an `ARSceneView`, this preset is
-     * [Default]. It is [Default] too on a CPU rasteriser (an emulator without a GPU). In screenshot
-     * tests, pass [Default]: what this preset draws depends on the phone.
+     * Adaptation respects custom shadow filters, SSAO settings and resolution scaling applied
+     * after the preset. An edit identical to the current adaptive setting cannot be detected.
+     * Software rendering, `ARSceneView` and direct [applyRenderQuality] calls use [Default].
      */
     Adaptive,
 }
 
-/**
- * The [RenderQuality] of every `SceneView` below it that is not given one.
- *
- * ```kotlin
- * CompositionLocalProvider(LocalRenderQuality provides RenderQuality.Adaptive) {
- *     MyApp()
- * }
- * ```
- *
- * `ARSceneView` does not read it: its look is tuned over the camera image.
- */
+/** The preset for Android [SceneView] calls that omit `renderQuality`. `ARSceneView` ignores it. */
 val LocalRenderQuality: ProvidableCompositionLocal<RenderQuality> = compositionLocalOf { RenderQuality.Default }
 
 /**
@@ -185,14 +163,8 @@ internal data class RenderQualitySpec(
 )
 
 /**
- * Shadow filter a view gets at creation ([createView], `createARView`): soft shadows, so the edge
- * of a cast shadow reads as studio light instead of a pixel-sharp cut-out. Set at creation rather
- * than by [RenderQuality.Default], so re-applying the preset never overwrites a
- * `view.setShadowType(...)` made by the caller.
- *
- * Not cheap: since Filament 1.75 `DPCF` falls back to `PCSS` (a blurred RGBA16F shadow map with
- * mip levels, and a blocker search per lit pixel). [RenderQuality.Adaptive] can move a
- * weak phone to PCF.
+ * Set the soft shadow filter at creation so [RenderQuality.Default] preserves caller overrides.
+ * Filament uses the PCSS path for DPCF. [RenderQuality.Adaptive] can switch to PCF during motion.
  */
 internal val CREATION_SHADOW_TYPE = ShadowType.DPCF
 
@@ -225,7 +197,6 @@ internal fun View.applyCreationRenderDefaults() {
 internal fun RenderQuality.spec(isArView: Boolean = false): RenderQualitySpec {
     val base = when (this) {
         RenderQuality.Cinematic -> CINEMATIC_SPEC
-        // `SceneView` lowers Adaptive from there (AdaptiveQuality.kt).
         RenderQuality.Default, RenderQuality.Adaptive -> DEFAULT_SPEC
         RenderQuality.Performance -> PERFORMANCE_SPEC
     }

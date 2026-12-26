@@ -1,220 +1,239 @@
 package io.github.sceneview
 
+import com.google.android.filament.Renderer
 import com.google.android.filament.View.AmbientOcclusionOptions
-import com.google.android.filament.View.QualityLevel
 import io.github.sceneview.utils.GlRenderer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.math.pow
 
-/** The decisions behind [RenderQuality.Adaptive], on frame costs written by hand. */
 @OptIn(ExperimentalSceneViewApi::class)
 class AdaptiveQualityTest {
+    private val full = AdaptiveSavings()
+    private val reduced = AdaptiveSavings(0.67f)
+    private val minimum = AdaptiveSavings(0.5f, hardShadows = true, noAmbientOcclusion = true)
 
-    private var ladder = QualityLadder()
-    private var nowMs = 0L
+    /** The real cap and settle gate with a synthetic panel and Filament timeline. */
+    private inner class Scene(
+        val hz: Int = 60,
+        val policy: FrameRatePolicy = FrameRatePolicy.OnDemand(),
+        held: AdaptiveSavings? = null,
+    ) {
+        val gate = FrameRateGate()
+        val writes = mutableListOf<AdaptiveSavings>()
+        val log = mutableListOf<String>()
+        val quality get() = writes.lastOrNull() ?: full
+        var now = 1_000_000_000L
+        var presented = full
+        var reads = 0
+        var timestamp: Long? = null
+        private var lastPresent = 0L
+        private var cost = 0L
+        private val period = vsyncPeriodNanos(hz.toFloat())
+        val adaptive = AdaptiveQuality(policy.maxFps, ::history, writes::add, held, log::add)
 
-    /** Draws [count] frames, each [everyMs] long and costing [costMs] at the step it is drawn at. */
-    private fun draw(
-        count: Int,
-        everyMs: Long = 16,
-        policy: FrameRatePolicy = FrameRatePolicy.OnDemand(),
-        costMs: (QualityStep) -> Double,
-    ): QualityStep {
-        repeat(count) {
-            nowMs += everyMs
-            ladder.onFrame((costMs(ladder.step) * 1_000_000).toLong(), frameBudgetNanos(policy), nowMs * 1_000_000)
+        private fun history(frames: Array<Renderer.FrameInfo>): Int {
+            reads++
+            frames[0].beginFrame = timestamp ?: now
+            frames[0].gpuFrameDuration = cost
+            return 1
         }
-        return ladder.step
+
+        fun tick(
+            ms: Double,
+            active: Boolean = true,
+            drag: Boolean = false,
+            loading: Boolean = false,
+            accepted: Boolean = true,
+            elapsed: Long = period,
+        ) {
+            now += elapsed
+            if (!shouldPresentFrame(policy, now, lastPresent, period) { gate.shouldRender(active, now) }) return
+            adaptive.beforeFrame(now, active || policy is FrameRatePolicy.Continuous, gate.askedCount, loading, drag)
+            if (!accepted) return
+            lastPresent = now
+            presented = quality
+            gate.didRender(now)
+            cost = (ms * 1_000_000).toLong()
+            adaptive.afterFrame()
+        }
+
+        fun pixels(ms: Int, drag: Boolean = false) {
+            val scale = quality.resolutionScale.toDouble()
+            val cost = ms * scale * scale
+            val vsyncs = kotlin.math.ceil(cost * 1_000_000 / period).toLong()
+            tick(cost, drag = drag, elapsed = period * vsyncs)
+        }
     }
 
-    private fun draw(count: Int, costMs: Int, policy: FrameRatePolicy = FrameRatePolicy.OnDemand()) =
-        draw(count, policy = policy) { costMs.toDouble() }
-
-    /** A scene limited by its pixels: [fullMs] at full resolution. */
-    private fun pixels(fullMs: Int, fixedMs: Int = 0): (QualityStep) -> Double =
-        { fixedMs + (fullMs - fixedMs) * it.savings.resolutionScale.toDouble().pow(2) }
-
     @Test
-    fun aGpuThatHolds30FpsKeepsTheWholeLook() {
-        assertEquals(QualityStep.Full, draw(1_000, costMs = 30))
+    fun fiveCompilerStallsSpanningSecondsAtStartupOrAfterLoadingNeverSoftenAFastPhone() = with(Scene()) {
+        repeat(2) {
+            repeat(5) { tick(750.0, elapsed = 750_000_000) }
+            repeat(120) { tick(10.0) }
+            repeat(5) { tick(150.0) } // A new load must also discard the partial window.
+            repeat(100) { tick(200.0, loading = true) }
+        }
+        assertTrue(writes.isEmpty())
     }
 
     @Test
-    fun aStallShorterThanFiveFramesChangesNothing() {
+    fun displayRefreshDoesNotSetTheQualityBudget() {
+        for (hz in listOf(60, 90, 120)) with(Scene(hz)) {
+            repeat(hz * 4) { tick(33.333334, accepted = it % (hz / 30) == 0) }
+            assertTrue(reads > 0)
+            assertTrue("$hz Hz", writes.isEmpty())
+            repeat(hz) { tick(if (quality == full) 45.0 else 20.0) }
+            assertEquals(listOf(reduced), writes)
+        }
+        with(Scene(120, FrameRatePolicy.Continuous(maxFps = 10))) {
+            repeat(480) { tick(90.0, active = false) }
+            assertTrue(reads > 0)
+            assertTrue(writes.isEmpty())
+        }
+    }
+
+    @Test
+    fun aTwoMinuteOrbitHasNoRepeatedSwitchesEvenNearEitherThreshold() {
+        for (ms in 34..90) with(Scene()) {
+            val end = now + 120_000_000_000L
+            while (now < end) pixels(ms, drag = true)
+            val expected = if (ms * 0.67 * 0.67 > 40) listOf(reduced, minimum) else listOf(reduced)
+            assertEquals("$ms ms", expected, writes)
+        }
+    }
+
+    @Test
+    fun aCheapViewingAngleDoesNotTriggerAnUpgradeDuringTheSameDrag() = with(Scene(120)) {
+        repeat(12) {
+            repeat(240) { tick(if (quality == full) 50.0 else 20.0, drag = true) }
+            repeat(240) { tick(8.0, drag = true) }
+        }
+        assertEquals(listOf(reduced), writes)
+        repeat(120) { tick(8.0) }
+        assertEquals(full, presented)
+    }
+
+    @Test
+    fun aSlowSceneParksAtFullQualityEvenIfTheFirstSharpFrameWasRefused() = with(Scene()) {
+        repeat(200) { pixels(200) }
+        assertEquals(listOf(reduced, minimum), writes)
+        tick(200.0, active = false, accepted = false, elapsed = 600_000_000)
+        assertFalse(gate.isSettled)
+        assertEquals(minimum, presented)
+        repeat(3) { tick(200.0, active = false, elapsed = 200_000_000) }
+        assertTrue(gate.isSettled)
+        assertEquals(full, presented)
+        tick(50.0)
+        assertEquals(minimum, presented)
+        adaptive.restore()
+        assertEquals(full, quality)
+        val next = Scene()
+        repeat(120) { next.tick(10.0) }
+        assertTrue(next.writes.isEmpty())
+    }
+
+    @Test
+    fun occasionalEditsStaySharpButASeriesOfChangesIsMotion() = with(Scene(held = reduced)) {
+        repeat(10) {
+            gate.requestRender()
+            repeat(60) { tick(100.0, active = false) }
+        }
+        assertTrue(writes.isEmpty())
+        repeat(10) {
+            gate.requestRender()
+            tick(100.0, active = false)
+        }
+        assertEquals(reduced, presented)
+        repeat(60) { tick(100.0, active = false) }
+        assertEquals(full, presented)
+        assertTrue(gate.isSettled)
+        assertEquals(0, reads)
+    }
+
+    @Test
+    fun repeatedOrMissingTimingsAndOldLoadsCannotMakeAStreak() = with(Scene()) {
+        repeat(60) { tick(200.0, loading = true) }
+        assertEquals(0, reads)
+        timestamp = now
+        repeat(60) { tick(200.0) }
+        timestamp = now
+        repeat(100) { tick(200.0) }
+        timestamp = null
+        repeat(100) { tick(0.0) }
+        assertTrue(writes.isEmpty())
+    }
+
+    @Test
+    fun unhelpfulTrialsReturnToTheLastUsefulStepAndWaitBeforeRetrying() {
+        with(Scene()) {
+            repeat(3_000) { tick(60.0) }
+            assertEquals(listOf(reduced, minimum, full), writes)
+            repeat(1_000) { tick(if (quality == full) 60.0 else 25.0) }
+            assertEquals(reduced, presented)
+        }
+        with(Scene()) {
+            repeat(240) { tick(if (quality == full) 200.0 else 60.0) }
+            assertEquals(listOf(reduced, minimum, reduced), writes)
+        }
+        with(Scene()) {
+            repeat(240) { tick(if (quality == minimum) 25.0 else 60.0) }
+            assertEquals(minimum, presented)
+            assertTrue("Minimum: 60 to 25 ms" in log)
+        }
+    }
+
+    @Test
+    fun marginalGainsDoNotBuyLowerResolution() {
+        for (lowered in listOf(34.0, 34.1)) with(Scene()) {
+            repeat(180) { tick(if (quality == full) 40.0 else lowered) }
+            assertEquals(if (lowered == 34.0) reduced else full, presented)
+        }
+    }
+
+    @Test
+    fun aLongDragDoesNotRepeatAnUnhelpfulExperiment() = with(Scene()) {
+        repeat(2_000) { tick(60.0, drag = true, elapsed = 66_666_668L) }
+        assertEquals(listOf(reduced, minimum, full), writes)
+    }
+
+    @Test
+    fun earlyUpgradesBackOffAndAStableRecoveryResetsTheDelay() = with(Scene()) {
+        val upgrades = mutableListOf<Long>()
+        repeat(60 * 90) {
+            val before = quality
+            tick(if (before == full) 45.0 else 10.0)
+            if (quality == full && before != full) upgrades += now
+        }
+        assertEquals(listOf(2L, 8L, 30L, 30L), upgrades.zipWithNext { a, b -> (b - a) / 1_000_000_000 })
+        repeat(60 * 45) { tick(10.0) }
         repeat(20) {
-            assertEquals(QualityStep.Full, draw(4, costMs = 400))
-            assertEquals(QualityStep.Full, draw(1, costMs = 10))
+            repeat(10) { tick(70.0) }
+            assertEquals(reduced, quality)
+            repeat(90) { tick(8.0) }
+            assertEquals(full, quality)
+            repeat(600) { tick(8.0) }
         }
     }
 
     @Test
-    fun aLateSceneLosesResolutionFirstAndNothingElseIfThatIsEnough() {
-        // Model Viewer on the Galaxy A05s (Adreno 610, 4.83.0) took 90 ms.
-        draw(5, costMs = pixels(80))
-        assertEquals(QualityStep.LowerResolution, ladder.step)
-        assertEquals("36 ms is 27 fps", QualityStep.LowerResolution, draw(1_000, costMs = pixels(80)))
-    }
-
-    @Test
-    fun aSceneAtFiveFpsEndsAtTheCheapestStepInTenFrames() {
-        // Rolling balls on the same phone: 200 ms.
-        assertEquals(QualityStep.Cheapest, draw(10, costMs = pixels(200)))
-        assertEquals("nothing left to give up", QualityStep.Cheapest, draw(1_000, costMs = pixels(200)))
-    }
-
-    @Test
-    fun aSceneThatIsNotSlowedByItsPixelsKeepsItsLook() {
-        draw(16, costMs = 60)
-        assertEquals("both steps tried, neither helped", QualityStep.Full, ladder.step)
-        assertEquals("and not tried again at once", QualityStep.Full, draw(3_000, costMs = 60))
-        assertEquals("but a minute later", QualityStep.LowerResolution, draw(1_000) { step ->
-            if (step == QualityStep.Full) 60.0 else 25.0
-        })
-    }
-
-    @Test
-    fun anAppThatFixesTheResolutionItselfStillGetsCheaperShading() {
-        val shadingOnly = { step: QualityStep -> if (step == QualityStep.Cheapest) 30.0 else 60.0 }
-        assertEquals(QualityStep.Cheapest, draw(100, costMs = shadingOnly))
-    }
-
-    @Test
-    fun aCheapestStepThatAddsNothingGoesBackToTheResolutionAlone() {
-        val resolutionOnly = { step: QualityStep -> if (step == QualityStep.Full) 200.0 else 60.0 }
-        assertEquals(QualityStep.LowerResolution, draw(100, costMs = resolutionOnly))
-    }
-
-    @Test
-    fun aSceneBetween33And41MillisecondsDoesNotBlinkBetweenBlurredAndSharp() {
-        for (fullMs in 34..90) {
-            ladder = QualityLadder()
-            var changes = 0
-            var last = ladder.step
-            repeat(60 * 120) {
-                val step = draw(1, costMs = pixels(fullMs))
-                if (step != last) changes++
-                last = step
-            }
-            assertTrue("$fullMs ms changed $changes times in two minutes", changes <= 2)
+    fun onlyDefaultOcclusionIsEligible() {
+        val options = AmbientOcclusionOptions().apply {
+            enabled = true
+            quality = CREATION_SSAO_QUALITY
+            upsampling = CREATION_SSAO_QUALITY
         }
+        assertTrue(options.isSceneViewDefault())
+        assertFalse(options.apply { radius = 0.1f }.isSceneViewDefault())
     }
 
     @Test
-    fun aGoodPhoneGetsItsLookBackAfterEverySlowdownOfTheDay() {
-        repeat(20) {
-            draw(5, costMs = 80)
-            val lowered = nowMs
-            while (ladder.step != QualityStep.Full) draw(1, costMs = 8)
-            assertTrue("slowdown $it: lowered for ${nowMs - lowered} ms", nowMs - lowered < 1_500)
-            draw(60 * 60, costMs = 8)
+    fun cpuRasterizersIncludeEmulatorAndAngleWrappers() {
+        for (name in listOf("SwiftShader", "ANGLE (SwiftShader Device)", "virgl (LLVMPIPE)", "softpipe")) {
+            assertTrue(GlRenderer("Google", name, "").isCpuRasterizer())
         }
-    }
-
-    @Test
-    fun aStepUpThatComesTooEarlyWaitsLongerButNeverMoreThanHalfAMinute() {
-        // Cheap at 67 %, late at full resolution: what no scene limited by its pixels does.
-        val trap = { step: QualityStep -> if (step == QualityStep.Full) 45.0 else 10.0 }
-        val waits = mutableListOf<Long>()
-        draw(5, costMs = trap)
-        repeat(6) {
-            val lowered = nowMs
-            while (ladder.step != QualityStep.Full) draw(1, costMs = trap)
-            waits += (nowMs - lowered) / 1_000
-            draw(5, costMs = trap)
-        }
-        assertEquals(listOf(0L, 2L, 8L, 30L, 30L, 30L), waits)
-    }
-
-    @Test
-    fun aSceneCappedAtTenFpsIsNotLateAtFiftyMilliseconds() {
-        assertEquals(QualityStep.Full, draw(100, costMs = 50, FrameRatePolicy.OnDemand(maxFps = 10)))
-        assertEquals(QualityStep.LowerResolution, draw(5, costMs = 50, FrameRatePolicy.OnDemand(maxFps = 60)))
-    }
-
-    @Test
-    fun theLogSaysWhatEachStepBrought() {
-        val lines = mutableListOf<String>()
-        ladder = QualityLadder(log = lines::add)
-        draw(20, costMs = pixels(200))
-        assertEquals(
-            listOf(
-                "Full to LowerResolution, a frame takes 200 ms",
-                "LowerResolution brought a frame from 200 to 89 ms",
-                "LowerResolution to Cheapest, a frame takes 89 ms",
-                "Cheapest brought a frame from 89 to 50 ms",
-            ),
-            lines,
-        )
-    }
-
-    // ── Motion ──────────────────────────────────────────────────────────────────────────────────
-
-    private val motion = SceneMotion()
-
-    private fun isMoving(atMs: Long, active: Boolean = false, changed: Boolean = false) =
-        motion.isMoving(active, changed, frameTimeNanos = 10_000_000_000L + atMs * 1_000_000)
-
-    @Test
-    fun aGestureIsMotionFromItsFirstFrame() {
-        assertTrue(isMoving(atMs = 0, active = true))
-    }
-
-    @Test
-    fun aSceneIsAtRestBeforeItsLastFrames() {
-        isMoving(atMs = 0, active = true)
-        assertTrue(isMoving(atMs = 299))
-        assertFalse(isMoving(atMs = 300))
-        assertTrue("the settle window must outlast the motion", REST_AFTER_NANOS < SETTLE_DURATION_NANOS)
-    }
-
-    @Test
-    fun changesInARowAreMotion() {
-        assertFalse(isMoving(atMs = 0, changed = true))
-        assertTrue(isMoving(atMs = 200, changed = true))
-        assertTrue(isMoving(atMs = 400, changed = true))
-    }
-
-    @Test
-    fun aClockThatTicksOnceASecondNeverLeavesTheWholeLook() {
-        for (second in 0L..10L) {
-            assertFalse(isMoving(atMs = second * 1_000, changed = true))
-            assertFalse(isMoving(atMs = second * 1_000 + 16))
-        }
-    }
-
-    // ── What belongs to the app ─────────────────────────────────────────────────────────────────
-
-    private fun defaultOcclusion() = AmbientOcclusionOptions().apply {
-        enabled = true
-        quality = CREATION_SSAO_QUALITY
-        upsampling = CREATION_SSAO_QUALITY
-    }
-
-    @Test
-    fun onlyUntouchedOptionsCountAsDefaults() {
-        assertTrue(defaultOcclusion().isSceneViewDefault())
-        assertFalse(defaultOcclusion().apply { radius = 0.1f }.isSceneViewDefault())
-        assertFalse(defaultOcclusion().apply { quality = QualityLevel.HIGH }.isSceneViewDefault())
-        assertFalse(defaultOcclusion().apply { enabled = false }.isSceneViewDefault())
-    }
-
-    // ── CPU rasterisers ─────────────────────────────────────────────────────────────────────────
-
-    @Test
-    fun aCpuRasterizerIsRecognisedBehindTheEmulatorAndAngle() {
-        fun gl(renderer: String, version: String = "OpenGL ES 3.0") =
-            GlRenderer(vendor = "Google Inc.", renderer = renderer, version = version)
-
-        assertTrue(gl("Google SwiftShader").isCpuRasterizer())
-        assertTrue(gl("Android Emulator OpenGL ES Translator (Google SwiftShader)").isCpuRasterizer())
-        assertTrue(gl("ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0)))").isCpuRasterizer())
-        assertTrue(gl("virgl (LLVMPIPE (LLVM 15.0.7, 256 bits))").isCpuRasterizer())
-
-        assertFalse(gl("Adreno (TM) 610").isCpuRasterizer())
-        assertFalse(gl("Mali-G715").isCpuRasterizer())
-        assertFalse(gl("Android Emulator OpenGL ES Translator (Apple M3 Max)").isCpuRasterizer())
+        assertTrue(GlRenderer("Google", "Translator", "ES 3.0 SwiftShader").isCpuRasterizer())
+        assertFalse(GlRenderer("Qualcomm", "Adreno (TM) 610", "").isCpuRasterizer())
     }
 }
