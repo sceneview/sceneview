@@ -87,7 +87,7 @@ object LightingStage {
     fun floorRoughness(isDark: Boolean): Float = if (isDark) FLOOR_ROUGHNESS else FLOOR_ROUGHNESS_LIGHT
 
     fun stageBackdropColor(isDark: Boolean): Color =
-        if (isDark) Atelier.InkSurface else Atelier.PaperSurface
+        if (isDark) Atelier.InkSurface else Atelier.Surface
 
     /**
      * Room the framing keeps beside and in front of the hero: two balls of [PROBE_RADIUS] standing
