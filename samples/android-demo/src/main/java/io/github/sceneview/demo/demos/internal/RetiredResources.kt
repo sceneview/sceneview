@@ -9,8 +9,6 @@ import androidx.compose.runtime.key
  * scene has applied. Call it in the same composition as `SceneView`, right after it, never in a
  * parent composition: `SceneView` unbinds the old value in its own `DisposableEffect`, and only a
  * `SideEffect` of that same composition is guaranteed to run after it (#4330, #4436).
- *
- * Moved out of the retired `StudioBackdrop.kt` when the Materials demo was removed (#5764).
  */
 @Composable
 internal fun <T> ReleaseRetiredStudioResources(

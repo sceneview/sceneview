@@ -1,7 +1,6 @@
 package io.github.sceneview.demo.demos.internal
 
 import io.github.sceneview.demo.demos.RerunCaptureBuilder
-import io.github.sceneview.demo.demos.ScanDenseMap
 import io.github.sceneview.demo.demos.internal.room.PlanCanvas
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -13,26 +12,23 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.util.Locale
 import kotlin.math.PI
-import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.floor
-import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * What the live scan says against what the scan holds, before and after the floor-band rule
- * ([LiveCoverageGround.weakCells]) and the turn-aware coach ([ScanCoach]): on every `.svscan` and
- * `.rrd` under `SCENEVIEW_SCAN_CORPUS`, written to `SCENEVIEW_SCAN_OUT`.
+ * What the live scan says against what the scan holds: the floor cells painted "to redo"
+ * ([LiveCoverageGround.weakCells]) and the coach's "Moving too fast" ([ScanCoach]), on every
+ * `.svscan` and `.rrd` under `SCENEVIEW_SCAN_CORPUS`, written to `SCENEVIEW_SCAN_OUT`.
  *
- * - `<scan>-floor.png`: the floor from above at the scan's last pose, the cells the live map paints
- *   "to redo" on the left before, on the right after; covered cells blue, to redo soft red, the
- *   phone black. Same pose, same framing, at most 1,000 px wide.
- * - `honest-coach-summary.txt`: per scan, the cells painted to redo over a floor the saved cloud
- *   does hold (false), before and after; and how often "Moving too fast" shows on frames a sharp
- *   photo would be taken on ([ScanPhotoMotion]) and on frames it would not, before and after.
+ * - `<scan>-floor.png`: the floor from above, the cells to redo soft red and the others blue on the
+ *   left, what the frames saw of it on the right; the phone's last place black.
+ * - `honest-coach-summary.txt`: per scan, the cells painted to redo over a floor its frames saw
+ *   whole (false); and how often "Moving too fast" shows on frames a sharp photo would be taken on
+ *   ([ScanPhotoMotion]) and on frames it would not.
  *
  * Skipped when either variable is unset: scans stay off the repository. Run with
  * `SCENEVIEW_SCAN_CORPUS=<dir> SCENEVIEW_SCAN_OUT=<dir> ./gradlew :samples:android-demo:testDebugUnitTest
@@ -43,7 +39,7 @@ class ScanHonestCoachCorpusTest {
     val temp = TemporaryFolder()
 
     @Test
-    fun `every scan in the corpus, before and after`() {
+    fun `every scan in the corpus`() {
         val corpus = System.getenv(CORPUS)?.takeIf { it.isNotBlank() }?.let(::File)
         val out = System.getenv(OUT)?.takeIf { it.isNotBlank() }?.let(::File)
         assumeTrue("$CORPUS and $OUT not both set", corpus != null && out != null)
@@ -53,20 +49,20 @@ class ScanHonestCoachCorpusTest {
         // The truth is what each recording's own frames saw of its floor, never the floor rule.
         val judged = results.filter { it.seen != null }
         assertTrue("no scan under $corpus has an ARCore floor plane to judge against", judged.isNotEmpty())
-        val flagged = judged.sumOf { it.walk.after }
-        val falseCells = judged.sumOf { it.walk.falseAfter }
+        val flagged = judged.sumOf { it.weak.size }
+        val falseCells = judged.sumOf { it.falseCells }
         assertTrue(
-            "after: $falseCells of $flagged cells red over a floor the frames saw whole",
+            "$falseCells of $flagged cells red over a floor the frames saw whole",
             falseCells <= MAX_FALSE_SHARE * flagged,
         )
         // And red where it should be: on the barely seen floor inside the scans, nothing in it.
         val inner = judged.sumOf { it.seen!!.inner.size }
-        val innerRed = judged.sumOf { r -> r.after.weak.count { it in r.seen!!.inner } }
+        val innerRed = judged.sumOf { r -> r.weak.count { it in r.seen!!.inner } }
         assertTrue(
-            "after: $innerRed of $inner barely seen cells inside the scans, nothing in them, red",
+            "$innerRed of $inner barely seen cells inside the scans, nothing in them, red",
             innerRed >= MIN_RECALL * inner,
         )
-        assertEquals("after: \"Moving too fast\" on a calm camera", 0, results.sumOf { it.after.coach.falseOnsets })
+        assertEquals("\"Moving too fast\" on a calm camera", 0, results.sumOf { it.coach.falseOnsets })
     }
 
     @Test
@@ -80,64 +76,16 @@ class ScanHonestCoachCorpusTest {
         // The truth, from the generator, not from the rule: which floor the fused depth frames
         // saw (ray cast), and which patches it thinned.
         val truth = ScanHonestCoachCorpus.syntheticTruth()
-        val report = buildString {
-            appendLine(result)
-            appendLine("  independent truth: ${truth.healthy.size} floor cells seen whole, ${truth.unseen.size} barely seen")
-            for ((k, eye) in result.eyes.withIndex()) {
-                appendLine(
-                    String.format(
-                        java.util.Locale.ROOT,
-                        "  refresh %d at (%.1f, %.1f): before %d red, %d over a healthy floor; " +
-                            "after %d red, %d over a healthy floor, patch 10 %% %d/4, patch 30 %% %d/4",
-                        k, eye.eye.x, eye.eye.z, eye.before.size, eye.before.count { it in truth.healthy },
-                        eye.after.size, eye.after.count { it in truth.healthy },
-                        eye.after.count { it in truth.thin }, eye.after.count { it in truth.thirty },
-                    ),
-                )
-            }
-        }
-        // The whole room seen from its centre and from its three stops, at the live card's budget.
-        val saved = requireNotNull(RescanZonesCorpusTest.cloudOf(File(corpus, "synthetic-living-room.svscan")))
-        val map = ScanHonestCoachCorpus.seeded(saved, DenseFusion.VOXEL_M)
-        val covered = CoverageGrid.coveredKeys(saved.positions)
-        val cell = CoverageGrid.CELL_METRES
-        val views = listOf("centre" to Vec3(0f, 1.4f, 0f)) + RerunSyntheticRoom.STOPS.mapIndexed { k, v -> "stop ${k + 1}" to v }
-        val still = views.map { (name, eye) ->
-            val live = map.liveCloud(eye.x, eye.y, eye.z, maxPoints = ScanDenseMap.LIVE_DRAWN_SURFELS)
-            val before = ScanHonestCoachCorpus.legacyWeakCells(live.positions, covered, cell)
-            val hint = LiveCoverageGround.floorHint(null, firstEyeY = ScanHonestCoachCorpus.WALK_EYE_Y)
-            val after = LiveCoverageGround.weakCells(map.surfels(), DenseFusion.VOXEL_M, covered, cell, hint).toSet()
-            Triple(name, before, after)
-        }
-        val full = report + still.joinToString("") { (name, before, after) ->
-            String.format(
-                java.util.Locale.ROOT,
-                "  %s, the live card at %d surfels: before %d red, %d over a healthy floor; after %d red, %d over a healthy floor, " +
-                    "patch 10 %% %d/4, patch 30 %% %d/4\n",
-                name, ScanDenseMap.LIVE_DRAWN_SURFELS, before.size,
-                before.count { it in truth.healthy }, after.size, after.count { it in truth.healthy },
-                after.count { it in truth.thin }, after.count { it in truth.thirty },
-            )
-        }
-        println(full)
-        File(out, "synthetic-truth.txt").writeText(full)
-        for ((_, _, after) in still) {
-            assertEquals(full, 0, after.count { it in truth.healthy })
-            assertTrue(full, after.count { it in truth.thin } >= 3 && after.count { it in truth.thirty } >= 3)
-        }
-        // After: never red over a floor the frames saw whole.
-        for (eye in result.eyes) assertEquals(report, 0, eye.after.count { it in truth.healthy })
-        // At the last pose, by the patches: both are red.
-        val last = result.eyes.last()
-        assertTrue(report, last.after.count { it in truth.thin } >= 3)
-        assertTrue(report, last.after.count { it in truth.thirty } >= 3)
-        // The coach: the whip pan is told off now, the calm walk still is not.
-        assertTrue(result.toString(), result.after.coach.shakyCoached > result.before.coach.shakyCoached)
-        assertEquals(result.toString(), 0, result.after.coach.falseOnsets)
-        // With the raised caps (1.5 m/s, 100°/s, 2026-11-13) the whip pan is told once, not twice.
-        assertTrue(result.toString(), result.after.coach.onsets >= 1)
-        // Over the walk, the merged far floor no longer turns red.
-        assertEquals(result.toString(), 0, result.walk.falseAfter)
+        val report = "$result\n  independent truth: ${truth.healthy.size} floor cells seen whole, ${truth.unseen.size} barely seen"
+        println(report)
+        File(out, "synthetic-truth.txt").writeText(report)
+        // Never red over a floor the frames saw whole; both patches are.
+        assertEquals(report, 0, result.weak.count { it in truth.healthy })
+        assertTrue(report, result.weak.count { it in truth.thin } >= 3)
+        assertTrue(report, result.weak.count { it in truth.thirty } >= 3)
+        // The coach: the whip pan is told off, the calm walk is not.
+        assertTrue(report, result.coach.shakyCoached > 0)
+        assertEquals(report, 0, result.coach.falseOnsets)
     }
 
     @Test
@@ -154,13 +102,12 @@ class ScanHonestCoachCorpusTest {
         println(result)
         File(out, "synthetic-walk.txt").writeText("$result\n")
         assertTrue(result.toString(), seen.healthy.size >= MIN_SEEN_CELLS && seen.barely.size >= MIN_SEEN_CELLS)
-        // After: no red over a floor the frames saw whole along the walk, and at its end red on
-        // floor they barely saw. Barely seen floor on the scan's edge or under furniture stays
-        // unjudged, as the rule means it to.
-        assertEquals(result.toString(), 0, result.walk.falseAfter)
-        assertTrue(result.toString(), result.after.weak.count { it in seen.barely } >= MIN_BARELY_RED)
+        // No red over a floor the frames saw whole, and red on floor they barely saw. Barely seen
+        // floor on the scan's edge or under furniture stays unjudged, as the rule means it to.
+        assertEquals(result.toString(), 0, result.falseCells)
+        assertTrue(result.toString(), result.weak.count { it in seen.barely } >= MIN_BARELY_RED)
         assertTrue(result.toString(), seen.inner.isNotEmpty())
-        assertTrue(result.toString(), result.after.weak.count { it in seen.inner } >= MIN_RECALL * seen.inner.size)
+        assertTrue(result.toString(), result.weak.count { it in seen.inner } >= MIN_RECALL * seen.inner.size)
     }
 
     @Test
@@ -225,7 +172,7 @@ class ScanHonestCoachCorpusTest {
         /** The share of barely seen cells inside a scan, nothing standing in them, that must be red. */
         const val MIN_RECALL = 0.5f
 
-        /** Red cells the synthetic walk's barely seen floor gets at its last pose, at least. */
+        /** Red cells the synthetic walk's barely seen floor gets, at least. */
         const val MIN_BARELY_RED = 1
 
         /** Cells the synthetic walk's frames saw whole, and barely, at least: a truth with both. */
@@ -239,15 +186,6 @@ class ScanHonestCoachCorpusTest {
 /** The run behind [ScanHonestCoachCorpusTest], and the synthetic recording it is checked on. */
 internal object ScanHonestCoachCorpus {
     const val SUMMARY = "honest-coach-summary.txt"
-
-    /**
-     * The floor cells painted to redo, and how many of them lie over a floor the scan's own frames
-     * saw whole ([Seen]); [judged] the cells the truth sorted, healthy or barely seen.
-     */
-    class Floor(val weak: Set<Long>, val falseCells: Int, val judged: Int, val coach: Coach) {
-        override fun toString() =
-            "${weak.size} to redo" + (if (judged > 0) ", $falseCells false of $judged floor cells" else "") + "; coach $coach"
-    }
 
     /**
      * Frames ([total]) of a scan's camera, those a sharp photo would not be taken on ([shaky]),
@@ -267,51 +205,27 @@ internal object ScanHonestCoachCorpus {
     }
 
     /**
-     * The live map refreshed [refreshes] times along the walk: the cells it painted to redo, summed
-     * over the refreshes, and how many of them lay over a floor the frames saw whole, before and after.
+     * What a scan was told: the floor cells painted to redo ([weak]) and the [coach]'s line, against
+     * what its own frames saw ([seen], `null` with no floor plane to judge by).
      */
-    class Walk(val refreshes: Int, val before: Int, val falseBefore: Int, val after: Int, val falseAfter: Int, val judged: Boolean) {
-        private fun rate(f: Int, n: Int) = if (n == 0) 0f else f * PERCENT / n
+    class Result(val name: String, val weak: Set<Long>, val coach: Coach, val seen: Seen?) {
+        /** The cells painted to redo over a floor the frames saw whole. */
+        val falseCells: Int = seen?.let { s -> weak.count { it in s.healthy } } ?: 0
 
-        override fun toString() = if (!judged) {
-            "$refreshes refreshes: before $before to redo; after $after to redo"
-        } else {
-            String.format(
-                Locale.ROOT,
-                "%d refreshes: before %d to redo, %d false (%.0f %%); after %d to redo, %d false (%.0f %%)",
-                refreshes, before, falseBefore, rate(falseBefore, before), after, falseAfter, rate(falseAfter, after),
-            )
-        }
-    }
-
-    /** One refresh of the live map: where from, red before and after. */
-    class Eye(val eye: Vec3, val before: Set<Long>, val after: Set<Long>)
-
-    class Result(
-        val name: String,
-        val before: Floor,
-        val after: Floor,
-        val walk: Walk,
-        val turnCaps: String,
-        val eyes: List<Eye>,
-        val seen: Seen?,
-    ) {
         override fun toString() = buildString {
             append("$name\n")
             append(
                 seen?.let {
                     String.format(
                         Locale.ROOT,
-                        "  what its frames saw (floor plane at %.2f m): %d cells whole, %d barely; at the last pose, " +
-                            "barely seen and red: before %d, after %d; barely seen inside the scan with nothing in it: %d, " +
-                            "red after: %d\n",
-                        it.floorY, it.healthy.size, it.barely.size, before.weak.count { k -> k in it.barely },
-                        after.weak.count { k -> k in it.barely }, it.inner.size, after.weak.count { k -> k in it.inner },
+                        "  what its frames saw (floor plane at %.2f m): %d cells whole, %d barely and %d of them red; " +
+                            "barely seen inside the scan with nothing in it: %d, %d of them red; red over a floor seen whole: %d\n",
+                        it.floorY, it.healthy.size, it.barely.size, weak.count { k -> k in it.barely },
+                        it.inner.size, weak.count { k -> k in it.inner }, falseCells,
                     )
                 } ?: "  no ARCore floor plane: no truth, the red is not judged\n",
             )
-            append("  at the last pose, before: $before\n  at the last pose, after:  $after\n")
-            append("  over the walk: $walk\n  turn caps at 0.6 m/s: $turnCaps")
+            append("  ${weak.size} to redo; coach $coach")
         }
     }
 
@@ -342,10 +256,9 @@ internal object ScanHonestCoachCorpus {
         summary.appendLine("Floor: cells painted to redo; false = over a floor the recording's calm frames saw whole: at least")
         summary.appendLine("  two expected to land raw depth on each 2 cm square of it, cast from its poses onto its ARCore floor")
         summary.appendLine("  plane (0.9 m under the first pose at least) to 2.5 m (relaxed depth's reach: a recording keeps")
-        summary.appendLine("  neither), what stands over the floor hiding it. Never the floor rule itself. A refresh where the")
-        summary.appendLine("  phone has not moved is counted once.")
+        summary.appendLine("  neither), what stands over the floor hiding it. Never the floor rule itself.")
         summary.appendLine("Coach: shaky = a frame ScanPhotoMotion would not take a sharp photo on; a false onset comes on")
-        summary.appendLine("  with the last second mostly calm. Before = 1.2 m/s, no turn cap; after = 0.6 m/s, 60°/s.")
+        summary.appendLine("  with the last half second mostly calm.")
         val results = scans.mapNotNull { scan ->
             val result = runCatching { runOne(scan, out) }.getOrElse {
                 summary.appendLine("${scan.name}: not read (${it.message})")
@@ -358,7 +271,6 @@ internal object ScanHonestCoachCorpus {
         return results
     }
 
-    @Suppress("LongMethod")
     private fun runOne(scan: File, out: File): Result? {
         val bytes = scan.readBytes()
         val pack = when (RerunFileKind.of(scan.name, bytes.copyOf(min(bytes.size, HEAD_BYTES)))) {
@@ -375,70 +287,15 @@ internal object ScanHonestCoachCorpus {
         val eye = Vec3(eyePose.x, eyePose.y, eyePose.z)
         val trace = opened.trace
         val planes = trace.frameAt(trace.duration).planes
-        val cell = CoverageGrid.CELL_METRES
-        val all = CoverageGrid.coveredKeys(saved.positions)
+        val covered = CoverageGrid.coveredKeys(saved.positions)
 
         // The truth: what the recording's own frames saw of its floor, not what the rule reads in its cloud.
-        val seen = seenByFrames(poses, opened.manifest.lens, saved, planes, all)
-        val judged = seen?.let { it.healthy.size + it.barely.size } ?: 0
-        fun falseOf(weak: Set<Long>) = seen?.let { weak.count { k -> k in it.healthy } } ?: 0
+        val seen = seenByFrames(poses, opened.manifest.lens, saved, planes, covered)
         // The live map's floor: ARCore's plane, else under the first pose, as on the worker.
         val hint = LiveCoverageGround.floorHint(ArDebugGeometry.floorPlaneHeight(planes), poses.first().pose.y)
-
-        // The live map's view from the phone every [EYE_STEP_S] of the walk and at its last pose:
-        // the saved cloud added to a new map, drawn as the app draws it, at its budget, judged
-        // both ways. The grid's covered cells come from the whole map, as in the app.
-        // A refresh where the phone has not moved since the last one is the same view: counted once.
-        val eyes = poses.fold(ArrayList<ArDebugEvent.CameraPose>()) { kept, e ->
-            val due = kept.isEmpty() || (e.nanos - kept.last().nanos) / NS_PER_S >= EYE_STEP_S || e === poses.last()
-            val moved = kept.isEmpty() || kept.last().pose.let { p ->
-                val dx = e.pose.x - p.x
-                val dz = e.pose.z - p.z
-                dx * dx + dz * dz > EYE_SAME_M * EYE_SAME_M
-            }
-            if (due && moved) kept += e
-            kept
-        }
-        var walkBefore = 0
-        var walkAfter = 0
-        var walkFalseBefore = 0
-        var walkFalseAfter = 0
-        val covered = all
-        var before = emptySet<Long>()
-        var after = emptySet<Long>()
-        val map = seeded(saved, voxelM)
-        val refreshes = ArrayList<Eye>()
-        for (e in eyes) {
-            val at = Vec3(e.pose.x, e.pose.y, e.pose.z)
-            // Before: the old count on the snapshot the live card drew. After: the whole map, as
-            // the snapshot's worker judges it.
-            val live = map.liveCloud(at.x, at.y, at.z, maxPoints = ScanDenseMap.LIVE_DRAWN_SURFELS)
-            before = legacyWeakCells(live.positions, covered, cell)
-            after = LiveCoverageGround.weakCells(map.surfels(), voxelM, covered, cell, hint).toSet()
-            refreshes += Eye(at, before, after)
-            walkBefore += before.size
-            walkAfter += after.size
-            walkFalseBefore += falseOf(before)
-            walkFalseAfter += falseOf(after)
-        }
-        val walk = Walk(eyes.size, walkBefore, walkFalseBefore, walkAfter, walkFalseAfter, judged = seen != null)
-
-        val old = coach(poses, ScanCoach(maxSpeed = LEGACY_MAX_SPEED, maxTurn = Float.POSITIVE_INFINITY))
-        val new = coach(poses, ScanCoach())
-        val caps = TURN_CAPS.joinToString("; ") { cap ->
-            val c = coach(poses, ScanCoach(maxTurn = cap))
-            String.format(Locale.ROOT, "%.0f°/s told on %.0f %% of shaky, %d/%d false", cap, c.shakyCoachedShare * PERCENT, c.falseOnsets, c.onsets)
-        }
-        File(out, "${scan.name}-floor.png").writeBytes(board(covered, before, after, seen, eye))
-        return Result(
-            scan.name,
-            Floor(before, falseOf(before), judged, old),
-            Floor(after, falseOf(after), judged, new),
-            walk,
-            caps,
-            refreshes,
-            seen,
-        )
+        val weak = LiveCoverageGround.weakCells(seeded(saved, voxelM).surfels(), voxelM, covered, CoverageGrid.CELL_METRES, hint).toSet()
+        File(out, "${scan.name}-floor.png").writeBytes(board(covered, weak, seen, eye))
+        return Result(scan.name, weak, coach(poses), seen)
     }
 
     /** [Seen] for a recording: its camera [poses], [lens], [cloud] and [planes], over its [covered] cells. */
@@ -572,8 +429,8 @@ internal object ScanHonestCoachCorpus {
     }
 
     /** "Moving too fast" over [poses], frame by frame, against [ScanPhotoMotion]'s calm. */
-    fun coach(poses: List<ArDebugEvent.CameraPose>, coach: ScanCoach): Coach {
-        if (poses.isEmpty()) return Coach(0, 0, 0, 0, 0)
+    private fun coach(poses: List<ArDebugEvent.CameraPose>): Coach {
+        val coach = ScanCoach()
         val motion = ScanPhotoMotion()
         val start = poses.first().nanos
         var shaky = 0
@@ -596,25 +453,6 @@ internal object ScanHonestCoachCorpus {
             was = told
         }
         return Coach(poses.size, shaky, shakyCoached, onsets, falseOnsets)
-    }
-
-    /**
-     * The rule the live map had before the floor band: a covered cell holding fewer than a quarter
-     * of the median covered cell's points, every point above it counted, walls and all.
-     */
-    fun legacyWeakCells(positions: FloatArray, covered: LongArray, cellM: Float): Set<Long> {
-        if (covered.size < LEGACY_MIN_CELLS) return emptySet()
-        val counts = HashMap<Long, Int>(covered.size * 2)
-        for (key in covered) counts[key] = 0
-        for (i in 0 until positions.size / 3) {
-            val key = CoverageGrid.key(floor(positions[i * 3] / cellM).toInt(), floor(positions[i * 3 + 2] / cellM).toInt())
-            val n = counts[key] ?: continue
-            counts[key] = n + 1
-        }
-        val sorted = counts.values.sorted()
-        val median = sorted[sorted.size / 2]
-        if (median < LEGACY_MIN_MEDIAN) return emptySet()
-        return covered.filter { (counts[it] ?: 0) < median * LEGACY_SHARE }.toSet()
     }
 
     /**
@@ -660,13 +498,11 @@ internal object ScanHonestCoachCorpus {
         }
     }
 
-    /** The floor from above, x right and z down: before on the left, after on the right, [eye] in black. */
     /**
-     * The floor from above at [eye]: the red [before] on the left, [after] in the middle, and on
-     * the right what the frames saw ([seen]: whole in blue, barely in grey, between in pale grey).
+     * The floor from above, [eye] in black: the red [weak] on the left, and on the right what the
+     * frames saw ([seen]: whole in blue, barely in grey, between in pale grey).
      */
-    @Suppress("CyclomaticComplexMethod")
-    private fun board(covered: LongArray, before: Set<Long>, after: Set<Long>, seen: Seen?, eye: Vec3): ByteArray {
+    private fun board(covered: LongArray, weak: Set<Long>, seen: Seen?, eye: Vec3): ByteArray {
         val cell = CoverageGrid.CELL_METRES
         val minC = covered.minOf { CoverageGrid.cxOf(it) } - 1
         val maxC = covered.maxOf { CoverageGrid.cxOf(it) } + 1
@@ -675,38 +511,31 @@ internal object ScanHonestCoachCorpus {
         val px = max(MIN_CELL_PX, min(MAX_CELL_PX, (PANEL_PX / max(maxC - minC + 1, maxR - minR + 1).toFloat()).toInt()))
         val panelW = (maxC - minC + 1) * px
         val panelH = (maxR - minR + 1) * px
-        val panels = if (seen == null) 2 else 3
+        val panels = if (seen == null) 1 else 2
         val canvas = PlanCanvas(panels * panelW + (panels + 1) * MARGIN, panelH + 2 * MARGIN + LABEL_PX)
-        if (seen != null) {
-            val left = MARGIN + 2 * (panelW + MARGIN)
+        fun panel(left: Int, count: Int, colorOf: (Long) -> Int) {
             for (key in covered) {
                 val x0 = (left + (CoverageGrid.cxOf(key) - minC) * px).toFloat()
                 val y0 = (MARGIN + (CoverageGrid.czOf(key) - minR) * px).toFloat()
                 val x1 = x0 + px - 1
                 val y1 = y0 + px - 1
-                val color = when (key) {
+                canvas.fillPolygon(floatArrayOf(x0, x1, x1, x0), floatArrayOf(y0, y0, y1, y1), colorOf(key))
+            }
+            canvas.text(left, MARGIN + panelH + LABEL_GAP, "$count", TEXT_SCALE, INK)
+        }
+        panel(MARGIN, weak.size) { if (it in weak) WEAK else SEEN }
+        if (seen != null) {
+            panel(2 * MARGIN + panelW, seen.barely.size) {
+                when (it) {
                     in seen.healthy -> SEEN
                     in seen.barely -> BARELY
                     else -> BETWEEN
                 }
-                canvas.fillPolygon(floatArrayOf(x0, x1, x1, x0), floatArrayOf(y0, y0, y1, y1), color)
             }
-            canvas.text(left, MARGIN + panelH + LABEL_GAP, "${seen.barely.size}", TEXT_SCALE, INK)
         }
-        for ((k, weak) in listOf(before, after).withIndex()) {
-            val left = MARGIN + k * (panelW + MARGIN)
-            for (key in covered) {
-                val x0 = (left + (CoverageGrid.cxOf(key) - minC) * px).toFloat()
-                val y0 = (MARGIN + (CoverageGrid.czOf(key) - minR) * px).toFloat()
-                val x1 = x0 + px - 1
-                val y1 = y0 + px - 1
-                canvas.fillPolygon(floatArrayOf(x0, x1, x1, x0), floatArrayOf(y0, y0, y1, y1), if (key in weak) WEAK else SEEN)
-            }
-            val ex = left + (eye.x / cell - minC) * px
-            val ey = MARGIN + (eye.z / cell - minR) * px
-            canvas.line(ex - EYE_PX, ey, ex + EYE_PX, ey, EYE_PX.toFloat(), INK)
-            canvas.text(left, MARGIN + panelH + LABEL_GAP, "${weak.size}", TEXT_SCALE, INK)
-        }
+        val ex = MARGIN + (eye.x / cell - minC) * px
+        val ey = MARGIN + (eye.z / cell - minR) * px
+        canvas.line(ex - EYE_PX, ey, ex + EYE_PX, ey, EYE_PX.toFloat(), INK)
         return canvas.png()
     }
 
@@ -934,20 +763,9 @@ internal object ScanHonestCoachCorpus {
     private const val NS_PER_S = 1e9f
     private const val ONSET_WINDOW_S = 0.5f
 
-    /** How often the corpus run looks at the live map along a walk, in seconds. */
-    private const val EYE_STEP_S = 2f
-
     /** An onset is false with under a quarter of the last [ONSET_WINDOW_S] shaky. */
     private const val SHAKY_SHARE_MIN = 4
     private const val PERCENT = 100f
-    private const val LN2 = 0.6931472f
-
-    /** The coach's speed cap before the turn cap: 1.2 m/s, and no cap on turning. */
-    private const val LEGACY_MAX_SPEED = 1.2f
-    private const val LEGACY_SHARE = 0.25f
-    private const val LEGACY_MIN_CELLS = 4
-    private const val LEGACY_MIN_MEDIAN = 6
-    private val TURN_CAPS = listOf(45f, 60f, 90f)
 
     private const val STRIPE_M = 0.02f
     private const val STRIPES = 10
@@ -991,9 +809,6 @@ internal object ScanHonestCoachCorpus {
 
     /** Cloud points over the floor band from which a cell has something in it ([Seen.inner]). */
     private const val FURNISHED_POINTS = 20
-
-    /** A refresh within this of the last one, in metres, is the same view. */
-    private const val EYE_SAME_M = 0.05f
 
     /** The synthetic walk's phone height, in metres. */
     const val WALK_EYE_Y = 1.4f

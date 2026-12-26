@@ -19,5 +19,4 @@
     <string name="measure_share_dimensions">Share object dimensions</string>
     <string name="measure_share_failed">Could not share the JSON file. Try again.</string>
     <string name="measure_depth_unavailable">Depth unavailable. Enter the dimension with Edit.</string>
-    <string name="measure_capture_failed">Could not capture that point. Hold still and try again.</string>
 </resources>

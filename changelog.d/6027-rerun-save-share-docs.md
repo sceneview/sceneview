@@ -1,0 +1,2 @@
+<!-- category: Docs -->
+- **The Rerun docs describe what the 3D Scan demo does ([#6027](https://github.com/sceneview/sceneview/pull/6027)).** They told readers to tap a "Save & Share" button the demo has not shown since [#5048](https://github.com/sceneview/sceneview/pull/5048). The sidecar writes the `.rrd` when the app disconnects, `RerunBridge.requestSaveAndShare` writes one on demand from your own app, and the demo exports one from the phone.

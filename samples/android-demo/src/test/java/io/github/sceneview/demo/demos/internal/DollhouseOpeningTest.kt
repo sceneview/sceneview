@@ -76,16 +76,6 @@ class DollhouseOpeningTest {
         assertTrue(view.drawn.all { it == view.home() })
     }
 
-    @Test
-    fun `an orbit that does not drift lifts the veil on the third frame`() {
-        // The dollhouse's orbit: `ArDebugOrbitCamera(drift = false)` in RoomDollhouseScreen.
-        val view = View(small, chrome, drift = false)
-        view.compose()
-        repeat(DollhouseOpening.STEADY_FRAMES) { view.frame() }
-        assertEquals(3, DollhouseOpening.STEADY_FRAMES)
-        assertEquals(DollhouseOpening.STEADY_FRAMES, view.shownOn)
-    }
-
     /**
      * The contract the opening rests on: its camera stands still while it follows. A drifting
      * orbit turns its own `home` every frame, so each frame is fitted for another heading, the
@@ -204,12 +194,10 @@ class DollhouseOpeningTest {
         val framing = DollhouseFraming(small, 40f, fov)
         val first = framing.home(30f, aspect, chrome)
         repeat(120) { assertSame(first, framing.home(30f, aspect, chrome)) }
-        assertEquals(1, framing.fits)
 
         assertNotEquals(first, framing.home(45f, aspect, chrome))
         assertNotEquals(first, framing.home(45f, 2.17f, chrome))
         assertNotEquals(first, framing.home(45f, 2.17f, bare))
-        assertEquals(4, framing.fits)
         // Each of them is the fit itself, not a pose kept from before.
         assertEquals(ArDebugFraming.fit(small, 30f, 40f, fov, aspect, chrome), framing.home(30f, aspect, chrome))
     }

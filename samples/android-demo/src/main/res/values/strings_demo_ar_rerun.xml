@@ -15,7 +15,6 @@
     <!-- 3D Scan live view (#4628): it follows the phone; after a drag or pinch, this brings it back. -->
     <string name="demo_ar_rerun_recenter">Back to your position</string>
     <string name="demo_ar_rerun_recenter_description">Follow your position again</string>
-    <!-- The marker for the phone in the live view, read out by TalkBack. -->
     <!-- A scan's floor plan (#4540): the room's survey and its dimensioned plan, opened from the
          export sheet and shared as a PDF. -->
     <string name="demo_ar_rerun_plan_export_title">Floor plan</string>

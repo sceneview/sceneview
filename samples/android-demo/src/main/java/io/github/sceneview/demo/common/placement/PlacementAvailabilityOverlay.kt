@@ -84,17 +84,11 @@ internal fun BoxScope.PlacementAvailabilityOverlay(state: ARCoreAvailabilityStat
 }
 
 /**
- * In a short window that is too narrow for the corner, the band between the identity row and
- * the mode pill is all there is, and at the largest text it is shorter than the card's button
- * and the SDK's margin together. So the card may grow into its own margin there — only when
- * it needs to: a card that fits is measured, and sits, exactly as before.
- *
- * A card that takes all of it ends **on** the band's edges, not a gutter inside them. At the
- * top that edge is already a gutter under the identity row (`LocalDemoChromeTopInset`); at
- * the bottom it is the mode pill's own top edge, so the card's ground then touches the pill
- * — 640 × 360 dp at font scale 2.0 — without ever going under it. With system bars on top
- * of that the band is shorter than the card's padding and button together, and the SDK card
- * gives up its padding before its button (`fitAROverlayCard`, #4533).
+ * Lets the card grow into its own margin when the band between the identity row and the mode pill is
+ * shorter than the card: a short window, too narrow for the corner, at the largest text. The card then
+ * ends on the band's edges, touching the pill without going under it. A card that fits is placed as
+ * without this modifier. In a band shorter still, the SDK card gives up its padding before its button
+ * (`fitAROverlayCard`, #4533).
  */
 private fun Modifier.lendSdkCardMargin(): Modifier = layout { measurable, constraints ->
     val lent = if (constraints.hasBoundedHeight) SceneViewTokens.ArOverlay.sdkCardMargin.roundToPx() * 2 else 0

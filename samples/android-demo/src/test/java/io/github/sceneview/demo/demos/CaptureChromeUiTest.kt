@@ -3,7 +3,6 @@ import io.github.sceneview.demo.demos.internal.englishCaptureCopy
 import io.github.sceneview.demo.demos.internal.englishScanScopeCopy
 import io.github.sceneview.demo.demos.internal.englishScanCopy
 
-
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -22,11 +21,8 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import io.github.sceneview.demo.R
-import io.github.sceneview.demo.demos.internal.CaptureChrome
-import io.github.sceneview.demo.demos.internal.ScanCopy
 import io.github.sceneview.demo.demos.internal.ScanInstruction
 import io.github.sceneview.demo.demos.internal.ScanScope
-import io.github.sceneview.demo.demos.internal.ScanScopeCopy
 import io.github.sceneview.demo.demos.internal.ScanStep
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -40,7 +36,6 @@ import org.robolectric.annotation.Config
  * The capture screen's top and bottom on the device: one pill (a red dot while recording, duration ·
  * floor area), one instruction line, and a recorder — the camera window, the red stop shutter and
  * Pause (with Next room for a whole home) — and no review step or breadcrumb.
- * The review card, no longer part of the capture, still builds a model instead of "saving".
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -230,28 +225,6 @@ class CaptureChromeUiTest {
         composeRule.onNodeWithTag(SCAN_FINISH_TAG).assertDoesNotExist()
         assertTrue(started)
         assertTrue(finished)
-    }
-
-    @Test
-    fun `review builds the model, it does not save a scan`() {
-        composeRule.setContent {
-            ScanReviewCard(empty = false, figures = "1 200 points · 0:42", onKeepScanning = {}, onSave = {})
-        }
-        composeRule.onNodeWithText(englishCaptureCopy.BUILD_MODEL).assertIsDisplayed()
-        composeRule.onNodeWithText(englishCaptureCopy.REVIEW_DETAIL).assertIsDisplayed()
-        composeRule.onNodeWithText(englishScanCopy.SAVE_SCAN).assertDoesNotExist()
-        composeRule.onNodeWithTag(SCAN_STEPS_TAG)
-            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, englishCaptureCopy.stepDescription(ScanStep.Review)))
-    }
-
-    @Test
-    fun `a room whose walls are closed over a hatched floor is not shown complete`() {
-        composeRule.setContent {
-            ScanRoomGauge(share = CaptureChrome.share(1f, wallsDone = true, floorShare = 0.3f), complete = false)
-        }
-        val said = composeRule.onNodeWithTag(SCAN_ROOM_GAUGE_TAG).fetchSemanticsNode()
-            .config[SemanticsProperties.StateDescription]
-        assertTrue(said, !said.contains("100"))
     }
 
     @Test

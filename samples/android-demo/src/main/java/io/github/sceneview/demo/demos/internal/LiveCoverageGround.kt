@@ -21,7 +21,6 @@ internal object LiveCoverageGround {
      * The ground of [covered] cells (keys of [CoverageGrid.key], [cellM] on a side) and of the
      * floor [extent] ((x, z), any winding), at [floorY]. `null` with nothing covered and no extent.
      */
-    @Suppress("ReturnCount", "CyclomaticComplexMethod")
     fun of(
         covered: LongArray,
         cellM: Float,
@@ -57,11 +56,12 @@ internal object LiveCoverageGround {
         val rows = maxR - minR + 1
         val cells = ByteArray(columns * rows)
         if (polygon != null) {
+            val outline = polygon.flatMap { it.toList() }.toFloatArray()
             for (r in 0 until rows) {
                 val z = (minR + r + HALF) * cellM
                 for (c in 0 until columns) {
                     val x = (minC + c + HALF) * cellM
-                    if (contains(polygon, x, z)) cells[r * columns + c] = ScanGround.MISSING
+                    if (insidePolygon(outline, x, z)) cells[r * columns + c] = ScanGround.MISSING
                 }
             }
         }
@@ -76,13 +76,12 @@ internal object LiveCoverageGround {
             if (c !in 0 until columns || r !in 0 until rows) continue
             if (cells[r * columns + c] == ScanGround.SEEN) cells[r * columns + c] = ScanGround.WEAK
         }
-        return ScanGround.ofCells(floorY, cellM, minC * cellM, minR * cellM, columns, rows, cells)
+        return ScanGround(floorY, cellM, minC * cellM, minR * cellM, columns, rows, cells)
     }
 
     /**
-     * Surfels read in place: a [DenseCloud]'s ([of]) or the live map's own ([DenseFusion.surfels]),
-     * so the worker judges the whole map every snapshot without copying it. [kept] is `false` for
-     * a slot to skip.
+     * Surfels read in place: the live map's own ([DenseFusion.surfels]), so the worker judges the
+     * whole map every snapshot without copying it. [kept] is `false` for a slot to skip.
      */
     interface Surfels {
         val count: Int
@@ -97,22 +96,6 @@ internal object LiveCoverageGround {
 
         /** The surfel is `voxelM · 2^level` wide. */
         fun level(i: Int): Int
-
-        companion object {
-            fun of(cloud: DenseCloud): Surfels = object : Surfels {
-                override val count get() = cloud.count
-
-                override fun kept(i: Int) = true
-
-                override fun x(i: Int) = cloud.positions[i * 3]
-
-                override fun y(i: Int) = cloud.positions[i * 3 + 1]
-
-                override fun z(i: Int) = cloud.positions[i * 3 + 2]
-
-                override fun level(i: Int) = cloud.levelOf(i)
-            }
-        }
     }
 
     /**
@@ -136,7 +119,7 @@ internal object LiveCoverageGround {
     fun weakCells(surfels: Surfels, voxelM: Float, covered: LongArray, cellM: Float, floorY: Float): LongArray {
         if (covered.size < MIN_JUDGED_CELLS || cellM <= 0f || voxelM <= 0f || surfels.count == 0) return LongArray(0)
         val index = indexOf(covered)
-        val shares = sharesWithIndex(surfels, voxelM, covered, cellM, floorOf(surfels, voxelM, floorY), index)
+        val shares = shares(surfels, voxelM, covered, cellM, floorOf(surfels, voxelM, floorY), index)
         fun isCovered(cx: Int, cz: Int) = index.get(CoverageGrid.key(cx, cz)) >= 0
         var n = 0
         val weak = LongArray(covered.size)
@@ -153,31 +136,22 @@ internal object LiveCoverageGround {
         return weak.copyOf(n)
     }
 
-    /** [weakCells] of a [DenseCloud]. */
-    fun weakCells(cloud: DenseCloud, voxelM: Float, covered: LongArray, cellM: Float, floorY: Float): LongArray =
-        weakCells(Surfels.of(cloud), voxelM, covered, cellM, floorY)
-
     /**
      * Each of [covered]'s cells, by index: the share of its area the floor band's surfels cover
      * seen from above ([floor], `0..1`: a surfel `voxelM · 2^level` wide covers its footprint
      * once, however many layers of depth noise stack it), the area of what stands in it over its
-     * own ([standing]), the floor height it was judged at ([floorY]) and its coarsest floor
-     * surfel's level ([coarsest]).
+     * own ([standing]) and its coarsest floor surfel's level ([coarsest]).
      */
-    class Shares(val floor: FloatArray, val standing: FloatArray, val floorY: FloatArray, val coarsest: IntArray)
+    private class Shares(val floor: FloatArray, val standing: FloatArray, val coarsest: IntArray)
 
     /**
-     * [Shares] of [covered] in [surfels]. The floor's height is found again in every [TILE_M] tile,
+     * [Shares] of [covered] in [surfels], [index] giving each covered key its place in it
+     * ([indexOf]). The floor's height is found again in every [TILE_M] tile,
      * within [TILE_SEARCH_M] of [floorY] ([peakOf]): a floor sloping a centimetre a metre, a step
      * down into another room or ARCore drifting over a long scan keeps its band. A tile with too
      * little floor to tell keeps [floorY]. Two passes over the surfels, no allocation per surfel.
      */
-    @Suppress("LongMethod", "CyclomaticComplexMethod", "NestedBlockDepth")
-    fun shares(surfels: Surfels, voxelM: Float, covered: LongArray, cellM: Float, floorY: Float): Shares =
-        sharesWithIndex(surfels, voxelM, covered, cellM, floorY, indexOf(covered))
-
-    @Suppress("LongMethod", "CyclomaticComplexMethod", "NestedBlockDepth", "LongParameterList")
-    private fun sharesWithIndex(
+    private fun shares(
         surfels: Surfels, voxelM: Float, covered: LongArray, cellM: Float, floorY: Float, index: LongIntMap,
     ): Shares {
         // The floor of each tile: the surfel area at each height near the room's floor.
@@ -259,16 +233,8 @@ internal object LiveCoverageGround {
             for (w in 0 until words) n += java.lang.Long.bitCount(bits[k * words + w])
             floorShare[k] = n * square
         }
-        val floors = FloatArray(covered.size)
-        for (k in covered.indices) {
-            floors[k] = floorAt((CoverageGrid.cxOf(covered[k]) + HALF) * cellM, (CoverageGrid.czOf(covered[k]) + HALF) * cellM)
-        }
-        return Shares(floorShare, standing, floors, coarsest)
+        return Shares(floorShare, standing, coarsest)
     }
-
-    /** [shares] of a [DenseCloud]. */
-    fun shares(cloud: DenseCloud, voxelM: Float, covered: LongArray, cellM: Float, floorY: Float): Shares =
-        shares(Surfels.of(cloud), voxelM, covered, cellM, floorY)
 
     private fun indexOf(covered: LongArray): LongIntMap =
         LongIntMap(Integer.highestOneBit(covered.size.coerceAtLeast(1)) shl 2).apply {
@@ -301,9 +267,6 @@ internal object LiveCoverageGround {
         return hint - FLOOR_SEARCH_M + (best + HALF) * voxelM
     }
 
-    /** [floorOf] a [DenseCloud]. */
-    fun floorOf(cloud: DenseCloud, voxelM: Float, hint: Float): Float = floorOf(Surfels.of(cloud), voxelM, hint)
-
     /**
      * The floor's bin of [area] (by height): the lowest that holds, smoothed over
      * [PEAK_SMOOTH_BINS] on each side, at least [minArea] (an area, never a share of the widest
@@ -311,7 +274,7 @@ internal object LiveCoverageGround {
      * Depth noise spreads a floor over a few bins, and a low bed or a pouf can hold twice the
      * floor seen round it: what is lowest and wide enough is the floor.
      */
-    fun peakOf(area: FloatArray, minArea: Float): Int? {
+    private fun peakOf(area: FloatArray, minArea: Float): Int? {
         val smooth = FloatArray(area.size) { b ->
             var sum = 0f
             for (d in -PEAK_SMOOTH_BINS..PEAK_SMOOTH_BINS) sum += area.getOrElse(b + d) { 0f }
@@ -395,20 +358,6 @@ internal object LiveCoverageGround {
 
     /** Covered cells before any is judged weak. */
     const val MIN_JUDGED_CELLS = 4
-
-
-    /** Whether (x, z) lies inside [polygon], by the even-odd rule. */
-    fun contains(polygon: List<Pair<Float, Float>>, x: Float, z: Float): Boolean {
-        var inside = false
-        var j = polygon.size - 1
-        for (i in polygon.indices) {
-            val (xi, zi) = polygon[i]
-            val (xj, zj) = polygon[j]
-            if ((zi > z) != (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) inside = !inside
-            j = i
-        }
-        return inside
-    }
 
     private const val MIN_POLYGON = 3
     private const val HALF = 0.5f

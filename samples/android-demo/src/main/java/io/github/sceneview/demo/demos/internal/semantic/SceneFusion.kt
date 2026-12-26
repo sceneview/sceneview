@@ -12,6 +12,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * One part of the room the scan recognised: what it is ([label]), the upright [box] round it, how
@@ -24,7 +25,10 @@ class RecognizedItem(
     val confidence: Float,
     val views: Int,
     val surfels: IntArray,
-)
+) {
+    /** The last of [surfels], -1 for a hole in a wall, which has none: the replay reads it at every frame. */
+    val lastSurfel: Int = surfels.maxOrNull() ?: -1
+}
 
 /**
  * Many keyframes, one room: the same chair seen five times is one chair. Observations whose
@@ -167,13 +171,15 @@ object SceneFusion {
         return abs(twice) / 2
     }
 
-    /** Whether ([x], [z]) is on [box]'s footprint. */
-    fun inside(box: ScanBox, x: Float, z: Float): Boolean {
+    /** How far ([x], [z]) is from [box]'s footprint, in metres: 0 on it. */
+    fun distanceToFootprint(box: ScanBox, x: Float, z: Float): Float {
         val dx = x - box.centerX
         val dz = z - box.centerZ
         val c = cos(box.yaw)
         val s = sin(box.yaw)
-        return abs(dx * c + dz * s) <= box.length / 2 && abs(-dx * s + dz * c) <= box.depth / 2
+        val u = (abs(dx * c + dz * s) - box.length / 2).coerceAtLeast(0f)
+        val v = (abs(-dx * s + dz * c) - box.depth / 2).coerceAtLeast(0f)
+        return sqrt(u * u + v * v)
     }
 
     private const val CORNERS = 4
@@ -201,18 +207,11 @@ object FootprintFit {
 
     /** The box of [surfels] of [cloud], standing on [baseY] (their own lowest when `null`). */
     fun fit(cloud: DenseCloud, surfels: IntArray, baseY: Float? = null): ScanBox? {
-        if (surfels.isEmpty()) return null
         val n = surfels.size
+        if (n == 0) return null
         val xs = FloatArray(n) { cloud.positions[surfels[it] * 3] }
         val ys = FloatArray(n) { cloud.positions[surfels[it] * 3 + 1] }
         val zs = FloatArray(n) { cloud.positions[surfels[it] * 3 + 2] }
-        return fit(xs, ys, zs, baseY)
-    }
-
-    /** The box of the points ([xs], [ys], [zs]), standing on [baseY] (their own lowest when `null`). */
-    fun fit(xs: FloatArray, ys: FloatArray, zs: FloatArray, baseY: Float? = null): ScanBox? {
-        val n = xs.size
-        if (n == 0) return null
         val step = max(1, n / SAMPLES)
         val sample = (0 until n step step).toList().toIntArray()
         // The turn whose sides the points stack up on most sharply: a box seen from one side is a

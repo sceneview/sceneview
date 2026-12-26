@@ -192,12 +192,14 @@ class HomeStudioThemeTest {
         rule.setContent {
             // Android is already dark; the studio has not rendered its first dark frame yet.
             SceneViewDemoTheme(darkTheme = true) {
-                HomeChromeTheme(theme, liveHome = true) {
-                    val dark = MaterialTheme.demoDarkTheme
-                    val requested = LocalHomeShowroomDark.current
-                    SideEffect {
-                        chromeDark = dark
-                        requestedDark = requested
+                SyncHomeStudioTheme(theme, liveHome = true) {
+                    HomeChromeOverlayTheme(theme) {
+                        val dark = MaterialTheme.demoDarkTheme
+                        val requested = LocalHomeShowroomDark.current
+                        SideEffect {
+                            chromeDark = dark
+                            requestedDark = requested
+                        }
                     }
                 }
             }

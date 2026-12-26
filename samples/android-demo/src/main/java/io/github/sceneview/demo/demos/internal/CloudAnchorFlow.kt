@@ -4,36 +4,15 @@ import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.DemoStrings
 import io.github.sceneview.demo.common.DemoStatusTone
 
-/**
- * The headless core of the Cloud Anchor demo's two-step flow
- * ([#3421](https://github.com/sceneview/sceneview/issues/3421)).
- *
- * The screen this replaces kept its state in nine loose `remember`d variables and
- * derived what to show from a `when` chain that could not see them all at once. Three
- * consequences shipped:
- *
- *  - **Progress was invisible.** `onHost` set `statusMessage = "Hosting anchor…"`, but
- *    the banner's `when` reached `!isAnchorReady` first and unconditionally answered
- *    "Anchor placed — tap Host to share it to the cloud". Tapping Host changed nothing
- *    on screen until the request came back, seconds later. Resolve had the mirror bug.
- *  - **Severity was decided by substring.** `statusMessage.contains("failed")` chose
- *    between the Blocked and Progress tone, so the tone of a state depended on the
- *    English wording of an unrelated sentence.
- *  - **Actions were offered that could not work.** Host stayed enabled with no anchor
- *    placed, stayed enabled after a successful *resolve* (offering to host an anchor
- *    that is already hosted), and was enabled with an unmapped room — the single most
- *    common real-world cause of `ERROR_HOSTING_DATASET_PROCESSING_FAILED`.
- *
- * Everything the screen shows is now a pure function of one [CloudAnchorFlowState]:
- * the status sentence and its tone ([status]), which card occupies the bottom band
- * ([card]), and which buttons exist and whether each is tappable ([actionBar]). No
- * ARCore or Android type appears in this file, so `CloudAnchorFlowTest` pins all of it
- * on the JVM — which matters more here than for most demos, because `emulator-5554`
- * cannot run ARCore at all (#2754) and the real state machine is therefore only ever
- * exercised on a physical device.
+/*
+ * The headless core of the Cloud Anchor demo: every sentence, card and button the screen shows is a
+ * pure function of one CloudAnchorFlowState — the status line and its tone (status), the one card of
+ * the bottom band (card), the buttons and whether each can be tapped (actionBar, allows). No ARCore
+ * type appears in this file, so CloudAnchorFlowTest pins all of it on the JVM: the emulator cannot
+ * run ARCore, and the real flow only runs on a physical device.
  */
 
-/** How long [hostCloudAnchor] keeps a hosted anchor alive. Mirrors the demo's `host(ttlDays = …)`. */
+/** How many days a hosted anchor stays alive: what the screen passes to `hostCloudAnchorAsync`. */
 const val CLOUD_ANCHOR_TTL_DAYS: Int = 1
 
 /** A settled world anchor alone does not confirm that ARCore measured a plane. */
@@ -41,13 +20,8 @@ internal fun canHostPlacement(isSettled: Boolean, hasMeasuredPlane: Boolean): Bo
     isSettled && hasMeasuredPlane
 
 /**
- * Which half of the two-step flow the screen is on.
- *
- * The old screen had no mode: Host and Resolve were peer buttons over one shared
- * anchor slot, so "host an anchor" and "resolve someone else's" competed for the same
- * pixels and the same `localAnchor`. They are sequential tasks with different inputs,
- * different failures and different outputs, so they are now two steps the user picks
- * between explicitly.
+ * Which half of the flow the screen is on: two sequential tasks with different inputs, failures and
+ * outputs, so the user picks between them.
  */
 enum class CloudAnchorStep {
     /** Place an anchor, map the room, upload it, share the code. */
@@ -58,12 +32,8 @@ enum class CloudAnchorStep {
 }
 
 /**
- * Room-mapping quality for hosting, mirroring `Session.FeatureMapQuality`.
- *
- * Duplicated rather than imported so this file stays free of ARCore types; the demo
- * maps the real enum across in one `when`. The old screen ignored feature-map quality
- * entirely and let the user host from a standing start, which is why hosting "just
- * failed" so often.
+ * Room-mapping quality for hosting: `Session.FeatureMapQuality`, mirrored so this file stays free of
+ * ARCore types. The demo maps the real enum across in one `when`.
  */
 enum class RoomQuality {
     /** Not enough visual detail around the anchor. Hosting from here usually fails. */
@@ -77,20 +47,11 @@ enum class RoomQuality {
 }
 
 /**
- * The better of [this] and [reading] — the mapping meter only ever moves forward while one
- * anchor is being mapped ([#3834](https://github.com/sceneview/sceneview/issues/3834)).
- *
- * `Session.estimateFeatureMapQualityForHosting` is noisy frame to frame: Thomas's
- * 2026-09-25 QA video caught it reporting "Good enough" then "Mapping" then "Good enough"
- * again within a couple of frames, with nothing damping the raw value, so the meter read
- * as if progress had been lost even though the room was, if anything, better mapped than
- * before. The caller feeds every raw reading through this and keeps the result, so the
- * displayed quality can only equal or beat the best the session has seen so far. It resets
- * to [RoomQuality.Insufficient] itself whenever mapping restarts for a new anchor — this
- * function has no memory of its own.
+ * The better of [this] and [reading]. ARCore's estimate is noisy from frame to frame; fed through
+ * this, the meter only moves forward while one anchor is being mapped. It has no memory of its own:
+ * the caller starts again from [RoomQuality.Insufficient] for each new anchor.
  */
-fun RoomQuality.advancedBy(reading: RoomQuality): RoomQuality =
-    if (reading.ordinal > ordinal) reading else this
+fun RoomQuality.advancedBy(reading: RoomQuality): RoomQuality = maxOf(this, reading)
 
 /**
  * Why no Cloud Anchor call on this build can succeed, independent of what the user does
@@ -117,29 +78,17 @@ enum class CloudAnchorBlocker {
 }
 
 /**
- * `true` when the blocker is a build or project misconfiguration: nothing the user does
- * on this screen will clear it, so the screen owes them an explanation card rather than
- * a coaching pill over controls that cannot work (the #3374 rule).
- *
- * [CloudAnchorBlocker.NoNetwork] is deliberately excluded — it resolves the moment Wi-Fi
- * comes back, so it stays a transient banner and the flow stays visible behind it.
- * [CloudAnchorBlocker.ArUnavailable] is excluded too: `ARSceneView` already draws
- * `ARCoreAvailabilityOverlay` over the viewport, and a second card would cover the SDK's
- * own, better-informed one.
+ * `true` for a build or project misconfiguration: nothing the user does here clears it, so the
+ * screen shows an explanation card instead of controls that cannot work. Not
+ * [CloudAnchorBlocker.NoNetwork], which clears itself and stays a banner over the flow; not
+ * [CloudAnchorBlocker.ArUnavailable], for which `ARSceneView` already draws its own card.
  */
 val CloudAnchorBlocker.needsExplanationCard: Boolean
     get() = this == CloudAnchorBlocker.ApiKeyMissing ||
         this == CloudAnchorBlocker.ApiKeyRejected ||
         this == CloudAnchorBlocker.QuotaExhausted
 
-/**
- * The error half of `Anchor.CloudAnchorState`, collapsed to the cases that deserve
- * different words.
- *
- * The old screen printed the raw ARCore constant — "Hosting failed:
- * ERROR_HOSTING_DATASET_PROCESSING_FAILED" — straight into the coaching pill. That is a
- * log line, not copy, and it told the user nothing about what to do next.
- */
+/** The error half of `Anchor.CloudAnchorState`, collapsed to the cases that deserve different words. */
 enum class CloudAnchorFailure {
     /** `ERROR_NOT_AUTHORIZED` — the key is present and refused. */
     NotAuthorized,
@@ -167,15 +116,9 @@ enum class CloudAnchorFailure {
 }
 
 /**
- * Maps an `Anchor.CloudAnchorState` constant *by name* to the failure it represents.
- *
- * Taking the name rather than the enum is what keeps this testable: `Anchor` is an
- * ARCore type, and a JVM unit test that touches it loads native-backed classes. The
- * demo calls `cloudAnchorFailureOf(state.name)` at the one place the callback lands.
- *
- * Every non-error constant (`NONE`, `TASK_IN_PROGRESS`, `SUCCESS`) and every future
- * constant maps to [CloudAnchorFailure.Internal] — an honest "it failed, try again"
- * beats leaking a symbol nobody outside ARCore can read.
+ * The failure an `Anchor.CloudAnchorState` constant stands for, by its *name*: a JVM test that
+ * touches the enum itself loads native-backed classes. Any other constant, a future one included,
+ * is [CloudAnchorFailure.Internal].
  */
 fun cloudAnchorFailureOf(arCoreStateName: String): CloudAnchorFailure = when (arCoreStateName) {
     "ERROR_NOT_AUTHORIZED" -> CloudAnchorFailure.NotAuthorized
@@ -190,12 +133,7 @@ fun cloudAnchorFailureOf(arCoreStateName: String): CloudAnchorFailure = when (ar
     else -> CloudAnchorFailure.Internal
 }
 
-/**
- * One Cloud Anchor request's lifecycle — ARCore's own four outcomes, made explicit.
- *
- * The old screen had no such type: an in-flight host was inferred from a String
- * containing "Hosting anchor…", which nothing on screen ever read.
- */
+/** One Cloud Anchor request's lifecycle: ARCore's own four outcomes. */
 sealed interface CloudAnchorTask {
     /** Never started, or reset. */
     data object Idle : CloudAnchorTask
@@ -221,11 +159,9 @@ sealed interface CloudAnchorTask {
  * @property host the host request's lifecycle.
  * @property resolve the resolve request's lifecycle.
  * @property codeInput the Resolve step's text field, verbatim (untrimmed).
- * @property trackingHint the concrete reason ARCore gives for not tracking ("It's too
- *   dark", "Move the device more slowly"), when it has one. Replaces the generic
- *   not-tracking sentence — a specific instruction always beats "move slowly". Passed in
- *   already resolved rather than as an enum so this file stays free of ARCore types;
- *   `common/TrackingFailureMessages.kt` owns that wording for all 28 AR demos.
+ * @property trackingHint ARCore's concrete reason for not tracking ("It's too dark"), already
+ *   worded by `common/TrackingFailureMessages.kt`; replaces the generic not-tracking sentence when
+ *   there is one.
  */
 data class CloudAnchorFlowState(
     val step: CloudAnchorStep = CloudAnchorStep.Host,
@@ -285,17 +221,10 @@ enum class CloudAnchorAction {
 val CloudAnchorFlowState.trimmedCode: String get() = codeInput.trim()
 
 /**
- * Whether [action] can do anything right now.
- *
- * This is the answer to the issue's "buttons enabled when they cannot work". Two rules
- * carry most of it:
- *
- *  - **A configuration blocker disables everything that touches the cloud, and placing
- *    too.** The old screen kept letting the user place anchors while the banner said the
- *    API key was missing, so they built up a scene that could never be hosted.
- *  - **Host needs a mapped room.** `RoomQuality.Insufficient` is ARCore telling us the
- *    upload will most likely be rejected; the button waits instead, and the status line
- *    says why.
+ * Whether [action] can do anything right now. Two rules carry most of it: a configuration blocker
+ * disables everything, placing included, so no scene is built that could never be hosted; Host needs
+ * a mapped room, because at [RoomQuality.Insufficient] ARCore would most likely reject the upload —
+ * the button waits and the status line says why.
  */
 fun CloudAnchorFlowState.allows(action: CloudAnchorAction): Boolean {
     // A blocker that needs a card takes the whole screen: nothing behind it is live.
@@ -320,8 +249,7 @@ fun CloudAnchorFlowState.allows(action: CloudAnchorAction): Boolean {
                 host !is CloudAnchorTask.Succeeded &&
                 host != CloudAnchorTask.Running
 
-        // Both only exist once there is a code to hand over. The old sheet told the user
-        // to "copy it" and offered no way to.
+        // Both only exist once there is a code to hand over.
         CloudAnchorAction.CopyCode, CloudAnchorAction.ShareCode ->
             host is CloudAnchorTask.Succeeded
 
@@ -353,13 +281,9 @@ fun CloudAnchorFlowState.allows(action: CloudAnchorAction): Boolean {
 }
 
 /**
- * Which leading indicator the coaching pill shows.
- *
- * [DemoStatusTone] alone cannot say this. A completed host and "walk around the anchor"
- * are both [DemoStatusTone.Guidance] — the user has something to do next in each case —
- * but the tone's default glyph is a *move-the-device* icon, so "Hosted. Share the code…"
- * shipped under a rotate-your-phone symbol. An enum rather than an `ImageVector` keeps
- * this file free of Compose types, so the whole flow stays JVM-testable.
+ * Which leading indicator the coaching pill shows. The tone alone cannot say: a completed host is
+ * [DemoStatusTone.Guidance] too — there is a next step — but that tone's glyph says to move the
+ * device. An enum, not an `ImageVector`, to keep this file free of Compose types.
  */
 enum class CloudAnchorStatusIcon {
     /** Whatever the tone's own indicator is. */
@@ -409,11 +333,8 @@ fun CloudAnchorBlocker.message(strings: DemoStrings): String = when (this) {
 }
 
 /**
- * The status sentence for [this], in strict priority order.
- *
- * A blocker outranks everything. Within a step, a live request outranks the coaching
- * that led to it — the fix for the invisible-progress bug: "Uploading the room scan to Google Cloud…" is now
- * derived from `host == Running`, not from a String nothing read.
+ * The status sentence for [this], in strict priority order: a blocker outranks everything, and
+ * within a step a live request outranks the coaching that led to it.
  */
 fun CloudAnchorFlowState.status(strings: DemoStrings): CloudAnchorStatus {
     blocker?.let { return CloudAnchorStatus(it.message(strings), DemoStatusTone.Blocked) }
@@ -509,14 +430,7 @@ sealed interface CloudAnchorCard {
     data class ResolvedCode(val code: String) : CloudAnchorCard
 }
 
-/**
- * Which card the bottom band shows.
- *
- * One card at a time, chosen here rather than by three independent `if`s in the
- * composable — that is what let the old screen show its "Cloud Anchor ID to resolve"
- * field while the user was placing an anchor to *host*, and hide it the moment a
- * resolve succeeded, i.e. exactly backwards.
- */
+/** Which card the bottom band shows: one at a time, chosen here so the screen cannot show two. */
 fun CloudAnchorFlowState.card(strings: DemoStrings): CloudAnchorCard {
     blocker?.blockedCopy(strings)?.let { return CloudAnchorCard.Blocked(it) }
     return when (step) {
@@ -542,62 +456,44 @@ data class CloudAnchorButton(
 /**
  * The ordered on-screen buttons for [this]. The first is the step's dominant action —
  * `SceneActionBar` renders it filled and the rest tonal.
- *
- * Wording is one word per button wherever the flow allows it, and the same word always
- * means the same thing. The old screen had five different sentences for two states and
- * two different casings of "Cloud Anchor ID".
  */
 fun CloudAnchorFlowState.actionBar(strings: DemoStrings): List<CloudAnchorButton> {
     // A card-worthy blocker owns the band; the buttons would all be dead anyway.
     if (blocker?.needsExplanationCard == true) return emptyList()
 
-    val restart = CloudAnchorButton(
-        action = CloudAnchorAction.Restart,
-        label = strings.get(R.string.ui_restart),
-        enabled = allows(CloudAnchorAction.Restart),
-    )
+    fun button(action: CloudAnchorAction, label: Int) = CloudAnchorButton(action, strings.get(label), allows(action))
+    val restart = button(CloudAnchorAction.Restart, R.string.ui_restart)
+    val restartIfLive = listOf(restart).filter { it.enabled }
     return when (step) {
         CloudAnchorStep.Host -> if (host is CloudAnchorTask.Succeeded) {
             listOf(
-                CloudAnchorButton(CloudAnchorAction.ShareCode, strings.get(R.string.demo_ar_measure_action_share), allows(CloudAnchorAction.ShareCode)),
-                CloudAnchorButton(CloudAnchorAction.CopyCode, strings.get(R.string.ui_copy), allows(CloudAnchorAction.CopyCode)),
+                button(CloudAnchorAction.ShareCode, R.string.demo_ar_measure_action_share),
+                button(CloudAnchorAction.CopyCode, R.string.ui_copy),
                 restart,
             )
         } else {
-            listOf(
-                CloudAnchorButton(CloudAnchorAction.Host, strings.get(R.string.ui_host), allows(CloudAnchorAction.Host)),
-            ) + if (restart.enabled) listOf(restart) else emptyList()
+            listOf(button(CloudAnchorAction.Host, R.string.ui_host)) + restartIfLive
         }
 
         CloudAnchorStep.Resolve -> if (resolve is CloudAnchorTask.Succeeded) {
-            listOf(restart.copy(label = strings.get(R.string.ui_resolve_another)))
+            listOf(button(CloudAnchorAction.Restart, R.string.ui_resolve_another))
         } else {
-            val resolveButton =
-                CloudAnchorButton(CloudAnchorAction.Resolve, strings.get(R.string.ui_resolve), allows(CloudAnchorAction.Resolve))
-            val pasteButton =
-                CloudAnchorButton(CloudAnchorAction.PasteCode, strings.get(R.string.ui_paste), allows(CloudAnchorAction.PasteCode))
-            // `SceneActionBar` renders the first button filled and the rest tonal, so the
-            // first slot has to be the action that can actually be taken. With an empty
-            // field that is Paste — leading with a dead filled Resolve would put the
-            // screen's loudest element on the one thing the user cannot do yet.
+            val resolveButton = button(CloudAnchorAction.Resolve, R.string.ui_resolve)
+            val pasteButton = button(CloudAnchorAction.PasteCode, R.string.ui_paste)
+            // The filled first slot goes to the action that can be taken: with an empty field, Paste.
             val ordered = if (trimmedCode.isEmpty()) {
                 listOf(pasteButton, resolveButton)
             } else {
                 listOf(resolveButton, pasteButton)
             }
-            ordered + if (restart.enabled) listOf(restart) else emptyList()
+            ordered + restartIfLive
         }
     }
 }
 
 /**
- * A Cloud Anchor id shortened for display: first six characters, an ellipsis, last four.
- *
- * ARCore ids are long opaque strings; the old sheet rendered one whole into 13 sp
- * `bodySmall` where it wrapped across three lines and read as noise. The user never
- * needs to *read* the id — they need to recognise the one they just shared and hand the
- * full value over. So the screen shows this, and Copy / Share always carry the full
- * [code]. Anything short enough to read is left alone.
+ * A Cloud Anchor id shortened for display: first six characters, an ellipsis, last four; one short
+ * enough to read is left alone. Only for recognising a code: Copy and Share carry the full [code].
  */
 fun shortCloudAnchorCode(code: String): String =
     if (code.length <= 14) code else code.take(6) + "…" + code.takeLast(4)
@@ -617,11 +513,7 @@ fun RoomQuality.label(strings: DemoStrings): String = when (this) {
 }
 
 /** How many of the meter's three segments are lit. */
-fun RoomQuality.filledSegments(): Int = when (this) {
-    RoomQuality.Insufficient -> 1
-    RoomQuality.Sufficient -> 2
-    RoomQuality.Good -> 3
-}
+fun RoomQuality.filledSegments(): Int = ordinal + 1
 
 /** Total segments in the room-mapping meter. */
 const val ROOM_QUALITY_SEGMENTS: Int = 3

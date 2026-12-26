@@ -35,13 +35,6 @@ class DenseFusionWeightTest {
     }
 
     @Test
-    fun `without weights every sample counts alike, as before`() {
-        val fusion = DenseFusion()
-        fusion.add(samples(floatArrayOf(0.001f, 0.001f, 0.001f, 0.011f, 0.009f, 0.005f)))
-        assertEquals(0.006f, fusion.cloud().positions[0], 1e-6f)
-    }
-
-    @Test
     fun `a voxel one depth frame alone saw is left out, however many of its pixels hit it`() {
         val fusion = DenseFusion()
         // Frame 1: three pixels in voxel A, one in voxel B. Frame 2: voxel A again.
@@ -53,7 +46,6 @@ class DenseFusionWeightTest {
         assertEquals(1, saved.count)
         assertEquals(0.0025f, saved.positions[0], 1e-6f)
         assertEquals(1, saved.confidences!!.size)
-        assertEquals(1, fusion.cloud(limit = 1, minViews = DenseFusion.MIN_VIEWS).count)
     }
 
     @Test

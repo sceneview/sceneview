@@ -3,7 +3,6 @@ package io.github.sceneview.demo.demos.internal.model
 import io.github.sceneview.demo.demos.internal.DenseCloud
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertSame
 import org.junit.Test
 import kotlin.math.cos
 import kotlin.math.sin
@@ -17,10 +16,7 @@ class SplatFacesTest {
             val faces = SplatFaces.of(SurfelSplats.of(room.cloud))
             // Up and out past the room's corner at its low u and low v: the dollhouse view.
             val (ex, ez) = toWorld(yawDegrees, -3f, -3f)
-            val drawn = faces.cloud(faces.visible(ex, 4f, ez))
-
-            val kept = room.kinds.indices.filter { i -> contains(drawn, room.cloud.positions, i) }.map { room.kinds[it] }.toSet()
-            assertEquals("faces drawn at $yawDegrees°", setOf(Kind.Floor, Kind.FarU, Kind.FarV), kept)
+            assertEquals("faces drawn at $yawDegrees°", setOf(Kind.Floor, Kind.FarU, Kind.FarV), drawn(room, faces, ex, 4f, ez))
         }
     }
 
@@ -29,35 +25,18 @@ class SplatFacesTest {
         val room = room(20f)
         val faces = SplatFaces.of(SurfelSplats.of(room.cloud))
         val (ex, ez) = toWorld(20f, 0f, 0f)
-        val drawn = faces.cloud(faces.visible(ex, 6f, ez))
-        val kept = room.kinds.indices.filter { contains(drawn, room.cloud.positions, it) }.map { room.kinds[it] }.toSet()
-        assertEquals(Kind.entries.toSet() - Kind.Ceiling, kept)
+        assertEquals(Kind.entries.toSet() - Kind.Ceiling, drawn(room, faces, ex, 6f, ez))
+        assertNull("every face is the whole cloud: no filter", faces.shown(SplatFaces.ALL))
     }
 
     @Test
-    fun `the filter the node sorts with keeps the splats of the cut, in place`() {
-        val room = room(30f)
-        val faces = SplatFaces.of(SurfelSplats.of(room.cloud))
-        val (ex, ez) = toWorld(30f, -3f, -3f)
-        val mask = faces.visible(ex, 4f, ez)
-        val shown = requireNotNull(faces.shown(mask))
-        val cut = faces.cloud(mask)
-        assertEquals(cut.count, shown.count { it })
-        val kept = faces.all.positions.toList().chunked(3).filterIndexed { i, _ -> shown[i] }.flatten()
-        assertEquals(cut.positions.toList(), kept)
-        assertNull(faces.shown(SplatFaces.ALL))
-    }
-
-    @Test
-    fun `splats with no normal are drawn from everywhere, and every face is the whole cloud`() {
+    fun `splats with no normal are drawn from everywhere`() {
         val cloud = DenseCloud(
             positions = floatArrayOf(0f, 0f, 0f, 1f, 1f, 1f),
             colors = intArrayOf(0xFF808080.toInt(), 0xFF808080.toInt()),
         )
-        val splats = SurfelSplats.of(cloud)
-        val faces = SplatFaces.of(splats)
-        assertEquals(2, faces.cloud(faces.visible(0f, -10f, 0f)).count)
-        assertSame(splats, faces.cloud(SplatFaces.ALL))
+        val faces = SplatFaces.of(SurfelSplats.of(cloud))
+        assertNull(faces.shown(faces.visible(0f, -10f, 0f)))
     }
 
     @Test
@@ -93,6 +72,12 @@ class SplatFacesTest {
     private enum class Kind { Floor, Ceiling, NearU, FarU, NearV, FarV }
 
     private class Room(val cloud: DenseCloud, val kinds: List<Kind>)
+
+    /** The surfaces of [room] drawn, in whole or in part, from the eye at ([x], [y], [z]): splat `i` is surfel `i`. */
+    private fun drawn(room: Room, faces: SplatFaces, x: Float, y: Float, z: Float): Set<Kind> {
+        val shown = faces.shown(faces.visible(x, y, z))
+        return room.kinds.filterIndexed { i, _ -> shown == null || shown[i] }.toSet()
+    }
 
     /**
      * A 4 × 3 m room, 2.6 m high, turned [yawDegrees] about Y: its six surfaces as surfels every
@@ -142,17 +127,5 @@ class SplatFacesTest {
         val c = cos(yaw).toFloat()
         val s = sin(yaw).toFloat()
         return (u * c - v * s) to (u * s + v * c)
-    }
-
-    private fun contains(drawn: io.github.sceneview.core.splat.SplatCloud, all: FloatArray, i: Int): Boolean {
-        for (k in 0 until drawn.count) {
-            if (drawn.positions[k * 3] == all[i * 3] &&
-                drawn.positions[k * 3 + 1] == all[i * 3 + 1] &&
-                drawn.positions[k * 3 + 2] == all[i * 3 + 2]
-            ) {
-                return true
-            }
-        }
-        return false
     }
 }

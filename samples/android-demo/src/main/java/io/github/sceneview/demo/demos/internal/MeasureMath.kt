@@ -1,11 +1,9 @@
 package io.github.sceneview.demo.demos.internal
 
 import io.github.sceneview.math.Position
-import java.util.Locale
-import kotlin.math.abs
 import kotlin.math.sqrt
 
-/**
+/*
  * Pure measurement maths for the `ar-measure` demo.
  *
  * Deliberately free of ARCore and Filament types: everything here takes plain world-space
@@ -26,80 +24,9 @@ fun measureDistanceMeters(a: Position, b: Position): Float {
     return sqrt(dx * dx + dy * dy + dz * dz)
 }
 
-/** Midpoint of the segment `a`–`b` — where the demo anchors a segment's 3D label. */
+/** Midpoint of the segment `a`–`b` — where the demo anchors a segment's label. */
 fun measureMidpoint(a: Position, b: Position): Position =
     Position(x = (a.x + b.x) / 2f, y = (a.y + b.y) / 2f, z = (a.z + b.z) / 2f)
-
-/**
- * Formats a metre distance as centimetres for display.
- *
- * One decimal, never more: a second decimal would render tenths of a millimetre, which
- * would be a lie about the precision of the underlying pose (see `AR_MEASURE.md`). The
- * value is reported in centimetres at every magnitude — "312.7 cm" rather than "3.13 m" —
- * so a chain of segments stays visually comparable without a unit switch mid-list.
- */
-fun formatCentimeters(meters: Float): String =
-    "%.1f cm".format(Locale.US, meters * 100f)
-
-/**
- * Total length of the polyline through [points], in metres.
- *
- * @param closed when `true`, also counts the segment from the last point back to the first,
- *               turning the chain into a perimeter.
- */
-fun measurePerimeterMeters(points: List<Position>, closed: Boolean): Float {
-    if (points.size < 2) return 0f
-    var total = 0f
-    for (i in 0 until points.size - 1) {
-        total += measureDistanceMeters(points[i], points[i + 1])
-    }
-    if (closed && points.size > 2) {
-        total += measureDistanceMeters(points.last(), points.first())
-    }
-    return total
-}
-
-/**
- * The three side lengths of the bounding box around [points], in metres.
- *
- * **Axis-aligned to the ARCore *world* frame, not to the measured object.** ARCore's `+Y`
- * is gravity-up, so [heightMeters] is a physically meaningful vertical extent. `X` and `Z`,
- * however, are fixed at session start from wherever the device happened to be pointing —
- * so [widthMeters] and [depthMeters] are the extents along two arbitrary horizontal axes,
- * *not* along the object's own edges. Measuring a table that sits at 45° to the session
- * axes yields a box noticeably larger than the table.
- *
- * This is a deliberate limitation, not an oversight: an object-aligned box would need a
- * horizontal-plane PCA over the point set and a convention for which side is "width", and
- * the demo would then be teaching that instead of teaching AR measurement. To get useful
- * `W`/`D` numbers, start the AR session roughly square to the object.
- */
-data class BoxDimensions(
-    val widthMeters: Float,
-    val heightMeters: Float,
-    val depthMeters: Float,
-)
-
-/** Returns `null` for fewer than two points — a single point has no extent to report. */
-fun measureBoundingBox(points: List<Position>): BoxDimensions? {
-    if (points.size < 2) return null
-    var minX = points[0].x; var maxX = points[0].x
-    var minY = points[0].y; var maxY = points[0].y
-    var minZ = points[0].z; var maxZ = points[0].z
-    for (p in points) {
-        if (p.x < minX) minX = p.x
-        if (p.x > maxX) maxX = p.x
-        if (p.y < minY) minY = p.y
-        if (p.y > maxY) maxY = p.y
-        if (p.z < minZ) minZ = p.z
-        if (p.z > maxZ) maxZ = p.z
-    }
-    return BoxDimensions(
-        widthMeters = abs(maxX - minX),
-        heightMeters = abs(maxY - minY),
-        depthMeters = abs(maxZ - minZ),
-    )
-}
 
 /**
  * True when any point of [current] has moved more than [epsilonMeters] from [previous],
