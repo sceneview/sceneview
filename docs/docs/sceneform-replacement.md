@@ -151,5 +151,6 @@ SceneView Web renders the same model in the browser with Filament.js (no WebXR y
 ## See also
 
 - [Android quickstart](quickstart.md) — from an empty project to a model you can orbit
+- [SceneView or ARCore for Jetpack XR](ar-android-phone-sceneview-or-jetpack-xr.md) — what each Google XR library does on a phone
 - [SceneView vs. the alternatives](comparison.md) — Sceneform, raw ARCore, Unity
 - [Choosing a 3D and AR library](3d-ar-library.md) — the short answer per platform
