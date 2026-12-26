@@ -265,22 +265,40 @@ class ARCoreAvailabilityTest {
 
     @Test
     fun `retry after cancellation opens the installer even if availability is still checking`() {
-        handler.availability = ArCoreApk.Availability.SUPPORTED_NOT_INSTALLED
+        assertRetryAfterCancellation(
+            ArCoreApk.Availability.SUPPORTED_NOT_INSTALLED, ARCoreAvailability.NotInstalled,
+        )
+    }
+
+    @Test
+    fun `cancelling an update keeps the Update action through retry`() {
+        assertRetryAfterCancellation(
+            ArCoreApk.Availability.SUPPORTED_APK_TOO_OLD, ARCoreAvailability.NeedsUpdate,
+        )
+    }
+
+    private fun assertRetryAfterCancellation(
+        initial: ArCoreApk.Availability,
+        card: ARCoreAvailability,
+    ) {
+        handler.availability = initial
         handler.installResult = true
         assertFalse(arCore.checkPermissionAndInstall(handler))
 
         // On resume ARCore reports the cancellation when asked for the result.
         val declined = UnavailableUserDeclinedInstallationException()
+        handler.availability = ArCoreApk.Availability.UNKNOWN_CHECKING
         handler.installThrows = declined
         assertFalse(arCore.checkPermissionAndInstall(handler))
-        assertEquals(ARCoreAvailability.NotInstalled, arCore.arCoreAvailability)
+        assertEquals(card, arCore.arCoreAvailability)
         assertEquals(listOf(declined), failures)
 
         handler.installThrows = null
-        handler.availability = ArCoreApk.Availability.UNKNOWN_CHECKING
         arCore.retryARCoreAvailability()
         assertEquals(listOf(true, false, true), handler.installRequests)
-        assertEquals(ARCoreAvailability.NotInstalled, arCore.arCoreAvailability)
+        assertEquals(1, handler.checkAvailabilityCallCount)
+        assertEquals(listOf(card), published)
+        assertEquals(card, arCore.arCoreAvailability)
     }
 
     @Test

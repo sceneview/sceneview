@@ -18,6 +18,7 @@ import com.google.ar.core.RecordingStatus
 import com.google.ar.core.Session
 import com.google.ar.core.TrackingFailureReason
 import com.google.ar.core.exceptions.FatalException
+import com.google.ar.core.exceptions.UnavailableUserDeclinedInstallationException
 import io.github.sceneview.ar.arcore.ARSession
 
 /**
@@ -482,7 +483,10 @@ class ARCore(
         } catch (e: Exception) {
             // `requestInstall` throws `Unavailable*Exception` on a device it cannot serve.
             // Classify it so the UI can explain, then still report it to the host.
-            publishAvailability(e.toARCoreAvailability())
+            // A cancelled update leaves the old APK installed. Keep the Update action.
+            if (e !is UnavailableUserDeclinedInstallationException ||
+                arCoreAvailability != ARCoreAvailability.NeedsUpdate
+            ) publishAvailability(e.toARCoreAvailability())
             onException(e)
             false
         }
