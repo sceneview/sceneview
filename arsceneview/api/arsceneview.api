@@ -2277,7 +2277,7 @@ public final class io/github/sceneview/ar/fallback/ARFallbackTracking : java/lan
 public final class io/github/sceneview/ar/fallback/ComposableSingletons$ARFallbackSceneViewKt {
 	public static final field INSTANCE Lio/github/sceneview/ar/fallback/ComposableSingletons$ARFallbackSceneViewKt;
 	public fun <init> ()V
-	public final fun getLambda$-25495993$arsceneview_release ()Lkotlin/jvm/functions/Function4;
+	public final fun getLambda$916710470$arsceneview_release ()Lkotlin/jvm/functions/Function4;
 }
 
 public final class io/github/sceneview/ar/light/LightEstimator {
