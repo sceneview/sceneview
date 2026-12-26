@@ -94,21 +94,18 @@ internal class RerunReplayMedia(
      * new snapshot to upload.
      */
     val liveDense: (() -> ReplayDenseLayer?)? = null,
-    /**
-     * Whether a recording's view is drawn over the camera, from the phone's eye; its save flight
-     * leaves the phone and is not. Read on the main thread each frame.
-     */
-    val overCamera: () -> Boolean = { true },
+    /** Whether a recording is drawn over the camera, from the phone's eye, not on a stage of its own. */
+    val overCamera: Boolean = true,
 ) {
-    /** The same scan, its live dense cloud read from [liveDense] instead, over the camera while [overCamera]. */
-    fun withLiveDense(overCamera: () -> Boolean = { true }, liveDense: () -> ReplayDenseLayer?) =
+    /** The same scan, its live dense cloud read from [liveDense] instead, over the camera or not. */
+    fun withLiveDense(overCamera: Boolean = true, liveDense: () -> ReplayDenseLayer?) =
         RerunReplayMedia(trace, manifest, planeBitmaps, thumbnails, archive, growing, dense, liveDense, overCamera)
 
     /**
-     * The largest side the dense layer draws a surfel at, now ([DenseSurfels.maxScreenSide]): the
-     * live cap only while a recording is drawn over the camera, the replay's on its save flight.
+     * The largest side the dense layer draws a surfel at ([DenseSurfels.maxScreenSide]): the live
+     * cap for a recording drawn over the camera, the replay's everywhere else.
      */
-    val denseMaxSide: Float get() = DenseSurfels.maxScreenSide(live = liveDense != null && overCamera())
+    val denseMaxSide: Float get() = DenseSurfels.maxScreenSide(live = liveDense != null && overCamera)
 
     /**
      * The points drawn at [time]: the dense cloud's surfels found by then, which stand in for
@@ -419,17 +416,12 @@ internal class ReplayLayers(
      * over the camera, at the size of the largest fine one ([RerunReplayMedia.denseMaxSide]).
      */
     private val surfelMaterial: Material? = denseAtlas?.let { materialLoader.createMaterial(SURFEL_MATERIAL) }
-    /** [denseNode]'s material and the cap it was last given, set again as a recording's view changes ([syncDense]). */
-    private var denseMaterial: MaterialInstance? = null
-    private var denseSide = media.denseMaxSide
     private val denseNode: DebugLayerNode? = denseAtlas?.let { atlas ->
         val instance = materialLoader.createInstance(surfelMaterial!!).also {
-            denseMaterial = it
             it.setParameter("texture", atlas, nearest)
-            it.setParameter("maxSide", denseSide)
+            it.setParameter("maxSide", media.denseMaxSide)
             it.setParameter("nearFade", DenseSurfels.NEAR_FADE_M)
-            // The capture paints the surfels in the colours the camera saw, never a flat ink
-            // (2026-11-13, Thomas on the blue coat: « c'est horrible »).
+            // The capture paints the surfels in the colours the camera saw, never a flat ink.
             it.setParameter("captureTint", 0f)
             it.setDepthWrite(true)
             materials += it
@@ -513,7 +505,7 @@ internal class ReplayLayers(
         // recording shows its feature points until the first dense snapshot.
         syncDense(frame, show.points)
         val denseDrawn = denseNode != null && (media.liveDense == null || liveDenseShown != null)
-        syncPoints(frame, pointStyle, show.points && !denseDrawn && !(media.liveDense != null && media.overCamera()))
+        syncPoints(frame, pointStyle, show.points && !denseDrawn && !(media.liveDense != null && media.overCamera))
         syncShadows(frame, show.anchors)
         syncPhotos(frame, show.cameras)
     }
@@ -663,11 +655,6 @@ internal class ReplayLayers(
         val live = media.liveDense
         if (live != null) {
             // Recording: the latest snapshot, drawn whole. One upload a snapshot, about a second.
-            val side = media.denseMaxSide
-            if (side != denseSide) {
-                denseSide = side
-                denseMaterial?.setParameter("maxSide", side)
-            }
             val snapshot = live()
             if (snapshot != null && snapshot !== liveDenseShown) {
                 liveDenseShown = snapshot

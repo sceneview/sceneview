@@ -68,8 +68,7 @@ import kotlin.math.hypot
 
 /**
  * The scan's main view while capturing: the model being built, in the colours the camera saw,
- * on the stage's own ground (2026-11-13, Thomas: « on s'en fiche de la caméra… on est en train
- * de construire un modèle 3D »). The camera stays in a small window cut in that ground, where
+ * on the stage's own ground. The camera stays in a small window cut in that ground, where
  * the captured points sit on the world. The phone stands in the model as its view cone, and the
  * view follows it from behind and above ([ScanModelFollow]): eased, so its turns swing the view
  * round over seconds and never spin it, and stepping back as the model grows. The snapshot is rebuilt on a worker at
@@ -149,13 +148,11 @@ internal fun ScanModelPreview(
         } ?: grown[0]
     }
     // Framed on a room-sized view at least: the first surfels, a metre of floor, never fill the
-    // screen only to shrink away as the room grows (2026-11-13, Thomas: « le zoom va pas »).
+    // screen only to shrink away as the room grows.
     val currentBounds by rememberUpdatedState(bounds?.let(::atLeastRoomSized))
     val currentReach by rememberUpdatedState(maxOf(MIN_HALF_WIDE_M, grownReach[0]))
     // The view is composed, unseen, as soon as there is a model, and comes in only once it has
-    // drawn it: the camera never leaves the screen for a stage with nothing on it yet (u28, dark:
-    // half a second of empty stage and a black viewfinder; intention.md: never a screen without
-    // an image).
+    // drawn it: the camera never leaves the screen for a stage with nothing on it yet.
     var rendered by remember(media) { mutableStateOf(false) }
     val present = bounds != null && rendered
     val shown by animateFloatAsState(
@@ -192,9 +189,8 @@ internal fun ScanModelPreview(
         }
         fit
     }
-    // The floor still empty under the model (2026-11-13, Thomas's workshop: say which part is
-    // missing, and show it): the gap the guidance names alone is hatched (the review of u25: half
-    // the floor in amber read as site tape; intention.md: one indication of where to go).
+    // The floor still empty under the model: only the gap the guidance names is hatched, one
+    // indication of where to go.
     var ground by remember { mutableStateOf<ScanGroundMeshes?>(null) }
     val holes by rememberUpdatedState(onHoles)
     val named by rememberUpdatedState(target)
@@ -248,8 +244,7 @@ internal fun ScanModelPreview(
                         val box = aim?.let { (x, z) ->
                             gaps.minByOrNull { gap(it.second, x, z) }?.takeIf { gap(it.second, x, z) <= SAME_GAP_M2 }?.first
                         }
-                        // One indication of where to go (intention.md, 13/11: no orange zones, one
-                        // cue that means something): the named gap alone, on the ground's weak layer.
+                        // The named gap alone, on the ground's weak layer.
                         ScanGroundMeshes(DebugMesh(), DebugMesh(), weakFill = ScanHoleMarks.of(f, box))
                     }
                 }
@@ -268,9 +263,8 @@ internal fun ScanModelPreview(
         )
     }
     val phoneFollow = remember(media) { ScanModelFollow() }
-    val drawn = remember(media) { media.withLiveDense(overCamera = { false }) { current } }
-    // The replay's dark stage in both themes (2026-11-13, the mother's review of the 4.6x replay
-    // Thomas liked): the room in its true colours reads on it, its grid and its dimensions too.
+    val drawn = remember(media) { media.withLiveDense(overCamera = false) { current } }
+    // The replay's dark stage in both themes: the room's true colours, grid and figures read on it.
     val chrome = StageChrome.Media
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -371,8 +365,8 @@ private const val WAITING_ALPHA = 0.01f
 private const val REFRESH_MS = 600L
 
 /**
- * The model's surfels as fine points, 2 cm on a well-seen wall (2026-11-13, Thomas's workshop
- * scan: 7 cm squares read as mush). Neighbours of the finest level just touch, so a wall seen
+ * The model's surfels as fine points, 2 cm on a well-seen wall: 7 cm squares
+ * read as mush. Neighbours of the finest level just touch, so a wall seen
  * well reads as a surface and one seen thinly as scattered points: more sweeps, more matter.
  */
 private const val MODEL_HALF_SIDE_VOXELS = 0.5f
