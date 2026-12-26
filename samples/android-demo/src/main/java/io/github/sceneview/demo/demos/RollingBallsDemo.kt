@@ -1,9 +1,11 @@
+@file:OptIn(io.github.sceneview.ExperimentalSceneViewApi::class)
+
 package io.github.sceneview.demo.demos
 
 import android.view.MotionEvent
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -32,7 +34,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -45,16 +49,10 @@ import io.github.sceneview.CameraFit
 import io.github.sceneview.FrameRatePolicy
 import io.github.sceneview.SceneScope
 import io.github.sceneview.SceneView
+import io.github.sceneview.SurfaceType
 import io.github.sceneview.demo.DemoScaffold
-import io.github.sceneview.demo.recenterDockItem
-import io.github.sceneview.demo.rememberCameraRecenter
-import io.github.sceneview.demo.MIN_RESERVED_SCENE_HEIGHT
+import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.R
-import io.github.sceneview.demo.common.DemoStatusCard
-import io.github.sceneview.demo.common.DemoStatusTone
-import io.github.sceneview.demo.common.StageSkyFog
-import io.github.sceneview.demo.common.rememberStageSkybox
-import io.github.sceneview.demo.common.themedStageSky
 import io.github.sceneview.demo.demoFreeAspect
 import io.github.sceneview.demo.demoSceneFrame
 import io.github.sceneview.demo.demos.internal.TrayBallDrag
@@ -62,10 +60,14 @@ import io.github.sceneview.demo.demos.internal.TrayMotion
 import io.github.sceneview.demo.demos.internal.TrayMotion.Tilt
 import io.github.sceneview.demo.demos.internal.TrayStage
 import io.github.sceneview.demo.isDemoCompactHeight
+import io.github.sceneview.demo.recenterDockItem
+import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.demo.rememberFirstFrameState
+import io.github.sceneview.demo.theme.Atelier
+import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
-import io.github.sceneview.demo.ui.GlassActionPill
 import io.github.sceneview.demo.ui.GlassChip
+import io.github.sceneview.demo.ui.ScrollingChipRow
 import io.github.sceneview.environment.rememberHDREnvironment
 import io.github.sceneview.fitCameraToBounds
 import io.github.sceneview.gesture.CameraGestureDetector
@@ -269,32 +271,19 @@ fun RollingBallsDemo(onBack: () -> Unit) {
         environmentLoader,
         "environments/studio_2k.hdr",
         createSkybox = false,
-    ) ?: rememberEnvironment(environmentLoader)
-    // A theme flip recolours the skybox in place; a settled board is on-demand, so it has to ask
-    // for the frame that shows it.
+    ) ?: rememberEnvironment(environmentLoader, isOpaque = false)
     val renderInvalidator = rememberRenderInvalidator()
-    val sky = themedStageSky()
-    val stageSkybox = rememberStageSkybox(engine, sky, renderInvalidator::requestRender)
-    // The stage-sky fog dissolves the far floor into the `surface-container` horizon. It starts
-    // well past the board.
     val view = rememberView(engine)
-    StageSkyFog(view, sky, renderInvalidator::requestRender)
-    // Soft shadows: the board hangs above the stage floor, and a hard-edged shadow there reads as
-    // a cut-out. DPCF widens the penumbra with the distance to the caster, like a real softbox.
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    // Soft shadows: the board floats above the transparent ShadowGround, and DPCF widens the
+    // penumbra with height so the tilting tray casts a natural studio shadow onto the backdrop.
     LaunchedEffect(view) {
         view.setShadowType(View.ShadowType.DPCF)
         renderInvalidator.requestRender()
     }
-    val physicsEnvironment = remember(studioLight, stageSkybox) {
-        studioLight.copy(skybox = stageSkybox)
-    }
     val cameraNode = rememberCameraNode(engine)
     val firstFrame = rememberFirstFrameState(engine)
-    val board = rememberBoardMaterials(materialLoader, sky.floor)
-    LaunchedEffect(board, sky.floor) {
-        board.floor.setSrgbColor(sky.floor)
-        renderInvalidator.requestRender()
-    }
+    val board = rememberBoardMaterials(materialLoader)
     LaunchedEffect(board, boardFinish) {
         board.applyFinish(boardFinish)
         renderInvalidator.requestRender()
@@ -462,19 +451,22 @@ fun RollingBallsDemo(onBack: () -> Unit) {
         }
     }
 
-    // A phone held sideways leaves the board a band barely taller than the controls. There the
-    // two rows of controls sit on one line.
     val compactHeight = isDemoCompactHeight()
 
     DemoScaffold(
         title = stringResource(R.string.demo_rolling_balls_title),
         onBack = onBack,
         firstFrameRendered = firstFrame.rendered,
-        // The scene is full-frame under the chrome and these controls: the stage runs edge to
-        // edge, and the board is framed in the band they leave free through `contentPadding` —
-        // see the `scene` slot. Nothing here resizes the viewport.
+        themedStage = true,
+        peekHeader = when {
+            compactHeight || hintDismissed -> null
+            tiltEnabled -> stringResource(R.string.demo_rolling_balls_tilt_hint)
+            else -> stringResource(R.string.demo_rolling_balls_orbit_hint)
+        },
+        // Single scrollable row of ball finishes + burst cascade; Tilt, Wood and Reset live in
+        // the dock so portrait screens keep generous vertical breathing room around the tray.
         bottomOverlay = {
-            val kinds: @Composable () -> Unit = {
+            ScrollingChipRow(modifier = Modifier.align(Alignment.CenterHorizontally)) {
                 BallKind.entries.forEach { kind ->
                     GlassChip(
                         label = stringResource(kind.labelRes),
@@ -482,24 +474,17 @@ fun RollingBallsDemo(onBack: () -> Unit) {
                         swatch = kind.swatch,
                         toggle = false,
                         onClick = {
-                            // Picking a material drops one straight away: the choice is seen,
-                            // not just recorded.
                             selectedKind = kind
                             drop(kind, 1, null)
                         },
                     )
                 }
-            }
-            val actions: @Composable () -> Unit = {
-                // No Drop button: a material chip drops a ball of that material, and a tap on
-                // the board drops one where the finger lands.
                 GlassChip(
                     label = stringResource(R.string.demo_rolling_balls_burst),
                     selected = false,
                     icon = Icons.Outlined.AutoAwesome,
                     toggle = false,
                     onClick = {
-                        // Fun mixed studio cascade: one of each finish plus a bouncing rubber ball.
                         listOf(
                             BallKind.Brass,
                             BallKind.Glass,
@@ -509,50 +494,30 @@ fun RollingBallsDemo(onBack: () -> Unit) {
                         ).forEach { kind -> drop(kind, 1, null) }
                     },
                 )
-                GlassChip(
-                    label = stringResource(R.string.demo_rolling_balls_tilt_drag),
-                    selected = tiltEnabled,
-                    icon = Icons.Rounded.ScreenRotationAlt,
-                    toggle = true,
-                    onClick = {
-                        tiltEnabled = !tiltEnabled
-                        hintDismissed = false
-                    },
-                )
-                GlassActionPill(
-                    icon = Icons.Outlined.Palette,
-                    label = stringResource(R.string.demo_rolling_balls_board_chip),
-                    onClick = { boardFinish = boardFinish.next },
-                )
-                // `Refresh`, as Reset wears on 2D in 3D: `RestartAlt` is the dock's Recenter.
-                GlassActionPill(
-                    icon = Icons.Filled.Refresh,
-                    label = stringResource(R.string.demo_rolling_balls_reset),
-                    onClick = reset,
-                )
-            }
-            if (compactHeight) {
-                Row(
-                    modifier = Modifier.align(Alignment.CenterHorizontally),
-                    horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    kinds()
-                    actions()
-                }
-            } else {
-                Row(
-                    modifier = Modifier.align(Alignment.CenterHorizontally),
-                    horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
-                ) { kinds() }
-                Row(
-                    modifier = Modifier.align(Alignment.CenterHorizontally),
-                    horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) { actions() }
             }
         },
-        dock = listOf(recenterDockItem(recenter)),
+        dock = listOf(
+            DockItem(
+                icon = Icons.Rounded.ScreenRotationAlt,
+                label = stringResource(R.string.demo_rolling_balls_tilt_drag),
+                selected = tiltEnabled,
+                onClick = {
+                    tiltEnabled = !tiltEnabled
+                    hintDismissed = false
+                },
+            ),
+            DockItem(
+                icon = Icons.Outlined.Palette,
+                label = stringResource(R.string.demo_rolling_balls_board_chip),
+                onClick = { boardFinish = boardFinish.next },
+            ),
+            DockItem(
+                icon = Icons.Filled.Refresh,
+                label = stringResource(R.string.demo_rolling_balls_reset),
+                onClick = reset,
+            ),
+            recenterDockItem(recenter),
+        ),
         controls = {
             Text(
                 stringResource(R.string.demo_rolling_balls_counts, liveBodyCount, collisions),
@@ -621,18 +586,12 @@ fun RollingBallsDemo(onBack: () -> Unit) {
             HintText(stringResource(R.string.demo_rolling_balls_tilt_explainer))
         }
     ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            // The scene runs edge to edge under the glass: the title row, the controls band and
-            // the settings sheet all float over the live stage. What they cover is handed to the
-            // SDK as `contentPadding`, so the camera treats the band they leave free as its
-            // viewport — the board is drawn, and picked, there, and follows the sheet wherever
-            // the finger takes it. The surface is not resized and the user's orbit is not touched.
+        val ground = LocalStageChrome.current.ground
+        val studioBackdrop = remember(isDark, ground) {
+            Brush.radialGradient(listOf(if (isDark) Atelier.InkSurfaceHigh else Color.White, ground))
+        }
+        BoxWithConstraints(modifier = Modifier.fillMaxSize().background(studioBackdrop)) {
             val cover = demoSceneFrame().contentPadding
-            // The hint sits at the foot of that band. Under a sheet dragged all the way up, or in
-            // landscape, the band is barely taller than the hint and the board is all it has
-            // room for.
-            val visibleHeight = maxHeight - cover.calculateTopPadding() - cover.calculateBottomPadding()
-            val hintFits = visibleHeight >= MIN_RESERVED_SCENE_HEIGHT + TRAY_HINT_CLEARANCE
             val aspect = demoFreeAspect(maxWidth, maxHeight, cover)
             val framing = remember(aspect) { trayFraming(aspect) }
             // One manipulator for the life of the screen: it carries the user's orbit, and a
@@ -656,8 +615,10 @@ fun RollingBallsDemo(onBack: () -> Unit) {
                 modelLoader = modelLoader,
                 materialLoader = materialLoader,
                 environmentLoader = environmentLoader,
-                environment = physicsEnvironment,
+                environment = studioLight,
                 cameraNode = cameraNode,
+                surfaceType = SurfaceType.TextureSurface,
+                isOpaque = false,
                 // The rig is authored around the origin; re-centring it on its bounds would move
                 // the board every time a ball flies up.
                 autoCenterContent = false,
@@ -709,12 +670,12 @@ fun RollingBallsDemo(onBack: () -> Unit) {
                         }
                     },
                 )
-                // The stage floor, well below the board so a 35° tilt never touches it: it takes
-                // the board's shadow, and the fog melts its far edge into the horizon.
-                CubeNode(
-                    size = Size(PHYSICS_STAGE_FLOOR_SIZE, PHYSICS_STAGE_FLOOR_THICKNESS, PHYSICS_STAGE_FLOOR_SIZE),
-                    position = Position(0f, PHYSICS_STAGE_FLOOR_Y - PHYSICS_STAGE_FLOOR_THICKNESS / 2f, 0f),
-                    materialInstance = board.floor,
+                // Transparent directional shadow catcher well below the maximum 35° board tilt:
+                // projects the tilting wooden tray's soft DPCF shadow onto the Atelier studio backdrop.
+                ShadowGround(
+                    size = Size(PHYSICS_STAGE_FLOOR_SIZE, 0f, PHYSICS_STAGE_FLOOR_SIZE),
+                    position = Position(0f, PHYSICS_STAGE_FLOOR_Y, 0f),
+                    shadowIntensity = if (isDark) SHADOW_INTENSITY_DARK else SHADOW_INTENSITY_LIGHT,
                 )
 
                 // Tilt pivot (#3621) — the board and every ball hang off this node, so the board
@@ -766,26 +727,6 @@ fun RollingBallsDemo(onBack: () -> Unit) {
                     }
                 }
             }
-
-            // Gesture hint, over the scene rather than in the bottom band (#4073): it sits just
-            // above whatever covers the bottom of the scene — the controls, or the sheet — so it
-            // never changes the size the board is framed in. It names what a drag does in the
-            // current mode and leaves once the user has done it; flipping Tilt brings it back for
-            // the new mode.
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = cover.calculateBottomPadding() + SceneViewTokens.Space.md),
-            ) {
-                DemoStatusCard(
-                    text = when {
-                        hintDismissed || !hintFits -> null
-                        tiltEnabled -> stringResource(R.string.demo_rolling_balls_tilt_hint)
-                        else -> stringResource(R.string.demo_rolling_balls_orbit_hint)
-                    },
-                    tone = DemoStatusTone.Guidance,
-                )
-            }
         }
     }
 }
@@ -802,7 +743,6 @@ private class BoardMaterials(
     val frameAlongX: MaterialInstance,
     val frameAlongZ: MaterialInstance,
     val frameAlongY: MaterialInstance,
-    val floor: MaterialInstance,
     val steel: MaterialInstance,
     val brass: MaterialInstance,
     val glass: MaterialInstance,
@@ -810,7 +750,7 @@ private class BoardMaterials(
     val rubber: List<MaterialInstance>,
 ) {
     val all: List<MaterialInstance>
-        get() = listOf(this.field, frameAlongX, frameAlongZ, frameAlongY, floor, steel, brass, glass, gold) + rubber
+        get() = listOf(this.field, frameAlongX, frameAlongZ, frameAlongY, steel, brass, glass, gold) + rubber
 
     fun applyFinish(finish: TrayStage.BoardFinish) {
         field.setSrgbColor("earlyColor", finish.fieldEarly)
@@ -823,7 +763,7 @@ private class BoardMaterials(
 }
 
 @Composable
-private fun rememberBoardMaterials(materialLoader: MaterialLoader, floorColor: Color): BoardMaterials {
+private fun rememberBoardMaterials(materialLoader: MaterialLoader): BoardMaterials {
     val materials = remember(materialLoader) {
         val wood = materialLoader.createMaterial("materials/tray_wood.filamat")
         val pbr = materialLoader.createMaterial("materials/studio_pbr.filamat")
@@ -869,8 +809,6 @@ private fun rememberBoardMaterials(materialLoader: MaterialLoader, floorColor: C
             frameAlongX = walnut(Position(1f, 0f, 0f), Position(0f, 0.3f, 0.25f)),
             frameAlongZ = walnut(Position(0f, 0f, 1f), Position(0.3f, 0.3f, 0f)),
             frameAlongY = walnut(Position(0f, 1f, 0f), Position(0.2f, 0f, 0.35f)),
-            // Recoloured in place when the theme flips — see the LaunchedEffect on `sky.floor`.
-            floor = studio(floorColor, metallic = 0f, roughness = PHYSICS_STAGE_FLOOR_ROUGHNESS),
             steel = studio(TrayStage.STEEL_COLOR, metallic = 1f, roughness = TrayStage.STEEL_ROUGHNESS),
             brass = studio(TrayStage.BRASS_COLOR, metallic = 1f, roughness = TrayStage.BRASS_ROUGHNESS),
             gold = studio(TrayStage.GOLD_COLOR, metallic = 1f, roughness = TrayStage.GOLD_ROUGHNESS),
@@ -1161,12 +1099,6 @@ private const val PHYSICS_FRAME_WIDTH_FILL = 0.92f
 /** Most of the viewport height the table may span — the binding axis in landscape. */
 private const val PHYSICS_FRAME_HEIGHT_FILL = 0.84f
 
-/**
- * Height the gesture hint takes at the foot of the free band, margin included. The hint shows
- * only when the band keeps the least height a scene is framed in above it.
- */
-private val TRAY_HINT_CLEARANCE = 80.dp
-
 /** SceneView's stock lens, which the demo's camera keeps. */
 private const val PHYSICS_FOCAL_LENGTH_MM = 28.0
 
@@ -1209,10 +1141,10 @@ private const val PHYSICS_GLASS_REFLECTANCE = 0.5f
  * The stage floor: far enough under the pivot that a board tipped 35° both ways never reaches it,
  * wide enough that the fog has swallowed its edge before the eye can find it.
  */
-private const val PHYSICS_STAGE_FLOOR_Y = -1.45f
-private const val PHYSICS_STAGE_FLOOR_SIZE = 16f
-private const val PHYSICS_STAGE_FLOOR_THICKNESS = 0.02f
-private const val PHYSICS_STAGE_FLOOR_ROUGHNESS = 0.9f
+private const val PHYSICS_STAGE_FLOOR_Y = -1.10f
+private const val PHYSICS_STAGE_FLOOR_SIZE = 10f
+private const val SHADOW_INTENSITY_LIGHT = 0.24f
+private const val SHADOW_INTENSITY_DARK = 0.20f
 
 /** One fixed simulation step, in seconds. */
 private const val PHYSICS_STEP_SECONDS = PHYSICS_STEP_NANOS / 1e9f
