@@ -1,1 +1,7 @@
-On slower phones, 3D demos can reduce detail while you move the camera and bring it back when the scene stops.
+Share a .splat, .spz or Gaussian .ply scan with SceneView to orbit around it.
+On slower phones, demos adjust detail as you move and sharpen at rest.
+In Select objects, tap a toaster part to color it. Tap again to undo.
+Two-finger rotation in AR no longer jumps.
+In Shared anchors, Collaborative opens without the camera. Furniture near the edge stays on the floor.
+A photo alone no longer saves an empty 3D Scan.
+TalkBack reads the selected model, butterfly locations and full Ask in AR answers.

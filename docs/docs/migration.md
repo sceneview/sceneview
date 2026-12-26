@@ -68,7 +68,8 @@ one of the first four.
 m/s every second and falls asleep with a velocity of zero. At 1 m/s that is about 1 m of rolling. In
 4.83 it stopped dead at the end of its bounces or, at 60 frames per second and from some heights,
 never stopped. A body under a tilted `gravity`, or on the surface a `floorProvider` gives, still
-never sleeps. As before, a new `velocity` does not wake a body that sleeps; a new `gravity` does.
+never sleeps. Writing a `velocity` other than zero to a `PhysicsBody` at rest now sets it off again,
+as a new `gravity` does; 4.83 ignored it.
 
 ### Generated meshes face outward ([#6102](https://github.com/sceneview/sceneview/issues/6102))
 
@@ -77,6 +78,11 @@ never sleeps. As before, a new `velocity` does not wake a body that sleeps; a ne
 faced inward, so a single-sided material showed the inside of the shape. They now face outward. If you
 reversed the indices or culled the front faces to make up for it, remove that: it would now hide the
 outside.
+
+### `ModelFormat` has a `SPLAT` value ([#2646](https://github.com/sceneview/sceneview/issues/2646))
+
+**Source break** if your code lists every `ModelFormat` in a `when` without an `else`: add a branch for
+`SPLAT`, the headerless Gaussian scan. Open it with `rememberSplatCloud`, as `SPZ` and `PLY_SPLAT`.
 
 ### Smaller changes in behavior ([#6102](https://github.com/sceneview/sceneview/issues/6102))
 

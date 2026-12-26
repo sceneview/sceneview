@@ -1,11 +1,16 @@
 package io.github.sceneview.node
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.google.android.filament.Engine
 import com.google.android.filament.Scene
 import io.github.sceneview.FrameRateGate
 import io.github.sceneview.RenderInvalidator
 import io.github.sceneview.SceneRenderInvalidators
 import io.github.sceneview.math.Position
+import io.github.sceneview.testing.HeadlessComposition
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -124,6 +129,68 @@ class PhysicsNodeRestsTest {
         assertTrue("the body slides", node.position.x > before.x)
         detach()
         SceneRenderInvalidators.unregister(scene)
+    }
+
+    @Test
+    fun `pushing a body at rest asks its scene for a frame and it rolls to rest again`() {
+        val node = Node(engine, 6)
+        val scene = Scene::class.java.getDeclaredConstructor(Long::class.javaPrimitiveType)
+            .apply { isAccessible = true }.newInstance(8L)
+        val gate = FrameRateGate()
+        SceneRenderInvalidators.register(scene, RenderInvalidator().also { it.attach(gate) })
+        node.attachedScene = scene
+        val body = PhysicsBody(node = node)
+        val detach = attachPhysicsStep(node, body)
+        node.runFrames(600)
+        var now = 0L
+        repeat(2) { push ->
+            assertTrue(body.isAsleep)
+            // The view draws its last frames and parks.
+            repeat(600) {
+                now += 16_000_000L
+                if (gate.shouldRender(node.isFrameActive, now)) gate.didRender(now)
+            }
+            assertTrue(gate.isSettled)
+            body.velocity = Position()
+            assertTrue("a velocity of zero is not a push", body.isAsleep)
+            assertFalse(gate.isDirty)
+
+            // The same button, the same push, twice.
+            body.velocity = Position(x = 1f)
+
+            assertTrue("the parked view is asked for a frame", gate.isDirty)
+            assertTrue(node.isFrameActive)
+            node.runFrames(600)
+            assertEquals("about 1 m a push", push + 1f, node.position.x, 0.1f * (push + 1))
+        }
+        assertTrue("it rests again", body.isAsleep)
+        assertFalse(node.isFrameActive)
+        detach()
+        SceneRenderInvalidators.unregister(scene)
+    }
+
+    @Test
+    fun `a recomposition never relaunches a body at rest`() = runTest {
+        val node = Node(engine, 9)
+        var revision by mutableStateOf(0)
+        var observed = -1
+        val composition = HeadlessComposition(this) {
+            observed = revision
+            // A new instance each time, as `linearVelocity = Position(x = 1f)` in an app gives.
+            PhysicsNode(node = node, linearVelocity = Position(x = 1f))
+        }
+        node.runFrames(600)
+        assertFalse(node.isFrameActive)
+        val rest = node.position
+
+        revision++
+        composition.frame()
+
+        assertEquals(1, observed)
+        assertFalse(node.isFrameActive)
+        node.runFrames(60)
+        assertEquals(rest, node.position)
+        composition.dispose()
     }
 
     @Test

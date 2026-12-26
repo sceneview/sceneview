@@ -2336,6 +2336,9 @@ With vertical gravity and no `floorProvider`, the body keeps its horizontal spee
 and bounces. Once it stays on the floor, rolling resistance slows it by 0.5 m/s² until it stops
 and sleeps, letting an otherwise idle scene rest. A `floorProvider` keeps the body awake so it
 can follow changes to the surface.
+To push a body later, create the `PhysicsBody` yourself instead of `PhysicsNode`, call
+`body.step(now, previous)` from `node.onFrame`, and write `body.velocity`. Any value other than zero sets
+off a body at rest, each time it is written: write it from an event, not from a composition.
 Note: a `mass` overload exists but is `@Deprecated` — gravity is mass-independent, so `mass` is
 a no-op until a force/impulse API lands.
 
