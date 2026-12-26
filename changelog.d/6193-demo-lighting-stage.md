@@ -1,0 +1,2 @@
+<!-- category: Changed -->
+- **Android demo — Lighting**: exposed the three lighting rigs (`Image | Studio | Sun`) directly on stage above the dock, rendered `Image` and `Studio` on a seamless transparent `SurfaceType.TextureSurface` over the light/dark Atelier studio gradient (eliminating the horizon floor seam) with `ContactShadow` in `Image` mode and real directional `ShadowGround` shadows in `Studio` and `Sun` modes, enlarged the Chronograph Watch at 13° elevation, and fixed stale EN/FR explainer strings.

@@ -424,12 +424,12 @@ class DemoInteractionTest {
         tapByDesc("Sunset"); screenshot("01a_lighting_image_sunset")
         tapByDesc("Overcast"); screenshot("01b_lighting_image_overcast")
         tapByDesc("Studio"); screenshot("01c_lighting_image_studio")
-        // Rotating turns the lighting only, so the control is live only once the
-        // painted sky is hidden — the Image rig's Sky switch is what hides it (the dock's slot
-        // went to Recenter).
-        tap(context.getString(R.string.demo_lighting_sky))
+        // The Image rig opens with the painted sky hidden on a clean infinity cyclorama, so
+        // Environment rotation is live right away; toggling the Sky switch reveals the HDR photo.
         dragSlider("Environment rotation", fraction = 0.35f)
         screenshot("01d_lighting_image_rotated")
+        tap(context.getString(R.string.demo_lighting_sky))
+        screenshot("01e_lighting_image_sky_on")
         tap(context.getString(R.string.demo_lighting_sky))
 
         // ── Studio rig — key angle, intensity, colour, fill and rim ───────────
