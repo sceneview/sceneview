@@ -1,8 +1,7 @@
 package io.github.sceneview.demo.demos.internal
 
 import com.google.ar.core.TrackingState
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
@@ -17,27 +16,7 @@ import org.junit.Test
 class ArPlacementTest {
 
     @Test
-    fun `anchored model stays visible while tracking`() {
-        assertTrue(TrackingState.TRACKING in ArPlacement.ANCHORED_VISIBLE_STATES)
-    }
-
-    @Test
-    fun `anchored model stays visible through transient PAUSED loss`() {
-        // The core #1435 fix: a PAUSED anchor keeps its last known pose, so the
-        // model must keep rendering instead of disappearing.
-        assertTrue(TrackingState.PAUSED in ArPlacement.ANCHORED_VISIBLE_STATES)
-    }
-
-    @Test
-    fun `anchored model is hidden once the anchor is permanently STOPPED`() {
-        assertFalse(TrackingState.STOPPED in ArPlacement.ANCHORED_VISIBLE_STATES)
-    }
-
-    @Test
-    fun `texture settle window is positive and feels instant`() {
-        // Long enough for a few async texture-upload frames, short enough that the
-        // placement still reads as immediate to the user.
-        assertTrue(ArPlacement.TEXTURE_SETTLE_MS > 0L)
-        assertTrue(ArPlacement.TEXTURE_SETTLE_MS <= 250L)
+    fun `an anchored model stays through a PAUSED loss and goes only once STOPPED`() {
+        assertEquals(setOf(TrackingState.TRACKING, TrackingState.PAUSED), ArPlacement.ANCHORED_VISIBLE_STATES)
     }
 }

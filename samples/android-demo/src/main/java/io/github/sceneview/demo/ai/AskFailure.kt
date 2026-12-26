@@ -233,13 +233,10 @@ enum class AskFailure(
 }
 
 /**
- * The one concrete next step a failure card offers, as a button (#3407).
- *
- * The #3343 card ended at a sentence — and once a retry counter tripped, at a sentence that
- * told a working Pixel 9 it could not run the model. Every failure now names an action the
- * user can actually take, and [openable] says whether taking it leaves the app.
+ * The one concrete next step a failure card offers, as a button: every failure names an
+ * action the user can actually take.
  */
-enum class AskRecovery(@StringRes val labelRes: Int, val openable: Boolean = false) {
+enum class AskRecovery(@StringRes val labelRes: Int) {
     /** Just try the round again — nothing about the device needs to change. */
     Retry(R.string.demo_point_and_ask_action_retry),
 
@@ -250,12 +247,12 @@ enum class AskRecovery(@StringRes val labelRes: Int, val openable: Boolean = fal
     Rephrase(R.string.demo_point_and_ask_action_rephrase),
 
     /** Free space, then retry — opens the storage settings screen. */
-    FreeStorage(R.string.demo_point_and_ask_action_storage, openable = true),
+    FreeStorage(R.string.demo_point_and_ask_action_storage),
 
     /**
      * Opens AICore's Google Play listing, where its updates ship (#4028) — the system
      * app-details page it used to open enables nothing. The only action offered for the two terminal causes: there is
      * no cloud fallback by design (#2648), so the honest next step is a platform one.
      */
-    OpenAicoreSettings(R.string.demo_point_and_ask_action_aicore, openable = true),
+    OpenAicoreSettings(R.string.demo_point_and_ask_action_aicore),
 }

@@ -388,34 +388,16 @@ open class CameraNode(engine: Engine, entity: Entity) : Node(engine, entity), Ca
             setLensProjection(focalLength, aspect, near.toDouble(), far.toDouble())
         }
         // The lens built this projection, not a caller: a later padding may rebuild it.
-        callerProjection = null
+        rebuildCallerProjection = null
         applyContentPadding()
     }
 
     /**
-     * Who built the projection this camera currently holds, when it was not [updateProjection]:
-     * `null` for the default lens, otherwise what [contentPadding] needs to know to leave it alone.
+     * Rebuilds, for a new visible area, a projection set through one of the `set…Projection`
+     * functions. Does nothing when only the caller can: orthographic, custom matrix, hand-set lens
+     * or explicit aspect. `null` while the camera holds the default lens of [updateProjection].
      */
-    private var callerProjection: CallerProjection? = null
-
-    /** A projection a caller set through one of the `set…Projection` functions. */
-    private sealed interface CallerProjection {
-        /**
-         * A field-of-view projection. [followsViewport] is `true` when it was built for this
-         * camera's own aspect ratio — the default of [setProjection] — so a padding that changes
-         * that ratio rebuilds it with the same field of view.
-         */
-        data class FieldOfView(
-            val fovInDegrees: Double,
-            val near: Double,
-            val far: Double,
-            val direction: Camera.Fov,
-            val followsViewport: Boolean
-        ) : CallerProjection
-
-        /** Orthographic, custom matrix or hand-set lens: only the caller can rebuild it. */
-        data object Opaque : CallerProjection
-    }
+    private var rebuildCallerProjection: (() -> Unit)? = null
 
     override fun setProjection(
         projection: Camera.Projection,
@@ -427,7 +409,7 @@ open class CameraNode(engine: Engine, entity: Entity) : Node(engine, entity), Ca
         far: Double
     ) {
         super.setProjection(projection, left, right, bottom, top, near, far)
-        callerProjection = CallerProjection.Opaque
+        rebuildCallerProjection = {}
     }
 
     override fun setProjection(
@@ -438,18 +420,16 @@ open class CameraNode(engine: Engine, entity: Entity) : Node(engine, entity), Ca
         direction: Camera.Fov
     ) {
         super.setProjection(fovInDegrees, aspect, near, far, direction)
-        callerProjection = CallerProjection.FieldOfView(
-            fovInDegrees = fovInDegrees,
-            near = near,
-            far = far,
-            direction = direction,
-            followsViewport = aspect == getViewPortAspect()
-        )
+        // Built for this camera's own aspect ratio, the default: a new one keeps the field of view.
+        val followsViewport = aspect == getViewPortAspect()
+        rebuildCallerProjection = {
+            if (followsViewport) setProjection(fovInDegrees, getViewPortAspect(), near, far, direction)
+        }
     }
 
     override fun setLensProjection(focalLength: Double, aspect: Double, near: Double, far: Double) {
         super.setLensProjection(focalLength, aspect, near, far)
-        callerProjection = CallerProjection.Opaque
+        rebuildCallerProjection = {}
     }
 
     override fun setCustomProjection(
@@ -459,7 +439,7 @@ open class CameraNode(engine: Engine, entity: Entity) : Node(engine, entity), Ca
         inProjectionForCulling: Transform
     ) {
         super.setCustomProjection(inProjection, near, far, inProjectionForCulling)
-        callerProjection = CallerProjection.Opaque
+        rebuildCallerProjection = {}
     }
 
     /**
@@ -524,22 +504,9 @@ open class CameraNode(engine: Engine, entity: Entity) : Node(engine, entity), Ca
             return
         }
         applyViewport()
-        when (val projection = callerProjection) {
-            null -> updateProjection()
-            is CallerProjection.FieldOfView -> {
-                if (projection.followsViewport && view != null) {
-                    setProjection(
-                        projection.fovInDegrees,
-                        getViewPortAspect(),
-                        projection.near,
-                        projection.far,
-                        projection.direction
-                    )
-                }
-                applyContentPadding()
-            }
-            CallerProjection.Opaque -> applyContentPadding()
-        }
+        val rebuild = rebuildCallerProjection ?: return updateProjection()
+        if (view != null) rebuild()
+        applyContentPadding()
     }
 
     /**

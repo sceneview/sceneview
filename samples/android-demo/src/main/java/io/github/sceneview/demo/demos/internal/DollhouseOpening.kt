@@ -17,10 +17,6 @@ internal class DollhouseFraming(
     private var insets: FramingInsets? = null
     private var pose: OrbitPose? = null
 
-    /** How many times the fit was worked out: one per change, not one per frame. */
-    var fits = 0
-        private set
-
     fun home(azimuthDegrees: Float, aspect: Float, insets: FramingInsets): OrbitPose {
         val known = pose
         val sameView = aspect == this.aspect && insets == this.insets
@@ -28,7 +24,6 @@ internal class DollhouseFraming(
         azimuth = azimuthDegrees
         this.aspect = aspect
         this.insets = insets
-        fits++
         return ArDebugFraming.fit(
             bounds = bounds,
             azimuthDegrees = azimuthDegrees,
@@ -53,7 +48,7 @@ internal class DollhouseFraming(
  * is measured over the first frames; a framing made for bands that then move is not the one to
  * show, and the count starts again.
  */
-internal class DollhouseOpening(private val steadyFrames: Int = STEADY_FRAMES) {
+internal class DollhouseOpening {
 
     /** `true` once the view may be seen. Never goes back: another room has another opening. */
     var shown = false
@@ -90,7 +85,7 @@ internal class DollhouseOpening(private val steadyFrames: Int = STEADY_FRAMES) {
         }
         val framed = !orbit.following || orbit.pose == target
         steady = if (framed) steady + 1 else 0
-        shown = steady >= steadyFrames
+        shown = steady >= STEADY_FRAMES
         return shown
     }
 

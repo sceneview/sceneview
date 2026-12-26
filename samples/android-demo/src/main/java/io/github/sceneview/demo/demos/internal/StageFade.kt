@@ -75,10 +75,10 @@ object StageFade {
         ground: Color? = null,
     ) {
         val skyTexture = sky?.texture?.takeIf { ground == null }
-        val tone: FloatArray? = when {
+        val tone = when {
             sky == null -> stageLinear
             ground != null -> ground.toLinear()
-            else -> null
+            else -> floatArrayOf(skyTint, skyTint, skyTint)
         }
         view.fogOptions = view.fogOptions.also { fog ->
             fog.enabled = true
@@ -92,15 +92,7 @@ object StageFade {
             fog.inScatteringSize = -1f
             fog.skyColor = skyTexture
             fog.fogColorFromIbl = skyTexture != null
-            if (tone == null) {
-                fog.color[0] = skyTint
-                fog.color[1] = skyTint
-                fog.color[2] = skyTint
-            } else {
-                fog.color[0] = tone[0]
-                fog.color[1] = tone[1]
-                fog.color[2] = tone[2]
-            }
+            tone.copyInto(fog.color)
         }
     }
 

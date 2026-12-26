@@ -1,6 +1,5 @@
 package io.github.sceneview.demo.demos.internal
 
-import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
@@ -8,10 +7,9 @@ import kotlin.math.min
 import kotlin.math.sqrt
 
 /*
- * What the live view says while a part is scanned again (#4736): how much of the part the
- * re-scan has filled, and where the part's frame falls on the screen.
+ * How much of a part found missing the capture has filled in since (#4736).
  *
- * Pure arithmetic: [fill] off the main thread, [outline] wherever the eye is read.
+ * Pure arithmetic, off the main thread.
  */
 object RescanGuidance {
     /** A floor part's cell, metres a side. */
@@ -35,9 +33,6 @@ object RescanGuidance {
     /** The share of a part's cells with a point in them from which it counts as covered. */
     const val COVERED_SHARE = 0.75f
 
-    /** The nearest a frame's edge is drawn to the eye, metres: what is behind it is cut. */
-    const val NEAR_M = 0.05f
-
     /** Whether [fill] covers a part. */
     fun covered(fill: Float): Boolean = fill >= COVERED_SHARE
 
@@ -49,36 +44,6 @@ object RescanGuidance {
      */
     fun fill(kind: RescanKind, box: FloatArray, cloud: DenseCloud, voxelM: Float = DenseFusion.VOXEL_M): Float =
         if (kind == RescanKind.MissingWall) wallFill(box, cloud, voxelM) else floorFill(box, cloud, voxelM)
-
-    /**
-     * The 12 edges of the box whose [corners] (8 × xyz, [RescanPose.corners]' order) stand in the
-     * world of an eye at [cameraToWorld] seen through [projection] (both column-major 4×4), on a
-     * [width] × [height] view: `x0, y0, x1, y1` per edge drawn, in pixels, y down. An edge behind
-     * the eye is left out; one that crosses it is cut at [NEAR_M].
-     */
-    fun outline(corners: FloatArray, cameraToWorld: FloatArray, projection: FloatArray, width: Float, height: Float): FloatArray {
-        val eye = FloatArray(corners.size)
-        for (k in 0 until corners.size / 3) toEye(cameraToWorld, corners, k * 3, eye)
-        val out = ArrayList<Float>(EDGES.size * 2)
-        val a = FloatArray(3)
-        val b = FloatArray(3)
-        for (e in EDGES.indices step 2) {
-            eye.copyInto(a, 0, EDGES[e] * 3, EDGES[e] * 3 + 3)
-            eye.copyInto(b, 0, EDGES[e + 1] * 3, EDGES[e + 1] * 3 + 3)
-            // The eye looks down -z: a point with z > -NEAR is behind the cut.
-            val aIn = a[2] <= -NEAR_M
-            val bIn = b[2] <= -NEAR_M
-            if (!aIn && !bIn) continue
-            if (!aIn) cut(b, a) else if (!bIn) cut(a, b)
-            val pa = screen(projection, a, width, height) ?: continue
-            val pb = screen(projection, b, width, height) ?: continue
-            out += pa.first
-            out += pa.second
-            out += pb.first
-            out += pb.second
-        }
-        return out.toFloatArray()
-    }
 
     private fun floorFill(box: FloatArray, cloud: DenseCloud, voxelM: Float): Float {
         val columns = max(1, ceil((box[3] - box[0]) / FLOOR_CELL_M).toInt())
@@ -162,34 +127,5 @@ object RescanGuidance {
         for (r in ra..rb) for (c in ca..cb) seen[r * columns + c] = true
     }
 
-    /** [world]'s point at [at], in the eye's frame, written at [at] of [out]. */
-    private fun toEye(cameraToWorld: FloatArray, world: FloatArray, at: Int, out: FloatArray) {
-        val dx = world[at] - cameraToWorld[12]
-        val dy = world[at + 1] - cameraToWorld[13]
-        val dz = world[at + 2] - cameraToWorld[14]
-        for (axis in 0 until 3) {
-            out[at + axis] = cameraToWorld[axis * 4] * dx + cameraToWorld[axis * 4 + 1] * dy + cameraToWorld[axis * 4 + 2] * dz
-        }
-    }
-
-    /** Moves [outside] along the edge from [inside] onto the near cut. */
-    private fun cut(inside: FloatArray, outside: FloatArray) {
-        val t = (-NEAR_M - inside[2]) / (outside[2] - inside[2])
-        for (axis in 0 until 3) outside[axis] = inside[axis] + t * (outside[axis] - inside[axis])
-    }
-
-    /** Where the eye-frame point [p] lands on the view, pixels, y down; `null` if it does not. */
-    private fun screen(projection: FloatArray, p: FloatArray, width: Float, height: Float): Pair<Float, Float>? {
-        val cx = projection[0] * p[0] + projection[4] * p[1] + projection[8] * p[2] + projection[12]
-        val cy = projection[1] * p[0] + projection[5] * p[1] + projection[9] * p[2] + projection[13]
-        val cw = projection[3] * p[0] + projection[7] * p[1] + projection[11] * p[2] + projection[15]
-        if (abs(cw) < MIN_W || !cx.isFinite() || !cy.isFinite()) return null
-        return (cx / cw + 1f) / 2f * width to (1f - cy / cw) / 2f * height
-    }
-
-    /** The box's edges: corners one bit apart, [RescanPose.corners]' order. */
-    private val EDGES = intArrayOf(0, 1, 2, 3, 4, 5, 6, 7, 0, 2, 1, 3, 4, 6, 5, 7, 0, 4, 1, 5, 2, 6, 3, 7)
-
     private const val MAX_LEVEL = 3
-    private const val MIN_W = 1e-6f
 }

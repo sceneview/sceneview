@@ -19,8 +19,8 @@ internal enum class ResultShading(val qaState: String?) {
     val next: ResultShading get() = entries[(ordinal + 1) % entries.size]
 
     /**
-     * [model]'s `.glb` in a native buffer for the renderer, drawn this way; `null` when the heap
-     * has no room for the copy, or the `.glb` is not one this rewrites.
+     * [model]'s `.glb` in a native buffer for the renderer, drawn this way — as built when it is not
+     * one this rewrites; `null` when the heap has no room for the copy.
      */
     fun buffer(model: RerunScanModel): ByteBuffer? {
         if (this == AsBuilt) return model.glbBuffer()

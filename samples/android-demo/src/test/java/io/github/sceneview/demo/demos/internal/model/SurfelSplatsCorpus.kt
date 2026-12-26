@@ -1,6 +1,10 @@
 package io.github.sceneview.demo.demos.internal.model
 
 import io.github.sceneview.core.splat.SplatCloud
+import io.github.sceneview.demo.ui.viewer.ViewerBackdrop
+import io.github.sceneview.math.colorOf
+import io.github.sceneview.math.toLinearSpace
+import io.github.sceneview.math.toSrgbSpace
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -14,7 +18,7 @@ import kotlin.math.sqrt
  * One recording's surfels as the result's Photo preview draws them ([SurfelSplats]), off the
  * phone: writes `splats.png`, a dollhouse view of the splats composited back to front as the
  * splat material blends them, and `splats.json`, the conversion's figures. Colours are the
- * surfels' own (no tone-mapping compensation): the image is what the preview aims to show.
+ * surfels' own, as on the phone's screen: the image is what the preview aims to show.
  */
 internal object SurfelSplatsCorpus {
     const val IMAGE_PX = 900
@@ -38,7 +42,7 @@ internal object SurfelSplatsCorpus {
             put("skipped", "no dense cloud: the scan has no surfels to splat")
         }
         val convertStart = System.nanoTime()
-        val splats = SurfelSplats.of(cloud, linearView = false)
+        val splats = SurfelSplats.of(cloud)
         val convertMs = (System.nanoTime() - convertStart) / NANOS_PER_MS
         val renderStart = System.nanoTime()
         val image = dollhouse(splats, IMAGE_PX)
@@ -93,7 +97,7 @@ internal object SurfelSplatsCorpus {
         var floorUp = 0
         var floorDown = 0
         for (i in 0 until n) {
-            normalOf(splats, i, normal)
+            SplatFaces.normalOf(splats.rotations, i * 4, normal, 0)
             if (splats.positions[i * 3 + 1] < minY + 0.1f * (maxY - minY) && kotlin.math.abs(normal[1]) > 0.9f) {
                 if (normal[1] > 0) floorUp++ else floorDown++
             }
@@ -102,7 +106,7 @@ internal object SurfelSplatsCorpus {
         val kept = ArrayList<Int>(n)
         for (i in 0 until n) {
             if (splats.positions[i * 3 + 1] > cutY) continue
-            normalOf(splats, i, normal)
+            SplatFaces.normalOf(splats.rotations, i * 4, normal, 0)
             val towardsViewer = -(normal[0] * d[0] + normal[1] * d[1] + normal[2] * d[2]) * facing
             if (towardsViewer < BACKFACE) continue
             kept += i
@@ -142,6 +146,7 @@ internal object SurfelSplatsCorpus {
             val x0 = maxOf(0, (cx - radius).toInt()); val x1 = minOf(px - 1, (cx + radius).toInt())
             val y0 = maxOf(0, (cy - radius).toInt()); val y1 = minOf(px - 1, (cy + radius).toInt())
             val opacity = splats.opacities[i]
+            val color = shown(splats.colors, i * 3)
             for (y in y0..y1) {
                 val dy = y + 0.5f - cy
                 for (x in x0..x1) {
@@ -152,7 +157,7 @@ internal object SurfelSplatsCorpus {
                     val al = minOf(MAX_ALPHA, opacity * exp(power))
                     if (al < MIN_ALPHA) continue
                     val p = y * px + x
-                    for (ch in 0 until 3) rgb[p * 3 + ch] = rgb[p * 3 + ch] * (1f - al) + splats.colors[i * 3 + ch] * al
+                    for (ch in 0 until 3) rgb[p * 3 + ch] = rgb[p * 3 + ch] * (1f - al) + color[ch] * al
                     alpha[p] = alpha[p] * (1f - al) + al
                 }
             }
@@ -161,14 +166,11 @@ internal object SurfelSplatsCorpus {
         return Image(pack(rgb, px), order.size, covered)
     }
 
-    private fun normalOf(splats: SplatCloud, i: Int, out: FloatArray) {
-        val x = splats.rotations[i * 4]; val y = splats.rotations[i * 4 + 1]
-        val z = splats.rotations[i * 4 + 2]; val w = splats.rotations[i * 4 + 3]
-        // The rotation's third column: where +Z goes.
-        out[0] = 2f * (x * z + w * y)
-        out[1] = 2f * (y * z - w * x)
-        out[2] = 1f - 2f * (x * x + y * y)
-    }
+    /** The sRGB colour the screen shows for the splat's at [at] of [colors]: its material undoes PBR Neutral, the view is linear. */
+    private fun shown(colors: FloatArray, at: Int) =
+        colorOf(colors[at], colors[at + 1], colors[at + 2]).toLinearSpace()
+            .let { ViewerBackdrop.inversePbrNeutral(floatArrayOf(it.r, it.g, it.b)) }
+            .let { (r, g, b) -> colorOf(r, g, b).toSrgbSpace() }
 
     private fun rotationMatrix(q: FloatArray, at: Int, m: FloatArray) {
         val x = q[at]; val y = q[at + 1]; val z = q[at + 2]; val w = q[at + 3]

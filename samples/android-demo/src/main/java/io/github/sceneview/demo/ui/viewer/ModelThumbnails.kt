@@ -118,8 +118,8 @@ object ModelThumbnails {
  * Every tile is rendered from the HDR it stands for (#4052): a chrome ball reflecting that exact
  * equirect, so the picture on the tile is the light the user gets. The drawable names are the
  * viewer's slot names, not file stems — `env_thumb_sunset` is the tile of the "Sunset" slot, which
- * is `sky_on_fire` since #4052. `sunset_2k.hdr` itself is an overcast seascape (it still lights the
- * home hero and the reflection-probe demo) and has no tile because no sheet offers it. The
+ * is `sky_on_fire` since #4052. `sunset_2k.hdr` itself is an overcast seascape (it lights the
+ * reflection-probe demo) and has no tile because no sheet offers it. The
  * "Showroom" slot has one tile per theme, like the two studio maps it stands for.
  */
 object EnvironmentThumbnails {

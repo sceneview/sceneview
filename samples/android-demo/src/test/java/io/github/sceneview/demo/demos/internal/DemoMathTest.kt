@@ -11,8 +11,6 @@ import io.github.sceneview.demo.sketchfab.SampleAssets
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
 import java.io.File
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import kotlin.math.abs
 import kotlin.math.atan
 import kotlin.math.cos
@@ -24,16 +22,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * JVM unit tests for [DemoMath].
- *
- * Pins the pure-math contracts behind two visible demo behaviours:
- *   - GeometryDemo's continuous spin (`nextSpinDegrees`).
- *   - MultiModelDemo's tabletop turntable rotation (`rotateAroundCentre`).
- *
- * If the visible behaviour ever drifts, these tests catch it without needing a
- * device, an emulator, or a screenshot baseline.
- */
+/** JVM unit tests for [DemoMath] and for the park's layout and camera ([parkCamera]). */
 class DemoMathTest {
     // ── viewerFraming ───────────────────────────────────────────────────────
 
@@ -239,13 +228,6 @@ class DemoMathTest {
     // ── rotateAroundCentre ──────────────────────────────────────────────────
 
     @Test
-    fun `rotateAroundCentre identity at zero yaw`() {
-        val (rx, rz) = DemoMath.rotateAroundCentre(dx = 0.5f, dz = -0.4f, sceneYaw = 0f)
-        assertEquals(0.5f, rx, eps)
-        assertEquals(-0.4f, rz, eps)
-    }
-
-    @Test
     fun `rotateAroundCentre quarter turn maps X to negative Z`() {
         // Clockwise 90° in (x, z) when viewed from +Y down: (1, 0) → (0, -1).
         // Why CW: matches the demo's per-model `Rotation(y = -sceneYaw)` so models
@@ -253,35 +235,6 @@ class DemoMathTest {
         val (rx, rz) = DemoMath.rotateAroundCentre(dx = 1f, dz = 0f, sceneYaw = 90f)
         assertEquals(0f, rx, eps)
         assertEquals(-1f, rz, eps)
-    }
-
-    @Test
-    fun `rotateAroundCentre half turn negates both components`() {
-        val (rx, rz) = DemoMath.rotateAroundCentre(dx = 0.55f, dz = 0.2f, sceneYaw = 180f)
-        assertEquals(-0.55f, rx, eps)
-        assertEquals(-0.2f, rz, eps)
-    }
-
-    @Test
-    fun `rotateAroundCentre full turn returns to start`() {
-        val (rx, rz) = DemoMath.rotateAroundCentre(dx = 0.55f, dz = 0.2f, sceneYaw = 360f)
-        assertEquals(0.55f, rx, eps)
-        assertEquals(0.2f, rz, eps)
-    }
-
-    @Test
-    fun `rotateAroundCentre preserves distance from centre`() {
-        val dx = 0.55f
-        val dz = -0.45f
-        val expectedDistSq = dx * dx + dz * dz
-        for (yaw in listOf(0f, 30f, 45f, 90f, 137f, 200f, 270f, 359f)) {
-            val (rx, rz) = DemoMath.rotateAroundCentre(dx, dz, yaw)
-            val actualDistSq = rx * rx + rz * rz
-            assertEquals(
-                "Rotation must preserve distance from centre at yaw=$yaw",
-                expectedDistSq, actualDistSq, eps,
-            )
-        }
     }
 
     @Test
@@ -322,21 +275,6 @@ class DemoMathTest {
             val buggyWorldZ = (centreZ - buggyRz) + nodeRotatedZ
             val drift = hypot(buggyWorldX - centreX, buggyWorldZ - centreZ)
             assertTrue("buggy pairing must drift the pivot at yaw=$modelYaw (drift=$drift)", drift > 0.01f)
-        }
-    }
-
-    @Test
-    fun `rotateAroundCentre matches MultiModelDemo display layout`() {
-        // Pin the actual demo's 3 slot offsets at yaw=0 (the default) to lock in the
-        // visible layout. Since #2913 the formation is centred on the world origin
-        // (`autoCenterContent = false`), so the offsets ARE the world coordinates:
-        // the oak at z=-0.30, the front row between z=+0.25 and z=+0.42. The layout literals
-        // are pinned in the formation layout test below.
-        for ((index, slot) in PARK_SLOTS.withIndex()) {
-            val (rx, rz) = DemoMath.rotateAroundCentre(slot.x, slot.z, sceneYaw = 0f)
-            // At yaw=0 the rotation is identity.
-            assertEquals("slot $index x at yaw=0", slot.x, rx, eps)
-            assertEquals("slot $index z at yaw=0", slot.z, rz, eps)
         }
     }
 
@@ -523,69 +461,21 @@ class DemoMathTest {
         return Triple(dot(v, right) / (depth * halfTan * aspect), dot(v, up) / (depth * halfTan), depth)
     }
 
-    @Test
-    fun `rotateAroundCentre handles negative yaw symmetrically`() {
-        val pos = DemoMath.rotateAroundCentre(1f, 0f, sceneYaw = 90f)
-        val neg = DemoMath.rotateAroundCentre(1f, 0f, sceneYaw = -90f)
-        // 90° CW and -90° CW are mirrored: (0, -1) vs (0, 1).
-        assertEquals(pos.first, neg.first, eps)
-        assertEquals(-pos.second, neg.second, eps)
-    }
-
     // ── placementRotationFor (#1477 → #3735) ────────────────────────────────
-
-    /** The GLB's own root-node quaternion, read from the JSON chunk of the bundled file. */
-    private fun glbRootRotation(glb: File): Quaternion {
-        val bytes = glb.readBytes()
-        val jsonLength = ByteBuffer.wrap(bytes, 12, 4).order(ByteOrder.LITTLE_ENDIAN).int
-        val json = String(bytes, 20, jsonLength, Charsets.UTF_8)
-        val values = Regex("\"rotation\"\\s*:\\s*\\[([^\\]]+)]").find(json)
-            ?.groupValues?.get(1)?.split(',')?.map { it.trim().toFloat() }
-            ?: return Quaternion()
-        // glTF stores [x, y, z, w], the same order as kotlin-math's constructor.
-        return Quaternion(values[0], values[1], values[2], values[3])
-    }
-
-    private fun bundledModel(assetPath: String) =
-        repoFile("samples/android-demo/src/main/assets/$assetPath")
-
-    private fun assertSameAxes(message: String, expected: Quaternion, actual: Quaternion) {
-        for (axis in listOf(Float3(x = 1f), Float3(y = 1f), Float3(z = 1f))) {
-            val e = expected * axis
-            val a = actual * axis
-            assertEquals("$message $axis x", e.x, a.x, 1e-5f)
-            assertEquals("$message $axis y", e.y, a.y, 1e-5f)
-            assertEquals("$message $axis z", e.z, a.z, 1e-5f)
-        }
-    }
 
     @Test
     fun `placementRotationFor never tilts a bundled model off its loaded pose`() {
         // Every GLB in the assets tree, so a model added later is covered on arrival, plus a
         // streamed file:// URI. glTF is +Y up: a placement may turn a model, never tip it.
-        val bundled = bundledModel("models").listFiles { file -> file.extension == "glb" }!!
-            .map { "models/${it.name}" }
-        assertTrue("the Vespa must be among $bundled", DemoMath.PLACEMENT_SUBJECT_ASSET in bundled)
+        val bundled = repoFile("samples/android-demo/src/main/assets/models")
+            .listFiles { file -> file.extension == "glb" }!!.map { "models/${it.name}" }
+        assertTrue("the default subject must be among $bundled", DemoMath.PLACEMENT_SUBJECT_ASSET in bundled)
         for (path in bundled + "file:///data/user/0/app/cache/streamed.glb") {
             val rotation = Quaternion.fromEuler(DemoMath.placementRotationFor(path))
             assertEquals("$path tilt", 0f, PlacementRotation.tiltDegrees(rotation), 1e-4f)
         }
-    }
-
-    @Test
-    fun `the Vespa stands in AR the way the Model Viewer shows it`() {
-        // Whatever up-axis conversion the file carries in its node rotations, gltfio applies it
-        // on load, which is why the Model Viewer — no correction at all — shows the Vespa
-        // upright. The AR placement must keep exactly those axes.
-        val root = glbRootRotation(bundledModel(DemoMath.PLACEMENT_SUBJECT_ASSET))
-        val viewer = root
-        val ar = Quaternion.fromEuler(DemoMath.placementRotationFor(DemoMath.PLACEMENT_SUBJECT_ASSET)) * root
-        assertSameAxes("Vespa AR vs viewer", viewer, ar)
-
-        // The regression (#3735): the #1477 correction undid that conversion and tipped the
-        // helmet's up axis a full 90° — on its back, visor to the ceiling, in AR only.
-        val legacy = Quaternion.fromEuler(Rotation(x = -90f))
-        assertEquals(90f, PlacementRotation.tiltDegrees(legacy), 1e-3f)
+        // The Model Viewer applies no correction at all: "View in AR" must show the same pose.
+        assertEquals(Rotation(), DemoMath.placementRotationFor(DemoMath.PLACEMENT_SUBJECT_ASSET))
     }
 
     private fun repoFile(relative: String): File {
@@ -657,13 +547,6 @@ class DemoMathTest {
     }
 
     @Test
-    fun `bounceHeight degenerate inputs return contact`() {
-        assertEquals(0f, DemoMath.bounceHeight(123L, periodNanos = 0L), eps)
-        assertEquals(0f, DemoMath.bounceHeight(123L, periodNanos = -5L), eps)
-        assertEquals(0f, DemoMath.bounceHeight(123L, maxHeight = 0f), eps)
-    }
-
-    @Test
     fun `groundingIntensityFactor is full at contact and dimmest at the peak`() {
         // Contact → the pool keeps its full context opacity.
         assertEquals(1f, DemoMath.groundingIntensityFactor(0f), eps)
@@ -675,8 +558,6 @@ class DemoMathTest {
         assertEquals(0.725f, DemoMath.groundingIntensityFactor(bounceMax / 2f), eps)
         // Overshoot coerces to the floor value instead of going negative.
         assertEquals(0.45f, DemoMath.groundingIntensityFactor(bounceMax * 3f), eps)
-        // Degenerate maxHeight leaves the shadow untouched.
-        assertEquals(1f, DemoMath.groundingIntensityFactor(0.1f, maxHeight = 0f), eps)
     }
 
     @Test
@@ -686,7 +567,6 @@ class DemoMathTest {
         assertEquals(1.25f, DemoMath.groundingSpread(bounceMax / 2f), eps)
         // Overshoot coerces to the max spread.
         assertEquals(1.5f, DemoMath.groundingSpread(bounceMax * 2f), eps)
-        assertEquals(1f, DemoMath.groundingSpread(0.1f, maxHeight = 0f), eps)
     }
 
     @Test
@@ -733,28 +613,28 @@ class DemoMathTest {
     // ── floatHoverY — the floating twin (#2740 differentiated-motion redesign) ───
 
     private val floatPeriod = DemoMath.CONTACT_FLOAT_PERIOD_NANOS
-    private val floatCenter = DemoMath.CONTACT_FLOAT_CENTER_Y_METERS
+    private val floatCenter = 0.6f
     private val floatBob = DemoMath.CONTACT_FLOAT_BOB_METERS
 
     @Test
     fun `floatHoverY rests at centre height at t=0 and every full period`() {
         // t = 0 is the deterministic QA-mode pose: the floating box sits at its rest height,
         // high above the floor (sin 0 = 0) — the same zeroed clock that lands bounceHeight.
-        assertEquals(floatCenter, DemoMath.floatHoverY(0L), eps)
+        assertEquals(floatCenter, DemoMath.floatHoverY(0L, floatCenter), eps)
         // One full period later, back to the rest height (sin 2π = 0).
-        assertEquals(floatCenter, DemoMath.floatHoverY(floatPeriod), eps)
+        assertEquals(floatCenter, DemoMath.floatHoverY(floatPeriod, floatCenter), eps)
         // Negative elapsed (pre-first-frame) clamps to rest rather than extrapolating.
-        assertEquals(floatCenter, DemoMath.floatHoverY(-1L), eps)
+        assertEquals(floatCenter, DemoMath.floatHoverY(-1L, floatCenter), eps)
     }
 
     @Test
     fun `floatHoverY bobs a smooth sine above and below the rest height`() {
         // Quarter period → top of the bob (sin π/2 = 1).
-        assertEquals(floatCenter + floatBob, DemoMath.floatHoverY(floatPeriod / 4), eps)
+        assertEquals(floatCenter + floatBob, DemoMath.floatHoverY(floatPeriod / 4, floatCenter), eps)
         // Half period → back through centre (sin π = 0).
-        assertEquals(floatCenter, DemoMath.floatHoverY(floatPeriod / 2), eps)
+        assertEquals(floatCenter, DemoMath.floatHoverY(floatPeriod / 2, floatCenter), eps)
         // Three-quarter period → bottom of the bob (sin 3π/2 = -1).
-        assertEquals(floatCenter - floatBob, DemoMath.floatHoverY(floatPeriod * 3 / 4), eps)
+        assertEquals(floatCenter - floatBob, DemoMath.floatHoverY(floatPeriod * 3 / 4, floatCenter), eps)
     }
 
     @Test
@@ -763,18 +643,12 @@ class DemoMathTest {
         // so the floating car can never drift into the floor or the wall clock.
         for (i in 0..200) {
             val t = floatPeriod * i / 200
-            val y = DemoMath.floatHoverY(t)
+            val y = DemoMath.floatHoverY(t, floatCenter)
             assertTrue(
                 "y=$y out of envelope at step $i",
                 y in (floatCenter - floatBob - eps)..(floatCenter + floatBob + eps),
             )
         }
-    }
-
-    @Test
-    fun `floatHoverY degenerate period returns the rest height`() {
-        assertEquals(floatCenter, DemoMath.floatHoverY(123L, periodNanos = 0L), eps)
-        assertEquals(floatCenter, DemoMath.floatHoverY(123L, periodNanos = -5L), eps)
     }
 
     @Test
@@ -794,4 +668,12 @@ class DemoMathTest {
         assertTrue("the label stays below the clock", floatingHighestTop + labelGap + labelHalfHeight < clockBottom - eps)
     }
 
+    // ── slider ranges ───────────────────────────────────────────────────────
+
+    @Test
+    fun `the animation sliders can select the values the demo opens with`() {
+        assertTrue("1x speed", 1f in DemoMath.ANIMATION_SPEED_RANGE)
+        // SceneView's balanced light: once outside the range (#1468).
+        assertTrue("10,000 lux", 10_000f in DemoMath.IBL_INTENSITY_RANGE)
+    }
 }

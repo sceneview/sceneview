@@ -40,10 +40,8 @@ import io.github.sceneview.demo.demos.internal.PointColorAtlas
 import io.github.sceneview.demo.demos.internal.ReplayGeometry
 import io.github.sceneview.demo.demos.internal.ReplayManifest
 import io.github.sceneview.demo.demos.internal.RerunCapturePack
-import io.github.sceneview.demo.demos.internal.RerunExampleAssets
 import io.github.sceneview.demo.demos.internal.RerunReplayAssets
 import io.github.sceneview.demo.demos.internal.RoomMeasure
-import io.github.sceneview.demo.demos.internal.ScanOpenTop
 import io.github.sceneview.demo.demos.internal.ScanPhotoPolicy
 import io.github.sceneview.demo.demos.internal.scanLabels
 import io.github.sceneview.demo.demos.internal.SteadyRoomMeasure
@@ -112,12 +110,6 @@ internal class RerunReplayMedia(
      */
     val denseMaxSide: Float get() = DenseSurfels.maxScreenSide(live = liveDense != null && overCamera())
 
-    /** The thumbnail of the camera image in force at [time], `null` before the first one. */
-    fun thumbnailAt(time: Float): Bitmap? {
-        val index = trace.imageIndexAt(time)
-        return if (index < 0) null else thumbnails[trace.imagePath(index)]
-    }
-
     /**
      * The points drawn at [time]: the dense cloud's surfels found by then, which stand in for
      * the sparse map, or the feature points without a dense cloud ([ArDebugTrace.pointCountAt]).
@@ -167,13 +159,6 @@ internal class ReplayDenseLayer(
      */
     val weakCells: LongArray = LongArray(0),
 ) {
-    /**
-     * This layer with its lid off ([ScanOpenTop.cloud]), the floor read from [whole], which it
-     * keeps: the orbit is planned round the same points before and after the cut. Off the main
-     * thread.
-     */
-    fun openTop(): ReplayDenseLayer = of(ScanOpenTop.cloud(cloud, floorFrom = whole), voxelM, whole = whole)
-
     companion object {
         /** The dense cloud [manifest] indexes in [archive], built for drawing; `null` without one. */
         fun of(manifest: ReplayManifest, archive: ByteArray): ReplayDenseLayer? {
@@ -208,23 +193,15 @@ internal class ReplayDenseLayer(
 }
 
 /** Loads the bundled room replay (also QA's capture feed) from the assets. Call off the main thread's back: it is IO. */
-internal suspend fun loadRerunReplay(context: Context): RerunReplayMedia =
-    loadBundledScan(context, RerunReplayAssets.MANIFEST, RerunReplayAssets.LOG, RerunReplayAssets.MEDIA)
-
-/** Loads the example scan ([RerunExampleAssets]) from the assets, as any scan is opened. */
-internal suspend fun loadRerunExample(context: Context): RerunReplayMedia =
-    loadBundledScan(context, RerunExampleAssets.MANIFEST, RerunExampleAssets.LOG, RerunExampleAssets.MEDIA)
-
-private suspend fun loadBundledScan(context: Context, manifestPath: String, logPath: String, mediaPath: String) =
-    withContext(Dispatchers.IO) {
-        val assets = context.assets
-        val manifest = assets.open(manifestPath).bufferedReader().use { it.readText() }
-            .let(ReplayManifest::parse)
-            ?: error("Unreadable replay manifest")
-        val events = assets.open(logPath).bufferedReader().useLines { parseArDebugLog(it) }
-        val archive = assets.open(mediaPath).use { it.readBytes() }
-        openReplay(manifest, events, archive)
-    }
+internal suspend fun loadRerunReplay(context: Context): RerunReplayMedia = withContext(Dispatchers.IO) {
+    val assets = context.assets
+    val manifest = assets.open(RerunReplayAssets.MANIFEST).bufferedReader().use { it.readText() }
+        .let(ReplayManifest::parse)
+        ?: error("Unreadable replay manifest")
+    val events = assets.open(RerunReplayAssets.LOG).bufferedReader().useLines { parseArDebugLog(it) }
+    val archive = assets.open(RerunReplayAssets.MEDIA).use { it.readBytes() }
+    openReplay(manifest, events, archive)
+}
 
 /**
  * Opens a scan saved on the phone ([RerunSessionStore]) — through the very code the bundled

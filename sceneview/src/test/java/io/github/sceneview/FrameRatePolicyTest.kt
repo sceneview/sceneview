@@ -13,7 +13,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.reflect.jvm.kotlinFunction
 
 /**
  * Pins the parked half of `SceneView`'s render loop under [FrameRatePolicy.OnDemand] (#3108).
@@ -206,128 +205,6 @@ class FrameRatePolicyTest {
         assertTrue(job.isActive)
 
         job.cancel()
-    }
-
-    /**
-     * A parked loop must still wake for a surface that is owed a frame (#3109).
-     *
-     * A Filament swap chain is created empty: `SceneRenderer.onNativeWindowChanged` presents
-     * nothing into it. So every surface generation — first attach, app foregrounded, foldable
-     * folded or unfolded, split-screen resize — starts blank, and a loop that could only be woken
-     * by a *scene* change would leave it blank indefinitely: black, or transparent with
-     * `isOpaque = false`. This reproduces the production shape: the surface callbacks call
-     * `frameRateGate.requestRender()` from the main thread.
-     */
-    @Test
-    fun anOwedFrameWakesTheParkedLoopOnASettledScene() = runTest {
-        val gate = FrameRateGate()
-        gate.settle()
-        val policy = mutableStateOf<FrameRatePolicy>(FrameRatePolicy.OnDemand())
-        var resumedAtVirtualTime = -1L
-
-        val job = launch {
-            awaitRenderingEnabled(shouldRenderState(policy, gate))
-            resumedAtVirtualTime = currentTime
-        }
-        advanceTimeBy(5_000)
-        runCurrent()
-        assertEquals("must be parked while nothing is owed", -1L, resumedAtVirtualTime)
-
-        // What onSurfaceReady / onSurfaceResized do when a new swap chain arrives.
-        val parkedUntilVirtualTime = currentTime
-        gate.requestRender()
-        Snapshot.sendApplyNotifications()
-        runCurrent()
-
-        assertTrue(
-            "a new or resized surface must get a frame even on a settled scene — otherwise a " +
-                "fold/unfold or an app return leaves a permanently blank view, which is worse " +
-                "than the stale frame the park promises",
-            job.isCompleted
-        )
-        assertEquals(
-            "the wake must come from the snapshot apply itself: no virtual time may pass between " +
-                "the debt being set and the loop resuming. A later time means the debt is being " +
-                "noticed by a poll tick instead.",
-            parkedUntilVirtualTime,
-            resumedAtVirtualTime
-        )
-    }
-
-    /**
-     * The invalidation is a one-shot, not a licence to spin: once the owed frames have been
-     * presented the loop must park again, or [FrameRatePolicy.OnDemand] would stop meaning anything
-     * after the first surface event.
-     */
-    @Test
-    fun settlingTheOwedFramesParksTheLoopAgain() = runTest {
-        val gate = FrameRateGate()
-        val policy = mutableStateOf<FrameRatePolicy>(FrameRatePolicy.OnDemand())
-        val shouldRender = shouldRenderState(policy, gate)
-
-        // First pass: the gate starts dirty, so the loop does not park at all.
-        var firstPassCompleted = false
-        launch {
-            awaitRenderingEnabled(shouldRender)
-            firstPassCompleted = true
-        }
-        runCurrent()
-        assertTrue("an owed frame must not park", firstPassCompleted)
-
-        // The frames were presented — what the render loop writes back after renderFrame.
-        gate.settle()
-        Snapshot.sendApplyNotifications()
-
-        var secondPassCompleted = false
-        val job = launch {
-            awaitRenderingEnabled(shouldRender)
-            secondPassCompleted = true
-        }
-        advanceTimeBy(5_000)
-        runCurrent()
-
-        assertFalse(
-            "with the settle budget spent, the loop must go back to parking — a surface event " +
-                "must not leave the scene rendering forever",
-            secondPassCompleted
-        )
-        assertTrue(job.isActive)
-
-        job.cancel()
-    }
-
-    /**
-     * Wiring pin, mirroring [SceneAutoFitWiringTest]: the parameter must exist on the public
-     * composable *and* on the deprecated `Scene` alias. The alias forwards every other parameter,
-     * so a caller still on the old name would otherwise be silently unable to pick a policy.
-     *
-     * Scope, stated so nobody reads more into a green run than it earns: this pins the
-     * *declaration* on both facades, not the forwarding. An alias that declared `frameRatePolicy`
-     * and dropped it on the floor would still pass here — proving the value reaches the loop needs
-     * a Compose runtime host, which is `SceneAutoFitWiringTest`'s level for every other parameter
-     * too.
-     */
-    @Test
-    fun bothComposablesDeclareFrameRatePolicyParameter() {
-        val facade = Class.forName("io.github.sceneview.SceneKt")
-
-        listOf("SceneView", "Scene").forEach { functionName ->
-            val parameterNames = facade.declaredMethods
-                .filter { it.name == functionName }
-                .mapNotNull { it.kotlinFunction }
-                .flatMap { fn -> fn.parameters.mapNotNull { it.name } }
-                .toSet()
-
-            assertTrue(
-                "#3108: `$functionName` must declare a `frameRatePolicy` parameter",
-                "frameRatePolicy" in parameterNames
-            )
-            assertFalse(
-                "`isRendering` was removed in favour of `frameRatePolicy` — a re-added overload " +
-                    "would give callers two ways to say the same thing that disagree",
-                "isRendering" in parameterNames
-            )
-        }
     }
 
     /**

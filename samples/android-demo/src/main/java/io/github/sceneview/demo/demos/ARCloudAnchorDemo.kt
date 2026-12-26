@@ -107,7 +107,6 @@ import io.github.sceneview.demo.demos.internal.needsExplanationCard
 import io.github.sceneview.demo.demos.internal.state
 import io.github.sceneview.demo.demos.internal.status
 import io.github.sceneview.demo.demos.internal.trimmedCode
-import io.github.sceneview.demo.rememberArPlaybackDataset
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelInstance
@@ -166,9 +165,6 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
     val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
     val cameraStream = rememberARCameraStream(materialLoader)
-    // Replay a recorded ARCore dataset when the device-QA harness deep-links this demo
-    // with `--es ar_playback_file <path>` (#1576). `null` for every normal launch.
-    val arPlaybackDataset = rememberArPlaybackDataset()
 
     // Detect at runtime whether the build wired an ARCore Cloud API key into the manifest.
     // Absent (a fork without the GitHub secret, or no ARCORE_API_KEY in local.properties),
@@ -180,11 +176,6 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
 
     // ── Raw ARCore signals ──────────────────────────────────────────────────
     val placementState = rememberAutoPlacementState()
-    SideEffect {
-        placementState.showsContactShadow = true
-        // Only host an anchor on a detected plane.
-        placementState.estimatedFallbackMillis = null
-    }
     ARHapticFeedback(placementState)
     var show3D by remember { mutableStateOf(false) }
     var invalidMove by remember { mutableStateOf(false) }
@@ -284,6 +275,7 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
     val flow = forcedScenario?.state() ?: liveState
     SideEffect {
         placementState.showsContactShadow = true
+        // Only host an anchor on a detected plane.
         placementState.estimatedFallbackMillis = null
         placementState.showsPlaneGuide = flow.step == CloudAnchorStep.Host && flow.blocker == null
     }
@@ -506,17 +498,16 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
             // configuration blockers get no pill at all: the card below explains them,
             // and a pill repeating the card is the kind of double-voiced chrome #3421
             // was filed about.
-            val hostingUnblocked = flow.step == CloudAnchorStep.Host && flow.blocker == null
-            val placementCard = if (forcedScenario == null && hostingUnblocked) {
+            val hosting = forcedScenario == null &&
+                flow.step == CloudAnchorStep.Host && flow.blocker == null
+            val placementCard = if (hosting) {
                 when (placementState.phase) {
                     PlacementPhase.NO_SURFACE -> PlacementCard.NO_SURFACE
                     PlacementPhase.RECOVERY_FAILED -> PlacementCard.RECOVERY_FAILED
                     else -> null
                 }
             } else null
-            val placementMessage = if (forcedScenario == null && hostingUnblocked &&
-                hostTask != CloudAnchorTask.Running
-            ) {
+            val placementMessage = if (hosting && hostTask != CloudAnchorTask.Running) {
                 when {
                     modelFailed -> stringResource(R.string.ar_place_model_failed)
                     modelInstance == null -> stringResource(R.string.ar_place_loading_model)
@@ -592,7 +583,6 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
                 modelLoader = modelLoader,
                 materialLoader = materialLoader,
                 cameraStream = cameraStream,
-                playbackDataset = arPlaybackDataset,
                 sessionConfiguration = { _, config ->
                     config.instantPlacementMode = Config.InstantPlacementMode.DISABLED
                     config.cloudAnchorMode = Config.CloudAnchorMode.ENABLED

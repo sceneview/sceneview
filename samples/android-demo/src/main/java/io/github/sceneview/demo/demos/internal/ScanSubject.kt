@@ -12,14 +12,12 @@ import kotlin.math.sin
  * round it. [AIMS] poses spread over the capture each look into the scan as a tap does
  * ([ScanObjects.pick]); the object most of them land on is the scan's own, when at least
  * [MIN_SHARE] of them agree on it. `null` when they do not: a room walked through, a thing the
- * scan holds too little of to box, or a capture with no pose kept.
- *
- * On the first object scanned by hand (2026-11-14), 21 aims in 24 landed on the same one; on a
- * room and three outdoor areas of the same day, never more than 7, and no box.
+ * scan holds too little of to box, or a capture with no pose kept. 21 aims in 24 land on an
+ * office chair; never more than 7 on one thing of a room or an outdoor area.
  *
  * The box is of all that stands there ([ScanObjects.whole]), not of the part the looks landed
- * on. That first object was an office chair: the looks landed on its seat, the scan held nothing
- * of the column under it, and the seat's own box hung over the floor, half as high as the chair.
+ * on: of a chair they land on the seat, whose own box would hang over the floor, half as high as
+ * the chair, above the column the scan did not hold.
  */
 object ScanSubject {
     /** Where the phone was and which way it looked. */
@@ -172,16 +170,15 @@ object ScanSubject {
 
     /**
      * A look passes "through" the point where they meet within this, or 0.7 of the phone's
-     * distance from it. On Thomas's object scans of 2026-11-14 and 15 (two chairs, two pairs of
-     * shoes, a bottle) the looks miss it by 0.4 of that distance, the median; 10 to 24 looks in 24
-     * pass within 0.7, and none has it behind.
+     * distance from it: round one object (a chair, a pair of shoes, a bottle) the looks miss it by
+     * 0.4 of that distance, the median; 10 to 24 looks in 24 pass within 0.7, and none has it behind.
      */
     const val MEET_M = 0.15f
     const val MEET_PER_ORBIT = 0.7f
 
     /**
      * More of the looks than this with the point behind the phone is a walk, not a turn round
-     * one thing: 7 to 24 in 24 on a room and three outdoor scans of the same days.
+     * one thing: 7 to 24 in 24 on a room and on outdoor areas.
      */
     const val MAX_BEHIND_SHARE = 0.125f
     private const val MIN_AIMS = 6

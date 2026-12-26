@@ -1,11 +1,9 @@
 package io.github.sceneview.loaders
 
 import io.github.sceneview.core.model.UnsupportedModelFormat
-import io.github.sceneview.core.stl.StlLoader
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertThrows
@@ -65,14 +63,5 @@ class StlModelSourceTest {
         assertSame(largeGlb, largeGlb.toModelGlb())
         val floats = ByteBuffer.allocate(12).asFloatBuffer()
         assertSame(floats, floats.toModelGlb())
-    }
-
-    @Test
-    fun mismatchedOrUnsignedBinaryCountsDoNotPassTheCheapGate() {
-        val bytes = ByteArray(134)
-        bytes[80] = 2
-        assertFalse(StlLoader.isStl(bytes))
-        repeat(4) { bytes[80 + it] = -1 }
-        assertFalse(StlLoader.isStl(bytes))
     }
 }

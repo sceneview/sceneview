@@ -143,8 +143,6 @@ class GltfLimitsTest {
         )
     }
 
-    // The collection before the parse makes the heap peak a measure of the parse alone.
-    @Suppress("ExplicitGarbageCollectionCall")
     @Test
     fun `a 50 MB embedded texture is checked without copying its payload`() {
         // The head carries the PNG header; the rest is base64 zeros, as a 50 MB embedded texture.
@@ -160,17 +158,11 @@ class GltfLimitsTest {
             put(after.toByteArray())
             flip()
         }
-        System.gc()
-        val heap = HeapPeak()
         val allocatedBefore = allocatedBytes()
-        val started = System.nanoTime()
 
         val parsed = GltfLimits.parse(gltf)
 
-        val millis = (System.nanoTime() - started) / 1_000_000
         val allocated = allocatedBytes() - allocatedBefore
-        val peak = heap.stop()
-        println("parse of a ${gltf.limit() shr 20} MiB glTF: $millis ms, ${allocated shr 10} KiB allocated, heap peak +${peak shr 10} KiB")
         assertEquals(
             listOf("image 0 is 8192x16, larger than the 4096x4096 textures this GPU supports"),
             parsed.violations(MAX),
@@ -766,7 +758,7 @@ class GltfLimitsTest {
     }
 
     @Test
-    fun `every glTF model of the repository passes, but those Filament cannot load`() {
+    fun `every glTF model of the repository passes`() {
         // The demo models tools/fetch-assets.sh brings are checked too when they are there.
         val root = generateSequence(File("").absoluteFile) { it.parentFile }.firstOrNull { File(it, "settings.gradle").isFile }
         val models = root?.walkTopDown()
@@ -782,7 +774,7 @@ class GltfLimitsTest {
             model.relativeTo(root!!).invariantSeparatorsPath to
                 GltfLimits.violations(ByteBuffer.wrap(model.readBytes()), 16384, resources)
         }.filterValues { it.isNotEmpty() }
-        assertEquals(KNOWN_REFUSED.filterKeys { it in refused }, refused)
+        assertEquals(emptyMap<String, List<String>>(), refused)
     }
 
     @Test
@@ -852,7 +844,6 @@ class GltfLimitsTest {
         assertEquals(null, GltfLimits.imageSize(ByteBuffer.wrap("RIFF....WEBP".toByteArray())))
     }
 
-    /** The bytes this thread allocated so far, by reflection: `java.lang.management` is not in android.jar. */
     @Test
     fun `no material declaring KHR_materials_emissive_strength gives no strengths`() {
         val gltf = text("""{"materials":[{"name":"glow","emissiveFactor":[1,0.5,0]}]}""")
@@ -890,43 +881,14 @@ class GltfLimitsTest {
         assertEquals(4f, strengths.getValue("b"))
     }
 
+    /** The bytes this thread allocated so far, by reflection: `java.lang.management` is not in android.jar. */
     private fun allocatedBytes(): Long {
         val threads = Class.forName("java.lang.management.ManagementFactory").getMethod("getThreadMXBean").invoke(null)
         return Class.forName("com.sun.management.ThreadMXBean").getMethod("getCurrentThreadAllocatedBytes").invoke(threads) as Long
     }
 
-    /** The most heap in use above its level at construction, sampled every millisecond until [stop]. */
-    private class HeapPeak {
-        private val runtime = Runtime.getRuntime()
-        private val base = used()
-        @Volatile private var peak = 0L
-        @Volatile private var running = true
-        private val sampler = Thread {
-            while (running) {
-                peak = maxOf(peak, used() - base)
-                Thread.sleep(1)
-            }
-        }.apply { isDaemon = true; start() }
-
-        fun stop(): Long {
-            peak = maxOf(peak, used() - base)
-            running = false
-            sampler.join()
-            return peak
-        }
-
-        private fun used() = runtime.totalMemory() - runtime.freeMemory()
-    }
-
     private companion object {
         const val MAX = 4096
-
-        /**
-         * The repository models Filament cannot load, each for a reason Filament itself asserts.
-         * Empty since the only one, a 1,523-joint fan-art rig of a commercial game character, was
-         * removed from the website for licensing reasons.
-         */
-        val KNOWN_REFUSED = emptyMap<String, List<String>>()
 
         fun joints(count: Int) = (0 until count).joinToString(",", "[", "]")
 
@@ -969,26 +931,5 @@ class GltfLimitsTest {
             putInt(width)
             putInt(height)
         }.array()
-
-        /** A GLB of [json] and [bin], with no BIN chunk at all when [bin] is `null`. */
-        fun glb(json: String, bin: ByteArray?): ByteBuffer {
-            val jsonBytes = json.toByteArray().let { it + ByteArray((4 - it.size % 4) % 4) { ' '.code.toByte() } }
-            val binBytes = bin?.let { it + ByteArray((4 - it.size % 4) % 4) }
-            val total = 12 + 8 + jsonBytes.size + (binBytes?.let { 8 + it.size } ?: 0)
-            return ByteBuffer.allocate(total).order(ByteOrder.LITTLE_ENDIAN).apply {
-                putInt(0x46546C67)
-                putInt(2)
-                putInt(total)
-                putInt(jsonBytes.size)
-                putInt(0x4E4F534A)
-                put(jsonBytes)
-                if (binBytes != null) {
-                    putInt(binBytes.size)
-                    putInt(0x004E4942)
-                    put(binBytes)
-                }
-                flip()
-            }
-        }
     }
 }

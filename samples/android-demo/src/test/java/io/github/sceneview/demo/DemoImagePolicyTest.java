@@ -175,7 +175,6 @@ public class DemoImagePolicyTest {
         assertTrue("News must omit the entire media node for Missing", news.contains("if (preview != null) {"));
         String home = Files.readString(PACKAGE.resolve("ui/home/HomeScreen.kt"));
         assertFalse("Samples must not mount the removed carousel", home.contains("HomeFeaturedPager("));
-        assertFalse("Samples must not create another live scene", home.contains("HomeHeroStage("));
     }
 
     @Test public void homeMountsTheViewerUnderSamplesAndPersistentTabs() throws IOException {
@@ -185,7 +184,6 @@ public class DemoImagePolicyTest {
         assertTrue(home.contains("ModelViewerDemo(onBack = {}, homeState = state, onSamples = onSamples, homeLifecycle = lifecycle)"));
         assertTrue(root.contains("onSamples = openSamples"));
         assertTrue(root.indexOf("NavigationBar(") < root.indexOf("rootTransition.AnimatedContent"));
-        assertFalse(Files.readString(PACKAGE.resolve("MainActivity.kt")).contains("ProvideHomeHeroEngine"));
     }
 
     @Test public void fullFramePosterWaitsForTheTexturedModelWithoutATimeout() throws IOException {

@@ -1,9 +1,5 @@
 package io.github.sceneview.demo.demos.internal
 
-import dev.romainguy.kotlin.math.Float3
-import dev.romainguy.kotlin.math.cross
-import dev.romainguy.kotlin.math.dot
-import dev.romainguy.kotlin.math.normalize
 import io.github.sceneview.demo.demos.RAW_FIRST_TRIANGLES
 import io.github.sceneview.demo.demos.RerunModelSource
 import io.github.sceneview.demo.demos.buildScanModel
@@ -15,9 +11,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import kotlin.math.max
-import kotlin.math.min
-import kotlin.math.tan
 
 /**
  * The result opens a room at four fifths of the zone the chrome leaves ([RerunResultView.ZONE_FILL]),
@@ -41,7 +34,7 @@ class RerunResultFramingTest {
         val raw = shown.single()
         assertTrue("${raw.triangles} raw triangles: not a big scan", raw.triangles >= RAW_FIRST_TRIANGLES)
         val seen = listOf("raw surface" to raw, "finished model" to model!!).map { (name, framed) ->
-            val room = projected(ROOM.corners(), RerunResultView.home(framed.bounds, FOV_DEGREES, PORTRAIT, CHROME))
+            val room = projected(ROOM.corners(), RerunResultView.home(framed.bounds, FOV_DEGREES, PORTRAIT, CHROME), FOV_DEGREES, PORTRAIT)
             val across = (room[2] - room[0]) / 2f
             println(
                 "$name: ${framed.triangles} triangles, framed ${extent(framed.bounds)}, " +
@@ -58,30 +51,6 @@ class RerunResultFramingTest {
     private fun Box.corners() = floatArrayOf(x0, y0, z0, x1, y1, z1)
 
     private fun extent(b: FloatArray) = "%.2f × %.2f × %.2f m".format(b[3] - b[0], b[4] - b[1], b[5] - b[2])
-
-    /** [bounds]' eight corners seen from [pose]: `[left, bottom, right, top]`, -1..1 across the screen. */
-    private fun projected(bounds: FloatArray, pose: OrbitPose): FloatArray {
-        val eye = CameraRig.eye(pose)
-        val forward = normalize(pose.target - eye)
-        val right = normalize(cross(forward, Float3(0f, 1f, 0f)))
-        val up = cross(right, forward)
-        val tanV = tan(Math.toRadians(FOV_DEGREES / 2.0)).toFloat()
-        val tanH = tanV * PORTRAIT
-        val out = floatArrayOf(Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE)
-        for (corner in 0 until 8) {
-            val point = Float3(
-                bounds[if (corner and 1 == 0) 0 else 3],
-                bounds[if (corner and 2 == 0) 1 else 4],
-                bounds[if (corner and 4 == 0) 2 else 5],
-            ) - eye
-            val depth = dot(point, forward)
-            out[0] = min(out[0], dot(point, right) / (depth * tanH))
-            out[1] = min(out[1], dot(point, up) / (depth * tanV))
-            out[2] = max(out[2], dot(point, right) / (depth * tanH))
-            out[3] = max(out[3], dot(point, up) / (depth * tanV))
-        }
-        return out
-    }
 
     private companion object {
         /** A living room, 4 m by 3.2 m, its ceiling at 2.5 m. */

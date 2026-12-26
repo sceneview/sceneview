@@ -17,6 +17,9 @@ import java.util.zip.CRC32
  */
 class RgbeDecoderTest {
 
+    private fun decode(bytes: ByteArray, checkCancelled: () -> Unit = {}) =
+        RgbeDecoder.decode(ByteBuffer.wrap(bytes), checkCancelled)
+
     private fun header(width: Int, height: Int) =
         "#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y $height +X $width\n".toByteArray(Charsets.US_ASCII)
 
@@ -29,7 +32,7 @@ class RgbeDecoderTest {
         // e = 0 is black whatever the mantissa.
         out.write(byteArrayOf(10, 20, 30, 0))
 
-        val image = checkNotNull(RgbeDecoder.decode(out.toByteArray()))
+        val image = checkNotNull(decode(out.toByteArray()))
         assertEquals(2, image.width)
         assertEquals(1, image.height)
         val px = FloatArray(6).also { image.pixels.get(it) }
@@ -59,7 +62,7 @@ class RgbeDecoderTest {
             out.write(byteArrayOf((128 + width).toByte(), 136.toByte()))
         }
 
-        val image = checkNotNull(RgbeDecoder.decode(ByteBuffer.wrap(out.toByteArray())))
+        val image = checkNotNull(decode(out.toByteArray()))
         val px = FloatArray(width * 2 * 3).also { image.pixels.get(it) }
         for (row in 0 until 2) {
             for (x in 0 until width) {
@@ -81,26 +84,26 @@ class RgbeDecoderTest {
 
     @Test
     fun `unsupported or broken files return null so the loader falls back to HDRLoader`() {
-        assertNull(RgbeDecoder.decode("not an hdr".toByteArray()))
+        assertNull(decode("not an hdr".toByteArray()))
         // Flipped X orientation is legal Radiance but not what HDRLoader's callers ship.
-        assertNull(RgbeDecoder.decode("#?RADIANCE\n\n-Y 1 -X 1\n".toByteArray() + ByteArray(4)))
+        assertNull(decode("#?RADIANCE\n\n-Y 1 -X 1\n".toByteArray() + ByteArray(4)))
         // Truncated pixel data.
-        assertNull(RgbeDecoder.decode(header(4, 4) + ByteArray(8)))
+        assertNull(decode(header(4, 4) + ByteArray(8)))
     }
 
     @Test
     fun `dimensions beyond Filament's limits or the JVM decode ceiling are refused before allocating`() {
         // A few header bytes claiming a huge image must not allocate its float buffer.
-        assertNull(RgbeDecoder.decode(header(70_000, 1) + ByteArray(4)))
-        assertNull(RgbeDecoder.decode(header(20_000, 20_000) + ByteArray(4)))
+        assertNull(decode(header(70_000, 1) + ByteArray(4)))
+        assertNull(decode(header(20_000, 20_000) + ByteArray(4)))
         // Within Filament's limits but above the JVM ceiling: HDRLoader decodes it natively.
-        assertNull(RgbeDecoder.decode(header(16_384, 8_192) + ByteArray(4)))
-        assertNull(RgbeDecoder.decode(header(8_192, 4_096) + ByteArray(4)))
+        assertNull(decode(header(16_384, 8_192) + ByteArray(4)))
+        assertNull(decode(header(8_192, 4_096) + ByteArray(4)))
         assertEquals(4_096L * 2_048L, RgbeDecoder.MAX_DECODE_PIXELS)
         // Dimensions that overflow an Int.
-        assertNull(RgbeDecoder.decode("#?RADIANCE\n\n-Y 99999999999 +X 8\n".toByteArray() + ByteArray(4)))
+        assertNull(decode("#?RADIANCE\n\n-Y 99999999999 +X 8\n".toByteArray() + ByteArray(4)))
         // Plausible dimensions, far too few bytes for the scanlines: refused up front.
-        assertNull(RgbeDecoder.decode(header(4_096, 2_048) + byteArrayOf(2, 2, 32, 0)))
+        assertNull(decode(header(4_096, 2_048) + byteArrayOf(2, 2, 32, 0)))
     }
 
     @Test
@@ -113,7 +116,7 @@ class RgbeDecoderTest {
             out.write(byteArrayOf(2, 2, 0, (width + row).toByte()))
             repeat(4) { out.write(byteArrayOf((128 + width).toByte(), 136.toByte())) }
         }
-        assertNull(RgbeDecoder.decode(out.toByteArray()))
+        assertNull(decode(out.toByteArray()))
     }
 
     @Test
@@ -125,16 +128,16 @@ class RgbeDecoderTest {
         repeat(4) { out.write(byteArrayOf((128 + width).toByte(), 136.toByte())) }
         // RLE is decided once from the first scanline, so a flat second scanline is malformed.
         out.write(ByteArray(width * 4) { 136.toByte() })
-        assertNull(RgbeDecoder.decode(out.toByteArray()))
+        assertNull(decode(out.toByteArray()))
     }
 
     @Test
     fun `the cancellation hook runs during the decode and aborts it`() {
         val bytes = header(1, 64) + ByteArray(64 * 4) { 136.toByte() }
         var calls = 0
-        assertNotNull(RgbeDecoder.decode(bytes) { calls++ })
+        assertNotNull(decode(bytes) { calls++ })
         assertEquals(2, calls)
-        val thrown = runCatching { RgbeDecoder.decode(bytes) { throw IllegalStateException("cancelled") } }
+        val thrown = runCatching { decode(bytes) { throw IllegalStateException("cancelled") } }
         assertEquals("cancelled", thrown.exceptionOrNull()?.message)
     }
 
@@ -142,7 +145,7 @@ class RgbeDecoderTest {
     fun `neutral_hdr decodes to the floats Filament's HDRDecoder produces`() {
         // Fingerprint of Filament v1.72.1 imageio HDRDecoder's output for the bundled
         // neutral.hdr (1024x512, RLE): CRC32 of the little-endian float bytes, row 0 first.
-        val image = checkNotNull(RgbeDecoder.decode(File("src/main/environments/neutral.hdr").readBytes()))
+        val image = checkNotNull(decode(File("src/main/environments/neutral.hdr").readBytes()))
         assertEquals(1024, image.width)
         assertEquals(512, image.height)
         val floats = FloatArray(image.width * image.height * 3).also { image.pixels.get(it) }

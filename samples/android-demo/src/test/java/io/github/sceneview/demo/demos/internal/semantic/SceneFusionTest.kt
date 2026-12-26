@@ -71,8 +71,8 @@ class SceneFusionTest {
         assertEquals(1f, SceneFusion.footprintIou(a, a), 0.02f)
         assertEquals(0f, SceneFusion.footprintIou(a, TruthDetector.box(2f, 2f, 3f, 3f, 1f)), 0f)
         assertEquals(1f / 3f, SceneFusion.footprintIou(a, TruthDetector.box(0.5f, 0f, 1.5f, 1f, 1f)), 0.03f)
-        assertTrue(SceneFusion.inside(a, 0.5f, 0.5f))
-        assertTrue(!SceneFusion.inside(a, 1.5f, 0.5f))
+        assertEquals(0f, SceneFusion.distanceToFootprint(a, 0.5f, 0.5f), 0f)
+        assertEquals(0.5f, SceneFusion.distanceToFootprint(a, 1.5f, 0.5f), 1e-6f)
     }
 
     // ── Several views, one object ────────────────────────────────────────────
@@ -176,7 +176,6 @@ class SceneFusionTest {
     private class Slab(val cloud: DenseCloud, val all: IntArray)
 
     /** Points every [STEP] over the five visible faces of an upright box, as a cloud of its own. */
-    @Suppress("LongParameterList")
     private fun slab(
         centerX: Float, centerZ: Float, yaw: Float, length: Float, depth: Float, height: Float, baseY: Float = 0f,
     ): Slab {
@@ -190,7 +189,6 @@ class SceneFusionTest {
         return Slab(DenseCloud(positions, IntArray(points.size) { -1 }), IntArray(points.size) { it })
     }
 
-    @Suppress("LongParameterList")
     private fun slabPoints(cx: Float, cz: Float, yaw: Float, length: Float, depth: Float, height: Float, baseY: Float): List<Vec3> {
         val c = cos(yaw)
         val s = sin(yaw)

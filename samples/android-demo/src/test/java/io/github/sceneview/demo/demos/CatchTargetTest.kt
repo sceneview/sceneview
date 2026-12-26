@@ -9,14 +9,12 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.math.PI
 import kotlin.math.tan
 
 /**
  * Pure-JVM tests for the tap-to-catch layer of the `ar-orbital` demo (#3341):
- * [projectTarget] (screen pixels for a world point), [nearestCatchTarget] (which
- * flyer a tap caught), [orbitAngleRad] and [releaseAngleOffset] (freeze on catch,
- * resume without a jump on release).
+ * [projectTarget] (screen pixels for a world point) and [nearestCatchTarget] (which
+ * flyer a tap caught).
  *
  * These live on the JVM because the emulator can never run an AR session (#2754),
  * so the only place this arithmetic can be checked before it reaches a physical
@@ -190,81 +188,6 @@ class CatchTargetTest {
         assertEquals("the hit disc is inclusive at its edge", 0, hit)
     }
 
-    // ── orbitAngleRad / releaseAngleOffset ───────────────────────────────────
-
-    @Test
-    fun `orbit angle is normalised into zero to two pi`() {
-        val angle = orbitAngleRad(
-            initialAngleRad = 0.1f,
-            orbitSpeed = 0.18f,
-            angleOffsetRad = 0f,
-            seconds = 10_000f,
-        )
-        assertTrue("angle must stay in [0, 2π), got $angle", angle >= 0f && angle < TWO_PI)
-    }
-
-    @Test
-    fun `a negative offset still yields a positive angle`() {
-        val angle = orbitAngleRad(
-            initialAngleRad = 0f,
-            orbitSpeed = 0.1f,
-            angleOffsetRad = -1f,
-            seconds = 0f,
-        )
-        assertTrue("angle must never be negative, got $angle", angle >= 0f)
-        assertEquals(TWO_PI - 1f, angle, 1e-3f)
-    }
-
-    @Test
-    fun `releasing a caught flyer resumes from where it was frozen`() {
-        // The whole point of the release path: a flyer caught at t=3s and let go
-        // at t=30s must continue from its frozen angle, not teleport to wherever
-        // the un-offset orbit would have carried it.
-        val initial = 0.7f
-        val speed = 0.13f
-        val catchTime = 3f
-        val releaseTime = 30f
-
-        val frozen = orbitAngleRad(initial, speed, angleOffsetRad = 0f, seconds = catchTime)
-        val offset = releaseAngleOffset(
-            initialAngleRad = initial,
-            orbitSpeed = speed,
-            seconds = releaseTime,
-            frozenAngleRad = frozen,
-        )
-        val resumed = orbitAngleRad(initial, speed, angleOffsetRad = offset, seconds = releaseTime)
-
-        assertEquals("release must be continuous with the frozen pose", frozen, resumed, 1e-3f)
-    }
-
-    @Test
-    fun `a released flyer keeps moving at its own speed`() {
-        val initial = 0f
-        val speed = 0.16f
-        val frozen = orbitAngleRad(initial, speed, angleOffsetRad = 0f, seconds = 5f)
-        val offset = releaseAngleOffset(initial, speed, seconds = 20f, frozenAngleRad = frozen)
-
-        val justAfter = orbitAngleRad(initial, speed, offset, seconds = 21f)
-        val expected = normalise(frozen + speed * 1f)
-        assertEquals("one second after release the flyer has advanced by one second of orbit", expected, justAfter, 1e-3f)
-    }
-
-    @Test
-    fun `the release offset is itself normalised`() {
-        val offset = releaseAngleOffset(
-            initialAngleRad = 0.4f,
-            orbitSpeed = 0.18f,
-            seconds = 9_000f,
-            frozenAngleRad = 1.2f,
-        )
-        assertTrue("offset must stay in [0, 2π), got $offset", offset >= 0f && offset < TWO_PI)
-    }
-
-    private fun normalise(angle: Float): Float {
-        val raw = angle % TWO_PI
-        return if (raw < 0f) raw + TWO_PI else raw
-    }
-
     /** See [OffscreenTargetProjectionTest.standardPerspective] — same convention. */
     private fun standardPerspective(fovYDegrees: Float, aspect: Float, near: Float, far: Float): Mat4 {
         val f = 1f / tan(Math.toRadians(fovYDegrees / 2.0)).toFloat()
@@ -274,9 +197,5 @@ class CatchTargetTest {
             Float4(0f, 0f, (far + near) / (near - far), -1f),
             Float4(0f, 0f, (2f * far * near) / (near - far), 0f),
         )
-    }
-
-    private companion object {
-        const val TWO_PI = 2f * PI.toFloat()
     }
 }

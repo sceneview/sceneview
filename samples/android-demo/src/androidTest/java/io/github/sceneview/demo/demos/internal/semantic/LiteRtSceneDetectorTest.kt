@@ -50,7 +50,7 @@ class LiteRtSceneDetectorTest {
         assertNotNull("the photo did not decode", image)
 
         val mapped = FileInputStream(model).use { it.channel.map(FileChannel.MapMode.READ_ONLY, 0, it.channel.size()) }
-        val found = LiteRtSceneDetector(mapped, name = SceneModel.NAME, keep = { true }).use { it.detect(image!!) }
+        val found = LiteRtSceneDetector(mapped).use { it.detect(image!!) }
 
         assertEquals(found.joinToString { "${it.name} ${it.score}" }, EXPECTED.keys, found.map { it.name }.toSet())
         for (detection in found) {

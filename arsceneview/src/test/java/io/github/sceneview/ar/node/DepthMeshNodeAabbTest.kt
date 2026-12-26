@@ -58,8 +58,8 @@ class DepthMeshNodeAabbTest {
         // Z is constant (-1) → halfZ would be 0 without the clamp.
         val aabb = computeAabb(flat)
         assertTrue(
-            "halfX must be clamped above DEGENERATE_AABB_HALF_EXTENT_M",
-            aabb.halfExtent[0] >= DepthMeshNode.DEGENERATE_AABB_HALF_EXTENT_M,
+            "halfX must be clamped above STREETSCAPE_MIN_AABB_HALF_EXTENT_M",
+            aabb.halfExtent[0] >= STREETSCAPE_MIN_AABB_HALF_EXTENT_M,
         )
         assertEquals(
             "halfY must NOT be clamped (real spread of 1.0)",
@@ -68,8 +68,8 @@ class DepthMeshNodeAabbTest {
             1e-6f,
         )
         assertTrue(
-            "halfZ must be clamped above DEGENERATE_AABB_HALF_EXTENT_M",
-            aabb.halfExtent[2] >= DepthMeshNode.DEGENERATE_AABB_HALF_EXTENT_M,
+            "halfZ must be clamped above STREETSCAPE_MIN_AABB_HALF_EXTENT_M",
+            aabb.halfExtent[2] >= STREETSCAPE_MIN_AABB_HALF_EXTENT_M,
         )
         // Centre: (0, 1, -1)
         assertEquals(0f, aabb.center[0], 1e-6f)
@@ -97,8 +97,8 @@ class DepthMeshNodeAabbTest {
         assertEquals("halfY must keep the real spread", 2.5f, aabb.halfExtent[1], 1e-6f)
         // Z is constant at -4.0 → halfZ would be 0 without the clamp.
         assertTrue(
-            "halfZ must be clamped above DEGENERATE_AABB_HALF_EXTENT_M",
-            aabb.halfExtent[2] >= DepthMeshNode.DEGENERATE_AABB_HALF_EXTENT_M,
+            "halfZ must be clamped above STREETSCAPE_MIN_AABB_HALF_EXTENT_M",
+            aabb.halfExtent[2] >= STREETSCAPE_MIN_AABB_HALF_EXTENT_M,
         )
         // Centre: X (-1.5+2.5)/2 = 0.5, Y (-2.0+3.0)/2 = 0.5, Z = -4.0
         assertCenter(aabb, 0.5f, 0.5f, -4.0f)
@@ -135,7 +135,7 @@ class DepthMeshNodeAabbTest {
     }
 
     private fun assertHalfExtentsAtLeastDegenerate(aabb: Box) {
-        val min = DepthMeshNode.DEGENERATE_AABB_HALF_EXTENT_M
+        val min = STREETSCAPE_MIN_AABB_HALF_EXTENT_M
         assertTrue("halfX = ${aabb.halfExtent[0]} must be ≥ $min", aabb.halfExtent[0] >= min)
         assertTrue("halfY = ${aabb.halfExtent[1]} must be ≥ $min", aabb.halfExtent[1] >= min)
         assertTrue("halfZ = ${aabb.halfExtent[2]} must be ≥ $min", aabb.halfExtent[2] >= min)

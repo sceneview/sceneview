@@ -3,9 +3,6 @@ package io.github.sceneview.demo.demos.internal
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 
 /**
  * The live walls hold still while ARCore refits its planes. A wall a plane stops holding up for a
@@ -13,39 +10,7 @@ import kotlin.math.sin
  * and a plane refit back and forth across one of the rules' thresholds keeps the verdict it had,
  * wall or not, instead of the wall going and coming back at each refit.
  */
-class LiveWallsSteadyTest {
-    private val floorY = -1.4f
-
-    /** A vertical plane from (x0, z0) to (x1, z1), [bottom] to [top] metres above the floor. */
-    private fun plane(
-        id: Int,
-        x0: Float,
-        z0: Float,
-        x1: Float,
-        z1: Float,
-        bottom: Float = 0.1f,
-        top: Float = 2f,
-    ) = LivePlane(
-        id,
-        LivePlane.Kind.Wall,
-        floatArrayOf(
-            x0, floorY + bottom, z0, x1, floorY + bottom, z1,
-            x1, floorY + top, z1, x0, floorY + top, z0,
-        ),
-    )
-
-    /** A vertical plane [length] long, centred on ([cx], [cz]), [degrees] off the x axis. */
-    private fun turned(id: Int, cx: Float, cz: Float, length: Float, degrees: Float): LivePlane {
-        val a = degrees * PI.toFloat() / 180f
-        val hx = cos(a) * length / 2f
-        val hz = sin(a) * length / 2f
-        return plane(id, cx - hx, cz - hz, cx + hx, cz + hz)
-    }
-
-    // The room: a front wall 4 m long and a left wall 3.6 m long, both seen up to 2.3 m.
-    private val front = plane(1, -2f, -2.6f, 2f, -2.6f, top = 2.3f)
-    private val left = plane(2, -2f, -2.6f, -2f, 1f, top = 2.3f)
-
+class LiveWallsSteadyTest : LiveWallScenes() {
     /** [a] then [b], back and forth, [times] times each: a plane refit across a threshold and back. */
     private fun alternate(a: List<LivePlane>, b: List<LivePlane>, times: Int = 6) =
         List(times * 2) { if (it % 2 == 0) a else b }

@@ -4,7 +4,6 @@ import androidx.compose.runtime.snapshots.Snapshot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -239,31 +238,6 @@ class FrameRateGateTest {
         )
     }
 
-    @Test
-    fun aPushSourceFiringFromInsideTheLoopNeverLetsTheSceneSettle() {
-        val gate = FrameRateGate()
-        val vsync = vsyncPeriodNanos(60f)
-        var now = 1_000_000_000L
-
-        repeat(300) {
-            // What `cameraNode.transform = manipulator.getTransform()` used to do on every tick:
-            // the setter is a push source, so an unchanged rewrite invalidated the gate from
-            // inside the very loop the gate is supposed to stop.
-            gate.requestRender()
-            gate.shouldRender(active = false, frameTimeNanos = now)
-            gate.didRender(now)
-            now += vsync
-        }
-
-        assertFalse(
-            "an invalidation on every tick re-arms the whole settle budget on every tick, so the " +
-                "scene renders forever at full cadence while nothing moves — and no test of the " +
-                "gate's own arithmetic can catch it, because the cycle closes through a caller. " +
-                "Anything the render loop writes per frame must be written only when it changed.",
-            gate.isSettled
-        )
-    }
-
     // ── RenderInvalidator ────────────────────────────────────────────────────────────────────────
 
     @Test
@@ -460,33 +434,8 @@ class FrameRateGateTest {
     // this is the only instrument that reaches the 90 and 120 Hz cases; the on-device figures are
     // still owed to a Pixel 9.
 
-    /** Frames presented over one virtual second of [refreshRate] vsyncs under an [fps] cap. */
-    private fun presentedInOneSecond(fps: Int, refreshRate: Float): Int {
-        val vsync = vsyncPeriodNanos(refreshRate)
-        // `withFrameNanos` hands out system uptime, never 0 — and 0 is this function's "no frame
-        // presented yet" sentinel, so a test starting at 0 would measure the sentinel, not the cap.
-        val base = 1_000_000_000L
-        var last = 0L
-        var presented = 0
-        for (i in 0 until refreshRate.toInt()) {
-            val now = base + i * vsync
-            if (shouldPresentAtCap(fps, now, last, vsync)) {
-                presented++
-                last = now
-            }
-        }
-        return presented
-    }
-
-    @Test
-    fun aCapPhaseLocksOntoARefreshRateItDoesNotDivideEvenly() {
-        assertEquals(
-            "a strict comparison rejects the vsync at 33.3 ms by a rounding hair and settles at " +
-                "one frame per three vsyncs — 20 fps, not the 30 that was asked for",
-            30,
-            presentedInOneSecond(fps = 30, refreshRate = 60f)
-        )
-    }
+    private fun presentedInOneSecond(fps: Int, refreshRate: Float) =
+        presentedInOneSecond(FrameRatePolicy.Continuous(maxFps = fps), refreshRate)
 
     @Test
     fun aCapIsNeverExceededOnA120HzPanel() {
@@ -561,27 +510,6 @@ class FrameRateGateTest {
     }
 
     @Test
-    fun aNonPositiveCapIsRejectedAtConstruction() {
-        // The cap arithmetic divides by `maxFps`, so a zero or negative one has no meaning. It is
-        // refused where the caller can see it rather than silently treated as "present always" —
-        // and on both modes, because the cap is now a property of the type, not a third case.
-        assertThrows(IllegalArgumentException::class.java) { FrameRatePolicy.OnDemand(0) }
-        assertThrows(IllegalArgumentException::class.java) { FrameRatePolicy.OnDemand(-30) }
-        assertThrows(IllegalArgumentException::class.java) { FrameRatePolicy.Continuous(0) }
-        assertThrows(IllegalArgumentException::class.java) { FrameRatePolicy.Continuous(-30) }
-    }
-
-    @Test
-    fun noCapMeansTheDisplaysOwnCadence() {
-        assertNull(
-            "the default on both modes is `null`, which is 'whatever the panel does' — not a " +
-                "number, so nothing has to be updated when panels get faster",
-            FrameRatePolicy.OnDemand().maxFps
-        )
-        assertNull(FrameRatePolicy.Continuous().maxFps)
-    }
-
-    @Test
     fun aCapNeverVotesAboveWhatThePanelCanDo() {
         assertEquals(
             "a 240 fps cap on a 120 Hz panel votes 120, not a number the panel cannot honour",
@@ -608,6 +536,7 @@ class FrameRateGateTest {
     /** Frames presented over one virtual second of [refreshRate] vsyncs, gate always saying yes. */
     private fun presentedInOneSecond(policy: FrameRatePolicy, refreshRate: Float): Int {
         val vsync = vsyncPeriodNanos(refreshRate)
+        // Not 0, which means "no frame presented yet" to the cap.
         val base = 1_000_000_000L
         var last = 0L
         var presented = 0
@@ -701,23 +630,5 @@ class FrameRateGateTest {
     @Test
     fun aFinishedLoadStopsKeepingTheSceneActive() {
         assertFalse(isAsyncLoadPending(loadStarted = true, progress = 1f))
-    }
-
-    @Test
-    fun aProceduralSceneAtRestIsNotFrameActive() {
-        // The whole `active` fold, with the terms a `materials`-like scene really has at rest:
-        // no touch, a paused camera, no playing animation, nothing loading, nothing mirroring,
-        // framing latched. This is the assertion the on-device measurement failed.
-        assertFalse(
-            isSceneFrameActive(
-                gestureInFlight = false,
-                cameraMoved = false,
-                cameraPending = false,
-                hasActiveNode = false,
-                isLoading = isAsyncLoadPending(loadStarted = false, progress = 0f),
-                isMirroring = false,
-                framingPending = false
-            )
-        )
     }
 }

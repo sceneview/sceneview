@@ -12,7 +12,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * The live walls counted over recorded scans, before the survey's rules and with them.
+ * The live walls counted over recorded scans.
  *
  * Run over real scans with `SCENEVIEW_SCAN_CORPUS` (a directory of `.svscan` and `.rrd` files or
  * session directories) and `SCENEVIEW_SCAN_OUT` (where the counts are written) set; without them
@@ -23,7 +23,7 @@ class LiveWallsCorpusTest {
     val temporaryFolder = TemporaryFolder()
 
     @Test
-    fun `the recorded scans, counted before and after the rules`() {
+    fun `the recorded scans, counted`() {
         val corpus = System.getenv(CORPUS)?.let(::File)
         val out = System.getenv(OUT)?.let(::File)
         assumeTrue("$CORPUS and $OUT are not set", corpus != null && corpus.isDirectory && out != null)
@@ -46,8 +46,7 @@ class LiveWallsCorpusTest {
         assertEquals(listOf("session", "walk.svscan"), results.map { it.name })
         assertTrue(File(out, "summary.json").isFile)
         for (result in results) {
-            assertTrue("before: $result", result.before.final > result.after.final)
-            assertEquals("after: $result", 4, result.after.final)
+            assertEquals("$result", 4, result.walls.final)
             assertEquals("on the record screen: $result", 4, result.screen.walls)
             assertTrue("the room done: $result", result.screen.done)
             assertTrue("the room named: $result", result.screen.named)

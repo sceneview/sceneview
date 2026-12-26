@@ -55,7 +55,7 @@ class ThreeMfConverterTest {
 
     @Test
     fun sniffsARealThreeMf() {
-        assertTrue(ThreeMfConverter.isThreeMf(cubeThreeMf()))
+        assertTrue(jsIsThreeMf(cubeThreeMf()))
     }
 
     @Test
@@ -64,7 +64,7 @@ class ThreeMfConverterTest {
         // find out it is not a 3MF. Identity, not equality, is the assertion.
         val glb = bufferOf(0x67, 0x6C, 0x54, 0x46, 0x02, 0x00, 0x00, 0x00)
         assertSame(glb, ThreeMfConverter.convert(glb))
-        assertFalse(ThreeMfConverter.isThreeMf(glb))
+        assertFalse(jsIsThreeMf(glb))
     }
 
     @Test
@@ -73,14 +73,14 @@ class ThreeMfConverterTest {
         // payload must come back untouched rather than throw or return garbage.
         val zip = bufferOf(0x50, 0x4B, 0x03, 0x04, 0x14, 0x00, 0x00, 0x00)
         assertSame(zip, ThreeMfConverter.convert(zip))
-        assertFalse(ThreeMfConverter.isThreeMf(zip))
+        assertFalse(jsIsThreeMf(zip))
     }
 
     @Test
     fun aTruncatedPayloadIsReturnedUntouched() {
         val tiny = bufferOf(0x50, 0x4B)
         assertSame(tiny, ThreeMfConverter.convert(tiny))
-        assertFalse(ThreeMfConverter.isThreeMf(tiny))
+        assertFalse(jsIsThreeMf(tiny))
     }
 
     @Test

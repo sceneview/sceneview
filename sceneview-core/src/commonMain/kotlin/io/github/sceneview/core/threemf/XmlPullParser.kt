@@ -17,57 +17,27 @@ package io.github.sceneview.core.threemf
  */
 internal class XmlPullParser(private val text: String) {
 
-    /** The event produced by the last [next] call. */
-    var eventType: Int = START_DOCUMENT
-        private set
-
     /** Local name (prefix stripped) of the element for [START_TAG] / [END_TAG]. */
     var name: String = ""
         private set
 
-    /** Nesting depth after the current event: a [START_TAG] at the root reports 1. */
-    var depth: Int = 0
-        private set
-
     private var position = 0
     private var selfClosingPending = false
-    private var attributeNames = ArrayList<String>(ATTRIBUTES_HINT)
-    private var attributeValues = ArrayList<String>(ATTRIBUTES_HINT)
+    private val attributeNames = ArrayList<String>()
+    private val attributeValues = ArrayList<String>()
 
     /** Value of attribute [attributeName] on the current [START_TAG], or `null` if absent. */
-    fun attribute(attributeName: String): String? {
-        for (i in attributeNames.indices) {
-            if (attributeNames[i] == attributeName) return attributeValues[i]
-        }
-        return null
-    }
+    fun attribute(attributeName: String): String? =
+        attributeValues.getOrNull(attributeNames.indexOf(attributeName))
 
     /** Advance to the next event and return it. */
     fun next(): Int {
         if (selfClosingPending) {
             selfClosingPending = false
-            depth--
-            eventType = END_TAG
-            return eventType
+            return END_TAG
         }
         skipToTag()
-        if (position >= text.length) {
-            eventType = END_DOCUMENT
-            return eventType
-        }
-        return readTag()
-    }
-
-    /**
-     * Skip the whole subtree of the [START_TAG] just returned, leaving the parser positioned on its
-     * matching [END_TAG]. A no-op on any other event.
-     */
-    fun skipSubtree() {
-        if (eventType != START_TAG) return
-        val target = depth
-        while (eventType != END_DOCUMENT && !(eventType == END_TAG && depth == target - 1)) {
-            next()
-        }
+        return if (position >= text.length) END_DOCUMENT else readTag()
     }
 
     private fun skipToTag() {
@@ -79,9 +49,8 @@ internal class XmlPullParser(private val text: String) {
         return when {
             startsWith("!--") -> skipUntil("-->")
             startsWith("![CDATA[") -> skipUntil("]]>")
-            position < text.length && (text[position] == '?' || text[position] == '!') ->
-                skipUntil(">")
-            position < text.length && text[position] == '/' -> readEndTag()
+            startsWith("?") || startsWith("!") -> skipUntil(">")
+            startsWith("/") -> readEndTag()
             else -> readStartTag()
         }
     }
@@ -100,9 +69,7 @@ internal class XmlPullParser(private val text: String) {
         if (end < 0) threeMfError("XML: unterminated closing tag")
         name = localName(text.substring(position, end).trim())
         position = end + 1
-        depth--
-        eventType = END_TAG
-        return eventType
+        return END_TAG
     }
 
     private fun readStartTag(): Int {
@@ -112,9 +79,7 @@ internal class XmlPullParser(private val text: String) {
         attributeNames.clear()
         attributeValues.clear()
         readAttributes()
-        depth++
-        eventType = START_TAG
-        return eventType
+        return START_TAG
     }
 
     private fun scanName(): Int {
@@ -125,7 +90,7 @@ internal class XmlPullParser(private val text: String) {
     }
 
     private fun readAttributes() {
-        while (position < text.length) {
+        while (true) {
             skipWhitespace()
             if (position >= text.length) threeMfError("XML: unterminated element <$name>")
             when (text[position]) {
@@ -145,7 +110,6 @@ internal class XmlPullParser(private val text: String) {
                 else -> readAttribute()
             }
         }
-        threeMfError("XML: unterminated element <$name>")
     }
 
     private fun readAttribute() {
@@ -175,12 +139,9 @@ internal class XmlPullParser(private val text: String) {
     }
 
     companion object {
-        const val START_DOCUMENT = 0
         const val START_TAG = 1
         const val END_TAG = 2
         const val END_DOCUMENT = 3
-
-        private const val ATTRIBUTES_HINT = 8
     }
 }
 

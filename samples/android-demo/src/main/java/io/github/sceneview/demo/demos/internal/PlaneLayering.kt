@@ -53,7 +53,7 @@ class PlaneLayering(
             return out
         }
         val normal = ArDebugGeometry.polygonNormal(polygon)
-        val c = centroid(polygon)
+        val c = ArDebugGeometry.centroid(polygon)
         val towards = inside?.let { if (normal.dot(it - c) < 0f) -1f else 1f } ?: 1f
         val shift = (step + lift) * towards
         for (i in 0 until n) {
@@ -90,20 +90,11 @@ class PlaneLayering(
 
         /** The layering of [frame]'s planes, over the floor at [floorY], towards its walked path. */
         fun of(frame: ArDebugFrame, floorY: Float): PlaneLayering =
-            PlaneLayering(floorY, centroidOrNull(frame.trail), frame.planes.map { it.id })
-
-        fun centroidOrNull(points: FloatArray): Vec3? = if (points.size < 3) null else centroid(points)
-
-        private fun centroid(points: FloatArray): Vec3 {
-            val n = points.size / 3
-            var x = 0f
-            var y = 0f
-            var z = 0f
-            for (i in 0 until n) {
-                x += points[i * 3]; y += points[i * 3 + 1]; z += points[i * 3 + 2]
-            }
-            return Vec3(x / n, y / n, z / n)
-        }
+            PlaneLayering(
+                floorY,
+                frame.trail.takeIf { it.size >= 3 }?.let(ArDebugGeometry::centroid),
+                frame.planes.map { it.id },
+            )
 
         private fun meanY(polygon: FloatArray): Float {
             val n = polygon.size / 3

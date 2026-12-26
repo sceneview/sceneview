@@ -1,21 +1,14 @@
 package io.github.sceneview.demo.demos.internal
 
-import dev.romainguy.kotlin.math.Float3
-import dev.romainguy.kotlin.math.cross
-import dev.romainguy.kotlin.math.dot
-import dev.romainguy.kotlin.math.normalize
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.abs
 import kotlin.math.max
-import kotlin.math.min
-import kotlin.math.tan
 
 /**
  * [ArDebugFraming.fit] (#4492): the dollhouse's 3D view opened on a room cut by the screen's
- * edge. The projection here is written from the eye and the look-at, not from the fit's own
- * algebra, so the two can disagree.
+ * edge, checked through [projected].
  */
 class ArDebugFramingFitTest {
 
@@ -38,41 +31,14 @@ class ArDebugFramingFitTest {
     private fun box(room: FloatArray) =
         floatArrayOf(-room[0] / 2f, 0f, -room[2] / 2f, room[0] / 2f, room[1], room[2] / 2f)
 
-    /** The extent of [bounds] on screen from [pose], in NDC: `[minX, minY, maxX, maxY]`. */
-    private fun projected(bounds: FloatArray, pose: OrbitPose, aspect: Float): FloatArray {
-        val eye = CameraRig.eye(pose)
-        val forward = normalize(pose.target - eye)
-        val right = normalize(cross(forward, Float3(0f, 1f, 0f)))
-        val up = cross(right, forward)
-        val tanV = tan(Math.toRadians(fov / 2.0)).toFloat()
-        val tanH = tanV * aspect
-        val out = floatArrayOf(Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE)
-        for (corner in 0 until 8) {
-            val point = Float3(
-                bounds[if (corner and 1 == 0) 0 else 3],
-                bounds[if (corner and 2 == 0) 1 else 4],
-                bounds[if (corner and 4 == 0) 2 else 5],
-            ) - eye
-            val depth = dot(point, forward)
-            assertTrue("a corner is behind the lens", depth > 0f)
-            val x = dot(point, right) / (depth * tanH)
-            val y = dot(point, up) / (depth * tanV)
-            out[0] = min(out[0], x)
-            out[1] = min(out[1], y)
-            out[2] = max(out[2], x)
-            out[3] = max(out[3], y)
-        }
-        return out
-    }
-
     private fun assertFramed(bounds: FloatArray, azimuth: Float, aspect: Float, insets: FramingInsets) {
         val pose = ArDebugFraming.fit(bounds, azimuth, 40f, fov, aspect, insets)
-        val seen = projected(bounds, pose, aspect)
+        val seen = projected(bounds, pose, fov, aspect)
         val left = -1f + 2f * insets.left
         val right = 1f - 2f * insets.right
         val bottom = -1f + 2f * insets.bottom
         val top = 1f - 2f * insets.top
-        val where = "room ${bounds[3] * 2}x${bounds[4]}x${bounds[5] * 2} az $azimuth aspect $aspect"
+        val where = "room ${bounds[3] * 2}x${bounds[4]}x${bounds[5] * 2} az $azimuth aspect $aspect $insets"
         val slack = 2e-3f
         assertTrue("$where: cut on the left (${seen[0]} < $left)", seen[0] >= left - slack)
         assertTrue("$where: cut on the right (${seen[2]} > $right)", seen[2] <= right + slack)
@@ -88,23 +54,13 @@ class ArDebugFramingFitTest {
     }
 
     @Test
-    fun `a room of any shape opens whole in the view, from every side`() {
-        for (room in rooms) for (aspect in aspects) for (azimuth in 0 until 360 step 15) {
-            assertFramed(box(room), azimuth.toFloat(), aspect, FramingInsets.None)
+    fun `a room of any shape opens whole in what the chrome leaves free, from every side`() {
+        for (insets in listOf(FramingInsets.None, chrome)) {
+            for (room in rooms) for (aspect in aspects) for (azimuth in 0 until 360 step 15) {
+                assertFramed(box(room), azimuth.toFloat(), aspect, insets)
+            }
         }
     }
-
-    @Test
-    fun `it opens whole in what the chrome leaves free`() {
-        for (room in rooms) for (aspect in aspects) for (azimuth in 0 until 360 step 15) {
-            assertFramed(box(room), azimuth.toFloat(), aspect, chrome)
-        }
-    }
-
-    // The sphere-and-margin `home(…, margin = REPLAY_MARGIN)` this fit replaced for the dollhouse is
-    // gone from the replay too (it projects the box's corners into an `OrbitBand` now), so the
-    // test that measured the old framing cutting a square room has nothing left to measure. The
-    // square room on an upright phone is one of the cases of the two tests above.
 
     @Test
     fun `the angles asked for are the angles kept`() {
@@ -114,26 +70,18 @@ class ArDebugFramingFitTest {
     }
 
     @Test
-    fun `chrome that covers more of the view pushes the camera back`() {
-        val bounds = box(rooms[0])
-        val bare = ArDebugFraming.fit(bounds, 35f, 40f, fov, 0.46f)
-        val covered = ArDebugFraming.fit(bounds, 35f, 40f, fov, 0.46f, chrome)
-        assertTrue(covered.distance > bare.distance)
-    }
-
-    @Test
     fun `a band at the bottom lifts the room, a band at the top lowers it`() {
         // Top and bottom swapped anywhere between the chrome and the lens would pass a symmetric
         // check: here one band only, and the room must move away from it. Up is +y on screen.
         val bounds = box(rooms[0])
         for (aspect in aspects) {
             val dock = FramingInsets(bottom = 0.4f)
-            val lifted = projected(bounds, ArDebugFraming.fit(bounds, 35f, 40f, fov, aspect, dock), aspect)
+            val lifted = projected(bounds, ArDebugFraming.fit(bounds, 35f, 40f, fov, aspect, dock), fov, aspect)
             assertTrue("aspect $aspect: under the dock (${lifted[1]})", lifted[1] >= -0.2f - 2e-3f)
             assertTrue("aspect $aspect: not lifted", (lifted[1] + lifted[3]) / 2f > 0.15f)
 
             val chip = FramingInsets(top = 0.4f)
-            val lowered = projected(bounds, ArDebugFraming.fit(bounds, 35f, 40f, fov, aspect, chip), aspect)
+            val lowered = projected(bounds, ArDebugFraming.fit(bounds, 35f, 40f, fov, aspect, chip), fov, aspect)
             assertTrue("aspect $aspect: under the chip (${lowered[3]})", lowered[3] <= 0.2f + 2e-3f)
             assertTrue("aspect $aspect: not lowered", (lowered[1] + lowered[3]) / 2f < -0.15f)
         }
