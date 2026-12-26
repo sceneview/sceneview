@@ -331,6 +331,37 @@ anchored model over an empty room (ARMV#447).
 - **Every Monday**: both GPU modes, plus control captures and a video (`controls/`).
 - **By hand**: `gh workflow run ar-emulator.yml -f demos=ar-pool,ar-measure`.
 
+### Drag and record
+
+A replay never touches an object and never records. The **Drag and record** job of
+`ar-emulator.yml` does both, with `ARGesturesAndRecordingTest` and
+`.claude/scripts/ar-emulator-gestures.sh`:
+
+- **Drag**, over the bundled recording: a finger takes the placed object, holds it five
+  seconds and lets go. The object must follow and stay where it was left, with a tracking
+  anchor. Played with `AutoPlacementNode`, and with an `AnchorNode` of the app, whose drag
+  detaches the anchor (#6041). A third drag goes past the floor.
+- **Record**, on the live virtual scene, because ARCore refuses to record during a replay:
+  a take, a take at another image size (#5970, #6042), a take cut by the Home button, and a
+  take after which ARCore refuses the camera. The camera must go on, or come back with "Try
+  again" once refused, and ARCore must play each file back to its end.
+
+The verdicts are in `results.md`, the measures in logcat under `ARGestures`, and the
+captures in `captures/`, with a white ring where the finger is.
+
+What this job does **not** prove:
+
+- **The camera coming back by itself once the app closes the image it held**
+  (`acquireCameraImage()`): the camera of the emulator stops for good as soon as an app has
+  held one image, without any recorder or pause. The test checks that first, and is then
+  "not measured". Run it on a phone, in a place you may film.
+- **Tracking during a take**: ARCore does not track on the virtual scene.
+- **1080p takes**: the emulator encodes them too slowly, and ARCore gives up after five
+  seconds (`IO_ERROR`). The takes are 640x480 and 1280x720.
+- **Smoothness**: the emulator draws about one image a second, and the screen can lag
+  seconds behind the measure logged at the same moment. A capture without the object is
+  not a failure: the verdict comes from the measures.
+
 The `ar` leg of `device-qa.yml` uses the same camera flag.
 
 **Other apps (ARMV, Will It Fit)** call the reusable `ar-emulator-bench.yml` with their

@@ -1,0 +1,2 @@
+<!-- category: Tests -->
+- **The AR emulator bench drags a placed object and records a take ([#6112](https://github.com/sceneview/sceneview/pull/6112)).** A recorded session never touches an object nor records. A new job does: it drags an object, with `AutoPlacementNode` and with an `AnchorNode` of the app, and checks that it stays where it was left. It records takes, plays them back to the end, and checks that the camera goes on, or comes back with "Try again" when ARCore refuses it.

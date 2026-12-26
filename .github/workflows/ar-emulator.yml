@@ -258,3 +258,17 @@ jobs:
       artifact-name: ar-emulator-bench-smoke
       sceneview-ref: ${{ github.sha }}
       command: bash .claude/scripts/ar-emulator-bench-smoke.sh
+
+  # What a replay never does: drag the placed object, record a take and play it back.
+  gestures:
+    name: Drag and record
+    needs: build
+    uses: ./.github/workflows/ar-emulator-bench.yml
+    with:
+      apk-artifact: ar-emulator-apks
+      artifact-name: ar-emulator-gestures
+      sceneview-ref: ${{ github.sha }}
+      timeout-minutes: 45
+      # A finger and a video encoder both need the frame rate.
+      cores: 4
+      command: bash .claude/scripts/ar-emulator-gestures.sh
