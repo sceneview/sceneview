@@ -2,28 +2,28 @@ package io.github.sceneview.ar
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import io.github.sceneview.SceneNodeManager
+import io.github.sceneview.math.Color
 import io.github.sceneview.node.LightNode
+import java.util.concurrent.atomic.AtomicReference
 
 /**
- * Keeps [light] in the scene for as long as this view uses it.
+ * Gives [light] back the color and intensity it had before the light estimate scaled them, when
+ * it is replaced and when the view leaves the composition.
  *
- * The scene may be shared with another view and the light may belong to the caller, so both
- * outlive this view: the light leaves the scene when it is replaced and when the view leaves
- * the composition. [onRemoved] then runs, unless the light was destroyed first.
+ * [color] and [intensity] are the baselines `onARFrame` captured for this light; they are empty
+ * when no estimate reached it.
  */
 @Composable
-internal fun ARSceneLight(
-    nodeManager: SceneNodeManager,
+internal fun ARMainLightBaseline(
     light: LightNode?,
-    onRemoved: (LightNode) -> Unit = {},
+    color: AtomicReference<Color?>,
+    intensity: AtomicReference<Float?>,
 ) {
-    DisposableEffect(nodeManager, light) {
-        light?.let { nodeManager.addNode(it) }
+    DisposableEffect(light) {
         onDispose {
-            light?.let {
-                nodeManager.removeNode(it)
-                if (!it.isDestroyed) onRemoved(it)
+            if (light != null && !light.isDestroyed) {
+                color.getAndSet(null)?.let { light.color = it }
+                intensity.getAndSet(null)?.let { light.intensity = it }
             }
         }
     }

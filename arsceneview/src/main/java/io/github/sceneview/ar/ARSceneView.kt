@@ -1741,17 +1741,42 @@ fun ARSceneView(
 
     // ── Main light node ───────────────────────────────────────────────────────────────────────────
 
-    // The light estimate scales this light every frame. Leaving the scene, it gets back the color
-    // and intensity its owner gave it: the next view to use it, AR or 3D, starts from those.
-    ARSceneLight(nodeManager, mainLightNode) { light ->
-        baselineMainLightColorRef.getAndSet(null)?.let { light.color = it }
-        baselineMainLightIntensityRef.getAndSet(null)?.let { light.intensity = it }
+    val prevMainLightRef = remember { AtomicReference<LightNode?>(null) }
+    SideEffect {
+        val prev = prevMainLightRef.get()
+        if (prev != mainLightNode) {
+            prev?.let { nodeManager.removeNode(it) }
+            mainLightNode?.let { nodeManager.addNode(it) }
+            prevMainLightRef.set(mainLightNode)
+        }
     }
 
-    // ── Fill light node ───────────────────────────────────────────────────────────────────────────
+    // The light estimate scales this light every frame. Once this view stops driving it, it gets
+    // back the color and intensity its owner gave it: lit again, here or in a 3D view, it starts
+    // from those instead of being dimmed a second time.
+    ARMainLightBaseline(mainLightNode, baselineMainLightColorRef, baselineMainLightIntensityRef)
 
-    // The light estimate drives `mainLightNode` only: the fill light keeps its own settings.
-    ARSceneLight(nodeManager, fillLightNode)
+    // ── Fill light node ───────────────────────────────────────────────────────────────────────────
+    //
+    // Mirrors the 3D `Scene` v4.1.0 two-light setup (main + fill at 30%) so the AR scene
+    // baseline matches the 3D demos. The light estimator only mutates `mainLightNode`
+    // (`onARFrame` reads back its color/intensity from `baselineMainLightColorRef`); the fill
+    // light keeps its `createFillLightNode` defaults each frame regardless of ARCore (#1063).
+    //
+    // `DisposableEffect` (not `SideEffect`) — same pattern as the 3D `SceneView.kt` `mainLight` /
+    // `fillLight` wiring landed in #1131. Removes the light from the Filament scene both on
+    // (a) key change AND (b) composable disposal so a shared `rememberScene(engine)` doesn't
+    // leak duplicates when the AR view leaves composition.
+    //
+    // If a caller passes the SAME `LightNode` instance for `mainLightNode` and `fillLightNode`,
+    // the duplicate `addNode` is a no-op (`SceneNodeManager.managedNodes` is a `Set`), and the
+    // shared instance is removed cleanly when whichever of the two effects disposes last.
+    DisposableEffect(fillLightNode) {
+        fillLightNode?.let { nodeManager.addNode(it) }
+        onDispose {
+            fillLightNode?.let { nodeManager.removeNode(it) }
+        }
+    }
 
     // ── DSL nodes → Filament scene sync ──────────────────────────────────────────────────────────
 

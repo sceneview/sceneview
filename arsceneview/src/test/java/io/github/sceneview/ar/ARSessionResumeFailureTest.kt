@@ -11,6 +11,13 @@ import com.google.ar.core.exceptions.CameraNotAvailableException
 import com.google.ar.core.exceptions.FatalException
 import com.google.ar.core.exceptions.UnsupportedConfigurationException
 import io.github.sceneview.ar.arcore.ARSession
+import io.github.sceneview.ar.arcore.RuntimeAugmentedImageDatabase
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -309,6 +316,27 @@ class ARSessionResumeFailureTest {
         }
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `an image database bound to a rejected session lets go of it`() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val database = RuntimeAugmentedImageDatabase()
+            arCore = newARCore(onSessionResumed = {}, onCreated = {
+                database.bind(it)
+                throw UnsupportedConfigurationException("configuration rejected")
+            })
+            arCore.resume(context, handler = null)
+            assertTrue((created as ARSession).isClosed)
+            configReadFailure = IllegalStateException("Reached the closed session")
+
+            database.clear()
+        } finally {
+            configReadFailure = null
+            Dispatchers.resetMain()
+        }
+    }
+
     @Test
     fun `retrying a closed session creates another session`() {
         resumeFailure = CameraNotAvailableException("busy")
@@ -600,6 +628,12 @@ class ARSessionResumeFailureTest {
         }
 
         @Implementation
+        protected fun getConfig(): com.google.ar.core.Config? {
+            configReadFailure?.let { throw it }
+            return null
+        }
+
+        @Implementation
         protected fun pause() = Unit
 
         @Implementation
@@ -619,6 +653,7 @@ class ARSessionResumeFailureTest {
         var resumeCalls = 0
         var updateCalls = 0
         var updateFailure: Exception? = null
+        var configReadFailure: Exception? = null
         val closedSessions: MutableList<Session> = Collections.synchronizedList(mutableListOf())
     }
 }

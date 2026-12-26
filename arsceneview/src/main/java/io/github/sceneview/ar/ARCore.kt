@@ -331,6 +331,7 @@ class ARCore(
                 awaitTeardowns = { sessionTeardown.awaitIdle() },
                 resume = { failure = session.resumeReportingFailure() },
                 onStillClosing = {
+                    cameraArbiter.isResumeDeferred = true
                     Log.w(
                         "ARCore",
                         "A closing ARCore session still holds the camera after " +
@@ -414,12 +415,14 @@ class ARCore(
                 // A session whose setup threw is never published, so nothing else would close
                 // it. It never ran the camera: it has none to hand back to another session.
                 created.releaseOwnedObjects()
-                runSessionClose(
-                    teardown = created.beginClose(),
-                    isRecording = false,
-                    runInBackground = sessionTeardown::run,
-                    onClosed = {},
-                )
+                cameraArbiter.closeUnclaimed { onClosed ->
+                    runSessionClose(
+                        teardown = created.beginClose(),
+                        isRecording = false,
+                        runInBackground = sessionTeardown::run,
+                        onClosed = onClosed,
+                    )
+                }
                 throw failure
             }
             session = created
