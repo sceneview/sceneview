@@ -1,3 +1,0 @@
-<!-- category: Added -->
-- **Two guides: Filament in Jetpack Compose, and AR on a phone with SceneView or Jetpack XR ([#6064](https://github.com/sceneview/sceneview/pull/6064)).** Each says when to use Filament or ARCore for Jetpack XR without SceneView. The Kotlin and Compose Multiplatform guide now covers camera, light and taps, and compares filament-kmp, which also renders on iOS.
-- **Six old addresses of sceneview.dev lead somewhere again ([#6064](https://github.com/sceneview/sceneview/pull/6064)).** `/quickstart`, `/recipes`, `/cheatsheet`, `/architecture`, `/troubleshooting` and `/demo-ar-staging.html` returned a 404 page.
