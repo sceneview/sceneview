@@ -10,6 +10,8 @@
   slot.addEventListener('wheel', event => event.stopPropagation(), {capture: true, passive: true});
   const choice = document.getElementById('home-model'), slider = document.getElementById('home-scale');
   const code = document.getElementById('home-scene-code'), output = document.getElementById('home-scale-value');
+  // The snippets in index.html are the templates: CI compiles the Kotlin one as a reader pastes it.
+  const codeTemplate = code.textContent;
   const webCode = document.getElementById('home-web-code');
   // The deploy step resolves the CDN versions in index.html only, so keep its snippet as the template.
   const webTemplate = webCode?.textContent;
@@ -28,11 +30,8 @@
   function updateCode() {
     const value = Number(slider.value).toFixed(1);
     output.value = `${value}f`;
-    code.textContent = `import androidx.compose.foundation.layout.fillMaxSize\nimport androidx.compose.ui.Modifier\nimport io.github.sceneview.SceneView\nimport io.github.sceneview.math.Position\nimport io.github.sceneview.rememberModelInstance\n\nSceneView(modifier = Modifier.fillMaxSize()) {\n    // engine and modelLoader come\n    // from the SceneView scope\n    rememberModelInstance(\n        modelLoader, "models/${choice.value}.glb"\n    )?.let { model ->\n        ModelNode(
-            modelInstance = model,
-            scaleToUnits = ${value}f,
-            centerOrigin = Position(0f, 0f, 0f)
-        )\n    }\n}`;
+    code.textContent = codeTemplate.replace('/perseverance_rover.glb', `/${choice.value}.glb`)
+      .replace('scaleToUnits = 1.0f', `scaleToUnits = ${value}f`);
     if (webCode) {
       webCode.textContent = webTemplate.replace('/perseverance_rover.glb', `/${choice.value}.glb`);
     }
