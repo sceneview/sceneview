@@ -6,6 +6,7 @@ import android.content.Intent
 import android.media.Image
 import android.media.MediaMetadataRetriever
 import android.opengl.Matrix
+import android.os.Bundle
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
@@ -328,7 +329,7 @@ class ARGesturesAndRecordingTest {
         if (atAnotherSize && error?.contains("did not restart") == true) {
             // ARCore now and then refuses the camera of an emulator after a change of image size,
             // with no image held by anyone. The take is then judged on the way back.
-            Log.w(TAG, "limit: ARCore refused the camera after the take, with no image held")
+            instrumentation.sendStatus(0, Bundle().apply { putString("limit", "camera refused, no image held") })
             tryAgain()
         } else {
             assertNull(error)

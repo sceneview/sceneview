@@ -24,9 +24,9 @@ for test in $(grep -A1 '^    @Test$' "$kotlin" | grep -oE 'fun \w+' | cut -c5-);
   timeout 420 adb shell am instrument -w -r -e class "$class#$test" \
     "$app.test/androidx.test.runner.AndroidJUnitRunner" > "$AR_OUT/$test.txt" 2>&1 || true
   adb logcat -d -v time > "$AR_OUT/$test.log"
-  grep ARGestures "$AR_OUT/$test.log" || true
+  grep '/ARGestures(' "$AR_OUT/$test.log" || true
   # A limit of the emulator that the test got past is told, not red.
-  why="$(sed -n 's/.*\(limit: .*\)/\1/p' "$AR_OUT/$test.log" | head -1)"
+  why="$(sed -n 's/^INSTRUMENTATION_STATUS: \(limit\)=/\1: /p' "$AR_OUT/$test.txt" | head -1)"
   result=passed
   if ! grep -q '^OK (1 test)' "$AR_OUT/$test.txt"; then
     result=failed verdict=fail
