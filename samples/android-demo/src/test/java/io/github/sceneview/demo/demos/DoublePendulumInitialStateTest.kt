@@ -67,12 +67,17 @@ class DoublePendulumInitialStateTest {
             length2 = PENDULUM_DEFAULT_LENGTH_2,
             gravity = PENDULUM_DEFAULT_GRAVITY,
         )
-        assertEquals(0f, state.damping, 0f)
         val initialEnergy = state.totalEnergy
         val trail = ArrayDeque(List(TRAIL_POINTS) { state.tip })
         // Simulate 50 seconds at 90 Hz (4 500 sub-steps) — longer than the emulator opening wait.
         repeat(4_500) {
-            val next = advancePendulumWithTrail(state, TRAIL_STEP_SECONDS, 0f, trail)
+            val next = advancePendulumWithTrail(
+                initialState = state,
+                dtSeconds = TRAIL_STEP_SECONDS,
+                accumulatorSeconds = 0f,
+                trailPoints = trail,
+                targetEnergy = initialEnergy,
+            )
             state = next.state
         }
         assertTrue("angles stay finite", state.link1.angle.isFinite() && state.link2.angle.isFinite())

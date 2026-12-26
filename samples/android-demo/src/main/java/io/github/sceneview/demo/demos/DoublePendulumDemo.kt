@@ -571,6 +571,7 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
                                 dtSeconds = TRAIL_STEP_SECONDS,
                                 accumulatorSeconds = 0f,
                                 trailPoints = sim.trailPoints,
+                                targetEnergy = sim.targetEnergy,
                             )
                             sim.state = stepped.state
                         }
@@ -598,6 +599,7 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
                             dtSeconds = dt,
                             accumulatorSeconds = accumulator,
                             trailPoints = sim.trailPoints,
+                            targetEnergy = sim.targetEnergy,
                         )
                         sim.state = stepResult.state
                         accumulator = stepResult.accumulatorSeconds
@@ -679,11 +681,12 @@ internal const val PENDULUM_JOINT_MASS = 1f
 internal const val PENDULUM_TIP_MASS = 1.6f
 
 /**
- * Zero damping: energy-conserving symplectic Euler in `DoublePendulum` keeps the chaotic motion
- * vividly alive as long as the user watches, while [LifecyclePausingLaunchedEffect] stops the
- * loop cleanly when backgrounded or unfocused.
+ * Base damping for raw `DoublePendulum.step` (keeps the stand/ceiling envelope bound in
+ * `DoublePendulumHomeShotTest` against symplectic drift), while [advancePendulumWithTrail]
+ * gently preserves `targetEnergy` in the live loop so the chaos stays alive as long as the user
+ * watches and stops cleanly in background via [LifecyclePausingLaunchedEffect].
  */
-internal const val PENDULUM_DAMPING = 0f
+internal const val PENDULUM_DAMPING = 0.035f
 
 /**
  * Short beat at the release pose once the scene is ready before releasing into chaos.
@@ -761,12 +764,14 @@ internal enum class GrabbedBob { Joint, Tip }
 
 private class PendulumInteractionState(initial: DoublePendulumState) {
     var state: DoublePendulumState = initial
+    var targetEnergy: Float = initial.totalEnergy
     var grabbed: GrabbedBob? = null
     var lastDragTimeMillis: Long = 0L
     val trailPoints: ArrayDeque<Position> = ArrayDeque(trailSeed(initial.tip))
 
     fun reset(newState: DoublePendulumState) {
         state = newState
+        targetEnergy = newState.totalEnergy
         grabbed = null
         seedTrail(newState.tip)
     }
@@ -789,6 +794,9 @@ private class PendulumInteractionState(initial: DoublePendulumState) {
                 link2 = state.link2.copy(angularVelocity = 0f),
             )
         }
+        // Adopt the energy of the pose/flick where the user let go so a high drop unleashes wild
+        // chaos while a gentle low drop stays calm.
+        targetEnergy = state.totalEnergy
     }
 }
 
@@ -915,6 +923,10 @@ internal data class PendulumTrailStepResult(
  * `state.tip` to [trailPoints] on **every physics sub-step**, not once per display frame. That
  * keeps the trail a smooth curve on modest phones, low-FPS emulators and thumbnails, and keeps its
  * time span (`TRAIL_POINTS * stepSeconds` ≈ 0.8 s) identical at 30 Hz, 60 Hz and 120 Hz.
+ *
+ * When [targetEnergy] is provided, smoothly scales angular velocities back toward [targetEnergy]
+ * after each sub-step so the chaotic motion neither damps out while the user watches nor blows up
+ * numerically past the release ceiling.
  */
 internal fun advancePendulumWithTrail(
     initialState: DoublePendulumState,
@@ -922,6 +934,7 @@ internal fun advancePendulumWithTrail(
     accumulatorSeconds: Float,
     trailPoints: ArrayDeque<Position>,
     stepSeconds: Float = TRAIL_STEP_SECONDS,
+    targetEnergy: Float? = null,
 ): PendulumTrailStepResult {
     val clampedDt = dtSeconds.coerceIn(0f, TRAIL_MAX_FRAME_DT)
     var state = initialState
@@ -929,12 +942,30 @@ internal fun advancePendulumWithTrail(
     var steps = 0
     while (remaining >= stepSeconds) {
         state = DoublePendulum.step(state, stepSeconds)
+        if (targetEnergy != null) {
+            state = conserveEnergy(state, targetEnergy)
+        }
         if (trailPoints.isNotEmpty()) trailPoints.removeFirst()
         trailPoints.addLast(state.tip)
         remaining -= stepSeconds
         steps++
     }
     return PendulumTrailStepResult(state = state, accumulatorSeconds = remaining, stepsExecuted = steps)
+}
+
+private fun conserveEnergy(state: DoublePendulumState, targetEnergy: Float): DoublePendulumState {
+    val potential = state.copy(
+        link1 = state.link1.copy(angularVelocity = 0f),
+        link2 = state.link2.copy(angularVelocity = 0f),
+    ).totalEnergy
+    val kinetic = (state.totalEnergy - potential).coerceAtLeast(0f)
+    val desiredKinetic = (targetEnergy - potential).coerceAtLeast(0f)
+    if (kinetic <= 1e-4f || desiredKinetic <= 1e-4f) return state
+    val scale = sqrt(desiredKinetic / kinetic).coerceIn(0.92f, 1.08f)
+    return state.copy(
+        link1 = state.link1.copy(angularVelocity = state.link1.angularVelocity * scale),
+        link2 = state.link2.copy(angularVelocity = state.link2.angularVelocity * scale),
+    )
 }
 
 /** Trail: the tip's last ~0.8 s sampled at a fixed 90 Hz physics cadence, drawn as a smooth tube. */
