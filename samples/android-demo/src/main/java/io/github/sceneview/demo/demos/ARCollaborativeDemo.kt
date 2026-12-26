@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import io.github.sceneview.node.ContactShadowContext
 import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.sin
 import kotlin.math.sqrt
 import androidx.compose.runtime.Composable
@@ -127,10 +128,11 @@ internal enum class CollaborativePiece(
     ),
     ;
 
-    internal fun fitsOnFloor(x: Float, z: Float): Boolean {
+    internal fun clampToFloor(point: Position): Position {
         // Half the footprint's diagonal keeps even a rotated corner on the disc.
-        val limit = FLOOR_RADIUS - extentMeters / sqrt(2f)
-        return limit >= 0f && x * x + z * z <= limit * limit
+        val limit = (FLOOR_RADIUS - extentMeters / sqrt(2f)).coerceAtLeast(0f)
+        val distance = hypot(point.x, point.z)
+        return if (distance > limit) point * (limit / distance) else point
     }
 
     companion object {
@@ -266,8 +268,8 @@ fun ARCollaborativeDemo(onBack: () -> Unit) {
                         top = if (wide || index == 0) top else 0.dp,
                         bottom = if (wide || index == 1) bottom else 0.dp,
                     ),
-                ) { point ->
-                    if (!selectedPiece.fitsOnFloor(point.x, point.z)) return@SharedSpacePane
+                ) { tap ->
+                    val point = selectedPiece.clampToFloor(tap)
                     val session = if (index == 0) alice else bob
                     val peerId = if (index == 0) "alice" else "bob"
                     val keys = ownKeys[index]
@@ -401,7 +403,9 @@ private fun SharedSpacePane(
                 if (ray != null && ray.direction.y < -1e-4f) {
                     val distance = -ray.origin.y / ray.direction.y
                     val point = ray.origin + ray.direction * distance
-                    if (distance >= 0f) onPlace(point)
+                    if (distance >= 0f && point.x * point.x + point.z * point.z <= FLOOR_RADIUS * FLOOR_RADIUS) {
+                        onPlace(point)
+                    }
                 }
             }),
         ) {
