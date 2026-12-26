@@ -93,37 +93,37 @@ class SceneStage(
     }
 }
 
-/** The numbers of [SceneStage.Studio]. Variables so a render test can try another value. */
+/** The numbers of [SceneStage.Studio]. */
 internal object StageLook {
     /** Camera to the right of the content's front, and above its centre. */
-    var cameraAzimuthDegrees = 28f
-    var cameraElevationDegrees = 18f
+    val cameraAzimuthDegrees = 28f
+    val cameraElevationDegrees = 18f
 
     /** A short telephoto (36° vertical): the default 28 mm stretches a product seen from close. */
-    var focalLengthMillimeters = 37.0
+    val focalLengthMillimeters = 37.0
 
     /**
      * The shadow under the content: whole up to [shadowCore] of the footprint's radius, gone at
      * [shadowReach]. On a dark app the light around it does the work, and the shadow stays faint:
      * a black pool in the middle of it reads as a stain.
      */
-    var shadowIntensityOnLight = 0.30f
-    var shadowIntensityOnDark = 0.18f
-    var shadowCore = 0.55f
-    var shadowReach = 1.45f
+    val shadowIntensityOnLight = 0.30f
+    val shadowIntensityOnDark = 0.18f
+    val shadowCore = 0.55f
+    val shadowReach = 1.45f
 
     /**
      * On a dark app, a faint light on the ground out to [glowReach] footprint radii: without
      * it a black object and its shadow melt into the screen.
      */
-    var glowOnDark = 0.065f
-    var glowReach = 1.8f
+    val glowOnDark = 0.065f
+    val glowReach = 1.8f
 
     /** How far above the middle of the content the camera looks, as a share of its height. */
-    var targetLift = 0.04f
+    val targetLift = 0.04f
 
     /** Margin left around the content when it is orbited to its widest side. */
-    var orbitPadding = 0.05f
+    val orbitPadding = 0.05f
 }
 
 /**
