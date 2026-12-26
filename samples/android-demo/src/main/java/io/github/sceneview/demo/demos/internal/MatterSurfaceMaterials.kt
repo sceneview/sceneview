@@ -79,8 +79,8 @@ internal class MatterSurfaceMaterials(
             setParameter("bounce", 0f)
             setParameter("squash", 0f)
             setParameter("radius", kind.radius)
-            setParameter("profile", finish.falloff, finish.bulge)
-            setParameter("rimShape", finish.rimRadius, finish.rimWidth)
+            setParameter("profile", MatterSurfaces.FALLOFF, finish.bulge)
+            setParameter("rimShape", MatterSurfaces.RIM_RADIUS, finish.rimWidth)
             setParameter("trailMode", 0f)
             setParameter("trail", MaterialInstance.FloatElement.FLOAT4,
                 FloatArray(FeelSimulation.TRAIL_POINTS * 4), 0, FeelSimulation.TRAIL_POINTS)
@@ -180,7 +180,8 @@ internal class MatterSurfaceMaterials(
                     simulation.gelReleaseDepth * .12f * exp(-1.4f * age) *
                         (age / .15f).coerceIn(0f, 1f) * tail * tail * (3f - 2f * tail)
                 } else 0f
-                setParameter("releaseWave", simulation.gelReleaseX, simulation.gelReleaseZ, age, amplitude)
+                // The dent stays where it was released until the next press, which ends the wave.
+                setParameter("releaseWave", simulation.dentX[i], simulation.dentZ[i], age, amplitude)
             }
             val age = if (simulation.contactMillis[i] == Long.MIN_VALUE) Long.MAX_VALUE else now - simulation.contactMillis[i]
             val ripple = kind.rigid && motion && age in 0L until MatterMeshes.RIPPLE_MILLIS

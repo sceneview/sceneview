@@ -53,6 +53,7 @@ class Collider(
             return cached
         }
         shapeId = localShape.getId().get()
+        isWorldShapeDirty = false
         return cachedWorldShape
     }
 

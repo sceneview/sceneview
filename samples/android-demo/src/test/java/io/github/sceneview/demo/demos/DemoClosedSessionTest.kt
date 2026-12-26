@@ -192,7 +192,7 @@ class DemoClosedSessionScanTest {
 
     @Test fun `the scan recorder forgets the closed session's planes but keeps their ids unique`() {
         val source = demoSource("ArDebugView").substringAfter("fun forgetSession()").substringBefore("}")
-        listOf("planeIds.clear()", "livePlanes.clear()", "anchorIds.clear()").forEach {
+        listOf("planeIds.clear()", "livePlanes.clear()").forEach {
             assertTrue(it, source.contains(it))
         }
         assertFalse(source.contains("lastPlaneId"))

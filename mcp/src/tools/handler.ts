@@ -706,11 +706,14 @@ export async function dispatchTool(
       const title = text(args?.title) || "3D model";
       const ar = args?.ar !== false;
       if (!widgetCanLoad(modelUrl)) {
-        const page = validatePreviewInput(modelUrl)
-          ? ""
-          : ` Give the user this page instead. It opens the file in a browser if its host allows other sites: ${buildPreviewUrl({ modelUrl, title }).previewUrl}`;
+        const truncated = modelUrl.length > 120;
+        const address = truncated ? `${modelUrl.slice(0, 120)}…` : modelUrl;
+        const page =
+          truncated || validatePreviewInput(modelUrl)
+            ? ""
+            : ` Give the user this page instead. It opens the file in a browser if its host allows other sites: ${buildPreviewUrl({ modelUrl, title }).previewUrl}`;
         return failure(
-          `Nothing is shown: the inline viewer may not load files from this address (${modelUrl}). It loads from: ${WIDGET_MODEL_ORIGINS.join(", ")}.${page}`
+          `The inline viewer cannot load this address (${address}). It accepts URLs from ${WIDGET_MODEL_ORIGINS.join(", ")}.${page}`
         );
       }
       return {

@@ -5,6 +5,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import io.github.sceneview.math.Position
 import io.github.sceneview.utils.intervalSeconds
+import kotlin.math.abs
+import kotlin.math.sqrt
 
 /**
  * Looks up the world-space Y of a "floor" surface directly under a sphere centred at the given
@@ -143,6 +145,9 @@ class PhysicsBody(
 
         /** Velocities below this threshold are zeroed to stop micro-bouncing. */
         const val SLEEP_THRESHOLD = 0.05f
+
+        /** Horizontal deceleration in m/s² during resting contact, as in the core simulation. */
+        private const val FLOOR_DECELERATION = 0.5f
     }
 
     /** Current linear velocity in m/s (world space). */
@@ -212,16 +217,23 @@ class PhysicsBody(
             ny = contactY
             vy = -vy * restitution
 
-            // Put the body to sleep when the rebound speed is negligible. Only allow sleep on
-            // the **static** floor: the depth mesh refreshes 5× a second and an "asleep" body
-            // on a wobbly mesh would freeze in mid-air the moment its supporting triangles get
-            // edge-culled. A body resting on real geometry stays awake and re-evaluates.
-            // Never sleep under a tilted gravity: the horizontal component is still
-            // accelerating the body along the plane, so an asleep body would freeze mid-slope.
-            val gravityIsVertical = g.x == 0f && g.z == 0f
-            if (kotlin.math.abs(vy) < SLEEP_THRESHOLD && floorProvider == null && gravityIsVertical) {
+            // A depth mesh can disappear and tilted gravity keeps pushing along the floor.
+            // On a static floor, a rebound that cannot lift the body next step is resting
+            // contact. Gravity alone can otherwise keep it bouncing above SLEEP_THRESHOLD.
+            val canSleep = floorProvider == null && g.x == 0f && g.z == 0f
+            if (canSleep && abs(vy) <= maxOf(SLEEP_THRESHOLD, -g.y * safeDt)) {
                 vy = 0f
-                isAsleep = true
+                val speed = sqrt(vx * vx + vz * vz)
+                val remaining = speed - FLOOR_DECELERATION * safeDt
+                if (remaining <= SLEEP_THRESHOLD) {
+                    vx = 0f
+                    vz = 0f
+                    isAsleep = true
+                } else {
+                    val scale = remaining / speed
+                    vx *= scale
+                    vz *= scale
+                }
             }
         }
 
@@ -242,6 +254,7 @@ class PhysicsBody(
  * - Gravity — 9.8 m/s² along -Y by default, or any [gravity] vector you supply (tilt it and the
  *   body slides along the floor plane, #3621)
  * - Bouncy floor collision with a configurable coefficient of restitution
+ * - Rolling resistance once bouncing ends on a static floor under vertical gravity
  * - Sleep detection to halt integration once the body comes to rest
  * - Optional dynamic floor lookup via [floorProvider] — used by the #1713 depth collider so the
  *   body bounces off the real floor / table / wall instead of a static plane

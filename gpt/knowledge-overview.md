@@ -300,6 +300,7 @@ import io.github.sceneview.audio.rememberAudioSource
 import io.github.sceneview.camera.rememberCameraPathPlayer
 import io.github.sceneview.camera.rememberCinematicCameraManipulator
 import io.github.sceneview.capture.rememberSceneRecorder
+import io.github.sceneview.environment.rememberEquirectEnvironment
 import io.github.sceneview.environment.rememberHDREnvironment
 import io.github.sceneview.environment.rememberKTXEnvironment
 import io.github.sceneview.gesture.NodeEditingOverlay
@@ -334,7 +335,7 @@ such as `import io.github.sceneview.ar.arcore.cameraImage` for `frame.cameraImag
 - `io.github.sceneview.math`: `Transform`, `Position2`, `colorOf`, `toQuaternion`, `toRotation`, `lookAt`, `lerp`, `slerp`, `catmullRomSpline`
 - `io.github.sceneview.model`: `Model`, `ModelInstance`, `AnimationEnvelope`, `animationEnvelope`, `restPoseBoundingBox`
 - `io.github.sceneview.loaders`: `ModelLoader`, `MaterialLoader`, `EnvironmentLoader`, `ModelLoadProgress`, `UnsupportedGltfExtensionException`
-- `io.github.sceneview.node` (the class behind each node, to name a type): `Node`, `ModelNode`, `CameraNode`, `GeometryNode`, `NodeState`, `toState`, `applyState`, `PhysicsBody`, `ContactShadowContext`, `ContactShadowFootprint`
+- `io.github.sceneview.node` (the class behind each node, to name a type): `Node`, `ModelNode`, `CameraNode`, `GeometryNode`, `ModelPart`, `ModelPartHit`, `NodeState`, `toState`, `applyState`, `PhysicsBody`, `ContactShadowContext`, `ContactShadowFootprint`
 - `io.github.sceneview.ar.node` (the same for AR): `ARCameraNode`, `AnchorNode`, `CloudAnchorNode`, `MeshClassification`, `toMeshClassification`
 - `io.github.sceneview.ar.arcore` (extensions of the ARCore types): `cameraImage`, `depthImage`, `rawDepthImage`, `rawDepthConfidenceImage`, `semanticImage`, `toArgbBitmap`, `captureCameraBitmap`, `hitTestDepth`, `hasUpdatedTrackable`, `isTracking`, `intrinsics`, `awaitAvailability`, `awaitVpsAvailability`, `AddImageResult`
 - `io.github.sceneview.material`: `setParameter`, `setColor`, `setExternalTexture`, `setSemanticsOpacity`, `setEmissiveStrength`

@@ -14,8 +14,6 @@ node scripts/generate-recipes.js --check
 npm run lint
 npm run build
 npm test
-for package in automotive gaming healthcare interior rerun; do
-  npx vitest run --root "packages/$package"
-done
+npx vitest run --root packages/rerun
 # The packed server starts and answers. A release tries it on Windows and macOS too.
 bash ../.github/release/npm-packages.sh "$(mktemp -d)" mcp

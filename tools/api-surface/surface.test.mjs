@@ -122,6 +122,7 @@ test("committed snapshot includes the Android quick start and common loader call
   assert.equal(original.length, 2);
   assert.equal(original.filter((line) => line.includes("onCameraPermissionStateChanged:")).length, 1);
   assert.equal(text.match(/fun ARSceneScope\.AutoPlacementModel\(/g)?.length, 2);
+  assert.equal(text.match(/fun ARSceneScope\.AutoPlacementNode\(/g)?.length, 2);
   assert.equal(text.match(/fun createColorInstance\(/g)?.length, 3);
   assert.equal(text.match(/fun createHDREnvironment\(/g)?.length, 4);
   assert.equal(text.match(/fun createKTX1Environment\(/g)?.length, 4);

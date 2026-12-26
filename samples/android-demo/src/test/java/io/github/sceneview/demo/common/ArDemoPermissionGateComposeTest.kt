@@ -8,8 +8,11 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -30,6 +33,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.performScrollToNode
 import io.github.sceneview.demo.ALL_DEMOS
+import io.github.sceneview.demo.DemoModeHost
+import io.github.sceneview.demo.DemoScaffold
+import io.github.sceneview.demo.DemoScaffoldTestTags
+import io.github.sceneview.demo.fragments.ArCloudAnchorFragment
 import io.github.sceneview.demo.listedDemos
 import io.github.sceneview.demo.ui.ArCatalogueHint
 import io.github.sceneview.demo.ui.home.HomeScreen
@@ -73,6 +80,41 @@ class ArDemoPermissionGateComposeTest {
         composeRule.onNodeWithText(app.getString(R.string.ar_permission_required_title)).assertIsDisplayed()
         // Asking is still possible, so the way out is a button that asks — not settings.
         composeRule.onNodeWithText(app.getString(R.string.ar_permission_allow)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `refusing the camera in Cloud Anchors keeps Collaborative visible and reachable`() {
+        shadowOf(app).denyPermissions(Manifest.permission.CAMERA)
+        composeRule.setContent {
+            SceneViewDemoTheme {
+                DemoModeHost(ArCloudAnchorFragment.modes, tabToMode = emptyMap()) { mode ->
+                    if (mode == 0) {
+                        ArDemoPermissionGate("Cloud Anchors", onBack = {}) { error("Camera denied") }
+                    } else {
+                        // Keep the real mode switch, without starting Filament on the JVM.
+                        DemoScaffold("Collaborative", onBack = {}) {
+                            Box(Modifier.fillMaxSize().testTag(CONTENT_TAG))
+                        }
+                    }
+                }
+            }
+        }
+
+        fun openCollaborative() {
+            composeRule.onNodeWithText(app.getString(R.string.ar_permission_required_title)).assertIsDisplayed()
+            composeRule.onNodeWithTag(DemoScaffoldTestTags.SETTINGS_FAB).assertDoesNotExist()
+            val option = composeRule.onNodeWithTag("demo_mode_collaborative").assertIsDisplayed()
+            // A fully transparent bottom band still has bounds and accepts clicks.
+            val pixels = option.captureToImage().toPixelMap()
+            assertTrue("The label must be visible on the dark stage", (0 until pixels.height).any { y ->
+                (0 until pixels.width).any { x -> pixels[x, y].luminance() > 0.5f }
+            })
+            option.performClick()
+            composeRule.onNodeWithTag(CONTENT_TAG).assertIsDisplayed()
+        }
+        openCollaborative()
+        composeRule.onNodeWithTag("demo_mode_cloud-anchors").performClick()
+        openCollaborative()
     }
 
     @Test

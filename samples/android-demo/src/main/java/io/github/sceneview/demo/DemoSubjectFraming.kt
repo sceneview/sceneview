@@ -8,11 +8,16 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import io.github.sceneview.Aabb
+import io.github.sceneview.fitDistanceForBounds
+import io.github.sceneview.math.Position
+import io.github.sceneview.verticalFovDegreesForFocalLength
 import kotlin.math.cos
 
 /**
@@ -145,6 +150,91 @@ internal const val DEMO_COMPACT_HEIGHT_DP = 480
  * Read through [isDemoCompactWidth].
  */
 internal const val DEMO_COMPACT_WIDTH_DP = 600
+
+/**
+ * Fraction of the frame a demo's subject should span, the Model Viewer's own framing
+ * (`DemoMath.VIEWER_HORIZONTAL_FILL`): on a portrait phone the *horizontal* axis is what binds an
+ * orbiting subject, and anything tighter than ~0.9 there reads as a small object in a large
+ * empty frame.
+ */
+const val DEMO_FRAMING_FILL: Float = 0.92f
+
+/**
+ * How far the camera has to stand to frame a subject of these world-space extents (full sizes) on
+ * this window. The aspect comes from the device configuration: the scenes that use it are edge to
+ * edge, and most are not in a `BoxWithConstraints`.
+ *
+ * @param elevationDegrees Camera elevation above the content centre; projected height shrinks as
+ *   it rises.
+ * @param fill Share of the binding axis the subject spans.
+ */
+@Composable
+fun rememberFitOrbitRadius(
+    extentX: Float,
+    extentY: Float,
+    extentZ: Float,
+    elevationDegrees: Float,
+    fill: Float = DEMO_FRAMING_FILL,
+): Float {
+    val configuration = LocalConfiguration.current
+    val width = configuration.screenWidthDp.toFloat()
+    val height = configuration.screenHeightDp.toFloat()
+    val aspect = if (width > 0f && height > 0f) width / height else 0.47f
+    return remember(extentX, extentY, extentZ, elevationDegrees, fill, aspect) {
+        fitOrbitRadius(extentX, extentY, extentZ, aspect, elevationDegrees, fill)
+    }
+}
+
+/**
+ * Elevation of the eye the library's `orbitRadius` overloads place the camera at
+ * (`io.github.sceneview.gesture.DEFAULT_ORBIT_DIRECTION`, `asin(0.4 / 2.7789)`). Pass it to
+ * [rememberFitOrbitRadius] when the result feeds `rememberCameraManipulator(orbitRadius = …)`, so
+ * the fit knows the pose it is fitting for.
+ */
+const val DEFAULT_ORBIT_ELEVATION_DEGREES: Float = 8.27f
+
+/**
+ * Non-Compose form of [rememberFitOrbitRadius], for a caller that knows its viewport.
+ *
+ * @param azimuthInvariant `true` when the camera orbits and the subject must not clip as it turns
+ *   broadside; `false` for a fixed head-on shot.
+ * @param focalLengthMm Lens of the demo's camera. SceneView's default is 28 mm.
+ */
+fun fitOrbitRadius(
+    extentX: Float,
+    extentY: Float,
+    extentZ: Float,
+    aspect: Float,
+    elevationDegrees: Float = 0f,
+    fill: Float = DEMO_FRAMING_FILL,
+    azimuthInvariant: Boolean = true,
+    focalLengthMm: Double = 28.0,
+): Float {
+    val safeFill = if (fill.isFinite() && fill > 0f) fill else DEMO_FRAMING_FILL
+    val radius = fitDistanceForBounds(
+        bounds = Aabb(
+            halfExtent = Position(
+                x = maxOf(extentX, 0f) / 2f,
+                y = maxOf(extentY, 0f) / 2f,
+                z = maxOf(extentZ, 0f) / 2f,
+            )
+        ),
+        verticalFovDegrees = verticalFovDegreesForFocalLength(focalLengthMm),
+        aspect = aspect.toDouble(),
+        padding = 1f / safeFill - 1f,
+        elevationDegrees = elevationDegrees.toDouble(),
+        azimuthInvariant = azimuthInvariant,
+    )
+    // A degenerate content box must not put the camera on the subject; fall back to the library's
+    // stock 2.78 m pose rather than 0.
+    return if (radius.isFinite() && radius > 0f) radius.coerceIn(0.2f, 900f) else 2.78f
+}
+
+/** Closest the Model Viewer's pinch may take the camera, as a fraction of the auto-fit distance. */
+const val VIEWER_MIN_ZOOM_FACTOR: Float = 0.25f
+
+/** Furthest the Model Viewer's pinch may take the camera, as a multiple of the auto-fit distance. */
+const val VIEWER_MAX_ZOOM_FACTOR: Float = 4f
 
 /**
  * Diameter of the disc a double pendulum can reach around its hinge: both arms in line, out to

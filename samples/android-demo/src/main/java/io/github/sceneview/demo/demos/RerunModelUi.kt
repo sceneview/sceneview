@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.demoSceneFrame
 import io.github.sceneview.demo.demos.internal.formatMeasureLength
 import androidx.compose.ui.platform.LocalLocale
 import android.graphics.Bitmap
@@ -67,8 +68,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -108,7 +109,6 @@ import io.github.sceneview.demo.LocalDemoSceneRestingCover
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.RequestLightStatusBarIcons
 import io.github.sceneview.demo.common.qaStateOverridesAllowed
-import io.github.sceneview.demo.demoContentPadding
 import io.github.sceneview.demo.demos.internal.ArDebugStyle
 import io.github.sceneview.demo.demos.internal.BakePhoto
 import io.github.sceneview.demo.demos.internal.DebugPose
@@ -156,6 +156,7 @@ import io.github.sceneview.demo.demos.internal.model.ModelPhoto
 import io.github.sceneview.demo.demos.internal.model.ModelPhotos
 import io.github.sceneview.demo.demos.internal.model.RawSurface
 import io.github.sceneview.demo.demos.internal.model.SplatFaces
+import io.github.sceneview.demo.demos.internal.model.TextureBudget
 import io.github.sceneview.demo.demos.internal.model.TexturedSyntheticRoom
 import io.github.sceneview.demo.isDemoCompactHeight
 import io.github.sceneview.demo.recording.VIDEO_MIME
@@ -207,7 +208,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  * The 3D Scan's result: at the end of a scan, the space as one meshed, coloured 3D model — its raw
  * depth fused into a TSDF ([RerunTsdf]) while it recorded, meshed by marching cubes
  * ([RerunMarchingCubes]) when the scan stops, kept next to the scan ([RerunSessionStore.saveModel])
- * and shown here, still, on the themed stage. The marching cubes' raw surface is finished by
+ * and shown here, still, on the capture's dark stage. The marching cubes' raw surface is finished by
  * [CleanModel] — cleaned, flattened, simplified and textured from the scan's key photos — and
  * exported as that same `.glb`.
  */
@@ -415,31 +416,14 @@ internal fun rememberRerunLiveModels(): RerunLiveModels.Owner {
 }
 
 /**
- * A built mesh: its `.glb`, its size, and what building it took. [finished] when [CleanModel]
- * finished it; `false` for the raw surface, shown first or left when the finish failed — with
- * [outOfMemoryInHeap] when it ran out of memory ([RerunScanModel.outOfMemoryInHeap]).
- */
-internal class RerunModelBuild(
-    val glb: ByteArray,
-    val bounds: FloatArray,
-    val triangles: Int,
-    val vertices: Int,
-    val buildMs: Long,
-    val voxelBytes: Long,
-    val budgetReached: Boolean,
-    val finished: Boolean = true,
-    val outOfMemoryInHeap: Long? = null,
-)
-
-/**
  * Meshes [source] — fuse (unless done), mesh, then finish ([CleanModel]): clean, simplify, texture
  * from its photos and write — reporting its share done to [progress]. A finish that fails, out
  * of memory included, leaves the raw surface: the one already shown, or written then (the
  * finish's garbage gone). Out of memory, it carries the heap it ran out of, to be kept as it is.
  *
- * A surface of [RAW_FIRST_TRIANGLES] or more takes a phone longer to finish than a result should
- * keep the user waiting: when [onRaw] is given, that raw surface goes to it first (not
- * [RerunModelBuild.finished]), and the finished model, in the same place, replaces it.
+ * A finish takes a phone longer than a result should keep the user waiting: when [onRaw] is given,
+ * the raw surface goes to it first (not [RerunScanModel.finished]), and the finished model, in the
+ * same place, replaces it.
  *
  * Finishing again a raw surface already on screen, [shown] is its `.glb`: the finish works in
  * the surface's arrays as with one written first, and [onRaw] hears nothing — written a second
@@ -450,14 +434,13 @@ internal class RerunModelBuild(
  */
 internal fun buildRerunModel(
     source: RerunModelSource,
-    onRaw: ((RerunModelBuild) -> Unit)? = null,
+    onRaw: ((RerunScanModel) -> Unit)? = null,
     shown: ByteArray? = null,
     reconstruction: ReconstructionMethod = ReconstructionMethod.Fused,
-    reconstructionVoxelM: Float = RerunTsdf.VOXEL_M,
     progress: (Float) -> Unit,
-): RerunModelBuild {
+): RerunScanModel {
     val started = System.nanoTime()
-    val meshed = mesh(source, progress, reconstruction, reconstructionVoxelM)
+    val meshed = mesh(source, progress, reconstruction)
     val raw = meshed.surface
     val meshedAt = System.nanoTime()
     val photos = when (source) {
@@ -473,13 +456,12 @@ internal fun buildRerunModel(
     } else if (onRaw != null && rawTriangles >= RAW_FIRST_TRIANGLES) {
         RerunMeshGlb.write(raw.mesh).also { glb ->
             onRaw(
-                RerunModelBuild(
+                RerunScanModel(
+                    kind = RerunScanModel.Kind.Mesh,
                     glb = glb,
                     bounds = rawBounds,
                     triangles = rawTriangles,
                     vertices = rawVertices,
-                    buildMs = (meshedAt - started) / NS_PER_MS,
-                    voxelBytes = meshed.bytes,
                     budgetReached = meshed.droppedBlocks > 0,
                     finished = false,
                 ),
@@ -521,13 +503,12 @@ internal fun buildRerunModel(
             "dropped ${meshed.droppedBlocks}, ${if (meshed.released) "released" else "kept"}; " +
             "glb ${glb.size / KB} KB",
     )
-    return RerunModelBuild(
+    return RerunScanModel(
+        kind = RerunScanModel.Kind.Mesh,
         glb = glb,
         bounds = finishedMesh?.let(RerunResultView::framingBounds) ?: rawBounds,
         triangles = finishedMesh?.triangleCount ?: rawTriangles,
         vertices = finishedMesh?.vertexCount ?: rawVertices,
-        buildMs = (done - started) / NS_PER_MS,
-        voxelBytes = meshed.bytes,
         budgetReached = meshed.droppedBlocks > 0,
         finished = finishedMesh != null,
         outOfMemoryInHeap = outOfMemoryInHeap,
@@ -570,11 +551,10 @@ private fun mesh(
     source: RerunModelSource,
     progress: (Float) -> Unit,
     reconstruction: ReconstructionMethod = ReconstructionMethod.Fused,
-    reconstructionVoxelM: Float = RerunTsdf.VOXEL_M,
 ): Meshed {
     val started = System.nanoTime()
     run {
-        val reconstructed = reconstructedTsdf(source, reconstruction, reconstructionVoxelM) { progress(it * FUSE_SHARE) }
+        val reconstructed = reconstructedTsdf(source, reconstruction) { progress(it * FUSE_SHARE) }
         val tsdf = reconstructed ?: when (source) {
             is RerunModelSource.Live -> source.tsdf ?: RerunTsdf().also { t ->
                 source.cloud?.let { t.integrateSurfels(it) { progress(it * FUSE_SHARE) } }
@@ -591,18 +571,18 @@ private fun mesh(
             }
         }
         val fuseMs = (System.nanoTime() - started) / NS_PER_MS
-        // A surfel's weight counts surfels, each already seen in DenseFusion.MIN_VIEWS frames or more:
-        // the default keeps the lateral fade between two surfel columns. Depth frames count views.
-        val minWeight = if (reconstructed != null || source is RerunModelSource.Surfels) RerunMarchingCubes.DEFAULT_MIN_WEIGHT else FRAMES_MIN_WEIGHT
         val base = if (source is RerunModelSource.Live && reconstructed == null) 0f else FUSE_SHARE
         val maxTriangles = CleanModel.maxRawTriangles(Runtime.getRuntime().maxMemory())
-        val extraction = RerunMarchingCubes.extractWhole(tsdf, minWeight, maxTriangles) { progress(base + (MESH_SHARE - base) * it) }
+        // At the default weight, for surfels and depth frames alike: a full one at all eight corners
+        // erased strips between neighbouring observations on short scans. Unobserved corners still
+        // cannot mesh, and the component cleanup takes isolated noise away.
+        val extraction = RerunMarchingCubes.extractWhole(tsdf, maxTriangles = maxTriangles) { progress(base + (MESH_SHARE - base) * it) }
         if (reconstructed != null && extraction.mesh.triangleCount == 0) return mesh(source, progress)
         // Only a big live volume is let go here, so a retry with another method still meshes a small
         // one; the owning demo releases the rest on Save, Discard and exit (RerunLiveModels.Owner).
         val held = if (reconstructed == null) tsdf else (source as? RerunModelSource.Live)?.tsdf
         val release = source is RerunModelSource.Live && held != null && held.bytes >= held.maxBytes / 2
-        if (release) (source as RerunModelSource.Live).release()
+        if (release) source.release()
         return Meshed(
             surface = RawSurface(extraction.mesh),
             extractedTriangles = extraction.rawTriangles,
@@ -671,15 +651,13 @@ internal fun buildScanModel(
     onRaw: ((RerunScanModel) -> Unit)? = null,
     shown: ByteArray? = null,
     reconstruction: ReconstructionMethod = ReconstructionMethod.Fused,
-    reconstructionVoxelM: Float = RerunTsdf.VOXEL_M,
     progress: (Float) -> Unit,
 ): RerunScanModel? {
     val skipMesh = source is RerunModelSource.Synthetic && source.meshFails
     val mesh = if (skipMesh) {
         null
     } else {
-        val raw = onRaw?.let { show -> { build: RerunModelBuild -> show(build.scanModel()) } }
-        runCatching { buildRerunModel(source, raw, shown, reconstruction, reconstructionVoxelM) { progress(it * MESH_PART) } }
+        runCatching { buildRerunModel(source, onRaw, shown, reconstruction) { progress(it * MESH_PART) } }
             .onFailure { if (it is CancellationException) throw it }
             .onFailure { Log.w(TAG, "meshing failed", it) }
             .getOrNull()
@@ -687,7 +665,7 @@ internal fun buildScanModel(
     }
     if (mesh != null) {
         progress(1f)
-        return mesh.scanModel()
+        return mesh
     }
     val cloud = when (source) {
         is RerunModelSource.Live -> source.cloud
@@ -707,17 +685,6 @@ internal fun buildScanModel(
         finished = false,
     )
 }
-
-private fun RerunModelBuild.scanModel() = RerunScanModel(
-    kind = RerunScanModel.Kind.Mesh,
-    glb = glb,
-    bounds = bounds,
-    triangles = triangles,
-    vertices = vertices,
-    budgetReached = budgetReached,
-    finished = finished,
-    outOfMemoryInHeap = outOfMemoryInHeap,
-)
 
 /** QA only: the ray-cast room's depth, fused into coloured points as a recording fuses them. */
 internal fun syntheticCloud(): DenseCloud {
@@ -792,23 +759,22 @@ private class RenderedModel(val instance: ModelInstance?, private val modelLoade
 private val ModelState.settled: Boolean get() = this == ModelState.Failed || (this as? ModelState.Ready)?.final == true
 
 /**
- * A scan's result: its model, full screen and still on the themed stage, framed as what it is —
+ * A scan's result: its model, full screen and still on the capture's dark stage, framed as what it is —
  * an object on its own box, a room on what is drawn of it — at a three-quarter on the side it was
  * scanned from, and left there ([ScanResultCamera]): the centre never moves, and the camera only
  * moves when the user moves it or asks it to (a double tap, Plan, Video). Kept with the scan
  * ([store], [id]) — reopened, it shows the same model without building it again, unless the
  * opening hands it a [source] to finish it again (a raw surface, or a model this pipeline
- * finishes differently: rebuildsStale); never kept, it is built from [source] with the default
- * finish, without a question first, and saved.
+ * finishes differently: rebuildsStale); never kept, it is built from [source] and saved, the
+ * scan's surfels shown meanwhile ([photoFirstCloud]).
  *
- * One bar under it, three actions: Share, View in AR, and More (Plan, Measure, Watch capture).
- * Nothing is drawn over the model by default: no grid, slab, dimensions, zones nor pill.
+ * One bar under it: Share, Video, View in AR, and More (Plan, Measure, Filled gaps, Watch capture).
+ * A room opens on its grid, slab and dimensions, as its capture showed them; Measure hides them.
  *
  * [onModel] hears the model once it is known (`null` when there is none), for the export sheet.
  * [opened] is the kept model when the caller has already read it, so it is not read twice.
  */
 @Composable
-@Suppress("LongMethod", "LongParameterList", "CyclomaticComplexMethod")
 internal fun RerunModelScreen(
     source: RerunModelSource?,
     title: String,
@@ -843,9 +809,9 @@ internal fun RerunModelScreen(
     /** What the scan's gaps are filled in from ([ScanFill]); `null` leaves the offer out. */
     fillFrom: RerunModelSource.Surfels? = null,
 ) {
-    // The demo owns this source across Model -> Replay / Plan / AR navigation. Meshing releases
-    // it in mesh's finally (also on cancellation); leaving this screen must not release it early.
-    remember(engine) { io.github.sceneview.demo.demos.internal.model.TextureBudget.readGpuLimit(engine) }
+    // The demo owns [source] across Model -> Replay / Plan / AR navigation: leaving this screen
+    // must not release it.
+    remember(engine) { TextureBudget.readGpuLimit(engine) }
     // The scan's own surfels, drawn at once as its Photo layer while the model is built behind
     // them (photoFirstCloud): the result is never a bare stage for as long as the model takes.
     val preview = remember(source, surfels) { photoFirstCloud(source, surfels) }
@@ -891,7 +857,6 @@ internal fun RerunModelScreen(
                 runCatching {
                     buildScanModel(from, raw, retry?.glb,
                         reconstruction = reconstruction,
-                        reconstructionVoxelM = FILL_VOXEL_M,
                         progress = report)
                 }
                     .onFailure { if (it is CancellationException) throw it }
@@ -946,30 +911,27 @@ internal fun RerunModelScreen(
     // never beside a big scan's finish ([groundSource]). Until the next settles, the last one stays.
     // Not off a filled one: the floor it adds is an estimate, and this one is measured on.
     val groundModel = groundSource(model?.takeUnless { it.gapsFilled }, settled)
-    // Before it, the capture's own points give the floor (2026-11-13): the grid and the room's
-    // dimensions stand under the Photo layer from its first frame, as they stood under the capture.
+    // Before it, the capture's own points give the floor: the grid and the room's dimensions stand
+    // under the Photo layer from its first frame, as they stood under the capture.
     val ground by produceState<GroundBuild?>(null, groundModel, surfels) {
-        val built = groundModel
-        if (built != null) {
-            value = withContext(Dispatchers.Default) { groundOf(built) }
+        if (groundModel != null) {
+            value = withContext(Dispatchers.Default) { groundOf(groundModel) }
         } else if (value == null && surfels != null) {
             value = withContext(Dispatchers.Default) { groundOf(surfels) }
         }
     }
-    // The room's dimensions, read off its walls (#4735): drawn on More › Measure only.
+    // The room's dimensions, read off its walls (#4735): drawn while Measure is on.
     val reading by produceState<RoomReading?>(null, source, ground, surfels) {
         value = ground?.let { g -> withContext(Dispatchers.Default) { readRoom(source, g.ground, surfels) } }
     }
     // Its frame: square to the walls it saw, on its own box (ScanResultFraming), read once off the
     // model it is framed by ([resultFramedBy]). A new frame — a stale model built again — is read
     // behind the one shown, which stays until then: the room is never left undrawn meanwhile.
-    val modelFrame by produceState<ScanResultFrame?>(null, framedBy.takeIf { preview == null }) {
-        val by = framedBy.takeIf { preview == null }
-        if (by == null) {
-            value = null
-            return@produceState
+    val framingModel = framedBy.takeIf { preview == null }
+    val modelFrame by produceState<ScanResultFrame?>(null, framingModel) {
+        value = framingModel?.let { by ->
+            withContext(Dispatchers.Default) { ScanResultFraming.read(by.glb) } ?: ScanResultFrame.unturned(by.bounds)
         }
-        value = withContext(Dispatchers.Default) { ScanResultFraming.read(by.glb) } ?: ScanResultFrame.unturned(by.bounds)
     }
     // Opened on its surfels, the result is framed by them, read as a model is, for good: the
     // model takes its place in that frame, the camera, the turn and the toggles where they are.
@@ -996,15 +958,12 @@ internal fun RerunModelScreen(
     // the next is ready, so a finished model or a shading toggle never blinks through nothing.
     // Left unshown, not thrown, when the heap has no room for the copy.
     val copy by produceState<RendererCopy?>(null, drawn, cutY, shading) {
-        val from = drawn
-        if (from == null) {
-            value = null
-            return@produceState
-        }
-        value = withContext(Dispatchers.Default) {
-            shading.buffer(from)?.let { buffer ->
-                cutY?.let { ScanResultCut.cut(buffer, it) }
-                RendererCopy(buffer)
+        value = drawn?.let { from ->
+            withContext(Dispatchers.Default) {
+                shading.buffer(from)?.let { buffer ->
+                    cutY?.let { ScanResultCut.cut(buffer, it) }
+                    RendererCopy(buffer)
+                }
             }
         }
     }
@@ -1087,24 +1046,24 @@ internal fun RerunModelScreen(
     val measure = capturedMeasure ?: reading?.measure
     // A space's inside (SpaceResultUi): what its result is for, on a card under the model.
     val space = rememberSpaceMeasure(scope, surfels, captureView, surfelsVoxelM)
-    LaunchedEffect(space) { onSpace((space as? SpaceMeasure.Found)?.fit) }
+    val spaceFit = (space as? SpaceMeasure.Found)?.fit
+    LaunchedEffect(space) { onSpace(spaceFit) }
     // An object's own box (ObjectResultUi): its three sides on a card, the box on the model.
     val subject = rememberScanSubject(scope, surfels, captureAims, surfelsVoxelM)
+    val subjectBox = (subject as? SubjectMeasure.Found)?.box
 
     DemoScaffold(
         title = stringResource(R.string.demo_ar_rerun_title),
         onBack = onBack,
         themedStage = true,
         sceneChrome = StageChrome.Media,
-        // Reset and feedback in the identity row's ⋮: the bar holds the scan's three actions only.
+        // Reset and feedback in the identity row's ⋮: the bar holds the scan's own actions only.
         actionsMenu = true,
         topOverlay = { ScanNameCard(title = title, saved = id != null && settled, filled = model?.gapsFilled == true, onRename = rename) },
         bottomOverlay = {
-            // One slot for the line and the hint, the line first: while the model is being made
-            // the line says so, and the gesture hint takes its place for a few seconds once it
-            // has been said. Two slots stood the line in the middle of the screen, the hint alone
-            // under it. Both are laid out from the start and only faded: the model is framed
-            // above this slot, and a line that came and went would move it.
+            // One slot for the line and the hint: the line while the model is being made, then the
+            // gesture hint for a few seconds. Both are laid out from the start and only faded: the
+            // model is framed above this slot, and a line that came and went would move it.
             // While gaps are filled in, that card says what is going on: one line at a time.
             val filling = fill.step != ScanFillStep.Idle
             val slot = ModelStatus.slot(model, settled, rawShownFirst, finishedSaid)
@@ -1244,8 +1203,7 @@ internal fun RerunModelScreen(
             ),
         ),
     ) {
-        // The capture's scene, kept (2026-11-13): the model stands on the same dark stage in both
-        // themes, its grid and dimensions with it, so Finish never cuts to another room. Only the
+        // The capture's dark stage in both themes, so Finish never cuts to another room. Only the
         // controls round it — the name card, the layer pill and the bar — follow the app theme.
         val chrome = StageChrome.Media
         RequestLightStatusBarIcons()
@@ -1253,7 +1211,6 @@ internal fun RerunModelScreen(
         SceneViewDemoTheme(darkTheme = true) {
         CompositionLocalProvider(LocalStageChrome provides chrome) {
         val environment = rememberModelEnvironment(engine, chrome.ground)
-        val darkStage = chrome.ground.luminance() < HALF_LUMINANCE
         val shadowPool = remember { radialPool(LightingStage.FLOOR_COLOR) }
         // Declared before the view, so disposed after it: never freed under the view holding it.
         val colorGrading = remember(engine) { ColorGrading.Builder().toneMapper(ToneMapper.Linear()).build(engine) }
@@ -1274,12 +1231,7 @@ internal fun RerunModelScreen(
             val cover = if (isDemoCompactHeight()) {
                 safe
             } else {
-                demoContentPadding(
-                    cover = LocalDemoSceneRestingCover.current,
-                    sceneHeight = maxHeight,
-                    left = safe.calculateLeftPadding(direction),
-                    right = safe.calculateRightPadding(direction),
-                )
+                demoSceneFrame(LocalDemoSceneRestingCover.current).contentPadding
             }
             val gutter = Space.md
             val insets = FramingInsets(
@@ -1295,9 +1247,9 @@ internal fun RerunModelScreen(
             val fov = camera.verticalFovDegrees
             // A space measured is what its result shows: its inside, from its opening, not the
             // whole of a scan that holds the wall behind it too.
-            val spaceFrame = remember(space) { (space as? SpaceMeasure.Found)?.fit?.let(SpaceFitDrawing::frame) }
+            val spaceFrame = remember(space) { spaceFit?.let(SpaceFitDrawing::frame) }
             // An object boxed is what its result shows too: the object, not the floor the scan holds round it.
-            val subjectFrame = remember(subject, frame) { (subject as? SubjectMeasure.Found)?.box?.let { ScanSubject.frame(it, frame) } }
+            val subjectFrame = remember(subject, frame) { subjectBox?.let { ScanSubject.frame(it, frame) } }
             val cut = remember(frame, cuts) { if (cuts) frame?.cappedAt(ScanResultCut.HEIGHT_M) else frame }
             // What the zoom stops short of: what is drawn, never the margin kept round it.
             val drawnBox = spaceFrame ?: subjectFrame ?: cut
@@ -1313,14 +1265,13 @@ internal fun RerunModelScreen(
             val measured = !aimsToCome && subject !is SubjectMeasure.Measuring && space !is SpaceMeasure.Measuring
             val start = remember(shownFrame, drawnBox, aspect, area, fov, measured || measureWaited) {
                 val fitted = shownFrame?.takeIf { measured || measureWaited }
-                val bounded = drawnBox
-                if (fitted != null && bounded != null) ScanResultStart.of(fitted, fov, aspect, area, box = bounded) else null
+                if (fitted != null && drawnBox != null) ScanResultStart.of(fitted, fov, aspect, area, box = drawnBox) else null
             }
             // Until the view is shown, the camera is put on the start before each frame is drawn.
             SideEffect { camera.aim(start) }
-            // The grid's and the boxes' line widths, sized for the distance the result opens at.
-            val styleDistance = (camera.start ?: start)?.pose?.distance ?: 1f
-            val context = LocalContext.current
+            // The grid's and the boxes' line widths, sized for the distance the result opens at and
+            // bucketed, so a reframe rarely rebuilds them.
+            val style = ArDebugStyle.forOrbit((camera.start ?: start)?.pose?.distance ?: 1f, fov, constraints.maxHeight)
             val lifecycle = LocalLifecycleOwner.current.lifecycle
             LaunchedEffect(filmTake) {
                 if (filmTake == 0) return@LaunchedEffect
@@ -1414,7 +1365,7 @@ internal fun RerunModelScreen(
                     val shadowY = f.local[1] + if (isObject) SHADOW_LIFT_M else -SHADOW_DROP_M
                     val spread = if (isObject) SHADOW_SPREAD else ROOM_SHADOW_SPREAD
                     // The image plane's size is baked when it is made: a new box, a new plane.
-                    if (darkStage) key(width, depth) {
+                    key(width, depth) {
                         ImageNode(
                             bitmap = shadowPool,
                             size = Size(x = width * POOL_SPREAD, y = 0f, z = depth * POOL_SPREAD),
@@ -1438,45 +1389,24 @@ internal fun RerunModelScreen(
                     }
                 }
                 ground?.takeIf { measuring }?.let {
-                    // The replay's grid round the slab (QA 2026-10-22), its lines sized for the
-                    // camera the result opens on, bucketed so a reframe rarely rebuilds them.
-                    val style = ArDebugStyle.forOrbit(
-                        styleDistance,
-                        camera.verticalFovDegrees,
-                        constraints.maxHeight,
-                    )
                     ScanGridLayer(it.ground, style, engine, materialLoader)
-                    ScanGroundLayer(it.meshes, engine, materialLoader, ScanGroundColors.current())
+                    ScanGroundLayer(it.meshes, engine, materialLoader)
                     // The room's dimensions on that grid, on the two sides facing the camera (#4735).
                     measure?.let { m ->
                         val y = it.ground.floorY - ScanGroundMeshes.SLAB_DROP_M + ResultFloor.MEASURE_LIFT_M
                         ResultMeasureLayer(m, y, style, facing.sides, engine, materialLoader)
                     }
                 }
-                // A space's measure, drawn on the model it was read off: its inside, what is in
-                // the way and the box that fits, once the model is there to carry them.
-                (space as? SpaceMeasure.Found)?.fit?.takeIf { layers.photoShown || instance != null }?.let { fit ->
-                    val style = ArDebugStyle.forOrbit(
-                        styleDistance,
-                        camera.verticalFovDegrees,
-                        constraints.maxHeight,
-                    )
-                    SpaceFitLayer(fit, style, engine, materialLoader)
-                }
-                // An object's box, drawn on the model it was read off, once the model is there to carry it.
-                (subject as? SubjectMeasure.Found)?.box?.takeIf { layers.photoShown || instance != null }?.let { box ->
-                    val style = ArDebugStyle.forOrbit(
-                        styleDistance,
-                        camera.verticalFovDegrees,
-                        constraints.maxHeight,
-                    )
-                    ScanSubjectLayer(box, style, engine, materialLoader)
+                // What was measured, drawn on the model it was read off once that is there to carry it:
+                // a space's inside, what is in the way and the box that fits; an object's box.
+                if (layers.photoShown || instance != null) {
+                    spaceFit?.let { SpaceFitLayer(it, style, engine, materialLoader) }
+                    subjectBox?.let { ScanSubjectLayer(it, style, engine, materialLoader) }
                 }
                 ResultPhotoLayer(layers, instance, live = rendered::live)
             }
-            // The ground until the model is drawn on its framing: no pose but that one is seen.
-            // Then it fades (`motion-entrance`), never a cut from the save's "Fusing" to the
-            // model (QA 2026-10-22). Opacity only: kept under reduced motion.
+            // The ground until the model is drawn on its framing: no pose but that one is seen. Then
+            // it fades (`motion-entrance`), never a cut. Opacity only: kept under reduced motion.
             val veil by animateFloatAsState(
                 targetValue = if (shown) 0f else 1f,
                 animationSpec = if (shown) {
@@ -1545,7 +1475,6 @@ internal fun RerunModelScreen(
  * fills in or takes away (`null` leaves it out).
  */
 @Composable
-@Suppress("LongParameterList")
 private fun ResultMoreMenu(
     expanded: Boolean,
     onDismiss: () -> Unit,
@@ -1748,42 +1677,31 @@ private fun ModelStatus.formattedText(scope: ScanScope): String {
     return stringResource(text(scope), formatMeasureLength(1f, locale), formatMeasureLength(3f, locale))
 }
 
-/** [slot] as the model screen lays it out under the model: faded, and not heard, once it is not [ModelStatusSlot.visible]. */
-@Composable
-internal fun ModelStatusLine(slot: ModelStatusSlot, modifier: Modifier = Modifier, scope: ScanScope = ScanScope.Room) {
-    // Faded, not removed, once said: the model is framed above this slot (as the hint).
-    val statusAlpha by animateFloatAsState(if (slot.visible) 1f else 0f, motionFade(), label = "status")
-    ModelStatusCard(
-        text = slot.status.formattedText(scope),
-        reserve = slot.reserve.map { it.formattedText(scope) },
-        modifier = modifier
-            .alpha(statusAlpha)
-            .then(if (slot.visible) Modifier else Modifier.clearAndSetSemantics { }),
-    )
-}
-
 /**
- * What the model screen is doing, or why it shows less than a surface: one line, the one
+ * What the model screen is doing, or why it shows less than a surface: [slot]'s line, the one
  * indicator, its ellipsis breathing while a step is in flight (`DESIGN.md` → `motion-narration`),
- * announced as it changes. Laid out as tall as the tallest of [reserve] — drawn, never seen nor
- * heard — so the card keeps its room whichever of them it ends on.
+ * announced as it changes. Laid out as tall as the tallest of [ModelStatusSlot.reserve] — drawn,
+ * never seen nor heard — and faded, not removed, once said: the model is framed above this slot.
  */
 @Composable
-internal fun ModelStatusCard(text: String, modifier: Modifier = Modifier, reserve: List<String> = emptyList()) {
-    val chrome = LocalStageChrome.current
-    OverlayCard(testTag = RERUN_MODEL_CARD_TAG, modifier = modifier) {
+internal fun ModelStatusLine(slot: ModelStatusSlot, scope: ScanScope = ScanScope.Room) {
+    val statusAlpha by animateFloatAsState(if (slot.visible) 1f else 0f, motionFade(), label = "status")
+    OverlayCard(
+        testTag = RERUN_MODEL_CARD_TAG,
+        modifier = Modifier.alpha(statusAlpha).then(if (slot.visible) Modifier else Modifier.clearAndSetSemantics { }),
+    ) {
         Box {
             // First in the box, so the line keeps its node as it changes, and is heard changing.
             NarrationText(
-                text,
+                slot.status.formattedText(scope),
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                color = chrome.onCard,
+                color = LocalStageChrome.current.onCard,
                 style = SceneViewTokens.Type.card,
             )
             // A narrated line in both its forms: as written, and drawn with its three dots.
-            reserve.flatMap { line -> listOfNotNull(line, narrationBase(line)?.let { "$it..." }) }.forEach { line ->
-                Text(line, style = SceneViewTokens.Type.card, modifier = Modifier.alpha(0f).clearAndSetSemantics { })
-            }
+            slot.reserve.map { it.formattedText(scope) }
+                .flatMap { line -> listOfNotNull(line, narrationBase(line)?.let { "$it..." }) }
+                .forEach { Text(it, style = SceneViewTokens.Type.card, modifier = Modifier.alpha(0f).clearAndSetSemantics { }) }
         }
     }
 }
@@ -1857,8 +1775,8 @@ private fun RenameDialog(title: String, onDismiss: () -> Unit, onRename: (String
 }
 
 @Composable
-private fun rememberModelEnvironment(engine: Engine, ground: androidx.compose.ui.graphics.Color): Environment {
-    val context = androidx.compose.ui.platform.LocalContext.current
+private fun rememberModelEnvironment(engine: Engine, ground: Color): Environment {
+    val context = LocalContext.current
     return rememberEnvironment(engine, key = ground) {
         val stage = colorOf(ground).toLinearSpace()
         val bundle = KTX1Loader.createIndirectLight(
@@ -1903,7 +1821,7 @@ private const val SHADOW_INTENSITY = 0.75f
 
 /**
  * A room's shadow, tighter and lighter: a scan's floor is ragged, so a dark core under it shows
- * through every gap and a wide rim reads as a slab on the light stage — just a rim round it.
+ * through every gap, and a wide rim reads as a slab: just a rim round it.
  */
 private const val ROOM_SHADOW_SPREAD = 1.15f
 private const val ROOM_SHADOW_INTENSITY = 0.4f
@@ -1925,13 +1843,12 @@ private const val POOL_SPREAD = 1.9f
 private const val POOL_BELOW_M = 0.005f
 private const val POOL_PIXELS = 128
 private const val POOL_SOLID = 0.35f
-private const val HALF_LUMINANCE = 0.5f
 
 /**
  * A disc of [colour] fading from solid at [POOL_SOLID] of its radius to nothing at its rim,
  * smoothly, so the floor it lays under the shadow has no edge on the stage.
  */
-private fun radialPool(colour: androidx.compose.ui.graphics.Color): Bitmap {
+private fun radialPool(colour: Color): Bitmap {
     val bitmap = Bitmap.createBitmap(POOL_PIXELS, POOL_PIXELS, Bitmap.Config.ARGB_8888)
     val half = POOL_PIXELS / 2f
     val rgb = colour.toArgb() and 0x00FFFFFF
@@ -1951,12 +1868,6 @@ private const val MB = 1024L * 1024L
 private const val KB = 1024
 private const val NS_PER_MS = 1_000_000L
 
-/**
- * Keep measured, medium-confidence boundary voxels too: requiring a full weight at all eight
- * corners erased strips between adjacent observations on short scans. Unobserved corners
- * still cannot mesh; component cleanup removes isolated sensor noise.
- */
-private const val FRAMES_MIN_WEIGHT = RerunMarchingCubes.DEFAULT_MIN_WEIGHT
 private const val FUSE_SHARE = 0.3f
 
 /** Where meshing ends on the progress bar: finishing the model ([CleanModel]) takes the rest. */

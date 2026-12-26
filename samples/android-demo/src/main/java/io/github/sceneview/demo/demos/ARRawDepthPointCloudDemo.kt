@@ -10,17 +10,9 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
@@ -155,70 +147,21 @@ fun ARRawDepthPointCloudDemo(onBack: () -> Unit) {
         title = stringResource(R.string.demo_ar_raw_depth_cloud_title),
         onBack = onBack,
         controls = {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant
-                )
-            ) {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    Text(
-                        text = stringResource(R.string.ui_how_to_read),
-                        style = MaterialTheme.typography.titleSmall
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = stringResource(
-                            R.string.raw_depth_distance_hint, formatMeasureLength(0.3f, locale), formatMeasureLength(5f, locale),
-                        ),
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-            }
-
-            if (depthSupported == false) {
-                Spacer(Modifier.height(8.dp))
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    color = MaterialTheme.colorScheme.errorContainer,
-                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                    shape = MaterialTheme.shapes.small
-                ) {
-                    Text(
-                        text = stringResource(R.string.ui_your_device_doesn_t_support_arcore_raw_depth_try_a_pixel_4_depth),
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(12.dp)
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = stringResource(R.string.ui_all_samples),
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                Text(
-                    text = stringResource(R.string.ui_high_confidence_only),
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            }
-            Slider(
+            CameraOverlayControls(
+                helpTitle = stringResource(R.string.ui_how_to_read),
+                helpBody = stringResource(
+                    R.string.raw_depth_distance_hint, formatMeasureLength(0.3f, locale), formatMeasureLength(5f, locale),
+                ),
+                unsupported = stringResource(R.string.ui_your_device_doesn_t_support_arcore_raw_depth_try_a_pixel_4_depth)
+                    .takeIf { depthSupported == false },
+                startLabel = stringResource(R.string.ui_all_samples),
+                endLabel = stringResource(R.string.ui_high_confidence_only),
                 value = confidenceSlider,
                 onValueChange = { confidenceSlider = it.coerceIn(0f, 1f) },
                 enabled = depthSupported != false,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Text(
-                text = stringResource(R.string.raw_depth_confidence, confidenceThreshold,
+                caption = stringResource(R.string.raw_depth_confidence, confidenceThreshold,
                     pluralStringResource(R.plurals.demo_ar_point_cloud_count, visiblePointCount,
                         ArDebugFormat.count(visiblePointCount, locale))),
-                style = MaterialTheme.typography.labelMedium
             )
             // Developer-only debug toggle — visible when QA mode is on. Lets QA
             // force-emit each TrackingFailureReason so the actionable-message
@@ -231,23 +174,10 @@ fun ARRawDepthPointCloudDemo(onBack: () -> Unit) {
         // siblings.
         topOverlay = {
             // Waiting-for-depth state — first few hundred ms after session start.
-            AnimatedVisibility(
+            CameraNotice(
                 visible = depthSupported == true && !depthEverReceived,
-                enter = fadeIn(),
-                exit = fadeOut(),
-            ) {
-                Surface(
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    shape = MaterialTheme.shapes.large
-                ) {
-                    Text(
-                        text = stringResource(R.string.ui_computing_raw_depth_move_slowly_across_a_textured_scene),
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                    )
-                }
-            }
+                text = stringResource(R.string.ui_computing_raw_depth_move_slowly_across_a_textured_scene),
+            )
 
             // Passive "still no points after >2 s" chip — small, non-blocking,
             // end-aligned. Surfaces when the user has missed (or dismissed) the

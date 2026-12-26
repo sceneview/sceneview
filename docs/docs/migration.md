@@ -29,7 +29,7 @@ support the project on [Open Collective](https://opencollective.com/sceneview).
 
 ---
 
-## SceneView 4.83.x → 4.84.0 (Android)
+## SceneView 4.83.x → 4.84 (Android)
 
 ### Handle a failed model read
 
@@ -43,7 +43,56 @@ exposes it as `ModelLoadState.Failed.error`. Android `SceneViewer` now uses `awa
 for `ModelSource.Asset`. It waits for textures and rejects unsupported required glTF extensions.
 `SceneViewerError.cause` carries the read or parse exception.
 
----
+### A photo panorama lies the way its HDR does ([#4921](https://github.com/sceneview/sceneview/issues/4921))
+
+**Breaking change in behavior**, for the experimental `rememberEquirectEnvironment` and
+`loadEquirectEnvironment` of 4.83 only. Your code still compiles. In 4.83 the center of a JPEG,
+PNG or WebP panorama faced the default camera (-Z), half a turn away from the same panorama loaded
+as a `.hdr`. From 4.84 both lie the same way, the center of the image at +Z: a scene keeps its
+view and its sun when you replace an HDR with the photo made from it. To keep a 4.83 view, turn
+your camera and your models half a turn around the vertical axis (negate their `x` and `z`), or
+shift the image by half its width. The direction of the estimated light follows the image.
+
+### The light of a photo panorama is stronger ([#4921](https://github.com/sceneview/sceneview/issues/4921))
+
+**Breaking change in behavior**, for the same experimental API. Your code still compiles; the main
+light a photo gives goes up to 110,000 lux, where 4.83 stopped at 20,000: a sun the photo burnt to
+white now gets the light the ground of the photo received. Expect about three times more light on
+a sunny photo, and harder shadows. To cap it at the 4.83 level, pass your own main light:
+
+```kotlin
+import androidx.compose.runtime.Composable
+import io.github.sceneview.ExperimentalSceneViewApi
+import io.github.sceneview.SceneView
+import io.github.sceneview.math.Direction
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberEnvironment
+import io.github.sceneview.rememberEnvironmentLoader
+import io.github.sceneview.rememberMainLightNode
+
+@OptIn(ExperimentalSceneViewApi::class)
+@Composable
+fun SceneWithThePreviousLight() {
+    val engine = rememberEngine()
+    val environmentLoader = rememberEnvironmentLoader(engine)
+    val environment = rememberEnvironment(environmentLoader, "environments/street.jpg")
+    val sun = environment.panoramaLight
+    SceneView(
+        engine = engine,
+        environment = environment,
+        mainLightNode = rememberMainLightNode(engine) {
+            // No sun or lamp found in the photo: the soft overhead light, as SceneView sets it.
+            lightDirection = sun?.direction ?: Direction(0f, -1f, 0f)
+            intensity = sun?.intensity?.coerceAtMost(20_000f) ?: 1_500f
+            sun?.let { color = it.color }
+        },
+    )
+}
+```
+
+`rememberEquirectEnvironment(environmentLoader, url)` is deprecated: `rememberEnvironment(environmentLoader, url)`
+does the same, reads a `.hdr` too, and returns the default neutral environment instead of `null`
+while the photo loads.
 
 ## SceneView 4.82.x → 4.83.0 (Android)
 

@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos.internal.feel
 
+import io.github.sceneview.demo.demos.internal.smoothstep
 import kotlin.math.exp
 import kotlin.math.floor
 import kotlin.math.sqrt
@@ -125,16 +126,12 @@ internal object MatterDetailAtlas {
             }
             return sqrt(second) - sqrt(first)
         }
-        private fun smooth(a: Float, b: Float, v: Float): Float {
-            val t = ((v - a) / (b - a)).coerceIn(0f, 1f)
-            return t * t * (3f - 2f * t)
-        }
         private fun gaussian(q: Float) = exp(-q * q)
 
         fun sample(kind: FeelMaterial, x: Float, y: Float, z: Float) {
             green = 0f
             when (kind) {
-                FeelMaterial.MemoryFoam -> red = 1f - smooth(.025f, .20f, gap(x * 32f, y * 32f, z * 32f))
+                FeelMaterial.MemoryFoam -> red = 1f - smoothstep(.025f, .20f, gap(x * 32f, y * 32f, z * 32f))
                 FeelMaterial.Leather -> red = gap(x * 14f, y * 14f, z * 14f)
                 FeelMaterial.Velvet -> {
                     val u = x + y * .31f; val v = z + y * .73f
@@ -172,7 +169,7 @@ internal object MatterDetailAtlas {
                         val sign = if (i == 1) -1f else 1f
                         val branchOffset = sign * t * (.32f + .14f * t) +
                             .06f * t * (noise(along * 3.2f, seed + 5.4f) - .5f)
-                        val life = smooth(0f, .12f, t) * (1f - smooth(.65f, 1.8f, t))
+                        val life = smoothstep(0f, .12f, t) * (1f - smoothstep(.65f, 1.8f, t))
                         val branch = gaussian((offset - branchOffset) / (width * .85f)) * .22f * life
                         mineral = maxOf(mineral, parent, branch)
                     }

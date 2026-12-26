@@ -10,6 +10,10 @@ import com.google.android.filament.Texture
 import com.google.android.filament.TextureSampler
 import com.google.android.filament.VertexBuffer
 import com.google.android.filament.android.TextureHelper
+import io.github.sceneview.FrameRateGate
+import io.github.sceneview.RenderInvalidator
+import io.github.sceneview.SceneRenderInvalidators
+import io.github.sceneview.core.splat.SplatCloud
 import io.github.sceneview.loaders.MaterialLoader
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame
@@ -136,6 +140,28 @@ class TextNodeTextureUpdateTest {
 
         texture.levelSource.forEachIndexed { level, source ->
             assertSame("mip level $level", next, source)
+        }
+    }
+
+    @Test
+    fun `changing the displayed splat count wakes a parked scene`() {
+        val cloud = SplatCloud(1, FloatArray(3), FloatArray(3) { 1f }, floatArrayOf(0f, 0f, 0f, 1f),
+            FloatArray(3), floatArrayOf(1f))
+        val node = SplatNode(materialLoader, cloud)
+        val scene = com.google.android.filament.Scene::class.java.getDeclaredConstructor(Long::class.javaPrimitiveType)
+            .apply { isAccessible = true }.newInstance(1L)
+        val gate = FrameRateGate()
+        SceneRenderInvalidators.register(scene, RenderInvalidator().also { it.attach(gate) })
+        node.attachedScene = scene
+        try {
+            gate.shouldRender(false, 1L)
+            node.splatCount = 0
+            assertEquals(true, gate.isDirty)
+            gate.shouldRender(false, 2L)
+            node.splatCount = -1
+            assertEquals(false, gate.isDirty)
+        } finally {
+            SceneRenderInvalidators.unregister(scene)
         }
     }
 
@@ -294,6 +320,10 @@ class TextNodeTextureUpdateTest {
             @JvmStatic
             @Implementation
             fun nCreateInstance(material: Long, name: String?): Long = Gpu.handle()
+
+            @JvmStatic
+            @Implementation
+            fun nGetDefaultInstance(material: Long): Long = Gpu.handle()
         }
     }
 

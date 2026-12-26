@@ -35,6 +35,7 @@ import io.github.sceneview.math.Position
 import io.github.sceneview.math.Scale
 import io.github.sceneview.math.colorOf
 import io.github.sceneview.model.ModelInstance
+import io.github.sceneview.model.getAnimationIndex
 import io.github.sceneview.model.model
 import io.github.sceneview.model.restPoseBoundingBox
 import io.github.sceneview.rememberCameraNode
@@ -84,15 +85,9 @@ internal fun MeshyOrbitScene(
         } ?: 1f
     }
     val explorerScale = remember(models.firstOrNull()) {
-        models.firstOrNull()?.let {
-            MeshyVoyage.heightScale(MeshyVoyage.EXPLORER_HEIGHT, it.model.restPoseBoundingBox.toAabb().extents.y)
-        } ?: 1f
+        models.firstOrNull()?.let { MeshyVoyage.heightScale(MeshyVoyage.EXPLORER_HEIGHT, it.restHeight) } ?: 1f
     }
-    val swimIndex = remember(models.firstOrNull()) {
-        models.firstOrNull()?.animator?.let { animator ->
-            (0 until animator.animationCount).firstOrNull { animator.getAnimationName(it) == "Swim_Idle" }
-        }
-    }
+    val swimIndex = remember(models.firstOrNull()) { models.firstOrNull()?.animator?.getAnimationIndex("Swim_Idle") }
     Box(modifier.fillMaxSize().background(Color(0xFF07090F))) {
         SceneView(
             modifier = Modifier.fillMaxSize().onSizeChanged { if (it.height > 0) aspect[0] = it.width.toFloat() / it.height },
@@ -121,14 +116,14 @@ internal fun MeshyOrbitScene(
                     voyage.warpAway(warpPose, focal, (seconds - MeshyVoyage.ORBIT_END) / MeshyVoyage.WARP_SECONDS)
                 }
                 val p = voyage.pose
-                camera.lookAt(Position(p[0], p[1], p[2]), Position(p[3], p[4], p[5]), Direction(p[6], p[7], p[8]))
+                camera.lookAt(eye = p.float3(0), center = p.float3(3), up = p.float3(6))
                 camera.focalLength = voyage.focal.toDouble()
                 handles[0]?.position = Position(MeshyVoyage.EXPLORER_X, MeshyVoyage.drift(seconds), 0f)
                 handles[2]?.position = Position(MeshyVoyage.BEACON_X, 0.008f * kotlin.math.sin(seconds * 0.3f + 1f), MeshyVoyage.BEACON_Z)
                 handles[3]?.position = Position(0f, 0.01f * kotlin.math.sin(seconds * 0.25f), MeshyVoyage.ROVER_Z)
                 handles[1]?.let {
-                    it.position = Position(p[0], p[1], p[2])
-                    it.lookAt(Position(p[3], p[4], p[5]), upDirection = Direction(p[6], p[7], p[8]), smooth = false)
+                    it.position = p.float3(0)
+                    it.lookAt(p.float3(3), upDirection = p.float3(6), smooth = false)
                 }
                 glow?.update(seconds, voyage.streaks)
                 models.firstOrNull()?.animator?.let { animator ->
@@ -176,6 +171,8 @@ internal fun MeshyOrbitScene(
                 it.levels = 6; it.resolution = 512; it.lensFlare = false
             }
         }
-        // Hold the final streak frame until the parent can cut to the anchored camera.
     }
 }
+
+/** The model's height in its rest pose, in its own units. */
+internal val ModelInstance.restHeight: Float get() = model.restPoseBoundingBox.toAabb().extents.y

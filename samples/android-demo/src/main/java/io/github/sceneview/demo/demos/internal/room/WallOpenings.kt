@@ -92,15 +92,11 @@ internal object WallOpenings {
                 c1 = max(c1, c)
                 r0 = min(r0, r)
                 r1 = max(r1, r)
-                for (m in intArrayOf(
-                    if (c > 0) k - 1 else -1,
-                    if (c < nc - 1) k + 1 else -1,
-                    if (r > 0) k - nc else -1,
-                    if (r < nr - 1) k + nc else -1,
-                )) {
-                    if (m < 0 || wall[m] || label[m] >= 0) continue
-                    label[m] = components
-                    queue[tail++] = m
+                forNeighbours(k, nc, nr) { m ->
+                    if (!wall[m] && label[m] < 0) {
+                        label[m] = components
+                        queue[tail++] = m
+                    }
                 }
             }
             found += intArrayOf(c0, c1, r0, r1, tail, components)
