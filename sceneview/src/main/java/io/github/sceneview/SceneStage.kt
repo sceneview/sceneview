@@ -28,6 +28,7 @@ import java.util.Collections
 import java.util.WeakHashMap
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
@@ -41,7 +42,8 @@ import kotlin.math.sqrt
  * - the view is see-through, so the colour, gradient or card behind it shows;
  * - a soft shadow lies under each object, shaped like it: four patches under a chair's legs, a
  *   line under a wire, nothing between two objects set apart. It stays under its object when it
- *   turns, moves or is scaled; on a dark screen it is fainter and a faint light comes with it. A
+ *   turns, moves or is scaled; on a dark screen a soft studio floor pool accompanies it so dark
+ *   models separate from the background and the shadow stays grounded. A
  *   [io.github.sceneview.node.ViewNode] casts none;
  * - the camera stands three-quarters above the content and frames all of it with air around,
  *   closer in a thumbnail than on a full screen. Orbit, pan and pinch start from there. Once the
@@ -50,13 +52,13 @@ import kotlin.math.sqrt
  *   again (a rotation without `configChanges`) starts from the framed view, as any scene does.
  *
  * The shape is the object's silhouette seen from below, taken once when the object has stood
- * still for a quarter of a second, and then carried along for nothing while the object is dragged,
- * turned about the vertical or scaled as a whole. Until then, while an object changes shape or
- * leans, and for a model that plays an animation or has a skeleton, the shadow is a soft ellipse
- * under the object's box: under a character animated by its skeleton it stays where the rest pose
- * stands. Up to six objects each have their own shadow; more share one. To follow the content,
- * the shadow reads the boxes of all of it on every frame of a moving scene: something to know for
- * a model of several hundred meshes.
+ * still for a quarter of a second, smoothly crossfading over the initial ellipse, and then carried
+ * along for nothing while the object is dragged, turned about the vertical or scaled as a whole.
+ * Until then, while an object changes shape or leans, and for a model that plays an animation or
+ * has a skeleton, the shadow is a soft ellipse under the object's box: under a character animated
+ * by its skeleton it stays where the rest pose stands. Up to six objects each have their own
+ * shadow; more share one. To follow the content, the shadow reads the boxes of all of it on every
+ * frame of a moving scene: something to know for a model of several hundred meshes.
  *
  * [None], the default of `SceneView`, is the opaque black view with the camera where it is put.
  *
@@ -85,9 +87,10 @@ import kotlin.math.sqrt
  * @param transparentBackground The app shows behind the content.
  * @param groundShadow A soft contact shadow under the content.
  * @param framing A three-quarter view that fits the content, with margins.
- * @param darkBackground Whether what shows behind the scene is dark: the shadow is then fainter
- * and a faint light comes with it. `null`, the default, follows the system theme; an app that
- * forces its own theme, or shows the scene on a surface of the other tone, says it here.
+ * @param darkBackground Whether what shows behind the scene is dark: the ground then pairs a
+ * deep contact shadow with a soft studio floor pool so dark models stay grounded. `null`, the
+ * default, follows the system theme; an app that forces its own theme, or shows the scene on a
+ * surface of the other tone, says it here.
  */
 @Immutable
 class SceneStage(
@@ -131,21 +134,20 @@ internal object StageLook {
     val focalLengthMillimeters = 37.0
 
     /**
-     * The shadow under the content: whole up to [shadowCore] of the footprint's radius, gone at
-     * [shadowReach]. On a dark app the light around it does the work, and the shadow stays faint:
-     * a black pool in the middle of it reads as a stain.
+     * The fallback shadow under an animated, skinned or still-settling object: a smooth studio
+     * bell fading continuously to nothing before the quad's edge. On a dark screen a soft tabletop
+     * pool accompanies it so dark models separate from the background and the shadow still carves
+     * contact into it.
      */
-    val shadowIntensityOnLight = 0.30f
-    val shadowIntensityOnDark = 0.18f
-    val shadowCore = 0.55f
-    val shadowReach = 1.45f
+    val shadowIntensityOnLight = 0.34f
+    val shadowIntensityOnDark = 0.56f
 
     /**
-     * On a dark app, a faint light on the ground out to [glowReach] footprint radii: without
-     * it a black object and its shadow melt into the screen.
+     * On a dark app, a soft studio floor pool out to [glowReach] footprint radii: without it a
+     * black object and its shadow melt into the screen.
      */
-    val glowOnDark = 0.065f
-    val glowReach = 1.8f
+    val glowOnDark = 0.095f
+    val glowReach = 1.9f
 
     /** How far above the middle of the content the camera looks, as a share of its height. */
     val targetLift = 0.04f
@@ -195,29 +197,37 @@ internal fun stageViewDirection(azimuthDegrees: Float, elevationDegrees: Float):
 internal const val STAGE_GROUND_PIXELS = 192
 
 /**
+ * Smooth studio floor pool on a dark screen for a normalized radial coordinate [radiusFraction]
+ * (`0` at centre, `1` at the quad's edge): holds gentle warmth across the object's corners and
+ * feet before fading smoothly to nothing at the border.
+ */
+internal fun stageDarkGlow(radiusFraction: Float): Float {
+    val r = radiusFraction.coerceAtLeast(0f)
+    return exp(-2.0f * r * r) * (1f - smoothstep(0.45f, 1.0f, r))
+}
+
+/** One pixel of the fallback/animated ellipse at normalized quad radius [radiusFraction] (`0..1`). */
+internal fun stageEllipsePixel(radiusFraction: Float, dark: Boolean): Int {
+    val r = radiusFraction.coerceAtLeast(0f)
+    val intensity = if (dark) StageLook.shadowIntensityOnDark else StageLook.shadowIntensityOnLight
+    val bell = (0.42f * exp(-3.5f * r * r) + 0.58f * (1f - smoothstep(0.10f, 0.84f, r))) *
+        (1f - smoothstep(0.60f, 0.85f, r))
+    return stageGroundPixel(intensity * bell, r, dark)
+}
+
+/**
  * The picture laid under the content, as straight (not premultiplied) ARGB: a round shadow, and
  * on a [dark] app the faint light around it. Its edge is [StageLook.glowReach] footprint radii
  * from the centre and fully transparent.
  */
 internal fun stageGroundPixels(side: Int, dark: Boolean): IntArray {
     val pixels = IntArray(side * side)
-    val shadow = if (dark) StageLook.shadowIntensityOnDark else StageLook.shadowIntensityOnLight
-    val glow = if (dark) StageLook.glowOnDark else 0f
     val centre = (side - 1) / 2f
     for (y in 0 until side) {
         for (x in 0 until side) {
             val dx = (x - centre) / centre
             val dy = (y - centre) / centre
-            val radius = sqrt(dx * dx + dy * dy) * StageLook.glowReach
-            val dark0 = shadow * (1f - smoothstep(StageLook.shadowCore, StageLook.shadowReach, radius))
-            val light = glow * (1f - smoothstep(0f, StageLook.glowReach, radius))
-            // The shadow over the light.
-            val lightLeft = light * (1f - dark0)
-            val alpha = dark0 + lightLeft
-            val grey = if (alpha > 0f) lightLeft / alpha else 0f
-            val a = (alpha * 255f + 0.5f).toInt().coerceIn(0, 255)
-            val g = (grey * 255f + 0.5f).toInt().coerceIn(0, 255)
-            pixels[y * side + x] = (a shl 24) or (g shl 16) or (g shl 8) or g
+            pixels[y * side + x] = stageEllipsePixel(sqrt(dx * dx + dy * dy), dark)
         }
     }
     return pixels
