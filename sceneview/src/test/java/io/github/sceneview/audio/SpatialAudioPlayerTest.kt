@@ -6,10 +6,19 @@ import android.media.PlaybackParams
 import android.os.Handler
 import android.os.Looper
 import android.os.ParcelFileDescriptor
+import androidx.compose.runtime.mutableStateListOf
 import dev.romainguy.kotlin.math.distance
+import io.github.sceneview.SceneScope
+import io.github.sceneview.loaders.EnvironmentLoader
+import io.github.sceneview.loaders.MaterialLoader
+import io.github.sceneview.loaders.ModelLoader
 import io.github.sceneview.math.Position
+import io.github.sceneview.node.FilamentWithoutJni
+import io.github.sceneview.node.ModelNodeAfterDestroyTest.Companion.allocateWithoutJni
+import io.github.sceneview.testing.HeadlessComposition
 import java.io.File
 import java.time.Duration
+import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -305,6 +314,27 @@ class SpatialAudioPlayerTest {
         looper.idleFor(Duration.ofMillis(100))
         assertEquals(500, nativePlayer(player).currentPosition)
         player.destroy()
+    }
+
+    @Test
+    @Config(instrumentedPackages = ["com.google.android.filament"], shadows = [AudioSourceTest.AudioAssets::class])
+    fun `a player is released if composition fails before effects are installed`() = runTest {
+        val scope = SceneScope(
+            FilamentWithoutJni.engine(), allocateWithoutJni(ModelLoader::class.java),
+            allocateWithoutJni(MaterialLoader::class.java), allocateWithoutJni(EnvironmentLoader::class.java),
+            mutableStateListOf()
+        )
+        val source = AudioSource(RuntimeEnvironment.getApplication(), "test.wav", 1000)
+        lateinit var native: ShadowMediaPlayer
+        ShadowMediaPlayer.setCreateListener { _, shadow -> native = shadow }
+        val abandoned = IllegalStateException("abandoned")
+        val failure = runCatching {
+            HeadlessComposition(this) {
+                scope.SpatialAudioNode(source) { throw abandoned }
+            }
+        }.exceptionOrNull()
+        assertEquals(abandoned, failure)
+        assertEquals(State.END, native.state)
     }
 
     private fun player(
