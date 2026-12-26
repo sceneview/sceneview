@@ -17,6 +17,7 @@ Choose your target to install SceneView and render a first model.
 ## Build and debug
 
 - [Nodes reference](nodes.md): signatures, lifecycle and common mistakes.
+- [Gaussian splats](gaussian-splats.md): `.spz` and `.ply` captures in 3D, ARCore and Web (Alpha).
 - [Samples](samples.md): complete demo apps.
 - [Migration guide](migration.md): update an existing integration.
 - [Troubleshooting](troubleshooting.md): symptoms and fixes.
