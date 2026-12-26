@@ -121,7 +121,7 @@ fun ARRawDepthPointCloudDemo(onBack: () -> Unit) {
     var zeroPointsSince by remember { mutableStateOf<Long?>(null) }
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
 
-    // Latest cloud + image dimensions. The packed cloud is `[x, y, depthMm, argb]` per point.
+    // Latest cloud + image dimensions. The packed cloud is `[x, y, depthMm]` per point.
     var cloudPacked by remember { mutableStateOf<IntArray?>(null) }
     var depthWidth by remember { mutableStateOf(0) }
     var depthHeight by remember { mutableStateOf(0) }

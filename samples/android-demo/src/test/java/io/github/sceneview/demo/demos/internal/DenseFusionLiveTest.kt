@@ -5,6 +5,19 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** [count] samples where [at] puts them, facing up, each with a colour and a confidence of its own. */
+internal fun denseSamples(count: Int, at: (Int) -> FloatArray): DenseSamples {
+    val positions = FloatArray(count * 3)
+    for (i in 0 until count) at(i).copyInto(positions, i * 3)
+    return DenseSamples(
+        count = count,
+        positions = positions,
+        normals = FloatArray(count * 3) { if (it % 3 == 1) 1f else 0f },
+        colors = IntArray(count) { 0xFF000000.toInt() or (it * 7919 and 0xFFFFFF) },
+        confidences = ByteArray(count) { (128 + it % 128).toByte() },
+    )
+}
+
 /**
  * What a live snapshot reads of the dense map every second (#4792): the positions of the map's
  * stride, and the live view's merged cloud, which keeps its working arrays from one snapshot to
@@ -61,11 +74,11 @@ class DenseFusionLiveTest {
          */
         fun map(): DenseFusion {
             val fusion = DenseFusion()
-            val floor = samples(SIDE * SIDE) { i -> floatArrayOf((i / SIDE) * STEP_M, 0f, (i % SIDE) * STEP_M) }
-            val wall = samples(SIDE * WALL_ROWS) { i ->
+            val floor = denseSamples(SIDE * SIDE) { i -> floatArrayOf((i / SIDE) * STEP_M, 0f, (i % SIDE) * STEP_M) }
+            val wall = denseSamples(SIDE * WALL_ROWS) { i ->
                 floatArrayOf((i % SIDE) * STEP_M, (i / SIDE + 1) * STEP_M, 0f)
             }
-            val side = samples(SIDE * WALL_ROWS) { i ->
+            val side = denseSamples(SIDE * WALL_ROWS) { i ->
                 floatArrayOf(0f, (i / SIDE + 1) * STEP_M, (i % SIDE) * STEP_M)
             }
             fusion.add(floor)
@@ -74,18 +87,6 @@ class DenseFusionLiveTest {
             fusion.add(floor)
             fusion.add(wall)
             return fusion
-        }
-
-        fun samples(count: Int, at: (Int) -> FloatArray): DenseSamples {
-            val positions = FloatArray(count * 3)
-            for (i in 0 until count) at(i).copyInto(positions, i * 3)
-            return DenseSamples(
-                count = count,
-                positions = positions,
-                normals = FloatArray(count * 3) { if (it % 3 == 1) 1f else 0f },
-                colors = IntArray(count) { 0xFF000000.toInt() or (it * 7919 and 0xFFFFFF) },
-                confidences = ByteArray(count) { (128 + it % 128).toByte() },
-            )
         }
     }
 }

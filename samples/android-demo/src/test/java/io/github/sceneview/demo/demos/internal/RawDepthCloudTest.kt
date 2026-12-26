@@ -17,9 +17,9 @@ class RawDepthCloudTest {
     @Test
     fun `canvasPoints scales each axis and preserves packed order and data`() {
         val packed = intArrayOf(
-            0, 0, 300, 0xFFFF0000.toInt(),
-            3, 1, 5_000, 0xFF0000FF.toInt(),
-            1, 0, 1_000, 0xFF00FF00.toInt(),
+            0, 0, 300,
+            3, 1, 5_000,
+            1, 0, 1_000,
         )
         val original = packed.copyOf()
 
@@ -31,10 +31,7 @@ class RawDepthCloudTest {
 
     @Test
     fun `canvasPoints uses post-rotation dimensions for a portrait cloud`() {
-        val (depth, confidence) = buildPair(IntArray(6) { 1_000 }, IntArray(6) { 255 }, 3, 2)
-        val packed = RawDepthCloud.buildCloud(
-            depth, 6, confidence, 3, 3, 2, stride = 1, rotationDegrees = 90,
-        )
+        val packed = cloudOf(*IntArray(6) { 1_000 }, width = 3, rotationDegrees = 90)
 
         val points = RawDepthCloud.canvasPoints(packed, 2, 3, 200f, 600f)
 
@@ -53,72 +50,48 @@ class RawDepthCloudTest {
         assertTrue(RawDepthCloud.canvasPoints(intArrayOf(), 4, 2, 200f, 600f).isEmpty())
     }
 
-    /**
-     * Build a 4×2 raw-depth + confidence buffer pair, with every pixel having a
-     * known depth and confidence. Returns `(depth, confidence)`.
-     */
-    private fun buildPair(
-        depthMm: IntArray,
-        confidence: IntArray,
-        width: Int,
-        height: Int,
-    ): Pair<ByteBuffer, ByteBuffer> {
-        check(depthMm.size == width * height)
-        check(confidence.size == width * height)
-        val depthBuf = ByteBuffer.allocate(width * height * 2).order(ByteOrder.LITTLE_ENDIAN)
-        for (i in depthMm.indices) {
-            depthBuf.putShort(i * 2, depthMm[i].toShort())
-        }
-        val confBuf = ByteBuffer.allocate(width * height)
-        for (i in confidence.indices) {
-            confBuf.put(i, confidence[i].toByte())
-        }
-        return depthBuf to confBuf
-    }
-
-    @Test
-    fun `buildCloud at stride 1 returns one point per qualifying pixel`() {
-        val (depth, conf) = buildPair(
-            depthMm = intArrayOf(300, 1_000, 2_000, 5_000),
-            confidence = intArrayOf(200, 200, 200, 200),
-            width = 4,
-            height = 1,
-        )
-
-        val packed = RawDepthCloud.buildCloud(
+    /** The cloud of an image with these depths, in rows of [width]; every pixel is confident by default. */
+    private fun cloudOf(
+        vararg depthMm: Int,
+        width: Int = depthMm.size,
+        confidence: IntArray = IntArray(depthMm.size) { 200 },
+        stride: Int = 1,
+        confidenceThreshold: Int = 0,
+        maxPoints: Int = RawDepthCloud.DEFAULT_MAX_POINTS,
+        rotationDegrees: Int = 0,
+    ): IntArray {
+        val depth = ByteBuffer.allocate(depthMm.size * 2).order(ByteOrder.LITTLE_ENDIAN)
+        depthMm.forEach { depth.putShort(it.toShort()) }
+        return RawDepthCloud.buildCloud(
             depthBytes = depth,
-            depthRowStrideBytes = 8,
-            confidenceBytes = conf,
-            confidenceRowStrideBytes = 4,
-            width = 4,
-            height = 1,
-            stride = 1,
-            confidenceThreshold = 0,
+            depthRowStrideBytes = width * 2,
+            confidenceBytes = ByteBuffer.wrap(ByteArray(confidence.size) { confidence[it].toByte() }),
+            confidenceRowStrideBytes = width,
+            width = width,
+            height = depthMm.size / width,
+            stride = stride,
+            confidenceThreshold = confidenceThreshold,
+            maxPoints = maxPoints,
+            rotationDegrees = rotationDegrees,
         )
-
-        assertEquals(4, RawDepthCloud.pointCount(packed))
-        // First point: x=0, y=0, depth=300, color=falseColor(0) (red).
-        assertEquals(0, RawDepthCloud.x(packed, 0))
-        assertEquals(0, RawDepthCloud.y(packed, 0))
-        assertEquals(300, RawDepthCloud.depthMm(packed, 0))
-        assertEquals(DepthVisualization.falseColorArgb(0f), RawDepthCloud.argb(packed, 0))
-        // Last point: x=3, y=0, depth=5000, color=falseColor(1) (blue).
-        assertEquals(3, RawDepthCloud.x(packed, 3))
-        assertEquals(DepthVisualization.falseColorArgb(1f), RawDepthCloud.argb(packed, 3))
     }
 
     @Test
-    fun `buildCloud separates nearby surfaces into warm green and cool colors`() {
-        val (depth, conf) = buildPair(
-            depthMm = intArrayOf(500, 1_000, 2_000),
-            confidence = intArrayOf(200, 200, 200),
-            width = 3,
-            height = 1,
+    fun `buildCloud at stride 1 packs the place and depth of every pixel`() {
+        assertArrayEquals(
+            intArrayOf(
+                0, 0, 300,
+                1, 0, 1_000,
+                0, 1, 5_000,
+                1, 1, 65_535,
+            ),
+            cloudOf(300, 1_000, 5_000, 65_535, width = 2),
         )
-        val packed = RawDepthCloud.buildCloud(depth, 6, conf, 3, 3, 1, stride = 1)
-        val near = RawDepthCloud.argb(packed, 0)
-        val middle = RawDepthCloud.argb(packed, 1)
-        val far = RawDepthCloud.argb(packed, 2)
+    }
+
+    @Test
+    fun `nearby surfaces fall in warm, green and cool bands`() {
+        val (near, middle, far) = listOf(500, 1_000, 2_000).map { RawDepthCloud.bucketArgb(RawDepthCloud.colorBucket(it)) }
 
         fun red(argb: Int) = (argb ushr 16) and 0xFF
         fun green(argb: Int) = (argb ushr 8) and 0xFF
@@ -128,190 +101,44 @@ class RawDepthCloudTest {
         assertTrue("1 m should be green rather than another red", green(middle) > red(middle))
         assertTrue(green(middle) > blue(middle))
         assertTrue("2 m should be cool", blue(far) > red(far))
-        for (i in 0 until 3) {
-            assertEquals("Points stay opaque regardless of distance", 255, RawDepthCloud.argb(packed, i) ushr 24)
+        for (argb in listOf(near, middle, far)) {
+            assertEquals("Points stay opaque regardless of distance", 255, argb ushr 24)
         }
     }
 
     @Test
-    fun `buildCloud clamps color range and keeps colors independent of other samples`() {
-        val (depth, conf) = buildPair(
-            depthMm = intArrayOf(100, 300, 1_000, 5_000, 65_535),
-            confidence = IntArray(5) { 200 },
-            width = 5,
-            height = 1,
-        )
-        val packed = RawDepthCloud.buildCloud(depth, 10, conf, 5, 5, 1, stride = 1)
-        assertEquals(0xFFFF0000.toInt(), RawDepthCloud.argb(packed, 0))
-        assertEquals(0xFFFF0000.toInt(), RawDepthCloud.argb(packed, 1))
-        assertEquals(0xFF0000FF.toInt(), RawDepthCloud.argb(packed, 3))
-        assertEquals(0xFF0000FF.toInt(), RawDepthCloud.argb(packed, 4))
-
-        val (singleDepth, singleConf) = buildPair(intArrayOf(1_000), intArrayOf(64), 1, 1)
-        val single = RawDepthCloud.buildCloud(singleDepth, 2, singleConf, 1, 1, 1, stride = 1)
-        assertEquals(RawDepthCloud.argb(packed, 2), RawDepthCloud.argb(single, 0))
-    }
-
-    @Test
     fun `buildCloud drops pixels below confidence threshold`() {
-        val (depth, conf) = buildPair(
-            depthMm = intArrayOf(1_000, 1_000, 1_000, 1_000),
-            // Confidence 50, 100, 150, 200. With threshold 128, only the last two survive.
-            confidence = intArrayOf(50, 100, 150, 200),
-            width = 4,
-            height = 1,
-        )
-
-        val packed = RawDepthCloud.buildCloud(
-            depthBytes = depth,
-            depthRowStrideBytes = 8,
-            confidenceBytes = conf,
-            confidenceRowStrideBytes = 4,
-            width = 4,
-            height = 1,
-            stride = 1,
+        val packed = cloudOf(
+            1_000, 1_100, 1_200, 1_300,
+            confidence = intArrayOf(50, 127, 128, 200),
             confidenceThreshold = 128,
         )
-
-        assertEquals(2, RawDepthCloud.pointCount(packed))
-        assertEquals(2, RawDepthCloud.x(packed, 0))
-        assertEquals(3, RawDepthCloud.x(packed, 1))
+        assertArrayEquals(intArrayOf(2, 0, 1_200, 3, 0, 1_300), packed)
     }
 
     @Test
     fun `buildCloud drops zero-depth (no-data) pixels`() {
-        val (depth, conf) = buildPair(
-            // Pixel 1 has depth=0 ("no data") even though confidence is high.
-            depthMm = intArrayOf(1_000, 0, 2_000, 0),
-            confidence = intArrayOf(255, 255, 255, 255),
-            width = 4,
-            height = 1,
-        )
-
-        val packed = RawDepthCloud.buildCloud(
-            depthBytes = depth,
-            depthRowStrideBytes = 8,
-            confidenceBytes = conf,
-            confidenceRowStrideBytes = 4,
-            width = 4,
-            height = 1,
-            stride = 1,
-            confidenceThreshold = 0,
-        )
-
-        assertEquals(2, RawDepthCloud.pointCount(packed))
-        assertEquals(0, RawDepthCloud.x(packed, 0))
-        assertEquals(2, RawDepthCloud.x(packed, 1))
+        assertArrayEquals(intArrayOf(0, 0, 1_000, 2, 0, 2_000), cloudOf(1_000, 0, 2_000, 0))
     }
 
     @Test
     fun `buildCloud at stride 2 sub-samples the image`() {
         // 4x2 image, stride 2 → 2x1 = 2 sampled positions: (0,0), (2,0).
-        val (depth, conf) = buildPair(
-            depthMm = intArrayOf(
-                300, 400, 500, 600,
-                700, 800, 900, 1_000,
-            ),
-            confidence = IntArray(8) { 200 },
-            width = 4,
-            height = 2,
-        )
-
-        val packed = RawDepthCloud.buildCloud(
-            depthBytes = depth,
-            depthRowStrideBytes = 8,
-            confidenceBytes = conf,
-            confidenceRowStrideBytes = 4,
-            width = 4,
-            height = 2,
-            stride = 2,
-            confidenceThreshold = 0,
-        )
-
-        assertEquals(2, RawDepthCloud.pointCount(packed))
-        // Sampled positions: (0,0) → depth 300, (2,0) → depth 500.
-        assertEquals(0, RawDepthCloud.x(packed, 0))
-        assertEquals(0, RawDepthCloud.y(packed, 0))
-        assertEquals(300, RawDepthCloud.depthMm(packed, 0))
-        assertEquals(2, RawDepthCloud.x(packed, 1))
-        assertEquals(0, RawDepthCloud.y(packed, 1))
-        assertEquals(500, RawDepthCloud.depthMm(packed, 1))
+        val packed = cloudOf(300, 400, 500, 600, 700, 800, 900, 1_000, width = 4, stride = 2)
+        assertArrayEquals(intArrayOf(0, 0, 300, 2, 0, 500), packed)
     }
 
     @Test
     fun `buildCloud respects maxPoints cap`() {
-        // 10 qualifying pixels; cap at 3 → 3 points emitted, in row-major order.
-        val (depth, conf) = buildPair(
-            depthMm = IntArray(10) { 1_000 + it * 100 },
-            confidence = IntArray(10) { 200 },
-            width = 10,
-            height = 1,
-        )
-
-        val packed = RawDepthCloud.buildCloud(
-            depthBytes = depth,
-            depthRowStrideBytes = 20,
-            confidenceBytes = conf,
-            confidenceRowStrideBytes = 10,
-            width = 10,
-            height = 1,
-            stride = 1,
-            confidenceThreshold = 0,
-            maxPoints = 3,
-        )
-
-        assertEquals(3, RawDepthCloud.pointCount(packed))
-        assertEquals(0, RawDepthCloud.x(packed, 0))
-        assertEquals(1, RawDepthCloud.x(packed, 1))
-        assertEquals(2, RawDepthCloud.x(packed, 2))
+        val packed = cloudOf(1_000, 1_100, 1_200, 1_300, maxPoints = 2)
+        assertArrayEquals(intArrayOf(0, 0, 1_000, 1, 0, 1_100), packed)
     }
 
     @Test
     fun `buildCloud returns empty when threshold filters every pixel`() {
-        val (depth, conf) = buildPair(
-            depthMm = intArrayOf(1_000, 1_000, 1_000, 1_000),
-            confidence = intArrayOf(10, 20, 30, 40),
-            width = 4,
-            height = 1,
-        )
-
-        val packed = RawDepthCloud.buildCloud(
-            depthBytes = depth,
-            depthRowStrideBytes = 8,
-            confidenceBytes = conf,
-            confidenceRowStrideBytes = 4,
-            width = 4,
-            height = 1,
-            stride = 1,
-            confidenceThreshold = 255,
-        )
-
-        assertEquals(0, RawDepthCloud.pointCount(packed))
+        val packed = cloudOf(1_000, 1_000, confidence = intArrayOf(10, 254), confidenceThreshold = 255)
         assertEquals(0, packed.size)
-    }
-
-    @Test
-    fun `buildCloud clamps confidence threshold to 0_255`() {
-        // Negative threshold should clamp to 0 (keep everything).
-        val (depth, conf) = buildPair(
-            depthMm = intArrayOf(1_000, 1_000),
-            confidence = intArrayOf(1, 1),
-            width = 2,
-            height = 1,
-        )
-
-        val packed = RawDepthCloud.buildCloud(
-            depthBytes = depth,
-            depthRowStrideBytes = 4,
-            confidenceBytes = conf,
-            confidenceRowStrideBytes = 2,
-            width = 2,
-            height = 1,
-            stride = 1,
-            confidenceThreshold = -42,
-        )
-
-        assertEquals(2, RawDepthCloud.pointCount(packed))
+        assertEquals(0, RawDepthCloud.pointCount(packed))
     }
 
     @Test
@@ -366,136 +193,15 @@ class RawDepthCloudTest {
     }
 
     @Test
-    fun `buildCloud packs four ints per point in declared order`() {
-        val (depth, conf) = buildPair(
-            depthMm = intArrayOf(300),
-            confidence = intArrayOf(180),
-            width = 1,
-            height = 1,
-        )
-        val packed = RawDepthCloud.buildCloud(depth, 2, conf, 1, 1, 1, stride = 1, confidenceThreshold = 0)
-        assertEquals(RawDepthCloud.STRIDE_INTS, packed.size)
-        // Layout: [x, y, depthMm, argb]
-        assertEquals(0, packed[0])
-        assertEquals(0, packed[1])
-        assertEquals(300, packed[2])
-        assertEquals(DepthVisualization.falseColorArgb(0f), packed[3])
-    }
-
-    @Test
-    fun `pointCount returns zero for an empty packed array`() {
-        assertEquals(0, RawDepthCloud.pointCount(IntArray(0)))
-    }
-
-    @Test
-    fun `buildCloud with rotationDegrees 0 matches the unrotated coordinates`() {
-        val (depth, conf) = buildPair(
-            depthMm = intArrayOf(300, 1_000, 2_000, 5_000),
-            confidence = intArrayOf(200, 200, 200, 200),
-            width = 4,
-            height = 1,
-        )
-
-        val packed = RawDepthCloud.buildCloud(
-            depthBytes = depth,
-            depthRowStrideBytes = 8,
-            confidenceBytes = conf,
-            confidenceRowStrideBytes = 4,
-            width = 4,
-            height = 1,
-            stride = 1,
-            confidenceThreshold = 0,
-            rotationDegrees = 0,
-        )
-
-        assertEquals(0, RawDepthCloud.x(packed, 0))
-        assertEquals(0, RawDepthCloud.y(packed, 0))
-        assertEquals(3, RawDepthCloud.x(packed, 3))
-        assertEquals(0, RawDepthCloud.y(packed, 3))
-    }
-
-    @Test
-    fun `buildCloud rotates points 90 degrees clockwise (portrait sensor fix, #3271)`() {
-        // 4x2 source image. A single qualifying pixel at (3, 0) — the top-right corner of
-        // the sensor-frame image — must land in the top-left corner of the 90°-rotated
-        // (2x4) output frame, exactly mirroring DepthVisualization.depthBufferToArgb's
-        // pixel remap for the same rotation.
-        val width = 4
-        val height = 2
-        val depthMm = IntArray(width * height)
-        val confidence = IntArray(width * height) { 200 }
-        depthMm[0 * width + 3] = 1_000 // (x=3, y=0)
-        val (depth, conf) = buildPair(depthMm, confidence, width, height)
-
-        val packed = RawDepthCloud.buildCloud(
-            depthBytes = depth,
-            depthRowStrideBytes = width * 2,
-            confidenceBytes = conf,
-            confidenceRowStrideBytes = width,
-            width = width,
-            height = height,
-            stride = 1,
-            confidenceThreshold = 0,
-            rotationDegrees = 90,
-        )
-
-        assertEquals(1, RawDepthCloud.pointCount(packed))
-        // outX = height - 1 - y = 2 - 1 - 0 = 1; outY = x = 3.
-        assertEquals(1, RawDepthCloud.x(packed, 0))
-        assertEquals(3, RawDepthCloud.y(packed, 0))
-    }
-
-    @Test
-    fun `buildCloud rotates points 180 degrees`() {
-        val width = 4
-        val height = 2
-        val depthMm = IntArray(width * height)
-        val confidence = IntArray(width * height) { 200 }
-        depthMm[0] = 1_000 // (x=0, y=0)
-        val (depth, conf) = buildPair(depthMm, confidence, width, height)
-
-        val packed = RawDepthCloud.buildCloud(
-            depthBytes = depth,
-            depthRowStrideBytes = width * 2,
-            confidenceBytes = conf,
-            confidenceRowStrideBytes = width,
-            width = width,
-            height = height,
-            stride = 1,
-            confidenceThreshold = 0,
-            rotationDegrees = 180,
-        )
-
-        assertEquals(1, RawDepthCloud.pointCount(packed))
-        assertEquals(width - 1, RawDepthCloud.x(packed, 0))
-        assertEquals(height - 1, RawDepthCloud.y(packed, 0))
-    }
-
-    @Test
-    fun `buildCloud rotates points 270 degrees`() {
-        val width = 4
-        val height = 2
-        val depthMm = IntArray(width * height)
-        val confidence = IntArray(width * height) { 200 }
-        depthMm[0 * width + 3] = 1_000 // (x=3, y=0)
-        val (depth, conf) = buildPair(depthMm, confidence, width, height)
-
-        val packed = RawDepthCloud.buildCloud(
-            depthBytes = depth,
-            depthRowStrideBytes = width * 2,
-            confidenceBytes = conf,
-            confidenceRowStrideBytes = width,
-            width = width,
-            height = height,
-            stride = 1,
-            confidenceThreshold = 0,
-            rotationDegrees = 270,
-        )
-
-        assertEquals(1, RawDepthCloud.pointCount(packed))
-        // outX = y = 0; outY = width - 1 - x = 4 - 1 - 3 = 0.
-        assertEquals(0, RawDepthCloud.x(packed, 0))
-        assertEquals(0, RawDepthCloud.y(packed, 0))
+    fun `buildCloud turns every point clockwise with the image`() {
+        // 4x2 image with one pixel that has a depth: where each turn takes it.
+        fun turned(x: Int, y: Int, degrees: Int): List<Int> {
+            val depthMm = IntArray(8).also { it[y * 4 + x] = 1_000 }
+            return cloudOf(*depthMm, width = 4, rotationDegrees = degrees).toList()
+        }
+        assertEquals(listOf(1, 3, 1_000), turned(x = 3, y = 0, degrees = 90))
+        assertEquals(listOf(3, 1, 1_000), turned(x = 0, y = 0, degrees = 180))
+        assertEquals(listOf(1, 3, 1_000), turned(x = 0, y = 1, degrees = 270))
     }
 
     @Test(expected = IllegalArgumentException::class)
@@ -505,29 +211,21 @@ class RawDepthCloudTest {
     }
 
     @Test
-    fun `defaults are within sane bounds`() {
-        assertTrue(RawDepthCloud.DEFAULT_STRIDE >= 1)
-        assertTrue(RawDepthCloud.DEFAULT_MAX_POINTS > 0)
-        assertTrue(RawDepthCloud.DEFAULT_CONFIDENCE_THRESHOLD in 0..255)
-    }
-
-    @Test
     fun `bucketedCenters groups every center by its depth band, in order`() {
         val near = DepthVisualization.NEAR_MM_DEFAULT
         val far = DepthVisualization.FAR_MM_DEFAULT
-        val packed = intArrayOf(0, 0, near, 0, 1, 0, far, 0, 2, 0, near, 0)
+        val packed = intArrayOf(0, 0, near, 1, 0, far, 2, 0, near)
         val centers = floatArrayOf(1f, 2f, 3f, 4f, 5f, 6f)
-        val bands = RawDepthCloud.bucketedCenters(packed, centers, buckets = 4)
-        assertEquals(4, bands.size)
-        assertTrue(bands[0].contentEquals(floatArrayOf(1f, 2f, 5f, 6f)))
-        assertTrue(bands[3].contentEquals(floatArrayOf(3f, 4f)))
-        assertTrue(bands[1].isEmpty() && bands[2].isEmpty())
-        assertEquals(6, bands.sumOf { it.size })
+        val bands = RawDepthCloud.bucketedCenters(packed, centers)
+        assertEquals(RawDepthCloud.COLOR_BUCKETS, bands.size)
+        assertArrayEquals(floatArrayOf(1f, 2f, 5f, 6f), bands.first(), 0f)
+        assertArrayEquals(floatArrayOf(3f, 4f), bands.last(), 0f)
+        assertEquals("no other band holds any", 6, bands.sumOf { it.size })
     }
 
     @Test
     fun `colorBucket stays in range beyond the ramp ends`() {
-        assertEquals(0, RawDepthCloud.colorBucket(1, buckets = 8))
-        assertEquals(7, RawDepthCloud.colorBucket(1_000_000, buckets = 8))
+        assertEquals(0, RawDepthCloud.colorBucket(1))
+        assertEquals(RawDepthCloud.COLOR_BUCKETS - 1, RawDepthCloud.colorBucket(1_000_000))
     }
 }

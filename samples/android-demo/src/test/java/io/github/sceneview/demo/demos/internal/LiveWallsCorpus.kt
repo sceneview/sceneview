@@ -7,10 +7,9 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Recorded scans replayed through the live walls, before the survey's rules ([LegacyPlaneWalls])
- * and with them ([PlaneWallSource]): how many walls each shows, and what the record screen makes
- * of them ([ScanWallsState]) — whether it invites Finish and names the room. Counts only, never a
- * dimension.
+ * Recorded scans replayed through the live walls ([PlaneWallSource]): how many walls they show, and
+ * what the record screen makes of them ([ScanWallsState]) — whether it invites Finish and names the
+ * room. Counts only, never a dimension.
  */
 internal object LiveWallsCorpus {
     /** How often the replay looks at the walls, in seconds of the recording; the last frame too. */
@@ -24,7 +23,7 @@ internal object LiveWallsCorpus {
     }
 
     /**
-     * The record screen over the replay, with the rules: the walls its HUD counts at the end,
+     * The record screen over the replay: the walls its HUD counts at the end,
      * whether it invites Finish ([ScanWallsState.done]) and names the room (two walls and a floor
      * outline, as the live view's HUD), and from when, in seconds of the recording (`null`: never).
      */
@@ -38,16 +37,15 @@ internal object LiveWallsCorpus {
             if (named || namedAt == null) "" else " (not at the end)"
     }
 
-    class Result(val name: String, val samples: Int, val before: Counts, val after: Counts, val screen: Screen) {
+    class Result(val name: String, val samples: Int, val walls: Counts, val screen: Screen) {
         fun toMap(): Map<String, Any> = mapOf(
             "name" to name,
             "samples" to samples,
-            "before" to before.toMap(),
-            "after" to after.toMap(),
+            "walls" to walls.toMap(),
             "screen" to screen.toMap(),
         )
 
-        override fun toString(): String = "$name: before ($before) -> after ($after); screen ($screen)"
+        override fun toString(): String = "$name: walls ($walls); screen ($screen)"
     }
 
     private class Tally {
@@ -95,10 +93,8 @@ internal object LiveWallsCorpus {
     fun replay(name: String, pack: RerunCapturePack): Result? {
         val trace = pack.open()?.trace ?: return null
         val poses = poseTimes(pack, trace)
-        val legacy = LegacyPlaneWalls()
         val source = PlaneWallSource()
-        val before = Tally()
-        val after = Tally()
+        val walls = Tally()
         // The record screen fed the same frames, its floor covered as a saved scan's replay covers it.
         val screen = ScanWallsState(Replayed(PlaneWallSource(), poses))
         val coverage = ScanCoverageState()
@@ -112,8 +108,7 @@ internal object LiveWallsCorpus {
             val frame = trace.frameAt(time)
             val planes = livePlanesOf(frame)
             val floorY = ArDebugGeometry.floorHeight(frame)
-            before.add(legacy.update(planes, floorY))
-            after.add(source.update(planes, floorY, time, tracked(poses, time)).walls.map { it.id })
+            walls.add(source.update(planes, floorY, time, tracked(poses, time)).walls.map { it.id })
             coverage.observe(frame, saved = trace)
             screen.observe(frame, coverage, frame.camera)
             if (screen.done && doneAt == null) doneAt = time
@@ -123,7 +118,7 @@ internal object LiveWallsCorpus {
             if (time >= trace.duration) break
             t += STEP_S
         }
-        return Result(name, samples, before.counts(), after.counts(), Screen(screen.wallCount, doneAt, namedAt, named))
+        return Result(name, samples, walls.counts(), Screen(screen.wallCount, doneAt, namedAt, named))
     }
 
     /** [source] told when the recording had lost tracking ([tracked]), as the replay reads it off the poses. */
@@ -162,12 +157,9 @@ internal object LiveWallsCorpus {
         }
         val total = mapOf(
             "sessions" to results.size,
-            "beforeFinal" to results.sumOf { it.before.final },
-            "afterFinal" to results.sumOf { it.after.final },
-            "beforeMaxAtOnce" to results.sumOf { it.before.maxAtOnce },
-            "afterMaxAtOnce" to results.sumOf { it.after.maxAtOnce },
-            "beforeDistinct" to results.sumOf { it.before.distinct },
-            "afterDistinct" to results.sumOf { it.after.distinct },
+            "final" to results.sumOf { it.walls.final },
+            "maxAtOnce" to results.sumOf { it.walls.maxAtOnce },
+            "distinct" to results.sumOf { it.walls.distinct },
             "screenWalls" to results.sumOf { it.screen.walls },
             "done" to results.count { it.screen.done },
             "named" to results.count { it.screen.named },
