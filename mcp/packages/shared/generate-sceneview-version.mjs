@@ -1,9 +1,7 @@
 import { readFileSync } from "node:fs";
 import { writeIfChanged } from "../../scripts/write-if-changed.js";
 
-const packageNames = process.argv.length > 2
-  ? process.argv.slice(2)
-  : ["automotive", "gaming", "healthcare", "interior", "rerun"];
+const packageNames = process.argv.length > 2 ? process.argv.slice(2) : ["rerun"];
 if (packageNames.some((packageName) => !/^[a-z-]+$/.test(packageName))) {
   throw new Error("Usage: node generate-sceneview-version.mjs [package-name ...]");
 }
