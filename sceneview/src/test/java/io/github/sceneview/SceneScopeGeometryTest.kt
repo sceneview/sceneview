@@ -1,5 +1,7 @@
 package io.github.sceneview
 
+import android.graphics.Bitmap
+import android.media.MediaPlayer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -17,12 +19,16 @@ import io.github.sceneview.math.Position
 import io.github.sceneview.math.Size
 import io.github.sceneview.node.CubeNode
 import io.github.sceneview.node.FilamentWithoutJni
+import io.github.sceneview.node.ImageNode
 import io.github.sceneview.node.ModelNodeAfterDestroyTest.Companion.allocateWithoutJni
+import io.github.sceneview.node.NodeMaterialTest
 import io.github.sceneview.node.TextNodeTextureUpdateTest
+import io.github.sceneview.node.VideoNode
 import io.github.sceneview.testing.HeadlessComposition
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -35,12 +41,16 @@ import org.robolectric.annotation.Config
 @Config(
     instrumentedPackages = ["com.google.android.filament"],
     shadows = [
+        TextNodeTextureUpdateTest.GpuTextures::class,
+        TextNodeTextureUpdateTest.GpuUploads::class,
+        TextNodeTextureUpdateTest.GpuSamplers::class,
         TextNodeTextureUpdateTest.GpuMaterials::class,
         TextNodeTextureUpdateTest.GpuMaterialInstances::class,
         TextNodeTextureUpdateTest.GpuVertexBuffers::class,
         TextNodeTextureUpdateTest.GpuIndexBuffers::class,
         TextNodeTextureUpdateTest.GpuRenderables::class,
         TextNodeTextureUpdateTest.GpuEntities::class,
+        NodeMaterialTest.Streams::class,
     ]
 )
 class SceneScopeGeometryTest {
@@ -51,6 +61,53 @@ class SceneScopeGeometryTest {
         allocateWithoutJni(EnvironmentLoader::class.java), mutableStateListOf()
     )
     private val material = scope.materialLoader.createUnlitColorInstance(android.graphics.Color.RED)
+
+    @Test
+    fun `a retained bitmap and player pick up plane edits and can return to automatic sizing`() = runTest {
+        FilamentWithoutJni.installFallbackMaterial(scope.materialLoader)
+        val bitmap = Bitmap.createBitmap(4, 3, Bitmap.Config.ARGB_8888)
+        val player = object : MediaPlayer() {
+            override fun getVideoWidth() = 3
+            override fun getVideoHeight() = 4
+        }
+        val size = Size(2f, 1f)
+        val center = Position()
+        var overrideSize by mutableStateOf<Size?>(size)
+        var revision by mutableStateOf(0)
+        var observed = -1
+        val composition = HeadlessComposition(this) {
+            observed = revision
+            scope.ImageNode(bitmap, size = overrideSize, center = center)
+            scope.VideoNode(player, size = overrideSize)
+        }
+        val image = scope._nodes.filterIsInstance<ImageNode>().single()
+        val video = scope._nodes.filterIsInstance<VideoNode>().single()
+        try {
+            size.x = 6f
+            center.z = -4f
+            revision++
+            composition.frame()
+            assertEquals(1, observed)
+            assertEquals(3f, image.geometry.boundingBox.halfExtent[0], 0f)
+            assertEquals(-4f, image.geometry.boundingBox.center[2], 0f)
+            assertEquals(3f, video.geometry.boundingBox.halfExtent[0], 0f)
+            overrideSize = Size(4f, 4f)
+            composition.frame()
+            assertEquals(2f, image.geometry.boundingBox.halfExtent[0], 0f)
+            assertEquals(2f, video.geometry.boundingBox.halfExtent[0], 0f)
+            overrideSize = null
+            composition.frame()
+            assertNull(image.size)
+            assertNull(video.size)
+            assertEquals(0.8f, image.geometry.size.x, 1e-6f)
+            assertEquals(0.6f, video.geometry.size.x, 1e-6f)
+            assertSame(image, scope._nodes.filterIsInstance<ImageNode>().single())
+            assertSame(video, scope._nodes.filterIsInstance<VideoNode>().single())
+        } finally {
+            composition.dispose()
+            player.release()
+        }
+    }
 
     @Test
     fun `a recomposition sees edits to the same size and center`() = runTest {

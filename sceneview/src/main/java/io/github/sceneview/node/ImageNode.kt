@@ -37,10 +37,7 @@ open class ImageNode private constructor(
     bitmap: Bitmap,
     val texture: Texture,
     textureSampler: TextureSampler = TextureSampler2D(),
-    /**
-     * `null` to adjust size on the normalized image size
-     */
-    val size: Size? = null,
+    size: Size? = null,
     center: Position = Plane.DEFAULT_CENTER,
     normal: Direction = Plane.DEFAULT_NORMAL,
     uvScale: UvScale = UvScale(1.0f),
@@ -53,13 +50,24 @@ open class ImageNode private constructor(
         materialLoader.createImageInstance(texture, textureSampler)
 ) : PlaneNode(
     engine = materialLoader.engine,
-    size = size ?: normalize(Size(bitmap.width.toFloat(), bitmap.height.toFloat())),
+    size = size ?: bitmap.planeSize(),
     center = center,
     normal = normal,
     uvScale = uvScale,
     materialInstance = imageMaterialInstance,
     builderApply = builderApply
 ) {
+    private var requestedSize = size
+
+    /** The explicit plane size, or `null` to follow the bitmap's aspect ratio. */
+    val size: Size? get() = requestedSize
+
+    @JvmSynthetic
+    internal fun updateImageGeometry(size: Size?, center: Position, normal: Direction) {
+        requestedSize = size
+        updateGeometry(size = size ?: bitmap.planeSize(), center = center, normal = normal)
+    }
+
     var bitmap = bitmap
         set(value) {
             field = value
@@ -68,11 +76,7 @@ open class ImageNode private constructor(
             // centimetres wide) is sampled from the lower mip levels, which would keep the image
             // the texture was built with: rebuild them from the new one, as the build did.
             if (texture.levels > 1) texture.generateMipmaps(engine)
-            if (size == null) {
-                updateGeometry(
-                    size = normalize(Size(value.width.toFloat(), value.height.toFloat()))
-                )
-            }
+            if (requestedSize == null) updateGeometry(size = value.planeSize())
         }
 
     constructor(
@@ -191,6 +195,8 @@ open class ImageNode private constructor(
         EngineDestroyQueue.of(engine).enqueueTexture(texture)
     }
 }
+
+private fun Bitmap.planeSize() = normalize(Size(width.toFloat(), height.toFloat()))
 
 /**
  * This bitmap at the size [texture] was built with.

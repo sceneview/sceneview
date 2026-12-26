@@ -972,6 +972,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * @param content          Optional child nodes.
      */
     @Composable
+    @NonSkippableComposable
     fun ImageNode(
         bitmap: Bitmap,
         size: Size? = null,
@@ -997,6 +998,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
             node.bitmap = bitmap
             node.requestRender()
         }
+        OnChangeEffect(size, center, normal) { node.updateImageGeometry(size, center, normal) }
         TransformEffects(node, position, rotation, scale)
         NodeLifecycle(node, content)
     }
@@ -1012,6 +1014,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * @param content           Optional child nodes.
      */
     @Composable
+    @NonSkippableComposable
     fun ImageNode(
         imageFileLocation: String,
         size: Size? = null,
@@ -1032,6 +1035,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
                 normal = normal
             ).apply(apply)
         }
+        OnChangeEffect(size, center, normal) { node.updateImageGeometry(size, center, normal) }
         TransformEffects(node, position, rotation, scale)
         NodeLifecycle(node, content)
     }
@@ -1047,6 +1051,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * @param content    Optional child nodes.
      */
     @Composable
+    @NonSkippableComposable
     fun ImageNode(
         @DrawableRes imageResId: Int,
         size: Size? = null,
@@ -1067,6 +1072,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
                 normal = normal
             ).apply(apply)
         }
+        OnChangeEffect(size, center, normal) { node.updateImageGeometry(size, center, normal) }
         TransformEffects(node, position, rotation, scale)
         NodeLifecycle(node, content)
     }
@@ -1240,6 +1246,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * @param content          Optional child nodes in a [NodeScope].
      */
     @Composable
+    @NonSkippableComposable
     fun VideoNode(
         player: MediaPlayer,
         chromaKeyColor: Int? = null,
@@ -1258,6 +1265,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
                 size = size
             ).apply(apply)
         }
+        OnChangeEffect(size) { node.updateVideoSize(size) }
         TransformEffects(node, position, rotation, scale)
         NodeLifecycle(node, content)
     }
@@ -1304,6 +1312,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      */
     @ExperimentalSceneViewApi
     @Composable
+    @NonSkippableComposable
     fun VideoNode(
         videoPath: String,
         autoPlay: Boolean = true,
