@@ -57,9 +57,12 @@ captures or manual switches. `ARSceneView` and `applyRenderQuality` treat `Adapt
 import androidx.compose.runtime.CompositionLocalProvider
 import io.github.sceneview.LocalRenderQuality
 import io.github.sceneview.RenderQuality
+import io.github.sceneview.SceneView
 
 // Set a default for every SceneView that omits renderQuality.
-CompositionLocalProvider(LocalRenderQuality provides RenderQuality.Adaptive) { MyApp() }
+CompositionLocalProvider(LocalRenderQuality provides RenderQuality.Adaptive) {
+    SceneView { /* Your nodes */ }
+}
 ```
 
 For comparisons, provide `io.github.sceneview.LocalAdaptiveSavings` with

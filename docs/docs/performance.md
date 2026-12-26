@@ -293,7 +293,9 @@ Measure the real cost on your target devices with Android GPU Inspector.
     To opt in throughout an app, provide the preset above your `SceneView` calls.
 
     ```kotlin
-    CompositionLocalProvider(LocalRenderQuality provides RenderQuality.Adaptive) { MyApp() }
+    CompositionLocalProvider(LocalRenderQuality provides RenderQuality.Adaptive) {
+        SceneView { /* Your nodes */ }
+    }
     ```
 
     Use `adb logcat -s SceneView` to see changes and compare frame costs. Use `Default` for captures.
