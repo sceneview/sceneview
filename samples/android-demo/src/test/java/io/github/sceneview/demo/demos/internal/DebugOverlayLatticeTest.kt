@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.demos.internal
 
+import io.github.sceneview.demo.demos.internal.DebugOverlayLattice.Companion.NODE_RADIUS
+import io.github.sceneview.math.Position
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -7,33 +9,39 @@ import org.junit.Test
 class DebugOverlayLatticeTest {
 
     @Test
-    fun `single sphere sits exactly at origin and cube presets pack symmetrically`() {
-        val single = DebugOverlayLattice.positionOf(0, 1)
-        assertEquals(0f, single.x, 1e-6f)
-        assertEquals(0f, single.y, 1e-6f)
-        assertEquals(0f, single.z, 1e-6f)
-
-        val dims27 = DebugOverlayLattice.dimensionsFor(27)
-        assertEquals(DebugOverlayLattice.Dimensions(3, 3, 3), dims27)
-
-        val dims125 = DebugOverlayLattice.dimensionsFor(125)
-        assertEquals(DebugOverlayLattice.Dimensions(5, 5, 5), dims125)
-
+    fun `every preset is a centred block that its bounds hold exactly`() {
         for (count in DebugOverlayLattice.PRESETS) {
-            val positions = List(count) { i -> DebugOverlayLattice.positionOf(i, count) }
-            val midX = (positions.minOf { it.x } + positions.maxOf { it.x }) / 2f
-            val midY = (positions.minOf { it.y } + positions.maxOf { it.y }) / 2f
-            val midZ = (positions.minOf { it.z } + positions.maxOf { it.z }) / 2f
-            assertEquals("midX for count=$count", 0f, midX, 1e-4f)
-            assertEquals("midY for count=$count", 0f, midY, 1e-4f)
-            assertEquals("midZ for count=$count", 0f, midZ, 1e-4f)
-            assertTrue("distinct positions for count=$count", positions.toSet().size == count)
+            val lattice = DebugOverlayLattice(count)
+            val positions = List(count, lattice::positionOf)
+            assertEquals("distinct positions for $count", count, positions.toSet().size)
+            for (axis in listOf<(Position) -> Float>({ it.x }, { it.y }, { it.z })) {
+                val half = axis(lattice.bounds.halfExtent)
+                assertEquals("$count", half, positions.maxOf { axis(it) } + NODE_RADIUS, 1e-4f)
+                assertEquals("$count", -half, positions.minOf { axis(it) } - NODE_RADIUS, 1e-4f)
+            }
         }
     }
 
     @Test
-    fun `checkerboard parity splits accent and metallic cells across lattice`() {
-        val accentCount = (0 until 27).count { DebugOverlayLattice.isAccentCell(it, 27) }
-        assertEquals(14, accentCount)
+    fun `the opening block is a 3 x 3 x 3 cube of two alternating finishes`() {
+        val lattice = DebugOverlayLattice(DebugOverlayLattice.DEFAULT_NODE_COUNT)
+        assertEquals(listOf(3, 3, 3), listOf(lattice.columns, lattice.rows, lattice.depth))
+        assertEquals(14, (0 until 27).count(lattice::isAccent))
+    }
+
+    @Test
+    fun `the block fills from the floor up over the shadow it needs`() {
+        val lattice = DebugOverlayLattice(DebugOverlayLattice.STRESS_TARGET)
+        for (count in listOf(1, 7, 10, 11, 64, 100, 101, 640, 1_000)) {
+            val positions = List(count, lattice::positionOf)
+            val footprint = lattice.footprintOf(count)
+            assertEquals(lattice.bounds.min.y, footprint.center.y, 1e-6f)
+            assertEquals("$count", footprint.min.x, positions.minOf { it.x } - NODE_RADIUS, 1e-4f)
+            assertEquals("$count", footprint.max.x, positions.maxOf { it.x } + NODE_RADIUS, 1e-4f)
+            assertEquals("$count", footprint.min.z, positions.minOf { it.z } - NODE_RADIUS, 1e-4f)
+            assertEquals("$count", footprint.max.z, positions.maxOf { it.z } + NODE_RADIUS, 1e-4f)
+        }
+        val heights = List(1_000) { lattice.positionOf(it).y }
+        assertTrue("a sphere never lands under the ones already there", heights == heights.sorted())
     }
 }

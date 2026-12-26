@@ -1,57 +1,64 @@
 package io.github.sceneview.demo.demos.internal
 
+import io.github.sceneview.Aabb
 import io.github.sceneview.math.Position
-import kotlin.math.ceil
 import kotlin.math.cbrt
+import kotlin.math.ceil
 
 /**
- * Symmetric volumetric 3D lattice layout for [io.github.sceneview.demo.demos.DebugOverlayDemo].
+ * A block of [capacity] spheres centred on the origin, as close to a cube as they pack, for
+ * [io.github.sceneview.demo.demos.DebugOverlayDemo].
  *
- * Keeps any preset (1, 27, 125, 500, 1 000) packed as a compact 3D block centred on the origin
- * rather than stretching small counts into a thin 1D line.
+ * It is filled from the floor up, and a cell keeps its place whatever the number of spheres already
+ * there: during the stress test nothing but the new spheres changes, and the camera has one box to
+ * frame, [bounds].
  */
-internal object DebugOverlayLattice {
+internal class DebugOverlayLattice(capacity: Int) {
 
-    const val DEFAULT_NODE_COUNT: Int = 27
-    const val STRESS_TARGET: Int = 1_000
-    const val NODE_SPACING: Float = 0.19f
-    const val NODE_RADIUS: Float = 0.044f
+    val columns: Int = ceil(cbrt(capacity.toDouble())).toInt().coerceIn(1, MAX_SIDE)
+    val depth: Int = ceilDiv(capacity, columns).coerceIn(1, columns)
+    val rows: Int = ceilDiv(capacity, columns * depth).coerceAtLeast(1)
 
-    val PRESETS: List<Int> = listOf(1, 27, 125, 500, 1_000)
+    /** The whole block, spheres included. */
+    val bounds: Aabb = Aabb(halfExtent = Position(halfSize(columns), halfSize(rows), halfSize(depth)))
 
-    data class Dimensions(val cols: Int, val rows: Int, val layers: Int)
+    /** Centre of sphere [index]. */
+    fun positionOf(index: Int): Position = Position(
+        x = (column(index) - (columns - 1) / 2f) * NODE_SPACING,
+        y = (row(index) - (rows - 1) / 2f) * NODE_SPACING,
+        z = ((depth - 1) / 2f - layer(index)) * NODE_SPACING,
+    )
 
-    fun dimensionsFor(count: Int): Dimensions {
-        if (count <= 1) return Dimensions(1, 1, 1)
-        val side = ceil(cbrt(count.toDouble())).toInt().coerceIn(1, 10)
-        val cols = minOf(side, count)
-        val rows = minOf(side, (count + cols - 1) / cols).coerceAtLeast(1)
-        val layers = ((count + cols * rows - 1) / (cols * rows)).coerceAtLeast(1)
-        return Dimensions(cols, rows, layers)
-    }
+    /** Checkerboard along the three axes, so that the two finishes alternate. */
+    fun isAccent(index: Int): Boolean = (column(index) + row(index) + layer(index)) % 2 == 0
 
-    /** World-space position of node [index] inside a centred [count]-node lattice. */
-    fun positionOf(index: Int, count: Int): Position {
-        val dims = dimensionsFor(count)
-        val col = index % dims.cols
-        val row = (index / dims.cols) % dims.rows
-        val layer = index / (dims.cols * dims.rows)
-        val xOffset = -(dims.cols - 1) / 2f * NODE_SPACING
-        val yOffset = -(dims.rows - 1) / 2f * NODE_SPACING
-        val zOffset = (dims.layers - 1) / 2f * NODE_SPACING
-        return Position(
-            x = col * NODE_SPACING + xOffset,
-            y = row * NODE_SPACING + yOffset,
-            z = -(layer * NODE_SPACING) + zOffset,
+    /** The box on the floor that the first [count] spheres stand on: what their shadow lies under. */
+    fun footprintOf(count: Int): Aabb {
+        val usedColumns = count.coerceIn(1, columns)
+        val usedDepth = ceilDiv(count, columns).coerceIn(1, depth)
+        return Aabb(
+            center = Position(
+                x = (usedColumns - columns) / 2f * NODE_SPACING,
+                y = bounds.min.y,
+                z = (depth - usedDepth) / 2f * NODE_SPACING,
+            ),
+            halfExtent = Position(x = halfSize(usedColumns), y = 0f, z = halfSize(usedDepth)),
         )
     }
 
-    /** Checkerboard parity across all three lattice axes so shared PBR finishes alternate cleanly. */
-    fun isAccentCell(index: Int, count: Int): Boolean {
-        val dims = dimensionsFor(count)
-        val col = index % dims.cols
-        val row = (index / dims.cols) % dims.rows
-        val layer = index / (dims.cols * dims.rows)
-        return (col + row + layer) % 2 == 0
+    private fun column(index: Int) = index % columns
+    private fun layer(index: Int) = index / columns % depth
+    private fun row(index: Int) = index / (columns * depth)
+
+    private fun halfSize(cells: Int) = (cells - 1) / 2f * NODE_SPACING + NODE_RADIUS
+    private fun ceilDiv(value: Int, by: Int) = (value + by - 1) / by
+
+    companion object {
+        const val DEFAULT_NODE_COUNT: Int = 27
+        const val STRESS_TARGET: Int = 1_000
+        const val NODE_SPACING: Float = 0.19f
+        const val NODE_RADIUS: Float = 0.044f
+        val PRESETS: List<Int> = listOf(1, DEFAULT_NODE_COUNT, 125, 500, STRESS_TARGET)
+        private const val MAX_SIDE = 10
     }
 }
