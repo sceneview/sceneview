@@ -9,7 +9,12 @@
     <string name="demo_debug_overlay_reset">Réinitialiser</string>
     <string name="demo_debug_overlay_stop">Arrêter le test de résistance</string>
     <string name="demo_debug_overlay_start">Test de contrainte (1 → %1$d)</string>
+    <string name="demo_debug_overlay_dock_start">Tester</string>
+    <string name="demo_debug_overlay_dock_stop">Stop</string>
     <string name="demo_debug_overlay_fps">Fréquence d\'images : %1$.1f fps · cible 60</string>
+    <string name="demo_debug_overlay_fps_compact">%1$.0f ips · %2$.0f ms</string>
+    <string name="demo_debug_overlay_fps_idle_compact">Inactif · à la demande</string>
+    <string name="demo_debug_overlay_nodes_compact">%1$d nœuds · %2$s tris</string>
     <string name="demo_debug_overlay_frame">Temps de trame : %1$.1f ms · objectif ≤ 16,7</string>
     <string name="demo_debug_overlay_fps_idle">Fréquence d\'images : inactif · rendu à la demande</string>
     <string name="demo_debug_overlay_frame_idle">Durée d’image : — · scène au repos</string>
