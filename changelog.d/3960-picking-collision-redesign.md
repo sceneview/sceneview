@@ -1,0 +1,2 @@
+<!-- category: Changed -->
+- **Demo app:** Rebuilt **Select objects** (`picking-collision`) with three trademark-free bundled glTF models (Iridescent Dish, Cobalt Butterfly, Studio Clock) on a lighted showroom turntable — per-part `onPartTap` illumination with a 3D surface marker, floor drag with collision shockwaves and elastic recoil, and a single-line status readout ([#3960](https://github.com/sceneview/sceneview/issues/3960)).
