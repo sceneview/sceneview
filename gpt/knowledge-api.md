@@ -1071,7 +1071,8 @@ Column {
 - A change stays on this part of this instance: not on the parts that share its glTF material. For all
   of them: `node.parts.filter { it.materialName == part.materialName }.forEach { it.setColor(color) }`.
 - Without a tap: `node.parts: List<ModelPart>`, e.g. `node.parts.first { it.name == "Seat" }`. From a
-  gesture or a ray of your own: `collisionSystem.nearestPart(motionEvent)`, `nearestPart(ray)`.
+  gesture or a ray of your own: `collisionSystem.nearestPart(motionEvent)`, `nearestPart(ray)`. Both
+  return a `ModelPartHit?`: `hit.part` and `hit.worldPosition`, the two of `onPartTap`.
 
 Reactive animation example (Fox, CC BY 4.0, by PixelMannen, tomkranis, AsoboStudio and scurest):
 ```kotlin
@@ -6806,7 +6807,9 @@ val hitNode: Node? = fromPixels.firstOrNull()?.nodeOrNull
 
 // `hitTest` meets the box of a model. From 4.84.0, `nearestPart` meets its triangles: the part drawn
 // there, or null for none or behind another node. It takes a Ray or a MotionEvent.
-val part: ModelPart? = collisionSystem.nearestPart(Ray(origin = Position(0f), direction = Direction(z = -1f)))
+val hit: ModelPartHit? = collisionSystem.nearestPart(Ray(origin = Position(0f), direction = Direction(z = -1f)))
+val part: ModelPart? = hit?.part
+val touched: Position? = hit?.worldPosition   // the point met on the part, in world space
 ```
 
 A renderable node's collider tracks its geometry: every `updateGeometry(...)` overload
