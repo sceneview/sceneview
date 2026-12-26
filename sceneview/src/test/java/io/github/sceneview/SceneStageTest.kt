@@ -115,18 +115,94 @@ class SceneStageTest {
     }
 
     @Test
-    fun `on a dark app the ground carries a faint light around the shadow`() {
+    fun `on a dark app the floor's light is a picture of its own, white and gone before the edge`() {
         val side = 64
-        val pixels = stageGroundPixels(side, dark = true)
+        val light = stageLightPixels(side)
+        assertTrue(light.all { it and 0xFFFFFF == 0xFFFFFF })
         val centre = side / 2
-        // Past the shadow (1.45 radii of 1.8) and before the edge: light only.
-        val x = centre + (centre * 1.5f / 1.8f).toInt()
-        val pixel = pixels[centre * side + x]
-        assertTrue("alpha of $pixel", pixel ushr 24 in 1..(0.065f * 255f).toInt())
-        assertEquals(0xFFFFFF, pixel and 0xFFFFFF)
-        // Under the content the shadow wins.
-        val middle = pixels[centre * side + centre]
-        assertTrue(middle ushr 24 >= (StageLook.shadowIntensityOnDark * 255f).toInt())
-        assertTrue(middle and 0xFF < 0x40)
+        assertTrue(light[centre * side + centre] ushr 24 in 1..(StageLook.glowOnDark * 255f + 0.5f).toInt())
+        for (i in 0 until side) {
+            assertEquals(0, light[i] ushr 24)
+            assertEquals(0, light[i * side] ushr 24)
+            assertEquals(0, light[(side - 1) * side + i] ushr 24)
+            assertEquals(0, light[i * side + side - 1] ushr 24)
+        }
+        // The shadow is black on a dark app as on a light one: no pixel mixes the two.
+        assertTrue(stageGroundPixels(side, dark = true).all { it and 0xFFFFFF == 0 })
+    }
+
+    private val map = 32
+    private val side = 96
+
+    /** A silhouette map with a surface at [height] over the cells [cells] says are covered. */
+    private fun silhouette(
+        height: Float = 0f, lift: Float = 0f, dark: Boolean = false,
+        cells: (u: Int, v: Int) -> Boolean,
+    ): IntArray {
+        val heights = FloatArray(map * map) { index ->
+            if (cells(index % map, index / map)) height else Float.POSITIVE_INFINITY
+        }
+        // A square footprint: the map covers the middle 1 / glowReach of the picture.
+        return stageSilhouettePixels(
+            side, dark = dark, heights = heights, mapSide = map,
+            boxU = 1f / StageLook.glowReach, boxV = 1f / StageLook.glowReach,
+            quadU = StageLook.glowReach, quadV = StageLook.glowReach, lift = lift,
+        )
+    }
+
+    private fun IntArray.alpha(column: Int, row: Int) = this[row * side + column] ushr 24
+
+    @Test
+    fun `a solid object's shadow is black, darkest under it and gone before the picture's edge`() {
+        val pixels = silhouette { _, _ -> true }
+        assertTrue(pixels.all { it and 0xFFFFFF == 0 })
+        assertEquals((StageShadowLook.peakOnLight * 255f + 0.5f).toInt(), pixels.alpha(side / 2, side / 2))
+        for (i in 0 until side) {
+            assertEquals(0, pixels.alpha(i, 0))
+            assertEquals(0, pixels.alpha(i, side - 1))
+            assertEquals(0, pixels.alpha(0, i))
+            assertEquals(0, pixels.alpha(side - 1, i))
+        }
+    }
+
+    @Test
+    fun `the shadow lies under the part of the footprint that holds something`() {
+        // The map's first rows are the near (+Z) side, its first columns the -X side.
+        val pixels = silhouette { u, v -> u >= map * 3 / 4 && v >= map * 3 / 4 }
+        val near = side / 2 + side / 5
+        val far = side / 2 - side / 5
+        // +X and -Z: the last columns of the picture, its first rows.
+        assertTrue(pixels.alpha(near, far) > 60)
+        assertEquals(0, pixels.alpha(far, far))
+        assertEquals(0, pixels.alpha(near, near))
+        assertTrue(pixels.alpha(side / 2, side / 2) <= 4)
+    }
+
+    @Test
+    fun `a wire casts a line, not the pool of a solid`() {
+        val wire = silhouette { u, _ -> u == map / 2 }
+        val solid = silhouette { _, _ -> true }
+        val middle = side / 2
+        assertTrue(wire.alpha(middle, middle) in 32..(solid.alpha(middle, middle) * 2 / 3))
+        // A fifth of the footprint to its side almost nothing of it remains.
+        assertTrue(wire.alpha(middle + side / 5, middle) <= 4)
+    }
+
+    @Test
+    fun `what is held above the ground casts a paler shadow`() {
+        val resting = silhouette { _, _ -> true }
+        val raisedByHeight = silhouette(height = 2f) { _, _ -> true }
+        val raisedByLift = silhouette(lift = 2f) { _, _ -> true }
+        val middle = side / 2
+        assertTrue(raisedByHeight.alpha(middle, middle) < resting.alpha(middle, middle) / 2)
+        assertTrue(raisedByHeight.alpha(middle, middle) > 0)
+        assertEquals(raisedByHeight.alpha(middle, middle), raisedByLift.alpha(middle, middle))
+    }
+
+    @Test
+    fun `on a dark app a silhouette is black and deep where the object stands`() {
+        val pixels = silhouette(dark = true) { u, v -> u in map / 3..(map * 2 / 3) && v in map / 3..(map * 2 / 3) }
+        assertTrue(pixels.all { it and 0xFFFFFF == 0 })
+        assertTrue(pixels.alpha(side / 2, side / 2) > 160)
     }
 }

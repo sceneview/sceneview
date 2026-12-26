@@ -12,6 +12,7 @@ import com.google.android.filament.Texture
 import com.google.android.filament.TextureSampler
 import com.google.android.filament.Viewport
 import dev.romainguy.kotlin.math.Float4
+import dev.romainguy.kotlin.math.Mat4
 import dev.romainguy.kotlin.math.length
 import io.github.sceneview.EngineDestroyQueue
 import io.github.sceneview.createCamera
@@ -114,12 +115,28 @@ internal object ContactShadowCapture {
         val maxX = corners.maxOf { it.x }
         val minZ = corners.minOf { it.z }
         val maxZ = corners.maxOf { it.z }
+        return captureRegion(
+            engine, model.modelInstance.renderableEntities, frame, scale, minX, maxX, minZ, maxZ,
+            corners.minOf { it.y }, corners.maxOf { it.y }, loader, decoder, requireContact = true,
+        )
+    }
+
+    /**
+     * The lowest surfaces of [candidates] over the rectangle `minX..maxX` by `minZ..maxZ`, between
+     * [groundY] and [topY], all in the units of [frame], whose uniform scale is [scale]. Without
+     * [requireContact], a capture that holds a surface is kept even when none of it is near the
+     * ground: a wire, a floating object.
+     */
+    suspend fun captureRegion(
+        engine: Engine, candidates: List<Int>, frame: Mat4, scale: Float,
+        minX: Float, maxX: Float, minZ: Float, maxZ: Float, groundY: Float, topY: Float,
+        loader: MaterialLoader, decoder: Material, requireContact: Boolean,
+    ): ContactShadowHeightMap? {
         val width = maxOf(maxX - minX, 0.02f)
         val depth = maxOf(maxZ - minZ, 0.02f)
-        val groundY = corners.minOf { it.y }
         val eyeY = groundY - 0.02f
         val near = 0.01f
-        val far = maxOf(near + 0.02f, corners.maxOf { it.y } - eyeY + 0.02f)
+        val far = maxOf(near + 0.02f, topY - eyeY + 0.02f)
         if (!(width * scale).isFinite() || !(depth * scale).isFinite() || !(far * scale).isFinite()) {
             return unavailable("the model is too large")
         }
@@ -132,7 +149,7 @@ internal object ContactShadowCapture {
         val renderables = engine.renderableManager
         // Ordinary glTF BLEND primitives do not write depth. Keep opaque and masked
         // primitives even when the same renderable contains a transparent primitive.
-        val entities = model.modelInstance.renderableEntities.filter { entity ->
+        val entities = candidates.filter { entity ->
             val instance = renderables.getInstance(entity)
             if (instance == 0 || renderables.getLayerMask(instance) == 0) return@filter false
             if (renderables.getMorphTargetCount(instance) > 0) return unavailable("the model has morph targets")
@@ -238,7 +255,9 @@ internal object ContactShadowCapture {
                 }
             } ?: return unavailable("the readback timed out")
             return withContext(Dispatchers.Default) {
-                ContactShadowHeightMap.decode(pixels, width, depth, eyeY + near - groundY, eyeY + far - groundY)
+                ContactShadowHeightMap.decode(
+                    pixels, width, depth, eyeY + near - groundY, eyeY + far - groundY, requireContact,
+                )
                     ?: unavailable("the capture holds no contact (${summary(pixels)})")
             }
         } finally {
