@@ -1,6 +1,6 @@
 # Demo images — migration inventory and capture handoff
 
-Current catalogue: **47 demos: 47 images and 0 explicit missing entries**. Casting inventory updated **2026-12-17** from `demos/internal/DemoSubjects.kt` (#5759 & #5758 wave 2). Earlier capture dates and verification reports below preserve historical sessions.
+Current catalogue: **48 demos: 48 images and 0 explicit missing entries**. Casting inventory updated **2026-12-17** from `demos/internal/DemoSubjects.kt` (#5759 & #5758 wave 2). Earlier capture dates and verification reports below preserve historical sessions.
 
 ## Historical set A captures — 2026-12-04
 
@@ -86,6 +86,7 @@ N is conditional on headline matching; an image being listed does not mean every
 | `model-viewer` | L: `preview_model_viewer_light/preview_model_viewer_dark` (P:90); X: same preview (X:601); H: live stage (H:169); N: same preview (N:103) | Gothic Statue (1.7 m) first; bundled picker (watch still selectable) and twelve-subject Surprise | `preview_model_viewer_light.webp` / `preview_model_viewer_dark.webp` | **recapture 17/12, sujet Gothic Statue (#5758 — follow-up card delegation)** |
 | `picking-collision` | L: `preview_picking_collision_light/preview_picking_collision_dark` (P:91); H: —; N: same preview (N:103) | Five procedural shapes (three cubes, two spheres) and a live Compose card (`demos/PickingAndCollisionDemo.kt:282,411`) | `demo_image_picking_collision.webp` | — |
 | `point-and-ask` | A; L in search: `preview_point_and_ask_light/preview_point_and_ask_dark` (P:92); H: —; N: same preview (N:103) | Camera question flow; Drop 3D defaults to Canon AT-1 (0.15 m), with KitchenAid Stand Mixer and SMEG Toaster options | `preview_point_and_ask_light.webp` / `preview_point_and_ask_dark.webp` | **wired 2026-12-17 (#5759, ready card from wave 1)** |
+| `product-configurator` | Canonical preview shared by Samples and search | Chronograph Watch in interactive Product Configurator stage | `preview_product_configurator_light.webp` / `preview_product_configurator_dark.webp` | **seeded — Chronograph Watch stage preview, pending live emulator crop on CI** |
 | `product-page` | Canonical preview shared by Samples and search | Materials Variants Shoe (0.3 m) in a scroll-driven product page | `preview_product_page_light.webp` / `preview_product_page_dark.webp` | **captured — 2026-12-23, emulator (1080×2400, 420 dpi), APK of `0e73160432f`, real Product Page stage in each theme: a 1025×820 crop at (55, 475) scaled to 800×640, nothing added. WebP q85** |
 | `rolling-balls` | L: `preview_rolling_balls_light/preview_rolling_balls_dark` (P:50); H: same subject, dark preview (H:174); N: same preview (N:103) | Procedural wooden board and rubber/glass/steel balls; Rubber selected (`demos/RollingBallsDemo.kt:206`) | `preview_rolling_balls_light.webp` / `preview_rolling_balls_dark.webp` | — |
 | `spatial-answer` | L: no image (L:99, A:205, N:107 icon fallback); H: —; N: app icon/orbit on gradient (N:107) | Procedural desk by default; Antique Ceramic Vase (0.4 m) for asset payloads (`DemoSubjects.spatialAnswer`) | neutral card background + existing name | **captured — 2026-12-12, Pixel 4a (CI APK of `d02c4620d66`, default state, 800 × 640)** |
@@ -212,7 +213,7 @@ Ten light/dark pairs (`800 × 640`, WebP q82) generated image-to-image from the 
 
 ## Missing images — real-phone capture handoff
 
-All 47 registered demos now carry a canonical image (`0 explicit Missing entries`). Automated tests cover the text-only `Missing` UI state using a synthetic fixture (`synthetic-missing-demo`) in `MissingDemoMediaTest`, `DemoPreviewsTest` and `DemoCardSurfaceTest`.
+All 48 registered demos now carry a canonical image (`0 explicit Missing entries`). Automated tests cover the text-only `Missing` UI state using a synthetic fixture (`synthetic-missing-demo`) in `MissingDemoMediaTest`, `DemoPreviewsTest` and `DemoCardSurfaceTest`.
 
 ## Remaining sofa references — set A audit
 

@@ -229,7 +229,7 @@ class DemoRegistryIntegrityTest {
     fun `the catalogue follows the six-section discovery tree`() {
         val expected = linkedMapOf(
             DemoCategory.VIEW_3D to listOf(
-                "product-page", "model-viewer", "animation-physics", "camera-path", "camera-gestures", "picking-collision", "splat-preview",
+                "product-page", "model-viewer", "animation-physics", "camera-path", "camera-gestures", "picking-collision", "splat-preview", "product-configurator",
             ),
             DemoCategory.CREATE to listOf(
                 "lighting", "contact-shadow-preview", "custom-geometry", "geometry",
