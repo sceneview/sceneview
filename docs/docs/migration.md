@@ -93,6 +93,13 @@ outside.
 - The `LightNode` composable writes `intensity`, `direction` and `color` when they change, no longer at
   each recomposition. A value you set on the node itself now stays.
 - `rememberAudioSource` stays `null` when the file is missing. It returned a silent source.
+- A custom `ARPermissionHandler` is asked `requestARCoreInstall(false)` on each return from the ARCore
+  installer, and at each resume after that, until it returns `false`
+  ([#6116](https://github.com/sceneview/sceneview/issues/6116)). Return `false` once ARCore is ready:
+  the session starts then. In 4.83 it was asked once.
+- An `ARSceneView` in a `Dialog` now finds the host activity: it asks for the camera permission and
+  checks ARCore there ([#6116](https://github.com/sceneview/sceneview/issues/6116)). In 4.83 it had no
+  handler and did neither. Pass `permissionHandler = null` if your app does both itself.
 - On the web, a `sceneview-web` viewer that is scrolled out of view or has no size stops drawing, and
   its animations wait for it ([#6111](https://github.com/sceneview/sceneview/pull/6111)). An
   `onFrame` subscriber, or a `canvas.captureStream()`, keeps it drawing.
