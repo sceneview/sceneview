@@ -40,6 +40,7 @@ Every page below is also served as Markdown: replace the trailing `/` with `.md`
   - [Editable Model (Drag, Rotate, Scale)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/editable-model.md): Show a 3D model in Jetpack Compose that the user can drag, rotate with two fingers, and pinch to scale, with visual editing feedback. (demo: `camera-gestures`)
   - [Environment Lighting (HDR/IBL)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/environment-lighting.md): Render a 3D GLB model in Jetpack Compose lit by an HDR environment map for reflections and a shadow-casting directional light. (demo: `lighting`)
   - [Ground Shadow Catcher (3D scene)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ground-shadow-catcher.md): Display a 3D GLB model in Jetpack Compose on a transparent background with a soft real cast shadow underneath it and no visible floor.
+  - [Tap a Part of a Model (Color Configurator)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/model-parts.md): Build a 3D product configurator in Jetpack Compose: the user taps a part of a GLB model, sees its name, picks a color for that part only, and can undo. (demo: `picking-collision`)
   - [Display a 3D GLB model in Jetpack Compose (Model Viewer)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/model-viewer.md): Build a Jetpack Compose screen that loads and displays a 3D GLB model the user can orbit, zoom, and pan with touch gestures. (demo: `model-viewer`)
   - [Multi-Model Scene](https://github.com/sceneview/sceneview/blob/main/samples/recipes/multi-model.md): Create a Jetpack Compose 3D scene that loads three GLB models and arranges them at different positions and scales under studio lighting. (demo: `model-viewer`)
   - [Physics Simulation](https://github.com/sceneview/sceneview/blob/main/samples/recipes/physics.md): Build a Jetpack Compose 3D scene where tapping drops spheres that fall under gravity and bounce off a floor. (demo: `rolling-balls`)
@@ -1019,6 +1020,7 @@ SceneView {
     scale: Scale = Scale(1f),
     isVisible: Boolean = true,
     isEditable: Boolean = false,
+    onPartTap: ((part: ModelPart, worldPosition: Position) -> Unit)? = null,
     apply: ModelNode.() -> Unit = {},
     content: (@Composable NodeScope.() -> Unit)? = null
 )
@@ -1031,6 +1033,45 @@ Key behaviors:
 - `autoAnimate = true` + `animationName = null`: plays ALL animations, looped, at normal speed: `animationLoop` and `animationSpeed` apply to `animationName` only.
 - `animationName = "Walk"`: plays only that named animation (stops previous). Follows Compose state: a new name starts with the `animationLoop` and `animationSpeed` of that moment. Before 4.83.1, going from `null` to a name did not wake a scene that sleeps: call `node.requestRender()` too.
 - **One `ModelInstance` per `ModelNode`.** Two nodes on one instance move the same entities and draw a ghost; SceneView logs a warning when it sees it. For several copies, call `rememberModelInstance` once per node, or `modelLoader.createInstancedModel(assetFileLocation, count)` and give each node its own element of the list.
+
+**Tap a part, change it, undo.** From 4.84.0. A configurator is `onPartTap` and a `ModelPart`:
+```kotlin
+import io.github.sceneview.node.ModelPart
+
+var selected by remember { mutableStateOf<ModelPart?>(null) }
+
+Column {
+    SceneView(modifier = Modifier.weight(1f)) {
+        rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")?.let {
+            ModelNode(modelInstance = it, scaleToUnits = 1f, onPartTap = { part, _ -> selected = part })
+        }
+    }
+    Text(selected?.name ?: "Tap a part")
+    Button(onClick = { selected?.setColor(Color.Red) }) { Text("Red") }
+    Button(onClick = { selected?.reset() }) { Text("Undo") }
+}
+```
+- A `ModelPart` is one glTF mesh primitive, a piece of mesh with one material: `name` (its glTF node),
+  `materialName`, `node: ModelNode`, `renderableNode`, `primitiveIndex`.
+- `onPartTap = { part, worldPosition -> }`: `worldPosition` is the point touched on the part, in world
+  space, to pin a label there.
+- Picked on the triangles of the model, where the node and its animation (skins included) have them as
+  the finger lands. Called with `onSingleTapConfirmed`: not for a drag, a long press, a double tap, a
+  tap beside the model or on a touchable node in front. The `node` of `onSingleTapConfirmed` is the one
+  whose box is the nearest: it can be another model.
+- Picked by the box of each part instead: a Draco or meshopt model, one of more than a million
+  triangles, or one loaded once the models of the app keep 24 MB of triangles. Morph targets and
+  `EXT_mesh_gpu_instancing` are not followed.
+- `setColor(color: Color, keepTexture: Boolean = false)`: exactly this color, in place of the base color
+  texture; `keepTexture = true` multiplies the texture.
+- `copyMaterialInstance()`: draws the part with a copy of its material and returns the copy, for any
+  other parameter: `part.copyMaterialInstance().setRoughnessFactor(0.1f)`. Do not keep it: `reset()`
+  destroys it. `setMaterialInstance(materialLoader.createColorInstance(Color.Gray, metallic = 1f))`:
+  another material, which stays yours to destroy. `reset()`: the model's material back.
+- A change stays on this part of this instance: not on the parts that share its glTF material. For all
+  of them: `node.parts.filter { it.materialName == part.materialName }.forEach { it.setColor(color) }`.
+- Without a tap: `node.parts: List<ModelPart>`, e.g. `node.parts.first { it.name == "Seat" }`. From a
+  gesture or a ray of your own: `collisionSystem.nearestPart(motionEvent)`, `nearestPart(ray)`.
 
 Reactive animation example (Fox, CC BY 4.0, by PixelMannen, tomkranis, AsoboStudio and scurest):
 ```kotlin
@@ -1051,6 +1092,7 @@ SceneView {
 ```
 
 ModelNode class properties (available via `apply` block):
+- `parts: List<ModelPart>` — one per glTF mesh primitive, to recolor one or undo it (see above)
 - `renderableNodes: List<RenderableNode>` — submesh nodes
 - `lightNodes: List<LightNode>` — embedded lights
 - `cameraNodes: List<CameraNode>` — embedded cameras
@@ -1061,7 +1103,8 @@ ModelNode class properties (available via `apply` block):
   its lowest Y is the floor contact, its X/Z extent the footprint
 - `animationCount: Int`; `animator.getAnimationName(index)` and `animator.getAnimationDuration(index)` (seconds)
   describe each clip
-- `materialInstances: List<List<MaterialInstance>>` — one list per submesh; `name` is the material's name in the file
+- `materialInstances: List<List<MaterialInstance>>` — one list per submesh; `name` is the material's name in the file.
+  Parts with the same glTF material share the instance: to change one part, use `parts`
 - `isShadowCaster: Boolean`
 - `isShadowReceiver: Boolean`
 - `materialVariantNames: List<String>`
@@ -1079,7 +1122,7 @@ ModelNode class properties (available via `apply` block):
   `clear`, or a `rememberModelInstance` that left the composition first). Also on the model and the
   instance: `Model.isDestroyed`, `ModelInstance.isDestroyed`.
 
-Recolor one part, pause or scrub a clip from the class instance. Keep the node in a plain remembered holder, e.g. `apply = { nodeRef[0] = this }`. Call these functions from a click or effect on the main thread.
+Recolor everything drawn with a material, pause or scrub a clip from the class instance. Keep the node in a plain remembered holder, e.g. `apply = { nodeRef[0] = this }`. Call these functions from a click or effect on the main thread.
 
 ```kotlin
 import io.github.sceneview.material.setBaseColorFactor
@@ -1117,10 +1160,10 @@ To show the clip's name and progress: `val animation = rememberModelAnimationSta
 
 **After the model is destroyed:** gltfio frees the asset, its instance and its animator without
 clearing their handles, so the node guards each of its members that reaches them.
-- Do nothing: the node's frame, `stopAnimation`, the `ModelNode` composable (the node leaves the
+- Do nothing: the node's frame, `stopAnimation`, `ModelPart.setColor`, `ModelPart.reset`, the `ModelNode` composable (the node leaves the
   scene), `rememberModelAnimationState` (reads idle), the scene inspector and the editing overlay.
 - Throw `IllegalStateException` instead of a native crash: `boundingBox`, `halfExtent`, `extents`,
-  `center`, `size`, `worldSize`, `worldBoundingBox`, `scaleToUnitCube`, `centerOrigin`,
+  `center`, `size`, `worldSize`, `worldBoundingBox`, `scaleToUnitCube`, `centerOrigin`, `parts`, `ModelPart.copyMaterialInstance`, `ModelPart.setMaterialInstance`,
   `animationCount`, `playAnimation`, `setAnimationSpeed`, `skinCount`, `skinNames`,
   `materialVariantNames`, `attachSkin`, `detachSkin`, `getJointCount`; on the sub-nodes, `ChildNode.name` (read once, when the sub-node is built),
   `ChildNode.extras`, `ChildNode.morphTargetNames` and `RenderableNode.getMaterialInstanceAt`; the
@@ -5508,17 +5551,37 @@ engine lifecycle.
 ### Ordinary 360° panoramas (Android, v4.83+)
 
 `rememberEquirectEnvironment`, `loadEquirectEnvironment` and `ShadowGround` do not exist in 4.82.x and earlier.
+`rememberEnvironment(environmentLoader, url)` and `loadEnvironment(url)` do not exist in 4.83.x and earlier.
+
+The shortest form (v4.84+): one line for the sky and the light, one for the ground shadow.
+
+```kotlin
+SceneView(environment = rememberEnvironment(environmentLoader, "environments/street.jpg")) {
+    ShadowGround()
+    // your model
+}
+```
+
+`rememberEnvironment(environmentLoader, url)` reads a 360° JPEG, PNG or WebP, or a Radiance `.hdr`
+(the content of the file decides, not its name). It never returns null: the default neutral
+environment lights the scene until the file is loaded, and stays if it cannot be read.
 
 Use a JPEG, PNG or WebP equirectangular image as the sky and image-based lighting.
 The image must cover the full sphere, twice as wide as high (within 5 %). A partial or
 cylindrical phone panorama returns null and logs its size: pad it to 2:1 first.
-The loader prepares cubemaps off Main, with sky faces up to 1024 pixels. The image centre faces the default camera (-Z). The sky compensates
+The loader prepares cubemaps off Main, with sky faces up to 1024 pixels. The image centre is at +Z, behind the default camera, the way a `.hdr` of the same panorama lies (in 4.83 a photo was turned half a turn from its HDR, centre at -Z: turn the camera or the scene half a turn to keep a 4.83 view). The sky compensates
 for the default camera exposure and PBR Neutral tone mapper, limiting clipped
 highlights to avoid bloom. Lighting uses a smaller prefiltered cubemap. The directional
-light is an estimate, at most 20,000 lux: it comes from the strongest source of the
-photo, raised to at least 15° above the horizon. When that source is wide, overhead or below
-the horizon (a lit floor, a window, a table lamp seen from above), a weaker one is never used
-instead: a weak overhead light gives soft grounding shadows. Pass your own `mainLightNode` when you know the real one.
+light is an estimate, at most 110,000 lux (20,000 in 4.83): it comes from the strongest source of
+the photo, raised to at least 15° above the horizon. A source the photo burnt to white was brighter
+than the photo can say: it is given the light the ground of the photo received and its visible sky
+did not send (v4.84+), so a sunny photo gives a strong sun and an overcast one does not. A ground
+brighter than 15 % in the photo counts as a pale ground (snow, sand, white tiles), not as a stronger
+sun, and lamps of the same strength share what the floor received. A sun in a
+wide glow is found at its burnt core, and a burnt sun overhead shines straight down. When the
+source is wide without a burnt core, or below the horizon (a lit floor, a window, a table lamp
+seen from above), a weaker one is never used instead: a weak overhead light gives soft grounding
+shadows. Pass your own `mainLightNode` when you know the real one.
 The GPU prefilter may take 100–200 ms or longer depending on hardware.
 
 ```kotlin
@@ -5529,7 +5592,6 @@ import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberEnvironment
 import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberModelInstance
-import io.github.sceneview.environment.rememberEquirectEnvironment
 import io.github.sceneview.math.Position
 
 @OptIn(ExperimentalSceneViewApi::class)
@@ -5537,9 +5599,8 @@ import io.github.sceneview.math.Position
 fun PanoramaModel() {
     val engine = rememberEngine()
     val loader = rememberEnvironmentLoader(engine)
-    val fallback = rememberEnvironment(loader)
-    val panorama = rememberEquirectEnvironment(loader, "environments/panorama.jpg")
-    SceneView(engine = engine, environmentLoader = loader, environment = panorama ?: fallback) {
+    val panorama = rememberEnvironment(loader, "environments/panorama.jpg")
+    SceneView(engine = engine, environmentLoader = loader, environment = panorama) {
         ShadowGround()
         rememberModelInstance(modelLoader, "models/model.glb")?.let { model ->
             ModelNode(modelInstance = model, scaleToUnits = 1f, centerOrigin = Position(0f, -1f, 0f))
@@ -5548,8 +5609,11 @@ fun PanoramaModel() {
 }
 ```
 
-The same helper accepts HTTPS, file and content URIs. It returns null during the
+The same helper accepts HTTPS, file and content URIs. In 4.83, use
+`rememberEquirectEnvironment(loader, url) ?: rememberEnvironment(loader)` instead (import
+`io.github.sceneview.environment.rememberEquirectEnvironment`): it returns null during the
 initial load or on initial failure. For imperative code use the suspend
+`EnvironmentLoader.loadEnvironment(url)` (v4.84+, a photo or an HDR),
 `EnvironmentLoader.loadEquirectEnvironment(url)` or
 `loadEquirectEnvironment(bitmap)` / `loadEquirectEnvironment(buffer: ByteBuffer)`.
 Read `environment.panoramaLight` for the estimated ray direction, linear RGB and
@@ -5584,7 +5648,8 @@ from automatic framing. In ARSceneView use `ShadowReceiverPlane(plane = plane)` 
 | `rememberEnvironment(environmentLoader) { ... }` | `Environment` | Custom environment from lambda |
 | `rememberEnvironment(environmentLoader, key = hdrPath) { ... }` | `Environment` | Pass `key` when the factory depends on a changing value (e.g. an HDR path from a slider) — the lambda is otherwise memoized once and the skybox never swaps |
 | `rememberHDREnvironment(environmentLoader, "env.hdr")` | `Environment?` | `@ExperimentalSceneViewApi` — async HDR load from assets; `null` only on the initial load, then retains the current environment until a path replacement is fully ready |
-| `rememberEquirectEnvironment(environmentLoader, url)` | `Environment?` | v4.83+, experimental — ordinary 360° sky and lighting, retains previous environment while loading |
+| `rememberEnvironment(environmentLoader, url)` | `Environment` | v4.84+, experimental — a 360° JPEG, PNG or WebP (or a `.hdr`) as sky and lighting; the neutral environment until loaded, never null |
+| `rememberEquirectEnvironment(environmentLoader, url)` | `Environment?` | v4.83, experimental, deprecated in v4.84: use `rememberEnvironment(environmentLoader, url)` — ordinary 360° sky and lighting, retains previous environment while loading |
 | `rememberKTXEnvironment(environmentLoader, iblAssetFile, skyboxAssetFile)` | `Environment?` | `@ExperimentalSceneViewApi` — async pre-filtered KTX1 IBL/skybox load; retains the current environment until both replacement resources are ready |
 | `rememberCameraNode(engine) { ... }` | `CameraNode` | Custom camera; the block runs once, when the node is created |
 | `rememberMainLightNode(engine) { ... }` | `LightNode` | Primary directional light (key) with apply block — shadows ON by default; apply block is reactive (re-runs on recomposition, so Compose-state-driven intensity/direction/color update live) |
@@ -6324,6 +6389,9 @@ SceneView(
 )
 ```
 
+`node` is the node whose collider the finger met: for a model, its box. For the part of the model under
+the finger, use `ModelNode(onPartTap = { part, worldPosition -> })`, see "ModelNode".
+
 ---
 
 ## Math Types
@@ -6735,6 +6803,10 @@ val fromRay = collisionSystem.hitTest(                            // explicit ko
 // HitResult properties: `node` throws IllegalStateException if the result was
 // reset — prefer `nodeOrNull`, which returns null instead of throwing.
 val hitNode: Node? = fromPixels.firstOrNull()?.nodeOrNull
+
+// `hitTest` meets the box of a model. From 4.84.0, `nearestPart` meets its triangles: the part drawn
+// there, or null for none or behind another node. It takes a Ray or a MotionEvent.
+val part: ModelPart? = collisionSystem.nearestPart(Ray(origin = Position(0f), direction = Direction(z = -1f)))
 ```
 
 A renderable node's collider tracks its geometry: every `updateGeometry(...)` overload
