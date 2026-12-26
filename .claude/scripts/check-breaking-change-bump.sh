@@ -23,32 +23,12 @@
 # The declaration has to meet a version number, and that happens exactly once,
 # at collation.
 #
-# It is wired in four places on purpose (#2988 — a guard no job invokes is
-# prose):
-#   1. `collate-changelog.sh` calls it before touching anything. This is the
-#      load-bearing one: collation is MANDATORY (release-checklist.sh FAILs
-#      while `changelog.d/` has pending fragments) and it is the last moment a
-#      fragment's declaration exists — the collator deletes the fragments and
-#      strips the markers out of the public notes.
-#   2. `release-fast.yml` calls it right after validating the version input, so
-#      a one-click release fails in seconds instead of after the 45-minute QA
-#      gate and the bump commit.
-#   3. `release-checklist.sh` §6 calls it too, covering the manual path where
-#      someone runs the checklist before collating.
-#   4. `release.yml`'s `breaking-change-guard` job, with `--from-changelog`
-#      (#3061) — see below.
+# `collate-changelog.sh` calls it before touching anything, and every release collates
+# (.github/release/prepare.sh): it is the last moment a fragment's declaration exists, because the
+# collator deletes the fragments and strips the markers out of the public notes.
 #
-# THE `--from-changelog` MODE, AND WHY THE OBVIOUS WIRING WOULD HAVE BEEN A
-# FALSE GREEN (#3061)
+# THE `--from-changelog` MODE (#3061)
 # -------------------------------------------------------------------------
-# `release.yml` publishes to Maven Central, npm ×3 and pub.dev on a `v*` tag,
-# and until #3061 none of those five jobs consulted this guard at all. The
-# tempting fix — call this script from `release.yml` — would have produced a
-# job that CANNOT fail: by tag time `collate-changelog.sh` has already consumed
-# and DELETED every fragment, so the loop over `changelog.d/*.md` iterates zero
-# times, `BREAKING_COUNT` is 0, and the guard prints `✓` having examined
-# nothing. A job that can only pass is not a gate.
-#
 # After collation the same text lives in `CHANGELOG.md`'s `## vX.Y.Z` section.
 # `--from-changelog` reads THAT, through the same scanner, so a declaration is
 # judged identically on both sides of collation. Two properties hold it honest:
@@ -312,9 +292,7 @@ fi
 # ─── 2. Is the target a patch-level bump? ────────────────────────────────────
 # "Patch-level" means same major AND same minor as the last released version.
 # The previous version is read from CHANGELOG.md rather than from
-# gradle.properties, because this script runs on BOTH sides of the release bump:
-# release-fast.yml calls it before VERSION_NAME moves, release-checklist.sh
-# after. CHANGELOG's newest `## vX.Y.Z` section is the last shipped release in
+# gradle.properties, because this script runs on BOTH sides of the release bump. CHANGELOG's newest `## vX.Y.Z` section is the last shipped release in
 # either case — skipping one that already names the target, which is what a
 # post-collation run sees.
 if [ -z "$PREVIOUS" ] && [ -f "$CHANGELOG" ]; then
