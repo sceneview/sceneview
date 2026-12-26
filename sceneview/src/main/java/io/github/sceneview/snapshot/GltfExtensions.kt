@@ -4,8 +4,8 @@ import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
 import io.github.sceneview.utils.FileCache
+import io.github.sceneview.utils.FileLoader
 import io.github.sceneview.utils.fileCacheDir
-import java.io.File
 import java.io.InputStream
 
 /** Positions stored as normalized integers: gltfio reports their bounding box un-dequantized. */
@@ -67,16 +67,12 @@ internal fun readGltfExtensionsUsed(context: Context, fileLocation: String): Lis
     }.getOrNull()
 
 private fun openModelStream(context: Context, fileLocation: String): InputStream? {
-    if (fileLocation.startsWith("/")) return File(fileLocation).inputStream()
     val uri = Uri.parse(fileLocation)
+    if (fileLocation.startsWith("/")) return FileLoader.localFileStream(context, uri)
     return when (uri.scheme) {
         "http", "https" -> FileCache.fileOf(context.fileCacheDir, fileLocation)
             .takeIf { FileCache.enabled && it.isFile }?.inputStream()
-        ContentResolver.SCHEME_FILE -> if (uri.pathSegments.firstOrNull() == "android_asset") {
-            context.assets.open(uri.pathSegments.drop(1).joinToString("/"))
-        } else {
-            uri.path?.let { File(it).inputStream() }
-        }
+        ContentResolver.SCHEME_FILE -> FileLoader.localFileStream(context, uri)
         ContentResolver.SCHEME_CONTENT -> context.contentResolver.openInputStream(uri)
         ContentResolver.SCHEME_ANDROID_RESOURCE ->
             uri.pathSegments.lastOrNull()?.toIntOrNull()?.let { context.resources.openRawResource(it) }

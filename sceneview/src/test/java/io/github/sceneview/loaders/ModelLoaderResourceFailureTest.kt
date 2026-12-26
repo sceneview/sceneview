@@ -125,6 +125,21 @@ class ModelLoaderResourceFailureTest {
     }
 
     @Test
+    fun `a bare model path stays literal while its external buffer URI decodes once`() {
+        val encoded = "my%20mesh%2520.bin"
+        resourceUris = arrayOf(encoded)
+        val source = modelFile(buffer = encoded)
+        val folder = File(source.parentFile, "room%20#1?").apply { mkdir(); deleteOnExit() }
+        val model = source.copyTo(File(folder, source.name)).apply { deleteOnExit() }
+        File(folder, "my mesh%20.bin").apply { writeBytes(ByteArray(4)); deleteOnExit() }
+
+        val result = await { loader.loadModelAsync(model.absolutePath, onResult = it) }
+
+        assertNotNull(result.value)
+        assertTrue(encoded in fedResources)
+    }
+
+    @Test
     fun `a percent-encoded buffer is also fed under the name cgltf decodes it to`() {
         // cgltf decodes a buffer uri before it looks it up among the resources fed to gltfio.
         val encoded = "my%20model.bin"

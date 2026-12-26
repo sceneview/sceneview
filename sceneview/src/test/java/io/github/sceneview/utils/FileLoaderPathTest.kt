@@ -37,6 +37,13 @@ class FileLoaderPathTest {
     }
 
     @Test
+    fun `the android asset prefix works with or without a file scheme`() {
+        val asset = "models/webp-texture.gltf"
+        assertArrayEquals(read(asset), read("/android_asset/$asset"))
+        assertArrayEquals(read(asset), read("file:///android_asset/$asset"))
+    }
+
+    @Test
     fun `a bare absolute path reads the file`() {
         assertArrayEquals(bytes, read(modelFile().absolutePath))
     }

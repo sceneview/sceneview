@@ -158,20 +158,21 @@ object FileLoader {
 
             // A bare absolute path is a file (`File.absolutePath`), as `SplatNode` already reads it;
             // anything else without a scheme is a path inside the APK's assets.
-            null -> if (fileLocation.startsWith("/")) File(fileLocation).inputStream() else context.assets.open(fileLocation)
+            null -> if (fileLocation.startsWith("/")) localFileStream(context, uri) else context.assets.open(fileLocation)
 
             else -> context.assets.open(fileLocation)
         }
         return stream?.use { ByteBuffer.wrap(it.readFully(onProgress = onProgress, checkCancelled = checkCancelled)) }
     }
 
-    /** A `file://` URI: a file on disk, or an APK asset under `/android_asset/`. */
-    private fun localFileStream(context: Context, uri: Uri): InputStream =
-        if (uri.pathSegments.firstOrNull() == ASSET_FILE_PATH_ROOT) {
+    /** A bare path on disk is literal. File URIs and `/android_asset/` paths use URI escaping. */
+    @JvmSynthetic
+    internal fun localFileStream(context: Context, uri: Uri): InputStream = when {
+        uri.pathSegments.firstOrNull() == ASSET_FILE_PATH_ROOT ->
             context.assets.open(uri.pathSegments.drop(1).joinToString("/"))
-        } else {
-            File(uri.path ?: throw IllegalArgumentException("Invalid file URI: $uri")).inputStream()
-        }
+        uri.scheme == null -> File(uri.toString()).inputStream()
+        else -> File(uri.path ?: throw IllegalArgumentException("Invalid file URI: $uri")).inputStream()
+    }
 }
 
 

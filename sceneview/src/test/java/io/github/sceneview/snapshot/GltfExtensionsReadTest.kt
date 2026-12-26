@@ -32,6 +32,14 @@ class GltfExtensionsReadTest {
     }
 
     @Test
+    fun an_android_asset_is_cacheable_with_or_without_a_file_scheme() {
+        val location = "/android_asset/models/webp-texture.gltf"
+        val expected = listOf("EXT_texture_webp")
+        assertEquals(expected, readGltfExtensionsUsed(context, "file://$location"))
+        assertEquals(expected, readGltfExtensionsUsed(context, location))
+    }
+
+    @Test
     fun a_readable_gltf_without_extensions_gives_an_empty_list() {
         val file = folder.newFile("plain.gltf")
         file.writeText("""{"asset":{"version":"2.0"}}""")
