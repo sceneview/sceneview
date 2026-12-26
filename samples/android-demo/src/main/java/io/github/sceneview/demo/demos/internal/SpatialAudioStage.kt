@@ -18,9 +18,9 @@ internal object SpatialAudioStage {
 
     const val FLOOR_Y: Float = -0.18f
     const val EMITTER_Y: Float = 0.0f
-    const val ORBIT_RADIUS: Float = 0.32f
-    const val MAX_DRAG_RADIUS: Float = 0.56f
-    const val QA_ORBIT_ANGLE_RAD: Float = 0.52f
+    const val ORBIT_RADIUS: Float = 0.22f
+    const val MAX_DRAG_RADIUS: Float = 0.30f
+    const val QA_ORBIT_ANGLE_RAD: Float = 1.05f
 
     /** Position on the circular studio orbit for [angleRad]. */
     fun orbitPosition(angleRad: Float, radius: Float = ORBIT_RADIUS): Position =

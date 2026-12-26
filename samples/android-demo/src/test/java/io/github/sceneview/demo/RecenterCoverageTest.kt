@@ -35,7 +35,7 @@ class RecenterCoverageTest {
         "LightingDemo.kt" to Regex("""recenterGeneration = recenter\.generation"""),
         "LinesPathsDemo.kt" to Regex("""recenterGeneration = recenter\.generation"""),
         "CustomGeometryDemo.kt" to Regex("""key = recenter\.generation"""),
-        "SpatialAudioDemo.kt" to Regex("""key = recenter\.generation"""),
+        "SpatialAudioDemo.kt" to Regex("""key = Pair\(recenter\.generation"""),
         "TwoDInThreeDDemo.kt" to Regex("""remember\(home, recenter\.generation\)"""),
         "DoublePendulumDemo.kt" to Regex("""remember\(shot, recenter\.generation\)"""),
         "DebugOverlayDemo.kt" to Regex("""recenterGeneration = recenter\.generation"""),
