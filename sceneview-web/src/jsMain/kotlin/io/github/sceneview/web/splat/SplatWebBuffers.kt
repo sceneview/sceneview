@@ -21,13 +21,12 @@ import kotlin.math.sqrt
 object SplatWebBuffers {
 
     /**
-     * Filament hardware-instancing cap per renderable: a single
-     * `RenderableManager$Builder.instances(n)` draw supports at most 65535 instances.
-     * Clouds above this are split into multiple renderables ("batches") sharing the same
-     * static data textures, each shifted by its `instanceOffset` material parameter.
-     * Same constant as Android `SplatBuffers.MAX_INSTANCES_PER_BATCH`.
+     * The most instances Filament draws for one renderable: `Builder.instances(n)` silently
+     * clamps `n` to 32767. Clouds above this are split into multiple renderables ("batches")
+     * sharing the same static data textures, each shifted by its `instanceOffset` material
+     * parameter. Same constant as Android `SplatBuffers.MAX_INSTANCES_PER_BATCH`.
      */
-    const val MAX_INSTANCES_PER_BATCH = 65535
+    const val MAX_INSTANCES_PER_BATCH = 32767
 
     /**
      * Largest cloud the web renderer draws: 2^24 splats. The order texture stores an index

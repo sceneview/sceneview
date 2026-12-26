@@ -90,4 +90,31 @@ class PlyLoaderTest {
         val truncated = PlyTestFixtures.binary(littleEndian = true).dropLast(2).toByteArray()
         assertFailsWith<PlyParseException> { PlyLoader.parse(truncated) }
     }
+
+    @Test
+    fun corruptCountsAreRefusedBeforeAllocating() {
+        val hugeList = PlyTestFixtures.ascii().decodeToString()
+            .replace("property list uchar int", "property list int double")
+            .replace("4 0 1 2 3", "${Int.MAX_VALUE} 0 1 2 3")
+        assertFailsWith<PlyParseException> { PlyLoader.parse(hugeList.encodeToByteArray()) }
+
+        val twoVertexElements = PlyTestFixtures.ascii().decodeToString()
+            .replace("element vertex 4", "element vertex 0\nproperty float x\nelement vertex 4")
+        val repeated = assertFailsWith<PlyParseException> { PlyLoader.parse(twoVertexElements.encodeToByteArray()) }
+        assertEquals("PLY declares vertex more than once", repeated.message)
+
+        // The limit applies to the count, before the corners are read.
+        val oversizedFace = PlyTestFixtures.ascii().decodeToString().replace("4 0 1 2 3", "4 0 1 2 unread")
+        val refused = assertFailsWith<PlyParseException> {
+            PlyLoader.parse(oversizedFace.encodeToByteArray(), maxTriangles = 1)
+        }
+        assertEquals("PLY exceeds 1 triangles", refused.message)
+    }
+
+    @Test
+    fun elementWithoutPropertiesIsSkippedWhateverItsCount() {
+        val emptyElement = PlyTestFixtures.ascii().decodeToString()
+            .replace("end_header", "element note ${Int.MAX_VALUE}\nend_header")
+        assertEquals(2, PlyLoader.parse(emptyElement.encodeToByteArray()).triangleCount)
+    }
 }

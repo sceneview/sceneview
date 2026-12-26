@@ -55,7 +55,7 @@ import kotlin.math.min
  * splat colours are display-referred, and [io.github.sceneview.web.SceneView] tone-maps
  * with Filmic (as Android does), so a 0.5 grey splat reads 0.5 on screen. A view switched
  * to another tone mapper shows splats with shifted colours.
- * Draws are split at 65535 instances, sharing textures and using global blend order.
+ * Draws are split at 32767 instances, sharing textures and using global blend order.
  * A cloud holds at most 2^24 splats ([SplatWebBuffers.MAX_SPLATS]).
  *
  * A scan is drawn whole on a device that keeps up, and with fewer splats on one that does
@@ -108,7 +108,7 @@ class SplatNode internal constructor(
     /** Side of the five square textures. */
     val textureSize = SplatWebBuffers.textureSize(splatCloud.count)
 
-    /** Contiguous instance ranges, one renderable batch each (cap 65535 instances per draw). */
+    /** Contiguous instance ranges, one renderable batch each (cap 32767 instances per draw). */
     val batches = SplatWebBuffers.batchRanges(splatCloud.count)
 
     /** Model-space culling AABB `[cx, cy, cz, hx, hy, hz]` of the whole cloud. */
