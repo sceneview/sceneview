@@ -7,7 +7,6 @@ import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Position
 import kotlin.math.acos
 import kotlin.math.cos
-import kotlin.math.ln
 import kotlin.math.sin
 import kotlin.math.tan
 
@@ -34,9 +33,8 @@ object LightingStage {
     const val FLOOR_THICKNESS: Float = 0.04f
 
     /**
-     * Side length of the floor the viewer sees: 240 m, and never seen whole (#4072). A pinch can
-     * take the eye out to about 30 m on a portrait phone, so the floor runs well past that, and the
-     * stage fade ([stageFadeDensity]) dissolves it into the background before any edge is drawn.
+     * Side length of the solid floor mounted when volumetric fog is enabled: 240 m so a pinch-out
+     * still has ground for the fog to envelop.
      *
      * This floor does not receive shadows: see [SHADOW_FLOOR_SIZE].
      */
@@ -69,17 +67,14 @@ object LightingStage {
     val shadowFloorCenter: Position get() = Position(0f, FLOOR_TOP, 0f)
 
     /**
-     * Floor material — satin architectural sweep calibrated for both light and dark Atelier themes.
-     *
-     * [FLOOR_COLOR] remains the dark default; [floorColor] adapts to the active app theme so light
-     * mode reads as a bright gallery cyclorama instead of a dark box, while dark mode keeps deep
-     * studio contrast.
+     * Floor material — a dark, faintly polished studio sweep (`DESIGN.md`'s dark `outline`,
+     * shared with `RerunModelUi`), paired with a warm light sweep for light-mode fog.
      */
-    val FLOOR_COLOR: Color = Color(0xFF1A202C)
+    val FLOOR_COLOR: Color = Color(0xFF2A3346)
     val FLOOR_COLOR_LIGHT: Color = Color(0xFFF6F5F2)
-    const val FLOOR_ROUGHNESS: Float = 0.42f
+    const val FLOOR_ROUGHNESS: Float = 0.45f
     const val FLOOR_ROUGHNESS_LIGHT: Float = 0.34f
-    const val FLOOR_REFLECTANCE: Float = 0.58f
+    const val FLOOR_REFLECTANCE: Float = 0.55f
 
     fun floorColor(isDark: Boolean): Color = if (isDark) FLOOR_COLOR else FLOOR_COLOR_LIGHT
 
@@ -103,23 +98,22 @@ object LightingStage {
     const val SUBJECT_EXTENT_X: Float = (PROBE_OFFSET_X + PROBE_RADIUS) * 2f
 
     /**
-     * Camera elevation above the stage centre. Low enough for a heroic dial-forward silhouette
-     * with a natural horizon behind the watch, while still revealing the cast shadow and pool of
-     * light on the floor beneath it.
+     * Shared default camera elevation above the stage centre (used by `ProductConfiguratorDemo`).
+     * Higher than the library's stock 8.3° so the floor and contact shadow read cleanly.
      */
-    const val ORBIT_ELEVATION_DEGREES: Float = 13f
-
-    /** Distance multiplier over a tight 1.0 fit so the Chronograph Watch fills ~74 % of width. */
-    const val HERO_DISTANCE_SCALE: Float = 0.80f
+    const val ORBIT_ELEVATION_DEGREES: Float = 20f
 
     /**
      * Camera height above the stage centre for a given orbit radius.
      *
      * `rememberHeroOrbitCameraManipulator` takes a **horizontal** radius and a height, so a fixed
      * height would mean a different angle on every viewport; deriving it from the radius keeps
-     * [ORBIT_ELEVATION_DEGREES] true on every device.
+     * [elevationDegrees] true on every device.
      */
-    fun orbitHeight(radius: Float): Float = radius * tan(ORBIT_ELEVATION_DEGREES.toRadians())
+    fun orbitHeight(
+        radius: Float,
+        elevationDegrees: Float = ORBIT_ELEVATION_DEGREES,
+    ): Float = radius * tan(elevationDegrees.toRadians())
 
     /**
      * Clearance kept between the eye and [FLOOR_TOP] when a user drag pitches the camera all the
@@ -137,10 +131,14 @@ object LightingStage {
      * the orbit target: an upward drag would take the camera under the floor.
      *
      * Derived from the **sphere** distance a drag preserves — eye to target — not the horizontal
-     * [radius] the idle orbit is authored with: the two differ by `cos(`[ORBIT_ELEVATION_DEGREES]`)`.
+     * [radius] the idle orbit is authored with: the two differ by `cos(`[elevationDegrees]`)`.
      */
-    fun maxOrbitPolarDegrees(radius: Float, targetY: Float = 0f): Float {
-        val sphereDistance = radius / cos(ORBIT_ELEVATION_DEGREES.toRadians())
+    fun maxOrbitPolarDegrees(
+        radius: Float,
+        targetY: Float = 0f,
+        elevationDegrees: Float = ORBIT_ELEVATION_DEGREES,
+    ): Float {
+        val sphereDistance = radius / cos(elevationDegrees.toRadians())
         // A non-positive or non-finite radius has no orbit sphere to clamp against; fall back to
         // the clamp's own default rather than dividing by it.
         if (!sphereDistance.isFinite() || sphereDistance <= 0f) {
@@ -303,27 +301,6 @@ object LightingStage {
     val defaultEnvironment: EnvironmentOption
         get() = environments.first { it.file == DemoSubjects.lighting.environmentPath() }
 
-    /**
-     * The tone the far floor fades into under the photograph [file], when that photograph is
-     * drawn: its hand-picked ground colour ([EnvironmentOption.swatchBottom]). The photographs
-     * the user picks are rooms and streets whose lower half holds windows and lamps, and a
-     * floor sampling them washes out to white facing the window (#4072); only the Sun rig's
-     * three skies, whose ground is dark and even, keep the sampled fade.
-     */
-    fun groundToneFor(file: String): Color? = environments.firstOrNull { it.file == file }?.swatchBottom
-
-    /**
-     * Theme-aware ground fade tone for [file]: softens the default studio HDR floor into warm
-     * gallery stone in light mode and deep obsidian in dark mode instead of a muddy olive seam,
-     * while preserving each outdoor/night photograph's own ground tone.
-     */
-    fun groundToneFor(file: String, isDark: Boolean): Color? =
-        if (file == DemoSubjects.lighting.environmentPath()) {
-            if (isDark) Color(0xFF222834) else Color(0xFFD6D2C9)
-        } else {
-            groundToneFor(file)
-        }
-
     /** The environment the local reflection probe overrides with — deliberately unmissable. */
     const val PROBE_ENVIRONMENT_FILE: String = "environments/sunset_2k.hdr"
 
@@ -366,107 +343,12 @@ object LightingStage {
     const val GOLDEN_EVENING_START_HOUR: Float = 16f
     const val NIGHT_START_HOUR: Float = 19.5f
 
-    /** Every HDR the Sun rig's sky can show — what a running clock keeps resident. */
+    /** Every HDR the Sun rig's sky can show — kept resident while on Sun for smooth scrubbing. */
     val skyEnvironmentFiles: List<String>
         get() = listOf(4f, 7f, 12f).map { skyEnvironmentFor(it).file }
 
-    // ── Sun clock ────────────────────────────────────────────────────────────────────────────
-
-    /**
-     * The clock's day, dawn to dusk. It opens and closes inside the night bucket, where the
-     * sun is below the horizon and the sky is the same HDR, so the wrap from [SUN_CLOCK_DUSK]
-     * back to [SUN_CLOCK_DAWN] changes nothing on screen — the viewer sees a night that is
-     * simply short, instead of ten dark hours out of every twenty-four.
-     */
-    const val SUN_CLOCK_DAWN: Float = 5f
-    const val SUN_CLOCK_DUSK: Float = 20.5f
-
-    /**
-     * Clock speed while *Animate* runs: the 15.5 h day passes in about 34 s, slow enough for
-     * the golden hours to be watched rather than glimpsed.
-     */
-    const val SUN_CLOCK_HOURS_PER_SECOND: Float = 0.45f
-
-    /**
-     * The hour [elapsedSeconds] after [hour] on the running clock. An hour outside the clock's
-     * day — the slider allows the whole 24 h — resumes at dawn.
-     */
-    fun advanceSunClock(hour: Float, elapsedSeconds: Float): Float {
-        val next = hour + elapsedSeconds * SUN_CLOCK_HOURS_PER_SECOND
-        return if (next < SUN_CLOCK_DAWN || next >= SUN_CLOCK_DUSK) SUN_CLOCK_DAWN else next
-    }
-
-    // ── Stage fade ───────────────────────────────────────────────────────────────────────────
-
-    /**
-     * How far behind the orbit target the fade begins: the hero is never fogged, the floor just
-     * behind it is.
-     */
-    const val STAGE_FADE_START_BEHIND_TARGET: Float = 0.6f
-
-    /** Opacity the fade has reached by the time a ray could first meet the floor's edge. */
-    const val STAGE_FADE_OPACITY_AT_EDGE: Float = 0.995f
-
-    /** Fog start, measured from the eye, for an eye [cameraDistance] from the orbit target. */
-    fun stageFadeStart(cameraDistance: Float): Float =
-        cameraDistance.coerceAtLeast(0f) + STAGE_FADE_START_BEHIND_TARGET
-
-    /**
-     * Fog density that hides the floor's edge from an eye [cameraDistance] from the target.
-     *
-     * Every point of the edge is at least `FLOOR_SIZE / 2` from the target, so at least
-     * `FLOOR_SIZE / 2 - cameraDistance` from the eye; the fog has from [stageFadeStart] to there
-     * to reach [STAGE_FADE_OPACITY_AT_EDGE]. Solved from `1 - exp(-density × path)` with the
-     * path floored at [MIN_FADE_PATH], so an eye pinched out further than the floor was sized
-     * for gets a thicker fade rather than an edge.
-     */
-    fun stageFadeDensity(cameraDistance: Float): Float {
-        val edge = FLOOR_SIZE / 2f - cameraDistance.coerceAtLeast(0f)
-        val path = (edge - stageFadeStart(cameraDistance)).coerceAtLeast(MIN_FADE_PATH)
-        return -ln(1f - STAGE_FADE_OPACITY_AT_EDGE) / path
-    }
-
-    /**
-     * Beyond this distance the fade is off. It only has to cover the floor; everything past it
-     * is the skybox, at infinity, which already *is* the colour the floor fades into.
-     */
-    const val STAGE_FADE_CUTOFF: Float = FLOOR_SIZE * 2f
-
-    /**
-     * The stage camera's far plane, in metres: the floor's half-length, instead of the SDK's
-     * 1 km.
-     *
-     * With a sky drawn, the fade samples the sky's picture ([StageFade]), and Filament picks the
-     * mip from where a fragment sits between the near and far planes — blurriest at the near
-     * plane, sharpest at the far one. Against 1 km the whole floor sat in the blurry tenth, so
-     * the fade was the environment's average and met the real horizon at a hard line. Ending
-     * the frustum where the floor ends makes the far floor sample the sky right below the
-     * horizon, sharp, and the fade is already opaque there. The skybox is drawn at infinity
-     * whatever the far plane, and nothing on the stage is further than the floor.
-     */
+    /** The stage camera's far plane, in metres: matches the floor slab's half-length. */
     const val STAGE_FAR: Float = FLOOR_SIZE / 2f
-
-    /**
-     * Share of the sky's brightness the faded floor takes when a photograph is behind it — see
-     * `StageFade.apply`'s `skyTint`. Well under 1 so the far floor reads as ground in the sky's
-     * tone rather than as the sky itself, blown out; the Image rig uses this one.
-     */
-    const val STAGE_FADE_SKY_TINT: Float = 0.45f
-
-    /**
-     * [STAGE_FADE_SKY_TINT] for the Sun rig at [hour]: lower at golden hour, whose sunset sky
-     * holds a sun low enough to bleed into the floor's samples, and lowest at night.
-     */
-    fun stageFadeSkyTint(hour: Float): Float = when {
-        hour < NIGHT_END_HOUR || hour >= NIGHT_START_HOUR -> NIGHT_FADE_SKY_TINT
-        hour < GOLDEN_MORNING_END_HOUR || hour >= GOLDEN_EVENING_START_HOUR -> GOLDEN_FADE_SKY_TINT
-        else -> STAGE_FADE_SKY_TINT
-    }
-
-    private const val GOLDEN_FADE_SKY_TINT: Float = 0.35f
-    private const val NIGHT_FADE_SKY_TINT: Float = 0.2f
-
-    private const val MIN_FADE_PATH: Float = 2f
 
     // ── Key light colour presets ─────────────────────────────────────────────────────────────
 

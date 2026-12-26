@@ -1,6 +1,8 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.demos.internal.CommittedLightingStage
 import io.github.sceneview.demo.demos.internal.LightingStage
+import io.github.sceneview.demo.demos.internal.resolveCommittedLightingStage
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
