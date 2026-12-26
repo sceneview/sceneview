@@ -40,7 +40,7 @@ One Kotlin file each, imports included, compiled against the current SDK. Shorte
 | [Editable Model (Drag, Rotate, Scale)](recipes/editable-model.md) | Let the user drag, rotate, and scale a 3D model with gestures. |
 | [Environment Lighting (HDR/IBL)](recipes/environment-lighting.md) | Set up realistic lighting with an HDR environment. |
 | [Ground Shadow Catcher (3D scene)](recipes/ground-shadow-catcher.md) | Show a soft contact shadow under a model in a non-AR `SceneView`, without a visible floor. |
-| [Model Viewer](recipes/model-viewer.md) | Show a 3D model that the user can orbit around. |
+| [Display a 3D GLB model in Jetpack Compose (Model Viewer)](recipes/model-viewer.md) | Show a 3D GLB or glTF model in Jetpack Compose that the user can orbit, zoom and pan, rendered by Google Filament. |
 | [Multi-Model Scene](recipes/multi-model.md) | Display multiple 3D models in a single scene with different positions. |
 | [Physics Simulation](recipes/physics.md) | Add gravity and bounce physics to objects in a scene. |
 | [Point & Ask — explain what the camera sees (on-device AI)](recipes/point-and-ask.md) | Build an AR app where the user taps and AI explains what the camera sees. |

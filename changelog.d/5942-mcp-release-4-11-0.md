@@ -1,2 +1,0 @@
-<!-- category: Changed -->
-- **`sceneview-mcp` 4.11.0 released to npm**: every Kotlin answer is compiled by CI, `validate_code` has 50 rules, `get_api_surface` answers for every public name, and `analyze_project` reports what blocks 16 KB pages. `render_3d_preview` now opens `sceneview.dev/view`: `modelUrl` is required, `usdzUrl` is new, and `codeSnippet`, `autoRotate` and `ar` are gone (#5916, #5941).
