@@ -1,6 +1,7 @@
 package io.github.sceneview.demo.demos
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -16,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.RestartAlt
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -29,7 +31,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -41,6 +45,7 @@ import androidx.compose.ui.unit.isSpecified
 import com.google.android.filament.MaterialInstance
 import io.github.sceneview.SceneScope
 import io.github.sceneview.SceneView
+import io.github.sceneview.SurfaceType
 import io.github.sceneview.createDefaultCameraManipulator
 import io.github.sceneview.demo.DEMO_MIN_VISIBLE_FRACTION
 import io.github.sceneview.demo.DemoPreviewPlaceholder
@@ -63,13 +68,14 @@ import io.github.sceneview.demo.demos.internal.studioFinish
 import io.github.sceneview.demo.driving
 import io.github.sceneview.demo.rememberContinuousCameraManipulator
 import io.github.sceneview.demo.rememberFirstFrameState
+import io.github.sceneview.demo.theme.Atelier
+import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.ConnectedChoiceRow
 import io.github.sceneview.demo.ui.GlassChip
 import io.github.sceneview.demo.ui.GlassChipStyle
 import io.github.sceneview.demo.ui.ScrollingChipRow
-import io.github.sceneview.demo.ui.viewer.ViewerBackdrop
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Rotation
@@ -81,7 +87,6 @@ import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberRenderInvalidator
-import io.github.sceneview.safeDestroySkybox
 import io.github.sceneview.sample.LifecycleAwareLaunchedEffect
 import io.github.sceneview.sample.ui.LabeledSlider
 
@@ -139,21 +144,14 @@ fun GeometryDemo(onBack: () -> Unit) {
     val renderInvalidator = rememberRenderInvalidator()
 
     val firstFrame = rememberFirstFrameState(engine)
-    // The studio is lit, not drawn. Its light is what a metallic, mirror-smooth primitive has to
-    // reflect — without it Metallic 1 turns every flat face black — and "Scene ready" waits for
-    // it. Behind the shapes is the stage: the studio drawn as a backdrop is a grey wall with a
-    // white sweep across it, and no tone reads against both.
-    val studioLight = rememberMaterialsShowcaseEnvironment(environmentLoader, firstFrame)
-    // Drawn by Filament: the surface is opaque, and its clear is black, not the stage colour.
-    val stageBackdrop = remember(engine) { ViewerBackdrop.create(engine) }
-    DisposableEffect(stageBackdrop) {
-        onDispose { engine.safeDestroySkybox(stageBackdrop) }
-    }
-    // `copy` shares the environment's Filament handles; only the backdrop is this screen's.
-    val environment = remember(studioLight, stageBackdrop) { studioLight.copy(skybox = stageBackdrop) }
+    // Warm studio HDR IBL with no skybox so metallic chrome, gold and copper reflect softboxes
+    // while floating cleanly over the light or dark Atelier studio backdrop.
+    val environment = rememberMaterialsShowcaseEnvironment(environmentLoader, firstFrame)
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
 
-    val materials = rememberShapeMaterials(materialLoader, state.finish, state.metallic, state.roughness)
-    LaunchedEffect(state.finish, state.metallic, state.roughness) { renderInvalidator.requestRender() }
+    val materials =
+        rememberShapeMaterials(materialLoader, state.finish, isDark, state.metallic, state.roughness)
+    LaunchedEffect(state.finish, isDark, state.metallic, state.roughness) { renderInvalidator.requestRender() }
 
     val spinDegrees = rememberSpinDegrees(spinning = state.spinning)
 
@@ -169,6 +167,7 @@ fun GeometryDemo(onBack: () -> Unit) {
         firstFrameRendered = firstFrame.sceneReady,
         sceneReady = firstFrame.sceneReady,
         contentIssue = firstFrame.contentIssue,
+        themedStage = true,
         onReset = state::reset,
         dock = listOf(
             DockItem(
@@ -187,6 +186,7 @@ fun GeometryDemo(onBack: () -> Unit) {
             GeometryShapeChips(
                 visibleShapes = state.visibleShapes,
                 finish = state.finish,
+                isDark = isDark,
                 onToggle = state::toggle,
                 modifier = Modifier.onSizeChanged { chipsHeightPx = it.height },
             )
@@ -202,7 +202,11 @@ fun GeometryDemo(onBack: () -> Unit) {
             )
         },
     ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val ground = LocalStageChrome.current.ground
+        val studioBackdrop = remember(isDark, ground) {
+            Brush.radialGradient(listOf(if (isDark) Atelier.InkSurfaceHigh else Color.White, ground))
+        }
+        BoxWithConstraints(modifier = Modifier.fillMaxSize().background(studioBackdrop)) {
             // The scene fills the window and the chrome floats over it. What the chrome covers
             // goes to the SDK as `contentPadding`: the camera projects into the band left free —
             // below the title row, above the chips, the dock and, once it is open, the settings
@@ -274,6 +278,8 @@ fun GeometryDemo(onBack: () -> Unit) {
                 environment = environment,
                 cameraManipulator = cameraManipulator,
                 renderInvalidator = renderInvalidator,
+                surfaceType = SurfaceType.TextureSurface,
+                isOpaque = false,
                 // Every shape owns a slot. Auto-centring would move the survivors each time one
                 // is hidden, and the camera with them.
                 autoCenterContent = false,
@@ -321,25 +327,28 @@ internal class GeometryRestBottom {
 }
 
 /**
- * The two brand tints made for a dark ground, in turn, so no two neighbours in a row share one.
- *
- * The stage is `stage-background` in both themes. The darker half of the brand ramp — `primary`
- * and `accent` — renders at about 2:1 against it; these two measure above 6:1.
+ * The two brand blues and purples of [GeometryFinish.Uniform], in turn, so no two neighbors in a
+ * row share one. The stage follows the theme and so do they: the deep pair stands out on the light
+ * backdrop, where the pale one measures under 2:1, and the pale pair on the dark one, where it is
+ * the deep one that sinks.
  */
-private val STAGE_TONES = listOf(SceneViewColors.TintLight, SceneViewColors.TintSoft)
+private val LIGHT_STAGE_TONES = listOf(SceneViewColors.Primary, SceneViewColors.Accent)
+private val DARK_STAGE_TONES = listOf(SceneViewColors.TintLight, SceneViewColors.TintSoft)
 
-/** The shape's colour on the stage in [GeometryFinish.Uniform] — see [STAGE_TONES]. */
-internal val GeometryShape.color: Color
-    get() = STAGE_TONES[ordinal % STAGE_TONES.size]
+/** The shape's color in [GeometryFinish.Uniform], on the light or the dark stage. */
+internal fun GeometryShape.uniformColor(isDark: Boolean): Color {
+    val tones = if (isDark) DARK_STAGE_TONES else LIGHT_STAGE_TONES
+    return tones[ordinal % tones.size]
+}
 
 /**
  * The colour of the shape's chip dot under [finish]: its studio finish's base colour, or its
  * stage tone. A metal's base colour is its linear reflectance, so its dot reads a little darker
  * than the polished shape — the same trade the *Materials* demo makes for its swatches.
  */
-internal fun GeometryShape.swatch(finish: GeometryFinish): Color = when (finish) {
+internal fun GeometryShape.swatch(finish: GeometryFinish, isDark: Boolean): Color = when (finish) {
     GeometryFinish.Studio -> studioFinish.color
-    GeometryFinish.Uniform -> color
+    GeometryFinish.Uniform -> uniformColor(isDark)
 }
 
 @get:StringRes
@@ -369,6 +378,7 @@ internal val GeometryShape.labelRes: Int
 private fun rememberShapeMaterials(
     materialLoader: MaterialLoader,
     finish: GeometryFinish,
+    isDark: Boolean,
     metallic: Float,
     roughness: Float,
 ): Map<GeometryShape, MaterialInstance> {
@@ -386,7 +396,7 @@ private fun rememberShapeMaterials(
                 GeometryFinish.Studio -> instance.push(shape.studioFinish)
                 GeometryFinish.Uniform -> instance.push(
                     shape.studioFinish.copy(
-                        color = shape.color,
+                        color = shape.uniformColor(isDark),
                         colorIsLinear = false,
                         reflectance = UNIFORM_REFLECTANCE,
                         clearCoat = 0f,
@@ -558,6 +568,7 @@ private fun SceneScope.GeometryShapes(
 internal fun GeometryShapeChips(
     visibleShapes: Set<GeometryShape>,
     finish: GeometryFinish,
+    isDark: Boolean,
     onToggle: (GeometryShape) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -569,7 +580,7 @@ internal fun GeometryShapeChips(
                 toggle = true,
                 onClick = { onToggle(shape) },
                 style = GlassChipStyle.Legend,
-                swatch = shape.swatch(finish),
+                swatch = shape.swatch(finish, isDark),
             )
         }
     }
@@ -712,6 +723,7 @@ private fun GeometryShapeChipsPreview() {
         GeometryShapeChips(
             visibleShapes = GeometryDemoState.ALL_SHAPES - GeometryShape.Cone,
             finish = GeometryFinish.Studio,
+            isDark = true,
             onToggle = {},
             modifier = Modifier.padding(SceneViewTokens.Space.md),
         )

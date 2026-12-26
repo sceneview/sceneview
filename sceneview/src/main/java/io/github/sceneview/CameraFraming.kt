@@ -658,11 +658,35 @@ class SceneAutoFitState {
         contentRoot: Node,
         padding: Float = DEFAULT_FRAMING_PADDING,
         fitMode: FitMode? = null,
-        animationEnvelope: AnimationEnvelope? = null
+        animationEnvelope: AnimationEnvelope? = null,
+        direction: Position? = null,
     ): Boolean = maybeFit(
         cameraNode, listOf(contentRoot), padding, fitMode, animationEnvelope,
-        tracksAutomaticCenter = true
+        tracksAutomaticCenter = true, direction = direction
     )
+
+    /**
+     * [maybeFit] seen from [direction] (from the camera towards the content) instead of the front:
+     * the eight corners are fitted as that view shows them, and [lastFit] keeps the pose so an
+     * orbit can be started from it. Used by the default stage ([SceneStage]).
+     */
+    internal fun maybeFitFrom(
+        cameraNode: CameraNode,
+        contentRoots: List<Node>,
+        padding: Float,
+        fitMode: FitMode?,
+        animationEnvelope: AnimationEnvelope?,
+        direction: Position,
+    ): Boolean = maybeFit(
+        cameraNode, contentRoots, padding, fitMode, animationEnvelope,
+        tracksAutomaticCenter = false, direction = direction
+    )
+
+    /** The pose and the world bounds of the last directional framing, see [maybeFitFrom]. */
+    internal var lastFit: CameraFit? = null
+        private set
+    internal var lastFitBounds: Aabb = Aabb()
+        private set
 
     /**
      * Runs the auto-fit pass against the union bounds of every node in [contentRoots]. Used when
@@ -692,6 +716,7 @@ class SceneAutoFitState {
         fitMode: FitMode?,
         animationEnvelope: AnimationEnvelope?,
         tracksAutomaticCenter: Boolean,
+        direction: Position? = null,
     ): Boolean {
         // No content to frame yet. See [FramingGate.isPending]: this is a wait on a push source
         // (the DSL node sync invalidates and resets the gate when content arrives), never a reason
@@ -737,7 +762,9 @@ class SceneAutoFitState {
         val resolvedEnvelope = animationEnvelope ?: automatic?.animationEnvelope
         val includeMeasuredPose = animationEnvelope == null &&
             automatic?.includeMeasuredPose == true
-        if (resolvedFitMode == FitMode.Silhouette || resolvedEnvelope != null || includeMeasuredPose) {
+        if (direction != null || resolvedFitMode == FitMode.Silhouette || resolvedEnvelope != null ||
+            includeMeasuredPose
+        ) {
             val framingEnvelope = if (includeMeasuredPose) {
                 val measured = AnimationEnvelope(listOf(Box(
                     worldBounds.center.x,
@@ -752,19 +779,31 @@ class SceneAutoFitState {
                 resolvedEnvelope
             }
             val fill = 1f / (1f + max(0f, padding))
-            val fit = cameraNode.fitToBounds(
-                worldBounds, widthFill = fill, heightFill = fill, fitMode = resolvedFitMode,
-                animationEnvelope = framingEnvelope
-            )
+            val fit = if (direction != null) {
+                cameraNode.fitToBounds(
+                    worldBounds, direction = direction, widthFill = fill, heightFill = fill,
+                    fitMode = resolvedFitMode, animationEnvelope = framingEnvelope
+                )
+            } else {
+                cameraNode.fitToBounds(
+                    worldBounds, widthFill = fill, heightFill = fill, fitMode = resolvedFitMode,
+                    animationEnvelope = framingEnvelope
+                )
+            }
             if (fit == null) {
                 gate.recordNoContent()
                 return false
             }
-            val diagonal = framingEnvelope?.bounds?.toAabb()?.diagonal ?: worldBounds.diagonal
+            val framedBounds = framingEnvelope?.bounds?.toAabb() ?: worldBounds
+            val diagonal = framedBounds.diagonal
             val framed = gate.shouldFrame(diagonal)
             if (framed) {
                 cameraNode.frame(fit)
                 fitDistance = fit.distance
+                if (direction != null) {
+                    lastFit = fit
+                    lastFitBounds = framedBounds
+                }
             }
             gate.recordFraming(diagonal)
             return framed
@@ -801,6 +840,7 @@ class SceneAutoFitState {
         playbackTracker.clear()
         gate.reset()
         fitDistance = 0f
+        lastFit = null
     }
 }
 
