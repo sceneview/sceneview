@@ -33,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import io.github.sceneview.ModelLoadState
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberModelLoadState
@@ -47,7 +48,13 @@ fun ModelViewer() {
 
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         // SceneView provides orbit, pinch-zoom, and two-finger pan by default.
-        SceneView(modifier = Modifier.fillMaxSize(), engine = engine, modelLoader = modelLoader) {
+        // The stage shows your screen behind the model, and a soft shadow under it.
+        SceneView(
+            modifier = Modifier.fillMaxSize(),
+            engine = engine,
+            modelLoader = modelLoader,
+            stage = SceneStage.Studio,
+        ) {
             if (state is ModelLoadState.Ready) {
                 ModelNode(modelInstance = state.instance, scaleToUnits = 1f, autoAnimate = true)
             }

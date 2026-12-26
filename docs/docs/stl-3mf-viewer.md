@@ -19,6 +19,7 @@ A 3MF keeps its declared unit and its `<basematerials>` / `<m:colorgroup>` color
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
 import io.github.sceneview.core.model.ModelUnit
 import io.github.sceneview.math.Position
@@ -30,7 +31,7 @@ fun PrintModelPreview(
     fileLocation: String = "https://sceneview.dev/models/printed-icosahedron.3mf",
     overrideUnit: ModelUnit? = null, // null: a 3MF keeps its own unit, STL/OBJ/PLY are read as millimeters
 ) {
-    SceneView(modifier = Modifier.fillMaxSize()) {
+    SceneView(modifier = Modifier.fillMaxSize(), stage = SceneStage.Studio) {
         rememberModelInstance(modelLoader, fileLocation, unit = overrideUnit)?.let { instance ->
             ModelNode(
                 modelInstance = instance,
@@ -56,6 +57,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import io.github.sceneview.ModelLoadState
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
 import io.github.sceneview.core.model.ModelUnit
 import io.github.sceneview.math.Position
@@ -85,6 +87,7 @@ fun InspectedPrintViewer(fileUri: String, unit: ModelUnit? = null) {
                     modifier = Modifier.fillMaxSize(),
                     engine = engine,
                     modelLoader = modelLoader,
+                    stage = SceneStage.Studio,
                 ) {
                     ModelNode(
                         modelInstance = state.instance,

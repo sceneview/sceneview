@@ -1,6 +1,6 @@
 ---
 title: "What's New in SceneView"
-description: "What the latest SceneView release brings to 3D and AR on Android, one sentence each: tap and color one part of a model, .splat scans, 360° photo lighting."
+description: "What the latest SceneView release brings to 3D and AR on Android: color one part of a model, your screen behind it, .splat scans, 360° photo lighting."
 ---
 
 # What's new in SceneView
@@ -15,6 +15,7 @@ one sentence per thing. To install it, change one number:
 **New**
 
 - **Let people color a model part by part.** `ModelNode(onPartTap = { hit -> hit.part.setColor(Color.Red) })` finds the part under the finger, the seat and not the whole chair, and changes only that one; `hit.part.reset()` undoes it. [Build a product configurator](https://sceneview.dev/docs/product-configurator/)
+- **Put a model in your screen, not in a black rectangle.** `SceneView(stage = SceneStage.Studio)` shows your background behind the model, lays a soft shadow under it and frames it from three-quarters above. Without it, a scene looks the same as before. [See it in the quickstart](https://sceneview.dev/docs/quickstart/#stage)
 - **Open a `.splat` scan.** `rememberSplatCloud("splats/scan.splat")` shows a photographed place or object in 3D and in AR, as it already did with `.ply` and `.spz` files; the web viewer opens them too. [Show a scan](https://sceneview.dev/docs/gaussian-splats/)
 - **Light a scene with a 360° photo.** `rememberEnvironment(environmentLoader, "street.jpg")` makes one ordinary panorama the background, the reflections and the sun of the scene, with shadows that fall the right way. [Light with a photo](https://sceneview.dev/docs/recipes/environment-lighting/)
 
@@ -43,6 +44,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
 import io.github.sceneview.node.ModelPart
 import io.github.sceneview.rememberModelInstance
@@ -52,7 +54,7 @@ fun ColorOnePart() {
     var part by remember { mutableStateOf<ModelPart?>(null) }
 
     Column {
-        SceneView(Modifier.weight(1f)) {
+        SceneView(modifier = Modifier.weight(1f), stage = SceneStage.Studio) {
             rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")?.let {
                 ModelNode(modelInstance = it, scaleToUnits = 1f, onPartTap = { hit -> part = hit.part })
             }

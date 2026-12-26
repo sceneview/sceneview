@@ -153,6 +153,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
 import io.github.sceneview.node.ModelPart
 import io.github.sceneview.rememberModelInstance
@@ -162,7 +163,11 @@ fun ProductConfigurator() {
     var part by remember { mutableStateOf&lt;ModelPart?&gt;(null) }
 
     Column {
-        SceneView(Modifier.weight(1f)) {
+        SceneView(
+            modifier = Modifier.weight(1f),
+            // Your screen shows behind the chair.
+            stage = SceneStage.Studio,
+        ) {
             rememberModelInstance(modelLoader, CHAIR)?.let {
                 ModelNode(
                     modelInstance = it,
@@ -274,7 +279,7 @@ fun VariantConfigurator(url: String, variant: String?) {
 <tr><th scope="row" data-label="Configurator need">Metal, gloss, another material</th><td data-label="In SceneView">Yes: <code>copyMaterialInstance()</code></td><td data-label="How it works">Gives the part its own copy of the material, where you set <code>setMetallicFactor</code>, <code>setRoughnessFactor</code> or <code>setBaseColorMap</code>. <code>part.setMaterialInstance(…)</code> gives it one of yours.</td></tr>
 <tr><th scope="row" data-label="Configurator need">Versions made in Blender (<code>KHR_materials_variants</code>)</th><td data-label="In SceneView">Yes: <code>applyMaterialVariant</code></td><td data-label="How it works"><code>instance.materialVariantNames</code> lists them. Apply the index, then call <code>node.requestRender()</code>. A variant replaces a color set on a part it covers.</td></tr>
 <tr><th scope="row" data-label="Configurator need">Change product</th><td data-label="In SceneView">Yes: another URL in <code>rememberModelInstance</code></td><td data-label="How it works">The product on screen stays until the next one is loaded, then its memory is freed. <code>rememberModelLoadState</code> tells you when it loads or fails.</td></tr>
-<tr><th scope="row" data-label="Configurator need">Studio light, true colors</th><td data-label="In SceneView">Yes, by default</td><td data-label="How it works">Neutral studio light, a key light and PBR Neutral tone mapping, made to keep product colors true. <code>ContactShadow</code> puts the product on the ground, and <code>rememberEnvironment(loader, "studio.hdr")</code> takes your own light.</td></tr>
+<tr><th scope="row" data-label="Configurator need">Studio light, true colors</th><td data-label="In SceneView">Yes, by default</td><td data-label="How it works">Neutral studio light, a key light and PBR Neutral tone mapping, made to keep product colors true. <code>stage = SceneStage.Studio</code> shows the product over your own screen, with a soft shadow. With your own light, <code>rememberEnvironment(loader, "studio.hdr")</code>, the stage steps aside: add a <code>ContactShadow</code>.</td></tr>
 <tr><th scope="row" data-label="Configurator need">See it in the room</th><td data-label="In SceneView">Yes: <code>arsceneview</code></td><td data-label="How it works">Pass the same model to <code>AutoPlacementScene</code> and <code>AutoPlacementModel</code>. On a phone <a href="/docs/recipes/ar-without-arcore/">without ARCore</a>, keep the 3D view.</td></tr>
 <tr><th scope="row" data-label="Configurator need">The same on the web (<code>sceneview-web</code>)</th><td data-label="In SceneView">Alpha</td><td data-label="How it works"><code>viewer.setMaterial(name, { baseColor, roughness, metallic })</code> colors every part made of one material. No tap on a part yet. See <a href="/web.html">SceneView Web</a>.</td></tr>
 </tbody>

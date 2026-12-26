@@ -40,6 +40,10 @@ SceneView(
 ) { /* SceneScope content */ }
 ```
 
+For a model in a screen, a card or a list, write `SceneView(stage = SceneStage.Studio) { … }` (4.84): see-through
+background, soft shadow, three-quarter framing. It does nothing in a call that passes `environment`, `isOpaque`,
+`mainLightNode`, `fillLightNode`, `cameraNode` or `cameraManipulator`, as the one above does.
+
 Full signature is in `llms.txt § Core Composables`.
 
 ## `ARSceneView` extras

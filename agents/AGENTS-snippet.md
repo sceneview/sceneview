@@ -16,6 +16,7 @@ implementation("io.github.sceneview:arsceneview:4.83.1")  // AR (includes 3D)
 ### Critical 4.x rules
 
 - Use `SceneView { }` for 3D, `AutoPlacementScene` for AR model placement, and `ARSceneView { }` for custom AR. Never write 2.x APIs (`Scene(childNodes = ...)`, `ARScene`, `rememberNodes`).
+- `stage = SceneStage.Studio` (4.84) shows the app behind the model, with a soft shadow. Without it a scene is opaque black. It does nothing beside `environment`, `isOpaque`, a light, `cameraNode` or `cameraManipulator`.
 - Nodes (`ModelNode`, `AnchorNode`, `LightNode`, ...) are member composables declared inside the content block; do not import `io.github.sceneview.node.*` or call `addChildNode`.
 - `rememberModelInstance(modelLoader, "models/file.glb")` returns `ModelInstance?` — always null-check (`?.let`), never `!!`. Use `rememberModelLoadState` to distinguish loading from errors.
 - Filament JNI calls must run on the main thread — never call `modelLoader.createModel*` or `materialLoader.*` in a background coroutine. Keep `rememberEngine()` and loaders at screen scope.
@@ -30,12 +31,13 @@ implementation("io.github.sceneview:arsceneview:4.83.1")  // AR (includes 3D)
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
 import io.github.sceneview.rememberModelInstance
 
 @Composable
 fun ModelViewerScreen() {
-    SceneView(modifier = Modifier.fillMaxSize()) {
+    SceneView(modifier = Modifier.fillMaxSize(), stage = SceneStage.Studio) {
         rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let { instance ->
             ModelNode(modelInstance = instance, scaleToUnits = 1.0f, autoAnimate = true)
         }

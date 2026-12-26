@@ -81,6 +81,24 @@ SceneView(
 }
 ```
 
+### Put a model in your screen
+
+```kotlin
+SceneView(modifier = Modifier.fillMaxSize(), stage = SceneStage.Studio) {
+    rememberModelInstance(modelLoader, "models/chair.glb")?.let {
+        ModelNode(modelInstance = it, scaleToUnits = 1f)
+    }
+}
+```
+
+Your background shows behind the model, a soft shadow lies under it, and the camera starts
+three-quarters above it. Without `stage`, the scene is opaque black, front-on.
+
+The stage steps aside, without a message, when the call passes `environment`, `isOpaque`,
+`mainLightNode`, `fillLightNode`, `cameraNode` or `cameraManipulator`. Then use the parts:
+`surfaceType = SurfaceType.TextureSurface` with `isOpaque = false`, and `ShadowGround()` in the scene.
+If your app forces a dark or a light theme, say it: `SceneStage(darkBackground = true)`.
+
 ### Change the visible area without resizing
 
 Keep `SceneView` full size and animate `contentPadding`; never resize the composable for a

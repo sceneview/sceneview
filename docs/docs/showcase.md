@@ -17,13 +17,18 @@ val engine = rememberEngine()
 val modelLoader = rememberModelLoader(engine)
 val helmet = rememberModelInstance(modelLoader, "models/helmet.glb")
 
-SceneView(modifier = Modifier.fillMaxSize(), engine = engine, modelLoader = modelLoader) {
+SceneView(
+    modifier = Modifier.fillMaxSize(),
+    engine = engine,
+    modelLoader = modelLoader,
+    stage = SceneStage.Studio,
+) {
     helmet?.let { ModelNode(modelInstance = it, scaleToUnits = 1.0f, autoAnimate = true) }
 }
 ```
 
-That's a complete 3D viewer: the model loads, is lit by a default light, and orbits, zooms
-and pans under your fingers. Same Kotlin you write every day.
+That's a complete 3D viewer: the model loads, stands in your screen on a soft shadow, and orbits,
+zooms and pans under your fingers. Same Kotlin you write every day.
 
 ---
 
@@ -154,7 +159,8 @@ val modelLoader = rememberModelLoader(engine)
 SceneView(
     modifier = Modifier.fillMaxWidth().height(300.dp),
     engine = engine,
-    modelLoader = modelLoader
+    modelLoader = modelLoader,
+    stage = SceneStage.Studio,
 ) {
     rememberModelInstance(modelLoader, "models/shoe.glb")?.let {
         ModelNode(modelInstance = it, scaleToUnits = 1.0f)

@@ -34,7 +34,8 @@ fun My3DScreen() {
     SceneView(
         modifier = Modifier.fillMaxSize(),
         engine = engine,
-        modelLoader = modelLoader
+        modelLoader = modelLoader,
+        stage = SceneStage.Studio // your screen behind the model, a soft shadow under it
     ) {
         // null while the file loads, or if it is missing
         rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")?.let { instance ->

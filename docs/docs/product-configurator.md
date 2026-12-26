@@ -31,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
 import io.github.sceneview.node.ModelPart
 import io.github.sceneview.rememberModelInstance
@@ -40,7 +41,7 @@ fun ProductConfigurator() {
     var selected by remember { mutableStateOf<ModelPart?>(null) }
 
     Column {
-        SceneView(modifier = Modifier.weight(1f)) {
+        SceneView(modifier = Modifier.weight(1f), stage = SceneStage.Studio) {
             // Your own file: "models/chair.glb", in src/main/assets/models/.
             rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")?.let {
                 ModelNode(modelInstance = it, scaleToUnits = 1f, onPartTap = { hit -> selected = hit.part })
@@ -59,6 +60,7 @@ fun ProductConfigurator() {
 private val swatches = listOf(Color(0xFFEADBC0), Color(0xFF1F4E79), Color(0xFFB3261E), Color(0xFF2E7D32))
 ```
 
+- **The chair stands in your screen.** With `stage = SceneStage.Studio`, your background shows behind it and a soft shadow lies under it. A scene that passes its own `environment`, lights or camera is not staged: it renders what you set.
 - **A part is a piece of mesh with one material.** `part.name` is the name of its node in Blender, `part.materialName` the name of its material. To let people change the legs one by one, export four objects.
 - **A color replaces the texture of the part.** To keep the grain of the wood under the color, call `setColor(color, keepTexture = true)`: the color then multiplies the texture, so it suits a light one.
 - **The part is found on its triangles**, moved and animated as it is on screen. In a file compressed with Draco or meshopt, or above a million triangles, SceneView uses the box of each part, and `hit.isExact` is `false`.
@@ -102,6 +104,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
 import io.github.sceneview.material.setBaseColorFactor
 import io.github.sceneview.material.setMetallicFactor
@@ -138,7 +141,7 @@ fun WoodAndMetalConfigurator(paleOak: Boolean, brassHardware: Boolean) {
         }
     }
 
-    SceneView(modifier = Modifier.fillMaxSize()) {
+    SceneView(modifier = Modifier.fillMaxSize(), stage = SceneStage.Studio) {
         rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")?.let { instance ->
             ModelNode(
                 modelInstance = instance,

@@ -41,7 +41,9 @@ patterns name the demo to read before you write code.
 ### Loading, error and your own background
 
 `rememberModelInstance` is `null` while the model loads and also when it fails.
-`rememberModelLoadState` tells them apart. The scene is black by default.
+`rememberModelLoadState` tells them apart. The scene is black by default: `stage = SceneStage.Studio` (4.84) shows
+your background. With your own `environment`, lights or camera, pass `surfaceType = SurfaceType.TextureSurface` and
+`isOpaque = false` instead.
 
 ```kotlin
 import androidx.compose.foundation.background
@@ -61,8 +63,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import io.github.sceneview.ModelLoadState
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
-import io.github.sceneview.SurfaceType
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberModelLoadState
 import io.github.sceneview.rememberModelLoader
@@ -84,8 +86,7 @@ fun ProductModel(url: String) {
             modifier = Modifier.fillMaxSize(),
             engine = engine,
             modelLoader = modelLoader,
-            surfaceType = SurfaceType.TextureSurface, // with isOpaque = false, shows what is behind
-            isOpaque = false,
+            stage = SceneStage.Studio, // shows what is behind, with a soft shadow under the model
         ) {
             if (state is ModelLoadState.Ready) ModelNode(modelInstance = state.instance, scaleToUnits = 1f)
         }

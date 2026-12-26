@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import com.google.ar.core.ArCoreApk
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
 import io.github.sceneview.ar.ARCoreAvailability
 import io.github.sceneview.ar.AutoPlacementModel
@@ -82,7 +83,7 @@ private fun PreviewInAR(modelUrl: String, onUnsupported: () -> Unit) {
 
 @Composable
 private fun PreviewIn3D(modelUrl: String) {
-    SceneView(modifier = Modifier.fillMaxSize()) {
+    SceneView(modifier = Modifier.fillMaxSize(), stage = SceneStage.Studio) {
         rememberModelInstance(modelLoader, modelUrl)?.let {
             ModelNode(modelInstance = it, scaleToUnits = 1f)
         }

@@ -169,6 +169,9 @@ the camera.
 
 **Checklist:**
 
+- **Black around the model:** that is the default background. `SceneView(stage = SceneStage.Studio)` shows your
+  screen behind the model instead. It does nothing in a call that also passes `environment`, `isOpaque`, a light,
+  `cameraNode` or `cameraManipulator`.
 - **Environment and lighting:** `SceneView` provides a default neutral IBL environment and
   main/fill directional lights out of the box. If you explicitly override them with `null` lights
   and an empty environment, PBR materials render black. Give a custom HDR a fallback:

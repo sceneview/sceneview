@@ -1860,8 +1860,8 @@ body[data-sheet-scene-lab] .row dd{min-width:0;}
 .splats-shot{display:block;width:100%;height:auto;aspect-ratio:800/640;object-fit:cover;background:#000;}
 [data-theme=light] .splats-shot{background:var(--stage);}
 /* Override @layer base theme image toggles so .splats-shot never shows both dark & light variants at once. */
-:root:not([data-theme=light]) :is(.splats-shot,.splat-spotlight__img).theme-light-only{display:none;}
-:root:not([data-theme=light]) :is(.splats-shot,.splat-spotlight__img).theme-dark-only{display:block;}
+:root:not([data-theme=light]) :is(.splats-shot,.splat-spotlight__img,.hero-stage-cube-img).theme-light-only{display:none;}
+:root:not([data-theme=light]) :is(.splats-shot,.splat-spotlight__img,.hero-stage-cube-img).theme-dark-only{display:block;}
 :root[data-theme=light] :is(.splats-shot,.splat-spotlight__img).theme-dark-only{display:none;}
 :root[data-theme=light] :is(.splats-shot,.splat-spotlight__img).theme-light-only{display:block;}
 .splats-figure figcaption{padding:var(--space-12) var(--space-16);font:var(--web-small);color:var(--text-dim);border-top:1px solid var(--hairline);}

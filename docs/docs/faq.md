@@ -77,6 +77,12 @@ The snippets in this section run inside a composable that declares the engine an
 loader, as in the [quickstart](quickstart.md):
 `val engine = rememberEngine()` and `val modelLoader = rememberModelLoader(engine)`.
 
+### Why is there a black rectangle around my model?
+
+It is the default background. Ask for the stage: `SceneView(stage = SceneStage.Studio) { … }` shows your
+screen behind the model, lays a soft shadow under it and frames it. If you pass your own `environment`,
+lights or camera, use `surfaceType = SurfaceType.TextureSurface` with `isOpaque = false`.
+
 ### How do I change a model's position at runtime?
 
 Use Compose state:

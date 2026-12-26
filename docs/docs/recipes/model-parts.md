@@ -32,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
 import io.github.sceneview.node.ModelPart
 import io.github.sceneview.rememberModelInstance
@@ -41,7 +42,7 @@ fun ChairConfigurator() {
     var selected by remember { mutableStateOf<ModelPart?>(null) }
 
     Column {
-        SceneView(modifier = Modifier.weight(1f)) {
+        SceneView(modifier = Modifier.weight(1f), stage = SceneStage.Studio) {
             rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")?.let {
                 ModelNode(modelInstance = it, scaleToUnits = 1f, onPartTap = { selected = it.part })
             }

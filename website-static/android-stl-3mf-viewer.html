@@ -128,6 +128,7 @@
 <pre tabindex="0"><code>import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
 import io.github.sceneview.core.model.ModelUnit
 import io.github.sceneview.math.Position
@@ -140,7 +141,7 @@ fun PrintModelPreview(
         "https://sceneview.dev/models/printed-icosahedron.3mf",
     unit: ModelUnit? = null, // e.g. ModelUnit.Inches
 ) {
-    SceneView(modifier = Modifier.fillMaxSize()) {
+    SceneView(modifier = Modifier.fillMaxSize(), stage = SceneStage.Studio) {
         rememberModelInstance(
             modelLoader,
             location,
@@ -164,6 +165,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import io.github.sceneview.ModelLoadState
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
 import io.github.sceneview.core.model.ModelUnit
 import io.github.sceneview.model.model
@@ -197,6 +199,7 @@ fun InspectedPrintViewer(
                     modifier = Modifier.fillMaxSize(),
                     engine = engine,
                     modelLoader = loader,
+                    stage = SceneStage.Studio,
                 ) {
                     ModelNode(state.instance, scaleToUnits = 1f)
                 }

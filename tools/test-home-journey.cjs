@@ -344,7 +344,8 @@ test('home media and main-page static content satisfy the visitor contract', () 
   assert.match(hero, /data-hero-install/);
   // The stage shows what SceneView renders: the Night Circuit poster comes from the real scene
   // (tools/scenes/circuit/poster.sh). No generated film, no CSS filter posing as a lighting preset.
-  assert.match(hero, /hero-toy-car\.webp/);
+  assert.match(hero, /hero-toy-car-dark\.webp/);
+  assert.match(hero, /hero-toy-car-light\.webp/);
   assert.match(hero, /Real Android output/);
   // The still has no 3D link: /open/ framed NightCircuit.glb on its set, a sky dome over a grey
   // plane with the car lost at the origin, not the scene the still comes from.

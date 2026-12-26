@@ -22,6 +22,7 @@ The calls below go inside `SceneView { }`.
 - Gestures: `ModelNode(isEditable = true)` gives pinch and twist. In AR, one-finger drag belongs to the anchor: `AnchorNode(anchor = a, apply = { isEditable = true }) { … }`. `isPositionEditable`, `isRotationEditable` and `isScaleEditable` do nothing without `isEditable = true`.
 - An anchor kept in state: `AnchorNode(anchor = a) { … }`. A new anchor moves the model as it is. Before 4.83.1 it makes the model disappear: write `key(a) { AnchorNode(anchor = a) { … } }`, and do not write that state from `onAnchorChanged`. The node detaches its anchor: your own `detach()` in `onDispose` can crash the app when the screen closes.
 - glTF `baseColorFactor` is linear: `material.setBaseColorFactor(colorOf(composeColor).toLinearSpace())`.
+- `stage = SceneStage.Studio` does nothing in a call that also passes `environment`, `isOpaque`, `mainLightNode`, `fillLightNode`, `cameraNode` or `cameraManipulator`, `null` included. There, a see-through scene takes both `surfaceType = SurfaceType.TextureSurface` and `isOpaque = false`.
 - `scaleToUnits`, `centerOrigin` and `apply` are read once, when the node is created. To resize later, change `scale` on a parent `Node`.
 
 ## Documentation
@@ -59,12 +60,13 @@ Use the 4.x Compose API for new code. Do not use 2.x or 3.x APIs such as
 
 ```kotlin
 import androidx.compose.runtime.Composable
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
 import io.github.sceneview.rememberModelInstance
 
 @Composable
 fun ModelScreen() {
-    SceneView {
+    SceneView(stage = SceneStage.Studio) {
         rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let { instance ->
             ModelNode(modelInstance = instance, scaleToUnits = 1.0f, autoAnimate = true)
         }
@@ -74,6 +76,7 @@ fun ModelScreen() {
 
 Inside `SceneView`, the scope provides `modelLoader` and the `ModelNode` composable.
 No node import is needed. `io.github.sceneview.node.ModelNode` is the underlying class.
+`stage = SceneStage.Studio` (4.84) shows your screen behind the model, with a soft shadow under it and a three-quarter view. Without it the scene is an opaque black rectangle.
 
 - Use `SceneView` for 3D. To place a model in AR, use `AutoPlacementScene` with `AutoPlacementModel`; use `ARSceneView` for custom AR scenes. Declare nodes inside the content block.
 - Use `rememberModelInstance` instead of calling `modelLoader.createModelInstance` directly.

@@ -74,7 +74,8 @@ fun RemoteModelScreen() {
     SceneView(
         modifier = Modifier.fillMaxSize(),
         engine = engine,
-        modelLoader = modelLoader
+        modelLoader = modelLoader,
+        stage = SceneStage.Studio,   // your screen behind the model, a soft shadow under it
     ) {
         val instance = rememberModelInstance(
             modelLoader,

@@ -114,6 +114,7 @@ passed. **Real size:** omit `scaleToUnits` (or pass `null`), keep the default no
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
 import io.github.sceneview.core.model.ModelUnit
 import io.github.sceneview.rememberEngine
@@ -125,7 +126,12 @@ fun RealSizeStlViewer() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val instance = rememberModelInstance(modelLoader, "models/part.stl", unit = ModelUnit.Millimeters)
-    SceneView(modifier = Modifier.fillMaxSize(), engine = engine, modelLoader = modelLoader) {
+    SceneView(
+        modifier = Modifier.fillMaxSize(),
+        engine = engine,
+        modelLoader = modelLoader,
+        stage = SceneStage.Studio,
+    ) {
         instance?.let { ModelNode(modelInstance = it, scaleToUnits = null) }
     }
 }

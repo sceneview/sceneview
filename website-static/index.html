@@ -108,7 +108,8 @@
 }
 </script>
 <script src="/assets/theme.js"></script>
-<link rel="preload" href="/assets/home/hero-toy-car.webp" as="image" fetchpriority="high">
+<link rel="preload" href="/assets/home/hero-toy-car-dark.webp" as="image" fetchpriority="high" media="(prefers-color-scheme: dark)">
+<link rel="preload" href="/assets/home/hero-toy-car-light.webp" as="image" fetchpriority="high" media="(prefers-color-scheme: light)">
 <link rel="preload" href="/assets/fonts/inter/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1ZL7.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/v2.css?v=5.14">
 
@@ -188,14 +189,15 @@
 
 <div class="hero-stage-shell" id="hero-stage-shell" data-stage-mode="android">
 <div class="hero-relight-code">
-<div class="hero-relight-code-bar"><span>Jetpack Compose · SceneView {{SCENEVIEW_VERSION}}</span><button class="hero-copy-btn" type="button" data-copy-text="import androidx.compose.runtime.Composable&#10;import io.github.sceneview.SceneView&#10;import io.github.sceneview.rememberModelInstance&#10;&#10;@Composable&#10;fun ModelScreen() {&#10;    SceneView {&#10;        rememberModelInstance(&#10;            modelLoader,&#10;            &quot;https://sceneview.dev/models/platforms/ToyCar.glb&quot;&#10;        )?.let { ModelNode(it, scaleToUnits = 1f) }&#10;    }&#10;}">Copy</button></div>
+<div class="hero-relight-code-bar"><span>Jetpack Compose · SceneView {{SCENEVIEW_VERSION}}</span><button class="hero-copy-btn" type="button" data-copy-text="import androidx.compose.runtime.Composable&#10;import io.github.sceneview.SceneStage&#10;import io.github.sceneview.SceneView&#10;import io.github.sceneview.rememberModelInstance&#10;&#10;@Composable&#10;fun ModelScreen() {&#10;    SceneView(stage = SceneStage.Studio) {&#10;        rememberModelInstance(&#10;            modelLoader,&#10;            &quot;https://sceneview.dev/models/platforms/ToyCar.glb&quot;&#10;        )?.let { ModelNode(it, scaleToUnits = 1f) }&#10;    }&#10;}">Copy</button></div>
 <pre tabindex="0"><code><span class="k">import</span> androidx.compose.runtime.Composable
+<span class="k">import</span> io.github.sceneview.SceneStage
 <span class="k">import</span> io.github.sceneview.SceneView
 <span class="k">import</span> io.github.sceneview.rememberModelInstance
 
 <span class="k">@Composable</span>
 <span class="k">fun</span> <span class="f">ModelScreen</span>() {
-    <span class="f">SceneView</span> {
+    <span class="f">SceneView</span>(stage = SceneStage.Studio) {
         <span class="f">rememberModelInstance</span>(
             modelLoader,
             <span class="s">"https://sceneview.dev/models/platforms/ToyCar.glb"</span>
@@ -204,13 +206,14 @@
 }</code></pre>
 </div>
 <div id="hero-panel-android" class="hero-stage-viewport">
-<img class="hero-stage-cube-img" src="/assets/home/hero-toy-car.webp" width="1080" height="675" fetchpriority="high" alt="Toy Car 3D model on a red cloth over a black background, rendered on Android by the SceneView Compose snippet">
+<img class="hero-stage-cube-img theme-dark-only" src="/assets/home/hero-toy-car-dark.webp" width="640" height="400" fetchpriority="high" alt="Toy Car 3D model on a red cloth, seen from three-quarters above on a dark screen with a soft shadow under it, rendered on Android by the SceneView Compose snippet">
+<img class="hero-stage-cube-img theme-light-only" src="/assets/home/hero-toy-car-light.webp" width="640" height="400" loading="lazy" alt="Toy Car 3D model on a red cloth, seen from three-quarters above on a light screen with a soft shadow under it, rendered on Android by the SceneView Compose snippet">
 <div class="hero-stage-hud"><span class="hero-mode-dot" aria-hidden="true"></span><span>ToyCar.glb · Real Android output</span></div>
 </div>
 </div>
 </div>
 <ul class="hero-clarity-strip" aria-label="What SceneView does">
-<li><strong>One composable</strong><span>Drop interactive PBR models inside existing Android screens via <code>SceneView { ModelNode(...) }</code>. Drag, pinch and light work by default.</span></li>
+<li><strong>One composable</strong><span>Put an interactive model in an existing Android screen: <code>SceneStage.Studio</code> lets your background show behind it and lays a soft shadow under it. Drag, pinch and light work by default.</span></li>
 <li><strong>Grounded ARCore rendering</strong><span>Soft DPCF shadows by default, and models that hide behind real furniture on phones with depth: <code>depthMode</code> plus <code>sceneUnderstanding</code>.</span></li>
 <li><strong>Apache 2.0 · Proven in prod</strong><span>Ships in Volkswagen, Philips Hue, IKEA, and Medal (<a href="/production.html">Google Play evidence&nbsp;→</a>).</span></li>
 </ul>
@@ -235,13 +238,14 @@
 <pre tabindex="0"><code id="home-scene-code">import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
 import io.github.sceneview.math.Position
 import io.github.sceneview.rememberModelInstance
 
 @Composable
 fun ModelScreen() {
-    SceneView(modifier = Modifier.fillMaxSize()) {
+    SceneView(modifier = Modifier.fillMaxSize(), stage = SceneStage.Studio) {
         // modelLoader comes from the SceneView scope
         rememberModelInstance(
             modelLoader,
@@ -414,7 +418,7 @@ fun ModelScreen() {
 <section class="section" id="new" aria-labelledby="new-title">
 <div class="section-head">
 <h2 id="new-title">New in SceneView 4.84</h2>
-<p class="lead">One number to change in Gradle.</p>
+<p class="lead">One number to change in Gradle. <a href="/docs/whats-new/">Everything new&nbsp;→</a></p>
 </div>
 <div class="splats-info-grid">
 <article class="card splat-spotlight">
@@ -442,9 +446,9 @@ fun ModelScreen() {
 </article>
 </div>
 <ul class="hero-clarity-strip" aria-label="Also new">
+<li><strong>Your screen behind the model</strong><span>No more black rectangle: one argument, <a href="/docs/quickstart/#stage"><code>stage = SceneStage.Studio</code>&nbsp;→</a></span></li>
 <li><strong>Light it with a 360° photo</strong><span>One panorama gives the background, the reflections and the sun: <a href="/docs/recipes/environment-lighting/"><code>rememberEnvironment</code>&nbsp;→</a></span></li>
 <li><strong>AR on a phone without ARCore</strong><span>The scene offers to install it, and tells your app when to show the model in 3D: <a href="/docs/recipes/ar-without-arcore/">handle every phone&nbsp;→</a></span></li>
-<li><strong>A broken file no longer closes the app</strong><span><code>loadModelInstance</code> gives <code>null</code> instead of an exception in your coroutine: <a href="/docs/whats-new/">everything new&nbsp;→</a></span></li>
 </ul>
 </section>
 
