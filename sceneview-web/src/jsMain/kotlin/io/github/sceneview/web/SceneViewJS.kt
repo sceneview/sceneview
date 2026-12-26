@@ -97,7 +97,7 @@ class SceneViewJS {
         _sceneView?.cameraController?.let {
             it.theta = theta
             it.phi = phi
-            it.distance = distance
+            it.frame(it.targetX, it.targetY, it.targetZ, distance)
         }
     }
 
@@ -106,7 +106,7 @@ class SceneViewJS {
      */
     @JsName("setCameraTarget")
     fun setCameraTarget(x: Double, y: Double, z: Double) {
-        _sceneView?.cameraController?.target(x, y, z)
+        _sceneView?.cameraController?.let { it.frame(x, y, z, it.distance) }
     }
 
     /**

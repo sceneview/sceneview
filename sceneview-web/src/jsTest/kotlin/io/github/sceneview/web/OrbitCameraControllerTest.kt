@@ -93,6 +93,30 @@ class OrbitCameraControllerTest {
     }
 
     @Test
+    fun doubleClickUsesTheFramingSetByTheJavaScriptViewer() {
+        val f = WebLifecycleFixture()
+        try {
+            val orbit = f.sceneView.enableCameraControls()
+            fun checkZoom(x: Double) {
+                for (distance in listOf(0.5, 1.0)) {
+                    dispatchMouse(f.sceneView.canvas, "dblclick", 100.0, 100.0)
+                    assertEquals(distance, orbit.distance)
+                    assertEquals(x, orbit.targetX)
+                    assertEquals(0.14, orbit.targetY)
+                    assertEquals(0.0201, orbit.targetZ)
+                }
+            }
+            f.viewer.setCameraTarget(0.0195, 0.14, 0.0201)
+            f.viewer.setCameraOrbit(0.0, PI / 2 - 0.06241, 1.0)
+            checkZoom(0.0195)
+            f.viewer.setCameraTarget(2.0, 0.14, 0.0201)
+            checkZoom(2.0)
+        } finally {
+            f.restore()
+        }
+    }
+
+    @Test
     fun doubleClickTogglesCloseUpAndRestoresTheFramingUntilDisposed() {
         val canvas = newCanvas()
         val orbit = OrbitCameraController(canvas, FakeCamera().toCamera())
