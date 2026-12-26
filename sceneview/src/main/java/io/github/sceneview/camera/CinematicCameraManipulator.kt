@@ -85,7 +85,12 @@ class CinematicCameraManipulator(
             return animator.shot.transform().also { lastAnimated = it }
         }
         val live = inner.getTransform()
-        return blend?.sample(live) ?: live
+        val glide = blend ?: return live
+        if (glide.isFinished) {
+            blend = null
+            return live
+        }
+        return glide.sample(live)
     }
 
     /** A touch-down stops [inner]'s coast too, as it would without the cinematic wrapper. */
