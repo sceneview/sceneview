@@ -2035,8 +2035,8 @@ fun PromoVideo(loadingStill: Bitmap, unavailableStill: Bitmap) {
 ```
 
 Never call the blocking `MediaPlayer.prepare()` or `MediaPlayer.create(…)` inside `remember { }`:
-both parse the file on the main thread, during composition. A streamed URL needs the
-`android.permission.INTERNET` permission.
+both parse the file on the main thread, during composition. A streamed URL uses the `INTERNET`
+permission `sceneview` declares.
 
 ### ViewNode — Compose UI in 3D
 **Needs a window manager.** Give the one from `rememberViewNodeManager()` to the node and, in 3D, to `SceneView(viewNodeWindowManager = …)`.
@@ -5593,7 +5593,7 @@ Load a remote model with the default client like this:
 ```kotlin
 val model = rememberModelInstance(modelLoader, "https://example.com/model.glb")
 ```
-A positional string resolves to the `assetFileLocation` overload; any location with a scheme (`https://`, `file://`, `content://`) is forwarded to `fileLocation`, so this call loads the URL either way. A remote URL needs `<uses-permission android:name="android.permission.INTERNET" />`.
+A positional string resolves to the `assetFileLocation` overload; any location with a scheme (`https://`, `file://`, `content://`) is forwarded to `fileLocation`, so this call loads the URL either way, with the `INTERNET` permission `sceneview` declares.
 
 ### rememberModelLoadState (composable, progress + error)
 ```kotlin

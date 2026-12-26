@@ -13,9 +13,9 @@ prompt only has to place it, which is why it stays short.
 ```text
 Add a cinematic, scroll-driven 3D hero to the top of my app's home screen with SceneView.
 
-1. In the app module: add implementation("io.github.sceneview:sceneview:4.83.1"), set
-   compileSdk = 37 for Filament (keep minSdk and targetSdk), and add
-   <uses-permission android:name="android.permission.INTERNET" /> to AndroidManifest.xml.
+1. In the app module: add implementation("io.github.sceneview:sceneview:4.83.1") and
+   set compileSdk = 37 for Filament (keep minSdk and targetSdk). The library already declares
+   the INTERNET permission it downloads the model with.
 2. Find the home screen's scrolling list (LazyColumn, LazyVerticalGrid, or Column with
    verticalScroll). Wrap it in a Box with the list's modifier (keep any Scaffold padding on
    the Box), and put io.github.sceneview.CinematicHero in that Box BEFORE the list so it draws
@@ -60,7 +60,7 @@ effect.
 |---|---|
 | Build fails with "requires … compile against version 37" | `compileSdk = 37` in the app module. `minSdk` can stay where it is. |
 | `Unresolved reference: CinematicHero` | SceneView is older than 4.44.0. Use 4.44.0 or later. |
-| The flat backdrop shows but no model appears | Give the 10 MB download a few seconds. If it never comes: missing `INTERNET` permission, or the device is offline. Check Logcat for the download error. |
+| The flat backdrop shows but no model appears | Give the 10 MB download a few seconds. If it never comes, the device is offline, or the app's manifest removes the library's `INTERNET` permission. Check Logcat for the download error. |
 | Model tiny or cropped | Keep `scaleToUnits = 1f` on `ModelNode`. For a model that still feels too close or too far, pass `contentRadius` to `CinematicHero`: larger pulls the camera back (default `0.75f`). |
 | Blank gap at the top, no 3D | The hero is drawn over by something opaque: the list has a `background`, or the hero was placed after the list in the `Box`. |
 | The 3D does not follow the scroll, or overlaps the first card | The `Spacer` is not the list's first item, or its height differs from `height`. |
