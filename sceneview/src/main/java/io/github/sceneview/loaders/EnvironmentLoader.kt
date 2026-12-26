@@ -843,7 +843,7 @@ internal inline fun <T> loadOrNull(
     throw cancellation
 } catch (error: Exception) {
     // Keep the call site of a failing app callback. Its message, causes and suppressed errors can contain credentials.
-    val frames = Throwable().apply { stackTrace = error.stackTrace }
+    val frames = Throwable("It failed here").apply { stackTrace = error.stackTrace }
     val path = location?.let { " ${it.withoutQueryOrFragment()}" }.orEmpty()
     Log.w(tag, "$failure$path: ${error.readFailureReason()}", frames)
     null
