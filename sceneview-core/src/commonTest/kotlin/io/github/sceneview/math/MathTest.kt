@@ -48,6 +48,10 @@ class MathTest {
             assertTrue(view.toFloatArray().all { it.isFinite() }, "$target: $view")
             for (axis in listOf(view.x, view.y, view.z)) assertClose(1f, length(axis.xyz))
         }
+        // From above, the top of the picture is -Z and its right +X, as when a camera tilts down.
+        val down = lookAt(Position(y = 5f), target = Position())
+        assertClose(0f, length(down.x.xyz - Direction(x = 1f)))
+        assertClose(0f, length(down.y.xyz - Direction(z = -1f)))
     }
 
     /**

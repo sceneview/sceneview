@@ -29,6 +29,9 @@ object PlyLoader {
         if (bytes.size > maxBytes) plyError("PLY input exceeds $maxBytes bytes")
         if (!isPly(bytes)) plyError("PLY header must start with ply")
         val header = readHeader(bytes)
+        for (name in listOf("vertex", "face")) {
+            if (header.elements.count { it.name == name } > 1) plyError("PLY declares $name more than once")
+        }
         val vertexElement = header.elements.firstOrNull { it.name == "vertex" }
             ?: plyError("PLY has no vertex element")
         val faceElement = header.elements.firstOrNull { it.name == "face" }

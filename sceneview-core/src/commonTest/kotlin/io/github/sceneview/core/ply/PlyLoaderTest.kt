@@ -100,7 +100,8 @@ class PlyLoaderTest {
 
         val twoVertexElements = PlyTestFixtures.ascii().decodeToString()
             .replace("element vertex 4", "element vertex 0\nproperty float x\nelement vertex 4")
-        assertFailsWith<PlyParseException> { PlyLoader.parse(twoVertexElements.encodeToByteArray()) }
+        val repeated = assertFailsWith<PlyParseException> { PlyLoader.parse(twoVertexElements.encodeToByteArray()) }
+        assertEquals("PLY declares vertex more than once", repeated.message)
 
         // The limit applies to the count, before the corners are read.
         val oversizedFace = PlyTestFixtures.ascii().decodeToString().replace("4 0 1 2 3", "4 0 1 2 unread")
