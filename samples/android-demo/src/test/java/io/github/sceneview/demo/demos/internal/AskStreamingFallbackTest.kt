@@ -128,7 +128,7 @@ class AskStreamingFallbackTest {
             modelDone = true
             emit(AnswerChunk.Done(Doodle.Arrow, "room"))
         } }
-        val failure = playAskStream(provider, "Hello", AskContext(), onFrame = { ink, elapsed ->
+        val failure = playAskStream(provider, "Hello", context, onFrame = { ink, elapsed ->
             if (!modelDone && ink.strokes.isNotEmpty() && ink.progressOf(0, elapsed).count > 0) {
                 drewBeforeDone = true
             }
@@ -150,7 +150,7 @@ class AskStreamingFallbackTest {
         assertEquals(listOf(spent, AnswerChunk.Text("Script. "), AnswerChunk.Done(Doodle.None, "")),
             provider.stream("Hello", context).toList())
         val seen = mutableListOf<AnswerChunk.Failed>()
-        val failure = playAskStream(provider, "Hello", AskContext(), onFrame = { _, _ -> }, nextFrameNanos = {
+        val failure = playAskStream(provider, "Hello", context, onFrame = { _, _ -> }, nextFrameNanos = {
             delay(16)
             testScheduler.currentTime * 1_000_000L
         }, onFailure = { seen += it })

@@ -181,6 +181,8 @@ class RoomSurveyTest {
         assertEquals(expected, actual!!, tolerance)
     }
 
+    private val SurveyWall.horizontal: Boolean get() = abs(by - ay) < abs(bx - ax)
+
     @Test
     fun `a rectangular room reads its four walls, area, perimeter and height`() {
         val survey = Room().box().survey()
