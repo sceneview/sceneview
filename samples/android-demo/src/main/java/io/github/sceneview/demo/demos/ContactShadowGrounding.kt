@@ -125,27 +125,34 @@ internal fun contactCoreFactor(
     return inv * inv
 }
 
-/** Framing pose for each surface showcase, tightened when rendering landscape catalogue strips. */
+/** Framing pose for each surface showcase derived from the live viewport aspect ratio. */
 internal fun contactShadowHomePose(
     mode: ContactShadowSurfaceMode,
     strip: Boolean = false,
-): OrbitPose = when (mode) {
-    ContactShadowSurfaceMode.Floor -> OrbitPose(
-        target = Position(0f, 0.068f, 0f),
-        azimuthDegrees = 0f,
-        elevationDegrees = if (strip) 22f else 26f,
-        distance = if (strip) 1.06f else 1.56f,
-    )
-    ContactShadowSurfaceMode.Table -> OrbitPose(
-        target = Position(0f, 0.060f, 0f),
-        azimuthDegrees = 0f,
-        elevationDegrees = if (strip) 24f else 29f,
-        distance = if (strip) 0.98f else 1.44f,
-    )
-    ContactShadowSurfaceMode.Wall -> OrbitPose(
-        target = Position(0f, 0.025f, 0f),
-        azimuthDegrees = -14f,
-        elevationDegrees = 6f,
-        distance = if (strip) 1.00f else 1.42f,
-    )
+    viewportAspect: Float = if (strip) 1.35f else 0.45f,
+): OrbitPose {
+    // Filament uses a 28 mm vertical lens (tan(halfV) = 12 / 28). Scaling horizontal half-span
+    // by `aspect * tanHalfV` keeps the plinth and both twins comfortably inside narrow phones.
+    val tanHalfH = (viewportAspect.coerceIn(0.38f, 2.2f) * (12f / 28f))
+    val targetYOffset = if (strip) 0.055f else -0.055f
+    return when (mode) {
+        ContactShadowSurfaceMode.Floor -> OrbitPose(
+            target = Position(0f, targetYOffset, 0f),
+            azimuthDegrees = 0f,
+            elevationDegrees = if (strip) 22f else 25f,
+            distance = (0.45f / tanHalfH).coerceAtLeast(1.06f),
+        )
+        ContactShadowSurfaceMode.Table -> OrbitPose(
+            target = Position(0f, targetYOffset - 0.010f, 0f),
+            azimuthDegrees = 0f,
+            elevationDegrees = if (strip) 24f else 28f,
+            distance = (0.43f / tanHalfH).coerceAtLeast(0.98f),
+        )
+        ContactShadowSurfaceMode.Wall -> OrbitPose(
+            target = Position(0f, if (strip) 0.025f else -0.085f, 0f),
+            azimuthDegrees = -14f,
+            elevationDegrees = 6f,
+            distance = (0.42f / tanHalfH).coerceAtLeast(1.00f),
+        )
+    }
 }

@@ -43,7 +43,6 @@ import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.rememberModelDemoEnvironment
-import io.github.sceneview.demo.demoSceneFrame
 import io.github.sceneview.demo.demos.internal.DemoMath
 import io.github.sceneview.demo.demos.internal.DemoSubjects
 import io.github.sceneview.demo.demos.internal.OrbitPose
@@ -112,6 +111,10 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
     val compactHeight = isDemoCompactHeight()
     val isDark = showroomIsDark()
     val motionAllowed = LocalMotionEnabled.current
+
+    var viewportAspect by remember(compactHeight) {
+        mutableFloatStateOf(if (compactHeight) 1.35f else 0.45f)
+    }
 
     val engine = rememberEngine()
     val view = rememberView(engine)
@@ -247,9 +250,12 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
     } else {
         0
     }
-    val initialPose = remember { contactShadowHomePose(demoState.surfaceMode, strip = compactHeight) }
+    val initialPose = remember {
+        contactShadowHomePose(demoState.surfaceMode, strip = compactHeight, viewportAspect = viewportAspect)
+    }
     val modeRef = rememberUpdatedState(demoState.surfaceMode)
     val compactRef = rememberUpdatedState(compactHeight)
+    val aspectRef = rememberUpdatedState(viewportAspect)
     val flightRef = rememberUpdatedState(flightMillis)
 
     lateinit var cameraRig: StudioCameraManipulator
@@ -258,6 +264,7 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
             rig = cameraRig,
             mode = modeRef.value,
             strip = compactRef.value,
+            viewportAspect = aspectRef.value,
             durationMillis = flightRef.value,
             requestRender = renderInvalidator::requestRender,
         )
@@ -272,11 +279,12 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
         )
     }
 
-    LaunchedEffect(demoState.surfaceMode, demoState.cameraHomeGeneration, compactHeight) {
+    LaunchedEffect(demoState.surfaceMode, demoState.cameraHomeGeneration, compactHeight, viewportAspect) {
         contactShadowRecenter(
             rig = cameraRig,
             mode = demoState.surfaceMode,
             strip = compactHeight,
+            viewportAspect = viewportAspect,
             durationMillis = flightMillis,
             requestRender = renderInvalidator::requestRender,
         )
@@ -419,10 +427,14 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
         },
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val frame = demoSceneFrame()
+            val nextAspect = if (maxHeight.value > 0f) maxWidth.value / maxHeight.value else 0.45f
+            if (kotlin.math.abs(nextAspect - viewportAspect) > 0.01f) {
+                SideEffect { viewportAspect = nextAspect }
+            }
+            // No contentPadding on SceneView: post-projection scaling clips ViewerBackdrop's skybox
+            // at the top title inset. We frame via target.y and live viewportAspect instead.
             SceneView(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = frame.contentPadding,
                 engine = engine,
                 view = view,
                 cameraNode = cameraNode,
@@ -444,7 +456,11 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
                 },
                 onGestureListener = rememberOnGestureListener(
                     onDoubleTap = { _, _ ->
-                        val home = contactShadowHomePose(demoState.surfaceMode, strip = compactHeight)
+                        val home = contactShadowHomePose(
+                            demoState.surfaceMode,
+                            strip = compactHeight,
+                            viewportAspect = viewportAspect,
+                        )
                         cameraRig.doubleTap(home, hit = null, durationMillis = flightMillis)
                     },
                 ),
@@ -836,17 +852,17 @@ private fun stageSurfaceColors(mode: ContactShadowSurfaceMode, isDark: Boolean):
         // Spotlighted mid-tone stone reads authentically dark-studio while keeping 6:1+ black shadows.
         when (mode) {
             ContactShadowSurfaceMode.Floor -> StageSurfaceColors(
-                surfaceAlbedo = Color(0.50f, 0.52f, 0.56f),
+                surfaceAlbedo = Color(0.43f, 0.45f, 0.49f),
                 surfaceRoughness = 0.90f,
                 pedestalAlbedo = Color(0.08f, 0.09f, 0.11f),
             )
             ContactShadowSurfaceMode.Table -> StageSurfaceColors(
-                surfaceAlbedo = Color(0.53f, 0.50f, 0.47f),
+                surfaceAlbedo = Color(0.47f, 0.44f, 0.41f),
                 surfaceRoughness = 0.84f,
                 pedestalAlbedo = Color(0.08f, 0.09f, 0.11f),
             )
             ContactShadowSurfaceMode.Wall -> StageSurfaceColors(
-                surfaceAlbedo = Color(0.52f, 0.53f, 0.55f),
+                surfaceAlbedo = Color(0.45f, 0.46f, 0.49f),
                 surfaceRoughness = 0.90f,
                 pedestalAlbedo = Color(0.09f, 0.10f, 0.12f),
             )
@@ -878,8 +894,8 @@ private fun stageFloorHeightFor(mode: ContactShadowSurfaceMode): Float = when (m
 }
 
 private fun gallerySpotCandela(mode: ContactShadowSurfaceMode, isDark: Boolean): Float = when {
-    isDark && mode == ContactShadowSurfaceMode.Wall -> 92_000f
-    isDark -> 98_000f
+    isDark && mode == ContactShadowSurfaceMode.Wall -> 98_000f
+    isDark -> 105_000f
     mode == ContactShadowSurfaceMode.Wall -> 62_000f
     else -> 68_000f
 }
@@ -888,10 +904,14 @@ internal fun contactShadowRecenter(
     rig: StudioCameraManipulator,
     mode: ContactShadowSurfaceMode,
     strip: Boolean,
+    viewportAspect: Float = if (strip) 1.35f else 0.45f,
     durationMillis: Int,
     requestRender: () -> Unit,
 ) {
-    rig.flyTo(contactShadowHomePose(mode, strip = strip), durationMillis = durationMillis)
+    rig.flyTo(
+        contactShadowHomePose(mode, strip = strip, viewportAspect = viewportAspect),
+        durationMillis = durationMillis,
+    )
     requestRender()
 }
 
@@ -929,7 +949,7 @@ private val stagePropFlags: io.github.sceneview.node.CubeNode.() -> Unit = {
 }
 
 private const val STAGE_RADIUS_METERS: Float = 1.2f
-private const val HOME_FIT_DISTANCE_METERS: Float = 1.50f
+private const val HOME_FIT_DISTANCE_METERS: Float = 2.15f
 private const val CAMERA_NEAR_METERS: Float = 0.08f
 private const val CAMERA_FAR_METERS: Float = 60f
 private const val CAMERA_FLIGHT_MS: Int = 380
