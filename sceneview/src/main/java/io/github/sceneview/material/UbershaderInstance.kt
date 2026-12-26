@@ -37,7 +37,26 @@ fun MaterialInstance.setBaseColorMap(
     sampler: TextureSampler = TextureSampler2D()
 ) = write("baseColorMap", texture, sampler)
 
-/** Sets the `baseColorUvMatrix` parameter — the 3×3 UV transform applied to the base color map. */
+/**
+ * Sets the `baseColorUvMatrix` parameter — the 3×3 UV transform applied to the base color map.
+ *
+ * The shader computes `(vec3(uv, 1) * matrix).xy`: the column `x` of [value] makes the new `u`, the
+ * column `y` the new `v`, and `z` is never read. It is the transpose of the matrix of glTF's
+ * `KHR_texture_transform`, which holds the offset in its last column. Here the offset is the third
+ * component of `x` and `y`. For the scale, the rotation (in radians) and the offset of the extension:
+ *
+ * ```kotlin
+ * material.setBaseColorUvMatrix(
+ *     Mat3(
+ *         x = Float3(scaleX * cos(angle), scaleY * sin(angle), offsetX),
+ *         y = Float3(-scaleX * sin(angle), scaleY * cos(angle), offsetY),
+ *         z = Float3(0f, 0f, 1f)
+ *     )
+ * )
+ * ```
+ *
+ * The other `…UvMatrix` setters read their matrix the same way.
+ */
 fun MaterialInstance.setBaseColorUvMatrix(value: Mat3) = setParameter("baseColorUvMatrix", value)
 
 // Metallic-Roughness Map
