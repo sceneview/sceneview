@@ -344,6 +344,15 @@ describe("view_3d_model tool", () => {
     }
   });
 
+  it.each(["data:model/gltf-binary;base64,Z2xURg==", "blob:https://sceneview.dev/id"])(
+    "requires a public HTTPS model URL even for %s",
+    async (modelUrl) => {
+      const result = await dispatchTool("view_3d_model", { modelUrl });
+      expect(result.isError).toBe(true);
+      expect(result.structuredContent).toBeUndefined();
+    }
+  );
+
   it("refuses a missing modelUrl", async () => {
     const result = await dispatchTool("view_3d_model", {});
     expect(result.isError).toBe(true);
