@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
@@ -62,8 +63,6 @@ import io.github.sceneview.demo.DemoPreviewPlaceholder
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.R
-import io.github.sceneview.demo.common.DemoStatusBanner
-import io.github.sceneview.demo.common.DemoStatusTone
 import io.github.sceneview.demo.demoSceneFrame
 import io.github.sceneview.demo.demos.internal.ArDebugFormat
 import io.github.sceneview.demo.demos.internal.DebugOverlayLattice
@@ -208,7 +207,8 @@ fun DebugOverlayDemo(onBack: () -> Unit) {
             DockItem(
                 icon = if (stressRunning) Icons.Rounded.Stop else Icons.Rounded.PlayArrow,
                 label = stringResource(
-                    if (stressRunning) R.string.ui_stop_test else R.string.ui_start_stress_test
+                    if (stressRunning) R.string.demo_debug_overlay_dock_stop
+                    else R.string.demo_debug_overlay_dock_start
                 ),
                 onClick = toggleStressTest,
                 enabled = currentCount >= targetCount || stressRunning,
@@ -223,7 +223,7 @@ fun DebugOverlayDemo(onBack: () -> Unit) {
         ),
         bottomOverlay = if (compactHeight) null else {
             {
-                DemoStatusBanner(
+                DebugStatusPill(
                     text = when {
                         stressAborted -> stringResource(R.string.demo_debug_overlay_aborted)
                         firstSlowCount > 0 -> stringResource(R.string.demo_debug_overlay_threshold, firstSlowCount)
@@ -232,21 +232,21 @@ fun DebugOverlayDemo(onBack: () -> Unit) {
                             stringResource(R.string.demo_debug_overlay_no_threshold, measuredCount)
                         else -> stringResource(R.string.demo_debug_overlay_prompt)
                     },
-                    tone = if (stressAborted) DemoStatusTone.Blocked else if (stressRunning) {
-                        DemoStatusTone.Progress
-                    } else DemoStatusTone.Guidance,
+                    isError = stressAborted,
                 )
             }
         },
         topOverlay = {
+            val narrowHud = compactHeight || LocalDensity.current.fontScale > 1.4f
             DebugOverlayHud(
                 stats = stats,
                 fpsHistory = fpsHistory,
                 fpsCursor = fpsCursor,
+                compact = narrowHud,
                 modifier = Modifier
                     .align(Alignment.Start)
                     .padding(horizontal = SceneViewTokens.Space.md)
-                    .widthIn(max = HUD_MAX_WIDTH),
+                    .widthIn(max = if (compactHeight) HUD_COMPACT_WIDTH else HUD_MAX_WIDTH),
             )
         },
         controls = {
@@ -395,10 +395,28 @@ private class FpsCursor {
 }
 
 @Composable
+private fun DebugStatusPill(text: String, isError: Boolean) {
+    val chrome = LocalStageChrome.current
+    val shape = RoundedCornerShape(SceneViewTokens.Radius.full)
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelMedium,
+        color = if (isError) MaterialTheme.colorScheme.error else chrome.onGlass,
+        modifier = Modifier
+            .widthIn(max = STATUS_MAX_WIDTH)
+            .overMediaEdge(shape, ring = chrome.edgeRing, halo = chrome.edgeHalo)
+            .clip(shape)
+            .background(chrome.glass)
+            .padding(horizontal = SceneViewTokens.Space.md, vertical = SceneViewTokens.Space.sm),
+    )
+}
+
+@Composable
 private fun DebugOverlayHud(
     stats: DebugStats,
     fpsHistory: FloatArray,
     fpsCursor: FpsCursor,
+    compact: Boolean,
     modifier: Modifier = Modifier,
 ) {
     var tick by remember { mutableIntStateOf(0) }
@@ -443,10 +461,11 @@ private fun DebugOverlayHud(
                     .background(statusColor),
             )
             BasicText(
-                text = if (isIdle) {
-                    stringResource(R.string.demo_debug_overlay_fps_idle)
-                } else {
-                    stringResource(R.string.demo_debug_overlay_fps, fps)
+                text = when {
+                    compact && isIdle -> stringResource(R.string.demo_debug_overlay_fps_idle_compact)
+                    compact -> stringResource(R.string.demo_debug_overlay_fps_compact, fps, stats.frameTimeMs)
+                    isIdle -> stringResource(R.string.demo_debug_overlay_fps_idle)
+                    else -> stringResource(R.string.demo_debug_overlay_fps, fps)
                 },
                 style = MaterialTheme.typography.labelSmall.copy(
                     color = chrome.onGlass,
@@ -455,43 +474,51 @@ private fun DebugOverlayHud(
             )
         }
 
-        BasicText(
-            text = if (isIdle) {
-                stringResource(R.string.demo_debug_overlay_frame_idle)
-            } else {
-                stringResource(R.string.demo_debug_overlay_frame, stats.frameTimeMs)
-            },
-            style = MaterialTheme.typography.labelSmall.copy(
-                color = chrome.onGlassMuted,
-                fontFamily = FontFamily.Monospace,
-            ),
-        )
-
-        BasicText(
-            text = stringResource(R.string.demo_debug_overlay_nodes, stats.nodeCount),
-            style = MaterialTheme.typography.labelSmall.copy(
-                color = chrome.onGlass,
-                fontFamily = FontFamily.Monospace,
-            ),
-        )
+        if (!compact) {
+            BasicText(
+                text = if (isIdle) {
+                    stringResource(R.string.demo_debug_overlay_frame_idle)
+                } else {
+                    stringResource(R.string.demo_debug_overlay_frame, stats.frameTimeMs)
+                },
+                style = MaterialTheme.typography.labelSmall.copy(
+                    color = chrome.onGlassMuted,
+                    fontFamily = FontFamily.Monospace,
+                ),
+            )
+        }
 
         val tris = stats.nodeCount.toLong() * TRIS_PER_SPHERE
-        BasicText(
-            text = stringResource(
-                R.string.demo_debug_overlay_triangles,
-                ArDebugFormat.count(tris, LocalLocale.current.platformLocale),
-            ),
-            style = MaterialTheme.typography.labelSmall.copy(
+        val formattedTris = ArDebugFormat.count(tris, LocalLocale.current.platformLocale)
+        if (compact) {
+            BasicText(
+                text = stringResource(R.string.demo_debug_overlay_nodes_compact, stats.nodeCount, formattedTris),
+                style = MaterialTheme.typography.labelSmall.copy(
+                    color = chrome.onGlassMuted,
+                    fontFamily = FontFamily.Monospace,
+                ),
+            )
+        } else {
+            BasicText(
+                text = stringResource(R.string.demo_debug_overlay_nodes, stats.nodeCount),
+                style = MaterialTheme.typography.labelSmall.copy(
+                    color = chrome.onGlass,
+                    fontFamily = FontFamily.Monospace,
+                ),
+            )
+            BasicText(
+                text = stringResource(R.string.demo_debug_overlay_triangles, formattedTris),
+                style = MaterialTheme.typography.labelSmall.copy(
+                    color = chrome.onGlassMuted,
+                    fontFamily = FontFamily.Monospace,
+                ),
+            )
+            Text(
+                stringResource(R.string.demo_debug_overlay_sparkline),
+                style = MaterialTheme.typography.labelSmall,
                 color = chrome.onGlassMuted,
-                fontFamily = FontFamily.Monospace,
-            ),
-        )
-
-        Text(
-            stringResource(R.string.demo_debug_overlay_sparkline),
-            style = MaterialTheme.typography.labelSmall,
-            color = chrome.onGlassMuted,
-        )
+            )
+        }
 
         val referenceColor = chrome.edgeRing
         val plotColor = chrome.accent
@@ -541,11 +568,13 @@ private const val FPS_HISTORY_SIZE = 120
 private const val STRESS_DURATION_MS = 10_000L
 private const val STRESS_TICK_MS = 50L
 
-private val HUD_MAX_WIDTH = 300.dp
-private val SPARKLINE_HEIGHT = 28.dp
+private val HUD_MAX_WIDTH = 280.dp
+private val HUD_COMPACT_WIDTH = 230.dp
+private val STATUS_MAX_WIDTH = 340.dp
+private val SPARKLINE_HEIGHT = 24.dp
 private val STATUS_DOT_SIZE = 8.dp
 private val SECONDARY_CELL_LIGHT = Color(0xFFE1E6F0)
-private val SECONDARY_CELL_DARK = Color(0xFF47546B)
+private val SECONDARY_CELL_DARK = Color(0xFFB4C0D4)
 
 @Preview(name = "Performance test (light)", showBackground = true)
 @Composable

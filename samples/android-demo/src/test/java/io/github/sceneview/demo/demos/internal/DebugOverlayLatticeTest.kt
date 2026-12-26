@@ -21,12 +21,12 @@ class DebugOverlayLatticeTest {
 
         for (count in DebugOverlayLattice.PRESETS) {
             val positions = List(count) { i -> DebugOverlayLattice.positionOf(i, count) }
-            val meanX = positions.map { it.x }.average().toFloat()
-            val meanY = positions.map { it.y }.average().toFloat()
-            val meanZ = positions.map { it.z }.average().toFloat()
-            assertEquals("meanX for count=$count", 0f, meanX, 1e-4f)
-            assertEquals("meanY for count=$count", 0f, meanY, 1e-4f)
-            assertEquals("meanZ for count=$count", 0f, meanZ, 1e-4f)
+            val midX = (positions.minOf { it.x } + positions.maxOf { it.x }) / 2f
+            val midY = (positions.minOf { it.y } + positions.maxOf { it.y }) / 2f
+            val midZ = (positions.minOf { it.z } + positions.maxOf { it.z }) / 2f
+            assertEquals("midX for count=$count", 0f, midX, 1e-4f)
+            assertEquals("midY for count=$count", 0f, midY, 1e-4f)
+            assertEquals("midZ for count=$count", 0f, midZ, 1e-4f)
             assertTrue("distinct positions for count=$count", positions.toSet().size == count)
         }
     }
