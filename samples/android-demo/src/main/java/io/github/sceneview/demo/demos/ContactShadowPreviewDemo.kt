@@ -632,29 +632,29 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
                     }
                 }
             }
-        }
-    }
 
-    // Deliberately disable screen-space ambient occlusion (SSAO) on this showcase so the
-    // unshadowed right twin has zero implicit floor crease, letting `ContactShadow` carry
-    // 100% of the grounding contrast.
-    LaunchedEffect(view, isDark) {
-        view.ambientOcclusionOptions = view.ambientOcclusionOptions.also {
-            it.enabled = false
+            // Compose AFTER SceneView inside BoxWithConstraints so this runs after SceneView's
+            // own `LaunchedEffect(view, renderQuality)` and keeps SSAO strictly off. That leaves
+            // the unshadowed right twin with zero implicit floor crease.
+            LaunchedEffect(view, isDark) {
+                view.ambientOcclusionOptions = view.ambientOcclusionOptions.also {
+                    it.enabled = false
+                }
+                view.bloomOptions = view.bloomOptions.also {
+                    it.enabled = isDark
+                    it.strength = ShowroomMath.BLOOM_STRENGTH
+                }
+                view.vignetteOptions = view.vignetteOptions.also {
+                    val grey = ShowroomMath.vignetteGrey(isDark)
+                    it.enabled = true
+                    it.midPoint = ShowroomMath.vignetteMidPoint(isDark)
+                    it.roundness = ShowroomMath.VIGNETTE_ROUNDNESS
+                    it.feather = ShowroomMath.VIGNETTE_FEATHER
+                    it.color = floatArrayOf(grey, grey, grey, 1f)
+                }
+                renderInvalidator.requestRender()
+            }
         }
-        view.bloomOptions = view.bloomOptions.also {
-            it.enabled = isDark
-            it.strength = ShowroomMath.BLOOM_STRENGTH
-        }
-        view.vignetteOptions = view.vignetteOptions.also {
-            val grey = ShowroomMath.vignetteGrey(isDark)
-            it.enabled = true
-            it.midPoint = ShowroomMath.vignetteMidPoint(isDark)
-            it.roundness = ShowroomMath.VIGNETTE_ROUNDNESS
-            it.feather = ShowroomMath.VIGNETTE_FEATHER
-            it.color = floatArrayOf(grey, grey, grey, 1f)
-        }
-        renderInvalidator.requestRender()
     }
 }
 
@@ -863,21 +863,21 @@ private fun SceneScope.VesselComparisonPair(
         // to edge — completely eliminating concentric Mach bands while delivering a lush, bold
         // dark shadow pool that extends visibly past the vessel's overhanging belly.
         val outerBase = when {
-            isTable -> 0.78f
-            isDark -> 0.88f
-            else -> 0.82f
+            isTable -> 0.82f
+            isDark -> 0.92f
+            else -> 0.90f
         }
         val outerIntensity = (shadowIntensity *
             DemoMath.groundingIntensityFactor(gapMeters) *
             outerBase).coerceIn(0f, 1f)
         ContactShadow(
-            size = Size(0.68f * spread, 0f, 0.68f * spread),
+            size = Size(0.70f * spread, 0f, 0.70f * spread),
             context = mode.shadowContext,
             intensity = outerIntensity,
             footprint = ContactShadowFootprint(
                 halfU = 0.001f,
                 halfV = 0.001f,
-                fade = 0.250f * spread,
+                fade = 0.258f * spread,
                 cornerRadius = 0.001f,
             ),
             position = Position(
@@ -888,21 +888,21 @@ private fun SceneScope.VesselComparisonPair(
         )
 
         // Layer 2: Ink-dark contact crevice directly under the solid 0.072 m porcelain foot. Its
-        // 0.048 m inner plateau stays completely hidden inside the foot ring so only the silky
+        // 0.054 m inner plateau stays completely hidden inside the foot ring so only the silky
         // outer decay emerges around the rim.
         val coreIntensity = (shadowIntensity *
             contactCoreFactor(gapMeters) *
-            0.98f).coerceIn(0f, 1f)
+            1.0f).coerceIn(0f, 1f)
         if (coreIntensity > 0.01f) {
-            val coreRadius = 0.048f
+            val coreRadius = 0.054f
             ContactShadow(
-                size = Size(0.36f, 0f, 0.36f),
+                size = Size(0.38f, 0f, 0.38f),
                 context = mode.shadowContext,
                 intensity = coreIntensity,
                 footprint = ContactShadowFootprint(
                     halfU = coreRadius,
                     halfV = coreRadius,
-                    fade = if (isTable) 0.064f else 0.074f,
+                    fade = if (isTable) 0.070f else 0.082f,
                     cornerRadius = coreRadius,
                 ),
                 position = Position(
@@ -1033,7 +1033,7 @@ private fun contactShowroomPalette(isDark: Boolean): ShowroomPalette =
             top = Color(0xFF090C11),
             horizon = Color(0xFF171D26),
             floor = Color(0xFF1F2631),
-            pool = Color(0xFF4C5768),
+            pool = Color(0xFF5A667A),
         )
     } else {
         // High-key gallery studio cyclorama: pure white pool under the vessels fading into a cool
