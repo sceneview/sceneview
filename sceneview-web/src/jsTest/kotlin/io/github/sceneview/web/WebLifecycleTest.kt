@@ -162,6 +162,33 @@ class WebLifecycleTest {
     }
 
     @Test
+    fun disposingRunsTheLastCommandsOnTheEnginesOwnContextBeforeDestroyingIt() {
+        // Filament.js makes a WebGL context current in `execute()` only. Without one between the
+        // last `destroy…` and `Engine.destroy`, the commands of a disposed viewer were flushed
+        // into the context of the viewer that drew last: the other one on the page.
+        val f = fixture()
+        val calls = mutableListOf<String>()
+        f.native.engine.execute = { calls += "execute" }
+        f.native.engine.destroySwapChain = { _: dynamic -> calls += "destroySwapChain" }
+        f.native.bindings.Engine.destroy = { _: dynamic -> calls += "Engine.destroy" }
+
+        f.viewer.dispose()
+
+        assertEquals(listOf("destroySwapChain", "execute", "Engine.destroy"), calls.takeLast(3))
+    }
+
+    @Test
+    fun aRelativeModelUrlGivesItsResourcesAnAbsoluteFolder() {
+        // `new URL("chair.bin", "models/")` throws: the folder has to be absolute.
+        val folder = absoluteUrl("models/chair.gltf").substringBeforeLast('/') + "/"
+        assertTrue(folder.startsWith("http"), folder)
+        assertTrue(folder.endsWith("/models/"), folder)
+        val resolved: String = js("new URL('chair.bin', folder).href").unsafeCast<String>()
+        assertTrue(resolved.endsWith("/models/chair.bin"), resolved)
+        assertEquals("https://example.test/a/b.gltf", absoluteUrl("https://example.test/a/b.gltf"))
+    }
+
+    @Test
     fun requestRenderRepaintsDirectFilamentChangesAndSettlesAgain() {
         val f = fixture()
         var exposure = 0.0
@@ -412,6 +439,29 @@ class WebLifecycleTest {
             window.setTimeout({ reject(Throwable("public load promise stayed pending")) }, 1000)
         }
         return Promise.race(arrayOf(rejected, timeout))
+    }
+
+    @Test
+    fun anEnvironmentIsFreedWhenReplacedAndWhenTheViewerIsDestroyed(): Promise<Unit> {
+        val f = fixture()
+        f.respond()
+        f.sceneView.loadEnvironment("a.ktx", "a-sky.ktx")
+        return cleanup(f, lifecycleTick().then {
+            val first = f.native.indirectLight
+            assertTrue(first != null && f.native.skybox != null)
+            assertEquals(0, f.freed("IndirectLight") + f.freed("Skybox"))
+            f.sceneView.loadEnvironment("b.ktx", "b-sky.ktx")
+            lifecycleTick().then {
+                assertTrue(f.native.indirectLight != null && f.native.indirectLight != first)
+                assertEquals(1, f.freed("IndirectLight"))
+                assertEquals(1, f.freed("Skybox"))
+                f.sceneView.destroy()
+                assertNull(f.native.indirectLight)
+                assertNull(f.native.skybox)
+                assertEquals(2, f.freed("IndirectLight"))
+                assertEquals(2, f.freed("Skybox"))
+            }
+        }.then { it })
     }
 
     private fun cleanup(f: WebLifecycleFixture, result: Promise<Unit>): Promise<Unit> = result.then(

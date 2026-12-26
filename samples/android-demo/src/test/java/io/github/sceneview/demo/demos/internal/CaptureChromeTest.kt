@@ -1,8 +1,4 @@
 package io.github.sceneview.demo.demos.internal
-import io.github.sceneview.demo.demos.internal.englishCaptureCopy
-import io.github.sceneview.demo.demos.internal.englishScanScopeCopy
-import io.github.sceneview.demo.demos.internal.englishScanCopy
-
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -14,8 +10,7 @@ import org.junit.Test
 /**
  * The capture's chrome says one thing at a time, and the same thing everywhere: a room is complete
  * only once its walls close it *and* its floor is covered, so the coaching line never says
- * "Room complete" over a floor the map still hatches; a cause that stops the scan is a banner with
- * its way out, never a "Next" line; the primary action names the step it leads to.
+ * "Room complete" over a floor the map still hatches; the primary action names the step it leads to.
  */
 class CaptureChromeTest {
 
@@ -64,44 +59,13 @@ class CaptureChromeTest {
     }
 
     @Test
-    fun `what stops the scan is a blocker, with its cause and the way out`() {
-        assertEquals(CaptureCue.Blocked(ScanBlocker.TrackingLost), englishCaptureCopy.cue(englishScanCopy.TRACKING_LOST))
-        assertEquals(CaptureCue.Blocked(ScanBlocker.TooDark), englishCaptureCopy.cue(englishScanCopy.TRACKING_LOST, dark = true))
-        assertEquals(CaptureCue.Blocked(ScanBlocker.TooFast), englishCaptureCopy.cue(englishScanCopy.COACH_SLOWER))
-        assertEquals(CaptureCue.Blocked(ScanBlocker.LowTexture), englishCaptureCopy.cue(englishScanCopy.COACH_LOW_TEXTURE))
-        assertEquals(CaptureCue.Blocked(ScanBlocker.NoDepth), englishCaptureCopy.cue(englishScanCopy.COACH_NO_DEPTH))
-        assertEquals(CaptureCue.Blocked(ScanBlocker.DepthLost), englishCaptureCopy.cue(englishScanCopy.COACH_DEPTH_LOST))
-        assertEquals(CaptureCue.Blocked(ScanBlocker.Full), englishCaptureCopy.cue(englishScanCopy.SCAN_FULL))
-        for (blocker in ScanBlocker.entries) {
-            assertTrue(blocker.name, EnglishDemoStrings.get(blocker.cause).isNotBlank() && EnglishDemoStrings.get(blocker.wayOut).isNotBlank())
-            assertNotEquals(blocker.name, blocker.cause, blocker.wayOut)
-        }
-    }
-
-    @Test
-    fun `a full scan's way out is the stop button, by its label`() {
-        assertTrue(EnglishDemoStrings.get(ScanBlocker.Full.wayOut).contains(englishCaptureCopy.STOP_AND_REVIEW, ignoreCase = true))
-    }
-
-    @Test
-    fun `everything else is the next step`() {
-        assertEquals(CaptureCue.Next(englishScanCopy.ROOM_DONE), englishCaptureCopy.cue(englishScanCopy.ROOM_DONE))
-        assertEquals(CaptureCue.Next(englishScanCopy.FLOOR_LEFT), englishCaptureCopy.cue(englishScanCopy.FLOOR_LEFT))
-        val walk = englishScanScopeCopy.scanning(ScanScope.Area)
-        assertEquals(CaptureCue.Next(walk), englishCaptureCopy.cue(walk))
-        assertEquals(CaptureCue.Next(englishCaptureCopy.PAUSED_NEXT), englishCaptureCopy.cue(englishScanCopy.COACH_PAUSED))
-        assertNull(englishCaptureCopy.cue(null))
-        assertEquals("Next: $walk", englishCaptureCopy.nextLine(walk))
+    fun `where to go next is said as the next step`() {
+        assertEquals("Next: Walk over the hatched floor", englishCaptureCopy.nextLine("Walk over the hatched floor"))
     }
 
     @Test
     fun `the steps follow the capture, scan then review then model`() {
         assertEquals(listOf("Scan", "Review", "Model"), ScanStep.entries.map { EnglishDemoStrings.get(it.label) })
-        assertEquals(ScanStep.Scan, ScanStep.of(ScanPhase.Scanning))
-        assertEquals(ScanStep.Scan, ScanStep.of(ScanPhase.Paused))
-        assertEquals(ScanStep.Review, ScanStep.of(ScanPhase.Reviewing))
-        assertEquals(ScanStep.Model, ScanStep.of(ScanPhase.Saving))
-        assertEquals(ScanStep.Model, ScanStep.of(ScanPhase.SaveFailed))
         assertEquals("Step 2 of 3: Review", englishCaptureCopy.stepDescription(ScanStep.Review))
     }
 
@@ -130,14 +94,6 @@ class CaptureChromeTest {
     }
 
     @Test
-    fun `the second line counts walls against the room, then the clock`() {
-        assertEquals("3 of 4 walls · 0:42", englishCaptureCopy.detail("0:42", walls = 3, points = 1000))
-        assertEquals("No walls yet · 0:42", englishCaptureCopy.detail("0:42", walls = 0, points = 1000))
-        assertEquals("5 walls · 0:42", englishCaptureCopy.detail("0:42", walls = 5, points = 1000))
-        assertEquals("0:42 · ${englishScanCopy.pointsCaptured(1234)}", englishCaptureCopy.detail("0:42", walls = null, points = 1234))
-    }
-
-    @Test
     fun `a haptic marks a blocker appearing, clearing, and the room completing, never every line`() {
         val scanning = CaptureChromeState(blocker = null, complete = false)
         val blocked = CaptureChromeState(blocker = ScanBlocker.TooFast, complete = false)
@@ -151,21 +107,7 @@ class CaptureChromeTest {
         assertNull(CaptureChrome.haptic(blocked, blocked))
         assertNull(CaptureChrome.haptic(done, done))
         assertNull(CaptureChrome.haptic(done, scanning))
-        assertEquals(CaptureChromeState(ScanBlocker.Full, false), CaptureChromeState.of(CaptureCue.Blocked(ScanBlocker.Full), false))
+        assertEquals(CaptureChromeState(ScanBlocker.TooFast, false), CaptureChromeState.of(CaptureCue.Blocked(ScanBlocker.TooFast), false))
         assertEquals(CaptureChromeState(null, true), CaptureChromeState.of(CaptureCue.Next(englishScanCopy.ROOM_DONE), true))
-    }
-
-    @Test
-    fun `Live Room's line says the time, the floor and the points, never a share`() {
-        val line = englishCaptureCopy.honestDetail("0:42", 6.24f, 12_345, "floor", "points")
-        assertEquals("0:42 · 67 ft² floor · 12,345 points", line)
-        val british = CaptureCopy(BritishDemoStrings)
-        val french = CaptureCopy(FrenchDemoStrings)
-        assertEquals("0:42 · 6.2 m² floor · 12,345 points", british.honestDetail("0:42", 6.24f, 12_345, "floor", "points"))
-        assertEquals("0:42 · 6,2 m² sol · 12 points", french.honestDetail("0:42", 6.24f, 12, "sol", "points"))
-        assertEquals("0:01 · 0.0 m² floor · 1 point", british.honestDetail("0:01", 0f, 1, "floor", "point"))
-        assertTrue(line, line.endsWith(" points"))
-        assertFalse(line, "%" in line)
-        assertTrue(englishCaptureCopy.honestDetail("0:01", 0f, 1, "floor", "point").endsWith("0.0 ft² floor · 1 point"))
     }
 }

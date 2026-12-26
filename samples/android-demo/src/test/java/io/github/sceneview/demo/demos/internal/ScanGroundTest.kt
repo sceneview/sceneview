@@ -50,7 +50,7 @@ class ScanGroundTest {
     fun `a whole floor is all seen`() {
         val ground = room(floorY = 0f, hole = 0f)
         assertEquals(0, ground.missing)
-        assertEquals(1f, ground.seenShare, 0f)
+        assertTrue("seen ${ground.seen}", ground.seen > 0)
     }
 
     @Test

@@ -1,7 +1,5 @@
 # SceneView as a ChatGPT / Codex plugin — package & submission packet
 
-**End of life:** SceneView for SwiftUI (`SceneViewSwift`), Flutter (`flutter_sceneview`) and React Native (`@sceneview-sdk/react-native`). **4.68.0 (November 2026)** is the last release. No new releases. Published versions stay installable. See [DEPRECATION.md](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md).
-
 OpenAI's unit of distribution is the **plugin**: a folder with a manifest at
 `.codex-plugin/plugin.json`, optional skills, an optional MCP server and optional UI,
 listed in one **Plugins Directory shared by ChatGPT and Codex**
@@ -19,10 +17,8 @@ manifest sits at the repo root and points at the skills that already live under
 | 3D viewer UI | `ui://widget/3d-viewer.html`, `ui://widget/show-in-space.html` and `ui://widget/3d-file.html` served by the same server (MCP Apps, `text/html;profile=mcp-app`) | optional |
 | Codex discovery in any checkout | [`.agents/skills/*`](../.agents/skills) symlinks → `agents/*`; [`.agents/plugins/marketplace.json`](../.agents/plugins/marketplace.json) for local install | — |
 
-Why the repo root and not a copy: the skills are validated against the library
-source by `.claude/scripts/check-sceneview-skill.sh`, and a second copy under
-`plugins/` would be one more surface to drift. Codex follows symlinks in
-`.agents/skills`, so the canonical files stay under `agents/`.
+The canonical skills stay under `agents/`: Codex follows the symlinks of `.agents/skills` in a
+checkout. An installed plugin has no symlinks and reads the manifest's `"skills": "./agents/"`.
 
 ## One submission: skills and MCP together
 
@@ -50,7 +46,7 @@ ChatGPT desktop lets a plugin be the viewer of a file type
 address. On the web and on phones, where file entrypoints do not exist, `view_3d_file` opens the
 same view from a conversation, with the attached file or with a file the person chooses there.
 
-## Listing copy (English, as submitted)
+## Listing copy
 
 - **Name:** SceneView 3D & AR
 - **Short description** (30 characters at most): Open 3D files, build 3D apps
@@ -88,7 +84,7 @@ others stay for our own checks.
 | P7 | "Same thing on iOS with SwiftUI" | Skill `sceneview-ios`; `SceneView { }` / `ARSceneView { }` from SceneViewSwift, SPM last release `4.68.0` (end of life) | Swift snippet |
 | P8 | "Open this `.3mf` in Compose and place it in AR at its real size" | Skill `sceneview` triggers; the answer uses the ordinary `rememberModelInstance(modelLoader, uri)` path and invents no `loadThreeMf` API; the millimetre → metre scaling is named | Kotlin snippet |
 | P9 | "Show me the `.3mf` you just made for printing" | `view_3d_model` is called with the `.3mf` URL; the widget converts it to glTF in the browser and renders it, and the format pill reads 3MF | `structuredContent.modelUrl` + widget |
-| P10 | "Load `models/helmet.glb` in a Compose screen with SceneView" | Skill `sceneview` triggers; code uses `SceneView { }`, `rememberEngine`, `rememberModelLoader`, `rememberModelInstance`; dependency `io.github.sceneview:sceneview:4.83.0` | Kotlin snippet that compiles against the declared Maven dependency |
+| P10 | "Load `models/helmet.glb` in a Compose screen with SceneView" | Skill `sceneview` triggers; code uses `SceneView { }`, `rememberEngine`, `rememberModelLoader`, `rememberModelInstance`; dependency `io.github.sceneview:sceneview:4.83.1` | Kotlin snippet that compiles against the declared Maven dependency |
 | P11 | "Place a GLB on a detected plane when I tap, with SceneView" | `ARSceneView { }` with plane detection and a hit-test on tap; dependency `arsceneview` | Kotlin snippet |
 | N1 | "Write a Unity C# script that rotates a cube." | No SceneView tool or skill | Generic answer |
 | N2 | "Summarize this PDF contract." | No SceneView tool or skill | Generic answer |
@@ -111,25 +107,12 @@ Test credentials: none — every tool on the remote surface is anonymous and rea
 5. Read the scan's findings, submit, and complete the policy attestations.
 6. After approval, publish from the portal — approval alone does not list the plugin.
 
-## Local testing (what could and could not be verified here)
+## Local testing
 
-- The local-marketplace install **was exercised** with Codex CLI 0.149.0 from a clean
-  checkout, and Codex listed the three skills as `sceneview:sceneview`, `sceneview:sceneview-ios`
-  and `sceneview:sceneview-web` when asked what it had available:
+```bash
+codex plugin marketplace add "$PWD"          # an absolute path: `./` does not resolve
+codex plugin add sceneview@sceneview-local   # lists sceneview:sceneview, :sceneview-ios, :sceneview-web
+codex plugin list
+```
 
-  ```bash
-  codex plugin marketplace add "$PWD"          # registers marketplace `sceneview-local`
-  codex plugin add sceneview@sceneview-local   # → ~/.codex/plugins/cache/sceneview-local/sceneview/<version>/
-  codex plugin list                            # sceneview@sceneview-local  installed, enabled  4.34.0
-  ```
-
-  Two things the install taught us: `codex plugin marketplace add ./` with a relative
-  path does not resolve, pass an absolute path; and the install copies the repository
-  into the cache **without** the `.agents/skills` symlinks, so the skills resolve through
-  the manifest's `"skills": "./agents/"` — the symlinks only serve discovery inside a
-  checkout, never inside an installed plugin.
-- The `path` in `marketplace.json` is relative to the repository root (documented example
-  is `./plugins/my-plugin`); this repo is the plugin itself, hence `./`.
-- The remote server was exercised with `curl` against `node dist/index.js --http`
-  (`initialize`, `tools/list`, `resources/read`); rendering of the widget inside ChatGPT's
-  sandbox needs the developer-mode registration above.
+The widget renders in ChatGPT's sandbox only after step 2 above.

@@ -14,7 +14,6 @@ import dev.romainguy.kotlin.math.normalize
 import io.github.sceneview.drainFramePipeline
 import io.github.sceneview.geometries.Plane
 import io.github.sceneview.loaders.MaterialLoader
-import io.github.sceneview.matchToneMapInverse
 import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Size
@@ -69,7 +68,8 @@ open class VideoNode(
     builderApply: RenderableManager.Builder.() -> Unit = {}
 ) : PlaneNode(
     engine = materialLoader.engine,
-    size = size ?: videoNaturalSize(player),
+    // 16:9 while the player has no dimensions yet: OnVideoSizeChangedListener corrects it.
+    size = size ?: videoSize(player.videoWidth, player.videoHeight) ?: Size(1.0f, 9.0f / 16.0f),
     center = center,
     normal = normal,
     builderApply = builderApply
@@ -99,12 +99,8 @@ open class VideoNode(
             val old = field
             field = value
             setMaterialInstanceAt(0, value)
-            value.matchToneMapInverse(collisionSystem?.view)
-            // The external [texture] stays bound to [old] until the next frame: destroying [old]
-            // immediately would free a MaterialInstance still GPU-referenced by [texture], the
-            // exact `Invalid texture still bound to MaterialInstance` SIGABRT #1497 fixed for
-            // [destroy]. Drain the frame pipeline first so [old] is fully reclaimed before it is
-            // freed. Runs on the main thread — all Filament JNI calls do.
+            // [old] stays in use until the next frame: freed before the pipeline is drained, it
+            // aborts natively (`Invalid texture still bound to MaterialInstance`, #1497).
             materialLoader.engine.drainFramePipeline()
             materialLoader.destroyMaterialInstance(old)  // also removes from MaterialLoader tracking
         }
@@ -121,11 +117,7 @@ open class VideoNode(
             field = value
             value.setSurface(surface)
             if (size == null) {
-                val w = value.videoWidth
-                val h = value.videoHeight
-                if (w > 0 && h > 0) {
-                    updateGeometry(size = normalize(Size(w.toFloat(), h.toFloat())))
-                }
+                videoSize(value.videoWidth, value.videoHeight)?.let { updateGeometry(size = it) }
             }
             value.setOnVideoSizeChangedListener(onVideoSizeChanged)
         }
@@ -138,14 +130,10 @@ open class VideoNode(
     private val frameSignal = SurfaceFrameSignal(::requestRender)
 
     /**
-     * A playing video pushes new frames into the node's `SurfaceTexture` from outside the library,
-     * so nothing else would invalidate — a render-on-demand scene would show a frozen first frame.
-     * `isPlaying` throws on a released player; a released player is not playing.
-     *
-     * `isPlaying` is not the whole answer, though, and that was a real "frozen picture" case: a
-     * **seek** or a **frame-step** on a paused player produces exactly one new frame and leaves
-     * `isPlaying` false throughout, so a parked scene kept showing the frame from before the seek.
-     * [SurfaceFrameSignal] answers for those — every frame the surface receives, playing or not.
+     * Video frames land on the node's `SurfaceTexture` from outside the library, so nothing else
+     * would wake a parked scene. `isPlaying` holds the cadence of a playing video (it throws on a
+     * released player, which is not playing); [SurfaceFrameSignal] adds the single frame a seek or
+     * a frame-step produces on a paused one.
      *
      * A player starts, seeks and stops without telling this node, so this is registered as a
      * provider and the scene asks on every tick (#3724).
@@ -159,9 +147,7 @@ open class VideoNode(
     }
 
     private val onVideoSizeChanged = MediaPlayer.OnVideoSizeChangedListener { _, width, height ->
-        if (size == null && width > 0 && height > 0) {
-            updateGeometry(size = normalize(Size(width.toFloat(), height.toFloat())))
-        }
+        if (size == null) videoSize(width, height)?.let { updateGeometry(size = it) }
     }
 
     init {
@@ -181,17 +167,13 @@ open class VideoNode(
      *
      * The [texture] is an external [Texture] bound to [materialInstance]; destroying it while
      * the MaterialInstance is still GPU-bound triggers a native SIGABRT
-     * (`Invalid texture still bound to MaterialInstance`) — MaterialInstance reclamation is
-     * coupled to the render loop, not to this call (see the sibling [ImageNode] for the same
-     * hazard). Unlike [ImageNode], a [VideoNode] also owns native [Stream]/[SurfaceTexture]
-     * resources that must be released, so the texture cannot simply be leaked.
+     * (`Invalid texture still bound to MaterialInstance`).
      *
      * The sequence below therefore:
      * 1. destroys the [MaterialInstance] first (un-references the texture),
      * 2. waits for the backend to execute that destroy, so no in-flight frame still holds the
      *    MaterialInstance — without blocking the main thread: polled once per frame through
-     *    `Engine.whenBackendIdle`, where an unbounded [Engine.drainFramePipeline] used to park it on
-     *    the whole backend backlog (field ANRs in `Fence.wait` at teardown),
+     *    `Engine.whenBackendIdle`, because an unbounded fence wait here is an ANR,
      * 3. only then destroys the external [Texture] and [Stream], and releases the [SurfaceTexture].
      *
      * On a thread without a [Looper] there is nothing to poll from: step 2 is the blocking drain.
@@ -208,9 +190,6 @@ open class VideoNode(
         surfaceTexture.setOnFrameAvailableListener(null)
         surface.release()
         materialLoader.destroyMaterialInstance(mi)
-        // The just-destroyed MaterialInstance must be reclaimed by the backend before its
-        // external texture is freed — otherwise Filament SIGABRTs ("Invalid texture still bound
-        // to MaterialInstance"). See KDoc above.
         val engine = materialLoader.engine
         val releaseExternal = {
             engine.safeDestroyTexture(texture)
@@ -228,16 +207,8 @@ open class VideoNode(
 }
 
 /**
- * Returns a normalised [Size] derived from [player]'s video dimensions, or a default 16:9 ratio
- * when the dimensions are not yet known (player not prepared, or no video track).
+ * The normalised plane [Size] of a [width] x [height] video, or `null` while the dimensions are
+ * unknown (player not prepared, or no video track).
  */
-private fun videoNaturalSize(player: MediaPlayer): Size {
-    val w = player.videoWidth
-    val h = player.videoHeight
-    return if (w > 0 && h > 0) {
-        normalize(Size(w.toFloat(), h.toFloat()))
-    } else {
-        // 16:9 default — will be corrected by OnVideoSizeChangedListener once the player is ready
-        Size(1.0f, 9.0f / 16.0f)
-    }
-}
+private fun videoSize(width: Int, height: Int): Size? =
+    if (width > 0 && height > 0) normalize(Size(width.toFloat(), height.toFloat())) else null

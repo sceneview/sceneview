@@ -37,15 +37,6 @@ data class DollhouseFit(
 ) {
     /** The miniature's scale: `1 / denominator`. */
     val scale: Float get() = 1f / denominator
-
-    /** `1:20`: the scale as a model maker writes it. */
-    val label: String get() = "1:$denominator"
-
-    /** The miniature's footprint, in centimetres on the table: `[width, depth]`. */
-    fun footprintCentimetres(): IntArray = intArrayOf(
-        Math.round(width * scale * 100f).coerceAtLeast(1),
-        Math.round(depth * scale * 100f).coerceAtLeast(1),
-    )
 }
 
 /**
@@ -150,8 +141,7 @@ object RoomDollhouse {
     /**
      * Whether a [crop]ped room holds anything to stand as a room: a plane, or enough points to
      * show its shape. The path walked alone is not a room — a recording that only kept poses and
-     * photos (#4075: the Record mode lost every plane and point on a real phone) says so, instead
-     * of standing an empty plinth under a hair-thin line.
+     * photos says so, instead of standing an empty plinth under a hair-thin line.
      */
     fun hasSurfaces(frame: ArDebugFrame): Boolean =
         frame.planes.any { it.vertexCount >= 3 } || frame.mapPointCount >= MIN_ROOM_POINTS
@@ -163,8 +153,7 @@ object RoomDollhouse {
     /**
      * The height of the room's floor: ARCore's floor plane when it found one; else the floor the
      * scan's dense cloud shows ([floorOf]); else the replay's guess, a little over a metre under
-     * where the phone started. The guess put the whole room a hand too high or too low whenever
-     * ARCore missed the floor, and the room then floated over, or sank into, the real one.
+     * where the phone started, which can stand the whole room a hand too high or too low.
      */
     fun floorY(frame: ArDebugFrame, dense: DenseCloud? = null): Float {
         val hasFloorPlane = frame.planes.any { it.kind == DebugPlaneKind.Floor && it.vertexCount >= 3 }
@@ -423,11 +412,9 @@ object RoomDollhouse {
     }
 
     /**
-     * How far a room stood at real size drops, in its own units at [scaleFactor], from where it
-     * was placed ([placedY]) to rest on the floor ARCore tracks ([floorY]) (#4720). The miniature
-     * is placed on a table; switched to Real size it stayed there, its floor at the table's
-     * height, and the room floated. Placed on the floor already — or no floor tracked yet — it
-     * does not move.
+     * How far a room stood at real size drops, in its own units at [scaleFactor], from where its
+     * miniature was placed ([placedY]), often a table, to rest on the floor ARCore tracks
+     * ([floorY]). Placed on the floor already — or no floor tracked yet — it does not move.
      */
     fun floorDrop(floorY: Float?, placedY: Float, scaleFactor: Float): Float {
         val drop = (floorY ?: return 0f) - placedY
@@ -520,10 +507,9 @@ data class DollhouseOrientation(val yawDegrees: Float, val front: Float) {
 }
 
 /**
- * How big the placed room may be pinched (#4731): one continuous range of absolute scales, from a
- * quarter of its tabletop scale up to its real size, whichever mode it stands in. The pinch used to
- * be the SDK's 25–400 % of each mode's own size: a 1:16 miniature stopped at 1:4, and only Real
- * size could be resized towards the miniature.
+ * How big the placed room may be pinched: one continuous range of absolute scales, from a quarter
+ * of its tabletop scale up to its real size, whichever mode it stands in. The SDK's own range,
+ * 25–400 % of each mode's size, would stop a 1:16 miniature at 1:4.
  *
  * The placement's pinch is a multiplier of the size the mode draws at ([base]): the tabletop scale
  * on the table, 1 at real size. [pinchRange] is the same absolute range in that multiplier.
@@ -566,9 +552,8 @@ object DollhouseScale {
 enum class DollhousePlace { Table, Floor, RealSize }
 
 /**
- * Where the placed room stands, from what ARCore tracks (#4731) — or `null` when that cannot be
- * told, so the chip says nothing rather than something wrong. It used to say "On the table"
- * whatever: on the floor, at real size, before anything was placed.
+ * Where the placed room stands, from what ARCore tracks — or `null` when that cannot be told, so
+ * the chip says nothing rather than something wrong.
  *
  * [restY] is the height the room rests at — the anchor's, or the floor's once a room at real
  * size dropped to it ([RoomDollhouse.floorDrop]); [floorY] the lowest tracked plane
@@ -577,7 +562,6 @@ enum class DollhousePlace { Table, Floor, RealSize }
  * one is the floor when the camera is a standing person's height above it. The lowest plane with
  * the camera close above it may be a table with no floor seen yet: unknown.
  */
-@Suppress("ReturnCount", "LongParameterList") // one early answer per fact
 fun dollhousePlace(
     placed: Boolean,
     realSize: Boolean,
@@ -636,7 +620,6 @@ enum class DollhouseStage {
  * what was read holds no surface to stand ([RoomDollhouse.hasSurfaces]), [arAvailable] `false`
  * once ARCore said it cannot run here, and [previewChosen] when the user switched to the 3D view.
  */
-@Suppress("LongParameterList") // one flag per fact the screen knows
 fun dollhouseStage(
     sessionsKnown: Boolean,
     hasSession: Boolean,
@@ -700,7 +683,7 @@ data class DollhouseArControl(
 /** The dock's scale toggle as it reads: [label] on it, lit when [selected]. */
 data class DollhouseScaleToggle(val label: String, val selected: Boolean)
 
-/** The dollhouse screen's words, in one place (English, like the rest of the Rerun demo). */
+/** The dollhouse screen's words, in one place. */
 class DollhouseCopy(private val strings: DemoStrings) {
     val OPENING: String get() = strings.get(R.string.ui_opening_your_room)
     val OPEN_FAILED: String get() = strings.get(R.string.ui_this_room_could_not_be_opened_scan_it_again_or_pick_another_scan)
@@ -716,7 +699,6 @@ class DollhouseCopy(private val strings: DemoStrings) {
 
     val EMPTY_TITLE: String get() = strings.get(R.string.ui_no_room_recorded_yet)
     val EMPTY_BODY: String get() = strings.get(R.string.ui_scan_your_room_with_3d_scan_and_it_stands_on_your_table_as_a_mini)
-    val RECORD: String get() = strings.get(R.string.ui_start_scanning)
 
     val REAL_SIZE: String get() = strings.get(R.string.ui_real_size)
     val RESET: String get() = strings.get(R.string.demo_rolling_balls_reset)
@@ -734,12 +716,7 @@ class DollhouseCopy(private val strings: DemoStrings) {
     /** The settings switch that draws the path the phone walked; off, so the room shows first. */
     val SHOW_PATH: String get() = strings.get(R.string.ui_show_the_path_you_walked)
 
-    /**
-     * What a miniature's scale is called: `Scale 1:40`. A bare `1:40` after a scan's title and
-     * time read as the scan's duration — "1:40" for a 3:57 scan (#4720).
-     */
-    fun scale(fit: DollhouseFit): String = scale(fit.denominator)
-
+    /** `Scale 1:40`: a bare `1:40` after a scan's title and time reads as its duration. */
     private fun scale(denominator: Int): String = strings.get(R.string.ui_scale_1_1_s , denominator)
 
     /**
@@ -764,8 +741,7 @@ class DollhouseCopy(private val strings: DemoStrings) {
     /**
      * The dock's scale toggle: always named [REAL_SIZE] and lit while the room stands at real
      * size, like every dock toggle — so the lit item and the pill above the dock ([peek]) always
-     * name the same scale. It used to be named after the scale a tap would switch *to* yet lit
-     * for the one shown, and read "Miniature", lit, under a pill saying "Real size".
+     * name the same scale.
      */
     fun scaleToggle(realSize: Boolean): DollhouseScaleToggle = DollhouseScaleToggle(REAL_SIZE, selected = realSize)
 
@@ -784,8 +760,7 @@ class DollhouseCopy(private val strings: DemoStrings) {
 
     /**
      * `Scale 1:20 · 30 cm × 22 cm`, the footprint at the scale the room stands at now, or `Real size
-     * · the room at its own size`. Where it stands is the chip's to say ([place]): "on the table"
-     * here was wrong on the floor (#4731).
+     * · the room at its own size`. Where it stands is the chip's to say ([place]).
      */
     fun size(fit: DollhouseFit, realSize: Boolean, scaleFactor: Float = 1f): String {
         val absolute = DollhouseScale.absolute(fit, realSize, scaleFactor)

@@ -4,10 +4,10 @@ SceneView is an open-source (Apache 2.0) 3D and AR SDK.
 
 | Target | Artifact | State |
 |---|---|---|
-| Android 3D, Jetpack Compose on Filament | `io.github.sceneview:sceneview:4.83.0` | stable |
-| Android AR, on ARCore, includes the 3D module | `io.github.sceneview:arsceneview:4.83.0` | stable |
+| Android 3D, Jetpack Compose on Filament | `io.github.sceneview:sceneview:4.83.1` | stable |
+| Android AR, on ARCore, includes the 3D module | `io.github.sceneview:arsceneview:4.83.1` | stable |
 | Web, Filament.js | `sceneview-web` on npm | alpha |
-| Compose Multiplatform viewer, Android and desktop | `io.github.sceneview:sceneview-compose:4.83.0` | alpha |
+| Compose Multiplatform viewer, Android and desktop | `io.github.sceneview:sceneview-compose:4.83.1` | alpha |
 | iOS, macOS and visionOS (SceneViewSwift), Flutter, React Native | 4.68.0 | end of life, no new release |
 
 An existing Apple app keeps the last release: `https://github.com/sceneview/sceneview.git`, `exact: "4.68.0"`.

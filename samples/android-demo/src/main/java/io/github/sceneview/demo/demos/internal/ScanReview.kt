@@ -239,31 +239,16 @@ class ScanFixWatch(val zone: RescanZone, val baseline: Float, private val starte
     }
 }
 
+/** Where a part scanned again stands against its scan: a turn of [yaw] radians about +Y, then a shift, metres. */
+class RescanPose(val yaw: Float, val tx: Float, val ty: Float, val tz: Float)
+
 /** The review's words, English as the capture's other lines ([ScanCopy]). */
 class ScanReviewCopy(private val strings: DemoStrings) {
-    val CHECKING: String get() = strings.get(R.string.ui_checking_for_parts_you_missed)
-    val CLEAR_TITLE: String get() = strings.get(R.string.ui_nothing_left_to_fix)
-    val CLEAR_DETAIL: String get() = strings.get(R.string.ui_walls_and_floor_are_covered_tap_1_s_or_keep_scanning_to_add_more , CaptureCopy(strings).BUILD_MODEL)
-    val NEXT_PART: String get() = strings.get(R.string.ui_next_part)
-
-    /** Parts a fix was tried on and that came back: as good as this capture gets there. */
-    fun setAside(count: Int): String = if (count == 1) {
-        strings.get(R.string.ui_1_part_you_fixed_still_looks_thin_this_is_as_far_as_it_goes)
-    } else {
-        strings.get(R.string.ui_1_s_parts_you_fixed_still_look_thin_this_is_as_far_as_they_go , count)
-    }
-
-    /** Fix now's spoken label: "Fix part 1 of 2, Missing wall". */
-    fun fixLabel(zone: RescanZone, index: Int, count: Int): String =
-        strings.get(R.string.ui_fix_part_1_s_of_2_s_3_s , index + 1, count, kindOf(zone.kind))
-
     private fun kindOf(kind: RescanKind) = when (kind) {
         RescanKind.MissingWall -> strings.get(R.string.scan_rescan_missing_wall)
         RescanKind.FloorHole -> strings.get(R.string.scan_rescan_floor_hole)
         RescanKind.LowDensity -> strings.get(R.string.scan_rescan_low_density)
     }
-    val FIX_NOW: String get() = strings.get(R.string.ui_fix_now)
-    val BUILD_ANYWAY: String get() = strings.get(R.string.ui_build_anyway)
 
     /** "2 parts to fix before you leave". */
     fun title(count: Int): String =

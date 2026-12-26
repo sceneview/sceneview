@@ -6,7 +6,6 @@
      required (#2224, #4307). -->
 <resources>
     <string name="demo_plane_grid_preview_title">AR Plane Grid Preview</string>
-    <string name="demo_plane_grid_preview_subtitle">The AR surface marks on a static surface — no camera needed</string>
     <string name="plane_grid_preview_floor">Floor</string>
     <string name="plane_grid_preview_wall">Wall</string>
     <string name="plane_grid_preview_ceiling">Ceiling</string>

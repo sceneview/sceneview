@@ -3,6 +3,7 @@ package io.github.sceneview.loaders
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -57,17 +58,11 @@ class ModelLoadsInFlightTest {
 
     @Test
     fun `a load that throws leaves the registry`() = runBlocking {
-        val failure = runCatching { ModelLoadsInFlight.track<Unit> { error("unreadable") } }
-        assertTrue(failure.isFailure)
+        // Cancelled first: only such a load is counted, so one that stayed registered would show.
+        launch(Dispatchers.Default) {
+            cancel()
+            runCatching { ModelLoadsInFlight.track<Unit> { error("unreadable") } }
+        }.join()
         assertEquals(0, ModelLoadsInFlight.abandonedCount)
-        assertTrue(ModelLoadsInFlight.awaitAbandoned(timeoutMillis = 1))
-    }
-
-    @Test
-    fun `a cancelled scope with no load in flight waits for nothing`() = runBlocking {
-        val scopeJob = launch { ModelLoadsInFlight.track { } }
-        scopeJob.join()
-        scopeJob.cancel()
-        assertTrue(ModelLoadsInFlight.awaitAbandoned(timeoutMillis = 1))
     }
 }

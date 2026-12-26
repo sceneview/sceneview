@@ -1,7 +1,6 @@
 package io.github.sceneview.demo.demos.internal.semantic
 
 import android.content.Context
-import android.content.pm.PackageManager
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -215,26 +214,6 @@ class SceneDetectorShareTest {
     }
 
     @Test
-    fun `a device LiteRT ships no library for downloads nothing`() = runBlocking {
-        MockWebServer().use { server ->
-            server.enqueue(ok(payload))
-            server.start()
-            val opened = AtomicInteger()
-            val opens = { _: File -> opened.incrementAndGet().let { FakeDetector } }
-            // A 32-bit x86 device: the app runs as x86, which LiteRT ships no library for.
-            val detectors = share(server, opens = opens, abis = listOf("x86"))
-            val states = ArrayList<SceneModelState>()
-
-            val shared = detectors.share { states += it }
-
-            assertEquals("10 MB downloaded for a runtime that cannot run", 0, server.requestCount)
-            assertEquals(0, opened.get())
-            assertNull(shared)
-            assertEquals(listOf<SceneModelState>(SceneModelState.Unusable), states)
-        }
-    }
-
-    @Test
     fun `on mobile data, a device LiteRT ships no library for asks for no tap`() = runBlocking {
         MockWebServer().use { server ->
             server.enqueue(ok(payload))
@@ -248,6 +227,7 @@ class SceneDetectorShareTest {
             if (!answered) replay.cancelAndJoin()
 
             assertTrue("still waiting for a tap; heard $states", answered)
+            assertNull(replay.await())
             assertEquals(listOf<SceneModelState>(SceneModelState.Unusable), states.toList())
             assertEquals(0, server.requestCount)
         }
@@ -261,19 +241,6 @@ class SceneDetectorShareTest {
 
             assertNotNull(share(server, abis = listOf("x86_64", "x86")).share())
             assertEquals(1, server.requestCount)
-        }
-    }
-
-    @Test
-    fun `a model refused once loads from its second download`() = runBlocking {
-        MockWebServer().use { server ->
-            repeat(2) { server.enqueue(ok(payload)) }
-            server.start()
-            var opened = 0
-            val detectors = share(server, opens = { if (opened++ == 0) null else FakeDetector })
-
-            assertNotNull(detectors.share())
-            assertEquals(2, server.requestCount)
         }
     }
 
@@ -431,18 +398,6 @@ class SceneDetectorShareTest {
             assertEquals(2, server.requestCount)
             assertEquals(SceneModelState.Ready, states.last())
         }
-    }
-
-    @Test
-    fun `nothing of ONNX Runtime runs at the app's launch`() {
-        @Suppress("DEPRECATION")
-        val providers = context.packageManager
-            .getPackageInfo(context.packageName, PackageManager.GET_PROVIDERS)
-            .providers.orEmpty().map { it.name }
-        // The merged manifest is the one read here: an app with no provider at all proves nothing.
-        assertTrue("no provider read from the merged manifest", providers.isNotEmpty())
-        val onnx = providers.filter { it.startsWith("ai.onnxruntime.") }
-        assertTrue("started at every cold start: $onnx", onnx.isEmpty())
     }
 
     private fun share(

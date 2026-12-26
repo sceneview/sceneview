@@ -42,7 +42,6 @@ import io.github.sceneview.demo.common.DemoStatusBanner
 import io.github.sceneview.demo.common.DemoStatusTone
 import io.github.sceneview.demo.common.ForceTrackingFailureMenu
 import io.github.sceneview.demo.common.ForcedTrackingFailure
-import io.github.sceneview.demo.rememberArPlaybackDataset
 import io.github.sceneview.demo.demos.internal.rememberArMeshTintInstance
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.overMediaEdge
@@ -78,9 +77,6 @@ fun ARPlaneNodeDemo(onBack: () -> Unit) {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
-    // Replay a recorded ARCore dataset when the device-QA harness deep-links this demo
-    // with `--es ar_playback_file <path>` (#1576). `null` for every normal launch.
-    val arPlaybackDataset = rememberArPlaybackDataset()
 
     // ARCore session, captured on each `onSessionCreated` — `rememberDetectedPlanes` reads
     // `session.getAllTrackables(Plane::class.java)` off it each Compose frame. Dropped on a
@@ -229,7 +225,6 @@ fun ARPlaneNodeDemo(onBack: () -> Unit) {
                 engine = engine,
                 modelLoader = modelLoader,
                 materialLoader = materialLoader,
-                playbackDataset = arPlaybackDataset,
                 planeRenderer = true,
                 onSessionCreated = { session -> arSession = session },
                 onARCoreAvailability = {

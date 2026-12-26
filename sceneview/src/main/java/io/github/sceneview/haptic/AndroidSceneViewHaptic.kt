@@ -1,15 +1,12 @@
 package io.github.sceneview.haptic
 
 import android.os.Build
-import android.os.Vibrator
 import android.util.Log
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Default [SceneViewHaptic] implementation backed by the host `View` and an Android [Vibrator].
- *
- * Internally testable: [engine] and [view] are injection points so JVM unit tests can pass
- * recording fakes and assert the exact platform call each preset issues, without Robolectric.
+ * Default [SceneViewHaptic] implementation backed by the host `View` and an Android
+ * [android.os.Vibrator]. The JVM tests pass recording fakes as [engine] and [view].
  *
  * ### Tiers
  *
@@ -24,13 +21,6 @@ import java.util.concurrent.atomic.AtomicBoolean
  * `USAGE_TOUCH` on API 33+, and below 33 are skipped when the setting is off
  * ([HapticEngine.touchFeedbackEnabled]). A user who turned touch feedback off feels nothing.
  *
- * ### API 24-25 safety
- *
- * The module `minSdk` is **24**. [android.os.VibrationEffect] is an **API 26 (O)** class.
- * This class never names a `VibrationEffect` symbol: [HapticRecipes] only holds inlined
- * `static final int` ids, and only [SystemHapticEngine] touches the class, inside `SDK_INT`
- * branches.
- *
  * No-op behaviour:
  * - no view, and no vibrator or no `VIBRATE` permission → every method returns silently. One
  *   `Log.d` is emitted on the first call.
@@ -41,11 +31,6 @@ internal class AndroidSceneViewHaptic internal constructor(
     private val view: HapticViewPerformer? = null,
     private val sdkInt: Int = engine?.sdkInt ?: Build.VERSION.SDK_INT,
 ) : SceneViewHaptic {
-
-    constructor(vibratorOrNull: Vibrator?, hasVibratePermission: Boolean) : this(
-        engine = vibratorOrNull?.let { SystemHapticEngine(it) },
-        hasVibratePermission = hasVibratePermission,
-    )
 
     private val loggedDegradation = AtomicBoolean(false)
 
@@ -72,15 +57,10 @@ internal class AndroidSceneViewHaptic internal constructor(
 
     private fun logDegradation(message: String) {
         if (loggedDegradation.compareAndSet(false, true)) {
-            // Wrapped: Log.d throws a RuntimeException("Method d in
-            // android.util.Log not mocked") in pure-JVM unit tests. The
-            // diagnostic line is non-essential — swallow so the degradation
-            // path stays observable from instrumented tests but never breaks
-            // the JVM suite.
             try {
                 Log.d(SCENEVIEW_HAPTIC_TAG, message)
             } catch (_: Throwable) {
-                // Pure-JVM test runtime — Log.d is not mocked. Ignore.
+                // Log.d throws "not mocked" in the JVM tests that run without Robolectric.
             }
         }
     }
@@ -115,8 +95,6 @@ internal class AndroidSceneViewHaptic internal constructor(
         return plan
     }
 
-    internal fun play(event: ARHapticEvent): HapticPlan = play(HapticRecipes.of(event))
-
     override fun light() {
         play(HapticRecipes.light)
     }
@@ -147,51 +125,33 @@ internal class AndroidSceneViewHaptic internal constructor(
 
     override fun continuous(intensity: Float, durationMs: Long): Unit = whenEnabled {
         if (durationMs <= 0L) return@whenEnabled
-        val amplitude = scaleIntensityToAmplitude(intensity)
-        playOneShot(durationMs = durationMs, amplitude = amplitude)
+        playOneShot(durationMs, scaleIntensityToAmplitude(intensity))
     }
 
     override fun pattern(events: List<HapticEvent>): Unit = whenEnabled {
         if (events.isEmpty()) return@whenEnabled
-        // Build alternating off/on timings — first entry is a leading delay.
-        // HapticEvent exposes Int milliseconds; the Vibrator long[] APIs need
-        // Long, so widen here at the single boundary that touches the platform.
+        // Alternating off / on timings, from the delay of the first event.
         val timings = LongArray(events.size * 2)
         val amplitudes = IntArray(events.size * 2)
         for ((i, event) in events.withIndex()) {
             timings[i * 2] = event.delayMs.coerceAtLeast(0).toLong()
             timings[i * 2 + 1] = event.durationMs.coerceAtLeast(0).toLong()
-            amplitudes[i * 2] = 0
             amplitudes[i * 2 + 1] = scaleIntensityToAmplitude(event.intensity)
         }
-        // An all-zero timing array (every event durationMs == 0 && delayMs == 0)
-        // passes the isEmpty() guard above but makes VibrationEffect.createWaveform
-        // throw IllegalArgumentException ("at least one timing must be non-zero").
-        // Treat a zero-total pattern as a no-op.
+        // VibrationEffect.createWaveform throws when every timing is zero.
         if (timings.sum() == 0L) return@whenEnabled
-        if (sdkInt >= Build.VERSION_CODES.O) {
-            playAmplitudeWaveform(timings, amplitudes)
-        } else {
-            playWaveform(timings)
-        }
+        playAmplitudeWaveform(timings, amplitudes)
     }
 
     override fun cancel() {
-        // Bypass whenEnabled() on purpose: cancel() is called from
-        // rememberHapticFeedback's onDispose for *every* haptic instance,
-        // including degraded ones. Routing it through whenEnabled() would
-        // emit a spurious "no vibrator / no permission" Log.d on teardown.
-        // A missing engine or permission simply means nothing to cancel.
+        // Not `whenEnabled`: rememberHapticFeedback always cancels on dispose, which must not log a
+        // missing vibrator or permission.
         if (hasVibratePermission) {
             engine?.cancel()
         }
     }
 
-    private fun scaleIntensityToAmplitude(intensity: Float): Int {
-        val clamped = intensity.coerceIn(0f, 1f)
-        // Avoid 0 (interpreted as DEFAULT_AMPLITUDE off / pause on some
-        // devices when used with a one-shot); clamp lower bound to 1.
-        val amplitude = (clamped * 255f).toInt().coerceIn(1, 255)
-        return amplitude
-    }
+    /** 1..255: a one-shot of amplitude 0 is invalid. */
+    private fun scaleIntensityToAmplitude(intensity: Float): Int =
+        (intensity.coerceIn(0f, 1f) * 255f).toInt().coerceIn(1, 255)
 }

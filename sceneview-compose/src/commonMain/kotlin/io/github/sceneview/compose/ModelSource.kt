@@ -100,11 +100,8 @@ public sealed interface ModelSource {
 // Deliberately anchored, so a string merely *containing* "http://" does not pass.
 private val HTTP_URL = Regex("^https?://[^/?#]+.*$", RegexOption.IGNORE_CASE)
 
-// RFC 3986 §3.1 scheme, anchored at the start. Anchored on purpose: a Windows-style
-// "C:/models" is not a URI scheme by this definition (a scheme needs a letter first,
-// which `C` satisfies — so `C:` IS rejected, and that is deliberate too: an absolute
-// path is not a bundled asset either). A bare "models/car.glb" has no colon and passes.
-private val URI_SCHEME = Regex("^[a-zA-Z][a-zA-Z0-9+.\\-]*:")
+// RFC 3986 scheme, anchored: `C:/models` is refused too, `models/car:red.glb` passes.
+internal val URI_SCHEME = Regex("^[a-zA-Z][a-zA-Z0-9+.\\-]*:")
 
 /**
  * A tap that landed on the model.

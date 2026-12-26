@@ -4,8 +4,7 @@ package io.github.sceneview.demo.demos.internal
  * The mark 3D Scan's live model lays on the floor still to scan: the gap the guidance names alone
  * ([of]'s target, bounds `[minX, minZ, maxX, maxZ]`), each of its missing cells crossed by a
  * diagonal [HALF_WIDTH] of a cell wide on each side, so cell after cell they join into a 45°
- * hatching. Every other gap stays unmarked (2026-11-13: half the floor hatched read as site tape,
- * and intention.md asks for one indication of where to go, no orange zones).
+ * hatching. Every other gap stays unmarked: hatching half the floor says nothing of where to go.
  */
 internal object ScanHoleMarks {
 

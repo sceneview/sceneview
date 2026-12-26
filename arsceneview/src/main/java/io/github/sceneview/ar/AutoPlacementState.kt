@@ -601,6 +601,18 @@ class AutoPlacementState {
         !dismissed && ticket == this.ticket
 
     /**
+     * The scene shows again with this state, which [dismiss] closed when the scene last left: a
+     * state kept above `if (showAr)`, in a ViewModel, or across `key(model) { … }`. Frames are
+     * acted on again. What was issued before the dismiss stays refused: its generation is over.
+     * So is a failure the previous session reported after the scene left.
+     */
+    internal fun reopen() {
+        if (!dismissed) return
+        dismissed = false
+        phase = PlacementPhase.INITIALIZING
+    }
+
+    /**
      * Leave the camera: nothing issued before this may ever populate the scene again, and
      * no frame is acted on until the next [selectModel] opens a new session generation.
      */

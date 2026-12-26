@@ -30,21 +30,7 @@ class RerunMesh(
     }
 
     /** `[minX, minY, minZ, maxX, maxY, maxZ]`, all zero for an empty mesh. */
-    fun bounds(): FloatArray {
-        if (vertexCount == 0) return FloatArray(6)
-        val b = floatArrayOf(
-            Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE,
-            -Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE,
-        )
-        for (i in 0 until vertexCount) {
-            for (a in 0 until 3) {
-                val v = positions[i * 3 + a]
-                if (v < b[a]) b[a] = v
-                if (v > b[a + 3]) b[a + 3] = v
-            }
-        }
-        return b
-    }
+    fun bounds(): FloatArray = DenseCloud(positions, colors).bounds()
 
     companion object {
         val Empty = RerunMesh(FloatArray(0), FloatArray(0), IntArray(0), IntArray(0))
@@ -94,7 +80,6 @@ object RerunMarchingCubes {
      * voxels: about a quarter of the triangles per doubling, the same surface. [progress] gets
      * the share done.
      */
-    @Suppress("CyclomaticComplexMethod", "LongMethod", "NestedBlockDepth", "LoopWithTooManyJumpStatements")
     fun extract(
         tsdf: RerunTsdf,
         minWeight: Float = DEFAULT_MIN_WEIGHT,
@@ -190,12 +175,11 @@ object RerunMarchingCubes {
             }
         }
         var stride = 1
-        var extraction = extract(tsdf, minWeight, maxTriangles = maxTriangles, stride = stride, progress = monotone)
-        while (extraction.capped && stride < MAX_STRIDE) {
+        while (true) {
+            val extraction = extract(tsdf, minWeight, maxTriangles = maxTriangles, stride = stride, progress = monotone)
+            if (!extraction.capped || stride >= MAX_STRIDE) return extraction
             stride *= 2
-            extraction = extract(tsdf, minWeight, maxTriangles = maxTriangles, stride = stride, progress = monotone)
         }
-        return extraction
     }
 
     /** The field around one block: its 8³ voxels and a one-voxel rim of its neighbours'. */
@@ -248,10 +232,10 @@ object RerunMarchingCubes {
         fun color(x: Int, y: Int, z: Int) = color[index(x, y, z)]
 
         /** The field's gradient at voxel ([x], [y], [z]) into [out], one-sided where a neighbour is unobserved. */
-        fun gradient(x: Int, y: Int, z: Int, out: FloatArray, offset: Int) {
-            out[offset] = difference(x, y, z, 1, 0, 0)
-            out[offset + 1] = difference(x, y, z, 0, 1, 0)
-            out[offset + 2] = difference(x, y, z, 0, 0, 1)
+        fun gradient(x: Int, y: Int, z: Int, out: FloatArray) {
+            out[0] = difference(x, y, z, 1, 0, 0)
+            out[1] = difference(x, y, z, 0, 1, 0)
+            out[2] = difference(x, y, z, 0, 0, 1)
         }
 
         private fun difference(x: Int, y: Int, z: Int, dx: Int, dy: Int, dz: Int): Float {
@@ -287,7 +271,7 @@ object RerunMarchingCubes {
         var triangles = 0
             private set
 
-        @Suppress("LongParameterList")
+        /** The vertex on the edge from its lower corner a to b ([EDGE_A]), one a grid edge whatever the cell asking. */
         fun vertex(
             tsdf: RerunTsdf,
             cache: BlockCache,
@@ -295,30 +279,25 @@ object RerunMarchingCubes {
             ax: Int, ay: Int, az: Int, va: Float,
             bx: Int, by: Int, bz: Int, vb: Float,
         ): Int {
-            // One key a grid edge: its lower corner and its axis, whatever the cell asking.
-            val swap = ax > bx || ay > by || az > bz
-            val lx = block[0] * RerunTsdf.BLOCK + if (swap) bx else ax
-            val ly = block[1] * RerunTsdf.BLOCK + if (swap) by else ay
-            val lz = block[2] * RerunTsdf.BLOCK + if (swap) bz else az
+            // One key a grid edge: its lower corner and its axis.
+            val gx = block[0] * RerunTsdf.BLOCK + ax
+            val gy = block[1] * RerunTsdf.BLOCK + ay
+            val gz = block[2] * RerunTsdf.BLOCK + az
             val axis = if (ax != bx) 0 else if (ay != by) 1 else 2
-            val key = ((lx + OFFSET20).toLong() and MASK20 shl 42) or
-                ((ly + OFFSET20).toLong() and MASK20 shl 22) or
-                ((lz + OFFSET20).toLong() and MASK20 shl 2) or axis.toLong()
+            val key = ((gx + OFFSET20).toLong() and MASK20 shl 42) or
+                ((gy + OFFSET20).toLong() and MASK20 shl 22) or
+                ((gz + OFFSET20).toLong() and MASK20 shl 2) or axis.toLong()
             val known = edgeIndex.get(key)
             if (known >= 0) return known
-            // Interpolated from the lower corner, so both cells around an edge agree.
-            val (lowV, highV) = if (swap) vb to va else va to vb
-            val t = (lowV / (lowV - highV)).takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: HALF
-            val (fx, fy, fz) = if (swap) Triple(bx, by, bz) else Triple(ax, ay, az)
-            val (gx, gy, gz) = if (swap) Triple(ax, ay, az) else Triple(bx, by, bz)
+            val t = (va / (va - vb)).takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: HALF
             grow()
             val v = vertices++
             val voxel = tsdf.voxelM
-            positions[v * 3] = (block[0] * RerunTsdf.BLOCK + fx + t * (gx - fx)) * voxel
-            positions[v * 3 + 1] = (block[1] * RerunTsdf.BLOCK + fy + t * (gy - fy)) * voxel
-            positions[v * 3 + 2] = (block[2] * RerunTsdf.BLOCK + fz + t * (gz - fz)) * voxel
-            cache.gradient(fx, fy, fz, gradA, 0)
-            cache.gradient(gx, gy, gz, gradB, 0)
+            positions[v * 3] = (gx + t * (bx - ax)) * voxel
+            positions[v * 3 + 1] = (gy + t * (by - ay)) * voxel
+            positions[v * 3 + 2] = (gz + t * (bz - az)) * voxel
+            cache.gradient(ax, ay, az, gradA)
+            cache.gradient(bx, by, bz, gradB)
             val nx = gradA[0] + t * (gradB[0] - gradA[0])
             val ny = gradA[1] + t * (gradB[1] - gradA[1])
             val nz = gradA[2] + t * (gradB[2] - gradA[2])
@@ -328,7 +307,7 @@ object RerunMarchingCubes {
                 normals[v * 3 + 1] = ny / length
                 normals[v * 3 + 2] = nz / length
             } // else left zero: [build] gives it its triangles' normal.
-            colors[v] = mix(cache.color(fx, fy, fz), cache.color(gx, gy, gz), t)
+            colors[v] = mix(cache.color(ax, ay, az), cache.color(bx, by, bz), t)
             edgeIndex.put(key, v)
             return v
         }
@@ -343,7 +322,6 @@ object RerunMarchingCubes {
         }
 
         /** The mesh without its pieces under [minTriangles] triangles, and how many pieces went. */
-        @Suppress("CyclomaticComplexMethod", "LongMethod")
         fun build(minTriangles: Int): Pair<RerunMesh, Int> {
             val parent = IntArray(vertices) { it }
             fun find(x: Int): Int {
@@ -388,7 +366,8 @@ object RerunMarchingCubes {
                 val fx = uy * wz - uz * wy
                 val fy = uz * wx - ux * wz
                 val fz = ux * wy - uy * wx
-                for (v in intArrayOf(a, b, c)) {
+                for (k in t * 3 until t * 3 + 3) {
+                    val v = indices[k]
                     if (remap[v] < 0) remap[v] = kept++
                     faceSum[v * 3] += fx
                     faceSum[v * 3 + 1] += fy
@@ -411,9 +390,9 @@ object RerunMarchingCubes {
                     val fz = faceSum[v * 3 + 2]
                     val l = sqrt(fx * fx + fy * fy + fz * fz)
                     if (l > 0f) {
-                        nx = faceSum[v * 3] / l
-                        ny = faceSum[v * 3 + 1] / l
-                        nz = faceSum[v * 3 + 2] / l
+                        nx = fx / l
+                        ny = fy / l
+                        nz = fz / l
                     } else {
                         ny = 1f
                     }
@@ -446,7 +425,7 @@ object RerunMarchingCubes {
             b == 0 -> a
             else -> {
                 var out = 0xFF shl 24
-                for (shift in intArrayOf(16, 8, 0)) {
+                for (shift in 0..16 step 8) {
                     val ca = (a shr shift) and 0xFF
                     val cb = (b shr shift) and 0xFF
                     out = out or (((ca + t * (cb - ca)) + HALF).toInt().coerceIn(0, 255) shl shift)
@@ -475,9 +454,10 @@ object RerunMarchingCubes {
     private val CORNER_Y = intArrayOf(0, 0, 1, 1, 0, 0, 1, 1)
     private val CORNER_Z = intArrayOf(0, 0, 0, 0, 1, 1, 1, 1)
 
-    // Edge e joins corners EDGE_A[e] and EDGE_B[e].
-    internal val EDGE_A = intArrayOf(0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3)
-    internal val EDGE_B = intArrayOf(1, 2, 3, 0, 5, 6, 7, 4, 4, 5, 6, 7)
+    // Edge e joins corners EDGE_A[e] and EDGE_B[e], the lower one first, so every cell around an
+    // edge interpolates it from the same end.
+    internal val EDGE_A = intArrayOf(0, 1, 3, 0, 4, 5, 7, 4, 0, 1, 2, 3)
+    internal val EDGE_B = intArrayOf(1, 2, 2, 3, 5, 6, 6, 7, 4, 5, 6, 7)
 
     /**
      * The classic triangle table (Bourke, after Bloyd): for each of the 256 inside/outside

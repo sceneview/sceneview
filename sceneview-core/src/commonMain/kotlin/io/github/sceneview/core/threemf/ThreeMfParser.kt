@@ -1,5 +1,7 @@
 package io.github.sceneview.core.threemf
 
+import io.github.sceneview.core.model.WHITESPACE
+
 /**
  * Streaming reader for the 3MF core specification (plus the colours of the materials extension).
  *
@@ -18,10 +20,11 @@ internal object ThreeMfParser {
     fun parse(xml: String): ThreeMfModel {
         val parser = XmlPullParser(xml)
         val state = ParseState()
-        while (parser.next() != XmlPullParser.END_DOCUMENT) {
-            when (parser.eventType) {
+        while (true) {
+            when (parser.next()) {
                 XmlPullParser.START_TAG -> onStart(parser, state)
                 XmlPullParser.END_TAG -> onEnd(parser, state)
+                else -> break
             }
         }
         if (state.objects.isEmpty()) {
@@ -213,7 +216,6 @@ internal object ThreeMfParser {
         )
     }
 
-    private val WHITESPACE = Regex("\\s+")
     private const val TRANSFORM_VALUES = 12
     private const val RGB_HEX_LENGTH = 6
 }
@@ -228,6 +230,8 @@ internal class FloatArrayBuilder(initialCapacity: Int = 256) {
         if (size == data.size) data = data.copyOf(data.size * 2)
         data[size++] = value
     }
+
+    operator fun get(index: Int): Float = data[index]
 
     fun toArray(): FloatArray = data.copyOf(size)
 }

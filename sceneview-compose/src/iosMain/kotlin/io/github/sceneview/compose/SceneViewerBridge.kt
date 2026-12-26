@@ -97,27 +97,9 @@ public interface SceneViewerViewFactory {
  * Angles are in **degrees**, matching [CameraState] rather than RealityKit's radians —
  * the Swift side converts.
  *
- * ### Compared by value, and by *content* for the bytes
- *
- * [SceneViewer] rebuilds a spec on every composition and publishes it through
- * `rememberUpdatedState`, which only notifies when the new value is unequal. Identity
- * comparison — the default for a plain class — makes every rebuild unequal, so [update]
- * would be re-invoked on every recomposition, including the one each touch-move event
- * triggers through `CameraState`, each time handing the Swift side the same model to
- * apply again.
- *
- * [ModelSource.Bytes] already compares its array by content for exactly that reason, but
- * the benefit is lost the moment the array is unpacked into a field: [equals] on a
- * `ByteArray` is reference equality, so a caller re-wrapping the same image — the normal
- * shape of `ModelSource.Bytes(resource.readBytes())` — would produce an unequal spec.
- * [modelBytes] is therefore compared with `contentEquals`, restoring the guarantee the
- * source type makes.
- *
- * The callbacks are deliberately **excluded** from [equals] and [hashCode]. They are not
- * the app's lambdas: [SceneViewer] passes permanent forwarders that read the current
- * ones out of `rememberUpdatedState`, so they already dispatch to the latest handler
- * without the spec having to change. Including them would compare freshly allocated
- * closures and defeat the whole comparison.
+ * Compared by value, the bytes by content: `rememberUpdatedState` triggers
+ * [SceneViewerViewFactory.update] only for an unequal spec. The callbacks are left out, they
+ * are permanent forwarders to the app's latest handlers.
  */
 public class SceneViewerSpec internal constructor(
     /** Bundle-relative path when the source is an asset, otherwise `null`. */

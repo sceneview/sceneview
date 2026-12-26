@@ -35,9 +35,12 @@ fun generateCylinder(
         val upperEdgeVertices = mutableListOf<Vertex>()
 
         for (side in 0..sideCount) {
+            val cosTheta = cos(theta)
+            val sinTheta = sin(theta)
+
             // Lower edge vertex (side normal)
             val lowerPosition = Float3(
-                x = radius * cos(theta), y = -halfHeight, z = radius * sin(theta)
+                x = radius * cosTheta, y = -halfHeight, z = radius * sinTheta
             ) + center
             add(
                 Vertex(
@@ -58,7 +61,7 @@ fun generateCylinder(
 
             // Upper edge vertex (side normal)
             val upperPosition = Float3(
-                x = radius * cos(theta), y = halfHeight, z = radius * sin(theta)
+                x = radius * cosTheta, y = halfHeight, z = radius * sinTheta
             ) + center
             upperEdgeVertices.add(
                 Vertex(
@@ -74,8 +77,8 @@ fun generateCylinder(
                     position = upperPosition,
                     normal = Float3(y = 1f),
                     uvCoordinate = Float2(
-                        x = (cos(theta) + 1f) / 2f,
-                        y = (sin(theta) + 1f) / 2f
+                        x = (cosTheta + 1f) / 2f,
+                        y = (sinTheta + 1f) / 2f
                     )
                 )
             )
@@ -106,12 +109,12 @@ fun generateCylinder(
     }
 
     val indices = buildList {
+        val lowerCenterIndex = 2 * (sideCount + 1)
+        val upperCenterIndex = lowerCenterIndex + sideCount + 2
         for (side in 0 until sideCount) {
             val bottomRight = side + 1
             val topLeft = side + sideCount + 1
             val topRight = side + sideCount + 2
-            val lowerCenterIndex = 2 * (sideCount + 1)
-            val upperCenterIndex = lowerCenterIndex + sideCount + 2
 
             // First triangle of side
             add(side); add(topRight); add(bottomRight)

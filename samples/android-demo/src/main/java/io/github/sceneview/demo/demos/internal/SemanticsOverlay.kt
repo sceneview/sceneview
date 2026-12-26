@@ -3,44 +3,15 @@ package io.github.sceneview.demo.demos.internal
 import java.nio.ByteBuffer
 
 /**
- * Pure-Kotlin helpers for the ARCore Scene Semantics label-overlay demo (#1730 / #1868).
+ * Pure helpers of the Scene Semantics demo, testable without ARCore: its `Image` cannot be mocked
+ * on the JVM, a plain [ByteBuffer] can.
  *
- * ARCore's [com.google.ar.core.Frame.acquireSemanticImage] returns an `R8` image — one byte
- * per pixel, the byte being a [com.google.ar.core.SemanticLabel] ordinal (`0..11`), in ARCore's
- * own order: `UNLABELED` is `0`, `SKY` is `1`, `WATER` is `11` (see [LABEL_NAMES]). The
- * `ARSceneSemanticsDemo` colours that raster into an `ARGB_8888` [android.graphics.Bitmap] via
- * [labelBufferToArgb] and composites it as a Compose `Image` **on top of** the `ARSceneView** —
- * the same architecture [DepthVisualization] already uses for the depth-visualization demo.
- *
- * This demo used to upload the raster into a Filament `R8` texture and paint a camera-parented
- * 3D quad with a custom `.filamat` material instead (#1868's original design). That never
- * actually composited over the live camera feed: `ARCameraStream`'s flat (non-occlusion)
- * material is deliberately drawn **last** (`RenderableManager` priority 7) so it can early-Z
- * reject pixels already covered by opaque virtual geometry (#1617) — but the overlay quad's
- * material set `depthWrite: false` (it has to, to let `UNLABELED` pixels stay transparent
- * without leaving a see-through "hole" behind them), so it never left anything in the depth
- * buffer for the camera pass to reject against. The camera quad then unconditionally overdrew
- * the overlay every frame, on every device, regardless of `SemanticMode` support or opacity —
- * this is the actual defect behind
- * [#3396](https://github.com/sceneview/sceneview/issues/3396) and
- * [#3527](https://github.com/sceneview/sceneview/issues/3527) ("overlay not visible" /
- * "nothing renders"). Compositing in Compose, above the `SurfaceView`/`TextureView` entirely,
- * sidesteps Filament's render-order bookkeeping the same way the depth demo already does.
- *
- * Two things need a non-Filament, JVM-testable home:
- *
- *  1. [labelBufferToArgb] — colours a **row-strided** `R8` label buffer
- *     (`rowStride >= width`) into a packed `ARGB_8888` pixel array, rotated to match the
- *     display (ARCore hands the raster out in the landscape camera-sensor frame — same
- *     mismatch [DepthVisualization.depthBufferToArgb] corrects for depth, #3184).
- *  2. [PALETTE_ARGB] — the 12-class colour palette, used both by [labelBufferToArgb] and the
- *     demo's on-screen colour legend.
- *
- * Extracted as an `internal object` so the logic is unit-testable without ARCore on the
- * classpath — `com.google.ar.core.Image` is not mockable on the JVM, but a plain [ByteBuffer]
- * is. See `SemanticsOverlayTest`.
- *
- * Closes part of [#1868](https://github.com/sceneview/sceneview/issues/1868).
+ * [com.google.ar.core.Frame.acquireSemanticImage] returns an `R8` image, one byte a pixel: the
+ * ordinal (`0..11`) of a [com.google.ar.core.SemanticLabel]. [labelBufferToArgb] colours it with
+ * [PALETTE_ARGB], turned upright, for a Compose `Image` drawn **above** the `ARSceneView`, as
+ * [DepthVisualization] does — not for a quad in the scene: `ARCameraStream` draws its flat material
+ * last and skips only the pixels already in the depth buffer, and an overlay whose `UNLABELED`
+ * pixels are see-through cannot write depth, so the camera image would paint over it.
  */
 internal object SemanticsOverlay {
 
@@ -54,21 +25,11 @@ internal object SemanticsOverlay {
     const val UNLABELED_ORDINAL: Int = 0
 
     /**
-     * Per-class `0xFFRRGGBB` colours for the 12 ARCore semantic labels, indexed by the byte
-     * ARCore writes in the semantic image, which is the `SemanticLabel` ordinal:
+     * Colour of each class, `0xFFRRGGBB`, indexed by the byte ARCore writes: the `SemanticLabel`
+     * ordinal, `UNLABELED` first. `SemanticsOverlayTest` pins the order to ARCore's live enum.
      *
-     * `0 UNLABELED · 1 SKY · 2 BUILDING · 3 TREE · 4 ROAD · 5 SIDEWALK · 6 TERRAIN ·
-     * 7 STRUCTURE · 8 OBJECT · 9 VEHICLE · 10 PERSON · 11 WATER`.
-     *
-     * This table and [LABEL_NAMES] used to start at `SKY` and end at `UNLABELED`, one place off
-     * ARCore's order: every class was painted in the colour the legend gave to the next one (a
-     * wall ARCore called `BUILDING` came out in the legend's "Tree" green, a chair it called
-     * `OBJECT` in the legend's "Vehicle" blue), unclassified pixels were tinted "Sky" blue and
-     * water was left transparent (#4036). `SemanticsOverlayTest` now pins both tables against
-     * the live ARCore enum.
-     *
-     * Mirrors `const vec3 SEMANTIC_PALETTE[12]` in
-     * `sceneview/src/main/materials/semantics_overlay.mat` — keep the two in sync.
+     * Mirrors `SEMANTIC_PALETTE` in `sceneview/src/main/materials/semantics_overlay.mat`: keep the
+     * two in sync.
      */
     val PALETTE_ARGB: IntArray = intArrayOf(
         0xFF000000.toInt(), // UNLABELED  — black, never drawn (transparent)
@@ -95,16 +56,9 @@ internal object SemanticsOverlay {
     private const val ARGB_TRANSPARENT: Int = 0x00000000
 
     /**
-     * Clockwise rotation, in degrees, that makes an ARCore semantic image upright on screen for
-     * a given `android.view.Surface.ROTATION_*` display rotation.
-     *
-     * ARCore hands the semantic raster out in the **camera sensor** frame, which is landscape
-     * and does not follow the display — same mismatch as the depth image
-     * ([DepthVisualization.displayRotationToDegrees], #3184). The back-camera sensor
-     * orientation is 90° on every Android phone this demo targets.
-     *
-     * @param surfaceRotation One of the `Surface.ROTATION_*` **ordinals** (0, 1, 2, 3) — not
-     *                        degrees. An unknown value falls back to the portrait mapping.
+     * See [DepthVisualization.displayRotationToDegrees]: ARCore hands the semantic image out in the
+     * same landscape sensor frame as depth. [surfaceRotation] is a `Surface.ROTATION_*` ordinal, not
+     * degrees.
      */
     fun displayRotationToDegrees(surfaceRotation: Int): Int =
         DepthVisualization.displayRotationToDegrees(surfaceRotation)
@@ -118,31 +72,15 @@ internal object SemanticsOverlay {
         DepthVisualization.rotatedHeight(width, height, rotationDegrees)
 
     /**
-     * Colours a row-strided single-channel (`R8`) ARCore Scene Semantics label buffer into a
-     * packed `ARGB_8888` pixel array suitable for `Bitmap.setPixels`, rotated to match the
-     * display so the overlay lines up with the live camera feed underneath it (#3184-class
-     * mismatch — see [displayRotationToDegrees]).
+     * Colours ARCore's row-strided `R8` label image into packed `ARGB_8888` pixels for
+     * `Bitmap.setPixels`, turned [rotationDegrees] clockwise ([displayRotationToDegrees]) as they
+     * are written. [UNLABELED_ORDINAL] and any byte past the last class come out transparent.
      *
-     * Each source byte is a [com.google.ar.core.SemanticLabel] ordinal (`0..11`); it is mapped
-     * through [PALETTE_ARGB], with [UNLABELED_ORDINAL] painted fully transparent so un-classified
-     * pixels show the live camera through instead of a solid colour. A byte past the last class
-     * is no classification either, and is left transparent too. The demo composites the
-     * result via Compose `Image(alpha = blend)`, on top of the `ARSceneView` — see the class
-     * KDoc above for why a Filament 3D quad could never make this composite over the camera feed.
-     *
-     * With a non-zero [rotationDegrees] the samples are written straight into their rotated
-     * destination index, so making the overlay upright costs no extra pass and no second buffer.
-     * The returned array is then [rotatedWidth] × [rotatedHeight] — for a quarter turn those are
-     * the *swapped* source dimensions, and the caller's bitmap must be allocated to match.
-     *
-     * @param labelBytes     direct buffer with ARCore's `R8` semantic data; not consumed.
-     * @param width          pixel width of the semantic image.
-     * @param height         pixel height of the semantic image.
-     * @param rowStrideBytes bytes between consecutive rows in [labelBytes] (`>= width`).
-     * @param rotationDegrees clockwise rotation to apply while writing, a multiple of 90. Use
-     *                        [displayRotationToDegrees] to derive it from the current display
-     *                        rotation.
-     * @return a packed `width * height` `ARGB_8888` pixel array (rotated dimensions).
+     * @param labelBytes direct buffer, not consumed.
+     * @param rowStrideBytes bytes between consecutive rows (`>= width`).
+     * @param rotationDegrees a multiple of 90.
+     * @return [rotatedWidth] × [rotatedHeight] pixels: the source's sides swapped on a quarter turn,
+     *   and so must the caller's bitmap be.
      */
     fun labelBufferToArgb(
         labelBytes: ByteBuffer,
@@ -195,14 +133,8 @@ internal object SemanticsOverlay {
         return ((rotationDegrees % 360) + 360) % 360
     }
 
-    /**
-     * Clamp a UI slider value to the `[0, 1]` Compose / shader-opacity contract.
-     */
-    fun clampUnit(value: Float): Float = when {
-        value < 0f -> 0f
-        value > 1f -> 1f
-        else -> value
-    }
+    /** Clamp a UI slider value to the `[0, 1]` Compose / shader-opacity contract. */
+    fun clampUnit(value: Float): Float = value.coerceIn(0f, 1f)
 
     /**
      * Default fraction above which an [UNLABELED_ORDINAL]-dominant frame counts as "the scene
@@ -211,26 +143,10 @@ internal object SemanticsOverlay {
     const val DEFAULT_UNCLASSIFIED_THRESHOLD: Float = 0.9f
 
     /**
-     * `true` when the current frame's single most-common label is [UNLABELED_ORDINAL] at or
-     * above [threshold] — i.e. ARCore's Scene Semantics model classified almost nothing (#3274).
-     *
-     * The Scene Semantics model has **no indoor training data**: pointed at a living-room wall
-     * it returns UNLABELED for almost every pixel, which the overlay shader paints fully
-     * transparent (see `semantics_overlay.mat`) — so the demo shows exactly the plain camera
-     * feed, with no on-screen indication of *why*. A user filed that as "nothing...rendered"
-     * (#3274) even though the pipeline itself was working correctly end to end; the fix isn't a
-     * code bug in the classification path, it's the missing feedback the #1617 principle
-     * ("never leave the user staring at a screen that looks broken without saying why") demands
-     * everywhere else in this codebase.
-     *
-     * Extracted as a pure, ARCore-free function (`topOrdinal` instead of `SemanticLabel`, so no
-     * ARCore type is needed on the test classpath) so the gate can be pinned by a JVM unit test.
-     * See `SemanticsOverlayTest`.
-     *
-     * @param topOrdinal  Ordinal (`0..11`) of the frame's highest-fraction label.
-     * @param topFraction That label's fraction, in `[0, 1]`.
-     * @param threshold   Minimum fraction to call it "dominant". Defaults to
-     *                    [DEFAULT_UNCLASSIFIED_THRESHOLD].
+     * `true` when the frame's most common label ([topOrdinal]) is [UNLABELED_ORDINAL] and covers
+     * [threshold] of it or more ([topFraction], in `[0, 1]`): nothing was classified. The model has
+     * no indoor training data, so indoors the overlay is wholly transparent and the screen must say
+     * why, or it looks broken.
      */
     fun isOutdoorSceneUnclassified(
         topOrdinal: Int,

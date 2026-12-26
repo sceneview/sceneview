@@ -639,8 +639,8 @@ demos:
       scanned (an object, a room, an outdoor area; Android also offers a whole
       home); a recording replays as a 3D rebuild of the room (camera path,
       planes, points) and opens as a
-      dollhouse; sessions share as a file, and a live stream to the Rerun
-      viewer saves a .rrd. Session MP4 (Android only, the former
+      dollhouse; sessions export as files, .rrd included, and on Android a
+      scan also streams to a computer that runs the Rerun sidecar. Session MP4 (Android only, the former
       `ar-record-playback` card since samples step 0): record the ARCore
       session, list takes, replay one 1:1 or with a tracking report. The
       card shows no mode switch: Session MP4 opens by deep link only
@@ -652,7 +652,7 @@ demos:
       (RerunShowcaseDemo.swift:9-11): Record a room on-device
       (RerunLiveCaptureView, :155-162), replay it in 3D, Share exports
       .rrd/.glb/.usdz/.ply (:239-241,414-461). Scaffold + sheet; no live
-      sidecar stream or stats card as on Android, no Session MP4 mode;
+      sidecar stream as on Android, no Session MP4 mode;
       the Android .rrd export opens on a default layout (RerunRrdBlueprint)
       and ends with the footer `rerun rrd verify` asks for (RerunRrdFooter),
       RerunRRDWriter.swift writes neither yet

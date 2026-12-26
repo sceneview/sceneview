@@ -20,7 +20,7 @@ package io.github.sceneview.core.splat
  *   parser reorders them to `xyzw` here.
  * - [colors] — view-independent base color `r, g, b` (stride 3) as **linear RGB clamped to `0..1`**.
  *   The SH degree-0 DC term is converted with `0.5 + SH_C0 * dc` (`SH_C0 = 0.28209479177387814`).
- *   Higher-order spherical-harmonics bands are ignored in this P1 parser.
+ *   Higher-order spherical-harmonics bands are ignored.
  * - [opacities] — per-splat alpha `a` (stride 1) in `0..1`, with the logistic `sigmoid()` already
  *   applied.
  *

@@ -50,8 +50,8 @@ import io.github.sceneview.node.FloorProvider
  * shared snapshot is accessed without extra synchronisation. **Do not** call [floorYAt] from a
  * background coroutine — the snapshot may be swapped mid-read.
  *
- * @param mesh  The underlying [DepthMeshNode]. The collider installs its own [DepthMeshNode.onMeshRebuilt]
- *              listener, but **forwards** the previous one so the caller's listener still fires.
+ * @param mesh  The underlying [DepthMeshNode]. The collider listens to its rebuilds beside
+ *              [DepthMeshNode.onMeshRebuilt], which stays the caller's and still fires.
  */
 class DepthCollider private constructor(
     internal val mesh: DepthMeshNode?,
@@ -59,15 +59,16 @@ class DepthCollider private constructor(
 ) : FloorProvider {
 
     /**
-     * Primary constructor — wires the collider to a live [DepthMeshNode], chaining any existing
-     * [DepthMeshNode.onMeshRebuilt] listener so the caller's hook still fires.
+     * Primary constructor — wires the collider to a live [DepthMeshNode].
+     * [DepthMeshNode.onMeshRebuilt] is left to the caller: it still fires, and whatever is written
+     * to it later (as `rememberDepthMesh` does after each composition) does not unhook the collider.
      *
-     * @param mesh  The underlying [DepthMeshNode]. The collider installs its own listener and
-     *              forwards the previous one.
+     * @param mesh  The underlying [DepthMeshNode].
      */
-    constructor(mesh: DepthMeshNode) : this(mesh = mesh, previousListener = mesh.onMeshRebuilt) {
-        mesh.onMeshRebuilt = { snapshot ->
+    constructor(mesh: DepthMeshNode) : this(mesh = mesh, previousListener = mesh.colliderListener) {
+        mesh.colliderListener = { snapshot ->
             ingestSnapshot(snapshot)
+            // An earlier collider on the same mesh keeps its snapshots.
             previousListener?.invoke(snapshot)
         }
     }
@@ -173,7 +174,7 @@ class DepthCollider private constructor(
      * destroyed — its lifecycle is the caller's.
      */
     fun destroy() {
-        mesh?.onMeshRebuilt = previousListener
+        mesh?.colliderListener = previousListener
         worldSnapshotRef = null
         bodiesRegion = null
     }

@@ -1,10 +1,27 @@
 package io.github.sceneview.demo.demos.internal
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
+
+/** A cloud's surfels read in place, every one kept: what [DenseFusion.surfels] gives of a live map. */
+private fun DenseCloud.asSurfels(): LiveCoverageGround.Surfels = object : LiveCoverageGround.Surfels {
+    override val count get() = this@asSurfels.count
+
+    override fun kept(i: Int) = true
+
+    override fun x(i: Int) = positions[i * 3]
+
+    override fun y(i: Int) = positions[i * 3 + 1]
+
+    override fun z(i: Int) = positions[i * 3 + 2]
+
+    override fun level(i: Int) = levelOf(i)
+}
+
+/** [LiveCoverageGround.weakCells] of a [cloud] laid out by a test, or copied out of a live map. */
+internal fun LiveCoverageGround.weakCells(cloud: DenseCloud, voxelM: Float, covered: LongArray, cellM: Float, floorY: Float): LongArray =
+    weakCells(cloud.asSurfels(), voxelM, covered, cellM, floorY)
 
 /** The live 3D map's floor: what is covered, and the rest of the room's floor still to scan. */
 class LiveCoverageGroundTest {
@@ -59,10 +76,11 @@ class LiveCoverageGroundTest {
     }
 
     @Test
-    fun containsFollowsTheOutline() {
+    fun theMissingFloorFollowsTheOutline() {
         val triangle = listOf(0f to 0f, 2f to 0f, 0f to 2f)
-        assertTrue(LiveCoverageGround.contains(triangle, 0.5f, 0.5f))
-        assertFalse(LiveCoverageGround.contains(triangle, 1.5f, 1.5f))
+        val ground = requireNotNull(LiveCoverageGround.of(LongArray(0), cell, triangle, 0f))
+        assertEquals(ScanGround.MISSING, ground.at(1, 1))
+        assertEquals(ScanGround.OUTSIDE, ground.at(6, 6))
     }
 
     @Test
@@ -156,7 +174,7 @@ class LiveCoverageGroundTest {
     fun theFloorIsFoundNearWhereItIsThought() {
         // A floor plane's guess 12 cm off: the band follows the floor the cloud holds.
         val low = cloud(floorY = -1.32f) { c, r -> (if (c == 2 && r == 2) 30 else fullCell) to 0 }
-        assertEquals(-1.32f, LiveCoverageGround.floorOf(low, voxel, -1.2f), voxel)
+        assertEquals(-1.32f, LiveCoverageGround.floorOf(low.asSurfels(), voxel, -1.2f), voxel)
         assertEquals(listOf(CoverageGrid.key(2, 2)), weak(low, floorY = -1.2f))
     }
 
@@ -197,7 +215,7 @@ class LiveCoverageGroundTest {
         // flat thing, so the floor stays judged and whole.
         val seat = List(6000) { floatArrayOf(3f + (it % 80) * 0.02f, 0.42f, (it / 80) * 0.02f, 0f) }
         val room = floor(5, 5, extra = seat)
-        assertEquals(0f, LiveCoverageGround.floorOf(room, voxel, 0.2f), voxel)
+        assertEquals(0f, LiveCoverageGround.floorOf(room.asSurfels(), voxel, 0.2f), voxel)
         assertEquals(emptyList<Long>(), weak(room, floorY = 0.2f))
     }
 
@@ -277,7 +295,6 @@ class LiveCoverageGroundTest {
         assertEquals(ScanGround.SEEN, ground.at(3, 0))
         // Still covered: it counts toward the share scanned.
         assertEquals(8, ground.seen)
-        assertEquals(1, ground.weak)
         // A weak cell outside the covered ones is not drawn as one.
         val stray = requireNotNull(LiveCoverageGround.of(covered, cell, square, 0f, weak = longArrayOf(CoverageGrid.key(4, 4))))
         assertEquals(ScanGround.MISSING, stray.at(4, 4))

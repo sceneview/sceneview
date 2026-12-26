@@ -30,9 +30,6 @@ object SceneModel {
     /** Where `tools/fetch-assets.sh` reads the repository's binary assets from, too. */
     const val BASE_URL = "https://github.com/sceneview/sceneview/releases/download/assets-v1"
 
-    /** The release names each file after its hash: this URL can never serve another model. */
-    const val URL = "$BASE_URL/$SHA256"
-
     /** The detector as a one-file download for [HdPackStore], with the credit `CREDITS.md` gives it. */
     val ASSET = HdAsset(
         id = "yolox-tiny",
@@ -114,8 +111,9 @@ class SceneModelStore(
 
     /**
      * The detector's file, downloaded first if it is not on the device yet; `null` when it could
-     * not be ([SceneModelState.Offline] or [SceneModelState.Unusable]). [onState] hears every step
-     * on the caller's dispatcher — the progress while it downloads, then how it ended.
+     * not be ([SceneModelState.Offline], [SceneModelState.Unavailable] or
+     * [SceneModelState.Unusable]). [onState] hears every step on the caller's dispatcher — the
+     * progress while it downloads, then how it ended.
      */
     suspend fun fetch(onState: (SceneModelState) -> Unit = {}): File? {
         cached()?.let {

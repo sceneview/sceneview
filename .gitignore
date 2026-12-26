@@ -256,7 +256,7 @@ docs/docs/*-contribution.md
 # ── Large media (binaries, not source) ────────────────────
 /video/
 
-# ── Shared asset catalog (downloaded via tools/download-assets.sh) ──
+# ── Shared asset catalog ──
 /assets/models/
 /assets/environments/
 /assets/textures/

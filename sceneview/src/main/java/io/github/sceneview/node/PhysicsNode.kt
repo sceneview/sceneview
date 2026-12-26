@@ -159,6 +159,8 @@ class PhysicsBody(
             if (field != value) {
                 field = value
                 isAsleep = false
+                // A scene at rest asks no node whether it moves: ask for the frame that will.
+                node.requestRender()
             }
         }
 
@@ -232,7 +234,8 @@ class PhysicsBody(
 // ── Composable DSL helper ─────────────────────────────────────────────────────────────────────────
 
 /**
- * Attaches a [PhysicsBody] to [node] and steps the simulation each frame via [Node.onFrame].
+ * Attaches a [PhysicsBody] to [node] and steps the simulation each frame. The node's own
+ * [Node.onFrame] stays the caller's.
  *
  * This is a pure-Kotlin, no-library physics integration intended as a lightweight prototype.
  * It supports:
@@ -316,20 +319,30 @@ fun PhysicsNode(
     body.floorProvider = floorProvider
 
     DisposableEffect(node) {
-        // Save the caller's existing onFrame so PhysicsNode does not clobber it.
-        val previousOnFrame = node.onFrame
-        var prevFrameTime: Long? = null
-        node.onFrame = { frameTimeNanos ->
-            body.step(frameTimeNanos, prevFrameTime)
-            prevFrameTime = frameTimeNanos
-            // Chain-call any caller-provided callback (runs synchronously on the
-            // render/main thread, like onFrame itself).
-            previousOnFrame?.invoke(frameTimeNanos)
-        }
-        onDispose {
-            // Restore exactly what was there before instead of nulling unconditionally.
-            node.onFrame = previousOnFrame
-        }
+        val detach = attachPhysicsStep(node, body)
+        onDispose { detach() }
+    }
+}
+
+/**
+ * Steps [body] on each frame of [node] and returns what undoes it.
+ *
+ * The step lives in [Node.internalOnFrame], and the scene is kept awake by "the body is not
+ * asleep", as in `SceneScope.PhysicsNode` (#3718). The public [Node.onFrame] slot is the caller's,
+ * and the scene reads it as a standing request for frames: with the step in it, a ball that had
+ * come to rest kept its scene drawing at full rate for good.
+ */
+internal fun attachPhysicsStep(node: Node, body: PhysicsBody): () -> Unit {
+    var prevFrameTime: Long? = null
+    // Added to the slot, not written over it: `rememberModelAnimationState` may hold it too.
+    val removeStep = node.addInternalFrameStep { frameTimeNanos ->
+        body.step(frameTimeNanos, prevFrameTime)
+        prevFrameTime = frameTimeNanos
+    }
+    val removeActivityProvider = node.addFrameActivityProvider { !body.isAsleep }
+    return {
+        removeStep()
+        removeActivityProvider()
     }
 }
 
