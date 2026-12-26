@@ -1,5 +1,3 @@
-@file:OptIn(io.github.sceneview.ExperimentalSceneViewApi::class)
-
 package io.github.sceneview.demo.demos
 
 import androidx.compose.foundation.background
@@ -37,6 +35,7 @@ import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import com.google.android.filament.LightManager
 import com.google.android.filament.View
+import io.github.sceneview.ExperimentalSceneViewApi
 import io.github.sceneview.SceneView
 import io.github.sceneview.SurfaceType
 import io.github.sceneview.demo.DemoScaffold
@@ -83,16 +82,22 @@ import kotlinx.coroutines.flow.first
 
 /**
  * **Orbital Pendulum** — a chaotic two-link pendulum: two slender arms tipped with weighted bobs,
- * swinging from a hinge on a stand, over a gridded floor that fades into the themed stage sky.
+ * swinging from a hinge on a brushed metallic stand, staged on a transparent
+ * `SurfaceType.TextureSurface` (`isOpaque = false`) over the light/dark Atelier studio gradient
+ * with a live DPCF `ShadowGround` shadow catcher.
  *
  * The physics is the [DoublePendulum] simulation shared by every platform in `sceneview-core`. Each
  * arm is a thin [CubeNodeImpl] of unit height and each point mass a [SphereNodeImpl] at its link's
- * tip. A [withFrameNanos] loop steps the simulation and rewrites the nodes' transforms from it — no
- * mesh is rebuilt, except the trail's.
+ * tip. A [withFrameNanos] loop advances [DoublePendulum] in fixed `1 / 90 s` sub-steps via
+ * [advancePendulumWithTrail] so the tip's [TubeNodeImpl] trail stays a smooth curve even on modest
+ * phones or low-FPS captures, while the arms and bobs only update transforms — no mesh is rebuilt
+ * except the trail's.
  *
  * The camera is fitted to everything the tip can reach, not to a fixed crop, so the whole swing
  * stays in view at every arm length: see [pendulumHomeShot].
  */
+// ShadowGround is currently @ExperimentalSceneViewApi while stage shadow APIs settle.
+@OptIn(ExperimentalSceneViewApi::class)
 @Composable
 fun DoublePendulumDemo(onBack: () -> Unit) {
     // --- Tunable simulation parameters (exposed as sliders) ---
@@ -286,38 +291,48 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
                     apply = { intensity(3_200f) },
                 )
 
-                // --- SceneView brand-token palette --------------------------
-                // Lead arm + bob: primary blue (#005bc1). Trailing arm + bob:
-                // brand-gradient violet (#6446cd). Hinge: brushed neutral.
+                // --- Theme-calibrated kinetic sculpture palette -------------
+                // Light mode uses rich brand cobalt & violet; dark mode raises albedo and softens
+                // metalness so the slender arms and bobs gleam clearly against dark Atelier slate.
+                val armMetallic = if (isDark) 0.32f else 0.55f
+                val armRoughness = if (isDark) 0.28f else 0.35f
+                val bobMetallic = if (isDark) 0.42f else 0.70f
+                val bobRoughness = if (isDark) 0.16f else 0.18f
                 val leadArmMaterial = rememberMaterialInstance(
                     materialLoader,
-                    Color(0xFF005BC1),
-                    metallic = 0.55f,
-                    roughness = 0.35f,
+                    if (isDark) LEAD_ARM_DARK else LEAD_ARM_LIGHT,
+                    metallic = armMetallic,
+                    roughness = armRoughness,
                 )
                 val leadBobMaterial = rememberMaterialInstance(
                     materialLoader,
-                    Color(0xFF3D7BD6),
-                    metallic = 0.7f,
-                    roughness = 0.18f,
+                    if (isDark) LEAD_BOB_DARK else LEAD_BOB_LIGHT,
+                    metallic = bobMetallic,
+                    roughness = bobRoughness,
                 )
                 val trailArmMaterial = rememberMaterialInstance(
                     materialLoader,
-                    Color(0xFF6446CD),
-                    metallic = 0.55f,
-                    roughness = 0.35f,
+                    if (isDark) TRAIL_ARM_DARK else TRAIL_ARM_LIGHT,
+                    metallic = armMetallic,
+                    roughness = armRoughness,
                 )
                 val trailBobMaterial = rememberMaterialInstance(
                     materialLoader,
-                    Color(0xFF8A6FE0),
-                    metallic = 0.7f,
-                    roughness = 0.18f,
+                    if (isDark) TRAIL_BOB_DARK else TRAIL_BOB_LIGHT,
+                    metallic = bobMetallic,
+                    roughness = bobRoughness,
+                )
+                val trailLineMaterial = rememberMaterialInstance(
+                    materialLoader,
+                    if (isDark) TRAIL_LINE_DARK else TRAIL_LINE_LIGHT,
+                    metallic = if (isDark) 0.25f else 0.45f,
+                    roughness = 0.22f,
                 )
                 val hingeMaterial = rememberMaterialInstance(
                     materialLoader,
-                    Color(0xFFB8C0CC),
-                    metallic = 0.9f,
-                    roughness = 0.3f,
+                    if (isDark) HINGE_DARK else HINGE_LIGHT,
+                    metallic = if (isDark) 0.65f else 0.90f,
+                    roughness = if (isDark) 0.25f else 0.30f,
                 )
 
                 // Each arm is a thin unit-tall box; the frame loop below rewrites
@@ -418,7 +433,7 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
                         points = seed,
                         radius = TRAIL_RADIUS,
                         radialSegments = TRAIL_RADIAL_SEGMENTS,
-                        materialInstance = trailBobMaterial,
+                        materialInstance = trailLineMaterial,
                         apply = {
                             isShadowCaster = false
                             isShadowReceiver = false
@@ -448,23 +463,32 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
                     val bobJoint = jointBobRef ?: return@LaunchedEffect
                     val bobTip = tipBobRef ?: return@LaunchedEffect
                     var state = releaseState
+                    var accumulator = 0f
                     val trailPoints = ArrayDeque(trailSeed(state.tip))
                     trailRef?.updateGeometry(points = trailPoints.toList())
+                    renderInvalidator.requestRender()
                     var lastNanos = withFrameNanos { it }
                     while (true) {
                         val now = withFrameNanos { it }
                         val dt = ((now - lastNanos) / 1_000_000_000.0).toFloat()
                         lastNanos = now
 
-                        state = DoublePendulum.step(state, dt)
-
-                        applyArmTransform(arm1, state.pivot, state.joint)
-                        applyArmTransform(arm2, state.joint, state.tip)
-                        bobJoint.position = state.joint
-                        bobTip.position = state.tip
-                        trailPoints.removeFirst()
-                        trailPoints.addLast(state.tip)
-                        trailRef?.updateGeometry(points = trailPoints.toList())
+                        val stepResult = advancePendulumWithTrail(
+                            initialState = state,
+                            dtSeconds = dt,
+                            accumulatorSeconds = accumulator,
+                            trailPoints = trailPoints,
+                        )
+                        state = stepResult.state
+                        accumulator = stepResult.accumulatorSeconds
+                        if (stepResult.stepsExecuted > 0) {
+                            applyArmTransform(arm1, state.pivot, state.joint)
+                            applyArmTransform(arm2, state.joint, state.tip)
+                            bobJoint.position = state.joint
+                            bobTip.position = state.tip
+                            trailRef?.updateGeometry(points = trailPoints.toList())
+                            renderInvalidator.requestRender()
+                        }
                     }
                 }
             }
@@ -611,12 +635,62 @@ internal const val STAND_BASE_WIDTH = 0.42f
 internal const val STAND_BASE_DEPTH = 0.3f
 internal const val STAND_BASE_HEIGHT = 0.03f
 
-/** Trail: the tip's last ~0.8 s at 60 fps, drawn as a thin tube. */
-private const val TRAIL_POINTS = 48
-private const val TRAIL_RADIUS = 0.011f
+/** Result of advancing the pendulum by one display frame at fixed physics sub-steps. */
+internal data class PendulumTrailStepResult(
+    val state: DoublePendulumState,
+    val accumulatorSeconds: Float,
+    val stepsExecuted: Int,
+)
+
+/**
+ * Advances [DoublePendulum] by [dtSeconds] in fixed [stepSeconds] physics sub-steps and appends
+ * `state.tip` to [trailPoints] on **every physics sub-step**, not once per display frame. That
+ * keeps the trail a smooth curve on modest phones, low-FPS emulators and thumbnails, and keeps its
+ * time span (`TRAIL_POINTS * stepSeconds` ≈ 0.8 s) identical at 30 Hz, 60 Hz and 120 Hz.
+ */
+internal fun advancePendulumWithTrail(
+    initialState: DoublePendulumState,
+    dtSeconds: Float,
+    accumulatorSeconds: Float,
+    trailPoints: ArrayDeque<Position>,
+    stepSeconds: Float = TRAIL_STEP_SECONDS,
+): PendulumTrailStepResult {
+    val clampedDt = dtSeconds.coerceIn(0f, TRAIL_MAX_FRAME_DT)
+    var state = initialState
+    var remaining = accumulatorSeconds + clampedDt
+    var steps = 0
+    while (remaining >= stepSeconds) {
+        state = DoublePendulum.step(state, stepSeconds)
+        if (trailPoints.isNotEmpty()) trailPoints.removeFirst()
+        trailPoints.addLast(state.tip)
+        remaining -= stepSeconds
+        steps++
+    }
+    return PendulumTrailStepResult(state = state, accumulatorSeconds = remaining, stepsExecuted = steps)
+}
+
+/** Trail: the tip's last ~0.8 s sampled at a fixed 90 Hz physics cadence, drawn as a smooth tube. */
+internal const val TRAIL_STEP_SECONDS = 1f / 90f
+internal const val TRAIL_MAX_FRAME_DT = 0.06f
+internal const val TRAIL_POINTS = 72
+private const val TRAIL_RADIUS = 0.012f
 private const val TRAIL_RADIAL_SEGMENTS = 8
 private const val SHADOW_INTENSITY_LIGHT = 0.34f
 private const val SHADOW_INTENSITY_DARK = 0.24f
+
+private val LEAD_ARM_LIGHT = Color(0xFF005BC1)
+private val LEAD_BOB_LIGHT = Color(0xFF3D7BD6)
+private val TRAIL_ARM_LIGHT = Color(0xFF6446CD)
+private val TRAIL_BOB_LIGHT = Color(0xFF8A6FE0)
+private val TRAIL_LINE_LIGHT = Color(0xFF7B5CE6)
+private val HINGE_LIGHT = Color(0xFFB8C0CC)
+
+private val LEAD_ARM_DARK = Color(0xFF56A8FF)
+private val LEAD_BOB_DARK = Color(0xFF7CC0FF)
+private val TRAIL_ARM_DARK = Color(0xFFB596FF)
+private val TRAIL_BOB_DARK = Color(0xFFCBB2FF)
+private val TRAIL_LINE_DARK = Color(0xFFD9C4FF)
+private val HINGE_DARK = Color(0xFFD6DFEE)
 
 /**
  * A degenerate trail parked at [at]: [TRAIL_POINTS] points a tenth of a millimetre apart, so no
