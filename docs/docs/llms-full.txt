@@ -4,10 +4,10 @@
 
 ## Read first: code that compiles and still fails on screen (Android)
 
-- `SceneView` draws on demand and goes to sleep about half a second after the last change. Call `node.requestRender()` right after you write a material yourself (`setParameter`, `setBaseColorFactor`, `setRoughnessFactor`) or start a clip (`node.playAnimation(…)`). To move something on every frame, use `SceneView(onAnimationFrame = { … })`; `onFrame` only observes and does not keep the scene awake. `ARSceneView` always draws.
+- `SceneView` draws on demand and goes to sleep about half a second after the last change. Call `node.requestRender()` right after a write on a Filament object: `materialInstance.setParameter(…)`, `node.animator`, `View` options. Before 4.83.1, also after a material setter (`setBaseColorFactor`, `setRoughnessFactor`) and after `node.playAnimation(…)`. To move something on every frame, use `SceneView(onAnimationFrame = { … })`; `onFrame` only observes and does not keep the scene awake. `ARSceneView` always draws.
 - glTF clips play by themselves: `ModelNode(autoAnimate = false, apply = { playAnimation(0) })`. Pause with `node.playingAnimations.clear()`. Do not drive `animator.applyAnimation` in your own loop.
 - Gestures: `ModelNode(isEditable = true)` gives pinch and twist. In AR, one-finger drag belongs to the anchor: `AnchorNode(anchor = a, apply = { isEditable = true }) { … }`. `isPositionEditable`, `isRotationEditable` and `isScaleEditable` do nothing without `isEditable = true`.
-- An anchor kept in state: `key(a) { AnchorNode(anchor = a) { … } }`. Without `key`, a new anchor makes the model disappear. Do not write that state from `onAnchorChanged`. The node detaches its anchor: your own `detach()` in `onDispose` can crash the app when the screen closes.
+- An anchor kept in state: `AnchorNode(anchor = a) { … }`. A new anchor moves the model as it is. Before 4.83.1 it makes the model disappear: write `key(a) { AnchorNode(anchor = a) { … } }`, and do not write that state from `onAnchorChanged`. The node detaches its anchor: your own `detach()` in `onDispose` can crash the app when the screen closes.
 - glTF `baseColorFactor` is linear: `material.setBaseColorFactor(colorOf(composeColor).toLinearSpace())`.
 - `scaleToUnits`, `centerOrigin` and `apply` are read once, when the node is created. To resize later, change `scale` on a parent `Node`.
 
@@ -28,9 +28,9 @@
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation("io.github.sceneview:sceneview:4.82.1") // 3D
+    implementation("io.github.sceneview:sceneview:4.83.0") // 3D
     // For AR, use this instead. It includes 3D.
-    // implementation("io.github.sceneview:arsceneview:4.82.1")
+    // implementation("io.github.sceneview:arsceneview:4.83.0")
 }
 ```
 
@@ -92,7 +92,7 @@ For a full game, consider Unity or Unreal. For AR from a web page, use `<model-v
 For direct control of the rendering pipeline, use Filament.
 
 For a Compose Multiplatform viewer shared by Android and desktop, use
-`io.github.sceneview:sceneview-compose:4.82.1` in `commonMain`. Its viewer API uses
+`io.github.sceneview:sceneview-compose:4.83.0` in `commonMain`. Its viewer API uses
 `SceneViewer(model = ModelSource.Asset("models/file.glb"))`. The Android examples
 above use the Android artifacts directly.
 
@@ -102,7 +102,7 @@ above use the Android artifacts directly.
 
 ## Version & Dependencies
 
-- **SceneView:** 4.82.1
+- **SceneView:** 4.83.0
 - **License:** Apache 2.0 (free for commercial use)
 - **Min SDK:** Android 7.0 (API 24)
 - **Target SDK:** Android 16 (API 36)
@@ -439,10 +439,11 @@ custom-geometry, spatial-audio, ar-placement, ar-image, ar-cloud-anchor, ar-poin
 Client-side utilities on sceneview.dev run strictly inside browser memory (dropped files never leave the visitor's device):
 
 - https://sceneview.dev/view — Open, inspect, measure, and convert `.stl`, `.3mf`, `.obj` (+ `.mtl`), `.ply`, `.glb`, `.gltf`, and `.zip` files (or load CORS-enabled `?url=`).
-- https://sceneview.dev/stl-viewer/ — Free online STL & 3MF viewer and 3D print checker: dimensions in mm/cm/m/in, closed volume, surface area, open-edge check, and overall size against the build volume of Bambu Lab, Creality and Prusa printers. 3MF projects that keep their parts in several files (Bambu Studio, OrcaSlicer) open as a preview without measurements or exports.
+- https://sceneview.dev/3mf-viewer/ — 3MF viewer for phones and computers: Bambu Studio, OrcaSlicer and PrusaSlicer projects plate by plate, in their filament and painted colors, with the size of each part, and any part saved as millimeter `.stl` or `.glb`.
+- https://sceneview.dev/stl-viewer/ — Free online STL viewer and 3D print checker (3MF, OBJ and PLY too): dimensions in mm/cm/m/in, closed volume, surface area, open-edge check, and overall size against the build volume of Bambu Lab, Creality and Prusa printers.
 - https://sceneview.dev/convert/ — Browser converter with `%` scaler: STL/3MF/OBJ/PLY → `.glb` (meters, optionally floor-centered), glTF → `.glb`, and uncompressed GLB/glTF/3MF/OBJ/PLY → millimeter Z-up binary `.stl`.
 - https://sceneview.dev/16kb/ — Android 16 KB page-size readiness & Sceneform dependency checker for `.apk`, `.aab`, `.aar`, or `build.gradle` before Google Play's February 1, 2027 deadline.
-- https://ar.sceneview.dev/open?url= — Verified mobile universal link for 3D AR Viewer (Android & iOS) to open a GLB or STL link at 1:1 scale in AR.
+- https://ar.sceneview.dev/open?url= — App link that opens a GLB or STL URL in 3D AR Viewer on Android, at 1:1 scale in AR. On iPhone it opens a web page.
 
 ---
 
@@ -451,4 +452,4 @@ Client-side utilities on sceneview.dev run strictly inside browser memory (dropp
 - Website: https://sceneview.dev
 - GitHub: https://github.com/sceneview/sceneview
 - Discord: https://discord.gg/UbNDDBTNqb
-- Maven: io.github.sceneview:sceneview:4.82.1
+- Maven: io.github.sceneview:sceneview:4.83.0

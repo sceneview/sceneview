@@ -4,8 +4,8 @@ import io.github.sceneview.math.Position
 import io.github.sceneview.math.centerOriginTranslation
 import io.github.sceneview.web.bindings.Engine
 import io.github.sceneview.web.bindings.Entity
-import io.github.sceneview.web.bindings.EntityManager
 import io.github.sceneview.web.bindings.FilamentAsset
+import io.github.sceneview.web.bindings.newEntity
 
 /**
  * A [Node] whose subtree is a loaded glTF/GLB model — the web mirror of
@@ -31,7 +31,7 @@ class ModelNode internal constructor(
 ) : Node(backend) {
 
     /** See [Node]'s secondary constructor. */
-    constructor(engine: Engine, entity: Entity = EntityManager.get().create()) :
+    constructor(engine: Engine, entity: Entity = newEntity()) :
         this(FilamentNodeBackend(engine, entity))
 
     /**

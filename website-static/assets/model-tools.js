@@ -1415,10 +1415,19 @@
     const view = new DataView(buf);
     const eocd = findEocd(bytes);
     if (eocd < 0) throw toolError(bytes[0] === 0x50 && bytes[1] === 0x4b ? INCOMPLETE : notA(options && options.kind || 'zip'));
-    const entryCount = view.getUint16(eocd + 10, true);
-    const cdSize = view.getUint32(eocd + 12, true);
-    const cdOffset = view.getUint32(eocd + 16, true);
-    if (entryCount === 0xffff || cdOffset === 0xffffffff) throw toolError('This archive is made for very large files, which this page does not read. Unpack it, then open the model itself.');
+    let entryCount = view.getUint16(eocd + 10, true);
+    let cdSize = view.getUint32(eocd + 12, true);
+    let cdOffset = view.getUint32(eocd + 16, true);
+    // Some apps, OrcaSlicer's own calibration files among them, write 64-bit sizes whatever the size.
+    const wide = at => view.getUint32(at, true) + view.getUint32(at + 4, true) * 2 ** 32;
+    if (entryCount === 0xffff || cdSize === 0xffffffff || cdOffset === 0xffffffff) {
+      const locator = eocd - 20;
+      const end64 = locator >= 0 && view.getUint32(locator, true) === 0x07064b50 ? wide(locator + 8) : -1;
+      if (end64 < 0 || end64 + 56 > locator || view.getUint32(end64, true) !== 0x06064b50) throw toolError(DAMAGED);
+      entryCount = wide(end64 + 32);
+      cdSize = wide(end64 + 40);
+      cdOffset = wide(end64 + 48);
+    }
     if (entryCount > MAX_ZIP_ENTRIES) throw toolError('This archive holds more than ' + count(MAX_ZIP_ENTRIES) + ' files, the most this page opens. Unpack it, then open the model itself.');
     if (cdOffset + cdSize > eocd) throw toolError(DAMAGED);
 
@@ -1431,17 +1440,33 @@
         throw toolError(DAMAGED);
       }
       const nameLen = view.getUint16(at + 28, true);
+      const extraLen = view.getUint16(at + 30, true);
+      const next = at + 46 + nameLen + extraLen + view.getUint16(at + 32, true);
+      if (next > eocd) throw toolError(DAMAGED);
       const entryName = decodeText(bytes.subarray(at + 46, at + 46 + nameLen)).replace(/\\/g, '/').replace(/^\.?\//, '');
       if (entryName && !entryName.endsWith('/') && !entryName.startsWith('__MACOSX/')) {
-        table.set(entryName, {
+        const entry = {
           flags: view.getUint16(at + 8, true),
           method: view.getUint16(at + 10, true),
-          compSize: view.getUint32(at + 20, true),
           size: view.getUint32(at + 24, true),
+          compSize: view.getUint32(at + 20, true),
           localOff: view.getUint32(at + 42, true),
-        });
+        };
+        // The 64-bit values stand in this order, each only when its short field is full.
+        const long = ['size', 'compSize', 'localOff'].filter(key => entry[key] === 0xffffffff);
+        const extraEnd = at + 46 + nameLen + extraLen;
+        for (let field = at + 46 + nameLen; long.length && field + 4 <= extraEnd;) {
+          const end = field + 4 + view.getUint16(field + 2, true);
+          if (view.getUint16(field, true) === 1) {
+            for (let v = field + 4; long.length && v + 8 <= Math.min(end, extraEnd); v += 8) entry[long.shift()] = wide(v);
+            break;
+          }
+          field = end;
+        }
+        if (long.length) throw toolError(DAMAGED);
+        table.set(entryName, entry);
       }
-      at += 46 + nameLen + view.getUint16(at + 30, true) + view.getUint16(at + 32, true);
+      at = next;
     }
 
     let unpacked = 0;
@@ -1579,6 +1604,8 @@
     let colorGroup = null;
     let object = null;
     let triangles = 0;
+    // Bambu Studio and OrcaSlicer write paint_color on a painted triangle, PrusaSlicer mmu_segmentation.
+    const painted = text.includes('paint_color') || text.includes('mmu_segmentation');
     const partPath = value => value === undefined ? partName : value.replace(/^\//, '');
     const quick = {
       vertex: /^\s+x="([^"]*)"\s+y="([^"]*)"\s+z="([^"]*)"/,
@@ -1632,11 +1659,16 @@
         // Colors are listed from the first triangle that differs from its object.
         if (color !== object.color && !object.colors) object.colors = new Array(object.corners.length / 3 - 1).fill(object.color);
         if (object.colors) object.colors.push(color);
+        const paint = painted && /\s(?:paint_color|(?:[\w.-]+:)?mmu_segmentation)\s*=\s*["']([0-9a-f]+)["']/i.exec(source);
+        if (paint) {
+          if (!object.paint) object.paint = new Map();
+          object.paint.set(object.corners.length / 3 - 1, paint[1]);
+        }
       } else if (tag === 'object') {
         const attrs = xmlAttributes(source);
         object = {
           points: new FloatList(1024), corners: new FloatList(1024), components: [],
-          pid: attrs.pid, color: attrs.pid === undefined ? NO_COLOR : colorAt(attrs.pid, attrs.pindex), colors: null,
+          pid: attrs.pid, color: attrs.pid === undefined ? NO_COLOR : colorAt(attrs.pid, attrs.pindex), colors: null, paint: null,
         };
         part.objects.set(attrs.id, object);
         if (/\/\s*$/.test(source)) object = null;
@@ -1671,20 +1703,175 @@
 
   const TOO_MANY_PARTS = 'This 3MF repeats its parts too many times to open here.';
 
+  /** A name as its author typed it: the XML entities undone. */
+  function xmlText(value) {
+    const named = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+    return String(value).replace(/&(?:#(\d{1,7})|#x([0-9a-f]{1,6})|(amp|lt|gt|quot|apos));/gi, (whole, dec, hex, name) => {
+      if (name) return named[name.toLowerCase()];
+      const code = dec ? Number(dec) : parseInt(hex, 16);
+      return code > 31 && code <= 0x10ffff ? String.fromCodePoint(code) : ' ';
+    }).trim();
+  }
+
+  // What a slicer does with one part of an object. Modifiers and support painting change how the
+  // part is printed, not its shape; a negative volume is cut out of it.
+  const partKind = value => /^(?:normal_part|modelpart)$/i.test(value || 'normal_part') ? 'shape'
+    : /^negative/i.test(value) ? 'cut' : 'helper';
+
+  /**
+   * What Bambu Studio, OrcaSlicer and PrusaSlicer write next to the shapes: the name, filament and
+   * kind of every part, the plates and who stands on them, and the filament colors.
+   */
+  async function readSlicerProject(zip, byLower) {
+    const project = { objects: new Map(), plates: [], filaments: [], changesByHeight: false, unread: false };
+    const names = [...byLower.keys()];
+    const textOf = async (name) => (byLower.has(name) ? decodeText(await zip.read(byLower.get(name))) : '');
+    const add = (id) => {
+      const object = { name: '', filament: 0, parts: [], ranges: [] };
+      project.objects.set(id, object);
+      return object;
+    };
+    try {
+      let object = null;
+      let part = null;
+      let plate = null;
+      let instance = null;
+      const bambu = await textOf('metadata/model_settings.config');
+      if (bambu) {
+        eachXmlTag(bambu, (tag, source, closing) => {
+          if (closing) {
+            if (tag === 'object') object = null;
+            else if (tag === 'part') part = null;
+            else if (tag === 'plate') plate = null;
+            else if (tag === 'model_instance') {
+              if (plate && instance) plate.holds.add(instance.object_id + '/' + (instance.instance_id || 0));
+              instance = null;
+            }
+            return;
+          }
+          if (tag === 'plate') {
+            plate = { number: project.plates.length + 1, name: '', holds: new Set() };
+            project.plates.push(plate);
+          } else if (tag === 'model_instance') {
+            instance = {};
+          } else if (tag === 'object') {
+            object = add(xmlAttributes(source).id);
+          } else if (tag === 'part' && object) {
+            const attrs = xmlAttributes(source);
+            part = { id: attrs.id, name: '', filament: 0, kind: partKind(attrs.subtype) };
+            object.parts.push(part);
+          } else if (tag === 'metadata') {
+            const { key, value } = xmlAttributes(source);
+            if (value === undefined) return;
+            if (instance) instance[key] = value;
+            else if (plate) {
+              if (key === 'plater_id') plate.number = Number(value) || plate.number;
+              else if (key === 'plater_name') plate.name = xmlText(value);
+            } else if (object) {
+              const target = part || object;
+              if (key === 'name') target.name = xmlText(value);
+              else if (key === 'extruder') target.filament = Number(value) || 0;
+            }
+          }
+        });
+      }
+      // PrusaSlicer keeps the parts of an object in one mesh, as ranges of triangles.
+      const prusa = names.find(name => /^metadata\/(?:slic3r|prusa|superslicer)\w*_model\.config$/.test(name));
+      if (prusa) {
+        let volume = null;
+        eachXmlTag(await textOf(prusa), (tag, source, closing) => {
+          if (closing) {
+            if (tag === 'object') object = null;
+            else if (tag === 'volume') volume = null;
+            return;
+          }
+          const attrs = xmlAttributes(source);
+          if (tag === 'object') object = add(attrs.id);
+          else if (tag === 'volume' && object) {
+            volume = { first: Number(attrs.firstid), last: Number(attrs.lastid), filament: 0, kind: 'shape' };
+            object.ranges.push(volume);
+          } else if (tag === 'metadata' && object && attrs.value !== undefined) {
+            if (attrs.key === 'extruder') (volume || object).filament = Number(attrs.value) || 0;
+            else if (attrs.key === 'name' && !volume) object.name = xmlText(attrs.value);
+            else if (attrs.key === 'volume_type' && volume) volume.kind = partKind(attrs.value);
+            else if (attrs.key === 'modifier' && attrs.value === '1' && volume) volume.kind = 'helper';
+          }
+        });
+      }
+    } catch (_) {
+      project.unread = true; // without it, a cut-out would be taken for a part
+    }
+    try {
+      const settings = await textOf('metadata/project_settings.config');
+      if (settings) {
+        const colors = JSON.parse(settings).filament_colour;
+        if (Array.isArray(colors)) project.filaments = colors;
+      } else {
+        const config = await textOf('metadata/slic3r_pe.config');
+        const line = key => ((new RegExp('^; ' + key + ' = (.*)$', 'm').exec(config) || [])[1] || '').split(';').map(c => c.trim());
+        const own = line('extruder_colour');
+        project.filaments = line('filament_colour').map((c, i) => own[i] || c);
+        if (!project.filaments.some(Boolean)) project.filaments = [];
+      }
+    } catch (_) { /* Colors only: the shape does not depend on them. */ }
+    const byHeight = names.find(name => /^metadata\/\w*custom_gcode_per_\w+\.xml$/.test(name));
+    if (byHeight) project.changesByHeight = /<(?:layer|code)\b[^>]*\stype="[02]"/.test(await textOf(byHeight));
+    return project;
+  }
+
+  /**
+   * Cut one painted triangle along its colors. The code is a tree, one hexadecimal digit a node,
+   * last digit first: the low two bits say how many sides are split, the high two which filament a
+   * leaf uses, or which corner the split starts from. Calls leaf(triangle, filament), 0 for unpainted.
+   */
+  function cutPaintedTriangle(code, a, b, c, leaf) {
+    let at = code.length;
+    let nodes = 0;
+    const next = () => (at > 0 ? parseInt(code[--at], 16) : 0);
+    const middle = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2];
+    (function walk(t, depth) {
+      if (depth > 24 || ++nodes > 200000) throw toolError(DAMAGED);
+      const node = next();
+      const sides = node & 3;
+      const high = node >> 2;
+      if (!sides) { leaf(t, high === 3 ? 3 + next() : high); return; }
+      const p = t[high % 3], q = t[(high + 1) % 3], r = t[(high + 2) % 3];
+      const pq = middle(p, q), qr = middle(q, r), rp = middle(r, p);
+      const children = sides === 1 ? [[p, q, qr], [qr, r, p]]
+        : sides === 2 ? [[p, pq, rp], [pq, q, rp], [q, r, rp]]
+        : [[p, pq, rp], [pq, q, qr], [qr, r, rp], [pq, qr, rp]];
+      for (let i = children.length - 1; i >= 0; i--) walk(children[i], depth + 1);
+    })([a, b, c], 0);
+  }
+
+  /** A part turned on the plate, to save room, stands straight again: [transform, degrees undone]. */
+  function straightened(m) {
+    const upright = Math.abs(m[2]) + Math.abs(m[5]) + Math.abs(m[6]) + Math.abs(m[7]) < 1e-5;
+    const angle = Math.atan2(m[1], m[0]);
+    const degrees = angle * 180 / Math.PI;
+    if (!upright || Math.abs(degrees - Math.round(degrees / 90) * 90) < 0.05) return [m, 0];
+    const cos = Math.cos(angle), sin = Math.sin(angle);
+    return [composeThreeMf(m, [cos, -sin, 0, sin, cos, 0, 0, 0, 1, 0, 0, 0]), degrees];
+  }
+
+  const MAX_LISTED_PARTS = 500;
+
   /**
    * Read a 3MF package: every triangle in place, in the file's own unit and Z-up axes, with one
-   * color per triangle. `unmeasured` lists what stands between this page and the whole printed
-   * shape: a project kept in several files or plates, parts that are missing, shapes that are not
-   * triangles. Components are counted before they are expanded, so a small file cannot ask for
-   * more than the budget.
+   * color per triangle. A slicer project is read plate by plate, or part by part: `choices` lists
+   * them, `selected` is the one returned. `painted` is the same shape cut along the colors painted
+   * on it, for the eye and for GLB: `positions` stays the author's mesh. `unmeasured` lists what
+   * stands between this page and the whole printed shape. Components are counted before they are
+   * expanded, so a small file cannot ask for more than the budget.
    */
-  async function readThreeMf(zip, limits) {
+  async function readThreeMf(zip, limits, wanted) {
     const byLower = new Map(zip.names.map(n => [n.toLowerCase(), n]));
     const rootName = byLower.get('3d/3dmodel.model') || zip.names.find(isThreeMfPart);
     if (!rootName) throw toolError('This 3MF file holds no 3D model.');
     const palette = new Map();
     const parts = new Map();
     const unmeasured = new Set();
+    const notes = [];
 
     async function readPart(name) {
       const key = name.toLowerCase();
@@ -1702,15 +1889,13 @@
         if (found) queue.push(found);
       }
     }
-    if (parts.size > 1) {
-      unmeasured.add('This 3MF keeps its parts in several files, as Bambu Studio and OrcaSlicer projects do. The preview puts them together, but this page does not vouch for the result.');
-    }
     const known = [...parts.values()].filter(Boolean);
-    if (!root.objects.size) {
+    if (!known.some(part => part.objects.size)) {
       throw toolError(zip.names.some(n => /\.gcode$/i.test(n))
         ? 'This 3MF holds a sliced print (G-code), not a 3D model. Open the project file, or export the part as STL from the slicer.'
         : 'This 3MF file holds no 3D object.');
     }
+    const project = await readSlicerProject(zip, byLower);
 
     // Add up what the file draws once every component is expanded: per object, once.
     const totals = new Map();
@@ -1740,15 +1925,18 @@
     }
     const items = root.items.length ? root.items
       : [...root.objects.keys()].map(id => ({ part: rootName, id, transform: IDENTITY_3X4, printable: true }));
+    const copies = new Map();
     let triangles = 0;
     let instances = 0;
     for (const item of items) {
       const sum = total(item, 0);
+      item.triangles = sum.triangles;
+      item.copy = copies.get(item.id) || 0; // how the slicers number the copies of an object
+      copies.set(item.id, item.copy + 1);
       triangles += sum.triangles;
       instances += sum.instances;
     }
     if (instances > MAX_PART_INSTANCES) throw toolError(TOO_MANY_PARTS);
-    checkTriangleBudget(triangles, limits);
     const unread = known.some(part => part.unread);
     if (!triangles) {
       throw toolError(unread
@@ -1758,75 +1946,236 @@
 
     if (unread) unmeasured.add('Part of this 3MF is a lattice or another shape that is not made of triangles, which this page does not draw.');
     if (!root.items.length && root.objects.size > 1) unmeasured.add('This 3MF does not say where its parts go.');
-    if (items.some(item => !item.printable)) unmeasured.add('Some parts of this 3MF are marked as not printed.');
+    if (known.some(part => part.objects.size && part.unit !== root.unit)) unmeasured.add('The parts of this 3MF do not share one unit.');
     if (root.requires.some(prefix => !/\/(core|material|production)\//.test(root.prefixes[prefix] || ''))) {
       unmeasured.add('This 3MF needs an extension this page does not read.');
     }
-    const cutOuts = 'This 3MF holds modifiers or cut-outs that are not part of the printed shape.';
-    const bambu = byLower.get('metadata/model_settings.config');
-    if (bambu) {
-      const settings = decodeText(await zip.read(bambu));
-      const plates = (settings.match(/<plate>/g) || []).length;
-      if (plates > 1) unmeasured.add('This 3MF holds ' + plates + ' build plates, so one size would mix them.');
-      if (/\bsubtype\s*=\s*"(?!normal_part")[^"]*"/.test(settings)) unmeasured.add(cutOuts);
+    if (project.unread) unmeasured.add('The slicer settings in this 3MF cannot be read, so a cut-out could pass for a part.');
+    if (project.changesByHeight) notes.push('This project also changes filament at some heights. Those changes are not shown.');
+
+    // What there is to look at: each plate, then each of its parts alone.
+    const solid = items.filter(item => item.triangles);
+    const printed = solid.filter(item => item.printable);
+    const kept = printed.length ? printed : solid;
+    if (kept.length < solid.length) {
+      const left = solid.length - kept.length;
+      notes.push(left === 1 ? 'One part is marked as not printed, and left out.' : count(left) + ' parts are marked as not printed, and left out.');
     }
-    const prusa = byLower.get('metadata/slic3r_pe_model.config');
-    if (prusa) {
-      const settings = decodeText(await zip.read(prusa));
-      if (/key="volume_type"\s+value="(?!ModelPart")/.test(settings) || /key="modifier"\s+value="1"/.test(settings)) unmeasured.add(cutOuts);
+    const plates = project.plates.map(plate => ({
+      name: 'Plate ' + plate.number + (plate.name ? ': ' + plate.name : ''),
+      items: kept.filter(item => plate.holds.has(item.id + '/' + item.copy)),
+    })).filter(plate => plate.items.length);
+    const onPlates = new Set(plates.flatMap(plate => plate.items));
+    const loose = kept.filter(item => !onPlates.has(item));
+    if (loose.length) plates.push({ name: 'Not on a plate', items: loose });
+
+    const settingsOf = item => (item.part === rootName ? project.objects.get(item.id) : undefined);
+    const partNames = new Map();
+    const taken = new Set();
+    for (const item of kept) {
+      const id = item.part + '#' + item.id;
+      if (partNames.has(id)) continue;
+      const settings = settingsOf(item);
+      const base = (settings && settings.name) || 'Part ' + (partNames.size + 1);
+      let name = base;
+      for (let n = 2; taken.has(name); n++) name = base + ' (' + n + ')';
+      taken.add(name);
+      partNames.set(id, name);
+    }
+    const nameOf = item => partNames.get(item.part + '#' + item.id);
+    const choices = [];
+    plates.forEach((plate, p) => {
+      const distinct = new Map();
+      for (const item of plate.items) distinct.set(nameOf(item), (distinct.get(nameOf(item)) || []).concat(item));
+      const group = plates.length > 1 ? plate.name : '';
+      const alone = plate.items.length === 1;
+      choices.push({
+        key: 'plate-' + p, group, items: plate.items, alone,
+        label: alone ? nameOf(plate.items[0])
+          : group ? group + ' · ' + (plate.items.length === 2 ? 'both parts' : 'all ' + count(plate.items.length) + ' parts')
+          : plate.items.length === 2 ? 'Both parts together' : 'All ' + count(plate.items.length) + ' parts together',
+        saveAs: alone ? nameOf(plate.items[0]) : group,
+      });
+      if (alone || partNames.size > MAX_LISTED_PARTS) return;
+      let n = 0;
+      for (const [name, same] of distinct) {
+        choices.push({ key: 'plate-' + p + '-part-' + n++, group, items: [same[0]], alone: true, label: name + (same.length > 1 ? ' (' + count(same.length) + ' copies)' : ''), saveAs: name });
+      }
+    });
+    const weigh = choice => choice.items.reduce((sum, item) => sum + item.triangles, 0);
+    const chosen = choices.find(choice => choice.key === wanted) || choices.find(choice => weigh(choice) <= limits.maxTriangles) || choices[0];
+    checkTriangleBudget(weigh(chosen), limits);
+
+    const filament = (number) => {
+      const read = threeMfColor(String(project.filaments[(number || 1) - 1] || '').slice(0, 7));
+      if (!read) return NO_COLOR;
+      const key = String(project.filaments[(number || 1) - 1]).slice(0, 7).toUpperCase();
+      if (!palette.has(key)) palette.set(key, Object.assign({ index: palette.size, name: key }, read));
+      return palette.get(key).index;
+    };
+
+    /** Every mesh of `choice` in its place, with the color and the ranges its slicer gives it. */
+    function meshesOf(choice) {
+      const out = { meshes: [], cut: false, turned: 0 };
+      for (const item of choice.items) {
+        const settings = settingsOf(item);
+        let m = item.transform;
+        if (choice.alone) [m, out.turned] = straightened(m);
+        const stack = [{ ref: item, m, color: filament(settings && settings.filament), depth: 0 }];
+        while (stack.length) {
+          const { ref, m: at, color, depth } = stack.pop();
+          const object = objectOf(ref);
+          if (!object) continue;
+          const listed = depth === 0 && settings ? settings.parts : [];
+          const only = object.corners.length && listed.length === 1 && !object.components.length ? listed[0] : null;
+          if (only && only.kind !== 'shape') { out.cut = out.cut || only.kind === 'cut'; continue; }
+          if (object.corners.length) {
+            const ranges = depth === 0 && settings && settings.ranges.length ? settings.ranges : null;
+            if (ranges && ranges.some(range => range.kind === 'cut')) out.cut = true;
+            out.meshes.push({ object, m: at, color: only && only.filament ? filament(only.filament) : color, ranges });
+          }
+          const oneOfEach = new Set(object.components.map(child => child.id)).size === object.components.length;
+          object.components.forEach((child, i) => {
+            const part = listed.length ? (oneOfEach ? listed.find(p => p.id === child.id) : listed[i]) : null;
+            if (part && part.kind !== 'shape') { out.cut = out.cut || part.kind === 'cut'; return; }
+            stack.push({ ref: child, m: composeThreeMf(child.transform, at), color: part && part.filament ? filament(part.filament) : color, depth: depth + 1 });
+          });
+        }
+      }
+      return out;
     }
 
-    function eachPlaced(visit) {
-      const stack = items.map(item => [item, item.transform]);
-      while (stack.length) {
-        const [ref, m] = stack.pop();
-        const object = objectOf(ref);
-        if (!object) continue;
-        if (object.corners.length) visit(object, m);
-        for (const child of object.components) stack.push([child, composeThreeMf(child.transform, m)]);
-      }
-    }
-    // One run of triangles per color, so each becomes one material.
-    const perColor = new Map();
-    const tally = (color, n) => perColor.set(color, (perColor.get(color) || 0) + n);
-    eachPlaced((object) => {
-      if (object.colors) for (const color of object.colors) tally(color, 1);
-      else tally(object.color, object.corners.length / 3);
-    });
-    const colored = perColor.size <= MAX_THREEMF_COLORS && (perColor.size > 1 || !perColor.has(NO_COLOR));
-    const swatches = [...palette.values()];
-    const groups = [];
-    const cursor = new Map();
-    let start = 0;
-    if (colored) {
-      for (const [color, n] of perColor) {
-        const swatch = swatches[color];
-        groups.push({ name: swatch ? swatch.name : 'Default', triStart: start, triCount: n, color: swatch ? swatch.color : [0.78, 0.80, 0.84], alpha: swatch ? swatch.alpha : 1 });
-        cursor.set(color, start * 9);
-        start += n;
-      }
-    }
-    const positions = new Float32Array(triangles * 9);
-    let at = 0;
-    eachPlaced((object, m) => {
-      const points = object.points.data;
-      const corners = object.corners.data;
-      const mirrored = m[0] * (m[4] * m[8] - m[5] * m[7]) - m[1] * (m[3] * m[8] - m[5] * m[6]) + m[2] * (m[3] * m[7] - m[4] * m[6]) < 0;
-      const order = mirrored ? [0, 2, 1] : [0, 1, 2];
-      for (let t = 0; t < object.corners.length / 3; t++) {
-        const color = object.colors ? object.colors[t] : object.color;
-        if (colored) at = cursor.get(color);
-        for (const k of order) {
-          const v = corners[t * 3 + k] * 3;
-          const x = points[v], y = points[v + 1], z = points[v + 2];
-          positions[at++] = x * m[0] + y * m[3] + z * m[6] + m[9];
-          positions[at++] = x * m[1] + y * m[4] + z * m[7] + m[10];
-          positions[at++] = x * m[2] + y * m[5] + z * m[8] + m[11];
+    /** emit(color, triangle index) for every printed triangle of a mesh. */
+    function eachShown(mesh, emit) {
+      const { object, ranges } = mesh;
+      const n = object.corners.length / 3;
+      let range = null;
+      for (let t = 0; t < n; t++) {
+        let color = object.colors ? object.colors[t] : object.color;
+        if (ranges) {
+          if (!range || t < range.first || t > range.last) range = ranges.find(r => t >= r.first && t <= r.last) || null;
+          if (range && range.kind !== 'shape') continue;
+          if (color === NO_COLOR && range && range.filament) color = filament(range.filament);
         }
-        if (colored) cursor.set(color, at);
+        emit(color === NO_COLOR ? mesh.color : color, t);
       }
-    });
-    return { unit: root.unit, positions, materialGroups: colored ? groups : null, unmeasured: [...unmeasured] };
+    }
+
+    /** What the list says of a choice: its size when it has one, and its colors, the most used first. */
+    function summaryOf(choice) {
+      const min = [Infinity, Infinity, Infinity];
+      const max = [-Infinity, -Infinity, -Infinity];
+      const { meshes, cut } = meshesOf(choice);
+      const uses = new Map();
+      for (const mesh of meshes) {
+        const { points: { data }, corners, paint } = mesh.object;
+        const m = mesh.m;
+        eachShown(mesh, (color, t) => {
+          uses.set(color, (uses.get(color) || 0) + 1);
+          const code = paint && project.filaments.length ? paint.get(t) : undefined;
+          if (code !== undefined) {
+            const flat = [0, 0, 0];
+            cutPaintedTriangle(code, flat, flat, flat, (_, slot) => { if (slot) uses.set(filament(slot), uses.get(filament(slot)) || 0); });
+          }
+          for (let k = 0; k < 3; k++) {
+            const v = corners.data[t * 3 + k] * 3;
+            for (let axis = 0; axis < 3; axis++) {
+              const value = data[v] * m[axis] + data[v + 1] * m[3 + axis] + data[v + 2] * m[6 + axis];
+              const placed = value + m[9 + axis];
+              if (placed < min[axis]) min[axis] = placed;
+              if (placed > max[axis]) max[axis] = placed;
+            }
+          }
+        });
+      }
+      const swatches = [...palette.values()];
+      return {
+        size: choice.alone && !cut && partsAreSure && max[0] >= min[0] ? max.map((value, axis) => value - min[axis]) : null,
+        colors: [...uses].sort((a, b) => b[1] - a[1]).map(([color]) => swatches[color]).filter(Boolean).map(swatch => swatch.name).slice(0, 8),
+      };
+    }
+
+    const shown = meshesOf(chosen);
+    const partsAreSure = !unmeasured.size;
+    if (shown.cut) unmeasured.add('The slicer cuts a shape out of this part (a negative volume). This page shows the part without the cut.');
+
+    /** One run of triangles per color, so each becomes one material. `painted` cuts along the paint. */
+    function assemble(painted) {
+      const perColor = new Map();
+      const pieces = (mesh, emit) => eachShown(mesh, (color, t) => {
+        const { points: { data }, corners, paint } = mesh.object;
+        const code = painted && paint ? paint.get(t) : undefined;
+        if (code === undefined) { emit(color, null, t); return; }
+        const corner = k => { const v = corners.data[t * 3 + k] * 3; return [data[v], data[v + 1], data[v + 2]]; };
+        cutPaintedTriangle(code, corner(0), corner(1), corner(2), (piece, slot) => {
+          const paint = slot ? filament(slot) : NO_COLOR;
+          emit(paint === NO_COLOR ? color : paint, piece, t);
+        });
+      });
+      let sum = 0;
+      for (const mesh of shown.meshes) {
+        pieces(mesh, (color) => {
+          perColor.set(color, (perColor.get(color) || 0) + 1);
+          sum++;
+        });
+        if (painted && sum > limits.maxTriangles) return null;
+      }
+      const colored = perColor.size <= MAX_THREEMF_COLORS && (perColor.size > 1 || !perColor.has(NO_COLOR));
+      const swatches = [...palette.values()];
+      const groups = [];
+      const cursor = new Map();
+      let start = 0;
+      if (colored) {
+        for (const [color, n] of perColor) {
+          const swatch = swatches[color];
+          groups.push({ name: swatch ? swatch.name : 'Default', triStart: start, triCount: n, color: swatch ? swatch.color : [0.78, 0.80, 0.84], alpha: swatch ? swatch.alpha : 1 });
+          cursor.set(color, start * 9);
+          start += n;
+        }
+      }
+      const positions = new Float32Array(sum * 9);
+      let at = 0;
+      for (const mesh of shown.meshes) {
+        const { points: { data }, corners } = mesh.object;
+        const m = mesh.m;
+        const mirrored = m[0] * (m[4] * m[8] - m[5] * m[7]) - m[1] * (m[3] * m[8] - m[5] * m[6]) + m[2] * (m[3] * m[7] - m[4] * m[6]) < 0;
+        const order = mirrored ? [0, 2, 1] : [0, 1, 2];
+        pieces(mesh, (color, piece, t) => {
+          if (colored) at = cursor.get(color);
+          for (const k of order) {
+            const v = piece ? 0 : corners.data[t * 3 + k] * 3;
+            const x = piece ? piece[k][0] : data[v], y = piece ? piece[k][1] : data[v + 1], z = piece ? piece[k][2] : data[v + 2];
+            positions[at++] = x * m[0] + y * m[3] + z * m[6] + m[9];
+            positions[at++] = x * m[1] + y * m[4] + z * m[7] + m[10];
+            positions[at++] = x * m[2] + y * m[5] + z * m[8] + m[11];
+          }
+          if (colored) cursor.set(color, at);
+        });
+      }
+      return { positions, materialGroups: colored ? groups : null };
+    }
+
+    const plain = assemble(false);
+    if (!plain.positions.length) throw toolError('This 3MF file holds no printed shape.');
+    let painted = null;
+    if (project.filaments.length && shown.meshes.some(mesh => mesh.object.paint)) {
+      painted = assemble(true);
+      if (!painted) notes.push('The colors painted on this model are too fine to show here.');
+    }
+    if (chosen.items.length > 1 && !unmeasured.size) notes.push('This is the size of ' + count(chosen.items.length) + ' parts together, as they are laid out. Choose one part to measure it alone.');
+    if (shown.turned && !unmeasured.size) notes.push('Measured straight, without the ' + Math.round(Math.abs(shown.turned)) + '° turn it has on the plate.');
+    const lookAtAll = choices.length > 1 && triangles <= limits.maxTriangles;
+    return {
+      unit: root.unit,
+      positions: plain.positions,
+      materialGroups: plain.materialGroups,
+      painted,
+      unmeasured: [...unmeasured],
+      notes,
+      choices: choices.length > 1 ? choices.map(choice => Object.assign({ key: choice.key, group: choice.group, label: choice.label }, lookAtAll ? summaryOf(choice) : { size: null, colors: [] })) : null,
+      selected: chosen.key,
+      saveAs: choices.length > 1 ? chosen.saveAs : '',
+    };
   }
 
   // ─── glTF Packing & Binary GLB Builder ──────────────────────────────────────
@@ -2181,12 +2530,14 @@
     const sourceUnit = (opts && opts.sourceUnit) || modelState.defaultUnit || 'mm';
     const convertToMeters = !(opts && opts.keepRawUnits);
     const baseScale = convertToMeters ? (UNIT_TO_MM[sourceUnit] || 1) / 1000 : 1;
-    return buildGlbFromTriangles(modelState.rawPositions, {
+    // GLB carries the painted colors; STL keeps the author's mesh, which is the one that prints.
+    const drawn = modelState.painted || { positions: modelState.rawPositions, materialGroups: modelState.materialGroups };
+    return buildGlbFromTriangles(drawn.positions, {
       name: modelState.name,
       unitScale: baseScale * scaleFactor,
       zUpToYUp: modelState.upAxis === 'z',
       centerAndGround: !!(opts && opts.centerAndGround),
-      materialGroups: modelState.materialGroups,
+      materialGroups: drawn.materialGroups,
       vertexColors: modelState.vertexColors,
     });
   }
@@ -2397,7 +2748,7 @@
   }
 
   // Which model of an archive opens first. An STL before a 3MF: the 3MF next to it is usually the
-  // slicer project, which this page can only show.
+  // slicer project, with every part laid out on a plate.
   const CANDIDATE_ORDER = ['glb', 'stl', '3mf', 'obj', 'gltf', 'ply'];
 
   /**
@@ -2415,11 +2766,13 @@
    *   previewGlbBytes,     // Uint8Array ready to pass as Blob URL to Filament SceneView
    *   archiveModels,       // when a ZIP or a drop holds several 3D files, the list of their names
    *   selectedEntry,       // the one that was opened
+   *   projectParts,        // when a 3MF holds several parts or plates: { key, group, label, size }
+   *   selectedPart,        // the key of the one that was opened: `input.selectedPart` asks for another
    * }
    * An error carries `archiveModels` and `selectedEntry` too: the next file may well open.
    */
   async function inspectAndPrepare(input, helpers) {
-    const choice = { archiveModels: null, selectedEntry: null };
+    const choice = { archiveModels: null, selectedEntry: null, projectParts: null, selectedPart: null };
     try {
       return await prepareModel(input, helpers || {}, choice);
     } catch (err) {
@@ -2441,12 +2794,13 @@
 
   /** The GLB the stage shows for a mesh read by this page: in meters, standing on the floor. */
   function buildPreview(modelState) {
-    return buildGlbFromTriangles(modelState.rawPositions, {
+    const drawn = modelState.painted || { positions: modelState.rawPositions, materialGroups: modelState.materialGroups };
+    return buildGlbFromTriangles(drawn.positions, {
       name: modelState.name,
       unitScale: UNIT_TO_MM[modelState.defaultUnit] / 1000,
       zUpToYUp: modelState.upAxis === 'z',
       centerAndGround: true,
-      materialGroups: modelState.materialGroups,
+      materialGroups: drawn.materialGroups,
       vertexColors: modelState.vertexColors,
     });
   }
@@ -2508,6 +2862,7 @@
     const done = (modelState, previewGlbBytes) => {
       if (!isMeasured(modelState)) {
         modelState.rawPositions = null;
+        modelState.painted = null;
         modelState.vertexColors = null;
         modelState.glbBuffer = null;
       }
@@ -2534,7 +2889,10 @@
     }
 
     if (fmt === '3mf') {
-      const read = await readThreeMf(openZip(primaryBuffer, { ...h, kind: '3mf' }), limits);
+      const read = await readThreeMf(openZip(primaryBuffer, { ...h, kind: '3mf' }), limits, input.selectedPart);
+      choice.projectParts = read.choices;
+      choice.selectedPart = read.selected;
+      const drawn = read.painted || read;
       const modelState = meshState({
         format: '3MF',
         formatId: '3mf',
@@ -2546,8 +2904,11 @@
         unitNote: 'This 3MF states its own unit: ' + read.unit + '.',
         rawPositions: read.positions,
         materialGroups: read.materialGroups,
-        materialsCount: read.materialGroups ? read.materialGroups.length : 0,
+        painted: read.painted,
+        materialsCount: drawn.materialGroups ? drawn.materialGroups.length : 0,
+        saveAs: read.saveAs,
       }, read.unmeasured.length ? unknownAnalysis(read.positions.length / 9) : analyzeTriangleSoup(read.positions), read.unmeasured);
+      modelState.notes = read.unmeasured.concat(read.notes, read.unmeasured.length ? [] : modelState.notes);
       return done(modelState, buildPreview(modelState));
     }
 
@@ -2660,11 +3021,11 @@
           limits, fetchCompanion: baseUrl ? companionFetcher(baseUrl) : undefined,
         });
         const s = result.modelState;
-        const buffers = [result.previewGlbBytes, s.glbBuffer, s.rawPositions, s.vertexColors]
+        const buffers = [result.previewGlbBytes, s.glbBuffer, s.rawPositions, s.vertexColors, s.painted && s.painted.positions]
           .filter(Boolean).map(item => item.buffer || item);
         scope.postMessage({ result }, [...new Set(buffers)]);
       } catch (err) {
-        scope.postMessage({ message: err.message, choice: { archiveModels: err.archiveModels, selectedEntry: err.selectedEntry } });
+        scope.postMessage({ message: err.message, choice: { archiveModels: err.archiveModels, selectedEntry: err.selectedEntry, projectParts: err.projectParts, selectedPart: err.selectedPart } });
       }
     };
     scope.postMessage({ ready: true });

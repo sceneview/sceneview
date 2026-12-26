@@ -18,8 +18,8 @@ Android (Jetpack Compose), web, and Compose Multiplatform desktop are maintained
 SceneView is a declarative 3D and AR SDK. One mental model across every platform:
 
 - **Android** — `SceneView { … }` (3D) and `ARSceneView { … }` (AR) composables.
-  Filament renderer. Artifacts: `io.github.sceneview:sceneview:4.82.1` and
-  `io.github.sceneview:arsceneview:4.82.1`.
+  Filament renderer. Artifacts: `io.github.sceneview:sceneview:4.83.0` and
+  `io.github.sceneview:arsceneview:4.83.0`.
 - **Apple (iOS / macOS / visionOS), end of life at 4.68.0** — `SceneView { }` and `ARSceneView { }` SwiftUI
   views from the [`sceneview`](https://github.com/sceneview/sceneview) monorepo
   via Swift Package Manager (tag `4.68.0`). RealityKit renderer.
@@ -313,8 +313,8 @@ Every other name: the "Imports" section of `llms.txt`.
    `sessionCameraConfig` when it creates the session. To resize a model, scale a parent:
    `Node(scale = Scale(factor)) { ModelNode(modelInstance = it, scaleToUnits = 1f) }`. To play and
    pause a clip, keep the node (`apply = { nodeRef[0] = this }`) and call `node.playAnimation("Walk")`
-   then `node.requestRender()`, or `node.playingAnimations.clear()`: a paused scene sleeps, and
-   setting `animationName` again does not wake it. For the others, rebuild: `key(value) { … }`. Each listing of `llms.txt` names its own ("Read once by").
+   or `node.playingAnimations.clear()`. Before 4.83.1 a paused scene slept through the next clip:
+   call `node.requestRender()` after `playAnimation`. For the others, rebuild: `key(value) { … }`. Each listing of `llms.txt` names its own ("Read once by").
 
 ## Performance / hot paths
 
@@ -322,7 +322,7 @@ Every other name: the "Imports" section of `llms.txt`.
 `frameRatePolicy = FrameRatePolicy.OnDemand()` is the default, `Continuous()` is the
 old every-vsync behaviour, and `maxFps` caps either mode. The library tracks what
 changes the picture, so never generate a hand-rolled dirty flag — but a write made
-straight into Filament (a `MaterialInstance` parameter, a light through `LightManager`,
+straight into Filament (`MaterialInstance.setParameter`, a light through `LightManager`,
 a `Skybox` / `IndirectLight`, bone or morph writes) is invisible to it and needs
 `node.requestRender()` or `rememberRenderInvalidator()` after it. A recomposition that
 changes no node draws nothing, and `ARSceneView` takes no policy. Details:

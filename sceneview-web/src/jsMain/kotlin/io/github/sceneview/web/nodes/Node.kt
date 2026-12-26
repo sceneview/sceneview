@@ -21,7 +21,7 @@ import io.github.sceneview.rendering.NodeTransform
 import io.github.sceneview.rendering.SceneNode
 import io.github.sceneview.web.bindings.Engine
 import io.github.sceneview.web.bindings.Entity
-import io.github.sceneview.web.bindings.EntityManager
+import io.github.sceneview.web.bindings.newEntity
 
 /**
  * Base scene-graph node for SceneView Web — the first platform implementation
@@ -61,7 +61,7 @@ open class Node internal constructor(
      * @param engine The Filament engine that owns the entity's components.
      * @param entity The entity this node owns — a fresh one by default.
      */
-    constructor(engine: Engine, entity: Entity = EntityManager.get().create()) :
+    constructor(engine: Engine, entity: Entity = newEntity()) :
         this(FilamentNodeBackend(engine, entity))
 
     /** The Filament entity this node owns (`null` only for test-backed nodes). */

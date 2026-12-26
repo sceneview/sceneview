@@ -1131,9 +1131,17 @@ open class Node protected constructor(
      * smooth-transform target, and the [frameActivityProviders] list. It moves the node in or out
      * of the set the loop asks; it never decides the answer — what a provider returns is read on
      * every tick, by nobody's leave.
+     *
+     * A parked loop has no tick and asks nobody, so a node that starts moving also requests the
+     * frame on which it will be asked. The scene is checked first: node types register their
+     * providers from `init`, before the fields those providers read exist. A smooth-transform
+     * target asks for itself: it may be where the node already is.
      */
     internal fun frameActivityChanged() {
         frameActivityTrackers.forEach { it.update(this) }
+        if (attachedScene != null && (onFrame != null || frameActivityProviders.any { it() })) {
+            requestRender()
+        }
     }
 
     // ---- Derived transforms ----
@@ -1574,8 +1582,9 @@ open class Node protected constructor(
      * Asks the [io.github.sceneview.SceneView] rendering this node to draw another frame.
      *
      * Only needed under [io.github.sceneview.FrameRatePolicy.OnDemand] — the default — and only for
-     * changes the library cannot observe: a Filament `MaterialInstance` parameter, a light property,
-     * a texture swapped underneath a node. Everything routed through this class (transforms,
+     * changes the library cannot observe: a parameter written with Filament's own
+     * `MaterialInstance.setParameter`, a pose written through a Filament `Animator`, a light
+     * property written through `LightManager`. Everything routed through this class (transforms,
      * animations, attach / detach) already invalidates on its own.
      *
      * A no-op while the node is not attached to a scene, and safe to call from any of them.

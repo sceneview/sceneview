@@ -8,8 +8,8 @@ doubt **read the demo, do not improvise**.
 
 | Composable | Artifact | Demo |
 | --- | --- | --- |
-| `SceneView { … }` | `io.github.sceneview:sceneview:4.82.1` | `ModelViewerDemo.kt` |
-| `ARSceneView { … }` | `io.github.sceneview:arsceneview:4.82.1` | `ARPlacementDemo.kt` |
+| `SceneView { … }` | `io.github.sceneview:sceneview:4.83.0` | `ModelViewerDemo.kt` |
+| `ARSceneView { … }` | `io.github.sceneview:arsceneview:4.83.0` | `ARPlacementDemo.kt` |
 
 ## `SceneView` parameters (most common)
 
@@ -142,7 +142,7 @@ BoxWithConstraints(Modifier.fillMaxSize()) {
 
 Plain `ARSceneView` marks receive no shadows. Add one `ShadowReceiverPlane` per tracked plane
 with or without visible marks. `PlacementScene` supplies receivers by default, `AutoPlacementScene`
-with `groundShadows = true`, including during drags. Duplicate receivers can double-darken shadows (#2657).
+with `groundShadows = true`, including during drags. Overlapping receivers darken a pixel once (#6001).
 To occlude models, explicitly request `depthMode = Config.DepthMode.AUTOMATIC` and set
 `sceneUnderstanding = SceneUnderstanding(occlusion = true)`. Implicit depth affects marks
 and ARCore hit tests, so filter for `Plane` when placing on planes.

@@ -1,2 +1,0 @@
-<!-- category: Fixed -->
-- **Overlap tests of rotated nodes.** `Node.overlapTest()` and the other box and capsule overlap tests used the opposite rotation: a bar turned by 30° missed an object at its tip and touched one at the mirrored point. `Box.makeCopy()` keeps the rotation of the box, and a collision shape with its own rotation follows a node that is turned too ([#6032](https://github.com/sceneview/sceneview/pull/6032)).

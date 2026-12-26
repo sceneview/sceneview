@@ -120,7 +120,7 @@
       </div>
       <p id="drop-hint">…or drop a <code class="url">.stl</code>, <code class="url">.3mf</code>, <code class="url">.obj</code>, <code class="url">.ply</code>, <code class="url">.glb</code> or <code class="url">.zip</code> file anywhere on this page.</p>
       <div class="actions">
-        <label class="btn btn--primary" for="open-file-input">Choose local file(s)</label><input id="open-file-input" class="file-input" type="file" multiple accept=".glb,.gltf,.3mf,.stl,.obj,.ply,.zip,.bin,.mtl,.png,.jpg,.jpeg,.webp"><a class="btn btn-primary button btn--secondary" href="https://sceneview.dev/">Browse SceneView</a><a class="btn btn--secondary" href="/stl-viewer/">STL &amp; 3MF print checker</a><a class="btn btn--secondary" href="/convert/">GLB ↔ STL converter</a>
+        <label class="btn btn--primary" for="open-file-input">Choose local file(s)</label><input id="open-file-input" class="file-input" type="file" multiple accept=".glb,.gltf,.3mf,.stl,.obj,.ply,.zip,.bin,.mtl,.png,.jpg,.jpeg,.webp,model/3mf,application/vnd.ms-package.3dmanufacturing-3dmodel+xml,application/vnd.ms-3mfdocument,model/stl,application/sla,application/vnd.ms-pki.stl,application/octet-stream"><a class="btn btn-primary button btn--secondary" href="https://sceneview.dev/">Browse SceneView</a><a class="btn btn--secondary" href="/stl-viewer/">STL &amp; 3MF print checker</a><a class="btn btn--secondary" href="/convert/">GLB ↔ STL converter</a>
       </div>
     </div>
   </main>
@@ -406,7 +406,7 @@
     // Reading, measuring and converting are not reimplemented here: `SVModelTools.openModel()`
     // (assets/model-tools.js) is the reader of /view, /stl-viewer/ and /convert/ too, and what
     // it hands back is a GLB for the site's own renderer.
-    const VIEWER_SCRIPTS = ['/js/filament/filament.js', '/js/sceneview.js?v=4.82.1'];
+    const VIEWER_SCRIPTS = ['/js/filament/filament.js', '/js/sceneview.js?v=4.83.0'];
 
     let viewerScriptsPromise = null;
 
@@ -693,7 +693,7 @@
 <a class="brand" href="/"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView<small>Make room for another dimension.</small></span></a>
 <div class="footer-links">
 <div><p>Build</p><a href="/docs/">Docs</a><a href="/docs/samples/">Samples</a><a href="/api/sceneview/latest/sceneview/">API reference</a><a href="/api/sceneview/latest/arsceneview/">AR API reference</a><a href="/docs/migration/">Migration guide</a><a href="/llms.txt">llms.txt</a><a href="/docs/quickstart/">Android quickstart</a><a href="/docs/quickstart-web/">Web quickstart</a><a href="/docs/compose-multiplatform/">Desktop quickstart</a><a href="/web.html">SceneView Web</a><a href="/ai-3d.html">AI assistants</a></div>
-<div><p>Demos</p><a href="/demos/">Overview</a><a href="/showcase.html">Showcase</a><a href="/view.html">Open a model</a><a href="/web-demo/">Web demo</a></div>
+<div><p>Demos</p><a href="/demos/">Overview</a><a href="/showcase.html">Showcase</a><a href="/view.html">Open a model</a><a href="/3mf-viewer/">3MF viewer</a><a href="/stl-viewer/">STL viewer</a><a href="/web-demo/">Web demo</a></div>
 <div><p>Community</p><a href="/docs/contributing/">Contributing</a><a href="https://discord.gg/UbNDDBTNqb">Discord</a><a href="/docs/changelog/">Changelog</a><a href="/sponsors.html">Sponsors</a><a href="/production.html">Production</a></div>
 <div><p>Companies</p><a href="/companies.html">For companies</a><a href="/teams.html">Paid support</a></div>
 </div></div>

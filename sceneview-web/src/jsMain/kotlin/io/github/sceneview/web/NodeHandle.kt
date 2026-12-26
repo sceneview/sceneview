@@ -6,6 +6,7 @@ import io.github.sceneview.math.Scale
 import io.github.sceneview.rendering.SceneNode
 import io.github.sceneview.web.nodes.ModelNode
 import io.github.sceneview.web.nodes.Node
+import io.github.sceneview.web.nodes.SplatNode
 import io.github.sceneview.web.nodes.centerOrigin
 
 /**
@@ -132,6 +133,24 @@ class NodeHandle internal constructor(
 
     /** Whether the node is currently marked visible. */
     val visible: Boolean get() = node.isVisible
+
+    /**
+     * For a Gaussian-splat node: how many splats are on screen now. Fewer than the file holds
+     * on a device that cannot draw them all, where the node holds some back (see
+     * [setAdaptiveDetail]). `0` for any other node.
+     */
+    val drawnSplatCount: Int get() = (node as? SplatNode)?.drawnSplatCount ?: 0
+
+    /**
+     * For a Gaussian-splat node: `false` draws every splat on every device, as before —
+     * for a benchmark, a screenshot test, or a scan sized for your slowest device. The
+     * default, `true`, starts with a few thousand splats and adds more while the frames stay
+     * responsive. A no-op for any other node.
+     */
+    @JsName("setAdaptiveDetail")
+    fun setAdaptiveDetail(on: Boolean) {
+        (node as? SplatNode)?.adaptiveDetail = on
+    }
 
     /**
      * Parents [child] under this node. The child keeps its local transform, so

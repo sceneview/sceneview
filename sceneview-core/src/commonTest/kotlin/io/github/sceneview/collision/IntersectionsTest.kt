@@ -201,11 +201,21 @@ class IntersectionsTest {
         val bar = Box(Vector3(4f, 0.2f, 0.2f)).apply { setRotation(quarterZ) }.transform(node)
         assertTrue(bar.shapeIntersection(Sphere(0.05f, Vector3(0f, 0f, 1.9f))))
         assertFalse(bar.shapeIntersection(Sphere(0.05f, Vector3(0f, 1.9f, 0f))))
+        val left = Vector3(-1f, 0f, 0f)
+        assertTrue(bar.rayIntersection(Ray(Vector3(5f, 0f, 1.9f), left), RayHit()))
+        assertFalse(bar.rayIntersection(Ray(Vector3(5f, 1.9f, 0f), left), RayHit()))
 
-        // A capsule stands along Y: its own quarter turn lays it along -X, which its node leaves alone.
-        val capsule = Capsule(0.1f, 4f).apply { setRotation(quarterZ) }.transform(node)
-        assertTrue(capsule.shapeIntersection(Sphere(0.05f, Vector3(-1.9f, 0f, 0f))))
+        // A capsule stands along Y: it leans 30° toward -X, then its node lays it down (Y -> Z).
+        val leanZ = Quaternion.axisAngle(Vector3(0f, 0f, 1f), 30f)
+        val capsule = Capsule(0.1f, 4f).apply { setRotation(leanZ) }.transform(node)
+        val tip = Vector3(-0.95f, 0f, 1.645f)
+        assertTrue(capsule.shapeIntersection(Sphere(0.05f, tip)))
+        assertFalse(capsule.shapeIntersection(Sphere(0.05f, Vector3(0.95f, 0f, 1.645f))))
         assertFalse(capsule.shapeIntersection(Sphere(0.05f, Vector3(0f, 0f, 1.9f))))
+        val down = Vector3(0f, -1f, 0f)
+        assertTrue(capsule.rayIntersection(Ray(Vector3(tip.x, 5f, tip.z), down), RayHit()))
+        assertFalse(capsule.rayIntersection(Ray(Vector3(0.95f, 5f, 1.645f), down), RayHit()))
+        assertFalse(capsule.rayIntersection(Ray(Vector3(0f, 5f, 1.9f), down), RayHit()))
     }
 
     @Test

@@ -64,7 +64,13 @@ export const ModelViewer = forwardRef(function ModelViewer(props, ref) {
         if (disposed) created.dispose();
         else setViewer((instance = created));
       })
-      .catch((error) => { if (!disposed) fail(error); });
+      .catch((error) => {
+        const report = () => { if (!disposed) fail(error); };
+        // Vite's dev server drops this file when it finds one more dependency, and then reloads
+        // the page: that is still loading, unless no reload comes.
+        if (/\/\.vite\//.test(error?.message)) setTimeout(report, 5000);
+        else report();
+      });
     return () => {
       disposed = true;
       instance?.dispose();

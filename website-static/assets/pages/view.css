@@ -85,6 +85,47 @@
 .vt-archive-bar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-12);margin-bottom:var(--space-12);}
 .vt-archive-bar label{font:var(--web-small);color:var(--text-dim);}
 
+/* The plates and parts of a slicer project */
+.vt-part-nav{display:flex;flex-direction:column;gap:var(--space-8);margin-bottom:var(--space-16);min-width:0;}
+.vt-part-nav .vt-archive-bar{margin:0;}
+.vt-plate-tabs,.vt-part-chips{display:flex;flex-wrap:wrap;gap:var(--space-8);min-width:0;}
+.vt-plate-tab,.vt-part-chip,.vt-3mf-tab{display:inline-flex;align-items:center;gap:var(--space-8);min-height:44px;padding:var(--space-8) 14px;border:1px solid var(--outline);background:var(--page);color:var(--text);font:var(--web-small);text-align:left;cursor:pointer;transition:border-color .15s ease,background-color .15s ease;}
+.vt-plate-tab,.vt-3mf-tab{border-radius:var(--radius-media);font-weight:600;}
+.vt-part-chip{border-radius:var(--radius-full);border-color:var(--hairline);background:var(--surface);}
+.vt-plate-tab small,.vt-part-chip small{font:var(--web-small);color:var(--text-dim);font-variant-numeric:tabular-nums;}
+.vt-plate-tab:hover,.vt-part-chip:hover,.vt-3mf-tab:hover{border-color:var(--primary);}
+.vt-plate-tab[aria-pressed="true"],.vt-3mf-tab[aria-pressed="true"]{background:var(--inverse);border-color:transparent;color:var(--on-inverse);}
+.vt-plate-tab[aria-pressed="true"] small{color:inherit;}
+.vt-part-chip[aria-pressed="true"]{border-color:var(--primary);background:color-mix(in srgb,var(--primary) 16%,var(--surface));}
+.vt-swatches{display:inline-flex;gap:4px;flex:none;}
+.vt-swatch{display:inline-block;width:12px;height:12px;border-radius:var(--radius-full);border:1px solid color-mix(in srgb,var(--text) 34%,transparent);flex:none;}
+[aria-pressed="true"]:not(.vt-part-chip)>.vt-swatches .vt-swatch{border-color:color-mix(in srgb,var(--page) 40%,transparent);}
+
+/* From the stage to the app */
+.vt-ar-jump{display:inline-flex;align-items:center;gap:var(--space-8);margin-left:auto;text-decoration:none;border-color:color-mix(in srgb,var(--brand-armv) 55%,var(--outline));background:color-mix(in srgb,var(--brand-armv) 12%,var(--surface));}
+.vt-ar-jump svg{flex:none;color:var(--brand-armv-text);}
+.vt-ar-jump small{font:var(--web-small);color:var(--brand-armv-text);}
+
+/* The sample project on /3mf-viewer/ */
+.vt-3mf-preview__head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:var(--space-8);}
+.vt-3mf-kicker{display:block;font:var(--web-small);color:var(--text-dim);}
+.vt-3mf-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-8);}
+.vt-3mf-tab{justify-content:center;}
+.vt-3mf-stage{position:relative;overflow:hidden;aspect-ratio:16/10;border:1px solid var(--hairline);border-radius:var(--radius-card);background:var(--page);}
+.vt-3mf-stage__panel,.vt-3mf-stage__panel img{width:100%;height:100%;}
+.vt-3mf-stage__panel img{display:block;object-fit:cover;}
+:root[data-theme="light"] .theme-dark-only,:root[data-theme="dark"] .theme-light-only{display:none;}
+.vt-3mf-stage__tag{position:absolute;top:var(--space-12);left:var(--space-12);padding:4px 10px;border-radius:var(--radius-full);border:1px solid var(--hairline);background:var(--surface);color:var(--text);font:var(--web-small);font-variant-numeric:tabular-nums;}
+.vt-3mf-stage__open{position:absolute;right:var(--space-12);bottom:var(--space-12);min-height:44px;background:var(--surface);}
+.vt-3mf-parts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-8);}
+.vt-3mf-part{display:flex;flex-direction:column;gap:2px;padding:var(--space-8) var(--space-12);border:1px solid var(--hairline);border-radius:var(--radius-media);background:var(--page);min-width:0;}
+.vt-3mf-part__name{display:flex;align-items:center;gap:6px;font:var(--web-small);font-weight:600;}
+.vt-3mf-part__size{font:var(--web-small);color:var(--text-dim);font-variant-numeric:tabular-nums;}
+.vt-swatch--terracotta{background:#D96C47;}
+.vt-swatch--cream{background:#F1E4CC;}
+.vt-swatch--sage{background:#3E7C6B;}
+.vt-swatch--slate{background:#2E4A7D;}
+
 .vt-workspace-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-24);align-items:start;}
 .vt-stage-col{display:flex;flex-direction:column;gap:var(--space-12);min-width:0;}
 .vt-stage-tools{display:flex;flex-wrap:wrap;gap:var(--space-8);align-items:center;}
@@ -137,6 +178,8 @@
 @media (min-width: 860px) {
   .vt-entry-grid{grid-template-columns:1.15fr .85fr;align-items:stretch;}
   .vt-workspace-layout{grid-template-columns:minmax(0,1.2fr) minmax(0,.95fr);}
+  body[data-tool-mode="3mf"] .vt-entry-grid{grid-template-columns:minmax(0,.94fr) minmax(0,1.06fr);}
+  .vt-3mf-preview{grid-column:2;grid-row:1 / 3;}
 }
 @media (min-width: 900px) {
   .vp-container{padding-top:calc(var(--space-4) * 8);}
@@ -163,9 +206,21 @@
   .vt-pills{margin-top:4px;gap:6px;}
   .vp-stage{height:min(46vh,360px);min-height:280px;}
 }
-@media (max-width: 520px) {
-  .vt-export-actions{grid-template-columns:minmax(0,1fr);}
-  .vt-dims-grid{grid-template-columns:minmax(0,1fr);}
+@media (max-width: 600px) {
+  /* The model stays on the first screen, and the way to the phone is near it. */
+  .vt-box{padding:var(--space-16)!important;gap:var(--space-8);}
+  .vt-kpi{padding:var(--space-8);}
+  .vt-part-nav{margin-bottom:var(--space-12);}
+  .vt-plate-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));}
+  .vt-part-chips{flex-wrap:nowrap;overflow-x:auto;margin-inline:calc(-1 * var(--gutter));padding-inline:var(--gutter);scrollbar-width:none;}
+  .vt-part-chips::-webkit-scrollbar{display:none;}
+  .vt-part-chip{flex:none;white-space:nowrap;}
+  .vt-ar-jump{flex:1 0 100%;justify-content:center;min-height:44px;margin-left:0;}
+  .vt-3mf-tab{flex-direction:column;align-items:flex-start;gap:4px;}
+  .vt-3mf-parts{grid-template-columns:minmax(0,1fr);}
+  .vt-3mf-stage__tag{display:none;}
+  .vt-3mf-stage__open{right:var(--space-8);bottom:var(--space-8);}
+  .vt-3mf-stage{aspect-ratio:4/3;}
 }
 @media (prefers-reduced-motion: reduce) {
   .vp-spinner{animation-duration:2.4s;}

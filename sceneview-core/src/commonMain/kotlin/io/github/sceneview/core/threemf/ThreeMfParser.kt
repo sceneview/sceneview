@@ -220,7 +220,7 @@ internal object ThreeMfParser {
 
 /** Growable `FloatArray`, so a streamed mesh never boxes a single vertex coordinate. */
 internal class FloatArrayBuilder(initialCapacity: Int = 256) {
-    private var data = FloatArray(initialCapacity)
+    private var data = FloatArray(maxOf(initialCapacity, 1)) // an empty array could not double
     var size = 0
         private set
 
@@ -234,7 +234,7 @@ internal class FloatArrayBuilder(initialCapacity: Int = 256) {
 
 /** Growable `IntArray`, the index/colour counterpart of [FloatArrayBuilder]. */
 internal class IntArrayBuilder(initialCapacity: Int = 256) {
-    private var data = IntArray(initialCapacity)
+    private var data = IntArray(maxOf(initialCapacity, 1))
     var size = 0
         private set
 
