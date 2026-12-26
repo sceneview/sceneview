@@ -149,8 +149,9 @@ fun GeometryDemo(onBack: () -> Unit) {
     val environment = rememberMaterialsShowcaseEnvironment(environmentLoader, firstFrame)
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
 
-    val materials = rememberShapeMaterials(materialLoader, state.finish, state.metallic, state.roughness)
-    LaunchedEffect(state.finish, state.metallic, state.roughness) { renderInvalidator.requestRender() }
+    val materials =
+        rememberShapeMaterials(materialLoader, state.finish, isDark, state.metallic, state.roughness)
+    LaunchedEffect(state.finish, isDark, state.metallic, state.roughness) { renderInvalidator.requestRender() }
 
     val spinDegrees = rememberSpinDegrees(spinning = state.spinning)
 
@@ -185,6 +186,7 @@ fun GeometryDemo(onBack: () -> Unit) {
             GeometryShapeChips(
                 visibleShapes = state.visibleShapes,
                 finish = state.finish,
+                isDark = isDark,
                 onToggle = state::toggle,
                 modifier = Modifier.onSizeChanged { chipsHeightPx = it.height },
             )
@@ -325,25 +327,28 @@ internal class GeometryRestBottom {
 }
 
 /**
- * The two brand tints made for a dark ground, in turn, so no two neighbours in a row share one.
- *
- * The stage is `stage-background` in both themes. The darker half of the brand ramp — `primary`
- * and `accent` — renders at about 2:1 against it; these two measure above 6:1.
+ * The two brand blues and purples of [GeometryFinish.Uniform], in turn, so no two neighbors in a
+ * row share one. The stage follows the theme and so do they: the deep pair stands out on the light
+ * backdrop, where the pale one measures under 2:1, and the pale pair on the dark one, where it is
+ * the deep one that sinks.
  */
-private val STAGE_TONES = listOf(SceneViewColors.TintLight, SceneViewColors.TintSoft)
+private val LIGHT_STAGE_TONES = listOf(SceneViewColors.Primary, SceneViewColors.Accent)
+private val DARK_STAGE_TONES = listOf(SceneViewColors.TintLight, SceneViewColors.TintSoft)
 
-/** The shape's colour on the stage in [GeometryFinish.Uniform] — see [STAGE_TONES]. */
-internal val GeometryShape.color: Color
-    get() = STAGE_TONES[ordinal % STAGE_TONES.size]
+/** The shape's color in [GeometryFinish.Uniform], on the light or the dark stage. */
+internal fun GeometryShape.uniformColor(isDark: Boolean): Color {
+    val tones = if (isDark) DARK_STAGE_TONES else LIGHT_STAGE_TONES
+    return tones[ordinal % tones.size]
+}
 
 /**
  * The colour of the shape's chip dot under [finish]: its studio finish's base colour, or its
  * stage tone. A metal's base colour is its linear reflectance, so its dot reads a little darker
  * than the polished shape — the same trade the *Materials* demo makes for its swatches.
  */
-internal fun GeometryShape.swatch(finish: GeometryFinish): Color = when (finish) {
+internal fun GeometryShape.swatch(finish: GeometryFinish, isDark: Boolean): Color = when (finish) {
     GeometryFinish.Studio -> studioFinish.color
-    GeometryFinish.Uniform -> color
+    GeometryFinish.Uniform -> uniformColor(isDark)
 }
 
 @get:StringRes
@@ -373,6 +378,7 @@ internal val GeometryShape.labelRes: Int
 private fun rememberShapeMaterials(
     materialLoader: MaterialLoader,
     finish: GeometryFinish,
+    isDark: Boolean,
     metallic: Float,
     roughness: Float,
 ): Map<GeometryShape, MaterialInstance> {
@@ -390,7 +396,7 @@ private fun rememberShapeMaterials(
                 GeometryFinish.Studio -> instance.push(shape.studioFinish)
                 GeometryFinish.Uniform -> instance.push(
                     shape.studioFinish.copy(
-                        color = shape.color,
+                        color = shape.uniformColor(isDark),
                         colorIsLinear = false,
                         reflectance = UNIFORM_REFLECTANCE,
                         clearCoat = 0f,
@@ -562,6 +568,7 @@ private fun SceneScope.GeometryShapes(
 internal fun GeometryShapeChips(
     visibleShapes: Set<GeometryShape>,
     finish: GeometryFinish,
+    isDark: Boolean,
     onToggle: (GeometryShape) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -573,7 +580,7 @@ internal fun GeometryShapeChips(
                 toggle = true,
                 onClick = { onToggle(shape) },
                 style = GlassChipStyle.Legend,
-                swatch = shape.swatch(finish),
+                swatch = shape.swatch(finish, isDark),
             )
         }
     }
@@ -716,6 +723,7 @@ private fun GeometryShapeChipsPreview() {
         GeometryShapeChips(
             visibleShapes = GeometryDemoState.ALL_SHAPES - GeometryShape.Cone,
             finish = GeometryFinish.Studio,
+            isDark = true,
             onToggle = {},
             modifier = Modifier.padding(SceneViewTokens.Space.md),
         )
