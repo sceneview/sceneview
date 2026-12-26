@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.SceneView
+import io.github.sceneview.core.model.ModelFormat
 import io.github.sceneview.core.splat.SplatCloud
 import io.github.sceneview.core.splat.SplatParseException
 import io.github.sceneview.core.splat.SplatParser
@@ -39,6 +40,7 @@ import io.github.sceneview.demo.rememberFirstFrameState
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.loadSplatCloud
 import io.github.sceneview.math.Position
+import io.github.sceneview.math.Rotation
 import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
@@ -113,17 +115,20 @@ fun SplatPreviewDemo(onBack: () -> Unit) {
         val file = opened
         try {
             val loaded = if (file != null) {
-                val size = withContext(Dispatchers.IO) { requireNotNull(file.file()).length() }
+                val source = requireNotNull(file.file())
+                val size = withContext(Dispatchers.IO) { source.length() }
                 val startedAt = System.nanoTime()
-                val cloud = loadSplatCloud(context, file.location)
-                withContext(Dispatchers.Default) { loadedScan(cloud, size.toInt(), startedAt) }
+                val cloud = loadSplatCloud(context, source.absolutePath)
+                withContext(Dispatchers.Default) {
+                    loadedScan(cloud, size.toInt(), startedAt, requireNotNull(file.format))
+                }
             } else {
                 val bytes = withContext(Dispatchers.IO) {
                     context.assets.open(SPLAT_ASSET).use { it.readBytes() }
                 }
                 withContext(Dispatchers.Default) {
                     val startedAt = System.nanoTime()
-                    loadedScan(SplatParser.parse(bytes), bytes.size, startedAt)
+                    loadedScan(SplatParser.parse(bytes), bytes.size, startedAt, ModelFormat.SPZ)
                 }
             }
             drawnPoints = loaded.cloud.count
@@ -224,6 +229,7 @@ fun SplatPreviewDemo(onBack: () -> Unit) {
                     SplatNode(
                         splatCloud = loaded.cloud,
                         splatCount = drawnPoints,
+                        rotation = loaded.framing.rotation,
                         apply = {
                             splatNode[0] = this
                             // A screenshot test compares the whole scan, whatever GPU the
@@ -237,8 +243,8 @@ fun SplatPreviewDemo(onBack: () -> Unit) {
     }
 }
 
-private fun loadedScan(cloud: SplatCloud, bytes: Int, startedAt: Long) =
-    LoadedScan(cloud, scanFraming(cloud), bytes, (System.nanoTime() - startedAt) / 1_000_000)
+private fun loadedScan(cloud: SplatCloud, bytes: Int, startedAt: Long, format: ModelFormat) =
+    LoadedScan(cloud, scanFraming(cloud, format), bytes, (System.nanoTime() - startedAt) / 1_000_000)
 
 /** The decoded capture plus the facts the screen reports about the file it came from. */
 private data class LoadedScan(
@@ -312,7 +318,7 @@ private fun formatMegabytes(bytes: Int, strings: DemoStrings): String =
 // ── Orbit home framing ─────────────────────────────────────────────────────────
 
 /** Orbit home and target for a capture, derived from the cloud itself — no hand-picked numbers. */
-internal data class ScanFraming(val target: Position, val cameraPosition: Position)
+internal data class ScanFraming(val target: Position, val cameraPosition: Position, val rotation: Rotation)
 
 /** Used only while the file is still decoding, so the first frame has a sane camera. */
 private val DEFAULT_CAMERA_POSITION = Position(z = 2f)
@@ -372,7 +378,11 @@ internal fun splatFramingDistance(
  * [splatFramingDistance] applied to the radius containing [SUBJECT_QUANTILE] of them. Pure math on
  * the decoded arrays — `internal` and Filament-free, so it is unit-tested directly.
  */
-internal fun scanFraming(cloud: SplatCloud, aspect: Float = PORTRAIT_ASPECT): ScanFraming {
+internal fun scanFraming(
+    cloud: SplatCloud,
+    format: ModelFormat = ModelFormat.SPZ,
+    aspect: Float = PORTRAIT_ASPECT,
+): ScanFraming {
     val count = cloud.count
     var sumX = 0.0
     var sumY = 0.0
@@ -382,16 +392,16 @@ internal fun scanFraming(cloud: SplatCloud, aspect: Float = PORTRAIT_ASPECT): Sc
         sumY += cloud.positions[i * 3 + 1]
         sumZ += cloud.positions[i * 3 + 2]
     }
-    val target = Position(
+    val center = Position(
         x = (sumX / count).toFloat(),
         y = (sumY / count).toFloat(),
         z = (sumZ / count).toFloat(),
     )
 
     val radii = FloatArray(count) { i ->
-        val dx = cloud.positions[i * 3] - target.x
-        val dy = cloud.positions[i * 3 + 1] - target.y
-        val dz = cloud.positions[i * 3 + 2] - target.z
+        val dx = cloud.positions[i * 3] - center.x
+        val dy = cloud.positions[i * 3 + 1] - center.y
+        val dz = cloud.positions[i * 3 + 2] - center.z
         sqrt(dx * dx + dy * dy + dz * dz)
     }
     radii.sort()
@@ -401,7 +411,12 @@ internal fun scanFraming(cloud: SplatCloud, aspect: Float = PORTRAIT_ASPECT): Sc
         ?: 3f * cloud.scales.max()
 
     val distance = splatFramingDistance(radius = subjectRadius.coerceAtLeast(0.01f), aspect = aspect)
+    // INRIA PLY and raw SPLAT keep the trainer's Y-down, Z-forward axes. A half-turn
+    // around X preserves every radius, so only the center needs converting to world space.
+    val yDown = format == ModelFormat.PLY_SPLAT || format == ModelFormat.SPLAT
+    val target = if (yDown) Position(center.x, -center.y, -center.z) else center
     return ScanFraming(
+        rotation = Rotation(x = if (yDown) 180f else 0f),
         target = target,
         cameraPosition = Position(
             x = target.x,

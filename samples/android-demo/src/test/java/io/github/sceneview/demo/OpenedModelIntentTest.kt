@@ -181,10 +181,21 @@ class OpenedModelIntentTest {
         }
         nav.navigate("demo/model-viewer")
         nav.navigate("demo/ar-placement")
-        nav.navigateToOpenedModel(OpenedModel("file:///cache/opened-model.splat", "scan.splat", isSplat = true))
+        nav.navigateToOpenedModel(OpenedModel("file:///cache/opened-model.splat", "scan.splat", ModelFormat.SPLAT))
         assertEquals("splat-preview", nav.currentBackStackEntry?.arguments?.getString("id"))
         assertTrue(nav.popBackStack())
         assertEquals("list", nav.currentDestination?.route)
+    }
+
+    @Test
+    fun `a misleading splat extension cannot flip a detected SPZ after restore`() {
+        val source = temporary("capture.splat").apply { writeText("NGSP") }
+        val opened = openFile(source)
+        assertEquals("capture.splat", opened.displayName)
+        assertFalse(opened.location.endsWith(".splat"))
+        val saved = with(OpenedModelSaver) { SaverScope { true }.save(opened) }!!
+        assertEquals(ModelFormat.SPZ, OpenedModelSaver.restore(saved)?.format)
+        OpenedModelIntent.sweep(RuntimeEnvironment.getApplication(), keep = null)
     }
 
     @Test
@@ -204,6 +215,7 @@ class OpenedModelIntentTest {
         }
         val opened = openFile(file)
         assertEquals("splat-preview", opened.demoId)
+        assertEquals(ModelFormat.PLY_SPLAT, opened.format)
         assertEquals(1, runBlocking { loadSplatCloud(context, opened.location) }.count)
         OpenedModelIntent.sweep(context, keep = null)
     }

@@ -111,6 +111,19 @@ class WebLifecycleTest {
     }
 
     @Test
+    fun missingSplatReportsTheResourceAndHttpStatusBeforeParsing(): Promise<Unit> {
+        val f = fixture()
+        f.respond(404)
+        return cleanup(f, f.viewer.addSplatNode("/missing.splat").then(
+            onFulfilled = { fail("missing file was accepted") },
+            onRejected = { error ->
+                assertTrue("Failed to fetch splat (HTTP 404)" in error.message.orEmpty(), error.message)
+                assertEquals(0, f.visibleCount())
+            },
+        ))
+    }
+
+    @Test
     fun aPartialSplatRecordRejectsWithoutCreatingARenderable(): Promise<Unit> {
         val f = fixture()
         f.respond() // 16 bytes
@@ -563,6 +576,19 @@ class WebLifecycleTest {
             window.setTimeout({ reject(Throwable("public load promise stayed pending")) }, 1000)
         }
         return Promise.race(arrayOf(rejected, timeout))
+    }
+
+    @Test
+    fun failedReplacementRestoresThePendingDefaultEnvironment(): Promise<Unit> {
+        val f = fixture()
+        f.respond(404)
+        f.sceneView.loadDefaultEnvironment()
+        f.sceneView.loadEnvironment("missing.ktx")
+        // Only a new request for the displaced default can succeed.
+        f.respond()
+        return cleanup(f, lifecycleTick().then {
+            assertTrue(f.native.indirectLight != null)
+        })
     }
 
     @Test

@@ -26,10 +26,12 @@ import java.util.concurrent.ConcurrentHashMap
  *   handoff could pass on.
  * @property displayName The file's own name, shown as the viewer's title — the user opened
  *   *their* file and the screen should say so.
- * @property isSplat True for SPLAT, SPZ and Gaussian PLY. A mesh PLY stays in the model viewer.
+ * @property format The detected format. A shared file can have a misleading display name.
  */
 @Immutable
-data class OpenedModel(val location: String, val displayName: String, val isSplat: Boolean = false) {
+data class OpenedModel(val location: String, val displayName: String, val format: ModelFormat? = null) {
+    val isSplat: Boolean
+        get() = format == ModelFormat.PLY_SPLAT || format == ModelFormat.SPZ || format == ModelFormat.SPLAT
     val demoId: String get() = if (isSplat) "splat-preview" else "model-viewer"
 
     /** The staged copy on disk, for cache housekeeping. */
@@ -178,7 +180,7 @@ object OpenedModelIntent {
         return OpenedModel(
             location = Uri.fromFile(target).toString(),
             displayName = name,
-            isSplat = detected == ModelFormat.PLY_SPLAT || detected == ModelFormat.SPZ || detected == ModelFormat.SPLAT,
+            format = detected,
         )
     }
 
@@ -261,7 +263,7 @@ object OpenedModelIntent {
      */
     fun publish(context: Context, staged: OpenedModel): OpenedModel? {
         // Preserve the one extension the parser needs, without using user text as a cache path.
-        val raw = staged.isSplat && staged.displayName.endsWith(".splat", ignoreCase = true)
+        val raw = staged.format == ModelFormat.SPLAT
         val target = File(openedModelsDir(context), if (raw) "$STAGED_FILE_NAME.splat" else STAGED_FILE_NAME)
         if (staged.file()?.renameTo(target) != true) return null
         return staged.copy(location = Uri.fromFile(target).toString())

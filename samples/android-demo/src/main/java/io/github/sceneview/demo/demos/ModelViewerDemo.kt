@@ -174,6 +174,7 @@ import io.github.sceneview.demo.ui.viewer.ViewerScene
 import io.github.sceneview.demo.ui.viewer.ModelUnitSheet
 import io.github.sceneview.demo.OpenedModel
 import io.github.sceneview.demo.OpenedModelIntent
+import io.github.sceneview.core.model.ModelFormat
 import io.github.sceneview.core.threemf.ModelUnitGuess
 import io.github.sceneview.core.threemf.ThreeMfUnit
 import io.github.sceneview.demo.ui.viewer.ViewerEnvironment
@@ -3280,10 +3281,13 @@ internal fun shouldRestoreViewerOrbit(modelKey: Any?, restored: Boolean, snapsho
  * behind a killed process brings the bundled model back, not a viewer that cannot load.
  */
 internal val OpenedModelSaver: Saver<OpenedModel?, ArrayList<String>> = Saver(
-    save = { opened -> opened?.let { arrayListOf(it.location, it.displayName, it.isSplat.toString()) } },
+    save = { opened -> opened?.let { arrayListOf(it.location, it.displayName, it.format?.name.orEmpty()) } },
     restore = { saved ->
         saved.takeIf { it.size in 2..3 }
-            ?.let { OpenedModel(location = it[0], displayName = it[1], isSplat = it.getOrNull(2).toBoolean()) }
+            ?.let {
+                val format = ModelFormat.entries.find { it.name == saved.getOrNull(2) }
+                OpenedModel(location = saved[0], displayName = saved[1], format = format)
+            }
             ?.takeIf { it.file()?.isFile == true }
     },
 )
