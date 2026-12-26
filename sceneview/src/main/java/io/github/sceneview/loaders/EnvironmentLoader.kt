@@ -21,6 +21,8 @@ import io.github.sceneview.safeDestroyIndirectLight
 import io.github.sceneview.safeDestroySkybox
 import io.github.sceneview.safeDestroyTexture
 import io.github.sceneview.texture.use
+import io.github.sceneview.utils.FileCache
+import io.github.sceneview.utils.fileCacheDir
 import io.github.sceneview.utils.loadFileBuffer
 import io.github.sceneview.utils.readBuffer
 import io.github.sceneview.whenBackendIdle
@@ -578,6 +580,8 @@ class EnvironmentLoader(
         skyboxBuffer: Buffer? = null
     ): Environment {
         check(!isDestroyed) { "This EnvironmentLoader was destroyed" }
+        iblBuffer?.let { requireKtx1(it, "indirect light") }
+        skyboxBuffer?.let { requireKtx1(it, "skybox") }
         val indirectLightBundle = iblBuffer?.let { KTX1Loader.createIndirectLight(engine, it) }
         val skyboxBundle = skyboxBuffer?.let { KTX1Loader.createSkybox(engine, it) }
         return createEnvironment(
@@ -692,6 +696,13 @@ class EnvironmentLoader(
         // Filament asserts on JNI thread mismatch (same pattern as MaterialLoader.loadMaterial).
         val iblBuffer = iblUrl?.let { context.loadFileBuffer(iblUrl) }
         val skyboxBuffer = skyboxUrl?.let { context.loadFileBuffer(skyboxUrl) }
+        // A server that answers 200 with something else (an error page, a Git LFS pointer) was
+        // cached like a file. Forget it, so the next load asks the server again.
+        // Deleting a file: off the main thread, which this function may be called on.
+        withContext(Dispatchers.IO) {
+            if (iblUrl != null && iblBuffer?.isKtx1() == false) FileCache.remove(context.fileCacheDir, iblUrl)
+            if (skyboxUrl != null && skyboxBuffer?.isKtx1() == false) FileCache.remove(context.fileCacheDir, skyboxUrl)
+        }
         val environment = buildOnMainUnlessGone(
             isEngineValid = { engine.isValid },
             canBuild = { !isDestroyed },
@@ -839,4 +850,36 @@ internal suspend fun <T : Any> buildOnMainUnlessGone(
         throw cancellation
     }
     return built
+}
+
+/** The 12 bytes every KTX1 file starts with. */
+private val KTX1_IDENTIFIER = byteArrayOf(
+    0xAB.toByte(), 0x4B, 0x54, 0x58, 0x20, 0x31, 0x31, 0xBB.toByte(), 0x0D, 0x0A, 0x1A, 0x0A
+)
+
+/** The identifier, then 13 fields of 4 bytes. */
+private const val KTX1_HEADER_SIZE = 64
+
+/**
+ * Whether this buffer starts as a KTX1 file does. Its position is left where it is. A buffer that
+ * cannot be read as bytes is taken as one.
+ */
+internal fun Buffer.isKtx1(): Boolean {
+    val bytes = this as? ByteBuffer ?: return true
+    if (bytes.remaining() < KTX1_HEADER_SIZE) return false
+    val start = bytes.position()
+    return KTX1_IDENTIFIER.indices.all { bytes.get(start + it) == KTX1_IDENTIFIER[it] }
+}
+
+/**
+ * Refuses a buffer that is not a KTX1 file before Filament reads it.
+ *
+ * Filament checks the same two things, the size of the header and its identifier, and ends the
+ * process when one fails. Nothing can catch that, and an exception can be caught.
+ */
+internal fun requireKtx1(buffer: Buffer, what: String) {
+    require(buffer.isKtx1()) {
+        "The $what is not a KTX1 file (${buffer.remaining()} bytes). " +
+            "Check that the file, or what the server answers for its URL, is a .ktx built by cmgen."
+    }
 }

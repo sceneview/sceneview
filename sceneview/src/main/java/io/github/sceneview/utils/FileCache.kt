@@ -82,6 +82,12 @@ object FileCache {
     }
 
     /**
+     * Forgets the entry for [url], for a caller that found the cached bytes are not the file it
+     * asked for. The next [getOrPut] downloads again.
+     */
+    internal fun remove(cacheDir: File, url: String): Boolean = fileOf(cacheDir, url).delete()
+
+    /**
      * Deletes every cached entry in [cacheDir]. Returns the number of files removed.
      *
      * Not synchronized against in-flight [getOrPut] downloads — a download that publishes
