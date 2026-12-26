@@ -131,15 +131,21 @@ class ModelPartRenderTest {
 
     /** Taps the middle of what is drawn of each part of the left robot. Returns those that show. */
     private fun tapEveryPart(pose: String): Set<ModelPart> {
-        val untouched = capture()
+        val untouched = settled()
         val owners = arrayOfNulls<ModelPart>(WIDTH * HEIGHT)
         val middles = LinkedHashMap<ModelPart, Pixel>()
         for (part in robot.parts) {
             harness.runOnMain { part.setColor(MARK) }
-            val changed = changes(untouched, capture())
+            val marked = capture()
+            val changed = changes(untouched, marked)
             harness.runOnMain { part.reset() }
+            val elsewhere = changed.filter { it.x >= WIDTH / 2 }
+            if (elsewhere.isNotEmpty()) {
+                save(untouched, "model-part-$pose-failed-before")
+                save(marked, "model-part-$pose-failed-marked")
+                throw AssertionError("$pose: $part shows on the other robot, ${elsewhere.size} pixels from ${elsewhere[0]}")
+            }
             for (pixel in changed) {
-                assertTrue("$pose: $part shows on the other robot, at $pixel", pixel.x < WIDTH / 2)
                 // Antialiasing blends two parts along their edge.
                 val other = owners[pixel.index]
                 if (other != null && isInside(changed, pixel) && owners.isInside(pixel)) {
@@ -203,7 +209,7 @@ class ModelPartRenderTest {
     fun aTapBesideTheModelOrADoubleTapIsNotAPartTap() {
         val tapped = mutableListOf<ModelPart>()
         harness.runOnMain { robot.onPartTap = { tapped += it } }
-        val untouched = capture()
+        val untouched = settled()
         harness.runOnMain { robot.parts.forEach { it.setColor(MARK) } }
         val drawn = changes(untouched, capture()).toSet()
         harness.runOnMain { robot.parts.forEach { it.reset() } }
@@ -300,6 +306,17 @@ class ModelPartRenderTest {
     private fun capture(): Bitmap {
         harness.runOnMain { harness.renderFrames(3) }
         return harness.capturePixels()
+    }
+
+    /** The first frames after a scene is built, or a pose changed, are not all alike. */
+    private fun settled(): Bitmap {
+        var last = capture()
+        repeat(20) {
+            val next = capture()
+            if (changes(last, next).isEmpty()) return next
+            last = next
+        }
+        throw AssertionError("the picture never settles")
     }
 
     private fun changes(before: Bitmap, after: Bitmap): Set<Pixel> = buildSet {
