@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,6 +14,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -311,7 +314,7 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
                 if (isDark) STUDIO_RING_DARK else STUDIO_RING_LIGHT
             )
         }
-        Box(modifier = Modifier.fillMaxSize().background(studioBackdrop)) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize().background(studioBackdrop)) {
             key(recenter.generation) {
                 SceneView(
                     modifier = Modifier.fillMaxSize(),
@@ -360,9 +363,10 @@ private fun QuickInkBar(selectedColorIndex: Int, onSelectColor: (Int) -> Unit) {
             .overMediaEdge(shape, ring = chrome.edgeRing, halo = chrome.edgeHalo)
             .clip(shape)
             .background(chrome.glass)
-            .padding(horizontal = SceneViewTokens.Space.xs, vertical = SceneViewTokens.Space.xxs)
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = SceneViewTokens.Space.sm, vertical = SceneViewTokens.Space.xs)
             .selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xxs),
+        horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         PAINT_COLORS.forEachIndexed { index, color ->
