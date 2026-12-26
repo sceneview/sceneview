@@ -125,6 +125,14 @@ open class MoveGestureDetector(private val context: Context, private val listene
     }
 
     fun onTouchEvent(event: MotionEvent): Boolean {
+        // A DOWN always starts a new gesture: end the one whose stream never delivered its UP or
+        // CANCEL, or this finger would keep dragging what the previous one held.
+        if (event.actionMasked == MotionEvent.ACTION_DOWN &&
+            (gestureInProgress || detectionInProgress)
+        ) {
+            reset()
+            listener.onMoveEnd(this, event)
+        }
         if (event.pointerCount > 1) {
             if (gestureInProgress || detectionInProgress) {
                 listener.onMoveEnd(this, event)
