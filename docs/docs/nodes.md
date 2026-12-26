@@ -329,7 +329,7 @@ instance?.let {
 ### Gotchas
 
 - **`scaleToUnits` and `scale` are mutually exclusive.** When `scaleToUnits != null`, the `scale` parameter is **ignored** — the model's scale is computed from its bounding box.
-- **Switching animations:** provide `animationName` as reactive state, set `autoAnimate = false`. The previous animation is stopped automatically when `animationName` changes.
+- **Switching animations:** provide `animationName` as reactive state, set `autoAnimate = false`. The previous animation is stopped automatically when `animationName` changes. Going from `null` to a name does not wake a scene that sleeps: call `node.requestRender()` too.
 - **`centerOrigin` convention:** the bounding-box point selected by the normalized origin (`-1..1` per axis, `0` = AABB center) lands on the node origin, whatever the asset's authored pivot. `null` keeps the model's authored pivot, `Position(0,0,0)` centers the bounding box on the node origin, `Position(0,-1,0)` bottom-aligns (the model sits on the origin). Composes **additively** with `position` — the alignment offset (`-(center + origin * halfExtent) * scale`) is added to `position`, so a non-zero `centerOrigin` takes effect even when `position` keeps its default, and the two can be combined (bottom-align *and* place at a point). Applied once on creation (not reactive, like `scaleToUnits`).
 - **`animationName != null` takes precedence over `autoAnimate`** — `ModelNode` passes `autoAnimate && animationName == null` to the underlying node so it does not double-play when a named animation is requested. Set `autoAnimate = false` if you also want no animation to play when `animationName` is `null`.
 
@@ -347,7 +347,7 @@ fun LightNode(
     intensity: Float? = null,
     direction: Direction? = null,
     position: Position = Position(0f),
-    color: Color? = null,   // io.github.sceneview.math.Color: colorOf(1f, 0.9f, 0.8f) or colorOf(composeColor)
+    color: Color? = null,   // io.github.sceneview.math.Color: linear, colorOf(1f, 0.9f, 0.8f) or colorOf(composeColor).toLinearSpace()
     apply: LightManager.Builder.() -> Unit = {},
     nodeApply: io.github.sceneview.node.LightNode.() -> Unit = {},
     content: (@Composable NodeScope.() -> Unit)? = null

@@ -147,7 +147,7 @@ this façade will not grow to cover them.
 ```kotlin
 // commonMain — compiles on Android, iOS and Desktop
 SceneViewer(
-    model = ModelSource.Asset("models/toy_car.glb"),
+    model = ModelSource.Url("https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/ToyCar/glTF-Binary/ToyCar.glb"),
     modifier = Modifier.fillMaxSize(),
     camera = rememberCameraState(distance = 4f),
     lighting = Lighting(intensity = 100_000f, castShadows = true),
@@ -188,7 +188,7 @@ fun ModelViewerDemo() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val environmentLoader = rememberEnvironmentLoader(engine)
-    val modelInstance = rememberModelInstance(modelLoader, "models/helmet.glb")
+    val modelInstance = rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")
 
     SceneView(
         modifier = Modifier.fillMaxSize(),
@@ -312,8 +312,9 @@ Every other name: the "Imports" section of `llms.txt`.
    `animationSpeed` when it creates the node. `ARSceneView` reads `sessionConfiguration` and
    `sessionCameraConfig` when it creates the session. To resize a model, scale a parent:
    `Node(scale = Scale(factor)) { ModelNode(modelInstance = it, scaleToUnits = 1f) }`. To play and
-   pause a clip, pass `autoAnimate = false, animationName = if (playing) "Walk" else null`. For
-   the others, rebuild: `key(value) { … }`. Each listing of `llms.txt` names its own ("Read once by").
+   pause a clip, keep the node (`apply = { nodeRef[0] = this }`) and call `node.playAnimation("Walk")`
+   then `node.requestRender()`, or `node.playingAnimations.clear()`: a paused scene sleeps, and
+   setting `animationName` again does not wake it. For the others, rebuild: `key(value) { … }`. Each listing of `llms.txt` names its own ("Read once by").
 
 ## Performance / hot paths
 
