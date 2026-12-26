@@ -147,29 +147,29 @@ internal enum class GeometryFinish { Studio, Uniform }
  */
 internal val GeometryShape.studioFinish: StudioMaterial
     get() = when (this) {
-        GeometryShape.Cube -> lacquer(SceneViewColors.TintLight)
+        GeometryShape.Cube -> anodised(SceneViewColors.TintLight)
         GeometryShape.Sphere -> MaterialStudio.material("chrome")
         GeometryShape.Cylinder -> MaterialStudio.material("aluminium").copy(roughness = SATIN_ROUGHNESS)
         GeometryShape.Cone -> MaterialStudio.material("ceramic")
         GeometryShape.Torus -> MaterialStudio.material("gold")
         GeometryShape.Capsule -> MaterialStudio.material("copper")
-        GeometryShape.Plane -> lacquer(SceneViewColors.TintSoft)
+        GeometryShape.Plane -> anodised(SceneViewColors.TintSoft)
     }
 
 /** Roughness of the cylinder's satin aluminium. */
 private const val SATIN_ROUGHNESS = 0.3f
 
-/** Base roughness under the lacquer's coat: a soft diffuse body, the coat carries the gloss. */
-private const val LACQUER_BASE_ROUGHNESS = 0.4f
+/** Roughness of the anodised cube and plane: smooth enough to carry the studio across a flat face. */
+private const val ANODISED_ROUGHNESS = 0.22f
 
 private fun MaterialStudio.material(id: String): StudioMaterial = library.first { it.id == id }
 
 /**
- * Glossy lacquered plastic: the library's car paint without its metallic flake — a dielectric
- * body in [tint] under a full, near-mirror clear coat.
+ * Anodised aluminium in [tint]. A flat face mirrors one patch of the studio: under a clear coat
+ * its diffuse body hid it and read as flat colour, while a metal is nothing but that reflection.
  */
-private fun lacquer(tint: Color): StudioMaterial = MaterialStudio.material("car-paint").copy(
+private fun anodised(tint: Color): StudioMaterial = MaterialStudio.material("aluminium").copy(
     color = tint,
-    metallic = 0f,
-    roughness = LACQUER_BASE_ROUGHNESS,
+    colorIsLinear = false,
+    roughness = ANODISED_ROUGHNESS,
 )

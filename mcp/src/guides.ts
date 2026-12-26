@@ -7,7 +7,7 @@
 import { ANDROID_TOOLCHAIN } from "./android-toolchain.js";
 import { LATEST_SCENEVIEW_RELEASE } from "./generated/version.js";
 import { withKotlinImports } from "./kotlin-imports.js";
-import { getPlatformSetup } from "./platform-setup.js";
+import { ANDROID_AR_EXISTING_APP } from "./platform-setup.js";
 
 // ─── Platform Roadmap ─────────────────────────────────────────────────────────
 
@@ -129,8 +129,8 @@ app/
 \`\`\`
 
 ### Error Handling
-- **Always null-check \`rememberModelInstance\`** — it returns \`null\` while loading and if the asset fails to load.
-- **Show loading indicators** — cover the SceneView with a loading overlay keyed on the model instance being null.
+- **Always null-check \`rememberModelInstance\`** — it returns \`null\` during the first load and if the asset fails to load. For a new path it returns the previous model until the new one is ready.
+- **Show loading indicators** — cover the SceneView with a loading overlay keyed on the model instance being null. To see \`null\` again when the path changes, wrap the call: \`key(path) { rememberModelInstance(modelLoader, path) }\`.
 - **Handle AR session failures** — ARCore may not be installed or the device may not support AR. Check \`ArCoreApk.getInstance().checkAvailability(context)\`.
 `;
 
@@ -264,7 +264,7 @@ export const TROUBLESHOOTING_GUIDE = withKotlinImports(`# SceneView Troubleshoot
 
 ### "ARCore not installed" on Device
 **Fix:**
-- Ensure \`<meta-data android:name="com.google.ar.core" android:value="required" tools:replace="android:value" />\` is in manifest (with \`xmlns:tools\` on \`<manifest>\`: arsceneview declares "optional", so the merge fails without the override)
+- \`ARSceneView\` offers the installation itself. arsceneview already declares the \`com.google.ar.core\` meta-data: do not add a second one
 - Install Google Play Services for AR from Play Store
 - Some emulators don't support ARCore — test on a real device
 
@@ -344,4 +344,4 @@ ${ANDROID_TOOLCHAIN}
 - The image must be physically present and visible to the camera — screenshots don't track well.
 `);
 
-export const AR_SETUP_GUIDE = getPlatformSetup("android", "ar");
+export const AR_SETUP_GUIDE = withKotlinImports(ANDROID_AR_EXISTING_APP);

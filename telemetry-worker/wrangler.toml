@@ -41,9 +41,13 @@ id = "9a40d334be6149f7a4ba18451a60245f"
 ENVIRONMENT = "production"
 
 # Required for the read routes (/v1/stats, /v1/timeseries, /v1/top-clients,
-# /v1/funnel, /v1/export): without it they refuse every request (401). Ingestion
-# does not need it.
+# /v1/funnel, /v1/weekly, /v1/export): without it they refuse every request (401).
+# Ingestion does not need it.
 # wrangler secret put STATS_TOKEN
+#
+# Optional: install IDs of the maintainers' own machines, left out of the read
+# routes and of the rollups. See DEPLOY.md.
+# wrangler secret put OWN_INSTALL_IDS
 
 # ── Cron trigger (daily rollup) ──────────────────────────────────────────────
 [triggers]

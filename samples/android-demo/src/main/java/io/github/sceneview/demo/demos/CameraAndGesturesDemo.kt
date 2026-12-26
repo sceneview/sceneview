@@ -46,6 +46,7 @@ import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.StageSkyFog
 import io.github.sceneview.demo.common.rememberModelDemoEnvironment
+import io.github.sceneview.demo.ui.ScrollingChipRow
 import io.github.sceneview.demo.ui.viewer.showroomIsDark
 import io.github.sceneview.demo.common.rememberStageSkybox
 import io.github.sceneview.demo.common.themedStageSky
@@ -655,8 +656,8 @@ private fun CameraHud(
  *
  * On the scene rather than in the settings sheet because they are the demo's primary verb: a
  * camera preset you have to open a sheet to reach is a setting, and this screen's claim is that
- * moving the camera is an action. Five one-word chips are what fits a phone width; the row is why
- * the labels in [CameraView] are single words.
+ * moving the camera is an action. Five one-word chips fit a phone width; at large text the row
+ * scrolls.
  */
 @Composable
 private fun CameraViewChips(
@@ -664,17 +665,13 @@ private fun CameraViewChips(
     onSelect: (CameraView) -> Unit,
 ) {
     val chrome = LocalStageChrome.current
-    Row(
-        modifier = Modifier.padding(horizontal = SceneViewTokens.Space.sm),
-        horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    ScrollingChipRow(spacing = SceneViewTokens.Space.xs) {
         CameraView.entries.forEach { view ->
             val chipShape = FilterChipDefaults.shape
             FilterChip(
                 selected = view == selected,
                 onClick = { onSelect(view) },
-                label = { Text(view.label, style = SceneViewTokens.Type.caption) },
+                label = { Text(view.label, style = SceneViewTokens.Type.caption, maxLines = 1, softWrap = false) },
                 // `over-media-edge` instead of Material's own border: `filterChipBorder`
                 // strokes *inside* the chip, over its own 14 % white fill, where a white
                 // line is 1.03:1 — invisible whatever its opacity. The edge belongs

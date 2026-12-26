@@ -61,6 +61,9 @@ const DOCS = [
   "agents/sceneview/references/recipes.md",
   "agents/cursor/sceneview.mdc",
   "agents/AGENTS-snippet.md",
+  ".cursorrules",
+  ".windsurfrules",
+  ".github/copilot-instructions.md",
 ];
 /** Parameters that only keep old calls compiling: the docs leave them out. */
 const IGNORED = new Set(["ARSceneView.planeRendererVersion"]);

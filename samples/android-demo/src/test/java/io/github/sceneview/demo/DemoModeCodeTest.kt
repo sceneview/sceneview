@@ -18,6 +18,7 @@ import io.github.sceneview.demo.demos.ModelViewerMode
 import io.github.sceneview.demo.telemetry.LocalSampleId
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.ui.DemoRecipes
+import io.github.sceneview.demo.ui.leadingImports
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -130,7 +131,8 @@ class DemoModeCodeTest {
         rule.onNodeWithTag(DemoScaffoldTestTags.CODE_BUTTON).performClick()
         rule.waitForIdle()
         val park = DemoRecipes.all.single { it.slug == "multi-model" }
-        rule.onNodeWithTag(DemoScaffoldTestTags.CODE_SNIPPET).assertTextContains(park.kotlinCode)
+        rule.onNodeWithTag(DemoScaffoldTestTags.CODE_SNIPPET)
+            .assertTextContains(park.kotlinCode.drop(leadingImports(park.kotlinCode).length))
         rule.onNodeWithTag(DemoScaffoldTestTags.CODE_CLOSE).performClick()
         rule.runOnIdle { code = LightingRig.Sun.code }
         rule.waitForIdle()

@@ -170,6 +170,65 @@ jobs:
         working-directory: mcp
         run: npx vitest run --root packages/rerun
 
+      - name: Pack the server
+        working-directory: mcp
+        run: npm pack
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sceneview-mcp
+          path: mcp/sceneview-mcp-*.tgz
+          retention-days: 1
+
+  # A server that does not start is invisible: the assistant answers without it and
+  # says nothing, and telemetry cannot report it. So start the packed server through
+  # `npx`, as every MCP client does, on the oldest Node that `package.json` promises
+  # and on a recent one.
+  starts:
+    name: Starts on ${{ matrix.os }}, Node ${{ matrix.node }}
+    needs: mcp
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: [18, 24]
+        include:
+          - os: macos-latest
+            node: 22
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: mcp/scripts
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: sceneview-mcp
+
+      - name: First start, nothing in the npm cache
+        run: node mcp/scripts/check-start.mjs npx -y --package=./$(ls sceneview-mcp-*.tgz) sceneview-mcp
+
+      - name: Next start
+        run: node mcp/scripts/check-start.mjs npx -y --package=./$(ls sceneview-mcp-*.tgz) sceneview-mcp
+
+      - name: Without npx
+        run: |
+          npm install --no-save --prefix installed ./sceneview-mcp-*.tgz
+          node mcp/scripts/check-start.mjs node installed/node_modules/sceneview-mcp/dist/sceneview-mcp.js
+
+      - name: Stopped by a signal, as Claude Code does on macOS and Linux
+        if: runner.os != 'Windows'
+        run: node mcp/scripts/check-start.mjs --signal node installed/node_modules/sceneview-mcp/dist/sceneview-mcp.js
+
   # Every JS/TS package carrying tests must be reachable from a workflow
   # (#3201): invoked by a step AND triggered when the package changes. This
   # used to be a step of ci.yml's `repo-hygiene` job; #3244 removed that job

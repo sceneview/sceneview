@@ -838,6 +838,7 @@ fun AutoPlacementScene(
                     onSessionPaused?.invoke(paused)
                 },
                 onSessionCreated = { created ->
+                    state.onSessionCreated()
                     (created as? io.github.sceneview.ar.arcore.ARSession)?.onClosing {
                         currentRecenter.onCameraTracking(false)
                         val previous = placement
@@ -849,7 +850,7 @@ fun AutoPlacementScene(
                     onSessionCreated?.invoke(created)
                 },
                 onSessionFailure = onSessionFailure,
-                onSessionFailed = { state.cameraFailed(); onSessionFailed?.invoke(it) },
+                onSessionFailed = { state.onSessionFailed(); onSessionFailed?.invoke(it) },
                 onSessionUpdated = { session, frame ->
                     val tracking = frame.camera.trackingState == TrackingState.TRACKING
                     recenter.onCameraTracking(tracking)

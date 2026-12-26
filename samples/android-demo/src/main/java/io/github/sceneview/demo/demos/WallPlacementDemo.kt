@@ -13,8 +13,6 @@ import io.github.sceneview.ModelLoadState
 import io.github.sceneview.SceneScope
 import io.github.sceneview.ar.*
 import io.github.sceneview.demo.common.LocalMotionSensorSilent
-import io.github.sceneview.demo.ARCameraInitScrim
-import io.github.sceneview.demo.AR_CAMERA_INIT_SCRIM_TIMEOUT_MS
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.LocalDemoChromeBottomInset
 import io.github.sceneview.demo.R
@@ -22,6 +20,7 @@ import io.github.sceneview.demo.common.DemoStatusBanner
 import io.github.sceneview.demo.common.DemoStatusTone
 import io.github.sceneview.demo.common.placement.PLACEMENT_GESTURE_HINT_MS
 import io.github.sceneview.demo.common.placement.PlacementActionCard
+import io.github.sceneview.demo.common.placement.PlacementCameraStartup
 import io.github.sceneview.demo.common.placement.PlacementCard
 import io.github.sceneview.demo.common.placement.PlacementModel
 import io.github.sceneview.demo.common.placement.PlacementPreviewSheet
@@ -111,12 +110,6 @@ private fun WallPlacementExperience(
         if (state.phase == PlacementPhase.ADJUSTING) showHint = false
         if (state.phase != PlacementPhase.PLACED && state.phase != PlacementPhase.ADJUSTING) invalidMove = false
     }
-    LaunchedEffect(state.phase, availability) {
-        if (state.phase == PlacementPhase.INITIALIZING && availability == null) {
-            delay(AR_CAMERA_INIT_SCRIM_TIMEOUT_MS)
-            state.cameraFailed()
-        }
-    }
     fun reset() {
         invalidMove = false
         state.resetPlacement(SystemClock.uptimeMillis())
@@ -125,9 +118,8 @@ private fun WallPlacementExperience(
     val card = when (state.phase) {
         PlacementPhase.NO_SURFACE -> PlacementCard.NO_SURFACE
         PlacementPhase.RECOVERY_FAILED -> PlacementCard.RECOVERY_FAILED
-        // CAMERA_ERROR is raised only when AR never started, which is exactly when the SDK
-        // already shows its own full-screen "Couldn't start AR" retry. A second card here
-        // stacked two competing "Try again" buttons. iOS leaves this to ARExperienceContainer.
+        // PlacementCameraStartup owns CAMERA_ERROR on the scene, and steps aside for the SDK's
+        // own "Couldn't start AR" retry. A second card here stacked two "Try again" buttons.
         else -> null
     }
     DemoScaffold(
@@ -238,9 +230,7 @@ private fun WallPlacementExperience(
                 )
             }
         }
-        // Keyed on the first camera frame, not on INITIALIZING: untracked start-up frames
-        // already show the camera, and the coaching overlay speaks over them.
-        ARCameraInitScrim(state.phase == PlacementPhase.INITIALIZING && !state.hasCameraFrame, availability)
+        PlacementCameraStartup(state, availability, replaying = playbackDataset != null, onRestart = onRestart)
     }
     if (show3D) {
         if (model == null) {

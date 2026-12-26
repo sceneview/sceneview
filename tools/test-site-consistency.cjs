@@ -312,20 +312,7 @@ test('in-site and README anchors point at a real target', () => {
 
 test('copyable code on the site and in the docs only uses APIs and commands that exist', () => {
   const decode = text => text.replace(/<[^>]*>/g, '').replaceAll('&quot;', '"').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&');
-  const kotlin = ['sceneview/src/main/java/io/github/sceneview/SceneView.kt', 'sceneview/src/main/java/io/github/sceneview/SceneScope.kt',
-    'arsceneview/src/main/java/io/github/sceneview/ar/ARSceneView.kt', 'arsceneview/src/main/java/io/github/sceneview/ar/PlacementScene.kt',
-    'arsceneview/src/main/java/io/github/sceneview/ar/ARSceneScope.kt', 'sceneview/src/main/java/io/github/sceneview/loaders/EnvironmentLoader.kt',
-    'sceneview/src/main/java/io/github/sceneview/SceneFactories.kt', 'sceneview/src/main/java/io/github/sceneview/node/Node.kt'].map(read).join('\n');
-  const functions = new Set([...kotlin.matchAll(/\bfun (?:[\w.]+\.)?(\w+)\(/g)].map(m => m[1]));
-  const parameters = new Set([...kotlin.matchAll(/^\s+(\w+): /gm)].map(m => m[1]));
-  // ai-3d.html presents its snippets as what an assistant generates: each one must compile.
-  for (const [, html] of read('website-static/ai-3d.html').matchAll(/<pre class="code"><code>([\s\S]*?)<\/code><\/pre>/g)) {
-    const code = decode(html), declared = new Set([...code.matchAll(/\bval (\w+) =/g)].map(m => m[1]));
-    for (const [, name] of code.matchAll(/\b([a-z]\w*)\(/g)) assert.ok(['let', 'fillMaxSize'].includes(name) || functions.has(name), `ai-3d.html: ${name}() does not exist`);
-    for (const [, name] of code.matchAll(/^\s+(\w+) = /gm)) assert.ok(parameters.has(name) || name === 'position', `ai-3d.html: no parameter ${name}`);
-    for (const name of ['engine', 'modelLoader', 'environmentLoader']) if (new RegExp(`= ${name}\\b|\\(${name}[,)]`).test(code)) assert.ok(declared.has(name), `ai-3d.html: ${name} is never declared`);
-    assert.doesNotMatch(code, /modelInstance = rememberModelInstance|\b(?:position|scale)\(\d|centerOrigin\(\)|lookAt\(\d/);
-  }
+  // The Kotlin of these pages is compiled as it is pasted: tools/extract-doc-snippets.js, run by snippets-check.yml.
   // sceneview-web exposes dispose() on the viewer (destroy() belongs to NodeHandle); copyable paths are complete.
   const pages = fs.readdirSync('website-static', {recursive: true}).filter(file => /\.(?:html|js)$/.test(file) && !/^(?:api|docs|js)\//.test(file));
   for (const file of pages) {

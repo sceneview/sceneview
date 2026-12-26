@@ -13,6 +13,14 @@ import io.github.sceneview.math.centerOriginTranslation
 /** Display copy only: material selection still uses the original glTF variant name. */
 internal fun productPageVariantLabel(name: String): String = name.replaceFirstChar { it.titlecase() }
 
+/** The colour of the upper in the model's own texture for a colourway, or null for one it does not have. */
+internal fun productPageVariantColor(name: String): Color? = when (name) {
+    "midnight" -> Color(0xFF1C6A94)
+    "beach" -> Color(0xFFBB9899)
+    "street" -> Color(0xFF323232)
+    else -> null
+}
+
 internal data class ProductPageMarkColors(
     val line: Color,
     val text: Color,

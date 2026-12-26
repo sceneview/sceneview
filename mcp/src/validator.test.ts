@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { LATEST_SCENEVIEW_RELEASE } from "./generated/version.js";
+import { SAMPLES } from "./samples.js";
 import { formatValidationReport, validateCode } from "./validator.js";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -377,6 +378,8 @@ ARSceneView(sessionConfiguration = { _, config ->
       // Moving the light does not run `apply` again.
       [size, light("position = Position(y = size), apply = { intensity(size) }")],
       [size, "CubeNode(apply = { isEditable = size > 1f })"],
+      // `forEach` runs with `apply`, unlike a callback.
+      [size, "CubeNode(apply = { parts.forEach { part -> if (part.isBig) { part.grow(size) } } })"],
       [size, "val cameraNode = rememberCameraNode(engine) { position = Position(z = size) }"],
     ]) {
       const found = validateCode(screen(state, node)).filter((i) => i.rule === RULE);
@@ -388,6 +391,12 @@ ARSceneView(sessionConfiguration = { _, config ->
       // The callback reads the state each time it runs.
       [size, "CubeNode(apply = { onSingleTapConfirmed = { size > 1f } })"],
       ["var node by remember { mutableStateOf<Node?>(null) }", "CubeNode(apply = { node = this })"],
+      // The node is kept, for the rest of the screen to change it.
+      [size, "CubeNode(apply = { nodeRef[0] = this; grow(size) })"],
+      [
+        "var node by remember { mutableStateOf<Node?>(null) }",
+        "CubeNode(apply = { if (node !== this) { node = this } })",
+      ],
     ]) {
       expect(hasRule(screen(state, node), RULE), node).toBe(false);
     }
@@ -1776,5 +1785,110 @@ describe("code that is right gives no report", () => {
     );
     expect(errors).toEqual([]);
     expect(files.length).toBeGreaterThan(70);
+  });
+});
+
+describe("what AI answers still got wrong, and the compiler or the eye found", () => {
+  const rulesOf = (code: string) => validateCode(code).map(({ rule }) => rule);
+
+  it("reports an enum entry that does not exist, with those that do", () => {
+    const issues = validateCode(`
+      import io.github.sceneview.SurfaceType
+      @Composable fun Thumbnail() { SceneView(surfaceType = SurfaceType.TextureView) }
+    `);
+    const issue = issues.find(({ rule }) => rule === "symbols/unknown-choice");
+    expect(issue?.severity).toBe("error");
+    expect(issue?.message).toBe(
+      "`SurfaceType.TextureView` does not exist. `SurfaceType` has `SurfaceType.Surface`, `SurfaceType.TextureSurface`."
+    );
+  });
+
+  it.each([
+    "import io.github.sceneview.SurfaceType\nval a = SurfaceType.TextureSurface",
+    "import io.github.sceneview.ar.PlacementSize\nval a = PlacementSize.FitInto(Size(1f))",
+    "import com.example.SurfaceType\nval a = SurfaceType.TextureView",
+    "enum class SurfaceType { TextureView }\nval a = SurfaceType.TextureView",
+    "// SurfaceType.TextureView does not exist",
+  ])("accepts %j", (code) => {
+    expect(rulesOf(code)).not.toContain("symbols/unknown-choice");
+  });
+
+  it("reports a class where its instance goes", () => {
+    const rule = "symbols/class-as-value";
+    const issues = validateCode("SceneView(frameRatePolicy = FrameRatePolicy.Continuous, a = 1)");
+    expect(issues.find((issue) => issue.rule === rule)?.message).toBe(
+      "`FrameRatePolicy.Continuous` is a class, not a value: create one with `FrameRatePolicy.Continuous(maxFps:Int?=null)`."
+    );
+    for (const code of [
+      "SceneView(frameRatePolicy = FrameRatePolicy.Continuous())",
+      "AutoPlacementModel(size = PlacementSize.RealWorld)",
+      "SceneView(surfaceType = SurfaceType.TextureSurface)",
+      "typealias Ready = ModelLoadState.Ready",
+      "val failed = state is ModelLoadState.Failed",
+      "val same = type == ModelLoadState.Failed",
+      "val type = ModelLoadState.Failed::class",
+    ]) {
+      expect(rulesOf(code), code).not.toContain(rule);
+    }
+  });
+
+  it("reports the import of a modifier that its container gives", () => {
+    const rule = "compose/scope-member-import";
+    const layout = "import androidx.compose.foundation.layout";
+    const code = `${layout}.Column\n${layout}.weight\nText("a", Modifier.weight(1f))`;
+    expect(validateCode(code).find((issue) => issue.rule === rule)?.line).toBe(2);
+    expect(rulesOf(`${layout}.fillMaxSize\nText("a", Modifier.weight(1f))`)).not.toContain(rule);
+  });
+
+  it("reports a nullable const val", () => {
+    const rule = "kotlin/const-val-nullable";
+    expect(rulesOf("private const val PAINT: String? = null")).toContain(rule);
+    expect(
+      rulesOf('private const val PAINT: String = "a"\nval other: String? = null')
+    ).not.toContain(rule);
+  });
+
+  it("reports the collision Quaternion given to a node", () => {
+    const code = (type: string) => `
+      import ${type}
+      AnchorNode(anchor) { ModelNode(model, apply = { quaternion = Quaternion.fromAxisAngle(Float3(1f), 90f) }) }
+    `;
+    expect(rulesOf(code("io.github.sceneview.collision.Quaternion"))).toContain(
+      "symbols/collision-quaternion"
+    );
+    expect(rulesOf(code("dev.romainguy.kotlin.math.Quaternion"))).not.toContain(
+      "symbols/collision-quaternion"
+    );
+  });
+
+  it("asks for a linear color where a material factor is linear", () => {
+    const rule = "api/srgb-material-factor";
+    for (const code of [
+      "material.setBaseColorFactor(colorOf(swatch))",
+      "material.setEmissiveFactor(colorOf(Color.Red))",
+      "val paint = colorOf(swatch)\nmaterial.setBaseColorFactor(paint)",
+    ]) {
+      expect(rulesOf(code), code).toContain(rule);
+    }
+    for (const code of [
+      "material.setBaseColorFactor(colorOf(swatch).toLinearSpace())",
+      "val paint = colorOf(swatch).toLinearSpace()\nmaterial.setBaseColorFactor(paint)",
+      "material.setBaseColorFactor(colorOf(0.2f, 0.4f, 0.8f))",
+      "material.setBaseColorFactor(colorOf(rgb = 0.5f))",
+      "material.setColor(colorOf(swatch))",
+    ]) {
+      expect(rulesOf(code), code).not.toContain(rule);
+    }
+  });
+
+  it("accepts every sample this server gives", () => {
+    const errors = Object.values(SAMPLES)
+      .filter(({ language = "kotlin" }) => language === "kotlin")
+      .flatMap(({ id, code }) =>
+        validateCode(code)
+          .filter(({ severity }) => severity === "error")
+          .map(({ rule, message }) => `${id} ${rule}: ${message}`)
+      );
+    expect(errors).toEqual([]);
   });
 });

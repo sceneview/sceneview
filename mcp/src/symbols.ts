@@ -137,16 +137,20 @@ export function signaturesOf(name: string): string {
 
 const isClass = (name: string) => name in SYMBOLS.classes;
 
+/** The packages that declare something. `SYMBOLS.packages` also holds the outer classes. */
+export const packageNames = (): string[] =>
+  Object.keys(SYMBOLS.signatures).filter((owner) => !isClass(owner));
+
+/** Declared for apps: neither deprecated nor reserved to the SDK. */
+export const isCurrent = (signature: string): boolean =>
+  !/^@(?:Deprecated|RestrictTo)\b/.test(signature);
+
 /** Package → the names an app can use there, without the deprecated ones. */
 function currentNames(): [string, string[]][] {
-  return Object.entries(SYMBOLS.signatures)
-    .filter(([owner]) => !isClass(owner))
-    .map(([owner, declared]) => [
-      owner,
-      Object.keys(declared).filter((name) =>
-        declared[name].some((signature) => !/^@(?:Deprecated|RestrictTo) /.test(signature))
-      ),
-    ]);
+  return packageNames().map((owner) => {
+    const declared = SYMBOLS.signatures[owner];
+    return [owner, Object.keys(declared).filter((name) => declared[name].some(isCurrent))];
+  });
 }
 
 /** Package → its types, composables and `remember*` functions. */
@@ -214,6 +218,52 @@ export function membersOfClass(simpleName: string): Set<string> | null {
     for (const m of SYMBOLS.classes[fqcn].members) members.add(m);
   }
   return members;
+}
+
+/** The one top-level class called `name`, or `undefined` if there are none or several. */
+function topLevelClass(name: string): string | undefined {
+  const [fqcn, ...others] = (classBySimpleName().get(name) ?? []).filter(
+    (each) => !isClass(each.slice(0, each.lastIndexOf(".")))
+  );
+  return others.length ? undefined : fqcn;
+}
+
+/**
+ * What follows the dot of a top-level enum or sealed type: `SurfaceType` → `Surface`,
+ * `TextureSurface`. Empty for any other name.
+ */
+export function choicesOf(name: string): string[] {
+  const fqcn = topLevelClass(name);
+  if (!fqcn) return [];
+  const signature = SYMBOLS.signatures[fqcn.slice(0, fqcn.lastIndexOf("."))]?.[name]?.[0] ?? "";
+  const entries = /\benum class \w+(?:\([^)]*\))? ?\{ ([^}]*) \}/.exec(signature);
+  if (entries) return entries[1].split(/, */);
+  if (!/\bsealed (?:interface|class) /.test(signature)) return [];
+  return Object.keys(SYMBOLS.classes)
+    .filter((each) => each.startsWith(`${fqcn}.`))
+    .map((each) => each.slice(fqcn.length + 1))
+    .filter((each) => !each.includes(".") && each !== "Companion");
+}
+
+/** `maxFps:Int?=null` for `FrameRatePolicy.Continuous`, a class to call. Objects have none. */
+export function choiceParameters(name: string, choice: string): string | undefined {
+  const [signature = ""] = SYMBOLS.signatures[topLevelClass(name) ?? ""]?.[choice] ?? [];
+  const parameters = /^(?:data )?class \w+\((.*)\) :/.exec(signature)?.[1];
+  return parameters?.replace(/\b(?:(?:override|public) )*va[lr] /g, "");
+}
+
+/**
+ * How to write each choice: `PlacementSize.RealWorld`, but `PlacementSize.FitInto(meters:Float)`.
+ * Without its parentheses a class does not compile.
+ */
+export function choiceForms(name: string): string[] {
+  const choices = choicesOf(name).map((choice) => [choice, choiceParameters(name, choice)]);
+  // `ARSessionFailure` has 28 of them, that an app receives and never builds.
+  const short = choices.length < 10;
+  return choices.map(([choice, parameters]) => {
+    const call = parameters === undefined ? "" : `(${short ? parameters : "…"})`;
+    return `${name}.${choice}${call}`;
+  });
 }
 
 // ─── Edit-distance suggestions ───────────────────────────────────────────────
