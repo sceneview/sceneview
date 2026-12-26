@@ -120,28 +120,16 @@ fun SpatialAnswerDemo(onBack: () -> Unit, initialAnswer: String? = null) {
     }
 }
 
-sealed interface SpatialAnswerEvent {
-    data object OpenedAR : SpatialAnswerEvent
-    data object ReturnedToCard : SpatialAnswerEvent
-    data object Placed : SpatialAnswerEvent
-    data class InvalidSpec(val reason: SpatialError) : SpatialAnswerEvent
-}
-
 /** Reusable inline answer. Only the AR host switches to a full-screen dialog. No service integration. */
 @Composable
-fun SpatialAnswer(
-    spec: SpatialAnswerSpec,
-    modifier: Modifier = Modifier,
-    onEvent: (SpatialAnswerEvent) -> Unit = {},
-) {
+fun SpatialAnswer(spec: SpatialAnswerSpec, modifier: Modifier = Modifier) {
     val invalid = spec.validate()
     if (invalid != null) {
-        LaunchedEffect(spec) { onEvent(SpatialAnswerEvent.InvalidSpec(invalid)) }
         Text(spatialErrorMessage(invalid, spatialExample(demoStrings())), modifier, color = MaterialTheme.colorScheme.error)
         return
     }
     var inAR by rememberSaveable(spec) { mutableStateOf(false) }
-    fun returnToCard() { inAR = false; onEvent(SpatialAnswerEvent.ReturnedToCard) }
+    fun returnToCard() { inAR = false }
     // The viewport stays outside a scrolling SurfaceView: Texture supports card clipping and scrolling.
     val locale = LocalConfiguration.current.locales[0]
     Card(modifier) {
@@ -153,9 +141,9 @@ fun SpatialAnswer(
                 DimensionSource.ESTIMATED -> R.string.spatial_source_estimated
                 DimensionSource.MEASURED -> R.string.spatial_source_measured
             }), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            SpatialViewport(spec, Modifier.fillMaxWidth().aspectRatio(1f), ar = false, onEvent = onEvent)
+            SpatialViewport(spec, Modifier.fillMaxWidth().aspectRatio(1f), ar = false)
             Button(
-                onClick = { inAR = true; onEvent(SpatialAnswerEvent.OpenedAR) },
+                onClick = { inAR = true },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
             ) {
                 Icon(Icons.Filled.ViewInAr, contentDescription = null)
@@ -173,7 +161,7 @@ fun SpatialAnswer(
             BackHandler { returnToCard() }
             // Full-bleed camera; the instructions float over it on a surface, like the other AR demos.
             Box(Modifier.fillMaxSize()) {
-                SpatialViewport(spec, Modifier.fillMaxSize(), ar = true, onEvent = onEvent)
+                SpatialViewport(spec, Modifier.fillMaxSize(), ar = true)
                 Column(
                     Modifier.align(Alignment.TopStart).fillMaxWidth().safeDrawingPadding()
                         .padding(SceneViewTokens.Space.md),
@@ -197,7 +185,7 @@ fun SpatialAnswer(
 // Spatial Answer moves to AutoPlacementScene with its device proof.
 @Suppress("DEPRECATION")
 @Composable
-private fun SpatialViewport(spec: SpatialAnswerSpec, modifier: Modifier, ar: Boolean, onEvent: (SpatialAnswerEvent) -> Unit) {
+private fun SpatialViewport(spec: SpatialAnswerSpec, modifier: Modifier, ar: Boolean) {
     val engine = rememberEngine()
     val loader = rememberModelLoader(engine)
     val materials = rememberMaterialLoader(engine)
@@ -226,7 +214,6 @@ private fun SpatialViewport(spec: SpatialAnswerSpec, modifier: Modifier, ar: Boo
                 planeFindingMode = Config.PlaneFindingMode.HORIZONTAL, instantPlacement = false,
                 groundShadows = false,
                 onPlaced = { anchor ->
-                    LaunchedEffect(anchor) { onEvent(SpatialAnswerEvent.Placed) }
                     // One answer at a time, including for assets whose instance has one scene parent.
                     if (anchor == placement?.anchors?.lastOrNull()) {
                         var node by remember(anchor) { mutableStateOf<ARAnchorNode?>(null) }

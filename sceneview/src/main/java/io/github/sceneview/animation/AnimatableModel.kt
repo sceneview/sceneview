@@ -78,9 +78,7 @@ interface AnimatableModel {
      */
     fun animate(repeat: Boolean): ObjectAnimator {
         val animator = ModelAnimator.ofAllAnimations(this)
-        if (repeat) {
-            animator.repeatCount = ValueAnimator.INFINITE
-        }
+        animator.repeatCount = if (repeat) ValueAnimator.INFINITE else 0
         return animator
     }
 

@@ -12,7 +12,7 @@ are the reference. Never mix its scripts or its methods with those of `sceneview
 ```html
 <canvas id="viewer" style="width:100%;height:100vh;display:block"></canvas>
 <script src="https://cdn.jsdelivr.net/npm/filament@1.52.3/filament.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/sceneview-web@4.82.1/sceneview-web.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sceneview-web@4.83.1/sceneview-web.js"></script>
 ```
 
 Filament comes first. With a bundler, `npm install sceneview-web` is enough:
@@ -68,7 +68,7 @@ The orbit, zoom and auto-rotation setters do nothing on a viewer created with
 ```js
 viewer.addNode()                      // an empty group
 viewer.addModelNode(url)              // Promise of a handle
-viewer.addSplatNode(url)              // Promise of a handle; .ply or .spz
+viewer.addSplatNode(url)              // Promise of a handle; .ply, .spz or .splat
 viewer.addCubeNode(size)
 viewer.addSphereNode(radius)
 viewer.addLightNode("directional")    // or "point", "spot"; 10,000, no setter
@@ -103,7 +103,7 @@ const lamp = await viewer.addModelNode('https://sceneview.dev/models/platforms/L
 lamp.setScaleUniform(0.1);
 const ball = viewer.addSphereNode(0.3);
 ball.setPosition(1.5, 0.3, 0);
-const scan = await viewer.addSplatNode('/scans/garden.spz'); // .ply or .spz
+const scan = await viewer.addSplatNode('/scans/garden.spz'); // .ply, .spz or .splat
 scan.setPosition(0, 0, -2);
 viewer.fitToModels(1.1); // nodes are not framed by themselves
 

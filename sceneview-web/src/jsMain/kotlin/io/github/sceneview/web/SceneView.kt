@@ -2,6 +2,8 @@ package io.github.sceneview.web
 
 import io.github.sceneview.collision.Ray
 import io.github.sceneview.collision.TransformProvider
+import io.github.sceneview.core.model.ModelFormat
+import io.github.sceneview.core.splat.SplatParser
 import io.github.sceneview.math.toMatrix
 import io.github.sceneview.math.toTransform
 import io.github.sceneview.rendering.SceneNode
@@ -17,6 +19,7 @@ import io.github.sceneview.web.nodes.ModelConfig
 import io.github.sceneview.web.nodes.ModelNode
 import io.github.sceneview.web.nodes.Node
 import io.github.sceneview.web.nodes.defaultMainLightConfig
+import io.github.sceneview.web.splat.SplatWebBuffers
 import kotlinx.browser.window
 import org.khronos.webgl.ArrayBuffer
 import org.khronos.webgl.Uint8Array
@@ -58,6 +61,7 @@ class SceneView internal constructor(
     private var animationFrameId: Int? = null
     private var isRunning = false
     private var lastTimestamp = 0.0
+    private val activity = CanvasActivity(canvas, ::updateLoop, ::snapshot)
 
     /** Submits a GPU frame only when something changed. Starts dirty, so the first frame paints. */
     private val renderGate = RenderGate()
@@ -93,7 +97,7 @@ class SceneView internal constructor(
     private val flatModels = mutableListOf<LoadedModel>()
     private var assetLoader: AssetLoader? = null
     // Includes initial fetch/transcode work, before an asset or resource job exists.
-    private val modelLoadCancellations = mutableMapOf<Any, (Throwable) -> Unit>()
+    private val loadCancellations = mutableMapOf<Any, (Throwable) -> Unit>()
     private val lightEntities = mutableListOf<Entity>()
 
     /**
@@ -108,9 +112,20 @@ class SceneView internal constructor(
      */
     private var contentRoot: Node? = null
 
-    /** The environment bound to the scene, owned here: a replacement destroys the previous one. */
-    private var indirectLight: IndirectLight? = null
-    private var skybox: Skybox? = null
+    // Keep each Ktx1Bundle alive through the async upload. Release the handle and cubemap
+    // together, after binding the next environment or detaching this one from the scene.
+    private var releaseIbl: (() -> Unit)? = null
+    private var releaseSkybox: (() -> Unit)? = null
+    private var iblRequest = 0
+    private var skyboxRequest = 0
+    private var defaultIblRequested = false
+
+    private fun releaseCubemap(texture: Texture?, bundle: dynamic) {
+        texture?.let { engine.destroyTexture(it) }
+        // A replacement can arrive before the first frame, even while parked.
+        engine.execute()
+        bundle.delete()
+    }
 
     /** Resource jobs also retain assets detached while loading. */
     private val resourceLoads = mutableMapOf<FilamentAsset, ModelResourceLoad>()
@@ -480,17 +495,33 @@ class SceneView internal constructor(
 
     /** Start the render loop using requestAnimationFrame. */
     fun startRendering() {
-        if (isRunning || isContextLost) return
+        if (isRunning || destroyed || isContextLost) return
         isRunning = true
-        lastTimestamp = 0.0
+        requestRender()
         renderLoop(0.0)
     }
 
     /** Stop the render loop. */
     fun stopRendering() {
         isRunning = false
-        animationFrameId?.let { window.cancelAnimationFrame(it) }
-        animationFrameId = null
+        updateLoop()
+    }
+
+    private fun updateLoop() {
+        if (!isRunning || !activity.active) {
+            animationFrameId?.let { window.cancelAnimationFrame(it) }
+            animationFrameId = null
+            // A background tab alone keeps the browser's animation clock.
+            if (!isRunning || !activity.inViewport) lastTimestamp = 0.0
+        } else if (animationFrameId == null) {
+            requestRender()
+            animationFrameId = window.requestAnimationFrame(renderLoopRef)
+        }
+    }
+
+    private fun snapshot() {
+        // Redraw the discarded WebGL buffer without advancing the clock or scheduling a tick.
+        if (isRunning && activity.needsSnapshot) renderFrame(lastTimestamp, force = true)
     }
 
     /**
@@ -541,7 +572,7 @@ class SceneView internal constructor(
             return
         }
         val assetKey: Any = modelNode ?: url
-        modelLoadCancellations[assetKey]?.invoke(CancellationException("Model load replaced: $url"))
+        loadCancellations[assetKey]?.invoke(CancellationException("Model load replaced: $url"))
         val loader = assetLoader ?: engine.createAssetLoader().also { assetLoader = it }
 
         // The folder of the model, to resolve the files a `.gltf` names. Absolute: the loader
@@ -555,13 +586,13 @@ class SceneView internal constructor(
         fun settleLoad(error: Throwable? = null): Boolean {
             if (loadSettled) return false
             loadSettled = true
-            modelLoadCancellations.remove(assetKey)
+            loadCancellations.remove(assetKey)
             pendingLoads--
             requestRender()
             if (error != null) onError?.invoke(error)
             return true
         }
-        modelLoadCancellations[assetKey] = { error ->
+        loadCancellations[assetKey] = { error ->
             if (loadedAssets.current(assetKey) == createdAsset) loadedAssets.release(assetKey)
             settleLoad(error)
         }
@@ -662,13 +693,13 @@ class SceneView internal constructor(
 
     /** Release node-owned model/geometry content; native destruction waits for its loader. */
     internal fun releaseModelAsset(node: Node) {
-        modelLoadCancellations[node]?.invoke(CancellationException("Model node destroyed"))
+        loadCancellations[node]?.invoke(CancellationException("Model node destroyed"))
         loadedAssets.release(node)
         requestRender()
     }
 
     /**
-     * Fetches and parses a Gaussian Splatting file (`.ply` INRIA / `.spz` Niantic) with the shared
+     * Fetches and parses a Gaussian Splatting file (INRIA `.ply`, Niantic `.spz`, or `.splat`) with the shared
      * parsers. [onError] gets a failed fetch or parse, already logged.
      */
     internal fun loadSplatCloud(
@@ -677,6 +708,7 @@ class SceneView internal constructor(
         onLoaded: (io.github.sceneview.core.splat.SplatCloud) -> Unit,
     ) = fetchBytes(
         "splat", url,
+        onCancel = onError,
         onError = { error ->
             console.error("SceneView: Error fetching splat file from $url", error)
             onError?.invoke(Throwable("fetch failed for $url: $error"))
@@ -685,7 +717,17 @@ class SceneView internal constructor(
         // A Kotlin/JS ByteArray is an Int8Array: no copy.
         val bytes = org.khronos.webgl.Int8Array(buffer).unsafeCast<ByteArray>()
         val cloud = try {
-            io.github.sceneview.core.splat.SplatParser.parse(bytes)
+            // A relative URL can also carry a query or fragment. Only its path names the format.
+            val path = url.substringBefore('?').substringBefore('#')
+            val count = buffer.byteLength / 32
+            if (count > SplatWebBuffers.MAX_SPLATS && path.endsWith(".splat", ignoreCase = true)) {
+                // A PLY or SPZ signature still wins over a misleading extension.
+                val head = bytes.copyOf(minOf(bytes.size, 4097))
+                if (ModelFormat.sniff(path, head) == ModelFormat.SPLAT) {
+                    SplatWebBuffers.requireSupportedCount(count)
+                }
+            }
+            SplatParser.parse(bytes, path)
         } catch (e: Throwable) {
             console.error("SceneView: failed to parse splat file from $url", e)
             onError?.invoke(e)
@@ -703,21 +745,39 @@ class SceneView internal constructor(
         kind: String,
         url: String,
         onError: (Throwable) -> Unit,
+        onCancel: ((Throwable) -> Unit)? = null,
         use: (ArrayBuffer) -> Unit,
     ) {
+        if (destroyed) {
+            onCancel?.invoke(CancellationException("SceneView has been destroyed"))
+            return
+        }
+        // Each request owns a slot, even when two nodes load the same URL. Settle it
+        // before calling user code, which may itself dispose the viewer.
+        val key = Any()
         pendingLoads++
-        window.fetch(url).then { it.arrayBuffer() }.then { buffer ->
-            if (destroyed) {
-                console.log(
-                    "SceneView: dropped stale $kind load for $url " +
-                        "(SceneView destroyed before fetch resolved)",
-                )
-            } else {
-                use(buffer.unsafeCast<ArrayBuffer>())
-            }
-        }.catch(onError).finally {
+        fun finish() {
+            if (loadCancellations.remove(key) == null) return
             pendingLoads--
             requestRender()
+        }
+        loadCancellations[key] = { error ->
+            finish()
+            onCancel?.invoke(error)
+        }
+        window.fetch(url).then {
+            if (!it.ok) error("Failed to fetch $kind (HTTP ${it.status})")
+            if (destroyed) null else it.arrayBuffer()
+        }.then { buffer ->
+            if (!destroyed) {
+                finish()
+                use(buffer.unsafeCast<ArrayBuffer>())
+            }
+        }.catch { error ->
+            if (!destroyed) {
+                finish()
+                onError(error)
+            }
         }
     }
 
@@ -727,32 +787,55 @@ class SceneView internal constructor(
      * models look like they're in a photography studio.
      */
     fun loadDefaultEnvironment() {
+        defaultIblRequested = true
         loadEnvironment(DEFAULT_IBL_URL)
     }
 
     /** Load an IBL (Image-Based Lighting) from a KTX file URL. */
     fun loadEnvironment(iblUrl: String, skyboxUrl: String? = null) {
+        val lightRequest = ++iblRequest
         fetchBytes(
             "IBL", iblUrl,
-            onError = { console.error("SceneView: Error loading IBL from $iblUrl", it) },
+            onError = {
+                console.error("SceneView: Error loading IBL from $iblUrl", it)
+                // Only retry a displaced default. Self-hosted scenes never opt into it.
+                if (!destroyed && lightRequest == iblRequest && releaseIbl == null &&
+                    defaultIblRequested && iblUrl != DEFAULT_IBL_URL
+                ) loadDefaultEnvironment()
+            },
         ) { buffer ->
-            val ibl = engine.createIblFromKtx1(Uint8Array(buffer))
-            indirectLight?.let { engine.destroyIndirectLight(it) }
-            indirectLight = ibl
+            if (lightRequest != iblRequest) return@fetchBytes
+            val options = js("({})")
+            val ibl = engine.createIblFromKtx1(Uint8Array(buffer), options)
             scene.setIndirectLight(ibl)
+            releaseIbl?.invoke()
+            releaseIbl = {
+                val texture = ibl.getReflectionsTexture()
+                engine.destroyIndirectLight(ibl)
+                releaseCubemap(texture, options.ktx)
+            }
             console.log("SceneView: IBL loaded from $iblUrl")
         }
 
         // Optionally load a skybox from a separate KTX file
         skyboxUrl?.let { url ->
+            val skyRequest = ++skyboxRequest
             fetchBytes(
                 "skybox", url,
                 onError = { console.error("SceneView: Error loading skybox from $url", it) },
             ) { buffer ->
-                val sky = engine.createSkyFromKtx1(Uint8Array(buffer))
-                skybox?.let { engine.destroySkybox(it) }
-                skybox = sky
+                if (skyRequest != skyboxRequest) return@fetchBytes
+                // The skybox helper accepts a bundle but does not return one.
+                val descriptor = js("Filament").Buffer(Uint8Array(buffer))
+                val options = js("({ktx: new Filament.Ktx1Bundle(descriptor)})")
+                val sky = engine.createSkyFromKtx1(descriptor, options)
                 scene.setSkybox(sky)
+                releaseSkybox?.invoke()
+                releaseSkybox = {
+                    val texture = sky.getTexture()
+                    engine.destroySkybox(sky)
+                    releaseCubemap(texture, options.ktx)
+                }
                 console.log("SceneView: Skybox loaded from $url")
             }
         }
@@ -837,6 +920,13 @@ class SceneView internal constructor(
 
     fun addLight(config: LightConfig) {
         buildLightEntity(config)
+    }
+
+    internal fun releaseLight(entity: Entity) {
+        if (!lightEntities.remove(entity)) return
+        scene.remove(entity)
+        engine.destroyEntity(entity)
+        requestRender()
     }
 
     /**
@@ -1117,10 +1207,11 @@ class SceneView internal constructor(
     fun destroy() {
         if (destroyed) return
         destroyed = true
-        modelLoadCancellations.values.toList().forEach {
+        loadCancellations.values.toList().forEach {
             it(CancellationException("SceneView destroyed"))
         }
         stopRendering()
+        activity.dispose()
         canvas.removeEventListener(CONTEXT_LOST_EVENT, contextLostListener)
         canvas.removeEventListener(CONTEXT_RESTORED_EVENT, contextRestoredListener)
         removeContextLostNotice()
@@ -1141,17 +1232,18 @@ class SceneView internal constructor(
         models.clear()
 
         // Filament.js destroyEntity releases all attached components, including the light.
-        lightEntities.forEach { entity -> engine.destroyEntity(entity) }
-        lightEntities.clear()
+        lightEntities.toList().forEach(::releaseLight)
 
         // Detach from the scene first, so that it never holds a freed handle.
-        indirectLight?.let {
+        releaseIbl?.let {
             scene.setIndirectLight(null)
-            engine.destroyIndirectLight(it)
+            it()
+            releaseIbl = null
         }
-        skybox?.let {
+        releaseSkybox?.let {
             scene.setSkybox(null)
-            engine.destroySkybox(it)
+            it()
+            releaseSkybox = null
         }
 
         engine.destroyRenderer(renderer)
@@ -1177,8 +1269,12 @@ class SceneView internal constructor(
      * [RenderGate].
      */
     private fun renderLoop(timestamp: Double) {
-        if (!isRunning) return
+        if (!isRunning || !activity.active) return
+        renderFrame(timestamp)
+        if (isRunning) animationFrameId = window.requestAnimationFrame(renderLoopRef)
+    }
 
+    private fun renderFrame(timestamp: Double, force: Boolean = false) {
         if (autoResize) {
             val w = canvas.clientWidth
             val h = canvas.clientHeight
@@ -1217,15 +1313,14 @@ class SceneView internal constructor(
         // Always, so streamed uploads progress on skipped frames too.
         engine.execute()
 
-        val active = cameraMoved || animating || pendingLoads > 0 || autoCenterActive
-        if (renderGate.shouldRender(active) && renderer.beginFrame(swapChain)) {
+        val active = activity.streamRequested || cameraMoved || animating || pendingLoads > 0 || autoCenterActive
+        // A synchronous readback cannot wait for the next frame.
+        if ((force || renderGate.shouldRender(active)) && (renderer.beginFrame(swapChain) || force)) {
             renderer.renderView(view)
             renderer.endFrame()
             // Only after a real submit: a frame Filament skipped for pacing must not count.
             renderGate.didRender()
         }
-
-        animationFrameId = window.requestAnimationFrame(renderLoopRef)
     }
 }
 

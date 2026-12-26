@@ -116,10 +116,11 @@ const SOURCES = [
   { slug: "samples", path: "samples/README.md" },
   { slug: "cmp", path: "docs/docs/compose-multiplatform.md" },
   { slug: "androidxr", path: "docs/docs/android-xr.md" },
-  { slug: "skill", path: "agents/sceneview/SKILL.md" },
-  { slug: "cheatsheet", path: "agents/sceneview/references/cheatsheet.md" },
-  { slug: "migration", path: "agents/sceneview/references/migration.md" },
-  { slug: "recipes", path: "agents/sceneview/references/recipes.md" },
+  // An assistant may have the skill and nothing else: its table of packages is all it knows.
+  { slug: "skill", path: "agents/sceneview/SKILL.md", importTable: true },
+  { slug: "cheatsheet", path: "agents/sceneview/references/cheatsheet.md", importTable: true },
+  { slug: "migration", path: "agents/sceneview/references/migration.md", importTable: true },
+  { slug: "recipes", path: "agents/sceneview/references/recipes.md", importTable: true },
   { slug: "cursorrule", path: "agents/cursor/sceneview.mdc" },
   { slug: "agentssnippet", path: "agents/AGENTS-snippet.md" },
 ];
@@ -132,7 +133,12 @@ for (const page of markdownPages("docs/docs", "page_", { completeFilesOnly: true
 // The site's own pages. What a visitor copies there is a whole file, whatever it looks like:
 // a bare `SceneView { … }` after the imports does not compile once pasted. The home page and
 // the playground rewrite the model name in these same blocks, so theirs is covered too.
-for (const name of ["index.html", "playground.html", "ai-3d.html", "use-cases.html", "meshy/index.html"]) {
+for (const name of [
+  "index.html", "playground.html", "ai-3d.html", "use-cases.html", "meshy/index.html",
+  // The answer pages: an assistant quotes their code as it is.
+  "android-stl-3mf-viewer.html", "product-configurator.html",
+]) {
+
   SOURCES.push({
     slug: `site_${name.slice(0, -5).replace(/[^a-zA-Z0-9]/g, "_")}`,
     path: `website-static/${name}`,
@@ -146,7 +152,8 @@ const COMPLETE_FILE_RE = /^(?:package\s|import androidx\.compose\.runtime\.Compo
 
 // ─── Preamble imports ───────────────────────────────────────────────────────
 // Documentation fragments omit imports, so the harness supplies the SDK
-// surface wholesale. Complete files use only their own imports.
+// surface wholesale. Complete files use only their own imports, and the skill the ones of its
+// own table (skillPreamble).
 // Wildcards keep this list short; a snippet's own explicit imports are hoisted
 // AFTER these and win any ambiguity.
 const PREAMBLE_IMPORTS = [
@@ -256,6 +263,21 @@ const PREAMBLE_IMPORTS = [
   "kotlinx.coroutines.*",
   "kotlinx.coroutines.flow.*",
 ];
+
+/**
+ * The imports that the "Packages" table of the skill gives, with Compose and Android, which any
+ * assistant knows. A name missing from the table, or in the wrong row, does not compile.
+ */
+function skillPreamble() {
+  const table = readFileSync(join(repoRoot, "agents/sceneview/SKILL.md"), "utf8");
+  const imports = [...table.matchAll(/^\| `([a-z][\w.]*)` \|(.*)\|$/gm)].flatMap(([, pkg, names]) =>
+    [...names.matchAll(/`([A-Za-z]\w*)`/g)].map(([, name]) => `${pkg}.${name}`)
+  );
+  if (!imports.includes("io.github.sceneview.SceneView")) {
+    throw new Error("agents/sceneview/SKILL.md: no table of packages found");
+  }
+  return [...PREAMBLE_IMPORTS.filter((name) => /^(android|androidx|java)\./.test(name)), ...imports];
+}
 
 // Suppressed diagnostics: snippets illustrate one API each — unused locals,
 // shadowed names and missing usages are inherent, not defects.
@@ -495,11 +517,11 @@ const CONTEXT_PRELUDE = [
   ["modelLoader", "val modelLoader = rememberModelLoader(engine)"],
   ["materialLoader", "val materialLoader = rememberMaterialLoader(engine)"],
   ["environmentLoader", "val environmentLoader = rememberEnvironmentLoader(engine)"],
-  ["node", "val node = Node(engine)"],
+  ["node", "val node = io.github.sceneview.node.Node(engine)"],
   // Type-pinned placeholders, never executed (compile-only module).
-  ["cameraNode", "val cameraNode: CameraNode = placeholder()"],
-  ["modelNode", "val modelNode: ModelNode = placeholder()"],
-  ["modelInstance", "val modelInstance: ModelInstance = placeholder()"],
+  ["cameraNode", "val cameraNode: io.github.sceneview.node.CameraNode = placeholder()"],
+  ["modelNode", "val modelNode: io.github.sceneview.node.ModelNode = placeholder()"],
+  ["modelInstance", "val modelInstance: io.github.sceneview.model.ModelInstance = placeholder()"],
   ["context", "val context = LocalContext.current"],
   ["view", "val view = rememberView(engine)"],
   // The parameter of `onSessionUpdated`.
@@ -532,7 +554,7 @@ function contextPrelude(bodyText) {
   return picked.map(([, decl]) => decl);
 }
 
-function emit(block, { slug, sharedPackage, sampleRecipe = false, ownImports = false, wholeFile = false }, index) {
+function emit(block, { slug, sharedPackage, sampleRecipe = false, ownImports = false, wholeFile = false, importTable = false }, index) {
   const suffix = String(index).padStart(3, "0");
   const pkg = sharedPackage ? `docsnippets.${slug}` : `docsnippets.${slug}.b${suffix}`;
   // Distinct filenames also keep Kotlin's generated JVM file classes unique.
@@ -573,7 +595,7 @@ function emit(block, { slug, sharedPackage, sampleRecipe = false, ownImports = f
   );
   // Complete files must supply every import themselves, so missing imports
   // fail compilation just as they would when copied from the documentation.
-  const preambleImports = completeFile ? [] : PREAMBLE_IMPORTS.filter(
+  const preambleImports = completeFile ? [] : (importTable ? skillPreamble() : PREAMBLE_IMPORTS).filter(
     (imp) => imp.endsWith("*") || !hoistedSimple.has(imp.split(".").pop())
   );
 
@@ -603,7 +625,7 @@ function emit(block, { slug, sharedPackage, sampleRecipe = false, ownImports = f
         "",
         "@Composable",
         `private fun Snippet_${slug}_${index}() {`,
-        "    val arSceneScope: ARSceneScope = placeholder()",
+        "    val arSceneScope: io.github.sceneview.ar.ARSceneScope = placeholder()",
         ...prelude.map((l) => `    ${l}`),
         "    with(arSceneScope) {",
         ...stubbed.map((l) => (l === "" ? l : `        ${l}`)),

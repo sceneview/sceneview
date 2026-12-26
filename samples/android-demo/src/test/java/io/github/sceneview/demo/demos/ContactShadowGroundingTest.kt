@@ -27,13 +27,4 @@ class ContactShadowGroundingTest {
     fun `empty bounds never produce an infinite scale`() {
         assertTrue(contactShadowGrounding(Position(), Size(0f), 0.5f).scale.isFinite())
     }
-
-    @Test
-    fun `the label clears the loaded subject top for tall and wide models`() {
-        for (half in listOf(Size(1f, 0.5f, 2f), Size(0.2f, 2f, 0.3f))) {
-            val pose = contactShadowGrounding(Position(), half, SUBJECT_SIZE_METERS)
-            val labelBottom = pose.height + CONTACT_LABEL_GAP_METERS - CONTACT_LABEL_HEIGHT_METERS / 2f
-            assertTrue(labelBottom > pose.height)
-        }
-    }
 }

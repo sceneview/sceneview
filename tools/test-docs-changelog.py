@@ -21,6 +21,13 @@ class ChangelogTests(unittest.TestCase):
         self.assertNotIn('v4.68.0', pages['changelog/4.69.md'])
         self.assertNotIn('v4.69.7', pages['changelog.md'])
 
+    def test_old_pages_name_the_current_version(self):
+        pages = hook.changelog_pages('## v4.10.0 — date\nA\n## v4.9.0 — date\nB\n## 2.3.0\nC\n')
+        self.assertNotIn('old version', pages['changelog/4.10.md'])
+        for minor in ('4.9', '2.3'):
+            self.assertIn(f'SceneView {minor} is an old version.** The current version is {{{{ sceneview_version }}}}: '
+                          '`io.github.sceneview:sceneview:{{ sceneview_version }}`', pages[f'changelog/{minor}.md'])
+
     def test_index_uses_latest_patch_date_and_summary(self):
         pages = hook.changelog_pages('## v4.69.7 — 2026-12-02\n### Fixed\n- **Fixed loading** across\n  Android and desktop. More detail.\n## v4.69.0 — 2026-11-30\n- Earlier change.\n')
         index = pages['changelog.md']

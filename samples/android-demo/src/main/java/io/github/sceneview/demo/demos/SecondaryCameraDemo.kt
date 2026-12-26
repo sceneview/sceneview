@@ -4,19 +4,14 @@ import io.github.sceneview.demo.demos.internal.DemoSubjects
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import io.github.sceneview.demo.common.DemoStatusBanner
 import io.github.sceneview.demo.common.DemoStatusTone
 import io.github.sceneview.demo.theme.SceneViewTokens
 import android.util.Log
 import androidx.annotation.StringRes
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -125,61 +120,23 @@ private const val GRID_LINE_WIDTH = 0.008f
 private const val GRID_LINE_HEIGHT = 0.002f
 
 /**
- * Secondary camera (picture-in-picture) demo.
+ * Secondary camera (picture-in-picture): one scene, two cameras.
  *
- * Two [SceneView]s share the same engine/loaders and render the subject
- * simultaneously:
- *  - the main view uses the default orbital camera (user-interactive),
- *  - the small PiP overlay binds a dedicated [rememberCameraNode] and is
- *    repositioned by [LaunchedEffect] when the user picks a chip.
+ * The main view orbits under the finger. The inset has its own [rememberCameraNode]: the Top, Side,
+ * Front and Corner chips park it, Orbit flies it around the stage whatever the main view does.
+ * Both draw the same state, the subject's place and heading. A tap in either view writes it, picked
+ * through that view's own camera (`View.screenToRay`), so an edit shows in both.
  *
- * The chips drive the PiP camera in two distinct ways, both proving the
- * per-instance `cameraNode` binding is genuinely independent of the main view:
+ * Two rules for two views on one engine:
  *
- *  - **Fixed angles** (Top / Side / Front / Corner) park the PiP at a static
- *    eye position, so the inset shows the subject from an angle the user has
- *    not orbited the main view to.
- *  - **Orbit** runs an [LaunchedEffect] frame loop that continuously sweeps
- *    `pipCameraNode.position` around the model. The PiP keeps flying around
- *    the subject on its own *while the user drags the main view* — the most
- *    direct demonstration of why you would reach for a second `cameraNode`:
- *    one scene, two cameras moving fully independently.
+ *  1. Each view gets its OWN [ModelInstance]. Two nodes on one instance move the same entities, and
+ *     the SDK logs a warning (#5272). One `createInstancedModel` call parses the GLB once, and the
+ *     instances share its mesh, materials and textures (see [rememberInstancedSubject]).
+ *  2. A camera you place yourself needs `cameraManipulator = null`. The default manipulator writes
+ *     `cameraNode.transform` every frame, over whatever the chips set.
  *
- * Key correctness invariants — both ship-blockers if missed:
- *
- *  1. Each view gets its OWN [ModelInstance]. [ModelNode]'s wrapper entity is
- *     `modelInstance.root`, so a single instance attached to two scenes would
- *     be destroyed twice on dispose (SIGABRT) and its child light / camera
- *     nodes reparented to whichever ModelNode was built last. We get two
- *     distinct instances from one `createInstancedModel(count = 2)` call —
- *     the GLB is parsed ONCE and the two instances share the asset's mesh /
- *     material / texture GPU resources, while each carries its own root
- *     entity hierarchy, so the two ModelNodes destroy distinct roots and
- *     never double-free. (See [rememberInstancedSubject].)
- *
- *  2. The PiP SceneView passes `cameraManipulator = null`. Without it, the
- *     SceneView frame loop (`SceneView.kt`) writes
- *     `cameraNode.transform = manipulator.getTransform()` every frame,
- *     clobbering whatever the LaunchedEffect just set on `pipCameraNode`.
- *     The chips would fire and the PiP would visually freeze at the
- *     manipulator's home position.
- *
- * Both views draw one shared scene state (#4083): the subject's position on the
- * floor and its heading. A tap in either view — on the floor to walk the subject
- * there, on the subject to turn it — writes that state, so an edit made through
- * one camera is visibly applied in the other. Each tap is resolved against the
- * tapped view's own camera (`View.screenToRay`), which is the other half of the
- * lesson: picking works per view, whichever camera the user is looking through.
- *
- * Both views also share one environment (showroom IBL + themed stage sky), so it is
- * built once rather than once per SceneView; the stage fog is per view.
- *
- * The PiP uses [SurfaceType.TextureSurface] so it composites correctly over
- * the main [SurfaceType.Surface] view. It rides [DemoScaffold]'s `topOverlay`
- * slot, aligned to the start edge, so the scaffold owns its gutter and inset
- * and it stays clear of the top-end asset-source chip and the bottom-end
- * settings FAB. `cameraPreset` is [rememberSaveable] so configuration
- * changes (rotation, dark-mode toggle) preserve the user's selection.
+ * The views share one environment; the stage fog belongs to each. The inset is a
+ * [SurfaceType.TextureSurface] so that it draws over the main view.
  */
 @Composable
 fun SecondaryCameraDemo(onBack: () -> Unit) {
@@ -188,9 +145,7 @@ fun SecondaryCameraDemo(onBack: () -> Unit) {
     val materialLoader = rememberMaterialLoader(engine)
     val environmentLoader = rememberEnvironmentLoader(engine)
 
-    // Both views stand the subject on the same floor under a themed stage sky (#4083): the
-    // neutral grey void this replaced gave neither camera a ground to read the other's edit
-    // against. The skybox and IBL are shared; the fog is per view, because it lives on the view.
+    // One themed stage sky for both views. The skybox and IBL are shared; the fog lives on the view.
     val mainView = rememberView(engine)
     val pipView = rememberView(engine)
     val renderInvalidator = rememberRenderInvalidator()
@@ -224,7 +179,7 @@ fun SecondaryCameraDemo(onBack: () -> Unit) {
         pipRenderInvalidator.requestRender()
     }
 
-    // One GLB parse, two resource-sharing instances — see invariant #1.
+    // One GLB parse, two resource-sharing instances: rule 1 in the KDoc above.
     val subject = rememberInstancedSubject(modelLoader, count = 2)
     val instances = subject?.getOrNull().orEmpty()
     val mainInstance = instances.getOrNull(0)
@@ -232,9 +187,7 @@ fun SecondaryCameraDemo(onBack: () -> Unit) {
 
     var cameraPreset by rememberSaveable { mutableStateOf(CameraPreset.CORNER) }
 
-    // The one scene state both views draw (#4083): where the subject stands and which way it
-    // faces. A tap in either view writes it and both views render it, so an edit made through
-    // one camera shows up in the other at once — one scene, two cameras, not two copies.
+    // The one scene state both views draw: a tap in either writes it (#4083).
     var subjectX by rememberSaveable { mutableFloatStateOf(0f) }
     var subjectZ by rememberSaveable { mutableFloatStateOf(0f) }
     var subjectYaw by rememberSaveable { mutableFloatStateOf(0f) }
@@ -261,10 +214,7 @@ fun SecondaryCameraDemo(onBack: () -> Unit) {
     }
 
     val pipCameraNode = rememberCameraNode(engine)
-    // Positions the PiP camera. A fixed preset (Top / Side / Front / Corner)
-    // parks the camera once; the Orbit preset runs a frame loop that keeps
-    // sweeping the camera around the stage — independently of the user's
-    // main-view orbit, which is the whole point of a dedicated `cameraNode`.
+    // A fixed preset parks the inset's camera once; Orbit keeps it turning on its own.
     LaunchedEffect(cameraPreset) {
         cameraPreset.eye?.let { eye ->
             pipCameraNode.position = eye
@@ -272,8 +222,7 @@ fun SecondaryCameraDemo(onBack: () -> Unit) {
             pipRenderInvalidator.requestRender()
             return@LaunchedEffect
         }
-        // Orbit: one full sweep every ORBIT_PERIOD_NANOS, driven by the display
-        // clock so the speed is frame-rate independent (matches OrbitalARDemo).
+        // Driven by the display clock, so the speed does not depend on the frame rate.
         var startNanos = 0L
         while (true) {
             withFrameNanos { nanos ->
@@ -320,11 +269,7 @@ fun SecondaryCameraDemo(onBack: () -> Unit) {
             }
         },
         controls = {
-            Text(
-                stringResource(R.string.demo_secondary_camera_explainer),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            HintText(stringResource(R.string.demo_secondary_camera_explainer))
             // Mark the section label as a heading so TalkBack users can
             // navigate to it and understand the chip row that follows.
             Text(
@@ -334,10 +279,7 @@ fun SecondaryCameraDemo(onBack: () -> Unit) {
             )
             val selectedStateDescription =
                 stringResource(R.string.demo_secondary_camera_chip_selected)
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm)
-            ) {
+            ScrollingRow {
                 CameraPreset.entries.forEach { preset ->
                     val selected = cameraPreset == preset
                     FilterChip(
@@ -445,9 +387,8 @@ fun SecondaryCameraDemo(onBack: () -> Unit) {
             )
         }
     ) {
-        // #3426 — the main view is fitted to its subject. Since #4083 the subject is the stage
-        // the subject can walk on, not the subject alone, so a move to the stage's edge stays in
-        // frame; a slight look-down shows the floor the edit lands on.
+        // Fitted to the stage the subject can walk on, so a move to its edge stays in frame. The
+        // slight look-down shows the floor the edit lands on.
         val mainRadius = rememberFitOrbitRadius(
             extentX = STAGE_HALF_EXTENT * 2f + SUBJECT_SIZE,
             extentY = SUBJECT_SIZE,
@@ -584,14 +525,10 @@ private fun rememberInstancedSubject(
  * which has no fixed position — the [LaunchedEffect] animates it every frame.
  */
 private enum class CameraPreset(@StringRes val labelRes: Int, val eye: Position?) {
-    // Y=0.85 with X=0.01 to avoid a gimbal singularity in lookAt's up-vector
-    // resolution when the camera sits exactly above the origin.
+    // X = 0.01 and not 0: straight above the target, `lookAt` has no up direction.
     TOP(R.string.demo_secondary_camera_chip_top, Position(0.01f, 1.9f, 0f)),
     SIDE(R.string.demo_secondary_camera_chip_side, Position(1.5f, 0.35f, 0f)),
     FRONT(R.string.demo_secondary_camera_chip_front, Position(0f, 0.35f, 1.5f)),
     CORNER(R.string.demo_secondary_camera_chip_corner, Position(1.05f, 0.85f, 1.05f)),
-
-    // No fixed eye — the demo's LaunchedEffect sweeps the PiP camera around the
-    // model on its own, regardless of how the user orbits the main view.
     ORBIT(R.string.demo_secondary_camera_chip_orbit, null),
 }

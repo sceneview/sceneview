@@ -2,9 +2,6 @@ package io.github.sceneview.demo.demos
 
 
 import android.graphics.Bitmap
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -14,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,8 +24,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
@@ -67,6 +63,7 @@ import io.github.sceneview.demo.DemoTopOverlayScope
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.ForceTrackingFailureMenu
 import io.github.sceneview.demo.common.ForcedTrackingFailure
+import io.github.sceneview.demo.common.onBlockingArFailure
 import io.github.sceneview.demo.demos.internal.SemanticsOverlay
 import io.github.sceneview.demo.isDemoCompactHeight
 import io.github.sceneview.demo.isDemoCompactWidth
@@ -168,44 +165,16 @@ fun ARSceneSemanticsDemo(onBack: () -> Unit) {
         title = stringResource(R.string.demo_ar_scene_semantics_title),
         onBack = onBack,
         controls = {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant
-                )
-            ) {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    Text(
-                        text = stringResource(R.string.ui_semantic_overlay),
-                        style = MaterialTheme.typography.titleSmall
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = stringResource(R.string.ui_each_pixel_of_the_camera_feed_is_color_coded_by_arcore_s_12_class),
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(text = stringResource(R.string.demo_mode_camera), style = MaterialTheme.typography.bodyMedium)
-                Text(text = stringResource(R.string.ui_semantic), style = MaterialTheme.typography.bodyMedium)
-            }
-            Slider(
+            CameraOverlayControls(
+                helpTitle = stringResource(R.string.ui_semantic_overlay),
+                helpBody = stringResource(R.string.ui_each_pixel_of_the_camera_feed_is_color_coded_by_arcore_s_12_class),
+                unsupported = null, // said over the camera instead (#1620)
+                startLabel = stringResource(R.string.demo_mode_camera),
+                endLabel = stringResource(R.string.ui_semantic),
                 value = overlayBlend,
                 onValueChange = { overlayBlend = SemanticsOverlay.clampUnit(it) },
                 enabled = semanticsSupported != false,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Text(
-                text = stringResource(R.string.ui_blend_1_s , (overlayBlend * 100).toInt()),
-                style = MaterialTheme.typography.labelMedium
+                caption = stringResource(R.string.ui_blend_1_s, (overlayBlend * 100).toInt()),
             )
 
             // Developer-only debug toggle — visible when QA mode is on. Lets QA force-emit each
@@ -232,23 +201,11 @@ fun ARSceneSemanticsDemo(onBack: () -> Unit) {
                 // Settings sheet) so a user on a device without the Scene Semantics
                 // ML model immediately understands why the HUD never appears (#1620
                 // thread 1).
-                AnimatedVisibility(
+                CameraNotice(
                     visible = semanticsSupported == false,
-                    enter = fadeIn(),
-                    exit = fadeOut(),
-                ) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.errorContainer,
-                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                        shape = MaterialTheme.shapes.large
-                    ) {
-                        Text(
-                            text = stringResource(R.string.ui_your_device_doesn_t_have_the_arcore_scene_semantics_model_see_arc),
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                        )
-                    }
-                }
+                    text = stringResource(R.string.ui_your_device_doesn_t_have_the_arcore_scene_semantics_model_see_arc),
+                    error = true,
+                )
 
                 // One banner owns the persistent outdoor warning and the current semantic state,
                 // including UNLABELED frames whose transparent overlay can look broken (#3274).
@@ -267,32 +224,21 @@ fun ARSceneSemanticsDemo(onBack: () -> Unit) {
                 // when a developer has picked one in the debug menu (#1881). Read it here
                 // so flipping the override re-renders the overlay immediately.
                 val effectiveReason = ForcedTrackingFailure.override ?: trackingFailureReason
-                AnimatedVisibility(
+                CameraNotice(
                     visible = (!isTracking && trackingFailureReason != null) ||
                         ForcedTrackingFailure.override != null,
-                    enter = fadeIn(),
-                    exit = fadeOut(),
-                ) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.errorContainer,
-                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                        shape = MaterialTheme.shapes.large
-                    ) {
-                        Text(
-                            text = when (effectiveReason) {
-                                TrackingFailureReason.INSUFFICIENT_LIGHT -> stringResource(R.string.ui_not_enough_light)
-                                TrackingFailureReason.EXCESSIVE_MOTION -> stringResource(R.string.ui_moving_too_fast)
-                                TrackingFailureReason.INSUFFICIENT_FEATURES ->
-                                    stringResource(R.string.ui_not_enough_detail_point_at_a_textured_outdoor_scene)
-                                TrackingFailureReason.CAMERA_UNAVAILABLE -> stringResource(R.string.ui_camera_unavailable)
-                                TrackingFailureReason.BAD_STATE -> stringResource(R.string.ui_ar_session_error)
-                                else -> stringResource(R.string.ar_status_scanning)
-                            },
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp)
-                        )
-                    }
-                }
+                    text = when (effectiveReason) {
+                        TrackingFailureReason.INSUFFICIENT_LIGHT -> stringResource(R.string.ui_not_enough_light)
+                        TrackingFailureReason.EXCESSIVE_MOTION -> stringResource(R.string.ui_moving_too_fast)
+                        TrackingFailureReason.INSUFFICIENT_FEATURES ->
+                            stringResource(R.string.ui_not_enough_detail_point_at_a_textured_outdoor_scene)
+                        TrackingFailureReason.CAMERA_UNAVAILABLE -> stringResource(R.string.ui_camera_unavailable)
+                        TrackingFailureReason.BAD_STATE -> stringResource(R.string.ui_ar_session_error)
+                        else -> stringResource(R.string.ar_status_scanning)
+                    },
+                    error = true,
+                    padding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
+                )
             }
         },
         // Color legend — maps the 12 overlay colors to their class names so the segmentation
@@ -307,7 +253,7 @@ fun ARSceneSemanticsDemo(onBack: () -> Unit) {
         Box(modifier = Modifier.fillMaxSize()) {
             ARSceneView(
                 lifecycle = rememberHostLifecycle(),
-                onSessionFailure = { arSessionFailed = true },
+                onSessionFailure = onBlockingArFailure { arSessionFailed = true },
                 onARCoreAvailability = { arSessionUnavailable = it != null },
                 modifier = Modifier.fillMaxSize(),
                 engine = engine,

@@ -1,18 +1,11 @@
 package io.github.sceneview.demo.demos
 
 import android.util.Log
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import com.google.android.filament.Engine
 import com.google.android.filament.Material
@@ -29,7 +22,6 @@ import io.github.sceneview.demo.demos.internal.ScanGround
 import io.github.sceneview.demo.demos.internal.room.RoomLevels
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
-import io.github.sceneview.demo.theme.SceneViewTokens.Space
 import io.github.sceneview.demo.theme.StageChrome
 import io.github.sceneview.loaders.MaterialLoader
 
@@ -51,9 +43,8 @@ internal fun readRoom(source: RerunModelSource?, ground: ScanGround?, kept: Dens
         ?: if (source is RerunModelSource.Synthetic) syntheticCloud() else kept
     if (cloud == null || cloud.count == 0) return@runCatching null
     val survey = RescanSources.surveyOf(cloud)
-    // One measure from capture to result (2026-11-13): off the points, squared to the walls, as
-    // the capture measured them, so Finish never changes the figures by metres. The survey's
-    // walls only when the points cannot be read.
+    // Off the points, squared to the walls, as the capture measured them, so that Finish does not
+    // move the figures by metres. The survey's walls only when the points cannot be read.
     val measure = pointsMeasure(cloud, ground, survey?.structure?.yaw) ?: survey?.let(ResultFloor::measureOf)
     val walls = RoomFigures.wallsOf(survey)
     Log.i(TAG, "figures: points ${measure?.let { "%.2f × %.2f".format(it.width, it.depth) }}, " +
@@ -75,7 +66,7 @@ private fun pointsMeasure(cloud: DenseCloud, ground: ScanGround?, wallsYaw: Floa
 }
 
 /**
- * The parts of a recording's scan still to scan, which the plan and the dollhouse draw (#4735):
+ * The parts of a recording's scan still to scan, which the dollhouse draws (#4735):
  * read off its dense [cloud], [survey] the room the view already measured off it. Empty without a
  * cloud, or when they cannot be read. Off the main thread.
  */
@@ -118,32 +109,8 @@ internal fun SceneScope.RescanZoneLayer(mesh: DebugMesh, veil: DebugMesh, engine
     }
 }
 
-/** The dashed amber frame over its veil the result views draw a part with, at text size. */
-@Composable
-internal fun ZoneSwatch() {
-    val frame = ZoneInk.frame(LocalStageChrome.current)
-    Canvas(Modifier.size(Space.md)) {
-        val stroke = size.width * SWATCH_STROKE
-        val inset = stroke / 2f
-        val side = size.width - stroke
-        drawRect(ZoneInk.veil, Offset(inset, inset), Size(side, side))
-        // Each side a dash, its middle a gap: a frame left open, as on the model.
-        val dash = side * SWATCH_DASH
-        drawRect(
-            frame, Offset(inset, inset), Size(side, side),
-            style = Stroke(stroke, pathEffect = PathEffect.dashPathEffect(floatArrayOf(dash, side - dash), dash / 2f)),
-        )
-    }
-}
-
 /** Over the ground's layers, under nothing: the frames are thin and must not hide in the slab. */
 private const val PRIORITY = 2
-
-/** The swatch's stroke, a share of its side: the frame's weight on the model at text size. */
-private const val SWATCH_STROKE = 0.18f
-
-/** The swatch's dash, a share of its side, centred on each corner. */
-private const val SWATCH_DASH = 0.6f
 
 /**
  * The veil's opacity over the scan: enough to tint the part amber in light and in dark, little
@@ -153,7 +120,7 @@ internal const val VEIL_ALPHA = 0.22f
 
 /**
  * The amber a part "not scanned yet" is drawn in, on the stage it stands on (#4735): the veil over
- * it, and the frame round it and round its swatch.
+ * it, and the frame round it.
  */
 internal object ZoneInk {
     /** The veil over a part: `warning` at [VEIL_ALPHA], on either stage. */

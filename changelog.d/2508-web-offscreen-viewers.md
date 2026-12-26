@@ -1,0 +1,3 @@
+<!-- category: Fixed -->
+- **Web viewers pause when scrolled out of view or collapsed.** Camera changes wait until the canvas returns, animations resume and video textures catch up. Snapshots work from the first frame. An `onFrame` subscriber or a successful `canvas.captureStream()` keeps the viewer active off-screen. Take the stream after the viewer is ready. It keeps drawing until disposal, subject to the browser's background tab schedule.
+- **Changing the lighting on the web releases the old textures.** If the first replacement fails, the default neutral light can still load. `setEnvironment` leaves a pending skybox intact. Removing a light with `removeNode` switches it off immediately.

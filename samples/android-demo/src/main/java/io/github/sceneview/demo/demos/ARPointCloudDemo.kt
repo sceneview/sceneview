@@ -6,20 +6,13 @@ import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -31,7 +24,6 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
@@ -57,6 +49,7 @@ import io.github.sceneview.demo.common.DemoStatusBanner
 import io.github.sceneview.demo.common.DemoStatusTone
 import io.github.sceneview.demo.common.ForceTrackingFailureMenu
 import io.github.sceneview.demo.common.QaCameraBackdrop
+import io.github.sceneview.demo.common.onBlockingArFailure
 import io.github.sceneview.demo.common.qaCameraBackdropEnabled
 import io.github.sceneview.demo.common.qaCameraBackdropSurfaceType
 import io.github.sceneview.demo.common.rememberQaCameraBackdropActive
@@ -202,26 +195,12 @@ fun ARPointCloudDemo(onBack: () -> Unit) {
                 style = MaterialTheme.typography.bodyMedium,
             )
             Spacer(Modifier.height(SceneViewTokens.Space.md))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .toggleable(value = confidentOnly, onValueChange = { confidentOnly = it }),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f).padding(end = SceneViewTokens.Space.md)) {
-                    Text(
-                        text = stringResource(R.string.demo_ar_point_cloud_confident_only),
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                    Text(
-                        text = stringResource(R.string.demo_ar_point_cloud_confident_only_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Switch(checked = confidentOnly, onCheckedChange = null)
-            }
+            SwitchRow(
+                label = stringResource(R.string.demo_ar_point_cloud_confident_only),
+                checked = confidentOnly,
+                hint = stringResource(R.string.demo_ar_point_cloud_confident_only_hint),
+                onCheckedChange = { confidentOnly = it },
+            )
             // Developer-only debug toggle — lets QA force-emit each TrackingFailureReason so
             // the banner below can be validated without staging a real failure (#1881).
             ForceTrackingFailureMenu()
@@ -244,7 +223,7 @@ fun ARPointCloudDemo(onBack: () -> Unit) {
             if (qaBackdrop) QaCameraBackdrop(seed = "point-cloud")
             ARSceneView(
                 lifecycle = rememberHostLifecycle(),
-                onSessionFailure = { arSessionFailed = true },
+                onSessionFailure = onBlockingArFailure { arSessionFailed = true },
                 onARCoreAvailability = { arSessionUnavailable = it != null },
                 modifier = Modifier.fillMaxSize(),
                 engine = engine,
@@ -387,7 +366,6 @@ private class PointCloudRenderer(private val maxPoints: Int) {
         return projection[5] * viewHeightPx / 2f
     }
 
-    @Suppress("LongParameterList")
     fun rebuild(
         engine: Engine,
         cloud: FeaturePointAccumulator,

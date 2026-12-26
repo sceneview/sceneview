@@ -306,7 +306,7 @@ class RoomStructureRealScanTest {
         assertEquals(summary, "WallEnd", structure.gaps.firstOrNull()?.name)
         val survey = RoomSurveyor.of(structure)
         assertNull(summary, survey.area)
-        assertEquals(summary, "Walk along the wall to the corner.", SurveyReport.areaHint(survey, WORDING))
+        assertEquals(summary, "Walk along the wall to the corner.", SurveyReport.hints(survey, WORDING).first())
     }
 
     @Test

@@ -24,8 +24,8 @@ internal suspend fun playAskStream(
     var handwriting = ink.snapshot()
     val started = nextFrameNanos()
     val receiver = launch {
-        val stream = liveContext?.let { provider.stream(question, it) } ?: provider.stream(question, context)
-        stream.collect { chunk ->
+        val asked = liveContext ?: AskLiveContext(distanceAheadMeters = context.distanceAheadMeters)
+        provider.stream(question, asked).collect { chunk ->
             // Seen even when the fallback then answers, which clears the terminal failure.
             if (chunk is AnswerChunk.Failed) onFailure(chunk)
             handwriting = ink.accept(chunk, elapsed)

@@ -2357,5 +2357,75 @@
     "version": "4.83.0",
     "reason": "Release that introduced the documented behavior.",
     "context": "**From SceneView 4.83.0.** Experimental, for `SceneView`; in `ARSceneView`, use `ShadowReceiverPlane(plane = plane)`. A horizontal surface that darkens the scene only where a model casts a"
+  },
+  {
+    "file": "docs/docs/gaussian-splats.md",
+    "line": 62,
+    "version": "4.83.1",
+    "reason": "Upcoming patch release (fixes merged on main): adaptive splat detail and RenderQuality reference.",
+    "context": "## Adaptive detail (4.83.1 and later)"
+  },
+  {
+    "file": "docs/docs/gaussian-splats.md",
+    "line": 64,
+    "version": "4.83.1",
+    "reason": "Upcoming patch release (fixes merged on main): adaptive splat detail and RenderQuality reference.",
+    "context": "Drawing hundreds of thousands of splats on frame one can stall modest GPUs and trigger a driver reset. In **4.83.1 and later**, `SplatNode` enables adaptive detail by default on both Android and Web:"
+  },
+  {
+    "file": "docs/docs/gaussian-splats.md",
+    "line": 91,
+    "version": "4.83.1",
+    "reason": "Upcoming patch release (fixes merged on main): adaptive splat detail and RenderQuality reference.",
+    "context": "To control surrounding scene post-processing (shadows, SSAO, bloom, dynamic resolution) when combining splats with PBR models, pass `renderQuality = RenderQuality.Performance` (see **4.83.1 and later** release notes and [Performance](performance.md))."
+  },
+  {
+    "file": "docs/docs/gaussian-splats.md",
+    "line": 108,
+    "version": "4.83.1",
+    "reason": "Upcoming patch release (fixes merged on main): adaptive splat detail and RenderQuality reference.",
+    "context": "console.log(\"Drawn splats:\", splat.drawnSplatCount); // 4.83.1 and later"
+  },
+  {
+    "file": "docs/docs/gaussian-splats.md",
+    "line": 112,
+    "version": "4.83.1",
+    "reason": "Upcoming patch release (fixes merged on main): adaptive splat detail and RenderQuality reference.",
+    "context": "Adaptive detail and the WebGL context-loss notice ship in **4.83.1 and later**. See [Web quickstart](quickstart-web.md#gaussian-splats-3mf-and-picking)."
+  },
+  {
+    "file": "docs/docs/product-configurator.md",
+    "line": 2,
+    "version": "4.83.1",
+    "reason": "Published release floor for automatic on-demand material writes and documented 4.83.1 configurator limits.",
+    "context": "description: Build a 3D product configurator in Android Jetpack Compose with SceneView (4.83.1 and later) — modify part colors, textures, metallic/roughness finishes, KHR_materials_variants, studio lighting, and AR placement."
+  },
+  {
+    "file": "docs/docs/product-configurator.md",
+    "line": 11,
+    "version": "4.83.1",
+    "reason": "Published release floor for automatic on-demand material writes and documented 4.83.1 configurator limits.",
+    "context": "## Change one part's color, metallic, and roughness (4.83.1 and later)"
+  },
+  {
+    "file": "docs/docs/product-configurator.md",
+    "line": 13,
+    "version": "4.83.1",
+    "reason": "Published release floor for automatic on-demand material writes and documented 4.83.1 configurator limits.",
+    "context": "In **4.83.1 and later**, typed writers in `io.github.sceneview.material` (`setBaseColorFactor`, `setMetallicFactor`, `setRoughnessFactor`, `setBaseColorMap`) automatically schedule SceneView's next rendered frame without a manual `requestRender()` call:"
+  },
+  {
+    "file": "docs/docs/product-configurator.md",
+    "line": 162,
+    "version": "4.83.1",
+    "reason": "Published release floor for automatic on-demand material writes and documented 4.83.1 configurator limits.",
+    "context": "## Part selection limits in 4.83.1 and later"
+  },
+  {
+    "file": "docs/docs/product-configurator.md",
+    "line": 164,
+    "version": "4.83.1",
+    "reason": "Published release floor for automatic on-demand material writes and documented 4.83.1 configurator limits.",
+    "context": "In **4.83.1 and later**, `onSingleTapConfirmed` identifies the tapped `ModelNode`, not an individual sub-mesh or primitive inside a single `.glb` file. Build part tabs, chips, or swatches in Compose UI keyed to your glTF material names (`modelNode.materialInstances`) or child `renderableNodes`."
   }
 ]

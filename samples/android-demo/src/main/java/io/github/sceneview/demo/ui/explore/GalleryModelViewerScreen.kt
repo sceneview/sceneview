@@ -336,7 +336,7 @@ internal fun GalleryModelViewerStages(
         // dismisses (see BackHandler / DialogProperties.dismissOnBackPress).
         //
         // Recenter sits beside it while the model is live: the orbit keeps the user's framing
-        // after a drag (the hero orbit's `KeepUserFraming`), so a model dragged out of frame had no
+        // after a drag (see `HeroOrbitCameraManipulator`), so a model dragged out of frame had no
         // way back but closing the viewer (29/11 QA).
         Row(
             modifier = Modifier

@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# New Android projects, outside this repository, build with the libraries we publish.
+#
+#   consumer.sh            builds this branch's publications first
+#   consumer.sh <folder>   takes a folder made by .github/release/maven-bundle.sh
+source "$(dirname "$0")/lib.sh"
+work="$(mktemp -d)"
+if [ $# = 0 ]; then
+  bash .github/release/maven-bundle.sh "$work/maven"
+  set -- "$work/maven"
+fi
+MAVEN_BUNDLE="$(cd "$1" && pwd)"
+export MAVEN_BUNDLE
+version="$(sed -n 's/^VERSION_NAME=//p' gradle.properties)"
+echo "SceneView $version from $MAVEN_BUNDLE"
+
+python3 tools/consumer-floor/check-poms.py "$version" "$MAVEN_BUNDLE"
+
+consumer() { # <folder> <task and options>...
+  local dir="$1"
+  shift
+  bash .github/scripts/retry-on-429.sh ./gradlew -p "$dir" --init-script "$PWD/.github/release/staged.init.gradle" \
+    --no-configuration-cache --stacktrace "$@"
+}
+
+# The top row of the compatibility matrix (README.md), then the same row on JVM 11.
+floor=(-Pandroid.builtInKotlin=false -Pandroid.newDsl=false -Psv="$version")
+consumer tools/consumer-floor :app:assembleDebug :app:checkDependencyMetadata "${floor[@]}"
+consumer tools/consumer-floor :app:assembleDebug "${floor[@]}" -Pjvm=11
+# The API reference inside the AARs stays out of the app.
+if unzip -l tools/consumer-floor/app/build/outputs/apk/debug/app-debug.apk | grep llms.txt; then
+  echo "::error::The app ships llms.txt"
+  exit 1
+fi
+
+# The projects that the MCP server's get_setup tool answers with.
+(cd mcp && npm ci --no-audit --no-fund && npm run build)
+for type in 3d ar; do
+  node mcp/scripts/write-android-starter.js "$type" "$work/$type"
+  consumer "$work/$type" :app:assembleDebug
+done

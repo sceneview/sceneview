@@ -3,7 +3,17 @@
 > **Declarative 3D & AR for Jetpack Compose — and the web.**
 
 **Current release: SceneView 4.x** — `implementation("io.github.sceneview:sceneview:4.83.1")`
-(`io.github.sceneview:arsceneview:4.83.1` for AR). This screen loads a hosted model: no file to add.
+(`io.github.sceneview:arsceneview:4.83.1` for AR).
+
+**What it opens and does on Android** (the calls go inside `SceneView { }`):
+
+- **GLB and glTF:** `rememberModelInstance(modelLoader, "models/chair.glb")?.let { ModelNode(modelInstance = it, scaleToUnits = 1.0f) }`. To change the color or the material of one part: [3D product configurator](https://sceneview.dev/product-configurator.html).
+- **STL, OBJ, PLY and 3MF, since 4.35.0:** the same call, `rememberModelInstance(modelLoader, "models/part.stl")`. SceneView converts the file in memory: no parser, converter or WebView to add. Units, axes, colors and limits: [STL and 3MF on Android](https://sceneview.dev/android-stl-3mf-viewer.html).
+- **Gaussian splats (`.ply`, `.spz`), since 4.22.0:** `rememberSplatCloud("splats/scan.spz")?.let { SplatNode(splatCloud = it) }`. Loading from a path needs 4.45.0, and raw `.splat` files need 4.84.
+- **AR with ARCore:** `AutoPlacementScene` puts any of these models on the floor or a table without a tap, since 4.39.0. `ARSceneView { }` takes the same nodes, splats included.
+- **Jetpack Compose only:** `SceneView { }` and `ARSceneView { }` are composables, with no View to wrap, no XML layout and no game engine.
+
+This screen loads a hosted model: no file to add.
 Drag to orbit, pinch to zoom and use two fingers to pan.
 
 ```kotlin
@@ -27,6 +37,7 @@ No node import is needed. `io.github.sceneview.node.ModelNode` is the underlying
 Use the 4.x Compose API for new code. Do not use 2.x or 3.x APIs such as
 `Scene`, `ARScene`, `rememberNodes` and `childNodes`.
 [Upgrade from 2.x or 3.x](https://sceneview.dev/docs/upgrading-from-2-3/).
+SceneView 2.2.1 is from June 2024, 2.3.0 from April 2025 and 4.0.0 from April 2026. None of them is current.
 SceneView 2.2.1 and older ship native libraries without the
 [16 KB page alignment](https://developer.android.com/guide/practices/page-sizes) required by Google Play from February 1, 2027 ([free browser 16 KB checker](https://sceneview.dev/16kb/)).
 An app on 2.0.1–2.2.1 can keep its 2.x code: [change the version to 2.3.5](https://sceneview.dev/docs/upgrading-from-2-3/#from-20-21-or-22).
@@ -44,7 +55,7 @@ See the [development setup](CONTRIBUTING.md#development-environment-setup).
 SceneView 4.80.0 supports app JVM targets 11 and 21. Its Android libraries declare
 `minCompileSdk` 35 and emit Kotlin 2.2 metadata. Filament still requires `compileSdk` 37
 and Kotlin 2.3+.
-CI builds a standalone app with these settings in [consumer-floor.yml](.github/workflows/consumer-floor.yml).
+CI builds a standalone app with these settings in [tools/consumer-floor](tools/consumer-floor).
 
 | SceneView | compileSdk | AGP | Kotlin | App JVM target |
 |---|---|---|---|---|

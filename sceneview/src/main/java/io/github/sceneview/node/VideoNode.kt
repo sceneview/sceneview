@@ -38,8 +38,8 @@ import io.github.sceneview.whenBackendIdle
  * }
  * ```
  *
- * The plane is auto-sized from the video's aspect ratio (longer edge = 1.0 world unit) unless
- * you provide an explicit [size]. When the video dimensions become known via
+ * Unless you specify [size], the plane keeps the video's aspect ratio with a diagonal of one
+ * world unit. When the video dimensions become known via
  * [MediaPlayer.OnVideoSizeChangedListener] the geometry is updated automatically.
  *
  * @param materialLoader   [MaterialLoader] used to create the video plane material.
@@ -58,22 +58,29 @@ open class VideoNode(
     val materialLoader: MaterialLoader,
     player: MediaPlayer,
     chromaKeyColor: Int? = null,
-    /**
-     * Fixed plane size in world units.
-     * `null` (default) = auto-size from video dimensions (longer edge = 1.0 unit).
-     */
-    val size: Size? = null,
+    size: Size? = null,
     center: Position = Plane.DEFAULT_CENTER,
     normal: Direction = Plane.DEFAULT_NORMAL,
     builderApply: RenderableManager.Builder.() -> Unit = {}
 ) : PlaneNode(
     engine = materialLoader.engine,
     // 16:9 while the player has no dimensions yet: OnVideoSizeChangedListener corrects it.
-    size = size ?: videoSize(player.videoWidth, player.videoHeight) ?: Size(1.0f, 9.0f / 16.0f),
+    size = size ?: player.planeSize(),
     center = center,
     normal = normal,
     builderApply = builderApply
 ) {
+    private var requestedSize = size
+
+    /** The explicit plane size, or `null` to follow the video's aspect ratio. */
+    val size: Size? get() = requestedSize
+
+    @JvmSynthetic
+    internal fun updateVideoSize(size: Size?) {
+        requestedSize = size
+        updateGeometry(size = size ?: runCatching { player.planeSize() }.getOrNull() ?: return)
+    }
+
     private val surfaceTexture: SurfaceTexture = SurfaceTexture(0).also {
         it.detachFromGLContext()
     }
@@ -116,7 +123,7 @@ open class VideoNode(
             field.setOnVideoSizeChangedListener(null)
             field = value
             value.setSurface(surface)
-            if (size == null) {
+            if (requestedSize == null) {
                 videoSize(value.videoWidth, value.videoHeight)?.let { updateGeometry(size = it) }
             }
             value.setOnVideoSizeChangedListener(onVideoSizeChanged)
@@ -147,7 +154,7 @@ open class VideoNode(
     }
 
     private val onVideoSizeChanged = MediaPlayer.OnVideoSizeChangedListener { _, width, height ->
-        if (size == null) videoSize(width, height)?.let { updateGeometry(size = it) }
+        if (requestedSize == null) videoSize(width, height)?.let { updateGeometry(size = it) }
     }
 
     init {
@@ -205,6 +212,8 @@ open class VideoNode(
         engine.whenBackendIdle(onEngineGone = { surfaceTexture.release() }) { releaseExternal() }
     }
 }
+
+private fun MediaPlayer.planeSize() = videoSize(videoWidth, videoHeight) ?: Size(1.0f, 9.0f / 16.0f)
 
 /**
  * The normalised plane [Size] of a [width] x [height] video, or `null` while the dimensions are
