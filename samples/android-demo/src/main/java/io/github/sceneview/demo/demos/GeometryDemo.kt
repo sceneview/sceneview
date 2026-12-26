@@ -1,6 +1,7 @@
 package io.github.sceneview.demo.demos
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -16,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.RestartAlt
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -29,7 +31,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -41,6 +45,7 @@ import androidx.compose.ui.unit.isSpecified
 import com.google.android.filament.MaterialInstance
 import io.github.sceneview.SceneScope
 import io.github.sceneview.SceneView
+import io.github.sceneview.SurfaceType
 import io.github.sceneview.createDefaultCameraManipulator
 import io.github.sceneview.demo.DEMO_MIN_VISIBLE_FRACTION
 import io.github.sceneview.demo.DemoPreviewPlaceholder
@@ -63,13 +68,14 @@ import io.github.sceneview.demo.demos.internal.studioFinish
 import io.github.sceneview.demo.driving
 import io.github.sceneview.demo.rememberContinuousCameraManipulator
 import io.github.sceneview.demo.rememberFirstFrameState
+import io.github.sceneview.demo.theme.Atelier
+import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.ConnectedChoiceRow
 import io.github.sceneview.demo.ui.GlassChip
 import io.github.sceneview.demo.ui.GlassChipStyle
 import io.github.sceneview.demo.ui.ScrollingChipRow
-import io.github.sceneview.demo.ui.viewer.ViewerBackdrop
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Rotation
@@ -81,7 +87,6 @@ import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberRenderInvalidator
-import io.github.sceneview.safeDestroySkybox
 import io.github.sceneview.sample.LifecycleAwareLaunchedEffect
 import io.github.sceneview.sample.ui.LabeledSlider
 
@@ -139,18 +144,10 @@ fun GeometryDemo(onBack: () -> Unit) {
     val renderInvalidator = rememberRenderInvalidator()
 
     val firstFrame = rememberFirstFrameState(engine)
-    // The studio is lit, not drawn. Its light is what a metallic, mirror-smooth primitive has to
-    // reflect — without it Metallic 1 turns every flat face black — and "Scene ready" waits for
-    // it. Behind the shapes is the stage: the studio drawn as a backdrop is a grey wall with a
-    // white sweep across it, and no tone reads against both.
-    val studioLight = rememberMaterialsShowcaseEnvironment(environmentLoader, firstFrame)
-    // Drawn by Filament: the surface is opaque, and its clear is black, not the stage colour.
-    val stageBackdrop = remember(engine) { ViewerBackdrop.create(engine) }
-    DisposableEffect(stageBackdrop) {
-        onDispose { engine.safeDestroySkybox(stageBackdrop) }
-    }
-    // `copy` shares the environment's Filament handles; only the backdrop is this screen's.
-    val environment = remember(studioLight, stageBackdrop) { studioLight.copy(skybox = stageBackdrop) }
+    // Warm studio HDR IBL with no skybox so metallic chrome, gold and copper reflect softboxes
+    // while floating cleanly over the light or dark Atelier studio backdrop.
+    val environment = rememberMaterialsShowcaseEnvironment(environmentLoader, firstFrame)
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
 
     val materials = rememberShapeMaterials(materialLoader, state.finish, state.metallic, state.roughness)
     LaunchedEffect(state.finish, state.metallic, state.roughness) { renderInvalidator.requestRender() }
@@ -169,6 +166,7 @@ fun GeometryDemo(onBack: () -> Unit) {
         firstFrameRendered = firstFrame.sceneReady,
         sceneReady = firstFrame.sceneReady,
         contentIssue = firstFrame.contentIssue,
+        themedStage = true,
         onReset = state::reset,
         dock = listOf(
             DockItem(
@@ -202,7 +200,11 @@ fun GeometryDemo(onBack: () -> Unit) {
             )
         },
     ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val ground = LocalStageChrome.current.ground
+        val studioBackdrop = remember(isDark, ground) {
+            Brush.radialGradient(listOf(if (isDark) Atelier.InkSurfaceHigh else Color.White, ground))
+        }
+        BoxWithConstraints(modifier = Modifier.fillMaxSize().background(studioBackdrop)) {
             // The scene fills the window and the chrome floats over it. What the chrome covers
             // goes to the SDK as `contentPadding`: the camera projects into the band left free —
             // below the title row, above the chips, the dock and, once it is open, the settings
@@ -274,6 +276,8 @@ fun GeometryDemo(onBack: () -> Unit) {
                 environment = environment,
                 cameraManipulator = cameraManipulator,
                 renderInvalidator = renderInvalidator,
+                surfaceType = SurfaceType.TextureSurface,
+                isOpaque = false,
                 // Every shape owns a slot. Auto-centring would move the survivors each time one
                 // is hidden, and the camera with them.
                 autoCenterContent = false,
