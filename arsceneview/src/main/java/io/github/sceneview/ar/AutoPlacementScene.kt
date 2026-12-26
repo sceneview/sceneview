@@ -68,6 +68,10 @@ private const val NO_PLANE_MESSAGE = "This placement has no ARCore plane. Read p
  * changes on resolution, drag, [AutoPlacementState.recenter] and when ARCore loses it right after
  * the placement. Read it at the point of use: the content of an `AnchorNode` of your own then moves
  * to the new anchor.
+ *
+ * The drag of an `AnchorNode` of your own leaves [anchor] as it was, detached, so that nothing is built
+ * again under `key(result.anchor)`. The node has the new one, to host or to save: read its `anchor`, or
+ * pass `onAnchorChanged`.
  */
 class AutoPlacementResult internal constructor(
     anchor: Anchor,
@@ -102,6 +106,17 @@ class AutoPlacementResult internal constructor(
     internal var instantPlacement: InstantPlacement? by mutableStateOf(null)
     internal var anchorNode: AutomaticAnchorNode? = null
 
+    /** The app's own node, once dragged: the object is then on the anchor of that node. */
+    internal var ownNode: AnchorNode? = null
+    internal val objectAnchor: Anchor get() = ownNode?.anchor ?: anchor
+
+    /** While a finger holds the app's own node, the object has no anchor, and is not lost. */
+    internal val anchorTrackingState: TrackingState
+        get() {
+            val node = ownNode ?: return anchor.trackingState
+            return if (node.isMoving) TrackingState.TRACKING else node.trackingState
+        }
+
     internal fun releaseAnchor() {
         if (isAnchorReleased) return
         isAnchorReleased = true
@@ -134,6 +149,31 @@ class AutoPlacementResult internal constructor(
 
     internal fun replaceAnchor(next: AutoPlacementResult, state: AutoPlacementState) {
         anchor = next.anchor
+        ownNode = null
+        onNewAnchor(next, state)
+    }
+
+    internal fun followOwnNode(node: AnchorNode, hasMoved: Boolean, plane: Plane?, state: AutoPlacementState) {
+        val next = AutoPlacementResult(
+            anchor = node.anchor,
+            trackable = if (hasMoved) plane else trackable,
+            pose = node.pose,
+            kind = if (hasMoved && plane != null) plane.wallKindOrNull() else kind,
+        )
+        if (next.trackable == null) next.estimateTarget = estimateTarget
+        onNewAnchor(next, state)
+    }
+
+    /** Returns `false` when the node leaves without an anchor, or after this placement. */
+    internal fun keepAnchorOfOwnNode(): Boolean {
+        val node = ownNode ?: return false
+        ownNode = null
+        if (isAnchorReleased || node.trackingState == TrackingState.STOPPED) return false
+        anchor = node.anchor
+        return true
+    }
+
+    private fun onNewAnchor(next: AutoPlacementResult, state: AutoPlacementState) {
         trackable = next.trackable
         kind = next.kind
         pose = next.pose
@@ -181,9 +221,9 @@ class AutoPlacementResult internal constructor(
      */
     internal fun replaceLostAnchor(session: Session, state: AutoPlacementState, now: Long): Boolean {
         if (isAnchorReleased) return false
-        val anchorState = anchor.trackingState
+        val anchorState = anchorTrackingState
         if (anchorNode == null && anchorState == TrackingState.STOPPED) return false
-        if (anchorState == TrackingState.TRACKING) trackedPose = anchor.pose
+        if (anchorState == TrackingState.TRACKING) trackedPose = objectAnchor.pose
         val verdict = lostAnchor.check(now, anchorState)
         if (verdict != LostAnchorWatch.Verdict.REPLACE) return verdict == LostAnchorWatch.Verdict.WAIT
         // The same support only: a bare world anchor would turn a measured placement into an
@@ -218,7 +258,7 @@ class AutoPlacementResult internal constructor(
     ) {
         if (!unresolved || isAnchorReleased) return
         if (state.isAdjusting || anchorNode?.interruptedMove == true ||
-            anchor.trackingState != TrackingState.TRACKING
+            anchorTrackingState != TrackingState.TRACKING
         ) return pauseRefinement()
         lastRefinementFrame?.let { previous ->
             // Frames can also stop arriving without a session pause callback.
@@ -230,7 +270,7 @@ class AutoPlacementResult internal constructor(
         if (!deadline && !resolutionRetry.isDue(now)) return
         val refined = pendingPoint?.takeIf { it.trackingState == TrackingState.TRACKING && isSettledOn(it) }
         if (!deadline && refined == null && now < nextPlaneProbeAt) return
-        val held = anchor.pose
+        val held = objectAnchor.pose
         var next = refined?.let {
             AutoPlacementCandidate(null, Pose(it.pose.translation, held.rotationQuaternion), null).createAnchor(session)
         }
@@ -589,7 +629,7 @@ internal fun floorCandidate(
     val ray = Ray(eye, screenRay.direction)
     // A previous tabletop is a useful estimate, but cannot confirm a floor for a seated user.
     val floorY = floor ?: PlacementMath.estimateFloorHeight(
-        eye.y, previous?.takeIf { it.planeOrNull != null }?.anchor?.pose?.ty(),
+        eye.y, previous?.takeIf { it.planeOrNull != null }?.objectAnchor?.pose?.ty(),
     )
     val distance = PlacementFeel.DEFAULT_DISTANCE_M
     val minDistance = distance * PlacementFeel.NEAR_SHARE
@@ -887,7 +927,7 @@ fun AutoPlacementScene(
                         arSessionGuarded("AutoPlacement replace anchor", false) {
                             current.replaceLostAnchor(session, state, now)
                         }
-                    val anchorState = placement?.anchor?.trackingState
+                    val anchorState = placement?.anchorTrackingState
                     val effect = state.onFrame(
                         FrameInput(now, tracking, candidate != null, anchorState?.let { it == TrackingState.TRACKING }),
                         anchorPaused = anchorState == TrackingState.PAUSED,
@@ -925,7 +965,10 @@ fun AutoPlacementScene(
                 sceneContent?.invoke(this)
                 placement?.let { result ->
                     key(result) {
-                        CompositionLocalProvider(LocalInstantPlacement provides result.instantPlacement) {
+                        CompositionLocalProvider(
+                            LocalInstantPlacement provides result.instantPlacement,
+                            LocalOwnNodePlacement provides remember(state) { OwnNodePlacement(result, state) },
+                        ) {
                             content(result)
                         }
                     }

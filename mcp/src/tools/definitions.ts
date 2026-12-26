@@ -440,7 +440,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "generate_scene",
     description:
-      'Generates a complete Kotlin screen from a natural language description: `SceneView { }` in 3D, `AutoPlacementScene { }` in AR. Parses 40+ object types (furniture, vehicles, animals, food, buildings, nature), quantities ("two chairs", "3 spheres"), outdoor or dark light, and mode (3D or AR). Shapes are drawn as they are; other objects load a .glb file that you add to the project. Use this when a user says "build me a scene with..." or describes a 3D scene they want to create.',
+      'Generates a complete Kotlin screen from a natural language description: `SceneView { }` in 3D, `AutoPlacementScene { }` in AR. Parses 40+ object types (furniture, vehicles, animals, food, buildings, nature), quantities ("two chairs", "3 spheres"), outdoor or dark light, and mode (3D or AR). Shapes are drawn as they are. Furniture and small objects (a sofa, a table, a bottle) are a plain box, sphere or cylinder of their size, which a note names; other objects load a .glb file that you add to the project. Use this when a user says "build me a scene with..." or describes a 3D scene they want to create.',
     inputSchema: {
       type: "object",
       properties: {

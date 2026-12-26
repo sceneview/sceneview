@@ -1,0 +1,3 @@
+<!-- category: Docs -->
+- **Two pages answer what people ask first ([#6149](https://github.com/sceneview/sceneview/pull/6149)).** [STL and 3MF on Android](https://sceneview.dev/android-stl-3mf-viewer.html) says what each format keeps, its units, axes and limits, and what fails. [3D product configurator](https://sceneview.dev/product-configurator.html) recolors one part of a model and switches its variants. CI now compiles the code of both pages.
+- **`formats.md` said that Android reads the colors of an `.obj`.** `rememberModelInstance` opens it in neutral gray; `ObjLoader.toGlb` reads `.mtl` colors when you give it the file.

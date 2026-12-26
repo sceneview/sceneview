@@ -61,12 +61,16 @@ mkdir -p "$OUT"
 SUMMARY="$OUT/summary.md"
 : > "$SUMMARY"
 
-# Demo ids are passed to `am start --es demo`, and MainActivity validates them
-# against the closed registry (DeepLinkRouter.validate). Still, keep the shell
-# side strict: only [a-z0-9-], so an input can never smuggle an extra argument.
+# Demo specs are passed to `am start --es demo`, optionally followed by `:qa_state`
+# (debug-only visual state pin) and/or `@landscape`, `@tablet`, or `@font200`.
+# Keep the shell side strict so an input can never smuggle an extra argument.
 IDS=()
 for id in $(printf '%s' "$IDS_RAW" | tr ',' ' '); do
-  if [[ "$id" =~ ^[a-z0-9-]+$ ]]; then IDS+=("$id"); else echo "::warning::skipping invalid demo id '$id'"; fi
+  if [[ "$id" =~ ^[a-z0-9-]+(:[a-z0-9_]+)?(@(landscape|tablet|font200))?$ ]]; then
+    IDS+=("$id")
+  else
+    echo "::warning::skipping invalid demo spec '$id'"
+  fi
 done
 [ "${#IDS[@]}" -gt 0 ] || { echo "::error::no valid demo id in '$IDS_RAW'"; exit 1; }
 
@@ -124,38 +128,66 @@ shoot() {
 captured=0
 lost=""
 restarts=0
-for id in "${IDS[@]}"; do
+for spec in "${IDS[@]}"; do
   done_id=""
+  base="$spec"
+  modifier=""
+  qa_state=""
+  if [[ "$base" == *@* ]]; then
+    modifier="${base#*@}"
+    base="${base%@*}"
+  fi
+  if [[ "$base" == *:* ]]; then
+    qa_state="${base#*:}"
+    base="${base%:*}"
+  fi
+  out_id="$(printf '%s' "$spec" | tr ':@' '__')"
   for attempt in 1 2; do
-    if ! alive; then lost="$id"; break 2; fi
+    if ! alive; then lost="$spec"; break 2; fi
     adbt shell cmd uimode night no >/dev/null
     adbt shell am force-stop "$PKG"
     adbt logcat -c 2>/dev/null || true
-    before="$(ss_pid)"
-    if [ "$id" = home ]; then
-      adbt shell am start -n "$ACTIVITY" --es telemetry_consent denied >/dev/null
+    if [ "$modifier" = landscape ]; then
+      adbt shell wm size 2400x1080 >/dev/null
+    elif [ "$modifier" = tablet ]; then
+      adbt shell wm size 1600x2000 >/dev/null
     else
-      adbt shell am start -n "$ACTIVITY" --es demo "$id" --ez qa_mode true --ez qa_backdrop true --es telemetry_consent denied >/dev/null
+      adbt shell wm size 1080x2400 >/dev/null
+    fi
+    if [ "$modifier" = font200 ]; then
+      adbt shell settings put system font_scale 2.0 >/dev/null
+    else
+      adbt shell settings put system font_scale 1.0 >/dev/null
+    fi
+    before="$(ss_pid)"
+    if [ "$base" = home ]; then
+      adbt shell am start -n "$ACTIVITY" --es telemetry_consent denied >/dev/null
+    elif [ -n "$qa_state" ]; then
+      adbt shell am start -n "$ACTIVITY" --es demo "$base" --ez qa_mode true --es qa_state "$qa_state" --ez qa_backdrop true --es telemetry_consent denied >/dev/null
+    else
+      adbt shell am start -n "$ACTIVITY" --es demo "$base" --ez qa_mode true --ez qa_backdrop true --es telemetry_consent denied >/dev/null
     fi
     sleep "$SETTLE"
-    shoot light "$id" "$before"; rc=$?
+    shoot light "$out_id" "$before"; rc=$?
     if [ "$rc" = 0 ]; then
       adbt shell cmd uimode night yes >/dev/null
       sleep "$SETTLE"
-      shoot dark "$id" "$before"; rc=$?
+      shoot dark "$out_id" "$before"; rc=$?
     fi
     if [ "$rc" = 0 ]; then captured=$((captured + 2)); done_id=1; break; fi
     if [ "$rc" = 2 ]; then
       restarts=$((restarts + 1))
-      wait_framework || { lost="$id (framework never came back)"; break 2; }
-      echo "[preview] retrying $id (attempt $((attempt + 1)))"
+      wait_framework || { lost="$spec (framework never came back)"; break 2; }
+      echo "[preview] retrying $spec (attempt $((attempt + 1)))"
       continue
     fi
-    lost="$id"; break 2
+    lost="$spec"; break 2
   done
-  [ -n "$done_id" ] || [ -n "$lost" ] || lost="$id (framework restarted twice)"
+  [ -n "$done_id" ] || [ -n "$lost" ] || lost="$spec (framework restarted twice)"
   [ -z "$lost" ] || break
 done
+alive && adbt shell wm size 1080x2400 >/dev/null 2>&1 || true
+alive && adbt shell settings put system font_scale 1.0 >/dev/null 2>&1 || true
 alive && adbt shell cmd uimode night no >/dev/null 2>&1 || true
 
 {

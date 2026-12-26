@@ -1,6 +1,8 @@
 package io.github.sceneview.node
 
 import com.google.android.filament.gltfio.Animator
+import io.github.sceneview.ExperimentalSceneViewApi
+import io.github.sceneview.animation.ModelAnimationState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -19,6 +21,24 @@ import org.robolectric.annotation.Implements
     shadows = [ModelNodeAnimationIndexTest.RecordingAnimator::class]
 )
 class ModelNodeAnimationIndexTest {
+
+    @OptIn(ExperimentalSceneViewApi::class)
+    @Test
+    fun `pausing keeps the last progress of this clip only`() {
+        val node = model()
+        val state = ModelAnimationState(node)
+        node.playAnimation(0)
+        val start = node.playingAnimations.getValue(0).startTime
+        state.update(start + 5_000_000_000L)
+        assertEquals(0.5f, state.progress, 0f)
+        node.setAnimationSpeed(0, 0f)
+        state.update(start + 8_000_000_000L)
+        assertEquals(0.5f, state.progress, 0f)
+        node.stopAnimation(0)
+        node.playAnimation(0, speed = 0f)
+        state.update(start + 9_000_000_000L)
+        assertEquals(0f, state.progress, 0f)
+    }
 
     @Before
     fun resetAnimator() {

@@ -1,114 +1,158 @@
 package io.github.sceneview.demo.demos
 
-import dev.romainguy.kotlin.math.cross
-import dev.romainguy.kotlin.math.length
 import io.github.sceneview.demo.BandLens
-import io.github.sceneview.demo.demos.internal.DemoMath
+import io.github.sceneview.demo.demos.internal.OrbitPose
 import io.github.sceneview.math.Position
-import io.github.sceneview.node.ContactShadowContext
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
- * The Contact Shadow Preview's home shot (#4326): the authored one upright, and on a phone held
- * sideways one that holds the stools, their labels, the pool and the clock in the band above the
- * controls without stretching the room across a 140° field.
+ * Real pinhole-camera projection tests for [contactShadowHomePose] and [contactShadowPlacement]
+ * across portrait phones (9:20, 9:16), foldables/tablets (0.75–1.60), landscape (Pixel 7a sideways),
+ * and lifted states (#3498, #4326).
  */
 class ContactShadowHomeShotTest {
 
-    // The band above the controls on a Pixel 7a held sideways: 866 x 119 dp.
-    private val bandAspect = 866f / 119f
+    private val vesselHalfRadius = 0.125f
+    private val vesselHeight = 0.44f
+    private val vesselFootRadius = 0.072f
+    private val clockRadius = CONTACT_CLOCK_SIZE_METERS * 0.5f
 
-    private val upright = contactShadowHomeShot(strip = false)
-    private val strip = contactShadowHomeShot(strip = true)
-
-    private fun lens(shot: ContactShadowShot) =
-        BandLens(shot.eye, shot.target, shot.focalLengthMm, bandAspect)
-
-    // Bounding the stool by a cube of its height over-covers its 0.22 m footprint: conservative.
-    private val stoolFront = SUBJECTS_Z + SUBJECT_HEIGHT_METERS / 2f
-    private val stoolOuter = SUBJECT_HALF_SPACING + SUBJECT_HEIGHT_METERS / 2f
-
-    /** Top of the higher of the two labels, at the top of the hop and of the hover. */
-    private val labelTop = maxOf(
-        SUBJECT_HEIGHT_METERS + DemoMath.CONTACT_BOUNCE_MAX_HEIGHT_METERS,
-        SUBJECT_FLOAT_BASE_METERS + DemoMath.CONTACT_FLOAT_BOB_METERS + SUBJECT_HEIGHT_METERS,
-    ) + CONTACT_LABEL_GAP_METERS + CONTACT_LABEL_HEIGHT_METERS / 2f
-
-    private val frameTop = FRAME_CENTER_Y_METERS + FRAME_HEIGHT_METERS / 2f
-    private val frameBottom = FRAME_CENTER_Y_METERS - FRAME_HEIGHT_METERS / 2f
-
-    @Test
-    fun `upright the shot is the authored one`() {
-        assertEquals(CONTACT_CAMERA_EYE, upright.eye)
-        assertEquals(CONTACT_CAMERA_TARGET, upright.target)
-        assertEquals(AUTHORED_FOCAL_LENGTH_MM, upright.focalLengthMm, 0.0)
+    /** Screen fractions `(sx, sy)` where `0..1` runs left→right and top→bottom. */
+    private fun projectScreen(pose: OrbitPose, aspect: Float, point: Position): Pair<Double, Double> {
+        val az = Math.toRadians(pose.azimuthDegrees.toDouble())
+        val el = Math.toRadians(pose.elevationDegrees.toDouble())
+        val horiz = pose.distance * cos(el)
+        val eye = Position(
+            x = (pose.target.x + horiz * sin(az)).toFloat(),
+            y = (pose.target.y + pose.distance * sin(el)).toFloat(),
+            z = (pose.target.z + horiz * cos(az)).toFloat(),
+        )
+        val lens = BandLens(eye, pose.target, focalLengthMm = 28.0, aspect = aspect)
+        val (nx, ny) = lens.project(point)
+        return (nx + 1.0) * 0.5 to (1.0 - ny) * 0.5
     }
 
     @Test
-    fun `sideways the shot stands further back on the same line of sight, behind a longer lens`() {
-        assertEquals(CONTACT_CAMERA_TARGET, strip.target)
-        val authored = CONTACT_CAMERA_EYE - CONTACT_CAMERA_TARGET
-        val pulledBack = strip.eye - strip.target
-        assertEquals(0f, length(cross(authored, pulledBack)), 0.0001f)
-        assertTrue(length(pulledBack) > length(authored))
-        assertTrue(strip.focalLengthMm > upright.focalLengthMm)
-    }
+    fun portraitFloorKeepsVesselsAndLiftedShadowInsideOpenFrame() {
+        for (aspect in listOf(0.45f, 9f / 16f)) {
+            val pose = contactShadowHomePose(ContactShadowSurfaceMode.Floor, strip = false, viewportAspect = aspect)
+            for (gap in listOf(0f, 0.12f, CONTACT_MAX_MANUAL_GAP_METERS)) {
+                val placement = contactShadowPlacement(ContactShadowSurfaceMode.Floor, gap)
+                val (leftX, _) = projectScreen(pose, aspect, Position(-CONTACT_PAIR_HALF_X_METERS - vesselHalfRadius, gap + 0.22f, 0f))
+                val (rightX, _) = projectScreen(pose, aspect, Position(CONTACT_PAIR_HALF_X_METERS + vesselHalfRadius, gap + 0.22f, 0f))
+                val (_, topY) = projectScreen(pose, aspect, Position(-CONTACT_PAIR_HALF_X_METERS, CONTACT_SURFACE_REST_CLEARANCE_METERS + gap + vesselHeight, 0f))
+                val (shCenterX, shCenterY) = projectScreen(pose, aspect, Position(placement.centerX, placement.centerY, placement.centerZ))
+                val (_, shFrontY) = projectScreen(pose, aspect, Position(placement.centerX, placement.centerY, placement.centerZ + placement.worldFadeRadius))
 
-    @Test
-    fun `sideways the stools, their pool, the labels and the clock are drawn inside the band`() {
-        val lens = lens(strip)
-        // The grounded stool's pool at contact: the fully dark ellipse of the Floor preset.
-        val poolFront = SUBJECTS_Z + ContactShadowContext.Floor.radiusV * SHADOW_QUAD_METERS
-        val subject = listOf(-1f, 1f).flatMap { side ->
-            listOf(
-                Position(side * stoolOuter, 0f, stoolFront),
-                Position(side * SUBJECT_HALF_SPACING, 0f, poolFront),
-                Position(side * stoolOuter, labelTop, SUBJECTS_Z),
-                Position(side * FRAME_WIDTH_METERS / 2f, frameTop, WALL_Z),
-                Position(side * FRAME_WIDTH_METERS / 2f, frameBottom, WALL_Z),
-            )
+                assertTrue("Floor aspect=$aspect gap=$gap leftX=$leftX", leftX in 0.03..0.18)
+                assertTrue("Floor aspect=$aspect gap=$gap rightX=$rightX", rightX in 0.82..0.97)
+                assertTrue("Floor aspect=$aspect gap=$gap topY=$topY must clear top chrome", topY >= 0.10)
+                assertTrue("Floor aspect=$aspect gap=$gap shadow center inside screen: $shCenterX", shCenterX >= 0.15)
+                assertTrue("Floor aspect=$aspect gap=$gap shadow center sy=$shCenterY", shCenterY in 0.45..0.68)
+                assertTrue("Floor aspect=$aspect gap=$gap shadow front sy=$shFrontY must clear Lift bar", shFrontY <= 0.74)
+            }
         }
-        subject.forEach { point ->
-            assertTrue("$point is at ${lens.project(point)}", lens.holds(point))
+    }
+
+    @Test
+    fun tabletAndFoldableAspectsKeepLiftedVesselsAndShadowInsideFrame() {
+        for (aspect in listOf(0.75f, 0.80f, 1.0f, 1.33f, 1.60f)) {
+            for (mode in listOf(ContactShadowSurfaceMode.Floor, ContactShadowSurfaceMode.Table)) {
+                val pose = contactShadowHomePose(mode, strip = false, viewportAspect = aspect)
+                val placement = contactShadowPlacement(mode, CONTACT_MAX_MANUAL_GAP_METERS)
+                val (_, topLiftY) = projectScreen(pose, aspect, Position(-CONTACT_PAIR_HALF_X_METERS, CONTACT_SURFACE_REST_CLEARANCE_METERS + CONTACT_MAX_MANUAL_GAP_METERS + vesselHeight, 0f))
+                val (_, shFrontY) = projectScreen(pose, aspect, Position(placement.centerX, placement.centerY, placement.centerZ + placement.worldFadeRadius))
+
+                assertTrue("Tablet $mode aspect=$aspect topLiftY=$topLiftY must stay below top bar", topLiftY >= 0.09)
+                assertTrue("Tablet $mode aspect=$aspect shFrontY=$shFrontY must clear Lift bar", shFrontY <= 0.72)
+            }
         }
-        // With air above the clock: its top edge is not on the band's.
-        assertTrue(lens.project(Position(0f, frameTop, WALL_Z)).second < 0.9)
     }
 
     @Test
-    fun `from the authored eye the lens that fills the band with the clock loses the stools`() {
-        // Why the strip shot steps back instead of only zooming in: 55 mm from the authored eye
-        // draws the clock larger, and the stools below the band, behind the controls.
-        val zoomed = BandLens(CONTACT_CAMERA_EYE, CONTACT_CAMERA_TARGET, focalLengthMm = 55.0, aspect = bandAspect)
-        assertTrue(zoomed.project(Position(0f, 0f, stoolFront)).second < -1.0)
+    fun portraitTableKeepsShadowStrictlyOnTabletopAtEveryLiftHeight() {
+        for (aspect in listOf(0.45f, 9f / 16f)) {
+            val pose = contactShadowHomePose(ContactShadowSurfaceMode.Table, strip = false, viewportAspect = aspect)
+            for (gap in listOf(0f, 0.06f, 0.10f, CONTACT_MAX_MANUAL_GAP_METERS)) {
+                val placement = contactShadowPlacement(ContactShadowSurfaceMode.Table, gap)
+                val backReachZ = placement.centerZ - placement.worldFadeRadius
+                val frontReachZ = placement.centerZ + placement.worldFadeRadius
+                assertTrue(
+                    "Table shadow back reach ($backReachZ) must stay inside tabletop (-$CONTACT_TABLE_HALF_DEPTH_METERS) at gap=$gap",
+                    backReachZ >= -CONTACT_TABLE_HALF_DEPTH_METERS + 0.005f,
+                )
+                assertTrue(
+                    "Table shadow front reach ($frontReachZ) must stay inside tabletop (+$CONTACT_TABLE_HALF_DEPTH_METERS) at gap=$gap",
+                    frontReachZ <= CONTACT_TABLE_HALF_DEPTH_METERS - 0.005f,
+                )
+
+                val (shCenterX, _) = projectScreen(pose, aspect, Position(placement.centerX, placement.centerY, placement.centerZ))
+                val (_, topY) = projectScreen(pose, aspect, Position(-CONTACT_PAIR_HALF_X_METERS, CONTACT_SURFACE_REST_CLEARANCE_METERS + gap + vesselHeight, 0f))
+                assertTrue("Table aspect=$aspect gap=$gap shadow center inside frame: $shCenterX", shCenterX >= 0.14)
+                assertTrue("Table aspect=$aspect gap=$gap rim clears top chrome: $topY", topY >= 0.09)
+            }
+        }
     }
 
     @Test
-    fun `sideways the labels stay under the shadow the clock casts below itself`() {
-        val lens = lens(strip)
-        // Lower edge of the Wall preset's dark ellipse, on its quad centred on the clock.
-        val wall = ContactShadowContext.Wall
-        val shadowBottom = FRAME_CENTER_Y_METERS + (wall.centerV - wall.radiusV) * FRAME_SHADOW_HEIGHT_METERS
-        assertTrue("the shadow shows under the clock", shadowBottom < frameBottom)
-        val shadowOnScreen = lens.project(Position(0f, shadowBottom, WALL_Z)).second
-        val labelOnScreen = lens.project(Position(0f, labelTop, SUBJECTS_Z)).second
-        assertTrue("label top at $labelOnScreen, shadow down to $shadowOnScreen", labelOnScreen < shadowOnScreen)
+    fun portraitWallKeepsBothClocksInFrameAndRoundShadowInsideQuadAndClearOfRightClock() {
+        // Round Wall footprint must finish fading strictly inside its quad so the border never clips it.
+        val unscaledQuadHalf = CONTACT_WALL_OUTER_QUAD_METERS * 0.5f
+        val unscaledShadowRadius = CONTACT_WALL_OUTER_RADIUS_METERS + CONTACT_WALL_OUTER_FADE_METERS
+        assertTrue(
+            "Wall round shadow ($unscaledShadowRadius) must fade to 0 before quad edge ($unscaledQuadHalf)",
+            unscaledShadowRadius <= unscaledQuadHalf - 0.02f,
+        )
+
+        for (aspect in listOf(0.45f, 9f / 16f)) {
+            val pose = contactShadowHomePose(ContactShadowSurfaceMode.Wall, strip = false, viewportAspect = aspect)
+            for (gap in listOf(0f, CONTACT_MAX_MANUAL_GAP_METERS)) {
+                val placement = contactShadowPlacement(ContactShadowSurfaceMode.Wall, gap)
+                val clockZ = CONTACT_SURFACE_REST_CLEARANCE_METERS + gap * 0.65f + 0.02f
+                val (leftX, _) = projectScreen(pose, aspect, Position(-CONTACT_CLOCK_PAIR_HALF_X_METERS - clockRadius, CONTACT_CLOCK_Y_METERS, clockZ))
+                val (rightX, _) = projectScreen(pose, aspect, Position(CONTACT_CLOCK_PAIR_HALF_X_METERS + clockRadius, CONTACT_CLOCK_Y_METERS, clockZ))
+                val (_, shadowBotY) = projectScreen(pose, aspect, Position(placement.centerX, placement.centerY - placement.worldFadeRadius, placement.centerZ))
+
+                assertTrue("Wall aspect=$aspect gap=$gap left clock inside: $leftX", leftX >= 0.03)
+                assertTrue("Wall aspect=$aspect gap=$gap right clock inside: $rightX", rightX <= 0.96)
+                assertTrue("Wall aspect=$aspect gap=$gap shadow bottom clears controls: $shadowBotY", shadowBotY <= 0.72)
+
+                val shadowRightX = placement.centerX + placement.worldFadeRadius
+                val rightClockLeftX = CONTACT_CLOCK_PAIR_HALF_X_METERS - clockRadius
+                assertTrue(
+                    "Wall shadow right edge ($shadowRightX) must stay clear of right clock ($rightClockLeftX) at gap=$gap",
+                    shadowRightX < rightClockLeftX,
+                )
+            }
+        }
     }
 
     @Test
-    fun `sideways the clock is drawn half again as large as the authored lens draws it in the band`() {
-        val left = Position(-FRAME_WIDTH_METERS / 2f, FRAME_CENTER_Y_METERS, WALL_Z)
-        val right = Position(FRAME_WIDTH_METERS / 2f, FRAME_CENTER_Y_METERS, WALL_Z)
-        val authored = lens(upright).widthInHeights(left, right)
-        val pulledBack = lens(strip).widthInHeights(left, right)
-        assertTrue("Painting ${pulledBack / authored} times as wide", pulledBack >= authored * 1.5)
-    }
+    fun landscapeStripKeepsFeetAndShadowStrictlyAboveControlsForAllModes() {
+        for (aspect in listOf(915f / 412f, 800f / 360f)) {
+            for (mode in listOf(ContactShadowSurfaceMode.Floor, ContactShadowSurfaceMode.Table)) {
+                val pose = contactShadowHomePose(mode, strip = true, viewportAspect = aspect)
+                val placement = contactShadowPlacement(mode, 0f)
+                val (_, topRestY) = projectScreen(pose, aspect, Position(-CONTACT_PAIR_HALF_X_METERS, CONTACT_SURFACE_REST_CLEARANCE_METERS + vesselHeight, 0f))
+                val (_, topLiftY) = projectScreen(pose, aspect, Position(-CONTACT_PAIR_HALF_X_METERS, CONTACT_SURFACE_REST_CLEARANCE_METERS + CONTACT_MAX_MANUAL_GAP_METERS + vesselHeight, 0f))
+                val (_, footY) = projectScreen(pose, aspect, Position(-CONTACT_PAIR_HALF_X_METERS, CONTACT_SURFACE_REST_CLEARANCE_METERS, vesselFootRadius))
+                val (_, shadowFrontY) = projectScreen(pose, aspect, Position(placement.centerX, placement.centerY, placement.centerZ + placement.worldFadeRadius))
 
-    @Test
-    fun `sideways the room is seen through a field near 100 degrees instead of 140`() {
-        assertTrue(lens(upright).horizontalFieldDegrees > 135.0)
-        assertTrue(lens(strip).horizontalFieldDegrees < 105.0)
+                assertTrue("Landscape $mode aspect=$aspect topRestY=$topRestY below top bar", topRestY >= 0.14)
+                assertTrue("Landscape $mode aspect=$aspect topLiftY=$topLiftY stays on screen", topLiftY >= 0.03)
+                assertTrue("Landscape $mode aspect=$aspect footY=$footY above controls", footY <= 0.54)
+                assertTrue("Landscape $mode aspect=$aspect shadowFrontY=$shadowFrontY above controls", shadowFrontY <= 0.59)
+            }
+
+            val wallPose = contactShadowHomePose(ContactShadowSurfaceMode.Wall, strip = true, viewportAspect = aspect)
+            val wallPlacement = contactShadowPlacement(ContactShadowSurfaceMode.Wall, 0f)
+            val (_, clockTopY) = projectScreen(wallPose, aspect, Position(-CONTACT_CLOCK_PAIR_HALF_X_METERS, CONTACT_CLOCK_Y_METERS + clockRadius, 0.02f))
+            val (_, shadowBotY) = projectScreen(wallPose, aspect, Position(wallPlacement.centerX, wallPlacement.centerY - wallPlacement.worldFadeRadius, wallPlacement.centerZ))
+            assertTrue("Landscape Wall top=$clockTopY clears top bar", clockTopY >= 0.14)
+            assertTrue("Landscape Wall shadowBot=$shadowBotY clears controls", shadowBotY <= 0.60)
+        }
     }
 }

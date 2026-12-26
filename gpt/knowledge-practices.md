@@ -60,7 +60,7 @@ The extension `View.applyRenderQuality(RenderQuality)` configures shadowing and 
 - `modelLoader.createModel*` and `modelLoader.createModelInstance*` (synchronous) — **main thread only**.
 - `materialLoader.createColorInstance(...)` — **main thread only**. Safe inside `remember { }` in SceneScope.
 - `environmentLoader.createHDREnvironment(...)` — **main thread only**.
-- Use `modelLoader.loadModelInstanceAsync(...)` or `suspend fun loadModelInstance(...)` for imperative async code.
+- In a coroutine, handle a failed read (missing asset, offline device) by checking `modelLoader.loadModelInstance(url)` or `loadModel(url)` for `null` and `loadInstancedModel(url, count)` for an empty list (since 4.84.0). Use `awaitModelInstance(url)` for the main file's `IOException`. For callbacks, use `loadModelInstanceAsync`.
 - Inside `SceneView { }` composable scope, you are on the main thread — safe for all Filament calls.
 - `EngineWarmUp.start()` — any thread. The `Engine` itself is still created on the main thread: Filament's job system adopts the creating thread, and `Engine.destroy()` must run on it.
 - `modelLoader.materialProvider` / `modelLoader.assetLoader` — the first read creates gltfio's material provider (a JNI call): **main thread only**, it throws elsewhere.

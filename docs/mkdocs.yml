@@ -68,6 +68,8 @@ nav:
     - API Cheatsheet: cheatsheet.md
     - Nodes Reference: nodes.md
     - Model Formats: formats.md
+    - Android STL & 3MF Viewer: stl-3mf-viewer.md
+    - Product Configurator: product-configurator.md
     - Gaussian Splats: gaussian-splats.md
     - Recipes:
       - Overview: recipes.md
@@ -85,16 +87,19 @@ nav:
         - "Animated Model with Controls": recipes/animated-model.md
         - "AR Face Filter": recipes/ar-face.md
         - "AR Placement": recipes/ar-tap-to-place.md
+        - "AR Wall Placement": recipes/ar-wall-placement.md
         - "AR Camera Exposure": recipes/camera-exposure.md
         - "Contact Shadow": recipes/contact-shadow.md
         - "Editable Model": recipes/editable-model.md
         - "Environment Lighting": recipes/environment-lighting.md
         - "Ground Shadow Catcher": recipes/ground-shadow-catcher.md
+        - "Tap a Part of a Model": recipes/model-parts.md
         - "Display a 3D GLB model in Jetpack Compose": recipes/model-viewer.md
         - "Multi-Model Scene": recipes/multi-model.md
         - "Physics Simulation": recipes/physics.md
         - "Point & Ask": recipes/point-and-ask.md
         - "Procedural Geometry": recipes/procedural-geometry.md
+        - "3D Product Configurator": recipes/product-configurator.md
         - "Product Page": recipes/product-page.md
         - "3D Text Labels": recipes/text-labels.md
         # recipe-pages:end

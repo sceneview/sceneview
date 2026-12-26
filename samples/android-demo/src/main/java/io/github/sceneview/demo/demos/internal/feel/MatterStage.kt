@@ -13,7 +13,6 @@ internal class MatterStage {
     var distance = 9f
         private set
     val halfWidth get() = distance * TAN_HALF_FOV
-    val halfHeight get() = halfWidth * heightPx / widthPx.coerceAtLeast(1)
     private var orbitSin = SIN_AZIMUTH
     private var orbitCos = COS_AZIMUTH
     fun orbit(yawDegrees: Float) {
@@ -190,8 +189,5 @@ internal class MatterStage {
             0f, 1f, 0f,
             -COS_AZIMUTH, 0f, SIN_AZIMUTH,
         )
-        val RADIUS = sqrt(FeelSimulation.PAD_HALF_WIDTH * FeelSimulation.PAD_HALF_WIDTH +
-            FeelSimulation.PAD_HALF_LENGTH * FeelSimulation.PAD_HALF_LENGTH +
-            FeelSimulation.PAD_THICKNESS * FeelSimulation.PAD_THICKNESS / 4f)
     }
 }

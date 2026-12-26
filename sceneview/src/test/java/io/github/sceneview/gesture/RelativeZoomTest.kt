@@ -31,14 +31,14 @@ class RelativeZoomTest {
     // ── The defect the issue names ────────────────────────────────────────────────────────────
 
     @Test
-    fun oneFullScreenPinchAboutHalvesOrDoublesTheDistance() {
-        // The tuning target: a 200 px pinch — roughly a full-screen gesture on a phone — is one
-        // comfortable "step" of zoom. Anything less and the user pinches ten times to get
-        // anywhere, which is exactly what #3426 reports.
+    fun oneLargeDeltaAboutHalvesOrDoublesTheDistance() {
         val out = pinch(distance = 5f, pixels = 200f)
         val `in` = pinch(distance = 5f, pixels = -200f)
         assertEquals("pinching in must roughly double the distance", 10f, out, 1.2f)
         assertEquals("pinching out must roughly halve it", 2.5f, `in`, 0.4f)
+        var distance = 5f
+        repeat(10) { distance = pinch(distance, -20f) }
+        assertEquals(0.257f, distance / 5f, 0.001f)
     }
 
     @Test
@@ -131,7 +131,7 @@ class RelativeZoomTest {
 
     @Test
     fun thePinchGainMatchesItsDocumentedTarget() {
-        // `DEFAULT_PINCH_ZOOM_SPEED` is documented as "one 200 px pinch ≈ ln 2". Assert the doc.
+        // A single 200 px change of finger separation gives a log ratio close to ln 2.
         val delta = pinchZoomDelta(200f, 0f, speed, damping)
         assertEquals(kotlin.math.ln(2.0).toFloat(), delta, 0.12f)
     }

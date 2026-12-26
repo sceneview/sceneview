@@ -7,6 +7,15 @@ import kotlin.test.assertTrue
 
 class SphereTest {
 
+    @Test
+    fun outwardRayStartingOnSurfaceHitsAtOrigin() {
+        val hit = RayHit()
+        val ray = Ray(Vector3(1f, 0f, 0f), Vector3(1f, 0f, 0f))
+        assertTrue(Sphere().rayIntersection(ray, hit))
+        assertClose(0f, hit.getDistance())
+        assertClose(1f, hit.getPoint().x)
+    }
+
     private fun assertClose(expected: Float, actual: Float, epsilon: Float = 0.001f) {
         assertTrue(abs(expected - actual) < epsilon, "Expected $expected but got $actual")
     }

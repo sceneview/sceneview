@@ -37,6 +37,11 @@ import java.util.concurrent.TimeUnit
  * [capturePixels] makes its own hop there, so it can be called from inside [runOnMain], as
  * below, or from the test's own thread.
  *
+ * **Two captures of a still scene are the same to the pixel**, so a test can compare them without
+ * a tolerance. That is because [view] has no dithering, unlike an app's: Filament's is temporal,
+ * it changes each frame by a level or two, which FXAA turns into up to a hundred on an edge.
+ * A picture kept from another run still needs one: a few pixels round to the next level.
+ *
  * Usage:
  * ```kotlin
  * val harness = RenderTestHarness(width = 64, height = 64)
@@ -79,6 +84,7 @@ class RenderTestHarness(
         view = createView(engine).apply {
             viewport = Viewport(0, 0, width, height)
             this.scene = this@RenderTestHarness.scene
+            dithering = View.Dithering.NONE
         }
         // Headless swap chain with CONFIG_READABLE — required so readPixels() can read back the
         // swap-chain colour attachment. Without this flag, the Apple M3 Metal emulator

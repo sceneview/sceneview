@@ -83,6 +83,7 @@ object DemoPreviews {
         "model-viewer" to Preview.Image(R.drawable.preview_model_viewer_light, R.drawable.preview_model_viewer_dark),
         "picking-collision" to Preview.Image(R.drawable.preview_picking_collision_light, R.drawable.preview_picking_collision_dark),
         "point-and-ask" to Preview.Image(R.drawable.preview_point_and_ask_light, R.drawable.preview_point_and_ask_dark),
+        "product-configurator" to Preview.Image(R.drawable.preview_product_configurator_light, R.drawable.preview_product_configurator_dark),
         "product-page" to Preview.Image(R.drawable.preview_product_page_light, R.drawable.preview_product_page_dark),
         "rolling-balls" to Preview.Image(R.drawable.preview_rolling_balls_light, R.drawable.preview_rolling_balls_dark),
         "spatial-answer" to Preview.Image(R.drawable.preview_spatial_answer_light, R.drawable.preview_spatial_answer_dark),

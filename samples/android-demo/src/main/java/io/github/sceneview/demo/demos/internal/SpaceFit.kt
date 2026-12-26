@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos.internal
 
+import io.github.sceneview.demo.demos.internal.room.Floats
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.ceil
@@ -7,7 +8,6 @@ import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.sin
-import kotlin.math.sqrt
 
 /*
  * A space measured from its scan: a shelf, a niche, the cupboard under a sink, a car boot. What
@@ -192,11 +192,10 @@ object SpaceFitter {
     private const val MIN_SIDE_M = 0.05f
     private const val MAX_SIDE_M = 4f
     private const val MIN_POINTS = 200
-    private const val MIN_OBSTACLE_CELLS = 6
     private const val MAX_CELLS = 4_000_000
     private const val BIN_M = 0.01f
 
-    /** The share of a face's area its far end is read at, before [edge] carries it on. */
+    /** The share of a face's area its far end is read at, before [Histogram.edge] carries it on. */
     private const val REACH_SHARE = 0.97f
 
     /** The same for the two ends of what was seen of a face left open. */
@@ -216,29 +215,18 @@ object SpaceFitter {
         if (count == 0) return null
         val first = trace.pose(0)
         val strays = FloatArray(count)
-        var x = 0f
-        var y = 0f
-        var z = 0f
-        var ax = 0f
-        var ay = 0f
-        var az = 0f
+        var stood = Vec3.Zero
+        var looked = Vec3.Zero
         for (i in 0 until count) {
             val pose = trace.pose(i)
-            x += pose.x
-            y += pose.y
-            z += pose.z
-            // A camera looks down its own -Z.
-            val ahead = pose.rotate(0f, 0f, -1f)
-            ax += ahead.x
-            ay += ahead.y
-            az += ahead.z
+            stood += pose.position
+            looked += pose.forward
             strays[i] = hypot(pose.x - first.x, pose.z - first.z)
         }
         strays.sort()
-        val steady = sqrt(ax * ax + ay * ay + az * az)
         return SpaceView(
-            eye = Vec3(x / count, y / count, z / count),
-            forward = if (steady >= count * MIN_STEADY) Vec3(ax / steady, ay / steady, az / steady) else null,
+            eye = Vec3(stood.x / count, stood.y / count, stood.z / count),
+            forward = if (looked.length() >= count * MIN_STEADY) looked.normalized() else null,
             strayM = strays[((count - 1) * STRAY_SHARE).toInt()],
         )
     }
@@ -262,13 +250,7 @@ object SpaceFitter {
     fun closed(cloud: DenseCloud, voxelM: Float = DEFAULT_VOXEL_M, view: SpaceView? = null): Set<SpaceFace> {
         val walls = walls(cloud, voxelM, view) ?: return emptySet()
         if (walls.across.size > ONE_SPOT_SIDE_M || walls.upright.size > ONE_SPOT_SIDE_M) return emptySet()
-        return buildSet {
-            add(SpaceFace.Back)
-            if (walls.across.fromClosed) add(SpaceFace.Left)
-            if (walls.across.toClosed) add(SpaceFace.Right)
-            if (walls.upright.fromClosed) add(SpaceFace.Bottom)
-            if (walls.upright.toClosed) add(SpaceFace.Top)
-        }
+        return walls.closed
     }
 
     /** A cloud in a space's frame before its origin is known: [u] to the right, [v] up, [w] towards the opening. */
@@ -286,11 +268,74 @@ object SpaceFitter {
 
         /** The world point or direction [at], in the frame: ([Vec3.x] = u, [Vec3.y] = v, [Vec3.z] = w). */
         fun framed(at: Vec3) = Vec3(at.x * c - at.z * s, at.y, at.x * s + at.z * c)
+
+        /** Where the points [keep] holds lie along an axis, [at] being each one's place on it; `null` with none. */
+        inline fun along(at: FloatArray, keep: (Int) -> Boolean): Histogram? {
+            var min = Float.MAX_VALUE
+            var max = -Float.MAX_VALUE
+            for (i in 0 until n) {
+                if (!keep(i)) continue
+                if (at[i] < min) min = at[i]
+                if (at[i] > max) max = at[i]
+            }
+            if (min > max) return null
+            val histogram = Histogram(min, max)
+            for (i in 0 until n) if (keep(i)) histogram.add(at[i], area[i])
+            return histogram
+        }
+
+        /**
+         * The space's two faces along an axis, [normal] being how far each point's normal turns
+         * along it: the nearest strong surface each way from [centre] among the points [beside]
+         * holds, or with none where the back's own points ([back]) stop. `null` with neither.
+         */
+        inline fun span(
+            at: FloatArray,
+            normal: FloatArray,
+            centre: Float,
+            beside: (Int) -> Boolean,
+            back: (Int) -> Boolean,
+        ): Span? {
+            val from = along(at) { normal[it] > FACING && at[it] < centre - CENTRE_GAP_M && beside(it) }
+                ?.strong(STRONG_SHARE)?.maxByOrNull { it.at }?.at
+            val to = along(at) { normal[it] < -FACING && at[it] > centre + CENTRE_GAP_M && beside(it) }
+                ?.strong(STRONG_SHARE)?.minByOrNull { it.at }?.at
+            return Span(
+                at, normal,
+                from = from ?: along(at, back)?.edge(EXTENT_SHARE, far = false) ?: return null,
+                to = to ?: along(at, back)?.edge(EXTENT_SHARE, far = true) ?: return null,
+                fromClosed = from != null,
+                toClosed = to != null,
+            )
+        }
+
+        /** How far towards the opening the points [on] a face go, before the back at [wBack]; `null` with none. */
+        inline fun reach(wBack: Float, on: (Int) -> Boolean): Float? =
+            along(w) { on(it) && inFront(w[it], wBack) }?.edge(REACH_SHARE, far = true)
     }
 
-    /** A space along one axis, [from] one face [to] the other, and whether a surface closes each. */
-    private class Span(val from: Float, val to: Float, val fromClosed: Boolean, val toClosed: Boolean) {
+    /**
+     * A space along one axis, [from] one face [to] the other, and whether a surface closes each;
+     * [at] and [normal] are its points' places and normals along that axis ([Frame.span]).
+     */
+    private class Span(
+        private val at: FloatArray,
+        private val normal: FloatArray,
+        val from: Float,
+        val to: Float,
+        val fromClosed: Boolean,
+        val toClosed: Boolean,
+    ) {
         val size: Float get() = to - from
+
+        /** Whether point [i] lies between the two faces. */
+        fun holds(i: Int) = between(at[i], from, to)
+
+        /** Whether point [i] is of the surface that closes [from]: never, when none does. */
+        fun onFrom(i: Int) = fromClosed && normal[i] > FACING && abs(at[i] - from) <= ON_PLANE_M
+
+        /** Whether point [i] is of the surface that closes [to]: never, when none does. */
+        fun onTo(i: Int) = toClosed && normal[i] < -FACING && abs(at[i] - to) <= ON_PLANE_M
     }
 
     /**
@@ -298,10 +343,17 @@ object SpaceFitter {
      * top). [spread] is how thick the scan's surfaces are: how far behind the back nearly all
      * of its own points lie.
      */
-    private class Walls(val frame: Frame, val wBack: Float, val spread: Float, val across: Span, val upright: Span)
+    private class Walls(val frame: Frame, val wBack: Float, val spread: Float, val across: Span, val upright: Span) {
+        val closed: Set<SpaceFace> = setOfNotNull(
+            SpaceFace.Back,
+            SpaceFace.Left.takeIf { across.fromClosed },
+            SpaceFace.Right.takeIf { across.toClosed },
+            SpaceFace.Bottom.takeIf { upright.fromClosed },
+            SpaceFace.Top.takeIf { upright.toClosed },
+        )
+    }
 
     /** The back [cloud] shows and the faces round it, `null` with no back to speak of. */
-    @Suppress("ReturnCount", "LongMethod", "CyclomaticComplexMethod") // one early return per thing a space needs
     private fun walls(cloud: DenseCloud, voxelM: Float, view: SpaceView?): Walls? {
         val normals = cloud.normals ?: return null
         val n = cloud.count
@@ -316,8 +368,6 @@ object SpaceFitter {
         val u = frame.u
         val v = frame.v
         val w = frame.w
-        val nu = frame.nu
-        val nv = frame.nv
         val nw = frame.nw
 
         // What was aimed at, when the phone looked one way: a point inside the space.
@@ -331,68 +381,34 @@ object SpaceFitter {
                     w[it] < aim.z && (u[it] - aim.x) * (u[it] - aim.x) + (v[it] - aim.y) * (v[it] - aim.y) <= AIM_REACH_M * AIM_REACH_M
                 )
         }
-        val facing = peaks(n, area, { w[it] }) { backward[it] }
-        val largest = facing.maxOfOrNull { it.area } ?: return null
-        var wBack = facing.filter { it.area >= maxOf(MIN_WALL_M2, largest * BACK_SHARE) }.minByOrNull { it.at }?.at
-            ?: return null
+        var wBack = frame.along(w) { backward[it] }?.strong(BACK_SHARE)?.minByOrNull { it.at }?.at ?: return null
         // The middle of that surface, not its deepest layer: a phone's depth makes a slab of a
         // wall, and its nearer half would stand in the space as a thing in the way.
         repeat(SLAB_PASSES) {
             val around = wBack
-            wBack = quantile(n, area, 0.5f, { w[it] }) { backward[it] && abs(w[it] - around) <= SLAB_HALF_M } ?: around
+            wBack = frame.along(w) { backward[it] && abs(w[it] - around) <= SLAB_HALF_M }?.quantile(0.5f) ?: around
         }
+        val onBack = BooleanArray(n) { nw[it] > FACING && abs(w[it] - wBack) <= ON_PLANE_M }
         // The space is round what was aimed at; that not known, round the middle of what was seen of the back.
-        val uc = aim?.x ?: quantile(n, area, 0.5f, { u[it] }) { nw[it] > FACING && abs(w[it] - wBack) <= ON_PLANE_M } ?: return null
-        val vc = aim?.y ?: quantile(n, area, 0.5f, { v[it] }) { nw[it] > FACING && abs(w[it] - wBack) <= ON_PLANE_M } ?: return null
+        val uc = aim?.x ?: frame.along(u) { onBack[it] }?.quantile(0.5f) ?: return null
+        val vc = aim?.y ?: frame.along(v) { onBack[it] }?.quantile(0.5f) ?: return null
 
         // The sides: the first wall each way from there, in front of the back.
-        val left = strong(peaks(n, area, { u[it] }) { nu[it] > FACING && inFront(w[it], wBack) && u[it] < uc - CENTRE_GAP_M })
-            .maxByOrNull { it.at }
-        val right = strong(peaks(n, area, { u[it] }) { nu[it] < -FACING && inFront(w[it], wBack) && u[it] > uc + CENTRE_GAP_M })
-            .minByOrNull { it.at }
-        val uLeft = left?.at
-            ?: edge(n, area, EXTENT_SHARE, far = false, { u[it] }) { nw[it] > FACING && abs(w[it] - wBack) <= ON_PLANE_M } ?: return null
-        val uRight = right?.at
-            ?: edge(n, area, EXTENT_SHARE, far = true, { u[it] }) { nw[it] > FACING && abs(w[it] - wBack) <= ON_PLANE_M } ?: return null
+        val across = frame.span(u, frame.nu, uc, beside = { inFront(w[it], wBack) }, back = { onBack[it] }) ?: return null
         // How far the sides come forward bounds where a bottom and a top are looked for.
-        val sideReach = listOfNotNull(
-            left?.let {
-                edge(n, area, REACH_SHARE, far = true, { w[it] }) { nu[it] > FACING && abs(u[it] - uLeft) <= ON_PLANE_M && inFront(w[it], wBack) }
-            },
-            right?.let {
-                edge(n, area, REACH_SHARE, far = true, { w[it] }) { nu[it] < -FACING && abs(u[it] - uRight) <= ON_PLANE_M && inFront(w[it], wBack) }
-            },
-        ).maxOrNull() ?: (wBack + MAX_DEPTH_M)
-        val bottom = strong(
-            peaks(n, area, { v[it] }) {
-                nv[it] > FACING && v[it] < vc - CENTRE_GAP_M && between(u[it], uLeft, uRight) && between(w[it], wBack, sideReach)
-            },
-        ).maxByOrNull { it.at }
-        val top = strong(
-            peaks(n, area, { v[it] }) {
-                nv[it] < -FACING && v[it] > vc + CENTRE_GAP_M && between(u[it], uLeft, uRight) && between(w[it], wBack, sideReach)
-            },
-        ).minByOrNull { it.at }
-        val vBottom = bottom?.at
-            ?: edge(n, area, EXTENT_SHARE, far = false, { v[it] }) {
-                nw[it] > FACING && abs(w[it] - wBack) <= ON_PLANE_M && between(u[it], uLeft, uRight)
-            }
-            ?: return null
-        val vTop = top?.at
-            ?: edge(n, area, EXTENT_SHARE, far = true, { v[it] }) {
-                nw[it] > FACING && abs(w[it] - wBack) <= ON_PLANE_M && between(u[it], uLeft, uRight)
-            }
-            ?: return null
+        val sideReach = listOfNotNull(frame.reach(wBack, across::onFrom), frame.reach(wBack, across::onTo)).maxOrNull()
+            ?: (wBack + MAX_DEPTH_M)
+        val upright = frame.span(
+            v, frame.nv, vc,
+            beside = { across.holds(it) && between(w[it], wBack, sideReach) },
+            back = { onBack[it] && across.holds(it) },
+        ) ?: return null
         // How thick this scan's surfaces are, read where only the back's own points can be:
         // behind it, between the space's own faces. Before it, a thing standing against it is there too.
-        val spread = quantile(n, area, SPREAD_SHARE, { wBack - w[it] }) {
-            nw[it] > FACING && w[it] <= wBack && wBack - w[it] <= SLAB_M && between(u[it], uLeft, uRight) && between(v[it], vBottom, vTop)
-        } ?: 0f
-        return Walls(
-            frame, wBack, spread,
-            across = Span(uLeft, uRight, fromClosed = left != null, toClosed = right != null),
-            upright = Span(vBottom, vTop, fromClosed = bottom != null, toClosed = top != null),
-        )
+        val behind = FloatArray(n) { wBack - w[it] }
+        val spread = frame.along(behind) { nw[it] > FACING && behind[it] in 0f..SLAB_M && across.holds(it) && upright.holds(it) }
+            ?.quantile(SPREAD_SHARE) ?: 0f
+        return Walls(frame, wBack, spread, across, upright)
     }
 
     /**
@@ -404,83 +420,42 @@ object SpaceFitter {
         val from = frame.framed(eye)
         val look = frame.framed(forward)
         // How far along the look each point within [AIM_RAY_M] of it lies.
-        var along = FloatArray(AIM_POINTS * 2)
-        var count = 0
+        val near = Floats(AIM_POINTS * 2)
         for (i in 0 until frame.n) {
             val du = frame.u[i] - from.x
             val dv = frame.v[i] - from.y
             val dw = frame.w[i] - from.z
             val t = du * look.x + dv * look.y + dw * look.z
             if (t < AIM_NEAR_M || du * du + dv * dv + dw * dw - t * t > AIM_RAY_M * AIM_RAY_M) continue
-            if (count == along.size) along = along.copyOf(count * 2)
-            along[count++] = t
+            near += t
         }
-        along.sort(0, count)
+        val along = near.toArray().also { it.sort() }
         // The first place enough of them gather: a stray point is no surface.
-        val hit = (0..count - AIM_POINTS).firstOrNull { along[it + AIM_POINTS - 1] - along[it] <= AIM_GATHER_M } ?: return null
+        val hit = (0..along.size - AIM_POINTS).firstOrNull { along[it + AIM_POINTS - 1] - along[it] <= AIM_GATHER_M } ?: return null
         val t = along[hit] - AIM_BACK_M
         return Vec3(from.x + look.x * t, from.y + look.y * t, from.z + look.z * t)
     }
 
     /** [walls] measured: how deep the space is, what stands in it and what fits, `null` with no depth to read. */
-    @Suppress("ReturnCount", "LongMethod", "CyclomaticComplexMethod") // the opening, then one pass over the points
     private fun measure(walls: Walls, voxelM: Float): SpaceFit? {
         val frame = walls.frame
-        val n = frame.n
-        val area = frame.area
-        val u = frame.u
-        val v = frame.v
-        val w = frame.w
-        val nu = frame.nu
-        val nv = frame.nv
+        val across = walls.across
+        val upright = walls.upright
         val wBack = walls.wBack
-        val uLeft = walls.across.from
-        val uRight = walls.across.to
-        val vBottom = walls.upright.from
-        val vTop = walls.upright.to
-        val bottom = walls.upright.fromClosed
-        val top = walls.upright.toClosed
-        val left = walls.across.fromClosed
-        val right = walls.across.toClosed
 
         // The opening: where the first of the bottom and the sides stops, inside the space's own
         // height and width. An open door carries a side on, a floor carries a bottom on; the
         // other stops at the edge.
         val wFront = listOfNotNull(
-            if (bottom) {
-                edge(n, area, REACH_SHARE, far = true, { w[it] }) {
-                    nv[it] > FACING && abs(v[it] - vBottom) <= ON_PLANE_M && between(u[it], uLeft, uRight) && inFront(w[it], wBack)
-                }
-            } else {
-                null
-            },
-            if (left) {
-                edge(n, area, REACH_SHARE, far = true, { w[it] }) {
-                    nu[it] > FACING && abs(u[it] - uLeft) <= ON_PLANE_M && between(v[it], vBottom, vTop) && inFront(w[it], wBack)
-                }
-            } else {
-                null
-            },
-            if (right) {
-                edge(n, area, REACH_SHARE, far = true, { w[it] }) {
-                    nu[it] < -FACING && abs(u[it] - uRight) <= ON_PLANE_M && between(v[it], vBottom, vTop) && inFront(w[it], wBack)
-                }
-            } else {
-                null
-            },
+            frame.reach(wBack) { upright.onFrom(it) && across.holds(it) },
+            frame.reach(wBack) { across.onFrom(it) && upright.holds(it) },
+            frame.reach(wBack) { across.onTo(it) && upright.holds(it) },
         ).minOrNull() ?: return null
 
-        val width = uRight - uLeft
-        val height = vTop - vBottom
+        val width = across.size
+        val height = upright.size
         val depth = wFront - wBack
         if (listOf(width, height, depth).any { it < MIN_SIDE_M || it > MAX_SIDE_M }) return null
-        val open = buildSet {
-            add(SpaceFace.Front)
-            if (!left) add(SpaceFace.Left)
-            if (!right) add(SpaceFace.Right)
-            if (!bottom) add(SpaceFace.Bottom)
-            if (!top) add(SpaceFace.Top)
-        }
 
         // What stands inside, on a grid of the space.
         var cell = CELL_M
@@ -490,33 +465,21 @@ object SpaceFitter {
         val margin = (walls.spread + CLEARANCE_M).coerceIn(WALL_MARGIN_M, MAX_WALL_MARGIN_M)
         var held = 0f
         var whole = 0f
-        for (i in 0 until n) {
-            val x = u[i] - uLeft
-            val y = v[i] - vBottom
-            val z = w[i] - wBack
-            whole += area[i]
+        for (i in 0 until frame.n) {
+            val x = frame.u[i] - across.from
+            val y = frame.v[i] - upright.from
+            val z = frame.w[i] - wBack
+            whole += frame.area[i]
             // Held to the plane, not to the slab: the share [isOneSpace] was set on (a slab's
             // outer half counted too, a room filmed from one spot passed for a shelf).
-            if (between(x, 0f, width) && between(y, 0f, height) && between(z, 0f, depth)) held += area[i]
+            if (between(x, 0f, width) && between(y, 0f, height) && between(z, 0f, depth)) held += frame.area[i]
             // A face that is closed has its own points near it; an open one has none to mistake.
             val inside = x > margin && x < width - margin && y > margin && y < height - margin && z > margin && z < depth
             if (inside) grid.fill(x, y, z)
         }
         // What never leaves a closed face's own noise is that face, however much of it gathers:
         // as far again past the margin as its points spread.
-        val obstacles = grid.obstacles(
-            MIN_OBSTACLE_CELLS,
-            skin = margin + walls.spread,
-            closed = buildSet {
-                add(SpaceFace.Back)
-                if (left) add(SpaceFace.Left)
-                if (right) add(SpaceFace.Right)
-                if (bottom) add(SpaceFace.Bottom)
-                if (top) add(SpaceFace.Top)
-            },
-        )
-        // A box rests on a bottom that was seen: a height read off the back alone carries nothing.
-        val fits = if (bottom) grid.biggestBox(width, height, depth, topOpen = !top) else null
+        val obstacles = grid.obstacles(skin = margin + walls.spread, walls.closed)
         // The frame's origin, back in the scan's world.
         val c = cos(frame.yaw)
         val s = sin(frame.yaw)
@@ -524,12 +487,13 @@ object SpaceFitter {
             width = width,
             height = height,
             depth = depth,
-            open = open,
+            open = SpaceFace.entries.toSet() - walls.closed,
             obstacles = obstacles.sortedByDescending { it.volume }.take(MAX_OBSTACLES),
-            fits = fits,
-            originX = uLeft * c + wBack * s,
-            originY = vBottom,
-            originZ = -uLeft * s + wBack * c,
+            // A box rests on a bottom that was seen: a height read off the back alone carries nothing.
+            fits = if (upright.fromClosed) grid.biggestBox(width, height, depth, topOpen = !upright.toClosed) else null,
+            originX = across.from * c + wBack * s,
+            originY = upright.from,
+            originZ = -across.from * s + wBack * c,
             yawDegrees = Math.toDegrees(frame.yaw.toDouble()).toFloat(),
             resolution = maxOf(voxelM, cell),
             share = if (whole > 0f) held / whole else 0f,
@@ -542,12 +506,6 @@ object SpaceFitter {
     private fun inFront(w: Float, wBack: Float) = w >= wBack - ON_PLANE_M && w <= wBack + MAX_DEPTH_M
 
     private fun between(value: Float, from: Float, to: Float) = value >= from - ON_PLANE_M && value <= to + ON_PLANE_M
-
-    /** The surfaces of [found] that close a face: worth a wall, and [STRONG_SHARE] of the largest. */
-    private fun strong(found: List<Peak>): List<Peak> {
-        val largest = found.maxOfOrNull { it.area } ?: return emptyList()
-        return found.filter { it.area >= maxOf(MIN_WALL_M2, largest * STRONG_SHARE) }
-    }
 
     /**
      * The turn about Y, in `[0, 90°)` as radians, that squares the walls with the axes: where most
@@ -599,7 +557,6 @@ object SpaceFitter {
      * gives: the one facing [eye], or without it the one whose walls face it most, less those
      * that face away. A space shows its back and what frames its opening, never their other side.
      */
-    @Suppress("LongParameterList")
     private fun opening(p: FloatArray, normals: FloatArray, area: FloatArray, n: Int, squared: Float, eye: Vec3?): Float {
         val turns = FloatArray(QUARTERS) { squared + it * (Math.PI / 2).toFloat() }
         val scores = FloatArray(QUARTERS)
@@ -631,84 +588,60 @@ object SpaceFitter {
     /** A surface found along an axis: where it is, and the area of the points on it. */
     private class Peak(val at: Float, val area: Float)
 
-    /**
-     * The surfaces along an axis: each point [keep] holds adds its area at [at]; a surface is a
-     * place more of it gathers within [ON_PLANE_M] than just beside.
-     */
-    private inline fun peaks(n: Int, area: FloatArray, at: (Int) -> Float, keep: (Int) -> Boolean): List<Peak> {
-        var min = Float.MAX_VALUE
-        var max = -Float.MAX_VALUE
-        for (i in 0 until n) {
-            if (!keep(i)) continue
-            val value = at(i)
-            if (value < min) min = value
-            if (value > max) max = value
-        }
-        if (min > max) return emptyList()
-        val sums = FloatArray(((max - min) / BIN_M).toInt() + 1)
-        val moments = FloatArray(sums.size)
-        for (i in 0 until n) {
-            if (!keep(i)) continue
-            val value = at(i)
-            val bin = ((value - min) / BIN_M).toInt().coerceIn(0, sums.size - 1)
-            sums[bin] += area[i]
-            moments[bin] += area[i] * value
-        }
-        return peaksOf(sums, moments)
-    }
+    /** The area of a scan's points along an axis, in bins of [BIN_M] from the [min] to the [max] of them. */
+    private class Histogram(private val min: Float, private val max: Float) {
+        private val sums = FloatArray(((max - min) / BIN_M).toInt() + 1)
+        private val moments = FloatArray(sums.size)
+        private var total = 0f
 
-    /** The local maxima of [sums] taken three bins at a time, each at the mean of what it holds. */
-    private fun peaksOf(sums: FloatArray, moments: FloatArray): List<Peak> {
-        fun around(of: FloatArray, b: Int) = of.getOrElse(b - 1) { 0f } + of[b] + of.getOrElse(b + 1) { 0f }
-        val found = ArrayList<Peak>()
-        for (b in sums.indices) {
-            val here = around(sums, b)
-            if (here <= 0f) continue
-            val before = if (b > 0) around(sums, b - 1) else 0f
-            val after = if (b < sums.size - 1) around(sums, b + 1) else 0f
-            if (here > before && here >= after) found += Peak(around(moments, b) / here, here)
+        fun add(at: Float, area: Float) {
+            val bin = ((at - min) / BIN_M).toInt().coerceIn(0, sums.size - 1)
+            sums[bin] += area
+            moments[bin] += area * at
+            total += area
         }
-        return found
-    }
 
-    /**
-     * Where the points kept stop along [at], at their [far] end or their near one: their [share]
-     * quantile, carried on by as much as that quantile leaves out of a face seen evenly. The
-     * quantile alone is deaf to a few stray points and stops short by its own share, 3 % of an
-     * 80 cm niche's depth.
-     */
-    @Suppress("LongParameterList")
-    private inline fun edge(n: Int, area: FloatArray, share: Float, far: Boolean, at: (Int) -> Float, keep: (Int) -> Boolean): Float? {
-        val low = quantile(n, area, 1f - share, at, keep) ?: return null
-        val high = quantile(n, area, share, at, keep) ?: return null
-        val beyond = (high - low) * (1f - share) / (2f * share - 1f)
-        return if (far) high + beyond else low - beyond
-    }
+        /**
+         * The surfaces worth a wall, and [share] of the largest. A surface is a place more area
+         * gathers within [ON_PLANE_M] than just beside: a local maximum of the bins taken three
+         * at a time, at the mean of what they hold.
+         */
+        fun strong(share: Float): List<Peak> {
+            fun around(of: FloatArray, b: Int) = of.getOrElse(b - 1) { 0f } + of[b] + of.getOrElse(b + 1) { 0f }
+            val found = ArrayList<Peak>()
+            for (b in sums.indices) {
+                val here = around(sums, b)
+                if (here <= 0f) continue
+                val before = if (b > 0) around(sums, b - 1) else 0f
+                val after = if (b < sums.size - 1) around(sums, b + 1) else 0f
+                if (here > before && here >= after) found += Peak(around(moments, b) / here, here)
+            }
+            val largest = found.maxOfOrNull { it.area } ?: return emptyList()
+            return found.filter { it.area >= maxOf(MIN_WALL_M2, largest * share) }
+        }
 
-    /** The value under which [share] of the area of the points [keep] holds lies, to a centimetre. */
-    private inline fun quantile(n: Int, area: FloatArray, share: Float, at: (Int) -> Float, keep: (Int) -> Boolean): Float? {
-        var min = Float.MAX_VALUE
-        var max = -Float.MAX_VALUE
-        var total = 0f
-        for (i in 0 until n) {
-            if (!keep(i)) continue
-            val value = at(i)
-            if (value < min) min = value
-            if (value > max) max = value
-            total += area[i]
+        /** The value under which [share] of the area lies, to a centimetre. */
+        fun quantile(share: Float): Float {
+            var running = 0f
+            for (b in sums.indices) {
+                running += sums[b]
+                if (running >= total * share) return (min + (b + 0.5f) * BIN_M).coerceAtMost(max)
+            }
+            return max
         }
-        if (min > max || total <= 0f) return null
-        val sums = FloatArray(((max - min) / BIN_M).toInt() + 1)
-        for (i in 0 until n) {
-            if (!keep(i)) continue
-            sums[((at(i) - min) / BIN_M).toInt().coerceIn(0, sums.size - 1)] += area[i]
+
+        /**
+         * Where the points stop, at their [far] end or their near one: their [share] quantile,
+         * carried on by as much as that quantile leaves out of a face seen evenly. The quantile
+         * alone is deaf to a few stray points and stops short by its own share, 3 % of an 80 cm
+         * niche's depth.
+         */
+        fun edge(share: Float, far: Boolean): Float {
+            val low = quantile(1f - share)
+            val high = quantile(share)
+            val beyond = (high - low) * (1f - share) / (2f * share - 1f)
+            return if (far) high + beyond else low - beyond
         }
-        var running = 0f
-        for (b in sums.indices) {
-            running += sums[b]
-            if (running >= total * share) return (min + (b + 0.5f) * BIN_M).coerceAtMost(max)
-        }
-        return max
     }
 }
 
@@ -729,18 +662,16 @@ internal class SpaceGrid(private val nx: Int, private val ny: Int, private val n
     }
 
     /**
-     * What stands in the space: each group of touching cells of at least [minCells], as its box.
-     * Smaller groups are the depth's noise, and so is a group that nowhere stands further than
-     * [skin] metres off the [closed] faces: they are emptied, and keep nothing away.
+     * What stands in the space: each group of touching cells of at least [MIN_OBSTACLE_CELLS], as
+     * its box. Smaller groups are the depth's noise, and so is a group that nowhere stands further
+     * than [skin] metres off the [closed] faces: they are emptied, and keep nothing away.
      */
-    @Suppress("CyclomaticComplexMethod", "NestedBlockDepth") // a flood fill, and what each group is
-    fun obstacles(minCells: Int, skin: Float = 0f, closed: Set<SpaceFace> = emptySet()): List<SpaceBox> {
+    fun obstacles(skin: Float, closed: Set<SpaceFace>): List<SpaceBox> {
         val layers = floor((skin + SKIN_SLACK_M) / cell).toInt()
-        val fromLeft = if (SpaceFace.Left in closed) layers else 0
-        val fromRight = if (SpaceFace.Right in closed) layers else 0
-        val fromBottom = if (SpaceFace.Bottom in closed) layers else 0
-        val fromTop = if (SpaceFace.Top in closed) layers else 0
-        val fromBack = if (SpaceFace.Back in closed) layers else 0
+        fun off(face: SpaceFace) = if (face in closed) layers else 0
+        val clearX = off(SpaceFace.Left) until nx - off(SpaceFace.Right)
+        val clearY = off(SpaceFace.Bottom) until ny - off(SpaceFace.Top)
+        val clearZ = off(SpaceFace.Back) until nz
         val seen = BooleanArray(filled.size)
         val found = ArrayList<SpaceBox>()
         val queue = IntArray(filled.size)
@@ -758,7 +689,7 @@ internal class SpaceGrid(private val nx: Int, private val ny: Int, private val n
                 val x = at % nx
                 val y = at / nx % ny
                 val z = at / (nx * ny)
-                if (x >= fromLeft && x < nx - fromRight && y >= fromBottom && y < ny - fromTop && z >= fromBack) stands = true
+                if (x in clearX && y in clearY && z in clearZ) stands = true
                 val here = intArrayOf(x, y, z)
                 for (a in 0 until AXES) {
                     if (here[a] < low[a]) low[a] = here[a]
@@ -776,7 +707,7 @@ internal class SpaceGrid(private val nx: Int, private val ny: Int, private val n
                     }
                 }
             }
-            if (tail < minCells || !stands) {
+            if (tail < MIN_OBSTACLE_CELLS || !stands) {
                 for (i in 0 until tail) filled[queue[i]] = false
             } else {
                 found += SpaceBox(
@@ -798,7 +729,6 @@ internal class SpaceGrid(private val nx: Int, private val ny: Int, private val n
      * the front; [SpaceFitter.CLEARANCE_M] from the walls and, unless [topOpen], the top. `null`
      * when no box of [MIN_BOX_M] a side does. Call after [obstacles], which clears the noise.
      */
-    @Suppress("CyclomaticComplexMethod", "NestedBlockDepth") // a grid walked a few ways
     fun biggestBox(width: Float, height: Float, depth: Float, topOpen: Boolean): SpaceBox? {
         // How high each column is free from the bottom, in cells.
         val clear = IntArray(nx * nz) { ny }
@@ -849,7 +779,6 @@ internal class SpaceGrid(private val nx: Int, private val ny: Int, private val n
     }
 
     /** The box over columns `[x0, x1)` and rows `[z0, z1)`, [high] metres, clear of the walls; `null` when too small. */
-    @Suppress("LongParameterList")
     private fun boxOf(x0: Int, x1: Int, z0: Int, z1: Int, high: Float, width: Float, depth: Float): SpaceBox? {
         val left = maxOf(x0 * cell, SpaceFitter.CLEARANCE_M)
         val right = minOf(x1 * cell, width - SpaceFitter.CLEARANCE_M)
@@ -861,6 +790,7 @@ internal class SpaceGrid(private val nx: Int, private val ny: Int, private val n
 
     private companion object {
         const val AXES = 3
+        const val MIN_OBSTACLE_CELLS = 6
 
         /** A skin that ends on a cell's edge takes that cell, whatever the rounding. */
         const val SKIN_SLACK_M = 1e-4f

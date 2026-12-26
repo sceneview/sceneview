@@ -147,7 +147,7 @@ public class ARRecordInterpreter {
             .filter { it.subsumedBy == null }
             .map { plane ->
                 PlaneSample(
-                    id = System.identityHashCode(plane),
+                    id = plane.hashCode(),
                     extentX = plane.extentX,
                     extentZ = plane.extentZ,
                     vertical = plane.type != com.google.ar.core.Plane.Type.HORIZONTAL_UPWARD_FACING &&

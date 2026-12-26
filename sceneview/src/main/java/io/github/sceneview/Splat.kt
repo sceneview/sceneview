@@ -5,6 +5,7 @@ package io.github.sceneview
 
 import android.content.Context
 import android.net.Uri
+import android.provider.OpenableColumns
 import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -12,13 +13,18 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import io.github.sceneview.core.splat.SplatCloud
+import io.github.sceneview.core.splat.SplatParseException
 import io.github.sceneview.core.splat.SplatParser
+import io.github.sceneview.utils.redactUrlSuffixes
+import io.github.sceneview.utils.withoutQueryOrFragment
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
+import java.io.InputStream
 import java.net.URL
 
 /**
@@ -36,7 +42,7 @@ import java.net.URL
  * SceneView { SplatNode(splatCloud = cloud) }
  * ```
  *
- * To load a `.spz` or `.ply` file, use the `rememberSplatCloud(fileLocation)` overload instead.
+ * To load a `.spz`, `.ply` or `.splat` file, use the `rememberSplatCloud(fileLocation)` overload instead.
  *
  * @param keys    When any key changes, [creator] runs again and produces a new cloud.
  * @param creator Builds the [SplatCloud].
@@ -46,17 +52,17 @@ fun rememberSplatCloud(vararg keys: Any?, creator: () -> SplatCloud): SplatCloud
     remember(keys = keys) { creator() }
 
 /**
- * Loads a `.spz` (versions 2 to 4) or `.ply` 3D Gaussian Splatting file and remembers the
+ * Loads a `.spz` (versions 2 to 4), `.ply` or `.splat` 3D Gaussian Splatting file and remembers the
  * decoded [SplatCloud] — `null` while it loads, and `null` if it cannot be read or parsed (the
- * error is logged under the `SceneView` tag). A file too large for the app's Java heap is one of
- * those cases: it is refused before it is decoded, and the app keeps running.
+ * error is logged under the `SceneView` tag). Android limits raw SPLAT input while reading it
+ * and checks the decompressed size of SPZ against the app's heap limit before decoding.
  *
  * The file is read on [Dispatchers.IO] and decoded on [Dispatchers.Default]; decoding is pure
- * CPU, so nothing here touches Filament or blocks the main thread. The format is sniffed from the
- * bytes, not the extension.
+ * CPU, so nothing here touches Filament or blocks the main thread. PLY and SPZ have signatures.
+ * Headerless SPLAT requires a `.splat` path or a content provider's display name ending in `.splat`.
  *
  * ```kotlin
- * val cloud = rememberSplatCloud("splats/scan.spz")
+ * val cloud = rememberSplatCloud("splats/scan.splat")
  * SceneView {
  *     cloud?.let { SplatNode(splatCloud = it) }
  * }
@@ -71,21 +77,64 @@ fun rememberSplatCloud(fileLocation: String): SplatCloud? {
     val context = LocalContext.current.applicationContext
     val cloud by produceState<SplatCloud?>(initialValue = null, context, fileLocation) {
         value = null
-        value = loadSplatCloudOrNull(
-            fileLocation = fileLocation,
-            read = { withContext(Dispatchers.IO) { readSplatBytes(context, fileLocation) } },
-            parse = { bytes ->
-                val budget = splatDecodeBudget(Runtime.getRuntime().maxMemory(), bytes.size.toLong())
-                withContext(Dispatchers.Default) { SplatParser.parse(bytes, budget) }
-            },
-        )
+        value = loadSplatCloudOrNull(fileLocation, load = { loadSplatCloud(context, fileLocation) })
     }
     return cloud
 }
 
 /**
- * The load behind [rememberSplatCloud]: [read] the file, [parse] it, and report any failure as
- * `null` through [onError] instead of throwing into the composition.
+ * Load the same locations as [rememberSplatCloud] from a coroutine. Use this when the caller
+ * needs to report an error. File access and parsing run off the main thread.
+ *
+ * @throws SplatParseException for an invalid capture or a cloud that exceeds the memory budget.
+ * @throws java.io.IOException if the file cannot be read.
+ */
+suspend fun loadSplatCloud(context: Context, fileLocation: String): SplatCloud = try {
+    val (name, bytes) = withContext(Dispatchers.IO) {
+        val uri = Uri.parse(fileLocation)
+        // Parsing a bare path as a URI would drop everything after a literal '#' or '?'.
+        val name = if (uri.scheme == null) fileLocation.substringAfterLast('/') else splatFileName(context, uri)
+        val raw = name?.endsWith(".splat", ignoreCase = true) == true
+        val stream = when (splatSourceKind(uri.scheme, fileLocation)) {
+            SplatSourceKind.Asset -> context.assets.open(fileLocation)
+            SplatSourceKind.File -> {
+                val file = File(fileLocation)
+                // File.readBytes() allocates the result directly. A stream would copy the whole scan.
+                if (!raw) return@withContext name to file.readBytes()
+                file.inputStream()
+            }
+            SplatSourceKind.Http -> URL(fileLocation).openStream()
+            SplatSourceKind.ContentResolver -> context.contentResolver.openInputStream(uri)
+                ?: throw IOException("No content at $fileLocation")
+        }
+        name to stream.use {
+            if (raw) {
+                val heap = Runtime.getRuntime()
+                it.readRawSplatBytes(splatHeapHeadroom(heap.maxMemory(), heap.totalMemory(), heap.freeMemory()))
+            } else {
+                it.readBytes()
+            }
+        }
+    }
+    withContext(Dispatchers.Default) {
+        decodeSplatCloud(bytes, name, Runtime.getRuntime().maxMemory())
+    }
+} catch (error: OutOfMemoryError) {
+    // The heap snapshot cannot account for concurrent allocations or fragmentation.
+    currentCoroutineContext().ensureActive()
+    throw SplatParseException("Cannot load this scan within the available Java heap budget", error)
+}
+
+// Keep the SPZ decode budget independent of garbage awaiting collection or a previous scan.
+// PLY ignores this budget. Raw SPLAT already reserved room for rendering at read time.
+internal fun decodeSplatCloud(bytes: ByteArray, name: String?, maxMemory: Long): SplatCloud {
+    val cloud = SplatParser.parse(bytes, name, splatDecodeBudget(maxMemory, bytes.size.toLong()))
+    if (cloud.count == 0) throw SplatParseException("Empty splat cloud")
+    return cloud
+}
+
+/**
+ * The load behind [rememberSplatCloud] reports failures as null through [onError].
  *
  * [OutOfMemoryError] is caught by name: it is an [Error], not an [Exception], so the general
  * handler lets it through, and an uncaught one in `produceState` ends the process. A splat file
@@ -94,46 +143,84 @@ fun rememberSplatCloud(fileLocation: String): SplatCloud? {
  */
 internal suspend fun loadSplatCloudOrNull(
     fileLocation: String,
-    read: suspend () -> ByteArray,
-    parse: suspend (ByteArray) -> SplatCloud,
-    onError: (message: String, cause: Throwable) -> Unit = { message, cause -> Log.e("SceneView", message, cause) },
+    load: suspend () -> SplatCloud,
+    onError: (message: String, cause: Throwable) -> Unit = { message, cause ->
+        val reason = if (cause is SplatParseException) cause.message?.redactUrlSuffixes() else cause.javaClass.simpleName
+        Log.e("SceneView", "$message: $reason")
+    },
 ): SplatCloud? =
     try {
-        parse(read())
+        load()
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        onError("rememberSplatCloud: cannot load $fileLocation", e)
+        onError("rememberSplatCloud: cannot load ${fileLocation.withoutQueryOrFragment()}", e)
         null
     } catch (outOfMemory: OutOfMemoryError) {
         currentCoroutineContext().ensureActive()
         onError(
-            "rememberSplatCloud: not enough Java heap to load $fileLocation (limit " +
+            "rememberSplatCloud: not enough Java heap to load ${fileLocation.withoutQueryOrFragment()} (limit " +
                 "${Runtime.getRuntime().maxMemory() shr 20} MiB)",
             outOfMemory,
         )
         null
     }
 
-/**
- * How many bytes decoding a splat file may allocate, on a heap limited to [maxMemory] bytes
- * (`Runtime.maxMemory()`) that already holds the [fileBytes] of the file: three quarters of what
- * is left. The last quarter is the margin for the rest of the app, and for the buffers `SplatNode`
- * builds from the cloud.
- */
-internal fun splatDecodeBudget(maxMemory: Long, fileBytes: Long): Long =
-    ((maxMemory - fileBytes) / 4 * 3).coerceAtLeast(0L)
+/** Free space within the current heap plus the space by which it can still grow. */
+internal fun splatHeapHeadroom(maxMemory: Long, totalMemory: Long, freeMemory: Long): Long =
+    (maxMemory - (totalMemory - freeMemory).coerceAtLeast(0L)).coerceAtLeast(0L)
 
-/** Reads [fileLocation] as [rememberSplatCloud] documents it. Blocking — call off the main thread. */
-internal fun readSplatBytes(context: Context, fileLocation: String): ByteArray {
-    val uri = Uri.parse(fileLocation)
-    return when (splatSourceKind(uri.scheme, fileLocation)) {
-        SplatSourceKind.Asset -> context.assets.open(fileLocation).use { it.readBytes() }
-        SplatSourceKind.File -> File(fileLocation).readBytes()
-        SplatSourceKind.Http -> URL(fileLocation).openStream().use { it.readBytes() }
-        SplatSourceKind.ContentResolver -> requireNotNull(context.contentResolver.openInputStream(uri)) {
-            "no content at $fileLocation"
-        }.use { it.readBytes() }
+/** Leave a quarter of the available heap after the input for the rest of the app. */
+internal fun splatDecodeBudget(availableHeap: Long, fileBytes: Long): Long =
+    ((availableHeap - fileBytes) / 4 * 3).coerceAtLeast(0L)
+
+// Adaptive detail reduces draw cost, but the node still allocates the whole cloud (56 bytes
+// per point), sort keys and order (12), identity order (4) and four upload buffers (52).
+private const val RENDER_BYTES_PER_POINT = 128L
+private const val RAW_BYTES_PER_POINT = 32L
+
+/**
+ * Most files and assets report the complete size through available(). Use it only as a hint:
+ * a pipe or a chunked HTTP response can report zero, and a short read is not EOF. Read straight
+ * into the result in the common case, and cap growth even when there is no Content-Length.
+ */
+internal fun InputStream.readRawSplatBytes(availableHeap: Long): ByteArray {
+    // The source may still be live when the node starts uploading its textures.
+    val points = splatDecodeBudget(availableHeap, 0) / (RAW_BYTES_PER_POINT + RENDER_BYTES_PER_POINT)
+    val limit = minOf(points * RAW_BYTES_PER_POINT, Int.MAX_VALUE.toLong()).toInt()
+    val hint = available().takeIf { it in 1..limit } ?: minOf(DEFAULT_BUFFER_SIZE, limit)
+    var bytes = ByteArray(hint)
+    var size = 0
+    while (true) {
+        if (size == bytes.size) {
+            val next = read()
+            if (next < 0) return bytes
+            if (size == limit) {
+                throw SplatParseException("SPLAT: file exceeds the $limit-byte memory budget for this device")
+            }
+            bytes = bytes.copyOf(minOf(size * 2L, limit.toLong()).toInt())
+            bytes[size++] = next.toByte()
+        } else {
+            val read = read(bytes, size, bytes.size - size)
+            if (read < 0) return bytes.copyOf(size)
+            size += read
+        }
+    }
+}
+
+/** A document provider often exposes only a numeric ID in the URI. */
+internal fun splatFileName(context: Context, uri: Uri): String? {
+    val pathName = uri.lastPathSegment
+    if (uri.scheme != "content" || pathName?.endsWith(".splat", ignoreCase = true) == true) return pathName
+    return try {
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { cursor ->
+                val column = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (column >= 0 && cursor.moveToFirst()) cursor.getString(column) else null
+            } ?: pathName
+    } catch (_: RuntimeException) {
+        // Some providers allow opening the stream but do not support metadata queries.
+        pathName
     }
 }
 

@@ -512,11 +512,7 @@ internal fun FingerDrawingControls(
     onUndo: () -> Unit,
     onClear: () -> Unit,
 ) {
-    Text(
-        text = explainer,
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+    HintText(explainer)
     Spacer(modifier = Modifier.height(SceneViewTokens.Space.md))
 
     Text(

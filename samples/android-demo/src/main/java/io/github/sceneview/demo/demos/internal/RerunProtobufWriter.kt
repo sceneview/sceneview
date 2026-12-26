@@ -1,14 +1,12 @@
 package io.github.sceneview.demo.demos.internal
 
-import java.io.ByteArrayOutputStream
-
 /**
  * A minimal protobuf encoder: the three wire types `.rrd` messages use (varint, 64-bit,
  * length-delimited). Fields are written in the order they are appended. The iOS demo's
  * `RerunProtobufWriter`, byte for byte.
  */
 internal class RerunProtobufWriter {
-    private val out = ByteArrayOutputStream()
+    private val out = LittleEndian()
 
     val bytes: ByteArray get() = out.toByteArray()
 
@@ -16,10 +14,10 @@ internal class RerunProtobufWriter {
     fun varint(value: Long) {
         var rest = value
         while (rest and VARINT_LOW_BITS.inv() != 0L) {
-            out.write(((rest and VARINT_LOW_BITS) or VARINT_MORE).toInt())
+            out.byte(((rest and VARINT_LOW_BITS) or VARINT_MORE).toInt())
             rest = rest ushr VARINT_SHIFT
         }
-        out.write(rest.toInt())
+        out.byte(rest.toInt())
     }
 
     fun key(field: Int, wireType: Int) = varint((field.toLong() shl WIRE_TYPE_BITS) or wireType.toLong())
@@ -40,13 +38,13 @@ internal class RerunProtobufWriter {
 
     fun fixed64(field: Int, value: Long) {
         key(field, WIRE_FIXED64)
-        for (i in 0 until Long.SIZE_BYTES) out.write((value ushr (Byte.SIZE_BITS * i)).toInt() and 0xFF)
+        out.long(value)
     }
 
     fun bytes(field: Int, value: ByteArray) {
         key(field, WIRE_BYTES)
         varint(value.size.toLong())
-        out.write(value)
+        out.bytes(value)
     }
 
     fun string(field: Int, value: String) = bytes(field, value.encodeToByteArray())

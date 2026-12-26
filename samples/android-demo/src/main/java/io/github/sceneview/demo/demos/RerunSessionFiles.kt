@@ -11,7 +11,6 @@ import android.net.Uri
 import android.text.format.DateFormat
 import android.util.Log
 import androidx.annotation.VisibleForTesting
-import io.github.sceneview.demo.common.demoStrings
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.content.FileProvider
@@ -288,11 +287,7 @@ private fun RerunSessionStore.footprintOf(id: String): ScanFootprint? =
 private class Optional(val value: ScanFootprint?)
 private val footprints = java.util.concurrent.ConcurrentHashMap<String, Optional>()
 
-/**
- * A scan's date and time as every 3D Scan screen writes it (#4720): `Sep 28, 2:32 PM`. One
- * format, the locale's own pattern for it — [Locale.US], because the demo is in English whatever
- * the phone's language: a French phone wrote "Room · 30 sept., 13:56" into an English screen.
- */
+/** A scan's date and time as every 3D Scan screen writes it (#4720), in [locale]'s pattern: `Sep 28, 2:32 PM`. */
 internal fun scanDate(millis: Long, locale: Locale = Locale.US): String =
     SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, SCAN_DATE_SKELETON), locale).format(Date(millis))
 
@@ -382,11 +377,11 @@ private val shareCopyLock = Mutex()
 private val shareCopyRequests = AtomicInteger()
 private val shareCleanup = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-/** Hands the prepared [file] to the system's share sheet: the bytes sent are the bytes weighed. */
-internal fun sharePreparedScan(context: Context, file: File, title: String) {
+/** Hands the prepared [file] to the system's share sheet as [mimeType], a scan file's by default. */
+internal fun sharePreparedScan(context: Context, file: File, title: String, mimeType: String = SCAN_MIME_TYPE) {
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
     val send = Intent(Intent.ACTION_SEND).apply {
-        type = SCAN_MIME_TYPE
+        type = mimeType
         putExtra(Intent.EXTRA_STREAM, uri)
         clipData = ClipData.newRawUri(file.name, uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)

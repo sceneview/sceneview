@@ -13,8 +13,6 @@ import com.google.android.filament.VertexBuffer
 import io.github.sceneview.SceneScope
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.node.MeshNode as MeshNodeImpl
-import io.github.sceneview.safeDestroyIndexBuffer
-import io.github.sceneview.safeDestroyVertexBuffer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -25,7 +23,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** Cosmos geometry/materials reused without changing its renderer or compiling new materials. */
-internal class MeshyGlow(val meshes: List<MeshyGpuMesh>, val materials: List<MaterialInstance>) {
+internal class MeshyGlow(val meshes: List<MeshBuffers>, val materials: List<MaterialInstance>) {
     val stars get() = meshes[0]
     val galaxy get() = meshes[1]
     val warp get() = meshes[2]
@@ -48,7 +46,7 @@ internal class MeshyGlow(val meshes: List<MeshyGpuMesh>, val materials: List<Mat
 @Composable
 internal fun rememberMeshyGlow(engine: Engine, loader: MaterialLoader, onFailure: () -> Unit): MeshyGlow? {
     val glow by produceState<MeshyGlow?>(null, engine, loader) {
-        val ownedMeshes = mutableListOf<MeshyGpuMesh>()
+        val ownedMeshes = mutableListOf<MeshBuffers>()
         try {
             val sprite = loader.loadMaterial("materials/cosmos_sprite.filamat")
                 ?: error("Cosmos sprite material unavailable")
@@ -115,21 +113,14 @@ private fun landingRing(): GlowMesh = SpriteBuilder(100).apply {
 }.build()
 
 @Composable
-internal fun SceneScope.MeshyGlowNode(mesh: MeshyGpuMesh, material: MaterialInstance,
+internal fun SceneScope.MeshyGlowNode(mesh: MeshBuffers, material: MaterialInstance,
                                     apply: MeshNodeImpl.() -> Unit = {}) {
     MeshNode(
         primitiveType = RenderableManager.PrimitiveType.TRIANGLES,
-        vertexBuffer = mesh.vertices, indexBuffer = mesh.indices,
-        boundingBox = mesh.bounds, materialInstance = material,
+        vertexBuffer = mesh.vertexBuffer, indexBuffer = mesh.indexBuffer,
+        boundingBox = mesh.box, materialInstance = material,
         apply = { isShadowCaster = false; isShadowReceiver = false; apply() },
     )
-}
-
-internal class MeshyGpuMesh(val vertices: VertexBuffer, val indices: IndexBuffer, val bounds: Box) {
-    fun destroy(engine: Engine) {
-        engine.safeDestroyVertexBuffer(vertices)
-        engine.safeDestroyIndexBuffer(indices)
-    }
 }
 
 /** Direct staging buffers are prepared off main; upload is the same layout as CosmosDemo. */
@@ -139,7 +130,7 @@ private class MeshyStagedMesh(val mesh: GlowMesh) {
     private val indices = ByteBuffer.allocateDirect(mesh.indices.size * 4).order(ByteOrder.nativeOrder())
         .apply { asIntBuffer().put(mesh.indices) }
 
-    fun upload(engine: Engine): MeshyGpuMesh {
+    fun upload(engine: Engine): MeshBuffers {
         val stride = mesh.stride * 4
         val builder = VertexBuffer.Builder().bufferCount(1).vertexCount(mesh.vertexCount)
             .attribute(VertexBuffer.VertexAttribute.POSITION, 0, VertexBuffer.AttributeType.FLOAT3, 0, stride)
@@ -152,7 +143,7 @@ private class MeshyStagedMesh(val mesh: GlowMesh) {
             .build(engine).apply { setBuffer(engine, indices) }
         val a = mesh.boundsMin
         val b = mesh.boundsMax
-        return MeshyGpuMesh(vb, ib, Box((a[0] + b[0]) / 2f, (a[1] + b[1]) / 2f, (a[2] + b[2]) / 2f,
+        return MeshBuffers(vb, ib, Box((a[0] + b[0]) / 2f, (a[1] + b[1]) / 2f, (a[2] + b[2]) / 2f,
             (b[0] - a[0]) / 2f, (b[1] - a[1]) / 2f, (b[2] - a[2]) / 2f))
     }
 }

@@ -1,8 +1,8 @@
 {
   "name": "sceneview-mcp",
-  "version": "4.12.1",
+  "version": "4.12.2",
   "mcpName": "io.github.sceneview/mcp",
-  "description": "MCP server for SceneView, the 3D & AR SDK for Android and the web. Gives your AI coding assistant the full SceneView SDK so it writes correct, compilable code.",
+  "description": "MCP server for SceneView, the 3D & AR SDK for Android and the web. Gives your AI coding assistant the full SceneView SDK so it writes correct, compilable code. SceneView opens GLB, glTF, STL, OBJ, PLY, 3MF and Gaussian splats, in 3D and in AR.",
   "keywords": [
     "mcp",
     "model-context-protocol",

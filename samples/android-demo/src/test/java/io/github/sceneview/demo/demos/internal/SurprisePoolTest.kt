@@ -57,27 +57,8 @@ class SurprisePoolTest {
         }
     }
 
-    @Test fun `peek announces the next roll`() {
-        val bag = SurpriseBag((1..5).toList(), Random(3))
-        repeat(12) {
-            val announced = bag.peek()
-            assertEquals(announced, bag.next())
-        }
-    }
-
-    @Test fun `a retry takes a preferred entry from the pass when there is one`() {
-        val bag = SurpriseBag((1..6).toList(), Random(1))
-        val cached = setOf(4)
-        val first = bag.next { it in cached }
-        assertEquals(4, first)
-        // Nothing left in the pass matches: falls back to the plain next entry.
-        val second = bag.next { it in cached }
-        assertTrue(second != null && second != 4)
-    }
-
     @Test fun `an empty bag yields nothing`() {
         val bag = SurpriseBag(emptyList<String>())
-        assertNull(bag.peek())
         assertNull(bag.next())
     }
 }

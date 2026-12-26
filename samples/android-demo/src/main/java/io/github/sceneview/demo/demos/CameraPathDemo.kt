@@ -21,7 +21,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -57,6 +56,7 @@ import io.github.sceneview.demo.DemoPreviewPlaceholder
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.R
+import io.github.sceneview.demo.demos.internal.ArDebugFormat
 import io.github.sceneview.demo.demos.internal.CANYON_GATE_RADIUS
 import io.github.sceneview.demo.demos.internal.CanyonFlight
 import io.github.sceneview.demo.demos.internal.CanyonMesh
@@ -99,7 +99,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
-import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -531,7 +530,6 @@ private class FlightRig {
 }
 
 internal val CAMERA_PATH_SUBJECT_ASSET = DemoSubjects.cameraPath.assetPath
-private const val SECONDS_PER_MINUTE = 60
 private const val TABULAR_FIGURES = "tnum"
 
 /**
@@ -595,17 +593,11 @@ private fun CameraPathTimeline(
                     .semantics { contentDescription = timelineLabel },
             )
             Text(
-                text = stringResource(R.string.ui_1_s_2_s, formatClock(player.seconds), formatClock(duration)),
+                text = stringResource(R.string.ui_1_s_2_s, ArDebugFormat.clock(player.seconds), ArDebugFormat.clock(duration)),
                 style = SceneViewTokens.Type.caption.copy(fontFeatureSettings = TABULAR_FIGURES),
                 color = if (enabled) chrome.onGlass else chrome.onGlassMuted,
                 modifier = Modifier.padding(end = SceneViewTokens.Space.sm),
             )
         }
     }
-}
-
-/** `m:ss`, rounded down to the second. */
-internal fun formatClock(seconds: Float): String {
-    val whole = if (seconds.isFinite() && seconds > 0f) seconds.toInt() else 0
-    return String.format(Locale.US, "%d:%02d", whole / SECONDS_PER_MINUTE, whole % SECONDS_PER_MINUTE)
 }

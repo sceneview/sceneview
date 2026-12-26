@@ -1,5 +1,6 @@
 package io.github.sceneview.loaders
 
+import io.github.sceneview.utils.withoutQueryOrFragment
 import java.io.ByteArrayOutputStream
 import java.nio.Buffer
 import java.nio.ByteBuffer
@@ -23,7 +24,8 @@ import java.nio.ByteOrder
 class UnsupportedGltfExtensionException(
     val extensions: List<String>,
 ) : IllegalArgumentException(
-    "The glTF model requires ${extensions.joinToString()}, which SceneView's Android loader cannot honour " +
+    "The glTF model requires ${extensions.joinToString { it.withoutQueryOrFragment() }}, " +
+        "which SceneView's Android loader cannot honour " +
         "(supported: ModelLoader.SUPPORTED_GLTF_EXTENSIONS)",
 )
 

@@ -179,13 +179,11 @@ open class CameraGestureDetector(
      *                           a sensible default ORBIT-mode manipulator. In ORBIT mode it only
      *                           measures pointer moves: read the camera from [getTransform], not
      *                           from it, and move the camera through this class, not through it.
-     * @param pinchZoomSpeed     Per-pixel zoom multiplier applied to the inter-finger separation
-     *                           delta during a pinch gesture. Lower values = smoother zoom. The
-     *                           default `1/18` (≈ 0.056) was re-tuned in #1427: the v4.0.x `1/30`
-     *                           value felt too sluggish on-device ("hyper lent"), while the
-     *                           pre-v4.0.x `1/10` lurched the camera through the target during
-     *                           fast pinches. `1/18` sits between the two. Set to a higher value
-     *                           (e.g. `1/5`) to restore the legacy fast-zoom feel.
+     * @param pinchZoomSpeed     Zoom gain per damped pixel of finger separation. At the default
+     *                           `1/60` ([DEFAULT_PINCH_ZOOM_SPEED]) and default damping, a
+     *                           single 200 px change roughly halves or doubles the camera-to-target
+     *                           distance before inertia and distance limits. Each update is damped
+     *                           separately, so several smaller changes can zoom further.
      * @param pinchZoomDamping   Non-linear damping exponent applied to the zoom delta. Values < 1
      *                           soften large pinches without sacrificing small-pinch precision
      *                           (sqrt-style curve). The default `0.7` is a gentle knee; set to
@@ -808,12 +806,9 @@ open class CameraGestureDetector(
              * "natural-log of the distance ratio per damped pixel" rather than "metres per damped
              * pixel" (see [zoomedDistance]).
              *
-             * `1/60` puts a full-screen 200 px pinch at ~ln2 (`200^0.7 / 60 ≈ 0.69`), i.e. **one
-             * comfortable pinch halves or doubles the distance** — the response Maps / Sketchfab
-             * train users to expect. The old `1/18` under the absolute-translation model moved the
-             * camera ~11 cm per pinch regardless of scale, which read as "many gestures for very
-             * little zoom" on anything framed further than a metre away (#3426) and punched
-             * straight through the pivot on anything closer (#3403).
+             * With default damping a single 200 px change gives a log ratio of about ±0.68
+             * (`200^0.7 / 60`). Spreading the fingers by that much in one update leaves about
+             * 51% of the distance. Ten 20 px updates leave about 26%, before inertia and limits.
              */
             const val DEFAULT_PINCH_ZOOM_SPEED: Float = 1f / 60f
 

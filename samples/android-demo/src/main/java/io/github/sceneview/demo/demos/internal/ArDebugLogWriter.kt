@@ -1,6 +1,7 @@
 package io.github.sceneview.demo.demos.internal
 
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -169,15 +170,7 @@ fun ReplayManifest.toJson(): String = buildJsonObject {
             put("depthSource", d.depthSource)
         }
     }
-    dense?.let { d ->
-        putJsonObject("dense") {
-            put("path", d.path)
-            put("count", d.count)
-            put("voxelM", d.voxelM)
-            put("normals", d.normals)
-            putJsonArray("bounds") { d.bounds.forEach { add(JsonPrimitive(it)) } }
-        }
-    }
+    dense?.let { putDense(it) }
     if (version >= 2) putJsonObject("built") { put("denseMs", denseMs) }
     // The lens as intrinsics of a unit focal length: `width / 2 / fx` gives it back exactly.
     putJsonObject("intrinsics") {
@@ -189,24 +182,34 @@ fun ReplayManifest.toJson(): String = buildJsonObject {
     put("frameRate", frameRate)
     put("frames", frameCount)
     floorY?.let { put("floorY", it) }
-    putJsonArray("textures") {
-        for (texture in textures) {
-            add(
-                buildJsonObject {
-                    put("plane", texture.planeId)
-                    put("path", texture.path)
-                    put("origin", vec(texture.origin))
-                    put("u", vec(texture.u))
-                    put("v", vec(texture.v))
-                },
-            )
-        }
-    }
-    put("media", mediaIndex(media))
+    putTextures(textures)
+    put("media", mediaIndex(media.toList()))
 }.toString()
 
+internal fun JsonObjectBuilder.putDense(dense: ReplayDense) = putJsonObject("dense") {
+    put("path", dense.path)
+    put("count", dense.count)
+    put("voxelM", dense.voxelM)
+    put("normals", dense.normals)
+    putJsonArray("bounds") { dense.bounds.forEach { add(JsonPrimitive(it)) } }
+}
+
+internal fun JsonObjectBuilder.putTextures(textures: List<ReplayPlaneTexture>) = putJsonArray("textures") {
+    for (texture in textures) {
+        add(
+            buildJsonObject {
+                put("plane", texture.planeId)
+                put("path", texture.path)
+                put("origin", vec(texture.origin))
+                put("u", vec(texture.u))
+                put("v", vec(texture.v))
+            },
+        )
+    }
+}
+
 /** A manifest's `media`: each file of the archive, where it starts and how long it is. */
-internal fun mediaIndex(media: Map<String, MediaSpan>): JsonArray = buildJsonArray {
+internal fun mediaIndex(media: List<Pair<String, MediaSpan>>): JsonArray = buildJsonArray {
     for ((path, span) in media) {
         add(
             buildJsonObject {

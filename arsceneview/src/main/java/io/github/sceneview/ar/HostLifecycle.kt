@@ -50,10 +50,12 @@ fun rememberHostLifecycle(): Lifecycle {
  * The lifecycle of the first [LifecycleOwner] found by unwrapping this context, which is the
  * activity for a composable set in one (a `Dialog` or a themed wrapper included), or `null`.
  */
-internal fun Context.findHostLifecycle(): Lifecycle? {
+internal fun Context.findHostLifecycle(): Lifecycle? = findHost<LifecycleOwner>()?.lifecycle
+
+internal inline fun <reified T> Context.findHost(): T? {
     var context: Context? = this
     while (context != null) {
-        if (context is LifecycleOwner) return context.lifecycle
+        if (context is T) return context
         context = (context as? ContextWrapper)?.baseContext
     }
     return null

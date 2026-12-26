@@ -4,11 +4,13 @@ import android.content.Context
 import android.hardware.display.DisplayManager
 import android.view.Display
 import android.view.WindowManager
+import com.google.ar.core.ArCoreApk
 import com.google.ar.core.Frame
 import com.google.ar.core.RecordingStatus
 import com.google.ar.core.Session
 import com.google.ar.core.exceptions.CameraNotAvailableException
 import com.google.ar.core.exceptions.FatalException
+import com.google.ar.core.exceptions.UnavailableUserDeclinedInstallationException
 import com.google.ar.core.exceptions.UnsupportedConfigurationException
 import io.github.sceneview.ar.arcore.ARSession
 import io.github.sceneview.ar.arcore.RuntimeAugmentedImageDatabase
@@ -260,6 +262,29 @@ class ARSessionResumeFailureTest {
         assertEquals(1, resumedCallbacks)
         assertEquals(listOf<Exception>(failure), failures)
         assertEquals(listOf(ARCoreAvailability.SessionFailed, null), published)
+    }
+
+    @Test
+    fun `retry after cancellation starts AR immediately if installation finished meanwhile`() {
+        val handler = ARCoreAvailabilityTest.FakeHandler(
+            availability = ArCoreApk.Availability.SUPPORTED_NOT_INSTALLED,
+            installResult = true,
+        )
+        arCore.checkCameraPermission = true
+        arCore.create(context, handler, emptySet())
+        handler.installThrows = UnavailableUserDeclinedInstallationException()
+        arCore.resume(context, handler)
+        assertNull(arCore.session)
+        assertEquals(ARCoreAvailability.NotInstalled, arCore.arCoreAvailability)
+
+        handler.installThrows = null
+        handler.installResult = false
+        handler.availability = ArCoreApk.Availability.SUPPORTED_INSTALLED
+        arCore.retryARCoreAvailability()
+
+        assertEquals(1, resumedCallbacks)
+        assertTrue(arCore.session!!.isResumed)
+        assertNull(arCore.arCoreAvailability)
     }
 
     @Test

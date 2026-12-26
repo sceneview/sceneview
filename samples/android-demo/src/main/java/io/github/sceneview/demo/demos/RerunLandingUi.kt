@@ -32,10 +32,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Delete
@@ -134,11 +132,8 @@ internal class RerunLandingActions(
 /**
  * The landing's scrolling page, clear of the demo's header above and its settings button below.
  * It is a themed stage (#4080): ground, cards and text come from [LocalStageChrome], so the page,
- * its menu and its dialog all follow the app theme.
- *
- * The cards fade into the stage's ground before they reach the settings button (#5188): the
- * button's glass sat straight on a card mid-scroll, and its title read through the glass around
- * the glyph ("Room · … :44 AM"). The list's bottom padding ends the last card above the fade.
+ * its menu and its dialog all follow the app theme. The cards fade into the stage's ground before
+ * the settings button (#5188), whose glass would let their titles read through.
  */
 @Composable
 internal fun RerunLanding(state: RerunLandingState, actions: RerunLandingActions) {
@@ -196,14 +191,7 @@ private val stage: StageChrome @Composable get() = LocalStageChrome.current
 private fun LandingPage(state: RerunLandingState, actions: RerunLandingActions) {
     val scanCopy = ScanCopy(demoStrings())
     Column(verticalArrangement = Arrangement.spacedBy(Space.md)) {
-        Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-            Text(
-                text = scanCopy.LANDING_TITLE,
-                style = Type.display.copy(color = stage.onGlass),
-                modifier = Modifier.semantics { heading() },
-            )
-            Text(text = scanCopy.LANDING_BODY, style = Type.body.copy(color = stage.onGlassMuted))
-        }
+        StageHeading(scanCopy.LANDING_TITLE, scanCopy.LANDING_BODY)
         RecordRoomCard(enabled = !state.openingFile, onClick = actions.onRecord)
         Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
             GlassAction(
@@ -223,6 +211,19 @@ private fun LandingPage(state: RerunLandingState, actions: RerunLandingActions) 
         // inside the list of sessions.
         state.notice?.let { NoticeCard(it, onDismiss = actions.onDismissNotice) }
         if (state.openingFile || state.openingExample) OpeningCard(scanCopy.OPENING_FILE)
+    }
+}
+
+/** The heading of a page of the 3D Scan stage, and the line under it. */
+@Composable
+internal fun StageHeading(title: String, body: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+        Text(
+            text = title,
+            style = Type.display.copy(color = stage.onGlass),
+            modifier = Modifier.semantics { heading() },
+        )
+        Text(text = body, style = Type.body.copy(color = stage.onGlassMuted))
     }
 }
 
@@ -571,24 +572,18 @@ private fun SessionThumbnail(session: LandingSession) {
                 val side = size.minDimension
                 val dot = FootprintDot.toPx()
                 val points = footprint.points
-                var i = 0
-                while (i < points.size) {
+                for (i in points.indices step 2) {
                     drawRect(
                         color = chrome.accent.copy(alpha = FOOTPRINT_POINT_ALPHA),
                         topLeft = Offset(points[i] * side - dot / 2, points[i + 1] * side - dot / 2),
                         size = Size(dot, dot),
                     )
-                    i += 2
                 }
                 val path = footprint.path
                 if (path.size >= 4) {
                     val line = Path().apply {
                         moveTo(path[0] * side, path[1] * side)
-                        var j = 2
-                        while (j < path.size) {
-                            lineTo(path[j] * side, path[j + 1] * side)
-                            j += 2
-                        }
+                        for (j in 2 until path.size step 2) lineTo(path[j] * side, path[j + 1] * side)
                     }
                     drawPath(line, color = chrome.onGlass, style = Stroke(width = FootprintPath.toPx()))
                 }
@@ -603,24 +598,8 @@ private fun SessionThumbnail(session: LandingSession) {
     }
 }
 
-/** The demo header's row — back button and title — which the page scrolls under. */
 /** What the header's pills take at the top of a Room Scan page: the landing's and the plan's. */
 internal val RerunHeaderClearance = SceneViewTokens.Layout.touchTarget + Space.md * 2
-
-/**
- * A 3D Scan page's scroll (#4535): its viewport starts under the status bar and the header, so
- * what scrolls up is cut at the header's bottom edge instead of passing under the title and the
- * clock. The bottom stays inside the scroll: the last row scrolls clear of the settings button.
- */
-@Composable
-internal fun Modifier.rerunPageScroll(): Modifier = this
-    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-    .padding(top = RerunHeaderClearance)
-    .verticalScroll(rememberScrollState())
-    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
-    // The list ends a gutter above everything the scaffold floats at the bottom — the mode pill
-    // and the settings button — so its last row scrolls clear.
-    .padding(bottom = rerunBottomClearance())
 
 /**
  * What a 3D Scan page keeps clear at the bottom, above the system bar: everything the scaffold

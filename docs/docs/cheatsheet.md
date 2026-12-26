@@ -513,9 +513,10 @@ Size(x = 1f, y = 0.5f, z = 0f)        // Float3 — dimensions in meters
 // Composable (preferred)
 val model = rememberModelInstance(modelLoader, "models/file.glb")
 
-// In a coroutine
+// In a coroutine, try a bundled model if the first load fails. Either call can return null.
 LaunchedEffect(modelLoader) {
     val instance = modelLoader.loadModelInstance("models/file.glb")
+        ?: modelLoader.loadModelInstance("models/fallback.glb")
 }
 
 // With a callback

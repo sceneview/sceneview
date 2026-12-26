@@ -37,7 +37,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -793,13 +792,10 @@ internal fun GeospatialPermissionGate(
 @Composable
 internal fun MeshClassificationLegend(modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(SceneViewTokens.Radius.lg)
-    // The theme's darkness, not the system's: previews and the in-app override set it.
-    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val scrim = if (dark) SceneViewTokens.ArOverlay.scrimDark else SceneViewTokens.ArOverlay.scrimLight
     Column(
         modifier = modifier
             .shadow(elevation = SceneViewTokens.Elevation.lg, shape = shape, clip = false)
-            .background(color = scrim, shape = shape)
+            .background(color = cardScrim(), shape = shape)
             // `over-media-edge`: the ground is a camera frame, so the edge is measured
             // against WCAG 1.4.11's 3:1 on a white wall and on a night scene.
             .overMediaEdge(shape)

@@ -33,8 +33,11 @@ platform it covers.
 - An opt-in `onError` callback — **use it.** A failed load has no pixels of its own: the
   viewport keeps showing the environment, which is indistinguishable from a load still in
   progress. Without `onError` the only trace is the platform log, under the `SceneViewer`
-  tag. It reports an exception (missing asset, HTTP error, size cap) *and* a loader that
-  answers "no model" without throwing (a malformed glTF/GLB), where `cause` is `null`.
+  tag. Android loads `ModelSource.Asset` with `loadModelInstance`. Only a `null` result
+  triggers a second attempt with `awaitModelInstance`. If the main file cannot be
+  read, `SceneViewerError.cause` holds the retry's read exception. A missing external
+  `.bin` gives an `IllegalArgumentException` without the read exception. A missing texture
+  is logged and skipped. A platform that reports no exception leaves `cause` null.
 
 ### What is deliberately not here, ever
 

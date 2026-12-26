@@ -8,10 +8,7 @@ import kotlin.math.min
  * Whose the figures drawn on a room's result are. They are read off the scan's points, squared
  * to its walls ([RoomMeasure.ofPoints]): the span of what was filmed. They are the room's own
  * only when the walls the scan saw say the same: one seen at each end of its length and of its
- * width ([wallsOf]), within [AGREE_M] of the figures drawn.
- *
- * The first three rooms scanned by hand (2026-11-14) each held one wall. Their results read
- * 2.83 × 4.06 m and the like, with no word that it was the part filmed and not the room.
+ * width ([wallsOf]), within [AGREE_M] of the figures drawn. A scan by hand often holds one wall.
  */
 enum class RoomFigures {
     /** The walls the scan saw close the same room: the figures are its own. */

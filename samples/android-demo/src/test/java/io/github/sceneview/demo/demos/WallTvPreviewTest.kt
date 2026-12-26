@@ -29,12 +29,6 @@ class WallTvPreviewTest {
     }
 
     @Test
-    fun `the stock camera pose left the TV a small rectangle in the middle`() {
-        // What the bug report shows: "a tiny black rectangle in the middle".
-        assertTrue(widthFill(2.78f) < 0.2f)
-    }
-
-    @Test
     fun `the preview frames the TV to fill the square`() {
         val fill = widthFill(placementPreviewOrbitRadius(wallTvExtent))
         assertTrue("The TV must fill most of the preview, filled $fill", fill >= 0.75f)

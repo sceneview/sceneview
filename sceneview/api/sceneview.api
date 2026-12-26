@@ -549,6 +549,7 @@ public final class io/github/sceneview/SceneKt {
 	public static final fun rememberCollisionSystem (Lcom/google/android/filament/View;Lkotlin/jvm/functions/Function0;Landroidx/compose/runtime/Composer;II)Lio/github/sceneview/collision/CollisionSystem;
 	public static final fun rememberEngine (Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)Lcom/google/android/filament/Engine;
 	public static final fun rememberEnvironment (Lcom/google/android/filament/Engine;ZLjava/lang/Object;Lkotlin/jvm/functions/Function0;Landroidx/compose/runtime/Composer;II)Lio/github/sceneview/environment/Environment;
+	public static final fun rememberEnvironment (Lio/github/sceneview/loaders/EnvironmentLoader;Ljava/lang/String;Landroidx/compose/runtime/Composer;I)Lio/github/sceneview/environment/Environment;
 	public static final fun rememberEnvironment (Lio/github/sceneview/loaders/EnvironmentLoader;ZLjava/lang/Object;Lkotlin/jvm/functions/Function0;Landroidx/compose/runtime/Composer;II)Lio/github/sceneview/environment/Environment;
 	public static final fun rememberEnvironmentLoader (Lcom/google/android/filament/Engine;Landroid/content/Context;Lkotlin/jvm/functions/Function0;Landroidx/compose/runtime/Composer;II)Lio/github/sceneview/loaders/EnvironmentLoader;
 	public static final fun rememberFillLightNode (Lcom/google/android/filament/Engine;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)Lio/github/sceneview/node/LightNode;
@@ -630,7 +631,8 @@ public class io/github/sceneview/SceneScope {
 	public final fun LightNode (Lcom/google/android/filament/LightManager$Type;Ljava/lang/Float;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float4;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
 	public final fun LineNode (Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Lcom/google/android/filament/MaterialInstance;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
 	public final fun MeshNode (Lcom/google/android/filament/RenderableManager$PrimitiveType;Lcom/google/android/filament/VertexBuffer;Lcom/google/android/filament/IndexBuffer;Lcom/google/android/filament/Box;Lcom/google/android/filament/MaterialInstance;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
-	public final fun ModelNode (Lcom/google/android/filament/gltfio/FilamentInstance;ZLjava/lang/String;ZFLjava/lang/Float;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;ZZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
+	public final fun ModelNode (Lcom/google/android/filament/gltfio/FilamentInstance;ZLjava/lang/String;ZFLjava/lang/Float;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;ZZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
+	public final synthetic fun ModelNode (Lcom/google/android/filament/gltfio/FilamentInstance;ZLjava/lang/String;ZFLjava/lang/Float;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;ZZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
 	public final fun Node (Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;ZZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
 	public final fun NodeLifecycle (Lio/github/sceneview/node/Node;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;I)V
 	public final fun PathNode (Ljava/util/List;ZLcom/google/android/filament/MaterialInstance;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
@@ -658,6 +660,7 @@ public class io/github/sceneview/SceneScope {
 }
 
 public final class io/github/sceneview/SplatKt {
+	public static final fun loadSplatCloud (Landroid/content/Context;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static final fun rememberSplatCloud (Ljava/lang/String;Landroidx/compose/runtime/Composer;I)Lio/github/sceneview/core/splat/SplatCloud;
 	public static final fun rememberSplatCloud ([Ljava/lang/Object;Lkotlin/jvm/functions/Function0;Landroidx/compose/runtime/Composer;I)Lio/github/sceneview/core/splat/SplatCloud;
 }
@@ -1433,6 +1436,8 @@ public final class io/github/sceneview/collision/CollisionSystem {
 	public final fun intersects (Lio/github/sceneview/collision/Collider;)Lio/github/sceneview/collision/Collider;
 	public final fun intersectsAll (Lio/github/sceneview/collision/Collider;Ljava/util/function/Consumer;)V
 	public final fun intersectsAll (Lio/github/sceneview/collision/Collider;Lkotlin/jvm/functions/Function1;)V
+	public final fun nearestPart (Landroid/view/MotionEvent;)Lio/github/sceneview/node/ModelPartHit;
+	public final fun nearestPart (Ldev/romainguy/kotlin/math/Ray;)Lio/github/sceneview/node/ModelPartHit;
 	public final fun raycast (Ldev/romainguy/kotlin/math/Ray;)Lio/github/sceneview/collision/HitResult;
 	public final fun raycastAll (Ldev/romainguy/kotlin/math/Ray;)Ljava/util/List;
 	public final fun removeCollider (Lio/github/sceneview/collision/Collider;)V
@@ -2452,12 +2457,14 @@ public class io/github/sceneview/gesture/GestureDetector {
 	public static final field $stable I
 	public fun <init> (Landroid/content/Context;Lio/github/sceneview/gesture/GestureDetector$OnGestureListener;)V
 	public final fun advanceInertia (F)V
+	public final fun getCollisionSystem ()Lio/github/sceneview/collision/CollisionSystem;
 	public final fun getEmptySpaceEditTarget ()Lkotlin/jvm/functions/Function0;
 	public final fun getListener ()Lio/github/sceneview/gesture/GestureDetector$OnGestureListener;
 	public final fun getMoveCoastSpace ()Lio/github/sceneview/gesture/MoveCoastSpace;
 	public final fun getTouchedNode ()Lio/github/sceneview/node/Node;
 	public final fun isCoasting ()Z
 	public final fun onTouchEvent (Landroid/view/MotionEvent;Lio/github/sceneview/collision/HitResult;)V
+	public final fun setCollisionSystem (Lio/github/sceneview/collision/CollisionSystem;)V
 	public final fun setEmptySpaceEditTarget (Lkotlin/jvm/functions/Function0;)V
 	public final fun setListener (Lio/github/sceneview/gesture/GestureDetector$OnGestureListener;)V
 	public final fun setMoveCoastSpace (Lio/github/sceneview/gesture/MoveCoastSpace;)V
@@ -2844,6 +2851,7 @@ public final class io/github/sceneview/loaders/EnvironmentLoader {
 	public final fun destroyEnvironment (Lio/github/sceneview/environment/Environment;)V
 	public final fun getEngine ()Lcom/google/android/filament/Engine;
 	public final fun getIblPrefilter ()Lio/github/sceneview/environment/IBLPrefilter;
+	public final fun loadEnvironment (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun loadEquirectEnvironment (Landroid/graphics/Bitmap;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun loadEquirectEnvironment (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun loadEquirectEnvironment (Ljava/nio/ByteBuffer;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -3001,6 +3009,7 @@ public final class io/github/sceneview/loaders/ModelLoader {
 	public final fun destroyModel (Lcom/google/android/filament/gltfio/FilamentAsset;)V
 	public final fun getAssetLoader ()Lcom/google/android/filament/gltfio/AssetLoader;
 	public final fun getEngine ()Lcom/google/android/filament/Engine;
+	public final fun getKeepPartTriangles ()Z
 	public final fun getMaterialProvider ()Lcom/google/android/filament/gltfio/UbershaderProvider;
 	public final fun getProgress ()F
 	public final fun getResourceLoader ()Lcom/google/android/filament/gltfio/ResourceLoader;
@@ -3030,6 +3039,7 @@ public final class io/github/sceneview/loaders/ModelLoader {
 	public final fun loadModelInstanceAsync (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)Lkotlinx/coroutines/Job;
 	public static synthetic fun loadModelInstanceAsync$default (Lio/github/sceneview/loaders/ModelLoader;Ljava/lang/String;Lio/github/sceneview/core/model/ModelUnit;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lkotlinx/coroutines/Job;
 	public static synthetic fun loadModelInstanceAsync$default (Lio/github/sceneview/loaders/ModelLoader;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lkotlinx/coroutines/Job;
+	public final fun setKeepPartTriangles (Z)V
 	public final fun setResourceLoader (Lcom/google/android/filament/gltfio/ResourceLoader;)V
 	public final fun updateLoad ()V
 }
@@ -3587,6 +3597,8 @@ public class io/github/sceneview/node/ModelNode : io/github/sceneview/node/Node 
 	public final fun getModelInstance ()Lcom/google/android/filament/gltfio/FilamentInstance;
 	public final fun getNodes ()Ljava/util/List;
 	public final fun getOnFrameError ()Lkotlin/jvm/functions/Function1;
+	public final fun getOnPartTap ()Lkotlin/jvm/functions/Function1;
+	public final fun getParts ()Ljava/util/List;
 	public final fun getPlayingAnimations ()Ljava/util/Map;
 	public final fun getRenderableNodes ()Ljava/util/List;
 	public final fun getSize ()Ldev/romainguy/kotlin/math/Float3;
@@ -3618,6 +3630,7 @@ public class io/github/sceneview/node/ModelNode : io/github/sceneview/node/Node 
 	public final fun setMorphWeights ([FI)V
 	public static synthetic fun setMorphWeights$default (Lio/github/sceneview/node/ModelNode;[FIILjava/lang/Object;)V
 	public final fun setOnFrameError (Lkotlin/jvm/functions/Function1;)V
+	public final fun setOnPartTap (Lkotlin/jvm/functions/Function1;)V
 	public final fun setPlayingAnimations (Ljava/util/Map;)V
 	public final fun setPriority (I)V
 	public final fun setScreenSpaceContactShadows (Z)V
@@ -3691,6 +3704,7 @@ public final class io/github/sceneview/node/ModelNode$PlayingAnimation {
 }
 
 public final class io/github/sceneview/node/ModelNode$RenderableNode : io/github/sceneview/node/RenderableNode, io/github/sceneview/node/ModelNode$ChildNode {
+	public static final field $stable I
 	public fun getAxisAlignedBoundingBox ()Lcom/google/android/filament/Box;
 	public fun getExtras ()Ljava/lang/String;
 	public fun getMaterialInstanceAt (I)Lcom/google/android/filament/MaterialInstance;
@@ -3702,6 +3716,28 @@ public final class io/github/sceneview/node/ModelNode$RenderableNode : io/github
 	public fun setGeometry (Lio/github/sceneview/geometries/Geometry;)V
 	public fun setGeometryAt (ILcom/google/android/filament/RenderableManager$PrimitiveType;Lcom/google/android/filament/VertexBuffer;Lcom/google/android/filament/IndexBuffer;II)V
 	public fun setName (Ljava/lang/String;)V
+}
+
+public final class io/github/sceneview/node/ModelPart {
+	public static final field $stable I
+	public final fun copyMaterialInstance ()Lcom/google/android/filament/MaterialInstance;
+	public final fun getMaterialName ()Ljava/lang/String;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getNode ()Lio/github/sceneview/node/ModelNode;
+	public final fun getPrimitiveIndex ()I
+	public final fun getRenderableNode ()Lio/github/sceneview/node/ModelNode$RenderableNode;
+	public final fun reset ()V
+	public final fun setColor-DxMtmZc (JZ)V
+	public static synthetic fun setColor-DxMtmZc$default (Lio/github/sceneview/node/ModelPart;JZILjava/lang/Object;)V
+	public final fun setMaterialInstance (Lcom/google/android/filament/MaterialInstance;)V
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/sceneview/node/ModelPartHit {
+	public static final field $stable I
+	public final fun getPart ()Lio/github/sceneview/node/ModelPart;
+	public final fun getWorldPosition ()Ldev/romainguy/kotlin/math/Float3;
+	public final fun isExact ()Z
 }
 
 public class io/github/sceneview/node/Node : android/view/GestureDetector$OnContextClickListener, android/view/GestureDetector$OnDoubleTapListener, android/view/GestureDetector$OnGestureListener, io/github/sceneview/collision/TransformProvider, io/github/sceneview/gesture/MoveGestureDetector$OnMoveListener, io/github/sceneview/gesture/RotateGestureDetector$OnRotateListener, io/github/sceneview/gesture/ScaleGestureDetector$OnScaleListener {

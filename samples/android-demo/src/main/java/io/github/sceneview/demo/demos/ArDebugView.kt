@@ -58,7 +58,6 @@ import com.google.android.filament.VertexBuffer
 import com.google.android.filament.VertexBuffer.AttributeType
 import com.google.android.filament.VertexBuffer.VertexAttribute
 import com.google.android.filament.utils.KTX1Loader
-import com.google.ar.core.Anchor
 import com.google.ar.core.Frame
 import com.google.ar.core.Plane
 import com.google.ar.core.Pose
@@ -148,8 +147,8 @@ import kotlin.math.roundToInt
 
 /**
  * Copies what ARCore reports each frame into the view's [ArDebugTrace]: the display-oriented
- * camera pose every frame, the feature points at [POINTS_INTERVAL_NS], the planes at
- * [PLANES_INTERVAL_NS], and every anchor once. Main thread, from `onSessionUpdated`.
+ * camera pose every frame, the feature points at [POINTS_INTERVAL_NS] and the planes at
+ * [PLANES_INTERVAL_NS]. Main thread, from `onSessionUpdated`.
  *
  * Nothing is recorded while tracking is lost: a pose ARCore does not vouch for would draw a
  * trail jumping across the room. A room scan (Record mode, [ScanCapture]) rides on the same
@@ -162,10 +161,8 @@ internal class ArDebugRecorder {
     private val planesGate = IntervalGate(PLANES_INTERVAL_NS)
     private val planeIds = HashMap<Plane, Int>()
     private val livePlanes = HashSet<Plane>()
-    private val anchorIds = HashMap<Anchor, Int>()
-    // Counted apart from the maps: a closed session's planes and anchors leave them, not their ids.
+    // Keep IDs unique across sessions even when the previous session's planes are gone.
     private var lastPlaneId = 0
-    private var lastAnchorId = 0
     private var recordedFor: ArDebugTrace? = null
 
     /**
@@ -188,7 +185,6 @@ internal class ArDebugRecorder {
         trace: ArDebugTrace,
         session: Session,
         frame: Frame,
-        anchors: List<Anchor>,
         scan: ScanCapture? = null,
     ) {
         if (trace !== recordedFor) reset(trace)
@@ -225,13 +221,6 @@ internal class ArDebugRecorder {
             planesGate.mark(nanos)
             recordPlanes(trace, nanos, session)
         }
-
-        for (anchor in anchors) {
-            if (anchor in anchorIds || anchor.trackingState != TrackingState.TRACKING) continue
-            val id = ++lastAnchorId
-            anchorIds[anchor] = id
-            trace.addAnchor(nanos, id, anchor.pose.toDebugPose())
-        }
     }
 
     /** ARCore's feature points, coloured from [image] when a [scan] records. */
@@ -256,7 +245,6 @@ internal class ArDebugRecorder {
         }
     }
 
-    @Suppress("LoopWithTooManyJumpStatements") // guard clauses read better than nested ifs here
     private fun recordPlanes(trace: ArDebugTrace, nanos: Long, session: Session) {
         val seen = HashSet<Plane>()
         val merged = HashSet<Plane>()
@@ -295,14 +283,12 @@ internal class ArDebugRecorder {
     fun clear() = reset(null)
 
     /**
-     * Forgets the planes and anchors of a session a fatal failure closed (#5132): reading one is
-     * a native crash. The trace keeps what they drew, and the next session's get new ids. The
-     * capture is held as after a slip: the new session's world does not line up with the old one.
+     * Reading a plane after a fatal session failure crashes ARCore (#5132). Keep the recorded
+     * geometry and drop the plane handles. Hold capture until a pose matches the old trajectory.
      */
     fun forgetSession() {
         planeIds.clear()
         livePlanes.clear()
-        anchorIds.clear()
         continuity.holdForNewWorld()
     }
 
@@ -312,9 +298,7 @@ internal class ArDebugRecorder {
         planesGate.reset()
         planeIds.clear()
         livePlanes.clear()
-        anchorIds.clear()
         lastPlaneId = 0
-        lastAnchorId = 0
         continuity.reset()
     }
 
@@ -624,7 +608,7 @@ internal fun trailColorAt(palette: DebugPalette, age: Float): Color {
     else lerp(palette.trailMid, palette.trailNew, (f - 0.5f) * 2f)
 }
 
-private fun MaterialLoader.createLayerMaterial(paint: LayerPaint): MaterialInstance =
+internal fun MaterialLoader.createLayerMaterial(paint: LayerPaint): MaterialInstance =
     createUnlitColorInstance(paint.color).apply {
         // The opaque unlit material culls back faces; ribbons and fans are seen from both sides.
         if (paint.color.alpha >= 1f) setCullingMode(Material.CullingMode.NONE)
@@ -715,7 +699,6 @@ private class ArDebugLayers(engine: Engine, private val materials: Map<DebugLaye
     private val keys = HashMap<Part, Any?>()
     private val out: (DebugLayer) -> DebugMesh = { meshes.getValue(it) }
 
-    @Suppress("LoopWithTooManyJumpStatements") // hidden and unchanged parts skip early
     fun sync(
         frame: ArDebugFrame,
         style: ArDebugStyle,
@@ -873,7 +856,6 @@ private fun skyboxAlpha(transparent: Boolean): Float = if (transparent) 0f else 
  * moves at the camera's rate, not the display's (#4743).
  */
 @Composable
-@Suppress("LongParameterList") // the demo's shared engine, handed down once, and one flag per reading
 internal fun ArDebugSceneView(
     session: ArDebugSession,
     orbit: ArDebugOrbitCamera,
@@ -1141,11 +1123,9 @@ internal fun ArDebugSceneView(
                         planes = visible(DebugGroup.Planes),
                         points = visible(DebugGroup.Points),
                         anchors = visible(DebugGroup.Anchors),
-                        trail = visible(DebugGroup.Trail),
                         cameras = visible(DebugGroup.Cameras) && !phoneOnly,
-                        measure = measuresRoom,
+                        measure = measuresRoom && (measureWithoutPlanes || visible(DebugGroup.Planes)),
                         measureOnTop = orbit.overhead || measureOnTop,
-                        measureAlone = measureWithoutPlanes,
                     ),
                     locale = locale,
                     eye = CameraRig.eye(orbit.pose).let { Vec3(it.x, it.y, it.z) },

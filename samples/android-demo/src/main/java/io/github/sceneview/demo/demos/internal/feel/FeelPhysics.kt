@@ -35,10 +35,7 @@ internal enum class FeelMaterial(
     }
 }
 
-internal data class Indentation(val depthMm: Float = 0f, val velocity: Float = 0f) {
-    fun atStop(material: FeelMaterial): Boolean =
-        material != FeelMaterial.MemoryFoam && depthMm >= material.stopMm - 0.0001f
-}
+internal data class Indentation(val depthMm: Float = 0f, val velocity: Float = 0f)
 
 /** Semi-implicit Euler at <= 1/240 s. Gel may cross rest, so release retains its damped wobble. */
 internal fun stepIndentation(

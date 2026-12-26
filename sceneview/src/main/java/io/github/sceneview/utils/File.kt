@@ -10,6 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
@@ -17,6 +18,18 @@ import java.net.URL
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
+
+/** Signed URLs can carry credentials in their query or fragment. Keep both out of logs. */
+internal fun String.withoutQueryOrFragment(): String = substringBefore('?').substringBefore('#')
+
+/** Mesh and splat parsers can quote a token from the input, including a URL. */
+internal fun String.redactUrlSuffixes(): String = replace(Regex("""[?#]\S*"""), "")
+
+/** Only the built-in downloader controls these messages. A custom fetcher may echo a signed URL. */
+private class DownloadException(val reason: String) : IOException(reason)
+
+internal fun Throwable.readFailureReason(): String =
+    if (this is DownloadException) reason else javaClass.simpleName
 
 object FileLoader {
 
@@ -50,11 +63,11 @@ object FileLoader {
                             continue
                         }
                         in 200..299 -> Unit
-                        else -> throw IOException("HTTP $status downloading from ${current.host}")
+                        else -> throw DownloadException("HTTP $status downloading from ${current.host}")
                     }
                     ensureActive()
                     val length = connection.contentLengthLong
-                    if (length > MAX_ARRAY_SIZE) throw IOException("HTTP response too large: $length bytes")
+                    if (length > MAX_ARRAY_SIZE) throw DownloadException("HTTP response too large: $length bytes")
                     return@withContext connection.inputStream.use { stream ->
                         val bytes = stream.readFully(
                             sizeHint = length.toInt(),
@@ -63,7 +76,7 @@ object FileLoader {
                             checkCancelled = { ensureActive() }
                         )
                         if (length >= 0 && bytes.size.toLong() != length) {
-                            throw IOException("Expected $length bytes but received ${bytes.size}")
+                            throw DownloadException("Expected $length bytes but received ${bytes.size}")
                         }
                         bytes
                     }
@@ -71,18 +84,18 @@ object FileLoader {
                     connection.disconnect()
                 }
             }
-            throw IOException("Too many redirects downloading from ${current.host}")
+            throw DownloadException("Too many redirects downloading from ${current.host}")
         }
     }
 
     internal fun resolveRedirect(current: URL, location: String?): URL {
-        if (location.isNullOrBlank()) throw IOException("Missing redirect Location")
+        if (location.isNullOrBlank()) throw DownloadException("Missing redirect Location")
         val target = URL(current, location)
         if (target.protocol != "http" && target.protocol != "https") {
-            throw IOException("Unsupported redirect protocol: ${target.protocol}")
+            throw DownloadException("Unsupported redirect protocol: ${target.protocol}")
         }
         if (current.protocol == "https" && target.protocol == "http") {
-            throw IOException("Refusing HTTPS to HTTP redirect")
+            throw DownloadException("Refusing HTTPS to HTTP redirect")
         }
         return target
     }
@@ -165,13 +178,26 @@ object FileLoader {
         return stream?.use { ByteBuffer.wrap(it.readFully(onProgress = onProgress, checkCancelled = checkCancelled)) }
     }
 
-    /** A `file://` URI or a bare absolute path: a file on disk, or an APK asset under `/android_asset/`. */
-    private fun localFileStream(context: Context, uri: Uri): InputStream =
-        if (uri.pathSegments.firstOrNull() == ASSET_FILE_PATH_ROOT) {
-            context.assets.open(uri.pathSegments.drop(1).joinToString("/"))
-        } else {
-            File(uri.path ?: throw IllegalArgumentException("Invalid file URI: $uri")).inputStream()
+    /** Reads again what [loadFileBuffer] read, or throws. `null` for a URL no longer in `FileCache`: never downloaded twice. */
+    internal fun readAgain(context: Context, fileLocation: String): ByteBuffer? =
+        when (Uri.parse(fileLocation).scheme) {
+            "http", "https" -> FileCache.get(context.fileCacheDir, fileLocation)
+            else -> readFileBuffer(context, fileLocation) ?: throw FileNotFoundException(fileLocation)
         }
+
+    /** Prefer a literal disk path, then accept the escaped paths and URI suffixes older apps use. */
+    @JvmSynthetic
+    internal fun localFileStream(context: Context, uri: Uri): InputStream {
+        if (uri.pathSegments.firstOrNull() == ASSET_FILE_PATH_ROOT) {
+            return context.assets.open(uri.pathSegments.drop(1).joinToString("/"))
+        }
+        val path = uri.path ?: throw IllegalArgumentException("Invalid file URI: $uri")
+        if (uri.scheme == null && uri.toString() != path) {
+            val literal = File(uri.toString())
+            if (literal.exists()) return literal.inputStream()
+        }
+        return File(path).inputStream()
+    }
 }
 
 

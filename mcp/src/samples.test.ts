@@ -51,14 +51,16 @@ describe("SAMPLE_IDS", () => {
       "contact-shadow",
       "editable-model",
       "ground-shadow-catcher",
+      "model-parts",
       "point-and-ask",
+      "product-configurator",
       "product-page",
     ];
     for (const id of addedRecipeIds) {
       expect(ANDROID_IDS).toContain(id);
     }
 
-    expect(ANDROID_IDS).toHaveLength(37);
+    expect(ANDROID_IDS).toHaveLength(39);
   });
 
   it("contains all 8 iOS samples", () => {
@@ -73,9 +75,9 @@ describe("SAMPLE_IDS", () => {
     expect(IOS_IDS).toHaveLength(8);
   });
 
-  it("has 49 total samples (37 Android [16 CI recipes + 21 hand-written] + 8 iOS + 4 Web)", () => {
+  it("has 51 total samples (39 Android [19 CI recipes + 20 hand-written] + 8 iOS + 4 Web)", () => {
     expect(RECIPE_SAMPLE_IDS).toHaveLength(GENERATED_RECIPES.length);
-    expect(SAMPLE_IDS).toHaveLength(49);
+    expect(SAMPLE_IDS).toHaveLength(51);
   });
 });
 
@@ -204,6 +206,19 @@ describe("AR samples", () => {
     expect(code).toContain("isTouchable = false");
   });
 
+  it("serves automatic wall placement from a compiled Android recipe", () => {
+    const sample = SAMPLES["ar-wall-placement"];
+    expect(sample.compiledInCi).toBe(true);
+    expect(sample.demoId).toBe("ar-placement");
+    expect(sample.code).toContain("surface = PlacementSurface.WALL");
+    expect(sample.code).toContain("AutoPlacementScene(");
+    // Apply the bitmap's aspect ratio inside the border, even for a panorama.
+    expect(sample.code).toContain("Size(imageWidth, imageWidth * picture.height / picture.width)");
+    expect(sample.code).toContain("Size(width, imageSize.y + 2 * border,");
+    expect(sample.code).toMatch(/key\(width\)\s*\{\s*ImageNode\(/);
+    expect(sample.code).toContain("size = imageSize,");
+  });
+
   it("ar-model-viewer places the loaded model automatically at its authored size (from ar-tap-to-place recipe)", () => {
     const sample = SAMPLES["ar-model-viewer"];
     expect(sample.recipeId).toBe("ar-tap-to-place");
@@ -240,8 +255,8 @@ describe("3D samples", () => {
     }
   });
 
-  it("has 27 Android pure-3D samples", () => {
-    expect(android3dIds).toHaveLength(27);
+  it("has 29 Android pure-3D samples", () => {
+    expect(android3dIds).toHaveLength(29);
   });
 
   it("has 6 iOS 3D samples", () => {

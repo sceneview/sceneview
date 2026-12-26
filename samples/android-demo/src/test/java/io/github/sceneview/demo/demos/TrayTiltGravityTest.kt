@@ -63,9 +63,9 @@ class TrayTiltGravityTest {
     }
 
     @Test
-    fun twentyDegreesIsAboutATenthOfGravitySideways() {
+    fun twentyDegreesIsAboutAThirdOfGravitySideways() {
         // Sanity-check the slope actually moves a ball: sin(20°) * 9.8 ≈ 3.35 m/s², which crosses
-        // the 1.6 m tray in well under a second.
+        // the 1.6 m tray in about a second.
         val g = trayLocalGravity(20f, 0f)
         assertEquals(3.35f, g.z, 0.05f)
     }

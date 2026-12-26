@@ -1263,7 +1263,7 @@
     "file": "docs/docs/upgrading-from-2-3.md",
     "line": 337,
     "version": "9.4.1",
-    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "reason": "Consumer toolchain tested by .github/checks/consumer.sh.",
     "context": "| Android Gradle Plugin | 9.4.1 (tested in CI) |"
   },
   {
@@ -1485,10 +1485,10 @@
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 475,
+    "line": 585,
     "version": "2.3.5",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "| 2.3.5 | Use `FileLoader.httpFetcher` for custom HTTP clients. Failed URL loads throw again. | 2.6 |"
+    "context": "| 2.3.5 | Use `FileLoader.httpFetcher` for custom clients. On HTTP errors, `FileLoader.loadFileBuffer` and `awaitModelInstance` throw `IOException`. From 4.84, `loadModel` and `loadModelInstance` return `null` and `loadInstancedModel` returns an empty list. | 2.6 |"
   },
   {
     "file": "docs/docs/visionos-spatial.md",
@@ -2222,56 +2222,56 @@
     "file": "docs/docs/quickstart.md",
     "line": 189,
     "version": "2.3.20",
-    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "reason": "Consumer toolchain tested by .github/checks/consumer.sh.",
     "context": "| Kotlin | **2.3** | Required by Filament. Tested with 2.3.20. |"
   },
   {
     "file": "docs/docs/quickstart.md",
     "line": 190,
     "version": "9.0.1",
-    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "reason": "Consumer toolchain tested by .github/checks/consumer.sh.",
     "context": "| Android Gradle Plugin | **9.0.1** | Tested with 9.0.1 and 9.4.1. With 9.0.1, Gradle only warns that `compileSdk` 37 is newer than the plugin. |"
   },
   {
     "file": "docs/docs/quickstart.md",
     "line": 190,
     "version": "9.0.1",
-    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "reason": "Consumer toolchain tested by .github/checks/consumer.sh.",
     "context": "| Android Gradle Plugin | **9.0.1** | Tested with 9.0.1 and 9.4.1. With 9.0.1, Gradle only warns that `compileSdk` 37 is newer than the plugin. |"
   },
   {
     "file": "docs/docs/quickstart.md",
     "line": 190,
     "version": "9.4.1",
-    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "reason": "Consumer toolchain tested by .github/checks/consumer.sh.",
     "context": "| Android Gradle Plugin | **9.0.1** | Tested with 9.0.1 and 9.4.1. With 9.0.1, Gradle only warns that `compileSdk` 37 is newer than the plugin. |"
   },
   {
     "file": "docs/docs/quickstart.md",
     "line": 190,
     "version": "9.0.1",
-    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "reason": "Consumer toolchain tested by .github/checks/consumer.sh.",
     "context": "| Android Gradle Plugin | **9.0.1** | Tested with 9.0.1 and 9.4.1. With 9.0.1, Gradle only warns that `compileSdk` 37 is newer than the plugin. |"
   },
   {
     "file": "docs/docs/quickstart.md",
     "line": 192,
     "version": "2026.03.01",
-    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "reason": "Consumer toolchain tested by .github/checks/consumer.sh.",
     "context": "| Compose BOM | the one of your project | Tested with 2026.03.01 and 2026.09.00. |"
   },
   {
     "file": "docs/docs/quickstart.md",
     "line": 192,
     "version": "2026.09.00",
-    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "reason": "Consumer toolchain tested by .github/checks/consumer.sh.",
     "context": "| Compose BOM | the one of your project | Tested with 2026.03.01 and 2026.09.00. |"
   },
   {
     "file": "docs/docs/quickstart.md",
     "line": 198,
     "version": "8.9.1",
-    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "reason": "Consumer toolchain tested by .github/checks/consumer.sh.",
     "context": "On `compileSdk` 36 with AGP 8.9.1 and JVM target 21, use SceneView **4.34.0** with Kotlin 2.3 or"
   },
   {
@@ -2313,21 +2313,21 @@
     "file": "docs/docs/quickstart.md",
     "line": 214,
     "version": "2.3.20",
-    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "reason": "Consumer toolchain tested by .github/checks/consumer.sh.",
     "context": "dependencies { classpath(\"org.jetbrains.kotlin:kotlin-gradle-plugin:2.3.20\") }"
   },
   {
     "file": "docs/docs/quickstart.md",
     "line": 217,
     "version": "9.4.1",
-    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "reason": "Consumer toolchain tested by .github/checks/consumer.sh.",
     "context": "id(\"com.android.application\") version \"9.4.1\" apply false"
   },
   {
     "file": "docs/docs/quickstart.md",
     "line": 218,
     "version": "2.3.20",
-    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "reason": "Consumer toolchain tested by .github/checks/consumer.sh.",
     "context": "id(\"org.jetbrains.kotlin.plugin.compose\") version \"2.3.20\" apply false"
   },
   {
@@ -2392,5 +2392,40 @@
     "version": "4.83.1",
     "reason": "Upcoming patch release (fixes merged on main): adaptive splat detail and RenderQuality reference.",
     "context": "Adaptive detail and the WebGL context-loss notice ship in **4.83.1 and later**. See [Web quickstart](quickstart-web.md#gaussian-splats-3mf-and-picking)."
+  },
+  {
+    "file": "docs/docs/product-configurator.md",
+    "line": 2,
+    "version": "4.83.1",
+    "reason": "Published release floor for automatic on-demand material writes and documented 4.83.1 configurator limits.",
+    "context": "description: Build a 3D product configurator in Android Jetpack Compose with SceneView (4.83.1 and later) — modify part colors, textures, metallic/roughness finishes, KHR_materials_variants, studio lighting, and AR placement."
+  },
+  {
+    "file": "docs/docs/product-configurator.md",
+    "line": 11,
+    "version": "4.83.1",
+    "reason": "Published release floor for automatic on-demand material writes and documented 4.83.1 configurator limits.",
+    "context": "## Change one part's color, metallic, and roughness (4.83.1 and later)"
+  },
+  {
+    "file": "docs/docs/product-configurator.md",
+    "line": 13,
+    "version": "4.83.1",
+    "reason": "Published release floor for automatic on-demand material writes and documented 4.83.1 configurator limits.",
+    "context": "In **4.83.1 and later**, typed writers in `io.github.sceneview.material` (`setBaseColorFactor`, `setMetallicFactor`, `setRoughnessFactor`, `setBaseColorMap`) automatically schedule SceneView's next rendered frame without a manual `requestRender()` call:"
+  },
+  {
+    "file": "docs/docs/product-configurator.md",
+    "line": 162,
+    "version": "4.83.1",
+    "reason": "Published release floor for automatic on-demand material writes and documented 4.83.1 configurator limits.",
+    "context": "## Part selection limits in 4.83.1 and later"
+  },
+  {
+    "file": "docs/docs/product-configurator.md",
+    "line": 164,
+    "version": "4.83.1",
+    "reason": "Published release floor for automatic on-demand material writes and documented 4.83.1 configurator limits.",
+    "context": "In **4.83.1 and later**, `onSingleTapConfirmed` identifies the tapped `ModelNode`, not an individual sub-mesh or primitive inside a single `.glb` file. Build part tabs, chips, or swatches in Compose UI keyed to your glTF material names (`modelNode.materialInstances`) or child `renderableNodes`."
   }
 ]

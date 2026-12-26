@@ -137,7 +137,7 @@ if [[ -z "${EMU_REQUIRE_AVD:-}" && "${GITHUB_ACTIONS:-}" != "true" ]]; then
 fi
 # Track whether WE minted the token (the caller passed none). Only a minted
 # token is published to the handoff file at the end (#2862): a caller that
-# exported its own token — device-qa.sh — already holds the reservation via that
+# exported its own token already holds the reservation via that
 # shared export and needs no handoff, and re-publishing it would widen the
 # documented handoff-window leak (a concurrent session inheriting the token and
 # taking the emulator) to that caller too.
@@ -718,8 +718,7 @@ select_or_boot_emulator() {
 # both rendered the same bundled helmet, `airplane_mode_on=1` was the cause).
 # Best-effort: this only repairs the *emulator's* radio state (airplane
 # mode), not a dead route with the radio on (captive portal, dead DNS, a
-# dropped VPN) — device-qa.sh's connectivity-gated sub-legs
-# (record_streamed_subleg, lib/qa-connectivity.sh's 3-signal probe) are the
+# dropped VPN) — lib/qa-connectivity.sh's 3-signal probe is the
 # backstop for "key present but still no real route" (#2959 proposal 2).
 ensure_airplane_mode_disabled() {
   local serial="$1"

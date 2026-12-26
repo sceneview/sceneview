@@ -199,7 +199,12 @@ class SharedPreferencesCloudAnchorRegistry(
             val arr = JSONArray(raw)
             val out = LinkedHashMap<String, CloudAnchorEntry>(arr.length())
             for (i in 0 until arr.length()) {
-                val entry = CloudAnchorEntry.fromJson(arr.getJSONObject(i))
+                val entry = try {
+                    CloudAnchorEntry.fromJson(arr.getJSONObject(i))
+                } catch (_: Exception) {
+                    // A malformed entry must not make the next save overwrite its neighbors.
+                    continue
+                }
                 out[entry.name] = entry
             }
             out

@@ -218,6 +218,7 @@ test('viewer coherence: real controls, orbit limits, home updates, compat mouse 
     _minRadius: 0.5, _maxRadius: 20, _fov: 45, _dampingFactor: 0.95,
     _dragHeightScale: 1, _autoRotate: true, _wantsAutoRotate: true,
     _studioClampLimits() {}, _applyProjection() {},
+    _animationTime: () => now,
     _finishReveal() {}, requestRender() { return this; },
     setOrbitLimits, _clampOrbit: clampOrbit, _frameBox: frameBox, _studioFrame: studioFrame,
     _startCameraAnim: startCameraAnim, _toggleDoubleTapZoom: toggleDoubleTapZoom,

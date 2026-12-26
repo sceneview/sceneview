@@ -421,6 +421,7 @@ public enum RerunWireFormat {
     /// recognise — callers should ignore it and keep reading. Hand-parsed
     /// (no `JSONDecoder`) to mirror the Kotlin parser byte-for-byte.
     public static func parseControlAck(_ line: String) -> ControlAck? {
+        let line = line.replacingOccurrences(of: #"("\w+")\s*:\s*"#, with: "$1:", options: .regularExpression)
         if !line.contains("\"type\":\"control\"") { return nil }
         if !line.contains("\"ack\"") { return nil }
 

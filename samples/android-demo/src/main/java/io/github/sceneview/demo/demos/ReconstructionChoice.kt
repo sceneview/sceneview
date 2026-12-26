@@ -27,12 +27,11 @@ import kotlin.math.roundToInt
 internal fun reconstructedTsdf(
     source: RerunModelSource,
     method: ReconstructionMethod,
-    voxelM: Float = RerunTsdf.VOXEL_M,
     progress: (Float) -> Unit,
 ): RerunTsdf? {
     if (method != ReconstructionMethod.Poisson) return null
     val cloud = reconstructionCloud(source) ?: return null
-    return ScreenedPoisson.reconstruct(cloud, voxelM = voxelM, progress = progress)?.tsdf
+    return ScreenedPoisson.reconstruct(cloud, voxelM = FILL_VOXEL_M, progress = progress)?.tsdf
 }
 
 /**
@@ -56,9 +55,8 @@ internal fun objectReconstruction(source: RerunModelSource, aims: List<ScanSubje
  * filled ([ReconstructionMethod.Poisson]); an object only when it is big enough
  * ([objectReconstruction]).
  *
- * A space and an area kept the fused surface until pipeline 10, and came out in shreds (#5059):
- * depth misses most of a plain cupboard door, a tiled floor or a terrace, and the fused surface
- * has a hole wherever it did. The fill cannot draw a board thinner than its grid that depth
+ * Depth misses most of a plain cupboard door, a tiled floor or a terrace, and the fused surface has
+ * a hole wherever it did (#5059). The fill cannot draw a board thinner than its grid that depth
  * measured on both faces: under 1 % of the surfels of the real scans.
  */
 internal fun finishReconstruction(
@@ -134,7 +132,7 @@ internal fun fillPlan(source: RerunModelSource, maxBytes: Long = ScreenedPoisson
 }
 
 /** The surfels [ScreenedPoisson] works from: the scan's, or the QA room's. */
-private fun reconstructionCloud(source: RerunModelSource): DenseCloud? = when (source) {
+internal fun reconstructionCloud(source: RerunModelSource): DenseCloud? = when (source) {
     is RerunModelSource.Live -> source.cloud
     is RerunModelSource.Surfels -> source.cloud
     is RerunModelSource.Synthetic -> texturedSyntheticCloud()

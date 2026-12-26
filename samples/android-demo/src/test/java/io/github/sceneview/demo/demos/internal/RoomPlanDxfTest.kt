@@ -576,27 +576,26 @@ class RoomPlanDxfTest {
         fun entities(type: String, layer: String? = null) =
             objects("ENTITIES", type).filter { layer == null || it.layer == layer }
 
-        /** The value of the header variable [name]. */
-        fun header(name: String): String? {
-            val variables = sections["HEADER"]?.firstOrNull { it.type.isEmpty() }?.pairs ?: return null
+        /** The header's pairs: each variable's name under code 9, then the values it holds. */
+        private val variables = sections["HEADER"]?.firstOrNull { it.type.isEmpty() }?.pairs.orEmpty()
+
+        /** The group code and value the header variable [name] holds; null when it is not there. */
+        private fun variable(name: String): Pair<Int, String>? {
             val at = variables.indexOf(9 to name)
-            return variables.getOrNull(at + 1)?.takeIf { at >= 0 && it.first != 9 }?.second
+            return variables.getOrNull(at + 1)?.takeIf { at >= 0 && it.first != 9 }
         }
+
+        /** The value of the header variable [name]. */
+        fun header(name: String): String? = variable(name)?.second
 
         /** The header's variables, in the file's order. */
-        val headerNames: List<String>
-            get() = sections["HEADER"]?.firstOrNull { it.type.isEmpty() }?.pairs.orEmpty().filter { it.first == 9 }.map { it.second }
+        val headerNames: List<String> get() = variables.filter { it.first == 9 }.map { it.second }
 
-        /** The group code and value the header variable [name] holds, its value trimmed; null when it is not there. */
-        fun headerPair(name: String): Pair<Int, String>? {
-            val variables = sections["HEADER"]?.firstOrNull { it.type.isEmpty() }?.pairs ?: return null
-            val at = variables.indexOf(9 to name)
-            return variables.getOrNull(at + 1)?.takeIf { at >= 0 && it.first != 9 }?.let { it.first to it.second.trim() }
-        }
+        /** [variable], its value trimmed. */
+        fun headerPair(name: String): Pair<Int, String>? = variable(name)?.let { it.first to it.second.trim() }
 
         /** The point the header variable [name] holds: its x and y. */
         fun headerPoint(name: String): DoubleArray {
-            val variables = sections["HEADER"]?.firstOrNull { it.type.isEmpty() }?.pairs.orEmpty()
             val at = variables.indexOf(9 to name)
             val x = variables.getOrNull(at + 1)?.takeIf { at >= 0 && it.first == 10 }?.second?.trim()?.toDoubleOrNull()
             val y = variables.getOrNull(at + 2)?.takeIf { at >= 0 && it.first == 20 }?.second?.trim()?.toDoubleOrNull()
@@ -611,7 +610,7 @@ class RoomPlanDxfTest {
     private companion object {
         val LAYERS = listOf("WALLS", "OPENINGS", "DIMENSIONS", "TEXT", "LEGEND")
 
-        /** The metric drawing's header variables, in order, as they were before the dimension units. */
+        /** The metric drawing's header variables, in order: the imperial one adds its dimension units to them. */
         val METRIC_HEADER = listOf(
             "\$ACADVER", "\$DWGCODEPAGE", "\$INSBASE", "\$EXTMIN", "\$EXTMAX",
             "\$LUNITS", "\$LUPREC", "\$INSUNITS", "\$MEASUREMENT", "\$HANDSEED",

@@ -185,11 +185,7 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
             )
         },
         controls = {
-            Text(
-                stringResource(R.string.demo_spatial_audio_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            HintText(stringResource(R.string.demo_spatial_audio_hint))
             // Without this the caption's last line sits on the first section label and the two read as
             // one paragraph. Same `Space.md` separator as CustomGeometryDemo's caption.
             Spacer(modifier = Modifier.height(SceneViewTokens.Space.md))

@@ -351,7 +351,7 @@ struct ModelViewerDemo: View {
     /// ``sceneView``'s `.framingMargin(_:)` in place of the demo's own
     /// interactive / `qa_mode` defaults, the same "explicit override wins
     /// over auto-fit" precedence Android's `rememberHeroOrbitCameraManipulator`
-    /// applies to `radius` (`DemoHelpers.kt`, #1571). Note `.framingMargin(_:)`
+    /// applies to `radius` (`HeroOrbitCamera.kt`, #1571). Note `.framingMargin(_:)`
     /// itself clamps to `0.2...10` (`SceneView.swift`) — narrower than
     /// `DeepLinkRouter`'s accepted `0.05...100`, since it is a fit-margin
     /// multiplier, not the absolute-metre distance Android's `radius` is;

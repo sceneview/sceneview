@@ -11,6 +11,9 @@ import dev.romainguy.kotlin.math.Float3
 import dev.romainguy.kotlin.math.max
 import com.google.android.filament.Box
 import io.github.sceneview.Entity
+import io.github.sceneview.collision.PartPicker
+import io.github.sceneview.collision.PickMesh
+import io.github.sceneview.collision.PickRay
 import io.github.sceneview.components.RenderableComponent
 import io.github.sceneview.geometries.Geometry
 import io.github.sceneview.loaders.MaterialLoader
@@ -22,6 +25,7 @@ import io.github.sceneview.math.Transform
 import io.github.sceneview.model.Model
 import io.github.sceneview.model.ModelInstance
 import io.github.sceneview.model.AnimationEnvelope
+import io.github.sceneview.model.PickGeometries
 import io.github.sceneview.model.animationClipReplaces
 import io.github.sceneview.model.animationEnvelope
 import io.github.sceneview.model.camerasEntities
@@ -41,8 +45,7 @@ import kotlin.math.abs
 /**
  * Create the ModelNode from a loaded model instance.
  *
- * Use your own single [ModelLoader] instance to load your
- * glTF from different .glTF/.glb resource locations.
+ * Use your own single [ModelLoader] instance to load your GLB, glTF, STL, OBJ, PLY and 3MF files.
  *
  * @see ModelLoader
  */
@@ -149,9 +152,14 @@ open class ModelNode(
             unlatchBoundingBox()
         }
 
+        /** Whether it still draws the mesh of the model, the one [ModelPart]s are picked from. */
+        internal var hasModelGeometry = true
+            private set
+
         // A bound geometry also changes through `Geometry.update`, which rebinds this renderable
         // — new bounding box included — without going through `setGeometry` (#4344).
         override fun onGeometryApplied() {
+            hasModelGeometry = false
             unlatchBoundingBox()
         }
 
@@ -164,6 +172,7 @@ open class ModelNode(
             count: Int
         ) {
             super.setGeometryAt(primitiveIndex, type, vertices, indices, offset, count)
+            hasModelGeometry = false
             unlatchBoundingBox()
         }
 
@@ -223,6 +232,71 @@ open class ModelNode(
      */
     val model get() = modelInstance.model
 
+    private val partPicking by lazy(LazyThreadSafetyMode.NONE) {
+        checkModelAlive("parts")
+        ModelPartPicking(this)
+    }
+
+    /**
+     * The parts of the model: one for each glTF mesh primitive, a piece of mesh drawn with one
+     * material. The same objects on every read. To change one, see [ModelPart]:
+     *
+     * ```kotlin
+     * node.parts.first { it.name == "Seat" }.setColor(Color.Red)
+     * node.parts.forEach { it.reset() }
+     * ```
+     *
+     * @throws IllegalStateException when first read once the model was destroyed.
+     */
+    val parts: List<ModelPart> get() = partPicking.parts
+
+    /**
+     * Called with the part of this model a finger tapped, the seat of a chair and not only the chair,
+     * and the point it touched there, in world space: where to pin a label.
+     *
+     * ```kotlin
+     * node.onPartTap = { hit -> hit.part.setColor(Color.Red) }
+     * ```
+     *
+     * The part is the one drawn under the finger: found on the triangles of the model, where the
+     * node and its animation have them as the finger lands. Nothing is called when the finger lands
+     * beside the model, inside its box, or on another touchable node drawn in front. The call comes with
+     * `onSingleTapConfirmed`: a double tap, a drag or a long press is not a tap on a part. The node
+     * given there is the one whose box is the nearest, which can be another one.
+     *
+     * Setting it has the file of the model read again in the background, for its triangles: they are
+     * kept until the model is destroyed, about 1.3 MB of Java heap for 100,000. A finger does the same
+     * for the other touchable models it may be on, since one can hide another. A tap that comes first
+     * is answered once those under the finger are read, or 2 seconds later with the boxes of those that
+     * are not. A new tap takes its place.
+     *
+     * A part is told by its box instead, and [ModelPartHit.isExact] is `false`, in a model compressed
+     * with Draco or meshopt, or of more than a million triangles, or once the models asked about keep
+     * 24 MB of triangles. So it is when the file cannot be read again: a model created from a `Buffer`,
+     * for example. The log then says why, and `ModelLoader.keepPartTriangles` is the way out. Such a
+     * model hides nothing from this one, unless it has an `onPartTap` too. Morph targets and
+     * `EXT_mesh_gpu_instancing` are not followed.
+     *
+     * While it is set, the part is looked for each time a finger lands, whatever gesture follows.
+     *
+     * @see ModelPart
+     */
+    var onPartTap: ((hit: ModelPartHit) -> Unit)? = null
+        set(value) {
+            field = value
+            if (value != null) PickGeometries.request(model)
+        }
+
+    /** Where this model is drawn now, for a [pickPart] to come. */
+    internal fun partPose(): Map<Int, FloatArray> = if (isModelDestroyed) emptyMap() else partPicking.pose()
+
+    /** What [ray] picks of this model, if anything before [maxDistance], where it is now or was in [pose]. */
+    internal fun pickPart(
+        ray: PickRay,
+        maxDistance: Double = PickMesh.MISS,
+        pose: Map<Int, FloatArray> = emptyMap(),
+    ): PartPicker<ModelPart> = if (isModelDestroyed) PartPicker(maxDistance) else partPicking.pick(ray, maxDistance, pose)
+
     /**
      * Called when an exception occurs during the model's frame (e.g. bone matrix update, popRenderable).
      *
@@ -238,9 +312,10 @@ open class ModelNode(
      *
      * gltfio frees the asset, its instance and its animator without clearing the instance's and
      * the animator's handles, so the node guards each of its members that reaches them:
-     * - **do nothing:** the node's frame, [stopAnimation];
+     * - **do nothing:** the node's frame, [stopAnimation], [ModelPart.setColor], [ModelPart.reset];
      * - **throw [IllegalStateException]:** [boundingBox], [halfExtent], [extents], [center],
-     *   [size], [worldSize], [worldBoundingBox], [scaleToUnitCube], [centerOrigin],
+     *   [size], [worldSize], [worldBoundingBox], [scaleToUnitCube], [centerOrigin], [parts],
+     *   [ModelPart.copyMaterialInstance], [ModelPart.setMaterialInstance],
      *   [animationCount], [playAnimation], [setAnimationSpeed], [skinCount], [skinNames],
      *   [materialVariantNames], [attachSkin], [detachSkin], [getJointCount]; on the sub-nodes, [ChildNode.name] (read once, when the
      *   sub-node is built), [ChildNode.extras], [ChildNode.morphTargetNames] and

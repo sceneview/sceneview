@@ -17,16 +17,10 @@ import java.io.File
  * Multi-Model + Gallery sections, Orbital AR) — of which only one had the disposal half
  * (#2945). The Multi-Model section leaked four instances per bundle-chip switch (#2954).
  *
- * ### Why not `rememberModelInstance(modelLoader, String)`
- *
- * The Sketchfab resolver always hands back a real on-disk [File] (streamed GLB or staged
- * bundled fallback), so the model must be loaded through [ModelLoader.loadModelInstance],
- * which understands `file://` URIs. The two-argument `rememberModelInstance` call is **not**
- * usable here: Kotlin overload resolution binds it to the asset-path overload (the one
- * without a defaulted `resourceResolver`), which feeds the `file://` string straight to
- * `AssetManager.open` — that throws, the instance stays `null`, and the demo hangs forever
- * on its loading scrim (#1422, #2302, #2306). Loading via `produceState` +
- * `loadModelInstance` keeps the Filament JNI work on the loader's own Main-thread hop.
+ * The Sketchfab resolver supplies a local [File] for a streamed GLB or a bundled fallback.
+ * Both [ModelLoader.loadModelInstance] and `rememberModelInstance` accept its `file://` URI.
+ * This helper also accepts a null file. If the read fails, the loader logs it and returns
+ * `null`, so a null instance alone cannot tell a failed load from a pending one.
  *
  * ### Slot stability
  *
@@ -76,7 +70,8 @@ fun rememberFileModelInstance(
         key2 = file?.absolutePath,
     ) {
         value = file?.let {
-            runCatching { modelLoader.loadModelInstance("file://${it.absolutePath}") }.getOrNull()
+            runCatching { modelLoader.loadModelInstance("file://${it.absolutePath}") }
+                .getOrElse { e -> if (e is kotlinx.coroutines.CancellationException) throw e else null }
         }
     }.value
     DisposableEffect(instance) {

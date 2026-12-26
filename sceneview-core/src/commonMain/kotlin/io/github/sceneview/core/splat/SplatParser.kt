@@ -1,5 +1,7 @@
 package io.github.sceneview.core.splat
 
+import io.github.sceneview.core.model.modelExtension
+
 /**
  * Thrown when a splat file cannot be parsed: bad magic, unsupported variant, or truncated/corrupt
  * data. Parsers translate low-level failures (e.g. out-of-bounds reads on a truncated buffer) into
@@ -14,15 +16,19 @@ internal fun splatError(message: String, cause: Throwable? = null): Nothing =
 /**
  * Portable parsers for 3D Gaussian Splatting files, shared across all SceneView renderer backends.
  *
- * Two formats are supported:
+ * Three formats are supported:
  * - **PLY** — the INRIA 3DGS reference output (`binary_little_endian`), the universal trainer format.
  * - **SPZ** — Niantic's compressed interchange format (~10× smaller than PLY): the gzip container
  *   (versions 2 and 3) and the ZSTD "NGSP" container (version 4).
+ * - **SPLAT** — headerless, little-endian records of 32 bytes each. Pass the file name to [parse]
+ *   or call [fromSplat] directly.
  *
  * All entry points return a fully-decoded [SplatCloud] with activations already applied; see that
  * class for the exact per-attribute semantics.
  */
 object SplatParser {
+    // Default for SPLAT and SPZ when the caller does not know the heap limit.
+    private const val DEFAULT_MAX_DECODED_BYTES = 1L shl 30
 
     /**
      * Parse an INRIA-style 3D Gaussian Splatting **PLY** file.
@@ -36,6 +42,21 @@ object SplatParser {
     fun fromPly(bytes: ByteArray): SplatCloud = wrap("PLY") { PlyParser.parse(bytes) }
 
     /**
+     * Parse a headerless `.splat` capture. Each record holds float32 xyz and linear scales,
+     * unsigned RGBA and a byte-encoded wxyz quaternion. Axes match [fromPly].
+     *
+     * The default limit on the decoded arrays is 1 GiB. Use the overload with an explicit
+     * budget on a constrained device.
+     *
+     * @throws SplatParseException for empty, incomplete, invalid or over-budget data.
+     */
+    fun fromSplat(bytes: ByteArray): SplatCloud = fromSplat(bytes, DEFAULT_MAX_DECODED_BYTES)
+
+    /** [fromSplat] with a limit on the decoded arrays (56 bytes per point, excluding [bytes]). */
+    fun fromSplat(bytes: ByteArray, maxDecodedBytes: Long): SplatCloud =
+        wrap("SPLAT") { RawSplatParser.parse(bytes, maxDecodedBytes) }
+
+    /**
      * Parse a Niantic **SPZ** file. Supports the gzip container — version 2 (`first-three`
      * quaternion encoding) and version 3 (`smallest-three`) — and the version-4 NGSP container
      * (per-attribute ZSTD streams, the reference library's current default). The never-released
@@ -43,7 +64,7 @@ object SplatParser {
      *
      * @throws SplatParseException on a non-SPZ input, an unsupported version, or truncation.
      */
-    fun fromSpz(bytes: ByteArray): SplatCloud = fromSpz(bytes, SpzParser.DEFAULT_MAX_DECODED_BYTES)
+    fun fromSpz(bytes: ByteArray): SplatCloud = fromSpz(bytes, DEFAULT_MAX_DECODED_BYTES)
 
     /**
      * [fromSpz] with an explicit memory budget. SPZ is compressed, so a small file can declare a
@@ -65,7 +86,7 @@ object SplatParser {
      *
      * @throws SplatParseException if the format is not recognized, or parsing fails.
      */
-    fun parse(bytes: ByteArray): SplatCloud = parse(bytes, SpzParser.DEFAULT_MAX_DECODED_BYTES)
+    fun parse(bytes: ByteArray): SplatCloud = parse(bytes, DEFAULT_MAX_DECODED_BYTES)
 
     /**
      * [parse] with an explicit memory budget for the compressed SPZ formats: see the two-argument
@@ -74,11 +95,26 @@ object SplatParser {
      *
      * @throws SplatParseException as [parse], and when an SPZ decode would exceed [maxDecodedBytes].
      */
-    fun parse(bytes: ByteArray, maxDecodedBytes: Long): SplatCloud = when {
+    fun parse(bytes: ByteArray, maxDecodedBytes: Long): SplatCloud =
+        parse(bytes, fileName = null, maxDecodedBytes = maxDecodedBytes)
+
+    /**
+     * Detect PLY and SPZ by content. Only try headerless SPLAT if [fileName] ends in `.splat`
+     * (case insensitive). Pass a decoded name, an absolute URL or the path of a relative URL.
+     * An absolute URL's query and fragment are ignored. Length alone is ambiguous.
+     */
+    fun parse(bytes: ByteArray, fileName: String?): SplatCloud =
+        parse(bytes, fileName, DEFAULT_MAX_DECODED_BYTES)
+
+    /** [parse] with a file name and a decode budget for SPZ and SPLAT. */
+    fun parse(bytes: ByteArray, fileName: String?, maxDecodedBytes: Long): SplatCloud = when {
         bytes.hasPrefix("ply\n") || bytes.hasPrefix("ply\r") -> fromPly(bytes)
-        bytes.hasPrefix(GZIP_MAGIC) || bytes.hasPrefix(NGSP_MAGIC) -> fromSpz(bytes, maxDecodedBytes)
+        bytes.hasPrefix(NGSP_MAGIC) -> fromSpz(bytes, maxDecodedBytes)
+        // The low two bytes of a float can also be 1f 8b. Check inside gzip before overriding .splat.
+        modelExtension(fileName) == "splat" && !bytes.isGzipSpz() -> fromSplat(bytes, maxDecodedBytes)
+        bytes.hasPrefix(GZIP_MAGIC) -> fromSpz(bytes, maxDecodedBytes)
         else -> splatError(
-            "Unrecognized splat format: not PLY (\"ply\") and not SPZ (gzip magic 0x1F8B or \"NGSP\")"
+            "Unrecognized splat format: expected PLY or SPZ data, or a .splat file name for headerless records"
         )
     }
 
@@ -89,6 +125,6 @@ object SplatParser {
         } catch (e: SplatParseException) {
             throw e
         } catch (e: Exception) {
-            splatError("$kind parse failed: ${e.message}", e)
+            splatError("$kind parse failed: ${e::class.simpleName}", e)
         }
 }

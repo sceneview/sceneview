@@ -1,7 +1,7 @@
 {
   "$schema": "https://context7.com/schema/context7.json",
   "projectTitle": "SceneView",
-  "description": "3D and AR for Jetpack Compose on Android (Filament + ARCore), and 3D for the web (Filament.js). Current line: 4.x.",
+  "description": "3D and AR for Jetpack Compose on Android (Filament + ARCore): opens GLB, glTF, STL, OBJ, PLY, 3MF and Gaussian splats. Also 3D for the web (Filament.js). Current line: 4.x.",
   "excludeFolders": [
     "node_modules",
     "build",
@@ -57,6 +57,7 @@
     "Use SceneView 4.x. Android 3D: implementation(\"io.github.sceneview:sceneview:4.83.1\"). Android AR: implementation(\"io.github.sceneview:arsceneview:4.83.1\"). Versions 0.x, 2.x and 3.x are obsolete: never pin them in new code.",
     "The 4.x Compose API: SceneView { } for 3D and ARSceneView { } for AR. Nodes are composables declared inside the block. Scene(childNodes = ...), ARScene(childNodes = ...) and rememberNodes are 2.x forms.",
     "Load a model with rememberModelInstance(modelLoader, \"models/x.glb\"); it is null while loading. Never call modelLoader.createModel* or materialLoader.* from a background coroutine: Filament calls run on the main thread.",
+    "rememberModelInstance also opens STL, OBJ, PLY and 3MF files, since 4.35.0: no parser or converter to add. Gaussian splats (.ply, .spz) load with rememberSplatCloud(\"splats/x.spz\") and draw with SplatNode(splatCloud = it).",
     "Use compileSdk 37, minSdk 24+, AGP 9.4.1 and Kotlin 2.3+. Target JVM 21 for Filament's inline math. From 4.80.0, JVM 11 also works without it. On compileSdk 36 with Kotlin 2.2, use 4.18.0.",
     "SceneViewSwift (iOS, macOS, visionOS), the Flutter plugin and the React Native package are end of life at 4.68.0: do not start new code on them.",
     "The full API reference for agents is https://sceneview.dev/llms-full.txt."

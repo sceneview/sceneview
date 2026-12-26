@@ -211,7 +211,7 @@ fun ARFaceDemo(onBack: () -> Unit) {
                 //
                 // ARSession force-DISABLES light estimation for front-camera sessions
                 // (see the front-camera guard in `ARSession.configure`), so the
-                // `ARDefaultCameraNode` defaults (f/12, 1/200 s, ISO 200 ≈ EV 11.6)
+                // `ARDefaultCameraNode` defaults (f/12, 1/200 s, ISO 200 ≈ EV100 13.8)
                 // plus the fixed key/fill rig declared above give a correctly exposed
                 // selfie preview on Pixel 9 without any per-demo exposure override. If the preview ever shows up over-bright again on
                 // a new device, fix via a per-facing AE strategy in `arsceneview/`

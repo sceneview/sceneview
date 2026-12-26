@@ -128,7 +128,6 @@ import java.io.File
  * @param startIn3d open on the 3D view rather than in AR (QA captures).
  */
 @Composable
-@Suppress("LongParameterList", "LongMethod", "CyclomaticComplexMethod") // one screen, five stages
 internal fun RoomDollhouseScreen(
     onBack: () -> Unit,
     title: String,
@@ -671,7 +670,6 @@ private fun DemoTopOverlayScope.DollhouseRecordingChip(
  * room" to fix it and, when there are others, the recordings that could stand instead.
  */
 @Composable
-@Suppress("LongParameterList")
 private fun DollhouseMessage(
     title: String,
     body: String,

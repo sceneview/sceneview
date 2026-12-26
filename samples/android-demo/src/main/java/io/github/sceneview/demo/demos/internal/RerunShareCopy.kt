@@ -64,7 +64,7 @@ internal object RerunShareCopy {
         val manifest = JsonObject(
             root + mapOf(
                 "frames" to JsonPrimitive(0),
-                "media" to mediaIndex(spans),
+                "media" to mediaIndex(spans.toList()),
             ),
         )
         val log = String(capture.log).lineSequence().filterNot(::isImageEvent).joinToString("\n")

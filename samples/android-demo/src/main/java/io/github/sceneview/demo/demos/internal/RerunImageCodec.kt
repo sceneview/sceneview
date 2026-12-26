@@ -52,12 +52,6 @@ interface RerunImageCodec {
 
         fun isPng(bytes: ByteArray): Boolean = startsWith(bytes, PNG_MAGIC)
 
-        /** `RIFF....WEBP`. */
-        fun isWebp(bytes: ByteArray): Boolean = bytes.size >= WEBP_HEADER &&
-            String(bytes, 0, 4, Charsets.US_ASCII) == "RIFF" && String(bytes, 8, 4, Charsets.US_ASCII) == "WEBP"
-
-        private const val WEBP_HEADER = 12
-
         private fun startsWith(bytes: ByteArray, prefix: ByteArray): Boolean =
             bytes.size >= prefix.size && prefix.indices.all { bytes[it] == prefix[it] }
     }

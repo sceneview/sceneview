@@ -32,6 +32,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -224,7 +225,7 @@ class MediaPlayerStateTest {
 
     @Test
     fun `repeated errors log one warning without the URL query`() {
-        val session = session("https://example.com/clip.mp4?token=secret")
+        val session = session("https://example.com/clip.mp4?token=secret#clip")
         session.open(context)
         val shadow = shadowOf(requireNotNull(session.player))
 
@@ -238,7 +239,8 @@ class MediaPlayerStateTest {
         assertEquals(1, logs.size)
         assertEquals(Log.WARN, logs.single().type)
         assertFalse(logs.single().msg.contains("secret"))
-        assertEquals("Could not play https://example.com/clip.mp4", logs.single().msg)
+        assertEquals("Could not play https://example.com/clip.mp4: MediaPlayerException", logs.single().msg)
+        assertNull(logs.single().throwable)
     }
 
     @Test

@@ -95,6 +95,11 @@ subprojects {
             publishToMavenCentral()
             signAllPublications()
         }
+        // Whoever opens the AAR or its sources, often an AI agent, finds the API reference of that
+        // version. No app ships it: AGP packages only the parts of an AAR it knows.
+        tasks.withType(Zip).configureEach { task ->
+            if (task.name in ["bundleReleaseAar", "sourceReleaseJar"]) task.from(rootProject.file("llms.txt"))
+        }
     }
 
     // Colon-free Kotlin module names (#3467).

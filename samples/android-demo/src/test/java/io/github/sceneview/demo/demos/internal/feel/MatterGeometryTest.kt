@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos.internal.feel
 
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -10,6 +11,13 @@ import kotlin.math.sqrt
 
 class MatterGeometryTest {
     private val mesh = MatterMeshes.slab()
+    private val half = floatArrayOf(FeelSimulation.PAD_HALF_WIDTH, FeelSimulation.PAD_THICKNESS / 2f, FeelSimulation.PAD_HALF_LENGTH)
+
+    /** Outward unit normal at [vertex]: away from the nearest point of the box's core. */
+    private fun normal(vertex: Int) = FloatArray(3) { axis ->
+        val p = mesh.positions[vertex * 3 + axis] + if (axis == 1) half[1] else 0f
+        (p - p.coerceIn(-half[axis] + MatterMeshes.BEVEL, half[axis] - MatterMeshes.BEVEL)) / MatterMeshes.BEVEL
+    }
 
     @Test fun denseSoftTopAndRigidSilhouetteFitTheirVertexBudgets() {
         assertTrue(mesh.positions.size / 3 < 19000)
@@ -74,9 +82,7 @@ class MatterGeometryTest {
         val top = mesh.positions.indices.step(3).filter { abs(mesh.positions[it + 1]) < .000001f }
         assertTrue(top.size >= 129 * 65)
         assertEquals(FeelSimulation.PAD_THICKNESS * .1f, MatterMeshes.BEVEL, .00001f)
-        assertTrue(mesh.normals.indices.step(3).count {
-            mesh.normals[it + 1] in .01f.. .99f
-        } > 1000)
+        assertTrue((0 until mesh.positions.size / 3).count { normal(it)[1] in .01f.. .99f } > 1000)
     }
 
     @Test fun verticesLieOnRoundedSolidWithFixedBottomAndNoSharpBoxCorners() {
@@ -105,7 +111,7 @@ class MatterGeometryTest {
             val t = floatArrayOf(1f - 2f * (y*y + z*z), 2f * (x*y + w*z), 2f * (x*z - w*y))
             assertEquals(0f, n.indices.sumOf { (n[it] * t[it]).toDouble() }.toFloat(), .00001f)
             assertEquals(1f, sqrt(n.sumOf { (it * it).toDouble() }).toFloat(), .00001f)
-            for (axis in 0..2) assertEquals(mesh.normals[i * 3 + axis], n[axis], .0001f)
+            assertArrayEquals(normal(i), n, .0001f)
         }
     }
 
@@ -119,7 +125,8 @@ class MatterGeometryTest {
             val u = FloatArray(3) { mesh.positions[b + it] - mesh.positions[a + it] }
             val v = FloatArray(3) { mesh.positions[c + it] - mesh.positions[a + it] }
             val n = floatArrayOf(u[1]*v[2] - u[2]*v[1], u[2]*v[0] - u[0]*v[2], u[0]*v[1] - u[1]*v[0])
-            assertTrue("inward triangle $i", n.indices.sumOf { (n[it] * mesh.normals[a + it]).toDouble() } > 0.0)
+            val outward = normal(a / 3)
+            assertTrue("inward triangle $i", n.indices.sumOf { (n[it] * outward[it]).toDouble() } > 0.0)
         }
     }
 }

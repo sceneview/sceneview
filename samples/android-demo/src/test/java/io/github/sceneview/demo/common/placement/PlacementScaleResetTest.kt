@@ -3,6 +3,7 @@ package io.github.sceneview.demo.common.placement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
@@ -62,6 +63,20 @@ class PlacementScaleResetTest {
     @After
     fun tearDown() {
         ForcedTrackingFailure.override = null
+    }
+
+    @Test
+    @Config(qualifiers = "en-rGB-w411dp-h891dp-xhdpi")
+    fun `the reset action names the preview size unless the model was measured`() {
+        state.scalePercent = 150
+        state.isRealWorldSize = false
+        state.sizeIsMeasured = false
+        settle(500)
+        fun label() = composeRule.onNodeWithTag(PlacementTestTags.SCALE_READOUT)
+            .fetchSemanticsNode().config[SemanticsActions.OnClick].label
+        assertEquals("Reset to preview size", label())
+        state.sizeIsMeasured = true
+        assertEquals("Reset to real-world size", label())
     }
 
     @Test

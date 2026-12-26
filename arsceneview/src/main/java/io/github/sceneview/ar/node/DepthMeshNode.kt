@@ -1,5 +1,6 @@
 package io.github.sceneview.ar.node
 
+import android.os.SystemClock
 import androidx.annotation.MainThread
 import com.google.android.filament.Engine
 import com.google.android.filament.IndexBuffer
@@ -110,14 +111,13 @@ open class DepthMeshNode(
         @MainThread protected set
 
     /**
-     * Tracks the wall-clock time of the last successful rebuild so [refreshIntervalMs] can gate
+     * Tracks the elapsed time since boot of the last successful rebuild so [refreshIntervalMs] can gate
      * the next one. Render-thread only (#1811).
      *
      * Initialised to `0L` — **not** `Long.MIN_VALUE`. With `Long.MIN_VALUE` the expression
      * `now - lastRebuildTimestampMs` overflows in two's complement to a large **negative** value
      * on every frame, so the `< refreshIntervalMs` guard fires forever and [latestSnapshot] is
-     * never populated. `0L` means "never rebuilt" which is both semantically correct and safe
-     * (any positive `now` will be > `refreshIntervalMs`). (#2186)
+     * never populated. Skip the interval check for the first rebuild (#2186).
      */
     private var lastRebuildTimestampMs: Long = 0L
 
@@ -202,7 +202,7 @@ open class DepthMeshNode(
         if (camera.trackingState != TrackingState.TRACKING) return
 
         val now = nowMs()
-        if (now - lastRebuildTimestampMs < refreshIntervalMs) return
+        if (lastRebuildTimestampMs != 0L && now - lastRebuildTimestampMs < refreshIntervalMs) return
 
         val depthImage = frame.acquireRequestedDepthImage(session) ?: return
 
@@ -262,7 +262,7 @@ open class DepthMeshNode(
                 width = geometry.width,
                 height = geometry.height,
                 worldTransform = transform,
-                timestampMs = now,
+                timestampMs = System.currentTimeMillis(),
             )
             publish(snapshot)
         } finally {
@@ -287,8 +287,8 @@ open class DepthMeshNode(
         buffers.destroy()
     }
 
-    /** Hook for tests — JVM monotonic time. */
-    protected open fun nowMs(): Long = System.currentTimeMillis()
+    /** Hook for tests — monotonic time since boot. */
+    protected open fun nowMs(): Long = SystemClock.elapsedRealtime()
 
     companion object {
         /** Default rebuild rate, in milliseconds — 5 Hz, well below ARCore's ~30 Hz delivery. */

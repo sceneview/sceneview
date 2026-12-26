@@ -22,11 +22,11 @@ import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.coroutines.executeAsync
 import okio.BufferedSink
+import java.io.Reader
 import java.util.concurrent.TimeUnit
 
 internal class ProxyStreamingAnswerProvider(
     baseUrl: String,
-    private val clientTag: String,
     private val client: OkHttpClient = defaultClient,
 ) : StreamingAnswerProvider {
     private val endpoint = baseUrl.toHttpUrl().newBuilder()
@@ -37,11 +37,7 @@ internal class ProxyStreamingAnswerProvider(
             "The Ask proxy requires HTTPS"
         }
         require(endpoint.username.isEmpty() && endpoint.password.isEmpty())
-        require(clientTag.isNotBlank())
     }
-
-    override fun stream(question: String, context: AskContext): Flow<AnswerChunk> =
-        stream(question, AskLiveContext(distanceAheadMeters = context.distanceAheadMeters))
 
     override fun stream(question: String, context: AskLiveContext): Flow<AnswerChunk> =
         streamAfterUpload(question, context) { }
@@ -70,7 +66,7 @@ internal class ProxyStreamingAnswerProvider(
             }
         }
         val request = Request.Builder().url(endpoint)
-            .header("X-Ask-Client", clientTag)
+            .header("X-Ask-Client", AskArLiveConfig.CLIENT_TAG)
             .header("Accept", "text/event-stream")
             .post(body)
             .build()
@@ -94,9 +90,7 @@ internal class ProxyStreamingAnswerProvider(
                     } else if (response.header("Content-Type")?.substringBefore(';')?.trim() != "text/event-stream") {
                         send(AnswerChunk.Failed("Ask proxy did not return an event stream"))
                     } else {
-                        response.body.charStream().use { reader ->
-                            readEvents { chars -> reader.read(chars) }
-                        }
+                        response.body.charStream().use { readEvents(it) }
                     }
                 }
             }
@@ -109,13 +103,13 @@ internal class ProxyStreamingAnswerProvider(
         emit(AnswerChunk.Failed("Live answer unavailable"))
     }
 
-    private suspend fun ProducerScope<AnswerChunk>.readEvents(read: (CharArray) -> Int) {
+    private suspend fun ProducerScope<AnswerChunk>.readEvents(reader: Reader) {
         val parser = AskSseParser()
         val buffer = CharArray(1024)
         var received = 0
         while (!parser.terminal) {
             currentCoroutineContext().ensureActive()
-            val count = read(buffer)
+            val count = reader.read(buffer)
             if (count < 0) break
             received += count
             require(received <= 32_768) { "Answer stream too large" }

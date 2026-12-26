@@ -205,9 +205,5 @@ internal class ContentPaddingBinding(private val write: (ViewportPadding) -> Uni
     }
 
     /** Resets a padding this binding wrote; leaves one it never touched. */
-    fun release() {
-        if (!owns) return
-        write(ViewportPadding.Zero)
-        owns = false
-    }
+    fun release() = apply(ViewportPadding.Zero)
 }

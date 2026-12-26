@@ -1,6 +1,7 @@
 package io.github.sceneview.loaders
 
 import android.content.Context
+import android.net.Uri
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
@@ -32,14 +33,20 @@ import io.github.sceneview.isValid
 import io.github.sceneview.model.Model
 import io.github.sceneview.model.ModelInstance
 import io.github.sceneview.model.AnimationEnvelopes
+import io.github.sceneview.model.PickGeometries
 import io.github.sceneview.model.RestPoseBounds
 import io.github.sceneview.model.model
 import io.github.sceneview.loaders.ModelLoadProgress.Stage
 import io.github.sceneview.material.EmissiveScale
+import io.github.sceneview.material.PartMaterials
 import io.github.sceneview.safeDestroyModel
 import io.github.sceneview.utils.FileLoader
+import io.github.sceneview.utils.getResourceUri
 import io.github.sceneview.utils.loadFileBuffer
 import io.github.sceneview.utils.readBuffer
+import io.github.sceneview.utils.readFailureReason
+import io.github.sceneview.utils.redactUrlSuffixes
+import io.github.sceneview.utils.withoutQueryOrFragment
 import io.github.sceneview.whenIdle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -61,12 +68,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.lang.ref.WeakReference
 import java.nio.Buffer
 import java.nio.ByteBuffer
 
 /**
- * Consumes a blob of glTF 2.0 content (either JSON or GLB) and produces a [Model] object, which is
- * a bundle of Filament textures, vertex buffers, index buffers, etc.
+ * Loads a GLB, glTF, STL, OBJ, PLY or 3MF file and produces a [Model] object, which is a bundle of
+ * Filament textures, vertex buffers, index buffers, etc.
  *
  * A [Model] is composed of 1 or more [ModelInstance] objects which contain entities and components.
  *
@@ -84,7 +92,8 @@ import java.nio.ByteBuffer
  * **A failed `load*Async` reports `null` (an empty list for [loadInstancedModelAsync]) and is
  * logged**: a missing file, an unreachable URL or an unparsable payload never reaches the app's
  * uncaught-exception handler (nor a `CoroutineExceptionHandler` in [coroutineScope]), and the
- * loader keeps loading. The `suspend` loads let the same exceptions through to their caller. A
+ * loader keeps loading. The suspend [loadModel], [loadModelInstance] and [loadInstancedModel]
+ * report read failures the same way. [awaitModelInstance] rethrows the main file's read exception. A
  * `.gltf` whose external `.bin` buffer cannot be read fails to load (`null`, logged, its model
  * destroyed): gltfio would otherwise return a model with no geometry. A texture that cannot be
  * read is logged and skipped: the model loads without it.
@@ -283,6 +292,27 @@ class ModelLoader(
     val isLoading: Boolean get() = lifecycle.canTouchNatives && isAsyncLoadPending(asyncLoadStarted, progress)
 
     /**
+     * Whether each model keeps its triangles as it loads, for the part of it a finger will tap
+     * (`ModelNode.onPartTap`, `CollisionSystem.nearestPart`).
+     *
+     * `false` by default, and right for most apps: the file of a model is read again, in the
+     * background, once it is given an `onPartTap`, or a finger or a ray that looks for a part may be on
+     * it. Without either, a model costs nothing. Some models cannot be read again: one created from a
+     * [Buffer], one whose buffers a `resourceResolver` of yours reads, one from a URL no longer in
+     * `FileCache`. Their parts are then told by their boxes, and the log says why. Set this to `true`
+     * before loading them:
+     *
+     * ```kotlin
+     * val modelLoader = rememberModelLoader(engine).apply { keepPartTriangles = true }
+     * ```
+     *
+     * It costs every model loaded from then on about 1.3 MB of Java heap for 100,000 triangles, 24 MB
+     * at most for all those of the app, and the time to read them: on the calling thread in
+     * [createModel], [createModelInstance] and [createInstancedModel], off the main thread in the others.
+     */
+    var keepPartTriangles: Boolean = false
+
+    /**
      * Creates a [Model] from the contents of a GLB or GLTF [Buffer].
      *
      * @param buffer             The binary glTF/GLB data.
@@ -333,24 +363,26 @@ class ModelLoader(
         resourceResolver: (resourceFileName: String) -> Buffer? = { null }
     ): Model = createModel(buffer, null, unit, releaseSourceData, resourceResolver)
 
-    /** The body of every `createModel`: [fileName]'s extension helps identify [buffer]. */
+    /** The body of every `createModel`: [location] is where the loader read [buffer], `null` when the app gave it. */
     @MainThread
     private fun createModel(
         buffer: Buffer,
-        fileName: String?,
+        location: String?,
         unit: ModelUnit?,
         releaseSourceData: Boolean,
         resourceResolver: (resourceFileName: String) -> Buffer?,
     ): Model {
         lifecycle.checkCanCreate("create a model")
         checkMainThread("createModel")
-        val source = buffer.toFilamentModelSource(fileName, unit)
+        val byteCount = buffer.remaining()
+        val source = buffer.toFilamentModelSource(location, unit)
         val gltf = source.gltf.also { it.check(maxTextureSize) }
         val model = assetLoader.createAsset(source.buffer)
             .also { recordingProvider.ownership.claim(it) }
             ?: throw IllegalArgumentException("Failed to parse glTF model from buffer")
         models += model
-        loadResources(model, source, gltf, resourceResolver)
+        val resolved = loadResources(model, source, gltf, resourceResolver)
+        recordParts(model, gltf, resolved, location, unit, byteCount, resourceResolver)
         if (releaseSourceData) {
             model.releaseSourceDataIfAlive()
         }
@@ -366,9 +398,7 @@ class ModelLoader(
     fun createModel(
         assetFileLocation: String,
         releaseSourceData: Boolean = true,
-        resourceResolver: (resourceFileName: String) -> Buffer? = { resourceFile ->
-            context.assets.readBuffer(getFolderPath(assetFileLocation, resourceFile))
-        }
+        resourceResolver: (resourceFileName: String) -> Buffer? = filesNextTo(assetFileLocation)
     ): Model = createModel(context.assets.readBuffer(assetFileLocation), assetFileLocation, null, releaseSourceData, resourceResolver)
 
     /**
@@ -381,7 +411,7 @@ class ModelLoader(
         @RawRes rawResId: Int,
         releaseSourceData: Boolean = true,
         resourceResolver: (resourceFileName: String) -> Buffer? = { null }
-    ): Model = createModel(context.resources.readBuffer(rawResId), releaseSourceData, resourceResolver)
+    ): Model = createModel(rawResId, null, releaseSourceData, resourceResolver)
 
     /**
      * Creates a [Model] from the contents of a GLB or GLTF file.
@@ -392,10 +422,8 @@ class ModelLoader(
     fun createModel(
         file: File,
         releaseSourceData: Boolean = true,
-        resourceResolver: (resourceFileName: String) -> Buffer? = { resourceFile ->
-            File(file.parent, resourceFile).readBuffer()
-        }
-    ): Model = createModel(file.readBuffer(), file.name, null, releaseSourceData, resourceResolver)
+        resourceResolver: (resourceFileName: String) -> Buffer? = filesNextTo(file)
+    ): Model = createModel(file.readBuffer(), file.absolutePath, null, releaseSourceData, resourceResolver)
 
     /** File formats accepted by this mesh loader; splats use their own renderer. */
     val supportedFormats: Set<ModelFormat> get() = ModelConverter.supportedFormats
@@ -406,7 +434,7 @@ class ModelLoader(
         assetFileLocation: String,
         unit: ModelUnit?,
         releaseSourceData: Boolean = true,
-        resourceResolver: (String) -> Buffer? = { context.assets.readBuffer(getFolderPath(assetFileLocation, it)) },
+        resourceResolver: (String) -> Buffer? = filesNextTo(assetFileLocation),
     ): Model = createModel(context.assets.readBuffer(assetFileLocation), assetFileLocation, unit, releaseSourceData, resourceResolver)
 
     /** Create a model using [unit] for unitless mesh files. */
@@ -416,7 +444,8 @@ class ModelLoader(
         unit: ModelUnit?,
         releaseSourceData: Boolean = true,
         resourceResolver: (String) -> Buffer? = { null },
-    ): Model = createModel(context.resources.readBuffer(rawResId), null, unit, releaseSourceData, resourceResolver)
+    ): Model =
+        createModel(context.resources.readBuffer(rawResId), context.getResourceUri(rawResId), unit, releaseSourceData, resourceResolver)
 
     /** Create a model using [unit] for unitless mesh files. */
     @MainThread
@@ -424,8 +453,8 @@ class ModelLoader(
         file: File,
         unit: ModelUnit?,
         releaseSourceData: Boolean = true,
-        resourceResolver: (String) -> Buffer? = { File(file.parent, it).readBuffer() },
-    ): Model = createModel(file.readBuffer(), file.name, unit, releaseSourceData, resourceResolver)
+        resourceResolver: (String) -> Buffer? = filesNextTo(file),
+    ): Model = createModel(file.readBuffer(), file.absolutePath, unit, releaseSourceData, resourceResolver)
 
     /** Create an instance using [unit] for unitless mesh files. */
     @MainThread
@@ -440,7 +469,7 @@ class ModelLoader(
     fun createModelInstance(
         assetFileLocation: String,
         unit: ModelUnit?,
-        resourceResolver: (String) -> Buffer? = { context.assets.readBuffer(getFolderPath(assetFileLocation, it)) },
+        resourceResolver: (String) -> Buffer? = filesNextTo(assetFileLocation),
     ): ModelInstance = createModel(assetFileLocation, unit, true, resourceResolver).instance
 
     /** Create an instance using [unit] for unitless mesh files. */
@@ -456,7 +485,7 @@ class ModelLoader(
     fun createModelInstance(
         file: File,
         unit: ModelUnit?,
-        resourceResolver: (String) -> Buffer? = { File(file.parent, it).readBuffer() },
+        resourceResolver: (String) -> Buffer? = filesNextTo(file),
     ): ModelInstance = createModel(file, unit, true, resourceResolver).instance
 
     /** Create instances using [unit] for unitless mesh files. */
@@ -465,7 +494,7 @@ class ModelLoader(
         assetFileLocation: String,
         unit: ModelUnit?,
         count: Int,
-        resourceResolver: (String) -> Buffer? = { context.assets.readBuffer(getFolderPath(assetFileLocation, it)) },
+        resourceResolver: (String) -> Buffer? = filesNextTo(assetFileLocation),
     ): List<ModelInstance> = createInstancedModel(context.assets.readBuffer(assetFileLocation), assetFileLocation, unit, count, resourceResolver)
 
     /** Create instances using [unit] for unitless mesh files. */
@@ -475,7 +504,8 @@ class ModelLoader(
         unit: ModelUnit?,
         count: Int,
         resourceResolver: (String) -> Buffer? = { null },
-    ): List<ModelInstance> = createInstancedModel(context.resources.readBuffer(rawResId), null, unit, count, resourceResolver)
+    ): List<ModelInstance> =
+        createInstancedModel(context.resources.readBuffer(rawResId), context.getResourceUri(rawResId), unit, count, resourceResolver)
 
     /** Create instances using [unit] for unitless mesh files. */
     @MainThread
@@ -483,8 +513,8 @@ class ModelLoader(
         file: File,
         unit: ModelUnit?,
         count: Int,
-        resourceResolver: (String) -> Buffer? = { File(file.parent, it).readBuffer() },
-    ): List<ModelInstance> = createInstancedModel(file.readBuffer(), file.name, unit, count, resourceResolver)
+        resourceResolver: (String) -> Buffer? = filesNextTo(file),
+    ): List<ModelInstance> = createInstancedModel(file.readBuffer(), file.absolutePath, unit, count, resourceResolver)
 
     /**
      * Loads a [Model] from the contents of a GLB or GLTF file.
@@ -520,6 +550,14 @@ class ModelLoader(
         resourceResolver: (resourceFileName: String) -> String = { getFolderPath(fileLocation, it) }
     ): Model? = loadModelThen(fileLocation, resourceResolver, ::createAsset, unit = unit) { it }
 
+    /** Let the snapshot queue report the read error. The renderer handles texture uploads itself. */
+    internal suspend fun loadModelForSnapshot(fileLocation: String): Model? = loadModelThen(
+        fileLocation,
+        resourceResolver = { getFolderPath(fileLocation, it) },
+        create = ::createAsset,
+        onReadFailed = { throw it },
+    ) { it }
+
     /**
      * Shared body of every suspend load: reads and converts the file off the main thread, creates
      * the asset with [create] on the main thread, fetches its external resources, then begins its
@@ -547,6 +585,9 @@ class ModelLoader(
      * converter cannot parse (`StlParseException` and its siblings), is logged and handed to
      * [onUnreadable] the same way: `null` by default, thrown by [awaitModelInstance].
      *
+     * A failed read of the main file is logged and handed to [onReadFailed]. The default returns `null`.
+     * [awaitModelInstance] and [loadModelForSnapshot] rethrow the original exception.
+     *
      * [onProgress] gets the [Stage.Reading] and [Stage.Creating] steps, from whichever thread
      * reached them (see [awaitModelInstance], which hands them to the main thread).
      */
@@ -555,16 +596,19 @@ class ModelLoader(
         resourceResolver: (resourceFileName: String) -> String,
         create: (Buffer) -> Model?,
         onProgress: ((ModelLoadProgress) -> Unit)? = null,
-        onDestroyedMeanwhile: () -> Unit = { Log.w(TAG, "$fileLocation was destroyed while it loaded") },
+        onDestroyedMeanwhile: () -> Unit = {
+            Log.w(TAG, "${fileLocation.withoutQueryOrFragment()} was destroyed while it loaded")
+        },
         onUnsupported: (UnsupportedGltfExtensionException) -> Unit = ::logUnsupported,
         onRefused: (GltfLimitException) -> Unit = {},
         onUnreadable: (RuntimeException) -> Unit = {},
+        onReadFailed: (Exception) -> Unit = {},
         unit: ModelUnit? = null,
         onLoadBegun: (Model) -> R,
     ): R? = ModelLoadsInFlight.track {
         loadModelThenTracked(
             fileLocation, resourceResolver, create, onProgress, onDestroyedMeanwhile,
-            onUnsupported, onRefused, onUnreadable, unit, onLoadBegun,
+            onUnsupported, onRefused, onUnreadable, onReadFailed, unit, onLoadBegun,
         )
     }
 
@@ -578,23 +622,38 @@ class ModelLoader(
         onUnsupported: (UnsupportedGltfExtensionException) -> Unit,
         onRefused: (GltfLimitException) -> Unit,
         onUnreadable: (RuntimeException) -> Unit,
+        onReadFailed: (Exception) -> Unit,
         unit: ModelUnit?,
         onLoadBegun: (Model) -> R,
     ): R? {
         // What is on screen now is what building the model's programs at its first draw would hold.
         val onScreen = shaders.viewsOnScreen()
+        val logPath = fileLocation.withoutQueryOrFragment()
+        // As it is set when the load starts, not once the file is there.
+        val keepsTriangles = keepPartTriangles
         onProgress?.invoke(ModelLoadProgress(Stage.Reading, 0f))
-        val buffer = readModelFile(
-            fileLocation,
-            onProgress?.let { report -> { read: Float -> report(ModelLoadProgress(Stage.Reading, READING_END * read)) } },
-        ) ?: run {
-            Log.w(TAG, "Could not read $fileLocation")
+        val buffer = try {
+            readModelFile(
+                fileLocation,
+                onProgress?.let { report -> { read: Float -> report(ModelLoadProgress(Stage.Reading, READING_END * read)) } },
+            )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failed: Exception) {
+            // Closing a cancelled request's socket can surface as an IO error.
+            currentCoroutineContext().ensureActive()
+            Log.w(TAG, "Could not read $logPath: ${failed.readFailureReason()}")
+            onReadFailed(failed)
+            return null
+        } ?: run {
+            Log.w(TAG, "Could not read $logPath")
             return null
         }
         // A load abandoned while it read (its screen rotated away) stops here and frees the file,
         // rather than holding it through the conversions next to the new screen's load (#5271).
         // `loadFileBuffer`'s own `withContext` already throws on return; this states it.
         currentCoroutineContext().ensureActive()
+        val byteCount = buffer.remaining()
         onProgress?.invoke(ModelLoadProgress(Stage.Creating, READING_END))
         // The extension check scans the JSON of what can be a 60 MB generated model, transcoding
         // decodes and re-encodes images, and the limits check parses the JSON: all stay off the
@@ -612,8 +671,8 @@ class ModelLoader(
         } catch (unreadable: RuntimeException) {
             // An unsupported format, or a file its extension sent to a converter that cannot parse
             // it (an HTML error page saved as `.stl`): logged, then the result is `null`.
-            if (!unreadable.isUnreadableModel()) throw unreadable
-            Log.w(TAG, "Could not load $fileLocation: ${unreadable.message}")
+            val reason = unreadable.modelRefusalReason() ?: throw unreadable
+            Log.w(TAG, "Could not load $logPath: $reason")
             onUnreadable(unreadable)
             return null
         }
@@ -621,7 +680,7 @@ class ModelLoader(
         val violations = withContext(Dispatchers.Default) { gltf.violations(maxTextureSize) }
         if (violations.isNotEmpty()) {
             val refusal = GltfLimitException(violations)
-            Log.w(TAG, "Could not load $fileLocation: ${refusal.message}")
+            Log.w(TAG, "Could not load $logPath: ${refusal.message}")
             onRefused(refusal)
             return null
         }
@@ -637,9 +696,9 @@ class ModelLoader(
             create(source.buffer).also { recordingProvider.ownership.claim(it) }?.also { models += it }
         } ?: run {
             if (lifecycle.canCreate) {
-                Log.w(TAG, "Could not parse $fileLocation")
+                Log.w(TAG, "Could not parse $logPath")
             } else {
-                Log.w(TAG, "Not loading $fileLocation: this ModelLoader or its Engine was destroyed")
+                Log.w(TAG, "Not loading $logPath: this ModelLoader or its Engine was destroyed")
             }
             return null
         }
@@ -656,8 +715,9 @@ class ModelLoader(
                 }
                 val kinds = withContext(Dispatchers.Default) { GltfBufferUris.kinds(source.buffer, uris) }
                 val bufferUris = kinds.buffers
+                val locations = uris.associateWith(resourceResolver)
                 val resources = uris.mapNotNull { uri ->
-                    loadResourceOrNull(fileLocation, resourceResolver(uri), isBuffer = uri in bufferUris)
+                    loadResourceOrNull(logPath, locations.getValue(uri), isBuffer = uri in bufferUris)
                         ?.let { data ->
                             // Only an external WebP image is converted, off the main thread; never
                             // a buffer, even one whose bytes start with a WebP of their own.
@@ -674,7 +734,8 @@ class ModelLoader(
                 // else (a buffer it was not recognised as) as 1 byte, out of bounds.
                 val missingTextures = uris.filter { it !in supplied && it in kinds.images }
                 if (missing.isNotEmpty()) {
-                    throw UnloadableModelException("Could not load $fileLocation without ${missing.joinToString()}")
+                    val names = missing.joinToString { it.withoutQueryOrFragment() }
+                    throw UnloadableModelException("Could not load $logPath without $names")
                 }
                 val cgltfKeys = withContext(Dispatchers.Default) { cgltfKeys(source.buffer, uris) }
                 // Every vertex of a skinned mesh is moved by its joints: off the main thread.
@@ -682,6 +743,9 @@ class ModelLoader(
                     val loaded = resources.toMap()
                     gltf.framingData(loaded::get, GltfLimits.RIGID_VERTICES_OFF_MAIN)
                 }
+                val pickGeometry =
+                    if (keepsTriangles) withContext(Dispatchers.Default) { gltf.pickGeometry(resources.toMap()::get) } else null
+                val pickFile = PickFile(fileLocation, unit, byteCount, locations.filterKeys { it in bufferUris }, readAgain)
                 val hasSkins = gltf.hasSkins
                 // Read now, detached: the Main block below then holds neither `gltf` nor `source`,
                 // which both keep the whole GLB (its BIN chunk included) reachable (#5271).
@@ -695,7 +759,9 @@ class ModelLoader(
                         val refusal = GltfLimitException(unloadable)
                         // Thrown by awaitModelInstance's hook: destroyOnFailure destroys the model.
                         onRefused(refusal)
-                        throw UnloadableModelException("Could not load $fileLocation: ${refusal.message}")
+                        throw UnloadableModelException(
+                            "Could not load $logPath: ${refusal.message}",
+                        )
                     }
                 }
                 withContext(Dispatchers.Main) {
@@ -718,13 +784,14 @@ class ModelLoader(
                         // bytes when a texture is pushed, and the buffers were already uploaded.
                         resourceLoader.evictResourceData()
                         throw UnloadableModelException(
-                            "gltfio refused to begin the resource load of $fileLocation " +
+                            "gltfio refused to begin the resource load of $logPath " +
                                 "(its meshopt-compressed data could not be decoded)",
                         )
                     }
                     // The authored glow AR scales from (#4950): Filament cannot read it back.
                     EmissiveScale.record(model, emissiveStrengths)
                     recordFraming(model, restPose, hasSkins, animationData)
+                    if (keepsTriangles) PickGeometries.read(model) { pickGeometry } else PickGeometries.record(model, pickFile)
                     val loaded = onLoadBegun(model)
                     // The textures decode meanwhile. The first frame that draws the model then
                     // finds its programs built, rather than holding the picture to build them.
@@ -764,30 +831,30 @@ class ModelLoader(
     ): T? {
         try {
             return step()
-        } catch (outOfMemory: OutOfMemoryError) {
+        } catch (_: OutOfMemoryError) {
             // An abandoned load unwinds here: it has nothing to retry for.
             currentCoroutineContext().ensureActive()
-            Log.w(
-                TAG,
-                "Not enough Java heap to $what $fileLocation (${outOfMemory.message}); waiting for " +
-                    "${ModelLoadsInFlight.abandonedCount} abandoned load(s), then trying again",
-            )
         }
+        val logPath = fileLocation.withoutQueryOrFragment()
+        Log.w(
+            TAG,
+            "OutOfMemoryError trying to $what $logPath. Waiting for " +
+                "${ModelLoadsInFlight.abandonedCount} abandoned load(s), then trying again",
+        )
         val settled = ModelLoadsInFlight.awaitAbandoned(ABANDONED_LOAD_WAIT_MS)
         currentCoroutineContext().ensureActive()
         if (!settled) {
-            Log.w(TAG, "Abandoned loads still running after $ABANDONED_LOAD_WAIT_MS ms; trying $fileLocation again anyway")
+            Log.w(TAG, "Abandoned loads still running after $ABANDONED_LOAD_WAIT_MS ms. Retrying $logPath")
         }
         // What the abandoned loads held is unreachable now. No explicit GC: ART runs a full
         // collection itself before it throws OutOfMemoryError on the retry's allocation.
         return try {
             step()
-        } catch (outOfMemory: OutOfMemoryError) {
+        } catch (_: OutOfMemoryError) {
             currentCoroutineContext().ensureActive()
             Log.e(
                 TAG,
-                "Could not load $fileLocation: not enough Java heap to $what it (limit " +
-                    "${Runtime.getRuntime().maxMemory() shr 20} MiB, ${outOfMemory.message})",
+                "OutOfMemoryError trying to $what $logPath (heap limit ${Runtime.getRuntime().maxMemory() shr 20} MiB)",
             )
             null
         }
@@ -797,26 +864,29 @@ class ModelLoader(
     private class UnloadableModelException(message: String) : Exception(message)
 
     /**
-     * Reads one external resource of [fileLocation], or `null` when it cannot be read; either way
-     * the miss is logged.
+     * Reads one external resource. On failure, logs the resource and the model's [logPath]
+     * and returns `null`.
      *
      * A missing texture only leaves the model without it. A missing buffer ([isBuffer]) fails the
      * whole load instead (see [loadModelThen]): gltfio would begin it anyway and hand back a model
      * with no geometry.
      */
     private suspend fun loadResourceOrNull(
-        fileLocation: String,
+        logPath: String,
         resourceLocation: String,
         isBuffer: Boolean,
     ): Buffer? {
         val outcome = if (isBuffer) "the model cannot load without it" else "loading the model without it"
+        fun warn(error: Exception? = null) {
+            val detail = error?.let { ": ${it.readFailureReason()}" }.orEmpty()
+            Log.w(TAG, "Could not read ${resourceLocation.withoutQueryOrFragment()} for $logPath$detail ($outcome)")
+        }
         return try {
-            context.loadFileBuffer(resourceLocation)
-                ?: null.also { Log.w(TAG, "Could not read $resourceLocation for $fileLocation; $outcome") }
+            context.loadFileBuffer(resourceLocation) ?: null.also { warn() }
         } catch (cancellation: CancellationException) {
             throw cancellation
         } catch (error: Exception) {
-            Log.w(TAG, "Could not load $resourceLocation for $fileLocation; $outcome", error)
+            warn(error)
             null
         }
     }
@@ -883,9 +953,7 @@ class ModelLoader(
     @MainThread
     fun createModelInstance(
         assetFileLocation: String,
-        resourceResolver: (resourceFileName: String) -> Buffer? = {
-            context.assets.readBuffer(getFolderPath(assetFileLocation, it))
-        }
+        resourceResolver: (resourceFileName: String) -> Buffer? = filesNextTo(assetFileLocation)
     ): ModelInstance = createModel(assetFileLocation, releaseSourceData = true, resourceResolver).instance
 
     /**
@@ -911,9 +979,7 @@ class ModelLoader(
     @MainThread
     fun createModelInstance(
         file: File,
-        resourceResolver: (resourceFileName: String) -> Buffer? = { resourceFile ->
-            File(file.parent, resourceFile).readBuffer()
-        }
+        resourceResolver: (resourceFileName: String) -> Buffer? = filesNextTo(file)
     ): ModelInstance = createModel(file, releaseSourceData = true, resourceResolver).instance
 
     /**
@@ -994,9 +1060,12 @@ class ModelLoader(
      * a Gaussian-splat PLY or SPZ, or bytes and an extension both unrecognised), before anything
      * is created; the other loads log it and return `null`. A file its mesh converter cannot
      * parse throws that converter's exception (`StlParseException` and its siblings).
-     * @throws IllegalArgumentException when the file cannot be read or parsed (the reason is
-     * logged), or one of its external buffers is missing; or when the glTF is one Filament's
-     * release build would crash on (see [createModel]): the message then names each reason.
+     * @throws IOException if reading the main file fails, including a missing asset or HTTP error.
+     * @throws SecurityException if Android denies access to the model.
+     * @throws android.content.res.Resources.NotFoundException if the Android resource no longer exists.
+     * @throws IllegalArgumentException if the loader gets no data, cannot parse the model, cannot
+     * resolve an external buffer or detects a glTF that would crash Filament (see [createModel]).
+     * A missing external buffer's read exception is logged by type and is not retained as a cause.
      * @throws IllegalStateException if the model was destroyed meanwhile ([clear], [destroy]).
      *
      * Cancelling the call destroys the model, unless it had already returned.
@@ -1052,6 +1121,7 @@ class ModelLoader(
                         onRefused = { throw it },
                         // And for a file in no supported format, or one its converter cannot parse.
                         onUnreadable = { throw it },
+                        onReadFailed = { throw it },
                         unit = unit,
                         onLoadBegun = { model -> releasedInstance(model).also { loaded = it } },
                     )
@@ -1070,7 +1140,8 @@ class ModelLoader(
                         report(ModelLoadProgress(Stage.Textures, TEXTURES_START + (1 - TEXTURES_START) * textures))
                         if (textures >= 1f) break
                         if (stall.stalled(textures)) {
-                            Log.w(TAG, "The textures of $fileLocation made no progress for $LOAD_SETTLE_STALL_MS ms; returning it as loaded")
+                            val path = fileLocation.withoutQueryOrFragment()
+                            Log.w(TAG, "Textures stalled for $LOAD_SETTLE_STALL_MS ms. Returning $path as loaded")
                             break
                         }
                         delay(TEXTURE_POLL_MS)
@@ -1177,24 +1248,26 @@ class ModelLoader(
         resourceResolver: (resourceFileName: String) -> Buffer? = { null }
     ): List<ModelInstance> = createInstancedModel(buffer, null, unit, count, resourceResolver)
 
-    /** The body of every `createInstancedModel`: [fileName]'s extension helps identify [buffer]. */
+    /** The body of every `createInstancedModel`: [location], as in [createModel]. */
     @MainThread
     private fun createInstancedModel(
         buffer: Buffer,
-        fileName: String?,
+        location: String?,
         unit: ModelUnit?,
         count: Int,
         resourceResolver: (resourceFileName: String) -> Buffer?,
     ): List<ModelInstance> =
         arrayOfNulls<ModelInstance>(count).apply {
             lifecycle.checkCanCreate("create a model")
-            val source = buffer.toFilamentModelSource(fileName, unit)
+            val byteCount = buffer.remaining()
+            val source = buffer.toFilamentModelSource(location, unit)
             val gltf = source.gltf.also { it.check(maxTextureSize) }
             (assetLoader.createInstancedAsset(source.buffer, this)
                 .also { recordingProvider.ownership.claim(it) }
                 ?: throw IllegalArgumentException("Failed to parse glTF model from buffer")).also { model ->
                 models += model
-                loadResources(model, source, gltf, resourceResolver)
+                val resolved = loadResources(model, source, gltf, resourceResolver)
+                recordParts(model, gltf, resolved, location, unit, byteCount, resourceResolver)
                 model.releaseSourceDataIfAlive()
             }
         }.filterNotNull()
@@ -1213,9 +1286,7 @@ class ModelLoader(
     fun createInstancedModel(
         assetFileLocation: String,
         count: Int,
-        resourceResolver: (resourceFileName: String) -> Buffer? = {
-            context.assets.readBuffer(getFolderPath(assetFileLocation, it))
-        }
+        resourceResolver: (resourceFileName: String) -> Buffer? = filesNextTo(assetFileLocation)
     ) = createInstancedModel(
         context.assets.readBuffer(assetFileLocation),
         assetFileLocation,
@@ -1239,7 +1310,7 @@ class ModelLoader(
         @RawRes rawResId: Int,
         count: Int,
         resourceResolver: (resourceFileName: String) -> Buffer? = { null }
-    ) = createInstancedModel(context.resources.readBuffer(rawResId), count, resourceResolver)
+    ) = createInstancedModel(rawResId, null, count, resourceResolver)
 
 
     /**
@@ -1256,10 +1327,8 @@ class ModelLoader(
     fun createInstancedModel(
         file: File,
         count: Int,
-        resourceResolver: (resourceFileName: String) -> Buffer? = { resourceFile ->
-            File(file.parent, resourceFile).readBuffer()
-        }
-    ) = createInstancedModel(file.readBuffer(), file.name, null, count, resourceResolver)
+        resourceResolver: (resourceFileName: String) -> Buffer? = filesNextTo(file)
+    ) = createInstancedModel(file.readBuffer(), file.absolutePath, null, count, resourceResolver)
 
     /**
      * Loads a primary [Model] with one or more [ModelInstance]s from the contents of a GLB or
@@ -1300,7 +1369,6 @@ class ModelLoader(
             resourceResolver,
             create = { source ->
                 assetLoader.createInstancedAsset(source, instances)
-                    ?: throw IllegalArgumentException("Failed to parse glTF model from buffer")
             },
             unit = unit,
             onLoadBegun = { instances.filterNotNull() },
@@ -1362,14 +1430,7 @@ class ModelLoader(
         onResult: (T) -> Unit,
         load: suspend () -> T,
     ): Job = loadScope.launch {
-        val result = try {
-            load()
-        } catch (cancellation: CancellationException) {
-            throw cancellation
-        } catch (error: Exception) {
-            Log.w(TAG, "Could not load $fileLocation", error)
-            failed
-        }
+        val result = loadOrNull(TAG, fileLocation) { load() } ?: failed
         withContext(Dispatchers.Main) { onResult(result) }
     }
 
@@ -1439,6 +1500,8 @@ class ModelLoader(
             claimAndDestroy(models, model) {
                 recordingProvider.ownership.release(it)
                 AnimationEnvelopes.forget(it)
+                PickGeometries.forget(it)
+                PartMaterials.forget(it)
             }
             return
         }
@@ -1459,6 +1522,8 @@ class ModelLoader(
                         else {
                             recordingProvider.ownership.release(model)
                             AnimationEnvelopes.forget(model)
+                            PickGeometries.forget(model)
+                            PartMaterials.forget(model)
                         }
                     },
                 )
@@ -1469,7 +1534,13 @@ class ModelLoader(
             EmissiveScale.forget(it)
             RestPoseBounds.forget(it)
             AnimationEnvelopes.forget(it)
-            if (!lifecycle.canTouchNatives) return@destroyAfterCancellingLoad
+            PickGeometries.forget(it)
+            if (!lifecycle.canTouchNatives) {
+                PartMaterials.forget(it)
+                return@destroyAfterCancellingLoad
+            }
+            // Before the textures they sample, which go with the asset.
+            PartMaterials.destroy(it)
             assetLoader.safeDestroyModel(it)
         }
     }
@@ -1614,6 +1685,8 @@ class ModelLoader(
      * resources all resolve never pays for it. [loadModelThen] does that parse off the main thread.
      * The resolved resources (converted, for a WebP image) are checked against [gltf], the parse
      * `createModel` already made.
+     *
+     * @return those resources, by their URI.
      */
     @MainThread
     @Suppress("TooGenericExceptionCaught") // Destroy on any failure, then rethrow it unchanged.
@@ -1622,7 +1695,7 @@ class ModelLoader(
         source: FilamentModelSource,
         gltf: GltfLimits.Parsed,
         resourceResolver: (String) -> Buffer?,
-    ) {
+    ): Map<String, Buffer> {
         // `data:` URIs are decoded by gltfio itself; only the others are resolved here.
         val uris = model.resourceUris.filterNot { it.startsWith("data:") }
         // Parsed only for a model with an external WebP image, to keep its buffers unconverted.
@@ -1675,7 +1748,8 @@ class ModelLoader(
                 // Logged once each: a missing texture here, a missing buffer with the failure below.
                 unresolved.forEach { (uri, error) ->
                     if (uri !in bufferUris) {
-                        Log.w(TAG, "Could not read $uri; loading the model without it", error)
+                        val detail = error?.let { ": ${it.readFailureReason()}" }.orEmpty()
+                        Log.w(TAG, "Could not read ${uri.withoutQueryOrFragment()}$detail (loading the model without it)")
                         // Only a declared image gets the stand-in: see loadModelThen.
                         if (uri in kinds.images) resourceLoader.addResourceData(uri, unreadableTexture())
                     }
@@ -1689,7 +1763,7 @@ class ModelLoader(
                 resourceLoader.evictResourceData()
                 destroyModel(model)
             }
-            Log.w(TAG, "Could not resolve the resources of a glTF model; the model was destroyed", failure)
+            Log.w(TAG, "Could not resolve glTF resources (${failure.javaClass.simpleName}). The model was destroyed")
             throw failure
         }
         check(!destroyedByResolver) {
@@ -1708,7 +1782,7 @@ class ModelLoader(
             missing.isNotEmpty() -> {
                 val causes = missing.values.filterNotNull()
                 IllegalArgumentException(
-                    "Could not load a glTF model without ${missing.keys.joinToString()}",
+                    "Could not load a glTF model without ${missing.keys.joinToString { it.withoutQueryOrFragment() }}",
                     causes.firstOrNull(),
                 ).apply { causes.drop(1).forEach(::addSuppressed) }
             }
@@ -1731,7 +1805,8 @@ class ModelLoader(
             // without `asyncCancelLoad`'s `flushAndWait` on the main thread. The eviction above is
             // safe either way: in Filament 1.72.1 the texture providers copy their source bytes.
             destroyModel(model)
-            Log.w(TAG, "${failure.message}; the model was destroyed", failure.cause)
+            val detail = failure.cause?.let { ": ${it.readFailureReason()}" }.orEmpty()
+            Log.w(TAG, "${failure.message}$detail; the model was destroyed")
             throw failure
         }
         // The authored glow AR scales from (#4950): Filament cannot read a parameter back.
@@ -1739,7 +1814,53 @@ class ModelLoader(
         // Read before `releaseSourceData`, while the external buffers are at hand.
         val (restPose, animationData) = gltf.framingData(resolved::get)
         recordFraming(model, restPose, gltf.hasSkins, animationData)
+        return resolved
     }
+
+    /**
+     * Records where the parts of [model] can be read from once one is asked for: [location], `null`
+     * for a buffer of the app, and where [resourceResolver] found what it [resolved]. With
+     * [keepPartTriangles] they are read now, while all of it is at hand.
+     */
+    private fun recordParts(
+        model: Model,
+        gltf: GltfLimits.Parsed,
+        resolved: Map<String, Buffer>,
+        location: String?,
+        unit: ModelUnit?,
+        byteCount: Int,
+        resourceResolver: (String) -> Buffer?,
+    ) {
+        if (keepPartTriangles) {
+            PickGeometries.read(model) { gltf.pickGeometry(resolved::get) }
+        } else if (location == null) {
+            PickGeometries.record(model) {
+                throw UnreadablePartsException("the app created it from a Buffer, which may have changed since")
+            }
+        } else {
+            val locations = resolved.keys.associateWith { (resourceResolver as? FilesNextTo)?.locate?.invoke(it) }
+            PickGeometries.record(model, PickFile(location, unit, byteCount, locations, readAgain))
+        }
+    }
+
+    // For as long as a model lives: it must hold neither the context, which can be an activity, nor this loader.
+    private val readAgain: (String) -> ByteBuffer? = WeakReference(context).let { reference ->
+        { location: String ->
+            val context = reference.get() ?: throw UnreadablePartsException("the context of its ModelLoader is gone")
+            FileLoader.readAgain(context, location)
+        }
+    }
+
+    /** The default resolver of an asset or a file: what is next to it, which has a location of its own. */
+    private class FilesNextTo(val locate: (String) -> String, private val read: (String) -> Buffer) : (String) -> Buffer? {
+        override fun invoke(resourceFileName: String): Buffer = read(locate(resourceFileName))
+    }
+
+    private fun filesNextTo(assetFileLocation: String) =
+        FilesNextTo({ getFolderPath(assetFileLocation, it) }, context.assets::readBuffer)
+
+    private fun filesNextTo(file: File) =
+        FilesNextTo({ File(file.absoluteFile.parent, it).path }, { File(it).readBuffer() })
 
     /**
      * Records what [model] is framed from. Without skins, [restPose] is its vertices measured in
@@ -1785,10 +1906,16 @@ class ModelLoader(
          * The location of [resourceFileName], a resource a glTF names relative to itself, next to
          * [baseFileName]. A file at the root of `assets/` (no folder) gets the bare name.
          */
-        fun getFolderPath(baseFileName: String, resourceFileName: String) =
-            baseFileName.substringBeforeLast('/', missingDelimiterValue = "").let { folder ->
-                if (folder.isEmpty()) resourceFileName else "$folder/$resourceFileName"
+        fun getFolderPath(baseFileName: String, resourceFileName: String): String {
+            val folder = baseFileName.substringBeforeLast('/', missingDelimiterValue = "")
+            // FileLoader tries the literal path first. Strip URI suffixes before decoding
+            // the glTF reference so escaped '?' and '#' remain part of the file name.
+            if (baseFileName.startsWith('/') && !baseFileName.startsWith("/android_asset/")) {
+                val path = resourceFileName.withoutQueryOrFragment()
+                return "$folder/${Uri.decode(path)}"
             }
+            return if (folder.isEmpty()) resourceFileName else "$folder/$resourceFileName"
+        }
     }
 }
 
@@ -2150,6 +2277,9 @@ private fun logUnsupported(unsupported: UnsupportedGltfExtensionException) {
 }
 
 /** What [ModelLoader]'s `null`-returning loads log and turn into `null` rather than throw. */
-private fun RuntimeException.isUnreadableModel(): Boolean =
-    this is UnsupportedModelFormat || this is StlParseException || this is ObjParseException ||
-        this is PlyParseException || this is ThreeMfParseException || this is GltfLimitException
+private fun RuntimeException.modelRefusalReason(): String? = when (this) {
+    is GltfLimitException -> message
+    is UnsupportedModelFormat, is StlParseException, is ObjParseException, is PlyParseException,
+    is ThreeMfParseException -> message?.redactUrlSuffixes()
+    else -> null
+}

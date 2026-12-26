@@ -8,7 +8,13 @@ import androidx.compose.ui.Modifier
 import io.github.sceneview.ar.ARCoreAvailability
 import io.github.sceneview.ar.ARCoreAvailabilityOverlay
 import io.github.sceneview.ar.ARCoreAvailabilityState
+import io.github.sceneview.ar.ARSessionFailure
 import io.github.sceneview.demo.theme.LocalStageChrome
+
+/** Keep the scene and its Install or Update button when the user backs out of Google Play. */
+internal fun onBlockingArFailure(handle: () -> Unit): (ARSessionFailure) -> Unit = { failure ->
+    if (failure !is ARSessionFailure.UserDeclinedInstall) handle()
+}
 
 /**
  * The SDK's ARCore availability card ("Couldn't start AR", its reason and "Try again"), drawn

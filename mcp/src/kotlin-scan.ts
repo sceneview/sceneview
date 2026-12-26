@@ -238,3 +238,10 @@ export function lineOf(code: string, offset: number): number {
 /** Filament light settings. They belong to `apply`, not to the block that declares child nodes. */
 export const LIGHT_BUILDER_CALL =
   /\b(?:intensity|intensityCandela|color|direction|position|castShadows|castLight|falloff|spotLightCone|sunAngularRadius|sunHaloSize|sunHaloFalloff|shadowOptions|lightChannel)\s*\(/;
+
+/**
+ * `SceneView` taken for the Android `View` it was up to 2.x: `findViewById<ArSceneView>(…)`,
+ * `lateinit var sceneView: SceneView`. In 4.x no class has these names.
+ */
+export const SCENE_VIEW_AS_VIEW =
+  /\bfindViewById\s*<\s*(?:AR|Ar)?SceneView\s*>|\bva[lr]\s+\w+\s*:\s*(?:AR|Ar)?SceneView\b(?!\s*\()/;

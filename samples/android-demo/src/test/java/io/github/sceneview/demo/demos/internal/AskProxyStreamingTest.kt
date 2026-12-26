@@ -21,8 +21,8 @@ class AskProxyStreamingTest {
         MockWebServer().use { server ->
             server.start()
             server.enqueue(MockResponse.Builder().code(429).addHeader("Retry-After", "1800").build())
-            val chunks = ProxyStreamingAnswerProvider(server.url("/").toString(), "test-client")
-                .stream("Hello", AskContext()).toList()
+            val chunks = ProxyStreamingAnswerProvider(server.url("/").toString())
+                .stream("Hello", AskLiveContext()).toList()
             assertEquals(listOf(AnswerChunk.Failed("Ask proxy returned HTTP 429", retryAfterSeconds = 1800)), chunks)
         }
     }
@@ -35,12 +35,12 @@ class AskProxyStreamingTest {
                 .body(": ping\n\ndata: {\"t\":\"Hi \"}\n\n" +
                     "data: {\"done\":true,\"doodle\":\"none\",\"emphasis\":\"\"}\n\n")
                 .build())
-            val chunks = ProxyStreamingAnswerProvider(server.url("/").toString(), "test-client")
-                .stream("Hello", AskContext(2.5f)).toList()
+            val chunks = ProxyStreamingAnswerProvider(server.url("/").toString())
+                .stream("Hello", AskLiveContext(distanceAheadMeters = 2.5f)).toList()
             assertEquals(listOf(AnswerChunk.Text("Hi "), AnswerChunk.Done(Doodle.None, "")), chunks)
             val request = server.takeRequest(2, TimeUnit.SECONDS)!!
             assertEquals("/ask", request.url.encodedPath)
-            assertEquals("test-client", request.headers["X-Ask-Client"])
+            assertEquals("sceneview-ask-ar-v1", request.headers["X-Ask-Client"])
             assertTrue(request.body!!.utf8().contains("\"distanceAheadMeters\":2.5"))
         }
     }
@@ -51,11 +51,11 @@ class AskProxyStreamingTest {
             server.enqueue(MockResponse.Builder().addHeader("Content-Type", "text/event-stream")
                 .body("data: {\"t\":\"Partial \"}\n\n").build())
             server.enqueue(MockResponse.Builder().code(429).build())
-            val provider = ProxyStreamingAnswerProvider(server.url("/").toString(), "test-client")
-            assertTrue(provider.stream("Hello", AskContext()).toList().last() is AnswerChunk.Failed)
+            val provider = ProxyStreamingAnswerProvider(server.url("/").toString())
+            assertTrue(provider.stream("Hello", AskLiveContext()).toList().last() is AnswerChunk.Failed)
             assertEquals(
                 listOf(AnswerChunk.Failed("Ask proxy returned HTTP 429")),
-                provider.stream("Hello", AskContext()).toList(),
+                provider.stream("Hello", AskLiveContext()).toList(),
             )
         }
     }
@@ -75,8 +75,8 @@ class AskProxyStreamingTest {
             }).build()
             val chunks = mutableListOf<AnswerChunk>()
             val job = launch {
-                ProxyStreamingAnswerProvider(server.url("/").toString(), "test-client", client)
-                    .stream("Hello", AskContext()).toList(chunks)
+                ProxyStreamingAnswerProvider(server.url("/").toString(), client)
+                    .stream("Hello", AskLiveContext()).toList(chunks)
             }
             withTimeout(2_000) { headers.await() }
             withTimeout(2_000) { job.cancelAndJoin(); cancelled.await() }

@@ -35,16 +35,19 @@ One Kotlin file each, imports included, compiled against the current SDK. Shorte
 | [Animated Model with Controls](recipes/animated-model.md) | Load an animated model and control its animation playback. |
 | [AR Face Filter](recipes/ar-face.md) | Apply a 3D AR face filter overlay using the front camera. |
 | [AR Placement (automatic)](recipes/ar-tap-to-place.md) | Place a 3D model on a real surface at its real size, without a tap. |
+| [AR Wall Placement](recipes/ar-wall-placement.md) | Hang a framed picture, TV, clock or shelf on a real wall and drag it along the wall. |
 | [AR Camera Exposure](recipes/camera-exposure.md) | Fix a washed-out or too-dark AR camera preview. |
 | [Contact Shadow (procedural, works on walls)](recipes/contact-shadow.md) | Ground an object against a surface — including a wall — with a soft contact shadow, without a shadow-casting light aimed at that surface. |
 | [Editable Model (Drag, Rotate, Scale)](recipes/editable-model.md) | Let the user drag, rotate, and scale a 3D model with gestures. |
 | [Environment Lighting (HDR/IBL)](recipes/environment-lighting.md) | Set up realistic lighting with an HDR environment. |
 | [Ground Shadow Catcher (3D scene)](recipes/ground-shadow-catcher.md) | Show a soft contact shadow under a model in a non-AR `SceneView`, without a visible floor. |
+| [Tap a Part of a Model (Color Configurator)](recipes/model-parts.md) | Tell which part of a 3D model was tapped, change its color or material, and undo. |
 | [Display a 3D GLB model in Jetpack Compose (Model Viewer)](recipes/model-viewer.md) | Show a 3D GLB or glTF model in Jetpack Compose that the user can orbit, zoom and pan, rendered by Google Filament. |
 | [Multi-Model Scene](recipes/multi-model.md) | Display multiple 3D models in a single scene with different positions. |
 | [Physics Simulation](recipes/physics.md) | Add gravity and bounce physics to objects in a scene. |
 | [Point & Ask — explain what the camera sees (on-device AI)](recipes/point-and-ask.md) | Build an AR app where the user taps and AI explains what the camera sees. |
 | [Procedural Geometry](recipes/procedural-geometry.md) | Create 3D shapes without any model files. |
+| [3D Product Configurator](recipes/product-configurator.md) | Build a 3D product configurator in Jetpack Compose where tapping a part changes its color or material finish and switching glTF variants changes the base edition. |
 | [Product Page (3D Hero + View in Your Space AR)](recipes/product-page.md) | Build a product page with a 3D hero that rotates as the page scrolls and a View in your space AR button. |
 | [3D Text Labels](recipes/text-labels.md) | Add floating text labels in a 3D scene. |
 
@@ -59,7 +62,7 @@ One Kotlin file each, imports included, compiled against the current SDK. Shorte
 Use the HTTPS link to a downloadable model file from your asset provider.
 
 `rememberModelInstance` accepts both **asset paths** and **https URLs**.
-It returns `null` while the file downloads, so always handle the null case.
+It returns `null` while the file downloads and if the load fails.
 
 ```kotlin
 @Composable
@@ -123,8 +126,9 @@ fun MultiModelScreen() {
 
 ### Show a loading indicator while model loads
 
-`rememberModelInstance` returns `null` while loading. Use that to drive a Compose
-overlay.
+`rememberModelInstance` returns `null` while loading and after a failure. The spinner below
+stays visible if the file is missing. To show an error or offer a retry, use
+[`rememberModelLoadState`](#show-load-progress-and-errors-for-large-models).
 
 ```kotlin
 @Composable
@@ -188,8 +192,12 @@ fun GeneratedModel(url: String) {
 }
 ```
 
-Outside Compose, `modelLoader.awaitModelInstance(location) { progress -> }` does the same: it
-returns with the textures final (or after such a stall) and throws on failure.
+Outside Compose, `modelLoader.awaitModelInstance(location) { progress -> }` waits for textures
+(or a stall) and rethrows the original exception if reading the main file fails.
+A missing external `.bin` gives an `IllegalArgumentException`. A missing texture is skipped.
+
+To load a fallback on a read error, check `loadModel` or `loadModelInstance` for `null`, or
+`loadInstancedModel` for an empty list. The same checks cover a model Filament cannot parse.
 
 ### Switch between models dynamically
 

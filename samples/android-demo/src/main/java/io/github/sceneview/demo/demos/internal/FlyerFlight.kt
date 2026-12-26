@@ -17,7 +17,7 @@ internal fun flyerPoint(index: Int, seconds: Float): FlyerPoint {
     )
 }
 
-/** A precise tap is optional: the large thumb button catches the closest visible flyer. */
+/** 100 a flyer; catching them all adds 10 for each second under 30, and 100 less 10 a miss. */
 internal fun flyerScore(caught: Int, misses: Int, seconds: Float): Int =
     caught * 100 + if (caught == FLYER_COUNT) {
         ((30f - seconds).coerceAtLeast(0f) * 10f).toInt() + (100 - misses * 10).coerceAtLeast(0)

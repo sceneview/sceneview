@@ -55,6 +55,7 @@ import io.github.sceneview.ar.rememberARCameraNode
 import io.github.sceneview.ar.rememberARCameraStream
 import io.github.sceneview.ar.rememberHostLifecycle
 import io.github.sceneview.demo.common.QaCameraBackdrop
+import io.github.sceneview.demo.common.onBlockingArFailure
 import io.github.sceneview.demo.common.qaCameraBackdropEnabled
 import io.github.sceneview.demo.common.qaCameraBackdropSurfaceType
 import io.github.sceneview.demo.common.rememberQaCameraBackdropActive
@@ -352,9 +353,9 @@ fun ARImageDemo(onBack: () -> Unit) {
             if (qaBackdrop) QaCameraBackdrop(seed = "ar-image")
             ARSceneView(
                 lifecycle = rememberHostLifecycle(),
-                onSessionFailure = {
+                onSessionFailure = onBlockingArFailure {
                     arSessionFailed = true
-                    // The scaffold removes the scene and closes the session on every failure.
+                    // The scaffold removes the scene and closes the session here.
                     if (sessionState.onFailure(fatal = true)) {
                         imageCount = 0
                         cameraReady = false

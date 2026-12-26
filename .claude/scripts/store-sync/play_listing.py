@@ -253,8 +253,7 @@ def remote_locales(sess, base, edit_id):
 
 
 def apply_sync(sess, pkg, root, set_default_locale=None, prune_other_locales=False):
-    """Push text + graphics for every locale. Faithful extraction of the former
-    play-store.yml heredoc — same flow, same prints, same error handling.
+    """Push text + graphics for every locale.
 
     `set_default_locale` and `prune_other_locales` are OPT-IN and both default
     to off, so the automatic tag path keeps doing exactly what it always did:

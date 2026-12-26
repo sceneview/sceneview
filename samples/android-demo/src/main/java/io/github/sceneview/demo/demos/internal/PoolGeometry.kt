@@ -62,9 +62,6 @@ internal data class PoolSpec(
     /** z of the far wall — the shallow end, with the steps. */
     val zFar: Float get() = zNear - length
 
-    /** z of the middle of the water, the pivot the coping's stone joints are laid from. */
-    val zCenter: Float get() = zNear - length / 2f
-
     /** Water surface area in square metres. */
     val surfaceAreaM2: Float get() = length * width
 
@@ -146,10 +143,7 @@ internal object PoolGeometry {
     /** Width of the contrasting band along each step's nose, metres. */
     const val STEP_NOSE = 0.05f
 
-    /** Number of treads of the Roman steps, the floor being the next one down. */
-    const val STEP_COUNT = 3
-
-    /** Outer radius of each tread as a fraction of [stairRadius]. */
+    /** Outer radius of each tread as a fraction of [stairRadius]; the floor is the next step down. */
     private val STEP_RADII = floatArrayOf(0.41f, 0.70f, 1.0f)
 
     /** Floor and side-wall rows along the length. */
@@ -188,11 +182,17 @@ internal object PoolGeometry {
     /** Walls, floor and steps. See [PoolGeometry] for the vertex-colour layout. */
     fun liner(spec: PoolSpec): PoolMesh {
         val mesh = MeshBuilder()
-        val rows = FloatArray(FLOOR_ROWS + 1) { j -> spec.zNear + (spec.zFar - spec.zNear) * j / FLOOR_ROWS }
-        floor(mesh, spec, rows)
-        for (side in floatArrayOf(-1f, 1f)) sideWall(mesh, spec, rows, side)
-        endWall(mesh, spec, z = spec.zNear, depth = spec.deepDepth, inward = MINUS_Z)
-        endWall(mesh, spec, z = spec.zFar, depth = spec.shallowDepth, inward = PLUS_Z)
+        val xs = List(FLOOR_COLUMNS + 1) { i -> -spec.halfWidth + spec.width * i / FLOOR_COLUMNS }
+        val zs = List(FLOOR_ROWS + 1) { j -> spec.zNear + (spec.zFar - spec.zNear) * j / FLOOR_ROWS }
+        val floor = zs.map { z ->
+            val normal = spec.floorNormalAt(z)
+            xs.map { x -> mesh.linerVertex(Position(x, -spec.floorDepthAt(z), z), normal) }
+        }
+        floor.zipWithNext { near, far -> mesh.strip(near, far, facing = UP) }
+        wall(mesh, spec, zs.map { Position(-spec.halfWidth, 0f, it) }, inward = PLUS_X)
+        wall(mesh, spec, zs.map { Position(spec.halfWidth, 0f, it) }, inward = MINUS_X)
+        wall(mesh, spec, xs.map { Position(it, 0f, spec.zNear) }, inward = MINUS_Z)
+        wall(mesh, spec, xs.map { Position(it, 0f, spec.zFar) }, inward = PLUS_Z)
         steps(mesh, spec)
         return mesh.build()
     }
@@ -267,65 +267,36 @@ internal object PoolGeometry {
     fun coping(spec: PoolSpec): PoolMesh {
         val mesh = MeshBuilder()
         val a = spec.halfWidth
-        val zN = spec.zNear
-        val zF = spec.zFar
-        val profile = copingProfile()
-        val nearLeft = Position(-a, 0f, zN)
-        val nearRight = Position(a, 0f, zN)
-        val farRight = Position(a, 0f, zF)
-        val farLeft = Position(-a, 0f, zF)
-        val sides = listOf(
-            CopingSide(nearLeft, nearRight, outward = PLUS_Z, outwardBeforeA = MINUS_X, outwardAfterB = PLUS_X),
-            CopingSide(nearRight, farRight, outward = PLUS_X, outwardBeforeA = PLUS_Z, outwardAfterB = MINUS_Z),
-            CopingSide(farRight, farLeft, outward = MINUS_Z, outwardBeforeA = PLUS_X, outwardAfterB = MINUS_X),
-            CopingSide(farLeft, nearLeft, outward = MINUS_X, outwardBeforeA = MINUS_Z, outwardAfterB = PLUS_Z),
+        // Side i runs from corner i to the next one and faces outward[i].
+        val corners = listOf(
+            Position(-a, 0f, spec.zNear), Position(a, 0f, spec.zNear),
+            Position(a, 0f, spec.zFar), Position(-a, 0f, spec.zFar),
         )
-        for (side in sides) {
+        val outward = listOf(PLUS_Z, PLUS_X, MINUS_Z, MINUS_X)
+        val profile = copingProfile()
+        for (i in 0..3) {
             for (segment in profile) {
-                val normal = normalize(side.outward * segment.normalOut + UP * segment.normalUp)
-                val a0 = mesh.vertex(side.atA(segment.start), normal)
-                val b0 = mesh.vertex(side.atB(segment.start), normal)
-                val b1 = mesh.vertex(side.atB(segment.end), normal)
-                val a1 = mesh.vertex(side.atA(segment.end), normal)
-                mesh.quad(a0, b0, b1, a1, facing = normal)
+                val normal = normalize(outward[i] * segment.normalOut + UP * segment.normalUp)
+                // Offsets follow the 45° mitre of the two sides that meet at the corner.
+                fun at(corner: Int, p: ProfilePoint) = mesh.vertex(
+                    corners[corner % 4] + (outward[corner % 4] + outward[(corner + 3) % 4]) * p.out + UP * p.up,
+                    normal,
+                )
+                mesh.quad(
+                    at(i, segment.start), at(i + 1, segment.start), at(i + 1, segment.end), at(i, segment.end),
+                    facing = normal,
+                )
             }
         }
         return mesh.build()
     }
 
-    private fun floor(mesh: MeshBuilder, spec: PoolSpec, rows: FloatArray) {
-        val grid = Array(rows.size) { j ->
-            val z = rows[j]
-            val y = -spec.floorDepthAt(z)
-            val normal = spec.floorNormalAt(z)
-            IntArray(FLOOR_COLUMNS + 1) { i ->
-                val x = -spec.halfWidth + spec.width * i / FLOOR_COLUMNS
-                mesh.linerVertex(Position(x, y, z), normal)
-            }
-        }
-        for (j in 0 until FLOOR_ROWS) {
-            for (i in 0 until FLOOR_COLUMNS) {
-                mesh.quad(grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i], facing = UP)
-            }
-        }
-    }
-
-    private fun sideWall(mesh: MeshBuilder, spec: PoolSpec, rows: FloatArray, side: Float) {
-        val x = side * spec.halfWidth
-        val inward = Direction(-side, 0f, 0f)
-        val top = IntArray(rows.size) { j -> mesh.linerVertex(Position(x, 0f, rows[j]), inward) }
-        val bottom = IntArray(rows.size) { j ->
-            mesh.linerVertex(Position(x, -spec.floorDepthAt(rows[j]), rows[j]), inward)
-        }
-        for (j in 0 until FLOOR_ROWS) mesh.quad(top[j], top[j + 1], bottom[j + 1], bottom[j], facing = inward)
-    }
-
-    private fun endWall(mesh: MeshBuilder, spec: PoolSpec, z: Float, depth: Float, inward: Direction) {
-        val xs = FloatArray(FLOOR_COLUMNS + 1) { i -> -spec.halfWidth + spec.width * i / FLOOR_COLUMNS }
-        val top = IntArray(xs.size) { i -> mesh.linerVertex(Position(xs[i], 0f, z), inward) }
-        val bottom = IntArray(xs.size) { i -> mesh.linerVertex(Position(xs[i], -depth, z), inward) }
-        for (i in 0 until FLOOR_COLUMNS) mesh.quad(top[i], top[i + 1], bottom[i + 1], bottom[i], facing = inward)
-    }
+    /** The wall from the lawn line [top] straight down to the floor. */
+    private fun wall(mesh: MeshBuilder, spec: PoolSpec, top: List<Position>, inward: Direction) = mesh.strip(
+        top.map { mesh.linerVertex(it, inward) },
+        top.map { mesh.linerVertex(Position(it.x, -spec.floorDepthAt(it.z), it.z), inward) },
+        facing = inward,
+    )
 
     /**
      * Roman steps: concentric quarter-circle treads around the far-left corner, each with a
@@ -334,56 +305,36 @@ internal object PoolGeometry {
     private fun steps(mesh: MeshBuilder, spec: PoolSpec) {
         val corner = Position(-spec.halfWidth, 0f, spec.zFar)
         val radius = stairRadius(spec)
-        val rise = (spec.shallowDepth - STEP_TOP) / STEP_COUNT
-        for (i in 0 until STEP_COUNT) {
+        val rise = (spec.shallowDepth - STEP_TOP) / STEP_RADII.size
+        var inner = 0f
+        STEP_RADII.forEachIndexed { i, fraction ->
             val y = -(STEP_TOP + i * rise)
-            val inner = if (i == 0) 0f else STEP_RADII[i - 1] * radius
-            val outer = STEP_RADII[i] * radius
+            val outer = fraction * radius
             tread(mesh, corner, y, inner, outer - STEP_NOSE, nose = false)
             tread(mesh, corner, y, outer - STEP_NOSE, outer, nose = true)
-            riser(mesh, corner, outer, top = y, bottom = y - rise)
+            // The riser: every direction of the quarter circle has a positive part along (1, 0, 1).
+            mesh.strip(mesh.arc(corner, outer, y), mesh.arc(corner, outer, y - rise), facing = Direction(1f, 0f, 1f))
+            inner = outer
         }
     }
 
     private fun tread(mesh: MeshBuilder, corner: Position, y: Float, inner: Float, outer: Float, nose: Boolean) {
-        val outerRing = IntArray(ARC_SEGMENTS + 1) { k ->
-            mesh.linerVertex(stepPoint(corner, outer, y, k), UP, nose)
-        }
+        val rim = mesh.arc(corner, outer, y, UP, nose)
         if (inner == 0f) {
             val center = mesh.linerVertex(Position(corner.x, y, corner.z), UP, nose)
-            for (k in 0 until ARC_SEGMENTS) mesh.triangle(center, outerRing[k], outerRing[k + 1], facing = UP)
-            return
-        }
-        val innerRing = IntArray(ARC_SEGMENTS + 1) { k ->
-            mesh.linerVertex(stepPoint(corner, inner, y, k), UP, nose)
-        }
-        for (k in 0 until ARC_SEGMENTS) {
-            mesh.quad(innerRing[k], innerRing[k + 1], outerRing[k + 1], outerRing[k], facing = UP)
+            rim.zipWithNext { a, b -> mesh.triangle(center, a, b, facing = UP) }
+        } else {
+            mesh.strip(mesh.arc(corner, inner, y, UP, nose), rim, facing = UP)
         }
     }
 
-    private fun riser(mesh: MeshBuilder, corner: Position, radius: Float, top: Float, bottom: Float) {
-        val tops = IntArray(ARC_SEGMENTS + 1) { k ->
-            mesh.linerVertex(stepPoint(corner, radius, top, k), stepDirection(k))
-        }
-        val bottoms = IntArray(ARC_SEGMENTS + 1) { k ->
-            mesh.linerVertex(stepPoint(corner, radius, bottom, k), stepDirection(k))
-        }
-        for (k in 0 until ARC_SEGMENTS) {
-            val facing = stepDirection(k) + stepDirection(k + 1)
-            mesh.quad(tops[k], tops[k + 1], bottoms[k + 1], bottoms[k], facing = facing)
-        }
-    }
-
-    /** Direction `k` of the quarter circle, from along the far wall (+X) to along the left wall (+Z). */
-    private fun stepDirection(k: Int): Direction {
+    /** Quarter circle from along the far wall (+X) to along the left wall (+Z); faces outwards without a [normal]. */
+    private fun MeshBuilder.arc(
+        corner: Position, radius: Float, y: Float, normal: Direction? = null, nose: Boolean = false,
+    ) = List(ARC_SEGMENTS + 1) { k ->
         val theta = (PI / 2.0 * k / ARC_SEGMENTS).toFloat()
-        return Direction(cos(theta), 0f, sin(theta))
-    }
-
-    private fun stepPoint(corner: Position, radius: Float, y: Float, k: Int): Position {
-        val direction = stepDirection(k)
-        return Position(corner.x + radius * direction.x, y, corner.z + radius * direction.z)
+        val out = Direction(cos(theta), 0f, sin(theta))
+        linerVertex(Position(corner.x + radius * out.x, y, corner.z + radius * out.z), normal ?: out, nose)
     }
 
     /**
@@ -434,18 +385,6 @@ internal object PoolGeometry {
 
     private class ProfilePoint(val out: Float, val up: Float)
 
-    /** One straight run of coping; offsets at its ends follow the 45° mitre. */
-    private class CopingSide(
-        val a: Position,
-        val b: Position,
-        val outward: Direction,
-        val outwardBeforeA: Direction,
-        val outwardAfterB: Direction,
-    ) {
-        fun atA(p: ProfilePoint) = a + (outward + outwardBeforeA) * p.out + UP * p.up
-        fun atB(p: ProfilePoint) = b + (outward + outwardAfterB) * p.out + UP * p.up
-    }
-
     /** Liner vertex: the object normal rides in the colour so the shader sees it unrotated. */
     private fun MeshBuilder.linerVertex(position: Position, normal: Direction, nose: Boolean = false): Int =
         vertex(
@@ -481,6 +420,11 @@ internal object PoolGeometry {
         fun quad(a: Int, b: Int, c: Int, d: Int, facing: Direction) {
             triangle(a, b, c, facing)
             triangle(a, c, d, facing)
+        }
+
+        /** The quads between two rows of vertices. */
+        fun strip(a: List<Int>, b: List<Int>, facing: Direction) {
+            for (k in 0 until a.lastIndex) quad(a[k], a[k + 1], b[k + 1], b[k], facing)
         }
 
         fun build() = PoolMesh(vertices.toList(), indices.toList())

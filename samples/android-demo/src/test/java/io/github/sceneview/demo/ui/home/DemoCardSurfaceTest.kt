@@ -1,7 +1,6 @@
 package io.github.sceneview.demo.ui.home
 
 import android.graphics.Bitmap
-import androidx.test.core.app.ApplicationProvider
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
@@ -18,12 +17,13 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
 import io.github.sceneview.demo.ALL_DEMOS
 import io.github.sceneview.demo.DemoPreviews
-import kotlinx.coroutines.runBlocking
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.whatsnew.WhatsNewCategory
 import io.github.sceneview.demo.whatsnew.WhatsNewFeatureCard
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -45,13 +45,15 @@ class DemoCardSurfaceTest {
     fun dark() = checkCards(true)
 
     private fun checkCards(dark: Boolean) {
+        val ids = listOf("model-viewer", "animation-physics", "ar-orbital", "point-and-ask", "synthetic-missing-demo")
         val resources = ApplicationProvider.getApplicationContext<android.content.Context>().resources
+        // A cold preview decodes off the Compose clock and starts a fade when it arrives.
         runBlocking {
-            listOf("model-viewer", "animation-physics", "ar-orbital").forEach { id ->
+            ids.forEach { id ->
                 DemoPreviews.resourceFor(id, dark)?.let { DemoPreviews.bitmap(resources, it) }
             }
         }
-        var demoId by mutableStateOf("model-viewer")
+        var demoId by mutableStateOf(ids.first())
         var kind by mutableStateOf(Kind.Row)
         var surface = Color.Unspecified
         rule.setContent {
@@ -70,7 +72,7 @@ class DemoCardSurfaceTest {
                 }
             }
         }
-        for (id in listOf("model-viewer", "animation-physics", "ar-orbital", "point-and-ask", "synthetic-missing-demo")) {
+        for (id in ids) {
             for (cardKind in Kind.entries) {
                 rule.runOnIdle { demoId = id; kind = cardKind }
                 rule.onNodeWithText("New").assertDoesNotExist()

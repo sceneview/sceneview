@@ -187,10 +187,10 @@ export interface SceneViewer {
    *  Rejects if the viewer is uninitialised. */
   addModelNode(url: string): Promise<NodeHandle>;
 
-  /** Load a 3D Gaussian Splatting capture (`.ply` INRIA or `.spz` Niantic) as a
+  /** Load a 3D Gaussian Splatting capture (INRIA `.ply`, Niantic `.spz` or `.splat`) as a
    *  node and return its handle. The Promise resolves once the splat cloud has
-   *  been fetched, parsed, and rendered into the scene. Rejects on a fetch/parse
-   *  failure or an uninitialised viewer (#2646 P2). */
+   *  been fetched, parsed, and rendered into the scene. Rejects on a fetch or parse
+   *  failure, above 2^24 splats, or if the viewer is uninitialised or disposed. */
   addSplatNode(url: string): Promise<NodeHandle>;
 
   /** Add a cube primitive of the given edge size and return its handle. */

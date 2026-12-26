@@ -295,3 +295,19 @@ describe("version interpolation (#3054)", () => {
     expect(generateScene("a spinning desk").notes.join(" ")).not.toMatch(/spin|animat/i);
   });
 });
+
+describe("an object drawn as a shape that stands for it", () => {
+  it("is named in the notes, with where to find the real one", () => {
+    const { notes } = generateScene("AR scene with a sofa in the room");
+    const note = notes.find((each) => each.includes("plain shape"));
+    expect(note).toContain("not as the object: sofa.");
+    expect(note).toContain('search_models("sofa")');
+  });
+
+  it("is not said of a shape, nor of a model to load", () => {
+    for (const description of ["two cubes and a sphere on a floor", "a chair near a wall"]) {
+      const { notes } = generateScene(description);
+      expect(notes.filter((each) => each.includes("plain shape"))).toEqual([]);
+    }
+  });
+});

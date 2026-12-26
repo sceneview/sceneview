@@ -7,7 +7,6 @@ import io.github.sceneview.demo.pendulumCeiling
 import io.github.sceneview.demo.pendulumSwingExtent
 import io.github.sceneview.math.Position
 import io.github.sceneview.physics.DoublePendulum
-import io.github.sceneview.physics.DoublePendulumLink
 import io.github.sceneview.physics.DoublePendulumState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -46,15 +45,6 @@ class DoublePendulumHomeShotTest {
         tipBobRadius = TIP_BOB_RADIUS,
     )
 
-    /** The state the demo seeds on Release and on every slider change. */
-    private fun released(length1: Float, length2: Float, gravity: Float) = DoublePendulumState(
-        link1 = DoublePendulumLink(length = length1, mass = PENDULUM_JOINT_MASS, angle = PENDULUM_RELEASE_ANGLE_1),
-        link2 = DoublePendulumLink(length = length2, mass = PENDULUM_TIP_MASS, angle = PENDULUM_RELEASE_ANGLE_2),
-        pivot = Position(0f, PIVOT_HEIGHT, 0f),
-        gravity = gravity,
-        damping = PENDULUM_DAMPING,
-    )
-
     /** Highest point drawn above the hinge over [seconds] of the demo's own stepping. */
     private fun highestDrawn(start: DoublePendulumState, framesPerSecond: Int, seconds: Int = 60): Float {
         var state = start
@@ -69,7 +59,7 @@ class DoublePendulumHomeShotTest {
     @Test
     fun `no pendulum the demo can release climbs past the ceiling its strip shot is fitted for`() {
         for (l1 in lengths1) for (l2 in lengths2) for (g in gravities) for (fps in listOf(30, 60, 120)) {
-            val reached = highestDrawn(released(l1, l2, g), fps)
+            val reached = highestDrawn(pendulumReleaseState(l1, l2, g), fps)
             assertTrue(
                 "arms $l1 + $l2 m, gravity $g, $fps fps: drawn up to $reached m above the hinge, " +
                     "fitted for ${ceiling(l1, l2)}",
@@ -81,7 +71,7 @@ class DoublePendulumHomeShotTest {
     @Test
     fun `at the default lengths the ceiling is close above what the swing reaches`() {
         val reached = highestDrawn(
-            released(PENDULUM_DEFAULT_LENGTH_1, PENDULUM_DEFAULT_LENGTH_2, PENDULUM_DEFAULT_GRAVITY),
+            pendulumReleaseState(PENDULUM_DEFAULT_LENGTH_1, PENDULUM_DEFAULT_LENGTH_2, PENDULUM_DEFAULT_GRAVITY),
             framesPerSecond = 60,
         )
         val spare = ceiling(PENDULUM_DEFAULT_LENGTH_1, PENDULUM_DEFAULT_LENGTH_2) - reached

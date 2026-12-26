@@ -53,6 +53,7 @@ import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.BuildConfig
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.CameraImageRotation
+import io.github.sceneview.demo.common.onBlockingArFailure
 import io.github.sceneview.demo.common.trackingFailureMessage
 import io.github.sceneview.demo.demos.internal.CAMERA_IMAGE_MAPPING_TAG
 import io.github.sceneview.demo.demos.internal.CameraImageCentreSample
@@ -280,7 +281,7 @@ fun ARMLObjectLabelDemo(onBack: () -> Unit) {
         Box(modifier = Modifier.fillMaxSize().onSizeChanged { viewSize = it }) {
             ARSceneView(
                 lifecycle = rememberHostLifecycle(),
-                onSessionFailure = { arSessionFailed = true },
+                onSessionFailure = onBlockingArFailure { arSessionFailed = true },
                 onARCoreAvailability = { arSessionUnavailable = it != null },
                 modifier = Modifier.fillMaxSize(),
                 engine = engine,
@@ -531,7 +532,6 @@ private class PendingDetection(
  * be found for returns `null`: the tracker counts that pass toward expiry too, so an object
  * moved to where nothing is known does not keep its label at the old place.
  */
-@Suppress("LongParameterList")
 private fun updateAnchorsFromDetections(
     frame: Frame,
     results: List<DetectedObject>,

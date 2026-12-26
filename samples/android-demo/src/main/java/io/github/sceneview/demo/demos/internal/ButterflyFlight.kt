@@ -158,11 +158,6 @@ internal class ButterflyFlight(
         goalZ = perchZ + radius * sin(angle) + bob * cos(time * 6.1f + flutter)
     }
 
-    private fun smoothstep(value: Float): Float {
-        val t = value.coerceIn(0f, 1f)
-        return t * t * (3f - 2f * t)
-    }
-
     private fun steer(
         dt: Float, cameraX: Float, cameraY: Float, cameraZ: Float,
         upX: Float, upY: Float, upZ: Float,

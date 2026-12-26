@@ -10,7 +10,7 @@ import kotlin.math.sin
 
 /**
  * 3D Scan's live dimensions only grow as more of the room is seen: a sparser snapshot never
- * narrows them by a few centimetres (2026-11-13).
+ * narrows them by a few centimetres.
  */
 class RoomMeasureGrowTest {
 

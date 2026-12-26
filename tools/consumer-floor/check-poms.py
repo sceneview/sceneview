@@ -1,10 +1,12 @@
-"""Check published dependencies before Gradle resolves conflicts or selects variants.
+"""Check published dependencies before Gradle resolves conflicts or selects variants, and that the
+Android libraries carry llms.txt.
 
 check-poms.py <version> [<Maven repository folder>, default ~/.m2/repository]
 """
 
 import sys
 import xml.etree.ElementTree as ET
+import zipfile
 from pathlib import Path
 
 version = sys.argv[1]
@@ -57,3 +59,10 @@ for module, coordinates in required.items():
     missing = coordinates - found
     if missing:
         sys.exit(f"::error::{pom} lacks {', '.join(sorted(missing))}")
+
+for module in ("sceneview", "arsceneview"):
+    for name in (f"{module}-{version}.aar", f"{module}-{version}-sources.jar"):
+        with zipfile.ZipFile(repository / module / version / name) as archive:
+            if "llms.txt" not in archive.namelist():
+                sys.exit(f"::error::{name} lacks llms.txt")
+        print(f"{name} carries llms.txt")

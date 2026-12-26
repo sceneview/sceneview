@@ -42,7 +42,6 @@ import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.SensorDoor
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -66,7 +65,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -110,6 +108,7 @@ import io.github.sceneview.demo.BuildConfig
 import io.github.sceneview.demo.common.ForcedTrackingFailure
 import io.github.sceneview.demo.common.LocalStatusBarIcons
 import io.github.sceneview.demo.common.QaCameraBackdrop
+import io.github.sceneview.demo.common.onBlockingArFailure
 import io.github.sceneview.demo.common.qaCameraBackdropEnabled
 import io.github.sceneview.demo.common.qaCameraBackdropSurfaceType
 import io.github.sceneview.demo.common.rememberQaCameraBackdropActive
@@ -211,6 +210,7 @@ import io.github.sceneview.demo.demos.internal.objectMeasureJson
 import io.github.sceneview.demo.demos.internal.objectMeasureChip
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
+import io.github.sceneview.demo.theme.StageChrome
 import io.github.sceneview.geometries.Geometry
 import io.github.sceneview.haptic.rememberHapticFeedback
 import io.github.sceneview.haptic.SceneViewHaptic
@@ -236,9 +236,8 @@ import kotlinx.coroutines.withContext
 /** Segment and wall-edge thickness, metres — a line you can see across a room. */
 private const val LINE_RADIUS = 0.0028f
 private const val LIVE_LINE_RADIUS = 0.0022f
-private const val GUIDE_RADIUS = 0.0015f
 
-/** The reticle's 3D dot, where the snapped point really is. */
+/** Object mode's 3D dot, where the depth point really is. */
 private const val AIM_DOT_RADIUS = 0.009f
 
 /** World size of a label at scale 1 — 4:1, the label bitmap's ratio. */
@@ -316,11 +315,10 @@ private fun forgetMeasureSession(
 }
 
 /**
- * AR measuring tape, rebuilt from scratch (#3509) against the system Measure apps and
- * magicplan: four modes behind one mode pill.
+ * AR measuring tape, after the system Measure apps and magicplan, in four modes.
  *
  * - **Distance** — a reticle that snaps to points, plane corners and edges and to vertical
- *   and level guides; tap to drop points, every segment gets a camera-facing length label.
+ *   and level guides; tap to drop points, every segment gets its length.
  *   Tap the first point again to close the outline and read its area.
  * - **Wall** — tap both ends of a wall at the floor; the wall then **rises with the aim**,
  *   a translucent surface whose top follows where the phone points. Tap to set its height
@@ -399,8 +397,7 @@ fun MeasureScreen(onBack: () -> Unit) {
     // The room's plan, frozen when it opens, shown over the camera.
     var plan by remember { mutableStateOf<MeasurePlanPage?>(null) }
 
-    // Walls recognised live from ARCore's vertical planes (#4732), the same helper and look as
-    // 3D Scan's live view (#4540): fed once a frame, drawn by a LiveWallLayer.
+    // Walls recognised live from ARCore's vertical planes (#4732), fed once a frame.
     val liveWalls = remember { MeasureLiveWalls() }
     val wallLayer = remember(engine, materialLoader) { LiveWallLayer(engine, materialLoader) }
     DisposableEffect(wallLayer) { onDispose { wallLayer.destroy() } }
@@ -466,7 +463,6 @@ fun MeasureScreen(onBack: () -> Unit) {
     }
 
     val phase = board.phase
-    val active = board.active
     val openingWall = board.openingWall
     val marking = board.markingOpening && openingWall != null
 
@@ -481,11 +477,11 @@ fun MeasureScreen(onBack: () -> Unit) {
     fun area(m: Float) = formatMeasureArea(m, units, locale)
     fun volume(m: Float) = formatMeasureVolume(m, units, locale)
 
-    val activeOutline = if (active != null) figureOutlines.last() else emptyList()
-    // The live segment from the last point to the reticle.
-    val liveSegment: Float? = aim?.takeIf { phase == MeasurePhase.Next && !it.closes }?.let {
-        activeOutline.lastOrNull()?.let { last -> measureDistanceMeters(last, it.snap.position) }
+    // The live segment, from the figure's last point to the reticle.
+    val live = aim?.takeIf { phase == MeasurePhase.Next && !it.closes }?.let { view ->
+        figureOutlines.last().lastOrNull()?.let { it to view.snap.position }
     }
+    val liveSegment: Float? = live?.let { (from, to) -> measureDistanceMeters(from, to) }
 
     val shareTitle = stringResource(R.string.demo_ar_measure_action_share)
     val action = measureAction(board, closes = aim?.closes == true)
@@ -562,7 +558,7 @@ fun MeasureScreen(onBack: () -> Unit) {
     val planRoom = measurePlanRoom(board.figures)
     val planDate = remember(locale) { DateFormat.getDateInstance(DateFormat.MEDIUM, locale).format(Date()) }
 
-    // ── The rebuilt screen (QA video 2026-11-29): flat lines and lengths, one shutter, one list ──
+    // ── The screen: flat lines and lengths, one shutter, one list ──
     val surfaceLayer = remember(engine, materialLoader) { MeasureSurfaceLayer(engine, materialLoader) }
     DisposableEffect(surfaceLayer) { onDispose { surfaceLayer.destroy() } }
     // Ticks once a camera frame: the flat overlay redraws on it without recomposing the screen.
@@ -573,7 +569,6 @@ fun MeasureScreen(onBack: () -> Unit) {
     val rootView = LocalView.current
     val density = LocalDensity.current
 
-    val liveFrom = activeOutline.lastOrNull()?.takeIf { phase == MeasurePhase.Next }
     // Every label of the board, and the length being measured, laid out flat by MeasureOverlay.
     val labelSpots: List<MeasureLabelSpot> = if (objectMode) emptyList() else board.figures.flatMapIndexed { index, figure ->
         if (!board.isOnScreen(index)) return@flatMapIndexed emptyList()
@@ -587,10 +582,10 @@ fun MeasureScreen(onBack: () -> Unit) {
             area = ::area,
         )
     } + listOfNotNull(
-        aim?.takeIf { liveFrom != null && !it.closes }?.let { view ->
+        live?.let { (from, to) ->
             // Nothing to read while the aim still sits on the last point.
             liveSegment?.takeIf { it >= LIVE_LABEL_MIN_M }?.let { length ->
-                MeasureLabelSpot("live", len(length), measureMidpoint(liveFrom!!, view.snap.position), MeasureLabelRank.Live, length)
+                MeasureLabelSpot("live", len(length), measureMidpoint(from, to), MeasureLabelRank.Live, length)
             }
         },
     )
@@ -599,7 +594,7 @@ fun MeasureScreen(onBack: () -> Unit) {
         lines = board.figures.mapIndexedNotNull { i, figure ->
             if (!board.isOnScreen(i) || figureOutlines[i].isEmpty()) null else MeasureOverlayLine(figureOutlines[i], figure.closed)
         },
-        live = aim?.takeIf { liveFrom != null && !it.closes && !marking }?.let { liveFrom!! to it.snap.position },
+        live = live,
         guide = aim?.snap?.takeIf { it.kind in guideKinds }?.let { snap ->
             snap.guideFrom?.let { from -> from to measureLerp(from, snap.position, GUIDE_OVERSHOOT) }
         },
@@ -611,8 +606,7 @@ fun MeasureScreen(onBack: () -> Unit) {
                 val count = if (figure.closed && outline.size > 2) outline.size else outline.size - 1
                 for (i in 0 until count) put("f$index-segment-$i", outline[i] to outline[(i + 1) % outline.size])
             }
-            val to = aim?.snap?.position
-            if (liveFrom != null && to != null) put("live", liveFrom to to)
+            live?.let { put("live", it) }
         },
     )
     val latestScene by rememberUpdatedState(overlayScene)
@@ -852,8 +846,7 @@ fun MeasureScreen(onBack: () -> Unit) {
                                     onClick = { listOpen = true },
                                 )
                             }
-                            // Walls and rooms carry more than one number: their card stays. A
-                            // distance reads on its own line, its total in the list.
+                            // Walls and rooms carry more than one number: their card stays.
                             val readout = measureReadout(
                                 board = board,
                                 numbers = figureNumbers,
@@ -861,9 +854,7 @@ fun MeasureScreen(onBack: () -> Unit) {
                                 len = ::len,
                                 area = ::area,
                                 volume = ::volume,
-                            )?.let { r ->
-                                if (board.mode == MeasureMode.Distance) null else r
-                            }
+                            )
                             AnimatedVisibility(
                                 visible = readout != null,
                                 enter = fadeIn(SceneViewTokens.Motion.fade()),
@@ -974,11 +965,10 @@ fun MeasureScreen(onBack: () -> Unit) {
                     if (qaBackdrop) QaCameraBackdrop(seed = "ar-measure")
                     ARSceneView(
                         lifecycle = rememberHostLifecycle(),
-                        onSessionFailure = {
+                        onSessionFailure = onBlockingArFailure {
                             arSessionFailed = true
-                            // The scaffold removes the scene and closes the session on every
-                            // failure: its anchors, hits and planes are freed native objects that
-                            // Undo, Clear or Share would read (#5132).
+                            // The scaffold closes the session here. Forget its anchors, hits and
+                            // planes before Undo, Clear or Share can read them (#5132).
                             forgetMeasureSession(sessionState, aimControl, objectCandidate)
                             qaPoints.clear()
                             aim = null
@@ -1047,7 +1037,7 @@ fun MeasureScreen(onBack: () -> Unit) {
                             // One read of ARCore's planes a frame: the live walls and the snapper share it.
                             val livePlanes = if (isTracking) session?.livePlanes(liveWalls.planeIds).orEmpty() else emptyList()
                             // Walls matter to Wall and Room; while a figure raises its own, it is the one shown.
-                            // Hidden, they are not recognised at all: the snapper still reads the planes, as on main.
+                            // Hidden, they are not recognised at all: only the snapper reads the planes.
                             val wallsShown = board.mode != MeasureMode.Distance && board.phase != MeasurePhase.Raising
                             val walls = if (wallsShown) {
                                 liveWalls.update(livePlanes, origin.y, frame.timestamp, isTracking)
@@ -1141,9 +1131,12 @@ fun MeasureScreen(onBack: () -> Unit) {
                                     )
                                 }
                             }
-                            aim?.let { view ->
-                                val first = objectMeasure.dimension().endpoints.singleOrNull()?.let { objectPositions[it] }
-                                MeasureAimNodes(view, first, null, cameraPosition, cameraNode)
+                            // The aim's dot, and its line from the dimension's first endpoint.
+                            aim?.snap?.position?.let { target ->
+                                SphereNode(radius = AIM_DOT_RADIUS, materialInstance = pointMaterial, position = target)
+                                objectMeasure.dimension().endpoints.singleOrNull()?.let { objectPositions[it] }?.let { first ->
+                                    TubeNode(points = listOf(first, target), radius = LIVE_LINE_RADIUS, materialInstance = pointMaterial)
+                                }
                             }
                         } else {
                             // Only the figures of the mode on screen are drawn: the others stay on the
@@ -1320,7 +1313,6 @@ internal fun MeasurePlanOverlay(
                             details = openings.joinToString(" · "),
                         ),
                         modifier = Modifier.testTag(MEASURE_PLAN_CARD_TAG),
-                        overCamera = false,
                     )
                 }
             } else {
@@ -1406,8 +1398,7 @@ private fun measureReadout(
     area: (Float) -> String,
     volume: (Float) -> String,
 ): MeasureReadout? {
-    // Only the mode on screen reads: a Room's "Wall 6 · 0 cm" left on the card after switching to
-    // Distance was the walkthrough's stale label (03:24).
+    // Only the mode on screen reads: no other mode's figure stays on the card after a switch.
     val index = board.readoutIndex ?: return null
     val figure = board.figures[index]
     val n = numbers[index]
@@ -1417,29 +1408,8 @@ private fun measureReadout(
     val sameKind = board.figures.count { it.mode == figure.mode && it.points.isNotEmpty() }
     val prefix = if (sameKind > 1) stringResource(R.string.demo_ar_measure_number, sameKind) + sep else ""
     val readout = when (figure.mode) {
-        MeasureMode.Object -> return null
-        MeasureMode.Distance -> {
-            val value = liveSegment ?: n.segments.lastOrNull() ?: return null
-            val details = buildList {
-                if (n.segments.size > 1 || (liveSegment != null && n.segments.isNotEmpty())) {
-                    val total = n.length + (liveSegment ?: 0f)
-                    val res = if (n.closed) R.string.demo_ar_measure_perimeter else R.string.demo_ar_measure_total
-                    add(stringResource(res, len(total)))
-                }
-                n.outlineArea?.let { add(stringResource(R.string.demo_ar_measure_area, area(it))) }
-            }.joinToString(sep).ifEmpty { null }
-            MeasureReadout(
-                value = len(value),
-                label = stringResource(
-                    if (liveSegment != null) {
-                        R.string.demo_ar_measure_label_live
-                    } else {
-                        R.string.demo_ar_measure_label_segment
-                    },
-                ),
-                details = details,
-            )
-        }
+        // A distance reads on its own line and its total in the list; an object on its own card.
+        MeasureMode.Distance, MeasureMode.Object -> return null
         MeasureMode.Wall -> {
             val width = n.segments.firstOrNull() ?: liveSegment ?: return null
             // The same words as the labels on the wall in AR.
@@ -1514,51 +1484,28 @@ private fun measureReadout(
 internal const val MEASURE_PLAN_CARD_TAG = "measure_plan_card"
 
 /**
- * `DESIGN.md` AR Overlay Card: scrim ground, hairline, `radius-lg`, `space-md` padding, drawn
- * [overCamera] by default, in both themes. The plan's page sets it `false`: the card then stands
- * on the themed stage, not on the camera, and takes the stage's card for the current theme
- * ([LocalStageChrome], `DESIGN.md` Themed stage): `surface-container` glass with `on-surface`
- * text in light theme, the same dark glass as over the camera in dark theme.
+ * `DESIGN.md` AR Overlay Card: scrim ground, hairline, `radius-lg`, `space-md` padding. As
+ * [OverlayCard] does, it takes the card of the stage it stands on ([LocalStageChrome]): the
+ * scrim over the camera, the themed stage's own card on the plan's page.
  */
 @Composable
-internal fun MeasureReadoutCard(
-    readout: MeasureReadout,
-    modifier: Modifier = Modifier,
-    overCamera: Boolean = true,
-) {
-    val overlay = SceneViewTokens.ArOverlay
-    val ink: Color
-    val inkMuted: Color
-    val fill: Color
-    val edge: Color
-    if (overCamera) {
-        val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-        fill = if (dark) overlay.scrimDark else overlay.scrimLight
-        ink = overlay.onScrim
-        inkMuted = overlay.onScrimMuted
-        edge = SceneViewTokens.Glass.edgeRing
-    } else {
-        val stage = LocalStageChrome.current
-        fill = stage.card
-        ink = stage.onCard
-        inkMuted = stage.onCardMuted
-        edge = stage.edgeRing
-    }
+internal fun MeasureReadoutCard(readout: MeasureReadout, modifier: Modifier = Modifier) {
+    val stage = LocalStageChrome.current
     Surface(
-        modifier = modifier.widthIn(max = overlay.maxWidth).semantics(mergeDescendants = true) {},
-        color = fill,
-        contentColor = ink,
+        modifier = modifier.widthIn(max = SceneViewTokens.ArOverlay.maxWidth).semantics(mergeDescendants = true) {},
+        color = if (stage === StageChrome.Media) cardScrim() else stage.card,
+        contentColor = stage.onCard,
         shape = RoundedCornerShape(SceneViewTokens.Radius.lg),
-        border = BorderStroke(SceneViewTokens.Glass.edgeWidth, edge),
+        border = BorderStroke(SceneViewTokens.Glass.edgeWidth, stage.edgeRing),
     ) {
         Column(
             modifier = Modifier.padding(horizontal = SceneViewTokens.Space.md, vertical = SceneViewTokens.Space.sm),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(text = readout.label, style = SceneViewTokens.Type.caption, color = inkMuted)
-            Text(text = readout.value, style = SceneViewTokens.Type.display, color = ink)
+            Text(text = readout.label, style = SceneViewTokens.Type.caption, color = stage.onCardMuted)
+            Text(text = readout.value, style = SceneViewTokens.Type.display, color = stage.onCard)
             readout.details?.let {
-                Text(text = it, style = SceneViewTokens.Type.caption, color = inkMuted)
+                Text(text = it, style = SceneViewTokens.Type.caption, color = stage.onCardMuted)
             }
         }
     }
@@ -1653,18 +1600,17 @@ private fun ARSceneScope.MeasureOpeningNode(
 }
 
 /**
- * A segment that draws itself from its start, then — when it carries its own [label], as the
- * Object mode's do — its length label pops in. Distance, Wall and Room pass no label: theirs are
- * laid out with the rest of the board by [MeasureOverlay].
+ * One side of an object: a segment that draws itself from its start, then its [label] pops in.
+ * The other modes' lines and lengths are drawn flat by [MeasureOverlay].
  */
 @Composable
 private fun ARSceneScope.MeasureSegmentNode(
     start: Position,
     end: Position,
-    label: String?,
+    label: String,
     material: MaterialInstance,
-    cameraPosition: Position? = null,
-    eye: SceneNode? = null,
+    cameraPosition: Position,
+    eye: SceneNode,
 ) {
     val grow = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
@@ -1675,7 +1621,7 @@ private fun ARSceneScope.MeasureSegmentNode(
         radius = LINE_RADIUS,
         materialInstance = material,
     )
-    if (label != null && cameraPosition != null && eye != null && grow.value > LABEL_APPEAR_AT) {
+    if (grow.value > LABEL_APPEAR_AT) {
         MeasureLabel(
             text = label,
             position = measureMidpoint(start, end),
@@ -1688,54 +1634,12 @@ private fun ARSceneScope.MeasureSegmentNode(
 
 private const val LABEL_APPEAR_AT = 0.6f
 
-/** The reticle's 3D side: the snapped dot, the live segment and its label, the guide line. */
-@Composable
-private fun ARSceneScope.MeasureAimNodes(
-    view: MeasureAimView,
-    from: Position?,
-    liveLabel: String?,
-    cameraPosition: Position,
-    eye: SceneNode,
-) {
-    val overlay = SceneViewTokens.ArOverlay
-    val guide = view.snap.kind == MeasureSnapKind.Vertical ||
-        view.snap.kind == MeasureSnapKind.Level ||
-        view.snap.kind == MeasureSnapKind.Square
-    val dotMaterial = rememberUnlitMaterialInstance(materialLoader, overlay.accentProgress)
-    val liveMaterial = rememberUnlitMaterialInstance(materialLoader, overlay.accentProgress)
-    val guideMaterial = rememberUnlitMaterialInstance(materialLoader, overlay.accentGuidance)
-    val target = view.snap.position
-    view.wallFoot?.let { (a, b) ->
-        // The recognised wall's foot the point lands on, lit along its length.
-        TubeNode(points = listOf(a, b), radius = LINE_RADIUS, materialInstance = liveMaterial)
-    }
-    SphereNode(radius = AIM_DOT_RADIUS, materialInstance = if (guide) guideMaterial else dotMaterial, position = target)
-    if (from != null && !view.closes) {
-        TubeNode(points = listOf(from, target), radius = LIVE_LINE_RADIUS, materialInstance = liveMaterial)
-        if (liveLabel != null) {
-            MeasureLabel(
-                text = liveLabel,
-                position = measureMidpoint(from, target),
-                accent = true,
-                cameraPosition = cameraPosition,
-                eye = eye,
-            )
-        }
-    }
-    val guideFrom = view.snap.guideFrom
-    if (guide && guideFrom != null) {
-        // The guide runs past the target so it reads as a line, not a segment.
-        val extended = measureLerp(guideFrom, target, GUIDE_OVERSHOOT)
-        TubeNode(points = listOf(guideFrom, extended), radius = GUIDE_RADIUS, materialInstance = guideMaterial)
-    }
-}
-
+/** The guide runs past the target so it reads as a line, not a segment. */
 private const val GUIDE_OVERSHOOT = 1.6f
 
 /**
- * A length label facing [eye] the right way up, sized by its distance so it reads the same near
- * and far. [lifted]: [position] is already the label's centre; otherwise
- * the label floats [LABEL_LIFT] above it.
+ * A length label facing [eye] the right way up, floating [LABEL_LIFT] above [position], sized by
+ * its distance so it reads the same near and far.
  */
 @Composable
 private fun ARSceneScope.MeasureLabel(
@@ -1743,34 +1647,27 @@ private fun ARSceneScope.MeasureLabel(
     position: Position,
     cameraPosition: Position,
     eye: SceneNode,
-    accent: Boolean = false,
-    appear: Float = 1f,
-    lifted: Boolean = false,
+    appear: Float,
 ) {
-    val overlay = SceneViewTokens.ArOverlay
     val scale = measureLabelScale(measureDistanceMeters(cameraPosition, position)) * appear
-    val centre = if (lifted) position else Position(position.x, position.y + LABEL_LIFT * scale, position.z)
-    // Recreated per accent, since a label never changes tone.
-    key(accent) {
-        TextNode(
-            text = text,
-            fontSize = LABEL_FONT_SIZE,
-            textColor = (if (accent) overlay.onAccentProgress else overlay.onScrim).toArgb(),
-            backgroundColor = (if (accent) overlay.accentProgress else overlay.scrimDark).toArgb(),
-            widthMeters = LABEL_WIDTH,
-            heightMeters = LABEL_HEIGHT,
-            position = centre,
-            scale = Scale(scale.coerceAtLeast(MIN_LABEL_SCALE)),
-            // Faces the camera with the screen's up as its top, so a label on the floor reads the
-            // right way up seen from above too (#4732): SceneView's billboard flips there.
-            apply = {
-                onFrame = {
-                    measureLabelQuaternion(worldPosition, eye.worldPosition, eye.worldTransform.up)
-                        ?.let { worldQuaternion = it }
-                }
-            },
-        )
-    }
+    TextNode(
+        text = text,
+        fontSize = LABEL_FONT_SIZE,
+        textColor = SceneViewTokens.ArOverlay.onScrim.toArgb(),
+        backgroundColor = SceneViewTokens.ArOverlay.scrimDark.toArgb(),
+        widthMeters = LABEL_WIDTH,
+        heightMeters = LABEL_HEIGHT,
+        position = Position(position.x, position.y + LABEL_LIFT * scale, position.z),
+        scale = Scale(scale.coerceAtLeast(MIN_LABEL_SCALE)),
+        // Faces the camera with the screen's up as its top, so a label on the floor reads the
+        // right way up seen from above too (#4732): SceneView's billboard flips there.
+        apply = {
+            onFrame = {
+                measureLabelQuaternion(worldPosition, eye.worldPosition, eye.worldTransform.up)
+                    ?.let { worldQuaternion = it }
+            }
+        },
+    )
 }
 
 private const val MIN_LABEL_SCALE = 0.001f
@@ -1950,7 +1847,6 @@ private fun aimChanged(next: MeasureAimView?, shown: MeasureAimView?): Boolean =
  * come from the floor plane of the first point; everything else from the accuracy-ordered
  * hit test (plane, depth point, depth image, feature point).
  */
-@Suppress("LongParameterList")
 private fun findMeasureAim(
     frame: Frame,
     session: Session?,

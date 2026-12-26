@@ -1,0 +1,8 @@
+<!-- category: Fixed -->
+- **`validate_code` refuses `!!` on a model that is still loading ([#6162](https://github.com/sceneview/sceneview/pull/6162)).** `rememberModelInstance` returns `null` on the first composition, so `rememberModelInstance(…)!!` and `ModelNode(modelInstance = model!!)` crashed each time the screen opened, and the check answered "No issues".
+- **`validate_code` and `migrate_code` recognize a `SceneView` held as an Android View.** For `findViewById<SceneView>`, a field of type `ArSceneView`, `ArModelNode` or `loadModelGlbAsync`, one answered "No issues" and the other "No 2.x or 3.x patterns detected". They now say that the screen is to rewrite, and what replaces each name.
+- **`migrate_code` leaves `environmentLoader.loadEnvironment(…)` alone.** It rewrote it into `createHDREnvironment`, as a 2.x call. No 2.x or 3.x release had it, and 4.84 adds it.
+- **`get_api_surface` no longer says that an enum entry does not exist.** `ModelFormat.STL` answered "ModelFormat has no `STL`". An entry that does not exist now gets the list of those that do.
+- **What needs 4.84 says so.** `get_sample("model-parts")` and its page of the site gave `onPartTap` under a 4.83.1 dependency; the reference and the agent skill loaded a `.splat` file, which stays `null` before 4.84, without an error.
+- **The performance answers no longer turn post-processing off.** `view.isPostProcessingEnabled = false` also removes tone mapping, gamma encoding and dynamic resolution: the colors came out wrong. `RenderQuality.Performance` is the advice that stays.
+- **`generate_scene` says which objects it draws as a plain shape.** A sofa was a blue box, with no word about it.

@@ -1,5 +1,6 @@
 package io.github.sceneview.ar.node
 
+import android.os.SystemClock
 import androidx.annotation.MainThread
 import com.google.android.filament.Engine
 import com.google.android.filament.MaterialInstance
@@ -152,8 +153,8 @@ open class PointCloudNode(
         onPointCloudUpdated?.invoke(pointCount)
     }
 
-    /** Hook for tests — JVM monotonic time. Mirrors [DepthMeshNode.nowMs]. */
-    protected open fun nowMs(): Long = System.currentTimeMillis()
+    /** Hook for tests — monotonic time since boot. Mirrors [DepthMeshNode.nowMs]. */
+    protected open fun nowMs(): Long = SystemClock.elapsedRealtime()
 
     private fun uploadPoints(positions: FloatArray, upload: ArMeshUpload) {
         val count = positions.size / 3
@@ -203,7 +204,7 @@ open class PointCloudNode(
  * first-frame case — can be pinned by a JVM unit test without ARCore / Filament, mirroring the
  * [DepthMeshNode] throttle and the #2186 overflow guard.
  *
- * @param now                   Current wall-clock time (ms).
+ * @param now                   Elapsed time since boot (ms).
  * @param lastRebuildTimestampMs Time of the last successful rebuild (ms); `0L` = never rebuilt.
  * @param refreshIntervalMs     Minimum interval between rebuilds; `0` = never throttle.
  * @return `true` to skip this frame's rebuild, `false` to rebuild.
@@ -212,4 +213,5 @@ internal fun pointCloudRebuildThrottled(
     now: Long,
     lastRebuildTimestampMs: Long,
     refreshIntervalMs: Long,
-): Boolean = refreshIntervalMs > 0L && now - lastRebuildTimestampMs < refreshIntervalMs
+): Boolean = lastRebuildTimestampMs != 0L && refreshIntervalMs > 0L &&
+    now - lastRebuildTimestampMs < refreshIntervalMs

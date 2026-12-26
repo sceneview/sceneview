@@ -56,7 +56,7 @@ object EmissiveScale {
     private fun applyTo(node: ModelNode, scale: Float) {
         val modelInstance = node.modelInstance
         val strengths = authored[modelInstance.asset]
-        for (materialInstance in modelInstance.materialInstances) {
+        for (materialInstance in modelInstance.materialInstances + PartMaterials.copies(modelInstance.asset)) {
             if (materialInstance.materialOrNull?.hasParameter(EMISSIVE_STRENGTH) != true) continue
             val strength = authoredEmissiveStrength(materialInstance.name, strengths) ?: continue
             materialInstance.setParameter(EMISSIVE_STRENGTH, strength * scale)

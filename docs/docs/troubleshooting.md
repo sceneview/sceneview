@@ -66,7 +66,8 @@ If you see NDK-related errors:
     }
     ```
 
-4. **Check Logcat.** Filter by `Filament` or `SceneView` — load failures are logged there.
+4. **Check Logcat.** Filter by `ModelLoader` for file and network errors. Also check
+   `Filament` and `SceneView` for rendering errors.
 
 ### Model loads but renders untextured (WebP textures)
 

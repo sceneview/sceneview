@@ -17,6 +17,8 @@ Choose your target to install SceneView and render a first model.
 ## Build and debug
 
 - [Nodes reference](nodes.md): signatures, lifecycle and common mistakes.
+- [STL and 3MF viewer on Android](stl-3mf-viewer.md): one-line `.stl`, `.3mf`, `.obj`, and `.ply` loading with units and real-size AR.
+- [3D product configurator](product-configurator.md): per-part PBR materials, `KHR_materials_variants`, and studio lighting.
 - [Gaussian splats](gaussian-splats.md): `.spz` and `.ply` captures in 3D, ARCore and Web (Alpha).
 - [Samples](samples.md): complete demo apps.
 - [Migration guide](migration.md): update an existing integration.

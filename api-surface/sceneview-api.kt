@@ -204,6 +204,7 @@ import io.github.sceneview.loaders.EnvironmentLoader
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.loaders.ModelLoader
 import io.github.sceneview.math.Rotation
+import io.github.sceneview.math.Size
 import io.github.sceneview.model.ModelInstance
 import io.github.sceneview.node.ViewNode.WindowManager
 import io.github.sceneview.rememberARView
@@ -232,6 +233,8 @@ class AutoPlacementResult
 @Composable fun AutoPlacementScene(assetReady:Boolean,modifier:Modifier=Modifier,state:AutoPlacementState=rememberAutoPlacementState(),surface:PlacementSurface=PlacementSurface.SURFACE,engine:Engine=rememberEngine(),modelLoader:ModelLoader=rememberModelLoader(engine),materialLoader:MaterialLoader=rememberMaterialLoader(engine),groundShadows:Boolean=false,coaching:Boolean=true,coachingContentPadding:PaddingValues=PaddingValues(0.dp),playbackDataset:File?=null,onARCoreAvailability:((availability:ARCoreAvailability?)->Unit)?=null,onTrackingFailureChanged:((TrackingFailureReason?)->Unit)?=null,onSessionFailed:((Exception)->Unit)?=null,onPlaced:((AutoPlacementResult)->Unit)?=null,content:@Composable ARSceneScope.(AutoPlacementResult)->Unit):Unit
 @Composable fun ARSceneScope.AutoPlacementModel(placement:AutoPlacementResult,state:AutoPlacementState,modelInstance:ModelInstance,scaleToUnits:Float?=null,assetRotation:Rotation=Rotation(0f),onInvalidMove:(Boolean)->Unit={},onScaleChanged:(percent:Int,atBaseSize:Boolean,enteredBaseSize:Boolean)->Unit={ _,_,_->})
 @Composable fun ARSceneScope.AutoPlacementModel(placement:AutoPlacementResult,state:AutoPlacementState,modelInstance:ModelInstance,size:PlacementSize,assetRotation:Rotation=Rotation(0f),onInvalidMove:(Boolean)->Unit={},onScaleChanged:(percent:Int,atBaseSize:Boolean,enteredBaseSize:Boolean)->Unit={ _,_,_->})
+@Composable fun ARSceneScope.AutoPlacementNode(placement:AutoPlacementResult,state:AutoPlacementState,onInvalidMove:(Boolean)->Unit={},onScaleChanged:(Int,Boolean,Boolean)->Unit={ _,_,_->},content:@Composable io.github.sceneview.NodeScope.(opacity:Float)->Unit)
+@Composable fun ARSceneScope.AutoPlacementNode(placement:AutoPlacementResult,state:AutoPlacementState,size:Size,onInvalidMove:(Boolean)->Unit={},onScaleChanged:(Int,Boolean,Boolean)->Unit={ _,_,_->},content:@Composable io.github.sceneview.NodeScope.(opacity:Float)->Unit)
 class AutoPlacementState
 enum class PlacementReticleStyle { RING, DISC }
 sealed interface PlacementSize {

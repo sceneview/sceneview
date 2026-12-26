@@ -29,6 +29,169 @@ support the project on [Open Collective](https://opencollective.com/sceneview).
 
 ---
 
+## SceneView 4.83.x → 4.84 (Android)
+
+### Handle a failed model read
+
+**Breaking change in behavior.** If you caught `IOException`, `SecurityException` or
+`Resources.NotFoundException` to load a fallback, check the result instead. A missing asset,
+an HTTP error, a revoked permission or a missing Android resource now gives `null` from
+`loadModel` and `loadModelInstance`, or an empty list from `loadInstancedModel`. For example, use
+`modelLoader.loadModelInstance(url) ?: modelLoader.loadModelInstance("models/fallback.glb")`.
+
+`loadInstancedModel` also returns an empty list if Filament rejects the bytes after a successful
+read. It previously threw `IllegalArgumentException` in that case. Cancellation still propagates.
+
+For the **main file**, `awaitModelInstance` throws the original read exception and
+`rememberModelLoadState` exposes it in `ModelLoadState.Failed.error`. A thumbnail includes
+the error in `ModelThumbnailState.Failed.reason`. Android `SceneViewer` retries a bundled
+asset with `awaitModelInstance` only if `loadModelInstance` returns `null`. If the retry
+fails, `SceneViewerError.cause` carries its exception.
+
+If a `.gltf` opens but an external `.bin` is missing, `awaitModelInstance` throws an
+`IllegalArgumentException` without the buffer's read exception. A missing texture is
+logged and the model loads without it.
+
+### `ModelNode` takes `onPartTap` before `apply` ([#4386](https://github.com/sceneview/sceneview/issues/4386))
+
+**Source break**, in two cases:
+
+- The `ModelNode` composable has a new `onPartTap` parameter, between `isEditable` and `apply`. A call
+  that passes `apply` by position no longer compiles, or, if its lambda uses nothing of the node, runs
+  at each tap: name it, `apply = { … }`. A trailing lambda is still `content`, and a library compiled
+  against 4.83 still finds the previous function.
+- The `ModelNode` class has new `parts` and `onPartTap` members, and neither can be overridden. Rename
+  yours if your subclass declares one with the same name.
+
+### Rolling bodies slow down, then stop ([#6102](https://github.com/sceneview/sceneview/issues/6102))
+
+**Breaking change in behavior.** Your code still compiles. On a level static floor, once a
+`PhysicsNode`, a `PhysicsBody` or a `simulateStep` body stops bouncing, it now rolls on, loses 0.5
+m/s every second and falls asleep with a velocity of zero. At 1 m/s that is about 1 m of rolling. In
+4.83 it stopped dead at the end of its bounces or, at 60 frames per second and from some heights,
+never stopped. A body under a tilted `gravity`, or on the surface a `floorProvider` gives, still
+never sleeps. Writing a `velocity` other than zero to a `PhysicsBody` at rest now sets it off again,
+as a new `gravity` does; 4.83 ignored it.
+
+### Generated meshes face outward ([#6102](https://github.com/sceneview/sceneview/issues/6102))
+
+**Breaking change in behavior.** Your code still compiles. The triangles of `generateHeightmap`,
+`generateLathe`, `generateRoundedCube`, and of `generateExtrude` with a counter-clockwise section,
+faced inward, so a single-sided material showed the inside of the shape. They now face outward. If you
+reversed the indices or culled the front faces to make up for it, remove that: it would now hide the
+outside.
+
+### `ModelFormat` has a `SPLAT` value ([#2646](https://github.com/sceneview/sceneview/issues/2646))
+
+**Source break** if your code lists every `ModelFormat` in a `when` without an `else`: add a branch for
+`SPLAT`, the headerless Gaussian scan. Open it with `rememberSplatCloud`, as `SPZ` and `PLY_SPLAT`.
+
+### Smaller changes in behavior ([#6102](https://github.com/sceneview/sceneview/issues/6102))
+
+- `AnimatableModel.animate(repeat = false)` plays the animations once. It repeated them forever: pass
+  `true` if you relied on that.
+- The `ImageNode` composable follows a new `size`, `center` or `normal`, and `VideoNode` a new `size`.
+  In 4.83 only their first values counted.
+- The `LightNode` composable writes `intensity`, `direction` and `color` when they change, no longer at
+  each recomposition. A value you set on the node itself now stays.
+- `rememberAudioSource` stays `null` when the file is missing. It returned a silent source.
+- A custom `ARPermissionHandler` is asked `requestARCoreInstall(false)` on each return from the ARCore
+  installer, and at each resume after that, until it returns `false`
+  ([#6116](https://github.com/sceneview/sceneview/issues/6116)). Return `false` once ARCore is ready:
+  the session starts then. In 4.83 it was asked once.
+- When the user declines the ARCore install, `onSessionFailed` gets an
+  `UnavailableUserDeclinedInstallationException` at each resume, until they tap **Install** on the card
+  ([#6116](https://github.com/sceneview/sceneview/issues/6116)). Do not show a message every time.
+- An `ARSceneView` in a `Dialog` now finds the host activity: it asks for the camera permission and
+  checks ARCore there ([#6116](https://github.com/sceneview/sceneview/issues/6116)). In 4.83 it had no
+  handler and did neither. Pass `permissionHandler = null` if your app does both itself.
+- On the web, a `sceneview-web` viewer that is scrolled out of view or has no size stops drawing, and
+  its animations wait for it ([#6111](https://github.com/sceneview/sceneview/pull/6111)). An
+  `onFrame` subscriber, or a `canvas.captureStream()`, keeps it drawing.
+
+### A dragged `AnchorNode` stays on real surfaces ([#6156](https://github.com/sceneview/sceneview/pull/6156))
+
+**Change in behavior.** Your code still compiles. The drag of an editable `AnchorNode` or `PoseNode`
+took the first thing ARCore met under the finger, be it a feature point or the level of a table
+continued past its edges, and could leave the object in mid-air. It now takes the nearest detected
+plane, within its edges, unless the depth shows something in front of it: a bed ARCore has no plane for
+still holds the object. Without depth, in a session that has detected the floor under that bed, the
+object goes to the floor. Past the edges, a node on the floor or on a wall stays on it. One on a table
+follows what ARCore sees at that height, up to 1 m further, and waits next to the table. A node that is
+on no detected plane still follows feature points and depth. To get the 4.83 drag back, set it on the
+node:
+
+```kotlin
+AnchorNode(
+    anchor = anchor,
+    apply = {
+        isEditable = true
+        moveHitTest = { frame, event ->
+            frame.hitTest(event).firstOrNull()?.takeIf { it.trackable.trackingState == TrackingState.TRACKING }
+        }
+    },
+) { /* your model */ }
+```
+
+In an `AutoPlacementScene`, the drag of your own `AnchorNode` now takes `phase` through `ADJUSTING` and
+back to `PLACED`, as with `AutoPlacementNode`, and shows the detected surfaces meanwhile. In 4.83 it
+ended in `RECOVERING`, then `RECOVERY_FAILED`: remove any code that reset the placement for that.
+
+As in 4.83, `AutoPlacementResult.anchor` stays the anchor from before that drag, now detached. To host a
+Cloud Anchor, or to save or share the place, read `anchor` on your `AnchorNode`, or keep the one
+`onAnchorChanged` gives you.
+
+### A photo panorama lies the way its HDR does ([#4921](https://github.com/sceneview/sceneview/issues/4921))
+
+**Breaking change in behavior**, for the experimental `rememberEquirectEnvironment` and
+`loadEquirectEnvironment` of 4.83 only. Your code still compiles. In 4.83 the center of a JPEG,
+PNG or WebP panorama faced the default camera (-Z), half a turn away from the same panorama loaded
+as a `.hdr`. From 4.84 both lie the same way, the center of the image at +Z: a scene keeps its
+view and its sun when you replace an HDR with the photo made from it. To keep a 4.83 view, turn
+your camera and your models half a turn around the vertical axis (negate their `x` and `z`), or
+shift the image by half its width. The direction of the estimated light follows the image.
+
+### The light of a photo panorama is stronger ([#4921](https://github.com/sceneview/sceneview/issues/4921))
+
+**Breaking change in behavior**, for the same experimental API. Your code still compiles; the main
+light a photo gives goes up to 110,000 lux, where 4.83 stopped at 20,000: a sun the photo burnt to
+white now gets the light the ground of the photo received. Expect about three times more light on
+a sunny photo, and harder shadows. To cap it at the 4.83 level, pass your own main light:
+
+```kotlin
+import androidx.compose.runtime.Composable
+import io.github.sceneview.ExperimentalSceneViewApi
+import io.github.sceneview.SceneView
+import io.github.sceneview.math.Direction
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberEnvironment
+import io.github.sceneview.rememberEnvironmentLoader
+import io.github.sceneview.rememberMainLightNode
+
+@OptIn(ExperimentalSceneViewApi::class)
+@Composable
+fun SceneWithThePreviousLight() {
+    val engine = rememberEngine()
+    val environmentLoader = rememberEnvironmentLoader(engine)
+    val environment = rememberEnvironment(environmentLoader, "environments/street.jpg")
+    val sun = environment.panoramaLight
+    SceneView(
+        engine = engine,
+        environment = environment,
+        mainLightNode = rememberMainLightNode(engine) {
+            // No sun or lamp found in the photo: the soft overhead light, as SceneView sets it.
+            lightDirection = sun?.direction ?: Direction(0f, -1f, 0f)
+            intensity = sun?.intensity?.coerceAtMost(20_000f) ?: 1_500f
+            sun?.let { color = it.color }
+        },
+    )
+}
+```
+
+`rememberEquirectEnvironment(environmentLoader, url)` is deprecated: `rememberEnvironment(environmentLoader, url)`
+does the same, reads a `.hdr` too, and returns the default neutral environment instead of `null`
+while the photo loads.
+
 ## SceneView 4.82.x → 4.83.0 (Android)
 
 ### One camera rule for `SceneView` ([#5694](https://github.com/sceneview/sceneview/pull/5694))
@@ -519,7 +682,7 @@ SceneView {
   `is MediaPlayerState.Ready` branch.
 - **`fileLocation` and `videoPath` accept a URL.** A location with a scheme (`https://`, `file://`,
   `content://`, `android.resource://`) is streamed or read from there; a location without one is
-  still a path under `assets/`. A streamed URL needs the `android.permission.INTERNET` permission.
+  still a path under `assets/`. A streamed URL uses the `INTERNET` permission the library declares.
 - **`isLooping` and `autoPlay` are reactive.** They were read once; they are now applied each time
   they change, so `autoPlay = isPlaying` is a play/pause button. If you start and pause the player
   yourself, pass `autoPlay = false` and leave it there.

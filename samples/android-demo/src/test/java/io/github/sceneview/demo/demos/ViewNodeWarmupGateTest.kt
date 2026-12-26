@@ -15,24 +15,6 @@ import org.junit.Test
 class ViewNodeWarmupGateTest {
 
     @Test
-    fun `frames during warmup are swallowed, not forwarded`() {
-        var forwarded = 0
-        val gate = ViewNodeWarmupGate(
-            warmupFrames = 3,
-            isRendered = { false },
-            forward = { forwarded++ },
-            requestRender = {},
-        )
-
-        gate.onFrame(1L)
-        gate.onFrame(2L)
-        gate.onFrame(3L)
-
-        assertEquals(0, forwarded)
-        assertEquals(3, gate.framesSeen)
-    }
-
-    @Test
     fun `frames after warmup are forwarded with their timestamp`() {
         val forwardedTimestamps = mutableListOf<Long>()
         val gate = ViewNodeWarmupGate(

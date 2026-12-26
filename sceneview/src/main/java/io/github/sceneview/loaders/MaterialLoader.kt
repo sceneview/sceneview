@@ -219,7 +219,7 @@ class MaterialLoader(
      */
     fun loadMaterialAsync(fileLocation: String, onResult: (Material?) -> Unit): Job =
         coroutineScope.launch {
-            val material = loadOrNull(TAG, "Could not load $fileLocation") { loadMaterial(fileLocation) }
+            val material = loadOrNull(TAG, fileLocation) { loadMaterial(fileLocation) }
             withContext(Dispatchers.Main) { onResult(material) }
         }
 

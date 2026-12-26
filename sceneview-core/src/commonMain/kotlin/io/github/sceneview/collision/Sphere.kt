@@ -99,11 +99,7 @@ class Sphere : CollisionShape {
             return false
         }
 
-        if (tMinus < 0 && tPlus > 0) {
-            result.setDistance(tPlus)
-        } else {
-            result.setDistance(tMinus)
-        }
+        result.setDistance(if (tMinus < 0f) tPlus else tMinus)
 
         result.setPoint(ray.getPoint(result.getDistance()))
         return true

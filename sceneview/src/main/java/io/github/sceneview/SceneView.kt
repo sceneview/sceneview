@@ -11,7 +11,6 @@ import io.github.sceneview.core.model.ModelUnit
 import android.content.Context
 import android.content.Context.WINDOW_SERVICE
 import android.opengl.EGLContext
-import android.util.Log
 import android.view.MotionEvent
 import android.view.SurfaceView
 import android.view.TextureView
@@ -60,6 +59,7 @@ import com.google.android.filament.View.BlendMode
 import io.github.sceneview.collision.CollisionSystem
 import io.github.sceneview.collision.HitResult
 import io.github.sceneview.environment.Environment
+import io.github.sceneview.environment.rememberRetainedResource
 import io.github.sceneview.gesture.CameraGestureDetector
 import io.github.sceneview.gesture.CameraViewportSeed
 import io.github.sceneview.gesture.GestureDetector
@@ -72,6 +72,7 @@ import io.github.sceneview.gesture.wakeOnMoves
 import io.github.sceneview.loaders.EnvironmentLoader
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.loaders.ModelLoader
+import io.github.sceneview.loaders.loadOrNull
 import io.github.sceneview.math.Direction
 import io.github.sceneview.math.colorOf
 import io.github.sceneview.math.Position
@@ -84,7 +85,6 @@ import io.github.sceneview.node.LightNode
 import io.github.sceneview.node.Node
 import io.github.sceneview.node.ViewNode
 import io.github.sceneview.utils.SurfaceMirrorer
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
@@ -135,7 +135,7 @@ import io.github.sceneview.node.setEnvironmentLight
  *                              best GPU performance) or [SurfaceType.TextureSurface] (TextureView,
  *                              renders inline, supports alpha blending). Default: [SurfaceType.Surface].
  * @param engine                Shared Filament [Engine]. Use [rememberEngine].
- * @param modelLoader           Loader for glTF/GLB models. Use [rememberModelLoader].
+ * @param modelLoader           Loader for GLB, glTF, STL, OBJ, PLY and 3MF models. Use [rememberModelLoader].
  * @param materialLoader        Loader for Filament material templates. Use [rememberMaterialLoader].
  * @param environmentLoader     Loader for HDR/KTX environments. Use [rememberEnvironmentLoader].
  * @param view                  Filament [View] (one per window). Use [rememberView].
@@ -730,7 +730,7 @@ fun SceneView(
     // both on (a) key change and (b) composition disposal. See #1143 — same leak shape as
     // #1122 lights for the documented "share scene between views" use case.
 
-    DisposableEffect(cameraNode) {
+    DisposableEffect(nodeManager, cameraNode) {
         nodeManager.addNode(cameraNode)
         frameRateGate.requestRender()
         onDispose {
@@ -746,7 +746,7 @@ fun SceneView(
     // only swapped on key change — a SceneView leaving composition cleanly would leak the
     // 2 lights into a shared `rememberScene(engine)`. See #1122.
 
-    DisposableEffect(mainLightNode) {
+    DisposableEffect(nodeManager, mainLightNode) {
         mainLightNode?.let { nodeManager.addNode(it) }
         // Adding or removing the sun relights every surface in the scene, and neither the node nor
         // Filament reports it — `addNode` moves no transform, so `onTransformChanged` never fires.
@@ -759,7 +759,7 @@ fun SceneView(
 
     // ── Fill light node ───────────────────────────────────────────────────────────────────────────
 
-    DisposableEffect(fillLightNode) {
+    DisposableEffect(nodeManager, fillLightNode) {
         fillLightNode?.let { nodeManager.addNode(it) }
         frameRateGate.requestRender()
         onDispose {
@@ -794,7 +794,7 @@ fun SceneView(
     // unions every registered child node instead.
     val autoFitState = remember { SceneAutoFitState() }
 
-    DisposableEffect(autoCenterContent, contentRoot) {
+    DisposableEffect(nodeManager, autoCenterContent, contentRoot) {
         if (autoCenterContent) {
             nodeManager.addNode(contentRoot)
         }
@@ -957,6 +957,7 @@ fun SceneView(
 
     SideEffect {
         gestureDetector.listener = onGestureListener
+        gestureDetector.collisionSystem = collisionSystem
         gestureDetector.onDoubleTapCamera = { event ->
             if (!cameraGesturesAbsorbedRef.get()) {
                 cameraGestureDetectorRef.get()?.onDoubleTap(event)
@@ -1012,8 +1013,11 @@ fun SceneView(
     // dragging/twisting/pinching an editable helmet would also orbit/pan/zoom the camera
     // simultaneously (because both detectors received every event), making per-node
     // editing feel "leaky" and unresponsive.
+    // Both surface listeners outlive changes to the collision system and the app's callback.
+    val currentCollisionSystem = rememberUpdatedState(collisionSystem)
+    val currentOnTouchEvent = rememberUpdatedState(onTouchEvent)
     val touchDispatcher: (MotionEvent) -> Unit = { event ->
-        val hitResult = collisionSystem.hitTest(event).firstOrNull { it.node.isTouchable }
+        val hitResult = currentCollisionSystem.value.hitTest(event).firstOrNull { it.node.isTouchable }
         val hitNode = hitResult?.node
         // Touch-target capture (#2845): the node that consumed the ACTION_DOWN keeps the rest of
         // the stream, even the events whose ray misses it. Without this, a press dragged off an
@@ -1029,7 +1033,7 @@ fun SceneView(
         val capturedNode = capturedTouchNodeRef.get()?.takeIf { it !== hitNode }
         var consumedByNode = false
         // The raw callback keeps its absolute priority, capture or not.
-        if (onTouchEvent?.invoke(event, hitResult) != true) {
+        if (currentOnTouchEvent.value?.invoke(event, hitResult) != true) {
             consumedByNode = capturedNode?.onCapturedTouchEvent(event) == true ||
                     (hitResult != null && hitNode?.onTouchEvent(event, hitResult) == true)
             if (!consumedByNode) {
@@ -1487,7 +1491,8 @@ fun SceneView(
 // ── Async resource helpers ────────────────────────────────────────────────────────────────────────
 
 /**
- * Asynchronously loads a glTF/GLB [ModelInstance] from [assetFileLocation].
+ * Asynchronously loads a GLB, glTF, STL, OBJ, PLY or 3MF [ModelInstance] from [assetFileLocation].
+ * Gaussian splats (`.ply`, `.spz`, `.splat`) load with [rememberSplatCloud].
  *
  * Returns `null` while loading is in progress or after a failure (logged), then triggers
  * recomposition once the model is ready. Use [rememberModelLoadState] to distinguish loading
@@ -1522,7 +1527,7 @@ fun SceneView(
  * [ModelLoader.destroyModel] yourself.
  *
  * @param modelLoader       The [ModelLoader] to use.
- * @param assetFileLocation Path to the GLB/glTF file relative to the `assets` folder. A location
+ * @param assetFileLocation Path to the model file relative to the `assets` folder. A location
  *                          with a scheme (`https://…`, `file://…`, `content://…`) is loaded
  *                          from there instead, exactly as the `fileLocation` overload does.
  * @return                  `null` while the first load is in progress or after a failure; the loaded
@@ -1572,7 +1577,7 @@ fun rememberModelInstance(
  * GPU allocation. See the asset-path overload for details.
  *
  * @param modelLoader  The [ModelLoader] to use.
- * @param fileLocation Path, URI, or URL to the GLB/glTF file.
+ * @param fileLocation Path, URI, or URL to the GLB, glTF, STL, OBJ, PLY or 3MF file.
  * @return             `null` while the first load is in progress or after a failure; the loaded
  *                    [ModelInstance] once ready. When [fileLocation] changes, the previous
  *                    value is kept until the new one is ready (see the asset-path overload:
@@ -1629,7 +1634,9 @@ fun rememberModelInstance(
         // The `suspend` load: bytes read on IO, 3MF/STL/OBJ/PLY → GLB and WebP → PNG converted on
         // Default, only the Filament calls on Main (produceState's context). Converting in this
         // coroutine ran all of it on the main thread.
-        value = modelLoader.loadModelInstanceOrNull(fileLocation, unit, resourceResolver)
+        value = loadOrNull("rememberModelInstance", fileLocation) {
+            modelLoader.loadModelInstance(fileLocation, unit, resourceResolver)
+        }
     }.value
     // `produceState` only cancels the producer coroutine on a key change — it never destroys the
     // previously produced [ModelInstance]/[Model], which otherwise stays in `ModelLoader.models`
@@ -1645,24 +1652,6 @@ fun rememberModelInstance(
         onDispose { instance?.let { modelLoader.destroyModel(it.model) } }
     }
     return instance
-}
-
-/**
- * [ModelLoader.loadModelInstance] for the `rememberModelInstance` overloads: a failed load is
- * `null`, as before, but no longer a silent one — it is logged with its cause. Cancellation (a key
- * change, leaving the composition) is rethrown, not reported as a failure.
- */
-private suspend fun ModelLoader.loadModelInstanceOrNull(
-    fileLocation: String,
-    unit: ModelUnit?,
-    resourceResolver: (resourceFileName: String) -> String,
-): ModelInstance? = try {
-    loadModelInstance(fileLocation, unit, resourceResolver)
-} catch (cancellation: CancellationException) {
-    throw cancellation
-} catch (error: Exception) {
-    Log.w("rememberModelInstance", "Could not load $fileLocation", error)
-    null
 }
 
 // ── Engine / resource lifecycle helpers ──────────────────────────────────────────────────────────
@@ -1822,7 +1811,7 @@ fun rememberRenderer(
 }
 
 /**
- * Creates and remembers a [ModelLoader] for loading glTF/GLB assets.
+ * Creates and remembers a [ModelLoader] for loading GLB, glTF, STL, OBJ, PLY and 3MF models.
  *
  * `ModelLoader` consumes glTF 2.0 content (JSON or binary GLB) and produces Filament textures,
  * vertex buffers, index buffers, and material instances. It also drives incremental async
@@ -2094,6 +2083,40 @@ fun rememberEnvironment(
     }
 ) = remember(environmentLoader, isOpaque, key, environment).releaseOnExit {
     environmentLoader.destroyEnvironment(it)
+}
+
+/**
+ * A 360° photo as the sky and the light of the scene, in one line:
+ *
+ * ```kotlin
+ * SceneView(environment = rememberEnvironment(environmentLoader, "environments/street.jpg")) {
+ *     ShadowGround()
+ *     // your model
+ * }
+ * ```
+ *
+ * [url] is an ordinary equirectangular JPEG, PNG or WebP, twice as wide as high, or a Radiance
+ * `.hdr`: an asset path, a file, a content URI or an HTTPS URL. A photo also gives the default main
+ * light its direction and strength, so shadows fall away from its sun or lamp (see
+ * [EnvironmentLoader.loadEquirectEnvironment]).
+ *
+ * The file is read and decoded off the main thread. Until it is ready, this returns the default
+ * neutral environment, so the scene is lit from the first frame, and keeps returning it when the
+ * file cannot be read. When [url] changes, the current environment stays until the next one is
+ * ready, and stays for good when the next one cannot be read: the log says why.
+ */
+@ExperimentalSceneViewApi
+@Composable
+fun rememberEnvironment(environmentLoader: EnvironmentLoader, url: String): Environment {
+    val neutral = rememberEnvironment(environmentLoader)
+    val loaded = rememberRetainedResource(
+        owner = environmentLoader,
+        url,
+        release = environmentLoader::destroyEnvironment
+    ) {
+        environmentLoader.loadEnvironment(url)
+    }
+    return loaded ?: neutral
 }
 
 /**

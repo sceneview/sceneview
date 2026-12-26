@@ -47,8 +47,10 @@ CHECKS = [
     dict(name="web", gradle=True, node=22,
          paths=GRADLE + ["sceneview-core/*", "sceneview-web/*", "website-static/js/*", "tools/test-web-*",
                          "samples/web-demo/tests/*-bundle.spec.ts", "samples/web-demo/site/kotlin-bundle/*"]),
-    dict(name="compose", gradle=True,
-         paths=GRADLE + ["sceneview-core/*", "sceneview-compose/*", "samples/desktop-demo/*"]),
+    dict(name="compose", gradle=True, robolectric=True,
+         paths=GRADLE + ["sceneview-core/*", "sceneview-compose/*", "samples/desktop-demo/*",
+                         "sceneview/src/main/*/GltfRequiredExtensions.kt", "sceneview/src/main/*/GltfLimits.kt",
+                         "sceneview/src/main/*/ModelLoader.kt", "sceneview/src/main/*/utils/File.kt"]),
     # A new project outside this repository must build with what we publish.
     dict(name="consumer", gradle=True, node=22,
          paths=GRADLE + ["*/build.gradle*", ".github/release/*.gradle", ".github/release/maven-bundle.sh", "tools/consumer-floor/*", "samples/android-starter/*",

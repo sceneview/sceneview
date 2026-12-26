@@ -1,6 +1,5 @@
 package io.github.sceneview.demo.demos.internal
 
-import io.github.sceneview.math.Position
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -8,71 +7,10 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** A floor plan's areas, volumes and totals (#4540): `PlanAreas` over `measureFloorArea`. */
+/** A floor plan's volumes and totals (#4540). */
 class PlanAreasTest {
 
-    /** An outline from x/z pairs, on the floor. */
-    private fun outline(vararg xz: Float): List<Position> =
-        xz.toList().chunked(2).map { (x, z) -> Position(x, 0f, z) }
-
     private fun measured(value: Float, spread: Float) = SurveyFigure(value, spread)
-
-    // ── Floor area ──────────────────────────────────────────────────────────
-
-    @Test
-    fun `a rectangle's area is its length times its width, whichever way it is walked`() {
-        val room = outline(0f, 0f, 4f, 0f, 4f, 3.6f, 0f, 3.6f)
-
-        assertEquals(14.4f, PlanAreas.floorArea(room)!!, 1e-4f)
-        assertEquals(14.4f, PlanAreas.floorArea(room.reversed())!!, 1e-4f)
-        // Where it stands in the scan's frame does not change it.
-        val moved = room.map { Position(it.x - 7f, 1.2f, it.z + 3f) }
-        assertEquals(14.4f, PlanAreas.floorArea(moved)!!, 1e-4f)
-    }
-
-    @Test
-    fun `an L-shaped room counts its floor, not the rectangle around it`() {
-        // 5 x 4 with a 2 x 2 corner cut out: 20 - 4.
-        val l = outline(0f, 0f, 5f, 0f, 5f, 2f, 3f, 2f, 3f, 4f, 0f, 4f)
-
-        assertEquals(16f, PlanAreas.floorArea(l)!!, 1e-4f)
-        assertEquals(16f, PlanAreas.floorArea(l.reversed())!!, 1e-4f)
-    }
-
-    @Test
-    fun `a survey's walls give the same area as the outline they draw`() {
-        val walls = listOf(
-            wall("A", 0f, 0f, 5f, 0f),
-            wall("B", 5f, 0f, 5f, 2f),
-            wall("C", 5f, 2f, 3f, 2f),
-            wall("D", 3f, 2f, 3f, 4f),
-            wall("E", 3f, 4f, 0f, 4f),
-            wall("F", 0f, 4f, 0f, 0f),
-        )
-
-        assertEquals(16f, PlanAreas.wallsArea(walls)!!, 1e-4f)
-    }
-
-    @Test
-    fun `a degenerate outline encloses no floor`() {
-        assertNull(PlanAreas.floorArea(emptyList()))
-        assertNull(PlanAreas.floorArea(outline(0f, 0f)))
-        assertNull(PlanAreas.floorArea(outline(0f, 0f, 4f, 0f)))
-        // Three corners on one line.
-        assertNull(PlanAreas.floorArea(outline(0f, 0f, 2f, 0f, 4f, 0f)))
-        // The same corner over and over.
-        assertNull(PlanAreas.floorArea(outline(1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f)))
-        // A wall walked out and back.
-        assertNull(PlanAreas.floorArea(outline(0f, 0f, 3f, 0f, 3f, 0f, 0f, 0f)))
-        assertNull(PlanAreas.wallsArea(emptyList()))
-    }
-
-    @Test
-    fun `a repeated corner does not change a room's area`() {
-        val room = outline(0f, 0f, 4f, 0f, 4f, 0f, 4f, 3f, 0f, 3f)
-
-        assertEquals(12f, PlanAreas.floorArea(room)!!, 1e-4f)
-    }
 
     // ── Volume ──────────────────────────────────────────────────────────────
 
@@ -115,24 +53,6 @@ class PlanAreasTest {
         assertEquals(91.25f, plan.volume!!.value, 1e-4f)
         assertEquals(2.8f, plan.volume!!.plusMinus, 1e-4f)
         assertFalse(plan.area!!.estimate)
-    }
-
-    @Test
-    fun `rooms measured from their outlines total the whole floor`() {
-        val rooms = listOf(
-            outline(0f, 0f, 4f, 0f, 4f, 3f, 0f, 3f),
-            outline(4f, 0f, 9f, 0f, 9f, 2f, 7f, 2f, 7f, 4f, 4f, 4f),
-        ).mapIndexed { i, room ->
-            val area = PlanAreas.floorArea(room)?.let { measured(it, 0f) }
-            RoomAreas("Room ${i + 1}", area, PlanAreas.volume(area, measured(2.5f, 0f)))
-        }
-
-        val plan = PlanAreas.of(rooms)
-
-        assertEquals(12f, rooms[0].area!!.value, 1e-4f)
-        assertEquals(16f, rooms[1].area!!.value, 1e-4f)
-        assertEquals(28f, plan.area!!.value, 1e-4f)
-        assertEquals(70f, plan.volume!!.value, 1e-4f)
     }
 
     @Test
@@ -181,10 +101,4 @@ class PlanAreasTest {
         assertTrue(rows[1].muted)
         assertTrue(rows[2].muted)
     }
-
-    private fun wall(tag: String, ax: Float, ay: Float, bx: Float, by: Float) = SurveyWall(
-        tag = tag, ax = ax, ay = ay, bx = bx, by = by,
-        length = SurveyFigure(kotlin.math.abs(bx - ax) + kotlin.math.abs(by - ay), 0.02f),
-        seenShare = 1f, seen = true, unseen = emptyList(),
-    )
 }

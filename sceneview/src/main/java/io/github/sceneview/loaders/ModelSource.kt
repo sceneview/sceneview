@@ -45,6 +45,7 @@ internal fun Buffer.toModelGlb(fileName: String? = null, unit: ModelUnit? = null
     if (prefixFormat == null && !mayBeThreeMf && !mayBeStl && !mayBeObj) {
         // A `.glb`/`.gltf` nothing else claims goes to gltfio as it is, for its own parse error.
         if (extensionFormat == ModelFormat.GLB || extensionFormat == ModelFormat.GLTF) return this
+        if (extensionFormat == ModelFormat.SPLAT) throw UnsupportedModelFormat("splat")
         if (extensionFormat == null) throw UnsupportedModelFormat(extension)
     }
     if (source.remaining() > StlLoader.DEFAULT_MAX_BYTES && mayBeStl) {

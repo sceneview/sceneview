@@ -22,49 +22,26 @@ import kotlinx.coroutines.withTimeoutOrNull
 /**
  * The one camera writer of a screen that has several sources of camera poses.
  *
- * `SceneView` draws `cameraManipulator.getTransform()` on every tick of its frame loop, so the
- * two ordinary ways a demo changes its camera are both **cuts**: handing `SceneView` a
- * *different* manipulator (a new `remember(key)` for a new framing, a scripted/free swap) shows
- * the newcomer's pose on the very next frame, and a script that `snapTo`s its start pose — a new
- * camera mode, a loop going round again — does the same without even changing instance. On screen
- * that is the camera teleporting, by up to half a turn, which is what "the camera jumps" comes
- * down to.
+ * `SceneView` draws `getTransform()` on every tick, so handing it another manipulator, or a script
+ * that `snapTo`s its start pose, teleports the camera. This one is remembered **once** per screen
+ * and every change of source goes through it: [drive] names the manipulator that produces the pose
+ * and receives the gestures, [easeNextCut] announces that the current one is about to jump.
  *
- * This manipulator is remembered **once** per screen, so `SceneView` never sees a swap, and every
- * change of source goes through it:
+ * What was on screen is kept as an *offset* from the live pose ([OrbitFraming], [offsetBy]) and
+ * faded out: the source keeps moving underneath, the path goes **around** [pivot] rather than
+ * through the subject, and the last frame of the ease is exactly the live pose. The speed going in
+ * is carried and decays ([COAST_SECONDS]), so the velocity is continuous too.
  *
- * - [drive] names the manipulator that currently produces the pose (and receives the gestures).
- *   A new one is eased into from the pose on screen — unless it already stands there, as a
- *   hand-over seeded from the current eye does, in which case nothing is added.
- * - [easeNextCut] is for a script about to move its own pose discontinuously.
+ * The ease runs on the render loop's ticks, one tick counting for at most [MAX_FRAME_SECONDS]: a
+ * model decoding on the main thread freezes the picture for seconds, and an ease on the wall clock
+ * would be over before it is drawn. A long gap between two ticks is itself treated as a cut, for
+ * the tick after it and the [SETTLING_FRAMES] that follow, because a source animated from another
+ * frame callback only shows then how far it went.
  *
- * The ease reuses the hero orbit's framing algebra ([OrbitFraming], [offsetBy]): what is on screen
- * is kept as an *offset* from the live pose and faded out, so the live source keeps moving
- * underneath, the path goes **around** [pivot] rather than through the subject, and the last
- * frame of the ease is exactly the live pose. The speed the camera had going in is carried and
- * decays ([COAST_SECONDS]) instead of stopping dead: position *and* velocity are continuous.
- *
- * The ease is advanced by the render loop, not by the wall clock: one call to [getTransform]
- * counts for at most [MAX_FRAME_SECONDS], however long it took to arrive. A model decoding on the
- * main thread freezes the picture for seconds, and an ease timed on the wall clock would be over
- * before the next call — a cut again. For the same reason a long gap between two calls is itself
- * treated as a cut: the source moved on unseen, and the camera is eased from the last picture
- * drawn to wherever it is now — on the call after the gap and the [SETTLING_FRAMES] that follow,
- * because a source animated from another frame callback is a frame stale and only shows
- * afterwards how far it went.
- *
- * That clock is the loop's **tick**, which is not the same as a frame **presented**: `SceneView`
- * reads the manipulator on every tick, while `Renderer.beginFrame` refuses the frame itself when
- * the GPU is behind. So [MAX_FRAME_SECONDS] bounds what a *freeze* costs the ease — not what a
- * run of ticks whose frames never reached the surface costs it: those spend the ease at their own
- * pace while the picture stands still.
- *
- * QA mode ([eased] `false`) keeps every change instantaneous, so goldens never catch a camera
- * half-way.
+ * QA mode ([eased] `false`) takes every change at once, so goldens never catch a camera half-way.
  */
 class ContinuousCameraManipulator(
     private val pivot: () -> Position = { Position(0f, 0f, 0f) },
-    private val blendMillis: Long = DEFAULT_CUT_BLEND_MILLIS,
     private val eased: () -> Boolean = { true },
     private val nanoTime: () -> Long = System::nanoTime,
 ) : CameraGestureDetector.CameraManipulator {
@@ -94,29 +71,16 @@ class ContinuousCameraManipulator(
     /** `true` once [drive] has named a source. */
     val hasSource: Boolean get() = source != null
 
-    /** Where the camera drawn last stands, or `null` before the first frame. */
-    val eyePosition: Position? get() = shown?.position
-
     /** `true` while a change of source is still being eased into. */
     val isEasing: Boolean get() = ease != null
 
     /**
-     * Forwards the source's own answer, and adds this class's three waiting states: an ease in
-     * flight, the [SETTLING_FRAMES] owed after a freeze, and a cut armed but not yet spent.
+     * The source's own answer (a [HeroOrbitCameraManipulator] counts down to its hand-back while
+     * the camera is still), or an ease in flight, the [SETTLING_FRAMES] owed after a freeze, a cut
+     * armed and not yet spent.
      *
-     * A wrapper that answered only for itself would hide the source's countdown — and the source
-     * here is a [HeroOrbitCameraManipulator] whose idle orbit takes the camera back three seconds
-     * after the last gesture. Under [io.github.sceneview.FrameRatePolicy.OnDemand] the loop must
-     * stay alive across that gap or the hand-back never happens; see
-     * [io.github.sceneview.gesture.CameraGestureDetector.CameraManipulator.isFrameActive].
-     *
-     * The arm carries its own deadline here rather than waiting to be dropped by the next
-     * [getTransform]. Dropping it there is enough to keep the *ease* honest, because the tick that
-     * would spend it is the same tick that reads it — but it is not enough for this answer, which
-     * is what decides whether that tick happens at all. A script that announces a cut and then
-     * suspends on something that never arrives leaves an arm nothing will ever spend, and the loop
-     * would hold the full cadence on it for as long as anything else kept the loop alive: an
-     * announcement is a *wait*, and a wait is not work.
+     * The arm expires here too, not only in [getTransform]: once the loop has nothing else to do,
+     * this answer decides whether [getTransform] is called at all.
      */
     override val isFrameActive: Boolean
         get() = source?.isFrameActive == true || isEasing || settlingFrames > 0 || isCutArmed
@@ -138,20 +102,12 @@ class ContinuousCameraManipulator(
             if (!value) forget()
         }
 
-    /**
-     * Make [next] the source of poses and gestures. Idempotent for the current one. [cut] takes
-     * the new pose at once — for a change nobody can see.
-     */
-    fun drive(next: CameraGestureDetector.CameraManipulator, cut: Boolean = false) {
+    /** Make [next] the source of poses and gestures. Idempotent for the current one. */
+    fun drive(next: CameraGestureDetector.CameraManipulator) {
         if (next === source) return
         source = next
         if (viewportW > 0 && viewportH > 0) next.setViewport(viewportW, viewportH)
-        if (cut) {
-            disarmCut()
-            ease = null
-        } else {
-            easeNextCut()
-        }
+        easeNextCut()
     }
 
     /**
@@ -162,7 +118,7 @@ class ContinuousCameraManipulator(
      * mutex lands a tick or two later — so the arm is held until an ease actually starts, and at
      * most [CUT_ARM_SECONDS].
      */
-    fun easeNextCut(millis: Long = blendMillis) {
+    fun easeNextCut(millis: Long = DEFAULT_CUT_BLEND_MILLIS) {
         armCut(millis, nanoTime())
     }
 
@@ -183,16 +139,9 @@ class ContinuousCameraManipulator(
     }
 
     /**
-     * The pose to draw — and the one place this class advances anything: it spends the tick's
-     * time, counts down [SETTLING_FRAMES], starts and steps the ease, and records the pose as the
-     * picture the next change has to be continuous with.
-     *
-     * It is therefore not a query. It has to be called **exactly once per tick** of the render
-     * loop, by the caller that draws what it returns; asking it a second time — to compare
-     * transforms and decide whether a frame is worth drawing, say — advances the ease twice and
-     * breaks the continuity it exists for. By the same token the ease, and the [OrbitSpin] a
-     * source may be turning on ([update]), only move while that loop runs: a loop that parks
-     * itself when nothing invalidates the scene leaves both where they stand.
+     * The pose to draw. Not a query: it spends the tick's time and records the pose the next
+     * change must be continuous with, so call it **exactly once per tick**, from the loop that
+     * draws it.
      */
     override fun getTransform(): Transform {
         val live = source?.getTransform() ?: return shown ?: Transform()
@@ -208,7 +157,7 @@ class ContinuousCameraManipulator(
         if (shown != null && sinceShown > STALL_SECONDS) settlingFrames = SETTLING_FRAMES
         if (settlingFrames > 0) {
             settlingFrames--
-            if (cutMillis == NO_CUT && sourceStepped(liveFraming)) armCut(blendMillis, now)
+            if (cutMillis == NO_CUT && sourceStepped(liveFraming)) armCut(DEFAULT_CUT_BLEND_MILLIS, now)
         }
         if (cutMillis != NO_CUT) {
             val started = beginEase(live, liveFraming, cutMillis, now)
@@ -487,15 +436,10 @@ private const val STEADY_FRAME_NANOS = 100_000_000L
 @Composable
 fun rememberContinuousCameraManipulator(
     pivot: Position = Position(0f, 0f, 0f),
-    blendMillis: Long = ContinuousCameraManipulator.DEFAULT_CUT_BLEND_MILLIS,
 ): ContinuousCameraManipulator {
     val center = rememberUpdatedState(pivot)
-    return remember(blendMillis) {
-        ContinuousCameraManipulator(
-            pivot = { center.value },
-            blendMillis = blendMillis,
-            eased = { !DemoSettings.qaMode },
-        )
+    return remember {
+        ContinuousCameraManipulator(pivot = { center.value }, eased = { !DemoSettings.qaMode })
     }
 }
 

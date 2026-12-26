@@ -340,7 +340,7 @@ internal object GltfRestPose {
     private val IDENTITY = DoubleArray(16) { if (it % 5 == 0) 1.0 else 0.0 }
 
     /** [node]'s local matrix, column-major: its `matrix`, else `T · R · S`. */
-    private fun local(node: JSONObject?): DoubleArray {
+    fun local(node: JSONObject?): DoubleArray {
         node ?: return IDENTITY
         node.optJSONArray("matrix")?.takeIf { it.length() == 16 }?.let { m -> return DoubleArray(16) { m.optDouble(it, 0.0) } }
         val t = node.optJSONArray("translation")

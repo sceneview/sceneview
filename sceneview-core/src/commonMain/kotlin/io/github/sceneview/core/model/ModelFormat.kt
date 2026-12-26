@@ -1,23 +1,22 @@
 package io.github.sceneview.core.model
 
 import io.github.sceneview.core.ply.PlyLoader
-import io.github.sceneview.core.splat.GZIP_MAGIC
-import io.github.sceneview.core.splat.Inflate
 import io.github.sceneview.core.splat.NGSP_MAGIC
 import io.github.sceneview.core.splat.hasPrefix
+import io.github.sceneview.core.splat.isGzipSpz
 import io.github.sceneview.core.stl.StlLoader
 import io.github.sceneview.core.threemf.ThreeMfLoader
 
 /** A recognised 3D file format. Splats require a splat renderer, rather than mesh conversion. */
 enum class ModelFormat {
-    GLB, GLTF, THREE_MF, STL, OBJ, PLY_MESH, PLY_SPLAT, SPZ;
+    GLB, GLTF, THREE_MF, STL, OBJ, PLY_MESH, PLY_SPLAT, SPZ, SPLAT;
 
     companion object {
         /**
          * Identify [head] by content, then fall back to [fileName]'s case-insensitive extension.
          * Recognised content wins over a misleading extension; `.ply` needs its header to tell
-         * meshes from Gaussian splats. Pass the complete file for binary STL's size/count check
-         * and 3MF's ZIP directory; a short prefix can only identify signatures present in it.
+         * meshes from Gaussian splats. Headerless SPLAT requires its extension. Pass the complete
+         * file for binary STL's size/count check and 3MF's ZIP directory.
          *
          * @throws UnsupportedModelFormat when neither content nor extension is recognised.
          */
@@ -31,12 +30,13 @@ enum class ModelFormat {
                 "obj" -> OBJ
                 "ply" -> PLY_MESH
                 "spz" -> SPZ
+                "splat" -> SPLAT
                 else -> null
             }
             return sniffContent(head) ?: byExtension ?: throw UnsupportedModelFormat(extension)
         }
 
-        private fun sniffContent(bytes: ByteArray): ModelFormat? = when {
+        internal fun sniffContent(bytes: ByteArray): ModelFormat? = when {
             bytes.hasPrefix("glTF") -> GLB
             bytes.hasPrefix(NGSP_MAGIC) || bytes.isGzipSpz() -> SPZ
             ThreeMfLoader.isThreeMf(bytes) -> THREE_MF
@@ -46,10 +46,6 @@ enum class ModelFormat {
             isObj(bytes) -> OBJ
             else -> null
         }
-
-        /** Legacy SPZ is gzip around an `NGSP` header: any other gzip is not a splat. */
-        private fun ByteArray.isGzipSpz(): Boolean =
-            hasPrefix(GZIP_MAGIC) && Inflate.gunzipHead(this, 4)?.hasPrefix(NGSP_MAGIC) == true
 
         private fun isSplatPly(bytes: ByteArray): Boolean {
             val properties = mutableSetOf<String>()
@@ -119,17 +115,25 @@ enum class ModelFormat {
 
 /**
  * Refused before reaching a native renderer; [extension] is lowercase, without a dot, or null.
- * `ply` and `spz` mean a Gaussian splat, which loads with `SplatNode` rather than as a mesh.
+ * `ply`, `spz` and `splat` mean a Gaussian splat, which loads with `SplatNode` rather than as a mesh.
  */
 class UnsupportedModelFormat(val extension: String?) : IllegalArgumentException(
     when (extension) {
-        "ply", "spz" -> "Unsupported model format: Gaussian-splat $extension; load it with SplatNode"
+        "ply", "spz", "splat" -> "Unsupported model format: Gaussian-splat $extension; load it with SplatNode"
         else -> "Unsupported model format: ${extension ?: "unknown"}"
     },
 )
 
 internal val WHITESPACE = Regex("\\s+")
 
-internal fun modelExtension(fileName: String?): String? = fileName
-    ?.substringBefore('?')?.substringBefore('#')?.substringAfterLast('/')
-    ?.substringAfterLast('.', "")?.lowercase()?.takeIf { it.isNotEmpty() }
+internal fun modelExtension(fileName: String?): String? {
+    if (fileName == null) return null
+    // Document display names and local paths are already decoded. Only URL callers
+    // have a query or a fragment. The web loader passes the path for relative URLs.
+    val path = if ("://" in fileName || fileName.startsWith("//")) {
+        fileName.substringBefore('?').substringBefore('#')
+    } else {
+        fileName
+    }
+    return path.substringAfterLast('/').substringAfterLast('.', "").lowercase().takeIf { it.isNotEmpty() }
+}

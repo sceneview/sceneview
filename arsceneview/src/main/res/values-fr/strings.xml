@@ -21,12 +21,12 @@
     <string name="sceneview_camera_in_use_body">Une autre vue AR utilise la caméra. Cette vue reprendra automatiquement dès que la caméra sera disponible.</string>
 
     <string name="sceneview_arcore_unsupported_title">AR indisponible sur cet appareil</string>
-    <string name="sceneview_arcore_unsupported_body">Cet appareil ne prend pas en charge la réalité augmentée. Vous pouvez essayer les autres démos.</string>
+    <string name="sceneview_arcore_unsupported_body">Cet appareil ne prend pas en charge la réalité augmentée.</string>
     <string name="sceneview_arcore_not_installed_title">Installation requise pour l\'AR</string>
-    <string name="sceneview_arcore_not_installed_body">Installez « Services Google Play pour RA » pour lancer cette démo.</string>
+    <string name="sceneview_arcore_not_installed_body">Installez « Services Google Play pour RA » pour lancer l\'AR.</string>
     <string name="sceneview_arcore_install">Installer</string>
     <string name="sceneview_arcore_needs_update_title">Mise à jour requise pour l\'AR</string>
-    <string name="sceneview_arcore_needs_update_body">La version installée de « Services Google Play pour RA » est trop ancienne pour cette démo.</string>
+    <string name="sceneview_arcore_needs_update_body">La version installée de « Services Google Play pour RA » est trop ancienne. Mettez-la à jour pour lancer l\'AR.</string>
     <string name="sceneview_arcore_update">Mettre à jour</string>
     <string name="sceneview_arcore_check_failed_title">Impossible de vérifier la disponibilité de l\'AR</string>
     <string name="sceneview_arcore_check_failed_body">La vérification de « Services Google Play pour RA » a échoué. Contrôlez votre connexion, puis réessayez.</string>

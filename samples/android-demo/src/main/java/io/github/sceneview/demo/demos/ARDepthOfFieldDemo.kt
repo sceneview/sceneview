@@ -64,6 +64,7 @@ import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.CatalogueProductPill
 import io.github.sceneview.demo.common.DemoStatusCard
 import io.github.sceneview.demo.common.DemoStatusTone
+import io.github.sceneview.demo.common.onBlockingArFailure
 import io.github.sceneview.demo.common.rememberBundledSubject
 import io.github.sceneview.demo.demos.internal.PortraitFocus
 import io.github.sceneview.demo.demos.internal.PortraitFocusStatus
@@ -210,9 +211,9 @@ fun ARDepthOfFieldDemo(onBack: () -> Unit) {
         Box(modifier = Modifier.fillMaxSize()) {
             ARSceneView(
                 lifecycle = rememberHostLifecycle(),
-                onSessionFailure = {
+                onSessionFailure = onBlockingArFailure {
                     arSessionFailed = true
-                    // The scaffold removes the scene and closes the session on every failure.
+                    // The scaffold removes the scene and closes the session here.
                     if (sessionState.onFailure(fatal = true)) {
                         subjectDistance = null
                         ringAt = null

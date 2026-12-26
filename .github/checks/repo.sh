@@ -31,7 +31,7 @@ if ! command -v actionlint >/dev/null; then
 fi
 actionlint -ignore SC2086 -ignore SC2046
 shellcheck --severity=warning --exclude=SC2164 .github/*.sh .github/checks/*.sh .github/release/*.sh .github/scripts/*.sh
-for test in .github/scripts/test_*.py .github/release/test_*.py tools/test_a*.py tools/test_generate_sitemap.py \
+for test in .github/scripts/test_*.py .github/release/test_*.py tools/test_a*.py tools/test_demo_tools.py tools/test_generate_sitemap.py \
   samples/android-demo/src/test/python/test_*.py .claude/scripts/store-sync/test/test_*.py; do
   python3 "$test"
 done

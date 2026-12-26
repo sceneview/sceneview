@@ -31,14 +31,12 @@ internal class MatterPrewarm {
      * True while a material is ready to be warmed, one is being drawn, or the frames after a
      * warm are still owed: keep frames coming.
      */
-    fun needsFrames(available: (FeelMaterial) -> Boolean): Boolean {
-        if (drawing != null || cooldown > 0) return true
-        if (done) return false
-        for (index in entries.indices) {
-            val kind = entries[index]
-            if (kind !in warmed && available(kind)) return true
-        }
-        return false
+    fun needsFrames(available: (FeelMaterial) -> Boolean): Boolean =
+        drawing != null || cooldown > 0 || firstCold(available) != null
+
+    private fun firstCold(available: (FeelMaterial) -> Boolean): FeelMaterial? {
+        for (index in entries.indices) if (entries[index] !in warmed && available(entries[index])) return entries[index]
+        return null
     }
 
     /**
@@ -52,28 +50,19 @@ internal class MatterPrewarm {
         warmed += shown
         if (leaving != null) warmed += leaving
         if (cooldown > 0) cooldown--
+        // A press or a switch began: stop now, retry an interrupted draw after a whole new gap.
+        if (!idle) { drawing = null; gap = GAP_FRAMES; return null }
         drawing?.let { current ->
-            // Interrupted (a press or a switch began): stop now, retry this one later.
-            if (!idle) { drawing = null; drawnFrames = 0; gap = GAP_FRAMES; return null }
             if (++drawnFrames < DRAW_FRAMES) return current
             warmed += current
             drawing = null
-            drawnFrames = 0
             gap = GAP_FRAMES
             cooldown = GAP_FRAMES
         }
-        if (!idle) { gap = GAP_FRAMES; return null }
-        if (done) return null
         if (gap > 0) { gap--; return null }
-        for (index in entries.indices) {
-            val kind = entries[index]
-            if (kind !in warmed && available(kind)) {
-                drawing = kind
-                drawnFrames = 0
-                return kind
-            }
-        }
-        return null
+        drawnFrames = 0
+        drawing = firstCold(available)
+        return drawing
     }
 
     companion object {

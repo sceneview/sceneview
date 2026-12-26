@@ -567,10 +567,11 @@ class DeepLinkRouterTest {
         // Pool in the garden; 41 since wave 1 of the AR catalogue clean-up retired three AR ids
         // and hid a fourth (`ar-ml-object-label`, registered but unlisted as Point & Ask's
         // on-device fallback); 42 with Camera Path; 43 with Model Thumbnails; 44 with Matter;
-        // Meshy Voyage brought the total to 48. Removing Materials leaves 47.
+        // Meshy Voyage brought the total to 48; removing Materials left 47.
+        // Product Configurator brings the total back to 48.
         assertEquals(
-            "Android registers 47 demos including Product page and Meshy Voyage",
-            47,
+            "Android registers 48 demos including Product Configurator, Product page and Meshy Voyage",
+            48,
             ALL_DEMOS.size,
         )
     }

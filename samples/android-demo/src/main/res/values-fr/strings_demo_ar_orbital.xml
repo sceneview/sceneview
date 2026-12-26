@@ -6,6 +6,10 @@
     <string name="flyer_score">%1$d points</string>
     <string name="flyer_complete">Belle prise.</string>
     <string name="flyer_instruction">Appuyez sur un papillon pour l\'attraper</string>
+    <string name="flyer_right">Papillon à droite, à %1$s</string>
+    <string name="flyer_left">Papillon à gauche, à %1$s</string>
+    <string name="flyer_above">Papillon en haut, à %1$s</string>
+    <string name="flyer_below">Papillon en bas, à %1$s</string>
     <string name="flyer_tracking">Déplacez lentement votre téléphone pour réveiller le jardin</string>
     <string name="flyer_result">Quatre papillons en %1$.1f s. Meilleur score de la session : %2$d pts.</string>
     <string name="flyer_catch">Attraper le plus proche</string>

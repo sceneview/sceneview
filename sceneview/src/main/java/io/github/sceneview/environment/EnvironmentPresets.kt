@@ -68,7 +68,7 @@ fun rememberHDREnvironment(
     ) {
         // loadHDREnvironment reads and decodes the HDR off the main thread, then runs only the
         // Filament upload + IBL prefilter on Main — a 2k equirect no longer stalls composition.
-        loadOrNull(TAG, "Failed to load HDR environment $assetFileLocation") {
+        loadOrNull(TAG, assetFileLocation, "Failed to load HDR environment") {
             environmentLoader.loadHDREnvironment(url = assetFileLocation, createSkybox = createSkybox)
         }
     }
@@ -101,7 +101,7 @@ fun rememberKTXEnvironment(
         skyboxAssetFile,
         release = environmentLoader::destroyEnvironment,
     ) {
-        loadOrNull(TAG, "Failed to load KTX environment") {
+        loadOrNull(TAG, failure = "Failed to load KTX environment") {
             environmentLoader.loadKTX1Environment(iblUrl = iblAssetFile, skyboxUrl = skyboxAssetFile)
         }
     }
@@ -114,6 +114,11 @@ fun rememberKTXEnvironment(
  * shape gives `null` and a log line with its size. The main light is estimated from the photo: see
  * [io.github.sceneview.loaders.EnvironmentLoader.loadEquirectEnvironment].
  */
+@Deprecated(
+    "rememberEnvironment(environmentLoader, url) does the same, reads a .hdr too, and returns the " +
+        "default neutral environment instead of null while the photo loads.",
+    ReplaceWith("rememberEnvironment(environmentLoader, url)", "io.github.sceneview.rememberEnvironment")
+)
 @ExperimentalSceneViewApi
 @Composable
 fun rememberEquirectEnvironment(

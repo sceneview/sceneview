@@ -33,9 +33,10 @@ class PackCentresTest {
     }
 
     @Test
-    fun `populated slots flatten to a FloatArray sized populated × 3`() {
-        // Two populated, three null — output length must be 2 × 3 = 6, NOT 5 × 3 = 15.
+    fun `populated slots flatten in order to a FloatArray sized populated × 3 (#1842)`() {
+        // Two populated, four null — output length must be 2 × 3 = 6, NOT 6 × 3 = 18.
         val slots: Array<FloatArray?> = arrayOf(
+            null,
             floatArrayOf(1f, 2f, 3f),
             null,
             null,
@@ -46,35 +47,6 @@ class PackCentresTest {
         assertNotNull(out)
         assertEquals(6, out!!.size)
         assertArrayEquals(floatArrayOf(1f, 2f, 3f, 4f, 5f, 6f), out, 0f)
-    }
-
-    @Test
-    fun `ordering across slot indices is preserved (regression — region AABB sanity)`() {
-        // The collider's region cull would skew if positions got shuffled. Pin the ordering
-        // explicitly with non-trivial values.
-        val slots: Array<FloatArray?> = arrayOf(
-            floatArrayOf(0.1f, -1.0f, 0f),
-            floatArrayOf(0.2f, -0.95f, 0f),
-            floatArrayOf(0.3f, -0.9f, 0f),
-        )
-        val out = packCentres(slotCount = slots.size, slotAt = { slots[it] })!!
-        assertEquals(9, out.size)
-        assertEquals(0.1f, out[0], 1e-6f)
-        assertEquals(0.2f, out[3], 1e-6f)
-        assertEquals(0.3f, out[6], 1e-6f)
-    }
-
-    @Test
-    fun `slot store length larger than populated count does not bleed stale entries (#1842)`() {
-        // Simulates the bug class: a long slot store (e.g. left over from a previous higher
-        // ballCount) with a smaller populated subset. The output FloatArray length must reflect
-        // ONLY the populated slots — never the whole store.
-        val slots: Array<FloatArray?> = arrayOfNulls(100)
-        slots[7] = floatArrayOf(7f, 7f, 7f)
-        slots[42] = floatArrayOf(42f, 42f, 42f)
-        val out = packCentres(slotCount = slots.size, slotAt = { slots[it] })!!
-        assertEquals("ouptut length must equal populated × 3 = 6", 6, out.size)
-        assertArrayEquals(floatArrayOf(7f, 7f, 7f, 42f, 42f, 42f), out, 0f)
     }
 
     @Test

@@ -295,7 +295,7 @@ fun io.github.sceneview.NodeScope.PlacementReticleVisual(
     val dotRadius = reticleDotRadiusFor(phase)
 
     // One material for the ring/disc body — recoloured in place per phase (no re-alloc).
-    val bodyMaterial: MaterialInstance = remember(materialLoader, tint) {
+    val bodyMaterial: MaterialInstance = remember(materialLoader) {
         materialLoader.createUnlitColorInstance(tint.copy(alpha = alpha))
     }
     // The LOCKED centre dot is the only coloured mark on the cursor (#3570), so the dot needs its

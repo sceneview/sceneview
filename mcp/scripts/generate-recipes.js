@@ -127,6 +127,10 @@ export function extractAndroidBlocks(markdown) {
     buf.push(line);
   }
 
+  // "Needs SceneView 4.84 or later: …", for code that the versions before do not compile.
+  const needs = markdown.match(/^Needs (SceneView \d+\.\d+ or later\b.*)$/m);
+  if (needs) requirements.unshift(needs[1]);
+
   // The snippet-check module provides Material 3; an app may not have it.
   if (kotlinCode && /\bimport\s+androidx\.compose\.material3\./.test(kotlinCode)) {
     requirements.push(

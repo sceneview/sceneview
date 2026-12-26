@@ -122,8 +122,9 @@ class GltfLimitsTest {
 
     @Test
     fun `an external texture is measured once it is loaded`() {
-        val gltf = text(textured(images = """[{"uri":"albedo.jpg"},{"uri":"normal.png"}]""", textures = """[{"source":0},{"source":1}]"""))
-        val resources = mapOf("albedo.jpg" to ByteBuffer.wrap(jpeg(4096, 8192)), "normal.png" to ByteBuffer.wrap(png(512, 512)))
+        val uri = "albedo.jpg?signature=DEMO#part"
+        val gltf = text(textured(images = """[{"uri":"$uri"},{"uri":"normal.png"}]""", textures = """[{"source":0},{"source":1}]"""))
+        val resources = mapOf(uri to ByteBuffer.wrap(jpeg(4096, 8192)), "normal.png" to ByteBuffer.wrap(png(512, 512)))
 
         assertEquals(
             listOf("image 0 (albedo.jpg) is 4096x8192, larger than the 4096x4096 textures this GPU supports"),
@@ -412,8 +413,8 @@ class GltfLimitsTest {
         val gltf = text("""{"buffers":[{"uri":"scene.bin","byteLength":4}]}""")
 
         assertEquals(
-            listOf("malformed glTF: unreadable"),
-            GltfLimits.violations(gltf, MAX) { throw IllegalStateException("unreadable") },
+            listOf("malformed glTF: IllegalStateException"),
+            GltfLimits.violations(gltf, MAX) { throw IllegalStateException("unreadable?signature=DEMO") },
         )
     }
 

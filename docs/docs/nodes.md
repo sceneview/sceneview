@@ -295,6 +295,7 @@ fun ModelNode(
     scale: Scale = Scale(1f),
     isVisible: Boolean = true,
     isEditable: Boolean = false,
+    onPartTap: ((hit: ModelPartHit) -> Unit)? = null,
     apply: io.github.sceneview.node.ModelNode.() -> Unit = {},
     content: (@Composable NodeScope.() -> Unit)? = null
 )
@@ -331,6 +332,7 @@ instance?.let {
 - **`scaleToUnits` and `scale` are mutually exclusive.** When `scaleToUnits != null`, the `scale` parameter is **ignored** — the model's scale is computed from its bounding box.
 - **Switching animations:** provide `animationName` as reactive state, set `autoAnimate = false`. The previous animation is stopped automatically when `animationName` changes. Before 4.83.1, going from `null` to a name did not wake a scene that sleeps: call `node.requestRender()` too.
 - **`centerOrigin` convention:** the bounding-box point selected by the normalized origin (`-1..1` per axis, `0` = AABB center) lands on the node origin, whatever the asset's authored pivot. `null` keeps the model's authored pivot, `Position(0,0,0)` centers the bounding box on the node origin, `Position(0,-1,0)` bottom-aligns (the model sits on the origin). Composes **additively** with `position` — the alignment offset (`-(center + origin * halfExtent) * scale`) is added to `position`, so a non-zero `centerOrigin` takes effect even when `position` keeps its default, and the two can be combined (bottom-align *and* place at a point). Applied once on creation (not reactive, like `scaleToUnits`).
+- **Tapping one part of the model:** `onPartTap = { hit -> hit.part.setColor(Color.Red) }` gives the part under the finger, the seat and not only the chair, and the point touched, `hit.worldPosition`; `hit.part.reset()` undoes. See [Tap a Part of a Model](recipes/model-parts.md).
 - **`animationName != null` takes precedence over `autoAnimate`** — `ModelNode` passes `autoAnimate && animationName == null` to the underlying node so it does not double-play when a named animation is requested. Set `autoAnimate = false` if you also want no animation to play when `animationName` is `null`.
 
 ---
@@ -711,7 +713,7 @@ SceneView {
 ```
 
 With a JPEG, PNG or WebP panorama loaded by
-`rememberEquirectEnvironment(environmentLoader, url)`, SceneView automatically
+`rememberEnvironment(environmentLoader, url)` (v4.84+; `rememberEquirectEnvironment` in 4.83), SceneView automatically
 uses the estimated directional light when the image contains a concentrated source,
 or a weak overhead light for soft shadows otherwise. The photo must be a full 2:1 panorama;
 its light is an estimate, never lower than 15° above the horizon. The ground is excluded from automatic framing.

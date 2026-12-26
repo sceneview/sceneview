@@ -150,7 +150,38 @@ describe("tools library — dispatchTool", () => {
   });
 });
 
+it("says which version a sample needs, next to a dependency that may be older", async () => {
+  // `onPartTap` came with 4.84: on 4.83.1 the sample did not compile, and nothing said so.
+  const parts = await dispatchTool("get_sample", { scenario: "model-parts" });
+  expect(parts.content[0].text).toContain("- SceneView 4.84 or later: `onPartTap`");
+  const viewer = await dispatchTool("get_sample", { scenario: "model-viewer" });
+  expect(viewer.content[0].text).not.toContain("or later:");
+});
+
+it("says that a raw .splat file needs 4.84, where an agent reads how to load a scan", async () => {
+  // On 4.83.1 `rememberSplatCloud("scan.splat")` stays null, without an error.
+  const answer = await dispatchTool("get_node_reference", { nodeType: "SplatNode" });
+  const lines = answer.content[0].text
+    .split("\n")
+    .filter((line) => /scan\.splat|\.splat off the main thread|headerless `\.splat`/.test(line));
+  expect(lines.length).toBeGreaterThanOrEqual(3);
+  for (const line of lines) expect(line).toContain("4.84");
+});
+
 describe("get_api_surface", () => {
+  it("never says that an enum entry does not exist, and lists them for one that does not", async () => {
+    const text = async (name: string) =>
+      (await dispatchTool("get_api_surface", { name })).content[0].text;
+    // It used to answer "ModelFormat has no `STL`", then its one method.
+    expect(await text("ModelFormat.STL")).not.toContain("has no");
+    expect(await text("ModelFormat.STL")).toContain("enum class ModelFormat");
+    // It used to answer with a grid of thumbnails, found on the word "Adaptive".
+    const missing = await text("RenderQuality.NoSuchPreset");
+    expect(missing).toContain("RenderQuality has no `NoSuchPreset`");
+    expect(missing).toContain("RenderQuality.Performance");
+    expect(missing).not.toContain("```");
+  });
+
   it("keeps receiver, imports, defaults and overloads in a name slice", async () => {
     const result = await dispatchTool("get_api_surface", { name: "ModelNode" });
     const text = result.content[0].text;

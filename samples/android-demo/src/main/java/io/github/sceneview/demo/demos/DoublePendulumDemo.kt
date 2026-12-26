@@ -76,39 +76,16 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 
 /**
- * **Orbital Pendulum** — a chaotic two-link mechanism rendered in SceneView's
- * own visual language: two slender brand-blue arms tipped with glossy weighted
- * bobs, swinging from a single brushed hinge on a stand, over a gridded floor
- * that fades into the themed stage sky — fixed references that make every orbit
- * read as the camera moving (#4083).
+ * **Orbital Pendulum** — a chaotic two-link pendulum: two slender arms tipped with weighted bobs,
+ * swinging from a hinge on a stand, over a gridded floor that fades into the themed stage sky.
  *
- * The genuine double-pendulum physics is shared, platform-independent code —
- * the [DoublePendulum] simulation in `sceneview-core` (the equations of motion
- * originate from the cross-platform port tracked in
- * [#1221](https://github.com/sceneview/sceneview/issues/1221)). What this demo
- * owns is the *staging*: a ball-and-rod construction (point masses drawn where
- * the model actually puts them — at each link's tip), a SceneView brand-token
- * palette (primary blue → gradient violet), an off-axis key/rim light rig, and
- * a camera that auto-frames the **entire reachable swing envelope** rather than
- * a fixed crop.
+ * The physics is the [DoublePendulum] simulation shared by every platform in `sceneview-core`. Each
+ * arm is a thin [CubeNodeImpl] of unit height and each point mass a [SphereNodeImpl] at its link's
+ * tip. A [withFrameNanos] loop steps the simulation and rewrites the nodes' transforms from it — no
+ * mesh is rebuilt, except the trail's.
  *
- * ## How the simulation drives the render
- *
- * Each arm is a thin [CubeNodeImpl] of unit height; a glossy [SphereNodeImpl]
- * bob marks the point mass at each link tip. A [withFrameNanos] loop advances
- * [DoublePendulum.step] every frame and rewrites every node's
- * `position` / `rotation` / `scale` from the simulation's joint positions — no
- * per-frame mesh regeneration, just transform updates.
- *
- * ## Camera framing
- *
- * The reachable tip can sit anywhere within `length1 + length2` of the pivot,
- * so the swing envelope is a disc of that radius centred on the pivot. The
- * camera targets the **centre of that disc** and backs off by a distance
- * proportional to the envelope radius (with headroom), so the full chaotic
- * swing stays comfortably inside the viewport at every arm-length setting —
- * fixing the "ça cible pas bien" framing flagged in
- * [#1481](https://github.com/sceneview/sceneview/issues/1481).
+ * The camera is fitted to everything the tip can reach, not to a fixed crop, so the whole swing
+ * stays in view at every arm length: see [pendulumHomeShot].
  */
 @Composable
 fun DoublePendulumDemo(onBack: () -> Unit) {
@@ -125,23 +102,13 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
     // Leave a fading trace of the tip's path: the chaos is the path, not the instant.
     var showTrail by remember { mutableStateOf(true) }
 
-    // World-space hinge, on top of a stand whose base sits on the floor (y = 0). High enough
-    // that the longest possible swing (both arms hanging straight down) still clears the base.
-    val pivot = remember { Position(0f, PIVOT_HEIGHT, 0f) }
-
-    // Keep the immutable release pose separate from the frame-driven state. The scene nodes use
-    // this pose at construction, before the first rendered frame; previously they were created at
-    // the world origin and only moved after the frame loop had yielded twice, so the tip bob read
-    // as a stray ball rolling into the pendulum on launch (#4650).
+    // The scene nodes are built in this pose, before the first frame: built at the world origin and
+    // moved by the loop, the tip bob showed as a stray ball on launch (#4650).
     val releaseState = remember(length1, length2, gravity, generation) {
-        pendulumReleaseState(length1, length2, gravity, pivot)
+        pendulumReleaseState(length1, length2, gravity)
     }
-    // Keyed on generation too: a Release with unchanged sliders builds a release pose equal to the
-    // last one, so `releaseState` alone would keep the swing going instead of letting go again.
-    var state by remember(releaseState, generation) { mutableStateOf(releaseState) }
     val releaseLeadArm = remember(releaseState) { armTransform(releaseState.pivot, releaseState.joint) }
     val releaseTrailArm = remember(releaseState) { armTransform(releaseState.joint, releaseState.tip) }
-    val (releaseJoint, releaseTip) = remember(releaseState) { pendulumInitialBodyPositions(releaseState) }
 
     val engine = rememberEngine()
     val view = rememberView(engine)
@@ -150,10 +117,8 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
     val renderInvalidator = rememberRenderInvalidator()
     val recenter = rememberCameraRecenter()
 
-    // Warm studio HDR for IBL. The backdrop is the themed stage sky (#4083): a floor that
-    // dissolves into a horizon glow, like the Camera & Gestures stage. The flat grey backdrop
-    // this replaced (#3826) left nothing in frame that did not move with the camera, so an
-    // orbit read as the pendulum spinning in a void rather than the camera moving around it.
+    // Warm studio HDR for IBL. The backdrop is the themed stage sky over a floor (#4083): with
+    // nothing still in frame, an orbit reads as the pendulum spinning, not as the camera moving.
     val hdrEnvironment = rememberHDREnvironment(
         environmentLoader,
         "environments/studio_warm_2k.hdr",
@@ -188,12 +153,9 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
     // "Scene ready" waits for the HDR: the fallback-lit frames are not the demo's picture (#4174).
     firstFrame.holdUntil(landed = hdrEnvironment != null)
 
-    // The swing waits for the scene to be on screen. The loop used to start as soon as the nodes
-    // existed, under the loading cover, so on a slow first frame the pendulum was already mid-swing
-    // when the cover lifted and the release pose was never seen. It now holds that pose until the
-    // scene is ready — the cover gone and the studio light applied, so the swing does not start
-    // under the fallback light and stall when the HDR lands — then a short beat, then lets go.
-    // Only the cold open waits: a Release or a slider change later lets go at once.
+    // The swing holds the release pose until the scene is ready — the cover gone and the studio
+    // light applied — then a short beat, so that the pose is seen. Only the cold open waits: a
+    // Release or a slider change later lets go at once.
     var letGo by remember { mutableStateOf(false) }
     LaunchedEffect(firstFrame) {
         snapshotFlow { firstFrame.sceneReady.value }.first { it }
@@ -208,9 +170,8 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
         sceneReady = firstFrame.sceneReady,
         // Release is the one thing to do here, so it lives on the scene; the
         // sheet keeps the parameters, which apply live as they are dragged.
-        // No `bottomOverlayReservesScene`: the inset scene left a solid black band behind the
-        // title and the Release pill, a letterbox over a light stage (as on Animation and
-        // Contact shadows, #5378). `contentPadding` below keeps the swing in the free area.
+        // No `bottomOverlayReservesScene`: an inset scene leaves solid black bands over a light
+        // stage (#5378). `contentPadding` below keeps the swing in the free area.
         dock = listOf(recenterDockItem(recenter)),
         bottomOverlay = {
             // `Refresh`, a swing started again: `RestartAlt` is the dock's Recenter.
@@ -260,21 +221,13 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
                         stringResource(R.string.demo_double_pendulum_trail),
                         style = MaterialTheme.typography.bodyLarge,
                     )
-                    Text(
-                        stringResource(R.string.demo_double_pendulum_trail_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    HintText(stringResource(R.string.demo_double_pendulum_trail_hint))
                 }
                 Switch(checked = showTrail, onCheckedChange = null)
             }
 
             Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
-            Text(
-                stringResource(R.string.demo_double_pendulum_explainer),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            HintText(stringResource(R.string.demo_double_pendulum_explainer))
         },
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -450,7 +403,7 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
                 SphereNode(
                     radius = JOINT_BOB_RADIUS,
                     materialInstance = leadBobMaterial,
-                    position = releaseJoint,
+                    position = releaseState.joint,
                     apply = {
                         isShadowCaster = true
                         jointBobRef = this
@@ -460,7 +413,7 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
                 SphereNode(
                     radius = TIP_BOB_RADIUS,
                     materialInstance = trailBobMaterial,
-                    position = releaseTip,
+                    position = releaseState.tip,
                     apply = {
                         isShadowCaster = true
                         tipBobRef = this
@@ -470,14 +423,12 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
                 SphereNode(
                     radius = 0.05f,
                     materialInstance = hingeMaterial,
-                    position = pivot,
+                    position = releaseState.pivot,
                     apply = { isShadowCaster = true },
                 )
                 // The tip's recent path. Seeded as a short stub at the release point
                 // and rewritten in place every frame by the loop below — same point
                 // count every time, so the upload reuses its index buffer.
-                // The immutable release pose, rather than frame-driven `state`, keeps the first
-                // picture correct without recomposing the scene on every simulation step.
                 if (showTrail) {
                     val seed = remember(releaseState, generation) { trailSeed(releaseState.tip) }
                     TubeNode(
@@ -509,6 +460,7 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
                     val arm2 = trailArmRef ?: return@LaunchedEffect
                     val bobJoint = jointBobRef ?: return@LaunchedEffect
                     val bobTip = tipBobRef ?: return@LaunchedEffect
+                    var state = releaseState
                     val trailPoints = ArrayDeque(trailSeed(state.tip))
                     trailRef?.updateGeometry(points = trailPoints.toList())
                     var lastNanos = withFrameNanos { it }
@@ -619,7 +571,6 @@ internal fun pendulumReleaseState(
     length1: Float,
     length2: Float,
     gravity: Float,
-    pivot: Position = Position(0f, PIVOT_HEIGHT, 0f),
 ) = DoublePendulumState(
     link1 = DoublePendulumLink(
         length = length1,
@@ -631,14 +582,10 @@ internal fun pendulumReleaseState(
         mass = PENDULUM_TIP_MASS,
         angle = PENDULUM_RELEASE_ANGLE_2,
     ),
-    pivot = pivot,
+    pivot = Position(0f, PIVOT_HEIGHT, 0f),
     gravity = gravity,
     damping = PENDULUM_DAMPING,
 )
-
-/** Dynamic bodies present in the pendulum scene before its frame loop starts. */
-internal fun pendulumInitialBodyPositions(state: DoublePendulumState): List<Position> =
-    listOf(state.joint, state.tip)
 
 /** What the Settings sliders can set them to. */
 internal val PENDULUM_LENGTH_1_RANGE = 0.3f..0.65f
@@ -698,6 +645,8 @@ private const val TRAIL_RADIAL_SEGMENTS = 6
 private fun trailSeed(at: Position): List<Position> =
     List(TRAIL_POINTS) { i -> Position(at.x, at.y + i * 1e-4f, at.z) }
 
+private data class ArmTransform(val position: Position, val rotation: Rotation, val scale: Scale)
+
 /**
  * Position, orient and stretch a unit-tall arm box so its two ends sit at
  * [from] and [to] in world space.
@@ -707,8 +656,6 @@ private fun trailSeed(at: Position): List<Position> =
  * +Y points from [from] toward [to]. (The pendulum swings in the XY plane, so
  * Z rotation alone fully orients the arm.)
  */
-private data class ArmTransform(val position: Position, val rotation: Rotation, val scale: Scale)
-
 private fun armTransform(from: Position, to: Position): ArmTransform {
     val dx = to.x - from.x
     val dy = to.y - from.y

@@ -444,9 +444,7 @@ internal object RoomReader {
             return RoomStructure.empty(RoomGap.NoWalls, floor.y, floor.thickness, ceiling { _, _ -> true })
         }
         WallLines.connect(lines)
-        val members = BooleanArray(cloud.count)
-        for (line in lines) for (i in line.members) members[i] = true
-        val outline = RoomOutline.of(cloud, lines, trailU, trailV, floor.thickness, cell, members)
+        val outline = RoomOutline.of(cloud, lines, trailU, trailV, floor.thickness, cell)
             ?: return RoomStructure.empty(RoomGap.NoWalls, floor.y, floor.thickness, ceiling { _, _ -> true })
         val raster = outline.raster
         val height = if (full) {

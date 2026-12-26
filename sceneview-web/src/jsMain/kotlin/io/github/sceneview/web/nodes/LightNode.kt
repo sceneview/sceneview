@@ -10,7 +10,7 @@ import io.github.sceneview.web.bindings.newEntity
  * A [Node] that moves a Filament light, as Android's `LightNode`. Create it with
  * `SceneView.addLightNode(config)`.
  *
- * [destroy] frees this node's pivot only: the `SceneView` light tracker owns the light entity.
+ * [destroy] removes the light from the scene and releases it before freeing the pivot.
  */
 class LightNode internal constructor(
     backend: NodeBackend,
@@ -23,6 +23,16 @@ class LightNode internal constructor(
 
     private var lightManager: LightManager? = null
     private var lightEntity: Entity? = null
+    internal var onReleaseLight: (() -> Unit)? = null
+
+    override fun destroy() {
+        if (isDestroyed) return
+        lightManager = null
+        lightEntity = null
+        onReleaseLight?.invoke()
+        onReleaseLight = null
+        super.destroy()
+    }
 
     /** Connects the node to the light that `SceneView.addLightNode` built from [config]. */
     internal fun bind(manager: LightManager, entity: Entity, config: LightConfig) {

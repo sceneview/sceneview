@@ -4,6 +4,10 @@ import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.sqrt
 
+/** Legacy SPZ has an NGSP header inside gzip. Stop after the first four inflated bytes. */
+internal fun ByteArray.isGzipSpz(): Boolean =
+    hasPrefix(GZIP_MAGIC) && Inflate.gunzipHead(this, 4)?.hasPrefix(NGSP_MAGIC) == true
+
 /**
  * Parser for Niantic **SPZ** files, the compressed 3D Gaussian Splatting interchange format
  * (https://github.com/nianticlabs/spz, MIT). Decode formulas follow the reference `load-spz.cc`.
@@ -254,15 +258,6 @@ internal object SpzParser {
 
     private const val HEADER_SIZE = 16
     private const val NGSP_HEADER_SIZE = 32
-
-    /**
-     * Default memory budget of a decode, for callers that do not know their heap: 1 GiB, about
-     * 12 million version-4 splats. Android passes a budget derived from its own heap limit.
-     */
-    const val DEFAULT_MAX_DECODED_BYTES = 1L shl 30
-
-    /** The decoded [SplatCloud]: 14 floats per point (position 3, scale 3, rotation 4, colour 3, opacity 1). */
-    private const val DECODED_BYTES_PER_POINT = 14 * 4
 
     /**
      * Peak cost of a version-4 point: the five rendered streams once decompressed (9 + 1 + 3 + 3

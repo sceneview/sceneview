@@ -10,6 +10,7 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -25,6 +26,7 @@ import io.github.sceneview.demo.AssetSourceState
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.DockItem
+import io.github.sceneview.demo.LocalDemoModeCode
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.common.ArDemoPermissionGate
@@ -39,6 +41,7 @@ import io.github.sceneview.demo.common.placement.PlacementPhase
 import io.github.sceneview.demo.common.placement.PlacementBackAction
 import io.github.sceneview.demo.common.placement.TapToPlaceExperience
 import io.github.sceneview.demo.common.placement.TapToPlaceState
+import io.github.sceneview.demo.common.placement.WallPlacementCode
 import io.github.sceneview.demo.common.placement.armed
 import io.github.sceneview.demo.common.placement.placementBackAction
 import io.github.sceneview.demo.common.placement.rememberPlacementFlowState
@@ -176,6 +179,7 @@ internal fun ARPlacementDemo(onBack: () -> Unit, handoff: PlacementHandoff? = nu
     }
     BackHandler(onBack = onBackPressed)
 
+    val title = stringResource(R.string.demo_ar_placement_title)
     if (flow.phase == PlacementFlowPhase.CHOOSING) {
         PlacementChooserScreen(
             models = models,
@@ -183,7 +187,7 @@ internal fun ARPlacementDemo(onBack: () -> Unit, handoff: PlacementHandoff? = nu
             flow = flow,
             arSupported = arSupported,
             onBack = onBack,
-            title = stringResource(R.string.demo_ar_placement_title),
+            title = title,
             teaches = stringResource(R.string.ar_placement_teaches),
             wallMode = wallMode,
             onWallModeChange = { next ->
@@ -201,15 +205,16 @@ internal fun ARPlacementDemo(onBack: () -> Unit, handoff: PlacementHandoff? = nu
 
     // Only the camera phase asks for the camera: the chooser above — and its "View in 3D"
     // way out — stays open to someone who refused it (#4139).
-    ArDemoPermissionGate(
-        title = stringResource(R.string.demo_ar_placement_title),
-        onBack = onBackPressed,
-    ) {
-        if (wallMode) {
-            models.armed(picker, wallMode = true)?.let { WallPlacementForModel(it, onBackPressed) }
-            return@ArDemoPermissionGate
+    if (wallMode) {
+        CompositionLocalProvider(LocalDemoModeCode provides WallPlacementCode) {
+            ArDemoPermissionGate(title, onBackPressed) {
+                models.armed(picker, wallMode = true)?.let { WallPlacementForModel(it, onBackPressed) }
+            }
         }
+        return
+    }
 
+    ArDemoPermissionGate(title, onBackPressed) {
         val engine = rememberEngine()
         val modelLoader = rememberModelLoader(engine)
         val materialLoader = rememberMaterialLoader(engine)

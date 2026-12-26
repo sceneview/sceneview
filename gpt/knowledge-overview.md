@@ -13,13 +13,21 @@
 
 # SceneView
 
-> Declarative 3D and AR for Android (Jetpack Compose, Filament, ARCore), web (Filament.js; WebXR is not in the published npm package yet), and a Compose Multiplatform desktop viewer. This file is the API reference for AI assistants.
+> Declarative 3D and AR for Android (Jetpack Compose, Filament, ARCore): opens GLB, glTF, STL, OBJ, PLY, 3MF and Gaussian splats. Also web (Filament.js; WebXR is not in the published npm package yet) and a Compose Multiplatform desktop viewer. This file is the API reference for AI assistants.
 
 **Current version — Gradle (Kotlin DSL):**
 ```kotlin
 implementation("io.github.sceneview:sceneview:4.83.1")    // 3D
 implementation("io.github.sceneview:arsceneview:4.83.1")  // AR, includes the 3D module
 ```
+
+**What SceneView opens and does on Android** (the calls go inside `SceneView { }`):
+
+- **GLB and glTF:** `rememberModelInstance(modelLoader, "models/chair.glb")?.let { ModelNode(modelInstance = it, scaleToUnits = 1.0f) }`. To change the color or the material of one part: [3D product configurator](https://sceneview.dev/product-configurator.html).
+- **STL, OBJ, PLY and 3MF, since 4.35.0:** the same call, `rememberModelInstance(modelLoader, "models/part.stl")`. SceneView converts the file in memory: no parser, converter or WebView to add. Units, axes, colors and limits: [STL and 3MF on Android](https://sceneview.dev/android-stl-3mf-viewer.html).
+- **Gaussian splats (`.ply`, `.spz`), since 4.22.0:** `rememberSplatCloud("splats/scan.spz")?.let { SplatNode(splatCloud = it) }`. Loading from a path needs 4.45.0, and raw `.splat` files need 4.84.
+- **AR with ARCore:** `AutoPlacementScene` puts any of these models on the floor or a table without a tap, since 4.39.0. `ARSceneView { }` takes the same nodes, splats included.
+- **Jetpack Compose only:** `SceneView { }` and `ARSceneView { }` are composables, with no View to wrap, no XML layout and no game engine.
 
 Use the 4.x Compose API for new code. Do not use 2.x or 3.x APIs such as
 `Scene`, `ARScene`, `rememberNodes` and `childNodes`.
@@ -53,7 +61,8 @@ The safe call skips the node while the model loads or if loading fails.
 
 Check for newer releases in `https://repo1.maven.org/maven2/io/github/sceneview/sceneview/maven-metadata.xml`
 or on `https://central.sonatype.com/artifact/io.github.sceneview/sceneview`.
-Do not use search.maven.org for the version. Its stale index lists a 2.x release as current.
+Do not use search.maven.org for the version: its index stopped at 2.3.0.
+SceneView 2.2.1 is from June 2024, 2.3.0 from April 2025 and 4.0.0 from April 2026. None of them is current.
 
 **SceneView 2.2.1 and older cannot ship app updates on Google Play from 1 February 2027.** They pull
 Filament 1.52 or older, whose `libfilament-jni.so` is aligned on 4 KB pages, and Google Play blocks
@@ -300,6 +309,7 @@ import io.github.sceneview.audio.rememberAudioSource
 import io.github.sceneview.camera.rememberCameraPathPlayer
 import io.github.sceneview.camera.rememberCinematicCameraManipulator
 import io.github.sceneview.capture.rememberSceneRecorder
+import io.github.sceneview.environment.rememberEquirectEnvironment
 import io.github.sceneview.environment.rememberHDREnvironment
 import io.github.sceneview.environment.rememberKTXEnvironment
 import io.github.sceneview.gesture.NodeEditingOverlay
@@ -329,12 +339,12 @@ import io.github.sceneview.ar.xr.XrHandNode
 
 **Classes, functions and extensions, by package.** An extension needs its import like any function,
 such as `import io.github.sceneview.ar.arcore.cameraImage` for `frame.cameraImage()`.
-- `io.github.sceneview` (3D, with the imports above): `rememberARView`, `rememberCameraNode`, `rememberCollisionSystem`, `rememberEnvironment`, `rememberEnvironmentLoader`, `rememberFillLightNode`, `rememberMainLightNode`, `rememberMaterialLoader`, `rememberMediaPlayer`, `rememberRenderer`, `rememberRenderInvalidator`, `rememberScene`, `rememberSplatCloud`, `rememberView`, `rememberViewNodeManager`, `Aabb`, `CameraFit`, `CinematicCameraProfile`, `CinematicHero`, `DimensionMarks`, `DimensionMarksDefaults`, `DimensionTagClearance`, `ExperimentalSceneViewApi`, `FitMode`, `FrameRatePolicy`, `MediaPlayerState`, `NodeScope`, `RenderInvalidator`, `RenderQuality`, `SceneAutoFitState`, `SceneRenderer`, `SceneScope`, `SurfaceType`, `ViewportPadding`, `applyRenderQuality`, `createDefaultCameraManipulator`, `createEnvironment`, `fitCameraToBounds`, `fitDistanceForBounds`, `fitDistanceForContent`, `fitToBounds`, `frameToBounds`, `frameToContent`, `safeDestroyGeometry`, `toAabb`, `verticalFovDegreesForFocalLength`
+- `io.github.sceneview` (3D, with the imports above): `rememberARView`, `rememberCameraNode`, `rememberCollisionSystem`, `rememberEnvironment`, `rememberEnvironmentLoader`, `rememberFillLightNode`, `rememberMainLightNode`, `rememberMaterialLoader`, `rememberMediaPlayer`, `rememberRenderer`, `rememberRenderInvalidator`, `rememberScene`, `loadSplatCloud`, `rememberSplatCloud`, `rememberView`, `rememberViewNodeManager`, `Aabb`, `CameraFit`, `CinematicCameraProfile`, `CinematicHero`, `DimensionMarks`, `DimensionMarksDefaults`, `DimensionTagClearance`, `ExperimentalSceneViewApi`, `FitMode`, `FrameRatePolicy`, `MediaPlayerState`, `NodeScope`, `RenderInvalidator`, `RenderQuality`, `SceneAutoFitState`, `SceneRenderer`, `SceneScope`, `SurfaceType`, `ViewportPadding`, `applyRenderQuality`, `createDefaultCameraManipulator`, `createEnvironment`, `fitCameraToBounds`, `fitDistanceForBounds`, `fitDistanceForContent`, `fitToBounds`, `frameToBounds`, `frameToContent`, `safeDestroyGeometry`, `toAabb`, `verticalFovDegreesForFocalLength`
 - `io.github.sceneview.ar` (AR, with the imports above): `rememberARCameraStream`, `rememberAREnvironment`, `rememberArGuidanceState`, `rememberAutoPlacementState`, `rememberHostLifecycle`, `ActivityARPermissionHandler`, `ARCameraPermissionOverlay`, `ARCameraPermissionState`, `ARConfigDowngrade`, `ARCoreAvailability`, `ARCoreAvailabilityOverlay`, `ARCoreAvailabilityState`, `ARHapticFeedback`, `ARMotionSensorHealth`, `ARPermissionHandler`, `ARSceneScope`, `ARSessionFailure`, `AutoPlacementModel`, `AutoPlacementNode`, `AutoPlacementResult`, `AutoPlacementScene`, `AutoPlacementState`, `CloudAnchorEntry`, `CloudAnchorRegistry`, `FloorWallSeam`, `PlacementBoundsFit`, `PlacementController`, `PlacementReticleStyle`, `PlacementSize`, `PlacementSurface`, `PlaneDiscoveryGuide`, `SharedPreferencesCloudAnchorRegistry`, `WallPlacementPhase`, `createARCameraStream`, `frontCameraConfig`, `highestResolutionCameraConfig`, `placementBoundsFit`, `probeARMotionSensors`
 - `io.github.sceneview.math`: `Transform`, `Position2`, `colorOf`, `toQuaternion`, `toRotation`, `lookAt`, `lerp`, `slerp`, `catmullRomSpline`
 - `io.github.sceneview.model`: `Model`, `ModelInstance`, `AnimationEnvelope`, `animationEnvelope`, `restPoseBoundingBox`
 - `io.github.sceneview.loaders`: `ModelLoader`, `MaterialLoader`, `EnvironmentLoader`, `ModelLoadProgress`, `UnsupportedGltfExtensionException`
-- `io.github.sceneview.node` (the class behind each node, to name a type): `Node`, `ModelNode`, `CameraNode`, `GeometryNode`, `NodeState`, `toState`, `applyState`, `PhysicsBody`, `ContactShadowContext`, `ContactShadowFootprint`
+- `io.github.sceneview.node` (the class behind each node, to name a type): `Node`, `ModelNode`, `CameraNode`, `GeometryNode`, `ModelPart`, `ModelPartHit`, `NodeState`, `toState`, `applyState`, `PhysicsBody`, `ContactShadowContext`, `ContactShadowFootprint`
 - `io.github.sceneview.ar.node` (the same for AR): `ARCameraNode`, `AnchorNode`, `CloudAnchorNode`, `MeshClassification`, `toMeshClassification`
 - `io.github.sceneview.ar.arcore` (extensions of the ARCore types): `cameraImage`, `depthImage`, `rawDepthImage`, `rawDepthConfidenceImage`, `semanticImage`, `toArgbBitmap`, `captureCameraBitmap`, `hitTestDepth`, `hasUpdatedTrackable`, `isTracking`, `intrinsics`, `awaitAvailability`, `awaitVpsAvailability`, `AddImageResult`
 - `io.github.sceneview.material`: `setParameter`, `setColor`, `setExternalTexture`, `setSemanticsOpacity`, `setEmissiveStrength`
@@ -1358,8 +1368,8 @@ off();                               // unsubscribe; dispose() also drops the li
 
 - `frameModel({ fill })` fits the volume the bounding box sweeps over a full orbit, so the model is not cropped at any orbit angle; a rounded model reads smaller than `fill`.
 - `'onDemand'` parks the loop once nothing moves (no auto-rotate, drag, inertia, playing animation or pending texture decode). Input, camera calls, scene changes, video frames and `requestRender()` wake it.
-- Both modes draw nothing off-screen or in a hidden tab. A camera or scene call made off-screen still draws one frame, so the canvas is current when it scrolls back in; a playing video does not.
-- `onFrame` only observes frames: it never keeps the loop awake by itself.
+- Both modes draw nothing off-screen or in a hidden tab. Off-screen, animations wait, and a camera or scene call shows when the canvas comes back; `toDataURL()` and `toBlob()` still draw one frame first. An `onFrame` subscriber keeps the viewer active off-screen until it unsubscribes, a successful `canvas.captureStream()` until `dispose()`.
+- On screen, `onFrame` only observes frames: it does not wake an `'onDemand'` loop that has nothing new to draw.
 - Background: the `backgroundColor: [r, g, b, a]` option and `sv.setBackgroundColor(r, g, b, a)` take the color as displayed — sRGB 0-1, a hex byte / 255, so `sv.setBackgroundColor(0xEE / 255, 0xF0 / 255, 0xF3 / 255)` shows `#EEF0F3` (the same contract as `sceneview-web`). Default: the dark slate `#333C57`, or a clear canvas with `transparent: true`.
 
 #### A whole lit scene (the homepage's night circuit)

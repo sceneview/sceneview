@@ -27,7 +27,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.isSpecified
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -43,10 +42,7 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.LayoutDirection
-import com.google.android.filament.Colors
 import com.google.android.filament.Engine
-import com.google.android.filament.Material
-import com.google.android.filament.MaterialInstance
 import io.github.sceneview.demo.LocalDemoSceneCover
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.demos.internal.ArDebugFraming
@@ -92,8 +88,6 @@ import io.github.sceneview.demo.ui.NarrationText
 import io.github.sceneview.demo.ui.overMediaEdge
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.math.Position
-import io.github.sceneview.math.colorOf
-import io.github.sceneview.math.toLinearSpace
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
@@ -166,17 +160,17 @@ internal class ScanObjectPick(
     // The selection wears the view's "present" colour, the live frustum's, in the two strengths
     // the palette already has: full for the box in view, the keyframes' faint one for the tint
     // and for the edges behind the room.
-    private val tintMaterial = materialLoader.selectionMaterial(palette.keyframe, palette.frustumGlow).apply {
+    private val tintMaterial = materialLoader.createLayerMaterial(LayerPaint(palette.keyframe, palette.frustumGlow)).apply {
         // The tint lies on the very quads it lights: drawn a hair nearer, it never fights them.
         setPolygonOffset(TINT_OFFSET, TINT_OFFSET)
     }
-    private val hiddenMaterial = materialLoader.selectionMaterial(palette.keyframe, 1f).apply {
+    private val hiddenMaterial = materialLoader.createLayerMaterial(LayerPaint(palette.keyframe)).apply {
         setDepthCulling(false)
     }
-    private val edgeMaterial = materialLoader.selectionMaterial(palette.frustum, palette.frustumGlow)
+    private val edgeMaterial = materialLoader.createLayerMaterial(LayerPaint(palette.frustum, palette.frustumGlow))
 
     /** The recognised parts' boxes wear the quiet outline of what is not the selection. */
-    private val recognizedMaterial = materialLoader.selectionMaterial(palette.otherOutline, 1f)
+    private val recognizedMaterial = materialLoader.createLayerMaterial(LayerPaint(palette.otherOutline))
 
     private val tintNode = DebugLayerNode(engine, tintMaterial, TINT_PRIORITY)
     private val hiddenNode = DebugLayerNode(engine, hiddenMaterial, HIDDEN_PRIORITY)
@@ -568,17 +562,6 @@ internal class ScanObjectPick(
         const val NANOS_PER_MICRO = 1_000L
     }
 }
-
-/** An unlit layer in [color], [glow] times brighter in linear light so the dark stage's bloom lifts it. */
-private fun MaterialLoader.selectionMaterial(color: Color, glow: Float): MaterialInstance =
-    createUnlitColorInstance(color).apply {
-        // The opaque unlit material culls back faces; the tubes are seen from every side.
-        if (color.alpha >= 1f) setCullingMode(Material.CullingMode.NONE)
-        if (glow != 1f) {
-            val linear = colorOf(color).toLinearSpace()
-            setParameter("color", Colors.RgbaType.LINEAR, linear.x * glow, linear.y * glow, linear.z * glow, linear.w)
-        }
-    }
 
 /**
  * The picker of [replay]'s dense cloud, `null` for a replay without one, one still recording, or

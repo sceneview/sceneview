@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- **AR on a phone without Google Play Services for AR no longer waits for a second resume.** When ARCore answered "still checking" on the first resume, `ARSceneView` held the session back and never asked again: no install prompt and no `ARCoreAvailability.Unsupported` until the app was left and reopened. It now asks again every 200 ms while the screen stays resumed, for ten seconds at most.

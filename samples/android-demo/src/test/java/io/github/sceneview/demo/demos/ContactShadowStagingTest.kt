@@ -1,62 +1,100 @@
 package io.github.sceneview.demo.demos
 
-import java.io.File
+import io.github.sceneview.math.Position
+import io.github.sceneview.math.Size
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Pins the lantern/clock comparison, release-manifest membership and each subject's attribution. */
 class ContactShadowStagingTest {
 
-    private val repoRoot = listOf(File("../.."), File("."))
-        .first { File(it, "assets/manifest.json").isFile }
-
-    private val assetsDir = "samples/android-demo/src/main/assets"
-
     @Test
-    fun `both sides of the comparison are the same real object, and the wall holds a clock`() {
-        assertEquals("models/khronos_lantern.glb", CONTACT_SUBJECT_ASSET)
-        assertEquals("models/polyhaven_wall_clock.glb", CONTACT_CLOCK_ASSET)
+    fun twoShadowLayersAreStrictlyOrderedBelowVesselFootClearance() {
+        // `contact_shadow.mat` adds +0.005 m in model space; each layer must clear the one below.
+        val outerWorldY = CONTACT_SHADOW_OUTER_LIFT_OFFSET_METERS + 0.005f
+        val coreWorldY = CONTACT_SHADOW_CORE_LIFT_OFFSET_METERS + 0.005f
+        assertTrue("Outer ambient pool must float above floor", outerWorldY > 0f)
+        assertTrue("Core foot crease must sit above outer pool", coreWorldY > outerWorldY)
+        assertTrue(
+            "Vessel base clearance must sit above core crease to avoid clipping",
+            CONTACT_SURFACE_REST_CLEARANCE_METERS >= coreWorldY,
+        )
     }
 
     @Test
-    fun `the subjects ship through the asset manifest`() {
-        val manifest = File(repoRoot, "assets/manifest.json").readText()
-        listOf(CONTACT_SUBJECT_ASSET, CONTACT_CLOCK_ASSET).forEach { asset ->
-            assertTrue("$asset is not in assets/manifest.json", manifest.contains("\"$assetsDir/$asset\""))
+    fun dwellBounceRestsOnSurfaceThenLiftsAndSettles() {
+        assertEquals(0f, contactStudioLift(0L), 1e-6f)
+        assertEquals(0f, contactStudioLift(CONTACT_STUDIO_BOUNCE_PERIOD_NANOS / 4L), 1e-6f)
+
+        val peak = contactStudioLift((CONTACT_STUDIO_BOUNCE_PERIOD_NANOS * 67L) / 100L)
+        assertTrue("Apex lift should be prominent: $peak", peak > 0.10f)
+        assertTrue("Apex lift stays within studio limit: $peak", peak <= CONTACT_STUDIO_MAX_LIFT_METERS + 1e-4f)
+
+        assertEquals(0f, contactStudioLift(CONTACT_STUDIO_BOUNCE_PERIOD_NANOS), 1e-6f)
+    }
+
+    @Test
+    fun tapGravityHopReachesApexBouncesOnceAndSettles() {
+        val firstLanding = contactHopFirstLandingSeconds(0f)
+        val total = contactHopTotalSeconds(0f)
+        assertEquals(0f, contactGravityHopHeight(0f), 1e-6f)
+
+        val apex = contactGravityHopHeight(firstLanding * 0.5f)
+        assertTrue("First hop apex should clear 12 cm: $apex", apex in 0.12f..0.17f)
+        assertEquals(0f, contactGravityHopHeight(firstLanding), 1e-4f)
+
+        val reboundApex = contactGravityHopHeight(firstLanding + (total - firstLanding) * 0.5f)
+        assertTrue("Micro-rebound should be smaller than initial hop: $reboundApex", reboundApex > 0.005f && reboundApex < apex * 0.2f)
+        assertEquals(0f, contactGravityHopHeight(total), 1e-6f)
+        assertEquals(0f, contactGravityHopHeight(total + 1f), 1e-6f)
+    }
+
+    @Test
+    fun rapidMidAirTapsAndMaxLiftTapNeverExceedManualLiftCeiling() {
+        // Simulate tapping rapidly every 0.20 s from various starting heights up to max Lift.
+        for (start in listOf(0.05f, 0.10f, 0.15f, CONTACT_MAX_MANUAL_GAP_METERS)) {
+            assertEquals(start, contactGravityHopHeight(0f, startHeightMeters = start), 1e-6f)
+            val total = contactHopTotalSeconds(start)
+            for (i in 0..40) {
+                val h = contactGravityHopHeight(total * i / 40f, startHeightMeters = start)
+                assertTrue(
+                    "Hop from $start exceeded ceiling at step $i: $h",
+                    h in 0f..(CONTACT_MAX_MANUAL_GAP_METERS + 1e-4f),
+                )
+            }
+            assertEquals(0f, contactGravityHopHeight(total, startHeightMeters = start), 1e-6f)
         }
+        // At max Lift (18 cm), tapping launches straight into a drop rather than rising past 18 cm.
+        assertEquals(0f, contactHopLaunchVelocity(CONTACT_MAX_MANUAL_GAP_METERS), 1e-6f)
     }
 
     @Test
-    fun `the subjects carry their own attribution`() {
-        val credits = File(repoRoot, "$assetsDir/CREDITS.md").readText()
-        listOf(CONTACT_SUBJECT_ASSET, CONTACT_CLOCK_ASSET).forEach { asset ->
-            val line = credits.lines().firstOrNull { it.contains("`$asset`") }
-                ?: throw AssertionError("$asset has no line in CREDITS.md")
-            if (asset == CONTACT_SUBJECT_ASSET) {
-                assertTrue(line, line.contains("CC-BY-4.0") || line.contains("CC0-1.0"))
-            } else assertTrue(line, line.contains("polyhaven.com") && line.contains("CC0-1.0"))
-        }
+    fun openingDropStartsElevatedLandsReboundsAndSettles() {
+        assertEquals(CONTACT_OPENING_DROP_METERS, contactOpeningDropHeight(0f), 1e-6f)
+        assertEquals(0f, contactOpeningDropHeight(CONTACT_DROP_FIRST_LANDING_SECONDS), 1e-4f)
+        val reboundMid = contactOpeningDropHeight(
+            CONTACT_DROP_FIRST_LANDING_SECONDS +
+                (CONTACT_DROP_TOTAL_SECONDS - CONTACT_DROP_FIRST_LANDING_SECONDS) * 0.5f,
+        )
+        assertTrue("Opening drop should have a subtle rebound: $reboundMid", reboundMid in 0.008f..0.025f)
+        assertEquals(0f, contactOpeningDropHeight(CONTACT_DROP_TOTAL_SECONDS), 1e-6f)
     }
 
     @Test
-    fun `the lantern preview and the clock keep their comparison dimensions`() {
-        // The half-metre lantern fits a conservative cube; live labels use loaded bounds.
-        assertEquals(0.5f, SUBJECT_SIZE_METERS, 0.005f)
-        assertEquals(0.5f, SUBJECT_HEIGHT_METERS, 0.005f)
-        assertEquals(0.32f, FRAME_WIDTH_METERS, 0.005f)
+    fun coreShadowFactorDecaysMonotonicallyWithGap() {
+        assertEquals(1f, contactCoreFactor(0f), 1e-6f)
+        val midGap = CONTACT_CORE_FADE_DISTANCE_METERS * 0.5f
+        assertTrue("Core crease decays midway: ${contactCoreFactor(midGap)}", contactCoreFactor(midGap) in 0.1f..0.5f)
+        assertEquals(0f, contactCoreFactor(CONTACT_CORE_FADE_DISTANCE_METERS), 1e-6f)
     }
 
     @Test
-    fun `the clock stays round`() {
-        assertEquals(1f, FRAME_WIDTH_METERS / FRAME_HEIGHT_METERS, 0.001f)
-    }
-
-    @Test
-    fun `the grounded subject's pool stays clear of its shadowless twin`() {
-        // The pool quad, centred under the grounded subject, never reaches the twin's footprint
-        // (SUBJECT_FOOTPRINT_METERS across) — the comparison needs the twin's floor bare.
-        val twinNearEdge = 2f * SUBJECT_HALF_SPACING - SUBJECT_FOOTPRINT_METERS / 2f
-        assertTrue(SHADOW_QUAD_METERS / 2f < twinNearEdge)
+    fun wallGroundingAlignsBackFaceToZeroZ() {
+        val grounding = contactWallGrounding(
+            center = Position(0f, 0f, 0.025f),
+            halfExtent = Size(0.16f, 0.16f, 0.025f),
+            sizeMeters = CONTACT_CLOCK_SIZE_METERS,
+        )
+        assertEquals(0f, grounding.offset.z, 1e-5f)
     }
 }

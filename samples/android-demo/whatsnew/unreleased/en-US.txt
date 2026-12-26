@@ -1,0 +1,6 @@
+Open your own 3D scans: share a .splat, .spz or Gaussian .ply file with SceneView and orbit around it.
+Select objects: tap a part of the toaster to color it, and again to undo.
+AR: turning a model with two fingers no longer jumps.
+Shared anchors: Collaborative opens without the camera, and furniture placed near the edge stays on the floor.
+3D Scan: a photo alone no longer saves an empty scan.
+TalkBack: hear which model is selected, where the butterflies are, and the whole answer in Ask in AR.

@@ -46,7 +46,7 @@
     "node": ">=18"
   },
   "scripts": {
-    "sync-version": "node ../shared/generate-sceneview-version.mjs rerun",
+    "sync-version": "node ../shared/generate-sceneview-version.mjs",
     "prebuild": "npm run sync-version",
     "build": "tsc",
     "prepare": "npm run sync-version && tsc",

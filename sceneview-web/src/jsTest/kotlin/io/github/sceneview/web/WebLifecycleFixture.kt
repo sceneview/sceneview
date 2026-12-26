@@ -53,14 +53,19 @@ internal class WebLifecycleFixture {
                 beginFrame: function() { return true; }, renderView: function() {},
                 endFrame: function() { f.submittedFrames++; }
             };
+            function Ktx1Bundle() { this.delete = function() { f.freed.push('Ktx1Bundle'); }; }
+            function cubemap() { return {}; }
             f.engine = {
                 execute: function() {},
                 getTransformManager: function() { return tm; },
                 getRenderableManager: function() { return rm; },
                 getLightManager: function() { return rm; },
                 createAssetLoader: function() { return loader; },
-                createIblFromKtx1: function() { return {}; },
-                createSkyFromKtx1: function() { return {}; },
+                createIblFromKtx1: function(buffer, options) {
+                    options.ktx = new Ktx1Bundle();
+                    return {getReflectionsTexture: cubemap};
+                },
+                createSkyFromKtx1: function() { return {getTexture: cubemap}; },
                 createMaterial: function() { return {createInstance: function() {
                     return {setTextureParameter: function() {}, setFloatParameter: function() {}};
                 }}; }
@@ -99,6 +104,7 @@ internal class WebLifecycleFixture {
             ResourceLoader.prototype.delete = function() { this.deleted = true; };
             function Provider() { this.delete = function() {}; }
             f.bindings = {
+                Buffer: function(bytes) { return bytes; }, Ktx1Bundle: Ktx1Bundle,
                 EntityManager: {get: function() { return {create: f.entity}; }},
                 Engine: {destroy: function() {}}, assets: {},
                 Texture: {Builder: builder}, VertexBuffer: {Builder: builder},
@@ -125,7 +131,12 @@ internal class WebLifecycleFixture {
     }
 
     val sceneView = SceneView(
-        canvas = document.createElement("canvas").unsafeCast<HTMLCanvasElement>(),
+        // Keep the fixture in view across async loads. A detached canvas parks
+        // the real loop before withRenderLoop can drive it with the test clock.
+        canvas = document.createElement("canvas").unsafeCast<HTMLCanvasElement>().also {
+            it.style.cssText = "position:fixed;top:0;left:0;width:300px;height:150px"
+            document.body!!.appendChild(it)
+        },
         engine = native.engine.unsafeCast<Engine>(),
         scene = native.scene.unsafeCast<Scene>(),
         renderer = native.renderer.unsafeCast<io.github.sceneview.web.bindings.Renderer>(),
@@ -152,6 +163,7 @@ internal class WebLifecycleFixture {
         try {
             sceneView.destroy()
         } finally {
+            sceneView.canvas.remove()
             window.asDynamic().fetch = originalFetch
             val target: dynamic = filament
             val descriptors: dynamic = saved

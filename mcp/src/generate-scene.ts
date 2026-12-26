@@ -40,6 +40,9 @@ interface ObjectMapping {
   comment: string;
 }
 
+/** The objects that are a shape. The others with a `geometryType` are a shape that stands for them. */
+const DRAWN_AS_THEY_ARE = new Set(["box", "sphere", "cylinder", "plane", "wall"]);
+
 const OBJECT_MAPPINGS: ObjectMapping[] = [
   // Furniture
   {
@@ -939,6 +942,15 @@ export function generateScene(description: string): GeneratedScene {
       "This scene references GLB model files. You need to provide actual .glb files in `src/main/assets/models/`."
     );
     notes.push("Free 3D models: https://sketchfab.com/features/free-3d-models (download as GLB)");
+  }
+  const standIns = parsed.objects
+    .filter(({ mapping }) => mapping.geometryType && !DRAWN_AS_THEY_ARE.has(mapping.keywords[0]))
+    .map(({ mapping }) => mapping.keywords[0]);
+  if (standIns.length) {
+    const first = standIns[0];
+    notes.push(
+      `Drawn as a plain shape of its size, not as the object: ${standIns.join(", ")}. For the real one, \`search_models("${first}")\` gives a file, loaded with \`rememberModelInstance(modelLoader, url)\`.`
+    );
   }
   if (isAR) {
     notes.push(

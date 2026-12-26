@@ -14,7 +14,7 @@ Node ModelNode CameraNode AnchorNode ARCameraNode
 io.github.sceneview.loaders.MaterialLoader io.github.sceneview.loaders.EnvironmentLoader`.split(/\s+/)
 );
 const calls = new Set(
-  `SceneView ARSceneView AutoPlacementScene AutoPlacementModel rememberAutoPlacementState
+  `SceneView ARSceneView AutoPlacementScene AutoPlacementModel AutoPlacementNode rememberAutoPlacementState
 rememberHDREnvironment rememberKTXEnvironment rememberEquirectEnvironment rememberEngine rememberModelInstance rememberModelLoadState
 rememberModelLoader rememberEnvironment rememberMaterialLoader rememberEnvironmentLoader rememberView rememberARView
 rememberARCameraNode rememberARCameraStream rememberAREnvironment rememberCameraNode rememberMainLightNode

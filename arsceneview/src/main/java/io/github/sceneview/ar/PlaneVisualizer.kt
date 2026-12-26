@@ -164,6 +164,7 @@ class PlaneVisualizer(
     private val animation = PlaneRevealAnimation()
     private var focusTarget = 0f
     private var lastTickNanos = 0L
+    private var standalone = false
 
     // Last values written to the material, so an idle plane costs no JNI call per frame.
     private var pushedOpacity = Float.NaN
@@ -225,6 +226,7 @@ class PlaneVisualizer(
     }
 
     fun setPlaneMaterial(materialInstance: MaterialInstance) {
+        if (isDestroyed) return
         planeSubmeshMaterial = materialInstance
         lastAppliedPlaneType = applyTypePresetIfChanged(
             instance = materialInstance,
@@ -236,21 +238,30 @@ class PlaneVisualizer(
         pushedProgress = Float.NaN
         pushedRadius = Float.NaN
         pushUniforms()
-        if (builtPrimitiveCount > 0) updateRenderable()
+        // A mesh can be ready before its first material, with no renderable built yet.
+        if (currentIndexCount > 0) {
+            setPatternBasis(materialInstance)
+            updateRenderable()
+        }
     }
 
     fun setShadowMaterial(materialInstance: MaterialInstance) {
+        if (isDestroyed) return
         shadowSubmeshMaterial = materialInstance
-        if (builtPrimitiveCount > 0) updateRenderable()
+        if (currentIndexCount > 0) updateRenderable()
     }
 
     override fun getTransformationMatrix(): Matrix = planeMatrix
 
     /**
      * Re-reads the plane's pose, polygon and type from ARCore and re-uploads the mesh.
-     * Call on the main thread.
+     * Standalone visualizers show their marks immediately. Call on the main thread.
      */
-    fun updatePlane() = updatePlane(PlaneSurface.of(plane))
+    fun updatePlane() {
+        if (isDestroyed) return
+        standalone = true
+        updatePlane(PlaneSurface.of(plane))
+    }
 
     /** Draws [surface]: the plane as ARCore reads it, or as [PlaneRenderer] merged it. */
     internal fun updatePlane(surface: PlaneSurface) {
@@ -351,9 +362,7 @@ class PlaneVisualizer(
         currentIndexCount = indexCount
         mesh.pose.toMatrix(planeMatrix.data, 0)
         planeSubmeshMaterial?.let { instance ->
-            val basis = PlanePattern.basis(Float3(planeMatrix.data[4], planeMatrix.data[5], planeMatrix.data[6]))
-            instance.setParameter("patternU", basis.u.x, basis.u.y, basis.u.z)
-            instance.setParameter("patternV", basis.v.x, basis.v.y, basis.v.z)
+            setPatternBasis(instance)
             lastAppliedPlaneType = applyTypePresetIfChanged(
                 instance = instance,
                 type = mesh.type,
@@ -364,10 +373,21 @@ class PlaneVisualizer(
         refreshRenderable()
     }
 
+    private fun setPatternBasis(instance: MaterialInstance) {
+        val basis = PlanePattern.basis(Float3(planeMatrix.data[4], planeMatrix.data[5], planeMatrix.data[6]))
+        instance.setParameter("patternU", basis.u.x, basis.u.y, basis.u.z)
+        instance.setParameter("patternV", basis.v.x, basis.v.y, basis.v.z)
+    }
+
     private fun refreshRenderable() {
         if (currentIndexCount == 0) {
             removePlaneFromScene()
             return
+        }
+        if (standalone) {
+            // Only PlaneRenderer drives tick(). Settle the reveal on mesh and visibility changes.
+            animation.advance(SCAN_IN_DURATION_MS / 1000f, isShowingPlane(), focusTarget)
+            pushUniforms()
         }
         updateRenderable()
     }

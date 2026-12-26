@@ -51,6 +51,15 @@ class FileCacheTest {
     }
 
     @Test
+    fun `get gives what was downloaded and never downloads`() = runBlocking {
+        assertNull(FileCache.get(cacheDir, url))
+        FileCache.getOrPut(cacheDir, url) { bytes }
+        assertArrayEquals(bytes, bufferBytes(FileCache.get(cacheDir, url)))
+        FileCache.enabled = false
+        assertNull(FileCache.get(cacheDir, url))
+    }
+
+    @Test
     fun `a removed entry is downloaded again`() = runBlocking {
         val downloads = AtomicInteger()
         val errorPage = "<html>503</html>".toByteArray()

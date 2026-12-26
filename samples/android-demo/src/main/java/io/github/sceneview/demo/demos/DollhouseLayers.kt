@@ -1,6 +1,7 @@
 package io.github.sceneview.demo.demos
 
 import androidx.compose.ui.platform.LocalLocale
+import io.github.sceneview.demo.demoSceneFrame
 import java.util.Locale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -35,14 +36,12 @@ import io.github.sceneview.demo.LocalDemoChromeBottomWidth
 import io.github.sceneview.demo.LocalDemoChromeTopInset
 import io.github.sceneview.demo.LocalDemoFullScreen
 import io.github.sceneview.demo.LocalDemoSceneRestingCover
-import io.github.sceneview.demo.demoContentPadding
 import io.github.sceneview.demo.demos.internal.ArDebugGeometry
 import io.github.sceneview.demo.demos.internal.ArDebugOrbitCamera
 import io.github.sceneview.demo.demos.internal.ArDebugStyle
 import io.github.sceneview.demo.demos.internal.CameraRig
 import io.github.sceneview.demo.demos.internal.DebugLayer
 import io.github.sceneview.demo.demos.internal.DebugMesh
-import io.github.sceneview.demo.demos.internal.DenseSurfels
 import io.github.sceneview.demo.demos.internal.DollhouseFraming
 import io.github.sceneview.demo.demos.internal.DollhouseOpening
 import io.github.sceneview.demo.demos.internal.DollhouseRoom
@@ -98,12 +97,7 @@ internal class DollhouseBuild(val media: RerunReplayMedia, val room: DollhouseRo
             val dense = when {
                 source == null || cut == null -> null
                 cut.count == source.cloud.count -> source
-                else -> ReplayDenseLayer(
-                    cloud = cut,
-                    voxelM = source.voxelM,
-                    mesh = DenseSurfels.mesh(cut, source.voxelM),
-                    atlas = DenseSurfels.atlas(cut, fallback = ReplayDenseLayer.DENSE_FALLBACK_COLOR),
-                )
+                else -> ReplayDenseLayer.of(cut, source.voxelM)
             }
             return DollhouseBuild(media, room, dense)
         }
@@ -236,7 +230,7 @@ internal class DollhouseLayers(
         // camera saw them in — the replay's, not the live view's one-colour markers.
         replay.sync(
             frame, style, room.fit.floorY,
-            ReplayVisibility(planes = !hasDense, points = true, anchors = false, trail = false),
+            ReplayVisibility(planes = !hasDense, points = true, anchors = false, cameras = false),
             locale = locale,
         )
         val meshes = flat.keys.associateWith { DebugMesh() }
@@ -449,12 +443,7 @@ internal fun DollhousePreview(
         val direction = LocalLayoutDirection.current
         val safe = WindowInsets.safeDrawing.asPaddingValues()
         val cover = when {
-            !isDemoCompactHeight() -> demoContentPadding(
-                cover = LocalDemoSceneRestingCover.current,
-                sceneHeight = maxHeight,
-                left = safe.calculateLeftPadding(direction),
-                right = safe.calculateRightPadding(direction),
-            )
+            !isDemoCompactHeight() -> demoSceneFrame(LocalDemoSceneRestingCover.current).contentPadding
             LocalDemoFullScreen.current -> safe
             else -> dollhouseSideBand(
                 width = maxWidth,

@@ -22,8 +22,8 @@ import io.github.sceneview.texture.setBitmap
 /**
  * A node that renders a [Bitmap] image on a flat textured plane in 3D space.
  *
- * The plane is auto-sized from the image's aspect ratio (longest edge normalised to 1.0 world
- * unit) unless an explicit [size] is given. Assigning a new [bitmap] re-uploads the texture to the
+ * Unless you specify [size], the plane keeps the image's aspect ratio with a diagonal of one
+ * world unit. Assigning a new [bitmap] re-uploads the texture to the
  * GPU, rebuilds its mip levels from it, and optionally re-sizes the geometry.
  *
  * Multiple constructors are provided for loading from a [Bitmap], an asset file path, or a
@@ -37,10 +37,7 @@ open class ImageNode private constructor(
     bitmap: Bitmap,
     val texture: Texture,
     textureSampler: TextureSampler = TextureSampler2D(),
-    /**
-     * `null` to adjust size on the normalized image size
-     */
-    val size: Size? = null,
+    size: Size? = null,
     center: Position = Plane.DEFAULT_CENTER,
     normal: Direction = Plane.DEFAULT_NORMAL,
     uvScale: UvScale = UvScale(1.0f),
@@ -53,13 +50,24 @@ open class ImageNode private constructor(
         materialLoader.createImageInstance(texture, textureSampler)
 ) : PlaneNode(
     engine = materialLoader.engine,
-    size = size ?: normalize(Size(bitmap.width.toFloat(), bitmap.height.toFloat())),
+    size = size ?: bitmap.planeSize(),
     center = center,
     normal = normal,
     uvScale = uvScale,
     materialInstance = imageMaterialInstance,
     builderApply = builderApply
 ) {
+    private var requestedSize = size
+
+    /** The explicit plane size, or `null` to follow the bitmap's aspect ratio. */
+    val size: Size? get() = requestedSize
+
+    @JvmSynthetic
+    internal fun updateImageGeometry(size: Size?, center: Position, normal: Direction) {
+        requestedSize = size
+        updateGeometry(size = size ?: bitmap.planeSize(), center = center, normal = normal)
+    }
+
     var bitmap = bitmap
         set(value) {
             field = value
@@ -68,11 +76,7 @@ open class ImageNode private constructor(
             // centimetres wide) is sampled from the lower mip levels, which would keep the image
             // the texture was built with: rebuild them from the new one, as the build did.
             if (texture.levels > 1) texture.generateMipmaps(engine)
-            if (size == null) {
-                updateGeometry(
-                    size = normalize(Size(value.width.toFloat(), value.height.toFloat()))
-                )
-            }
+            if (requestedSize == null) updateGeometry(size = value.planeSize())
         }
 
     constructor(
@@ -121,7 +125,7 @@ open class ImageNode private constructor(
         textureBuilderApply: ImageTexture.Builder.() -> Unit = {}
     ) : this(
         materialLoader = materialLoader,
-        bitmap = ImageTexture.getBitmap(materialLoader.assets, imageFileLocation),
+        bitmap = ImageTexture.getBitmap(materialLoader.assets, imageFileLocation, type),
         size = size,
         center = center,
         normal = normal,
@@ -148,7 +152,7 @@ open class ImageNode private constructor(
         textureBuilderApply: ImageTexture.Builder.() -> Unit = {}
     ) : this(
         materialLoader = materialLoader,
-        bitmap = ImageTexture.getBitmap(materialLoader.context, imageResId),
+        bitmap = ImageTexture.getBitmap(materialLoader.context, imageResId, type),
         size = size,
         center = center,
         normal = normal,
@@ -191,6 +195,8 @@ open class ImageNode private constructor(
         EngineDestroyQueue.of(engine).enqueueTexture(texture)
     }
 }
+
+private fun Bitmap.planeSize() = normalize(Size(width.toFloat(), height.toFloat()))
 
 /**
  * This bitmap at the size [texture] was built with.

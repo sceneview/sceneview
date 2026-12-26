@@ -163,6 +163,15 @@ class SceneViewHapticTest {
     // ── continuous() + pattern() ─────────────────────────────────────────
 
     @Test
+    fun pattern_keepsSilentEventsAsPauses() {
+        val (haptic, engine) = newHaptic()
+        haptic.pattern(listOf(HapticEvent(0f, 0f, 50), HapticEvent(1f, 0f, 20)))
+        val call = engine.calls.single() as HapticCall.AmplitudeWaveform
+        assertEquals(listOf(0L, 50L, 0L, 20L), call.timings.toList())
+        assertEquals(listOf(0, 0, 0, 255), call.amplitudes.toList())
+    }
+
+    @Test
     fun continuous_emitsScaledOneShot() {
         val (haptic, engine) = newHaptic()
         haptic.continuous(intensity = 0.5f, durationMs = 250L)

@@ -32,9 +32,6 @@ class TypographyCoherenceTest {
         "${packagePath}demos/ARMeasureDemo.kt" to mapOf(
             "fontSize = LABEL_FONT_SIZE" to "Legacy world-space measurement label texture.",
         ),
-        "${packagePath}demos/ContactShadowPreviewDemo.kt" to mapOf(
-            "fontSize = labelsFontSize" to "Material caption textures use a theme-derived pixel size.",
-        ),
         "${packagePath}demos/SpatialAnswerDemo.kt" to mapOf(
             "fontSize = labelFontSize" to "World-space dimension label texture sized to fit longer readings.",
         ),

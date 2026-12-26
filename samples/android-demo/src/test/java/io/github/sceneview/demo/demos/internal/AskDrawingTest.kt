@@ -8,6 +8,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
 
 class AskDrawingTest {
 
@@ -15,6 +17,15 @@ class AskDrawingTest {
         val ok = abs(expected.x - actual.x) <= tolerance && abs(expected.y - actual.y) <= tolerance &&
             abs(expected.z - actual.z) <= tolerance
         assertTrue("expected $expected, got $actual", ok)
+    }
+
+    /** Where the screen puts a point of [sheet]: its node hangs from the plan's origin, turned by its yaw. */
+    private fun DrawingPlan.world(sheet: InkSheet, p: InkPoint): Float3 {
+        val local = sheet.offset + if (sheet.facing == SheetFacing.Floor) Float3(p.x, 0f, -p.y) else Float3(p.x, p.y, 0f)
+        return Float3(
+            origin.x + local.x * cos(yaw) + local.z * sin(yaw), origin.y + local.y,
+            origin.z - local.x * sin(yaw) + local.z * cos(yaw),
+        )
     }
 
     // ── Floor ────────────────────────────────────────────────────────────────────────────────
@@ -87,37 +98,27 @@ class AskDrawingTest {
     private val wallAhead = WallSpot(point = Float3(0.3f, 1.1f, -2f), normal = Float3(0f, 0f, 1f))
 
     @Test fun `the level line is 80 cm, centred on the ray's hit, 145 cm above the floor`() {
-        val (left, right) = HangPicture.levelLine(wallAhead, floorY = -0.2f)
+        val plan = HangPicture.plan(wallAhead, floorY = -0.2f, strings = EnglishDemoStrings)
+        val sheet = plan.sheets.single()
+        assertEquals(SheetFacing.Wall, sheet.facing)
+        val line = sheet.writing.strokes.first().points
         val y = -0.2f + 1.45f
         val z = -2f + HangPicture.WALL_LIFT
-        assertNear(Float3(0.3f - 0.4f, y, z), left)
-        assertNear(Float3(0.3f + 0.4f, y, z), right)
-        val (nailLeft, nailRight) = HangPicture.nails(wallAhead, floorY = -0.2f)
-        assertNear(Float3(0.1f, y, z), nailLeft)
-        assertNear(Float3(0.5f, y, z), nailRight)
+        assertNear(Float3(0.3f - 0.4f, y, z), plan.world(sheet, line.first()))
+        assertNear(Float3(0.3f + 0.4f, y, z), plan.world(sheet, line.last()))
+        // It wobbles a few millimetres in between.
+        val wobble = line.maxOf { abs(it.y) }
+        assertTrue("wobble $wobble", wobble > 0.0005f && wobble < 0.004f)
     }
 
     @Test fun `on a wall facing +x, the line runs along z, left to right as seen from the room`() {
         val wall = WallSpot(Float3(2f, 1f, 0f), Float3(1f, 0f, 0f))
-        val (left, right) = HangPicture.levelLine(wall, floorY = 0f)
-        // Facing the wall means looking down -x: the right hand is -z.
-        assertNear(Float3(2f + HangPicture.WALL_LIFT, 1.45f, 0.4f), left)
-        assertNear(Float3(2f + HangPicture.WALL_LIFT, 1.45f, -0.4f), right)
-    }
-
-    @Test fun `the drawn level line ends exactly on the level line, wobbling a few millimetres between`() {
-        val floorY = -0.2f
-        val plan = HangPicture.plan(wallAhead, floorY, strings = EnglishDemoStrings)
+        val plan = HangPicture.plan(wall, floorY = 0f, strings = EnglishDemoStrings)
         val sheet = plan.sheets.single()
-        assertEquals(SheetFacing.Wall, sheet.facing)
-        val stroke = sheet.writing.strokes.first()
-        val (left, right) = HangPicture.levelLine(wallAhead, floorY)
-        assertNear(left, plan.toWorld(sheet, stroke.points.first()))
-        assertNear(right, plan.toWorld(sheet, stroke.points.last()))
-        val wobble = stroke.points.maxOf { abs(it.y) }
-        assertTrue("wobble $wobble", wobble > 0.0005f && wobble < 0.004f)
-        // The sheet faces out of the wall.
-        assertNear(wallAhead.normal, plan.toWorld(Float3(0f, 0f, 1f)) - plan.origin)
+        val line = sheet.writing.strokes.first().points
+        // Facing the wall means looking down -x: the right hand is -z.
+        assertNear(Float3(2f + HangPicture.WALL_LIFT, 1.45f, 0.4f), plan.world(sheet, line.first()))
+        assertNear(Float3(2f + HangPicture.WALL_LIFT, 1.45f, -0.4f), plan.world(sheet, line.last()))
     }
 
     @Test fun `each nail is a cross of two strokes on the line`() {
@@ -181,8 +182,6 @@ class AskDrawingTest {
         assertNear(Float3(0f, 0f, -1f), facing)
         assertEquals(-1f + SofaFit.WALL_CLEARANCE + SofaFit.DEPTH / 2f, centre.z, 1e-4f)
         assertEquals(0f, centre.y, 0f)
-        // Its far side 10 cm off the wall, every corner in front of it.
-        assertTrue(SofaFit.corners(centre, facing).all { it.z >= -1f + SofaFit.WALL_CLEARANCE - 1e-4f })
         // A feature point is not trusted to move it; a far wall leaves it alone.
         assertEquals(SofaFit.centre(camera, heading, 0f, null) to heading,
             SofaFit.place(camera, heading, 0f, null, wall.copy(kind = WallHitKind.FeaturePoint)))
@@ -190,30 +189,15 @@ class AskDrawingTest {
         assertEquals(SofaFit.centre(camera, heading, 0f, null) to heading, SofaFit.place(camera, heading, 0f, null, far))
     }
 
-    @Test fun `the footprint is 200 by 90, square to the heading`() {
-        val c = Float3(0f, 0f, -1.8f)
-        val corners = SofaFit.corners(c, north)
-        assertNear(Float3(-1f, 0f, -1.35f), corners[0])
-        assertNear(Float3(1f, 0f, -1.35f), corners[1])
-        assertNear(Float3(1f, 0f, -2.25f), corners[2])
-        assertNear(Float3(-1f, 0f, -2.25f), corners[3])
-        // Looking down +x, the long side runs along z, the right hand being +z.
-        val east = SofaFit.corners(Float3(2f, 0f, 0f), Float3(1f, 0f, 0f))
-        assertNear(Float3(1.55f, 0f, -1f), east[0])
-        assertNear(Float3(1.55f, 0f, 1f), east[1])
-    }
-
-    @Test fun `the drawn footprint lands on those corners`() {
-        val spot = SofaSpot(Float3(0f, 0f, -1.8f))
-        val plan = SofaFit.plan(spot, north, strings = EnglishDemoStrings)
+    @Test fun `the footprint is drawn 200 by 90 on the floor, square to the heading`() {
+        val plan = SofaFit.plan(SofaSpot(Float3(0f, 0f, -1.8f)), north, strings = EnglishDemoStrings)
         val floor = plan.sheets.first { it.facing == SheetFacing.Floor }
-        val lift = Float3(0f, SofaFit.FLOOR_LIFT, 0f)
-        val corners = SofaFit.corners(spot.centre, north)
-        assertNear(corners[0] + lift, plan.toWorld(floor, InkPoint(-1f, -0.45f)))
-        assertNear(corners[2] + lift, plan.toWorld(floor, InkPoint(1f, 0.45f)))
+        val nearLeft = Float3(-1f, SofaFit.FLOOR_LIFT, -1.35f)
+        assertNear(nearLeft, plan.world(floor, InkPoint(-1f, -0.45f)))
+        assertNear(Float3(1f, SofaFit.FLOOR_LIFT, -2.25f), plan.world(floor, InkPoint(1f, 0.45f)))
         // The first dash leaves the near-left corner along the near side.
         val first = floor.writing.strokes.first()
-        assertNear(corners[0] + lift, plan.toWorld(floor, first.points.first()), 1e-3f)
+        assertNear(nearLeft, plan.world(floor, first.points.first()), 1e-3f)
         assertEquals(-0.45f, first.points.last().y, 0.003f)
         // Every dash of the footprint lies on its outline.
         val dashCount = 2 * SofaFit.dashes(2f).size + 2 * SofaFit.dashes(0.9f).size
@@ -223,6 +207,11 @@ class AskDrawingTest {
                 assertTrue("dash end $p is off the outline", onEdge)
             }
         }
+        // Looking down +x, the long side runs along z, the right hand being +z.
+        val east = SofaFit.plan(SofaSpot(Float3(2f, 0f, 0f), heading = Float3(1f, 0f, 0f)), north, strings = EnglishDemoStrings)
+        val eastFloor = east.sheets.first { it.facing == SheetFacing.Floor }
+        assertNear(Float3(1.55f, SofaFit.FLOOR_LIFT, -1f), east.world(eastFloor, InkPoint(-1f, -0.45f)))
+        assertNear(Float3(1.55f, SofaFit.FLOOR_LIFT, 1f), east.world(eastFloor, InkPoint(1f, -0.45f)))
     }
 
     @Test fun `the length line is the footprint's own length, ticked at both ends, its label inside it`() {
@@ -249,7 +238,7 @@ class AskDrawingTest {
     }
 
     @Test fun `dashes start and end on the corners, evenly spaced`() {
-        val long = SofaFit.dashes(2f, dash = 0.12f, gap = 0.07f)
+        val long = SofaFit.dashes(2f)
         assertEquals(11, long.size)
         assertEquals(0f, long.first().first, 0f)
         assertEquals(2f, long.last().second, 1e-5f)
@@ -258,7 +247,7 @@ class AskDrawingTest {
             assertEquals(length, long[i].second - long[i].first, 1e-5f)
             if (i > 0) assertEquals(0.07f, long[i].first - long[i - 1].second, 1e-5f)
         }
-        assertEquals(5, SofaFit.dashes(0.9f, dash = 0.12f, gap = 0.07f).size)
+        assertEquals(5, SofaFit.dashes(0.9f).size)
         // An edge shorter than one dash is one dash.
         assertEquals(listOf(0f to 0.05f), SofaFit.dashes(0.05f))
     }
@@ -324,7 +313,7 @@ class AskDrawingTest {
     // ── How do I bleed this radiator? ────────────────────────────────────────────────────────
 
     @Test fun `the turn arrow sweeps a quarter turn anticlockwise just outside the circle`() {
-        val (shaft, head) = RadiatorBleed.turnArrow()
+        val (shaft, head) = RadiatorBleed.turnArrow(RadiatorBleed.ARROW_FROM)
         fun angle(p: InkPoint) = kotlin.math.atan2(p.y, p.x)
         assertEquals(RadiatorBleed.ARROW_FROM, angle(shaft.first()), 1e-4f)
         assertEquals(RadiatorBleed.ARROW_FROM + RadiatorBleed.ARROW_SWEEP, angle(shaft.last()), 1e-4f)
@@ -353,18 +342,6 @@ class AskDrawingTest {
             dx * tangent.y - dy * tangent.x
         }
         assertTrue("both barbs on one side", sides[0] * sides[1] < 0f)
-    }
-
-    @Test fun `a clockwise sweep points its head the other way`() {
-        val (shaft, head) = RadiatorBleed.turnArrow(sweep = -RadiatorBleed.ARROW_SWEEP)
-        val a = shaft[0]
-        val b = shaft[1]
-        assertTrue(a.x * b.y - a.y * b.x < 0f)
-        val end = RadiatorBleed.ARROW_FROM - RadiatorBleed.ARROW_SWEEP
-        // Clockwise, the pen goes along -tangent: the barbs trail on the +tangent side.
-        val tangent = InkPoint(-kotlin.math.sin(end), kotlin.math.cos(end))
-        val barb = head[0]
-        assertTrue((barb.x - head[1].x) * tangent.x + (barb.y - head[1].y) * tangent.y > 0f)
     }
 
     @Test fun `the bleed drawing is anchored on the hit, its circle on the surface, the steps beside it`() {
@@ -539,9 +516,6 @@ class AskDrawingTest {
     @Test fun `the build eases start and end where they should`() {
         assertEquals(0f, PropMotion.easeOut(0f), 0f)
         assertEquals(1f, PropMotion.easeOut(1f), 1e-6f)
-        assertEquals(0f, PropMotion.easeOutBack(0f), 1e-6f)
-        assertEquals(1f, PropMotion.easeOutBack(1f), 1e-6f)
-        assertTrue("overshoots", (1..99).any { PropMotion.easeOutBack(it / 100f) > 1f })
         assertEquals(0f, PropMotion.phase(0.1f, 0.2f, 0.4f), 0f)
         assertEquals(0.5f, PropMotion.phase(0.3f, 0.2f, 0.4f), 1e-6f)
         assertEquals(1f, PropMotion.phase(0.9f, 0.2f, 0.4f), 0f)

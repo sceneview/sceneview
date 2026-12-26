@@ -16,7 +16,7 @@ import kotlin.math.sin
  * create the 3D surface.
  *
  * @param profile 2D profile points (x = radius from axis, y = height). Must have at least 2 points.
- *                Points should be ordered from bottom to top (increasing Y).
+ *                Points may run from bottom to top or from top to bottom.
  * @param center Offset applied to every vertex position.
  * @param segments Number of radial subdivisions around the Y axis. Default 24.
  * @param closed Whether to close the mesh by connecting the last slice back to the first.
@@ -32,6 +32,9 @@ fun generateLathe(
 ): GeometryData {
     require(profile.size >= 2) { "Lathe profile requires at least 2 points" }
 
+    // Keep the vertex order and V coordinates tied to the supplied profile. Use the
+    // upward tangent for shading and the same orientation for the triangle winding.
+    val ascending = profile.last().y >= profile.first().y
     val vertices = mutableListOf<Vertex>()
 
     // The vertex grid always carries `segments + 1` rings: slice 0 (θ=0) and slice
@@ -45,7 +48,9 @@ fun generateLathe(
 
         for ((index, point) in profile.withIndex()) {
             // The normal is the profile's tangent turned a quarter turn in the profile plane.
-            val tangent = profile[minOf(index + 1, profile.lastIndex)] - profile[maxOf(index - 1, 0)]
+            val previous = profile[maxOf(index - 1, 0)]
+            val next = profile[minOf(index + 1, profile.lastIndex)]
+            val tangent = if (ascending) next - previous else previous - next
             vertices.add(
                 Vertex(
                     position = Float3(point.x * cosT, point.y, point.x * sinT) + center,
@@ -60,5 +65,5 @@ fun generateLathe(
     // segments-1 → segments, closing the seam). An open lathe omits that final wrap strip,
     // leaving the seam unstitched — `segments - 1` strips.
     val strips = if (closed) segments else segments - 1
-    return GeometryData(vertices, gridIndices(strips, profile.size - 1))
+    return GeometryData(vertices, gridIndices(strips, profile.size - 1, flipped = ascending))
 }

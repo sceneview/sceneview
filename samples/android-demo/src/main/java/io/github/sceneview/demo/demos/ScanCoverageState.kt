@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
@@ -49,7 +48,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -124,8 +122,7 @@ internal class ScanCoverageState {
 
     /**
      * The share of the map's floor extent covered, `0..1` ([CoverageGrid.coveredShareOf]): what
-     * the map does not hatch as still to scan. A room is complete only once it is mostly covered
-     * ([io.github.sceneview.demo.demos.internal.CaptureChrome.complete]).
+     * the map does not hatch as still to scan. A room is complete only once it is mostly covered.
      */
     var floorShare by mutableFloatStateOf(0f)
         private set
@@ -183,7 +180,6 @@ internal class ScanCoverageState {
     var recorded: ArDebugTrace? = null
         private set
 
-    @Suppress("LongParameterList") // the live and the replay feeds, one call each
     fun observe(
         frame: ArDebugFrame,
         dense: FloatArray? = null,
@@ -386,7 +382,6 @@ private fun Path.segment(x0: Float, z0: Float, x1: Float, z1: Float) {
  * each mark means, and a tap closes it again. The card grows and shrinks on `motion-spring`.
  */
 @Composable
-@Suppress("LongMethod") // one card, two sizes, drawn by one Canvas
 internal fun ScanCoverageMap(
     state: ScanCoverageState,
     modifier: Modifier = Modifier,
@@ -395,8 +390,7 @@ internal fun ScanCoverageMap(
     onToggle: (() -> Unit)? = null,
 ) {
     val locale = LocalLocale.current.platformLocale
-    val dark = MaterialTheme.colorScheme.surface.luminance() < LUMINANCE_MID
-    val scrim = if (dark) ArOverlay.scrimDark else ArOverlay.scrimLight
+    val scrim = cardScrim()
     val shape = RoundedCornerShape(SceneViewTokens.Radius.lg)
     val mapShape = RoundedCornerShape(SceneViewTokens.Radius.md)
     // The figure as it reads: the m² grows a cell at a time, the text a tenth at a time, and only
@@ -652,7 +646,6 @@ private const val MAJOR_EVERY = ScanCoverageState.MAJOR_EVERY
 private const val GRID_MAJOR_ALPHA = 0.6f
 private const val GRID_MAJOR_METRES = 1f
 private const val COVERED_ALPHA = 0.6f
-private const val LUMINANCE_MID = 0.5f
 private const val ARROW_TIP = 0.62f
 private const val ARROW_BASE = 0.5f
 private const val ARROW_NOTCH = 0.22f

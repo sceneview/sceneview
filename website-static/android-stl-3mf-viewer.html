@@ -1,0 +1,262 @@
+<!doctype html><html lang="en"><head>
+<!-- Built for SceneView ({{SCENEVIEW_VERSION}}). -->
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://www.googletagmanager.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' blob: https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://cdn.jsdelivr.net; worker-src 'self' blob:; base-uri 'self'; object-src 'none'">
+<script src="/assets/analytics.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<title>How do I preview STL and 3MF files in an Android app? — SceneView</title>
+<meta name="description" content="Preview .stl, .3mf, .obj, and .ply files in a native Android Jetpack Compose app in one line with SceneView ({{SCENEVIEW_VERSION}}) and Filament — automatic units, bounding dimensions, and real-size AR.">
+<link rel="canonical" href="https://sceneview.dev/android-stl-3mf-viewer.html">
+<meta property="og:title" content="How do I preview STL and 3MF files in an Android app? — SceneView">
+<meta property="og:description" content="Load binary or ASCII STL, single-file 3MF, OBJ + MTL, and PLY print models natively in Jetpack Compose and ARCore using rememberModelInstance — no manual Filament buffers or WebView.">
+<meta property="og:image" content="https://sceneview.dev/assets/demos/icosahedron-3mf-dark.webp">
+<meta property="og:image:width" content="800">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="Two-color 150 mm 3D-printed icosahedron loaded from printed-icosahedron.3mf and rendered in SceneView Filament studio lighting">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="SceneView">
+<meta property="og:locale" content="en_US">
+<meta property="og:url" content="https://sceneview.dev/android-stl-3mf-viewer.html">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="How do I preview STL and 3MF files in an Android app? — SceneView">
+<meta name="twitter:description" content="Preview STL, 3MF, OBJ, and PLY files in Jetpack Compose and ARCore with automatic units and pure-Kotlin converters.">
+<meta name="twitter:image" content="https://sceneview.dev/assets/demos/icosahedron-3mf-dark.webp">
+<meta name="twitter:image:alt" content="Two-color 150 mm 3D-printed icosahedron loaded from printed-icosahedron.3mf and rendered in SceneView Filament studio lighting">
+<meta name="author" content="SceneView">
+<meta name="robots" content="index, follow">
+<link rel="llms" href="/llms.txt" type="text/plain" title="SceneView API Index">
+<link rel="llms-full" href="/llms-full.txt" type="text/plain" title="SceneView Full API Reference">
+<meta name="ai-ready" content="true">
+<meta name="mcp-server" content="npx -y sceneview-mcp">
+<meta name="llms-txt" content="https://sceneview.dev/llms.txt">
+<link rel="icon" href="/favicon.svg">
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "How do I preview STL and 3MF files in an Android app?",
+  "description": "Load .stl, .3mf, .obj, and .ply files in Android Jetpack Compose and ARCore in one line using SceneView, pure-Kotlin mesh converters, and Filament.",
+  "url": "https://sceneview.dev/android-stl-3mf-viewer.html",
+  "image": "https://sceneview.dev/assets/demos/icosahedron-3mf-dark.webp",
+  "dateModified": "2026-12-26",
+  "author": { "@type": "Organization", "name": "SceneView", "url": "https://sceneview.dev/" },
+  "publisher": { "@type": "Organization", "name": "SceneView", "url": "https://sceneview.dev/" },
+  "about": [ "STL viewer Android", "3MF viewer Android", "Jetpack Compose 3D", "Filament", "ARCore" ]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "How do I preview STL and 3MF files in an Android app?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Add io.github.sceneview:sceneview and call rememberModelInstance(modelLoader, uriString) inside SceneView. SceneView automatically sniffs STL, 3MF, OBJ, PLY, and GLB bytes off the UI thread, scales them to meters, and renders the model with Filament. A 3MF is rotated from Z-up to Y-up; STL, OBJ, and PLY keep the axes of the file."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What 3MF features does SceneView read on Android vs the web viewer?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "On Android, ThreeMfLoader reads 3D/3dmodel.model, standard length units, component transforms, basematerials, and m:colorgroup colors, with no fixed size cap. Bambu Studio and OrcaSlicer projects keep their meshes in external 3D/Objects/*.model files: they fail to load on Android and open plate by plate in the browser at https://sceneview.dev/3mf-viewer/."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Why do STL models default to millimeters in SceneView?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "STL, OBJ, and PLY files carry no unit header in practice, while slicers export STL parts in millimeters. SceneView scales STL, OBJ, and PLY from millimeters to Filament meters by default; pass unit = ModelUnit.Inches, ModelUnit.Centimeters, or ModelUnit.Meters when your source CAD uses another unit."
+      }
+    }
+  ]
+}
+</script>
+<script src="/assets/theme.js"></script>
+<link rel="stylesheet" href="/assets/v2.css">
+<script src="/assets/v2.js" defer></script>
+<script src="/assets/site-data.js" defer></script>
+</head>
+<body class="answer-page">
+
+<header class="masthead">
+<div class="nav-shell">
+<a class="brand" href="/" aria-label="SceneView home"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView</span></a>
+<button class="theme-button nav-toggle" type="button" aria-label="Open main navigation" aria-expanded="false">Menu</button>
+<nav aria-label="Main navigation">
+<a href="/">Home</a>
+<a href="/demos/">Demos</a>
+<a href="/docs/">Docs</a>
+<a href="/production.html">Production</a>
+<a href="/teams.html">For teams</a></nav>
+<a class="header-github" data-github href="https://github.com/sceneview/sceneview" aria-label="SceneView on GitHub"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 .8a11.2 11.2 0 0 0-3.54 21.83c.56.1.77-.24.77-.54v-2.08c-3.12.68-3.78-1.33-3.78-1.33-.51-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.69.08-.69 1.13.08 1.73 1.16 1.73 1.16 1 1.72 2.63 1.22 3.27.93.1-.73.39-1.22.71-1.5-2.49-.28-5.11-1.25-5.11-5.54 0-1.23.44-2.23 1.16-3.02-.12-.28-.5-1.43.11-2.98 0 0 .95-.3 3.08 1.15a10.7 10.7 0 0 1 5.6 0c2.13-1.45 3.08-1.15 3.08-1.15.61 1.55.23 2.7.11 2.98.72.79 1.16 1.79 1.16 3.02 0 4.3-2.63 5.25-5.13 5.53.4.35.76 1.03.76 2.08v3.09c0 .3.21.65.77.54A11.2 11.2 0 0 0 12 .8Z"/></svg><span data-github-stars>{{GITHUB_STARS}}</span></a>
+<button class="theme-button" id="theme-toggle" type="button" aria-label="Switch color theme"><span aria-hidden="true">◐</span></button></div></header>
+
+<main id="main">
+<section class="page-intro splats-hero answer-hero" aria-labelledby="answer-title">
+<div class="splats-hero-grid">
+<div>
+<p class="crumbs"><a href="/">Home</a> / <a href="/docs/formats/">Formats</a> / STL &amp; 3MF on Android</p>
+<div class="hero-eyebrow"><span class="hero-eyebrow-dot" aria-hidden="true"></span><span>Android · STL, 3MF, OBJ &amp; PLY</span></div>
+<h1 id="answer-title">How do I preview STL and 3MF files in an Android app?</h1>
+<p class="lead">Add <code>io.github.sceneview:sceneview:{{SCENEVIEW_VERSION}}</code> and pass a <code>.stl</code>, <code>.3mf</code>, <code>.obj</code>, or <code>.ply</code> path, <code>content://</code> URI, or URL straight to <code>rememberModelInstance</code>. Pure-Kotlin converters parse off the UI thread and scale to meters; a 3MF keeps its unit and colors and is turned from Z-up to Y-up. Filament renders it — no WebView needed.</p>
+<div class="actions">
+<a class="btn btn--primary" href="/docs/stl-3mf-viewer/">Read the Android guide</a>
+<a class="btn btn--secondary" href="/3mf-viewer/">Try 3MF viewer</a>
+</div>
+</div>
+<figure class="card splats-figure">
+<img class="splats-shot theme-dark-only" src="/assets/demos/icosahedron-3mf-dark.webp" width="800" height="640" alt="Two-color 150 mm 3D-printed icosahedron loaded from printed-icosahedron.3mf and rendered in SceneView Filament studio lighting on dark stage">
+<img class="splats-shot theme-light-only" src="/assets/demos/icosahedron-3mf-light.webp" width="800" height="640" alt="Two-color 150 mm 3D-printed icosahedron loaded from printed-icosahedron.3mf and rendered in SceneView Filament studio lighting on light stage">
+<figcaption>Filament render (SceneView Web) of <code>printed-icosahedron.3mf</code> — a two-color print, 150&nbsp;mm across its vertices (<code>#4FC3F7</code> &amp; <code>#FF7043</code>, SceneView project, Apache&nbsp;2.0). Open your own file in <a href="/3mf-viewer/">3MF viewer</a> or <a href="/stl-viewer/">STL checker</a>.</figcaption>
+</figure>
+</div>
+</section>
+
+<section class="section" aria-labelledby="code-title">
+<div class="section-head"><h2 id="code-title">Working Jetpack Compose code</h2><p class="lead"><code>STL</code>, <code>OBJ</code>, and <code>PLY</code> default to millimeters (override with <code>ModelUnit</code>); <code>3MF</code> honors its declared XML unit. Pair with <code>arsceneview</code> for real-size AR.</p></div>
+<div class="splats-code-grid">
+<div class="code-block">
+<div class="code-bar"><span>Minimal STL / 3MF viewer</span><button type="button" data-copy>Copy code</button></div>
+<pre tabindex="0"><code>import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import io.github.sceneview.SceneView
+import io.github.sceneview.core.model.ModelUnit
+import io.github.sceneview.math.Position
+import io.github.sceneview.rememberModelInstance
+
+@Composable
+fun PrintModelPreview(
+    // Or "models/part.stl" in assets, or a content:// URI.
+    location: String =
+        "https://sceneview.dev/models/printed-icosahedron.3mf",
+    unit: ModelUnit? = null, // e.g. ModelUnit.Inches
+) {
+    SceneView(modifier = Modifier.fillMaxSize()) {
+        rememberModelInstance(
+            modelLoader,
+            location,
+            unit = unit,
+        )?.let { instance ->
+            ModelNode(
+                modelInstance = instance,
+                scaleToUnits = 1f,
+                centerOrigin = Position(0f, -1f, 0f),
+            )
+        }
+    }
+}</code></pre>
+</div>
+<div class="code-block">
+<div class="code-bar"><span>Loading state, millimeter size &amp; error UI</span><button type="button" data-copy>Copy code</button></div>
+<pre tabindex="0"><code>import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import io.github.sceneview.ModelLoadState
+import io.github.sceneview.SceneView
+import io.github.sceneview.core.model.ModelUnit
+import io.github.sceneview.model.model
+import io.github.sceneview.model.restPoseBoundingBox
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberModelLoadState
+import io.github.sceneview.rememberModelLoader
+
+@Composable
+fun InspectedPrintViewer(
+    uri: String,
+    unit: ModelUnit? = null,
+) {
+    val engine = rememberEngine()
+    val loader = rememberModelLoader(engine)
+    val state = rememberModelLoadState(loader, uri, unit)
+
+    Box(Modifier.fillMaxSize()) {
+        when (state) {
+            is ModelLoadState.Loading ->
+                LinearProgressIndicator(
+                    progress = { state.progress.fraction },
+                )
+            is ModelLoadState.Failed ->
+                Text("Open failed: ${state.error.message}")
+            is ModelLoadState.Ready -> {
+                val half = state.instance.model
+                    .restPoseBoundingBox.halfExtent
+                val widthMm = (half[0] * 2000f).toInt()
+                SceneView(
+                    modifier = Modifier.fillMaxSize(),
+                    engine = engine,
+                    modelLoader = loader,
+                ) {
+                    ModelNode(state.instance, scaleToUnits = 1f)
+                }
+                Text("$widthMm mm wide")
+            }
+        }
+    }
+}</code></pre>
+</div>
+</div>
+<p class="answer-note">Gradle dependency: <code>io.github.sceneview:sceneview:{{SCENEVIEW_VERSION}}</code> for 3D, or <code>io.github.sceneview:arsceneview:{{SCENEVIEW_VERSION}}</code> for <a href="/docs/stl-3mf-viewer/#real-size-ar">true-scale AR placement (<code>PlacementSize.RealWorld</code>)</a>.</p>
+</section>
+
+<section class="section" aria-labelledby="support-title">
+<div class="section-head"><h2 id="support-title">What Android reads — and what it ignores</h2><p class="lead">Read from the <code>sceneview-core</code> loaders of {{SCENEVIEW_VERSION}}.</p></div>
+<div class="sv-compare-wrap">
+<table class="stacked-table comparison-table comparison-table--full">
+<thead><tr><th scope="col">Format or module</th><th scope="col">Read on Android ({{SCENEVIEW_VERSION}})</th><th scope="col">Ignored or not supported yet</th></tr></thead>
+<tbody>
+<tr><th scope="row" data-label="Format or module"><code>.stl</code></th><td data-label="Read on Android">Binary and ASCII detection, default millimeter scaling (override with <code>ModelUnit</code>), up to <strong>32&nbsp;MiB</strong> and <strong>250,000 triangles</strong>. The axes of the file are kept.</td><td data-label="Ignored or not supported yet">Z-up to Y-up rotation (STL declares no up axis: rotate the node yourself); binary STL 2-byte per-triangle attribute color bits; implicit CAD unit metadata (always specify <code>ModelUnit.Inches</code> for imperial files).</td></tr>
+<tr><th scope="row" data-label="Format or module"><code>.3mf</code></th><td data-label="Read on Android"><code>3D/3dmodel.model</code> geometry, declared <code>unit</code> (mm, cm, m, in, ft, micron), Z-up to Y-up rotation, component hierarchies and transforms, <code>&lt;basematerials&gt;</code>, and <code>&lt;m:colorgroup&gt;</code> hex colors. No fixed size cap on Android: ZIP64 archives are refused.</td><td data-label="Ignored or not supported yet">External <code>p:path</code> part files (<code>3D/Objects/*.model</code> in Bambu Studio / OrcaSlicer projects: the load fails), slicer filament and painted colors, <code>texture2d</code> images, <code>p2</code>/<code>p3</code> multi-color gradients, beam lattices, and sliced G-code.</td></tr>
+<tr><th scope="row" data-label="Format or module"><code>.obj</code></th><td data-label="Read on Android">Vertices, normals, and UVs in neutral gray; defaults to millimeters. For <code>.mtl</code> colors (<code>Kd</code>, <code>d</code>, <code>Tr</code>), call <code>ObjLoader.toGlb</code> with a resolver for the <code>.mtl</code> file and load the GLB it returns.</td><td data-label="Ignored or not supported yet">The <code>.mtl</code> file when the <code>.obj</code> goes through <code>rememberModelInstance</code>; <code>Ka</code>, <code>Ke</code>, and <code>Ns</code>; bitmap texture maps referenced by <code>map_Kd</code> or <code>bump</code>; free-form curves and surfaces.</td></tr>
+<tr><th scope="row" data-label="Format or module"><code>.ply</code></th><td data-label="Read on Android">ASCII, binary little-endian, and binary big-endian meshes with per-vertex <code>red</code>/<code>green</code>/<code>blue</code>/<code>alpha</code> colors up to <strong>32&nbsp;MiB</strong>, <strong>1M vertices</strong>, and <strong>1M triangles</strong>; Gaussian splat captures load via <a href="/gaussian-splats.html"><code>SplatNode</code></a>.</td><td data-label="Ignored or not supported yet">Point clouds with no <code>face</code> element, unless they are Gaussian splats.</td></tr>
+<tr><th scope="row" data-label="Format or module"><code>sceneview-core</code> (KMP)</th><td data-label="Read on Android"><code>ModelFormat.sniff(fileName, bytes)</code> and <code>ModelConverter.toGlb(bytes, format, unit)</code> convert offline on Android, Desktop, and Kotlin Multiplatform outside Filament's UI-thread asset calls.</td><td data-label="Ignored or not supported yet">STEP / IGES CAD BREP kernels; export back from GLB to STL on Android.</td></tr>
+</tbody>
+</table>
+</div>
+<p class="answer-note">In the browser, the <a href="/3mf-viewer/">3MF viewer</a> opens Bambu Studio, OrcaSlicer, and PrusaSlicer projects plate by plate, and the <a href="/stl-viewer/">STL viewer</a> counts triangles, finds open edges, and checks the build-plate fit. The 3MF viewer saves each part as STL or GLB. Nothing is uploaded.</p>
+
+
+</section>
+
+<section class="section" aria-labelledby="compare-title">
+<div class="section-head"><h2 id="compare-title">Why SceneView beats raw Filament or Three.js in a WebView</h2></div>
+<div class="splats-info-grid">
+<article class="card">
+<h3>Compared to writing Filament by hand</h3>
+<p>Filament's <code>AssetLoader</code> only speaks glTF and GLB. Rolling your own STL/3MF viewer directly on Filament means writing binary and XML parsers, Z-up axis rotation, unit scaling, glTF binary packing, IBL/tone-mapping rig setup, and background-to-main-thread handoff yourself. SceneView's <code>StlLoader</code>, <code>ThreeMfLoader</code>, <code>ObjLoader</code>, and <code>PlyLoader</code> already do that in pure Kotlin and feed Filament on the right thread inside <code>rememberModelInstance</code>.</p>
+<div class="actions"><a class="btn btn--secondary" href="/docs/formats/">All 3D format details</a></div>
+</article>
+<article class="card">
+<h3>Compared to Three.js in a WebView</h3>
+<p>Three.js inside an Android <code>WebView</code> pays the WebView's startup, needs a <code>WebViewAssetLoader</code> or a bridge to hand a <code>content://</code> file to JavaScript, and gives the page no ARCore session for real-size placement. SceneView runs natively in Compose with Filament on OpenGL ES, opens Android <code>content://</code> URIs directly, and shares its engine with <code>ARSceneView</code>.</p>
+<div class="actions"><a class="btn btn--secondary" href="/docs/stl-3mf-viewer/">Read full Kotlin examples</a></div>
+</article>
+</div>
+</section>
+</main>
+
+<footer class="site-footer">
+<div class="footer-top">
+<a class="brand" href="/"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView<small>Make room for another dimension.</small></span></a>
+<div class="footer-links">
+<div><p>Build</p><a href="/docs/">Docs</a><a href="/docs/samples/">Samples</a><a href="/api/sceneview/latest/sceneview/">API reference</a><a href="/api/sceneview/latest/arsceneview/">AR API reference</a><a href="/docs/migration/">Migration guide</a><a href="/llms.txt">llms.txt</a><a href="/docs/quickstart/">Android quickstart</a><a href="/docs/quickstart-web/">Web quickstart</a><a href="/docs/compose-multiplatform/">Desktop quickstart</a><a href="/web.html">SceneView Web</a><a href="/ai-3d.html">AI assistants</a></div>
+<div><p>Demos</p><a href="/demos/">Overview</a><a href="/showcase.html">Showcase</a><a href="/view.html">Open a model</a><a href="/3mf-viewer/">3MF viewer</a><a href="/stl-viewer/">STL viewer</a><a href="/web-demo/">Web demo</a></div>
+<div><p>Community</p><a href="/docs/contributing/">Contributing</a><a href="https://discord.gg/UbNDDBTNqb">Discord</a><a href="/docs/changelog/">Changelog</a><a href="/sponsors.html">Sponsors</a><a href="/production.html">Production</a></div>
+<div><p>Companies</p><a href="/companies.html">For companies</a><a href="/teams.html">Paid support</a></div>
+</div></div>
+<div class="footer-bottom"><span>Open source · Apache 2.0</span>
+<div>
+<a href="/privacy.html">Privacy</a>
+<a href="/credits.html">Credits</a></div><span>Built with SceneView + Filament</span></div></footer>
+</body></html>

@@ -80,7 +80,6 @@ internal fun SceneScope.ResultGridLayer(
  * [style]'s camera, rebuilt only past a 5 % step of zoom; [extraOffset] metres further out than the
  * replay's, for a room on a plinth.
  */
-@Suppress("LongParameterList")
 @Composable
 internal fun SceneScope.ResultMeasureLayer(
     measure: RoomMeasure,
@@ -144,15 +143,14 @@ internal const val GRID_PRIORITY = 0
 
 /**
  * Over the grid, the floor and the parts still to scan, and after the model's contact shadow
- * (Filament's default, 4): the figures lie a hair under the floor, the shadow a hair over them
- * on a kept scan reopened, and drawn before it they came out dark on the dark stage (2026-11-15).
+ * (Filament's default, 4), which lies a hair over the figures and would darken them.
  */
 private const val MEASURE_PRIORITY = 5
 
 private const val MIN_METRES_PER_PIXEL = 1e-6f
 
 /** The grid's two layers on `replay_grid.mat`, as the replay draws them. Main thread. */
-private class ResultGridNodes(engine: Engine, private val materialLoader: MaterialLoader, priority: Int) {
+internal class ResultGridNodes(engine: Engine, private val materialLoader: MaterialLoader, priority: Int) {
     private val material = materialLoader.createMaterial(GRID_MATERIAL)
     private val minorMaterial = materialLoader.createInstance(material)
     private val majorMaterial = materialLoader.createInstance(material)
@@ -201,7 +199,7 @@ private class ResultGridNodes(engine: Engine, private val materialLoader: Materi
  * row 1, bold, in the ink with a halo of the ground, and the solid strip the lines sample; and
  * each label's width in it.
  */
-private class MeasureAtlas(val bitmap: Bitmap, val labelWidths: FloatArray) {
+internal class MeasureAtlas(val bitmap: Bitmap, val labelWidths: FloatArray) {
     companion object {
         fun draw(labels: Pair<String, String>, @ColorInt ink: Int, @ColorInt halo: Int): MeasureAtlas {
             val width = MeasureDrawing.ATLAS_WIDTH

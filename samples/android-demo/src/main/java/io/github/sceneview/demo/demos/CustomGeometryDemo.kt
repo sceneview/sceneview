@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.GridOn
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
@@ -348,11 +347,7 @@ internal fun CustomGeometryControls(
     ripple: Float,
     onRippleChange: (Float) -> Unit,
 ) {
-    Text(
-        text = stringResource(R.string.demo_custom_geometry_explainer),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+    HintText(stringResource(R.string.demo_custom_geometry_explainer))
     // Without this the caption's last line sits directly on the first slider's label and the
     // two read as one paragraph. `space-md` is DESIGN.md's block separator.
     Spacer(modifier = Modifier.height(SceneViewTokens.Space.md))

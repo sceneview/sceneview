@@ -1,7 +1,5 @@
 package io.github.sceneview.demo.demos.internal
 
-import io.github.sceneview.demo.demos.internal.RoomPlanLayoutTest.Companion.WORDING
-import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -28,12 +26,6 @@ class PlanUnitsTest {
         for (locale in others) {
             assertEquals(locale.toString(), MeasureUnitSystem.Metric, SurveyFormat.units(locale))
         }
-    }
-
-    @Test
-    fun `a wording that names no units stays in metres`() {
-        assertEquals(MeasureUnitSystem.Metric, WORDING.units)
-        assertEquals("4.05 × 3.10 m ± 0.05", SurveyReport.rows(scanned, WORDING)[1].value)
     }
 
     @Test
@@ -76,9 +68,7 @@ class PlanUnitsTest {
     }
 
     @Test
-    fun `the scale bar is drawn at a round number of feet in feet, of metres otherwise`() {
-        val bars = SurveyFormat.scaleBars(MeasureUnitSystem.Imperial)!!
-        assertArrayEquals(floatArrayOf(1f, 2f, 5f, 10f, 20f, 50f), bars.map { it / 0.3048f }.toFloatArray(), 1e-4f)
+    fun `the scale bar is written in feet in feet, and keeps the plan's own lengths in metres`() {
         assertNull(SurveyFormat.scaleBars(MeasureUnitSystem.Metric))
         assertEquals("10 ft", SurveyReport.planTexts(scanned, imperial).scale(10 * 0.3048f))
     }

@@ -9,12 +9,10 @@
 # perfect irony, inside the #3037 fragment itself ("Because the change is
 # source-breaking, it ships in a minor release, never a patch"). Nothing read it.
 #
-# What made that cheap sentence expensive: `.github/workflows/release.yml`'s
-# `publish-rn` job derives the npm version straight from the git tag
-# (`VERSION=${GITHUB_REF_NAME#v}`). Tagging `v4.26.1` would therefore publish
-# #3037's source-breaking `.d.ts` change to `@sceneview-sdk/react-native` as a
-# semver PATCH — the one version class every RN consumer's `^` range picks up
-# without review, and the one that cannot be un-published after 72 hours.
+# What makes that cheap sentence expensive: the release publishes `sceneview-web`
+# to npm at its own version. A source-breaking `.d.ts` change in `4.26.1` reaches
+# npm as a semver PATCH — the one version class every consumer's `^` range picks
+# up without review, and the one that cannot be un-published after 72 hours.
 #
 # WHERE IT RUNS
 # -------------
@@ -351,9 +349,8 @@ while [ "$i" -lt "$BREAKING_COUNT" ]; do
 done
 echo ""
 echo "SceneView freezes major 4 and ships breaking changes as a MINOR bump. A patch"
-echo "tag would publish this to npm as @sceneview-sdk/react-native@$TARGET_NORM —"
-echo "release.yml's publish-rn derives that version straight from the tag — which"
-echo "every consumer's caret range picks up without review."
+echo "release would publish this as sceneview-web@$TARGET_NORM on npm, which every"
+echo "consumer's caret range picks up without review."
 echo ""
 echo -e "Fix: tag ${GREEN}v$P_MAJ.$((P_MIN + 1)).0${NC} instead."
 if [ "$FROM_CHANGELOG" = true ]; then

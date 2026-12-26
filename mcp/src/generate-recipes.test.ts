@@ -172,6 +172,28 @@ describe("generate-recipes", () => {
     ]);
   });
 
+  it("keeps the version a recipe says it needs", () => {
+    writeRecipe("model-parts", [
+      "# Recipe: Tap a Part",
+      "",
+      '**Prompt:** "Tap a part."',
+      "**Demo:** `none`",
+      "",
+      "## Android",
+      "",
+      "Needs SceneView 4.84 or later: `onPartTap` does not exist before it.",
+      "",
+      "```kotlin",
+      SAMPLE_KOTLIN,
+      "```",
+    ]);
+    expect(runCli().status).toBe(0);
+    const [recipe] = extractGeneratedRecipes(readFileSync(output, "utf8"));
+    expect(recipe.requirements).toEqual([
+      "SceneView 4.84 or later: `onPartTap` does not exist before it.",
+    ]);
+  });
+
   it("handles a recipe without a prompt (with or without intent)", () => {
     writeRecipe("legacy-sample", [
       "# Recipe: Legacy Sample",

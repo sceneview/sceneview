@@ -10,6 +10,12 @@ internal enum class RerunTimeline(val timelineName: String, val type: RerunArrow
 
     /** A blueprint's own sequence, which Rerun's SDKs write as `0`. */
     BLUEPRINT(RerunRrdBlueprint.TIMELINE, RerunArrowType.Int64),
+    ;
+
+    /** The index column of the rows on this timeline. */
+    val field = RerunArrowField(
+        timelineName, type, nullable = true, mapOf("rerun:index_name" to timelineName, "rerun:kind" to "index"),
+    )
 }
 
 /** One Rerun chunk: rows of components on one entity, on a [timeline] or static. */
@@ -24,34 +30,12 @@ internal class RerunChunk(
 
     /** The chunk as a sorbet record batch in an Arrow IPC stream. */
     fun arrowIpc(chunkId: RerunTuid, rowIds: List<RerunTuid>): ByteArray {
-        val fields = arrayListOf(
-            RerunArrowField(
-                name = "rerun.controls.RowId",
-                type = RerunArrowType.FixedSizeBinary(RerunTuid.SIZE),
-                nullable = false,
-                metadata = mapOf(
-                    "ARROW:extension:metadata" to """{"namespace":"row"}""",
-                    "ARROW:extension:name" to "rerun.datatypes.TUID",
-                    "rerun:is_sorted" to "true",
-                    "rerun:kind" to "control",
-                ),
-            ),
-        )
-        val ids = ByteArrayOutputStream()
-        rowIds.forEach { ids.write(it.bigEndianBytes()) }
-        val columns = arrayListOf(RerunArrowArray.fixedSizeBinary(ids.toByteArray(), RerunTuid.SIZE))
+        fun sortable(field: RerunArrowField, sorted: Boolean) =
+            field.copy(metadata = field.metadata + ("rerun:is_sorted" to sorted.toString()))
+        val fields = arrayListOf(sortable(ROW_ID, sorted = true))
+        val columns = arrayListOf(RerunTuid.array(rowIds))
         times?.let { times ->
-            val sorted = times.zipWithNext().all { (a, b) -> a <= b }
-            fields += RerunArrowField(
-                name = timeline.timelineName,
-                type = timeline.type,
-                nullable = true,
-                metadata = mapOf(
-                    "rerun:index_name" to timeline.timelineName,
-                    "rerun:is_sorted" to sorted.toString(),
-                    "rerun:kind" to "index",
-                ),
-            )
+            fields += sortable(timeline.field, sorted = times.zipWithNext().all { (a, b) -> a <= b })
             columns += RerunArrowArray.int64s(times.toLongArray())
         }
         for (component in components.sortedBy { it.fieldName }) {
@@ -67,6 +51,20 @@ internal class RerunChunk(
                 "rerun:entity_path" to entityPath,
                 "rerun:id" to "chunk_$chunkId",
                 "sorbet:version" to RerunRrdWriter.SORBET_VERSION,
+            ),
+        )
+    }
+
+    companion object {
+        /** The row-id column, the first of every chunk. */
+        val ROW_ID = RerunArrowField(
+            name = "rerun.controls.RowId",
+            type = RerunArrowType.FixedSizeBinary(RerunTuid.SIZE),
+            nullable = false,
+            metadata = mapOf(
+                "ARROW:extension:metadata" to """{"namespace":"row"}""",
+                "ARROW:extension:name" to "rerun.datatypes.TUID",
+                "rerun:kind" to "control",
             ),
         )
     }
@@ -124,64 +122,52 @@ internal class RerunComponentColumn private constructor(
             RerunComponentColumn(
                 archetype, name, type, sizedItem(RerunArrowType.Float32, size),
                 rows.map { it.size / size },
-                RerunArrowArray.fixedSizeList(
-                    size,
-                    RerunArrowArray.floats(concat(rows.map { it.toList() }).toFloatArray()),
-                ),
+                RerunArrowArray.fixedSizeList(size, RerunArrowArray.floats(rows)),
             )
 
         fun u8Vectors(archetype: String, name: String, type: String, rows: List<ByteArray>, size: Int) =
             RerunComponentColumn(
                 archetype, name, type, sizedItem(RerunArrowType.UInt8, size),
                 rows.map { it.size / size },
-                RerunArrowArray.fixedSizeList(
-                    size,
-                    RerunArrowArray.uint8s(concat(rows.map { it.toList() }).toByteArray()),
-                ),
+                RerunArrowArray.fixedSizeList(size, RerunArrowArray.uint8s(rows)),
             )
 
         /** `uint8` instances, one list per row: a blueprint's enums (container kind, panel state). */
         fun u8s(archetype: String, name: String, type: String, rows: List<ByteArray>) = RerunComponentColumn(
             archetype, name, type, RerunArrowField.item(RerunArrowType.UInt8, nullable = true),
             rows.map { it.size },
-            RerunArrowArray.uint8s(concat(rows.map { it.toList() }).toByteArray()),
+            RerunArrowArray.uint8s(rows),
         )
 
         fun u32Vectors(archetype: String, name: String, type: String, rows: List<IntArray>, size: Int) =
             RerunComponentColumn(
                 archetype, name, type, sizedItem(RerunArrowType.UInt32, size),
                 rows.map { it.size / size },
-                RerunArrowArray.fixedSizeList(
-                    size,
-                    RerunArrowArray.uint32s(concat(rows.map { it.toList() }).toIntArray()),
-                ),
+                RerunArrowArray.fixedSizeList(size, RerunArrowArray.uint32s(rows)),
             )
 
         fun floats(archetype: String, name: String, type: String, rows: List<FloatArray>) = RerunComponentColumn(
             archetype, name, type, RerunArrowField.item(RerunArrowType.Float32, nullable = true),
             rows.map { it.size },
-            RerunArrowArray.floats(concat(rows.map { it.toList() }).toFloatArray()),
+            RerunArrowArray.floats(rows),
         )
 
         /** `Color` instances, `0xRRGGBBAA`. */
-        fun colors(archetype: String, rows: List<List<Int>>) = RerunComponentColumn(
+        fun colors(archetype: String, rows: List<IntArray>) = RerunComponentColumn(
             archetype, "colors", "Color", RerunArrowField.item(RerunArrowType.UInt32, nullable = true),
             rows.map { it.size },
-            RerunArrowArray.uint32s(concat(rows).toIntArray()),
+            RerunArrowArray.uint32s(rows),
         )
 
         fun strings(archetype: String, name: String, type: String, rows: List<List<String>>) = RerunComponentColumn(
             archetype, name, type, RerunArrowField.item(RerunArrowType.Utf8, nullable = true),
             rows.map { it.size },
-            RerunArrowArray.utf8(concat(rows)),
+            RerunArrowArray.utf8(rows.flatten()),
         )
 
         /** Byte-blob instances (`list<uint8>`): encoded images, raw texture buffers. */
         fun blobs(archetype: String, name: String, type: String, rows: List<List<ByteArray>>): RerunComponentColumn {
-            val blobs = concat(rows)
-            val bytes = ByteArrayOutputStream()
-            blobs.forEach { bytes.write(it) }
-            val all = bytes.toByteArray()
+            val blobs = rows.flatten()
             return RerunComponentColumn(
                 archetype, name, type,
                 RerunArrowField.item(
@@ -189,22 +175,21 @@ internal class RerunComponentColumn private constructor(
                     nullable = true,
                 ),
                 rows.map { it.size },
-                RerunArrowArray.list(blobs.map { it.size }, RerunArrowArray.uint8s(all)),
+                RerunArrowArray.list(blobs.map { it.size }, RerunArrowArray.uint8s(blobs)),
             )
         }
 
         /** `LineStrip3D` instances: each strip a list of 3D points. */
         fun strips(archetype: String, rows: List<List<List<Vec3>>>): RerunComponentColumn {
-            val strips = concat(rows)
+            val strips = rows.flatten()
             val point = sizedItem(RerunArrowType.Float32, 3).copy(nullable = false)
-            val flat = RerunRrdWriter.flatten(concat(strips))
             return RerunComponentColumn(
                 archetype, "strips", "LineStrip3D",
                 RerunArrowField.item(RerunArrowType.ListOf(point), nullable = true),
                 rows.map { it.size },
                 RerunArrowArray.list(
                     strips.map { it.size },
-                    RerunArrowArray.fixedSizeList(3, RerunArrowArray.floats(flat)),
+                    RerunArrowArray.fixedSizeList(3, RerunArrowArray.floats(strips.map(RerunRrdWriter::flatten))),
                 ),
             )
         }
@@ -227,11 +212,11 @@ internal class RerunComponentColumn private constructor(
             val value = RerunArrowArray.structure(
                 1,
                 listOf(
-                    RerunArrowArray.uint32s(intArrayOf(width)),
-                    RerunArrowArray.uint32s(intArrayOf(height)),
+                    RerunArrowArray.uint32s(listOf(intArrayOf(width))),
+                    RerunArrowArray.uint32s(listOf(intArrayOf(height))),
                     RerunArrowArray.allNull(1, 1),
-                    RerunArrowArray.uint8s(byteArrayOf(if (rgba) COLOR_MODEL_RGBA else COLOR_MODEL_RGB)),
-                    RerunArrowArray.uint8s(byteArrayOf(CHANNEL_U8)),
+                    RerunArrowArray.uint8s(listOf(byteArrayOf(if (rgba) COLOR_MODEL_RGBA else COLOR_MODEL_RGB))),
+                    RerunArrowArray.uint8s(listOf(byteArrayOf(CHANNEL_U8))),
                 ),
             )
             return RerunComponentColumn(
@@ -250,8 +235,6 @@ internal class RerunComponentColumn private constructor(
 
         /** Rerun's `ChannelDatatype.U8`. */
         const val CHANNEL_U8: Byte = 6
-
-        private fun <T> concat(lists: List<List<T>>): List<T> = lists.flatten()
     }
 }
 
@@ -270,6 +253,13 @@ internal data class RerunTuid(val timeNanos: Long, val inc: Long) {
     companion object {
         const val SIZE = 16
         private const val HEX_DIGITS = 16
+
+        /** A `fixed_size_binary[16]` array of [ids]. */
+        fun array(ids: List<RerunTuid>): RerunArrowArray {
+            val bytes = ByteArrayOutputStream(ids.size * SIZE)
+            ids.forEach { bytes.write(it.bigEndianBytes()) }
+            return RerunArrowArray.fixedSizeBinary(bytes.toByteArray(), SIZE)
+        }
     }
 }
 

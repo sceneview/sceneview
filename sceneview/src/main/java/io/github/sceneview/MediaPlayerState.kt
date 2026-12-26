@@ -16,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import io.github.sceneview.utils.withoutQueryOrFragment
 import kotlin.concurrent.thread
 
 /**
@@ -229,8 +230,7 @@ internal class MediaPlayerSession(
 
     private fun fail(cause: Exception) {
         if (released || state is MediaPlayerState.Failed) return
-        // Without the query: a signed URL carries its token there.
-        Log.w(TAG, "Could not play ${fileLocation.substringBefore('?')}", cause)
+        Log.w(TAG, "Could not play ${fileLocation.withoutQueryOrFragment()}: ${cause.javaClass.simpleName}")
         state = MediaPlayerState.Failed(cause)
     }
 

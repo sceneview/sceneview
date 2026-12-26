@@ -20,13 +20,10 @@ import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
 import io.github.sceneview.math.Scale
 import io.github.sceneview.math.Size
-import io.github.sceneview.rememberModelInstance
 
 /**
  * The real things a drawn answer brings into the room, each built on the plan's clock once the
- * pen has finished: a framed picture on the wall or a radiator key on the
- * screw. Every one is composed from the start (so a model is loaded before it is needed) and
- * shows nothing until its turn.
+ * pen has finished: a framed picture on the wall, or a radiator key on the screw.
  */
 @Composable
 internal fun SceneScope.PlanProps(plan: DrawingPlan, elapsed: Float) {
@@ -98,7 +95,6 @@ private fun SceneScope.PictureFrameProp(prop: PlanProp, t: Float) {
         }
     }
 }
-
 
 /**
  * The radiator key: it comes in toward the screw, seats on it, turns the quarter turn the arrow
@@ -185,8 +181,6 @@ private fun paintingBitmap(): Bitmap {
 private val WALNUT = Color(0xFF5A3A22)
 private val BRASS = Color(0xFFC9A04A)
 private val WATER = Color(0xFF9CC8EE)
-
-private const val MIN_SCALE = 0.01f
 
 private const val FRAME_BAR = 0.035f
 private const val BAR_SHARE = 0.1f

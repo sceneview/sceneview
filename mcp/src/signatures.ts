@@ -8,6 +8,14 @@ export interface Parameter {
   optional: boolean;
 }
 
+/**
+ * What the guide and the recipes already use, and the surface gets at the next release: it is that of
+ * the last one. An entry the surface holds does nothing, and can go.
+ */
+const NEXT_RELEASE: Record<string, Parameter> = {
+  ModelNode: { name: "onPartTap", type: "((ModelPartHit)->Unit)?", optional: true },
+};
+
 let composables: Map<string, Parameter[][]> | undefined;
 
 /**
@@ -17,6 +25,14 @@ let composables: Map<string, Parameter[][]> | undefined;
  */
 export function composableOverloads(name: string): Parameter[][] | undefined {
   composables ??= readComposables(API_SURFACE);
+  const next = NEXT_RELEASE[name];
+  if (next) {
+    return composables.get(name)?.map((overload) => {
+      if (overload.some((parameter) => parameter.name === next.name)) return overload;
+      // Before `apply` and `content`, the lambdas a node ends with.
+      return [...overload.slice(0, -2), next, ...overload.slice(-2)];
+    });
+  }
   if (!DEPRECATED_SCENES[name]) return composables.get(name);
   const childNodes = { name: "childNodes", type: "List<Node>", optional: true };
   return composables.get(DEPRECATED_SCENES[name])?.map((overload) => [childNodes, ...overload]);
@@ -34,9 +50,10 @@ export const DEPRECATED_SCENES: Record<string, string> = {
 function readComposables(surface: string): Map<string, Parameter[][]> {
   const result = new Map<string, Parameter[][]>();
   for (const line of surface.split("\n")) {
-    const match = /@Composable\s+(?:inline\s+)?fun\s+(?:<[^>]+>\s+)?(?:[\w.]+\.)?(\w+)\(/.exec(
-      line
-    );
+    const match =
+      /@Composable\s+(?:@\w+\s+)*(?:inline\s+)?fun\s+(?:<[^>]+>\s+)?(?:[\w.]+\.)?(\w+)\(/.exec(
+        line
+      );
     if (!match) continue;
     const open = match.index + match[0].length - 1;
     const close = closingBracket(line, open);

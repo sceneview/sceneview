@@ -4,8 +4,8 @@
 #
 # THE GAP THIS CLOSES
 # --------------------
-# device-qa.sh already asked `settings get global airplane_mode_on` (#2959,
-# PR #3317) before trusting the `sketchfab` / `arcore-cloud` sub-legs — that
+# Asking `settings get global airplane_mode_on` (#2959, PR #3317) before
+# trusting a check that streams from Sketchfab or ARCore Cloud
 # catches the exact failure measured closing #2942 (a `qa-clean` snapshot
 # cold-booting with the radio in airplane mode, so two different Sketchfab
 # slugs both rendered the same bundled helmet). It does NOT catch a device
@@ -149,7 +149,7 @@ qa_connectivity_verdict_line() {
 # platform whose test runner shares the HOST's network stack rather than a
 # device's own namespace -- the iOS Simulator is the case this harness has
 # today: probing the simulator itself would just re-measure the Mac's own
-# network, so ios-device-qa.sh calls this instead of qa_connectivity_probe.
+# network, so a simulator check calls this instead of qa_connectivity_probe.
 # Uses `curl` (present on every macOS host this harness runs on, unlike a
 # stock Android emulator image) against the same streamed-asset host. Sets
 # the same QA_CONNECTIVITY_* globals as qa_connectivity_probe so callers can
@@ -192,7 +192,7 @@ qa_connectivity_probe_host() {
 # qa_connectivity_banner_offline <legs...> — LOUD boxed stderr banner, same
 # convention as qa_keys_banner_if_absent, for the DEFAULT (no --allow-offline)
 # path: the caller is refusing to let this pass unnoticed. With --allow-offline
-# the caller should print a single quiet line instead (see device-qa.sh).
+# the caller should print a single quiet line instead.
 qa_connectivity_banner_offline() {
   local legs="$*"
   {

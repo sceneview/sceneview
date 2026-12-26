@@ -90,34 +90,12 @@ fun ARHandTrackingDemo(onBack: () -> Unit) {
         topOverlay = {
             // Always-on banner — honest about the XR-device requirement and
             // about the skeleton being a static reference, not a live hand.
-            Surface(
-                color = Color.Black.copy(alpha = 0.45f),
-                modifier = Modifier.padding(horizontal = 16.dp),
-            ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text(
-                        text = stringResource(
-                            if (xrAvailable) {
-                                R.string.demo_ar_hand_tracking_xr_available
-                            } else {
-                                R.string.demo_ar_hand_tracking_xr_required
-                            }
-                        ),
-                        color = Color.White,
-                        style = MaterialTheme.typography.titleSmall,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Text(
-                        text = stringResource(R.string.demo_ar_hand_tracking_reference_note),
-                        color = Color.White.copy(alpha = 0.85f),
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            }
+            XrReferenceNote(
+                title = stringResource(
+                    if (xrAvailable) R.string.demo_ar_hand_tracking_xr_available else R.string.demo_ar_hand_tracking_xr_required,
+                ),
+                note = stringResource(R.string.demo_ar_hand_tracking_reference_note),
+            )
         },
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
@@ -171,6 +149,30 @@ fun ARHandTrackingDemo(onBack: () -> Unit) {
                     }
                 }
             }
+        }
+    }
+}
+
+/** Over the XR demos' static reference: what a live session needs, and what is drawn meanwhile. */
+@Composable
+internal fun XrReferenceNote(title: String, note: String) {
+    Surface(color = Color.Black.copy(alpha = 0.45f), modifier = Modifier.padding(horizontal = 16.dp)) {
+        Column(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = title,
+                color = Color.White,
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Text(
+                text = note,
+                color = Color.White.copy(alpha = 0.85f),
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }

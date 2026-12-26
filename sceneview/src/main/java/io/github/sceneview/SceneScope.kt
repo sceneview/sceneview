@@ -12,6 +12,7 @@ import androidx.annotation.RestrictTo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.NonRestartableComposable
+import androidx.compose.runtime.NonSkippableComposable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,6 +26,7 @@ import com.google.android.filament.MaterialInstance
 import com.google.android.filament.RenderableManager
 import com.google.android.filament.Scene as FilamentScene
 import com.google.android.filament.VertexBuffer
+import dev.romainguy.kotlin.math.Float3
 import io.github.sceneview.core.splat.SplatCloud
 import io.github.sceneview.environment.Environment
 import io.github.sceneview.geometries.Capsule
@@ -62,6 +64,8 @@ import io.github.sceneview.node.LightNode as LightNodeImpl
 import io.github.sceneview.node.LineNode as LineNodeImpl
 import io.github.sceneview.node.MeshNode as MeshNodeImpl
 import io.github.sceneview.node.ModelNode as ModelNodeImpl
+import io.github.sceneview.node.ModelPart
+import io.github.sceneview.node.ModelPartHit
 import io.github.sceneview.node.Node as NodeImpl
 import io.github.sceneview.node.PathNode as PathNodeImpl
 import io.github.sceneview.node.PlaneNode as PlaneNodeImpl
@@ -117,7 +121,7 @@ annotation class SceneDsl
  * internally to disambiguate.
  *
  * @param engine            The Filament [Engine] shared with the parent [Scene].
- * @param modelLoader       [ModelLoader] for loading glTF/GLB models.
+ * @param modelLoader       [ModelLoader] for loading GLB, glTF, STL, OBJ, PLY and 3MF models.
  * @param materialLoader    [MaterialLoader] for creating material instances.
  * @param environmentLoader [EnvironmentLoader] for loading HDR/KTX environments.
  * @param _nodes            Internal SnapshotStateList backing the scene's root node list.
@@ -203,7 +207,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
     // ── ModelNode ─────────────────────────────────────────────────────────────────────────────────
 
     /**
-     * A node that renders a glTF/GLB 3D model.
+     * A node that renders a 3D model loaded from a GLB, glTF, STL, OBJ, PLY or 3MF file.
      *
      * Typically used in combination with [rememberModelInstance] to load a model asynchronously:
      * ```kotlin
@@ -260,6 +264,10 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * @param isVisible      Whether to render the node.
      * @param isEditable     Turns on pinch to scale and two-finger twist to rotate. A one-finger
      *                       drag also needs [NodeImpl.isPositionEditable], `false` by default.
+     * @param onPartTap      Called with the part of the model that was tapped, such as the seat of a
+     *                       chair, and the point touched, in world space:
+     *                       `onPartTap = { selected = it.part }`, then
+     *                       `selected?.setColor(Color.Red)` and `selected?.reset()`. See [ModelPart].
      * @param apply          Additional imperative configuration applied once on creation.
      * @param content        Optional child nodes declared in a [NodeScope].
      */
@@ -280,6 +288,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         scale: Scale = Scale(1f),
         isVisible: Boolean = true,
         isEditable: Boolean = false,
+        onPartTap: ((hit: ModelPartHit) -> Unit)? = null,
         apply: ModelNodeImpl.() -> Unit = {},
         content: (@Composable NodeScope.() -> Unit)? = null
     ) {
@@ -341,6 +350,11 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         }
         DisposableEffect(node, isVisible) { node.isVisible = isVisible; onDispose {} }
         DisposableEffect(node, isEditable) { node.isEditable = isEditable; onDispose {} }
+        // Left alone when `null`: `apply` may have set the node's own.
+        if (onPartTap != null) {
+            SideEffect { node.onPartTap = onPartTap }
+            DisposableEffect(node) { onDispose { node.onPartTap = null } }
+        }
         // Switch animation reactively when animationName changes.
         if (animationName != null) {
             DisposableEffect(node, animationName) {
@@ -352,6 +366,48 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         }
         NodeLifecycle(node, content)
     }
+
+    /**
+     * Binary-compatibility shim for the pre-`onPartTap` descriptor of [ModelNode]: a library compiled
+     * against it keeps linking.
+     */
+    @Deprecated(
+        "Binary-compatibility overload. Use the ModelNode overload that takes `onPartTap`.",
+        level = DeprecationLevel.HIDDEN,
+    )
+    @Composable
+    fun ModelNode(
+        modelInstance: ModelInstance,
+        autoAnimate: Boolean = true,
+        animationName: String? = null,
+        animationLoop: Boolean = true,
+        animationSpeed: Float = 1f,
+        scaleToUnits: Float? = null,
+        centerOrigin: Position? = null,
+        position: Position = Position(x = 0f),
+        rotation: Rotation = Rotation(x = 0f),
+        scale: Scale = Scale(1f),
+        isVisible: Boolean = true,
+        isEditable: Boolean = false,
+        apply: ModelNodeImpl.() -> Unit = {},
+        content: (@Composable NodeScope.() -> Unit)? = null
+    ) = ModelNode(
+        modelInstance = modelInstance,
+        autoAnimate = autoAnimate,
+        animationName = animationName,
+        animationLoop = animationLoop,
+        animationSpeed = animationSpeed,
+        scaleToUnits = scaleToUnits,
+        centerOrigin = centerOrigin,
+        position = position,
+        rotation = rotation,
+        scale = scale,
+        isVisible = isVisible,
+        isEditable = isEditable,
+        onPartTap = null,
+        apply = apply,
+        content = content,
+    )
 
     // ── LightNode ─────────────────────────────────────────────────────────────────────────────────
 
@@ -413,12 +469,18 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
             }).apply(nodeApply)
         }
         // The builder `apply` runs only at creation: later values are pushed here.
-        SideEffect {
+        DisposableEffect(node, intensity) {
             intensity?.let { node.intensity = it }
-            direction?.let { node.lightDirection = it }
-            color?.let { node.color = it }
+            onDispose {}
         }
-        OnChangeEffect(intensity, direction, color, first = true) { node.requestRender() }
+        DisposableEffect(node, direction?.x, direction?.y, direction?.z) {
+            direction?.let { node.lightDirection = it }
+            onDispose {}
+        }
+        DisposableEffect(node, color?.r, color?.g, color?.b) {
+            color?.let { node.color = it }
+            onDispose {}
+        }
         PositionEffect(node, position)
         NodeLifecycle(node, content)
     }
@@ -476,6 +538,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * @param content          Optional child nodes.
      */
     @Composable
+    @NonSkippableComposable
     fun CubeNode(
         size: Size = Cube.DEFAULT_SIZE,
         center: Position = Cube.DEFAULT_CENTER,
@@ -517,6 +580,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * @param content          Optional child nodes.
      */
     @Composable
+    @NonSkippableComposable
     fun SphereNode(
         radius: Float = Sphere.DEFAULT_RADIUS,
         center: Position = Sphere.DEFAULT_CENTER,
@@ -564,6 +628,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * @param content          Optional child nodes.
      */
     @Composable
+    @NonSkippableComposable
     fun CylinderNode(
         radius: Float = Cylinder.DEFAULT_RADIUS,
         height: Float = Cylinder.DEFAULT_HEIGHT,
@@ -613,6 +678,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * @param content          Optional child nodes.
      */
     @Composable
+    @NonSkippableComposable
     fun ConeNode(
         radius: Float = Cone.DEFAULT_RADIUS,
         height: Float = Cone.DEFAULT_HEIGHT,
@@ -661,6 +727,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * @param content          Optional child nodes.
      */
     @Composable
+    @NonSkippableComposable
     fun TorusNode(
         majorRadius: Float = Torus.DEFAULT_MAJOR_RADIUS,
         minorRadius: Float = Torus.DEFAULT_MINOR_RADIUS,
@@ -714,6 +781,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * @param content          Optional child nodes.
      */
     @Composable
+    @NonSkippableComposable
     fun CapsuleNode(
         radius: Float = Capsule.DEFAULT_RADIUS,
         height: Float = Capsule.DEFAULT_HEIGHT,
@@ -767,6 +835,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * @param content          Optional child nodes.
      */
     @Composable
+    @NonSkippableComposable
     fun PlaneNode(
         size: Size = Plane.DEFAULT_SIZE,
         center: Position = Plane.DEFAULT_CENTER,
@@ -947,7 +1016,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
     /**
      * A flat plane node that renders a [Bitmap] image.
      *
-     * The plane size is automatically derived from the image's aspect ratio unless [size] is set.
+     * Unless you specify [size], the plane keeps the image's aspect ratio with a diagonal of one world unit.
      *
      * @param bitmap           The image to display.
      * @param size             Override size. `null` derives size from the bitmap's aspect ratio.
@@ -957,6 +1026,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * @param content          Optional child nodes.
      */
     @Composable
+    @NonSkippableComposable
     fun ImageNode(
         bitmap: Bitmap,
         size: Size? = null,
@@ -982,6 +1052,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
             node.bitmap = bitmap
             node.requestRender()
         }
+        OnChangeEffect(size, center, normal) { node.updateImageGeometry(size, center, normal) }
         TransformEffects(node, position, rotation, scale)
         NodeLifecycle(node, content)
     }
@@ -997,6 +1068,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * @param content           Optional child nodes.
      */
     @Composable
+    @NonSkippableComposable
     fun ImageNode(
         imageFileLocation: String,
         size: Size? = null,
@@ -1017,6 +1089,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
                 normal = normal
             ).apply(apply)
         }
+        OnChangeEffect(size, center, normal) { node.updateImageGeometry(size, center, normal) }
         TransformEffects(node, position, rotation, scale)
         NodeLifecycle(node, content)
     }
@@ -1032,6 +1105,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * @param content    Optional child nodes.
      */
     @Composable
+    @NonSkippableComposable
     fun ImageNode(
         @DrawableRes imageResId: Int,
         size: Size? = null,
@@ -1052,6 +1126,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
                 normal = normal
             ).apply(apply)
         }
+        OnChangeEffect(size, center, normal) { node.updateImageGeometry(size, center, normal) }
         TransformEffects(node, position, rotation, scale)
         NodeLifecycle(node, content)
     }
@@ -1200,8 +1275,8 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * A node that renders video from an Android [android.media.MediaPlayer] onto a flat plane in
      * 3D space.
      *
-     * The plane is auto-sized to the video's aspect ratio (longer edge = 1.0 world unit) unless
-     * you provide an explicit [size]. When the video dimensions become known via
+     * Unless you specify [size], the plane keeps the video's aspect ratio with a diagonal of one
+     * world unit. When the video dimensions become known via
      * [android.media.MediaPlayer.OnVideoSizeChangedListener] the geometry is updated automatically.
      *
      * ```kotlin
@@ -1225,6 +1300,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * @param content          Optional child nodes in a [NodeScope].
      */
     @Composable
+    @NonSkippableComposable
     fun VideoNode(
         player: MediaPlayer,
         chromaKeyColor: Int? = null,
@@ -1243,6 +1319,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
                 size = size
             ).apply(apply)
         }
+        OnChangeEffect(size) { node.updateVideoSize(size) }
         TransformEffects(node, position, rotation, scale)
         NodeLifecycle(node, content)
     }
@@ -1289,6 +1366,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      */
     @ExperimentalSceneViewApi
     @Composable
+    @NonSkippableComposable
     fun VideoNode(
         videoPath: String,
         autoPlay: Boolean = true,
@@ -1718,7 +1796,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * view-dependent back-to-front compositing (#2646).
      *
      * ```kotlin
-     * val cloud = rememberSplatCloud("splats/scan.spz") // .spz or .ply; null while loading
+     * val cloud = rememberSplatCloud("splats/scan.spz") // .spz, .ply or .splat, null while loading
      * SceneView {
      *     cloud?.let { SplatNode(splatCloud = it) }
      * }
@@ -1769,8 +1847,6 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
             node.splatCount = splatCount
             node.shownSplats = shownSplats // a no-op while the same array; re-sorts otherwise
         }
-        // Only the count changes what is drawn; the provider is read per frame.
-        OnChangeEffect(splatCount) { node.requestRender() }
         TransformEffects(node, position, rotation, scale)
         NodeLifecycle(node, content)
     }
@@ -2058,15 +2134,10 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         node: NodeImpl,
         content: (@Composable NodeScope.() -> Unit)?
     ) {
-        DisposableEffect(node) {
-            onDispose {
-                // Already done by the effect below. Repeated because a renderable still in the
-                // scene when its material is destroyed is a native abort; idempotent.
-                nodeRemover?.invoke(node)
-                node.destroy()
-            }
-        }
-        DisposableEffect(node, container) {
+        // Effects dispose in reverse order. Detach from the current manager before destroying
+        // the node, and keep the node alive when only the manager changes.
+        DisposableEffect(node) { onDispose { node.destroy() } }
+        DisposableEffect(node, container, nodeRemover) {
             if (!node.isDestroyed) attach(node)
             onDispose { detach(node) }
         }
@@ -2112,7 +2183,8 @@ private fun ScaleEffect(node: NodeImpl, scale: Scale) =
 @Composable
 @NonRestartableComposable
 private fun OnChangeEffect(vararg values: Any?, first: Boolean = false, block: () -> Unit) {
-    val current = values.asList()
+    // A caller can edit a size or center in place. Keep the previous coordinates for comparison.
+    val current = values.map { if (it is Float3) Float3(it) else it }
     val last = remember { mutableStateOf(if (first) null else current) }
     SideEffect {
         if (current != last.value) {
@@ -2126,7 +2198,7 @@ private fun OnChangeEffect(vararg values: Any?, first: Boolean = false, block: (
 @Composable
 @NonRestartableComposable
 private fun MaterialEffect(node: RenderableNode, materialInstance: MaterialInstance?) {
-    val last = remember { mutableStateOf(materialInstance) }
+    val last = remember(node) { mutableStateOf(materialInstance) }
     SideEffect {
         if (materialInstance != null && materialInstance != last.value) {
             node.setMaterialInstanceAt(0, materialInstance)

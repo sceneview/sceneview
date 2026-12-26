@@ -2,7 +2,6 @@ package io.github.sceneview.demo.demos.internal
 
 import io.github.sceneview.demo.demos.internal.RoomPlanLayoutTest.Companion.WORDING
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.abs
@@ -17,15 +16,12 @@ import kotlin.math.tan
  */
 class PlanObliqueWallTest {
 
-    /** Half the text's size per character: a fixed stand-in for a font. */
-    private val metrics = PlanMetrics(1f) { text, size -> text.length * size * 0.5f }
-
     private fun layout(
         survey: RoomSurvey,
         width: Float = 340f,
         height: Float = 300f,
         wording: SurveyWording = WORDING,
-    ) = RoomPlanLayout.layout(survey, SurveyReport.planTexts(survey, wording), width, height, metrics)
+    ) = RoomPlanLayout.layout(survey, SurveyReport.planTexts(survey, wording), width, height, planMetrics)
 
     /** 4 × 3 m with its top-right corner cut at 45°: wall B runs from (3, 0) to (4, 1), 1.41 m long. */
     private val cut = planSurvey(0f, 0f, 3f, 0f, 4f, 1f, 4f, 3f, 0f, 3f)
@@ -65,21 +61,6 @@ class PlanObliqueWallTest {
 
     /** The sine of the angle between this line and the unit direction ([dx], [dy]): 0 when parallel. */
     private fun PlanLine.skew(dx: Float, dy: Float) = abs(((x1 - x0) * dy - (y1 - y0) * dx) / length())
-
-    private fun assertClean(drawing: RoomPlanDrawing) {
-        val texts = drawing.texts
-        for (i in texts.indices) {
-            val a = texts[i]
-            val onPage = a.left >= 0f && a.top >= 0f && a.right <= drawing.width && a.bottom <= drawing.height
-            assertTrue("${a.text} leaves the page", onPage)
-            for (j in i + 1 until texts.size) assertFalse("${a.text} over ${texts[j].text}", a.overlaps(texts[j]))
-        }
-        for (line in drawing.lines) {
-            val onPage = minOf(line.x0, line.x1) >= -0.5f && maxOf(line.x0, line.x1) <= drawing.width + 0.5f &&
-                minOf(line.y0, line.y1) >= -0.5f && maxOf(line.y0, line.y1) <= drawing.height + 0.5f
-            assertTrue("a ${line.stroke} line leaves the page", onPage)
-        }
-    }
 
     @Test
     fun `an oblique wall's dimension runs along it, outside the room, at its true length`() {

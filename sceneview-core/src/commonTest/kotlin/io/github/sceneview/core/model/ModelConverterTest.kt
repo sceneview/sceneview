@@ -57,8 +57,9 @@ class ModelConverterTest {
 
     @Test
     fun splatsAreRecognisedButCannotBeConvertedIntoMeshGeometry() {
-        assertEquals(ModelFormat.entries.toSet() - setOf(ModelFormat.PLY_SPLAT, ModelFormat.SPZ), ModelConverter.supportedFormats)
-        for (format in listOf(ModelFormat.PLY_SPLAT, ModelFormat.SPZ)) {
+        val splats = setOf(ModelFormat.PLY_SPLAT, ModelFormat.SPZ, ModelFormat.SPLAT)
+        assertEquals(ModelFormat.entries.toSet() - splats, ModelConverter.supportedFormats)
+        for (format in splats) {
             assertFailsWith<UnsupportedModelFormat> { ModelConverter.toGlb(byteArrayOf(), format) }
         }
     }

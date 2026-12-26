@@ -9,6 +9,8 @@
 import { API_SURFACE } from "./generated/api-surface.js";
 import { SYMBOLS } from "./generated/symbols.js";
 import {
+  choiceForms,
+  choicesOf,
   didYouMean,
   isCurrent,
   isKnownTopLevelFunction,
@@ -168,6 +170,16 @@ export function formerName(name: string): string | undefined {
   return `// \`${name}\` belongs to an older API (SceneView 2.x or Sceneform) and does not compile on 4.x.\n// Now: ${FORMER_NAMES[name]}\n// \`migrate_code\` converts a whole file.`;
 }
 
+/** The names of an older API that `code` still uses, each with what replaces it. */
+export function formerNamesIn(code: string): string[] {
+  return Object.entries(FORMER_NAMES)
+    .filter(([name]) => new RegExp(`\\b${name}\\b`).test(code))
+    .map(
+      ([name, now]) =>
+        `\`${name}\` belongs to an older API (SceneView 2.x or Sceneform) and does not compile on 4.x. Now: ${now}`
+    );
+}
+
 // ─── Members ─────────────────────────────────────────────────────────────────
 
 function classSignature(fqcn: string): string {
@@ -253,6 +265,12 @@ export function memberAnswer({ owner, name }: AskedName): string | undefined {
   if (!owner) return undefined;
   const member = memberOf(owner, name);
   if (member) return member;
+  // An enum entry is no member: `ModelFormat.STL` exists, and the reference answers for it.
+  const choices = choicesOf(owner);
+  if (choices.includes(name)) return undefined;
+  if (choices.length) {
+    return `// ${owner} has no \`${name}\`.${didYouMean(name, choices)} It has ${choiceForms(owner).join(", ")}.`;
+  }
   const foreign = otherLibrary(owner);
   if (foreign) return `// \`${owner}.${name}\`: see ${owner}.\n${foreign}`;
   const members = importsOfOwn(owner)

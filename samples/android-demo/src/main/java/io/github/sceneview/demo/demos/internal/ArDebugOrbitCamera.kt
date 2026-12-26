@@ -191,12 +191,6 @@ class ArDebugOrbitCamera(
     private var wasFirstPerson = false
 
     /**
-     * `true` while the view stands at [firstPerson]'s eye or eases off its last one: what the
-     * camera shows is the phone's own view, or still leaves it.
-     */
-    val seesThroughEye: Boolean get() = checkHandoff() != null || inFirstPerson
-
-    /**
      * Starts an [EyeHandoff] the first time [firstPerson] is found no longer [ScanLens.ready]
      * while still following, and drops it once done or once a gesture takes the view over.
      */

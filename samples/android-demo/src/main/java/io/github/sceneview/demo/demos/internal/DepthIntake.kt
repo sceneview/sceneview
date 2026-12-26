@@ -4,16 +4,12 @@ import java.util.concurrent.atomic.AtomicIntegerArray
 
 /**
  * What became of the raw-depth frames a scan asked ARCore for, counted so a device log says why
- * the dense map stops growing (`adb logcat -s RerunScan`).
- *
- * A Pixel 9 scan held its dense count at 80 k, then at 145 k for ~45 s while it kept taking
- * photos, and grew again only after ARCore lost and found tracking. Nothing in the scan's own
- * state resets then — its gates, its last depth timestamp, its fusion — so what changed was what
- * ARCore gave it; these counts name which part.
+ * the dense map stops growing (`adb logcat -s RerunScan`): the scan's own gates, or what ARCore
+ * gives it.
  *
  * Thread-safe: the frame loop counts on the main thread, the fusion on a worker.
  */
-class DepthIntake(intervalNanos: Long = LOG_INTERVAL_NS) {
+class DepthIntake {
     /** One outcome per depth frame asked for. */
     enum class Outcome(val label: String) {
         /** The previous fusion still runs: this depth is skipped, never queued. */
@@ -42,15 +38,12 @@ class DepthIntake(intervalNanos: Long = LOG_INTERVAL_NS) {
     }
 
     private val counts = AtomicIntegerArray(Outcome.entries.size)
-    private val gate = IntervalGate(intervalNanos)
+    private val gate = IntervalGate(LOG_INTERVAL_NS)
 
     /** Counts one depth frame's [outcome]. */
     fun count(outcome: Outcome) {
         counts.incrementAndGet(outcome.ordinal)
     }
-
-    /** How many depth frames ended in [outcome] since the last [lineIfDue]. */
-    operator fun get(outcome: Outcome): Int = counts.get(outcome.ordinal)
 
     /**
      * "depth frames: grew=3 known=1 stale=12 …" — the outcomes counted since the last line, with

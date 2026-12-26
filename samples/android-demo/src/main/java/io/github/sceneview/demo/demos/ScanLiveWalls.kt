@@ -127,7 +127,6 @@ internal class ScanWallsState(
      * [dense], the depth map's live snapshot, cuts the walls back with the frame's feature points
      * ([depthOf]).
      */
-    @Suppress("LongParameterList") // the frame, its coverage, the phone, and the two point sources
     fun observe(
         frame: ArDebugFrame,
         coverage: ScanCoverageState,

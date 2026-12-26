@@ -37,15 +37,7 @@ internal object BitmapRerunImageCodec : RerunImageCodec {
         val limit = maxDimension.coerceAtLeast(1)
         var sample = 1
         while (maxOf(width, height) / (sample * 2) >= limit) sample *= 2
-        val decoded = BitmapFactory.decodeByteArray(
-            encoded,
-            0,
-            encoded.size,
-            BitmapFactory.Options().apply {
-                inSampleSize = sample
-                inPreferredConfig = Bitmap.Config.ARGB_8888
-            },
-        ) ?: return null
+        val decoded = decode(encoded, sample) ?: return null
         val longer = maxOf(decoded.width, decoded.height)
         val bitmap = if (longer > limit) {
             val scale = limit.toFloat() / longer
@@ -109,11 +101,14 @@ internal object BitmapRerunImageCodec : RerunImageCodec {
         return if (options.outWidth > 0 && options.outHeight > 0) options.outWidth to options.outHeight else null
     }
 
-    private fun decode(encoded: ByteArray): Bitmap? = BitmapFactory.decodeByteArray(
+    private fun decode(encoded: ByteArray, sample: Int = 1): Bitmap? = BitmapFactory.decodeByteArray(
         encoded,
         0,
         encoded.size,
-        BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 },
+        BitmapFactory.Options().apply {
+            inSampleSize = sample
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        },
     )
 
     private fun compress(bitmap: Bitmap, format: Bitmap.CompressFormat): ByteArray? {

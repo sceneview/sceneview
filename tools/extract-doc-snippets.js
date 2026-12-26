@@ -133,7 +133,12 @@ for (const page of markdownPages("docs/docs", "page_", { completeFilesOnly: true
 // The site's own pages. What a visitor copies there is a whole file, whatever it looks like:
 // a bare `SceneView { … }` after the imports does not compile once pasted. The home page and
 // the playground rewrite the model name in these same blocks, so theirs is covered too.
-for (const name of ["index.html", "playground.html", "ai-3d.html", "use-cases.html", "meshy/index.html"]) {
+for (const name of [
+  "index.html", "playground.html", "ai-3d.html", "use-cases.html", "meshy/index.html",
+  // The answer pages: an assistant quotes their code as it is.
+  "android-stl-3mf-viewer.html", "product-configurator.html",
+]) {
+
   SOURCES.push({
     slug: `site_${name.slice(0, -5).replace(/[^a-zA-Z0-9]/g, "_")}`,
     path: `website-static/${name}`,

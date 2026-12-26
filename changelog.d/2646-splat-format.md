@@ -1,0 +1,4 @@
+<!-- category: Added -->
+- **Open Gaussian scans in `.splat` format ([#2646](https://github.com/sceneview/sceneview/issues/2646)).** On Android, use `rememberSplatCloud` in 3D or AR, or call `loadSplatCloud(context, fileLocation)` from a coroutine to handle errors. On the web, call `viewer.addSplatNode(url)`. For raw bytes, use `SplatParser.fromSplat(bytes)` or `SplatParser.parse(bytes, fileName)`. Exhaustive Kotlin `when` expressions over `ModelFormat` need a branch for `SPLAT`.
+- **Android demo: Open a scan in Photographic 3D.** Share a `.splat`, `.spz` or Gaussian `.ply` file with SceneView to see it upright and orbit around its center.
+- **A scan without a single splat no longer crashes the screen.** `rememberSplatCloud` returns `null` and logs the reason, and `loadSplatCloud` throws `SplatParseException`. Such a file used to load as an empty cloud, which `SplatNode` rejects with an exception.

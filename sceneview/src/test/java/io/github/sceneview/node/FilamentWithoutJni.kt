@@ -1,10 +1,13 @@
 package io.github.sceneview.node
 
 import com.google.android.filament.Engine
+import com.google.android.filament.Material
 import com.google.android.filament.gltfio.Animator
 import com.google.android.filament.gltfio.FilamentAsset
 import com.google.android.filament.gltfio.FilamentInstance
+import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.model.ModelInstance
+import org.robolectric.util.ReflectionHelpers
 
 /**
  * Real Filament objects built without their native side, for Robolectric tests that instrument
@@ -19,6 +22,14 @@ internal object FilamentWithoutJni {
         )
         constructor.isAccessible = true
         return constructor.newInstance(nativeObject, null)
+    }
+
+    /** Robolectric packages materials as Android assets, outside the JVM resource classpath. */
+    fun installFallbackMaterial(loader: MaterialLoader) {
+        val materials = ReflectionHelpers.getStaticField<MutableMap<Engine, Material>>(
+            Class.forName("io.github.sceneview.EngineKt"), "fallbackMaterials"
+        )
+        materials[loader.engine] = loader.createMaterial("materials/opaque_unlit_colored.filamat")
     }
 
     /** A glTF instance of [engine]: no entity, no skin, animations of zero length. */

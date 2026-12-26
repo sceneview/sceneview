@@ -4,6 +4,7 @@ import dev.romainguy.kotlin.math.Float3
 import dev.romainguy.kotlin.math.cross
 import dev.romainguy.kotlin.math.dot
 import dev.romainguy.kotlin.math.normalize
+import io.github.sceneview.Aabb
 import io.github.sceneview.math.Position
 import io.github.sceneview.verticalFovDegreesForFocalLength
 import kotlin.math.abs
@@ -11,17 +12,8 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.tan
 
-/**
- * Layout and camera framing of the Multi-Model "park" formation
- * ([io.github.sceneview.demo.demos.ModelViewerDemo]'s Multi-Model section).
- *
- * This lives beside [DemoMath] rather than inside the composable file for one reason: the framing
- * is DERIVED from the layout ([PARK_BOUNDS] / [PARK_HEIGHT] are computed from [PARK_SLOTS]), and that
- * derivation is only a real guarantee if a JVM unit test can assert it. While these declarations
- * were `private` to the composable file, the tests had to restate `2.2` / `1.8` as literals — so
- * editing the layout left every test green while the assertions described a formation that no
- * longer existed (#2913).
- */
+// Layout and camera framing of the Model Viewer's "park" formation. The framing is derived from
+// the layout, here rather than in the composable file so that JVM tests can assert it (#2913).
 
 /**
  * One model's fixed place in the formation, in metres.
@@ -47,15 +39,11 @@ internal data class ParkSlot(
 )
 
 /**
- * The three remaining `park` slots, back row first. Order matches the visibility chips.
+ * The three `park` slots, back row first, in the order of the visibility chips. Sizes are each
+ * model's largest axis, in metres at the display's maquette scale.
  *
- * The bench slot was retired with the seating models. The oak sits 0.30 m behind the centre;
- * the street lamp and fern retain their positions and sizes. Each uses its registered bundled
- * fallback when streaming is unavailable.
- * Sizes are each model's largest axis, in metres at the display's maquette scale.
- *
- * Registry reordering does not move these places. Every retained uid must still resolve to a
- * park entry, which supplies the model and its visibility chip label.
+ * Every uid must resolve to a `park` entry of the registry, which supplies the model, its bundled
+ * fallback and its chip label.
  */
 internal val PARK_SLOTS = listOf(
     ParkSlot(uid = "d841c3bcc5324daebee50f45619e05fc", x = 0.0f, z = -0.30f, scale = 2.00f),
@@ -66,14 +54,10 @@ internal val PARK_SLOTS = listOf(
 /**
  * Radius of the lawn the formation stands on, in metres, centred on the world origin.
  *
- * Wide enough that every slot's footprint is on grass and the formation can spin without a model
- * stepping off the edge. It is a round plinth on purpose: a disc turns into itself under "Spin
- * scene", so the ground never shows a corner sweeping round. At 1.6 m it outweighed the park it
- * carried; 1.35 m stays below that size while canopies may overhang. At scale 2.0, the streamed
- * oak's feet reach 0.63 m from its pivot below 8 % of its height, but secondary trunks reach
- * 0.99 m at 20 %. With its slot 0.30 m out, the trunks sweep 1.29 m, leaving 0.06 m of grass.
- * Beyond that, the canopy reaches 1.12 m and may overhang. iOS shares this radius but must be
- * updated separately.
+ * It is a round plinth on purpose: a disc turns into itself under "Spin scene", so the ground
+ * never shows a corner sweeping round. It is just wide enough for the oak to spin on grass: its
+ * secondary trunks reach 0.99 m from its pivot at 20 % of its height and its slot is 0.30 m out,
+ * which leaves 0.06 m. The canopy may overhang. iOS shares this radius but is updated separately.
  */
 internal const val PARK_LAWN_RADIUS = 1.35f
 
@@ -83,25 +67,6 @@ internal const val PARK_LAWN_RADIUS = 1.35f
  * occupies less height than its cube, so this envelope also bounds each registered fallback.
  */
 internal val PARK_HEIGHT: Float = PARK_SLOTS.maxOf { it.scale }
-
-/**
- * An axis-aligned box in world metres.
- *
- * @see PARK_BOUNDS
- */
-internal data class ParkBounds(
-    val minX: Float,
-    val maxX: Float,
-    val minY: Float,
-    val maxY: Float,
-    val minZ: Float,
-    val maxZ: Float,
-) {
-    val center: Position get() = Position((minX + maxX) / 2f, (minY + maxY) / 2f, (minZ + maxZ) / 2f)
-    val extentX: Float get() = maxX - minX
-    val extentY: Float get() = maxY - minY
-    val extentZ: Float get() = maxZ - minZ
-}
 
 /**
  * The box the formation and lawn occupy at rest, known before any model loads (#3923).
@@ -119,13 +84,17 @@ internal data class ParkBounds(
  * during a spin the corners of its cube can brush the frame edges. That is accepted for a spin the
  * user starts; framing the whole sweep would push the camera back for the resting view too.
  */
-internal val PARK_BOUNDS: ParkBounds = ParkBounds(
-    minX = minOf(-PARK_LAWN_RADIUS, PARK_SLOTS.minOf { it.x - it.scale / 2f }),
-    maxX = maxOf(PARK_LAWN_RADIUS, PARK_SLOTS.maxOf { it.x + it.scale / 2f }),
-    minY = -PARK_HEIGHT / 2f,
-    maxY = PARK_SLOTS.maxOf { -PARK_HEIGHT / 2f + it.scale },
-    minZ = minOf(-PARK_LAWN_RADIUS, PARK_SLOTS.minOf { it.z - it.scale / 2f }),
-    maxZ = maxOf(PARK_LAWN_RADIUS, PARK_SLOTS.maxOf { it.z + it.scale / 2f }),
+internal val PARK_BOUNDS: Aabb = Aabb.fromMinMax(
+    min = Position(
+        x = minOf(-PARK_LAWN_RADIUS, PARK_SLOTS.minOf { it.x - it.scale / 2f }),
+        y = -PARK_HEIGHT / 2f,
+        z = minOf(-PARK_LAWN_RADIUS, PARK_SLOTS.minOf { it.z - it.scale / 2f }),
+    ),
+    max = Position(
+        x = maxOf(PARK_LAWN_RADIUS, PARK_SLOTS.maxOf { it.x + it.scale / 2f }),
+        y = PARK_SLOTS.maxOf { -PARK_HEIGHT / 2f + it.scale },
+        z = maxOf(PARK_LAWN_RADIUS, PARK_SLOTS.maxOf { it.z + it.scale / 2f }),
+    ),
 )
 
 /** SceneView's default lens. `CameraNode._focalLength` = 28 mm ⇒ ≈46.4° vertical FOV. */
@@ -136,20 +105,15 @@ internal data class ParkCamera(val eye: Position, val target: Position, val dist
 
 /**
  * Where the Park's camera opens (#3923): the whole of [PARK_BOUNDS] inside the band the chrome
- * leaves visible, through the same [DemoMath.viewerFraming] fit as the single-model viewer.
+ * leaves visible, through the same [DemoMath.viewerFraming] fit as the single-model viewer, then
+ * backed off until all eight corners of the box project inside the band.
  *
- * - **Fit, not cover.** Until #3923 the distance *covered* the frame with the tallest model
- *   (#2913), about 2.1 m on a phone. With a Sketchfab key that put the lens inside the trees'
- *   canopies. Without one, the two lanterns filled the frame and the shiba and the soldier were out
- *   of view. Fitting the box keeps every slot in view in portrait and landscape; the fitted
- *   distance is then backed off until all eight corners of the box project inside the band.
- * - **The target is the box centre**, so the camera orbits around the middle of the formation.
- *   The fit's margins absorb the small difference between the top and bottom chrome bands, so the
- *   target is not shifted to centre the band the way the single-model viewer's is.
- * - **The eye is pitched [DemoMath.VIEWER_PITCH_DEGREES] above**, like the single-model viewer, so
- *   the front row reads in front of the back model rather than against it.
- * - [distanceOverride] (the `camera_distance` extra) replaces the fitted distance, in the same
- *   direction. A null, non-finite or non-positive override is ignored.
+ * The target is the box centre, so the camera orbits around the middle of the formation: the fit's
+ * margins absorb the small difference between the top and bottom chrome bands. The eye is pitched
+ * [DemoMath.VIEWER_PITCH_DEGREES] above it, so the front row reads in front of the back model.
+ *
+ * [distanceOverride] (the `camera_distance` extra) replaces the fitted distance, in the same
+ * direction. A null, non-finite or non-positive override is ignored.
  *
  * Sizes are in any one unit (the caller passes dp); only their ratios matter.
  */
@@ -160,17 +124,19 @@ internal fun parkCamera(
     bottomInset: Float,
     distanceOverride: Float? = null,
 ): ParkCamera {
+    val extents = PARK_BOUNDS.extents
+    val fovDegrees = verticalFovDegreesForFocalLength(PARK_FOCAL_LENGTH_MM)
     val framing = DemoMath.viewerFraming(
-        extentX = PARK_BOUNDS.extentX,
-        extentY = PARK_BOUNDS.extentY,
-        extentZ = PARK_BOUNDS.extentZ,
+        extentX = extents.x,
+        extentY = extents.y,
+        extentZ = extents.z,
         viewportWidth = viewportWidth,
         viewportHeight = viewportHeight,
         topInset = topInset,
         bottomInset = bottomInset,
-        verticalFovDegrees = verticalFovDegreesForFocalLength(PARK_FOCAL_LENGTH_MM),
+        verticalFovDegrees = fovDegrees,
     )
-    val halfTan = tan(Math.toRadians(verticalFovDegreesForFocalLength(PARK_FOCAL_LENGTH_MM)) / 2.0).toFloat()
+    val halfTan = tan(Math.toRadians(fovDegrees) / 2.0).toFloat()
     val aspect = if (viewportWidth > 0f && viewportHeight > 0f) viewportWidth / viewportHeight else 1f
     // The fit's depth allowance is tuned for a single model's silhouette; the front corners of the
     // hero's cube stand closer than that. Back off until every corner is in the band, so the
@@ -213,16 +179,17 @@ private fun cornersInBand(
     bottomInset: Float,
 ): Boolean {
     val eye = parkEye(distance)
-    val target = PARK_BOUNDS.center
-    val forward = normalize(target - eye)
+    val forward = normalize(PARK_BOUNDS.center - eye)
     val right = normalize(cross(forward, Float3(0f, 1f, 0f)))
     val up = cross(right, forward)
     val height = if (viewportHeight > 0f) viewportHeight else 1f
     val bandTop = 1f - 2f * topInset.coerceAtLeast(0f) / height
     val bandBottom = -1f + 2f * bottomInset.coerceAtLeast(0f) / height
-    for (x in floatArrayOf(PARK_BOUNDS.minX, PARK_BOUNDS.maxX)) {
-        for (y in floatArrayOf(PARK_BOUNDS.minY, PARK_BOUNDS.maxY)) {
-            for (z in floatArrayOf(PARK_BOUNDS.minZ, PARK_BOUNDS.maxZ)) {
+    val min = PARK_BOUNDS.min
+    val max = PARK_BOUNDS.max
+    for (x in floatArrayOf(min.x, max.x)) {
+        for (y in floatArrayOf(min.y, max.y)) {
+            for (z in floatArrayOf(min.z, max.z)) {
                 val v = Float3(x, y, z) - eye
                 val depth = dot(v, forward)
                 if (depth <= DemoMath.DEFAULT_NEAR_PLANE) return false

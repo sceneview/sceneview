@@ -28,6 +28,15 @@ class GltfExtensionsReadTest {
         file.writeText("""{"asset":{"version":"2.0"},"extensionsUsed":["KHR_mesh_quantization"]}""")
 
         assertEquals(listOf(KHR_MESH_QUANTIZATION), readGltfExtensionsUsed(context, "file://${file.path}"))
+        assertEquals(listOf(KHR_MESH_QUANTIZATION), readGltfExtensionsUsed(context, file.absolutePath))
+    }
+
+    @Test
+    fun an_android_asset_is_cacheable_with_or_without_a_file_scheme() {
+        val location = "/android_asset/models/webp-texture.gltf"
+        val expected = listOf("EXT_texture_webp")
+        assertEquals(expected, readGltfExtensionsUsed(context, "file://$location"))
+        assertEquals(expected, readGltfExtensionsUsed(context, location))
     }
 
     @Test

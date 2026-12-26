@@ -1,5 +1,8 @@
 package io.github.sceneview.ar.physics
 
+import android.os.SystemClock
+import io.github.sceneview.ar.node.HitResultNode
+import io.github.sceneview.ar.node.PointCloudNode
 import com.google.android.filament.Engine
 import com.google.android.filament.IndexBuffer
 import com.google.android.filament.MaterialInstance
@@ -54,6 +57,22 @@ class DepthColliderWiringTest {
     private val material = MaterialInstance::class.java
         .getDeclaredConstructor(Long::class.javaPrimitiveType)
         .apply { isAccessible = true }.newInstance(1L)
+
+    @Test
+    fun `node refresh intervals use elapsed time independent of the wall clock`() {
+        val depth = object : DepthMeshNode(engine, materialInstance = material) {
+            fun clock() = nowMs()
+        }
+        val cloud = object : PointCloudNode(engine, materialInstance = material) {
+            fun clock() = nowMs()
+        }
+        val hit = object : HitResultNode(engine, { null }) {
+            fun clock() = nowMs()
+        }
+        assertEquals(SystemClock.elapsedRealtime(), depth.clock())
+        assertEquals(SystemClock.elapsedRealtime(), cloud.clock())
+        assertEquals(SystemClock.elapsedRealtime(), hit.clock())
+    }
 
     /** One triangle lying flat at [y], around the origin. */
     private fun floorAt(y: Float) = DepthMeshSnapshot(
@@ -122,6 +141,10 @@ class DepthColliderWiringTest {
             @JvmStatic
             @Implementation
             fun nBuilderBuild(builder: Long, engine: Long, entity: Int): Boolean = true
+
+            @JvmStatic
+            @Implementation
+            fun nGetPrimitiveCount(manager: Long, instance: Int): Int = 1
         }
     }
 }

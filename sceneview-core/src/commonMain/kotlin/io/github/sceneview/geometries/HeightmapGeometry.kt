@@ -75,7 +75,7 @@ fun generateHeightmap(
         }
     }
 
-    return GeometryData(vertices, gridIndices(segmentsX, segmentsZ))
+    return GeometryData(vertices, gridIndices(segmentsX, segmentsZ, flipped = true))
 }
 
 /**

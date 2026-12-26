@@ -122,8 +122,12 @@ class FeelSimulationTest {
         simulation.move(.5f, .2f, 1f, 0f)
         simulation.advance(2010L)
         simulation.release(2010L)
-        assertEquals(simulation.dentX[1], simulation.gelReleaseX, 0f)
         assertTrue(simulation.gelReleaseDepth > .3f)
+        // The wave spreads from the dent, which stays put behind the finger.
+        val released = simulation.dentX[1]
+        assertTrue(released < .5f)
+        for (now in 2020L..2100L step 10L) simulation.advance(now)
+        assertEquals(released, simulation.dentX[1], 0f)
         simulation.release(2100L)
         assertEquals(2010L, simulation.gelReleasedAt)
         simulation.begin(FeelMaterial.Gel, 1f, 0f, 1f, 0f, 2200L)
@@ -168,20 +172,15 @@ class FeelSimulationTest {
         simulation.move(0f, 0f, 0.4f, 0f)
         simulation.move(0f, 0f, 0.8f, 0f)
         for (time in 0L..3000L step 16) simulation.advance(time)
-        assertEquals(PressureSource.Pressure, simulation.inferred.source)
         val oldDepth = simulation.pads[0].depthMm
+        assertTrue("the sensor's 0.8, not the hold ramp's 1: $oldDepth mm", oldDepth < 19.5f)
         simulation.begin(FeelMaterial.Leather, 0f, 0f, 1f, 0f, 3000)
-        for (time in 3000L..6000L step 16) simulation.advance(time)
-        assertEquals(PressureSource.Duration, simulation.inferred.source)
+        for (time in 3000L..3160L step 16) simulation.advance(time)
+        val leather = simulation.pads[FeelMaterial.Leather.ordinal].depthMm
+        assertTrue("a constant sensor ramps from the start of its own press: $leather mm", leather < 1f)
+        for (time in 3176L..6000L step 16) simulation.advance(time)
         assertTrue(simulation.pads[0].depthMm < oldDepth)
         assertEquals(FeelMaterial.Leather.stopMm, simulation.pads[FeelMaterial.Leather.ordinal].depthMm, 0.0001f)
-    }
-
-    @Test fun hitRegionsRejectOutsideOfEachLocalPad() {
-        assertTrue(FeelSimulation.contains(0f, 0f))
-        assertTrue(FeelSimulation.contains(FeelSimulation.PAD_HALF_WIDTH, FeelSimulation.PAD_HALF_LENGTH))
-        assertTrue(!FeelSimulation.contains(FeelSimulation.PAD_HALF_WIDTH + 0.01f, 0f))
-        assertTrue(!FeelSimulation.contains(0f, FeelSimulation.PAD_HALF_LENGTH + 0.01f))
     }
 
     @Test fun foamRetainsItsDentBrieflyBeforeRecovery() {

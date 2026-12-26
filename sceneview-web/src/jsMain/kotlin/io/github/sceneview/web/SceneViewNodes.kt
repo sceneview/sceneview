@@ -180,7 +180,7 @@ fun SceneView.addSplatNode(
 private fun matrixOf(mat4: dynamic): DoubleArray = DoubleArray(16) { mat4[it].unsafeCast<Double>() }
 
 /**
- * Fetches a `.ply` / `.spz` splat file, parses it through the shared KMP parsers, and
+ * Fetches a `.ply`, `.spz` or `.splat` file, parses it through the shared KMP parsers, and
  * adds the resulting [SplatNode] — the async URL twin of the [SplatCloud] overload,
  * following [addModelNode]'s contract: the returned pivot [Node] is usable immediately
  * (transform it while the fetch is in flight), and the [SplatNode] attaches under it
@@ -228,6 +228,7 @@ fun SceneView.addLightNode(config: LightConfig, parent: Node? = null): LightNode
     val node = LightNode(engine, config.type, newEntity())
     addNode(node, parent)
     val lightEntity = buildLightEntity(config)
+    node.onReleaseLight = { releaseLight(lightEntity) }
     node.adoptChildEntity(lightEntity)
     node.bind(engine.getLightManager(), lightEntity, config)
     return node

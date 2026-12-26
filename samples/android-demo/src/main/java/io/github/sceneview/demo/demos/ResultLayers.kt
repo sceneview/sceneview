@@ -43,11 +43,8 @@ import io.github.sceneview.SceneScope
 import io.github.sceneview.core.splat.SplatCloud
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.demos.internal.DenseCloud
-import io.github.sceneview.demo.demos.internal.DenseFusion
-import io.github.sceneview.demo.demos.internal.DepthBackProjection
 import io.github.sceneview.demo.demos.internal.model.SplatFaces
 import io.github.sceneview.demo.demos.internal.model.SurfelSplats
-import io.github.sceneview.demo.demos.internal.model.TexturedSyntheticRoom
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.theme.SceneViewTokens.Space
@@ -65,18 +62,13 @@ import kotlinx.coroutines.withContext
  * splats ([SurfelSplats]), soft and continuous, with no meshing holes — Model, the textured mesh,
  * and Plan, the same model seen from above. Photo is a preview and says so: every measure stays
  * on the model (the grid's dimensions are read off its walls, never off the splats).
- *
- * Offered on every scan that has surfels to draw it from ([photoOffered]): it was a debug-and-QA
- * preview, which no one saw in the store app. Wired into `RerunModelUi.kt` by four
- * calls: [rememberResultLayers], [ResultLayerPicker] in the bottom band, [ResultPhotoLayer] in
- * the scene and [ResultLayerVeil] over it.
  */
 
 /** One position of the result's layer switch. */
-internal enum class ResultLayer(val key: String) {
-    Photo("photo"),
-    Model("model"),
-    Plan("plan"),
+internal enum class ResultLayer(val key: String, @StringRes val labelRes: Int) {
+    Photo("photo", R.string.scan_result_layer_photo),
+    Model("model", R.string.scan_result_layer_model),
+    Plan("plan", R.string.scan_result_layer_plan),
 }
 
 /**
@@ -309,17 +301,11 @@ internal fun photoFirstCloud(source: RerunModelSource?, surfels: DenseCloud?): D
     if (source is RerunModelSource.Synthetic) null else photoCloudOf(source, surfels)?.takeIf { it.normals != null }
 
 /**
- * The surfels the Photo layer is drawn from: the scan's, or the QA room's, textured as its model
- * is; the scan's own [surfels] when its model was read back with no [source] to build it from.
+ * The surfels the Photo layer is drawn from: the ones its model is built from; the scan's own
+ * [surfels] when its model was read back with no [source] to build it from.
  */
-internal fun photoCloudOf(source: RerunModelSource?, surfels: DenseCloud?): DenseCloud? = when (source) {
-    is RerunModelSource.Live -> source.cloud ?: surfels
-    is RerunModelSource.Surfels -> source.cloud
-    is RerunModelSource.Synthetic -> DenseFusion().apply {
-        TexturedSyntheticRoom.frames().forEach { add(DepthBackProjection.project(it)) }
-    }.cloud(minViews = DenseFusion.MIN_VIEWS)
-    null -> surfels
-}?.takeIf { it.count > 0 }
+internal fun photoCloudOf(source: RerunModelSource?, surfels: DenseCloud?): DenseCloud? =
+    (source?.let(::reconstructionCloud) ?: surfels)?.takeIf { it.count > 0 }
 
 /**
  * Photo | Model | Plan, the over-media mode pill (`mode-pill-*`, `DESIGN.md`) at the foot of the
@@ -416,13 +402,6 @@ internal fun ResultLayerPicker(
         }
     }
 }
-
-private val ResultLayer.labelRes: Int
-    get() = when (this) {
-        ResultLayer.Photo -> R.string.scan_result_layer_photo
-        ResultLayer.Model -> R.string.scan_result_layer_model
-        ResultLayer.Plan -> R.string.scan_result_layer_plan
-    }
 
 /**
  * The Photo layer in the scene: the splats while [ResultLayers.photoShown], and the model

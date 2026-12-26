@@ -13,7 +13,7 @@ import org.junit.Test
  * rebalance (10k main + 3k fill + 10k IBL) the AR camera was 10× too dim, which
  * is why every AR demo had to override `cameraExposure = -1.0f` as a workaround.
  *
- * #1067 realigned the default to `f/12, 1/200 s, ISO 200` (≈ EV 11.6) to mirror
+ * #1067 realigned the default to `f/12, 1/200 s, ISO 200` (≈ EV100 13.8) to mirror
  * the 3D `DefaultCameraNode`. Changing any of these three values silently
  * desyncs AR vs 3D scene brightness and re-opens the workaround spiral.
  *

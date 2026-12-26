@@ -160,11 +160,11 @@ export const WIDGET_MODEL_ORIGINS = WIDGET_UI_META.csp.connectDomains.filter(
   (origin) => origin.startsWith("https:") && !origin.includes("arcamera-api")
 );
 
-/** False when the iframe's policy refuses the file, whatever CORS allows. */
+/** A public HTTPS URL the iframe policy allows, subject to CORS. */
 export function widgetCanLoad(modelUrl: string): boolean {
   try {
     const { origin, protocol } = new URL(modelUrl);
-    return protocol === "data:" || (WIDGET_MODEL_ORIGINS as readonly string[]).includes(origin);
+    return protocol === "https:" && (WIDGET_MODEL_ORIGINS as readonly string[]).includes(origin);
   } catch {
     return false;
   }

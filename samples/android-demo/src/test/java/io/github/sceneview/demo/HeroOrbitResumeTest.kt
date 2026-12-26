@@ -10,7 +10,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.math.sqrt
 
 /**
  * The idle orbit gets the camera back **on the pose it shows** (#3642, #3640).
@@ -53,17 +52,11 @@ class HeroOrbitResumeTest {
     private var yaw = AUTHORED_YAW
     private var userControl: FakeUserControl? = null
 
-    private fun manipulator(
-        resume: HeroOrbitResume = HeroOrbitResume.KeepUserFraming,
-        resumeAfterMillis: Long = RESUME_AFTER_MILLIS,
-    ) = HeroOrbitCameraManipulator(
+    private fun manipulator() = HeroOrbitCameraManipulator(
         yawProvider = { yaw },
         radius = RADIUS,
         yHeight = Y_HEIGHT,
         target = ORIGIN,
-        resumeAfterMillis = resumeAfterMillis,
-        resume = resume,
-        resumeBlendMillis = BLEND_MILLIS,
         nanoTime = { now },
         userControlFactory = { eye, pivot -> FakeUserControl(eye, pivot).also { userControl = it } },
     )
@@ -82,24 +75,6 @@ class HeroOrbitResumeTest {
         control.pivot = pivot
         grabUpdate(560, 940)
         grabEnd()
-    }
-
-    private fun authoredTransform(): Transform = manipulator().getTransform()
-
-    /** How long the idle hand-back from [USER_EYE] really lasts when [BLEND_MILLIS] is asked for. */
-    private fun pacedBlendMillis(): Long = resumeBlendMillisFor(
-        orbitFramingOffset(
-            user = orbitFramingOf(USER_EYE, ORIGIN),
-            authored = orbitFramingOf(authoredTransform().position, ORIGIN),
-        ),
-        BLEND_MILLIS,
-    )
-
-    private fun distance(a: Position, b: Position): Float {
-        val dx = a.x - b.x
-        val dy = a.y - b.y
-        val dz = a.z - b.z
-        return sqrt(dx * dx + dy * dy + dz * dz)
     }
 
     private fun assertSamePicture(expected: Transform, actual: Transform, tolerance: Float = 1e-4f) {
@@ -137,7 +112,7 @@ class HeroOrbitResumeTest {
         assertNull(userControl)
     }
 
-    // ── KeepUserFraming ──────────────────────────────────────────────────────────────────────────
+    // ── Giving it back ────────────────────────────────────────────────────────────────────────────
 
     @Test
     fun `the frame after the idle resume shows the frame before it`() {
@@ -159,7 +134,7 @@ class HeroOrbitResumeTest {
         manipulator.dragTo(USER_EYE)
         manipulator.advance(RESUME_AFTER_MILLIS + 10)
 
-        // A quarter turn later — and long after any ease would have run out.
+        // A quarter turn later, a minute on.
         yaw += 90f
         manipulator.advance(60_000)
 
@@ -181,122 +156,6 @@ class HeroOrbitResumeTest {
 
         assertFalse(manipulator.isPaused())
         assertSamePicture(before, manipulator.getTransform())
-    }
-
-    @Test
-    fun `a resume delay of zero leaves the camera with the user for good`() {
-        val manipulator = manipulator(resumeAfterMillis = 0L)
-        manipulator.dragTo(USER_EYE)
-
-        manipulator.advance(60_000)
-
-        assertTrue(manipulator.isPaused())
-    }
-
-    // ── ReturnToAuthoredPath ─────────────────────────────────────────────────────────────────────
-
-    @Test
-    fun `the ease back starts on the user's pose, travels, and lands exactly on the authored one`() {
-        val manipulator = manipulator(HeroOrbitResume.ReturnToAuthoredPath)
-        manipulator.dragTo(USER_EYE)
-        manipulator.advance(RESUME_AFTER_MILLIS - 10)
-        val before = manipulator.getTransform()
-        val authored = authoredTransform()
-        val wayHome = distance(USER_EYE, authored.position)
-
-        manipulator.advance(20)
-        assertSamePicture(before, manipulator.getTransform())
-
-        // The idle hand-back is paced by the way home (#3698): this far, longer than it was asked.
-        val paced = pacedBlendMillis()
-        assertTrue("a quarter turn away is not whipped home in $BLEND_MILLIS ms: $paced", paced > BLEND_MILLIS)
-
-        manipulator.advance(paced / 2)
-        val halfWay = distance(manipulator.getTransform().position, authored.position)
-        assertTrue("half way home is closer than the start: $halfWay of $wayHome", halfWay < wayHome)
-        assertTrue("and not home yet: $halfWay", halfWay > 0.05f)
-
-        manipulator.advance(paced - paced / 2 + 1)
-        assertEquals("landed: bit for bit the authored pose", authored, manipulator.getTransform())
-    }
-
-    @Test
-    fun `a camera nobody was drawing from comes back on the authored pose`() {
-        val manipulator = manipulator(HeroOrbitResume.ReturnToAuthoredPath)
-        manipulator.dragTo(USER_EYE)
-
-        // Swapped out for another manipulator, or the app in the background: no frame at all.
-        now += 60_000L * 1_000_000L
-
-        assertEquals(authoredTransform(), manipulator.getTransform())
-        assertFalse(manipulator.isPaused())
-    }
-
-    @Test
-    fun `a drag in the middle of the ease back starts from the pose on screen`() {
-        val manipulator = manipulator(HeroOrbitResume.ReturnToAuthoredPath)
-        manipulator.dragTo(USER_EYE)
-        manipulator.advance(RESUME_AFTER_MILLIS + 10)
-        manipulator.advance(BLEND_MILLIS / 3)
-        val midEase = manipulator.getTransform()
-        val firstControl = userControl
-
-        manipulator.grabBegin(500, 900, false)
-
-        assertTrue("a fresh user-control manipulator, built for this pose", userControl !== firstControl)
-        assertSamePicture(midEase, manipulator.getTransform())
-    }
-
-    // ── resumeAuto: a demo starting a camera animation of its own ────────────────────────────────
-
-    @Test
-    fun `resumeAuto eases the user's framing away over the caller's own duration`() {
-        val manipulator = manipulator(HeroOrbitResume.ReturnToAuthoredPath)
-        manipulator.dragTo(USER_EYE)
-        val before = manipulator.getTransform()
-
-        manipulator.resumeAuto(blendMillis = 500L)
-
-        assertFalse("the demo's providers drive the camera again", manipulator.isPaused())
-        assertSamePicture(before, manipulator.getTransform())
-        manipulator.advance(501)
-        assertEquals(authoredTransform(), manipulator.getTransform())
-    }
-
-    @Test
-    fun `resumeAuto with no duration cuts, as QA mode's instant flights need`() {
-        val manipulator = manipulator()
-        manipulator.dragTo(USER_EYE)
-
-        manipulator.resumeAuto(blendMillis = 0L)
-
-        assertEquals(authoredTransform(), manipulator.getTransform())
-    }
-
-    @Test
-    fun `resumeAuto does not restart an ease that is already under way`() {
-        val manipulator = manipulator(HeroOrbitResume.ReturnToAuthoredPath)
-        manipulator.dragTo(USER_EYE)
-        manipulator.advance(RESUME_AFTER_MILLIS + 10)
-        val paced = pacedBlendMillis()
-        manipulator.advance(paced / 2)
-        val halfWay = manipulator.getTransform()
-
-        manipulator.resumeAuto(blendMillis = 5_000L)
-
-        assertSamePicture(halfWay, manipulator.getTransform())
-        manipulator.advance(paced - paced / 2 + 1)
-        assertEquals("home on the original schedule", authoredTransform(), manipulator.getTransform())
-    }
-
-    @Test
-    fun `resumeAuto on an untouched camera changes nothing`() {
-        val manipulator = manipulator()
-        val idle = manipulator.getTransform()
-
-        manipulator.resumeAuto()
-
-        assertEquals(idle, manipulator.getTransform())
     }
 
     // ── Double-tap to zoom (#3641) ───────────────────────────────────────────────────────────────
@@ -345,43 +204,11 @@ class HeroOrbitResumeTest {
         assertFalse("and nothing is pending any more, so the scene may park", manipulator.isFrameActive)
     }
 
-    @Test
-    fun `the ease home keeps the frame loop awake, then releases it`() {
-        val manipulator = manipulator(resume = HeroOrbitResume.ReturnToAuthoredPath)
-        manipulator.dragTo(USER_EYE)
-        val paced = pacedBlendMillis()
-
-        manipulator.advance(RESUME_AFTER_MILLIS + 10)
-
-        assertFalse(manipulator.isPaused())
-        assertTrue("the ease home is still running", manipulator.isFrameActive)
-
-        // `over()` clears the ease when it lands, and it is only called from getTransform().
-        manipulator.advance(paced + 10)
-        manipulator.getTransform()
-
-        assertFalse("landed on the authored path — park allowed", manipulator.isFrameActive)
-    }
-
-    @Test
-    fun `a disabled resume parks instead of waiting forever`() {
-        val manipulator = manipulator(resumeAfterMillis = 0L)
-
-        manipulator.dragTo(USER_EYE)
-        manipulator.advance(RESUME_AFTER_MILLIS + 10)
-
-        // The user keeps the camera for good here, so there is no countdown to stay awake for.
-        assertTrue(manipulator.isPaused())
-        assertFalse("no resume is coming — holding the loop open would burn frames for nothing",
-            manipulator.isFrameActive)
-    }
-
     private companion object {
         const val RADIUS = 2f
         const val Y_HEIGHT = 0.5f
         const val AUTHORED_YAW = 30f
         const val RESUME_AFTER_MILLIS = 3_000L
-        const val BLEND_MILLIS = 1_200L
         val ORIGIN = Position(0f, 0f, 0f)
 
         /** Round the other side, higher, and a touch further out than the authored pose. */

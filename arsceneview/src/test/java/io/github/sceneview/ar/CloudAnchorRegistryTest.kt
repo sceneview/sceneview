@@ -33,6 +33,19 @@ class CloudAnchorRegistryTest {
 
     private val context: android.content.Context get() = RuntimeEnvironment.getApplication()
 
+    @Test
+    fun `unreadable entries do not erase their neighbors on the next save`() {
+        val prefs = context.getSharedPreferences("partial", android.content.Context.MODE_PRIVATE)
+        val registry = SharedPreferencesCloudAnchorRegistry(prefs)
+        val entries = org.json.JSONArray()
+            .put(entry("first").toJson()).put("bad").put(org.json.JSONObject()).put(entry("last").toJson())
+        prefs.edit().putString(SharedPreferencesCloudAnchorRegistry.PREFS_KEY, entries.toString()).apply()
+
+        assertEquals(entry("first"), registry.get("first"))
+        registry.add(entry("new"))
+        assertEquals(setOf("first", "last", "new"), registry.list().map { it.name }.toSet())
+    }
+
     private fun freshRegistry(): SharedPreferencesCloudAnchorRegistry {
         // Use a per-test prefs file to avoid cross-test bleed.
         val name = "sceneview_cloud_anchors_test_${System.nanoTime()}"

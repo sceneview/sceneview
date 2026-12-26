@@ -15,6 +15,12 @@ import com.google.ar.core.PlaybackStatus
 import com.google.ar.core.RecordingConfig
 import com.google.ar.core.RecordingStatus
 import com.google.ar.core.Session
+import com.google.ar.core.exceptions.UnavailableUserDeclinedInstallationException
+import io.github.sceneview.ar.ARCoreAvailability
+import io.github.sceneview.ar.ARCoreAvailabilityOverlay
+import io.github.sceneview.ar.ARCoreAvailabilityOverlayTags
+import io.github.sceneview.ar.ARCoreAvailabilityState
+import io.github.sceneview.ar.ARSessionFailure
 import io.github.sceneview.ar.recording.ARRecorder
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.demos.internal.recordingContentsOf
@@ -53,6 +59,37 @@ class ARRecordPlaybackPauseTest {
 
     @After
     fun tearDown() = resetSettings()
+
+    @Test
+    fun cancellingInstallationKeepsTheSceneAndItsInstallAction() {
+        lateinit var take: TakeState
+        var retries = 0
+        composeRule.setContent {
+            SceneViewDemoTheme {
+                ARRecordPlaybackScreen(
+                    onBack = {},
+                    recordingsDir = folder.root,
+                    loadBundledRecordings = false,
+                ) { current, _, showOverlay ->
+                    take = current
+                    Box(Modifier.fillMaxSize()) {
+                        if (showOverlay) current.arCoreAvailability?.let { availability ->
+                            ARCoreAvailabilityOverlay(ARCoreAvailabilityState(availability) { retries++ })
+                        }
+                    }
+                }
+            }
+        }
+
+        composeRule.runOnIdle { take.arCoreAvailability = ARCoreAvailability.NotInstalled }
+        val install = composeRule.onNodeWithTag(ARCoreAvailabilityOverlayTags.ACTION)
+        install.assertIsDisplayed()
+        composeRule.runOnIdle {
+            take.onSessionFailure(ARSessionFailure.from(UnavailableUserDeclinedInstallationException()))
+        }
+        install.assertIsDisplayed().performClick()
+        composeRule.runOnIdle { assertEquals(1, retries) }
+    }
 
     @Test
     fun leavingTheAppEndsTheTakeAndShowsItOnReturn() {

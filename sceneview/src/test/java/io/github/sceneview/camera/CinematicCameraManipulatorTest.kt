@@ -281,4 +281,20 @@ class CinematicCameraManipulatorTest {
     }
 
     private fun eyeOf(transform: Transform) = Float3(transform[3].x, transform[3].y, transform[3].z)
+
+    @Test
+    fun aGlideStillEnds_afterAStepThatIsNotANumber() {
+        val inner = FixedInner(home.copy(azimuthDegrees = 180f))
+        val animator = CameraAnimator(home)
+        val manipulator = CinematicCameraManipulator(animator, inner)
+        animator.play(CameraPath.reveal(home, durationSeconds = 2f))
+        manipulator.update(1f / 60f)
+        manipulator.grabBegin(0, 0, strafe = false)
+        manipulator.update(1f / 60f)
+        assertTrue("the glide has begun", manipulator.isFrameActive)
+        manipulator.update(Float.NaN)
+        repeat(60) { manipulator.update(1f / 60f) }
+        assertTrue("the glide is over", !manipulator.isFrameActive)
+        assertEquals(inner.pose.transform(), manipulator.getTransform())
+    }
 }

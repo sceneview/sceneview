@@ -52,6 +52,8 @@ interface ARPermissionHandler {
 
     /**
      * Requests ARCore installation or update if necessary.
+     * On each return from the installer, [ARCore] calls `requestARCoreInstall(false)` for the result.
+     * Return `false` when ARCore is ready so the session can start.
      *
      * @param userRequestedInstall `true` when the user explicitly triggered the install flow.
      * @return `true` if an install was requested (the activity will be paused), `false` if

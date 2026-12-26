@@ -5,6 +5,7 @@ import android.content.res.AssetFileDescriptor
 import android.media.MediaMetadataRetriever
 import android.util.Log
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
@@ -51,9 +52,10 @@ class AudioSource internal constructor(
  * @return The prepared [AudioSource], or `null` while probing / on failure.
  */
 @Composable
-fun rememberAudioSource(assetPath: String): AudioSource? {
+fun rememberAudioSource(assetPath: String): AudioSource? = key(assetPath) {
+    // Reset the remembered value as well as the producer, even on a quick A → B → A switch.
     val context = LocalContext.current
-    return produceState<AudioSource?>(initialValue = null, key1 = assetPath) {
+    produceState<AudioSource?>(initialValue = null) {
         value = withContext(Dispatchers.IO) {
             runCatching {
                 val durationMs = probeDurationMs(context, assetPath)
@@ -69,7 +71,7 @@ fun rememberAudioSource(assetPath: String): AudioSource? {
     }.value
 }
 
-/** Duration of the asset, or `0` when it cannot be read. */
+/** A readable clip can lack duration metadata. Let failures to open it reach the caller. */
 private fun probeDurationMs(context: Context, assetPath: String): Long {
     val retriever = MediaMetadataRetriever()
     return try {
@@ -79,9 +81,6 @@ private fun probeDurationMs(context: Context, assetPath: String): Long {
         retriever
             .extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
             ?.toLongOrNull() ?: 0L
-    } catch (t: Throwable) {
-        Log.w(TAG, "Could not read duration for $assetPath: ${t.message}")
-        0L
     } finally {
         runCatching { retriever.release() }
     }

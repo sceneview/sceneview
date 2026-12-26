@@ -546,8 +546,10 @@ The fetcher runs on `Dispatchers.IO` on cache misses. The second argument is an 
 callback that accepts fractions from 0 to 1. This example skips progress. `FileCache` keys entries
 by URL, so clear the cache when switching accounts if the same URL can return private content.
 
-`FileLoader.loadFileBuffer` throws on HTTP errors. Catch `IOException` for the default client.
-`rememberModelInstance` still returns `null` on failure.
+`FileLoader.loadFileBuffer` and `ModelLoader.awaitModelInstance` throw `IOException` on HTTP
+errors with the default client. From 4.84, check `loadModel` and `loadModelInstance` for
+`null`, or `loadInstancedModel` for an empty list. `rememberModelInstance` still returns `null`
+on failure.
 
 ### 2.7 Keep-screen-on
 
@@ -580,7 +582,7 @@ section 1.8). Nothing to change in your code.
 | 2.3.5 | Views → composables, hosted in `ComposeView` if needed | 2.3 |
 | 2.3.5 | `Scene` / `childNodes` → `SceneView { }` | 2.4 |
 | 2.3.5 | Animation driven from `onFrame` → `onAnimationFrame` | 2.5 |
-| 2.3.5 | Use `FileLoader.httpFetcher` for custom HTTP clients. Failed URL loads throw again. | 2.6 |
+| 2.3.5 | Use `FileLoader.httpFetcher` for custom clients. On HTTP errors, `FileLoader.loadFileBuffer` and `awaitModelInstance` throw `IOException`. From 4.84, `loadModel` and `loadModelInstance` return `null` and `loadInstancedModel` returns an empty list. | 2.6 |
 
 ## Help with the upgrade
 

@@ -664,3 +664,36 @@ test('docs images that show a light capture have their dark twin', () => {
   }
   assert.doesNotMatch(md, /-light\.jpg\)/);
 });
+
+test('answer pages and shared comparison tables stay aligned and truthful', () => {
+  const css = read('website-static/assets/v2.css');
+  assert.match(
+    css,
+    /body:not\(\.sdk-home\)\s+\.sv-compare-wrap\s+\.comparison-table\s+:is\(th,td\)\{[^}]*text-align:left/,
+    'non-home comparison tables must left-align headers above cell text on desktop'
+  );
+
+  const mkdocs = read('docs/mkdocs.yml');
+  for (const page of [
+    {
+      html: 'website-static/android-stl-3mf-viewer.html',
+      doc: 'docs/docs/stl-3mf-viewer.md',
+      nav: 'stl-3mf-viewer.md',
+      h1: /<h1>How do I preview STL and 3MF files in an Android app\?<\/h1>|id="answer-title">How do I preview STL and 3MF files in an Android app\?</,
+      img: '/assets/demos/icosahedron-3mf-dark.webp',
+    },
+    {
+      html: 'website-static/product-configurator.html',
+      doc: 'docs/docs/product-configurator.md',
+      nav: 'product-configurator.md',
+      h1: /id="answer-title">How do I build a 3D product configurator on Android\?</,
+      img: '/assets/demos/configurator-after-dark.webp',
+    },
+  ]) {
+    const html = read(page.html);
+    assert.match(html, page.h1, `${page.html} question heading`);
+    assert.ok(html.includes(page.img), `${page.html} studio render ${page.img}`);
+    assert.ok(read(page.doc), `${page.doc} exists`);
+    assert.ok(mkdocs.includes(page.nav), `docs/mkdocs.yml must list ${page.nav}`);
+  }
+});

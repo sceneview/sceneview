@@ -5,6 +5,8 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.google.android.filament.Box
+import com.google.android.filament.LightManager
+import com.google.android.filament.Scene
 import com.google.android.filament.TransformManager
 import com.google.android.filament.gltfio.FilamentAsset
 import dev.romainguy.kotlin.math.Float3
@@ -62,6 +64,44 @@ class SceneScopeTransformTest {
                 model, autoAnimate = false, centerOrigin = centerOrigin,
                 position = position, rotation = rotation, scale = scale, isVisible = visible,
             )
+        }
+    }
+
+    @Test
+    @Config(shadows = [LightBuilder::class, IdentityTransforms::class])
+    fun `an unchanged light does not wake the scene on recomposition`() = runTest {
+        val direction = Position(y = -1f)
+        val composition = HeadlessComposition(this) {
+            val value = visible
+            scope.LightNode(LightManager.Type.DIRECTIONAL, 1000f, direction, nodeApply = { isVisible = value })
+        }
+        val scene = Scene::class.java.getDeclaredConstructor(Long::class.javaPrimitiveType)
+            .apply { isAccessible = true }.newInstance(1L)
+        val gate = FrameRateGate()
+        SceneRenderInvalidators.register(scene, RenderInvalidator().also { it.attach(gate) })
+        node.attachedScene = scene
+        try {
+            gate.shouldRender(false, 1L)
+            visible = false
+            composition.frame()
+            assertFalse(gate.isDirty)
+            direction.x = 1f
+            visible = true
+            composition.frame()
+            assertTrue(gate.isDirty)
+        } finally {
+            SceneRenderInvalidators.unregister(scene)
+            composition.dispose()
+        }
+    }
+
+    @Suppress("UnusedParameter", "FunctionOnlyReturningConstant") // Robolectric mirrors the native signature.
+    @Implements(LightManager::class)
+    class LightBuilder {
+        companion object {
+            @JvmStatic
+            @Implementation
+            fun nBuilderBuild(builder: Long, engine: Long, entity: Int) = true
         }
     }
 
@@ -159,5 +199,8 @@ class SceneScopeTransformTest {
     class IdentityTransforms {
         @Implementation
         fun getTransform(instance: Int, out: FloatArray): FloatArray = Transform().toFloatArray().copyInto(out)
+
+        @Implementation
+        fun getWorldTransform(instance: Int, out: FloatArray): FloatArray = getTransform(instance, out)
     }
 }

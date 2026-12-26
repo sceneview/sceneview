@@ -2,11 +2,11 @@ package io.github.sceneview.demo.demos.internal
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.nio.ShortBuffer
 
 /**
  * JVM unit tests for [DepthVisualization]. ARCore's `Image` is not mockable in JVM
@@ -14,43 +14,29 @@ import java.nio.ByteOrder
  * ARCore depth image (Y_16 little-endian, row-strided) instead.
  *
  * The colorize helpers also back the raw-depth point-cloud demo (#1715) — pinning the
- * `falseColorArgb` ramp and the `normalize` clamping behaviour here keeps the cloud
+ * `falseColorArgb` ramp and the clamping of the depth window here keeps the cloud
  * color-mapping deterministic across releases.
  */
 class DepthVisualizationTest {
 
-    // ── normalize ──────────────────────────────────────────────────────────
+    // ── the window of depths told apart ────────────────────────────────────
+
+    /** The pixel a sample of [depthMm] comes out as. */
+    private fun color(depthMm: Int): Int =
+        DepthVisualization.millimetresToArgb(ShortBuffer.wrap(shortArrayOf(depthMm.toShort())), 1, 1).single()
 
     @Test
-    fun `normalize returns null for zero depth (no-data sentinel)`() {
-        assertNull(DepthVisualization.normalize(0))
+    fun `the ramp runs linearly from the near depth to the far one`() {
+        assertEquals(DepthVisualization.falseColorArgb(0f), color(300))
+        // Halfway: 300 + (5000 - 300) / 2.
+        assertEquals(DepthVisualization.falseColorArgb(0.5f), color(2_650))
+        assertEquals(DepthVisualization.falseColorArgb(1f), color(5_000))
     }
 
     @Test
-    fun `normalize maps near plane to 0 and far plane to 1`() {
-        assertEquals(0f, DepthVisualization.normalize(300)!!, 1e-4f)
-        assertEquals(1f, DepthVisualization.normalize(5_000)!!, 1e-4f)
-    }
-
-    @Test
-    fun `normalize clamps depth below near to 0`() {
-        assertEquals(0f, DepthVisualization.normalize(100)!!, 1e-4f)
-    }
-
-    @Test
-    fun `normalize clamps depth above far to 1`() {
-        assertEquals(1f, DepthVisualization.normalize(20_000)!!, 1e-4f)
-    }
-
-    @Test
-    fun `normalize interpolates linearly between near and far`() {
-        // Halfway: 300 + (5000-300)/2 = 2650
-        assertEquals(0.5f, DepthVisualization.normalize(2_650)!!, 1e-3f)
-    }
-
-    @Test(expected = IllegalArgumentException::class)
-    fun `normalize rejects far smaller-or-equal to near`() {
-        DepthVisualization.normalize(1_000, nearMm = 500, farMm = 500)
+    fun `a depth outside the window takes the color of the nearer end`() {
+        assertEquals(DepthVisualization.falseColorArgb(0f), color(100))
+        assertEquals(DepthVisualization.falseColorArgb(1f), color(20_000))
     }
 
     // ── falseColorArgb ─────────────────────────────────────────────────────
@@ -201,10 +187,6 @@ class DepthVisualizationTest {
         ByteBuffer.allocate(gridWidth * gridHeight * 2).order(ByteOrder.LITTLE_ENDIAN).apply {
             gridDepths.forEachIndexed { i, mm -> putShort(i * 2, mm.toShort()) }
         }
-
-    /** The color the grid cell holding [depthMm] must end up as. */
-    private fun color(depthMm: Int): Int =
-        DepthVisualization.falseColorArgb(DepthVisualization.normalize(depthMm)!!)
 
     /** Expected pixels, written in reading order of the *rotated* image. */
     private fun expect(vararg depthsMm: Int): IntArray =
@@ -360,7 +342,7 @@ class DepthVisualizationTest {
     fun `millimetresToArgb matches the byte-buffer pass at every rotation`() {
         // An ML map is packed (stride = width) and holds the same unsigned millimetres; it
         // must colour and turn exactly like the ARCore image it stands in for.
-        val packed = java.nio.ShortBuffer.wrap(ShortArray(gridDepths.size) { gridDepths[it].toShort() })
+        val packed = ShortBuffer.wrap(ShortArray(gridDepths.size) { gridDepths[it].toShort() })
         for (degrees in intArrayOf(0, 90, 180, 270)) {
             assertArrayEquals(
                 "rotation $degrees",
@@ -372,7 +354,7 @@ class DepthVisualizationTest {
 
     @Test
     fun `millimetresToArgb keeps zero transparent and reads past 32767 mm unsigned`() {
-        val packed = java.nio.ShortBuffer.wrap(shortArrayOf(0, 40_000.toShort()))
+        val packed = ShortBuffer.wrap(shortArrayOf(0, 40_000.toShort()))
         val out = DepthVisualization.millimetresToArgb(packed, 2, 1)
         assertEquals(0, out[0])
         // 40 m clamps to the far end of the ramp rather than wrapping negative.
@@ -381,6 +363,6 @@ class DepthVisualizationTest {
 
     @Test(expected = IllegalArgumentException::class)
     fun `millimetresToArgb rejects a map smaller than its dimensions`() {
-        DepthVisualization.millimetresToArgb(java.nio.ShortBuffer.allocate(5), gridWidth, gridHeight)
+        DepthVisualization.millimetresToArgb(ShortBuffer.allocate(5), gridWidth, gridHeight)
     }
 }

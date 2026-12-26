@@ -149,11 +149,7 @@ private fun rememberModelInstance(
         key2 = model,
     ) {
         value = when (model) {
-            // `loadModelInstance`, not `createModelInstance`: that one reads the asset on the
-            // main thread.
-            is ModelSource.Asset -> runCatching {
-                modelLoader.loadModelInstance(model.path)
-            }.orReport(model.loadDescription(), currentOnError)
+            is ModelSource.Asset -> modelLoader.loadViewerAsset(model) { currentOnError?.invoke(it) }
 
             is ModelSource.Bytes -> runCatching {
                 modelLoader.createModelInstance(ByteBuffer.wrap(model.bytes))
@@ -183,10 +179,15 @@ private fun rememberModelInstance(
     return instance
 }
 
-/**
- * Reports a failure: an exception, or the `null` that `loadModelInstance` returns for a file
- * Filament cannot parse. [CancellationException] is rethrown: it is not a failure.
- */
+/** Keep the usual first frame. Retry only a failed load to get [SceneViewerError.cause]. */
+internal suspend fun ModelLoader.loadViewerAsset(
+    model: ModelSource.Asset,
+    onError: (SceneViewerError) -> Unit,
+): ModelInstance? = runCatching {
+    loadModelInstance(model.path) ?: awaitModelInstance(model.path)
+}.orReport(model.loadDescription(), onError)
+
+/** Report exceptions and null results to the app. Propagate cancellation without reporting it. */
 private fun <T : Any> Result<T?>.orReport(
     what: String,
     onError: ((SceneViewerError) -> Unit)?,
@@ -204,7 +205,10 @@ private fun <T : Any> Result<T?>.orReport(
 
 /** Writes a failure to logcat, and hands it to the app when it asked for one. */
 private fun report(what: String, cause: Throwable?, onError: ((SceneViewerError) -> Unit)?) {
-    Log.e(TAG, "SceneViewer failed $what", cause)
+    // Both the description and the exception can contain the signed download URL.
+    val description = what.substringBefore('?').substringBefore('#')
+    val detail = cause?.let { ": ${it.javaClass.simpleName}" }.orEmpty()
+    Log.e(TAG, "SceneViewer failed $description$detail")
     onError?.invoke(SceneViewerError(what, cause))
 }
 

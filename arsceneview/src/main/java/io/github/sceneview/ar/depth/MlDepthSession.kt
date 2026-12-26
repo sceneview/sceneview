@@ -121,8 +121,12 @@ class MlDepthSession(
     private val ready = AtomicBoolean(false)
     private val inFlight = AtomicBoolean(false)
     private val closed = AtomicBoolean(false)
+    // A rewind and a worker publication must be ordered, even if inference is still running.
+    private val publicationLock = Any()
+    private var playback = 0L
 
     // Render-thread state.
+    private var lastObservedNs = 0L
     private var lastCaptureNs = 0L
     private var lastCapturedPose: Pose? = null
     private var nextSlot = 0
@@ -179,8 +183,9 @@ class MlDepthSession(
         try {
             val capture = captures[nextSlot]
             if (!capture.copyFrom(session, frame, pose)) return
+            capture.playback = playback
             nextSlot = (nextSlot + 1) % CAPTURE_POOL
-            lastCaptureNs = frame.timestamp
+            lastCaptureNs = capture.timestampNs
             lastCapturedPose = pose
             inFlight.set(true)
             if (!worker.post { process(capture) }) inFlight.set(false)
@@ -191,10 +196,29 @@ class MlDepthSession(
 
     /** Ready, idle, tracking, and due at the current (thermal-adjusted) rate. */
     private fun wantsFrame(frame: Frame): Boolean {
-        if (!ready.get() || closed.get() || inFlight.get()) return false
-        if (frame.camera.trackingState != TrackingState.TRACKING) return false
+        if (!ready.get() || closed.get()) return false
+        // A still camera can go many seconds without a capture, including during inference.
+        val timestamp = frame.timestamp
+        if (timestamp < lastObservedNs) resetPlayback()
+        lastObservedNs = timestamp
+        if (inFlight.get() || frame.camera.trackingState != TrackingState.TRACKING) return false
         val hz = effectiveHz() ?: return false
-        return frame.timestamp - lastCaptureNs >= (NANOS_PER_SECOND / hz).toLong()
+        return lastCapturedPose == null || timestamp - lastCaptureNs >= (NANOS_PER_SECOND / hz).toLong()
+    }
+
+    private fun resetPlayback() {
+        lastCapturedPose = null
+        synchronized(publicationLock) {
+            playback++
+            lastResultValid = false
+            _depthFrames.value = null
+            _state.value = MlDepthState.WaitingForAnchors(0)
+        }
+        // Queued after any old fit and before the first capture of the new playback.
+        worker.post {
+            smoother.reset()
+            consecutiveErrors = 0
+        }
     }
 
     /** `null` when inference is paused for heat; otherwise the rate to run at. */
@@ -223,9 +247,11 @@ class MlDepthSession(
             // gives up after MAX_CONSECUTIVE_ERRORS in a row — the same policy as iOS.
             consecutiveErrors++
             Log.e(TAG, "ML depth frame failed ($consecutiveErrors in a row)", e)
-            if (consecutiveErrors >= MAX_CONSECUTIVE_ERRORS) {
-                _state.value = MlDepthState.Failed(e)
-                ready.set(false)
+            synchronized(publicationLock) {
+                if (capture.playback == playback && consecutiveErrors >= MAX_CONSECUTIVE_ERRORS) {
+                    _state.value = MlDepthState.Failed(e)
+                    ready.set(false)
+                }
             }
         } finally {
             inFlight.set(false)
@@ -259,28 +285,32 @@ class MlDepthSession(
                 smoother.update(DepthScaleFit.fit(anchorD, anchorZ, anchorConfidence, anchors, smoother.prior))
             }
         }
-        if (!metric && scale == null) {
-            lastResultValid = false
-            _depthFrames.value = null
-            _state.value = MlDepthState.WaitingForAnchors(anchors)
-            return
+        val frame = if (metric || scale != null) {
+            traced("SV:mlDepth:publish") { makeFrame(capture, intrinsics, scale, outW, outH) }
+        } else null
+        synchronized(publicationLock) {
+            if (capture.playback != playback) return
+            lastResultValid = frame != null
+            _depthFrames.value = frame
+            _state.value = if (frame == null) {
+                MlDepthState.WaitingForAnchors(anchors)
+            } else {
+                runningState(scale, anchors)
+            }
         }
-        traced("SV:mlDepth:publish") { publish(capture, intrinsics, scale, anchors, outW, outH) }
     }
 
-    @Suppress("LongParameterList")
-    private fun publish(
+    private fun makeFrame(
         capture: Capture,
         intrinsics: DepthIntrinsics,
         scale: DepthScale?,
-        anchors: Int,
         width: Int,
         height: Int,
-    ) {
+    ): ArDepthFrame {
         val output = outputs[nextOutput]
         nextOutput = (nextOutput + 1) % OUTPUT_POOL
         DepthImageMath.writeMetric(networkOut, width, height, scale, output.millimetres, output.confidence)
-        _depthFrames.value = ArDepthFrame(
+        return ArDepthFrame(
             timestampNs = capture.timestampNs,
             width = width,
             height = height,
@@ -290,10 +320,12 @@ class MlDepthSession(
             cameraPose = capture.pose,
             source = ArDepthFrame.Source.Ml,
         )
-        lastResultValid = true
+    }
+
+    private fun runningState(scale: DepthScale?, anchors: Int): MlDepthState.Running {
         publishedAtMs[publishedCount % STATS_WINDOW] = SystemClock.elapsedRealtime()
         publishedCount++
-        _state.value = MlDepthState.Running(
+        return MlDepthState.Running(
             MlDepthStats(
                 lastInferenceMs = inferenceMs[(inferenceCount - 1) % STATS_WINDOW],
                 medianInferenceMs = medianInference(),
@@ -348,6 +380,7 @@ class MlDepthSession(
         private val planeMatrix = FloatArray(16)
         private var polygon = FloatArray(0)
         var pose: Pose = Pose.IDENTITY
+        var playback = 0L
         var timestampNs = 0L
         var fx = 0f
         var fy = 0f

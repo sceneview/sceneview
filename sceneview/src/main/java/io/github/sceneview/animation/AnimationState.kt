@@ -48,6 +48,8 @@ class ModelAnimationState internal constructor(
     var isPlaying: Boolean by mutableStateOf(false)
         private set
 
+    private var previousAnimation: ModelNode.PlayingAnimation? = null
+
     /** Reads the state of the [ModelNode]. [rememberModelAnimationState] calls it every frame. */
     internal fun update(frameTimeNanos: Long) {
         // The animator of a destroyed model points at freed memory: reading from it is a native crash,
@@ -60,7 +62,13 @@ class ModelAnimationState internal constructor(
         currentAnimationName = current?.let { (index, _) ->
             runCatching { modelNode.animator.getAnimationName(index) }.getOrNull()
         }
-        progress = current?.let { (index, animation) -> progressOf(index, animation, frameTimeNanos) } ?: 0f
+        // A paused clip keeps its last frame. A fresh play at the same index starts at zero.
+        if (current == null) {
+            progress = 0f
+        } else if (current.value !== previousAnimation || current.value.speed != 0f) {
+            progress = progressOf(current.key, current.value, frameTimeNanos)
+        }
+        previousAnimation = current?.value
     }
 
     private fun progressOf(index: Int, animation: ModelNode.PlayingAnimation, frameTimeNanos: Long): Float {

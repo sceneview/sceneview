@@ -3,7 +3,6 @@ package io.github.sceneview.ar.node
 import android.view.MotionEvent
 import com.google.android.filament.Engine
 import com.google.ar.core.Anchor
-import com.google.ar.core.DepthPoint
 import com.google.ar.core.Frame
 import com.google.ar.core.HitResult
 import com.google.ar.core.Plane
@@ -11,9 +10,7 @@ import com.google.ar.core.Point
 import com.google.ar.core.Pose
 import com.google.ar.core.Session
 import com.google.ar.core.TrackingState
-import io.github.sceneview.ar.arcore.ARSession
 import io.github.sceneview.ar.arcore.createAnchor
-import io.github.sceneview.ar.arcore.isTracking
 import io.github.sceneview.ar.arcore.position
 import io.github.sceneview.ar.arcore.quaternion
 import io.github.sceneview.ar.arSessionGuarded
@@ -22,15 +19,18 @@ import io.github.sceneview.node.Node
 
 /**
  * Construct a new ARCore node
+ *
+ * @param moveHitTest where a one-finger drag puts the node, `null` to leave it where it is. By
+ * default, on the nearest plane ARCore has detected under the finger, within its edges: the floor, a
+ * table, a wall. Where the session has depth, something in front of that plane comes first. Past the
+ * edges, the floor or the wall the node is on goes on, and a table as far as ARCore sees it. A node on
+ * no detected plane follows the feature points and the depth.
  */
 open class PoseNode(
     engine: Engine,
     pose: Pose = Pose.IDENTITY,
     var moveHitTest: PoseNode.(Frame, MotionEvent) -> HitResult? = { frame, motionEvent ->
-        // Depth enabled solely for discovery marks must not change the default drag target.
-        val planeOnly = (session as? ARSession)?.planeOnlyDepth == true
-        frame.hitTest(motionEvent).firstOrNull { !planeOnly || it.trackable !is DepthPoint }
-            ?.takeIf { it.trackable.isTracking }
+        surfaceUnderFinger(frame, motionEvent)
     },
     var onPoseChanged: ((Pose) -> Unit)? = null
 ) : Node(engine) {
@@ -213,7 +213,6 @@ open class PoseNode(
             } ?: false
         } else {
             super.onMove(detector, e)
-            parent?.onMove(detector, e) ?: false
         }
     }
 

@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- **The cards that say why AR cannot start no longer speak of a demo ([#6167](https://github.com/sceneview/sceneview/pull/6167)).** On a phone without ARCore, `ARSceneView` told the users of your app "The other demos still work". The three texts now read for any app, in English and in French. Your own `sceneview_arcore_unsupported_body`, `sceneview_arcore_not_installed_body` and `sceneview_arcore_needs_update_body` still replace them.

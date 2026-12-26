@@ -14,28 +14,40 @@ import java.nio.ByteOrder
  * version V5, flatbuffers `Schema.fbs` / `Message.fbs`). The iOS demo's `RerunRRDArrow.swift`.
  */
 
-/** An Arrow logical type, restricted to what the `.rrd` writer emits. */
-internal sealed class RerunArrowType {
-    data object UInt8 : RerunArrowType()
-    data object UInt32 : RerunArrowType()
+/**
+ * An Arrow logical type, restricted to what the `.rrd` writer emits: its [id] in the `Type` union
+ * of Arrow's `Schema.fbs`, its type table's [parameters] by field index, and its child fields.
+ */
+internal sealed class RerunArrowType(
+    val id: Int,
+    val parameters: Map<Int, Slot.Scalar> = emptyMap(),
+    val children: List<RerunArrowField> = emptyList(),
+) {
+    sealed class Integer(bits: Int, signed: Boolean) :
+        RerunArrowType(2, mapOf(0 to Slot.I32(bits), 1 to Slot.Bool(signed)))
+
+    data object UInt8 : Integer(8, signed = false)
+    data object UInt32 : Integer(32, signed = false)
 
     /** `uint64`: the footer's row counts, byte offsets and byte sizes. */
-    data object UInt64 : RerunArrowType()
-    data object Float32 : RerunArrowType()
-
-    /** `bool`, bit-packed: the footer's "is static" flags. */
-    data object Bool : RerunArrowType()
+    data object UInt64 : Integer(64, signed = false)
 
     /** `int64`: Rerun's type for a sequence timeline (a blueprint's `blueprint` index). */
-    data object Int64 : RerunArrowType()
+    data object Int64 : Integer(64, signed = true)
+
+    data object Float32 : RerunArrowType(3, mapOf(0 to Slot.I16(1))) // Precision.SINGLE
+    data object Utf8 : RerunArrowType(5)
+
+    /** `bool`, bit-packed: the footer's "is static" flags. */
+    data object Bool : RerunArrowType(6)
+    data class ListOf(val item: RerunArrowField) : RerunArrowType(12, children = listOf(item))
+    data class Struct(val fields: List<RerunArrowField>) : RerunArrowType(13, children = fields)
+    data class FixedSizeBinary(val width: Int) : RerunArrowType(15, mapOf(0 to Slot.I32(width)))
+    data class FixedSizeList(val item: RerunArrowField, val size: Int) :
+        RerunArrowType(16, mapOf(0 to Slot.I32(size)), listOf(item))
 
     /** `duration[ns]`: Rerun's type for a duration timeline. */
-    data object DurationNanoseconds : RerunArrowType()
-    data object Utf8 : RerunArrowType()
-    data class FixedSizeBinary(val width: Int) : RerunArrowType()
-    data class ListOf(val item: RerunArrowField) : RerunArrowType()
-    data class FixedSizeList(val item: RerunArrowField, val size: Int) : RerunArrowType()
-    data class Struct(val fields: List<RerunArrowField>) : RerunArrowType()
+    data object DurationNanoseconds : RerunArrowType(18, mapOf(0 to Slot.I16(3))) // TimeUnit.NANOSECOND
 }
 
 /** An Arrow field: name, type, nullability and key/value metadata. */
@@ -64,14 +76,23 @@ internal class RerunArrowArray(
     companion object {
         private val NONE = ByteArray(0)
 
-        fun floats(values: FloatArray) =
-            RerunArrowArray(values.size, listOf(NONE, le(values.size * 4) { b -> values.forEach { b.putFloat(it) } }))
+        // The rows of a column, end to end: primitive arrays, because a dense cloud has millions of values.
+
+        fun floats(rows: List<FloatArray>): RerunArrowArray {
+            val count = rows.sumOf { it.size }
+            return RerunArrowArray(count, listOf(NONE, le(count * 4) { b -> rows.forEach { it.forEach(b::putFloat) } }))
+        }
 
         /** `uint32` values, stored as their bit patterns. */
-        fun uint32s(values: IntArray) =
-            RerunArrowArray(values.size, listOf(NONE, le(values.size * 4) { b -> values.forEach { b.putInt(it) } }))
+        fun uint32s(rows: List<IntArray>): RerunArrowArray {
+            val count = rows.sumOf { it.size }
+            return RerunArrowArray(count, listOf(NONE, le(count * 4) { b -> rows.forEach { it.forEach(b::putInt) } }))
+        }
 
-        fun uint8s(values: ByteArray) = RerunArrowArray(values.size, listOf(NONE, values.copyOf()))
+        fun uint8s(rows: List<ByteArray>): RerunArrowArray {
+            val count = rows.sumOf { it.size }
+            return RerunArrowArray(count, listOf(NONE, le(count) { b -> rows.forEach(b::put) }))
+        }
 
         fun int64s(values: LongArray) =
             RerunArrowArray(values.size, listOf(NONE, le(values.size * 8) { b -> values.forEach { b.putLong(it) } }))
@@ -157,19 +178,15 @@ internal object RerunArrowIpc {
         require(fields.size == columns.size) { "one column per field" }
         val nodes = LittleEndian()
         val buffers = LittleEndian()
-        var nodeCount = 0
-        var bufferCount = 0
         val body = LittleEndian()
         fun flatten(array: RerunArrowArray) {
             nodes.long(array.length.toLong())
             nodes.long(array.nullCount.toLong())
-            nodeCount++
             for (buffer in array.buffers) {
                 buffers.long(body.size.toLong())
                 buffers.long(buffer.size.toLong())
-                bufferCount++
                 body.bytes(buffer)
-                body.padTo8()
+                body.pad(8)
             }
             array.children.forEach(::flatten)
         }
@@ -184,8 +201,8 @@ internal object RerunArrowIpc {
         val recordBatch = Node.Table(
             mapOf(
                 0 to Slot.I64(rowCount.toLong()),
-                1 to Slot.Child(Node.Structs(nodeCount, 8, nodes.toByteArray())),
-                2 to Slot.Child(Node.Structs(bufferCount, 8, buffers.toByteArray())),
+                1 to Slot.Child(Node.LongPairs(nodes.toByteArray())),
+                2 to Slot.Child(Node.LongPairs(buffers.toByteArray())),
             ),
         )
         val out = LittleEndian()
@@ -215,32 +232,15 @@ internal object RerunArrowIpc {
     }
 
     private fun fieldTable(field: RerunArrowField): Node {
-        val (typeId, typeTable, children) = typeDescription(field.type)
         val slots = linkedMapOf<Int, Slot>(
             0 to Slot.Child(Node.Text(field.name)),
             1 to Slot.Bool(field.nullable),
-            2 to Slot.U8(typeId),
-            3 to Slot.Child(typeTable),
-            5 to Slot.Child(Node.Vector(children.map(::fieldTable))),
+            2 to Slot.U8(field.type.id),
+            3 to Slot.Child(Node.Table(field.type.parameters)),
+            5 to Slot.Child(Node.Vector(field.type.children.map(::fieldTable))),
         )
         if (field.metadata.isNotEmpty()) slots[6] = Slot.Child(Node.Vector(keyValues(field.metadata)))
         return Node.Table(slots)
-    }
-
-    /** The `Type` union discriminant, its table, and the child fields. */
-    private fun typeDescription(type: RerunArrowType): Triple<Int, Node, List<RerunArrowField>> = when (type) {
-        RerunArrowType.UInt8 -> Triple(2, Node.Table(mapOf(0 to Slot.I32(8), 1 to Slot.Bool(false))), emptyList())
-        RerunArrowType.UInt32 -> Triple(2, Node.Table(mapOf(0 to Slot.I32(32), 1 to Slot.Bool(false))), emptyList())
-        RerunArrowType.UInt64 -> Triple(2, Node.Table(mapOf(0 to Slot.I32(64), 1 to Slot.Bool(false))), emptyList())
-        RerunArrowType.Int64 -> Triple(2, Node.Table(mapOf(0 to Slot.I32(64), 1 to Slot.Bool(true))), emptyList())
-        RerunArrowType.Float32 -> Triple(3, Node.Table(mapOf(0 to Slot.I16(1))), emptyList()) // SINGLE
-        RerunArrowType.DurationNanoseconds -> Triple(18, Node.Table(mapOf(0 to Slot.I16(3))), emptyList())
-        RerunArrowType.Utf8 -> Triple(5, Node.Table(emptyMap()), emptyList())
-        RerunArrowType.Bool -> Triple(6, Node.Table(emptyMap()), emptyList())
-        is RerunArrowType.FixedSizeBinary -> Triple(15, Node.Table(mapOf(0 to Slot.I32(type.width))), emptyList())
-        is RerunArrowType.ListOf -> Triple(12, Node.Table(emptyMap()), listOf(type.item))
-        is RerunArrowType.FixedSizeList -> Triple(16, Node.Table(mapOf(0 to Slot.I32(type.size))), listOf(type.item))
-        is RerunArrowType.Struct -> Triple(13, Node.Table(emptyMap()), type.fields)
     }
 
     /** Sorted by key so the output is deterministic. */
@@ -251,21 +251,40 @@ internal object RerunArrowIpc {
 
 /** A growable little-endian byte buffer. */
 internal class LittleEndian {
-    private val out = ByteArrayOutputStream()
+    private var bytes = ByteArray(INITIAL_CAPACITY)
+    var size = 0
+        private set
 
-    val size: Int get() = out.size()
+    fun toByteArray(): ByteArray = bytes.copyOf(size)
 
-    fun toByteArray(): ByteArray = out.toByteArray()
+    fun zeros(count: Int) {
+        if (size + count > bytes.size) bytes = bytes.copyOf(maxOf(bytes.size * 2, size + count))
+        size += count // The array is zero-filled past `size`: it only ever grows.
+    }
 
-    fun bytes(value: ByteArray) = out.write(value)
+    fun bytes(value: ByteArray) {
+        zeros(value.size)
+        value.copyInto(bytes, size - value.size)
+    }
+
+    fun byte(value: Int) = long(value.toLong(), 1)
 
     fun int(value: Int) = long(value.toLong(), Int.SIZE_BYTES)
 
     fun long(value: Long, width: Int = Long.SIZE_BYTES) {
-        for (i in 0 until width) out.write((value ushr (Byte.SIZE_BITS * i)).toInt() and 0xFF)
+        zeros(width)
+        set(size - width, value, width)
     }
 
-    fun padTo8() {
-        while (out.size() % 8 != 0) out.write(0)
+    /** Overwrites the [width] bytes at [position]. */
+    fun set(position: Int, value: Long, width: Int) {
+        for (i in 0 until width) bytes[position + i] = (value ushr (Byte.SIZE_BITS * i)).toByte()
+    }
+
+    /** Zeros up to a multiple of [alignment]. */
+    fun pad(alignment: Int) = zeros((alignment - size % alignment) % alignment)
+
+    private companion object {
+        const val INITIAL_CAPACITY = 256
     }
 }

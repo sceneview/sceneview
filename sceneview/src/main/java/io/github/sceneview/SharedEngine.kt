@@ -51,11 +51,8 @@ internal class EnginePool<C : Any, E : Any>(
         checkThread()
         val isShared = contextCreator === defaultContextCreator &&
             engineCreator === defaultEngineCreator
-        val (context, engine) = if (isShared) {
-            acquireShared(contextCreator, engineCreator)
-        } else {
-            create(contextCreator, engineCreator)
-        }
+        val (context, engine) =
+            if (isShared) acquireShared() else create(contextCreator, engineCreator)
         if (isShared) referenceCount++
         return EngineLease(engine) {
             checkThread()
@@ -76,7 +73,7 @@ internal class EnginePool<C : Any, E : Any>(
      * screen would retry the dead context until the process restarts. With scenes still on it,
      * they own the failure and it propagates.
      */
-    private fun acquireShared(contextCreator: () -> C, engineCreator: (C) -> E): Pair<C, E> {
+    private fun acquireShared(): Pair<C, E> {
         shared?.let { retained ->
             try {
                 onSharedAcquired(retained.first)
@@ -88,7 +85,7 @@ internal class EnginePool<C : Any, E : Any>(
                 shared = null
             }
         }
-        val created = create(contextCreator, engineCreator)
+        val created = create(defaultContextCreator, defaultEngineCreator)
         shared = created
         onSharedAcquired(created.first)
         return created

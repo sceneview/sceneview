@@ -15,6 +15,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { runInNewContext } from "node:vm";
+import { checkScriptViewer } from "./viewer/rendering.mjs";
 
 const moduleDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (relative) => fs.readFileSync(path.join(moduleDir, relative), "utf8");
@@ -22,6 +23,9 @@ const read = (relative) => fs.readFileSync(path.join(moduleDir, relative), "utf8
 const bundleDir =
   process.env.SCENEVIEW_WEB_BUNDLE_DIR ||
   path.join(moduleDir, "build/kotlin-webpack/js/productionExecutable");
+
+test("createViewer renders only for a visible canvas or a capture", t =>
+  checkScriptViewer(t, path.join(bundleDir, "sceneview-web.js"), path.join(moduleDir, "../build/js/node_modules/filament")));
 
 /** The `api["name"] = …` registry of Main.kt — the runtime API surface. */
 function mainKtApiKeys() {

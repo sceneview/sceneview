@@ -1,7 +1,5 @@
 package io.github.sceneview.demo.demos.internal
 
-import java.io.ByteArrayOutputStream
-
 /**
  * The end of a `.rrd` file: an index of its chunks, one manifest per store. Viewers that scan the
  * file do not need it, but `rerun rrd verify` refuses a file without one, and tools that jump to a
@@ -45,7 +43,7 @@ internal class RerunRrdFooter {
     /** Closes the stream: the `End` message carrying every manifest, then the `StreamFooter`. */
     fun appendTo(out: LittleEndian) {
         val footer = RerunProtobufWriter()
-        for (manifest in manifests) if (manifest.chunkCount > 0) footer.bytes(1, manifest.encoded())
+        for (manifest in manifests) footer.bytes(1, manifest.encoded())
         val payload = footer.bytes
         out.long(KIND_END)
         out.long(payload.size.toLong())
@@ -60,74 +58,33 @@ internal class RerunRrdFooter {
     }
 
     /**
-     * One component of one archetype, as Rerun identifies it. Ordered as Rerun's
-     * `ComponentDescriptor` is — archetype, component, component type — which is the order of the
-     * manifest's columns.
-     */
-    private data class Descriptor(
-        val archetype: String,
-        val component: String,
-        val componentType: String,
-    ) : Comparable<Descriptor> {
-        override fun compareTo(other: Descriptor): Int = ORDER.compare(this, other)
-
-        /** Field metadata of a manifest column about this component on [index] (a timeline, or static). */
-        fun metadata(index: String) = mapOf(
-            "rerun:archetype" to archetype,
-            "rerun:component" to component,
-            "rerun:component_type" to componentType,
-            "rerun:index" to index,
-        )
-
-        private companion object {
-            val ORDER: Comparator<Descriptor> = compareBy<Descriptor, String>(RerunUtf8Order) { it.archetype }
-                .thenBy(RerunUtf8Order) { it.component }
-                .thenBy(RerunUtf8Order) { it.componentType }
-        }
-    }
-
-    /**
      * All the footer keeps of one chunk once its message is written — not the chunk, whose points
      * and photos are free to go: where it lies in the file, how many rows, the time it spans, and
      * which components it carries.
      */
     private class Row(
-        val entityPath: String,
+        chunk: RerunChunk,
         val chunkId: RerunTuid,
-        /** `null` for a static chunk. */
-        val timeline: RerunTimeline?,
-        val rowCount: Int,
         val byteOffset: Long,
         val byteSize: Long,
         val uncompressedSize: Long,
-        val timeStart: Long,
-        val timeEnd: Long,
-        val components: List<Descriptor>,
     ) {
-        /** The chunk's time range on [on], `null` when it has no row there. */
-        fun start(on: RerunTimeline): Long? = if (timeline == on && rowCount > 0) timeStart else null
+        val entityPath = chunk.entityPath
+        val rowCount = chunk.rowCount.toLong()
 
-        fun end(on: RerunTimeline): Long? = if (timeline == on && rowCount > 0) timeEnd else null
+        /** `null` for a static chunk, as are [start] and [end]. */
+        val timeline = chunk.timeline.takeIf { chunk.times != null }
+        val start = chunk.times?.minOrNull()
+        val end = chunk.times?.maxOrNull()
+        val components = chunk.components.map { it.field }
     }
-
-    /** One data column of the store's schema: a component on an entity, across the chunks holding it. */
-    private class DataColumn(
-        val entityPath: String,
-        val descriptor: Descriptor,
-        val item: RerunArrowField,
-        /** Some chunk logs it as static data. */
-        var isStatic: Boolean,
-        /** No chunk holds a single instance of it. */
-        var isEmpty: Boolean,
-    )
 
     /** The chunk index of one store, filled as its chunks are written. */
     class Manifest internal constructor(private val storeId: ByteArray) {
         private val rows = ArrayList<Row>()
-        private val descriptors = HashMap<Descriptor, Descriptor>()
-        private val dataColumns = LinkedHashMap<String, DataColumn>()
 
-        val chunkCount: Int get() = rows.size
+        /** The one timeline the store's timed chunks are indexed on, `null` when it has none. */
+        private val timeline: RerunTimeline? get() = rows.firstNotNullOfOrNull { it.timeline }
 
         /**
          * Records [chunk], written with id [chunkId] as an `ArrowMsg` whose protobuf payload — the
@@ -135,30 +92,7 @@ internal class RerunRrdFooter {
          * whose Arrow IPC stream is [uncompressedSize] bytes.
          */
         fun add(chunk: RerunChunk, chunkId: RerunTuid, byteOffset: Long, byteSize: Long, uncompressedSize: Long) {
-            val isStatic = chunk.times == null
-            val components = chunk.components.map { column ->
-                val described = Descriptor(column.archetypeName, column.fieldName, column.componentTypeName)
-                val descriptor = descriptors.getOrPut(described) { described }
-                val isEmpty = column.array.children.single().length == 0
-                val known = dataColumns.getOrPut("${columnPrefix(chunk.entityPath)}:${column.fieldName}") {
-                    DataColumn(chunk.entityPath, descriptor, column.item, isStatic, isEmpty)
-                }
-                known.isStatic = known.isStatic || isStatic
-                known.isEmpty = known.isEmpty && isEmpty
-                descriptor
-            }
-            rows += Row(
-                entityPath = chunk.entityPath,
-                chunkId = chunkId,
-                timeline = if (isStatic) null else chunk.timeline,
-                rowCount = chunk.rowCount,
-                byteOffset = byteOffset,
-                byteSize = byteSize,
-                uncompressedSize = uncompressedSize,
-                timeStart = chunk.times?.minOrNull() ?: 0L,
-                timeEnd = chunk.times?.maxOrNull() ?: 0L,
-                components = components,
-            )
+            rows += Row(chunk, chunkId, byteOffset, byteSize, uncompressedSize)
         }
 
         /** The `RrdManifest` message. */
@@ -178,49 +112,20 @@ internal class RerunRrdFooter {
             return manifest.bytes
         }
 
-        /** The timelines the store's chunks are indexed on, by name. */
-        private fun timelines(): List<RerunTimeline> =
-            rows.mapNotNull { it.timeline }.distinct().sortedWith(compareBy(RerunUtf8Order) { it.timelineName })
-
         /**
-         * The store's schema, as Rerun's `SchemaBuilder` derives it from the chunks: the row id, one
-         * index column per timeline, and one data column per component of each entity — named after
-         * both, where a chunk's own column only names the component. Sorted by name.
+         * The store's schema, as Rerun's `SchemaBuilder` derives it from the chunks: the row id, the
+         * index column, and one data column per component of each entity — named after both, where a
+         * chunk's own column only names the component (`property` stands for the recording's own
+         * properties, as Rerun shows them). Sorted by name.
          */
         internal fun sorbetFields(): List<RerunArrowField> {
-            val fields = arrayListOf(
-                RerunArrowField(
-                    name = "rerun.controls.RowId",
-                    type = RerunArrowType.FixedSizeBinary(RerunTuid.SIZE),
-                    nullable = false,
-                    metadata = mapOf(
-                        "ARROW:extension:metadata" to """{"namespace":"row"}""",
-                        "ARROW:extension:name" to "rerun.datatypes.TUID",
-                        "rerun:kind" to "control",
-                    ),
-                ),
-            )
-            for (timeline in timelines()) {
-                fields += RerunArrowField(
-                    name = timeline.timelineName,
-                    type = timeline.type,
-                    nullable = true,
-                    metadata = mapOf("rerun:index_name" to timeline.timelineName, "rerun:kind" to "index"),
-                )
+            val data = rows.flatMap { row ->
+                val prefix = if (row.entityPath == PROPERTIES) "property" else row.entityPath
+                val metadata = mapOf("rerun:entity_path" to row.entityPath) +
+                    if (row.timeline == null) mapOf("rerun:is_static" to "true") else emptyMap()
+                row.components.map { it.copy(name = "$prefix:${it.name}", metadata = it.metadata + metadata) }
             }
-            for ((name, column) in dataColumns) {
-                val metadata = hashMapOf(
-                    "rerun:archetype" to column.descriptor.archetype,
-                    "rerun:component" to column.descriptor.component,
-                    "rerun:component_type" to column.descriptor.componentType,
-                    "rerun:entity_path" to column.entityPath,
-                    "rerun:kind" to "data",
-                )
-                if (column.isStatic) metadata["rerun:is_static"] = "true"
-                if (column.isEmpty) metadata["rerun:is_semantically_empty"] = "true"
-                fields += RerunArrowField(name, RerunArrowType.ListOf(column.item), nullable = true, metadata)
-            }
-            return fields.sortedWith(compareBy(RerunUtf8Order) { it.name })
+            return (listOfNotNull(RerunChunk.ROW_ID, timeline?.field) + data.distinct()).sortedBy { it.name }
         }
 
         /**
@@ -239,83 +144,61 @@ internal class RerunRrdFooter {
          *   component logged on that timeline: the range and the row count of that component in
          *   the chunk. The writer's lists are never null, so they are the chunk's own.
          *
-         * Components go in [Descriptor] order, timelines by name.
+         * Components go by name, which is Rerun's order here (archetype, component, type).
          */
         internal fun dataframe(): ByteArray {
             val fields = ArrayList<RerunArrowField>()
             val arrays = ArrayList<RerunArrowArray>()
-            fun column(name: String, type: RerunArrowType, array: RerunArrowArray) {
-                fields += RerunArrowField(name, type, nullable = false)
+            fun column(
+                name: String,
+                type: RerunArrowType,
+                array: RerunArrowArray,
+                nullable: Boolean = false,
+                metadata: Map<String, String> = emptyMap(),
+            ) {
+                fields += RerunArrowField(name, type, nullable, metadata)
                 arrays += array
             }
-            fun counts(name: String, value: (Row) -> Long) =
-                column(name, RerunArrowType.UInt64, RerunArrowArray.int64s(LongArray(rows.size) { value(rows[it]) }))
+            fun counts(value: (Row) -> Long) = RerunArrowArray.int64s(LongArray(rows.size) { value(rows[it]) })
 
-            val ids = ByteArrayOutputStream(rows.size * RerunTuid.SIZE)
-            rows.forEach { ids.write(it.chunkId.bigEndianBytes()) }
             column("chunk_entity_path", RerunArrowType.Utf8, RerunArrowArray.utf8(rows.map { it.entityPath }))
-            column(
-                "chunk_id",
-                RerunArrowType.FixedSizeBinary(RerunTuid.SIZE),
-                RerunArrowArray.fixedSizeBinary(ids.toByteArray(), RerunTuid.SIZE),
-            )
+            column("chunk_id", RerunChunk.ROW_ID.type, RerunTuid.array(rows.map { it.chunkId }))
             column("chunk_is_static", RerunArrowType.Bool, RerunArrowArray.bools(rows.map { it.timeline == null }))
-            counts("chunk_num_rows") { it.rowCount.toLong() }
-            counts("chunk_byte_offset") { it.byteOffset }
-            counts("chunk_byte_size") { it.byteSize }
-            counts("chunk_byte_size_uncompressed") { it.uncompressedSize }
+            column("chunk_num_rows", RerunArrowType.UInt64, counts { it.rowCount })
+            column("chunk_byte_offset", RerunArrowType.UInt64, counts { it.byteOffset })
+            column("chunk_byte_size", RerunArrowType.UInt64, counts { it.byteSize })
+            column("chunk_byte_size_uncompressed", RerunArrowType.UInt64, counts { it.uncompressedSize })
 
-            for (descriptor in descriptors.keys.sorted()) {
-                fields += RerunArrowField(
-                    "${descriptor.component}:has_static_data",
+            fun components(rows: List<Row>) = rows.flatMap { it.components }.distinct().sortedBy { it.name }
+            fun about(component: RerunArrowField, index: String) =
+                component.metadata - "rerun:kind" + ("rerun:index" to index)
+            for (component in components(rows)) {
+                column(
+                    "${component.name}:has_static_data",
                     RerunArrowType.Bool,
-                    nullable = false,
-                    descriptor.metadata(INDEX_STATIC),
+                    RerunArrowArray.bools(rows.map { it.timeline == null && component in it.components }),
+                    metadata = about(component, "rerun:static"),
                 )
-                arrays += RerunArrowArray.bools(rows.map { it.timeline == null && descriptor in it.components })
             }
-            val timelines = timelines()
-            for (timeline in timelines) {
-                val metadata = mapOf("rerun:index" to timeline.timelineName)
-                fields += RerunArrowField("${timeline.timelineName}:start", timeline.type, nullable = true, metadata)
-                arrays += RerunArrowArray.nullableInt64s(rows.map { it.start(timeline) })
-                fields += RerunArrowField("${timeline.timelineName}:end", timeline.type, nullable = true, metadata)
-                arrays += RerunArrowArray.nullableInt64s(rows.map { it.end(timeline) })
+            timeline?.let { timeline ->
+                val index = timeline.timelineName
+                fun range(name: String, metadata: Map<String, String>, holds: (Row) -> Boolean) {
+                    fun times(value: (Row) -> Long?) =
+                        RerunArrowArray.nullableInt64s(rows.map { row -> value(row).takeIf { holds(row) } })
+                    column("$name:start", timeline.type, times { it.start }, nullable = true, metadata)
+                    column("$name:end", timeline.type, times { it.end }, nullable = true, metadata)
+                }
+                range(index, mapOf("rerun:index" to index)) { true }
+                for (component in components(rows.filter { it.timeline != null })) {
+                    val name = "$index:${component.name}"
+                    val metadata = about(component, index)
+                    val holds = { row: Row -> row.timeline != null && component in row.components }
+                    range(name, metadata, holds)
+                    val counted = counts { if (holds(it)) it.rowCount else 0L }
+                    column("$name:num_rows", RerunArrowType.UInt64, counted, nullable = true, metadata)
+                }
             }
-            for (timeline in timelines) temporalColumns(timeline, fields, arrays)
             return RerunArrowIpc.stream(fields, arrays, rows.size, metadata = emptyMap())
-        }
-
-        /** The three columns of each component logged on [timeline]. */
-        private fun temporalColumns(
-            timeline: RerunTimeline,
-            fields: MutableList<RerunArrowField>,
-            arrays: MutableList<RerunArrowArray>,
-        ) {
-            val logged = rows.filter { it.timeline == timeline }.flatMap { it.components }.distinct().sorted()
-            for (descriptor in logged) {
-                val name = "${timeline.timelineName}:${descriptor.component}"
-                val metadata = descriptor.metadata(timeline.timelineName)
-                fun holds(row: Row) = row.timeline == timeline && descriptor in row.components
-                fields += RerunArrowField("$name:start", timeline.type, nullable = true, metadata)
-                arrays += RerunArrowArray.nullableInt64s(rows.map { if (holds(it)) it.start(timeline) else null })
-                fields += RerunArrowField("$name:end", timeline.type, nullable = true, metadata)
-                arrays += RerunArrowArray.nullableInt64s(rows.map { if (holds(it)) it.end(timeline) else null })
-                fields += RerunArrowField("$name:num_rows", RerunArrowType.UInt64, nullable = true, metadata)
-                arrays += RerunArrowArray.int64s(
-                    LongArray(rows.size) { if (holds(rows[it])) rows[it].rowCount.toLong() else 0L },
-                )
-            }
-        }
-
-        /**
-         * What a data column's name starts with: the entity path, or `property` for the recording's
-         * properties (`/__properties`, where `RecordingInfo` lives), which Rerun shows that way.
-         */
-        private fun columnPrefix(entityPath: String): String = when {
-            entityPath == PROPERTIES -> "property"
-            entityPath.startsWith("$PROPERTIES/") -> "property:" + entityPath.removePrefix("$PROPERTIES/")
-            else -> entityPath
         }
     }
 
@@ -329,7 +212,8 @@ internal class RerunRrdFooter {
         private const val KIND_END = 0L
         private const val ENCODER_VERSION_V0 = 1L
         private const val COMPRESSION_NONE = 1L
-        private const val INDEX_STATIC = "rerun:static"
+
+        /** The recording's own properties, where `RecordingInfo` lives. */
         private const val PROPERTIES = "/__properties"
         private val FOURCC = "RRF2".encodeToByteArray()
         private val IDENTIFIER = "FOOT".encodeToByteArray()

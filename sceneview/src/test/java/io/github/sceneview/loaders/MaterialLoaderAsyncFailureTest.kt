@@ -57,7 +57,7 @@ class MaterialLoaderAsyncFailureTest {
         assertTrue("onResult must be called for a failed load", result.called)
         assertNull(result.value)
         assertTrue("onResult must run on the main thread", result.onMainThread)
-        assertTrue(warnings().any { it == "Could not load materials/absent.filamat" })
+        assertTrue(warnings().any { it == "Could not load materials/absent.filamat: FileNotFoundException" })
         uncaught.assertNone()
     }
 
@@ -81,7 +81,7 @@ class MaterialLoaderAsyncFailureTest {
         assertTrue("onResult must be called for a failed load", result.called)
         assertNull(result.value)
         assertTrue("onResult must run on the main thread", result.onMainThread)
-        assertTrue(warnings().any { it == "Could not load $uri" })
+        assertTrue(warnings().any { it == "Could not load $uri: IllegalStateException" })
         uncaught.assertNone()
     }
 

@@ -156,9 +156,12 @@ internal fun OverlayCard(
     }
 }
 
-/** Same rule as the Cloud Anchor cards: only the scrim's opacity follows the theme. */
+/**
+ * The ground of a card over the camera: only the scrim's opacity follows the theme. The theme's
+ * darkness, not the system's: previews and the in-app override set it.
+ */
 @Composable
-private fun cardScrim(): Color =
+internal fun cardScrim(): Color =
     if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) ArOverlay.scrimDark else ArOverlay.scrimLight
 
 internal val OnScrimTitle: TextStyle @Composable get() =
@@ -730,11 +733,7 @@ internal fun RecordingKeepsSection() {
             R.string.ar_rec_keeps_placements_title, R.string.ar_rec_keeps_placements_body,
             DemoSubjects.arRecordPlayback.displayName,
         )
-        Text(
-            text = stringResource(R.string.ar_rec_keeps_rebuilt),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        HintText(stringResource(R.string.ar_rec_keeps_rebuilt))
     }
 }
 
@@ -750,11 +749,7 @@ private fun KeepsItem(title: Int, body: Int, vararg bodyArgs: Any) {
         Spacer(Modifier.width(Space.sm + Space.xs))
         Column(modifier = Modifier.semantics(mergeDescendants = true) {}) {
             Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
-            Text(
-                stringResource(body, *bodyArgs),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            HintText(stringResource(body, *bodyArgs))
         }
     }
 }

@@ -11,4 +11,8 @@
     <string name="demo_splat_preview_file_loading">Ouverture de raccoon_family.spz…</string>
     <string name="demo_splat_preview_peek">Capture mobile · %1$s points · %2$s</string>
     <string name="demo_splat_preview_megabytes">%1$.1f Mo</string>
+    <string name="demo_splat_preview_opened">%1$s points · %2$s</string>
+    <string name="demo_splat_preview_timing">%1$s · ouvert en %2$d ms</string>
+    <string name="demo_splat_preview_large">Ce scan est trop volumineux pour cet appareil. Essayez un export plus petit.</string>
+    <string name="demo_splat_preview_invalid">Fichier .splat invalide. Chaque point doit contenir 32 octets avec une position, une échelle et une rotation valides.</string>
 </resources>

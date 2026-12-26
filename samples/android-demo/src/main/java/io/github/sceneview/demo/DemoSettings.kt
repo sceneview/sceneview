@@ -50,8 +50,8 @@ object DemoSettings {
 
     /**
      * A model file another app handed to this one — "Open with SceneView" (#3482), staged into the
-     * cache by [OpenedModelIntent]. Consumed once by the Model Viewer, which shows it instead of
-     * the bundled hero, then nulled so a configuration change does not re-open it.
+     * cache by [OpenedModelIntent]. The mesh viewer or splat preview consumes it once and keeps
+     * the file with its own navigation entry.
      */
     var openedModel: OpenedModel? by mutableStateOf(null)
 

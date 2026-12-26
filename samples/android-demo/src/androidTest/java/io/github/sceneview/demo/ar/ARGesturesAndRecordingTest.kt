@@ -1,0 +1,614 @@
+package io.github.sceneview.demo.ar
+
+import android.app.ActivityManager
+import android.content.Context
+import android.content.Intent
+import android.media.Image
+import android.media.MediaMetadataRetriever
+import android.opengl.Matrix
+import android.os.Bundle
+import android.os.Looper
+import android.os.SystemClock
+import android.util.Log
+import android.util.Size
+import android.view.InputDevice
+import android.view.MotionEvent
+import android.view.Surface
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
+import com.google.ar.core.Anchor
+import com.google.ar.core.CameraConfigFilter
+import com.google.ar.core.Frame
+import com.google.ar.core.Plane
+import com.google.ar.core.PlaybackStatus
+import com.google.ar.core.Pose
+import com.google.ar.core.Session
+import com.google.ar.core.TrackingState
+import com.google.ar.core.exceptions.NotYetAvailableException
+import io.github.sceneview.ar.ARSceneView
+import io.github.sceneview.ar.AutoPlacementNode
+import io.github.sceneview.ar.AutoPlacementResult
+import io.github.sceneview.ar.AutoPlacementScene
+import io.github.sceneview.ar.AutoPlacementState
+import io.github.sceneview.ar.PlacementPhase
+import io.github.sceneview.ar.recording.ARRecorder
+import io.github.sceneview.ar.rememberAutoPlacementState
+import io.github.sceneview.demo.demoPackage
+import io.github.sceneview.math.Position
+import io.github.sceneview.node.Node
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import kotlin.math.abs
+import kotlin.math.hypot
+import kotlin.math.sqrt
+import io.github.sceneview.ar.node.AnchorNode as AnchorNodeImpl
+
+/**
+ * The two things a person does in AR that a replayed recording never does: drag a placed object,
+ * and record a take. `.github/checks/ar-gestures.sh` runs it on the AR emulator bench.
+ *
+ * The drags run on the bundled recording. The takes run on the live camera, since ARCore refuses to
+ * record while it plays a dataset back: on a phone, they film the room.
+ *
+ * Everything is measured on ARCore's frames and logged under `ARGestures`. An emulator's screen is
+ * seconds late, so a capture proves nothing here.
+ */
+@RunWith(AndroidJUnit4::class)
+class ARGesturesAndRecordingTest {
+
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val context: Context = instrumentation.targetContext
+    private val device = UiDevice.getInstance(instrumentation)
+    private val folder = context.getExternalFilesDir("ar-gestures")!!
+    private val live = LiveView()
+    private lateinit var activity: ComponentActivity
+
+    @Before
+    fun setUp() {
+        device.executeShellCommand("pm grant $demoPackage android.permission.CAMERA")
+        device.wakeUp()
+        device.executeShellCommand("wm dismiss-keyguard")
+        activity = instrumentation.startActivitySync(
+            Intent(context, ComponentActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        ) as ComponentActivity
+    }
+
+    @After
+    fun tearDown() {
+        onMain { activity.finish() }
+        instrumentation.waitForIdleSync()
+        folder.deleteRecursively()
+    }
+
+    // ── Drag ────────────────────────────────────────────────────────────────
+
+    @Test
+    fun placedObject_followsTheFinger_andStaysWhereItIsLeft() = dragAside(ownAnchorNode = false)
+
+    /**
+     * The drag of an app's own `AnchorNode` detaches the anchor that the scene placed (#6041). In
+     * the room of the recording, the level of the mattress passes between the finger and the floor.
+     */
+    @Test
+    fun ownAnchorNode_followsTheFinger_andStaysWhereItIsLeft() = dragAside(ownAnchorNode = true)
+
+    private fun dragAside(ownAnchorNode: Boolean) {
+        place(ownAnchorNode)
+        val (before, held, later, finger) =
+            drag(untilAccepted = true) { it.copy(x = if (it.x > 0.5f) it.x - DRAG else it.x + DRAG) }
+
+        assertTrue("It moved", distance(before.position, held.position) > 0.08f)
+        // The object keeps the distance to the finger that it had when the drag began: same distance
+        // in the room, so a larger one in the view once the object is closer.
+        val near = 0.1f + DRAG_BEGINS * before.cameraDistance / held.cameraDistance
+        assertTrue("Under the finger", (held.grip - finger).getDistance() < near)
+        assertTrue("On the floor or on real furniture, not in mid-air", held.isOnSurface)
+        assertStays(held, later)
+        assertSame("The dragged node is still the one drawn", before.node, later.node)
+        assertNotSame("It has an anchor of its own there", before.anchor, later.anchor)
+        assertEquals("Its anchor", TrackingState.TRACKING, later.anchor.trackingState)
+        assertEquals(PlacementPhase.PLACED, later.phase)
+    }
+
+    @Test
+    fun placedObject_draggedPastTheFloor_doesNotFlyAway() {
+        place(ownAnchorNode = false)
+        val (before, held, later) = drag(untilAccepted = false) { it.copy(y = 0.03f) }
+
+        for (stand in listOf(held, later)) {
+            assertEquals("On the floor", before.position.y, stand.position.y, LEVEL_M)
+            // The drag's own limit is 5 m from the camera, which walks on.
+            assertTrue("Within reach", stand.cameraDistance < 6f)
+        }
+        assertStays(held, later)
+        assertEquals("Its anchor", TrackingState.TRACKING, later.anchor.trackingState)
+        assertEquals(PlacementPhase.PLACED, later.phase)
+    }
+
+    /** An object placed on a guessed floor comes down on the real one once the finger is gone. */
+    private fun assertStays(held: Stand, later: Stand) {
+        val move = later.position - held.position
+        assertTrue("It stays where it was left: $move", hypot(move.x, move.z) < STILL_M && abs(move.y) < LEVEL_M)
+    }
+
+    // What the scene composed. Main thread only.
+    private var sceneState: AutoPlacementState? = null
+    private var placed: AutoPlacementResult? = null
+    private var anchorNode: AnchorNodeImpl? = null
+    private var box: Node? = null
+    private var isMoveRefused = false
+
+    @Volatile private var viewport = Rect.Zero
+
+    private class Stand(
+        val position: Position,
+        /** The middle of the box in the view, both axes from 0 to 1. */
+        val grip: Offset,
+        val cameraDistance: Float,
+        val node: Node,
+        val anchor: Anchor,
+        val phase: PlacementPhase,
+        val isOnSurface: Boolean,
+    )
+
+    private fun standOrNull(): Stand? = onMain {
+        val node = box ?: return@onMain null
+        val anchor = anchorNode?.anchor ?: placed?.anchor ?: return@onMain null
+        val position = node.worldPosition
+        val grip = live.project(position + MIDDLE) ?: return@onMain null
+        val phase = sceneState?.phase ?: return@onMain null
+        Stand(position, grip, distance(position, live.camera), node, anchor, phase, live.isOnSurface(position))
+    }
+
+    private fun stand(moment: String) = checkNotNull(standOrNull()) { "$moment: nothing in front of the camera" }.also {
+        Log.i(
+            TAG,
+            "$moment: at ${it.position}, in the view ${it.grip}, ${it.cameraDistance} m away, " +
+                "anchor ${it.anchor.trackingState}, ${it.phase}, on a surface=${it.isOnSurface}, " +
+                "move refused=$isMoveRefused",
+        )
+    }
+
+    private fun place(ownAnchorNode: Boolean) {
+        val clip = File(folder, "clip.mp4")
+        context.assets.open("ar-recordings/bundled-pixel9-sample.mp4").use { input ->
+            clip.outputStream().use { input.copyTo(it) }
+        }
+        onMain { activity.setContent { PlacementUnderTest(clip, ownAnchorNode) } }
+        val deadline = SystemClock.uptimeMillis() + PLACEMENT_MILLIS
+        while (true) {
+            val stand = standOrNull()
+            if (stand != null && live.isTracking && stand.phase == PlacementPhase.PLACED &&
+                stand.anchor.trackingState == TrackingState.TRACKING &&
+                stand.grip.x in 0.1f..0.9f && stand.grip.y in 0.1f..0.9f
+            ) {
+                return awaitImages(2, "after the placement")
+            }
+            if (SystemClock.uptimeMillis() > deadline) {
+                throw AssertionError("Nothing placed in view: ${live.images} images, ${live.failure}")
+            }
+            SystemClock.sleep(50)
+        }
+    }
+
+    @Composable
+    private fun PlacementUnderTest(clip: File, ownAnchorNode: Boolean) {
+        val state = rememberAutoPlacementState()
+        AutoPlacementScene(
+            assetReady = true,
+            modifier = Modifier.fillMaxSize().onGloballyPositioned { viewport = it.boundsInWindow() },
+            state = state,
+            coaching = false,
+            playbackDataset = clip,
+            onSessionFailed = { live.failure = it.toString() },
+            onSessionUpdated = live::onFrame,
+        ) { placement ->
+            val red = remember(materialLoader) { materialLoader.createColorInstance(Color.Red) }
+            // The box takes the touch, its parent does the moving.
+            val handOver: Node.() -> Unit = {
+                isEditable = true
+                isPositionEditable = false
+                isRotationEditable = false
+                isScaleEditable = false
+                box = this
+            }
+            SideEffect {
+                sceneState = state
+                placed = placement
+            }
+            if (ownAnchorNode) {
+                key(placement.anchor) {
+                    AnchorNode(
+                        anchor = placement.anchor,
+                        apply = {
+                            isEditable = true
+                            anchorNode = this
+                            val surface = moveHitTest
+                            moveHitTest = { frame, e -> surface(this, frame, e).also { isMoveRefused = it == null } }
+                        },
+                    ) {
+                        CubeNode(size = BOX, center = MIDDLE, materialInstance = red, apply = handOver)
+                    }
+                }
+            } else {
+                AutoPlacementNode(placement, state, size = BOX, onInvalidMove = { isMoveRefused = it }) {
+                    CubeNode(size = BOX, center = MIDDLE, materialInstance = red, apply = handOver)
+                }
+            }
+        }
+    }
+
+    private data class Drag(val before: Stand, val held: Stand, val later: Stand, val finger: Offset)
+
+    /**
+     * The finger takes the object, slides to [to], stays there five seconds, and lets go. With
+     * [untilAccepted], it lets go on an image where the scene accepts the move: the phone walks on,
+     * and the finger can point past the floor, where the object waits.
+     */
+    private fun drag(untilAccepted: Boolean, to: (Offset) -> Offset): Drag {
+        var from = Offset.Zero
+        var end = Offset.Zero
+        // In one turn of the main thread: on the next image, the box is elsewhere in the view.
+        val before = onMain {
+            stand("placed").also {
+                end = to(it.grip)
+                from = it.grip + (end - it.grip) * (DRAG_BEGINS / (end - it.grip).getDistance())
+                touch(MotionEvent.ACTION_DOWN, it.grip)
+                touch(MotionEvent.ACTION_MOVE, from)
+            }
+        }
+        for (step in 1..4) {
+            awaitImages(1, "during the drag")
+            touch(MotionEvent.ACTION_MOVE, from + (end - from) * (step / 4f))
+        }
+        // A finger at rest trembles, and each move drags the object again. Long enough for the scene
+        // to take a detached anchor for one that ARCore lost.
+        val release = SystemClock.uptimeMillis() + HOLD_MILLIS
+        var tremble = 0.005f
+        var held: Stand? = null
+        while (held == null) {
+            awaitImages(1, "with the finger down")
+            tremble = -tremble
+            held = onMain {
+                touch(MotionEvent.ACTION_MOVE, end.copy(x = end.x + tremble))
+                if (SystemClock.uptimeMillis() < release || untilAccepted && isMoveRefused) return@onMain null
+                stand("held").also { touch(MotionEvent.ACTION_UP, end) }
+            }
+            check(SystemClock.uptimeMillis() < release + IMAGES_MILLIS) { "The scene refuses each move to $end" }
+        }
+        awaitImages(8, "once released")
+        return Drag(before, held, stand("later"), end)
+    }
+
+    private fun touch(action: Int, at: Offset) =
+        touchPixel(action, viewport.left + at.x * viewport.width, viewport.top + at.y * viewport.height)
+
+    private var downTime = 0L
+
+    /**
+     * Straight to the window. Injected events wait for the main thread, which draws in software on
+     * an emulator, and Android ends an app that keeps one waiting for five seconds.
+     */
+    private fun touchPixel(action: Int, x: Float, y: Float) = onMain {
+        val now = SystemClock.uptimeMillis()
+        if (action == MotionEvent.ACTION_DOWN) downTime = now
+        val event = MotionEvent.obtain(downTime, now, action, x, y, 0)
+        event.source = InputDevice.SOURCE_TOUCHSCREEN
+        activity.dispatchTouchEvent(event)
+        event.recycle()
+    }
+
+    // ── Record ──────────────────────────────────────────────────────────────
+
+    private val recorder = ARRecorder()
+    private val playback = mutableStateOf<File?>(null)
+    private var stoppedAt = 0L
+
+    @Test
+    fun take_keepsTheCameraOn_andPlaysBack() = take(atAnotherSize = false)
+
+    /** Another image size changes the camera config of the running session (#5970, #6042). */
+    @Test
+    fun takeAtAnotherImageSize_keepsTheCameraOn_andPlaysBack() = take(atAnotherSize = true)
+
+    private fun take(atAnotherSize: Boolean) {
+        showCamera()
+        val original = imageSize()
+        val file = start(if (atAnotherSize) anotherImageSize() else null)
+        val size = imageSize()
+        film()
+        assertEquals("While recording", ARRecorder.State.RECORDING, onMain { recorder.state })
+        val error = stop(file)
+        if (atAnotherSize && error?.contains("did not restart") == true) {
+            // ARCore now and then refuses the camera of an emulator after a change of image size,
+            // with no image held by anyone. The take is then judged on the way back.
+            instrumentation.sendStatus(0, Bundle().apply { putString("limit", "camera refused, no image held") })
+            tryAgain()
+        } else {
+            assertNull(error)
+            awaitImages(8, "after stop()")
+        }
+        assertEquals("The image size of before the take", original, imageSize())
+        assertEquals("The image size in the file", size, playBack(file))
+    }
+
+    /** The app keeps an image open, so ARCore refuses the camera each time (#6109). */
+    @Test
+    fun takeWhoseCameraIsRefused_isKept_andTryAgainBringsTheCameraBack() {
+        showCamera()
+        val file = start(anotherImageSize())
+        film()
+        val image = holdAnImage()
+        assertNotNull("The recorder says so", stop(file))
+        tryAgain()
+        onMain { image.close() }
+        playBack(file)
+    }
+
+    @Test
+    fun takeCutByHome_isReturned_andPlaysBack() {
+        showCamera()
+        val file = start(size = null)
+        awaitImages(6, "during the take")
+        device.pressHome()
+        SystemClock.sleep(6_000) // Android refuses to bring an app back within five seconds.
+        val away = live.images
+        val deadline = SystemClock.uptimeMillis() + IMAGES_MILLIS
+        while (live.images == away && SystemClock.uptimeMillis() < deadline) {
+            onMain { context.getSystemService(ActivityManager::class.java).appTasks.first().moveToFront() }
+            SystemClock.sleep(1_000)
+        }
+        awaitImages(4, "back from the launcher")
+        stop(file)
+        awaitImages(4, "after stop()")
+        playBack(file)
+    }
+
+    /** At ARCore's own default image size, the smallest: an emulator encodes 1080p too slowly. */
+    private fun showCamera() {
+        onMain {
+            activity.setContent {
+                val clip = playback.value
+                // ARCore binds a session to its playback source for life.
+                key(clip) {
+                    ARSceneView(
+                        modifier = Modifier.fillMaxSize(),
+                        playbackDataset = clip,
+                        sessionCameraConfig = null,
+                        planeRenderer = false,
+                        onSessionFailed = { live.failure = it.toString() },
+                        onSessionUpdated = { session, frame ->
+                            if (clip == null) recorder.recordFrame(session)
+                            live.onFrame(session, frame)
+                        },
+                    )
+                }
+            }
+        }
+        awaitImages(5, "from the live camera")
+    }
+
+    private fun imageSize(): Size = onMain { live.session!!.cameraConfig.imageSize }
+
+    private fun anotherImageSize(): Size = onMain {
+        val session = live.session!!
+        session.getSupportedCameraConfigs(CameraConfigFilter(session)).map { it.imageSize }
+            .filter { it.width > session.cameraConfig.imageSize.width }
+            .minBy { it.width * it.height }
+    }
+
+    private fun start(size: Size?): File {
+        val file = File(folder, "take.mp4")
+        val started = onMain { recorder.start(file, Surface.ROTATION_90, size) }
+        assertTrue("start(): ${onMain { recorder.errorMessage }}", started)
+        if (size != null) assertEquals("Image size of the take", size, imageSize())
+        return file
+    }
+
+    private fun film() {
+        val until = SystemClock.uptimeMillis() + TAKE_MILLIS
+        while (SystemClock.uptimeMillis() < until) awaitImages(1, "during the take")
+    }
+
+    /** Returns what the recorder complains about. */
+    private fun stop(file: File): String? {
+        val (result, error) = onMain { recorder.stop() to recorder.errorMessage }
+        stoppedAt = SystemClock.uptimeMillis()
+        Log.i(TAG, "stop() = $result, ${result?.length()} bytes, error $error")
+        assertEquals("The file", file, result)
+        return error
+    }
+
+    /** ARCore refused the camera: the app hears of it soon, and the built-in card brings it back. */
+    private fun tryAgain() {
+        val refused = live.session
+        while (live.failure == null && SystemClock.uptimeMillis() - stoppedAt < IMAGES_MILLIS) SystemClock.sleep(5)
+        val heard = SystemClock.uptimeMillis() - stoppedAt
+        Log.i(TAG, "camera refused, ${live.failure} heard $heard ms after stop()")
+        assertNotNull("The app is never told that the camera is off", live.failure)
+        assertTrue("The app hears of it only $heard ms after stop()", heard < REFUSAL_MILLIS)
+
+        val label = context.getString(io.github.sceneview.ar.R.string.sceneview_arcore_retry)
+        val button = checkNotNull(device.wait(Until.findObject(By.text(label)), IMAGES_MILLIS)) { "No \"$label\"" }
+        val at = button.visibleCenter
+        live.failure = null
+        touchPixel(MotionEvent.ACTION_DOWN, at.x.toFloat(), at.y.toFloat())
+        touchPixel(MotionEvent.ACTION_UP, at.x.toFloat(), at.y.toFloat())
+        awaitImages(8, "after \"$label\"", replaced = refused)
+    }
+
+    private fun holdAnImage(): Image {
+        val deadline = SystemClock.uptimeMillis() + IMAGES_MILLIS
+        while (SystemClock.uptimeMillis() < deadline) {
+            onMain {
+                try {
+                    live.frame?.acquireCameraImage()
+                } catch (_: NotYetAvailableException) {
+                    null
+                }
+            }?.let { return it }
+            SystemClock.sleep(50)
+        }
+        throw AssertionError("No camera image to hold")
+    }
+
+    /** The file opens, and ARCore replays it to its end. Returns the image size it holds. */
+    private fun playBack(file: File): Size {
+        val size = MediaMetadataRetriever().run {
+            try {
+                setDataSource(file.path) // Throws on an MP4 whose end was never written.
+                fun number(key: Int) = checkNotNull(extractMetadata(key)) { "No video in the file" }.toInt()
+                Size(
+                    number(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH),
+                    number(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT),
+                )
+            } finally {
+                release()
+            }
+        }
+        val camera = live.session
+        onMain { playback.value = file }
+        awaitImages(3, "from the recording", replaced = camera)
+        fun status() = onMain { live.session?.playbackStatus }
+        val deadline = SystemClock.uptimeMillis() + PLAYBACK_MILLIS
+        while (status() == PlaybackStatus.OK && SystemClock.uptimeMillis() < deadline) SystemClock.sleep(200)
+        Log.i(TAG, "${file.length()} bytes at $size, played back to ${status()} after ${live.images} images")
+        assertEquals("ARCore's playback", PlaybackStatus.FINISHED, status())
+        assertNull(live.failure)
+        return size
+    }
+
+    // ── What the view delivers ──────────────────────────────────────────────
+
+    /** Written on the main thread, once per AR frame. */
+    private class LiveView {
+        @Volatile var session: Session? = null
+            private set
+        @Volatile var frame: Frame? = null
+            private set
+
+        /** Distinct camera images of [session]: a frozen camera repeats the last one. */
+        @Volatile var images = 0
+            private set
+        @Volatile var isTracking = false
+            private set
+        @Volatile var failure: String? = null
+        var camera = Position()
+            private set
+        private var timestamp = 0L
+        private val viewProjection = FloatArray(16)
+
+        fun onFrame(session: Session, frame: Frame) {
+            if (session !== this.session) {
+                images = 0
+                timestamp = 0L
+                this.session = session
+            }
+            this.frame = frame
+            isTracking = frame.camera.trackingState == TrackingState.TRACKING
+            camera = frame.camera.pose.run { Position(tx(), ty(), tz()) }
+            val view = FloatArray(16).also { frame.camera.getViewMatrix(it, 0) }
+            val projection = FloatArray(16).also { frame.camera.getProjectionMatrix(it, 0, 0.1f, 100f) }
+            Matrix.multiplyMM(viewProjection, 0, projection, 0, view, 0)
+            if (frame.timestamp != 0L && frame.timestamp != timestamp) {
+                timestamp = frame.timestamp
+                images++
+            }
+        }
+
+        /** Within the edges of a detected plane, at its height. The floor goes on past its edges. */
+        fun isOnSurface(point: Position): Boolean {
+            val planes = session!!.getAllTrackables(Plane::class.java).filter {
+                it.trackingState == TrackingState.TRACKING && it.subsumedBy == null &&
+                    it.type == Plane.Type.HORIZONTAL_UPWARD_FACING
+            }
+            val floor = planes.minOfOrNull { it.centerPose.ty() } ?: return false
+            return planes.any {
+                val height = it.centerPose.ty()
+                abs(height - point.y) < LEVEL_M && (height - floor < LEVEL_M ||
+                    it.isPoseInPolygon(Pose.makeTranslation(point.x, height, point.z)))
+            }
+        }
+
+        /** Where [point] shows in the view, both axes from 0 to 1; `null` behind the camera. */
+        fun project(point: Position): Offset? {
+            val clip = FloatArray(4)
+            Matrix.multiplyMV(clip, 0, viewProjection, 0, floatArrayOf(point.x, point.y, point.z, 1f), 0)
+            if (clip[3] <= 0f) return null
+            return Offset((clip[0] / clip[3] + 1f) / 2f, (1f - clip[1] / clip[3]) / 2f)
+        }
+    }
+
+    /** Fails unless [count] new camera images come, from another session than [replaced] if given. */
+    private fun awaitImages(count: Int, moment: String, replaced: Session? = null) {
+        val start = SystemClock.uptimeMillis()
+        var first = if (replaced == null) live.images else 0
+        while (replaced != null && live.session === replaced || live.images - first < count) {
+            if (SystemClock.uptimeMillis() - start > IMAGES_MILLIS) {
+                throw AssertionError("Fewer than $count camera images $moment in $IMAGES_MILLIS ms, ${live.failure}")
+            }
+            SystemClock.sleep(10)
+        }
+        if (count > 1) Log.i(TAG, "$count images $moment in ${SystemClock.uptimeMillis() - start} ms")
+    }
+
+    private fun <T> onMain(block: () -> T): T {
+        if (Looper.myLooper() == Looper.getMainLooper()) return block()
+        var result: Result<T>? = null
+        instrumentation.runOnMainSync { result = runCatching(block) }
+        return result!!.getOrThrow()
+    }
+
+    private companion object {
+        const val TAG = "ARGestures"
+
+        /** Wide enough on a small screen for the finger to be still on it when the drag begins. */
+        val BOX = io.github.sceneview.math.Size(0.3f, 0.3f, 0.3f)
+        val MIDDLE = Position(y = BOX.y / 2f)
+
+        /** Shares of the view. `MoveGestureDetector` waits for 32 pixels before a drag begins. */
+        const val DRAG = 0.25f
+        const val DRAG_BEGINS = 0.1f
+        const val STILL_M = 0.06f
+
+        /** Two planes of one floor can be this far apart, and a guessed floor from the real one. */
+        const val LEVEL_M = 0.15f
+
+        const val HOLD_MILLIS = 5_000L
+        const val TAKE_MILLIS = 15_000L
+        const val PLACEMENT_MILLIS = 120_000L
+        const val PLAYBACK_MILLIS = 180_000L
+        const val IMAGES_MILLIS = 45_000L
+
+        /** Two seconds of attempts, the last one, and the slowness of an emulator. */
+        const val REFUSAL_MILLIS = 10_000L
+
+        fun distance(a: Position, b: Position): Float = (a - b).run { sqrt(x * x + y * y + z * z) }
+    }
+}

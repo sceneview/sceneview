@@ -22,8 +22,6 @@ ar.ARCoreAvailabilityOverlayKt.ARCoreAvailabilityOverlay/4
 ar.ARHapticFeedbackKt.ARHapticFeedback/3
 ar.ArGuidanceKt.rememberArGuidanceState/3
 ar.ArGuidanceKt.rememberArGuidanceState/5
-ar.AutoPlacementSceneKt.AutoPlacementNode/7
-ar.AutoPlacementSceneKt.AutoPlacementNode/6
 ar.HostLifecycleKt.rememberHostLifecycle/0
 ar.PlacementReticleVisualKt.PlacementReticleVisual/6
 ar.PlaneDiscoveryGuideKt.PlaneDiscoveryGuide/13

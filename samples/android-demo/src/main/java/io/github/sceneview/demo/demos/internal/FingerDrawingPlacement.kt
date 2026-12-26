@@ -1,6 +1,7 @@
 package io.github.sceneview.demo.demos.internal
 
 import dev.romainguy.kotlin.math.Quaternion
+import dev.romainguy.kotlin.math.conjugate
 import dev.romainguy.kotlin.math.cross
 import dev.romainguy.kotlin.math.dot
 import dev.romainguy.kotlin.math.length
@@ -103,12 +104,10 @@ internal enum class ArDrawingStatus {
  * count is what can be seen, and [status] says where the rest went.
  *
  * @param visibleStrokeCount Strokes on a tracked anchor, as the person drawing counts them.
- * @param lostStrokeIds      Strokes whose anchor is stopped for good: to be removed.
  */
 internal data class ArDrawingStage(
     val status: ArDrawingStatus,
     val visibleStrokeCount: Int,
-    val lostStrokeIds: Set<Int>,
 ) {
     companion object {
         /**
@@ -134,7 +133,6 @@ internal data class ArDrawingStage(
                     else -> ArDrawingStatus.Drawing
                 },
                 visibleStrokeCount = kept.without(hidden).strokeCount,
-                lostStrokeIds = lost,
             )
         }
     }
@@ -243,8 +241,6 @@ internal object FingerDrawingPlacement {
         anchorPosition: Position,
         anchorRotation: Quaternion,
     ): Position = rotate(conjugate(anchorRotation), point - anchorPosition)
-
-    private fun conjugate(q: Quaternion) = Quaternion(-q.x, -q.y, -q.z, q.w)
 
     /** `q · v · q⁻¹` for a unit quaternion, expanded so it needs no matrix. */
     private fun rotate(q: Quaternion, v: Position): Position {

@@ -136,7 +136,7 @@ internal class AndroidSceneViewHaptic internal constructor(
         for ((i, event) in events.withIndex()) {
             timings[i * 2] = event.delayMs.coerceAtLeast(0).toLong()
             timings[i * 2 + 1] = event.durationMs.coerceAtLeast(0).toLong()
-            amplitudes[i * 2 + 1] = scaleIntensityToAmplitude(event.intensity)
+            if (event.intensity > 0f) amplitudes[i * 2 + 1] = scaleIntensityToAmplitude(event.intensity)
         }
         // VibrationEffect.createWaveform throws when every timing is zero.
         if (timings.sum() == 0L) return@whenEnabled

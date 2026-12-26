@@ -6,23 +6,17 @@ import android.graphics.Paint
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
-import io.github.sceneview.demo.R
 import io.github.sceneview.demo.demos.internal.MeasureUnitSystem
 import io.github.sceneview.demo.demos.internal.PlanMetrics
-import io.github.sceneview.demo.demos.internal.RescanKind
-import io.github.sceneview.demo.demos.internal.RescanZone
 import io.github.sceneview.demo.demos.internal.ResultFloor
 import io.github.sceneview.demo.demos.internal.RoomPlanLayout
 import io.github.sceneview.demo.demos.internal.SurveyReport
 import io.github.sceneview.demo.demos.internal.structuredSurvey
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.StageChrome
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -37,9 +31,8 @@ import kotlin.math.roundToInt
 
 /**
  * The plan of a scanned room, in light and in dark (#4735): its floor squared by the grid every
- * result view stands on, a line every quarter metre, and the part still to scan laid on it in the
- * warning's amber, named in the legend. Each run leaves its render in `build/plan-renders/` (not
- * committed).
+ * result view stands on, a line every quarter metre. Each run leaves its render in
+ * `build/plan-renders/` (not committed).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
@@ -52,25 +45,20 @@ class RerunPlanLookRenderTest {
     /** 4 × 3 m, read off a scan: on the page, its frame is the scan's. */
     private val survey = structuredSurvey(0f, 0f, 4f, 0f, 4f, 3f, 0f, 3f)
 
-    /** A hole in the floor near the top-left corner, still to scan. */
-    private val hole = RescanZone(RescanKind.FloorHole, floatArrayOf(0.25f, 0f, 0.25f, 1.25f, 0.05f, 1f), 0.75f, "a hole")
+    private class Render(val image: Bitmap, val origin: FloatArray, val pxPerMetre: Float)
 
-    private class Render(val image: Bitmap, val origin: FloatArray, val pxPerMetre: Float, val notScanned: String)
-
-    /** Shows the room's plan under [chrome] with [zones], saves its drawing as [name]. */
-    private fun render(chrome: StageChrome, name: String, zones: List<RescanZone>): Render {
+    /** Shows the room's plan under [chrome], saves its drawing as [name]. */
+    private fun render(chrome: StageChrome, name: String): Render {
         var words: PlanWords? = null
         var unit = 0f
-        var notScanned = ""
         composeRule.setContent {
             words = rememberPlanWords(MeasureUnitSystem.Metric, Locale.UK)
             val density = LocalDensity.current
             unit = density.density * density.fontScale.coerceAtMost(1.3f)
-            notScanned = stringResource(R.string.scan_result_not_scanned)
             CompositionLocalProvider(LocalStageChrome provides chrome) {
                 RerunPlanView(
                     survey = survey, title = "Scanned room", date = null,
-                    units = MeasureUnitSystem.Metric, locale = Locale.UK, zones = zones,
+                    units = MeasureUnitSystem.Metric, locale = Locale.UK,
                 )
             }
         }
@@ -88,7 +76,7 @@ class RerunPlanLookRenderTest {
         val texts = SurveyReport.planTexts(survey, words!!.survey)
         val drawing = RoomPlanLayout.layout(survey, texts, image.width.toFloat(), image.height.toFloat(), metrics)
         val origin = ResultFloor.planOrigin(drawing, survey)!!
-        return Render(image, origin, drawing.pxPerMetre, notScanned)
+        return Render(image, origin, drawing.pxPerMetre)
     }
 
     private fun Render.x(u: Float) = (origin[0] + u * pxPerMetre).roundToInt()
@@ -108,51 +96,21 @@ class RerunPlanLookRenderTest {
         }
     }
 
-    /** The mean of red minus blue over the page rectangle [u0, v0]–[u1, v1]. */
-    private fun Render.warmth(u0: Float, v0: Float, u1: Float, v1: Float): Float {
-        var sum = 0f
-        var n = 0
-        for (py in y(v0)..y(v1)) for (px in x(u0)..x(u1)) {
-            val c = image.getPixel(px, py)
-            sum += Color.red(c) - Color.blue(c)
-            n++
-        }
-        return sum / n
-    }
-
     private fun assertLook(chrome: StageChrome, name: String) {
-        val render = render(chrome, name, listOf(hole))
-        val lines = render.gridLinesAcross()
+        val lines = render(chrome, name).gridLinesAcross()
         assertTrue("$lines of the 15 inner grid lines cross the floor", lines >= 14)
-        val zone = render.warmth(0.4f, 0.4f, 1.1f, 0.85f)
-        val beside = render.warmth(2.6f, 0.4f, 3.4f, 0.85f)
-        assertTrue("the part still to scan is not amber: $zone against $beside beside it", zone - beside > AMBER_LEAD)
-        assertEquals(1, composeRule.onAllNodesWithText(render.notScanned).fetchSemanticsNodes().size)
     }
 
     @Test
-    fun `in light the plan stands on its grid, the part still to scan in amber`() =
+    fun `in light the plan stands on its grid`() =
         assertLook(StageChrome.Light, "look-light")
 
     @Test
-    fun `in dark the plan stands on its grid, the part still to scan in amber`() =
+    fun `in dark the plan stands on its grid`() =
         assertLook(StageChrome.Media, "look-dark")
-
-    @Test
-    fun `with nothing left to scan the grid stays and the legend names no zone`() {
-        val render = render(StageChrome.Light, "look-whole", emptyList())
-        assertTrue(render.gridLinesAcross() >= 14)
-        val zone = render.warmth(0.4f, 0.4f, 1.1f, 0.85f)
-        val beside = render.warmth(2.6f, 0.4f, 3.4f, 0.85f)
-        assertTrue(abs(zone - beside) < AMBER_LEAD / 2)
-        assertEquals(0, composeRule.onAllNodesWithText(render.notScanned).fetchSemanticsNodes().size)
-    }
 
     private companion object {
         /** A grid line's least step in luminance from the floor it crosses. */
         const val GRID_CONTRAST = 8f
-
-        /** How much warmer (red over blue) a zone still to scan reads than the floor beside it. */
-        const val AMBER_LEAD = 25f
     }
 }

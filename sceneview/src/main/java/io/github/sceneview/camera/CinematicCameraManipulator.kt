@@ -124,17 +124,11 @@ class CinematicCameraManipulator(
     override fun update(deltaTime: Float) {
         if (animator.isPlaying) animator.advance(deltaTime)
         blend?.advance(deltaTime)
-        val snaps = animator.snapCount
-        when {
-            // A snap — at rest, or cutting a move: the camera stays on the snapped shot.
-            snaps != seenSnaps -> {
-                seenSnaps = snaps
-                if (!animator.isPlaying) handOver(animator.shot, animator.shot.transform())
-            }
-            // The move ended (or was stopped on the animator) since the last frame: carry on from
-            // its last shot instead of cutting back to the inner's old pose.
-            owned && !animator.isPlaying -> handOver(animator.shot, animator.shot.transform())
-        }
+        val snapped = seenSnaps != animator.snapCount
+        seenSnaps = animator.snapCount
+        // A snap, or a move that ended (or was stopped on the animator) since the last frame: carry
+        // on from the animator's shot instead of cutting back to the inner's old pose.
+        if ((snapped || owned) && !animator.isPlaying) handOver(animator.shot.transform())
         owned = animator.isPlaying
         inner.update(deltaTime)
     }
@@ -148,18 +142,13 @@ class CinematicCameraManipulator(
         if (!animator.isPlaying) return
         val velocity = animator.interrupt()
         owned = false
-        handOver(animator.shot, lastAnimated ?: animator.shot.transform(), velocity)
+        handOver(lastAnimated ?: animator.shot.transform(), velocity)
     }
 
-    /** Gives the camera to [inner]: [shot] and [velocity] to a sink, a glide from [from] otherwise. */
-    private fun handOver(
-        shot: CameraShot,
-        from: Transform,
-        velocity: CameraShotVelocity = CameraShotVelocity.Zero,
-    ) {
-        val sink = inner as? CameraShotSink
-        if (sink != null) {
-            sink.takeOver(shot, velocity)
+    /** Gives the camera to [inner]: shot and [velocity] to a sink, else a glide from [from]. */
+    private fun handOver(from: Transform, velocity: CameraShotVelocity = CameraShotVelocity.Zero) {
+        if (inner is CameraShotSink) {
+            inner.takeOver(animator.shot, velocity)
             blend = null
         } else {
             blend = TransformBlend(from, handoverSeconds)

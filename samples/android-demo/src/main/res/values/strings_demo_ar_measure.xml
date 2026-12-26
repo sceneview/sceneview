@@ -30,8 +30,6 @@
     <string name="demo_ar_measure_hint_opening_first">Aim at one corner of the door or window, then Set corner</string>
     <string name="demo_ar_measure_hint_opening_second">Now aim at the opposite corner, on the same wall, then Set corner</string>
 
-    <string name="demo_ar_measure_label_live">Measuring</string>
-    <string name="demo_ar_measure_label_segment">Last segment</string>
     <string name="demo_ar_measure_label_width">Wall width</string>
     <string name="demo_ar_measure_label_height_live">Wall height, following your aim</string>
     <string name="demo_ar_measure_label_height">Wall height</string>

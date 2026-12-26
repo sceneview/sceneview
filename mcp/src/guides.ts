@@ -158,7 +158,7 @@ const THREADING_PRACTICES = `## Threading Best Practices
 
 ### Safe Patterns
 - **In composables:** Use \`rememberModelInstance(modelLoader, path)\` — it handles threading internally.
-- **In a coroutine:** \`modelLoader.loadModelInstance(path)\` is a suspend function, returns \`null\` on failure, and makes its JNI calls on the main thread.
+- **In a coroutine** use \`modelLoader.loadModelInstance(path)\`. It makes JNI calls on the main thread. If the read fails, check \`loadModelInstance\` and \`loadModel\` for \`null\`, or \`loadInstancedModel\` for an empty list. Use \`awaitModelInstance\` for the main file's \`IOException\`.
 - **Manual threading:** Wrap in \`withContext(Dispatchers.Main) { }\`.
 
 ### Your Own Bytes
@@ -272,7 +272,7 @@ ${ANDROID_TOOLCHAIN}
 - Reduce model polygon count (< 100K triangles)
 - Use KTX2 compressed textures (1024x1024 max)
 - Keep the default \`FrameRatePolicy.OnDemand()\`
-- Lighten or disable post-processing if not needed: \`SceneView(renderQuality = RenderQuality.Performance)\`, or \`view.isPostProcessingEnabled = false\` on the Filament \`View\`
+- Lighten the rendering: \`SceneView(renderQuality = RenderQuality.Performance)\` turns shadows, SSAO and bloom off and adds dynamic resolution
 - Profile with Android GPU Inspector
 
 ### High Memory Usage

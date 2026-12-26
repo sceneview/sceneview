@@ -70,9 +70,3 @@ val RERUN_SETUP_STEPS: List<RerunSetupStep> = listOf(
     ),
     RerunSetupStep("Start scanning. When you leave the camera, the computer writes recording.rrd."),
 )
-
-/**
- * Save is offered only when it can work — while connected, or while a save is already in
- * flight so its progress label stays visible (#2658).
- */
-fun rerunShowsSaveAction(isConnected: Boolean, sharing: Boolean): Boolean = isConnected || sharing

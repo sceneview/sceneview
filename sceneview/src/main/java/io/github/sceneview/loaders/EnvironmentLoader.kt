@@ -25,6 +25,8 @@ import io.github.sceneview.utils.FileCache
 import io.github.sceneview.utils.fileCacheDir
 import io.github.sceneview.utils.loadFileBuffer
 import io.github.sceneview.utils.readBuffer
+import io.github.sceneview.utils.readFailureReason
+import io.github.sceneview.utils.withoutQueryOrFragment
 import io.github.sceneview.whenBackendIdle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -358,6 +360,17 @@ class EnvironmentLoader(
         createSkybox: Boolean = true,
     ): Environment? {
         val buffer = context.loadFileBuffer(url) ?: return null
+        return loadHDREnvironment(buffer, indirectLightSpecularFilter, indirectLightApply, textureOptions, createSkybox)
+    }
+
+    /** The HDR file already read: the half [loadHDREnvironment] and [loadEnvironment] share. */
+    private suspend fun loadHDREnvironment(
+        buffer: ByteBuffer,
+        indirectLightSpecularFilter: Boolean,
+        indirectLightApply: IndirectLight.Builder.() -> Unit,
+        textureOptions: HDRLoader.Options,
+        createSkybox: Boolean,
+    ): Environment? {
         // The RGBE decode is pure CPU work: run it off the main thread. A file the Kotlin decoder
         // does not support falls back to HDRLoader, which decodes on Main with the upload.
         val image = withContext(Dispatchers.Default) { decodeRgbeOrNull(buffer) }
@@ -379,19 +392,45 @@ class EnvironmentLoader(
     }
 
     /**
+     * Loads a sky and its lighting from one file, whatever it is: an ordinary 360° JPEG, PNG or
+     * WebP photo (as [loadEquirectEnvironment] does) or a Radiance `.hdr` (as [loadHDREnvironment]
+     * does). The content of the file decides, not its name. A KTX1 file is read as an indirect
+     * light, as [createKTX1Environment] does. `null`, with a log line that says why, when the file
+     * cannot be read or is none of these (an `.exr`, a KTX2).
+     */
+    @io.github.sceneview.ExperimentalSceneViewApi
+    suspend fun loadEnvironment(url: String): Environment? = panoramaOrNull(url) {
+        val buffer = context.loadFileBuffer(url) ?: run {
+            Log.w(TAG, "Environment not loaded, the file cannot be read: ${url.withoutQueryOrFragment()}")
+            return@panoramaOrNull null
+        }
+        if (buffer.isKtx1()) return@panoramaOrNull buildOnMain { createKTX1Environment(iblBuffer = buffer) }
+        // Radiance files start with "#?RADIANCE" or "#?RGBE".
+        val isHdr = buffer.remaining() > 2 && buffer.get(buffer.position()) == '#'.code.toByte() &&
+            buffer.get(buffer.position() + 1) == '?'.code.toByte()
+        if (isHdr) {
+            loadHDREnvironment(buffer, true, {}, HDRLoader.Options(), true)
+        } else {
+            loadEquirectEnvironment(buffer)
+        }
+    }
+
+    /**
      * Loads an ordinary JPEG, PNG or WebP panorama from an asset, file, content URI or URL.
      *
      * The image must be a full equirectangular panorama, twice as wide as high (within 5 %): a
      * partial or cylindrical one gives `null` and a log line, because nothing says which part of
-     * the sphere it covers. Its centre is seen towards -Z.
+     * the sphere it covers. Its centre is at +Z, behind the default camera: where a `.hdr` of the
+     * same panorama has it (in 4.83 it was at -Z).
      *
      * [Environment.panoramaLight] is an estimate, not a measure: the strongest source of the
-     * photo gives its direction, raised to at least 15° above the horizon. When that source is wide,
-     * overhead or below the horizon it is `null`, a weaker one is never used instead, and the default
-     * main light is a soft overhead one.
+     * photo gives its direction, raised to at least 15° above the horizon, and a source the photo
+     * burnt to white is given the light its ground received and its visible sky did not send. When
+     * that source is wide without a burnt core, or below the horizon, it is `null`, a weaker one is
+     * never used instead, and the default main light is a soft overhead one.
      */
     @io.github.sceneview.ExperimentalSceneViewApi
-    suspend fun loadEquirectEnvironment(url: String): Environment? = panoramaOrNull {
+    suspend fun loadEquirectEnvironment(url: String): Environment? = panoramaOrNull(url) {
         val buffer = context.loadFileBuffer(url) ?: return@panoramaOrNull null
         loadEquirectEnvironment(buffer)
     }
@@ -421,7 +460,10 @@ class EnvironmentLoader(
                 inJustDecodeBounds = true
             }
             decode(options)
-            if (options.outWidth <= 0 || options.outHeight <= 0) return@withContext null
+            if (options.outWidth <= 0 || options.outHeight <= 0) {
+                Log.w(TAG, "Panorama not loaded: not a JPEG, PNG or WebP image this device can decode")
+                return@withContext null
+            }
             requireFullPanorama(options.outWidth, options.outHeight)
             options.inJustDecodeBounds = false
             options.inPreferredConfig = Bitmap.Config.ARGB_8888
@@ -429,8 +471,10 @@ class EnvironmentLoader(
             while (maxOf(options.outWidth, options.outHeight) / options.inSampleSize > 4096) {
                 options.inSampleSize *= 2
             }
-            val bitmap = decode(options)
-                ?: return@withContext null
+            val bitmap = decode(options) ?: run {
+                Log.w(TAG, "Panorama not loaded: its ${options.outWidth} x ${options.outHeight} image did not decode")
+                return@withContext null
+            }
             try {
                 val caller = currentCoroutineContext()
                 prepareEquirectImage(bitmap, recycleBitmap = true) { caller.ensureActive() }
@@ -455,18 +499,24 @@ class EnvironmentLoader(
         buildPanorama(image)
     }
 
-    private suspend fun panoramaOrNull(block: suspend () -> Environment?): Environment? =
+    private suspend fun panoramaOrNull(url: String? = null, block: suspend () -> Environment?): Environment? =
         try {
             block()
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: OutOfMemoryError) {
-            Log.w(TAG, "Panorama ran out of memory", error)
+            logPanoramaFailure("Panorama ran out of memory", url, error)
             null
         } catch (error: Exception) {
-            Log.w(TAG, "Panorama load failed", error)
+            logPanoramaFailure("Panorama load failed", url, error)
             null
         }
+
+    private fun logPanoramaFailure(message: String, url: String?, error: Throwable) {
+        // Decoding an in-memory bitmap or buffer can report its dimensions. A fetcher can echo a signed URL.
+        if (url == null) Log.w(TAG, message, error)
+        else Log.w(TAG, "$message for ${url.withoutQueryOrFragment()}: ${error.readFailureReason()}")
+    }
 
     private suspend fun buildPanorama(image: EquirectImage): Environment? = buildOnMain {
         fun cubemap(source: PanoramaCube, mipmaps: Boolean): Texture {
@@ -722,9 +772,9 @@ class EnvironmentLoader(
     /**
      * Destroys this loader and cancels its coroutine scope.
      *
-     * Cancelling the scope stops any in-flight `loadHDREnvironment`/`loadKTX1Environment`
-     * job so it cannot touch a destroyed [Engine] after disposal (#933).
-     * [destroyWhenBackendIdle] also cancels this scope when `rememberEnvironmentLoader` releases it.
+     * [loadHDREnvironment] and [loadKTX1Environment] run in the caller's coroutine. Cancel
+     * that coroutine to stop a pending load. If the loader is already destroyed when the
+     * data arrives, it skips GPU creation.
      */
     fun destroy() {
         if (isDestroyed) return
@@ -782,12 +832,20 @@ internal suspend fun <T : Any> buildOnMainUnlessGone(
 ) { if (canBuild() && isEngineValid()) build() else null }
 
 /** What [load] returns, or `null` once its failure is logged. A cancellation is rethrown. */
-internal inline fun <T> loadOrNull(tag: String, failure: String, load: () -> T?): T? = try {
+internal inline fun <T> loadOrNull(
+    tag: String,
+    location: String? = null,
+    failure: String = "Could not load",
+    load: () -> T?,
+): T? = try {
     load()
 } catch (cancellation: CancellationException) {
     throw cancellation
 } catch (error: Exception) {
-    Log.w(tag, failure, error)
+    // Keep the call site of a failing app callback. Its message, causes and suppressed errors can contain credentials.
+    val frames = Throwable("It failed here").apply { stackTrace = error.stackTrace }
+    val path = location?.let { " ${it.withoutQueryOrFragment()}" }.orEmpty()
+    Log.w(tag, "$failure$path: ${error.readFailureReason()}", frames)
     null
 }
 

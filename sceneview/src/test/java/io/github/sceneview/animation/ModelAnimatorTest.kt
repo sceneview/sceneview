@@ -7,6 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /** [ModelAnimator] on a model that applies every change at once. */
@@ -23,6 +24,12 @@ class ModelAnimatorTest {
     }
 
     private val model = Model()
+
+    @Test
+    fun `animate respects the requested repeat mode`() {
+        assertEquals(0, shadowOf(model.animate(repeat = false)).actualRepeatCount)
+        assertEquals(android.animation.ValueAnimator.INFINITE, shadowOf(model.animate(repeat = true)).actualRepeatCount)
+    }
 
     @Test
     fun `several animations share the longest duration`() {

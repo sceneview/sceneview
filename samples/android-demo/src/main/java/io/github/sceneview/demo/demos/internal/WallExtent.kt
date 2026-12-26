@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos.internal
 
+import io.github.sceneview.demo.demos.internal.room.Floats
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
@@ -38,7 +39,7 @@ object WallExtent {
     /** The share of points dropped at each end of a run: one stray point does not stretch the wall. */
     const val TRIM = 0.02f
 
-    /** At most this many points of a cloud are read: a dense cloud is strided down to it. */
+    /** A cloud is read in strides that leave this many of its points to twice that. */
     const val MAX_READ = 40_000
 
     /** A wall is unfinished when it is drawn this much shorter, in metres, than the plane ARCore fitted. */
@@ -57,7 +58,7 @@ object WallExtent {
      */
     fun clip(walls: List<LiveWall>, clouds: List<FloatArray>, floorY: Float, height: Float): List<LiveWall> {
         if (walls.isEmpty()) return walls
-        val along = Array(walls.size) { FloatList() }
+        val along = Array(walls.size) { Floats(MIN_POINTS) }
         val bottom = floorY + ABOVE_FLOOR_M
         val top = floorY + max(height, ABOVE_FLOOR_M * 2f)
         // Per wall: unit direction and length, flat, for the point loop.
@@ -89,7 +90,7 @@ object WallExtent {
                         if (abs(-uz[i] * dx + ux[i] * dz) > ACROSS_M) continue
                         val t = ux[i] * dx + uz[i] * dz
                         if (t < -MARGIN_M || t > len[i] + MARGIN_M) continue
-                        along[i].add(t)
+                        along[i] += t
                     }
                 }
                 p += stride
@@ -118,9 +119,9 @@ object WallExtent {
      * The span, along the wall, of its fullest run of points, trimmed of [TRIM] at each end;
      * `null` under [MIN_POINTS].
      */
-    internal fun span(points: FloatList): Pair<Float, Float>? {
+    private fun span(points: Floats): Pair<Float, Float>? {
         if (points.size < MIN_POINTS) return null
-        val sorted = points.sorted()
+        val sorted = points.toArray().also { it.sort() }
         // The fullest run, split at gaps over GAP_M.
         var bestStart = 0
         var bestEnd = 0
@@ -161,7 +162,7 @@ object WallExtent {
     /** The wall of [walls] the phone at [pose] looks at, within [FACING_RANGE_M]; `null` for none. */
     fun facing(pose: DebugPose?, walls: List<LiveWall>): LiveWall? {
         pose ?: return null
-        val f = pose.rotate(0f, 0f, -1f)
+        val f = pose.forward
         val fl = hypot(f.x, f.z)
         if (fl < FLAT_MIN) return null // looking at the floor or the ceiling
         val dx = f.x / fl
@@ -187,22 +188,4 @@ object WallExtent {
     private const val EPSILON = 1e-6f
     private const val CUT_EPSILON_M = 0.01f
     private const val FLAT_MIN = 0.2f
-}
-
-/** A growable float list: the points along one wall, without boxing. */
-internal class FloatList {
-    private var data = FloatArray(INITIAL)
-    var size = 0
-        private set
-
-    fun add(v: Float) {
-        if (size == data.size) data = data.copyOf(size * 2)
-        data[size++] = v
-    }
-
-    fun sorted(): FloatArray = data.copyOf(size).also { it.sort() }
-
-    private companion object {
-        const val INITIAL = 32
-    }
 }

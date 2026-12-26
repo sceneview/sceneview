@@ -3,8 +3,26 @@ package io.github.sceneview.demo.demos
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import com.google.ar.core.TrackingFailureReason
 import io.github.sceneview.demo.DemoBottomOverlayScope
 import io.github.sceneview.demo.R
@@ -35,5 +53,76 @@ internal fun DemoBottomOverlayScope.TrackingFailureBanner(isTracking: Boolean, r
             else -> R.string.ar_status_scanning to DemoStatusTone.Progress
         }
         DemoStatusBanner(stringResource(text), tone = tone)
+    }
+}
+
+/**
+ * The settings of a demo that lays a picture over the camera: how to read the picture, a word when
+ * this phone cannot make one ([unsupported]), and the demo's one slider, a label at each end.
+ */
+@Composable
+internal fun CameraOverlayControls(
+    helpTitle: String,
+    helpBody: String,
+    unsupported: String?,
+    startLabel: String,
+    endLabel: String,
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    enabled: Boolean,
+    caption: String,
+) {
+    val type = MaterialTheme.typography
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Text(helpTitle, style = type.titleSmall)
+            Spacer(Modifier.height(4.dp))
+            Text(helpBody, style = type.bodySmall)
+        }
+    }
+    if (unsupported != null) {
+        Spacer(Modifier.height(8.dp))
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = MaterialTheme.colorScheme.errorContainer,
+            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+            shape = MaterialTheme.shapes.small,
+        ) {
+            Text(unsupported, modifier = Modifier.padding(12.dp), style = type.bodyMedium)
+        }
+    }
+    Spacer(Modifier.height(12.dp))
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(startLabel, style = type.bodyMedium)
+        Text(endLabel, style = type.bodyMedium)
+    }
+    Slider(value = value, onValueChange = onValueChange, enabled = enabled, modifier = Modifier.fillMaxWidth())
+    Text(caption, style = type.labelMedium)
+}
+
+/** One line said over the camera, fading in and out, in the top slot. [error]: what stops the demo. */
+@Composable
+internal fun ColumnScope.CameraNotice(
+    visible: Boolean,
+    text: String,
+    error: Boolean = false,
+    padding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+) {
+    val colors = MaterialTheme.colorScheme
+    AnimatedVisibility(visible = visible, enter = fadeIn(), exit = fadeOut()) {
+        Surface(
+            color = if (error) colors.errorContainer else colors.primary.copy(alpha = 0.85f),
+            contentColor = if (error) colors.onErrorContainer else colors.onPrimary,
+            shape = MaterialTheme.shapes.large,
+        ) {
+            Text(text, modifier = Modifier.padding(padding), style = MaterialTheme.typography.bodyMedium)
+        }
     }
 }

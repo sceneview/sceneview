@@ -1,7 +1,8 @@
 package io.github.sceneview.demo.demos.internal.feel
 
 import io.github.sceneview.demo.ui.viewer.ViewerBackdrop
-import kotlin.math.pow
+import io.github.sceneview.math.colorFromRgb
+import io.github.sceneview.math.toLinearSpace
 
 /** The flat identity's top, screen-left and screen-right faces, in sRGB. */
 internal object MatterIdentity {
@@ -14,11 +15,8 @@ internal object MatterIdentity {
     // Filament grades in Rec.2020, even with PBR Neutral. Inverting directly in sRGB
     // produces negative HDR channels for the pale faces and shifts the blue face's hue.
     fun linearBeforeToneMap(rgb: Int): FloatArray {
-        val linear = FloatArray(3) { channel ->
-            val value = ((rgb shr ((2 - channel) * 8)) and 255) / 255f
-            if (value <= .04045f) value / 12.92f else ((value + .055f) / 1.055f).pow(2.4f)
-        }
-        return toSrgb(ViewerBackdrop.inversePbrNeutral(toRec2020(linear)))
+        val linear = colorFromRgb((rgb shr 16) and 255, (rgb shr 8) and 255, rgb and 255).toLinearSpace()
+        return toSrgb(ViewerBackdrop.inversePbrNeutral(toRec2020(floatArrayOf(linear.x, linear.y, linear.z))))
     }
 
     internal fun toRec2020(rgb: FloatArray): FloatArray = floatArrayOf(

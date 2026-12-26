@@ -27,7 +27,7 @@ internal interface HapticEngine {
     /** Plays a waveform once: alternating off and on times, in milliseconds. */
     fun playWaveform(timings: LongArray)
 
-    /** [playWaveform] with one amplitude in 0..255 per step, ignored below API 26. */
+    /** [playWaveform] with one amplitude in 0..255 per step. Below API 26 only silence is distinct. */
     fun playAmplitudeWaveform(timings: LongArray, amplitudes: IntArray)
 
     /**
@@ -141,7 +141,15 @@ internal class SystemHapticEngine(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             vibrate(VibrationEffect.createWaveform(timings, amplitudes, NO_REPEAT))
         } else {
-            playWaveform(timings)
+            // The legacy API vibrates on every odd slot. Move silent steps into the delay.
+            val legacy = timings.copyOf()
+            for (i in 1 until legacy.size step 2) {
+                if (amplitudes[i] == 0) {
+                    legacy[i - 1] += legacy[i]
+                    legacy[i] = 0L
+                }
+            }
+            playWaveform(legacy)
         }
     }
 

@@ -212,12 +212,6 @@ internal object PropMotion {
 
     /** Fast out, slow in. */
     fun easeOut(t: Float): Float = 1f - (1f - t) * (1f - t) * (1f - t)
-
-    /** Overshoots a touch, then settles: a thing put down with a little weight. */
-    fun easeOutBack(t: Float, overshoot: Float = 1.6f): Float {
-        val u = t - 1f
-        return 1f + (overshoot + 1f) * u * u * u + overshoot * u * u
-    }
 }
 
 internal class InkSheet(
@@ -244,21 +238,6 @@ internal class DrawingPlan(
     /** Seconds until the last stroke of any sheet, and the last real object, is finished. */
     val totalSeconds: Float
         get() = max(sheets.maxOfOrNull { it.writing.totalSeconds } ?: 0f, props.maxOfOrNull { it.start + it.seconds } ?: 0f)
-
-    /** A point of the plan's frame, in world space. */
-    fun toWorld(local: Float3): Float3 {
-        val c = cos(yaw)
-        val s = sin(yaw)
-        return Float3(origin.x + local.x * c + local.z * s, origin.y + local.y, origin.z - local.x * s + local.z * c)
-    }
-
-    /** A point of [sheet], in world space (a billboard as it stands before it turns). */
-    fun toWorld(sheet: InkSheet, p: InkPoint): Float3 = toWorld(
-        when (sheet.facing) {
-            SheetFacing.Floor -> Float3(sheet.offset.x + p.x, sheet.offset.y, sheet.offset.z - p.y)
-            SheetFacing.Wall, SheetFacing.Billboard -> Float3(sheet.offset.x + p.x, sheet.offset.y + p.y, sheet.offset.z)
-        },
-    )
 }
 
 /**
@@ -280,11 +259,6 @@ internal class Sketch(seed: Int) {
         clock += pause
         props += PlanProp(kind, offset, size, clock, seconds)
         if (!alongside) clock += seconds
-    }
-
-    /** A pen-lift's worth of nothing. */
-    fun pause(seconds: Float) {
-        clock += seconds
     }
 
     /** Draws on a new sheet; see [SheetBuilder]. */
@@ -337,13 +311,7 @@ internal class Sketch(seed: Int) {
             clock += pause
             writing.strokes.forEachIndexed { i, stroke ->
                 starts += clock + writing.starts[i]
-                strokes += InkStroke(
-                    strokes.size,
-                    stroke.kind,
-                    stroke.points.map { InkPoint(it.x + shift.x, it.y + shift.y) },
-                    stroke.radii,
-                    stroke.times,
-                )
+                strokes += stroke.movedBy(shift.x, shift.y, id = strokes.size)
             }
             clock += writing.totalSeconds
             lines += writing.lines
@@ -352,10 +320,8 @@ internal class Sketch(seed: Int) {
         }
 
         fun build(): Handwriting {
-            val bounds = strokes.map { s ->
-                InkBox(s.points.minOf { it.x }, s.points.minOf { it.y }, s.points.maxOf { it.x }, s.points.maxOf { it.y })
-            }.reduceOrNull(InkBox::union) ?: InkBox(0f, 0f, 0f, 0f)
-            return Handwriting(lines.toList(), strokes.toList(), starts.toFloatArray(), bounds, textBounds ?: bounds, null)
+            val bounds = HandwritingLayout.boundsOf(strokes.map { it.points })
+            return Handwriting(lines.toList(), strokes.toList(), starts.toFloatArray(), bounds, textBounds ?: bounds)
         }
     }
 
@@ -447,20 +413,6 @@ internal object HangPicture {
         wall.point.z + wall.normal.z * WALL_LIFT,
     )
 
-    /** Both ends of the level line, left then right, in world space. */
-    fun levelLine(wall: WallSpot, floorY: Float): Pair<Float3, Float3> {
-        val c = lineCentre(wall, floorY)
-        val r = right(wall.normal) * (LINE_LENGTH / 2f)
-        return (c - r) to (c + r)
-    }
-
-    /** Both nails, left then right, in world space. */
-    fun nails(wall: WallSpot, floorY: Float): Pair<Float3, Float3> {
-        val c = lineCentre(wall, floorY)
-        val r = right(wall.normal) * (NAIL_SPACING / 2f)
-        return (c - r) to (c + r)
-    }
-
     /**
      * The wall's normal at a hit: [candidate] (a plane's or a depth point's) when it stands
      * near enough upright, else the way back to the camera; flattened, and turned to the room.
@@ -483,8 +435,8 @@ internal object HangPicture {
     fun inkScale(distance: Float?): Float =
         ((distance ?: REFERENCE_DISTANCE) / REFERENCE_DISTANCE).coerceIn(MIN_INK_SCALE, MAX_INK_SCALE)
 
-    fun plan(wall: WallSpot, floorY: Float, seed: Int = 145, strings: DemoStrings): DrawingPlan {
-        val sketch = Sketch(seed)
+    fun plan(wall: WallSpot, floorY: Float, strings: DemoStrings): DrawingPlan {
+        val sketch = Sketch(seed = 145)
         val r = sketch.random
         val half = LINE_LENGTH / 2f
         val nail = NAIL_SPACING / 2f
@@ -652,23 +604,16 @@ internal object SofaFit {
         return Float3(centre.x + n.x * push, floorY, centre.z + n.z * push) to Float3(-n.x, 0f, -n.z)
     }
 
-    /** The footprint's corners in world space: near-left, near-right, far-right, far-left. */
-    fun corners(centre: Float3, heading: Float3): List<Float3> {
-        val r = axis(heading) * (LENGTH / 2f)
-        val f = heading * (DEPTH / 2f)
-        return listOf(centre - r - f, centre + r - f, centre + r + f, centre - r + f)
-    }
-
     /**
      * Dashes along an edge [length] long, as (from, to) distances along it: as many as fit at
-     * [dash] with [gap] between them, stretched so the first starts and the last ends on a
+     * [DASH] with [GAP] between them, stretched so the first starts and the last ends on a
      * corner.
      */
-    fun dashes(length: Float, dash: Float = DASH, gap: Float = GAP): List<Pair<Float, Float>> {
-        val n = max(1, ((length + gap) / (dash + gap)).roundToInt())
-        val d = (length - (n - 1) * gap) / n
+    fun dashes(length: Float): List<Pair<Float, Float>> {
+        val n = max(1, ((length + GAP) / (DASH + GAP)).roundToInt())
+        val d = (length - (n - 1) * GAP) / n
         return List(n) { i ->
-            val from = i * (d + gap)
+            val from = i * (d + GAP)
             from to (from + d)
         }
     }
@@ -717,9 +662,9 @@ internal object SofaFit {
     /** Centimetres, up to the next 5, at least 5. */
     internal fun roundUp5(metres: Float): Int = max(1, kotlin.math.ceil(metres * 20f - 1e-4f).toInt()) * 5
 
-    fun plan(spot: SofaSpot, heading: Float3, seed: Int = 200, strings: DemoStrings): DrawingPlan {
+    fun plan(spot: SofaSpot, heading: Float3, strings: DemoStrings): DrawingPlan {
         val facing = spot.heading ?: heading
-        val sketch = Sketch(seed)
+        val sketch = Sketch(seed = 200)
         val r = sketch.random
         val hl = LENGTH / 2f
         val hd = DEPTH / 2f
@@ -830,35 +775,23 @@ internal object RadiatorBleed {
     }
 
     /**
-     * A curved arrow round the screw: a shaft on a circle of [radius] from angle [from]
-     * (radians, anticlockwise from the right) through [sweep] radians — positive turns it
-     * anticlockwise — then a two-stroke head at its end, pointing the way it turns.
+     * A curved arrow round the screw: a quarter turn anticlockwise from angle [from] (radians,
+     * anticlockwise from the right), then a two-stroke head at its end, pointing the way it turns.
      */
-    fun turnArrow(
-        radius: Float = ARROW_RADIUS,
-        from: Float = ARROW_FROM,
-        sweep: Float = ARROW_SWEEP,
-    ): List<List<InkPoint>> {
+    fun turnArrow(from: Float): List<List<InkPoint>> {
         val n = 36
         val shaft = List(n + 1) { i ->
             val t = i / n.toFloat()
-            val a = from + sweep * t
+            val a = from + ARROW_SWEEP * t
             // A hand's arc: a little out of round, exact at both ends.
-            val r = radius * (1f + 0.02f * sin(PI.toFloat() * t))
+            val r = ARROW_RADIUS * (1f + 0.02f * sin(PI.toFloat() * t))
             InkPoint(r * cos(a), r * sin(a))
         }
         val tip = shaft.last()
-        val end = from + sweep
-        val turn = if (sweep >= 0f) 1f else -1f
+        val end = from + ARROW_SWEEP
         // Which way the pen was going at the tip: along the circle, the way it turns.
-        val heading = atan2(turn * cos(end), -turn * sin(end))
-        val barb = radius * 0.32f
-        val spread = 0.5f
-        fun barbEnd(sign: Float) = InkPoint(
-            tip.x - barb * cos(heading + sign * spread),
-            tip.y - barb * sin(heading + sign * spread),
-        )
-        return listOf(shaft, listOf(barbEnd(1f), tip, barbEnd(-1f)))
+        val heading = atan2(cos(end), -sin(end))
+        return listOf(shaft, HandwritingLayout.arrowHead(tip, heading, barb = ARROW_RADIUS * 0.32f))
     }
 
     /**
@@ -884,13 +817,13 @@ internal object RadiatorBleed {
     /** The steps' style: [WORDS], wrapped so that each fits between [STEPS_GAP] and [HALF_SPAN]. */
     internal val STEPS_STYLE = WORDS.copy(blockWidth = HALF_SPAN - STEPS_GAP)
 
-    fun plan(spot: WallSpot, camera: Float3, seed: Int = 4, strings: DemoStrings): DrawingPlan {
-        val sketch = Sketch(seed)
+    fun plan(spot: WallSpot, camera: Float3, strings: DemoStrings): DrawingPlan {
+        val sketch = Sketch(seed = 4)
         val side = stepsSide(spot, camera)
         val from = arrowFrom(side)
         sketch.sheet(SheetFacing.Wall, Float3(0f), RIM) {
             line(loops(sketch.random), INK, speed = 1.3f, pause = 0f)
-            val (shaft, head) = turnArrow(from = from)
+            val (shaft, head) = turnArrow(from)
             line(shaft, INK, speed = 0.55f, pause = 0.12f)
             line(head, INK, speed = 0.35f)
         }

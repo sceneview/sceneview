@@ -54,6 +54,14 @@ fun generateExtrude(
         }
     }
 
+    // The path runs along normal × binormal. A counter-clockwise section needs the
+    // section edge first for the triangles to face outwards.
+    var signedArea = 0f
+    for ((i, p) in crossSection.withIndex()) {
+        val next = crossSection[(i + 1) % csCount]
+        signedArea += p.x * next.y - p.y * next.x
+    }
+
     // Unlike [gridIndices], the last column of a row stitches back to its first
     val indices = buildList {
         for (i in 0 until pathCount - 1) {
@@ -63,8 +71,13 @@ fun generateExtrude(
                 val c = i * csCount + (j + 1) % csCount
                 val d = c + csCount
 
-                add(a); add(b); add(d)
-                add(a); add(d); add(c)
+                if (signedArea > 0f) {
+                    add(a); add(d); add(b)
+                    add(a); add(c); add(d)
+                } else {
+                    add(a); add(b); add(d)
+                    add(a); add(d); add(c)
+                }
             }
         }
     }

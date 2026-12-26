@@ -253,8 +253,7 @@ class RerunWireFormatTest {
     @Test
     fun `parseControlAck recognises a save_unsupported ack`() {
         val ack = RerunWireFormat.parseControlAck(
-            "{\"type\":\"control\",\"ack\":\"save_unsupported\"," +
-                "\"reason\":\"sidecar started in live mode; relaunch with --save\"}",
+            """{"type": "control", "ack": "save_unsupported", "reason": "sidecar started in live mode; relaunch with --save"}""",
         )!!
         assertFalse(ack.success)
         assertEquals(null, ack.path)

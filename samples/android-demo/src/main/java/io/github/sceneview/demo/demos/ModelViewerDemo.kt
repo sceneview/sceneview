@@ -174,6 +174,7 @@ import io.github.sceneview.demo.ui.viewer.ViewerScene
 import io.github.sceneview.demo.ui.viewer.ModelUnitSheet
 import io.github.sceneview.demo.OpenedModel
 import io.github.sceneview.demo.OpenedModelIntent
+import io.github.sceneview.core.model.ModelFormat
 import io.github.sceneview.core.threemf.ModelUnitGuess
 import io.github.sceneview.core.threemf.ThreeMfUnit
 import io.github.sceneview.demo.ui.viewer.ViewerEnvironment
@@ -395,7 +396,7 @@ internal fun rememberModelViewerState(homeState: HomeModelViewerState?): ModelVi
     // "Open with SceneView" is delivered once. Keep the staged file and its unit answer
     // above the section switch, including while Park is the section saved for recreation.
     val openedFile = rememberSaveable(stateSaver = OpenedModelSaver) {
-        val pending = if (homeState == null) DemoSettings.openedModel else null
+        val pending = if (homeState == null) DemoSettings.openedModel?.takeUnless { it.isSplat } else null
         if (pending != null) DemoSettings.openedModel = null
         mutableStateOf(pending)
     }
@@ -3280,10 +3281,13 @@ internal fun shouldRestoreViewerOrbit(modelKey: Any?, restored: Boolean, snapsho
  * behind a killed process brings the bundled model back, not a viewer that cannot load.
  */
 internal val OpenedModelSaver: Saver<OpenedModel?, ArrayList<String>> = Saver(
-    save = { opened -> opened?.let { arrayListOf(it.location, it.displayName) } },
+    save = { opened -> opened?.let { arrayListOf(it.location, it.displayName, it.format?.name.orEmpty()) } },
     restore = { saved ->
-        saved.takeIf { it.size == 2 }
-            ?.let { OpenedModel(location = it[0], displayName = it[1]) }
+        saved.takeIf { it.size in 2..3 }
+            ?.let {
+                val format = ModelFormat.entries.find { it.name == saved.getOrNull(2) }
+                OpenedModel(location = saved[0], displayName = saved[1], format = format)
+            }
             ?.takeIf { it.file()?.isFile == true }
     },
 )

@@ -26,10 +26,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -39,7 +37,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -315,20 +312,10 @@ fun TwoDInThreeDDemo(onBack: () -> Unit) {
         controls = {
             Text(stringResource(R.string.demo_two_d_in_three_d_explainer),
                 style = MaterialTheme.typography.bodyMedium)
-            Row(Modifier.fillMaxWidth().padding(top = SceneViewTokens.Space.md)
-                .toggleable(faceCamera, onValueChange = { faceCamera = it }),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.demo_two_d_in_three_d_face_camera))
-                Switch(faceCamera, onCheckedChange = null)
-            }
-            Row(Modifier.fillMaxWidth().padding(top = SceneViewTokens.Space.sm)
-                .toggleable(alwaysOnTop, onValueChange = { alwaysOnTop = it }),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.demo_two_d_in_three_d_always_on_top))
-                Switch(alwaysOnTop, onCheckedChange = null)
-            }
+            SwitchRow(stringResource(R.string.demo_two_d_in_three_d_face_camera), faceCamera,
+                Modifier.padding(top = SceneViewTokens.Space.md)) { faceCamera = it }
+            SwitchRow(stringResource(R.string.demo_two_d_in_three_d_always_on_top), alwaysOnTop,
+                Modifier.padding(top = SceneViewTokens.Space.sm)) { alwaysOnTop = it }
             // CC BY asks for the title, the author and the licence wherever the work is shown.
             Text(stringResource(R.string.demo_two_d_in_three_d_video_credit),
                 style = MaterialTheme.typography.bodySmall,

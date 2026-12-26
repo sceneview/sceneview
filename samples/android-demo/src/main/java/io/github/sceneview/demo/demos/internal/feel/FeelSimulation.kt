@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos.internal.feel
 
+import io.github.sceneview.demo.demos.internal.smoothstep
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.hypot
@@ -26,17 +27,11 @@ internal class FeelSimulation(openingEnabled: Boolean = false) {
         private set
     var gelReleaseDepth = 0f
         private set
-    var gelReleaseX = 0f
-        private set
-    var gelReleaseZ = 0f
-        private set
     var active: FeelMaterial? = null
         private set
     var hasPressed = false
         private set
     var selected = FeelMaterial.MemoryFoam
-        private set
-    var inferred = InferredPressure(0f, PressureSource.Duration)
         private set
     private var samples = PressureSamples()
     private var downMillis = 0L
@@ -63,7 +58,7 @@ internal class FeelSimulation(openingEnabled: Boolean = false) {
     private var imprintReleaseStrength = 0f
     private var openingLoaded = false
     private var pulseMaterial: FeelMaterial? = null
-    private var pulseEndMillis: Long = Long.MIN_VALUE
+    private var pulseEndMillis = 0L
     fun radius(material: FeelMaterial): Float = if (material == FeelMaterial.MemoryFoam &&
         openingLoaded && !hasPressed) MatterOpening.WELL_RADIUS else material.radius
 
@@ -72,23 +67,15 @@ internal class FeelSimulation(openingEnabled: Boolean = false) {
      * demonstrates the surface's real deformation, rebound wave and haptic signature.
      */
     fun triggerPulse(material: FeelMaterial, now: Long): FeelEffect? {
-        opening.cancel()
+        select(material, now)
         hasPressed = true
-        release(now, hapticRelease = false)
-        selected = material
         val i = material.ordinal
-        fingerX[i] = 0f
-        fingerZ[i] = 0f
         dentX[i] = 0f
         dentZ[i] = 0f
         contactX[i] = 0f
         contactZ[i] = 0f
         contactMillis[i] = now
-        if (material.rigid) {
-            pulseMaterial = null
-            pulseEndMillis = Long.MIN_VALUE
-            return FeelEffect(FeelPrimitive.Click, 1f)
-        }
+        if (material.rigid) return FeelEffect(FeelPrimitive.Click, 1f)
         if (material == FeelMaterial.MemoryFoam) foamReleasedAt = null
         if (material == FeelMaterial.Gel) gelReleasedAt = Long.MIN_VALUE
         pulseMaterial = material
@@ -120,10 +107,9 @@ internal class FeelSimulation(openingEnabled: Boolean = false) {
             val z = -PAD_HALF_LENGTH + row * (PAD_HALF_LENGTH * 2f / 28f)
             val dx = x - dentX[i]; val dz = z - dentZ[i]
             val r = hypot(dx, dz) / radius(material)
-            val bowl = exp(-2f * r * r) // Foam falloff is exactly 2.
-            val gateT = ((r - .20f) / .35f).coerceIn(0f, 1f)
-            val gate = gateT * gateT * (3f - 2f * gateT)
-            val rimQ = (r - finish.rimRadius) / finish.rimWidth
+            val bowl = exp(-2f * r * r) // MatterSurfaces.FALLOFF
+            val gate = smoothstep((r - .20f) / .35f)
+            val rimQ = (r - MatterSurfaces.RIM_RADIUS) / finish.rimWidth
             var memory = 0f
             for (slot in 0 until TRAIL_POINTS) {
                 val tx = x - trail[slot * 4]; val tz = z - trail[slot * 4 + 1]
@@ -138,7 +124,6 @@ internal class FeelSimulation(openingEnabled: Boolean = false) {
     fun select(material: FeelMaterial, now: Long) {
         opening.cancel()
         pulseMaterial = null
-        pulseEndMillis = Long.MIN_VALUE
         release(now, hapticRelease = false)
         selected = material
     }
@@ -154,9 +139,7 @@ internal class FeelSimulation(openingEnabled: Boolean = false) {
         if (material == FeelMaterial.MemoryFoam && imprintStrength > 0f) return true
         val i = material.ordinal
         if (abs(pads[i].depthMm) > STILL_MM || abs(pads[i].velocity) > STILL_MM_PER_SECOND) return true
-        for (slot in 0 until TRAIL_POINTS) {
-            if (trails[i][slot * 4 + 2] > STILL_TRAIL) return true
-        }
+        if (hasTrail(material, STILL_TRAIL)) return true
         if (motion && material == FeelMaterial.Gel && gelReleasedAt != Long.MIN_VALUE &&
             now - gelReleasedAt in 0L..(GEL_WAVE_SECONDS * 1000).toLong()) return true
         return motion && material.rigid && contactMillis[i] != Long.MIN_VALUE &&
@@ -165,27 +148,21 @@ internal class FeelSimulation(openingEnabled: Boolean = false) {
 
     /** Only visible dynamics need GPU frames; hidden pads catch up when the scene next ticks. */
     fun needsFrames(material: FeelMaterial, now: Long, motion: Boolean): Boolean {
-        if (active != null || pulseMaterial != null || !opening.finished) return true
-        if (material == FeelMaterial.MemoryFoam && imprintStrength > 0f) return true
-        val i = material.ordinal
-        if (pads[i].depthMm != 0f || pads[i].velocity != 0f) return true
-        for (slot in 0 until TRAIL_POINTS) {
-            if (trails[i][slot * 4 + 2] > 0f) return true
-        }
-        if (motion && material == FeelMaterial.Gel && gelReleasedAt != Long.MIN_VALUE &&
-            now - gelReleasedAt in 0L..(GEL_WAVE_SECONDS * 1000).toLong()) return true
-        return motion && material.rigid && contactMillis[i] != Long.MIN_VALUE &&
-            now - contactMillis[i] in 0L until MatterMeshes.RIPPLE_MILLIS
+        val pad = pads[material.ordinal]
+        return moving(material, now, motion) || pad.depthMm != 0f || pad.velocity != 0f || hasTrail(material)
+    }
+
+    /** Some point of [material]'s trail is still stronger than [strength]. */
+    fun hasTrail(material: FeelMaterial, strength: Float = 0f): Boolean {
+        val trail = trails[material.ordinal]
+        for (slot in 0 until TRAIL_POINTS) if (trail[slot * 4 + 2] > strength) return true
+        return false
     }
 
     fun begin(material: FeelMaterial, x: Float, z: Float, pressure: Float, size: Float, now: Long) {
-        opening.cancel()
-        pulseMaterial = null
-        pulseEndMillis = Long.MIN_VALUE
+        select(material, now)
         hasPressed = true
-        release(now)
         active = material
-        selected = material
         downMillis = now
         val i = material.ordinal
         trailStrength[i][trailNext[i]] *= trailHeadFade[i]
@@ -197,24 +174,23 @@ internal class FeelSimulation(openingEnabled: Boolean = false) {
         lastTravelX = x
         lastTravelZ = z
         pathTravel = 0f
-        contactMillis[material.ordinal] = now
-        if (material == FeelMaterial.MemoryFoam) foamReleasedAt = null
+        contactMillis[i] = now
         move(x, z, pressure, size)
-        dentX[material.ordinal] = fingerX[material.ordinal]
-        dentZ[material.ordinal] = fingerZ[material.ordinal]
-        pathX = dentX[material.ordinal]
-        pathZ = dentZ[material.ordinal]
+        dentX[i] = fingerX[i]
+        dentZ[i] = fingerZ[i]
+        pathX = dentX[i]
+        pathZ = dentZ[i]
+        contactX[i] = fingerX[i]
+        contactZ[i] = fingerZ[i]
         if (material == FeelMaterial.Gel) gelReleasedAt = Long.MIN_VALUE
-        contactX[material.ordinal] = fingerX[material.ordinal]
-        contactZ[material.ordinal] = fingerZ[material.ordinal]
         if (material == FeelMaterial.MemoryFoam) {
+            foamReleasedAt = null
             imprintDwellAt = now
-            imprintX = dentX[0]; imprintZ = dentZ[0]
             imprintDwellX = lastTravelX; imprintDwellZ = lastTravelZ
             imprintStrength = 0f
             imprintReleaseStrength = 0f
         }
-        haptics.begin(material, pads[material.ordinal])
+        haptics.begin(material, pads[i])
     }
 
     fun move(x: Float, z: Float, pressure: Float, size: Float) {
@@ -223,8 +199,8 @@ internal class FeelSimulation(openingEnabled: Boolean = false) {
         val clampedX = x.coerceIn(-PAD_HALF_WIDTH, PAD_HALF_WIDTH)
         val clampedZ = z.coerceIn(-PAD_HALF_LENGTH, PAD_HALF_LENGTH)
         pathTravel += hypot(clampedX - lastTravelX, clampedZ - lastTravelZ)
-        travelXmm += kotlin.math.abs(clampedX - lastTravelX) / FeelMaterial.WORLD_PER_MM
-        travelZmm += kotlin.math.abs(clampedZ - lastTravelZ) / FeelMaterial.WORLD_PER_MM
+        travelXmm += abs(clampedX - lastTravelX) / FeelMaterial.WORLD_PER_MM
+        travelZmm += abs(clampedZ - lastTravelZ) / FeelMaterial.WORLD_PER_MM
         lastTravelX = clampedX
         lastTravelZ = clampedZ
         fingerX[material.ordinal] = clampedX
@@ -234,21 +210,22 @@ internal class FeelSimulation(openingEnabled: Boolean = false) {
 
     fun release(now: Long, hapticRelease: Boolean = true) {
         if (hapticRelease) active?.let { haptics.release(pads[it.ordinal], now) } else haptics.cancel()
-        if (active == FeelMaterial.Gel) {
-            gelReleasedAt = now
-            gelReleaseDepth = MatterSurfaces.visualDepth(pads[1].depthMm, FeelMaterial.Gel).coerceAtLeast(0f)
-            gelReleaseX = dentX[1]
-            gelReleaseZ = dentZ[1]
-        }
-        if (active == FeelMaterial.MemoryFoam) {
-            foamReleasedAt = now
-            imprintReleaseStrength = imprintStrength
-            imprintX = dentX[0]; imprintZ = dentZ[0]
-            pads[0] = pads[0].copy(velocity = 0f)
-        }
+        if (active == FeelMaterial.MemoryFoam) imprintReleaseStrength = imprintStrength
+        unload(active, now)
         active = null
         filteredPressure = 0f
-        inferred = InferredPressure(0f, PressureSource.Duration)
+    }
+
+    /** The load on [material] lifts, be it a finger, the opening's mark or a pulse. */
+    private fun unload(material: FeelMaterial?, now: Long) {
+        if (material == FeelMaterial.Gel) {
+            gelReleasedAt = now
+            gelReleaseDepth = MatterSurfaces.visualDepth(pads[1].depthMm, FeelMaterial.Gel).coerceAtLeast(0f)
+        }
+        if (material == FeelMaterial.MemoryFoam) {
+            foamReleasedAt = now
+            pads[0] = pads[0].copy(velocity = 0f)
+        }
     }
 
     fun advance(now: Long, startOpening: Boolean = true): FeelEffect? {
@@ -257,33 +234,14 @@ internal class FeelSimulation(openingEnabled: Boolean = false) {
         val previousLoad = opening.loadKg
         val impact = startOpening && opening.advance(now)
         if (opening.loadKg > 0f) openingLoaded = true
-        if (previousLoad > 0f && opening.loadKg == 0f) {
-            foamReleasedAt = now
-            pads[0] = pads[0].copy(velocity = 0f)
-        }
-        val activePulse = pulseMaterial?.let { pulsing ->
-            if (now >= pulseEndMillis) {
-                if (pulsing == FeelMaterial.Gel) {
-                    gelReleasedAt = now
-                    gelReleaseDepth = MatterSurfaces.visualDepth(pads[1].depthMm, FeelMaterial.Gel).coerceAtLeast(0f)
-                    gelReleaseX = dentX[1]
-                    gelReleaseZ = dentZ[1]
-                }
-                if (pulsing == FeelMaterial.MemoryFoam) {
-                    foamReleasedAt = now
-                    pads[0] = pads[0].copy(velocity = 0f)
-                }
-                pulseMaterial = null
-                pulseEndMillis = Long.MIN_VALUE
-                null
-            } else {
-                pulsing
-            }
+        if (previousLoad > 0f && opening.loadKg == 0f) unload(FeelMaterial.MemoryFoam, now)
+        if (pulseMaterial != null && now >= pulseEndMillis) {
+            unload(pulseMaterial, now)
+            pulseMaterial = null
         }
         val pressed = active
         if (pressed != null) {
-            inferred = inferPressure(samples, now - downMillis)
-            filteredPressure += (inferred.value - filteredPressure) * dt / (0.06f + dt)
+            filteredPressure += (inferPressure(samples, now - downMillis) - filteredPressure) * dt / (0.06f + dt)
         }
         FeelMaterial.entries.forEach { material ->
             val i = material.ordinal
@@ -308,8 +266,7 @@ internal class FeelSimulation(openingEnabled: Boolean = false) {
                 }
                 if (keepsTrail) {
                     // Fade the oldest slot as the next arrives, avoiding a disappearing groove at wrap.
-                    val t = (hypot(dentX[i] - pathX, dentZ[i] - pathZ) / TRAIL_SPACING).coerceIn(0f, 1f)
-                    trailHeadFade[i] = 1f - t * t * (3f - 2f * t)
+                    trailHeadFade[i] = 1f - smoothstep(hypot(dentX[i] - pathX, dentZ[i] - pathZ) / TRAIL_SPACING)
                 }
             }
             if (keepsTrail) {
@@ -329,7 +286,7 @@ internal class FeelSimulation(openingEnabled: Boolean = false) {
             }
             val pressure = when {
                 material == pressed -> filteredPressure
-                material == activePulse -> PULSE_PRESSURE
+                material == pulseMaterial -> PULSE_PRESSURE
                 material == FeelMaterial.MemoryFoam -> opening.loadKg * 9.81f / FeelMaterial.MAX_FORCE_N
                 else -> 0f
             }
@@ -340,9 +297,7 @@ internal class FeelSimulation(openingEnabled: Boolean = false) {
             if (material == FeelMaterial.MemoryFoam && opening.impactDepthMm > pads[i].depthMm) {
                 pads[i] = Indentation(opening.impactDepthMm)
             }
-            pads[material.ordinal] = stepIndentation(
-                pads[material.ordinal], material, pressure, dt,
-            )
+            pads[i] = stepIndentation(pads[i], material, pressure, dt)
         }
         if (pressed == FeelMaterial.MemoryFoam) {
             // Screen-to-dent reprojection is not finger motion. Only real pointer travel
@@ -352,13 +307,11 @@ internal class FeelSimulation(openingEnabled: Boolean = false) {
                 imprintDwellX = lastTravelX; imprintDwellZ = lastTravelZ
             }
             imprintX = dentX[0]; imprintZ = dentZ[0]
-            val dwell = ((now - imprintDwellAt - 650L) / 650f).coerceIn(0f, 1f)
-            imprintStrength = dwell * dwell * (3f - 2f * dwell)
+            imprintStrength = smoothstep((now - imprintDwellAt - 650L) / 650f)
         } else {
             // Keep the print through the first half-second of lip occlusion, then two visible seconds.
             val age = foamReleasedAt?.let { now - it } ?: 2500L
-            val fade = ((age - 2000L) / 500f).coerceIn(0f, 1f)
-            imprintStrength = imprintReleaseStrength * (1f - fade * fade * (3f - 2f * fade))
+            imprintStrength = imprintReleaseStrength * (1f - smoothstep((age - 2000L) / 500f))
         }
         val effect = haptics.advance(pads[selected.ordinal], filteredPressure,
             travelXmm, travelZmm, dt, now)
@@ -380,7 +333,5 @@ internal class FeelSimulation(openingEnabled: Boolean = false) {
         const val PAD_THICKNESS = 0.95f
         const val PULSE_HOLD_MILLIS = 260L
         const val PULSE_PRESSURE = 0.88f
-        fun contains(x: Float, z: Float): Boolean =
-            kotlin.math.abs(x) <= PAD_HALF_WIDTH && kotlin.math.abs(z) <= PAD_HALF_LENGTH
     }
 }

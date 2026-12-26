@@ -6,10 +6,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark light">
 <title>3D Gaussian Splatting on Android &amp; AR — SceneView</title>
-<meta name="description" content="Render 3D Gaussian splats (.spz and .ply) on Android in Jetpack Compose and ARCore with SceneView and Filament, plus Alpha web support. Adaptive detail in 4.83.1 and later.">
+<meta name="description" content="Render .spz, INRIA .ply, and raw .splat files in Jetpack Compose, ARCore, and SceneView Web (Alpha). SceneView has supported .splat since 4.84.">
 <link rel="canonical" href="https://sceneview.dev/gaussian-splats.html">
 <meta property="og:title" content="3D Gaussian Splatting on Android &amp; AR — SceneView">
-<meta property="og:description" content="Load .spz (v2–v4) and .ply radiance-field captures in Jetpack Compose and ARCore using SplatNode and Filament — open source, Apache 2.0.">
+<meta property="og:description" content="Load .spz (v2–v4), INRIA .ply, and raw .splat (since 4.84) captures in Jetpack Compose and ARCore with SplatNode.">
 <meta property="og:image" content="https://sceneview.dev/assets/demos/splat-raccoon.webp">
 <meta property="og:image:width" content="800">
 <meta property="og:image:height" content="640">
@@ -20,7 +20,7 @@
 <meta property="og:url" content="https://sceneview.dev/gaussian-splats.html">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="3D Gaussian Splatting on Android &amp; AR — SceneView">
-<meta name="twitter:description" content="Load .spz (v2–v4) and .ply Gaussian splats in Jetpack Compose and ARCore with SplatNode and Filament.">
+<meta name="twitter:description" content="Render .spz (v2–v4), INRIA .ply, and raw .splat (since 4.84) captures in Jetpack Compose and ARCore with SplatNode.">
 <meta name="twitter:image" content="https://sceneview.dev/assets/demos/splat-raccoon.webp">
 <meta name="twitter:image:alt" content="Three raccoons on a tree stump rendered from a 233,808-point .spz Gaussian splat capture in SceneView on Android">
 <meta name="author" content="SceneView">
@@ -38,7 +38,7 @@
   "@context": "https://schema.org",
   "@type": "TechArticle",
   "headline": "3D Gaussian Splatting on Android and AR with SceneView",
-  "description": "Load .spz (v2 to v4) and .ply Gaussian splat captures in Jetpack Compose (SceneView and ARSceneView) and SceneView Web (Alpha).",
+  "description": "Load .spz (v2 to v4), INRIA .ply, and raw .splat (since 4.84) in Jetpack Compose (SceneView and ARSceneView) and SceneView Web (Alpha).",
   "url": "https://sceneview.dev/gaussian-splats.html",
   "image": "https://sceneview.dev/assets/demos/splat-raccoon.webp",
   "author": { "@type": "Organization", "name": "SceneView", "url": "https://github.com/sceneview" },
@@ -52,7 +52,7 @@
   "@type": "FAQPage",
   "mainEntity": [
     { "@type": "Question", "name": "Which Gaussian splat file formats does SceneView read?",
-      "acceptedAnswer": { "@type": "Answer", "text": "SceneView reads INRIA-style binary little-endian .ply files and Niantic .spz files (gzip v2 and v3, plus ZSTD NGSP v4), sniffing the format from bytes. The raw 32-byte .splat format is not supported yet." } },
+      "acceptedAnswer": { "@type": "Answer", "text": "SceneView has supported raw .splat files since 4.84 on Android, in ARCore, and on the web (Alpha). Keep the .splat extension because the 32-byte records have no file header. SceneView recognizes binary little-endian INRIA .ply and Niantic .spz (gzip v2 and v3, ZSTD NGSP v4) by their headers." } },
     { "@type": "Question", "name": "Do Gaussian splats work in ARCore on Android?",
       "acceptedAnswer": { "@type": "Answer", "text": "Yes. SplatNode is available inside both SceneView and ARSceneView, and sorts back-to-front off the main thread for the active camera automatically." } },
     { "@type": "Question", "name": "How does SceneView handle modest Android GPUs?",
@@ -87,7 +87,7 @@
 <p class="crumbs"><a href="/">Home</a> / <a href="/docs/formats/">Formats</a> / Gaussian splats</p>
 <div class="hero-eyebrow"><span class="hero-eyebrow-dot" aria-hidden="true"></span><span>3D Gaussian Splatting · Android, ARCore &amp; Web (Alpha)</span></div>
 <h1 id="splats-title">Photographed 3D scenes in Jetpack Compose</h1>
-<p class="lead">Gaussian splats turn a quick phone walkthrough into a real 3D capture — no mesh, no UV unwrap, no baked textures. SceneView parses and renders <code>.spz</code> (v2–v4) and <code>.ply</code> captures natively on Filament in both <code>SceneView</code> and <code>ARSceneView</code>.</p>
+<p class="lead">Turn a phone walkthrough into a 3D scene. Open a raw <code>.splat</code> file directly in <code>SceneView</code> or <code>ARSceneView</code> (since 4.84). The same <code>SplatNode</code> also renders Niantic <code>.spz</code> (v2–v4) and INRIA <code>.ply</code> captures.</p>
 <div class="actions">
 <a class="btn btn--primary" href="/docs/gaussian-splats/">Read the guide</a>
 <a class="btn btn--secondary" href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo">Try in Android Demo</a>
@@ -103,7 +103,7 @@
 <section class="section" aria-labelledby="splats-code-title">
 <div class="section-head">
 <h2 id="splats-code-title">Drop a capture in 6 lines of Kotlin</h2>
-<p class="lead"><code>rememberSplatCloud</code> reads from assets, local files, <code>content://</code> URIs, or HTTPS off the main thread and guards decoding against your Java heap limit. <code>SplatNode</code> sorts back-to-front on a background thread automatically.</p>
+<p class="lead"><code>rememberSplatCloud</code> reads assets, local files, <code>content://</code> URIs, or HTTPS URLs off the main thread. <code>SplatNode</code> sorts the points back to front as the camera moves.</p>
 </div>
 <div class="splats-code-grid">
 <div class="code-block">
@@ -148,7 +148,7 @@ fun ARSplatScreen() {
 <section class="section" aria-labelledby="splats-formats-title">
 <div class="section-head">
 <h2 id="splats-formats-title">What works today — and what does not</h2>
-<p class="lead">Everything below matches <code>SplatParser</code> and <code>SplatNode</code> in the repository. Formats are sniffed from file bytes, not the file extension.</p>
+<p class="lead">SceneView recognizes PLY and SPZ by their headers. Raw SPLAT has no header, so keep <code>.splat</code> in the file name or URL path.</p>
 </div>
 <div class="sv-compare-wrap">
 <table class="stacked-table comparison-table comparison-table--full">
@@ -156,10 +156,10 @@ fun ARSplatScreen() {
 <tbody>
 <tr><th scope="row" data-label="Feature"><code>.spz</code> (v2, v3, v4)</th><td data-label="Support">Supported</td><td data-label="Details">Niantic compressed format (~10× smaller than PLY): gzip v2/v3 and ZSTD <code>NGSP</code> v4, decoded in pure Kotlin across targets.</td></tr>
 <tr><th scope="row" data-label="Feature"><code>.ply</code> (INRIA 3DGS)</th><td data-label="Support">Supported</td><td data-label="Details"><code>binary_little_endian 1.0</code>. Reordered and extra properties (normals, higher-order SH bands) are tolerated; ASCII and big-endian are rejected.</td></tr>
-<tr><th scope="row" data-label="Feature"><code>.splat</code> (raw 32-byte)</th><td data-label="Support">Not yet</td><td data-label="Details">Not parsed by <code>SplatParser</code> today. Convert captures to <code>.spz</code> or INRIA <code>.ply</code> before loading.</td></tr>
+<tr><th scope="row" data-label="Feature"><code>.splat</code> (32 bytes per point)</th><td data-label="Support">Supported since 4.84</td><td data-label="Details">Open the file with <code>rememberSplatCloud("splats/scan.splat")</code>. For raw bytes without a name, call <code>SplatParser.fromSplat(bytes)</code>.</td></tr>
 <tr><th scope="row" data-label="Feature">Adaptive detail</th><td data-label="Support">4.83.1 and later</td><td data-label="Details">Starts at 8,192 splats, probes GPU latency (fence on Android, WebGL 2 sync on web), and scales up while the device stays responsive. Turn off with <code>adaptiveDetail = false</code>.</td></tr>
 <tr><th scope="row" data-label="Feature">Shading &amp; precision</th><td data-label="Support">SH degree 0 · FP16</td><td data-label="Details">Oriented 2D covariance ellipses with premultiplied alpha. Half-float centers (~1 cm precision at 16 m); best for object and room-scale scans.</td></tr>
-<tr><th scope="row" data-label="Feature">Web (Alpha)</th><td data-label="Support"><code>createViewer</code> API</td><td data-label="Details"><code>viewer.addSplatNode(url)</code> in <code>sceneview-web</code> reads <code>.ply</code> and <code>.spz</code> up to 2<sup>24</sup> splats. See the <a href="/docs/quickstart-web/#gaussian-splats-3mf-and-picking">web quickstart</a>.</td></tr>
+<tr><th scope="row" data-label="Feature">Web (Alpha)</th><td data-label="Support"><code>createViewer</code> API</td><td data-label="Details"><code>viewer.addSplatNode(url)</code> reads <code>.ply</code>, <code>.spz</code>, and <code>.splat</code> (since 4.84) up to 2<sup>24</sup> splats. See the <a href="/docs/quickstart-web/#gaussian-splats-3mf-and-picking">web quickstart</a>.</td></tr>
 </tbody>
 </table>
 </div>
@@ -180,7 +180,7 @@ fun ARSplatScreen() {
 <article class="card">
 <span class="bento-tag">Pure Kotlin Multiplatform</span>
 <h2 id="splats-kmp-title">Shared parser in <code>sceneview-core</code></h2>
-<p><code>SplatParser.parse(bytes, maxDecodedBytes)</code> lives in <code>sceneview-core</code> with zero native dependencies — including pure-Kotlin gzip and ZSTD decoding for SPZ v2–v4. Guard against crafted compressed files by passing a heap budget on constrained targets; <code>rememberSplatCloud</code> already sets this to three quarters of remaining Java heap.</p>
+<p>Use <code>SplatParser.parse(bytes, fileName)</code> for all three formats. Pass <code>maxDecodedBytes</code> as a third argument to limit SPLAT and SPZ decoding. On Android, <code>rememberSplatCloud</code> limits raw SPLAT input as it reads and checks SPZ decoding against the app’s heap limit.</p>
 <p>Clouds above 32,767 splats are split automatically into Filament hardware-instanced batches with global <code>blendOrder</code> so transparency stays back-to-front across batches.</p>
 <div class="actions">
 <a class="btn btn--secondary" href="/docs/formats/">All 3D formats</a>

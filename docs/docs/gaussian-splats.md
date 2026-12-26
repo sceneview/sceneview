@@ -1,19 +1,21 @@
 ---
 title: "3D Gaussian Splatting on Android & AR (Jetpack Compose)"
-description: "Load and render .spz (v2–v4) and .ply Gaussian splat captures in Jetpack Compose with SplatNode and Filament, in 3D and ARCore — plus Alpha web support."
+description: "Render .spz (v2–v4), INRIA .ply, and raw .splat (since 4.84) captures in Jetpack Compose, ARCore, and SceneView Web (Alpha)."
 ---
 
 # How do I render 3D Gaussian splats on Android?
 
 ## Answer
 
-Add `io.github.sceneview:sceneview:{{ sceneview_version }}` (or `io.github.sceneview:arsceneview:{{ sceneview_version }}` for AR), call `rememberSplatCloud(...)` with a **`.spz` (v2–v4)** or **`.ply`** file, and declare `SplatNode(splatCloud = cloud)` inside `SceneView { }` or `ARSceneView { }`.
+SceneView has supported raw **`.splat` files since 4.84**. Use `rememberSplatCloud("splats/scan.splat")` and declare `SplatNode(splatCloud = cloud)` inside `SceneView { }` or `ARSceneView { }`. The same calls open Niantic **`.spz` (v2–v4)** and INRIA **`.ply`** captures.
+
+Add `io.github.sceneview:sceneview:{{ sceneview_version }}` for 3D or `io.github.sceneview:arsceneview:{{ sceneview_version }}` for AR. For `.splat`, use version 4.84 or later.
 
 SceneView decodes the file off the main thread, renders oriented 2D covariance ellipses with Google Filament, splits clouds above 32,767 splats into instanced batches, and runs a back-to-front painter's sort off the main thread as the camera moves.
 
 !!! info "Formats and current limits"
-    - **Supported:** Niantic **`.spz`** (gzip v2 and v3, plus ZSTD `NGSP` v4) and INRIA-style **`.ply`** (`binary_little_endian 1.0`). Formats are sniffed from file bytes, not the extension.
-    - **Not supported yet:** the raw 32-byte **`.splat`** container, ASCII `.ply`, and big-endian `.ply`. Convert those to `.spz` or binary little-endian `.ply` first.
+    - **Raw `.splat` (since 4.84)** stores 32 bytes per point without a file header. Keep the `.splat` extension in the file name or URL path. Android also checks the display name of a `content://` document.
+    - **Niantic `.spz`** (gzip v2 and v3, ZSTD `NGSP` v4) and **INRIA `.ply`** (`binary_little_endian 1.0`) are recognized by their headers. Convert ASCII and big-endian PLY captures to binary little-endian first.
     - **Rendering limits:** spherical harmonics degree 0 (view-independent color), premultiplied alpha blending, half-float centers (~1 cm precision at 16 m — best for object and room-scale scans).
 
 ## 3D viewer in Jetpack Compose
@@ -34,7 +36,11 @@ fun SplatScreen() {
 }
 ```
 
-`rememberSplatCloud` accepts an asset path (`"splats/scan.spz"` under `src/main/assets/`), an absolute file path, or a `file://`, `content://`, or `http(s)://` URI. It returns `null` while loading or if parsing fails (errors are logged under the `SceneView` tag). Decoding runs on `Dispatchers.Default` and enforces a heap budget (three quarters of remaining Java heap) so a compressed file cannot crash the app with an `OutOfMemoryError`.
+`rememberSplatCloud` accepts an asset path (`"splats/scan.spz"` under `src/main/assets/`), an absolute file path, or a `file://`, `content://`, or `http(s)://` URI. It returns `null` while loading or on failure and logs errors under the `SceneView` tag. To handle errors yourself, call `io.github.sceneview.loadSplatCloud(context, fileLocation)` from a coroutine.
+
+Android limits raw SPLAT input as it reads to leave room for decoding, sorting, and texture uploads. For compressed SPZ, the decode budget is three quarters of the app’s maximum Java heap after subtracting the file size.
+
+The SDK preserves the axes of raw SPLAT and INRIA PLY. If the capture uses Y down and Z forward, import `io.github.sceneview.math.Rotation` and pass `rotation = Rotation(x = 180f)` to `SplatNode`. The Android demo applies this rotation automatically to both formats and leaves SPZ upright.
 
 ## In ARCore (`ARSceneView`)
 
@@ -94,17 +100,19 @@ To control surrounding scene post-processing (shadows, SSAO, bloom, dynamic reso
 
 `SplatParser` lives in `io.github.sceneview:sceneview-core:{{ sceneview_version }}` with pure-Kotlin gzip and ZSTD decoders:
 
-- `SplatParser.parse(bytes, maxDecodedBytes)` — auto-detects `.ply` vs `.spz` v2–v4
+- `SplatParser.parse(bytes, fileName)` — reads all three formats, including headerless `.splat` since 4.84. Pass a decoded file name, an absolute URL, or the path of a relative URL.
+- `SplatParser.fromSplat(bytes)` — decodes known raw SPLAT data without a file name.
+- `SplatParser.parse(bytes, maxDecodedBytes)` — recognizes `.ply` and `.spz` v2–v4 by their headers.
 - `SplatParser.fromPly(bytes)` — INRIA binary little-endian `.ply`
 - `SplatParser.fromSpz(bytes, maxDecodedBytes)` — Niantic `.spz` v2, v3 (gzip), or v4 (ZSTD `NGSP`)
 
 ## Web (Alpha)
 
-Gaussian splats also render in `sceneview-web` through the main `createViewer` entry (not `modelViewer`), reading `.ply` and `.spz` up to 2^24 splats:
+Use the main `createViewer` entry of `sceneview-web`. The viewer reads `.ply`, `.spz`, and `.splat` (since 4.84) up to 2^24 splats. Keep `.splat` in the URL path.
 
 ```js
 sceneview.createViewer("scene-canvas").then(async (viewer) => {
-  const splat = await viewer.addSplatNode("/splats/scan.spz");
+  const splat = await viewer.addSplatNode("/splats/scan.splat");
   console.log("Drawn splats:", splat.drawnSplatCount); // 4.83.1 and later
 });
 ```

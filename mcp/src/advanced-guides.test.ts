@@ -165,7 +165,10 @@ describe("PERFORMANCE_TIPS", () => {
   });
 
   it("contains post-processing optimization table", () => {
-    expect(PERFORMANCE_TIPS).toContain("isPostProcessingEnabled = false");
+    // Off, Filament also drops tone mapping, gamma encoding and dynamic resolution.
+    expect(PERFORMANCE_TIPS).not.toContain("isPostProcessingEnabled = false }");
+    expect(PERFORMANCE_TIPS).not.toMatch(/or `view\.isPostProcessingEnabled = false`/);
+    expect(PERFORMANCE_TIPS).toContain("Keep post-processing itself on");
     expect(PERFORMANCE_TIPS).not.toContain("postProcessing = false");
     expect(PERFORMANCE_TIPS).toContain("Bloom");
     expect(PERFORMANCE_TIPS).toContain("SSAO");

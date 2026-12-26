@@ -33,11 +33,11 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.util.Log
 import android.view.Surface as AndroidSurface
+import android.view.View
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -243,7 +243,7 @@ fun AskInArDemo(onBack: () -> Unit) {
     val activity = LocalActivity.current
     val context = LocalContext.current
     val proxyUrl = AskArLiveConfig.proxyUrl(context, activity?.intent)
-    val answerStrings = io.github.sceneview.demo.common.demoStrings()
+    val answerStrings = demoStrings()
     val provider = remember(proxyUrl, answerStrings) { AskArLiveConfig.provider(proxyUrl, answerStrings) }
     LaunchedEffect(proxyUrl) {
         if (proxyUrl.isNotBlank()) Log.i(LOG_TAG, "live: on ${Uri.parse(proxyUrl).host ?: "unknown"}")
@@ -257,18 +257,14 @@ internal enum class AskPhase { Idle, Listening, Thinking, Writing, Done }
 /** Everything the screen shows, and what the AR frame callback reads. */
 @Stable
 private class AskState {
-    var showingExample by mutableStateOf(false)
     var phase by mutableStateOf(AskPhase.Idle)
     var transcript by mutableStateOf("")
 
     /** The question being answered, as the conversation on screen shows it. */
     var question by mutableStateOf("")
 
-    /** The answer in full sentences, as the conversation shows it: see [AskAnswer.reply]. */
+    /** The answer in full sentences, for TalkBack: see [AskAnswer.reply]. */
     var reply by mutableStateOf("")
-
-    /** The reply is typed out with the pen's clock; a live one is shown as it streams in. */
-    var replyTyped by mutableStateOf(true)
     var handwriting by mutableStateOf<Handwriting?>(null)
     var anchor by mutableStateOf<Anchor?>(null)
     var elapsed by mutableFloatStateOf(0f)
@@ -302,9 +298,6 @@ private class AskState {
 
     /** Where a drawing plan goes, in world space: anchored there as it is, by the next frame. */
     var placePose: Pose? = null
-
-    /** A live answer hung at [placePose]: sized to the screen at that distance when anchored. */
-    var fitOnPlace = false
 
     /**
      * While ARCore has lost tracking, the handwriting being written holds still in the middle
@@ -348,7 +341,6 @@ private class AskState {
     fun clearAnswer() {
         question = ""
         reply = ""
-        replyTyped = true
         handwriting = null
         plan = null
         anchor = null
@@ -357,7 +349,6 @@ private class AskState {
         placeRequested = false
         placeOnSurface = false
         placePose = null
-        fitOnPlace = false
         held = null
         watch.reset()
         lastTrackedPose = null
@@ -406,7 +397,7 @@ private fun AskInArScene(
     provider: StreamingAnswerProvider,
     liveEnabled: Boolean,
 ) {
-    val answerStrings = io.github.sceneview.demo.common.demoStrings()
+    val answerStrings = demoStrings()
     val context = LocalContext.current
     val activity = LocalActivity.current
     val state = remember { AskState() }
@@ -484,10 +475,28 @@ private fun AskInArScene(
         }
     }
 
+    /**
+     * Hangs the answer in the room, on the anchor the next tracked frame makes: at the pose [at] gives,
+     * else where the phone looks (see [AskPlacement.pose]). The QA stage has no session and no anchor.
+     */
+    suspend fun hang(onSurface: Boolean, at: () -> Pose?) {
+        if (stage) {
+            val size = currentViewSize
+            val aspect = if (size.height > 0) size.width.toFloat() / size.height else STAGE_ASPECT
+            val tall = 2f * -STAGE_BLOCK.z * STAGE_SENSOR_HALF / STAGE_FOCAL
+            state.blockScale = state.handwriting?.let { HandwritingLayout.fitScale(it, tall * aspect, tall) } ?: 1f
+            state.stagePlaced = true
+            return
+        }
+        state.placePose = at()
+        state.placeOnSurface = onSurface
+        state.placeRequested = true
+        snapshotFlow { state.anchor }.first { it != null }
+    }
+
     /** Answers [question]: a beat of thought, then the anchor, then the pen. */
     suspend fun answer(question: String, allowLive: Boolean = true, caption: String = question) {
         if (liveEnabled && allowLive && quota.blocked(System.currentTimeMillis())) return
-        state.showingExample = !allowLive
         state.question = caption
         state.reply = ""
         state.phase = AskPhase.Thinking
@@ -505,33 +514,8 @@ private fun AskInArScene(
             AskContext(distanceAheadMeters = state.distanceAhead, room = room),
             answerStrings,
         )
-        state.replyTyped = true
         val plan = reply.plan
-        if (plan != null) {
-            delay(THINK_MILLIS)
-            // Drawn in the room at the size of the room: anchored where the plan says, no fitting.
-            Log.i(
-                LOG_TAG,
-                "plan: textLength=${reply.text.length} origin=${AskRoomReader.fmt(plan.origin)} yaw=${AskRoomReader.fmt(plan.yaw)} " +
-                    "sheets=${plan.sheets.map { it.facing }} ${AskRoomReader.fmt(plan.totalSeconds)} s",
-            )
-            state.plan = plan
-            state.reply = reply.reply
-            state.blockScale = 1f
-            if (stage) {
-                state.stagePlaced = true
-            } else {
-                state.placePose = Pose(floatArrayOf(plan.origin.x, plan.origin.y, plan.origin.z), yawQuaternion(plan.yaw))
-                state.placeRequested = true
-                snapshotFlow { state.anchor }.first { it != null }
-            }
-            state.elapsed = 0f
-            state.phase = AskPhase.Writing
-            writeFor(plan.totalSeconds)
-            state.phase = AskPhase.Done
-            return
-        }
-        if (liveEnabled && allowLive) {
+        if (plan == null && liveEnabled && allowLive) {
             val liveStarted = SystemClock.elapsedRealtime()
             val snapshot = if (!stage) {
                 val request = CompletableDeferred<Triple<AskLiveContext, AskYuvFrame?, Int>>()
@@ -563,30 +547,13 @@ private fun AskInArScene(
                 "live: snapshot distance=${liveContext.distanceAheadMeters ?: "null"} " +
                     "image=${imageBytes ?: "null"} after ${SystemClock.elapsedRealtime() - liveStarted} ms",
             )
-            val answerContext = AskContext(
-                distanceAheadMeters = liveContext.distanceAheadMeters,
-                room = room,
-            )
             state.handwriting = IncrementalHandwriting().snapshot()
-            state.replyTyped = false
-            if (stage) {
-                val size = currentViewSize
-                val aspect = if (size.height > 0) size.width.toFloat() / size.height else STAGE_ASPECT
-                val tall = 2f * -STAGE_BLOCK.z * STAGE_SENSOR_HALF / STAGE_FOCAL
-                state.blockScale = state.handwriting
-                    ?.let { HandwritingLayout.fitScale(it, tall * aspect, tall) } ?: 1f
-                state.stagePlaced = true
-            } else {
-                // Hung on the spot the phone aimed at when the question was asked, read with the
-                // room: by the time the snapshot is sent the camera may have turned away from it.
-                state.placePose = room.wall?.let { spot ->
-                    val at = spot.point + spot.normal * LIVE_WALL_LIFT
-                    Pose(floatArrayOf(at.x, at.y, at.z), yawQuaternion(atan2(spot.normal.x, spot.normal.z)))
+            // Hung on the spot the phone aimed at when the question was asked, read with the
+            // room: by the time the snapshot is sent the camera may have turned away from it.
+            hang(onSurface = reply.doodle == Doodle.Pointer) {
+                room.wall?.let { spot ->
+                    uprightPose(spot.point + spot.normal * LIVE_WALL_LIFT, atan2(spot.normal.x, spot.normal.z))
                 }
-                state.fitOnPlace = state.placePose != null
-                state.placeOnSurface = reply.doodle == Doodle.Pointer
-                state.placeRequested = true
-                snapshotFlow { state.anchor }.first { it != null }
             }
             state.elapsed = 0f
             state.phase = AskPhase.Thinking
@@ -596,7 +563,6 @@ private fun AskInArScene(
             val failed = playAskStream(
                 provider = provider,
                 question = question,
-                context = answerContext,
                 liveContext = liveContext,
                 onFailure = { failure ->
                     if (failure.budget) {
@@ -637,22 +603,20 @@ private fun AskInArScene(
         }
         delay(THINK_MILLIS)
         state.reply = reply.reply
-        state.handwriting = HandwritingLayout.layout(reply.text, reply.doodle)
-        if (stage) {
-            val size = currentViewSize
-            val aspect = if (size.height > 0) size.width.toFloat() / size.height else STAGE_ASPECT
-            val tall = 2f * -STAGE_BLOCK.z * STAGE_SENSOR_HALF / STAGE_FOCAL
-            state.blockScale = state.handwriting
-                ?.let { HandwritingLayout.fitScale(it, tall * aspect, tall) } ?: 1f
-            state.stagePlaced = true
+        if (plan != null) {
+            Log.i(
+                LOG_TAG,
+                "plan: textLength=${reply.text.length} origin=${AskRoomReader.fmt(plan.origin)} yaw=${AskRoomReader.fmt(plan.yaw)} " +
+                    "sheets=${plan.sheets.map { it.facing }} ${AskRoomReader.fmt(plan.totalSeconds)} s",
+            )
+            state.plan = plan
         } else {
-            state.placeOnSurface = reply.doodle == Doodle.Pointer
-            state.placeRequested = true
-            snapshotFlow { state.anchor }.first { it != null }
+            state.handwriting = HandwritingLayout.layout(reply.text, reply.doodle)
         }
+        hang(onSurface = reply.doodle == Doodle.Pointer) { plan?.let { uprightPose(it.origin, it.yaw) } }
         state.elapsed = 0f
         state.phase = AskPhase.Writing
-        writeFor(state.handwriting?.totalSeconds ?: 0f)
+        writeFor(plan?.totalSeconds ?: state.handwriting?.totalSeconds ?: 0f)
         state.phase = AskPhase.Done
     }
 
@@ -669,8 +633,7 @@ private fun AskInArScene(
     }
 
     /** Plays a question as if it had been spoken: the caption fills in word by word. */
-    suspend fun simulate(question: String, allowLive: Boolean = true) = coroutineScope {
-        state.showingExample = !allowLive
+    suspend fun simulate(question: String) = coroutineScope {
         state.clearAnswer()
         state.transcript = ""
         state.phase = AskPhase.Listening
@@ -690,7 +653,7 @@ private fun AskInArScene(
         }
         delay(LISTEN_TAIL_MILLIS)
         levels.cancel()
-        answer(question, allowLive)
+        answer(question)
     }
 
     fun launchFlow(block: suspend () -> Unit) {
@@ -773,7 +736,6 @@ private fun AskInArScene(
 
     fun listen() {
         if (quota.blocked(System.currentTimeMillis()) && liveEnabled) return
-        state.showingExample = false
         if (!speech.available) {
             state.typing = true
             state.voiceOff = true
@@ -817,7 +779,6 @@ private fun AskInArScene(
     }
 
     fun clear() {
-        state.showingExample = false
         flow?.cancel()
         speech.cancel()
         state.clearAnswer()
@@ -917,15 +878,9 @@ private fun AskInArScene(
                 phase = state.phase,
                 transcript = state.transcript,
                 question = state.question,
-                reply = if (state.replyTyped) {
-                    state.reply.take((state.elapsed * REPLY_CHARS_PER_SECOND).toInt())
-                } else {
-                    state.reply
-                },
-                replyDone = state.phase == AskPhase.Done,
+                reply = state.reply,
                 level = state.level,
                 hasAnswer = state.handwriting != null || state.pinned.isNotEmpty() || state.transcript.isNotEmpty(),
-                answerInRoom = state.handwriting != null || state.plan != null,
                 filming = hideChrome,
                 onMic = ::onMic,
                 onClear = ::clear,
@@ -1009,184 +964,19 @@ private fun AskInArScene(
                     }
                     val tracking = frame.camera.trackingState == TrackingState.TRACKING
                     isTracking = tracking
-                    // Tracking lost (a bare wall, a fast turn) while handwriting is up: hold it in
-                    // front of the phone, where the frozen camera keeps it on screen. Tracking
-                    // back, its anchor takes it again; if ARCore leaves that anchor paused (it
-                    // resumed on a fresh map), a new one goes where the old one last was, and the
-                    // answer stays held until it is tracked. A drawing in the room is not held.
-                    val anchored = state.anchor
-                    if (anchored != null && state.handwriting != null && state.plan == null) {
-                        val anchorTracking = anchored.trackingState == TrackingState.TRACKING
-                        if (anchorTracking) state.lastTrackedPose = anchored.pose
-                        when (state.watch.step(tracking, anchorTracking)) {
-                            AskAnchorWatch.Action.Hold -> {
-                                val c = frame.camera.pose
-                                val z = c.zAxis
-                                val a = state.lastTrackedPose ?: anchored.pose
-                                val dx = a.tx() - c.tx()
-                                val dy = a.ty() - c.ty()
-                                val dz = a.tz() - c.tz()
-                                val d = sqrt(dx * dx + dy * dy + dz * dz).coerceIn(HOLD_MIN_METRES, HOLD_MAX_METRES)
-                                val (wide, tall) = AskPlacement.visibleSize(frame, d)
-                                state.holdDistance = d
-                                state.held = Triple(
-                                    Position(c.tx() - z[0] * d, c.ty() - z[1] * d, c.tz() - z[2] * d),
-                                    Math.toDegrees(atan2(z[0], z[2]).toDouble()).toFloat(),
-                                    state.handwriting?.let { HandwritingLayout.fitScale(it, wide, tall) } ?: state.blockScale,
-                                )
-                                Log.i(LOG_TAG, "hold: tracking lost, answer held ${AskRoomReader.fmt(d)} m ahead")
-                            }
-                            AskAnchorWatch.Action.Release -> {
-                                state.held = null
-                                Log.i(LOG_TAG, "hold: anchor tracked, answer back on it at ${AskRoomReader.fmt(anchored.pose)}")
-                            }
-                            AskAnchorWatch.Action.Reanchor -> {
-                                // ARCore resumed on a fresh map that drifted from the old one.
-                                // The wall where the answer was, along the ray to it, if the
-                                // depth already answers; else its last pose right away (never
-                                // nothing), corrected onto the wall below once the depth answers.
-                                val last = state.lastTrackedPose ?: anchored.pose
-                                val wall = AskRoomReader.wallToward(frame, currentViewSize, last)
-                                val at = wall ?: last
-                                val fresh = runCatching { session.createAnchor(at) }.getOrNull()
-                                if (fresh != null) {
-                                    // The old anchor leaves the scene with its node, which detaches it.
-                                    Log.i(
-                                        LOG_TAG,
-                                        "hold: anchor still ${anchored.trackingState}, re-anchored on " +
-                                            "${if (wall != null) "a fresh wall hit" else "its last pose"} at " +
-                                            "${AskRoomReader.fmt(at)} (was ${AskRoomReader.fmt(last)})",
-                                    )
-                                    state.refineTries = if (wall == null) REFINE_TRIES else 0
-                                    state.refineWait = 0
-                                    state.anchorState = null
-                                    state.anchor = fresh
-                                }
-                            }
-                            AskAnchorWatch.Action.None -> Unit
-                        }
-                        // Tracking back but the answer still held: it stays in the middle of the
-                        // screen, at the same distance, until its anchor takes it.
-                        val held = state.held
-                        if (tracking && held != null && state.watch.holding) {
-                            val c = frame.camera.pose
-                            val z = c.zAxis
-                            val d = state.holdDistance
-                            state.held = Triple(
-                                Position(c.tx() - z[0] * d, c.ty() - z[1] * d, c.tz() - z[2] * d),
-                                Math.toDegrees(atan2(z[0], z[2]).toDouble()).toFloat(),
-                                held.third,
-                            )
-                        }
-                    }
-                    // A re-anchor that had to take the old pose: put it on the wall where it shows,
-                    // as soon as the depth finds that wall.
-                    val reanchored = state.anchor
-                    if (tracking && state.refineTries > 0 && reanchored != null &&
-                        reanchored.trackingState == TrackingState.TRACKING && ++state.refineWait >= REFINE_EVERY_FRAMES
-                    ) {
-                        state.refineWait = 0
-                        state.refineTries--
-                        val wall = AskRoomReader.wallToward(frame, currentViewSize, reanchored.pose)
-                        val fresh = wall?.let { runCatching { session.createAnchor(it) }.getOrNull() }
-                        if (wall != null && fresh != null) {
-                            Log.i(LOG_TAG, "hold: re-anchor put on a wall hit at ${AskRoomReader.fmt(wall)} (was ${AskRoomReader.fmt(reanchored.pose)})")
-                            state.refineTries = 0
-                            state.lastTrackedPose = fresh.pose
-                            state.anchorState = null
-                            state.anchor = fresh
-                        } else if (state.refineTries == 0) {
-                            Log.i(LOG_TAG, "hold: no wall hit, the answer stays on its last pose")
-                        }
-                    }
-                    // An anchored answer hides while its anchor is not tracked: say when that
-                    // changes, and where the anchor has got to.
-                    state.anchor?.let { anchor ->
-                        val anchorState = anchor.trackingState
-                        if (anchorState != state.anchorState) {
-                            state.anchorState = anchorState
-                            Log.i(LOG_TAG, "anchor $anchorState at ${AskRoomReader.fmt(anchor.pose)}, camera $tracking")
-                        }
-                    }
+                    followAnchor(state, session, frame, currentViewSize)
                     if (tracking) {
                         captureRequest?.let { request ->
                             captureRequest = null // Consume once, even if no camera image is available.
-                            if (request.isActive) runCatching {
-                                val facts = askLiveContextFromFrame(
-                                    frame,
-                                    session.getAllTrackables(Plane::class.java),
-                                    currentViewSize.width,
-                                    currentViewSize.height,
-                                )
-                                val displayDegrees = when (displayView.display?.rotation) {
-                                    AndroidSurface.ROTATION_90 -> 90
-                                    AndroidSurface.ROTATION_180 -> 180
-                                    AndroidSurface.ROTATION_270 -> 270
-                                    else -> 0
-                                }
-                                val sensorDegrees = cameraManager
-                                    .getCameraCharacteristics(session.cameraConfig.cameraId)
-                                    .get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 0
-                                val rotation = askCameraRotationDegrees(sensorDegrees, displayDegrees)
-                                // Acquire, copy every strided plane, and close the Image in this callback.
-                                val copied = try {
-                                    AskFrameCapture.copy(frame)
-                                } catch (_: Exception) {
-                                    null
-                                }
-                                request.complete(Triple(facts, copied, rotation))
-                            }.onFailure {
-                                // A frame ARCore will not read: the question goes without it.
-                                Log.w(LOG_TAG, "live: no snapshot from this frame", it)
-                                request.complete(Triple(AskLiveContext(), null, 0))
+                            if (request.isActive) {
+                                request.complete(liveSnapshot(session, frame, currentViewSize, displayView, cameraManager))
                             }
                         }
                         if (state.frameCount++ % DISTANCE_EVERY_FRAMES == 0) {
-                            state.distanceAhead = distanceAhead(frame, currentViewSize)
+                            state.distanceAhead = surfaceHit(frame, currentViewSize)?.distance
                         }
-                        if (state.roomRequested) {
-                            // A wall plane or a depth hit, and the floor, are worth a short wait
-                            // over a feature point and a guessed floor: ARCore often finds them
-                            // within a second of being pointed at the wall.
-                            val room = AskRoomReader.read(session, frame, currentViewSize, aim)
-                            if (AskRoomReader.isSettled(room) || ++state.roomFrames >= ROOM_PATIENCE_FRAMES) {
-                                Log.i(LOG_TAG, AskRoomReader.describe(room) + " after ${state.roomFrames} frames")
-                                state.roomRequested = false
-                                state.roomFrames = 0
-                                state.room = room
-                            }
-                        }
-                        if (state.placeRequested) {
-                            val planned = state.placePose
-                            if (planned != null) {
-                                val anchor = runCatching { session.createAnchor(planned) }.getOrNull()
-                                if (anchor != null) {
-                                    if (state.fitOnPlace) {
-                                        // Lines wrap to what the screen shows at that distance.
-                                        val c = frame.camera.pose
-                                        val dx = planned.tx() - c.tx()
-                                        val dy = planned.ty() - c.ty()
-                                        val dz = planned.tz() - c.tz()
-                                        val (wide, tall) = AskPlacement.visibleSize(frame, sqrt(dx * dx + dy * dy + dz * dz))
-                                        state.blockScale = state.handwriting
-                                            ?.let { HandwritingLayout.fitScale(it, wide, tall) } ?: 1f
-                                    }
-                                    Log.i(LOG_TAG, "anchor: ${AskRoomReader.fmt(anchor.pose)} ${anchor.trackingState} scale=${AskRoomReader.fmt(state.blockScale)}")
-                                    state.placeRequested = false
-                                    state.anchor = anchor
-                                }
-                            } else {
-                                val (pose, distance) = AskPlacement.pose(frame, currentViewSize, state.placeOnSurface)
-                                val anchor = runCatching { session.createAnchor(pose) }.getOrNull()
-                                if (anchor != null) {
-                                    val (wide, tall) = AskPlacement.visibleSize(frame, distance)
-                                    state.blockScale = state.handwriting
-                                        ?.let { HandwritingLayout.fitScale(it, wide, tall) } ?: 1f
-                                    state.placeRequested = false
-                                    state.anchor = anchor
-                                }
-                            }
-                        }
+                        if (state.roomRequested) readRoom(state, session, frame, currentViewSize, aim)
+                        if (state.placeRequested) placeAnswer(state, session, frame, currentViewSize)
                     }
                 },
             ) {
@@ -1408,10 +1198,8 @@ private fun AskControls(
     transcript: String,
     question: String,
     reply: String,
-    replyDone: Boolean,
     level: Float,
     hasAnswer: Boolean,
-    answerInRoom: Boolean,
     filming: Boolean,
     onMic: () -> Unit,
     onClear: () -> Unit,
@@ -1427,7 +1215,7 @@ private fun AskControls(
     onFieldFocused: () -> Unit = {},
 ) {
     if (filming) {
-        AskConversation(phase, transcript, question, reply, replyDone, null, answerInRoom)
+        AskConversation(phase, transcript, question, reply)
         if (phase == AskPhase.Listening) MicShutter(phase, level, onMic)
         return
     }
@@ -1448,7 +1236,7 @@ private fun AskControls(
     ) {
         // The conversation, as a chat reads, never taller than the lower third: the room is the answer.
         Column(Modifier.heightIn(max = ConversationMaxHeight).verticalScroll(rememberScrollState())) {
-            AskConversation(phase, transcript, question, reply, replyDone, hint = null, answerInRoom = answerInRoom)
+            AskConversation(phase, transcript, question, reply)
         }
         if (blocked && showQuotaNotice) AskQuotaNotice(onDismissQuota)
         if (blocked) {
@@ -1516,13 +1304,12 @@ private fun AskControls(
 
 /** An icon inside the dock's glass: the glass is the button, so no second disc around it. */
 @Composable
-private fun DockButton(icon: ImageVector, label: String, onClick: () -> Unit, enabled: Boolean = true) {
+private fun DockButton(icon: ImageVector, label: String, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        enabled = enabled,
         shape = CircleShape,
         color = Color.Transparent,
-        contentColor = ArOverlay.onScrim.copy(alpha = if (enabled) 1f else BUSY_ALPHA),
+        contentColor = ArOverlay.onScrim,
         modifier = Modifier.size(SceneViewTokens.Layout.touchTarget).semantics { contentDescription = label },
     ) {
         Box(contentAlignment = Alignment.Center) {
@@ -1665,20 +1452,11 @@ private fun TypedQuestionField(onAsk: (String) -> Unit, autoFocus: Boolean = fal
 
 /**
  * The words over the camera. The room carries the answer: once asked, the question stays on one
- * line and the pen writes the reply in space, so nothing on the glass repeats it. Only an answer
- * the pen cannot draw (no anchor, no ink) is spelled out in a bubble. While the question is
- * heard, it fills in live; idle, a hint of what to ask.
+ * line and the pen writes the reply in space, so nothing on the glass repeats it. While the
+ * question is heard, it fills in live.
  */
 @Composable
-private fun AskConversation(
-    phase: AskPhase,
-    heard: String,
-    question: String,
-    reply: String,
-    replyDone: Boolean,
-    hint: String?,
-    answerInRoom: Boolean,
-) {
+private fun AskConversation(phase: AskPhase, heard: String, question: String, reply: String) {
     Column(
         modifier = Modifier
             .padding(horizontal = Space.lg)
@@ -1687,29 +1465,21 @@ private fun AskConversation(
             .animateContentSize(SceneViewTokens.Motion.spring()),
         verticalArrangement = Arrangement.spacedBy(Space.sm),
     ) {
-        val asked = when {
-            phase == AskPhase.Listening -> heard
-            else -> question
-        }
         when {
             phase == AskPhase.Listening && heard.isEmpty() ->
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     CaptionChip(text = stringResource(R.string.demo_ask_ar_listening), live = true, muted = true)
                 }
-            phase == AskPhase.Listening && asked.isNotEmpty() -> ChatBubble(text = asked, mine = true, live = true)
-            asked.isNotEmpty() ->
+            phase == AskPhase.Listening -> ChatBubble(heard)
+            question.isNotEmpty() ->
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     // TalkBack reads the answer with the question: the ink in the room is not text.
                     CaptionChip(
-                        text = asked,
-                        live = phase == AskPhase.Thinking || (phase == AskPhase.Writing && !replyDone),
+                        text = question,
+                        live = phase == AskPhase.Thinking || phase == AskPhase.Writing,
                         muted = false,
-                        description = if (reply.isNotEmpty() && replyDone) "$asked $reply" else null,
+                        description = if (phase == AskPhase.Done && reply.isNotEmpty()) "$question $reply" else null,
                     )
-                }
-            hint != null && phase == AskPhase.Idle ->
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    CaptionChip(text = hint, live = false, muted = true)
                 }
         }
         // Thinking says so in words, under the question, until the pen starts.
@@ -1722,58 +1492,34 @@ private fun AskConversation(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-        if (!answerInRoom && reply.isNotEmpty() && (phase == AskPhase.Writing || phase == AskPhase.Done)) {
-            ChatBubble(text = reply, mine = false, typing = !replyDone)
-        }
     }
 }
 
-/**
- * One turn of the conversation. Mine: a warm bubble on the right, its corner nearest the mic
- * squared off. The answer's: glass on the left, its first corner squared, a caret while it is
- * still being written.
- */
+/** The question as it is heard: a warm bubble on the right, its corner nearest the mic squared off. */
 @Composable
-private fun ChatBubble(text: String, mine: Boolean, live: Boolean = false, typing: Boolean = false) {
+private fun ChatBubble(text: String) {
     val big = SceneViewTokens.Radius.lg
-    val small = SceneViewTokens.Radius.xs
-    Box(Modifier.fillMaxWidth(), contentAlignment = if (mine) Alignment.CenterEnd else Alignment.CenterStart) {
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
         GlassSurface(
             modifier = Modifier
                 .widthIn(max = BubbleMaxWidth)
                 .semantics { liveRegion = LiveRegionMode.Polite },
-            shape = if (mine) {
-                RoundedCornerShape(topStart = big, topEnd = big, bottomEnd = small, bottomStart = big)
-            } else {
-                RoundedCornerShape(topStart = small, topEnd = big, bottomEnd = big, bottomStart = big)
-            },
-            ground = if (mine) MIC_DISC.copy(alpha = MINE_ALPHA) else ArOverlay.cameraDim,
+            shape = RoundedCornerShape(topStart = big, topEnd = big, bottomEnd = SceneViewTokens.Radius.xs, bottomStart = big),
+            ground = MIC_DISC.copy(alpha = MINE_ALPHA),
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = Space.md + Space.xs, vertical = Space.sm + Space.xs),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (live) {
-                    LiveDot()
-                    Spacer(Modifier.size(Space.sm))
-                }
-                val caret by rememberInfiniteTransition(label = "caret").animateFloat(
-                    initialValue = 1f,
-                    targetValue = 0f,
-                    animationSpec = infiniteRepeatable(tween(LIVE_DOT_MILLIS, easing = LinearEasing), RepeatMode.Reverse),
-                    label = "caret-blink",
-                )
-                Text(
-                    text = if (typing) "$text\u2009\u258D" else text,
-                    style = if (mine) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
-                    color = if (typing && !mine) ArOverlay.onScrim.copy(alpha = 0.92f + 0.08f * caret) else ArOverlay.onScrim,
-                )
+                LiveDot()
+                Spacer(Modifier.size(Space.sm))
+                Text(text = text, style = MaterialTheme.typography.titleMedium, color = ArOverlay.onScrim)
             }
         }
     }
 }
 
-/** The mic's live dot, pulsing while it listens. */
+/** The live dot beside a status line, pulsing while the app listens, thinks or writes. */
 @Composable
 private fun LiveDot() {
     val pulse by rememberInfiniteTransition(label = "live").animateFloat(
@@ -1804,17 +1550,7 @@ private fun CaptionChip(text: String, live: Boolean, muted: Boolean, description
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (live) {
-                val pulse by rememberInfiniteTransition(label = "live").animateFloat(
-                    initialValue = 0.35f,
-                    targetValue = 1f,
-                    animationSpec = infiniteRepeatable(tween(LIVE_DOT_MILLIS, easing = LinearEasing), RepeatMode.Reverse),
-                    label = "live-dot",
-                )
-                Box(
-                    Modifier
-                        .size(Space.sm + Space.xs / 2)
-                        .background(INK_CORE.copy(alpha = pulse), CircleShape),
-                )
+                LiveDot()
                 Spacer(Modifier.size(Space.sm + Space.xs / 2))
             }
             AnimatedContent(
@@ -1903,6 +1639,171 @@ private fun MicShutter(phase: AskPhase, level: Float, onClick: () -> Unit, enabl
     }
 }
 
+/**
+ * What each AR frame does for the answer on its anchor: hold it while tracking is lost, put it back,
+ * and move a re-anchored one onto the wall where it shows.
+ */
+private fun followAnchor(state: AskState, session: Session, frame: Frame, viewSize: IntSize) {
+    val tracking = frame.camera.trackingState == TrackingState.TRACKING
+    // Tracking lost (a bare wall, a fast turn) while handwriting is up: hold it in
+    // front of the phone, where the frozen camera keeps it on screen. Tracking
+    // back, its anchor takes it again; if ARCore leaves that anchor paused (it
+    // resumed on a fresh map), a new one goes where the old one last was, and the
+    // answer stays held until it is tracked. A drawing in the room is not held.
+    val anchored = state.anchor
+    val handwriting = state.handwriting
+    if (anchored != null && handwriting != null && state.plan == null) {
+        val anchorTracking = anchored.trackingState == TrackingState.TRACKING
+        if (anchorTracking) state.lastTrackedPose = anchored.pose
+        when (state.watch.step(tracking, anchorTracking)) {
+            AskAnchorWatch.Action.Hold -> {
+                val camera = frame.camera.pose
+                val d = metresBetween(state.lastTrackedPose ?: anchored.pose, camera)
+                    .coerceIn(HOLD_MIN_METRES, HOLD_MAX_METRES)
+                val (wide, tall) = AskPlacement.visibleSize(frame, d)
+                state.holdDistance = d
+                state.held = heldAhead(camera, d, HandwritingLayout.fitScale(handwriting, wide, tall))
+                Log.i(LOG_TAG, "hold: tracking lost, answer held ${AskRoomReader.fmt(d)} m ahead")
+            }
+            AskAnchorWatch.Action.Release -> {
+                state.held = null
+                Log.i(LOG_TAG, "hold: anchor tracked, answer back on it at ${AskRoomReader.fmt(anchored.pose)}")
+            }
+            AskAnchorWatch.Action.Reanchor -> {
+                // ARCore resumed on a fresh map that drifted from the old one.
+                // The wall where the answer was, along the ray to it, if the
+                // depth already answers; else its last pose right away (never
+                // nothing), corrected onto the wall below once the depth answers.
+                val last = state.lastTrackedPose ?: anchored.pose
+                val wall = AskRoomReader.wallToward(frame, viewSize, last)
+                val at = wall ?: last
+                val fresh = runCatching { session.createAnchor(at) }.getOrNull()
+                if (fresh != null) {
+                    // The old anchor leaves the scene with its node, which detaches it.
+                    Log.i(
+                        LOG_TAG,
+                        "hold: anchor still ${anchored.trackingState}, re-anchored on " +
+                            "${if (wall != null) "a fresh wall hit" else "its last pose"} at " +
+                            "${AskRoomReader.fmt(at)} (was ${AskRoomReader.fmt(last)})",
+                    )
+                    state.refineTries = if (wall == null) REFINE_TRIES else 0
+                    state.refineWait = 0
+                    state.anchorState = null
+                    state.anchor = fresh
+                }
+            }
+            AskAnchorWatch.Action.None -> Unit
+        }
+        // Tracking back but the answer still held: it stays in the middle of the
+        // screen, at the same distance, until its anchor takes it.
+        val held = state.held
+        if (tracking && held != null && state.watch.holding) {
+            state.held = heldAhead(frame.camera.pose, state.holdDistance, held.third)
+        }
+    }
+    // A re-anchor that had to take the old pose: put it on the wall where it shows,
+    // as soon as the depth finds that wall.
+    val reanchored = state.anchor
+    if (tracking && state.refineTries > 0 && reanchored != null &&
+        reanchored.trackingState == TrackingState.TRACKING && ++state.refineWait >= REFINE_EVERY_FRAMES
+    ) {
+        state.refineWait = 0
+        state.refineTries--
+        val wall = AskRoomReader.wallToward(frame, viewSize, reanchored.pose)
+        val fresh = wall?.let { runCatching { session.createAnchor(it) }.getOrNull() }
+        if (wall != null && fresh != null) {
+            Log.i(LOG_TAG, "hold: re-anchor put on a wall hit at ${AskRoomReader.fmt(wall)} (was ${AskRoomReader.fmt(reanchored.pose)})")
+            state.refineTries = 0
+            state.lastTrackedPose = fresh.pose
+            state.anchorState = null
+            state.anchor = fresh
+        } else if (state.refineTries == 0) {
+            Log.i(LOG_TAG, "hold: no wall hit, the answer stays on its last pose")
+        }
+    }
+    // An anchored answer hides while its anchor is not tracked: say when that
+    // changes, and where the anchor has got to.
+    state.anchor?.let { anchor ->
+        val anchorState = anchor.trackingState
+        if (anchorState != state.anchorState) {
+            state.anchorState = anchorState
+            Log.i(LOG_TAG, "anchor $anchorState at ${AskRoomReader.fmt(anchor.pose)}, camera $tracking")
+        }
+    }
+}
+
+/** What this frame tells a live question: the measured facts, the camera image and its rotation. */
+private fun liveSnapshot(
+    session: Session,
+    frame: Frame,
+    viewSize: IntSize,
+    displayView: View,
+    cameraManager: CameraManager,
+): Triple<AskLiveContext, AskYuvFrame?, Int> {
+    return runCatching {
+        val facts = askLiveContextFromFrame(
+            frame,
+            session.getAllTrackables(Plane::class.java),
+            viewSize.width,
+            viewSize.height,
+        )
+        val displayDegrees = when (displayView.display?.rotation) {
+            AndroidSurface.ROTATION_90 -> 90
+            AndroidSurface.ROTATION_180 -> 180
+            AndroidSurface.ROTATION_270 -> 270
+            else -> 0
+        }
+        val sensorDegrees = cameraManager
+            .getCameraCharacteristics(session.cameraConfig.cameraId)
+            .get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 0
+        val rotation = askCameraRotationDegrees(sensorDegrees, displayDegrees)
+        // Acquire, copy every strided plane, and close the Image in this callback.
+        val copied = try {
+            AskFrameCapture.copy(frame)
+        } catch (_: Exception) {
+            null
+        }
+        Triple(facts, copied, rotation)
+    }.getOrElse {
+        // A frame ARCore will not read: the question goes without it.
+        Log.w(LOG_TAG, "live: no snapshot from this frame", it)
+        Triple(AskLiveContext(), null, 0)
+    }
+}
+
+/** Answers [AskState.roomRequested], once the read is good enough. */
+private fun readRoom(state: AskState, session: Session, frame: Frame, viewSize: IntSize, aim: Pair<Float, Float>?) {
+    // A wall plane or a depth hit, and the floor, are worth a short wait
+    // over a feature point and a guessed floor: ARCore often finds them
+    // within a second of being pointed at the wall.
+    val room = AskRoomReader.read(session, frame, viewSize, aim)
+    if (AskRoomReader.isSettled(room) || ++state.roomFrames >= ROOM_PATIENCE_FRAMES) {
+        Log.i(LOG_TAG, AskRoomReader.describe(room) + " after ${state.roomFrames} frames")
+        state.roomRequested = false
+        state.roomFrames = 0
+        state.room = room
+    }
+}
+
+/** Answers [AskState.placeRequested]: the anchor, and the size that fits the screen there. */
+private fun placeAnswer(state: AskState, session: Session, frame: Frame, viewSize: IntSize) {
+    val planned = state.placePose
+    val (pose, distance) = planned?.let { it to metresBetween(it, frame.camera.pose) }
+        ?: AskPlacement.pose(frame, viewSize, state.placeOnSurface)
+    val anchor = runCatching { session.createAnchor(pose) }.getOrNull()
+    if (anchor != null) {
+        // Lines wrap to what the screen shows at that distance; a drawing keeps its real size.
+        val (wide, tall) = AskPlacement.visibleSize(frame, distance)
+        state.blockScale = state.handwriting
+            ?.let { HandwritingLayout.fitScale(it, wide, tall) } ?: 1f
+        if (planned != null) {
+            Log.i(LOG_TAG, "anchor: ${AskRoomReader.fmt(anchor.pose)} ${anchor.trackingState} scale=${AskRoomReader.fmt(state.blockScale)}")
+        }
+        state.placeRequested = false
+        state.anchor = anchor
+    }
+}
+
 /** Where the answer's block hangs, worked out from one camera frame. */
 private object AskPlacement {
 
@@ -1915,32 +1816,15 @@ private object AskPlacement {
         val camera = frame.camera.pose
         if (onSurface) surfaceHit(frame, viewSize)?.let { hit -> return onHit(hit, camera) }
         wallHit(frame, viewSize)?.let { (hit, normal) ->
-            val yaw = atan2(normal[0], normal[2])
-            val t = hit.second.translation
-            return Pose(
-                floatArrayOf(t[0] + normal[0] * WALL_OFFSET, t[1], t[2] + normal[2] * WALL_OFFSET),
-                yawRotation(yaw),
-            ) to hit.first
+            val t = hit.hitPose.translation
+            val at = Float3(t[0] + normal.x * WALL_OFFSET, t[1], t[2] + normal.z * WALL_OFFSET)
+            return uprightPose(at, atan2(normal.x, normal.z)) to hit.distance
         }
-        val z = camera.zAxis
-        var fx = -z[0]
-        var fz = -z[2]
-        val flat = sqrt(fx * fx + fz * fz)
-        // Looking straight down or up: no heading to read, so face the way the phone's top points.
-        if (flat < MIN_FLAT) {
-            val y = camera.yAxis
-            fx = y[0]
-            fz = y[2]
-        }
-        val norm = sqrt(fx * fx + fz * fz).coerceAtLeast(1e-6f)
-        fx /= norm
-        fz /= norm
+        val ahead = AskRoomReader.heading(camera)
         val c = camera.translation
-        return Pose(
-            floatArrayOf(c[0] + fx * AHEAD, c[1] - BELOW_EYE, c[2] + fz * AHEAD),
-            // The block's front (+Z) looks back at the phone.
-            yawRotation(atan2(-fx, -fz)),
-        ) to AHEAD
+        val at = Float3(c[0] + ahead.x * AHEAD, c[1] - BELOW_EYE, c[2] + ahead.z * AHEAD)
+        // The block's front (+Z) looks back at the phone.
+        return uprightPose(at, atan2(-ahead.x, -ahead.z)) to AHEAD
     }
 
     /**
@@ -1953,18 +1837,15 @@ private object AskPlacement {
         return 2f * distance / projection[0] to 2f * distance / projection[5]
     }
 
-    private fun wallHit(frame: Frame, viewSize: IntSize): Pair<Pair<Float, Pose>, FloatArray>? {
-        if (viewSize.width == 0 || viewSize.height == 0) return null
-        val hits = runCatching { frame.hitTest(viewSize.width / 2f, viewSize.height / 2f) }.getOrNull() ?: return null
-        val hit = hits.firstOrNull { hit ->
-            val plane = hit.trackable as? Plane
-            plane != null && plane.type == Plane.Type.VERTICAL && plane.isPoseInPolygon(hit.hitPose) &&
-                hit.distance < WALL_REACH
+    /** The wall ARCore found straight ahead, and the way it faces, flat. */
+    private fun wallHit(frame: Frame, viewSize: IntSize): Pair<HitResult, Float3>? {
+        val hit = AskRoomReader.centreHits(frame, viewSize).firstOrNull {
+            AskRoomReader.wallKind(it) == WallHitKind.VerticalPlane && it.distance < WALL_REACH
         } ?: return null
         val normal = hit.hitPose.yAxis
         val flat = sqrt(normal[0] * normal[0] + normal[2] * normal[2])
         if (flat < MIN_FLAT) return null
-        return (hit.distance to hit.hitPose) to floatArrayOf(normal[0] / flat, 0f, normal[2] / flat)
+        return hit to Float3(normal[0] / flat, 0f, normal[2] / flat)
     }
 
     /**
@@ -1979,13 +1860,9 @@ private object AskPlacement {
         val norm = sqrt(dx * dx + dz * dz).coerceAtLeast(1e-6f)
         dx /= norm
         dz /= norm
-        return Pose(
-            floatArrayOf(t[0] + dx * WALL_OFFSET, t[1], t[2] + dz * WALL_OFFSET),
-            yawRotation(atan2(dx, dz)),
-        ) to hit.distance
+        val at = Float3(t[0] + dx * WALL_OFFSET, t[1], t[2] + dz * WALL_OFFSET)
+        return uprightPose(at, atan2(dx, dz)) to hit.distance
     }
-
-    private fun yawRotation(yaw: Float) = floatArrayOf(0f, sin(yaw / 2f), 0f, cos(yaw / 2f))
 
     private const val AHEAD = 1.5f
     private const val BELOW_EYE = 0.05f
@@ -1996,8 +1873,27 @@ private object AskPlacement {
     private const val FAR = 100f
 }
 
-/** A rotation of [yaw] radians about the vertical, as ARCore's (x, y, z, w) quaternion. */
-private fun yawQuaternion(yaw: Float) = floatArrayOf(0f, sin(yaw / 2f), 0f, cos(yaw / 2f))
+/** Straight-line distance, in metres. */
+private fun metresBetween(a: Pose, b: Pose): Float {
+    val dx = a.tx() - b.tx()
+    val dy = a.ty() - b.ty()
+    val dz = a.tz() - b.tz()
+    return sqrt(dx * dx + dy * dy + dz * dz)
+}
+
+/** [AskState.held], [distance] metres in front of [camera] and facing it. */
+private fun heldAhead(camera: Pose, distance: Float, scale: Float): Triple<Position, Float, Float> {
+    val z = camera.zAxis
+    return Triple(
+        Position(camera.tx() - z[0] * distance, camera.ty() - z[1] * distance, camera.tz() - z[2] * distance),
+        Math.toDegrees(atan2(z[0], z[2]).toDouble()).toFloat(),
+        scale,
+    )
+}
+
+/** Upright at [at], turned [yaw] radians about the vertical. */
+private fun uprightPose(at: Float3, yaw: Float) =
+    Pose(floatArrayOf(at.x, at.y, at.z), floatArrayOf(0f, sin(yaw / 2f), 0f, cos(yaw / 2f)))
 
 /**
  * Reads the room from one tracked frame for the answers drawn in it ([AskRoom]): where the phone
@@ -2077,7 +1973,7 @@ private object AskRoomReader {
     private val LOW_COLUMNS = listOf(0.2f, 0.35f, 0.5f, 0.65f, 0.8f)
 
     /** What kind of wall a centre-ray hit is, or `null` for one that is not standing (a floor, a table). */
-    private fun wallKind(hit: HitResult): WallHitKind? = when (val trackable = hit.trackable) {
+    fun wallKind(hit: HitResult): WallHitKind? = when (val trackable = hit.trackable) {
         is Plane -> if (trackable.type == Plane.Type.VERTICAL && trackable.isPoseInPolygon(hit.hitPose)) {
             WallHitKind.VerticalPlane
         } else {
@@ -2126,7 +2022,7 @@ private object AskRoomReader {
     }
 
     /** Where the phone looks, flat on the floor; the way its top points when it looks straight down. */
-    private fun heading(camera: Pose): Float3 {
+    fun heading(camera: Pose): Float3 {
         val z = camera.zAxis
         var fx = -z[0]
         var fz = -z[2]
@@ -2175,11 +2071,11 @@ private object AskRoomReader {
         val normal = HangPicture.wallNormal(
             hit.hitPose.yAxis.let { Float3(it[0], it[1], it[2]) }, point, Float3(c[0], c[1], c[2]),
         )
-        val at = point + normal * LIVE_WALL_LIFT
-        return Pose(floatArrayOf(at.x, at.y, at.z), yawQuaternion(atan2(normal.x, normal.z)))
+        return uprightPose(point + normal * LIVE_WALL_LIFT, atan2(normal.x, normal.z))
     }
 
-    private fun centreHits(frame: Frame, viewSize: IntSize, aim: Pair<Float, Float>?): List<HitResult> {
+    /** What the centre of the screen hits, or the point [aim] says, nearest first. */
+    fun centreHits(frame: Frame, viewSize: IntSize, aim: Pair<Float, Float>? = null): List<HitResult> {
         if (viewSize.width == 0 || viewSize.height == 0) return emptyList()
         val (fx, fy) = aim ?: (0.5f to 0.5f)
         return runCatching { frame.hitTest(viewSize.width * fx, viewSize.height * fy) }.getOrNull().orEmpty()
@@ -2195,13 +2091,9 @@ private object AskRoomReader {
             val dx = t[0] - origin.x
             val dy = t[1] - origin.y
             val dz = t[2] - origin.z
-            val kind = when (val trackable = hit.trackable) {
-                is Plane -> if (trackable.type == Plane.Type.VERTICAL && trackable.isPoseInPolygon(hit.hitPose)) {
-                    SofaFit.HitKind.VerticalPlane
-                } else {
-                    SofaFit.HitKind.Other
-                }
-                is DepthPoint -> SofaFit.HitKind.Depth
+            val kind = when (wallKind(hit)) {
+                WallHitKind.VerticalPlane -> SofaFit.HitKind.VerticalPlane
+                WallHitKind.Depth -> SofaFit.HitKind.Depth
                 else -> SofaFit.HitKind.Other
             }
             SofaFit.SideHit(sqrt(dx * dx + dy * dy + dz * dz), kind)
@@ -2214,26 +2106,14 @@ private object AskRoomReader {
     private const val FLOOR_TOLERANCE = 0.15f
 }
 
-/** How far the surface at the centre of the screen is, for "how far is that wall?". */
-private fun distanceAhead(frame: Frame, viewSize: IntSize): Float? = surfaceHit(frame, viewSize)?.distance
-
 /**
  * The nearest thing standing at the centre of the screen: a wall ARCore found (a vertical
  * plane), or a depth or feature point. A floor or a table top is looked past — "that wall"
  * is never the floor in front of it.
  */
-private fun surfaceHit(frame: Frame, viewSize: IntSize): HitResult? {
-    if (viewSize.width == 0 || viewSize.height == 0) return null
-    val hits = runCatching { frame.hitTest(viewSize.width / 2f, viewSize.height / 2f) }.getOrNull() ?: return null
-    return hits.firstOrNull { hit ->
-        val standing = when (val trackable = hit.trackable) {
-            is Plane -> trackable.type == Plane.Type.VERTICAL && trackable.isPoseInPolygon(hit.hitPose)
-            is DepthPoint, is Point -> true
-            else -> false
-        }
-        standing && hit.distance <= SURFACE_REACH
-    }
-}
+private fun surfaceHit(frame: Frame, viewSize: IntSize): HitResult? =
+    AskRoomReader.centreHits(frame, viewSize)
+        .firstOrNull { AskRoomReader.wallKind(it) != null && it.distance <= SURFACE_REACH }
 
 /**
  * The questions a link or launch extras asked for, in order, once:
@@ -2531,9 +2411,6 @@ private val ShutterDiscSize = Space.x2l + Space.sm // 56 dp
 private val ShutterRingWidth = Space.xs - Space.xs / 4 // 3 dp
 private val MicIconSize = Space.lg + Space.xs // 28 dp
 private val CaptionMaxWidth = Space.x4l * 4 // 384 dp
-
-/** How fast the reply types out on screen while the pen draws: a quick reader's pace. */
-private const val REPLY_CHARS_PER_SECOND = 38f
 
 /** A bubble leaves a quarter of the screen to the other side of the conversation. */
 private val BubbleMaxWidth = Space.x4l * 3 // 288 dp

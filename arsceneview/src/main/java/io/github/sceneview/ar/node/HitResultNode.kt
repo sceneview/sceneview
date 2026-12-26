@@ -1,5 +1,6 @@
 package io.github.sceneview.ar.node
 
+import android.os.SystemClock
 import com.google.android.filament.Engine
 import com.google.ar.core.Camera
 import com.google.ar.core.Frame
@@ -48,7 +49,7 @@ open class HitResultNode(
     var refreshIntervalMs: Long = 0L
 
     /**
-     * Wall-clock time of the last [hitTest] call so [refreshIntervalMs] can gate the next one.
+     * Elapsed time since boot at the last [hitTest] call.
      * Render/AR-frame-thread only. `0L` = "never run yet"; like [PointCloudNode] it is `0L` and not
      * `Long.MIN_VALUE` so the first frame is never wrongly throttled by overflow (#2186).
      */
@@ -144,8 +145,8 @@ open class HitResultNode(
         this.refreshIntervalMs = refreshIntervalMs
     }
 
-    /** Hook for tests — JVM monotonic time. Mirrors [PointCloudNode.nowMs]. */
-    protected open fun nowMs(): Long = System.currentTimeMillis()
+    /** Hook for tests — monotonic time since boot. Mirrors [PointCloudNode.nowMs]. */
+    protected open fun nowMs(): Long = SystemClock.elapsedRealtime()
 
     override fun update(session: Session, frame: Frame) {
         this.session = session // Read by [hitTest].
@@ -177,7 +178,7 @@ open class HitResultNode(
  * test is never blocked by overflow — the #2186 guard). Extracted as an `internal` top-level
  * function so the gate can be pinned by a JVM unit test without ARCore / Filament.
  *
- * @param now                    Current wall-clock time (ms).
+ * @param now                    Elapsed time since boot (ms).
  * @param lastHitTestTimestampMs Time of the last hit test (ms); `0L` = never run.
  * @param refreshIntervalMs      Minimum interval between hit tests; `0` = never throttle.
  * @return `true` to skip this frame's hit test, `false` to run it.
@@ -186,4 +187,5 @@ internal fun hitResultRefreshThrottled(
     now: Long,
     lastHitTestTimestampMs: Long,
     refreshIntervalMs: Long,
-): Boolean = refreshIntervalMs > 0L && now - lastHitTestTimestampMs < refreshIntervalMs
+): Boolean = lastHitTestTimestampMs != 0L && refreshIntervalMs > 0L &&
+    now - lastHitTestTimestampMs < refreshIntervalMs

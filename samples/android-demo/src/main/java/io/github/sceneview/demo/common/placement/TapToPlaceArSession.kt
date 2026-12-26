@@ -797,7 +797,9 @@ private fun PlacementScaleReadout(
                 .then(
                     if (!lastWasRealWorldSize) {
                         Modifier.clickable(
-                            onClickLabel = stringResource(R.string.ar_scale_reset_action),
+                            onClickLabel = stringResource(
+                                if (sizeIsMeasured) R.string.ar_scale_reset_action else R.string.ar_scale_reset_preview_action,
+                            ),
                             onClick = onReset,
                         )
                     } else {

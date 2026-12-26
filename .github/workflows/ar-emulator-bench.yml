@@ -63,6 +63,10 @@ on:
         description: Emulator -gpu mode (guest renders the camera feed and models; swiftshader_indirect does not)
         type: string
         default: guest
+      cores:
+        description: CPU cores of the emulator (a runner has 4). More than 2 only for a test that needs the frame rate.
+        type: number
+        default: 2
       sceneview-ref:
         description: Ref of sceneview/sceneview providing the bench scripts and the clip (keep it equal to the ref in `uses:` when you pin one)
         type: string
@@ -122,6 +126,7 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
+          cores: ${{ inputs.cores }}
           emulator-options: -no-window -gpu ${{ inputs.gpu }} -camera-back virtualscene -camera-front emulated -no-snapshot -noaudio -no-boot-anim -memory 6144
           disable-animations: true
           # One line: the action runs each script line in its own `sh -c`. `.command-started`

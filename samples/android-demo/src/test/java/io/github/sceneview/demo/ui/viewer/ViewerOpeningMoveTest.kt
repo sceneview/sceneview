@@ -72,66 +72,17 @@ class ViewerOpeningMoveTest {
         assertEquals(0f, ViewerOpeningMove.step(Float.NaN), 0f)
     }
 
-    @Test
-    fun `the handover starts where the touch stopped the move and folds to nothing`() {
-        assertEquals(0.4f, ViewerOpeningMove.handoverRemaining(0.4f, 0f), 0f)
-        assertEquals(0f, ViewerOpeningMove.handoverRemaining(0.4f, ViewerOpeningMove.HANDOVER_SECONDS), 0f)
-        val half = ViewerOpeningMove.handoverRemaining(0.4f, ViewerOpeningMove.HANDOVER_SECONDS / 2f)
-        assertEquals(0.1f, half, 1e-6f)
-    }
-
-    @Test
-    fun `a zoom eases between its two distances`() {
-        assertEquals(2f, ViewerOpeningMove.zoomDistance(2f, 0.5f, 0f), 1e-5f)
-        assertEquals(0.5f, ViewerOpeningMove.zoomDistance(2f, 0.5f, 1f), 1e-5f)
-        val mid = ViewerOpeningMove.zoomDistance(2f, 0.5f, 0.5f)
-        assertTrue(mid in 0.5f..2f)
-        assertEquals(0.5f, ViewerOpeningMove.zoomDistance(0f, 0.5f, 0.3f), 0f)
-    }
-
     /** A gesture camera that sits still at [rest] looking at [target]. */
     private inner class StillCamera : CameraGestureDetector.CameraManipulator {
-        var grabs = 0
         override fun setViewport(width: Int, height: Int) = Unit
         override fun getTransform(): Transform = Transform(lookAt(rest, target, Float3(0f, 1f, 0f)))
-        override fun grabBegin(x: Int, y: Int, strafe: Boolean) {
-            grabs++
-        }
+        override fun grabBegin(x: Int, y: Int, strafe: Boolean) = Unit
         override fun grabUpdate(x: Int, y: Int) = Unit
         override fun grabEnd() = Unit
         override fun scrollBegin(x: Int, y: Int, separation: Float) = Unit
         override fun scrollUpdate(x: Int, y: Int, prevSeparation: Float, currSeparation: Float) = Unit
         override fun scrollEnd() = Unit
         override fun update(deltaTime: Float) = Unit
-    }
-
-    @Test
-    fun `a touch mid-move takes the camera over without a jump`() {
-        var progress = 0.4f
-        val inner = StillCamera()
-        val move = OpeningMoveCameraManipulator(inner, target = { target }, progress = { progress })
-        val before = move.getTransform().position
-        move.grabBegin(0, 0, false)
-        assertEquals(1, inner.grabs)
-        assertTrue(move.isTouched)
-        assertSame(before, move.getTransform().position)
-        // The animation keeps running underneath: a stopped move ignores it.
-        progress = 0.9f
-        assertSame(before, move.getTransform().position)
-        // Then what was left folds into the inner camera, decelerating: each frame's step is no
-        // bigger than the one before, the first one a few centimetres, never a cut.
-        var last = before
-        var lastStep = Float.MAX_VALUE
-        repeat(30) {
-            move.update(1f / 60f)
-            val now = move.getTransform().position
-            val step = distance(now, last)
-            assertTrue("step $it: $step", step < 0.15f && step <= lastStep + 1e-4f)
-            last = now
-            lastStep = step
-        }
-        assertEquals(0f, move.remaining, 0f)
-        assertSame(rest, move.getTransform().position)
     }
 
     @Test
@@ -142,15 +93,5 @@ class ViewerOpeningMoveTest {
         progress = 1f
         assertSame(rest, move.getTransform().position)
         assertFalse(move.isFrameActive)
-    }
-
-    @Test
-    fun `start over replays the move for a new subject`() {
-        val move = OpeningMoveCameraManipulator(StillCamera(), target = { target }, progress = { 0.5f })
-        move.grabBegin(0, 0, false)
-        assertTrue(move.isTouched)
-        move.startOver()
-        assertFalse(move.isTouched)
-        assertEquals(0.5f, move.remaining, 1e-6f)
     }
 }

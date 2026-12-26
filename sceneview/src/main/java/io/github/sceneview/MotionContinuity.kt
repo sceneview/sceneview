@@ -81,9 +81,10 @@ internal class TransformBlend(from: Transform, private val durationSeconds: Floa
     /** `true` once the glide has reached its target; [sample] then returns the target as is. */
     val isFinished: Boolean get() = durationSeconds <= 0f || elapsedSeconds >= durationSeconds
 
-    /** Advances the glide by [deltaSeconds]; a negative step is ignored. */
+    /** Advances the glide by [deltaSeconds]; a negative step, or one that is not a number, is ignored. */
     fun advance(deltaSeconds: Float) {
-        elapsedSeconds = min(elapsedSeconds + max(deltaSeconds, 0f), max(durationSeconds, 0f))
+        val step = if (deltaSeconds > 0f) deltaSeconds else 0f
+        elapsedSeconds = min(elapsedSeconds + step, max(durationSeconds, 0f))
     }
 
     /** The pose to show this frame, given where the target is ([live]) this frame. */

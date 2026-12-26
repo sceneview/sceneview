@@ -1,27 +1,18 @@
 /**
- * Collects the Kotlin the five vertical MCP packages hand to an agent, as
- * compile units for `:snippets-check` (#4441).
+ * Collects the Kotlin that `rerun-3d-mcp` hands to an agent, as compile units for `:snippets-check`.
  *
- * #4425 found 5,763 compiler errors in these templates: the vitest suites only
- * check strings, so a stale SceneView call could sit in a generator for months.
- * Its compile proof was a throwaway script. This module is that script, kept:
- * `emit-kotlin-templates.ts` writes what it returns to disk and the
- * `MCP templates compile` workflow compiles it against the library sources.
+ * Its tests only check strings, so a stale SceneView call can sit in a generator for months:
+ * `emit-kotlin-templates.ts` writes what this module returns, and the `MCP templates compile`
+ * workflow compiles it against the library sources.
  *
- * It goes through each package's public `TOOL_DEFINITIONS` + `dispatchTool`,
- * not the `generate*` functions, so it compiles exactly the Markdown an agent
- * receives and picks up a new tool or option without being edited. Argument
- * variants come from the tool's input schema: required arguments only, every
- * enum value in turn, every boolean flipped, every array-of-enum item alone and
- * all together, and one "everything on" call with sample values for free-form
- * strings and numbers — each in 3D and in AR when the tool has an `ar` flag.
+ * It goes through the public `TOOL_DEFINITIONS` + `dispatchTool`, not the `generate*` functions, so
+ * it compiles exactly the Markdown an agent receives and picks up a new tool or option without being
+ * edited. Argument variants come from the tool's input schema: required arguments only, every enum
+ * value in turn, every boolean flipped, every array-of-enum item alone and all together, and one
+ * "everything on" call with sample values for free-form strings and numbers.
  */
 
-import * as automotive from "../automotive/src/tools.js";
-import * as gaming from "../gaming/src/tools.js";
-import * as healthcare from "../healthcare/src/tools.js";
-import * as interior from "../interior/src/tools.js";
-import * as rerun from "../rerun/src/tools.js";
+import { dispatchTool, TOOL_DEFINITIONS } from "../rerun/src/tools.js";
 
 export interface PropertySchema {
   type?: string;
@@ -34,54 +25,12 @@ export interface InputSchema {
   required?: string[];
 }
 
-interface VerticalToolModule {
-  TOOL_DEFINITIONS: ReadonlyArray<{ name: string; inputSchema: InputSchema }>;
-  dispatchTool(
-    toolName: string,
-    rawArgs: Record<string, unknown> | undefined,
-  ): Promise<{ content: ReadonlyArray<{ text: string }>; isError?: boolean }>;
-}
-
-export const VERTICAL_PACKAGES: Readonly<Record<string, VerticalToolModule>> = {
-  automotive,
-  gaming,
-  healthcare,
-  interior,
-  rerun,
-};
-
-/**
- * Values for the free-form arguments, used in the "everything on" variant so the
- * code paths behind them (custom colours, paths, network endpoints) are compiled
- * too. A property missing from this map is simply left to its default.
- */
+/** Values for the free-form arguments of the "everything on" variant. The others keep their default. */
 export const SAMPLE_VALUES: Readonly<Record<string, unknown>> = {
-  baseColorHex: "#B22222",
-  colorHex: "#4A90D9",
-  colors: ["#FFFFFF", "#87CEEB"],
-  texturePaths: ["textures/oak.ktx", "textures/marble.ktx"],
-  modelPath: "models/custom/item.glb",
-  roomModel: "models/room/custom_room.glb",
-  pdbId: "1CRN",
-  bodyRegion: "knee",
   host: "192.168.1.10",
   port: 9877,
   rateHz: 10,
   targetDir: "./rerun-demo",
-  metallic: 0.9,
-  roughness: 0.25,
-  clearcoat: 1,
-  clearcoatRoughness: 0.05,
-  gridSize: 12,
-  bounciness: 0.6,
-  particleCount: 500,
-  columns: 3,
-  widthMeters: 3.5,
-  lengthMeters: 4.5,
-  heightMeters: 2.4,
-  windows: 3,
-  doors: 2,
-  waypoints: 6,
 };
 
 function property(schema: InputSchema, name: string): PropertySchema {
@@ -109,37 +58,32 @@ export function argumentVariants(schema: InputSchema): Record<string, unknown>[]
   const names = Object.keys(schema.properties ?? {});
   const variants = new Map<string, Record<string, unknown>>();
   const add = (args: Record<string, unknown>) => variants.set(stableKey(args), args);
-  const arModes = names.includes("ar") ? [false, true] : [undefined];
 
-  for (const ar of arModes) {
-    const base: Record<string, unknown> = {};
-    for (const name of schema.required ?? []) base[name] = requiredValue(name, property(schema, name));
-    if (ar !== undefined) base.ar = ar;
-    add(base);
+  const base: Record<string, unknown> = {};
+  for (const name of schema.required ?? []) base[name] = requiredValue(name, property(schema, name));
+  add(base);
 
-    const everythingOn: Record<string, unknown> = { ...base };
-    const everythingOff: Record<string, unknown> = { ...base };
-    for (const name of names) {
-      if (name === "ar") continue;
-      const prop = property(schema, name);
-      if (prop.enum?.length) {
-        for (const value of prop.enum) add({ ...base, [name]: value });
-      } else if (prop.type === "array" && prop.items?.enum?.length) {
-        for (const value of prop.items.enum) add({ ...base, [name]: [value] });
-        everythingOn[name] = [...prop.items.enum];
-        add({ ...base, [name]: everythingOn[name] });
-      } else if (prop.type === "boolean") {
-        add({ ...base, [name]: true });
-        add({ ...base, [name]: false });
-        everythingOn[name] = true;
-        everythingOff[name] = false;
-      } else if (name in SAMPLE_VALUES) {
-        everythingOn[name] = SAMPLE_VALUES[name];
-      }
+  const everythingOn: Record<string, unknown> = { ...base };
+  const everythingOff: Record<string, unknown> = { ...base };
+  for (const name of names) {
+    const prop = property(schema, name);
+    if (prop.enum?.length) {
+      for (const value of prop.enum) add({ ...base, [name]: value });
+    } else if (prop.type === "array" && prop.items?.enum?.length) {
+      for (const value of prop.items.enum) add({ ...base, [name]: [value] });
+      everythingOn[name] = [...prop.items.enum];
+      add({ ...base, [name]: everythingOn[name] });
+    } else if (prop.type === "boolean") {
+      add({ ...base, [name]: true });
+      add({ ...base, [name]: false });
+      everythingOn[name] = true;
+      everythingOff[name] = false;
+    } else if (name in SAMPLE_VALUES) {
+      everythingOn[name] = SAMPLE_VALUES[name];
     }
-    add(everythingOn);
-    add(everythingOff);
   }
+  add(everythingOn);
+  add(everythingOff);
   return [...variants.values()];
 }
 
@@ -185,7 +129,6 @@ export function withPackage(source: string, packageName: string): string {
 export interface KotlinTemplate {
   /** Unique, filesystem-safe id, also the last segment of the Kotlin package. */
   id: string;
-  vertical: string;
   tool: string;
   args: Record<string, unknown>;
   /** Kotlin package the file was moved to. */
@@ -197,14 +140,10 @@ export interface KotlinTemplate {
 
 export interface KotlinTemplateCollection {
   templates: KotlinTemplate[];
-  /** `vertical/tool` names that produced no Kotlin file for any variant. */
+  /** Tools that produced no Kotlin file for any variant. */
   toolsWithoutKotlin: string[];
   /** Argument sets tried, before de-duplication of identical answers. */
   variantCount: number;
-}
-
-function identifier(value: string): string {
-  return value.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
 }
 
 export async function collectKotlinTemplates(): Promise<KotlinTemplateCollection> {
@@ -212,38 +151,33 @@ export async function collectKotlinTemplates(): Promise<KotlinTemplateCollection
   const toolsWithoutKotlin: string[] = [];
   let variantCount = 0;
 
-  for (const [vertical, module] of Object.entries(VERTICAL_PACKAGES)) {
-    for (const tool of module.TOOL_DEFINITIONS) {
-      const seen = new Set<string>();
-      let toolFiles = 0;
-      for (const args of argumentVariants(tool.inputSchema)) {
-        variantCount++;
-        const result = await module.dispatchTool(tool.name, args);
-        if (result.isError) continue;
-        const files = extractKotlinFiles(result.content.map((part) => part.text).join("\n"));
-        const key = files.join("\n// ---\n");
-        if (files.length === 0 || seen.has(key)) continue;
-        seen.add(key);
+  for (const tool of TOOL_DEFINITIONS) {
+    const seen = new Set<string>();
+    for (const args of argumentVariants(tool.inputSchema)) {
+      variantCount++;
+      const result = await dispatchTool(tool.name, args);
+      if (result.isError) continue;
+      const files = extractKotlinFiles(result.content.map((part) => part.text).join("\n"));
+      const key = files.join("\n// ---\n");
+      if (files.length === 0 || seen.has(key)) continue;
+      seen.add(key);
 
-        // As in tools/extract-doc-snippets.js, isolate complete examples by package
-        // and keep their own imports. Files in one answer may reference each other.
-        const id = `${identifier(vertical)}_${identifier(tool.name)}_v${String(seen.size).padStart(3, "0")}`;
-        const kotlinPackage = `io.github.sceneview.mcptemplates.${id}`;
-        files.forEach((source, fileIndex) => {
-          templates.push({
-            id,
-            vertical,
-            tool: tool.name,
-            args,
-            kotlinPackage,
-            fileIndex,
-            source: withPackage(source, kotlinPackage),
-          });
+      // As in tools/extract-doc-snippets.js, isolate complete examples by package
+      // and keep their own imports. Files in one answer may reference each other.
+      const id = `rerun_${tool.name}_v${String(seen.size).padStart(3, "0")}`;
+      const kotlinPackage = `io.github.sceneview.mcptemplates.${id}`;
+      files.forEach((source, fileIndex) => {
+        templates.push({
+          id,
+          tool: tool.name,
+          args,
+          kotlinPackage,
+          fileIndex,
+          source: withPackage(source, kotlinPackage),
         });
-        toolFiles += files.length;
-      }
-      if (toolFiles === 0) toolsWithoutKotlin.push(`${vertical}/${tool.name}`);
+      });
     }
+    if (seen.size === 0) toolsWithoutKotlin.push(tool.name);
   }
   return { templates, toolsWithoutKotlin, variantCount };
 }

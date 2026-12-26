@@ -81,14 +81,15 @@ object SurveyFormat {
     fun feet(metres: Float): Int = (metres / METRES_PER_FOOT).roundToInt()
 
     /**
-     * A wall's length as the plan labels it in [units]: [wall] in metres, with [locale]'s decimal
-     * mark, `≈ 13' 1"` in feet and inches. A wall the plan leaves unlabelled in metres stays
-     * unlabelled in feet.
+     * A wall's length as the plan labels it in [units], with [locale]'s decimal mark in metres:
+     * `4.00`, `13' 1"`, with [ESTIMATE] in front when part of it was not seen. Nothing when the
+     * wall is not [SurveyWall.sized].
      */
     fun wall(wall: SurveyWall, units: MeasureUnitSystem, locale: Locale = Locale.US): String {
-        val metric = wall(wall, locale)
-        if (units == MeasureUnitSystem.Metric || metric.isEmpty()) return metric
-        return (if (wall.length.estimate) ESTIMATE else "") + feetAndInchesMark(wall.length.value)
+        if (!wall.sized) return ""
+        val metres = wall.length.value
+        return (if (wall.length.estimate) ESTIMATE else "") +
+            if (units == MeasureUnitSystem.Metric) length(metres, locale) else feetAndInchesMark(metres)
     }
 
     private const val METRES_PER_INCH = 0.0254f
@@ -100,8 +101,7 @@ object SurveyFormat {
 
     /*
      * The figures below take [Locale]'s decimal mark: `4.00` in English, `4,00` in French and
-     * German. English by default, as 3D Scan's screens write theirs; Measure's plan passes the
-     * phone's language, as the Measure screen beside it does.
+     * German. English by default; the Plan view, 3D Scan's and Measure's alike, passes the phone's.
      */
 
     fun length(metres: Float, locale: Locale = Locale.US): String =
@@ -117,10 +117,6 @@ object SurveyFormat {
     /** An area's spread, rounded up: never tighter than a step. */
     fun areaSpread(squareMetres: Float, locale: Locale = Locale.US): String =
         "%.1f".format(locale, max(1, ceil(squareMetres / AREA_STEP_M2 - EPSILON).toInt()) * AREA_STEP_M2)
-
-    /** A wall's length as the plan labels it: `≈ 4.00` when part of it was not seen, nothing when it is not [SurveyWall.sized]. */
-    fun wall(wall: SurveyWall, locale: Locale = Locale.US): String =
-        if (!wall.sized) "" else (if (wall.length.estimate) ESTIMATE else "") + length(wall.length.value, locale)
 
     private const val EPSILON = 1e-3f
 }
@@ -227,10 +223,8 @@ object RoomPlanLayout {
      *
      * Each of [openings] (#4783) is drawn on its wall, to scale, where it was marked along it: the
      * wall broken between its two jambs, a window's frame across the gap, a door's leaf open
-     * square into the room and the quarter circle it sweeps. A plan without any is drawn as
-     * it always was.
+     * square into the room and the quarter circle it sweeps.
      */
-    @Suppress("LongParameterList") // a box, its ruler and the scales and openings it may be drawn with
     fun layout(
         survey: RoomSurvey,
         texts: PlanTexts,
@@ -242,18 +236,15 @@ object RoomPlanLayout {
     ): RoomPlanDrawing {
         if (!survey.hasPlan) return RoomPlanDrawing(width, height, 0f, FloatArray(0), emptyList(), emptyList())
         var rows = IntArray(SIDES)
-        var drawing: RoomPlanDrawing? = null
+        lateinit var drawing: RoomPlanDrawing
         // A label that does not fit its wall moves a row out, which takes room: laid out again until it holds.
         repeat(MAX_PASSES) {
-            if (drawing != null && rows.all { it == 0 }) return@repeat
             val needed = IntArray(SIDES)
-            val pass = Pass(survey, texts, width, height, metrics, scales, rows.copyOf(), needed, openings)
-            val settled = drawing != null && (0 until SIDES).all { needed[it] <= rows[it] }
-            drawing = pass.drawing
-            if (settled || needed.all { it == 0 }) return drawing!!
+            drawing = Pass(survey, texts, width, height, metrics, scales, rows, needed, openings).drawing
+            if ((0 until SIDES).all { needed[it] <= rows[it] }) return drawing
             rows = IntArray(SIDES) { max(rows[it], needed[it]) }
         }
-        return drawing!!
+        return drawing
     }
 
     /** Which side of the outline a wall's dimension goes on: the one its outer face mostly looks at. */
@@ -284,7 +275,7 @@ object RoomPlanLayout {
         return if (length > 0f) floatArrayOf(ox / length, oy / length) else floatArrayOf(0f, 0f)
     }
 
-    @Suppress("LongParameterList") // one layout pass: its inputs, and the rows it found it needs
+    /** One layout pass: drawn with [rows] rows of labels on each side, it writes to [needed] the rows they took. */
     private class Pass(
         private val survey: RoomSurvey,
         private val texts: PlanTexts,
@@ -456,7 +447,6 @@ object RoomPlanLayout {
          * about its hinge ([hx], [hy]) from there — square into the room ([ix], [iy]) — to the
          * wall towards its other jamb ([tx], [ty]).
          */
-        @Suppress("LongParameterList") // a hinge, two directions and a radius
         private fun swingPoints(
             hx: Float,
             hy: Float,
@@ -477,7 +467,6 @@ object RoomPlanLayout {
          * [hy]) stay inside the room and cross none of its walls but the door's own, number
          * [index]; 0 when none from [MIN_SWING_SHARE] of its width up does.
          */
-        @Suppress("LongParameterList") // a wall, a hinge, two directions and a width
         private fun swingRadius(
             index: Int,
             hx: Float,
@@ -493,8 +482,8 @@ object RoomPlanLayout {
                 val swing = swingPoints(hx, hy, ix, iy, tx, ty, radius)
                 // The hinge and the swing's end stand on the door's own wall: the points between are the room's.
                 val path = listOf(hx to hy) + swing
-                val inRoom = (0 until swing.lastIndex).all { inside(swing[it].first, swing[it].second) } &&
-                    LEAF_SAMPLES.all { inside(hx + ix * radius * it, hy + iy * radius * it) }
+                val inRoom = (0 until swing.lastIndex).all { survey.contains(swing[it].first, swing[it].second) } &&
+                    LEAF_SAMPLES.all { survey.contains(hx + ix * radius * it, hy + iy * radius * it) }
                 val crosses = (1 until path.size).any { k -> crossesAWall(index, path[k - 1], path[k]) }
                 if (inRoom && !crosses) return radius
                 radius *= SWING_SHRINK
@@ -508,7 +497,6 @@ object RoomPlanLayout {
                 i != own && properlyCross(a.first, a.second, b.first, b.second, wall.ax, wall.ay, wall.bx, wall.by)
             }
 
-        @Suppress("LongMethod") // a dimension is its line, two ticks, two extension lines and a label
         private fun dimensions() {
             val left = x(0f)
             val right = x(survey.planLength)
@@ -532,38 +520,33 @@ object RoomPlanLayout {
                 val outermost = edge + out * (CHAIN_OFFSET + (levels[side] - 1) * CHAIN_PITCH) * u
                 val text = texts.walls.getOrElse(i) { "" }
                 val length = metrics.measure(text, DIMENSION_TEXT * u)
-                if (side == TOP || side == BOTTOM) {
-                    val from = x(min(wall.ax, wall.bx))
-                    val to = x(max(wall.ax, wall.bx))
-                    lines += PlanLine(from, line, to, line, PlanStroke.Dimension)
-                    for (at in floatArrayOf(from, to)) {
-                        val root = y(wall.ay) + out * EXTENSION_GAP * u
-                        lines += PlanLine(at, root, at, line + out * EXTENSION_OVER * u, PlanStroke.Extension)
-                        val tick = TICK * u
-                        lines += PlanLine(at - tick, line + tick, at + tick, line - tick, PlanStroke.Tick)
+                val flat = side == TOP || side == BOTTOM
+                val from = if (flat) x(min(wall.ax, wall.bx)) else y(min(wall.ay, wall.by))
+                val to = if (flat) x(max(wall.ax, wall.bx)) else y(max(wall.ay, wall.by))
+                // Along the wall, then across it: a wall down the page swaps the two.
+                fun mark(along0: Float, across0: Float, along1: Float, across1: Float, stroke: PlanStroke) {
+                    lines += if (flat) {
+                        PlanLine(along0, across0, along1, across1, stroke)
+                    } else {
+                        PlanLine(across0, along0, across1, along1, stroke)
                     }
-                    place(side, text, length, fits = length <= to - from - 2 * TICK * u) { row ->
-                        val base = if (row == 0) line else outermost
-                        val across = base + out * (LABEL_GAP * u + rowHeight / 2 + row * rowHeight)
-                        PlanText(text, (from + to) / 2, across, DIMENSION_TEXT * u, length, PlanTextRole.Dimension)
-                    }
-                } else {
-                    val from = y(min(wall.ay, wall.by))
-                    val to = y(max(wall.ay, wall.by))
-                    lines += PlanLine(line, from, line, to, PlanStroke.Dimension)
-                    for (at in floatArrayOf(from, to)) {
-                        val root = x(wall.ax) + out * EXTENSION_GAP * u
-                        lines += PlanLine(root, at, line + out * EXTENSION_OVER * u, at, PlanStroke.Extension)
-                        val tick = TICK * u
-                        lines += PlanLine(line - tick, at + tick, line + tick, at - tick, PlanStroke.Tick)
-                    }
-                    place(side, text, length, fits = length <= to - from - 2 * TICK * u) { row ->
-                        val base = if (row == 0) line else outermost
-                        PlanText(
-                            text, base + out * (LABEL_GAP * u + rowHeight / 2 + row * rowHeight), (from + to) / 2,
-                            DIMENSION_TEXT * u, length, PlanTextRole.Dimension, vertical = true,
-                        )
-                    }
+                }
+                mark(from, line, to, line, PlanStroke.Dimension)
+                val root = (if (flat) y(wall.ay) else x(wall.ax)) + out * EXTENSION_GAP * u
+                // The ticks lean the same way on the page on every side.
+                val tick = if (flat) -TICK * u else TICK * u
+                for (at in floatArrayOf(from, to)) {
+                    mark(at, root, at, line + out * EXTENSION_OVER * u, PlanStroke.Extension)
+                    mark(at + tick, line - tick, at - tick, line + tick, PlanStroke.Tick)
+                }
+                place(side, text, length, fits = length <= to - from - 2 * TICK * u) { row ->
+                    val base = if (row == 0) line else outermost
+                    val across = base + out * (LABEL_GAP * u + rowHeight / 2 + row * rowHeight)
+                    val middle = (from + to) / 2
+                    PlanText(
+                        text, if (flat) middle else across, if (flat) across else middle,
+                        DIMENSION_TEXT * u, length, PlanTextRole.Dimension, vertical = !flat,
+                    )
                 }
             }
         }
@@ -619,8 +602,8 @@ object RoomPlanLayout {
 
         /** The area, where the room is widest: the point of the floor furthest from every wall. */
         private fun centre() {
-            val area = texts.area ?: texts.areaNote ?: return
-            val note = texts.areaNote.takeIf { texts.area != null }
+            val area = texts.area ?: return
+            val note = texts.areaNote
             var bestX = survey.planLength / 2
             var bestY = survey.planWidth / 2
             var best = -1f
@@ -628,7 +611,7 @@ object RoomPlanLayout {
                 for (i in 1 until POLE_STEPS) {
                     val px = survey.planLength * i / POLE_STEPS
                     val py = survey.planWidth * j / POLE_STEPS
-                    if (!inside(px, py)) continue
+                    if (!survey.contains(px, py)) continue
                     // A label is wider than it is high: the room to its sides counts half.
                     var reach = Float.MAX_VALUE
                     for (wall in survey.walls) {
@@ -643,25 +626,14 @@ object RoomPlanLayout {
                     }
                 }
             }
-            val size = (if (texts.area != null) AREA_TEXT else NOTE_TEXT) * u
+            val size = AREA_TEXT * u
             val shift = if (note != null) NOTE_TEXT * LINE_HEIGHT * u / 2 else 0f
-            val role = if (texts.area != null) PlanTextRole.Area else PlanTextRole.AreaNote
-            placed += PlanText(area, x(bestX), y(bestY) - shift, size, metrics.measure(area, size), role)
+            placed += PlanText(area, x(bestX), y(bestY) - shift, size, metrics.measure(area, size), PlanTextRole.Area)
             if (note != null) {
                 val at = y(bestY) - shift + (size * LINE_HEIGHT + NOTE_TEXT * LINE_HEIGHT * u) / 2
                 val noteWidth = metrics.measure(note, NOTE_TEXT * u)
                 placed += PlanText(note, x(bestX), at, NOTE_TEXT * u, noteWidth, PlanTextRole.AreaNote)
             }
-        }
-
-        private fun inside(px: Float, py: Float): Boolean {
-            var crossings = 0
-            for (wall in survey.walls) {
-                if ((wall.ay > py) == (wall.by > py)) continue
-                val at = wall.ax + (py - wall.ay) * (wall.bx - wall.ax) / (wall.by - wall.ay)
-                if (at > px) crossings++
-            }
-            return crossings % 2 == 1
         }
 
         /** Each wall's letter, just inside it — where it covers nothing else. */
@@ -684,7 +656,7 @@ object RoomPlanLayout {
         private fun scaleBar(height: Float) {
             val bars = texts.scaleBars ?: SCALE_BARS
             val metres = bars.firstOrNull { it * scale >= SCALE_MIN * u } ?: bars.last()
-            val from = min(x(0f), drawingLeft())
+            val from = x(0f)
             val to = from + metres * scale
             val at = height - PADDING * u - TICK * u
             lines += PlanLine(from, at, to, at, PlanStroke.Scale)
@@ -723,8 +695,6 @@ object RoomPlanLayout {
             return margins
         }
 
-        private fun drawingLeft() = x(0f)
-
         /** A door or a window on a wall, [from]..[to] metres along it. */
         private class Cut(val from: Float, val to: Float, val door: Boolean)
 
@@ -737,7 +707,6 @@ object RoomPlanLayout {
             val LEAF_SAMPLES = floatArrayOf(0.25f, 0.5f, 0.75f, 1f)
 
             /** `true` when the segments [ax], [ay]–[bx], [by] and [cx], [cy]–[dx], [dy] cross, each strictly between its ends. */
-            @Suppress("LongParameterList") // two segments, end to end
             fun properlyCross(
                 ax: Float,
                 ay: Float,

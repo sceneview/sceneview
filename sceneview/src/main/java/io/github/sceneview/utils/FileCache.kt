@@ -81,6 +81,10 @@ object FileCache {
         }
     }
 
+    /** The cached bytes for [url], `null` on a miss or when the cache is off. */
+    internal fun get(cacheDir: File, url: String): ByteBuffer? =
+        if (enabled) readEntry(fileOf(cacheDir, url)) else null
+
     /**
      * Forgets the entry for [url], for a caller that found the cached bytes are not the file it
      * asked for. The next [getOrPut] downloads again.

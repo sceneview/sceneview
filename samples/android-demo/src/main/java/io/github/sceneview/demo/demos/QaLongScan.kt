@@ -5,7 +5,6 @@ import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.sceneview.demo.demos.internal.ArDebugGeometry
 import io.github.sceneview.demo.demos.internal.ArDebugTrace
@@ -21,16 +20,14 @@ import kotlinx.coroutines.withContext
 /**
  * QA only (#4629, `--es qa_state record-long`): the capture screen's dense map fed a whole flat
  * ([ScanWalkthrough]) at the phone's depth pace, since the emulator has no depth camera. It runs
- * the real [ScanDenseMap] on the real budget, so the HUD's count, the coaching line and the live
- * 3D card show what a long scan does, and `adb logcat -s QaLongScan` gives its figures.
+ * the real [ScanDenseMap] on the real budget, so the live model shows what a long scan does, and
+ * `adb logcat -s QaLongScan` gives its figures.
  *
  * `record-long-fixed` runs the map as it was before #4629 — one fixed 500 k cap, no coarsening —
  * for a before/after on the same walk.
  *
  * `record-low-texture` (#4717) starts the walk on a plain surface: its first [plainFrames] depth
- * frames are all [PLAIN_CONFIDENCE], under the usual threshold, so the capture says "Move closer"
- * and relaxes until they pass. Both long states reach the photo limit at [PHOTO_LIMIT_FRAME], as a
- * scan of a flat does, though the emulator takes no photo.
+ * frames are all [PLAIN_CONFIDENCE], under the usual threshold, which relaxes until they pass.
  */
 internal class QaLongScan(fixed: Boolean, origin: Vec3, private val plainFrames: Int = 0) {
     val dense = if (fixed) {
@@ -55,17 +52,8 @@ internal class QaLongScan(fixed: Boolean, origin: Vec3, private val plainFrames:
     var shownSeconds by mutableFloatStateOf(0f)
         private set
 
-    /** The coaching line's [ScanDetail], kept current like [shownCount]. */
-    var shownDetail by mutableStateOf(ScanDetail.Fine)
-        private set
-
-    /** Whether the surface in view gives no confident depth: "Move closer" (#4717). */
-    var shownLowTexture by mutableStateOf(false)
-        private set
-
-    /** Whether the walk has gone past the photo limit a real scan would have reached. */
-    var shownPhotoLimit by mutableStateOf(false)
-        private set
+    /** What the map was doing with its memory when last logged. */
+    private var loggedDetail = ScanDetail.Fine
 
     /**
      * Plays the walk, one depth frame every [ScanCapture.DEPTH_INTERVAL_NS] while [integrates]
@@ -92,7 +80,7 @@ internal class QaLongScan(fixed: Boolean, origin: Vec3, private val plainFrames:
         dense.finishPendingLive()
         val rooms = walk.pointsPerRoom(dense.savedCloud()).joinToString("/")
         Log.i(LOG_TAG, "done: saved ${dense.count} points, per room $rooms")
-        // The walk is over; "Adjusting detail" still has to time out on screen.
+        // The walk is over; the log still says when the map is done adjusting.
         while (dense.detail() == ScanDetail.Adjusting) {
             delay(PAUSED_POLL_MS)
             show()
@@ -112,13 +100,11 @@ internal class QaLongScan(fixed: Boolean, origin: Vec3, private val plainFrames:
     }
 
     private fun show() {
-        // The HUD's count never drops when the map coarsens (#4717).
+        // Never drops when the map coarsens (#4717).
         shownCount = dense.captured
-        shownLowTexture = dense.confidence.lowTexture
-        shownPhotoLimit = played >= PHOTO_LIMIT_FRAME
         val detail = dense.detail()
-        if (detail != shownDetail) Log.i(LOG_TAG, "detail $shownDetail -> $detail at frame $played")
-        shownDetail = detail
+        if (detail != loggedDetail) Log.i(LOG_TAG, "detail $loggedDetail -> $detail at frame $played")
+        loggedDetail = detail
         shownSeconds = played * ScanCapture.DEPTH_INTERVAL_NS / NANOS_PER_S
     }
 
@@ -146,9 +132,6 @@ internal class QaLongScan(fixed: Boolean, origin: Vec3, private val plainFrames:
 
         /** Twenty seconds of the walk on the plain surface. */
         const val PLAIN_FRAMES = 200
-
-        /** Half a minute into the walk: a real flat's scan has taken its photos by then. */
-        const val PHOTO_LIMIT_FRAME = 300
 
         private const val LOG_TAG = "QaLongScan"
         private const val LOG_EVERY = 30
