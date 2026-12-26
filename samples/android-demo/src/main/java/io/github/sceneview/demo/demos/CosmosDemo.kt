@@ -58,8 +58,8 @@ import io.github.sceneview.demo.demos.internal.CosmosVoyage
 import io.github.sceneview.demo.demos.internal.CosmosVoyageCamera
 import io.github.sceneview.demo.demos.internal.GlowMesh
 import io.github.sceneview.demo.demos.internal.GpuSheet
+import io.github.sceneview.demo.demos.internal.MeshBuffers
 import io.github.sceneview.demo.demos.internal.RIBBON_STRIDE
-import io.github.sceneview.demo.demos.internal.SheetBuffers
 import io.github.sceneview.demo.demos.internal.SpacetimeField
 import io.github.sceneview.demo.demos.internal.SpacetimeTransition
 import io.github.sceneview.demo.demos.internal.VoyageExit
@@ -236,10 +236,10 @@ fun CosmosDemo(onBack: () -> Unit) {
     val meshes = remember { mutableStateMapOf<CosmosScene, SceneMeshes>() }
     // The galaxy comes in layers, each a sparser sample of the whole: the first is on screen
     // within a second of opening, the rest densify it while it fades in.
-    val galaxyLayers = remember { mutableStateListOf<GpuMesh>() }
+    val galaxyLayers = remember { mutableStateListOf<MeshBuffers>() }
     val openedAt = remember { SystemClock.elapsedRealtime() }
-    val stars by produceState<GpuMesh?>(null, engine) { value = gpuMesh(engine) { CosmosMeshes.starField() } }
-    val warpStreaks by produceState<GpuMesh?>(null, engine) { value = gpuMesh(engine) { CosmosVoyage.warpStreaks() } }
+    val stars by produceState<MeshBuffers?>(null, engine) { value = gpuMesh(engine) { CosmosMeshes.starField() } }
+    val warpStreaks by produceState<MeshBuffers?>(null, engine) { value = gpuMesh(engine) { CosmosVoyage.warpStreaks() } }
     LaunchedEffect(engine, scene) {
         // The selected scene first, then the others in the background so a switch is instant.
         val order = listOf(scene) + CosmosScene.entries.filter { it != scene }
@@ -908,7 +908,7 @@ internal fun rememberCosmosCaptionFrames(requested: CosmosStop, engine: Engine?)
 
 @Composable
 private fun SceneScope.GlowMeshNode(
-    mesh: GpuMesh,
+    mesh: MeshBuffers,
     material: MaterialInstance,
     apply: MeshNodeImpl.() -> Unit = {},
 ) {
@@ -951,7 +951,7 @@ private val NUCLEUS_RADII = floatArrayOf(0.1f, 0.075f, 0.06f, 0.08f)
 /** Which mesh of a scene a buffer pair is. */
 private enum class CosmosPart { Main, Strokes, Dust, Ring, Trail }
 
-private class SceneMeshes(val parts: Map<CosmosPart, GpuMesh>)
+private class SceneMeshes(val parts: Map<CosmosPart, MeshBuffers>)
 
 private fun buildScene(scene: CosmosScene): Map<CosmosPart, StagedMesh> = when (scene) {
     // The stars come in layers (see galaxyLayers); only the dust lanes are a scene part.
@@ -985,15 +985,12 @@ private fun GlowMesh.staged(): StagedMesh {
     return StagedMesh(this, v, i)
 }
 
-/** A mesh on the GPU, held like Spacetime's sheet. */
-private typealias GpuMesh = SheetBuffers
-
 /** Call on the main thread: computes the mesh in the background, then uploads it to Filament. */
-private suspend fun gpuMesh(engine: Engine, build: () -> GlowMesh): GpuMesh =
+private suspend fun gpuMesh(engine: Engine, build: () -> GlowMesh): MeshBuffers =
     withContext(Dispatchers.Default) { build().staged() }.upload(engine)
 
 /** Main thread only: Filament buffer creation is a JNI call into the engine. */
-private fun StagedMesh.upload(engine: Engine): GpuMesh {
+private fun StagedMesh.upload(engine: Engine): MeshBuffers {
     val strideBytes = mesh.stride * Float.SIZE_BYTES
     val builder = VertexBuffer.Builder()
         .bufferCount(1)
@@ -1017,7 +1014,7 @@ private fun StagedMesh.upload(engine: Engine): GpuMesh {
         (min[0] + max[0]) / 2f, (min[1] + max[1]) / 2f, (min[2] + max[2]) / 2f,
         (max[0] - min[0]) / 2f, (max[1] - min[1]) / 2f, (max[2] - min[2]) / 2f,
     )
-    return GpuMesh(vertexBuffer, indexBuffer, box)
+    return MeshBuffers(vertexBuffer, indexBuffer, box)
 }
 
 /** Commit shot changes and caption progress only when this draw reaches the surface. */
