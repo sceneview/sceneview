@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- **`sceneview-web/react`: no error while Vite's dev server restarts its bundle ([#6104](https://github.com/sceneview/sceneview/pull/6104)).** When Vite finds one more dependency while the page loads, it drops the viewer's file and reloads the page. `ModelViewer` showed its `error` content and called `onError` in between. It now stays on `loading`, and reports the error only if no reload comes within 5 seconds.

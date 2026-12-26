@@ -357,6 +357,33 @@ class CameraArbiterTest {
         while (posted.isNotEmpty()) posted.removeFirst().invoke()
     }
 
+    @Test
+    fun `closing a session that never claimed the camera restarts nobody`() {
+        val first = FakeSession("first")
+        arbiter.resume(first)
+        // The app paused it itself: it keeps its claim and is not running.
+        first.isRunning = false
+        calls.clear()
+
+        arbiter.closeUnclaimed { onClosed -> onClosed() }
+
+        assertEquals(emptyList<String>(), calls)
+    }
+
+    @Test
+    fun `a resume put off by a close that never claimed the camera runs when it is done`() {
+        val waiting = FakeSession("waiting").apply { waitsForCamera = true }
+        var closed: () -> Unit = {}
+        arbiter.closeUnclaimed { onClosed -> closed = onClosed }
+        arbiter.resume(waiting)
+        arbiter.isResumeDeferred = true
+
+        closed()
+
+        assertEquals(listOf("waiting waits", "waiting start"), calls)
+        assertEquals(false, arbiter.isResumeDeferred)
+    }
+
     private inner class FakeSession(private val name: String) : CameraClient {
         override var isRunning = false
         override var canRun = true

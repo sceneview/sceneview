@@ -77,6 +77,9 @@ class RuntimeAugmentedImageDatabase {
 
     private var session: Session? = null
 
+    /** The session whose close already unbinds this database. */
+    private var closeWatched: Session? = null
+
     /** Number of images currently registered in the runtime database. */
     val size: Int get() = entries.size
 
@@ -97,6 +100,14 @@ class RuntimeAugmentedImageDatabase {
      */
     fun bind(session: Session) {
         this.session = session
+        // A session whose setup fails is closed without ever pausing: let go of it then too.
+        if (closeWatched !== session) {
+            closeWatched = session
+            (session as? ARSession)?.onClosing {
+                closeWatched = null
+                if (this.session === session) unbind()
+            }
+        }
     }
 
     /** Drops the bound session reference — call from `onSessionPaused` / on teardown. */
@@ -192,7 +203,8 @@ class RuntimeAugmentedImageDatabase {
         // Apply the rebuilt database on the main thread — Session.configure() is main-thread only.
         boundSession?.let { live ->
             withContext(Dispatchers.Main) {
-                live.configure { config -> applyTo(config, live) }
+                // Closed or replaced meanwhile: the image is applied by the next `applyTo`.
+                if (session === live) live.configure { config -> applyTo(config, live) }
             }
         }
         return AddImageResult.Added
@@ -207,7 +219,7 @@ class RuntimeAugmentedImageDatabase {
         entries.clear()
         session?.let { live ->
             withContext(Dispatchers.Main) {
-                live.configure { config -> applyTo(config, live) }
+                if (session === live) live.configure { config -> applyTo(config, live) }
             }
         }
     }

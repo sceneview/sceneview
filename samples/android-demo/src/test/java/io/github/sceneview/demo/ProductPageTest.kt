@@ -1,10 +1,23 @@
 package io.github.sceneview.demo
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
@@ -16,11 +29,10 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import io.github.sceneview.demo.demos.ProductPageDetails
+import io.github.sceneview.demo.demos.ProductPageSpinHint
 import io.github.sceneview.demo.demos.openProductPageInAr
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -35,6 +47,36 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34])
 class ProductPageTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test
+    @Config(qualifiers = "fr-w640dp-h320dp-land")
+    fun compactHeroLeavesTheShoeClear() {
+        compose.setContent { ProductPageSpinHint(rememberLazyListState()) }
+        compose.onNodeWithText("Défilez pour tourner", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "fr-w320dp-h640dp")
+    fun tallHeroOnlyShowsTheHintAtTheTop() {
+        lateinit var list: LazyListState
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
+                list = rememberLazyListState()
+                LazyColumn(state = list) {
+                    item { Box(Modifier.fillMaxWidth().height(317.dp)) { ProductPageSpinHint(list) } }
+                    item { Spacer(Modifier.height(800.dp)) }
+                }
+            }
+        }
+        val hint = compose.onNodeWithText("Défilez pour tourner")
+        hint.assertExists()
+        for (offset in listOf(1, with(compose.density) { 100.dp.roundToPx() })) {
+            compose.runOnIdle { list.requestScrollToItem(0, offset) }
+            hint.assertDoesNotExist()
+        }
+        compose.runOnIdle { list.requestScrollToItem(0) }
+        hint.assertExists()
+    }
 
     @Test
     fun `product page is registered with its category, source, deep link and temporary preview`() {

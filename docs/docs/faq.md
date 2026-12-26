@@ -182,7 +182,7 @@ ARSceneView(
                 latestFrame[0]?.hitTest(event)
                     ?.firstOrNull { (it.trackable as? Plane)?.isPoseInPolygon(it.hitPose) == true }
                     ?.createAnchorOrNull()
-                    // key(a) below: without it, the model disappears when a new anchor replaces the old one.
+                    // key(a) below: before 4.83.1, a model without it disappears when the anchor changes.
                     ?.let { anchor = it }
             }
         }

@@ -21,25 +21,35 @@ const val kMaterialDefaultRoughness = 0.4f
 const val kMaterialDefaultReflectance = 0.5f
 
 fun MaterialInstance.setParameter(name: String, value: Float2) =
-    setParameter(name, value.x, value.y)
+    write(name, value.x, value.y) { setParameter(name, value.x, value.y) }
 
 fun MaterialInstance.setParameter(name: String, value: Float4) =
-    setParameter(name, value.x, value.y, value.z, value.w)
+    write(name, value.x, value.y, value.z, value.w) {
+        setParameter(name, value.x, value.y, value.z, value.w)
+    }
 
+// Not 4 `FLOAT4`, as below: that is 16 floats, read past the 9 of the array, and a `mat3` is padded
+// in the uniform buffer. `MAT3` lets Filament lay it out.
 fun MaterialInstance.setParameter(name: String, value: Mat3) =
-    setParameter(name, FloatElement.FLOAT4, value.toColumnsFloatArray(), 0, 4)
+    value.toColumnsFloatArray().let {
+        write(name, it.asList()) { setParameter(name, FloatElement.MAT3, it, 0, 1) }
+    }
 
 fun MaterialInstance.setParameter(name: String, value: Mat4) =
-    setParameter(name, FloatElement.FLOAT4, value.toColumnsFloatArray(), 0, 4)
+    value.toColumnsFloatArray().let {
+        write(name, it.asList()) { setParameter(name, FloatElement.FLOAT4, it, 0, 4) }
+    }
 
 fun MaterialInstance.setParameter(name: String, value: Float3) =
-    setParameter(name, value.x, value.y, value.z)
+    write(name, value.x, value.y, value.z) { setParameter(name, value.x, value.y, value.z) }
 
 fun MaterialInstance.setColor(
     name: String,
     color: Color,
     type: Colors.RgbaType = Colors.RgbaType.SRGB
-) = setParameter(name, type, color.r, color.g, color.b, color.a)
+) = write(name, type, color.r, color.g, color.b, color.a) {
+    setParameter(name, type, color.r, color.g, color.b, color.a)
+}
 
 fun MaterialInstance.setColor(
     name: String,
@@ -61,10 +71,10 @@ fun MaterialInstance.setTexture(
     name: String,
     texture: Texture,
     sampler: TextureSampler = TextureSampler2D()
-) = setParameter(name, texture, sampler)
+) = write(name, texture, sampler)
 
 fun MaterialInstance.setExternalTexture(name: String, texture: Texture) =
-    setParameter(name, texture, TextureSamplerExternal())
+    write(name, texture, TextureSamplerExternal())
 
 ////////////////////
 // Scene Semantics
@@ -91,13 +101,13 @@ fun MaterialInstance.setSemanticsTexture(
         TextureSampler.MagFilter.NEAREST,
         TextureSampler.WrapMode.CLAMP_TO_EDGE
     )
-) = setParameter("semanticTexture", texture, sampler)
+) = write("semanticTexture", texture, sampler)
 
 /**
  * Sets the global blend factor on a **Scene Semantics overlay** material instance — `0f` shows
  * only the camera feed, `1f` shows the fully tinted overlay. Clamped to `[0, 1]` in-shader (#1868).
  */
-fun MaterialInstance.setSemanticsOpacity(opacity: Float) = setParameter("opacity", opacity)
+fun MaterialInstance.setSemanticsOpacity(opacity: Float) = write("opacity", opacity)
 
 ///////
 // PBR
@@ -124,7 +134,7 @@ fun MaterialInstance.setColor(
  *
  * The default value is 0.
  */
-fun MaterialInstance.setMetallic(factor: Float) = setParameter("metallic", factor)
+fun MaterialInstance.setMetallic(factor: Float) = write("metallic", factor)
 
 /**
  * The roughness property controls the perceived smoothness of the surface.
@@ -134,7 +144,7 @@ fun MaterialInstance.setMetallic(factor: Float) = setParameter("metallic", facto
  *
  * The default value is 0.4.
  */
-fun MaterialInstance.setRoughness(factor: Float) = setParameter("roughness", factor)
+fun MaterialInstance.setRoughness(factor: Float) = write("roughness", factor)
 
 /**
  * The reflectance property only affects non-metallic surfaces.
@@ -144,7 +154,7 @@ fun MaterialInstance.setRoughness(factor: Float) = setParameter("roughness", fac
  *
  * The default value is 0.5.
  */
-fun MaterialInstance.setReflectance(factor: Float) = setParameter("reflectance", factor)
+fun MaterialInstance.setReflectance(factor: Float) = write("reflectance", factor)
 
 fun MaterialInstance.setTexture(texture: Texture, sampler: TextureSampler = TextureSampler2D()) =
     setTexture("texture", texture, sampler)

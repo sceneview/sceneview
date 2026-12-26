@@ -304,9 +304,9 @@ internal object ShowroomMath {
     const val VIGNETTE_FEATHER = 0.8f
 
     /**
-     * How strongly the floor mirrors the subject ([ShowroomReflection]) — the web viewer's two
-     * values: a clear image on the polished charcoal, a faint one on the white satin, where a
-     * strong reflection reads as a puddle.
+     * How strongly the floor mirrors the subject ([ShowroomReflection]): about the same on both floors.
+     * The white satin used to get half of it, which nobody could see: a mirror image adds to a
+     * dark floor and only tints a white one.
      */
     fun reflectionStrength(isDark: Boolean): Float = if (isDark) DARK_REFLECTION else LIGHT_REFLECTION
 
@@ -384,7 +384,7 @@ internal object ShowroomMath {
     private fun Float.clampFinite(min: Float, max: Float): Float = if (isNaN()) min else coerceIn(min, max)
 
     private const val DARK_REFLECTION = 0.26f
-    private const val LIGHT_REFLECTION = 0.14f
+    private const val LIGHT_REFLECTION = 0.28f
     private const val REFLECTION_FADE_HEIGHT = 0.4f
     private const val REFLECTION_INSET = 0.04f
     private const val MIN_FADE_HEIGHT = 1e-3f
@@ -667,7 +667,8 @@ internal fun showroomIsDark(): Boolean = themedStageChrome() === StageChrome.Med
  * [center], rests on [floorY] and has bounding radius [radius]. The shadows follow the subject's
  * footprint ([halfWidth] × [halfDepth], turned by [yawDegrees]) and fade in with [shadowAlpha];
  * the floor is drawn only while [showFloor]. [shadowCenter] lets a changing subject move
- * its contact shadows without translating the floor or its reflection coordinates.
+ * its contact shadows without translating the floor or its reflection coordinates. [contactCore]
+ * is the tight, dark shadow of a subject that touches the floor.
  */
 @Composable
 @Suppress("LongParameterList")
@@ -682,6 +683,7 @@ internal fun SceneScope.ShowroomFloor(
     showFloor: Boolean,
     shadowAlpha: Float,
     shadowCenter: Position = center,
+    contactCore: Boolean = true,
 ) {
     val r = radius.takeIf { it.isFinite() && it > 0f } ?: return
     if (showFloor) {
@@ -721,7 +723,7 @@ internal fun SceneScope.ShowroomFloor(
             ShowroomMath.FLOOR_SHADOW_SPREAD * halfDepth,
         ),
     )
-    ContactShadow(
+    if (contactCore) ContactShadow(
         size = Size(1f, 0f, 1f),
         context = ContactShadowContext.TableTop,
         intensity = ShowroomMath.CONTACT_SHADOW_INTENSITY * alpha,

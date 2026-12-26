@@ -150,11 +150,28 @@ internal class CameraArbiter(private val postToMainThread: (() -> Unit) -> Unit)
     }
 
     /**
+     * A resume gave up waiting for a session that is still closing (`resumeOnceCameraFree`):
+     * the next close to finish owes it the camera.
+     */
+    var isResumeDeferred = false
+
+    /**
+     * [close] closes a session that never claimed the camera, so it has none to hand back: a
+     * session the app paused itself stays paused. Only a resume put off by this very close
+     * ([isResumeDeferred]) is served when it is done.
+     */
+    @MainThread
+    fun closeUnclaimed(close: (onClosed: () -> Unit) -> Unit) {
+        close { if (isResumeDeferred) handBack() }
+    }
+
+    /**
      * Resumes the session entitled to the camera when it is not running: a predictive back
      * gesture that previews an AR screen and is then cancelled leaves the first screen in place,
      * and its camera has to come back. A session that cannot take it is skipped.
      */
     private fun handBack(reportExceptions: Boolean = true) {
+        isResumeDeferred = false
         val next = handover.holder ?: return
         if (next.isRunning) return
         if (!next.canRun || !start(next, reportExceptions)) {

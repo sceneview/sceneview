@@ -77,10 +77,11 @@ sealed interface FrameRatePolicy {
      * way — a counter that writes Compose state from `onFrame` recomposes once per presented frame
      * for no reason, and is measuring itself rather than the scene.
      *
-     * Mutating Filament objects directly — a material parameter, a light property written through
-     * `LightManager`, a `Skybox` or `IndirectLight` put straight on the Filament `Scene`, morph
-     * weights or bone transforms through `RenderableManager`, an external `Stream`, runtime `View`
-     * options — happens below the library's bookkeeping and is the one case it cannot see. Call
+     * Mutating Filament objects directly — a material parameter through Filament's own
+     * `setParameter` (the setters of `io.github.sceneview.material` are seen), a light property
+     * written through `LightManager`, a `Skybox` or `IndirectLight` put straight on the Filament
+     * `Scene`, morph weights or bone transforms through `RenderableManager`, an external `Stream`,
+     * runtime `View` options — happens below the library's bookkeeping and is the one case it cannot see. Call
      * [io.github.sceneview.node.Node.requestRender] or [RenderInvalidator.requestRender] after such
      * an edit; before a `PixelCopy` / screenshot of the surface, request the frame and then wait for
      * your next `onFrame`, because the request is fire-and-forget.
