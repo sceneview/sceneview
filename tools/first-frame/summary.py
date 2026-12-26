@@ -3,8 +3,9 @@
 
 Reads the JSON lines of tools/first-frame/trials.sh, or a logcat with the test's `FirstFrame` lines.
 
-One row per scenario, model and mode: the median over its trials and, in brackets, the lowest and
-the highest. `first` counts the trials that ran first for their model on that emulator boot.
+One row per scenario, model, mode and state of the emulator: the median over its trials and, in
+brackets, the lowest and the highest. `cold` trials are the first of their model on an emulator,
+`warm` ones find programs its software GPU already compiled.
 """
 import collections
 import json
@@ -36,14 +37,14 @@ def main(paths):
     print()
     groups = collections.defaultdict(list)
     for trial in trials:
-        groups[(trial["scenario"], trial["model"].split("/")[-1], trial["shaders"])].append(trial)
-    print("| scenario | model | shaders | trials (first) | " + " | ".join(COLUMNS) + " |")
-    print("|---|---|---|---|" + "---|" * len(COLUMNS))
-    for (scenario, model, shaders), group in sorted(groups.items()):
+        state = "cold" if trial.get("seen") == 0 else "warm"
+        groups[(state, trial["scenario"], trial["model"].split("/")[-1], trial["shaders"])].append(trial)
+    print("| emulator | scenario | model | shaders | trials | " + " | ".join(COLUMNS) + " |")
+    print("|---|---|---|---|---|" + "---|" * len(COLUMNS))
+    for (state, scenario, model, shaders), group in sorted(groups.items()):
         done = [t for t in group if t.get("complete")]
-        first = sum(1 for t in group if t.get("order") == 1)
         cells = [cell([t[column] for t in done]) for column in COLUMNS]
-        print(f"| {scenario} | {model} | {shaders} | {len(done)}/{len(group)} ({first}) | " + " | ".join(cells) + " |")
+        print(f"| {state} | {scenario} | {model} | {shaders} | {len(done)}/{len(group)} | " + " | ".join(cells) + " |")
 
 
 if __name__ == "__main__":

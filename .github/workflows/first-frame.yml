@@ -44,17 +44,19 @@ jobs:
           retention-days: 14
 
   emulator:
-    name: Trials, ${{ matrix.modes }} (${{ matrix.boot }})
+    name: Trials, ${{ matrix.scenarios }}, ${{ matrix.modes }} (${{ matrix.boot }})
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
-        # Both orders, each on two fresh emulators: a software GPU keeps what it compiled, so
-        # the mode that runs second for a model may find work the first one did.
+        # A software GPU keeps what it compiled: only the first trial of a model on an emulator
+        # is cold. Every order of modes and scenarios, each on three fresh emulators, gives three
+        # cold trials per model, mode and scenario.
+        scenarios: ["swap firstScreen", "firstScreen swap"]
         modes: ["atDraw ahead", "ahead atDraw"]
-        boot: [1, 2]
+        boot: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -82,7 +84,7 @@ jobs:
           disable-animations: true
           # Each line runs in its own `sh -c`: keep every command on one line.
           script: |
-            MODES="${{ matrix.modes }}" PASSES=2 bash tools/first-frame/trials.sh apk/sceneview-debug-androidTest.apk results
+            SCENARIOS="${{ matrix.scenarios }}" MODES="${{ matrix.modes }}" bash tools/first-frame/trials.sh apk/sceneview-debug-androidTest.apk results
 
       - name: Summary
         if: always()

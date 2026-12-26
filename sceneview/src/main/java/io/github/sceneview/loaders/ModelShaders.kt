@@ -36,8 +36,8 @@ import kotlin.coroutines.resume
  * skinned. `Material.compile` is not used: it takes families of variants, a dozen programs for the
  * one that is drawn.
  *
- * Only a picture that is already on screen is protected. While no view of the engine has drawn a
- * frame, the model is handed out at once and its programs are built by the first frame, with the
+ * Only a picture that is already on screen is protected. While no view of the engine has a frame
+ * on screen, the model is handed out at once and its programs are built by the first frame, with the
  * scene's own: nothing moves yet that building them could hold, and waiting would only show the
  * first picture later (300 ms later on the emulator trials of #3717). Filament also only knows a
  * view's lights once it has drawn.

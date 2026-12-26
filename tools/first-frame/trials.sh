@@ -11,10 +11,13 @@
 #
 #   MODELS     assets of the test APK under first-frame/, without .glb (default: the five below)
 #   SCENARIOS  default "swap firstScreen"
-#   MODES      default "atDraw ahead": the order the two modes run in for each model. A software
-#              GPU keeps what it compiled for as long as the emulator lives, so the second mode of
-#              a model can find work done by the first: run both orders, on two emulators.
-#   PASSES     default 3
+#   MODES      default "atDraw ahead": the order the two modes run in for each model.
+#   PASSES     default 1
+#
+# An emulator's software GPU keeps what it compiled for as long as it lives, whatever is cleared
+# on the Android side: only the first trial of a model on a fresh emulator is cold. Each result
+# carries `seen`, how many trials of that model the emulator ran before; `summary.py` keeps the
+# cold ones apart. For cold trials of every mode and scenario, run each order on fresh emulators.
 #
 # The test APK must hold the models: before `./gradlew :sceneview:assembleDebugAndroidTest`,
 #   bash tools/fetch-assets.sh --scope android
@@ -53,12 +56,14 @@ PACKAGE=io.github.sceneview.test
 mkdir -p "$OUT"
 
 adb install -r -t "$APK" >/dev/null
-for pass in $(seq 1 "${PASSES:-3}"); do
+seen_file="$OUT/seen.txt"
+: > "$seen_file"
+for pass in $(seq 1 "${PASSES:-1}"); do
   for scenario in ${SCENARIOS:-swap firstScreen}; do
     for model in $MODELS; do
-      order=0
       for mode in ${MODES:-atDraw ahead}; do
-        order=$((order + 1))
+        seen=$(grep -c "^$model$" "$seen_file" || true)
+        echo "$model" >> "$seen_file"
         adb shell pm clear "$PACKAGE" >/dev/null
         log="$OUT/$scenario-$model-$mode-$pass.txt"
         adb shell am instrument -w -r \
@@ -67,7 +72,7 @@ for pass in $(seq 1 "${PASSES:-3}"); do
           "$PACKAGE/androidx.test.runner.AndroidJUnitRunner" > "$log" 2>&1 || true
         result=$(sed -n 's/^INSTRUMENTATION_STATUS: firstFrame=//p' "$log" | tr -d '\r' | tail -1)
         if [ -n "$result" ]; then
-          echo "${result%\}},\"pass\":$pass,\"order\":$order}" | tee -a "$OUT/trials.jsonl"
+          echo "${result%\}},\"pass\":$pass,\"seen\":$seen}" | tee -a "$OUT/trials.jsonl"
         else
           echo "no result: $scenario $model $mode pass $pass (see $log)" >&2
         fi

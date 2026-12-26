@@ -91,9 +91,15 @@ class FrameRateGate @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) construct
     /** Frames presented since the window was last re-armed. See [SETTLE_MIN_PRESENTED_FRAMES]. */
     private var presentedSinceArm: Int = 0
 
-    /** Whether a frame of this view ever reached its surface: Filament then knows its lights. */
-    internal var hasPresented: Boolean = false
-        private set
+    // Filament only takes a frame once the GPU has finished the one before.
+    private var presentedFrames = 0
+
+    /**
+     * Whether a frame of this view is on screen: a second one was taken, so the first one is
+     * finished, programs built. The first [didRender] only says that a frame was handed over, and
+     * building the scene's own programs can keep it off the screen for a second.
+     */
+    internal val hasPresented: Boolean get() = presentedFrames >= 2
 
     /**
      * How many times something announced a change, by [requestRender] or by being active. Equal
@@ -182,7 +188,7 @@ class FrameRateGate @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) construct
      * anything.
      */
     fun didRender(frameTimeNanos: Long) {
-        hasPresented = true
+        if (presentedFrames < 2) presentedFrames++
         if (!owesSettle) return
         if (presentedSinceArm < SETTLE_MIN_PRESENTED_FRAMES) presentedSinceArm++
         if (frameTimeNanos >= settleUntilNanos && presentedSinceArm >= SETTLE_MIN_PRESENTED_FRAMES) {
@@ -257,7 +263,7 @@ class RenderInvalidator {
     internal var view: View? = null
         private set
 
-    /** Whether a frame of [view] ever reached its surface. */
+    /** Whether a frame of [view] is on screen, see [FrameRateGate.hasPresented]. */
     internal val hasPresented: Boolean get() = gate?.hasPresented == true
 
     /** [attach], naming the [view] the gate's frames are drawn with. */
