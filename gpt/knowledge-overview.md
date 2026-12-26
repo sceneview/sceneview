@@ -277,6 +277,7 @@ The entry points and the `remember…` helpers of their parameters are in `io.gi
 or `io.github.sceneview.ar` (AR):
 ```kotlin
 import io.github.sceneview.ModelLoadState
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
 import io.github.sceneview.rememberCameraManipulator
 import io.github.sceneview.rememberEngine

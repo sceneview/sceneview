@@ -244,8 +244,15 @@ internal object StageDefaults {
 }
 
 @Composable
-internal fun rememberStageEnvironment(environmentLoader: EnvironmentLoader): Environment =
+internal fun rememberStageEnvironment(
+    environmentLoader: EnvironmentLoader,
+    isOpaque: Boolean?,
+): Environment = if (isOpaque == null) {
     rememberEnvironment(environmentLoader).also { StageDefaults.mark(it) }
+} else {
+    // The app chose its background: its environment, unmarked, switches the stage off.
+    rememberEnvironment(environmentLoader, isOpaque = isOpaque)
+}
 
 @Composable
 internal fun rememberStageMainLight(engine: Engine, environment: Environment): LightNode? =

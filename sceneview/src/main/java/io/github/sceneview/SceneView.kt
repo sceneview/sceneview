@@ -473,11 +473,7 @@ fun SceneView(
     /**
      * Defines the lighting environment and the skybox of the scene.
      */
-    environment: Environment = if (isOpaque == null) {
-        rememberStageEnvironment(environmentLoader)
-    } else {
-        rememberEnvironment(environmentLoader, isOpaque = isOpaque)
-    },
+    environment: Environment = rememberStageEnvironment(environmentLoader, isOpaque),
     /**
      * Always add a direct light source since it is required for shadowing.
      * We highly recommend adding an [IndirectLight] as well.
