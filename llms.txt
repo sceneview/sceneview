@@ -5657,8 +5657,9 @@ class ModelLoader(engine: Engine, context: Context, ...) {   // from rememberMod
     suspend fun loadInstancedModel(fileLocation: String, count: Int, ...): List<ModelInstance>
     fun loadInstancedModelAsync(fileLocation: String, count: Int, ..., onResult: (List<ModelInstance>) -> Unit): Job
 
-    // Waits for textures (or 10 s without progress). Throws on failure, including the original
-    // read exception (IOException, SecurityException, Resources.NotFoundException).
+    // Waits for textures (or 10 s without progress). Rethrows the main file's read exception
+    // (IOException, SecurityException, Resources.NotFoundException). A missing external .bin
+    // gives IllegalArgumentException without the read exception. Missing textures are skipped.
     // In Compose, see ModelLoadState.Failed.error.
     suspend fun awaitModelInstance(
         fileLocation: String,
@@ -6894,7 +6895,7 @@ An HDR environment draws its own image behind the model. `createSkybox = false` 
 - `modelLoader.createModel*` and `modelLoader.createModelInstance*` (synchronous) — **main thread only**.
 - `materialLoader.createColorInstance(...)` — **main thread only**. Safe inside `remember { }` in SceneScope.
 - `environmentLoader.createHDREnvironment(...)` — **main thread only**.
-- In a coroutine, handle a failed read (missing asset, offline device) by checking `modelLoader.loadModelInstance(url)` or `loadModel(url)` for `null` and `loadInstancedModel(url, count)` for an empty list (since 4.84.0). Use `awaitModelInstance(url)` if you need the `IOException`. For callbacks, use `loadModelInstanceAsync`.
+- In a coroutine, handle a failed read (missing asset, offline device) by checking `modelLoader.loadModelInstance(url)` or `loadModel(url)` for `null` and `loadInstancedModel(url, count)` for an empty list (since 4.84.0). Use `awaitModelInstance(url)` for the main file's `IOException`. For callbacks, use `loadModelInstanceAsync`.
 - Inside `SceneView { }` composable scope, you are on the main thread — safe for all Filament calls.
 - `EngineWarmUp.start()` — any thread. The `Engine` itself is still created on the main thread: Filament's job system adopts the creating thread, and `Engine.destroy()` must run on it.
 - `modelLoader.materialProvider` / `modelLoader.assetLoader` — the first read creates gltfio's material provider (a JNI call): **main thread only**, it throws elsewhere.
@@ -9640,9 +9641,10 @@ Gotchas:
   environment, which is pixel-identical to a load still in progress. `onError` is opt-in;
   without it the only trace is the platform log under the `SceneViewer` tag.
   Android loads `ModelSource.Asset` with `loadModelInstance`. Only a `null` result
-  triggers a second attempt with `awaitModelInstance`. If that fails, check
-  `SceneViewerError.cause` for its read or parse exception. A platform that reports
-  a failure without an exception leaves `cause` null.
+  triggers a second attempt with `awaitModelInstance`. If the main file cannot be
+  read, `SceneViewerError.cause` holds the retry's read exception. A missing external
+  `.bin` gives an `IllegalArgumentException` without the read exception. A missing texture
+  is logged and skipped. A platform that reports no exception leaves `cause` null.
   Android and desktop call `onError` on the **main thread**, even for a failed download,
   so the handler can update the UI directly. `onFrame` runs on the render thread.
   On iOS, Kotlin forwards only the errors reported by the host's Swift factory.

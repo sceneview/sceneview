@@ -5283,8 +5283,9 @@ class ModelLoader(engine: Engine, context: Context, ...) {   // from rememberMod
     suspend fun loadInstancedModel(fileLocation: String, count: Int, ...): List<ModelInstance>
     fun loadInstancedModelAsync(fileLocation: String, count: Int, ..., onResult: (List<ModelInstance>) -> Unit): Job
 
-    // Waits for textures (or 10 s without progress). Throws on failure, including the original
-    // read exception (IOException, SecurityException, Resources.NotFoundException).
+    // Waits for textures (or 10 s without progress). Rethrows the main file's read exception
+    // (IOException, SecurityException, Resources.NotFoundException). A missing external .bin
+    // gives IllegalArgumentException without the read exception. Missing textures are skipped.
     // In Compose, see ModelLoadState.Failed.error.
     suspend fun awaitModelInstance(
         fileLocation: String,
@@ -7023,9 +7024,10 @@ Gotchas:
   environment, which is pixel-identical to a load still in progress. `onError` is opt-in;
   without it the only trace is the platform log under the `SceneViewer` tag.
   Android loads `ModelSource.Asset` with `loadModelInstance`. Only a `null` result
-  triggers a second attempt with `awaitModelInstance`. If that fails, check
-  `SceneViewerError.cause` for its read or parse exception. A platform that reports
-  a failure without an exception leaves `cause` null.
+  triggers a second attempt with `awaitModelInstance`. If the main file cannot be
+  read, `SceneViewerError.cause` holds the retry's read exception. A missing external
+  `.bin` gives an `IllegalArgumentException` without the read exception. A missing texture
+  is logged and skipped. A platform that reports no exception leaves `cause` null.
   Android and desktop call `onError` on the **main thread**, even for a failed download,
   so the handler can update the UI directly. `onFrame` runs on the render thread.
   On iOS, Kotlin forwards only the errors reported by the host's Swift factory.

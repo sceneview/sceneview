@@ -25,8 +25,8 @@ sealed interface ModelThumbnailState {
     /**
      * No thumbnail: the file could not be loaded, it drew nothing (an empty model, a bounding box
      * that cannot be framed, positions quantized with `KHR_mesh_quantization`), the render timed
-     * out, or the snapshot was destroyed. [reason] says which, in English, for logs; it is also
-     * logged under the `ModelSnapshot` tag. If reading the file throws, [reason] includes the exception.
+     * out, or the snapshot was destroyed. If reading the main file throws, [reason] includes the
+     * exception and may contain a signed URL. Logcat shows only the exception type under `ModelSnapshot`.
      */
     data class Failed(val reason: String) : ModelThumbnailState
 
@@ -44,7 +44,10 @@ internal sealed interface SnapshotResult {
      */
     class Rendered(val bitmap: Bitmap, val complete: Boolean) : SnapshotResult
 
-    class Failed(val reason: String) : SnapshotResult
+    class Failed(message: String, cause: Throwable? = null) : SnapshotResult {
+        val reason = if (cause == null) message else "$message: $cause"
+        val logReason = cause?.javaClass?.simpleName ?: message
+    }
 }
 
 @OptIn(ExperimentalSceneViewApi::class)

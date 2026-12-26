@@ -25,6 +25,7 @@ import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.shadow.api.Shadow
 import org.robolectric.shadows.ShadowArscAssetManager14
+import org.robolectric.shadows.ShadowLog
 import org.robolectric.util.ReflectionHelpers
 import java.io.FileNotFoundException
 import java.io.InputStream
@@ -65,6 +66,18 @@ class SceneViewerAssetTest {
     @Test
     fun missingAssetKeepsTheReadError() = runTest {
         assertIs<FileNotFoundException>(loadError("models/missing.glb").cause)
+    }
+
+    @Test
+    @Config(shadows = [ViewerAssets::class])
+    fun onlyTheCallbackGetsTheFullAssetFailure() = runTest {
+        val path = "models/missing.glb?session=DEMO#part"
+        val cause = assertIs<FileNotFoundException>(loadError(path).cause)
+        assertEquals(path, cause.message)
+        val log = ShadowLog.getLogsForTag("SceneViewer").single()
+        assertTrue("missing.glb" in log.msg && "FileNotFoundException" in log.msg)
+        assertTrue("DEMO" !in log.msg && "#part" !in log.msg)
+        assertNull(log.throwable)
     }
 
     @Test

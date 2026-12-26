@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalContext
 import io.github.sceneview.core.splat.SplatCloud
 import io.github.sceneview.core.splat.SplatParseException
 import io.github.sceneview.core.splat.SplatParser
+import io.github.sceneview.utils.withoutQueryOrFragment
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -142,19 +143,21 @@ internal fun decodeSplatCloud(bytes: ByteArray, name: String?, maxMemory: Long):
 internal suspend fun loadSplatCloudOrNull(
     fileLocation: String,
     load: suspend () -> SplatCloud,
-    onError: (message: String, cause: Throwable) -> Unit = { message, cause -> Log.e("SceneView", message, cause) },
+    onError: (message: String, cause: Throwable) -> Unit = { message, cause ->
+        Log.e("SceneView", "$message: ${cause.javaClass.simpleName}")
+    },
 ): SplatCloud? =
     try {
         load()
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        onError("rememberSplatCloud: cannot load $fileLocation", e)
+        onError("rememberSplatCloud: cannot load ${fileLocation.withoutQueryOrFragment()}", e)
         null
     } catch (outOfMemory: OutOfMemoryError) {
         currentCoroutineContext().ensureActive()
         onError(
-            "rememberSplatCloud: not enough Java heap to load $fileLocation (limit " +
+            "rememberSplatCloud: not enough Java heap to load ${fileLocation.withoutQueryOrFragment()} (limit " +
                 "${Runtime.getRuntime().maxMemory() shr 20} MiB)",
             outOfMemory,
         )

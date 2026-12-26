@@ -192,7 +192,8 @@ fun GeneratedModel(url: String) {
 ```
 
 Outside Compose, `modelLoader.awaitModelInstance(location) { progress -> }` waits for textures
-(or a stall) and throws on failure, including the original exception if the read fails.
+(or a stall) and rethrows the original exception if reading the main file fails.
+A missing external `.bin` gives an `IllegalArgumentException`. A missing texture is skipped.
 
 To load a fallback on a read error, check `loadModel` or `loadModelInstance` for `null`, or
 `loadInstancedModel` for an empty list. The same checks cover a model Filament cannot parse.

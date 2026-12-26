@@ -18,6 +18,9 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
 
+/** Signed URLs can carry credentials in their query or fragment. Keep both out of logs. */
+internal fun String.withoutQueryOrFragment(): String = substringBefore('?').substringBefore('#')
+
 object FileLoader {
 
     private const val ASSET_FILE_PATH_ROOT = "android_asset"

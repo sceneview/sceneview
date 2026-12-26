@@ -153,6 +153,26 @@ class ModelLoaderAsyncFailureTest {
     }
 
     @Test
+    fun `a signed URL and the fetcher's message reach the caller but stay out of Logcat`() {
+        val path = "https://example.invalid/chair.glb"
+        val url = "$path?session=DEMO&lang=fr#part"
+        FileLoader.httpFetcher = FileLoader.HttpFetcher { request, _ ->
+            throw UnknownHostException("Offline at $request")
+        }
+
+        assertNull(awaitSuspend { loader.loadModelInstance(url) }.getOrThrow())
+        val failure = awaitSuspend { loader.awaitModelInstance(url) }.exceptionOrNull()
+        assertTrue(failure is UnknownHostException)
+        assertEquals("Offline at $url", failure?.message)
+        val warnings = ShadowLog.getLogsForTag("ModelLoader")
+        assertEquals(2, warnings.size)
+        warnings.forEach {
+            assertEquals("Could not read $path: UnknownHostException", it.msg)
+            assertNull(it.throwable)
+        }
+    }
+
+    @Test
     fun `a denied read is nullable but awaitModelInstance keeps the exception`() {
         val url = "https://example.invalid/denied.glb"
         val denied = SecurityException("Missing INTERNET permission")
@@ -213,7 +233,8 @@ class ModelLoaderAsyncFailureTest {
     @Test
     @OptIn(ExperimentalSceneViewApi::class)
     fun `a thumbnail keeps the original read error without retrying the download`() {
-        val offline = UnknownHostException("offline")
+        val url = "https://example.invalid/thumbnail.glb?session=DEMO#part"
+        val offline = UnknownHostException("offline at $url")
         var reads = 0
         FileLoader.httpFetcher = FileLoader.HttpFetcher { _, _ ->
             reads++
@@ -224,11 +245,14 @@ class ModelLoaderAsyncFailureTest {
                 ?: return@SnapshotQueue SnapshotResult.Failed("could not load the model")
             error("Unexpected successful load")
         }
-        val key = SnapshotKey("https://example.invalid/thumbnail.glb", 64, 64, ModelSnapshotOptions())
+        val key = SnapshotKey(url, 64, 64, ModelSnapshotOptions())
         val result = awaitSuspend { queue.request(key) }.getOrThrow().toThumbnailState()
 
         assertEquals("render failed: $offline", (result as ModelThumbnailState.Failed).reason)
         assertEquals(1, reads)
+        val warning = ShadowLog.getLogsForTag("ModelSnapshot").single()
+        assertEquals("No thumbnail for https://example.invalid/thumbnail.glb: UnknownHostException", warning.msg)
+        assertNull(warning.throwable)
     }
 
     @Test

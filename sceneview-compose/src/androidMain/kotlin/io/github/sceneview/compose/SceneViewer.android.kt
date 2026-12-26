@@ -205,7 +205,10 @@ private fun <T : Any> Result<T?>.orReport(
 
 /** Writes a failure to logcat, and hands it to the app when it asked for one. */
 private fun report(what: String, cause: Throwable?, onError: ((SceneViewerError) -> Unit)?) {
-    Log.e(TAG, "SceneViewer failed $what", cause)
+    // Both the description and the exception can contain the signed download URL.
+    val description = what.substringBefore('?').substringBefore('#')
+    val detail = cause?.let { ": ${it.javaClass.simpleName}" }.orEmpty()
+    Log.e(TAG, "SceneViewer failed $description$detail")
     onError?.invoke(SceneViewerError(what, cause))
 }
 

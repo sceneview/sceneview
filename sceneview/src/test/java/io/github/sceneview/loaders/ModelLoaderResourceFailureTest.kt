@@ -115,6 +115,20 @@ class ModelLoaderResourceFailureTest {
     }
 
     @Test
+    fun `a missing external buffer keeps both URL suffixes out of every warning`() {
+        val buffer = "$BUFFER?session=DEMO#mesh"
+        resourceUris = arrayOf(buffer)
+        val location = modelFile(buffer = buffer).uri + "#scene"
+
+        assertNull(await { loader.loadModelAsync(location, onResult = it) }.value)
+        assertWarned(BUFFER, "model.gltf", "the model was destroyed")
+        warnings().forEach {
+            assertTrue(it.msg, '?' !in it.msg && '#' !in it.msg)
+            assertNull(it.throwable)
+        }
+    }
+
+    @Test
     fun `a present buffer loads, even when a texture is missing`() {
         resourceUris = arrayOf(BUFFER, TEXTURE)
 
@@ -363,16 +377,18 @@ class ModelLoaderResourceFailureTest {
     }
 
     @Test
-    fun `createModel logs a texture IOException once, with the error`() {
+    fun `createModel logs the type of a texture IOException once`() {
         resourceUris = arrayOf(TEXTURE)
-        val unreadable = java.io.IOException("disk gone")
+        val unreadable = java.io.IOException("failed at https://example.invalid/$TEXTURE?session=DEMO")
 
         val model = loader.createModel(modelFile()) { throw unreadable }
 
         assertNotNull(model)
         val textureWarnings = warnings().filter { TEXTURE in it.msg }
         assertEquals(1, textureWarnings.size)
-        assertSame(unreadable, textureWarnings.single().throwable)
+        assertNull(textureWarnings.single().throwable)
+        assertTrue("IOException" in textureWarnings.single().msg)
+        assertTrue("DEMO" !in textureWarnings.single().msg)
         assertTrue(textureWarnings.single().msg.contains("loading the model without it"))
     }
 

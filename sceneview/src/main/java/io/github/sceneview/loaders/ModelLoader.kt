@@ -43,6 +43,7 @@ import io.github.sceneview.safeDestroyModel
 import io.github.sceneview.utils.FileLoader
 import io.github.sceneview.utils.loadFileBuffer
 import io.github.sceneview.utils.readBuffer
+import io.github.sceneview.utils.withoutQueryOrFragment
 import io.github.sceneview.whenIdle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -88,7 +89,7 @@ import java.nio.ByteBuffer
  * logged**: a missing file, an unreachable URL or an unparsable payload never reaches the app's
  * uncaught-exception handler (nor a `CoroutineExceptionHandler` in [coroutineScope]), and the
  * loader keeps loading. The suspend [loadModel], [loadModelInstance] and [loadInstancedModel]
- * report read failures the same way. [awaitModelInstance] rethrows the read exception. A
+ * report read failures the same way. [awaitModelInstance] rethrows the main file's read exception. A
  * `.gltf` whose external `.bin` buffer cannot be read fails to load (`null`, logged, its model
  * destroyed): gltfio would otherwise return a model with no geometry. A texture that cannot be
  * read is logged and skipped: the model loads without it.
@@ -556,7 +557,7 @@ class ModelLoader(
      * converter cannot parse (`StlParseException` and its siblings), is logged and handed to
      * [onUnreadable] the same way: `null` by default, thrown by [awaitModelInstance].
      *
-     * A failed read is logged and handed to [onReadFailed]. The default returns `null`.
+     * A failed read of the main file is logged and handed to [onReadFailed]. The default returns `null`.
      * [awaitModelInstance] and [loadModelForSnapshot] rethrow the original exception.
      *
      * [onProgress] gets the [Stage.Reading] and [Stage.Creating] steps, from whichever thread
@@ -567,7 +568,9 @@ class ModelLoader(
         resourceResolver: (resourceFileName: String) -> String,
         create: (Buffer) -> Model?,
         onProgress: ((ModelLoadProgress) -> Unit)? = null,
-        onDestroyedMeanwhile: () -> Unit = { Log.w(TAG, "$fileLocation was destroyed while it loaded") },
+        onDestroyedMeanwhile: () -> Unit = {
+            Log.w(TAG, "${fileLocation.withoutQueryOrFragment()} was destroyed while it loaded")
+        },
         onUnsupported: (UnsupportedGltfExtensionException) -> Unit = ::logUnsupported,
         onRefused: (GltfLimitException) -> Unit = {},
         onUnreadable: (RuntimeException) -> Unit = {},
@@ -595,6 +598,7 @@ class ModelLoader(
         unit: ModelUnit?,
         onLoadBegun: (Model) -> R,
     ): R? {
+        val logPath = fileLocation.withoutQueryOrFragment()
         onProgress?.invoke(ModelLoadProgress(Stage.Reading, 0f))
         val buffer = try {
             readModelFile(
@@ -606,11 +610,12 @@ class ModelLoader(
         } catch (failed: Exception) {
             // Closing a cancelled request's socket can surface as an IO error.
             currentCoroutineContext().ensureActive()
-            Log.w(TAG, "Could not read $fileLocation: $failed")
+            // A fetcher can include the entire signed URL in its message or cause.
+            Log.w(TAG, "Could not read $logPath: ${failed.javaClass.simpleName}")
             onReadFailed(failed)
             return null
         } ?: run {
-            Log.w(TAG, "Could not read $fileLocation")
+            Log.w(TAG, "Could not read $logPath")
             return null
         }
         // A load abandoned while it read (its screen rotated away) stops here and frees the file,
@@ -635,7 +640,12 @@ class ModelLoader(
             // An unsupported format, or a file its extension sent to a converter that cannot parse
             // it (an HTML error page saved as `.stl`): logged, then the result is `null`.
             if (!unreadable.isUnreadableModel()) throw unreadable
-            Log.w(TAG, "Could not load $fileLocation: ${unreadable.message}")
+            val reason = if (unreadable is UnsupportedModelFormat) {
+                unreadable.message?.withoutQueryOrFragment()
+            } else {
+                unreadable.javaClass.simpleName
+            }
+            Log.w(TAG, "Could not load $logPath: $reason")
             onUnreadable(unreadable)
             return null
         }
@@ -643,7 +653,7 @@ class ModelLoader(
         val violations = withContext(Dispatchers.Default) { gltf.violations(maxTextureSize) }
         if (violations.isNotEmpty()) {
             val refusal = GltfLimitException(violations)
-            Log.w(TAG, "Could not load $fileLocation: ${refusal.message}")
+            Log.w(TAG, "Could not load $logPath: ${refusal.message?.withoutQueryOrFragment()}")
             onRefused(refusal)
             return null
         }
@@ -659,9 +669,9 @@ class ModelLoader(
             create(source.buffer).also { recordingProvider.ownership.claim(it) }?.also { models += it }
         } ?: run {
             if (lifecycle.canCreate) {
-                Log.w(TAG, "Could not parse $fileLocation")
+                Log.w(TAG, "Could not parse $logPath")
             } else {
-                Log.w(TAG, "Not loading $fileLocation: this ModelLoader or its Engine was destroyed")
+                Log.w(TAG, "Not loading $logPath: this ModelLoader or its Engine was destroyed")
             }
             return null
         }
@@ -679,7 +689,7 @@ class ModelLoader(
                 val kinds = withContext(Dispatchers.Default) { GltfBufferUris.kinds(source.buffer, uris) }
                 val bufferUris = kinds.buffers
                 val resources = uris.mapNotNull { uri ->
-                    loadResourceOrNull(fileLocation, resourceResolver(uri), isBuffer = uri in bufferUris)
+                    loadResourceOrNull(logPath, resourceResolver(uri), isBuffer = uri in bufferUris)
                         ?.let { data ->
                             // Only an external WebP image is converted, off the main thread; never
                             // a buffer, even one whose bytes start with a WebP of their own.
@@ -696,7 +706,8 @@ class ModelLoader(
                 // else (a buffer it was not recognised as) as 1 byte, out of bounds.
                 val missingTextures = uris.filter { it !in supplied && it in kinds.images }
                 if (missing.isNotEmpty()) {
-                    throw UnloadableModelException("Could not load $fileLocation without ${missing.joinToString()}")
+                    val names = missing.joinToString { it.withoutQueryOrFragment() }
+                    throw UnloadableModelException("Could not load $logPath without $names")
                 }
                 val cgltfKeys = withContext(Dispatchers.Default) { cgltfKeys(source.buffer, uris) }
                 // Every vertex of a skinned mesh is moved by its joints: off the main thread.
@@ -718,7 +729,9 @@ class ModelLoader(
                         val refusal = GltfLimitException(unloadable)
                         // Thrown by awaitModelInstance's hook: destroyOnFailure destroys the model.
                         onRefused(refusal)
-                        throw UnloadableModelException("Could not load $fileLocation: ${refusal.message}")
+                        throw UnloadableModelException(
+                            "Could not load $logPath: ${refusal.message?.withoutQueryOrFragment()}",
+                        )
                     }
                 }
                 withContext(Dispatchers.Main) {
@@ -741,7 +754,7 @@ class ModelLoader(
                         // bytes when a texture is pushed, and the buffers were already uploaded.
                         resourceLoader.evictResourceData()
                         throw UnloadableModelException(
-                            "gltfio refused to begin the resource load of $fileLocation " +
+                            "gltfio refused to begin the resource load of $logPath " +
                                 "(its meshopt-compressed data could not be decoded)",
                         )
                     }
@@ -780,30 +793,30 @@ class ModelLoader(
     ): T? {
         try {
             return step()
-        } catch (outOfMemory: OutOfMemoryError) {
+        } catch (_: OutOfMemoryError) {
             // An abandoned load unwinds here: it has nothing to retry for.
             currentCoroutineContext().ensureActive()
-            Log.w(
-                TAG,
-                "Not enough Java heap to $what $fileLocation (${outOfMemory.message}); waiting for " +
-                    "${ModelLoadsInFlight.abandonedCount} abandoned load(s), then trying again",
-            )
         }
+        val logPath = fileLocation.withoutQueryOrFragment()
+        Log.w(
+            TAG,
+            "OutOfMemoryError trying to $what $logPath. Waiting for " +
+                "${ModelLoadsInFlight.abandonedCount} abandoned load(s), then trying again",
+        )
         val settled = ModelLoadsInFlight.awaitAbandoned(ABANDONED_LOAD_WAIT_MS)
         currentCoroutineContext().ensureActive()
         if (!settled) {
-            Log.w(TAG, "Abandoned loads still running after $ABANDONED_LOAD_WAIT_MS ms; trying $fileLocation again anyway")
+            Log.w(TAG, "Abandoned loads still running after $ABANDONED_LOAD_WAIT_MS ms. Retrying $logPath")
         }
         // What the abandoned loads held is unreachable now. No explicit GC: ART runs a full
         // collection itself before it throws OutOfMemoryError on the retry's allocation.
         return try {
             step()
-        } catch (outOfMemory: OutOfMemoryError) {
+        } catch (_: OutOfMemoryError) {
             currentCoroutineContext().ensureActive()
             Log.e(
                 TAG,
-                "Could not load $fileLocation: not enough Java heap to $what it (limit " +
-                    "${Runtime.getRuntime().maxMemory() shr 20} MiB, ${outOfMemory.message})",
+                "OutOfMemoryError trying to $what $logPath (heap limit ${Runtime.getRuntime().maxMemory() shr 20} MiB)",
             )
             null
         }
@@ -813,26 +826,29 @@ class ModelLoader(
     private class UnloadableModelException(message: String) : Exception(message)
 
     /**
-     * Reads one external resource of [fileLocation], or `null` when it cannot be read; either way
-     * the miss is logged.
+     * Reads one external resource. On failure, logs the resource and the model's [logPath]
+     * and returns `null`.
      *
      * A missing texture only leaves the model without it. A missing buffer ([isBuffer]) fails the
      * whole load instead (see [loadModelThen]): gltfio would begin it anyway and hand back a model
      * with no geometry.
      */
     private suspend fun loadResourceOrNull(
-        fileLocation: String,
+        logPath: String,
         resourceLocation: String,
         isBuffer: Boolean,
     ): Buffer? {
         val outcome = if (isBuffer) "the model cannot load without it" else "loading the model without it"
+        fun warn(error: Exception? = null) {
+            val detail = error?.let { ": ${it.javaClass.simpleName}" }.orEmpty()
+            Log.w(TAG, "Could not read ${resourceLocation.withoutQueryOrFragment()} for $logPath$detail ($outcome)")
+        }
         return try {
-            context.loadFileBuffer(resourceLocation)
-                ?: null.also { Log.w(TAG, "Could not read $resourceLocation for $fileLocation; $outcome") }
+            context.loadFileBuffer(resourceLocation) ?: null.also { warn() }
         } catch (cancellation: CancellationException) {
             throw cancellation
         } catch (error: Exception) {
-            Log.w(TAG, "Could not load $resourceLocation for $fileLocation; $outcome", error)
+            warn(error)
             null
         }
     }
@@ -1010,11 +1026,12 @@ class ModelLoader(
      * a Gaussian-splat PLY or SPZ, or bytes and an extension both unrecognised), before anything
      * is created; the other loads log it and return `null`. A file its mesh converter cannot
      * parse throws that converter's exception (`StlParseException` and its siblings).
-     * @throws IOException if reading the model file fails, including a missing asset or HTTP error.
+     * @throws IOException if reading the main file fails, including a missing asset or HTTP error.
      * @throws SecurityException if Android denies access to the model.
      * @throws android.content.res.Resources.NotFoundException if the Android resource no longer exists.
      * @throws IllegalArgumentException if the loader gets no data, cannot parse the model, cannot
      * resolve an external buffer or detects a glTF that would crash Filament (see [createModel]).
+     * A missing external buffer's read exception is logged by type and is not retained as a cause.
      * @throws IllegalStateException if the model was destroyed meanwhile ([clear], [destroy]).
      *
      * Cancelling the call destroys the model, unless it had already returned.
@@ -1089,7 +1106,8 @@ class ModelLoader(
                         report(ModelLoadProgress(Stage.Textures, TEXTURES_START + (1 - TEXTURES_START) * textures))
                         if (textures >= 1f) break
                         if (stall.stalled(textures)) {
-                            Log.w(TAG, "The textures of $fileLocation made no progress for $LOAD_SETTLE_STALL_MS ms; returning it as loaded")
+                            val path = fileLocation.withoutQueryOrFragment()
+                            Log.w(TAG, "Textures stalled for $LOAD_SETTLE_STALL_MS ms. Returning $path as loaded")
                             break
                         }
                         delay(TEXTURE_POLL_MS)
@@ -1385,7 +1403,7 @@ class ModelLoader(
         } catch (cancellation: CancellationException) {
             throw cancellation
         } catch (error: Exception) {
-            Log.w(TAG, "Could not load $fileLocation", error)
+            Log.w(TAG, "Could not load ${fileLocation.withoutQueryOrFragment()}: ${error.javaClass.simpleName}")
             failed
         }
         withContext(Dispatchers.Main) { onResult(result) }
@@ -1706,7 +1724,8 @@ class ModelLoader(
                 // Logged once each: a missing texture here, a missing buffer with the failure below.
                 unresolved.forEach { (uri, error) ->
                     if (uri !in bufferUris) {
-                        Log.w(TAG, "Could not read $uri; loading the model without it", error)
+                        val detail = error?.let { ": ${it.javaClass.simpleName}" }.orEmpty()
+                        Log.w(TAG, "Could not read ${uri.withoutQueryOrFragment()}$detail (loading the model without it)")
                         // Only a declared image gets the stand-in: see loadModelThen.
                         if (uri in kinds.images) resourceLoader.addResourceData(uri, unreadableTexture())
                     }
@@ -1720,7 +1739,7 @@ class ModelLoader(
                 resourceLoader.evictResourceData()
                 destroyModel(model)
             }
-            Log.w(TAG, "Could not resolve the resources of a glTF model; the model was destroyed", failure)
+            Log.w(TAG, "Could not resolve glTF resources (${failure.javaClass.simpleName}). The model was destroyed")
             throw failure
         }
         check(!destroyedByResolver) {
@@ -1762,7 +1781,8 @@ class ModelLoader(
             // without `asyncCancelLoad`'s `flushAndWait` on the main thread. The eviction above is
             // safe either way: in Filament 1.72.1 the texture providers copy their source bytes.
             destroyModel(model)
-            Log.w(TAG, "${failure.message}; the model was destroyed", failure.cause)
+            val detail = failure.cause?.let { ": ${it.javaClass.simpleName}" }.orEmpty()
+            Log.w(TAG, "${failure.message?.withoutQueryOrFragment()}$detail; the model was destroyed")
             throw failure
         }
         // The authored glow AR scales from (#4950): Filament cannot read a parameter back.
@@ -1823,7 +1843,7 @@ class ModelLoader(
             // FileLoader tries the literal path first. Strip URI suffixes before decoding
             // the glTF reference so escaped '?' and '#' remain part of the file name.
             if (baseFileName.startsWith('/') && !baseFileName.startsWith("/android_asset/")) {
-                val path = resourceFileName.substringBefore('?').substringBefore('#')
+                val path = resourceFileName.withoutQueryOrFragment()
                 return "$folder/${Uri.decode(path)}"
             }
             return if (folder.isEmpty()) resourceFileName else "$folder/$resourceFileName"
@@ -2185,7 +2205,7 @@ private fun Buffer.toFilamentModelSource(
  * what the extension carries, an `EXT_texture_avif` model untextured).
  */
 private fun logUnsupported(unsupported: UnsupportedGltfExtensionException) {
-    Log.w("ModelLoader", "${unsupported.message}; loading it without them")
+    Log.w("ModelLoader", "${unsupported.message?.withoutQueryOrFragment()}; loading it without them")
 }
 
 /** What [ModelLoader]'s `null`-returning loads log and turn into `null` rather than throw. */

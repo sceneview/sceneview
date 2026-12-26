@@ -85,6 +85,7 @@ import io.github.sceneview.node.LightNode
 import io.github.sceneview.node.Node
 import io.github.sceneview.node.ViewNode
 import io.github.sceneview.utils.SurfaceMirrorer
+import io.github.sceneview.utils.withoutQueryOrFragment
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.util.concurrent.atomic.AtomicBoolean
@@ -1654,9 +1655,8 @@ fun rememberModelInstance(
 }
 
 /**
- * [ModelLoader.loadModelInstance] for the `rememberModelInstance` overloads: a failed load is
- * `null`, as before, but no longer a silent one — it is logged with its cause. Cancellation (a key
- * change, leaving the composition) is rethrown, not reported as a failure.
+ * A failed [ModelLoader.loadModelInstance] gives `rememberModelInstance` a `null` result
+ * and logs the exception type. Cancellation propagates without a warning.
  */
 private suspend fun ModelLoader.loadModelInstanceOrNull(
     fileLocation: String,
@@ -1667,7 +1667,8 @@ private suspend fun ModelLoader.loadModelInstanceOrNull(
 } catch (cancellation: CancellationException) {
     throw cancellation
 } catch (error: Exception) {
-    Log.w("rememberModelInstance", "Could not load $fileLocation", error)
+    val path = fileLocation.withoutQueryOrFragment()
+    Log.w("rememberModelInstance", "Could not load $path: ${error.javaClass.simpleName}")
     null
 }
 
