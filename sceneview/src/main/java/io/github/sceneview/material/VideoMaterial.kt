@@ -12,6 +12,7 @@ import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.safeDestroyStream
 import io.github.sceneview.safeDestroyTexture
 import io.github.sceneview.texture.VideoTexture
+import io.github.sceneview.utils.detachedSurfaceTexture
 import io.github.sceneview.whenBackendIdle
 
 class VideoMaterial(
@@ -22,9 +23,7 @@ class VideoMaterial(
     /**
      * Images drawn to the Surface will be made available to the Filament Stream.
      */
-    val surfaceTexture = SurfaceTexture(0).apply {
-        detachFromGLContext()
-    }
+    val surfaceTexture: SurfaceTexture = detachedSurfaceTexture()
 
     /**
      * The Android surface.
