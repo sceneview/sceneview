@@ -30,14 +30,33 @@ import org.robolectric.annotation.Config
 class PhysicsNodeRestsTest {
 
     @Test
-    fun `a sliding body keeps advancing after a flat landing`() {
+    fun `the PhysicsNode example rolls to a stop and lets the scene park`() {
         val node = Node(engine, 1)
-        val body = PhysicsBody(node, restitution = 0f, initialVelocity = Position(1f, 0f, 0f))
+        val scene = Scene::class.java.getDeclaredConstructor(Long::class.javaPrimitiveType)
+            .apply { isAccessible = true }.newInstance(1L)
+        val gate = FrameRateGate()
+        SceneRenderInvalidators.register(scene, RenderInvalidator().also { it.attach(gate) })
+        node.attachedScene = scene
+        val body = PhysicsBody(node, restitution = 0.7f, initialVelocity = Position(0.5f, 2f, 0f))
         val detach = attachPhysicsStep(node, body)
-        node.runFrames(10)
-        assertFalse(body.isAsleep)
-        assertTrue(node.position.x > 0.1f)
+        var sleepFrame = 0
+        for (frame in 1..180) {
+            val now = frame * 1_000_000_000L / 60
+            node.onFrame(now)
+            if (gate.shouldRender(node.isFrameActive, now)) gate.didRender(now)
+            if (body.isAsleep && sleepFrame == 0) sleepFrame = frame
+            if (frame == 90) {
+                assertTrue(body.velocity.x > 0f && body.velocity.x < 0.5f)
+                assertTrue(node.isFrameActive)
+            }
+        }
+        assertTrue("Slept at frame $sleepFrame", sleepFrame in 108..120)
+        assertEquals(0.74f, node.position.x, 0.03f)
+        assertEquals(Position(), body.velocity)
+        assertFalse(node.isFrameActive)
+        assertTrue(gate.isSettled)
         detach()
+        SceneRenderInvalidators.unregister(scene)
     }
 
     private lateinit var engine: Engine
