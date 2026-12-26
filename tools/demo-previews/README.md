@@ -434,5 +434,5 @@ cp -R /tmp/store-art/store/samples .   # the out dir mirrors the repo paths
 
 Look at every output before committing (the graphics READMEs next to the files record the
 source, prompt and date of what ships). Committing is not uploading: the Play listing sync
-runs on minor releases (`play-store.yml`), the App Store screenshots only through
+runs on minor releases (`release.yml`), the App Store screenshots only through
 `app-store-screenshots.yml` with `confirm=true`.
