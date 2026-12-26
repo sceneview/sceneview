@@ -199,6 +199,34 @@ class ModelLoaderAsyncFailureTest {
         assertRequiredMaterialExtensionIsRejected("KHR_materials_volume", """{"thicknessFactor":1}""")
     }
 
+    @Test
+    fun `awaitModelInstance refuses required sheen on a blended material before Filament`() {
+        val uri = fileUri(".gltf", """{"asset":{"version":"2.0"},
+            "extensionsUsed":["KHR_materials_sheen"],"extensionsRequired":["KHR_materials_sheen"],
+            "materials":[{"alphaMode":"BLEND","extensions":{"KHR_materials_sheen":{}}}]}""".encodeToByteArray())
+
+        val failure = awaitSuspend { loader.awaitModelInstance(uri) }.exceptionOrNull()
+        assertTrue("$failure", failure is UnsupportedGltfExtensionException)
+        assertEquals(listOf("KHR_materials_sheen"), (failure as UnsupportedGltfExtensionException).extensions)
+        assertTrue("KHR_materials_sheen" in ModelLoader.SUPPORTED_GLTF_EXTENSIONS)
+        assertFalse(loader.hasGltfLoaders)
+    }
+
+    @Test
+    fun `unavailable vertex data cannot be realigned and follows the usual load failure contract`() {
+        val uri = fileUri(".gltf", """{"asset":{"version":"2.0"},
+            "buffers":[{"uri":"mesh.bin","byteLength":18}],"bufferViews":[{"buffer":0,"byteLength":18}],
+            "accessors":[{"bufferView":0,"componentType":5122,"type":"VEC3","count":3}],
+            "meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}]}""".encodeToByteArray())
+
+        assertNull(awaitSuspend { loader.loadModel(uri) }.getOrThrow())
+        assertEquals(emptyList<Any>(), awaitSuspend { loader.loadInstancedModel(uri, 2) }.getOrThrow())
+        val failure = awaitSuspend { loader.awaitModelInstance(uri) }.exceptionOrNull()
+        assertTrue("$failure", failure is GltfLimitException)
+        assertTrue(failure!!.message!!, "6-byte stride" in failure.message!!)
+        assertFalse(loader.hasGltfLoaders)
+    }
+
     // `loadModelThen` catches every `RuntimeException` around the conversion, and a cancellation
     // is one: it must be rethrown, not logged and turned into `null` like an unreadable file.
     @Test

@@ -85,6 +85,51 @@ fun SceneWithPreviousGestures() {
 - **`FovZoomCameraManipulator`:** set the values on the manipulator you give it as `inner`. Its own
   pinch now glides for 0.25 s, with no setting.
 - When system animations are off, a double tap now jumps instead of animating.
+- **Buttons that move the camera:** stop calling `scroll()` or `jumpToBookmark()` on the Filament
+  `Manipulator` you gave to `DefaultCameraManipulator`, in a subclass too. Gestures no longer move
+  it: after a drag, `scroll()` makes the camera jump back near its starting point, and after a pinch
+  or a double tap, `jumpToBookmark()` may do nothing. Zoom through the `CameraManipulator`, then
+  ask for a frame, and change `key` to go back to the start:
+
+```kotlin
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import io.github.sceneview.SceneView
+import io.github.sceneview.rememberCameraManipulator
+import io.github.sceneview.rememberRenderInvalidator
+
+@Composable
+fun SceneWithCameraButtons() {
+    var resets by remember { mutableIntStateOf(0) }
+    // If you build your own manipulator, do it in the `creator` lambda: a new key calls it again.
+    val cameraManipulator = rememberCameraManipulator(orbitRadius = 3f, key = resets)
+    val renderInvalidator = rememberRenderInvalidator()
+    Column {
+        SceneView(
+            modifier = Modifier.weight(1f),
+            cameraManipulator = cameraManipulator,
+            renderInvalidator = renderInvalidator,
+        ) {
+            // your content
+        }
+        Button(onClick = {
+            // Two fingers moving 100 px apart. No scrollEnd(): the zoom would glide on.
+            cameraManipulator.scrollBegin(0, 0, 0f)
+            cameraManipulator.scrollUpdate(0, 0, prevSeparation = 0f, currSeparation = 100f)
+            // Without this, a scene at rest shows the zoom only at the next touch.
+            renderInvalidator.requestRender()
+        }) { Text("Zoom in") }
+        Button(onClick = { resets++ }) { Text("Reset the view") }
+    }
+}
+```
 
 ### Placed objects look right without settings ([#5272](https://github.com/sceneview/sceneview/issues/5272))
 
@@ -106,6 +151,14 @@ you had.
 
 While `AutoPlacementNode` content is still loading its model, the shadow, the ring and
 `state.guide.dimensions` now wait for it. The 3 s of dimension marks start when it appears.
+A `Node` subclass of your own counts as drawn from the start, whatever it draws with. A plain `Node`
+with nothing under it waits forever: to draw with Filament entities of your own, use a subclass, or
+attach the entity to the transform of the `Node`.
+
+When ARCore drops the anchor right after the placement, the scene now replaces it
+([#4907](https://github.com/sceneview/sceneview/issues/4907)). Around an `AnchorNode` of your own,
+write `key(placement.anchor) { AnchorNode(anchor = placement.anchor) { … } }`: a new anchor makes a
+new node, and without the `key` your model leaves with the old one.
 
 ### Directional shadows show again ([#5996](https://github.com/sceneview/sceneview/pull/5996))
 
@@ -617,6 +670,10 @@ a projection, `focusDistance`, a node's transform, `materialInstance` / `setMate
 `setGeometry`, `setLayerVisible`, morph weights or bone matrices *through the node*, shadow flags,
 priority, culling, blend order — all of these invalidate on their own. You do not call
 `requestRender()` after them, and you do not need `Continuous()` to make them show.
+
+**One exception: a `CameraManipulator` you call yourself.** `scrollUpdate()`, `grabUpdate()` or
+`doubleTapZoom()` from a button, not from a touch on the scene, does not wake a scene at rest. Call
+`renderInvalidator.requestRender()` after it.
 
 **Anything you change on a raw Filament object does not.** The SDK hands these out and never sees
 them again, so nothing is left to observe the write:

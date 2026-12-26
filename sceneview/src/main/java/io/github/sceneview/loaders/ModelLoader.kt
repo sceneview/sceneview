@@ -342,7 +342,7 @@ class ModelLoader(
         lifecycle.checkCanCreate("create a model")
         checkMainThread("createModel")
         val source = buffer.toFilamentModelSource(fileName, unit)
-        val gltf = GltfLimits.parse(source.buffer).also { it.check(maxTextureSize) }
+        val gltf = source.gltf.also { it.check(maxTextureSize) }
         val model = assetLoader.createAsset(source.buffer)
             .also { recordingProvider.ownership.claim(it) }
             ?: throw IllegalArgumentException("Failed to parse glTF model from buffer")
@@ -594,16 +594,14 @@ class ModelLoader(
         // The extension check scans the JSON of what can be a 60 MB generated model, transcoding
         // decodes and re-encodes images, and the limits check parses the JSON: all stay off the
         // main thread. The extension check runs first, so its typed refusal comes before any other.
-        val (source, gltf) = try {
+        val source = try {
             // A GLB that has to be copied to drop an extension (see GltfMaterialCompatibility) needs
             // a second array of its size: the same heap as the read, the same recovery.
             afterAbandonedLoadsOnOutOfMemory(fileLocation, "prepare") {
                 withContext(Dispatchers.Default) {
                     // The loader read these bytes itself: nobody else holds them.
-                    val prepared = buffer.toFilamentModelSource(fileLocation, unit, onUnsupported, ownsSource = true)
-                    // Neither step suspends: an abandoned load would otherwise run both, holding the file.
-                    ensureActive()
-                    prepared to GltfLimits.parse(prepared.buffer)
+                    // No step suspends: an abandoned load would otherwise run them all, holding the file.
+                    buffer.toFilamentModelSource(fileLocation, unit, onUnsupported, ownsSource = true) { ensureActive() }
                 }
             } ?: return null
         } catch (unreadable: RuntimeException) {
@@ -614,6 +612,7 @@ class ModelLoader(
             onUnreadable(unreadable)
             return null
         }
+        val gltf = source.gltf
         val violations = withContext(Dispatchers.Default) { gltf.violations(maxTextureSize) }
         if (violations.isNotEmpty()) {
             val refusal = GltfLimitException(violations)
@@ -1177,7 +1176,7 @@ class ModelLoader(
         arrayOfNulls<ModelInstance>(count).apply {
             lifecycle.checkCanCreate("create a model")
             val source = buffer.toFilamentModelSource(fileName, unit)
-            val gltf = GltfLimits.parse(source.buffer).also { it.check(maxTextureSize) }
+            val gltf = source.gltf.also { it.check(maxTextureSize) }
             (assetLoader.createInstancedAsset(source.buffer, this)
                 .also { recordingProvider.ownership.claim(it) }
                 ?: throw IllegalArgumentException("Failed to parse glTF model from buffer")).also { model ->
@@ -1748,7 +1747,8 @@ class ModelLoader(
          * every other load logs it and loads the model anyway, without what the extension carries.
          * Extensions that are only *used* (`extensionsUsed`) do not trigger this check. SceneView
          * strips `KHR_materials_dispersion`, `KHR_materials_specular` and `KHR_materials_volume`
-         * before passing the model to Filament. gltfio ignores other extensions it does not know.
+         * before passing the model to Filament. Sheen, IOR and transmission depend on the material
+         * combination. [awaitModelInstance] also refuses a required feature lost on any material.
          */
         val SUPPORTED_GLTF_EXTENSIONS: Set<String> get() = GltfRequiredExtensions.SUPPORTED
 
@@ -2058,10 +2058,15 @@ internal suspend fun <T : Any, R> destroyOnFailure(
 private fun unreadableTexture(): ByteBuffer = ByteBuffer.allocateDirect(1)
 
 /**
- * What gltfio is handed: the model [buffer], and the URIs of its external WebP images, declared
- * `image/png` by [WebPTextureTranscoder.transcodeModel] and converted as they are fed.
+ * What gltfio is handed: the model [buffer], its JSON as [GltfLimits] checks it ([gltf]), and the
+ * URIs of its external WebP images, declared `image/png` by [WebPTextureTranscoder.transcodeModel]
+ * and converted as they are fed.
  */
-private class FilamentModelSource(val buffer: Buffer, private val externalWebP: Set<String>) {
+private class FilamentModelSource(
+    val buffer: Buffer,
+    val gltf: GltfLimits.Parsed,
+    private val externalWebP: Set<String>,
+) {
     /**
      * Whether [uri] (raw, as gltfio reports it) is one of those images. The caller still rules out
      * a URI the same JSON also declares as a buffer.
@@ -2074,14 +2079,16 @@ private class FilamentModelSource(val buffer: Buffer, private val externalWebP: 
  * Normalises whatever the caller handed us into something Filament's glTF loader accepts: 3MF,
  * STL, OBJ and PLY are converted to GLB, then WebP textures are transcoded (#2305): Filament's
  * Android build registers no `image/webp` texture provider and would otherwise render the model
- * untextured. Material extensions missing from the Java provider bridge are then removed to
- * prevent native uniform panics (see [GltfMaterialCompatibility]).
+ * untextured. The JSON is then parsed, once for every later step, after [beforeParse] has had its
+ * chance to stop an abandoned load. What gltfio would abort on is removed or realigned last (see
+ * [GltfMaterialCompatibility]).
  */
 private fun Buffer.toFilamentModelSource(
     fileName: String? = null,
     unit: ModelUnit? = null,
     onUnsupported: (UnsupportedGltfExtensionException) -> Unit = ::logUnsupported,
     ownsSource: Boolean = false,
+    beforeParse: () -> Unit = {},
 ): FilamentModelSource {
     val converted = toModelGlb(fileName, unit)
     // Before the transcode: a model refused here is not worth decoding its images.
@@ -2091,12 +2098,17 @@ private fun Buffer.toFilamentModelSource(
     // A buffer this function made (a converted mesh, a transcoded GLB) is nobody else's either:
     // the material fix may rewrite it in place instead of copying it.
     val source = this
-    fun prepare(buffer: Buffer) =
-        GltfMaterialCompatibility.prepare(buffer, ownsSource = ownsSource || buffer !== source)
+    fun prepare(buffer: Buffer, externalWebP: Set<String>): FilamentModelSource {
+        beforeParse()
+        // Only the loader's own reads try again, once the abandoned loads have freed their file.
+        val gltf = GltfLimits.parse(buffer, throwOutOfMemory = ownsSource && ModelLoadsInFlight.abandonedCount > 0)
+        val prepared = GltfMaterialCompatibility.prepare(buffer, ownsSource || buffer !== source, gltf)
+        return FilamentModelSource(prepared, if (prepared === buffer) gltf else gltf.movedTo(prepared), externalWebP)
+    }
     return (converted as? ByteBuffer)
         ?.let { WebPTextureTranscoder.transcodeModel(it) }
-        ?.let { FilamentModelSource(prepare(it.buffer), it.externalWebP) }
-        ?: FilamentModelSource(prepare(converted), emptySet())
+        ?.let { prepare(it.buffer, it.externalWebP) }
+        ?: prepare(converted, emptySet())
 }
 
 /**
@@ -2111,4 +2123,4 @@ private fun logUnsupported(unsupported: UnsupportedGltfExtensionException) {
 /** What [ModelLoader]'s `null`-returning loads log and turn into `null` rather than throw. */
 private fun RuntimeException.isUnreadableModel(): Boolean =
     this is UnsupportedModelFormat || this is StlParseException || this is ObjParseException ||
-        this is PlyParseException || this is ThreeMfParseException
+        this is PlyParseException || this is ThreeMfParseException || this is GltfLimitException

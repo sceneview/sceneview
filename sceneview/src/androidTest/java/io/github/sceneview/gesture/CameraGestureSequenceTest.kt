@@ -3,16 +3,20 @@ package io.github.sceneview.gesture
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.google.android.filament.utils.Manipulator
 import com.google.android.filament.utils.Utils
 import dev.romainguy.kotlin.math.distance
 import dev.romainguy.kotlin.math.length
 import io.github.sceneview.math.Position
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.BeforeClass
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.math.asin
+import kotlin.math.atan2
+import kotlin.math.hypot
 import kotlin.math.max
 
 /**
@@ -166,6 +170,116 @@ class CameraGestureSequenceTest {
         assertEquals("a touch holds the camera", 0f, distance(held, camera.eye()), 1e-4f)
         assertEquals("at rest, no frame is owed", false, camera.isFrameActive)
     }
+
+    @Test
+    fun aViewFromAboveIsUprightAndStaysSo() = onMain {
+        for (offset in listOf(0.0001f, 0.001f, 0.01f)) {
+            val camera = cameraFromAbove(offset)
+            assertEquals("offset $offset: right is right", 1f, camera.getTransform().right.x, 1e-3f)
+            camera.drag(dx = 0, dy = 400)
+            assertEquals("offset $offset: no flip once tilted", 1f, camera.getTransform().right.x, 1e-3f)
+        }
+    }
+
+    @Test
+    fun aViewStraightDownHasAnImage() = onMain {
+        for (target in listOf(Position(0f), Position(-20f, 7f, 13f), Position(1000f, 0f, -1000f))) {
+            val camera = cameraFromAbove(offset = 0f, target)
+            assertEquals("target $target: right is right", 1f, camera.getTransform().right.x, 1e-3f)
+            assertEquals("target $target: in place", 0f, distance(target + Position(0f, 5f, 0f), camera.eye()), 1e-3f)
+            camera.drag(dx = 0, dy = 400)
+            assertEquals("target $target: tilted", 21f, camera.elevation(), 2f)
+            assertEquals("target $target: no flip once tilted", 1f, camera.getTransform().right.x, 1e-3f)
+        }
+    }
+
+    @Test
+    fun aViewFromAboveTiltsAndComesBackUp() = onMain {
+        for (offset in listOf(0.001f, 0.01f, 0.1f)) for (frames in listOf(7, 30, 100)) {
+            val camera = cameraFromAbove(offset)
+            val start = camera.elevation()
+            camera.drag(dx = 0, dy = 400, frames = frames)
+            assertEquals("offset $offset: tilted", 21f, camera.elevation(), 2f)
+            camera.drag(dx = 0, dy = -400, frames = frames)
+            log("from above offset=$offset frames=$frames elevation=${camera.elevation()}", camera.eye())
+            assertEquals("offset $offset, $frames frames: back up", start, camera.elevation(), 0.5f)
+        }
+    }
+
+    @Test
+    fun aViewFromAbovePansOnceTilted() = onMain {
+        // Filament pans 0.43 m here. A target away from the origin leaves less precision to measure with.
+        for (target in listOf(Position(0f), Position(3f, 0f, 4f))) for (offset in listOf(0.001f, 0.01f, 1f)) {
+            val camera = cameraFromAbove(offset, target)
+            camera.drag(dx = 0, dy = 400)
+            val tilted = camera.eye()
+            camera.drag(dx = 300, dy = 0, strafe = true)
+            val panned = distance(tilted, camera.eye())
+            log("pan target=$target offset=$offset: $panned", camera.eye())
+            assertTrue("target $target, offset $offset: panned by $panned", panned > 0.4f)
+            if (target == Position(0f)) assertTrue("offset $offset: panned by $panned", panned < 0.5f)
+        }
+    }
+
+    /**
+     * Two fingers on a manipulator built with `panning([option])`: they pan or orbit exactly when
+     * Filament does on its own. Returns whether they orbited.
+     */
+    private fun twoFingersOrbit(start: Position, option: Boolean?): Boolean {
+        val manipulator = Manipulator.Builder().orbitHomePosition(start).orbitSpeed(0.003f, 0.003f)
+            .panning(option).build(Manipulator.Mode.ORBIT)
+        val camera = CameraGestureDetector.DefaultCameraManipulator(manipulator)
+            .apply { setViewport(WIDTH, HEIGHT) }
+        val right = camera.getTransform().right
+        camera.drag(dx = 300, dy = 100, strafe = true)
+        val turned = distance(right, camera.getTransform().right)
+        val pivot = length(camera.eye() - camera.back() * length(start))
+
+        manipulator.jumpToBookmark(manipulator.homeBookmark)
+        val nativeRight = manipulator.transform.right
+        manipulator.grabBegin(0, 0, true)
+        manipulator.grabUpdate(300, 100)
+        manipulator.grabEnd()
+        val nativeOrbits = distance(nativeRight, manipulator.transform.right) > 0.1f
+        log("panning($option) from $start: orbits=$nativeOrbits turned=$turned pivot=$pivot", camera.eye())
+        if (nativeOrbits) {
+            assertTrue("turned by $turned", turned > 0.5f)
+            assertEquals("still around the target", 0f, pivot, 1e-2f)
+        } else {
+            assertEquals("not turned", 0f, turned, 1e-3f)
+        }
+        return nativeOrbits
+    }
+
+    @Test
+    fun twoFingersOrbitWhenFilamentCannotPan() = onMain {
+        // `null` is how the option reaches Filament 1.77.3: its JNI reads the reference to the
+        // `Boolean` as a C boolean, so `false`, which is an object, may well arrive as true.
+        for (start in listOf(home, Position(0f, 5f, 0.01f))) {
+            assertTrue("Filament orbits", twoFingersOrbit(start, option = null))
+        }
+    }
+
+    @Test
+    fun panningFalseIsKeptWhenFilamentReceivesIt() = onMain {
+        val orbits = listOf(home, Position(0f, 5f, 0.01f)).map { twoFingersOrbit(it, option = false) }
+        assumeTrue("Filament lost panning(false) between Java and C++", orbits.all { it })
+    }
+
+    private fun cameraFromAbove(offset: Float, target: Position = Position(0f)) =
+        CameraGestureDetector.DefaultCameraManipulator(
+            eyePosition = target + Position(0f, 5f, offset), targetPosition = target,
+        ).apply {
+            nanoTime = { clockNanos }
+            setViewport(WIDTH, HEIGHT)
+        }
+
+    /** From the target to the camera: kotlin-math's `forward` is the +Z column, behind the camera. */
+    private fun CameraGestureDetector.CameraManipulator.back() = getTransform().forward
+
+    /** Degrees above the horizon. */
+    private fun CameraGestureDetector.CameraManipulator.elevation(): Float =
+        with(back()) { Math.toDegrees(atan2(y, hypot(x, z)).toDouble()).toFloat() }
 
     private companion object {
         const val WIDTH = 1080
