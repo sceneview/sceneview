@@ -1,85 +1,30 @@
 package io.github.sceneview.demo.demos.internal
 
-import kotlin.math.exp
+import androidx.compose.ui.graphics.Color
+import java.text.SimpleDateFormat
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * The Lighting demos' stage (#4072): the running Sun clock and the fade that hides the floor's
- * edge. Pure math — the rendering is checked by capture.
- */
+/** Pure stage geometry, sky buckets and time formatting of [LightingStage]. */
 class LightingStageTest {
 
     @Test
-    fun `the sun clock moves forward while it runs`() {
-        val start = 16.5f
-        val next = LightingStage.advanceSunClock(start, elapsedSeconds = 1f)
-        assertEquals(start + LightingStage.SUN_CLOCK_HOURS_PER_SECOND, next, 1e-4f)
+    fun `shared orbit elevation and dark floor remain unchanged for ProductConfigurator and Rerun`() {
+        assertEquals(20f, LightingStage.ORBIT_ELEVATION_DEGREES, 0f)
+        assertEquals(Color(0xFF2A3346), LightingStage.FLOOR_COLOR)
+        assertTrue(
+            "custom lighting elevation must produce a lower eye height than shared 20° default",
+            LightingStage.orbitHeight(2f, elevationDegrees = 13f) < LightingStage.orbitHeight(2f),
+        )
     }
 
     @Test
-    fun `the sun clock wraps from dusk back to dawn`() {
-        val next = LightingStage.advanceSunClock(LightingStage.SUN_CLOCK_DUSK - 0.01f, 1f)
-        assertEquals(LightingStage.SUN_CLOCK_DAWN, next, 0f)
-    }
-
-    @Test
-    fun `an hour outside the clock's day resumes at dawn`() {
-        assertEquals(LightingStage.SUN_CLOCK_DAWN, LightingStage.advanceSunClock(23f, 0.016f), 0f)
-        assertEquals(LightingStage.SUN_CLOCK_DAWN, LightingStage.advanceSunClock(1f, 0.016f), 0f)
-    }
-
-    @Test
-    fun `the fade is opaque before the floor's nearest edge at every zoom`() {
-        // From a close-up to far past any pinch the orbit allows.
-        for (distance in listOf(0.5f, 1f, 2.5f, 3.5f, 6f, 10f, 15f)) {
-            val start = LightingStage.stageFadeStart(distance)
-            val density = LightingStage.stageFadeDensity(distance)
-            val nearestEdge = LightingStage.FLOOR_SIZE / 2f - distance
-            val path = (nearestEdge - start).coerceAtLeast(2f)
-            val opacity = 1f - exp(-density * path)
-            assertTrue(
-                "opacity $opacity at eye distance $distance",
-                opacity >= LightingStage.STAGE_FADE_OPACITY_AT_EDGE - 1e-4f,
-            )
-        }
-    }
-
-    @Test
-    fun `the faded floor stays darker than the sky, darkest at night`() {
-        val night = LightingStage.stageFadeSkyTint(4f)
-        val golden = LightingStage.stageFadeSkyTint(18.5f)
-        val day = LightingStage.stageFadeSkyTint(12f)
-        assertTrue("day $day", day < 1f)
-        assertTrue("golden $golden vs day $day", golden <= day)
-        assertTrue("night $night vs golden $golden", night < golden)
-        assertTrue("night $night", night > 0f)
-    }
-
-    @Test
-    fun `every pickable photograph has a ground tone for the fade`() {
-        for (option in LightingStage.environments) {
-            assertEquals(option.swatchBottom, LightingStage.groundToneFor(option.file))
-        }
-        assertEquals(null, LightingStage.groundToneFor("environments/unknown.hdr"))
-    }
-
-    @Test
-    fun `the fade starts behind the subject`() {
-        val distance = 3.5f
-        // Hero and probes sit within 0.4 m of the orbit target.
-        assertTrue(LightingStage.stageFadeStart(distance) > distance + 0.4f)
-    }
-
-    @Test
-    fun `light and dark themes supply distinct studio floor and backdrop tones`() {
+    fun `light and dark themes supply distinct studio floor tones`() {
         val lightFloor = LightingStage.floorColor(isDark = false)
         val darkFloor = LightingStage.floorColor(isDark = true)
         assertTrue("light floor must be brighter than dark floor", lightFloor.red > darkFloor.red)
-        val lightGround = requireNotNull(LightingStage.groundToneFor(LightingStage.defaultEnvironment.file, isDark = false))
-        val darkGround = requireNotNull(LightingStage.groundToneFor(LightingStage.defaultEnvironment.file, isDark = true))
-        assertTrue("light studio ground must be brighter than dark studio ground", lightGround.red > darkGround.red)
     }
 
     @Test
@@ -88,5 +33,17 @@ class LightingStageTest {
         assertEquals("night-sky", LightingStage.skyEnvironmentFor(3f).id)
         assertEquals("sunset", LightingStage.skyEnvironmentFor(16.5f).id)
         assertEquals("cloudy", LightingStage.skyEnvironmentFor(12f).id)
+        assertEquals(3, LightingStage.skyEnvironmentFiles.toSet().size)
+    }
+
+    @Test
+    fun `solar hour formats cleanly in 24-hour and 12-hour clock formats`() {
+        val format24 = SimpleDateFormat("HH:mm", Locale.FRANCE)
+        val format12 = SimpleDateFormat("h:mm a", Locale.US)
+        assertEquals("16:30", formatSolarTime(16.5f, format24))
+        assertEquals("4:30 PM", formatSolarTime(16.5f, format12))
+        assertEquals("00:00", formatSolarTime(0f, format24))
+        assertEquals("00:00", formatSolarTime(24f, format24))
+        assertEquals("05:30", formatSolarTime(5.5f, format24))
     }
 }
