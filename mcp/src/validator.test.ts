@@ -1029,6 +1029,11 @@ describe("symbols/unknown-parameter", () => {
     expect(issue?.message).toContain("scaleToUnits");
   });
 
+  it("checks a composable with an opt-in annotation", () => {
+    expect(hasRule("SceneView { ShadowGround(radius = 1f) }", RULE)).toBe(true);
+    expect(hasRule("SceneView { ShadowGround(size = Size(1f, 0f, 1f)) }", RULE)).toBe(false);
+  });
+
   it("fires on an engine passed to a node composable", () => {
     expect(hasRule(`ARSceneView { HitResultNode(engine = engine) { } }`, RULE)).toBe(true);
     expect(hasRule(`SceneView { SphereNode(engine, radius = 1f) }`, RULE)).toBe(true);
