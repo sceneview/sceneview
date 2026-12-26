@@ -23,7 +23,7 @@ object ProductConfiguratorFragment : DemoFragment {
         category = DemoCategory.VIEW_3D,
         icon = Icons.Filled.Tune,
         order = 7,
-        addedIn = "4.83.0",
+        addedIn = "4.84.0",
         tags = setOf(
             "product configurator",
             "configurator",

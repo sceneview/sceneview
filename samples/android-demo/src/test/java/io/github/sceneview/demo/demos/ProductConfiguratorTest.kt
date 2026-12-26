@@ -13,11 +13,14 @@ import io.github.sceneview.demo.demos.internal.ConfiguratorLighting
 import io.github.sceneview.demo.demos.internal.ConfiguratorPartRole
 import io.github.sceneview.demo.demos.internal.PartStyleOverride
 import io.github.sceneview.demo.demos.internal.configuratorBundledCredit
+import io.github.sceneview.demo.demos.internal.configuratorDefaultVariantIndex
 import io.github.sceneview.demo.demos.internal.configuratorEffectiveEnamelColor
 import io.github.sceneview.demo.demos.internal.configuratorPartLabelRes
 import io.github.sceneview.demo.demos.internal.configuratorQaSeed
 import io.github.sceneview.demo.demos.internal.configuratorShouldKeepTexture
+import io.github.sceneview.demo.demos.internal.configuratorTargetPartNames
 import io.github.sceneview.demo.demos.internal.findConfiguratorSwatch
+import io.github.sceneview.demo.demos.internal.resolveTappedPartName
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -33,28 +36,51 @@ class ProductConfiguratorTest {
         val entry = ALL_DEMOS.single { it.id == "product-configurator" }
         assertEquals(DemoCategory.VIEW_3D, entry.category)
         assertEquals("product-configurator", entry.recipe)
+        assertEquals("4.84.0", entry.addedIn)
         assertEquals("product-configurator", DeepLinkRouter.validate(entry.id, ALL_DEMOS))
     }
 
     @Test
     fun `part label mapping covers all watch components and falls back safely`() {
-        assertEquals(R.string.product_configurator_part_bezel, configuratorPartLabelRes("Bezel Frame", null))
-        assertEquals(R.string.product_configurator_part_weave, configuratorPartLabelRes("Band Carbon Fiber", null))
-        assertEquals(R.string.product_configurator_part_strap, configuratorPartLabelRes("Band Plastic", null))
-        assertEquals(R.string.product_configurator_part_pushers, configuratorPartLabelRes("Button Metal", null))
-        assertEquals(R.string.product_configurator_part_pusher_guards, configuratorPartLabelRes("Button Plastic", null))
-        assertEquals(R.string.product_configurator_part_clasp, configuratorPartLabelRes("Clasp DGG", null))
-        assertEquals(R.string.product_configurator_part_crystal, configuratorPartLabelRes("Glass Face", null))
-        assertEquals(R.string.product_configurator_part_dial, configuratorPartLabelRes("Watch Face", null))
-        assertEquals(R.string.product_configurator_part_caseback, configuratorPartLabelRes("Backplate Khronos", null))
-        assertEquals(R.string.product_configurator_part_hands, configuratorPartLabelRes("Hand Hours", null))
-        assertEquals(R.string.product_configurator_part_bezel, configuratorPartLabelRes(null, "Bezel Frame Gold"))
-        assertNull(configuratorPartLabelRes("UnknownPart", "UnknownMaterial"))
+        assertEquals(R.string.product_configurator_part_case, configuratorPartLabelRes("Bezel Frame"))
+        assertEquals(R.string.product_configurator_part_weave, configuratorPartLabelRes("Band Carbon Fiber"))
+        assertEquals(R.string.product_configurator_part_strap, configuratorPartLabelRes("Band Plastic"))
+        assertEquals(R.string.product_configurator_part_pushers, configuratorPartLabelRes("Button Metal"))
+        assertEquals(R.string.product_configurator_part_pusher_guards, configuratorPartLabelRes("Button Plastic"))
+        assertEquals(R.string.product_configurator_part_clasp, configuratorPartLabelRes("Clasp DGG"))
+        assertEquals(R.string.product_configurator_part_crystal, configuratorPartLabelRes("Glass Face"))
+        assertEquals(R.string.product_configurator_part_dial, configuratorPartLabelRes("Watch Face"))
+        assertEquals(R.string.product_configurator_part_caseback, configuratorPartLabelRes("Backplate Khronos"))
+        assertEquals(R.string.product_configurator_part_hands, configuratorPartLabelRes("Hand Hours"))
+        assertNull(configuratorPartLabelRes("UnknownPart"))
+    }
+
+    @Test
+    fun `tapping the crystal routes to the dial and hands stay grouped together`() {
+        assertEquals("Watch Face", resolveTappedPartName("Glass Face"))
+        assertEquals("Bezel Frame", resolveTappedPartName("Bezel Frame"))
+        assertNull(resolveTappedPartName(null))
+
+        assertEquals(
+            setOf("Hand Hours", "Hand Minutes", "Hand Seconds", "Hand Setting"),
+            configuratorTargetPartNames("Hand Hours"),
+        )
+        assertEquals(setOf("Bezel Frame"), configuratorTargetPartNames("Bezel Frame"))
+    }
+
+    @Test
+    fun `default edition matches opening Midnight Gold variant and falls back cleanly`() {
+        val variants = listOf("Surgical White", "Midnight Gold", "Commerce Green", "Khronos Red")
+        assertEquals(1, configuratorDefaultVariantIndex(variants))
+        assertEquals(0, configuratorDefaultVariantIndex(listOf("Custom A", "Custom B")))
+        assertEquals(-1, configuratorDefaultVariantIndex(emptyList()))
     }
 
     @Test
     fun `quick part roles and swatch lookup resolve curated options`() {
-        assertTrue(ConfiguratorPartRole.entries.isNotEmpty())
+        assertTrue(ConfiguratorPartRole.entries.contains(ConfiguratorPartRole.Case))
+        assertTrue(ConfiguratorPartRole.entries.contains(ConfiguratorPartRole.Hands))
+        assertTrue(ConfiguratorPartRole.entries.contains(ConfiguratorPartRole.Caseback))
         assertNull(findConfiguratorSwatch(null))
         assertNull(findConfiguratorSwatch("original"))
         val cobalt = findConfiguratorSwatch("cobalt")
@@ -106,15 +132,16 @@ class ProductConfiguratorTest {
     }
 
     @Test
-    fun `qa customized seed populates multi-part finish and ignores unknown states`() {
+    fun `qa customized seed populates titanium case with cobalt accents and ignores unknown states`() {
         assertNull(configuratorQaSeed(null))
         assertNull(configuratorQaSeed("unknown"))
         val seed = configuratorQaSeed(CONFIGURATOR_QA_CUSTOMIZED)
         assertNotNull(seed)
         assertEquals("Bezel Frame", seed?.selectedNodeName)
         assertEquals(ConfiguratorFinish.Brushed, seed?.overridesByNodeName?.get("Bezel Frame")?.finish)
-        assertEquals("cobalt", seed?.overridesByNodeName?.get("Bezel Frame")?.swatchKey)
-        assertEquals("gold", seed?.overridesByNodeName?.get("Band Carbon Fiber")?.swatchKey)
+        assertEquals("titanium", seed?.overridesByNodeName?.get("Bezel Frame")?.swatchKey)
+        assertEquals("cobalt", seed?.overridesByNodeName?.get("Band Carbon Fiber")?.swatchKey)
+        assertEquals("cobalt", seed?.overridesByNodeName?.get("Button Metal")?.swatchKey)
     }
 
     @Test

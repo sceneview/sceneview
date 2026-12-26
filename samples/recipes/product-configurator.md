@@ -1,25 +1,26 @@
 # Recipe: 3D Product Configurator
 
-**Intent:** "Build a 3D product configurator in Jetpack Compose where tapping a part changes its color or material finish and a 360 image lights the model"
+**Intent:** "Build a 3D product configurator in Jetpack Compose where tapping a part changes its color or material finish and switching glTF variants changes the base edition"
 
-**Prompt:** "Build a 3D product configurator in Jetpack Compose with SceneView: light a GLB model with a 360 environment image, distinguish a tapped part via ModelNode.onPartTap, customize its color, metallic roughness finish, or material instance, switch KHR_materials_variants editions, and reset parts."
+**Prompt:** "Build a 3D product configurator in Jetpack Compose with SceneView: load a hosted GLB model, let the user tap a part via ModelNode.onPartTap, customize its color, metallic roughness finish, or custom MaterialInstance, switch KHR_materials_variants editions, and reset parts safely."
 
 **Demo:** `product-configurator`
 
 ## Android (Kotlin + Jetpack Compose)
 
-Chronograph Watch by Darmstadt Graphics Group GmbH (Eric Chadwick), CC-BY 4.0, is configured per part with `onPartTap`, `copyMaterialInstance`, `setMaterialInstance`, and `reset`, and lit by a 360° image via `rememberEnvironment`.
+Chronograph Watch by Darmstadt Graphics Group GmbH (Eric Chadwick), CC-BY 4.0, is loaded from the SceneView model library.
 
 ```kotlin
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,6 +33,7 @@ import io.github.sceneview.ExperimentalSceneViewApi
 import io.github.sceneview.SceneView
 import io.github.sceneview.material.setMetallicFactor
 import io.github.sceneview.material.setRoughnessFactor
+import io.github.sceneview.node.ModelNode
 import io.github.sceneview.node.ModelPart
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberEnvironment
@@ -40,22 +42,29 @@ import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
 
-@OptIn(ExperimentalSceneViewApi::class)
+@OptIn(ExperimentalSceneViewApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun ProductConfigurator() {
     val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
+    // Declare materialLoader before modelLoader / rememberModelInstance so Compose destroys
+    // the model before materialLoader frees any custom MaterialInstance on exit.
     val materialLoader = rememberMaterialLoader(engine)
+    val modelLoader = rememberModelLoader(engine)
     val environmentLoader = rememberEnvironmentLoader(engine)
 
-    val model = rememberModelInstance(modelLoader, "models/khronos_chronograph_watch.glb")
-    // Light the product with an equirectangular 360 photo (JPEG/PNG/WebP) or HDR studio map.
-    val environment = rememberEnvironment(environmentLoader, "environments/studio_showroom_light_2k.hdr")
+    val model = rememberModelInstance(
+        modelLoader,
+        "https://sceneview.dev/models/platforms/ChronographWatch.glb",
+    )
+    // Built-in studio light; or pass a 360° photo / HDR URL: rememberEnvironment(environmentLoader, url).
+    val environment = rememberEnvironment(environmentLoader)
+    var watchNode by remember { mutableStateOf<ModelNode?>(null) }
     var selected by remember { mutableStateOf<ModelPart?>(null) }
-    var customMaterial by remember { mutableStateOf<MaterialInstance?>(null) }
+    val customMaterials = remember(model) { mutableMapOf<ModelPart, MaterialInstance>() }
 
-    DisposableEffect(materialLoader) {
-        onDispose { customMaterial?.let(materialLoader::destroyMaterialInstance) }
+    fun resetPart(part: ModelPart) {
+        part.reset() // Always unbind custom enamel from the renderable before destroying it.
+        customMaterials.remove(part)?.let(materialLoader::destroyMaterialInstance)
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -72,22 +81,29 @@ fun ProductConfigurator() {
                     modelInstance = instance,
                     scaleToUnits = 1f,
                     onPartTap = { part, _ -> selected = part },
+                    apply = { if (watchNode !== this) watchNode = this },
                 )
             }
         }
         Text(selected?.name ?: "Tap a part", Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-        Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
             Button(onClick = {
                 selected?.let { part ->
+                    resetPart(part)
                     part.setColor(Color(0xFF1346D1))
                     part.copyMaterialInstance().apply {
                         setMetallicFactor(0.94f)
                         setRoughnessFactor(0.25f)
                     }
                 }
-            }) { Text("Brushed Cobalt") }
+            }) { Text("Cobalt") }
             Button(onClick = {
                 selected?.let { part ->
+                    resetPart(part)
                     val enamel = materialLoader.createColorInstance(
                         color = Color(0xFFD9AA4E),
                         metallic = 0.04f,
@@ -95,15 +111,26 @@ fun ProductConfigurator() {
                         reflectance = 0.85f,
                     )
                     part.setMaterialInstance(enamel)
-                    customMaterial?.let(materialLoader::destroyMaterialInstance)
-                    customMaterial = enamel
+                    customMaterials[part] = enamel
                 }
-            }) { Text("Gold Enamel") }
-            Button(onClick = {
-                selected?.reset()
-                customMaterial?.let(materialLoader::destroyMaterialInstance)
-                customMaterial = null
-            }) { Text("Reset") }
+            }) { Text("Enamel") }
+            OutlinedButton(onClick = { selected?.let(::resetPart) }) { Text("Reset") }
+        }
+        val variants = model?.materialVariantNames?.toList().orEmpty()
+        if (variants.isNotEmpty()) {
+            FlowRow(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                variants.forEachIndexed { index, name ->
+                    OutlinedButton(onClick = {
+                        watchNode?.parts?.forEach(::resetPart)
+                        model?.applyMaterialVariant(index)
+                        watchNode?.requestRender()
+                    }) { Text(name) }
+                }
+            }
         }
     }
 }
@@ -111,10 +138,10 @@ fun ProductConfigurator() {
 
 ## Key Points
 
-- `onPartTap = { part, worldPosition -> }` returns the exact `ModelPart` (one glTF primitive) and 3D hit position under the finger so UI selection state stays synced with 3D picking
+- `onPartTap = { part, worldPosition -> }` returns the exact `ModelPart` (one glTF primitive) and 3D hit position under the finger so UI selection stays synced with 3D picking
 - `part.setColor(color)` swaps albedo color while leaving sibling parts and other instances untouched; pass `keepTexture = true` to multiply and keep printed patterns
 - `part.copyMaterialInstance()` clones only the selected primitive's glTF PBR material so `setMetallicFactor`, `setRoughnessFactor`, and `setClearCoatFactor` preserve normal maps (like carbon weave)
-- `part.setMaterialInstance(...)` swaps in a custom Filament `MaterialInstance` (for example from `materialLoader.createColorInstance(...)`), while `part.reset()` restores the original material and frees copies
-- `model.materialVariantNames` and `model.applyMaterialVariant(index)` apply full authored `KHR_materials_variants` editions on top of per-part editing
-- `rememberEnvironment(environmentLoader, url)` accepts any equirectangular 360° JPEG, PNG, WebP, or HDR studio map and loads reflections off the main thread
+- Track custom `MaterialInstance`s per `ModelPart` and call `part.reset()` before destroying a replaced material or switching from a custom `createColorInstance` material back to `copyMaterialInstance()`; declare `rememberMaterialLoader` before `rememberModelInstance` so Compose tears down the model before freeing custom materials on exit
+- `model.materialVariantNames` and `model.applyMaterialVariant(index)` replace the materials on every primitive covered by that `KHR_materials_variants` edition — reset per-part overrides first, then customize individual parts on the chosen edition
+- `rememberEnvironment(environmentLoader)` provides neutral studio lighting with no extra files; pass any equirectangular 360° JPEG, PNG, WebP, or HDR URL to `rememberEnvironment(environmentLoader, url)` to light reflections off the main thread
 - Reference demo: [`ProductConfiguratorDemo.kt`](../android-demo/src/main/java/io/github/sceneview/demo/demos/ProductConfiguratorDemo.kt) (demo id `product-configurator`)

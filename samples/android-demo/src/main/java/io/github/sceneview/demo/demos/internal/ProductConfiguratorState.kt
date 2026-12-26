@@ -11,8 +11,15 @@ import io.github.sceneview.node.ModelPart
 internal const val CONFIGURATOR_MODEL_PATH: String = "models/khronos_chronograph_watch.glb"
 
 /**
- * Debug-only `qa_state` value that lands on a multi-part customized timepiece (`Bezel` in
- * brushed cobalt titanium, `Carbon weave` and `Pushers` in gold) for before/after capture.
+ * Factory glTF variant whose materials match the Chronograph Watch's opening appearance in the
+ * bundled GLB (`Midnight Gold`, index 1).
+ */
+internal const val CONFIGURATOR_DEFAULT_EDITION_NAME: String = "Midnight Gold"
+
+/**
+ * Debug-only `qa_state` value that lands on a multi-part customized timepiece (`Case` in
+ * brushed titanium so the shared 12/3/6/9 dial numerals shine in silver, `Weave` in polished
+ * cobalt, and `Pushers` in brushed cobalt) for before/after capture.
  */
 internal const val CONFIGURATOR_QA_CUSTOMIZED: String = "customized"
 
@@ -20,20 +27,24 @@ internal const val CONFIGURATOR_FALLBACK_AUTHOR: String = "Darmstadt Graphics Gr
 internal const val CONFIGURATOR_FALLBACK_LICENSE: String = "CC-BY-4.0"
 
 /**
- * Quick-pick physical regions of the Chronograph Watch. Direct 3D taps can target any glTF
- * primitive (`onPartTap`), including hands and caseback; these five cover the primary zones a
- * user customizes most often.
+ * Selectable regions of the Chronograph Watch. In the glTF, `Bezel Frame` is one primitive that
+ * carries the case, crown guard, and 12/3/6/9 dial numerals together, so it is labelled `Case`.
  */
 internal enum class ConfiguratorPartRole(
     val nodeNames: List<String>,
     @StringRes val labelRes: Int,
 ) {
-    Bezel(listOf("Bezel Frame"), R.string.product_configurator_part_bezel),
+    Case(listOf("Bezel Frame"), R.string.product_configurator_part_case),
     CarbonWeave(listOf("Band Carbon Fiber"), R.string.product_configurator_part_weave),
     Strap(listOf("Band Plastic"), R.string.product_configurator_part_strap),
-    Pushers(listOf("Button Metal", "Button Plastic"), R.string.product_configurator_part_pushers),
+    Pushers(listOf("Button Metal"), R.string.product_configurator_part_pushers),
     Clasp(listOf("Clasp DGG"), R.string.product_configurator_part_clasp),
     Dial(listOf("Watch Face"), R.string.product_configurator_part_dial),
+    Hands(
+        listOf("Hand Hours", "Hand Minutes", "Hand Seconds", "Hand Setting"),
+        R.string.product_configurator_part_hands,
+    ),
+    Caseback(listOf("Backplate Khronos"), R.string.product_configurator_part_caseback),
 }
 
 /** Curated PBR finishes applied per part via `copyMaterialInstance` or `setMaterialInstance`. */
@@ -119,10 +130,52 @@ internal fun findConfiguratorSwatch(key: String?): ConfiguratorSwatch? =
 internal fun configuratorPartKey(part: ModelPart): String =
     "${part.name.orEmpty()}#${part.primitiveIndex}"
 
+/**
+ * Resolves the glTF variant index that matches the watch's opening look (`Midnight Gold`), falling
+ * back to `0` if renamed or `-1` when the model exposes no variants.
+ */
+internal fun configuratorDefaultVariantIndex(variantNames: List<String>): Int {
+    if (variantNames.isEmpty()) return -1
+    val match = variantNames.indexOf(CONFIGURATOR_DEFAULT_EDITION_NAME)
+    return if (match >= 0) match else 0
+}
+
+/**
+ * Maps a tapped glTF node name to the customizable part underneath when transparent glass sits in
+ * front of the dial (`Glass Face` → `Watch Face`).
+ */
+internal fun resolveTappedPartName(tappedName: String?): String? =
+    if (tappedName == "Glass Face") "Watch Face" else tappedName
+
+/** Redirects 3D taps on the transparent crystal (`Glass Face`) to the dial (`Watch Face`). */
+internal fun resolveTappedConfiguratorPart(
+    tapped: ModelPart,
+    allParts: List<ModelPart>,
+): ModelPart {
+    val targetName = resolveTappedPartName(tapped.name) ?: return tapped
+    return if (targetName == tapped.name) tapped else allParts.firstOrNull { it.name == targetName } ?: tapped
+}
+
+/** Node names updated together when customizing [partName] (keeps all four watch hands in sync). */
+internal fun configuratorTargetPartNames(partName: String?): Set<String> = when {
+    partName == null -> emptySet()
+    partName in ConfiguratorPartRole.Hands.nodeNames -> ConfiguratorPartRole.Hands.nodeNames.toSet()
+    else -> setOf(partName)
+}
+
+/** Parts updated together when editing [selectedPart] (all four hands move together). */
+internal fun configuratorTargetParts(
+    allParts: List<ModelPart>,
+    selectedPart: ModelPart,
+): List<ModelPart> {
+    if (selectedPart.name !in ConfiguratorPartRole.Hands.nodeNames) return listOf(selectedPart)
+    return allParts.filter { it.name in ConfiguratorPartRole.Hands.nodeNames }.ifEmpty { listOf(selectedPart) }
+}
+
 /** Human-friendly label resource for a glTF watch part name. */
 @StringRes
-internal fun configuratorPartLabelRes(partName: String?, materialName: String?): Int? = when (partName) {
-    "Bezel Frame" -> R.string.product_configurator_part_bezel
+internal fun configuratorPartLabelRes(partName: String?): Int? = when (partName) {
+    "Bezel Frame" -> R.string.product_configurator_part_case
     "Band Carbon Fiber" -> R.string.product_configurator_part_weave
     "Band Plastic" -> R.string.product_configurator_part_strap
     "Button Metal" -> R.string.product_configurator_part_pushers
@@ -132,30 +185,12 @@ internal fun configuratorPartLabelRes(partName: String?, materialName: String?):
     "Watch Face" -> R.string.product_configurator_part_dial
     "Backplate Khronos" -> R.string.product_configurator_part_caseback
     "Hand Hours", "Hand Minutes", "Hand Seconds", "Hand Setting" -> R.string.product_configurator_part_hands
-    else -> when (materialName) {
-        "Bezel Frame", "Bezel Frame Gold", "Bezel Frame Green", "Bezel Frame Red" -> R.string.product_configurator_part_bezel
-        "Band Carbon Fiber", "Band Carbon Fiber Gold", "Band Carbon Fiber Green", "Band Carbon Fiber Red" ->
-            R.string.product_configurator_part_weave
-        else -> null
-    }
+    else -> null
 }
 
 /** Whether resetting a base color must preserve a printed texture (dial indices, caseback engraving). */
 internal fun configuratorShouldKeepTexture(partName: String?): Boolean =
     partName == "Watch Face" || partName == "Backplate Khronos" || partName == "Clasp DGG"
-
-/** All parts in [parts] affected when editing [selectedPart] under single-part or matching-material scope. */
-internal fun matchingConfiguratorParts(
-    parts: List<ModelPart>,
-    selectedPart: ModelPart,
-    applyToMatchingMaterial: Boolean,
-): List<ModelPart> {
-    if (!applyToMatchingMaterial) return listOf(selectedPart)
-    val matName = selectedPart.materialName
-    if (matName.isNullOrBlank()) return listOf(selectedPart)
-    val matches = parts.filter { it.materialName == matName }
-    return matches.ifEmpty { listOf(selectedPart) }
-}
 
 /** Resolves the seeded customization for debug QA (`--es qa_state customized`). */
 internal fun configuratorQaSeed(qaState: String?): ProductConfiguratorSeed? {
@@ -163,9 +198,9 @@ internal fun configuratorQaSeed(qaState: String?): ProductConfiguratorSeed? {
     return ProductConfiguratorSeed(
         selectedNodeName = "Bezel Frame",
         overridesByNodeName = mapOf(
-            "Bezel Frame" to PartStyleOverride(swatchKey = "cobalt", finish = ConfiguratorFinish.Brushed),
-            "Band Carbon Fiber" to PartStyleOverride(swatchKey = "gold", finish = ConfiguratorFinish.Polished),
-            "Button Metal" to PartStyleOverride(swatchKey = "gold", finish = ConfiguratorFinish.Polished),
+            "Bezel Frame" to PartStyleOverride(swatchKey = "titanium", finish = ConfiguratorFinish.Brushed),
+            "Band Carbon Fiber" to PartStyleOverride(swatchKey = "cobalt", finish = ConfiguratorFinish.Polished),
+            "Button Metal" to PartStyleOverride(swatchKey = "cobalt", finish = ConfiguratorFinish.Brushed),
         ),
     )
 }

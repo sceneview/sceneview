@@ -9,8 +9,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -19,11 +17,9 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -40,6 +36,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -62,8 +59,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -88,12 +87,14 @@ import io.github.sceneview.demo.demos.internal.ConfiguratorSwatch
 import io.github.sceneview.demo.demos.internal.LightingStage
 import io.github.sceneview.demo.demos.internal.PartStyleOverride
 import io.github.sceneview.demo.demos.internal.configuratorBundledCredit
+import io.github.sceneview.demo.demos.internal.configuratorDefaultVariantIndex
 import io.github.sceneview.demo.demos.internal.configuratorEffectiveEnamelColor
 import io.github.sceneview.demo.demos.internal.configuratorPartKey
 import io.github.sceneview.demo.demos.internal.configuratorPartLabelRes
 import io.github.sceneview.demo.demos.internal.configuratorQaSeed
 import io.github.sceneview.demo.demos.internal.configuratorShouldKeepTexture
-import io.github.sceneview.demo.demos.internal.matchingConfiguratorParts
+import io.github.sceneview.demo.demos.internal.configuratorTargetParts
+import io.github.sceneview.demo.demos.internal.resolveTappedConfiguratorPart
 import io.github.sceneview.demo.fitOrbitRadius
 import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.rememberBackendDrainWait
@@ -102,6 +103,8 @@ import io.github.sceneview.demo.rememberFirstFrameState
 import io.github.sceneview.demo.rememberHeroOrbitCameraManipulator
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.theme.SceneViewTokens
+import io.github.sceneview.demo.ui.ConnectedChoiceRow
+import io.github.sceneview.demo.ui.ScrollingChipRow
 import io.github.sceneview.demo.ui.viewer.ShowroomFloor
 import io.github.sceneview.demo.ui.viewer.ShowroomMath
 import io.github.sceneview.demo.ui.viewer.ShowroomReflection
@@ -139,6 +142,8 @@ import io.github.sceneview.rememberRenderInvalidator
 import io.github.sceneview.rememberView
 import io.github.sceneview.toAabb
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -165,8 +170,10 @@ fun ProductConfiguratorDemo(onBack: () -> Unit) {
 
     val engine = rememberEngine()
     val view = rememberView(engine)
-    val modelLoader = rememberModelLoader(engine)
+    // Declare materialLoader before modelLoader / rememberModelInstance so Compose disposes the
+    // model (unbinding any custom enamel instances) before materialLoader destroys them.
     val materialLoader = rememberMaterialLoader(engine)
+    val modelLoader = rememberModelLoader(engine)
     val environmentLoader = rememberEnvironmentLoader(engine)
     val renderInvalidator = rememberRenderInvalidator()
     val showroomDark = showroomIsDark()
@@ -200,31 +207,88 @@ fun ProductConfiguratorDemo(onBack: () -> Unit) {
     ShowroomToneMapping(engine, view, neutral = showroomLit, requestRender = renderInvalidator::requestRender)
 
     val modelInstance = rememberModelInstance(modelLoader, CONFIGURATOR_MODEL_PATH)
+    val variantNames = remember(modelInstance) {
+        modelInstance?.materialVariantNames?.toList().orEmpty()
+    }
+    val defaultVariantIndex = remember(variantNames) {
+        configuratorDefaultVariantIndex(variantNames)
+    }
+
     var watchNode by remember { mutableStateOf<ModelNode?>(null) }
     var selectedPartKey by rememberSaveable { mutableStateOf<String?>(null) }
-    var applyToMatchingMaterial by rememberSaveable { mutableStateOf(false) }
     var activeTab by rememberSaveable { mutableStateOf(ConfiguratorTrayTab.Parts) }
-    var selectedVariantIndex by rememberSaveable { mutableIntStateOf(0) }
+    var selectedVariantIndex by rememberSaveable { mutableIntStateOf(-1) }
     var autoOrbit by rememberSaveable { mutableStateOf(true) }
     var userPausedOrbit by remember { mutableStateOf(false) }
+
+    LaunchedEffect(defaultVariantIndex) {
+        if (selectedVariantIndex < 0 && defaultVariantIndex >= 0) {
+            selectedVariantIndex = defaultVariantIndex
+        }
+    }
 
     val partOverrides = remember { mutableStateMapOf<String, PartStyleOverride>() }
     val ownedMaterials = remember(modelInstance) { mutableMapOf<String, MaterialInstance>() }
     val pulseHighlight = remember { Animatable(0f) }
-    var pulseTargetKey by remember { mutableStateOf<String?>(null) }
-    var pulseGeneration by remember { mutableIntStateOf(0) }
+    var pulseJob by remember { mutableStateOf<Job?>(null) }
+    var pulsingPart by remember { mutableStateOf<ModelPart?>(null) }
 
-    DisposableEffect(modelInstance, materialLoader) {
-        onDispose {
-            ownedMaterials.values.forEach { instance ->
-                runCatching { materialLoader.destroyMaterialInstance(instance) }
+    fun cancelPulse(restorePart: Boolean) {
+        val activePart = pulsingPart
+        pulseJob?.cancel()
+        pulseJob = null
+        pulsingPart = null
+        if (activePart != null && restorePart) {
+            val key = configuratorPartKey(activePart)
+            if (partOverrides[key]?.isDefault != false) {
+                runCatching { activePart.reset() }
+            } else if (partOverrides[key]?.finish?.usesCustomMaterial != true) {
+                runCatching {
+                    val instance = activePart.copyMaterialInstance()
+                    if (instance.materialOrNull?.hasParameter("emissiveFactor") == true) {
+                        instance.setEmissiveFactor(colorOf(0f, 0f, 0f))
+                    }
+                }
             }
-            ownedMaterials.clear()
+            renderInvalidator.requestRender()
         }
     }
 
-    val variantNames = remember(modelInstance) {
-        modelInstance?.materialVariantNames?.toList().orEmpty()
+    // Cancel any running highlight pulse before rememberModelInstance disposes the model on exit.
+    DisposableEffect(modelInstance) {
+        onDispose { cancelPulse(restorePart = false) }
+    }
+
+    fun startPulse(part: ModelPart) {
+        cancelPulse(restorePart = true)
+        if (DemoSettings.qaMode) return
+        val key = configuratorPartKey(part)
+        if (partOverrides[key]?.finish?.usesCustomMaterial == true) return
+        val pulseTint = if (showroomDark) Color(0xFF7D9BFF) else Color(0xFF1346D1)
+        val instance = runCatching { part.copyMaterialInstance() }.getOrNull() ?: return
+        if (instance.materialOrNull?.hasParameter("emissiveFactor") != true) return
+        pulsingPart = part
+        pulseJob = scope.launch {
+            try {
+                pulseHighlight.snapTo(0.75f)
+                pulseHighlight.animateTo(0f, animationSpec = tween(PART_PULSE_DURATION_MS)) {
+                    if (!isActive || pulsingPart !== part) return@animateTo
+                    val linearGlow = colorOf(pulseTint).toLinearSpace() * value
+                    instance.setEmissiveFactor(linearGlow)
+                    renderInvalidator.requestRender()
+                }
+            } finally {
+                if (pulsingPart === part) {
+                    pulsingPart = null
+                    if (partOverrides[key]?.isDefault != false) {
+                        runCatching { part.reset() }
+                    } else if (partOverrides[key]?.finish?.usesCustomMaterial != true) {
+                        runCatching { instance.setEmissiveFactor(colorOf(0f, 0f, 0f)) }
+                    }
+                    renderInvalidator.requestRender()
+                }
+            }
+        }
     }
 
     val firstFrame = rememberFirstFrameState(engine)
@@ -270,10 +334,6 @@ fun ProductConfiguratorDemo(onBack: () -> Unit) {
     val selectedPart = remember(activeParts, selectedPartKey) {
         selectedPartKey?.let { key -> activeParts.firstOrNull { configuratorPartKey(it) == key } }
     }
-    val matchingGroupSize = remember(activeParts, selectedPart) {
-        val matName = selectedPart?.materialName
-        if (matName.isNullOrBlank()) 1 else activeParts.count { it.materialName == matName }.coerceAtLeast(1)
-    }
 
     // Apply debug QA seed (`--es qa_state customized`) once the node & parts exist.
     val qaStateId = DemoSettings.qaDemoState?.takeIf { qaStateOverridesAllowed() }
@@ -281,6 +341,7 @@ fun ProductConfiguratorDemo(onBack: () -> Unit) {
     LaunchedEffect(watchNode, qaSeed, showroomDark) {
         val node = watchNode ?: return@LaunchedEffect
         val seed = qaSeed ?: return@LaunchedEffect
+        cancelPulse(restorePart = false)
         resetAllPartOverrides(node, partOverrides, ownedMaterials, materialLoader)
         for ((nodeName, override) in seed.overridesByNodeName) {
             for (part in node.parts.filter { it.name == nodeName }) {
@@ -295,40 +356,11 @@ fun ProductConfiguratorDemo(onBack: () -> Unit) {
         renderInvalidator.requestRender()
     }
 
-    // Transient luminous highlight pulse so a newly tapped part stands out visually in 3D.
-    LaunchedEffect(pulseTargetKey, pulseGeneration, watchNode) {
-        val targetKey = pulseTargetKey ?: return@LaunchedEffect
-        if (pulseGeneration == 0 || DemoSettings.qaMode) return@LaunchedEffect
-        val node = watchNode ?: return@LaunchedEffect
-        val part = node.parts.firstOrNull { configuratorPartKey(it) == targetKey } ?: return@LaunchedEffect
-        val currentOverride = partOverrides[targetKey]
-        if (currentOverride?.finish?.usesCustomMaterial == true) return@LaunchedEffect
-
-        val pulseTint = if (showroomDark) Color(0xFF7D9BFF) else Color(0xFF1346D1)
-        val instance = runCatching { part.copyMaterialInstance() }.getOrNull() ?: return@LaunchedEffect
-        if (instance.materialOrNull?.hasParameter("emissiveFactor") != true) return@LaunchedEffect
-
-        pulseHighlight.snapTo(0.75f)
-        pulseHighlight.animateTo(0f, animationSpec = tween(PART_PULSE_DURATION_MS)) {
-            val linearGlow = colorOf(pulseTint).toLinearSpace() * value
-            instance.setEmissiveFactor(linearGlow)
-            renderInvalidator.requestRender()
-        }
-        // Only clear temporary copy if the user hasn't customized this part permanently yet.
-        if (partOverrides[targetKey]?.isDefault != false) {
-            part.reset()
-            renderInvalidator.requestRender()
-        }
-    }
-
     val selectPart: (ModelPart) -> Unit = { part ->
         haptic.selection()
-        val key = configuratorPartKey(part)
-        selectedPartKey = key
-        applyToMatchingMaterial = false
+        selectedPartKey = configuratorPartKey(part)
         userPausedOrbit = true
-        pulseTargetKey = key
-        pulseGeneration++
+        startPulse(part)
         renderInvalidator.requestRender()
     }
 
@@ -337,10 +369,10 @@ fun ProductConfiguratorDemo(onBack: () -> Unit) {
         val part = selectedPart ?: node?.parts?.firstOrNull { it.name == "Bezel Frame" }
         if (node != null && part != null) {
             haptic.selection()
+            cancelPulse(restorePart = true)
             val selectedKey = configuratorPartKey(part)
             if (selectedPartKey == null) selectedPartKey = selectedKey
-            val targets = matchingConfiguratorParts(node.parts, part, applyToMatchingMaterial)
-            targets.forEach { target ->
+            configuratorTargetParts(node.parts, part).forEach { target ->
                 val targetKey = configuratorPartKey(target)
                 val next = transform(partOverrides[targetKey] ?: PartStyleOverride())
                 if (next.isDefault) {
@@ -360,6 +392,7 @@ fun ProductConfiguratorDemo(onBack: () -> Unit) {
         val instance = modelInstance
         if (node != null && instance != null && index in variantNames.indices) {
             haptic.medium()
+            cancelPulse(restorePart = false)
             resetAllPartOverrides(node, partOverrides, ownedMaterials, materialLoader)
             instance.applyMaterialVariant(index)
             selectedVariantIndex = index
@@ -371,15 +404,15 @@ fun ProductConfiguratorDemo(onBack: () -> Unit) {
     val resetAll: () -> Unit = {
         val node = watchNode
         val instance = modelInstance
+        cancelPulse(restorePart = false)
         if (node != null) {
             resetAllPartOverrides(node, partOverrides, ownedMaterials, materialLoader)
         }
-        if (instance != null && variantNames.isNotEmpty()) {
-            instance.applyMaterialVariant(0)
-            selectedVariantIndex = 0
+        if (instance != null && defaultVariantIndex in variantNames.indices) {
+            instance.applyMaterialVariant(defaultVariantIndex)
+            selectedVariantIndex = defaultVariantIndex
         }
         selectedPartKey = null
-        applyToMatchingMaterial = false
         activeLighting = ConfiguratorLighting.Showroom
         userPausedOrbit = false
         autoOrbit = true
@@ -391,8 +424,8 @@ fun ProductConfiguratorDemo(onBack: () -> Unit) {
         val part = selectedPart
         if (node != null && part != null) {
             haptic.selection()
-            val targets = matchingConfiguratorParts(node.parts, part, applyToMatchingMaterial)
-            targets.forEach { target ->
+            cancelPulse(restorePart = true)
+            configuratorTargetParts(node.parts, part).forEach { target ->
                 val key = configuratorPartKey(target)
                 partOverrides.remove(key)
                 applyPartStyleOverride(target, PartStyleOverride(), showroomDark, materialLoader, ownedMaterials)
@@ -404,9 +437,8 @@ fun ProductConfiguratorDemo(onBack: () -> Unit) {
     val activeOverride = remember(selectedPartKey, partOverrides.toMap()) {
         selectedPartKey?.let { partOverrides[it] } ?: PartStyleOverride()
     }
-    val hasAnyOverride by remember { derivedStateOf { partOverrides.isNotEmpty() || selectedVariantIndex != 0 } }
     val selectedPartDisplay = selectedPart?.let { part ->
-        configuratorPartLabelRes(part.name, part.materialName)?.let { stringResource(it) }
+        configuratorPartLabelRes(part.name)?.let { stringResource(it) }
             ?: part.name?.takeIf { it.isNotBlank() }
             ?: part.materialName
     }
@@ -426,6 +458,7 @@ fun ProductConfiguratorDemo(onBack: () -> Unit) {
         sceneReady = firstFrameReady,
         loadingLabel = stringResource(R.string.product_configurator_loading),
         themedStage = true,
+        actionsMenu = true,
         onReset = resetAll,
         dock = listOf(
             DockItem(
@@ -448,28 +481,11 @@ fun ProductConfiguratorDemo(onBack: () -> Unit) {
                 renderInvalidator.requestRender()
             },
         ),
-        controls = {
-            ConfiguratorSettingsContent(
-                variantNames = variantNames,
-                selectedVariantIndex = selectedVariantIndex,
-                onSelectEdition = selectEdition,
-                activeLighting = activeLighting,
-                onSelectLighting = {
-                    activeLighting = it
-                    renderInvalidator.requestRender()
-                },
-                hasOverrides = hasAnyOverride,
-                onResetAll = resetAll,
-            )
-        },
         bottomOverlay = {
             ConfiguratorBottomPanel(
                 selectedPartLabel = selectedPartDisplay,
                 selectedOverride = activeOverride,
                 activeRole = activeRole,
-                matchingGroupSize = matchingGroupSize,
-                applyToMatchingMaterial = applyToMatchingMaterial,
-                onToggleMatchingMaterial = { applyToMatchingMaterial = !applyToMatchingMaterial },
                 activeTab = activeTab,
                 onSelectTab = { activeTab = it },
                 variantNames = variantNames,
@@ -519,7 +535,6 @@ fun ProductConfiguratorDemo(onBack: () -> Unit) {
             val cameraNode = rememberCameraNode(engine) { focalLength = VIEWER_FOCAL_LENGTH_MM }
             val mainLight = rememberMainLightNode(engine)
             val fillLight = rememberFillLightNode(engine)
-            val watchNodeHolder = remember { arrayOfNulls<ModelNode>(1) }
             SideEffect {
                 val near = (orbitRadius * 0.05f).coerceIn(0.005f, 0.08f)
                 if (cameraNode.near != near) cameraNode.near = near
@@ -626,8 +641,8 @@ fun ProductConfiguratorDemo(onBack: () -> Unit) {
                             centerOrigin = Position(),
                             autoAnimate = false,
                             onPartTap = { part, _ ->
-                                watchNodeHolder[0] = part.node
-                                scope.launch { selectPart(part) }
+                                val resolved = resolveTappedConfiguratorPart(part, part.node.parts)
+                                selectPart(resolved)
                             },
                             apply = {
                                 renderableNodes.forEach { renderable ->
@@ -636,14 +651,9 @@ fun ProductConfiguratorDemo(onBack: () -> Unit) {
                                         ShowroomReflection.MIRROR_LAYER,
                                     )
                                 }
-                                watchNodeHolder[0] = this
+                                if (watchNode !== this) watchNode = this
                             },
                         )
-                    }
-                    SideEffect {
-                        watchNodeHolder[0]?.let { captured ->
-                            if (watchNode !== captured) watchNode = captured
-                        }
                     }
                 }
             }
@@ -656,9 +666,6 @@ private fun ConfiguratorBottomPanel(
     selectedPartLabel: String?,
     selectedOverride: PartStyleOverride,
     activeRole: ConfiguratorPartRole?,
-    matchingGroupSize: Int,
-    applyToMatchingMaterial: Boolean,
-    onToggleMatchingMaterial: () -> Unit,
     activeTab: ConfiguratorTrayTab,
     onSelectTab: (ConfiguratorTrayTab) -> Unit,
     variantNames: List<String>,
@@ -704,220 +711,192 @@ private fun ConfiguratorBottomPanel(
             border = BorderStroke(SceneViewTokens.Glass.borderWidth, borderColor),
         ) {
             Column(
-                modifier = Modifier.padding(
-                    horizontal = SceneViewTokens.Space.md,
-                    vertical = SceneViewTokens.Space.sm + SceneViewTokens.Space.xs,
-                ),
-                verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs + 2.dp),
+                modifier = Modifier.padding(vertical = SceneViewTokens.Space.sm),
+                verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
             ) {
-                // Header: live tapped-part indicator + mode switcher (Parts vs Editions).
+                // Full-width status line (never shares horizontal space with tabs) + Reset action.
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = SceneViewTokens.Space.md),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
                 ) {
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
-                    ) {
-                        val indicatorColor = selectedOverride.swatch?.previewColor ?: MaterialTheme.colorScheme.primary
-                        if (selectedPartLabel == null) {
-                            Icon(
-                                imageVector = Icons.Filled.TouchApp,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(16.dp),
-                            )
-                        } else {
-                            Box(
-                                modifier = Modifier
-                                    .size(10.dp)
-                                    .clip(CircleShape)
-                                    .background(indicatorColor),
-                            )
-                        }
-                        Text(
-                            text = summaryText,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.testTag("configurator-selected-label"),
+                    val indicatorColor = selectedOverride.swatch?.previewColor ?: MaterialTheme.colorScheme.primary
+                    if (selectedPartLabel == null) {
+                        Icon(
+                            imageVector = Icons.Filled.TouchApp,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .size(10.dp)
+                                .clip(CircleShape)
+                                .background(indicatorColor),
                         )
                     }
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
-                    ) {
-                        if (matchingGroupSize > 1 && activeTab == ConfiguratorTrayTab.Parts) {
-                            val groupLabel = stringResource(
-                                if (applyToMatchingMaterial) R.string.product_configurator_scope_all
-                                else R.string.product_configurator_scope_single,
-                                matchingGroupSize,
+                    Text(
+                        text = summaryText,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .weight(1f)
+                            .semantics { liveRegion = LiveRegionMode.Polite }
+                            .testTag("configurator-selected-label"),
+                    )
+                    if (canResetSelected && activeTab == ConfiguratorTrayTab.Parts) {
+                        TextButton(
+                            onClick = onResetSelected,
+                            contentPadding = PaddingValues(horizontal = SceneViewTokens.Space.sm),
+                            modifier = Modifier.testTag("configurator-reset-part"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Refresh,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
                             )
-                            ConfiguratorMiniPill(
-                                label = groupLabel,
-                                selected = applyToMatchingMaterial,
-                                onClick = onToggleMatchingMaterial,
+                            Text(
+                                text = stringResource(R.string.product_configurator_reset_part),
+                                style = MaterialTheme.typography.labelLarge,
+                                maxLines = 1,
+                                modifier = Modifier.padding(start = SceneViewTokens.Space.xs),
                             )
                         }
-                        if (canResetSelected && activeTab == ConfiguratorTrayTab.Parts) {
-                            Surface(
-                                shape = RoundedCornerShape(SceneViewTokens.Radius.full),
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(SceneViewTokens.Radius.full))
-                                    .clickable(onClick = onResetSelected)
-                                    .testTag("configurator-reset-part"),
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Refresh,
-                                        contentDescription = stringResource(R.string.product_configurator_reset_part),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(13.dp),
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.product_configurator_reset_part),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
-                        }
-                        ConfiguratorTabPill(
-                            activeTab = activeTab,
-                            onSelectTab = onSelectTab,
-                        )
                     }
                 }
 
+                // Shared M3 Expressive connected toggle row for Parts vs Editions (48 dp target).
+                ConnectedChoiceRow(
+                    options = ConfiguratorTrayTab.entries,
+                    selected = activeTab,
+                    onSelect = onSelectTab,
+                    label = { tab ->
+                        stringResource(
+                            when (tab) {
+                                ConfiguratorTrayTab.Parts -> R.string.product_configurator_tab_parts
+                                ConfiguratorTrayTab.Editions -> R.string.product_configurator_tab_editions
+                            },
+                        )
+                    },
+                    optionTestTag = { tab -> "configurator-mode-${tab.name.lowercase()}" },
+                    modifier = Modifier.padding(horizontal = SceneViewTokens.Space.md),
+                )
+
                 when (activeTab) {
                     ConfiguratorTrayTab.Parts -> {
-                        // Row 1: Quick part selector pills synced 1:1 with 3D picking.
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState())
-                                .selectableGroup(),
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        ) {
-                            ConfiguratorPartRole.entries.forEach { role ->
-                                ConfiguratorOptionPill(
-                                    label = stringResource(role.labelRes),
-                                    selected = activeRole == role,
-                                    accentSelected = true,
-                                    onClick = { onSelectRole(role) },
-                                    modifier = Modifier.testTag("configurator-part-${role.name.lowercase()}"),
-                                )
+                        Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                            // Row 1: Quick part selector chips synced 1:1 with 3D picking.
+                            ScrollingChipRow(
+                                modifier = Modifier.selectableGroup(),
+                                spacing = SceneViewTokens.Space.xs,
+                            ) {
+                                ConfiguratorPartRole.entries.forEach { role ->
+                                    FilterChip(
+                                        selected = activeRole == role,
+                                        onClick = { onSelectRole(role) },
+                                        label = {
+                                            Text(
+                                                text = stringResource(role.labelRes),
+                                                maxLines = 1,
+                                            )
+                                        },
+                                        shape = RoundedCornerShape(SceneViewTokens.Radius.full),
+                                        modifier = Modifier.testTag("configurator-part-${role.name.lowercase()}"),
+                                    )
+                                }
                             }
-                        }
 
-                        // Row 2: PBR Finishes (`copyMaterialInstance` / `setMaterialInstance` / `reset`).
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState())
-                                .selectableGroup(),
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        ) {
-                            ConfiguratorFinish.entries.forEach { finish ->
-                                ConfiguratorOptionPill(
-                                    label = stringResource(finish.labelRes),
-                                    selected = selectedOverride.finish == finish,
-                                    accentSelected = false,
-                                    onClick = { onSelectFinish(finish) },
-                                    modifier = Modifier.testTag("configurator-finish-${finish.name.lowercase()}"),
-                                )
+                            // Row 2: PBR Finishes (`copyMaterialInstance` / `setMaterialInstance` / `reset`).
+                            ScrollingChipRow(
+                                modifier = Modifier.selectableGroup(),
+                                spacing = SceneViewTokens.Space.xs,
+                            ) {
+                                ConfiguratorFinish.entries.forEach { finish ->
+                                    FilterChip(
+                                        selected = selectedOverride.finish == finish,
+                                        onClick = { onSelectFinish(finish) },
+                                        label = {
+                                            Text(
+                                                text = stringResource(finish.labelRes),
+                                                maxLines = 1,
+                                            )
+                                        },
+                                        shape = RoundedCornerShape(SceneViewTokens.Radius.full),
+                                        modifier = Modifier.testTag("configurator-finish-${finish.name.lowercase()}"),
+                                    )
+                                }
                             }
-                        }
 
-                        // Row 3: Studio Color Swatches.
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState())
-                                .selectableGroup(),
-                            horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs + 2.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            val activeSwatchKey = selectedOverride.swatchKey ?: "original"
-                            CONFIGURATOR_SWATCHES.forEach { swatch ->
-                                ConfiguratorColorSwatchButton(
-                                    swatch = swatch,
-                                    selected = activeSwatchKey == swatch.key,
-                                    onClick = { onSelectSwatch(swatch) },
-                                )
+                            // Row 3: Studio Color Swatches (48 dp touch targets).
+                            ScrollingChipRow(
+                                modifier = Modifier.selectableGroup(),
+                                spacing = 0.dp,
+                            ) {
+                                val activeSwatchKey = selectedOverride.swatchKey ?: "original"
+                                CONFIGURATOR_SWATCHES.forEach { swatch ->
+                                    ConfiguratorColorSwatchButton(
+                                        swatch = swatch,
+                                        selected = activeSwatchKey == swatch.key,
+                                        onClick = { onSelectSwatch(swatch) },
+                                    )
+                                }
                             }
                         }
                     }
 
                     ConfiguratorTrayTab.Editions -> {
-                        if (variantNames.isNotEmpty()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs)) {
+                            if (variantNames.isNotEmpty()) {
+                                Text(
+                                    text = stringResource(R.string.product_configurator_editions_heading),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = SceneViewTokens.Space.md),
+                                )
+                                ScrollingChipRow(
+                                    modifier = Modifier.selectableGroup(),
+                                    spacing = SceneViewTokens.Space.xs,
+                                ) {
+                                    variantNames.forEachIndexed { index, name ->
+                                        FilterChip(
+                                            selected = selectedVariantIndex == index,
+                                            onClick = { onSelectEdition(index) },
+                                            label = { Text(text = name, maxLines = 1) },
+                                            shape = RoundedCornerShape(SceneViewTokens.Radius.full),
+                                            modifier = Modifier.testTag("configurator-edition-$index"),
+                                        )
+                                    }
+                                }
+                            }
                             Text(
-                                text = stringResource(R.string.product_configurator_editions_heading),
+                                text = stringResource(R.string.product_configurator_lighting_heading),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = SceneViewTokens.Space.md),
                             )
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState())
-                                    .selectableGroup(),
-                                horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
+                            ScrollingChipRow(
+                                modifier = Modifier.selectableGroup(),
+                                spacing = SceneViewTokens.Space.xs,
                             ) {
-                                variantNames.forEachIndexed { index, name ->
+                                ConfiguratorLighting.entries.forEach { env ->
                                     FilterChip(
-                                        selected = selectedVariantIndex == index,
-                                        onClick = { onSelectEdition(index) },
+                                        selected = activeLighting == env,
+                                        onClick = { onSelectLighting(env) },
                                         label = {
                                             Text(
-                                                text = name,
-                                                style = MaterialTheme.typography.labelMedium,
+                                                text = stringResource(env.labelRes),
                                                 maxLines = 1,
                                             )
                                         },
-                                        modifier = Modifier
-                                            .height(34.dp)
-                                            .testTag("configurator-edition-$index"),
                                         shape = RoundedCornerShape(SceneViewTokens.Radius.full),
                                     )
                                 }
-                            }
-                        }
-                        Text(
-                            text = stringResource(R.string.product_configurator_lighting_heading),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState())
-                                .selectableGroup(),
-                            horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
-                        ) {
-                            ConfiguratorLighting.entries.forEach { env ->
-                                FilterChip(
-                                    selected = activeLighting == env,
-                                    onClick = { onSelectLighting(env) },
-                                    label = {
-                                        Text(
-                                            text = stringResource(env.labelRes),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            maxLines = 1,
-                                        )
-                                    },
-                                    modifier = Modifier.height(32.dp),
-                                    shape = RoundedCornerShape(SceneViewTokens.Radius.full),
-                                )
                             }
                         }
                     }
@@ -927,6 +906,7 @@ private fun ConfiguratorBottomPanel(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .padding(horizontal = SceneViewTokens.Space.md)
                         .testTag("configurator-credit"),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
@@ -957,133 +937,6 @@ private fun ConfiguratorBottomPanel(
 }
 
 @Composable
-private fun ConfiguratorOptionPill(
-    label: String,
-    selected: Boolean,
-    accentSelected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val container = when {
-        selected && accentSelected -> MaterialTheme.colorScheme.primaryContainer
-        selected -> MaterialTheme.colorScheme.secondaryContainer
-        else -> Color.Transparent
-    }
-    val content = when {
-        selected && accentSelected -> MaterialTheme.colorScheme.onPrimaryContainer
-        selected -> MaterialTheme.colorScheme.onSecondaryContainer
-        else -> MaterialTheme.colorScheme.onSurfaceVariant
-    }
-    val border = if (selected) null else BorderStroke(
-        width = SceneViewTokens.Glass.borderWidth,
-        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
-    )
-    Surface(
-        modifier = modifier
-            .height(29.dp)
-            .clip(RoundedCornerShape(SceneViewTokens.Radius.full))
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
-        shape = RoundedCornerShape(SceneViewTokens.Radius.full),
-        color = container,
-        border = border,
-    ) {
-        Box(
-            modifier = Modifier.padding(horizontal = 10.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                color = content,
-                maxLines = 1,
-            )
-        }
-    }
-}
-
-@Composable
-private fun ConfiguratorTabPill(
-    activeTab: ConfiguratorTrayTab,
-    onSelectTab: (ConfiguratorTrayTab) -> Unit,
-) {
-    Surface(
-        shape = RoundedCornerShape(SceneViewTokens.Radius.full),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
-    ) {
-        Row(
-            modifier = Modifier
-                .padding(2.dp)
-                .selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            ConfiguratorTabItem(
-                label = stringResource(R.string.product_configurator_tab_parts),
-                selected = activeTab == ConfiguratorTrayTab.Parts,
-                onClick = { onSelectTab(ConfiguratorTrayTab.Parts) },
-                tag = "configurator-mode-parts",
-            )
-            ConfiguratorTabItem(
-                label = stringResource(R.string.product_configurator_tab_editions),
-                selected = activeTab == ConfiguratorTrayTab.Editions,
-                onClick = { onSelectTab(ConfiguratorTrayTab.Editions) },
-                tag = "configurator-mode-editions",
-            )
-        }
-    }
-}
-
-@Composable
-private fun ConfiguratorTabItem(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    tag: String,
-) {
-    Surface(
-        shape = RoundedCornerShape(SceneViewTokens.Radius.full),
-        color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
-        modifier = Modifier
-            .clip(RoundedCornerShape(SceneViewTokens.Radius.full))
-            .selectable(selected = selected, role = Role.Tab, onClick = onClick)
-            .testTag(tag),
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Medium,
-            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-            maxLines = 1,
-        )
-    }
-}
-
-@Composable
-private fun ConfiguratorMiniPill(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    Surface(
-        shape = RoundedCornerShape(SceneViewTokens.Radius.full),
-        color = if (selected) MaterialTheme.colorScheme.primaryContainer
-        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-        modifier = Modifier
-            .clip(RoundedCornerShape(SceneViewTokens.Radius.full))
-            .clickable(onClick = onClick),
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
-            else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-        )
-    }
-}
-
-@Composable
 private fun ConfiguratorColorSwatchButton(
     swatch: ConfiguratorSwatch,
     selected: Boolean,
@@ -1094,7 +947,7 @@ private fun ConfiguratorColorSwatchButton(
     val borderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
     Box(
         modifier = Modifier
-            .size(38.dp)
+            .size(SceneViewTokens.Layout.touchTarget)
             .clip(CircleShape)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .semantics { contentDescription = label }
@@ -1157,71 +1010,6 @@ private fun ConfiguratorColorSwatchButton(
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun ConfiguratorSettingsContent(
-    variantNames: List<String>,
-    selectedVariantIndex: Int,
-    onSelectEdition: (Int) -> Unit,
-    activeLighting: ConfiguratorLighting,
-    onSelectLighting: (ConfiguratorLighting) -> Unit,
-    hasOverrides: Boolean,
-    onResetAll: () -> Unit,
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = SceneViewTokens.Space.xs),
-        verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
-    ) {
-        if (variantNames.isNotEmpty()) {
-            Text(
-                text = stringResource(R.string.product_configurator_editions_heading),
-                style = MaterialTheme.typography.titleSmall,
-            )
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
-            ) {
-                variantNames.forEachIndexed { index, name ->
-                    FilterChip(
-                        selected = selectedVariantIndex == index,
-                        onClick = { onSelectEdition(index) },
-                        label = { Text(name) },
-                    )
-                }
-            }
-        }
-        Text(
-            text = stringResource(R.string.product_configurator_lighting_heading),
-            style = MaterialTheme.typography.titleSmall,
-        )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
-        ) {
-            ConfiguratorLighting.entries.forEach { env ->
-                FilterChip(
-                    selected = activeLighting == env,
-                    onClick = { onSelectLighting(env) },
-                    label = { Text(stringResource(env.labelRes)) },
-                )
-            }
-        }
-        if (hasOverrides) {
-            FilterChip(
-                selected = false,
-                onClick = onResetAll,
-                leadingIcon = { Icon(Icons.Filled.Refresh, contentDescription = null) },
-                label = { Text(stringResource(R.string.product_configurator_reset_all)) },
-            )
         }
     }
 }
@@ -1293,16 +1081,13 @@ private fun ProductConfiguratorPanelPreviewLight() {
     SceneViewDemoTheme(darkTheme = false) {
         Box(Modifier.padding(PaddingValues(12.dp))) {
             ConfiguratorBottomPanel(
-                selectedPartLabel = stringResource(R.string.product_configurator_part_bezel),
-                selectedOverride = PartStyleOverride(swatchKey = "cobalt", finish = ConfiguratorFinish.Brushed),
-                activeRole = ConfiguratorPartRole.Bezel,
-                matchingGroupSize = 1,
-                applyToMatchingMaterial = false,
-                onToggleMatchingMaterial = {},
+                selectedPartLabel = stringResource(R.string.product_configurator_part_case),
+                selectedOverride = PartStyleOverride(swatchKey = "titanium", finish = ConfiguratorFinish.Brushed),
+                activeRole = ConfiguratorPartRole.Case,
                 activeTab = ConfiguratorTrayTab.Parts,
                 onSelectTab = {},
                 variantNames = listOf("Surgical White", "Midnight Gold", "Commerce Green", "Khronos Red"),
-                selectedVariantIndex = 0,
+                selectedVariantIndex = 1,
                 onSelectEdition = {},
                 activeLighting = ConfiguratorLighting.Showroom,
                 onSelectLighting = {},
