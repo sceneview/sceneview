@@ -98,9 +98,9 @@ generously — the gradient fades out well before the edge.
 
 They compose: nothing stops a floor from catching a real shadow while a wall gets a procedural
 one. The non-AR `ContactShadowPreviewDemo` (runs on any emulator, no ARCore) makes the value
-visible: two boxes side by side with deliberately different motion — one bounces and *lands*,
-grounded by a height-responsive contact pool, while its twin hovers high and never touches down,
-shadowless — plus a wall-mounted TV with switchable per-surface presets.
+visible: two identical models side by side across switchable **Floor**, **Table**, and **Wall**
+stages — the left anchored by a responsive contact shadow as it rests or bounces, while the right
+sits at the exact same coordinates without one.
 
 > **Platform status.** `ContactShadow` is an Android API.
 
