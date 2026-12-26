@@ -15,6 +15,21 @@ internal object SplatWebMath {
         (0.03 - 0.59 * x - sqrt(0.0009 + 1.3702 * x - 1.0127 * x * x)) / (-5.02 + 4.86 * x)
 
     /**
+     * Whether the world point ([x], [y], [z]) falls inside the frame of a camera, given its
+     * column-major view and projection matrices as Filament returns them: in front of the
+     * camera and within the left, right, bottom and top planes.
+     */
+    fun isPointInView(viewFromWorld: DoubleArray, clipFromView: DoubleArray, x: Double, y: Double, z: Double): Boolean {
+        val vx = viewFromWorld[0] * x + viewFromWorld[4] * y + viewFromWorld[8] * z + viewFromWorld[12]
+        val vy = viewFromWorld[1] * x + viewFromWorld[5] * y + viewFromWorld[9] * z + viewFromWorld[13]
+        val vz = viewFromWorld[2] * x + viewFromWorld[6] * y + viewFromWorld[10] * z + viewFromWorld[14]
+        val cx = clipFromView[0] * vx + clipFromView[4] * vy + clipFromView[8] * vz + clipFromView[12]
+        val cy = clipFromView[1] * vx + clipFromView[5] * vy + clipFromView[9] * vz + clipFromView[13]
+        val cw = clipFromView[3] * vx + clipFromView[7] * vy + clipFromView[11] * vz + clipFromView[15]
+        return cw > 0.0 && cx >= -cw && cx <= cw && cy >= -cw && cy <= cw
+    }
+
+    /**
      * Project R·S through the same pixel Jacobian and 1.3/P clamp as splat_web.mat.
      * [viewFromModel] is the row-major linear node-to-view transform (rotation AND scale).
      * [center] is already in view space. Returns covariance [a, b, c], including 0.3 px².

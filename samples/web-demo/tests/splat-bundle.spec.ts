@@ -352,4 +352,125 @@ test.describe('SceneView Kotlin/JS bundle — SplatNode (#2646)', () => {
     );
     expect(pageErrors, `uncaught page errors: ${pageErrors.join(' | ')}`).toEqual([]);
   });
+
+  test('adaptive detail never draws more than the cloud, and the opt-out draws all of it', async ({ page }) => {
+    test.slow();
+    const pageErrors: string[] = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+
+    const COUNT = 70_000;
+    const ply = plyOf(COUNT, (i) => {
+      const angle = (i / COUNT) * 2 * Math.PI * 97;
+      const radius = 0.1 + 0.4 * ((i % 1000) / 1000);
+      return { position: [radius * Math.cos(angle), radius * Math.sin(angle), 0], colour: [0.1, 0.9, 0.1], sigma: 0.002 };
+    });
+    await page.route(
+      (url) => url.pathname === '/__generated.ply',
+      (route) => route.fulfill({ body: ply, contentType: 'application/octet-stream' }),
+    );
+    await page.goto('/kotlin-bundle/splat.html?asset=rainbow&theme=light&adaptive=on&assetUrl=/__generated.ply');
+    await expect
+      .poll(() => page.evaluate(() => (window as any).__smoke?.splatLoaded === true), { timeout: 45_000 })
+      .toBe(true);
+
+    // The node starts with a few thousand splats and adds more while this machine keeps up:
+    // how many it reaches depends on the GPU, never more than the file holds, never none.
+    await orbitTo(page, 0, Math.PI / 2, 1.5);
+    const adaptive = await page.evaluate(() => (window as any).__splat.drawnSplatCount);
+    expect(adaptive).toBeGreaterThanOrEqual(8192);
+    expect(adaptive).toBeLessThanOrEqual(COUNT);
+    await assertCanvasContextAlive(page, 'adaptive detail');
+
+    await page.evaluate(() => (window as any).__splat.setAdaptiveDetail(false));
+    await expect
+      .poll(() => page.evaluate(() => (window as any).__splat.drawnSplatCount), { timeout: 15_000 })
+      .toBe(COUNT);
+    console.log(`[splat-bundle] adaptive detail: ${adaptive} of ${COUNT} splats on this machine`);
+    expect(pageErrors, `uncaught page errors: ${pageErrors.join(' | ')}`).toEqual([]);
+  });
+
+  /** Opens the test page and waits for the splat node. */
+  async function openSplatPage(page: Page): Promise<void> {
+    await page.goto('/kotlin-bundle/splat.html?asset=rainbow&theme=light');
+    await expect
+      .poll(() => page.evaluate(() => (window as any).__smoke?.splatLoaded === true), { timeout: 45_000 })
+      .toBe(true);
+  }
+
+  const loseContext = (page: Page) =>
+    page.evaluate(() => {
+      const canvas = document.getElementById('scene-canvas') as HTMLCanvasElement;
+      canvas.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext();
+    });
+
+  const styleCanvas = (page: Page, css: string) =>
+    page.evaluate((style) => {
+      (document.getElementById('scene-canvas') as HTMLCanvasElement).style.cssText += `;${style}`;
+    }, css);
+
+  /** The notice covers the canvas, sits above it, and none of its content spills out. */
+  async function expectNoticeCoversCanvas(page: Page): Promise<void> {
+    const notice = page.locator('[data-sceneview-context-lost]');
+    await expect(notice).toHaveCount(1);
+    await expect(notice).toBeVisible({ timeout: 10_000 });
+    await expect
+      .poll(async () => {
+        const [c, n] = await Promise.all([page.locator('#scene-canvas').boundingBox(), notice.boundingBox()]);
+        return Math.max(Math.abs(n!.x - c!.x), Math.abs(n!.y - c!.y), Math.abs(n!.width - c!.width), Math.abs(n!.height - c!.height));
+      }, { message: 'the notice does not have the box of its canvas' })
+      .toBeLessThanOrEqual(1);
+    const state = await page.evaluate(() => {
+      const n = document.querySelector('[data-sceneview-context-lost]') as HTMLElement;
+      const box = n.getBoundingClientRect();
+      const top = document.elementFromPoint(box.x + box.width / 2, box.y + 3);
+      return {
+        fits: n.scrollHeight <= n.clientHeight + 1 && n.scrollWidth <= n.clientWidth + 1,
+        onTop: top === n || n.contains(top),
+        sideways: document.documentElement.scrollWidth > window.innerWidth,
+      };
+    });
+    expect(state).toEqual({ fits: true, onTop: true, sideways: false });
+  }
+
+  test('a lost WebGL context is said on the page instead of leaving a blank canvas', async ({ page }) => {
+    await openSplatPage(page);
+    await loseContext(page);
+
+    const notice = page.locator('[data-sceneview-context-lost]');
+    await expectNoticeCoversCanvas(page);
+    await expect(notice).toContainText('This 3D view stopped');
+    await expect(notice).toHaveAttribute('lang', 'en');
+    await expect(notice.getByRole('button', { name: 'Reload' })).toBeVisible();
+  });
+
+  test('the context-lost notice follows its canvas: small, resized, stacked, hidden', async ({ page }) => {
+    await openSplatPage(page);
+    // A thumbnail-sized view above the rest of the page, on its own stacking level.
+    await styleCanvas(page, 'width:160px;height:120px;position:relative;z-index:1');
+    await loseContext(page);
+    await expectNoticeCoversCanvas(page);
+    await expect(page.locator('[data-sceneview-context-lost]').getByRole('button', { name: 'Reload' })).toBeVisible();
+
+    // The view grows after the loss (a rotated phone, a panel that opens).
+    await styleCanvas(page, 'width:100vw;height:300px');
+    await expectNoticeCoversCanvas(page);
+    await page.setViewportSize({ width: 360, height: 640 });
+    await expectNoticeCoversCanvas(page);
+
+    // A canvas that is not laid out has nothing to cover; the notice returns with it.
+    await styleCanvas(page, 'display:none');
+    await expect(page.locator('[data-sceneview-context-lost]')).toBeHidden();
+    await styleCanvas(page, 'display:block');
+    await expectNoticeCoversCanvas(page);
+  });
+
+  test('a page that handles the context loss itself gets no notice', async ({ page }) => {
+    await openSplatPage(page);
+    await page.evaluate(() =>
+      document.getElementById('scene-canvas')!.addEventListener('webglcontextlost', (event) => event.preventDefault()),
+    );
+    await loseContext(page);
+    await page.waitForTimeout(500);
+    await expect(page.locator('[data-sceneview-context-lost]')).toHaveCount(0);
+  });
 });

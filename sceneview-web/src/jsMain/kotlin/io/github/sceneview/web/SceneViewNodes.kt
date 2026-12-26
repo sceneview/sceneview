@@ -200,11 +200,22 @@ fun SceneView.addSplatNode(
             (p[2].unsafeCast<Double>()).toFloat(),
         )
     }
+    node.isInViewProvider = { x, y, z ->
+        io.github.sceneview.web.splat.SplatWebMath.isPointInView(
+            matrixOf(camera.getViewMatrix()), matrixOf(camera.getProjectionMatrix()),
+            x.toDouble(), y.toDouble(), z.toDouble(),
+        )
+    }
+    // The context the engine already draws with: asking the canvas again returns it.
+    node.glContext = runCatching { canvas.asDynamic().getContext("webgl2") }.getOrNull()
     addNode(node, parent)
     scene.addEntities(node.batchEntities.toTypedArray())
     requestRender()
     return node
 }
+
+/** A Filament.js `mat4` (a 16-number array, column-major) as a [DoubleArray]. */
+private fun matrixOf(mat4: dynamic): DoubleArray = DoubleArray(16) { mat4[it].unsafeCast<Double>() }
 
 /**
  * Fetches a `.ply` / `.spz` splat file, parses it through the shared KMP parsers, and
