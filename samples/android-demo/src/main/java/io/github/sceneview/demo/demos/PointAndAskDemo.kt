@@ -1,14 +1,13 @@
 package io.github.sceneview.demo.demos
 
 import io.github.sceneview.demo.demos.internal.DemoSubjects
-import android.app.Activity
 import android.content.Context
-import android.content.ContextWrapper
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.ConnectivityManager
 import android.provider.Settings
 import android.util.Log
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -339,6 +338,7 @@ fun PointAndAskDemo(onBack: () -> Unit) {
     val materialLoader = rememberMaterialLoader(engine)
 
     val context = LocalContext.current
+    val activity = LocalActivity.current
     val scope = rememberCoroutineScope()
 
     val askEngine = rememberAskEngine()
@@ -564,7 +564,6 @@ fun PointAndAskDemo(onBack: () -> Unit) {
             onStep(flow.step)
         }
 
-        val activity = context.findActivity()
         if (activity == null) {
             fail(AskFailure.CaptureFailed)
             return@LaunchedEffect
@@ -781,9 +780,7 @@ fun PointAndAskDemo(onBack: () -> Unit) {
                 }
             }
 
-            if (DemoSettings.qaMode) {
-                ForceTrackingFailureMenu()
-            }
+            ForceTrackingFailureMenu()
         },
         // The status pill — one clear instruction, and it gets out of the way: hidden
         // while thinking/answering, and hidden from the AI's captured frame. Hosted by
@@ -979,9 +976,6 @@ fun PointAndAskDemo(onBack: () -> Unit) {
         },
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            // QA camera backdrop (#3308). The demo had none, so every emulator screenshot of
-            // it landed on flat black — which is also a frame the model would see nothing in,
-            // making the emulator indistinguishable from the device defect this fixes.
             if (qaBackdrop) QaCameraBackdrop(seed = "point-and-ask")
             ARSceneView(
                 lifecycle = rememberHostLifecycle(),
@@ -995,10 +989,7 @@ fun PointAndAskDemo(onBack: () -> Unit) {
                 isOpaque = !qaCameraBackdropEnabled(),
                 surfaceType = qaCameraBackdropSurfaceType(),
                 cameraStream = if (qaBackdrop) null else cameraStream,
-                // Planes are shown so the user can see where a tap will pin its answer —
-                // but never during the capture window: the composited frame is what Nano
-                // is asked about, and a grid baked over the room would be part of the
-                // question. Same reasoning as `hideOverlaysForCapture` for the 2D chrome.
+                // The grid shows where a tap can pin its answer, but must not be in the captured frame.
                 planeRenderer = !hideOverlaysForCapture,
                 viewNodeWindowManager = viewNodeManager,
                 onSessionFailure = { failure ->
@@ -1019,10 +1010,6 @@ fun PointAndAskDemo(onBack: () -> Unit) {
                     latestFrame = frame
                     cameraReady = true
                     isTracking = frame.camera.trackingState == TrackingState.TRACKING
-                    // Keep the camera world position fresh so every anchored answer card can
-                    // billboard toward the viewer (#3276) — same pattern as the ML Kit Object
-                    // Labels fallback's `cameraPosition`. The pose translation is the camera eye position in world
-                    // space, all a billboard needs to orient toward.
                     val camPose = frame.camera.pose.position
                     cameraPosition[0] = camPose.x
                     cameraPosition[1] = camPose.y
@@ -1032,37 +1019,16 @@ fun PointAndAskDemo(onBack: () -> Unit) {
                 onGestureListener = rememberOnGestureListener(
                     onSingleTapConfirmed = { e, _ ->
                         if (arSessionFailed) return@rememberOnGestureListener
-                        // `busy` is hoisted to the demo scope so the status pill above
-                        // shares it — see its declaration for why askState is not enough.
-                        //
-                        // The hit node is deliberately ignored: "tap anything" includes the
-                        // prop you just dropped and an answer already pinned. A `node ==
-                        // null` guard here swallowed every tap on the object the user most
-                        // wanted described — no ping, no capture, no answer (#3187).
-                        // `busy` is the anchored half of the guard; `flow.canAsk` is the
-                        // screen half (model ready, no round in flight). A QA state override
-                        // pins the card, so taps must not fight it.
+                        // The node under the finger is ignored on purpose: "tap anything" includes a
+                        // dropped product and a pinned answer (#3187). `canAsk` covers the screen card,
+                        // `busy` the pinned ones too; a pinned QA state takes no tap.
                         if (qaStep == null && flow.canAsk && !busy) {
                             ping = Offset(e.x, e.y) to System.nanoTime()
-                            // Same point the capture is cropped around: the model is asked
-                            // about what the finger landed on, not the whole room (#3343).
                             tapFocus = Offset(e.x, e.y)
-                            // P2 — pin the answer where the user pointed. The hit-test runs
-                            // on the latest frame, the same one the capture is about to
-                            // composite, so the pinned pose matches what the model sees.
-                            // Planes accept only inside their polygon; feature points cover
-                            // the surfaces ARCore has not meshed into a plane yet. No hit
-                            // (sky, untracked wall) → screen-space card, unchanged.
-                            //
-                            // HORIZONTAL_UPWARD_FACING only, deliberately. The card below
-                            // adds no rotation because a horizontal hit pose's Z+ already
-                            // points back toward the device. A VERTICAL plane's Y+ is the
-                            // wall normal and its Z+ lies IN the wall, so reusing that pose
-                            // would pin the card edge-on — an unreadable sliver — while the
-                            // demo reported success. Wall taps therefore fall through to the
-                            // screen-space card, which is already the no-hit behaviour.
-                            // Orienting walls properly needs wallFacingRotation() and a
-                            // device to verify on (#2754 blocks that on the emulator).
+                            // Pin the answer where the finger points, on the frame about to be captured:
+                            // a surface facing up, or a feature point where ARCore has no plane yet.
+                            // Anything else (the sky, a wall plane) leaves it to the screen card; pinning
+                            // on a wall plane still needs a check on a phone (#2754).
                             pendingPanel = latestFrame
                                 ?.takeIf { isTracking }
                                 ?.hitTest(e)
@@ -1075,9 +1041,7 @@ fun PointAndAskDemo(onBack: () -> Unit) {
                                                 Plane.Type.HORIZONTAL_UPWARD_FACING &&
                                                 trackable.isPoseInPolygon(result.hitPose)))
                                 }
-                                // ARCore throws ResourceExhaustedException once too many
-                                // anchors exist — a pinned answer is a nice-to-have, so
-                                // degrade to the screen-space card instead of crashing.
+                                // ARCore throws when it runs out of anchors: the screen card still answers.
                                 ?.let { hit -> runCatching { hit.createAnchor() }.getOrNull() }
                                 ?.let { anchor ->
                                     AnswerPanel(
@@ -1086,10 +1050,7 @@ fun PointAndAskDemo(onBack: () -> Unit) {
                                         question = question,
                                     ).also { panels.add(it) }
                                 }
-                            // Each panel costs an ARCore anchor plus a ViewNode (Filament
-                            // stream + texture + an off-screen ComposeView), and both grow
-                            // per-frame cost — retire the oldest past the cap rather than
-                            // letting a long session accumulate without bound.
+                            // Each panel costs an anchor and a ViewNode on every frame: cap them.
                             while (panels.size > MAX_PANELS) {
                                 panels.removeAt(0).also { runCatching { it.anchor.detach() } }
                             }
@@ -1098,9 +1059,6 @@ fun PointAndAskDemo(onBack: () -> Unit) {
                             captureToken++
                         }
                     },
-                    // Long-press drops the Drop-3D picker's currently selected model (#3083)
-                    // on the hit surface — the object Nano will later describe even though it
-                    // only exists in AR.
                     onLongPress = { e, node ->
                         if (node == null && isTracking) {
                             latestFrame?.hitTest(e)?.firstOrNull { result ->
@@ -1129,12 +1087,7 @@ fun PointAndAskDemo(onBack: () -> Unit) {
                             )
                             val textured = rememberTexturesSettled(ready = instance != null)
                             instance?.let {
-                                // Editable + an asset correction is exactly the #3735
-                                // pattern, so it goes through the shared pivot hierarchy
-                                // rather than putting the correction on the node the twist
-                                // turns. Latent here only because every asset in `PROPS`
-                                // happens to need no correction today — which is the kind
-                                // of "fixed there, still broken here" the issue is about.
+                                // The pivot keeps the asset's own correction off the node a twist turns (#3735).
                                 PivotedModelNode(
                                     modelInstance = it,
                                     assetRotation = DemoMath.placementRotationFor(
@@ -1148,10 +1101,7 @@ fun PointAndAskDemo(onBack: () -> Unit) {
                     }
                 }
 
-                // P2 — one world-anchored answer card per tap that hit a tracked surface.
-                // The AnchorNode follows ARCore's refined pose, so the card holds its place
-                // in the room while the camera moves around it; the ViewNode renders the
-                // same streamed answer as the screen-space card.
+                // One answer card per tap that hit a surface; its anchor keeps it in place in the room.
                 panels.forEach { panel ->
                     key(panel.id) {
                         AnchorNode(
@@ -1162,33 +1112,15 @@ fun PointAndAskDemo(onBack: () -> Unit) {
                                 windowManager = viewNodeManager,
                                 unlit = true,
                                 position = Position(y = PANEL_LIFT_METERS),
-                                // Initial rotation/scale before the first `onFrame` tick
-                                // below runs — that per-frame billboard immediately takes
-                                // over both (#3276).
+                                // Until the first `onFrame` below.
                                 scale = Scale(PANEL_SCALE),
-                                // Unlike the props, the cards are UI, not scenery: keeping
-                                // them out of the capture stops the model from reading its
-                                // own earlier answers back as part of the next question.
+                                // Out of the capture, or the model would read its own earlier answers.
                                 isVisible = !hideOverlaysForCapture,
                                 apply = {
-                                    // Billboard + distance-legible scale (#3276). The card
-                                    // used to keep the fixed orientation of the tap that
-                                    // pinned it — proving the anchor but going edge-on (and
-                                    // effectively unreadable) the moment the user moved
-                                    // around it. Every AR frame, rotate to face the live
-                                    // camera position and rescale so the text stays legible
-                                    // whether the user is standing close or across the room.
-                                    // `lookTowards` is the same world-space-safe primitive
-                                    // `BillboardNode` uses (it converts into this node's
-                                    // *local* rotation relative to the anchor automatically —
-                                    // see `Node.worldTransform`), so this inherits the fix for
-                                    // the mirrored/edge-on billboard bug from #2478 instead of
-                                    // re-deriving the rotation math from scratch.
+                                    // Every frame: where the layout puts the card, turned to the camera
+                                    // and scaled so that its text stays readable (#3276).
                                     onFrame = { _ ->
-                                        // On screen and clear of the other cards (#4071):
-                                        // the slot is the anchored point, moved in the plane
-                                        // facing the camera. No slot: the anchor is not
-                                        // tracked, so the card sits where it was pinned.
+                                        // No slot: the anchor is not tracked, the card waits where it was pinned.
                                         val slot = cardLayout.slots[panel.id]
                                         if (slot != null) {
                                             worldPosition = Position(slot.x, slot.y, slot.z)
@@ -1201,9 +1133,7 @@ fun PointAndAskDemo(onBack: () -> Unit) {
                                         val dy = pos.y - cameraPosition[1]
                                         val dz = pos.z - cameraPosition[2]
                                         val distanceSq = dx * dx + dy * dy + dz * dz
-                                        // Guards the zero-vector AND any NaN component
-                                        // (NaN comparisons are always false) — same
-                                        // reasoning as `BillboardNode`.
+                                        // False for a zero vector and for a NaN, as in `BillboardNode`.
                                         if (distanceSq > 1e-12f) {
                                             lookTowards(lookDirection = Position(dx, dy, dz))
                                             // The layout sized the card at this scale,
@@ -1500,13 +1430,6 @@ private val CARD_BOTTOM_CHROME = 180.dp
 
 /** How many answers stay pinned before the oldest is retired. */
 private const val MAX_PANELS = 8
-
-/** Unwraps the [Activity] hosting this composition (needed for the frame read-back). */
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
-}
 
 /** True when the device currently has no active network (airplane mode, no Wi-Fi/data). */
 private fun Context.isOffline(): Boolean {
