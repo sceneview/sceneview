@@ -207,7 +207,7 @@ class SceneStageTest {
         val rimGrey = pixels[middle * side + rim] and 0xFF
         // Contact center is deeply shaded; surrounding studio floor carries a subtle bright pool.
         assertTrue(pixels.alpha(middle, middle) > 160)
-        // Dark display grey near 0 encodes below 0x30 after sRGB + PBRNeutral inverse compensation.
+        // Under the object the light is gone: what is left of the picture there is black.
         assertTrue("expected dark contact grey, got $middleGrey", middleGrey < 0x30)
         assertTrue("expected rim ($rimGrey) brighter than contact ($middleGrey)", rimGrey > middleGrey)
     }

@@ -207,35 +207,12 @@ internal fun stageGroundPixel(shadow: Float, radius: Float, dark: Boolean, glowS
     val fade = 1f - shadow
     val lightLeft = light * fade * fade
     val alpha = shadow + lightLeft
-    val grey = if (alpha > 0f) stageDisplayToTextureSrgb(lightLeft / alpha) else 0f
+    // The light is written as it is, with no curve to undo a tone mapper: whatever colour pipeline
+    // the app sets, it can only come out fainter than meant, never as a bright ring.
+    val grey = if (alpha > 0f) lightLeft / alpha else 0f
     val a = (alpha * 255f + 0.5f).toInt().coerceIn(0, 255)
     val g = (grey * 255f + 0.5f).toInt().coerceIn(0, 255)
     return (a shl 24) or (g shl 16) or (g shl 8) or g
-}
-
-private fun srgbToLinear(c: Float): Float =
-    if (c <= 0.04045f) c / 12.92f else ((c + 0.055f) / 1.055f).pow(2.4f)
-
-private fun linearToSrgb(l: Float): Float {
-    val c = l.coerceIn(0f, 1f)
-    return if (c <= 0.0031308f) c * 12.92f else 1.055f * c.pow(1f / 2.4f) - 0.055f
-}
-
-/**
- * Converts a target display-sRGB grey value to the sRGB byte value that survives SRGB8_A8 decode
- * and Filament's PBRNeutral toe/curve when blended into a translucent texture view. Keeps
- * dark-mode studio glow monotonic under soft shadow veils while leaving light mode (`grey = 0`) intact.
- */
-private fun stageDisplayToTextureSrgb(grey: Float): Float {
-    if (grey <= 0f) return 0f
-    if (grey >= 1f) return 1f
-    val o = srgbToLinear(grey)
-    val linear = when {
-        o < 0.04f -> sqrt(max(o, 0f) / 6.25f)
-        o <= 0.76f -> o + 0.04f
-        else -> 0.0576f / (1f - minOf(o, 0.88f)) + 0.52f
-    }.coerceIn(0f, 1f)
-    return linearToSrgb(linear)
 }
 
 private fun dilate1px(input: FloatArray, side: Int): FloatArray {
@@ -544,7 +521,9 @@ internal class StageGround(
             }
             // An object raised or lowered keeps its silhouette: only the picture is drawn again.
             patches.values.firstOrNull { p ->
-                p.visible && p.shape?.bitmap != null && p.fadeBitmap == null &&
+                // Once it rests: an object that bobs up and down is not drawn again on every beat.
+                now - p.changedAt >= StageShadowLook.stillMillis &&
+                    p.visible && p.shape?.bitmap != null && p.fadeBitmap == null &&
                     p.shown === p.shape?.bitmap &&
                     abs(p.lift - (p.shape?.bakedLift ?: 0f)) > 0.02f
             }?.let { p -> p.shape?.let { bake(this, p, it) } }
