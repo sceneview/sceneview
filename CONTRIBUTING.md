@@ -490,6 +490,7 @@ emulator on your own machine, agents included.
 gh workflow run preview.yml --ref <branch> -f demos=home,model-viewer
 gh workflow run preview.yml --ref <branch> -f suffix=.floordrag    # an APK that installs next to the store one
 gh workflow run preview.yml --ref <branch> -f platform=ios
+gh workflow run preview.yml --ref <branch> -f demos=model-viewer -f gestures=auto    # the screen under a finger
 gh run list -w preview.yml -b <branch> -L 1                        # the run id
 gh run download <run-id> -n captures -D /tmp/preview               # `-n apk` for the app itself: 340 MB
 ```
@@ -498,6 +499,22 @@ gh run download <run-id> -n captures -D /tmp/preview               # `-n apk` fo
 the artifacts of a public repository, so the plain build has no key, and the screens that
 need one show their fallback. The captures come from a software GPU: use them to check
 layout, theming and "does it launch", and never copy one into a render golden.
+
+Captures are taken in QA mode, which stops the simulations: they cannot show a screen that goes
+wrong once touched. Ask for `gestures` before a new or redesigned 3D screen goes in. The run then
+taps, drags, drags twice in a row and pinches, QA mode off, and lets go until nothing has moved for
+three seconds. `captures` holds a board (`<id>.png`) and a film (`<id>.webm`) per screen, and
+`gh run view <run-id>` lists what looks wrong: a scene that never comes to rest, vibrations with
+nobody touching, a gesture that nothing answers. These are warnings, to judge on the film, which is
+slower than a phone; only a crash fails the run.
+
+`auto` touches the middle of the screen. To touch a given object, give its place in percents of the
+screen. A comma waits for the screen to come to rest, a `+` does not:
+
+```bash
+gh workflow run preview.yml --ref <branch> -f demos=picking-collision \
+  -f gestures='tap 50 43, drag 50 43 80 43 + drag 50 43 20 43, pinch 2'
+```
 
 ### Code style
 
