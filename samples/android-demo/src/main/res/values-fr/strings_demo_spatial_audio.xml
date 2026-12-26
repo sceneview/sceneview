@@ -3,7 +3,6 @@
     <string name="demo_spatial_audio_title">Audio spatial</string>
     <string name="demo_spatial_audio_subtitle">Son positionnel qui s\'oriente quand vous tournez</string>
     <string name="demo_spatial_audio_hint">La balise acoustique diffuse une boucle sonore via SpatialAudioNode tandis que des ondes se propagent au sol. Vous êtes l\'auditeur (la caméra) : faites glisser la balise sur le plateau ou tournez autour pour entendre le panoramique stéréo et l\'atténuation en direct.</string>
-    <string name="demo_spatial_audio_drag_hint">Déplacez la balise ou tournez autour</string>
     <string name="demo_spatial_audio_hud_level">Niveau</string>
     <string name="demo_spatial_audio_play">Son</string>
     <string name="demo_spatial_audio_orbit">Orbite</string>

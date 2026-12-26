@@ -5,7 +5,6 @@
     <string name="demo_spatial_audio_title">Spatial audio</string>
     <string name="demo_spatial_audio_subtitle">Positional sound that pans as you orbit</string>
     <string name="demo_spatial_audio_hint">The acoustic beacon emits a looping bell via SpatialAudioNode while horizontal rings ripple across the floor. You are the listener (the camera): drag the beacon across the stage floor or orbit around it to hear stereo pan and distance attenuation change live.</string>
-    <string name="demo_spatial_audio_drag_hint">Drag the speaker or orbit the studio</string>
     <string name="demo_spatial_audio_hud_level">Level</string>
     <string name="demo_spatial_audio_play">Sound</string>
     <string name="demo_spatial_audio_orbit">Orbit</string>
