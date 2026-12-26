@@ -60,7 +60,7 @@ class SpaceFitDrawingTest {
         assertEquals(middle.x, frame.worldCentre.first, EPS)
         assertEquals(middle.z, frame.worldCentre.second, EPS)
         // Square on, the eye stands where the space's +Z points: outside its opening.
-        val pose = frame.pose(ScanResultFraming.OBJECT_ELEVATION, 0f, FOV, ASPECT, FramingInsets.None)
+        val pose = frame.pose(ELEVATION, 0f, FOV, ASPECT, FramingInsets.None)
         val azimuth = Math.toRadians(pose.azimuthDegrees.toDouble())
         val out = fit.world(0f, 0f, 1f) - fit.world(0f, 0f, 0f)
         assertEquals(out.x, sin(azimuth).toFloat(), EPS)
@@ -118,6 +118,7 @@ class SpaceFitDrawingTest {
         const val FACES = 6
         const val EPS = 1e-4f
         const val LOOK = 0.2f
+        const val ELEVATION = 28f
         const val FOV = 45.0
         const val ASPECT = 0.5f
 

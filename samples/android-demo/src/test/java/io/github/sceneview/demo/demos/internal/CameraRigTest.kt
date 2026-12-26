@@ -17,9 +17,8 @@ import kotlin.math.abs
  *
  * - [CameraRig.eye] and [CameraRig.poseOf] are inverses, or the HUD prints one camera while the
  *   renderer draws another.
- * - A flight takes the **shortest arc**. The demo this replaced rebuilt its manipulator to change
- *   framing, so every change teleported; going the long way round a subject reads as the same bug
- *   even when it lands on the right frame.
+ * - A flight takes the **shortest arc**: going the long way round a subject reads as a bug even
+ *   when it lands on the right frame.
  * - The clamps are expressed in framing units (elevation degrees, multiples of the auto-fit
  *   distance) and actually bind, because a camera that can sink under the floor or cross the pole
  *   shows the user a broken scene and blames their finger.
@@ -73,22 +72,6 @@ class CameraRigTest {
 
         assertTrue(pose.distance.isFinite())
         assertTrue(pose.distance > 0f)
-    }
-
-    // ── Angles ────────────────────────────────────────────────────────────────
-
-    @Test
-    fun `normalizeDegrees wraps a multi-turn turntable into what the HUD prints`() {
-        assertEquals(0f, CameraRig.normalizeDegrees(1080f), tolerance)
-        assertEquals(-10f, CameraRig.normalizeDegrees(350f), tolerance)
-        assertEquals(180f, CameraRig.normalizeDegrees(180f), tolerance)
-        assertEquals(0f, CameraRig.normalizeDegrees(Float.NaN), tolerance)
-    }
-
-    @Test
-    fun `shortestDelta crosses the seam instead of going the long way round`() {
-        assertEquals(20f, CameraRig.shortestDelta(from = 350f, to = 10f), tolerance)
-        assertEquals(-20f, CameraRig.shortestDelta(from = 10f, to = 350f), tolerance)
     }
 
     // ── Flights ───────────────────────────────────────────────────────────────
@@ -172,7 +155,7 @@ class CameraRigTest {
     fun `no preset is clamped away by the demo's own framing limits`() {
         // A preset the clamp rewrites is a chip that lies: it says "Top" and lands somewhere else.
         CameraView.entries.forEach { view ->
-            val pose = CameraRig.poseFor(view, CameraRig.SCENE_TARGET, fitDistance = 2f)
+            val pose = CameraRig.poseFor(view, focusTarget = Position(0f, 0.46f, 0f), fitDistance = 2f)
             val clamped = CameraRig.clamp(pose, fitDistance = 2f)
 
             assertEquals(view.name, pose.elevationDegrees, clamped.elevationDegrees, tolerance)
@@ -226,28 +209,12 @@ class CameraRigTest {
     @Test
     fun `focus aims at the middle of a subject's height, not the spot it stands on`() {
         RigSubject.entries.forEach { subject ->
-            val target = CameraRig.focusTarget(subject)
+            val target = CameraRig.focusTarget(subject, standsAt = Position(subject.groundX, 0f, subject.groundZ))
 
             assertEquals(subject.name, subject.groundX, target.x, tolerance)
             assertEquals(subject.name, subject.groundZ, target.z, tolerance)
             assertTrue(subject.name, target.y > 0f)
             assertTrue(subject.name, target.y < subject.extent)
-        }
-    }
-
-    @Test
-    fun `the three subjects stand apart and inside the stage extent`() {
-        // The composition is what makes orbit and pan distinguishable at a glance; overlapping
-        // subjects would read as one blob and the per-subject focus would pick the wrong one.
-        RigSubject.entries.forEach { a ->
-            RigSubject.entries.forEach { b ->
-                if (a != b) {
-                    val gap = abs(a.groundX - b.groundX) + abs(a.groundZ - b.groundZ)
-                    assertTrue("${a.name} vs ${b.name}", gap > (a.extent + b.extent) * 0.5f)
-                }
-            }
-            assertTrue(a.name, abs(a.groundX) <= CameraRig.SCENE_EXTENT_X)
-            assertTrue(a.name, abs(a.groundZ) <= CameraRig.SCENE_EXTENT_Z)
         }
     }
 
@@ -258,14 +225,6 @@ class CameraRigTest {
         assertEquals(0f, car.groundX, 0f)
         assertEquals(0f, car.groundZ, 0f)
         assertEquals(1f, car.extent, 0f)
-    }
-
-    @Test
-    fun `every subject has its own resting yaw`() {
-        // All three facing the same way reads as stock on a shelf rather than a composition.
-        val yaws = RigSubject.entries.map { it.yawDegrees }
-
-        assertEquals(yaws.size, yaws.toSet().size)
     }
 
     // ── Pan projection ────────────────────────────────────────────────────────
@@ -342,22 +301,12 @@ class CameraRigTest {
     @Test
     fun `a subject moved off its spot is framed where it stands now`() {
         RigSubject.entries.forEach { subject ->
-            val authored = CameraRig.focusTarget(subject)
+            val authored = CameraRig.focusTarget(subject, standsAt = Position(subject.groundX, 0f, subject.groundZ))
             val moved = CameraRig.focusTarget(subject, standsAt = Position(1.2f, 0f, -0.7f))
             assertEquals(1.2f, moved.x, 1e-6f)
             assertEquals(-0.7f, moved.z, 1e-6f)
             // Same aim height above the floor: only the spot changed.
             assertEquals(authored.y, moved.y, 1e-6f)
-        }
-    }
-
-    @Test
-    fun `the authored spot gives the authored focus target`() {
-        RigSubject.entries.forEach { subject ->
-            assertEquals(
-                CameraRig.focusTarget(subject),
-                CameraRig.focusTarget(subject, standsAt = Position(subject.groundX, 0f, subject.groundZ)),
-            )
         }
     }
 

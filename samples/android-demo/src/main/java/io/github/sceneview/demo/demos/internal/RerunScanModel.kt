@@ -306,7 +306,7 @@ object RerunPointsMesh {
         val positions = FloatArray(n * QUAD * 3)
         val normals = FloatArray(n * QUAD * 3)
         val colors = IntArray(n * QUAD)
-        val indices = IntArray(n * QUAD_INDICES)
+        val indices = quadIndices(n)
         val source = cloud.normals
         for (k in 0 until n) {
             val i = k * stride
@@ -340,13 +340,6 @@ object RerunPointsMesh {
                 corner(normals, v + c, nx, ny, nz)
                 colors[v + c] = color
             }
-            val t = k * QUAD_INDICES
-            indices[t] = v
-            indices[t + 1] = v + 1
-            indices[t + 2] = v + 2
-            indices[t + 3] = v
-            indices[t + 4] = v + 2
-            indices[t + 5] = v + 3
         }
         return RerunMesh(positions, normals, colors, indices)
     }
@@ -358,7 +351,6 @@ object RerunPointsMesh {
     }
 
     private const val QUAD = 4
-    private const val QUAD_INDICES = 6
     private const val PARALLEL = 0.9f
     private const val EPSILON = 1e-6f
     private const val ALPHA_SHIFT = 24

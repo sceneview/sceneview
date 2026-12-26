@@ -380,22 +380,14 @@ object ReplayGeometry {
     ) {
         val n = polygon.size / 3
         if (n < 3 || placed.size != polygon.size) return
-        var cx = 0f
-        var cy = 0f
-        var cz = 0f
-        var px = 0f
-        var py = 0f
-        var pz = 0f
-        for (i in 0 until n) {
-            cx += polygon[i * 3]; cy += polygon[i * 3 + 1]; cz += polygon[i * 3 + 2]
-            px += placed[i * 3]; py += placed[i * 3 + 1]; pz += placed[i * 3 + 2]
-        }
+        val c = ArDebugGeometry.centroid(polygon)
+        val p = ArDebugGeometry.centroid(placed)
         fun put(x: Float, y: Float, z: Float, at: Int): Int {
             val (u, v) = texture.uvOf(x, y, z)
-            return if (at < 0) mesh.vertex(px / n, py / n, pz / n, u, v)
+            return if (at < 0) mesh.vertex(p.x, p.y, p.z, u, v)
             else mesh.vertex(placed[at * 3], placed[at * 3 + 1], placed[at * 3 + 2], u, v)
         }
-        val centre = put(cx / n, cy / n, cz / n, -1)
+        val centre = put(c.x, c.y, c.z, -1)
         val first = mesh.vertexCount
         for (i in 0 until n) put(polygon[i * 3], polygon[i * 3 + 1], polygon[i * 3 + 2], i)
         for (i in 0 until n) mesh.triangle(centre, first + i, first + (i + 1) % n)

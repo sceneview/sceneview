@@ -1,5 +1,9 @@
 package io.github.sceneview.demo.demos.internal
 
+import dev.romainguy.kotlin.math.Float3
+import dev.romainguy.kotlin.math.cross
+import dev.romainguy.kotlin.math.normalize
+import io.github.sceneview.camera.CameraShot
 import io.github.sceneview.math.Position
 import kotlin.math.abs
 import kotlin.math.asin
@@ -12,27 +16,16 @@ import kotlin.math.sqrt
 
 /**
  * A camera pose expressed the way a user reads it — **where am I looking, from which angle, how
- * far away** — instead of the 4×4 matrix the renderer wants.
+ * far away** — instead of the 4×4 matrix the renderer wants: the SDK's [CameraShot].
  *
  * Every camera state in the `camera-gestures` demo is one of these: the resting framing, the pose
  * a drag is producing, the pose a preset flies to, and the numbers the on-screen HUD prints. The
  * conversion to an eye position happens in exactly one place ([CameraRig.eye]), which is what lets
  * the orbit maths, the fly-to interpolation and the readout agree by construction rather than by
- * three independent derivations.
- *
- * @property target           World point the camera looks at and pivots around.
- * @property azimuthDegrees   Angle around world +Y, measured from +Z towards +X. Unbounded — a
- *                            turntable that has spun three times reads 1080°; use
- *                            [CameraRig.normalizeDegrees] before showing it.
- * @property elevationDegrees Angle above the horizon. Positive looks *down* at the target.
- * @property distance         Camera-to-target distance, in metres.
+ * three independent derivations. [CameraShot.eye] is not that place: it stops at 89° of elevation,
+ * and a phone looking straight down is steeper.
  */
-data class OrbitPose(
-    val target: Position = Position(0f, 0f, 0f),
-    val azimuthDegrees: Float = 0f,
-    val elevationDegrees: Float = 0f,
-    val distance: Float = 1f,
-)
+typealias OrbitPose = CameraShot
 
 /**
  * What the camera is doing right now, for the one-word badge the HUD shows while it happens.
@@ -91,12 +84,7 @@ enum class CameraView(
 }
 
 /**
- * One of the three objects on the stage.
- *
- * The demo needs more than one subject or half of what it shows would have nothing to demonstrate:
- * "tap an object to fly to it" and "presets are relative to what you are looking at" are both
- * statements about *choosing* a subject. Three is the smallest number that makes the choice
- * visible and still frames as a composition rather than a row.
+ * The object on the stage, and what the presets of [CameraView] are relative to.
  *
  * @property label      Name shown in the HUD when this subject has focus.
  * @property assetPath  Bundled glTF, relative to `assets/`.
@@ -104,10 +92,7 @@ enum class CameraView(
  * @property groundZ    World Z of the spot the subject stands on.
  * @property extent     Largest world-space dimension after `scaleToUnits`, in metres. Doubles as
  *                      the content extent the per-subject auto-fit distance is computed from.
- * @property yawDegrees Resting yaw, so each subject presents its best side to the Hero angle
- *                      instead of all three facing the same way like stock on a shelf.
- * @property heightRatio Height over [extent]: 1 for a subject whose height is its longest side,
- *                      less for a wide one (a sofa), so a focus aims at the middle of its height.
+ * @property yawDegrees Resting yaw, so each subject presents its best side to the Hero angle.
  */
 enum class RigSubject(
     val label: String,
@@ -116,7 +101,6 @@ enum class RigSubject(
     val groundZ: Float,
     val extent: Float,
     val yawDegrees: Float,
-    val heightRatio: Float = 1f,
 ) {
     Vespa(
         label = DemoSubjects.cameraGestures.displayName,
@@ -125,7 +109,6 @@ enum class RigSubject(
         groundZ = 0f,
         extent = 1f,
         yawDegrees = 150f,
-        heightRatio = 1f,
     ),
 }
 
@@ -192,30 +175,17 @@ object CameraRig {
     /** Duration of a preset / focus flight — `motion-entrance` from `DESIGN.md`. */
     const val FLIGHT_MILLIS: Int = 700
 
-    /** Pivot of the single-subject stage, restored by the Recenter action. */
-    val SCENE_TARGET get() = focusTarget(RigSubject.entries.first())
-
-    /** Conservative stage bounds for a one-metre subject, independent of its proportions. */
-    const val SCENE_EXTENT_X: Float = 1f
-    const val SCENE_EXTENT_Y: Float = 1f
-    const val SCENE_EXTENT_Z: Float = 1f
-
     /** Fraction of the binding axis filled by the stage, with margin around the loaded subject. */
     const val STAGE_FILL: Float = 0.82f
 
     /**
      * Where the camera aims when [subject] has focus: the middle of the subject's own height, not
      * the spot it stands on. Framing an object from its feet puts it in the top half of the frame.
+     *
+     * [standsAt] is the spot on the floor its node is at: Move mode drags a subject off its
+     * authored spot, and a camera recentred on that one would frame the empty floor it left.
      */
-    fun focusTarget(subject: RigSubject): Position =
-        focusTarget(subject, standsAt = Position(subject.groundX, 0f, subject.groundZ))
-
-    /**
-     * [focusTarget] for [subject] standing at [standsAt] — the spot on the floor its node is at
-     * now. Move mode drags a subject off its authored spot, and a camera that recentred on the
-     * authored one framed the empty floor it had left.
-     */
-    fun focusTarget(subject: RigSubject, standsAt: Position, height: Float = subject.extent * subject.heightRatio): Position =
+    fun focusTarget(subject: RigSubject, standsAt: Position, height: Float = subject.extent): Position =
         Position(standsAt.x, standsAt.y + height * 0.46f, standsAt.z)
 
     /** [spot] brought back within [MAX_MOVE_RADIUS] of the stage centre, at the same height. */
@@ -258,13 +228,7 @@ object CameraRig {
     }
 
     /** Wraps [degrees] into `(-180, 180]` — the form the HUD prints. */
-    fun normalizeDegrees(degrees: Float): Float {
-        if (!degrees.isFinite()) return 0f
-        var wrapped = degrees % 360f
-        if (wrapped > 180f) wrapped -= 360f
-        if (wrapped <= -180f) wrapped += 360f
-        return wrapped
-    }
+    fun normalizeDegrees(degrees: Float): Float = CameraShot.normalizeDegrees(degrees)
 
     /**
      * Signed shortest way round from [from] to [to], in `(-180, 180]`.
@@ -273,7 +237,7 @@ object CameraRig {
      * the camera the long way round the subject, which reads as a mistake even though it lands on
      * the right frame.
      */
-    fun shortestDelta(from: Float, to: Float): Float = normalizeDegrees(to - from)
+    fun shortestDelta(from: Float, to: Float): Float = CameraShot.shortestDelta(from, to)
 
     /**
      * The pose [fraction] of the way from [from] to [to].
@@ -353,6 +317,26 @@ object CameraRig {
         val worldHeight = 2.0 * distance * kotlin.math.tan(halfFov)
         val perPixel = worldHeight / viewportHeightPx
         return if (perPixel.isFinite()) perPixel.toFloat() else 0f
+    }
+
+    /**
+     * [pose]'s target after a two-finger drag of [dx], [dy] pixels (y up), in the camera's own
+     * screen plane. Dragging right drags the SCENE right, so the target travels left — the sign
+     * that makes the point under the fingers stay under the fingers.
+     */
+    fun pannedTarget(
+        pose: OrbitPose,
+        dx: Float,
+        dy: Float,
+        verticalFovDegrees: Double,
+        viewportHeightPx: Int,
+    ): Position {
+        val metresPerPixel = worldPerPixel(pose.distance, verticalFovDegrees, viewportHeightPx)
+        if (metresPerPixel <= 0f) return pose.target
+        val forward = normalize(pose.target - eye(pose))
+        val right = normalize(cross(forward, Float3(0f, 1f, 0f)))
+        val up = cross(right, forward)
+        return pose.target - right * (dx * metresPerPixel) - up * (dy * metresPerPixel)
     }
 
     /**
