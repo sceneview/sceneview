@@ -261,6 +261,63 @@ class PickingAndCollisionStageTest {
     }
 
     @Test
+    fun `held piece answers six alternating knocks left and right and stays quiet when held still`() {
+        val sim = TotemKineticSimulation(qaMode = false)
+        val bowl = sim.pieces.getValue(TotemPartId.BrassCollar)
+        sim.beginDrag(TotemPartId.CobaltArch, cameraYawRadians = 0f)
+
+        var knocks = 0
+        for (i in 0 until 6) {
+            val sign = if (i % 2 == 0) 1f else -1f
+            var hitThisSwing = false
+            for (stepIdx in 0 until 24) {
+                val ev = sim.updateDrag(TotemPartId.CobaltArch, sign * 0.010f, 0f, TotemShapeOverlapQuery)
+                sim.step(0.016f, TotemShapeOverlapQuery)
+                if (ev != null) {
+                    hitThisSwing = true
+                    break
+                }
+            }
+            if (hitThisSwing && bowl.contactGlow > 0.4f && bowl.vx * sign > 0.1f) {
+                knocks++
+            }
+            // Wait past the 0.22 s pair cooldown before swinging back to the opposite side.
+            repeat(18) { sim.step(0.016f, TotemShapeOverlapQuery) }
+        }
+        assertEquals("Holding a piece and knocking left/right 6 times must answer all 6 knocks", 6, knocks)
+
+        // Hold the arch motionless against the spindle for 2.5 s: must not buzz in a loop.
+        var holdContacts = 0
+        var lateHoldContacts = 0
+        for (frame in 1..150) {
+            if (sim.step(0.016f, TotemShapeOverlapQuery) != null) {
+                holdContacts++
+                if (frame > 30) lateHoldContacts++
+            }
+        }
+        assertTrue(
+            "Holding a piece motionless against its neighbor must not buzz (holdContacts=$holdContacts, late=$lateHoldContacts)",
+            holdContacts <= 1 && lateHoldContacts == 0,
+        )
+
+        // After releasing, the post-release contact cap and calm settle still apply.
+        sim.endDrag(TotemPartId.CobaltArch, cancelled = false)
+        var postReleaseContacts = 0
+        var settled = false
+        for (frame in 1..120) {
+            if (sim.step(0.016f, TotemShapeOverlapQuery) != null) postReleaseContacts++
+            if (!sim.needsFrames) {
+                settled = true
+                break
+            }
+        }
+        assertTrue(
+            "Must settle cleanly after release (settled=$settled, contacts=$postReleaseContacts)",
+            settled && postReleaseContacts <= 3,
+        )
+    }
+
+    @Test
     fun `qa states seed deterministic resting, tapped, dragged, and real-collision impact frames`() {
         val idle = TotemKineticSimulation(qaMode = true, qaState = TOTEM_QA_IDLE)
         assertNull(idle.selectedPart)
