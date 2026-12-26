@@ -360,7 +360,7 @@ fun DebugOverlayDemo(onBack: () -> Unit) {
                     },
                 ) {
                     repeat(currentCount) { i ->
-                        key(i, currentCount) {
+                        key(i) {
                             val pos = remember(i, currentCount) {
                                 DebugOverlayLattice.positionOf(i, currentCount)
                             }
