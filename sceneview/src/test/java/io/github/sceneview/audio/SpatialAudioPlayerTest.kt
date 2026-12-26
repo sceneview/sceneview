@@ -296,13 +296,28 @@ class SpatialAudioPlayerTest {
         player.destroy()
     }
 
-    private fun player(falloff: AudioFalloff, volume: Float): SpatialAudioPlayer {
+    @Test
+    fun `seeking without duration metadata passes the requested position to the player`() {
+        val player = player(AudioFalloff.Inverse(), volume = 1f, durationMs = 0)
+        val looper = shadowOf(Looper.getMainLooper())
+        looper.idle()
+        player.seekTo(500L)
+        looper.idleFor(Duration.ofMillis(100))
+        assertEquals(500, nativePlayer(player).currentPosition)
+        player.destroy()
+    }
+
+    private fun player(
+        falloff: AudioFalloff,
+        volume: Float,
+        durationMs: Long = MEDIA_DURATION_MS.toLong(),
+    ): SpatialAudioPlayer {
         val file = File.createTempFile("sceneview-spatial-audio", ".wav").apply {
             writeBytes(ByteArray(8))
             deleteOnExit()
         }
         return SpatialAudioPlayer(
-            source = AudioSource(RuntimeEnvironment.getApplication(), "audio/test.wav", MEDIA_DURATION_MS.toLong()),
+            source = AudioSource(RuntimeEnvironment.getApplication(), "audio/test.wav", durationMs),
             initialFalloff = falloff,
             initialLoop = false,
             initialVolume = volume,
