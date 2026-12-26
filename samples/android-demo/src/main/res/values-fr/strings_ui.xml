@@ -91,7 +91,7 @@
     <string name="ui_fill_the_screen_with_a_poster_a_book_cover_or_a_photo_and_tap_sna">Cadrez une affiche, une couverture de livre ou une photo en plein écran, puis appuyez sur Prendre cette photo. Une nuée de papillons en jaillit et tourbillonne autour de vous, maintenant et chaque fois que vous regardez à nouveau cette image. Pas de photo sous la main ? Affichez ce code sur un autre écran.</string>
     <string name="raw_depth_distance_hint">Les points de profondeur sont colorés selon leur distance (rouge : %1$s, bleu : %2$s). Déplacez le curseur vers la droite pour retirer les points peu fiables. Le bruit diminue d’abord aux bords des objets.</string>
     <string name="ui_your_device_doesn_t_support_arcore_raw_depth_try_a_pixel_4_depth">Votre appareil ne prend pas en charge la profondeur brute ARCore. Essayez un téléphone Pixel 4+/compatible avec la profondeur.</string>
-    <string name="ui_tap_a_shape_to_light_it_up_the_tap_is_a_ray_cast_through_the_libr">Appuyez sur une forme pour l’éclairer : le système de collision détecte votre appui dans la scène. Appuyez sur l’une des faces de la carte flottante pour interagir avec son interface Compose.</string>
+    <string name="ui_tap_a_shape_to_light_it_up_the_tap_is_a_ray_cast_through_the_libr">Appuyez sur une forme pour l’éclairer : le système de collision détecte votre appui dans la scène. Appuyez sur une partie du grille-pain pour la colorer, et encore une fois pour annuler. Appuyez sur l’une des faces de la carte flottante pour interagir avec son interface Compose.</string>
     <string name="ui_couldn_t_load_model">Impossible de charger le modèle</string>
     <string name="ui_not_enough_light">Pas assez de lumière</string>
     <string name="ui_moving_too_fast">Mouvement trop rapide</string>

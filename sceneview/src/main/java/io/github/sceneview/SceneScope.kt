@@ -64,6 +64,7 @@ import io.github.sceneview.node.LightNode as LightNodeImpl
 import io.github.sceneview.node.LineNode as LineNodeImpl
 import io.github.sceneview.node.MeshNode as MeshNodeImpl
 import io.github.sceneview.node.ModelNode as ModelNodeImpl
+import io.github.sceneview.node.ModelPart
 import io.github.sceneview.node.Node as NodeImpl
 import io.github.sceneview.node.PathNode as PathNodeImpl
 import io.github.sceneview.node.PlaneNode as PlaneNodeImpl
@@ -262,6 +263,10 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * @param isVisible      Whether to render the node.
      * @param isEditable     Turns on pinch to scale and two-finger twist to rotate. A one-finger
      *                       drag also needs [NodeImpl.isPositionEditable], `false` by default.
+     * @param onPartTap      Called with the part of the model that was tapped, such as the seat of a
+     *                       chair, and the point touched, in world space:
+     *                       `onPartTap = { part, _ -> selected = part }`, then
+     *                       `selected?.setColor(Color.Red)` and `selected?.reset()`. See [ModelPart].
      * @param apply          Additional imperative configuration applied once on creation.
      * @param content        Optional child nodes declared in a [NodeScope].
      */
@@ -282,6 +287,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         scale: Scale = Scale(1f),
         isVisible: Boolean = true,
         isEditable: Boolean = false,
+        onPartTap: ((part: ModelPart, worldPosition: Position) -> Unit)? = null,
         apply: ModelNodeImpl.() -> Unit = {},
         content: (@Composable NodeScope.() -> Unit)? = null
     ) {
@@ -343,6 +349,11 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         }
         DisposableEffect(node, isVisible) { node.isVisible = isVisible; onDispose {} }
         DisposableEffect(node, isEditable) { node.isEditable = isEditable; onDispose {} }
+        // Left alone when `null`: `apply` may have set the node's own.
+        if (onPartTap != null) {
+            SideEffect { node.onPartTap = onPartTap }
+            DisposableEffect(node) { onDispose { node.onPartTap = null } }
+        }
         // Switch animation reactively when animationName changes.
         if (animationName != null) {
             DisposableEffect(node, animationName) {
@@ -354,6 +365,48 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         }
         NodeLifecycle(node, content)
     }
+
+    /**
+     * Binary-compatibility shim for the pre-`onPartTap` descriptor of [ModelNode]: a library compiled
+     * against it keeps linking.
+     */
+    @Deprecated(
+        "Binary-compatibility overload. Use the ModelNode overload that takes `onPartTap`.",
+        level = DeprecationLevel.HIDDEN,
+    )
+    @Composable
+    fun ModelNode(
+        modelInstance: ModelInstance,
+        autoAnimate: Boolean = true,
+        animationName: String? = null,
+        animationLoop: Boolean = true,
+        animationSpeed: Float = 1f,
+        scaleToUnits: Float? = null,
+        centerOrigin: Position? = null,
+        position: Position = Position(x = 0f),
+        rotation: Rotation = Rotation(x = 0f),
+        scale: Scale = Scale(1f),
+        isVisible: Boolean = true,
+        isEditable: Boolean = false,
+        apply: ModelNodeImpl.() -> Unit = {},
+        content: (@Composable NodeScope.() -> Unit)? = null
+    ) = ModelNode(
+        modelInstance = modelInstance,
+        autoAnimate = autoAnimate,
+        animationName = animationName,
+        animationLoop = animationLoop,
+        animationSpeed = animationSpeed,
+        scaleToUnits = scaleToUnits,
+        centerOrigin = centerOrigin,
+        position = position,
+        rotation = rotation,
+        scale = scale,
+        isVisible = isVisible,
+        isEditable = isEditable,
+        onPartTap = null,
+        apply = apply,
+        content = content,
+    )
 
     // ── LightNode ─────────────────────────────────────────────────────────────────────────────────
 
