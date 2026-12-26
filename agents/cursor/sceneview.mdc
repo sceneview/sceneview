@@ -50,7 +50,7 @@ import io.github.sceneview.rememberModelInstance
 @Composable
 fun ModelViewerScreen() {
     SceneView(modifier = Modifier.fillMaxSize()) {
-        rememberModelInstance(modelLoader, "models/helmet.glb")?.let { instance ->
+        rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let { instance ->
             ModelNode(modelInstance = instance, scaleToUnits = 1.0f, autoAnimate = true)
         }
     }
@@ -74,7 +74,7 @@ import io.github.sceneview.rememberModelLoader
 fun ARPlacementScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    val instance = rememberModelInstance(modelLoader, "models/helmet.glb")
+    val instance = rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")
     val state = rememberAutoPlacementState()
 
     AutoPlacementScene(

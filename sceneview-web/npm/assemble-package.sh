@@ -98,14 +98,28 @@ VERSION="$VERSION" FILAMENT_VERSION="$FILAMENT_VERSION" OUT_DIR="$OUT_DIR" node 
       ".": { types: "./sceneview-web.d.ts", default: "./index.js" },
       "./viewer": { types: "./viewer/index.d.mts", default: "./viewer/index.mjs" },
       "./react": { types: "./viewer/react.d.mts", default: "./viewer/react.mjs" },
-      // Deep imports worked before this map existed, with or without the extension.
+      // Deep imports worked before this map existed, with or without the extension: "./*" serves
+      // the full names, and each file imported by its short name needs its own line.
       "./index": "./index.js",
-      "./sceneview-web": "./sceneview-web.js",
+      "./package": "./package.json",
+      "./sceneview-web-browser": "./sceneview-web-browser.js",
+      "./sceneview-web.d": "./sceneview-web.d.ts",
+      // Vite 6/7 and esbuild skip the `browser` field above for a file named here, so say again
+      // that browsers take the build with Filament and the address of its .wasm.
+      "./sceneview-web": {
+        types: "./sceneview-web.d.ts", browser: "./sceneview-web-browser.js", default: "./sceneview-web.js",
+      },
+      "./sceneview-web.js": {
+        types: "./sceneview-web.d.ts", browser: "./sceneview-web-browser.js", default: "./sceneview-web.js",
+      },
       "./*": "./*",
     },
     // The same two entries for TypeScript projects that do not read `exports`.
     typesVersions: { "*": { viewer: ["viewer/index.d.mts"], react: ["viewer/react.d.mts"] } },
-    peerDependencies: { react: ">=18" },
+    // Only `sceneview-web/react` needs React, 18 or later (README). npm checks an optional peer as
+    // soon as the app has React, so any range here refuses the whole package to an app on React 17
+    // or on a 19 prerelease, even one that never imports the component.
+    peerDependencies: { react: "*" },
     peerDependenciesMeta: { react: { optional: true } },
     // A bare CDN URL (`…/npm/sceneview-web@x`) serves the <script> bundle.
     jsdelivr: "sceneview-web.js",
