@@ -71,10 +71,10 @@ class SceneStageTest {
 
     @Test
     fun `a thumbnail is filled more than a full screen`() {
-        assertEquals(0.80f, stageFill(72f))
-        assertEquals(0.74f, stageFill(200f))
-        assertEquals(0.68f, stageFill(411f))
-        assertEquals(1f / 0.68f - 1f, stagePadding(411f), 1e-6f)
+        assertEquals(0.88f, stageFill(72f))
+        assertEquals(0.82f, stageFill(200f))
+        assertEquals(0.76f, stageFill(411f))
+        assertEquals(1f / 0.76f - 1f, stagePadding(411f), 1e-6f)
     }
 
     @Test

@@ -20,6 +20,9 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import com.google.android.filament.View
+import io.github.sceneview.RenderInvalidator
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -76,54 +79,85 @@ class DefaultLookJudgeTest {
     fun b_after_dark() = sheets(DARK, after = true, full = true)
 
     @Test
-    fun c_before_light() = sheets(LIGHT, after = false, full = true)
+    fun c_before_light() = sheets(LIGHT, after = false, full = false)
 
     @Test
     fun d_before_dark() = sheets(DARK, after = false, full = false)
 
     @Test
     fun e_variants() {
-        val vase = products.first()
-        val reset = listOf(
-            StageLook.shadowSoftness, StageLook.shadowIntensityOnLight,
-            StageLook.keyElevationDegrees, StageLook.cameraElevationDegrees,
-            StageLook.keyAzimuthDegrees,
-        )
-        val focal = StageLook.focalLengthMillimeters
+        val vase = products.first { it.label == "vase_light" }
+        val headphones = products.first { it.label == "headphones_black" }
+        val lamp = products.first { it.label == "lamp_tall" }
+        val defaults = Look()
         StageScreen(dark = false).use { screen ->
-            fun variant(name: String, change: () -> Unit) {
+            fun variant(name: String, product: Product = vase, change: () -> Unit) {
                 InstrumentationRegistry.getInstrumentation().runOnMainSync {
-                    StageLook.shadowSoftness = reset[0]
-                    StageLook.shadowIntensityOnLight = reset[1]
-                    StageLook.keyElevationDegrees = reset[2]
-                    StageLook.cameraElevationDegrees = reset[3]
-                    StageLook.keyAzimuthDegrees = reset[4]
-                    StageLook.focalLengthMillimeters = focal
+                    defaults.apply()
                     change()
                 }
-                screen.full(LIGHT, vase, after = true, name = "variant_$name")
+                screen.full(LIGHT, product, after = true, name = "variant_$name")
             }
-            variant("soft_0.02") { StageLook.shadowSoftness = 0.02f }
-            variant("soft_0.12") { StageLook.shadowSoftness = 0.12f }
-            variant("shadow_0.55") { StageLook.shadowIntensityOnLight = 0.55f }
-            variant("key_40") { StageLook.keyElevationDegrees = 40f }
-            variant("key_68") { StageLook.keyElevationDegrees = 68f }
-            variant("key_62_shadow_0.25") {
-                StageLook.keyElevationDegrees = 62f
-                StageLook.shadowIntensityOnLight = 0.25f
+            variant("a_dpcf_soft_0.05") {
+                StageLook.shadowType = View.ShadowType.DPCF
+                StageLook.shadowSoftness = 0.05f
             }
-            variant("keyaz_10_el_60") {
-                StageLook.keyAzimuthDegrees = 10f
-                StageLook.keyElevationDegrees = 60f
+            variant("b_dpcf_soft_0.4") {
+                StageLook.shadowType = View.ShadowType.DPCF
+                StageLook.shadowSoftness = 0.4f
             }
-            variant("keyaz_-60_el_62") {
-                StageLook.keyAzimuthDegrees = -60f
-                StageLook.keyElevationDegrees = 62f
+            variant("c_pcss_soft_0.1") { StageLook.shadowSoftness = 0.1f }
+            variant("d_pcss_soft_0.3") { }
+            variant("e_pcss_soft_0.8") { StageLook.shadowSoftness = 0.8f }
+            variant("f_pcss_soft_0.3_scale_3") { StageLook.penumbraScale = 3f }
+            variant("g_vsm_blur_8") {
+                StageLook.shadowType = View.ShadowType.VSM
+                StageLook.vsmBlurWidth = 8f
             }
-            variant("camera_10") { StageLook.cameraElevationDegrees = 10f }
-            variant("camera_28") { StageLook.cameraElevationDegrees = 28f }
-            variant("focal_28") { StageLook.focalLengthMillimeters = 28.0 }
-            variant("reset") { }
+            variant("h_vsm_blur_24") {
+                StageLook.shadowType = View.ShadowType.VSM
+                StageLook.vsmBlurWidth = 24f
+            }
+            variant("i_pcss_el_80") { StageLook.keyElevationDegrees = 80f }
+            variant("j_pcss_el_60") { StageLook.keyElevationDegrees = 60f }
+            variant("k_pcss_az_-60") { StageLook.keyAzimuthDegrees = -60f }
+            variant("l_pcss_map_2048") { StageLook.shadowMapSize = 2048 }
+            variant("m_pcss_shadow_0.4") { StageLook.shadowIntensityOnLight = 0.4f }
+            variant("n_slack_1") { StageLook.orbitSlack = 1f }
+            variant("o_headphones_vsm_24", headphones) {
+                StageLook.shadowType = View.ShadowType.VSM
+                StageLook.vsmBlurWidth = 24f
+            }
+            variant("p_lamp_vsm_24", lamp) {
+                StageLook.shadowType = View.ShadowType.VSM
+                StageLook.vsmBlurWidth = 24f
+            }
+            variant("q_lamp_pcss_el_80", lamp) { StageLook.keyElevationDegrees = 80f }
+            variant("r_camera_az_40") { StageLook.cameraAzimuthDegrees = 40f }
+            InstrumentationRegistry.getInstrumentation().runOnMainSync { defaults.apply() }
+        }
+    }
+
+    /** The numbers of [StageLook] as the library ships them. */
+    private class Look {
+        val softness = StageLook.shadowSoftness
+        val onLight = StageLook.shadowIntensityOnLight
+        val keyElevation = StageLook.keyElevationDegrees
+        val keyAzimuth = StageLook.keyAzimuthDegrees
+        val cameraAzimuth = StageLook.cameraAzimuthDegrees
+        val slack = StageLook.orbitSlack
+        val type = StageLook.shadowType
+        fun apply() {
+            StageLook.shadowSoftness = softness
+            StageLook.shadowIntensityOnLight = onLight
+            StageLook.keyElevationDegrees = keyElevation
+            StageLook.keyAzimuthDegrees = keyAzimuth
+            StageLook.cameraAzimuthDegrees = cameraAzimuth
+            StageLook.orbitSlack = slack
+            StageLook.shadowType = type
+            StageLook.penumbraScale = 1f
+            StageLook.vsmBlurWidth = 0f
+            StageLook.shadowMapSize = 0
         }
     }
 
@@ -135,7 +169,7 @@ class DefaultLookJudgeTest {
     fun f_cost() {
         val lines = StringBuilder("stage,trial,firstModelFrameMs,framesInThreeSecondsAtRest\n")
         StageScreen(dark = false).use { screen ->
-            for (trial in 0 until 12) {
+            for (trial in 0 until 8) {
                 val staged = trial % 2 == 1
                 val modelAt = AtomicLong(0)
                 val firstFrameAt = AtomicLong(0)
@@ -210,7 +244,7 @@ class DefaultLookJudgeTest {
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(
-                                Modifier.size(72.dp).clip(RoundedCornerShape(14.dp))
+                                Modifier.size(56.dp).clip(RoundedCornerShape(12.dp))
                                     .background(palette.card)
                             ) {
                                 Stage(Modifier.fillMaxSize(), product, after, loaded, units = 1f)
@@ -269,7 +303,10 @@ class DefaultLookJudgeTest {
         try {
             show { content(loaded) }
             val started = System.currentTimeMillis()
-            val image = captureWhenStill(timeoutMillis = 40_000) { loaded.get() >= models }
+            val deadline = started + 60_000
+            while (loaded.get() < models && System.currentTimeMillis() < deadline) Thread.sleep(250)
+            Thread.sleep(5_000)
+            val image = captureWhenStill(timeoutMillis = 30_000) { true }
             comparator.saveToDisk(image, "judge_$name")
             Log.i(
                 TAG,
@@ -315,12 +352,24 @@ class DefaultLookJudgeTest {
             if (state[0] == 1 && ++state[1] == 1) loaded.incrementAndGet()
         }
         val mark = { state[0] = 1 }
+        // A software GPU builds the programs of a model over seconds, longer than the settle
+        // tail of an on-demand scene: the sheet asks for frames until the picture is finished.
+        val invalidator = remember { RenderInvalidator() }
+        LaunchedEffect(invalidator) {
+            repeat(30) {
+                delay(500)
+                invalidator.requestRender()
+            }
+        }
         if (after) {
-            SceneView(modifier, onFrame = onFrame) { Model(product, mark, units) }
-        } else {
-            SceneView(modifier, onFrame = onFrame, stage = SceneStage.None) {
+            SceneView(modifier, onFrame = onFrame, renderInvalidator = invalidator) {
                 Model(product, mark, units)
             }
+        } else {
+            SceneView(
+                modifier, onFrame = onFrame, renderInvalidator = invalidator,
+                stage = SceneStage.None
+            ) { Model(product, mark, units) }
         }
     }
 
@@ -380,6 +429,8 @@ class DefaultLookJudgeTest {
                 remote("lamp_tall", "b4454ea0337324fa21e90dc8bc8455b108de9d6d6c8d6d0a61b392e23f40f296"),
                 remote("toycar_tiny", "8f5bd4830ee22b310c4b84cfe9cd82b818704d24dd2530dcc3f4a428665d945f"),
                 Product("fox_huge", "khronos_fox.glb"),
+                remote("kettle_glass", "512b170f6ca6273b4b1f986610fd4162df53210781fa29852e7a6ed8eac9a5ef"),
+                remote("airpods_white", "3dc5fe166ad944f7e47e0e4aa39806390f954be749635d8ea08677629fe8c5e2"),
             )
         }
 

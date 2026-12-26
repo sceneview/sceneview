@@ -597,6 +597,7 @@ fun SceneView(
         surfaceType = surfaceType,
         isOpaque = isOpaque,
         engine = engine,
+        view = view,
         materialLoader = materialLoader,
         environment = environment,
         mainLightNode = mainLightNode,

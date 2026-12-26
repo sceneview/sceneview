@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.platform.LocalDensity
 import com.google.android.filament.Engine
+import com.google.android.filament.View
 import io.github.sceneview.environment.Environment
 import io.github.sceneview.gesture.CameraGestureDetector
 import io.github.sceneview.loaders.EnvironmentLoader
@@ -103,17 +104,29 @@ internal object StageLook {
 
     /** Key light from the upper left, so the shadow falls on the side the camera looks at. */
     var keyAzimuthDegrees = -28f
-    var keyElevationDegrees = 54f
+    var keyElevationDegrees = 70f
 
     /** Shadow penumbra, as a fraction of the content's diagonal (Filament wants world units). */
-    var shadowSoftness = 0.05f
+    var shadowSoftness = 0.3f
 
     /** Black is weaker on a dark app, so the shadow is laid on thicker there. */
-    var shadowIntensityOnLight = 0.35f
-    var shadowIntensityOnDark = 0.55f
+    var shadowIntensityOnLight = 0.25f
+    var shadowIntensityOnDark = 0.5f
 
     /** Margin left around the content when it is orbited to its widest side. */
     var orbitPadding = 0.05f
+
+    /**
+     * Share of the distance that holds every side which the camera keeps: under 1, a long object
+     * orbited to its widest side grazes the edge instead of standing small from the front.
+     */
+    var orbitSlack = 0.85f
+
+    /** Filter of the ground shadow while the view still has the one it was created with. */
+    var shadowType: View.ShadowType? = View.ShadowType.PCSS
+    var penumbraScale = 1f
+    var vsmBlurWidth = 0f
+    var shadowMapSize = 0
 }
 
 /**
@@ -121,9 +134,9 @@ internal object StageLook {
  * [smallestSideDp] is the shorter side of the view.
  */
 internal fun stageFill(smallestSideDp: Float): Float = when {
-    smallestSideDp < 160f -> 0.80f
-    smallestSideDp < 360f -> 0.74f
-    else -> 0.68f
+    smallestSideDp < 160f -> 0.88f
+    smallestSideDp < 360f -> 0.82f
+    else -> 0.76f
 }
 
 /** [stageFill] as the `padding` the framing functions take (`fill = 1 / (1 + padding)`). */
@@ -314,7 +327,7 @@ internal class StageState {
             padding = StageLook.orbitPadding,
             elevationDegrees = StageLook.cameraElevationDegrees.toDouble(),
         )
-        val distance = max(tight.distance, orbitSafe)
+        val distance = max(tight.distance, orbitSafe * StageLook.orbitSlack)
         val fit = CameraFit(eye = tight.target - direction * distance, target = tight.target)
 
         // Clip planes follow the subject: a few millimetres or a hundred metres both stay inside,
@@ -328,6 +341,9 @@ internal class StageState {
 
         keyLight?.updateShadowOptions {
             shadowBulbRadius = StageLook.shadowSoftness * diagonal
+            if (StageLook.shadowMapSize > 0) mapSize = StageLook.shadowMapSize
+            if (StageLook.penumbraScale != 1f) penumbraScale = StageLook.penumbraScale
+            if (StageLook.vsmBlurWidth > 0f) vsm.blurWidth = StageLook.vsmBlurWidth
         }
         framedBounds = bounds
         placeGround()
@@ -379,6 +395,7 @@ internal fun rememberStageState(
     surfaceType: SurfaceType?,
     isOpaque: Boolean?,
     engine: Engine,
+    view: View,
     materialLoader: MaterialLoader,
     environment: Environment,
     mainLightNode: LightNode?,
@@ -424,9 +441,17 @@ internal fun rememberStageState(
         }
     }
 
-    DisposableEffect(state, mainLightNode, plan.groundShadow) {
+    DisposableEffect(state, view, mainLightNode, plan.groundShadow) {
         val light = mainLightNode
         val previousDirection = light?.lightDirection
+        // The filter belongs to whoever set it: the stage only replaces the one the view was
+        // created with, and puts it back.
+        val filter = StageLook.shadowType?.takeIf {
+            plan.groundShadow && light != null && view.shadowType == CREATION_SHADOW_TYPE
+        }
+        if (filter != null) {
+            view.shadowType = filter
+        }
         if (plan.groundShadow && light != null) {
             light.lightDirection = stageViewDirection(
                 StageLook.keyAzimuthDegrees, StageLook.keyElevationDegrees
@@ -435,6 +460,7 @@ internal fun rememberStageState(
             requestRender()
         }
         onDispose {
+            if (filter != null && view.shadowType == filter) view.shadowType = CREATION_SHADOW_TYPE
             if (plan.groundShadow && light != null && previousDirection != null) {
                 light.lightDirection = previousDirection
                 state.keyLight = null
