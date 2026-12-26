@@ -126,6 +126,9 @@ view.setBackground(drawable)`;
   it("uses the suspend loader in a coroutine", () => {
     const result = migrateCode(`scope.launch { val m = modelLoader.loadModel("models/a.glb") }`);
     expect(result.migratedCode).toContain(`modelLoader.loadModelInstance("models/a.glb")`);
+    expect(result.changes[0].explanation).toMatch(
+      /loadModelInstance.*null.*awaitModelInstance.*IOException/
+    );
   });
 
   it("moves LightNode settings from the trailing lambda to apply", () => {

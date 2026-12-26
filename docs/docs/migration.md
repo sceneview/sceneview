@@ -29,6 +29,22 @@ support the project on [Open Collective](https://opencollective.com/sceneview).
 
 ---
 
+## SceneView 4.83.x → 4.84.0 (Android)
+
+### Handle a failed model read
+
+If you caught `IOException` to load a fallback, check the result instead. A missing asset, an
+HTTP error or an offline device now gives `null` from `loadModel` and `loadModelInstance`, or
+an empty list from `loadInstancedModel`. For example, use
+`modelLoader.loadModelInstance(url) ?: modelLoader.loadModelInstance("models/fallback.glb")`.
+
+If you need the exception, `awaitModelInstance` still throws it and `rememberModelLoadState`
+exposes it as `ModelLoadState.Failed.error`. Android `SceneViewer` now uses `awaitModelInstance`
+for `ModelSource.Asset`. It waits for textures and rejects unsupported required glTF extensions.
+`SceneViewerError.cause` carries the read or parse exception.
+
+---
+
 ## SceneView 4.82.x → 4.83.0 (Android)
 
 ### One camera rule for `SceneView` ([#5694](https://github.com/sceneview/sceneview/pull/5694))

@@ -149,11 +149,7 @@ private fun rememberModelInstance(
         key2 = model,
     ) {
         value = when (model) {
-            // `loadModelInstance`, not `createModelInstance`: that one reads the asset on the
-            // main thread.
-            is ModelSource.Asset -> runCatching {
-                modelLoader.loadModelInstance(model.path)
-            }.orReport(model.loadDescription(), currentOnError)
+            is ModelSource.Asset -> modelLoader.loadViewerAsset(model) { currentOnError?.invoke(it) }
 
             is ModelSource.Bytes -> runCatching {
                 modelLoader.createModelInstance(ByteBuffer.wrap(model.bytes))
@@ -183,10 +179,15 @@ private fun rememberModelInstance(
     return instance
 }
 
-/**
- * Reports a failure: an exception, or the `null` that `loadModelInstance` returns for a file
- * Filament cannot parse. [CancellationException] is rethrown: it is not a failure.
- */
+/** Keep the read exception for [SceneViewerError.cause]. A nullable load loses it. */
+internal suspend fun ModelLoader.loadViewerAsset(
+    model: ModelSource.Asset,
+    onError: (SceneViewerError) -> Unit,
+): ModelInstance? = runCatching {
+    awaitModelInstance(model.path)
+}.orReport(model.loadDescription(), onError)
+
+/** Report exceptions and null results to the app. Propagate cancellation without reporting it. */
 private fun <T : Any> Result<T?>.orReport(
     what: String,
     onError: ((SceneViewerError) -> Unit)?,

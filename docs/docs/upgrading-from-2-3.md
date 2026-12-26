@@ -546,8 +546,10 @@ The fetcher runs on `Dispatchers.IO` on cache misses. The second argument is an 
 callback that accepts fractions from 0 to 1. This example skips progress. `FileCache` keys entries
 by URL, so clear the cache when switching accounts if the same URL can return private content.
 
-`FileLoader.loadFileBuffer` throws on HTTP errors. Catch `IOException` for the default client.
-`rememberModelInstance` still returns `null` on failure.
+`FileLoader.loadFileBuffer` and `ModelLoader.awaitModelInstance` throw `IOException` on HTTP
+errors with the default client. From 4.84.0, check `loadModel` and `loadModelInstance` for
+`null`, or `loadInstancedModel` for an empty list. `rememberModelInstance` still returns `null`
+on failure.
 
 ### 2.7 Keep-screen-on
 

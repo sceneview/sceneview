@@ -64,6 +64,8 @@ A child is declared in the trailing lambda of its parent: that replaces \`node.s
 | \`environmentLoader.loadEnvironment(path)\` | \`rememberHDREnvironment(environmentLoader, path) ?: rememberEnvironment(environmentLoader)\` |
 | \`materialLoader.loadMaterial(path)\` from assets | \`materialLoader.createMaterial(path)\` |
 
+From 4.84.0, if you caught \`IOException\` to load a fallback, check \`loadModel\` and \`loadModelInstance\` for \`null\`, or \`loadInstancedModel\` for an empty list. Use \`awaitModelInstance\` if you need the exception.
+
 ## 5. Lights
 
 \`type\` is the only required parameter. The trailing lambda declares child nodes; Filament builder calls go in \`apply\`. There is **no \`engine\` parameter**.

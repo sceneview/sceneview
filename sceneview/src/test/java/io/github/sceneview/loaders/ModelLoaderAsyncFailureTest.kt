@@ -26,6 +26,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import io.github.sceneview.core.stl.StlParseException
 import java.io.File
+import java.io.IOException
 import java.util.Collections
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
@@ -66,6 +67,7 @@ class ModelLoaderAsyncFailureTest {
     private lateinit var loader: ModelLoader
     private val uncaught = Collections.synchronizedList(mutableListOf<Throwable>())
     private var previousHandler: Thread.UncaughtExceptionHandler? = null
+    private val unreadable = listOf("http://127.0.0.1:1/model.glb", "models/does-not-exist.glb")
 
     @Before
     fun setUp() {
@@ -101,24 +103,35 @@ class ModelLoaderAsyncFailureTest {
         assertEquals("A failed load must not reach the app's uncaught handler", emptyList<Throwable>(), uncaught.toList())
     }
 
+    // An IOException escaping a LaunchedEffect would close the app in airplane mode.
     @Test
-    fun `the null-returning suspend loads return null for a file that cannot be read`() {
-        // What `LaunchedEffect { model = modelLoader.loadModelInstance(url) }` meets in airplane
-        // mode or on a dead link. The documented result is `null`; the `IOException` came out
-        // instead, and an exception out of a `LaunchedEffect` ends the app.
-        for (location in listOf("http://127.0.0.1:1/model.glb", "models/does-not-exist.glb")) {
+    fun `loadModel returns null when the file cannot be read`() {
+        for (location in unreadable) {
             assertNull(location, awaitSuspend { loader.loadModel(location) }.getOrThrow())
+            assertTrue(warnings().any { it.startsWith("Could not read $location") })
+        }
+    }
+
+    @Test
+    fun `loadModelInstance returns null when the file cannot be read`() {
+        for (location in unreadable) {
             assertNull(location, awaitSuspend { loader.loadModelInstance(location) }.getOrThrow())
+        }
+    }
+
+    @Test
+    fun `loadInstancedModel returns an empty list when the file cannot be read`() {
+        for (location in unreadable) {
             assertEquals(location, emptyList<Any>(), awaitSuspend { loader.loadInstancedModel(location, 2) }.getOrThrow())
         }
-        assertTrue(warnings().any { it.startsWith("Could not read http://127.0.0.1:1/model.glb") })
     }
 
     @Test
     fun `awaitModelInstance still throws the read failure`() {
-        val failure = awaitSuspend { loader.awaitModelInstance("http://127.0.0.1:1/model.glb") }.exceptionOrNull()
-
-        assertTrue("got $failure", failure is java.io.IOException)
+        for (location in unreadable) {
+            val failure = awaitSuspend { loader.awaitModelInstance(location) }.exceptionOrNull()
+            assertTrue("$location returned $failure", failure is IOException)
+        }
     }
 
     @Test

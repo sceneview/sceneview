@@ -123,8 +123,9 @@ fun MultiModelScreen() {
 
 ### Show a loading indicator while model loads
 
-`rememberModelInstance` returns `null` while loading. Use that to drive a Compose
-overlay.
+`rememberModelInstance` returns `null` while loading and after a failure. The spinner below
+stays visible if the file is missing. To show an error or offer a retry, use
+[`rememberModelLoadState`](#show-load-progress-and-errors-for-large-models).
 
 ```kotlin
 @Composable
@@ -188,8 +189,10 @@ fun GeneratedModel(url: String) {
 }
 ```
 
-Outside Compose, `modelLoader.awaitModelInstance(location) { progress -> }` does the same: it
-returns with the textures final (or after such a stall) and throws on failure.
+Outside Compose, `modelLoader.awaitModelInstance(location) { progress -> }` waits for textures
+(or a stall) and throws on failure, including an `IOException` if the read fails. For a fallback
+without an exception, check `loadModel` or `loadModelInstance` for `null`, or `loadInstancedModel`
+for an empty list.
 
 ### Switch between models dynamically
 

@@ -51,7 +51,7 @@ const loadModelInstance = (_match: string, path: string, _offset: string, code: 
     : `rememberModelInstance(modelLoader, ${path})`;
 
 const LOAD_MODEL_EXPLANATION =
-  "`rememberModelInstance(modelLoader, path)` is a composable and returns `null` while loading. In a coroutine, use the suspend function `modelLoader.loadModelInstance(path)`.";
+  "`rememberModelInstance(modelLoader, path)` returns `null` while loading or after a failure. In a coroutine, check `modelLoader.loadModelInstance(path)` for `null` if the read fails. Use `awaitModelInstance` if you need the `IOException`.";
 
 const MIGRATION_RULES: MigrationRule[] = [
   // ── Composable renames ──────────────────────────────────────────────────

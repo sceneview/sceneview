@@ -158,7 +158,7 @@ const THREADING_PRACTICES = `## Threading Best Practices
 
 ### Safe Patterns
 - **In composables:** Use \`rememberModelInstance(modelLoader, path)\` — it handles threading internally.
-- **In a coroutine:** \`modelLoader.loadModelInstance(path)\` is a suspend function, returns \`null\` on failure, and makes its JNI calls on the main thread.
+- **In a coroutine** use \`modelLoader.loadModelInstance(path)\`. It makes JNI calls on the main thread. If the read fails, check \`loadModelInstance\` and \`loadModel\` for \`null\`, or \`loadInstancedModel\` for an empty list. Use \`awaitModelInstance\` to get the original \`IOException\`.
 - **Manual threading:** Wrap in \`withContext(Dispatchers.Main) { }\`.
 
 ### Your Own Bytes
