@@ -93,16 +93,21 @@ An emulator with OpenGL ES 3.0 works too. For AR, use a phone that supports ARCo
 
 ---
 
-## Put the model on your own background
+## The model is in your app
 
-The scene is black by default. To let your screen show through, draw it in a transparent texture
-(`import io.github.sceneview.SurfaceType`):
+Nothing is drawn behind the model: the background of your screen shows, a soft shadow grounds the
+model and the camera starts three-quarters above it. That is the default stage,
+`SceneStage.Studio`, for a scene that sets no background, light or camera.
+
+![The same Toy Car over a cream Compose background, from two angles](/assets/docs/quickstart-own-background.webp){ width="720" height="360" }
+
+To get the opaque black, front-on view of earlier versions, switch the stage off
+(`import io.github.sceneview.SceneStage`):
 
 ```kotlin
 SceneView(
     modifier = Modifier.fillMaxSize(),
-    surfaceType = SurfaceType.TextureSurface,
-    isOpaque = false
+    stage = SceneStage.None
 ) {
     rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let {
         ModelNode(modelInstance = it, scaleToUnits = 1f)
@@ -110,7 +115,8 @@ SceneView(
 }
 ```
 
-![The same Toy Car over a cream Compose background, from two angles](/assets/docs/quickstart-own-background.webp){ width="720" height="360" }
+A scene that passes its own `environment`, lights or camera has no stage either: it renders what
+you set.
 
 For a photographic background and richer light, load an [HDR environment](recipes/environment-lighting.md).
 

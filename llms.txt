@@ -696,13 +696,13 @@ Full signature:
 @Composable
 fun SceneView(
     modifier: Modifier = Modifier,
-    surfaceType: SurfaceType = SurfaceType.Surface,
+    surfaceType: SurfaceType? = null,   // null: decided by `stage` — a TextureView when see-through, a SurfaceView otherwise
     engine: Engine = rememberEngine(),
     modelLoader: ModelLoader = rememberModelLoader(engine),
     materialLoader: MaterialLoader = rememberMaterialLoader(engine),
     environmentLoader: EnvironmentLoader = rememberEnvironmentLoader(engine),
     view: View = rememberView(engine),
-    isOpaque: Boolean = true,
+    isOpaque: Boolean? = null,          // null: decided by `stage`; true or false is your background, and switches the stage off
     frameRatePolicy: FrameRatePolicy = FrameRatePolicy.OnDemand(), // render-on-demand by default — see note below
     renderInvalidator: RenderInvalidator? = null,   // escape hatch for changes made below the library (direct Filament edits)
     renderQuality: RenderQuality = RenderQuality.Default,   // Cinematic / Default / Performance — see "Render Quality"
@@ -715,7 +715,7 @@ fun SceneView(
     clipToContentPadding: Boolean = false,                 // opaque cover only: skip hidden pixels
     renderer: Renderer = rememberRenderer(engine),
     scene: Scene = rememberScene(engine),
-    environment: Environment = rememberEnvironment(environmentLoader, isOpaque = isOpaque),
+    environment: Environment = rememberEnvironment(environmentLoader),   // the neutral studio; pass yours and the stage steps aside
     mainLightNode: LightNode? = rememberMainLightNode(engine),  // automatically adapted for LDR panoramas
     fillLightNode: LightNode? = rememberFillLightNode(engine),  // directional: no effect beside mainLightNode, see LightNode; omitted for LDR panoramas
     cameraNode: CameraNode = rememberCameraNode(engine),
@@ -730,9 +730,23 @@ fun SceneView(
     onFrame: ((frameTimeNanos: Long) -> Unit)? = null, // observes presented frames; does not keep the loop awake
     onAnimationFrame: ((frameTimeNanos: Long) -> Unit)? = null, // drives animation; keeps OnDemand awake until null
     disallowParentIntercept: Boolean = false, // true keeps drags from a scrolling/draggable Compose parent (Android)
+    stage: SceneStage = SceneStage.Studio,   // the look of a scene with no background, light or camera — see "Default stage"
     content: (@Composable SceneScope.() -> Unit)? = null
 )
 ```
+
+**Default stage (`SceneStage.Studio`) — breaking change:** `SceneView { ModelNode(…) }` with no background, light or camera argument no longer draws the model front-on, edge to edge, on an opaque black rectangle. It is staged in the app: the view is **see-through** (a `TextureView`, so the colour, gradient or card behind it shows and rounded corners clip it), a **soft shadow** falls on an invisible ground under the content, and the camera stands **three-quarters above** the content (28° to the right, 18° up, 36° vertical field of view) and frames all of it with margins — the content fills 68 % of a full screen, 74 % of a card, 80 % of a thumbnail under 160 dp. Orbit, pan, pinch and double-tap start from that pose. Nothing rotates on its own and nothing is drawn at rest.
+
+The stage applies only to a call that sets none of `environment`, `isOpaque`, `mainLightNode`, `fillLightNode`, `cameraNode`, `cameraManipulator`. Pass any of them and that call renders exactly as before the stage. `ARSceneView` has no stage.
+
+```kotlin
+SceneView { ModelNode(instance) }                                 // staged
+SceneView(stage = SceneStage.None) { ModelNode(instance) }        // one argument restores the black, front-on view
+SceneView(stage = SceneStage(groundShadow = false)) { … }         // parts: transparentBackground, groundShadow, framing
+SceneView(surfaceType = SurfaceType.Surface) { … }                // keep the SurfaceView: staged, background opaque
+```
+
+With your own camera or lights, the parts are still one call each: `isOpaque = false` with `SurfaceType.TextureSurface`, `ShadowGround()`, `autoFitContent = true`.
 
 **Default look (premium product shot):** soft DPCF shadows from a high key light (`DEFAULT_MAIN_LIGHT_DIRECTION`, above and slightly right-front, so the shadow pools under the model), a neutral environment, SSAO at MEDIUM quality with bilateral upsampling, bloom 0.10, FXAA — `RenderQuality.Default`; override with `renderQuality = RenderQuality.Performance` / `Cinematic`, your own `mainLightNode`, or `view.*` options. **Defaults changed in v4.0.10+:** shadows ON for the main light, SSAO + bloom enabled, neutral exposure (~1.0). Tone mapper: Khronos PBR Neutral (#4595 — identity up to 0.76, so base colors display as authored; `rememberARView` keeps Filmic). Old look: `view.colorGrading = ColorGrading.Builder().toneMapper(ToneMapper.Filmic()).build(engine)`. No more "flat-lit chrome look" — drop a model in and it renders cinematic by default.
 
