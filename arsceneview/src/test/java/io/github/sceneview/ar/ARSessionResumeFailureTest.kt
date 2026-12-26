@@ -90,6 +90,7 @@ class ARSessionResumeFailureTest {
         sessionTeardown.awaitIdle()
         closedSessions.clear()
         configureFailure = null
+        configureCalls = 0
         published.clear()
         ShadowLog.clear()
         arCore = newARCore(onSessionResumed = { resumedCallbacks++ })
@@ -130,13 +131,15 @@ class ARSessionResumeFailureTest {
         val session = arCore.session!!
         // What ARCore answers to geospatial with approximate location, or to image stabilization
         // on a phone without it, when a Compose switch turns the mode on.
-        configureFailure = com.google.ar.core.exceptions.UnsupportedConfigurationException("refused")
+        configureFailure = UnsupportedConfigurationException("refused")
+        val callsBefore = configureCalls
 
         val applied = session.configureOrKeep("focusMode = AUTO") {
             it.focusMode = com.google.ar.core.Config.FocusMode.AUTO
         }
 
         assertFalse(applied)
+        assertEquals("The refusal is ARCore's own", callsBefore + 1, configureCalls)
         // Not a lost session: `onSessionFailed` means its objects are gone.
         assertTrue(failures.isEmpty())
         assertTrue(session.isResumed)
@@ -144,6 +147,7 @@ class ARSessionResumeFailureTest {
 
         configureFailure = null
         assertTrue(session.configureOrKeep("focusMode = AUTO") { it.focusMode = com.google.ar.core.Config.FocusMode.AUTO })
+        assertEquals(callsBefore + 2, configureCalls)
     }
 
     @Test
@@ -653,13 +657,14 @@ class ARSessionResumeFailureTest {
         @Suppress("UNUSED_PARAMETER")
         @Implementation
         protected fun configure(config: com.google.ar.core.Config) {
+            configureCalls++
             configureFailure?.let { throw it }
         }
 
         @Implementation
-        protected fun getConfig(): com.google.ar.core.Config? {
+        protected fun getConfig(): com.google.ar.core.Config {
             configReadFailure?.let { throw it }
-            return null
+            return com.google.ar.core.Config(realSession)
         }
 
         @Implementation
@@ -685,5 +690,6 @@ class ARSessionResumeFailureTest {
         var configReadFailure: Exception? = null
         val closedSessions: MutableList<Session> = Collections.synchronizedList(mutableListOf())
         var configureFailure: Exception? = null
+        var configureCalls = 0
     }
 }

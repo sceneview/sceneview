@@ -1,8 +1,4 @@
-/**
- * guides.ts
- *
- * Static content for the platform roadmap, best practices, and AR setup tools.
- */
+/** The platform roadmap, the best practices, the troubleshooting guide and the AR setup guide. */
 
 import { ANDROID_TOOLCHAIN } from "./android-toolchain.js";
 import { LATEST_SCENEVIEW_RELEASE } from "./generated/version.js";
@@ -231,8 +227,6 @@ export const BEST_PRACTICES: Record<string, string> = {
   memory: `# SceneView Best Practices\n\n${MEMORY_PRACTICES}`,
   threading: `# SceneView Best Practices\n\n${THREADING_PRACTICES}`,
 };
-
-// ─── AR Setup Guide ───────────────────────────────────────────────────────────
 
 // ─── Troubleshooting Guide ────────────────────────────────────────────────────
 

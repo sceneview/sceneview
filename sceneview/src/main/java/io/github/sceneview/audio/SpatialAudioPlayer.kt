@@ -129,8 +129,8 @@ internal class SpatialAudioPlayer
     override fun seekTo(positionMs: Long) {
         if (destroyed || !prepareGate.isPrepared) return
         runCatching {
-            val clamped = positionMs.coerceIn(0L, source.durationMs.coerceAtLeast(0L))
-            mediaPlayer?.seekTo(clamped.toInt())
+            val limit = source.durationMs.takeIf { it > 0L } ?: Long.MAX_VALUE
+            mediaPlayer?.seekTo(positionMs.coerceIn(0L, minOf(limit, Int.MAX_VALUE.toLong())).toInt())
         }
     }
 

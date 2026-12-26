@@ -7,6 +7,15 @@ engine of SceneView Android.
 npm install sceneview-web
 ```
 
+The render loop pauses off-screen or at zero size. Animations resume with the latest camera
+settings and video frame. Off-screen, `toDataURL()` and `toBlob()` draw one frame, even at setup.
+In React and `sceneview-web/viewer`, `onFrame` keeps the loop active until you unsubscribe.
+Model and lighting loads and resizes can also draw one frame for full-page screenshots.
+
+Take the stream **after the viewer is ready**. A successful `canvas.captureStream()` keeps the
+viewer drawing off-screen until `dispose()`, even after recording stops. Background tabs can
+throttle or suspend `requestAnimationFrame` while the animation clock continues to advance.
+
 ## React
 
 ```tsx
@@ -110,7 +119,7 @@ From a CDN, load Filament.js first, at the version the bundle was built against:
 ```html
 <canvas id="scene-canvas" style="width:100%;height:100vh"></canvas>
 <script src="https://cdn.jsdelivr.net/npm/filament@1.52.3/filament.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/sceneview-web@4.83.0/sceneview-web.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sceneview-web@4.83.1/sceneview-web.js"></script>
 <script>
   sceneview.modelViewer("scene-canvas", "https://sceneview.dev/models/platforms/ToyCar.glb").catch(console.error);
 </script>

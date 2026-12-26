@@ -1,5 +1,7 @@
 package io.github.sceneview.ar.physics
 
+import android.os.SystemClock
+import io.github.sceneview.ar.node.PointCloudNode
 import com.google.android.filament.Engine
 import com.google.android.filament.IndexBuffer
 import com.google.android.filament.MaterialInstance
@@ -55,6 +57,18 @@ class DepthColliderWiringTest {
         .getDeclaredConstructor(Long::class.javaPrimitiveType)
         .apply { isAccessible = true }.newInstance(1L)
 
+    @Test
+    fun `mesh refresh intervals use elapsed time independent of the wall clock`() {
+        val depth = object : DepthMeshNode(engine, materialInstance = material) {
+            fun clock() = nowMs()
+        }
+        val cloud = object : PointCloudNode(engine, materialInstance = material) {
+            fun clock() = nowMs()
+        }
+        assertEquals(SystemClock.elapsedRealtime(), depth.clock())
+        assertEquals(SystemClock.elapsedRealtime(), cloud.clock())
+    }
+
     /** One triangle lying flat at [y], around the origin. */
     private fun floorAt(y: Float) = DepthMeshSnapshot(
         positions = floatArrayOf(-1f, y, -1f, 1f, y, -1f, 0f, y, 1f),
@@ -95,7 +109,7 @@ class DepthColliderWiringTest {
         assertNull(collider.floorYAt(0f, 5f, 0f, radius = 0.05f))
     }
 
-    @Suppress("UnusedParameter")
+    @Suppress("UnusedParameter", "FunctionOnlyReturningConstant") // Robolectric shadows mirror native signatures
     @Implements(VertexBuffer::class)
     class VertexBuffers {
         companion object {
@@ -105,7 +119,7 @@ class DepthColliderWiringTest {
         }
     }
 
-    @Suppress("UnusedParameter")
+    @Suppress("UnusedParameter", "FunctionOnlyReturningConstant") // Robolectric shadows mirror native signatures
     @Implements(IndexBuffer::class)
     class IndexBuffers {
         companion object {
@@ -115,7 +129,7 @@ class DepthColliderWiringTest {
         }
     }
 
-    @Suppress("UnusedParameter")
+    @Suppress("UnusedParameter", "FunctionOnlyReturningConstant") // Robolectric shadows mirror native signatures
     @Implements(RenderableManager::class)
     class Renderables {
         companion object {

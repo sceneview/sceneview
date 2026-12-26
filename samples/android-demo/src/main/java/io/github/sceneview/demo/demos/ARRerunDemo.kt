@@ -1919,8 +1919,7 @@ private fun RerunLiveScreen(
             delay(HUD_TICK_MS)
         }
     }
-    val capturedPhotos = debugSession.trace.imageCount
-    val captureEmpty = capturedPoints == 0 && capturedPhotos == 0 && stats.planes == 0
+    val captureEmpty = capturedPoints == 0 && stats.mapPoints == 0 && stats.planes == 0
     val trackingLost = recording && (
         ForcedTrackingFailure.override != null || if (qaRecord) qaTrackingLost else !isTracking || poseSlipped
         )

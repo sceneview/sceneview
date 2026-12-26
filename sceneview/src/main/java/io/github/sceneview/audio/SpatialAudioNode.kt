@@ -10,6 +10,7 @@ import dev.romainguy.kotlin.math.normalize
 import io.github.sceneview.NodeScope
 import io.github.sceneview.SceneScope
 import io.github.sceneview.math.Position
+import io.github.sceneview.releaseOnExit
 
 /**
  * Positional 3D audio source attached to the scene graph.
@@ -87,7 +88,7 @@ fun SceneScope.SpatialAudioNode(
                 initialVolume = volume,
                 initialPitch = pitch,
             )
-        }
+        }.releaseOnExit { it.destroy() }
 
         SideEffect { apply(player) }
 
@@ -102,7 +103,7 @@ fun SceneScope.SpatialAudioNode(
         DisposableEffect(player) {
             SpatialAudioEngine.register(player)
             if (autoPlay) player.play()
-            onDispose { player.destroy() }
+            onDispose {} // releaseOnExit unregisters and destroys the player, even on abandonment.
         }
 
         content?.let { it() }

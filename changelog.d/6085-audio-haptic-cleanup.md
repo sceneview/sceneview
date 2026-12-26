@@ -1,2 +1,0 @@
-<!-- category: Changed -->
-- **Simpler spatial audio and haptics ([#6085](https://github.com/sceneview/sceneview/pull/6085)).** The audio player is the controller the app receives, instead of a wrapper around it, and one place chooses the vibration call for the Android version. The listener example of `SpatialAudioNode` now compiles: it called a function that does not exist. The public API and the behaviour are unchanged.

@@ -730,7 +730,7 @@ fun SceneView(
     // both on (a) key change and (b) composition disposal. See #1143 — same leak shape as
     // #1122 lights for the documented "share scene between views" use case.
 
-    DisposableEffect(cameraNode) {
+    DisposableEffect(nodeManager, cameraNode) {
         nodeManager.addNode(cameraNode)
         frameRateGate.requestRender()
         onDispose {
@@ -746,7 +746,7 @@ fun SceneView(
     // only swapped on key change — a SceneView leaving composition cleanly would leak the
     // 2 lights into a shared `rememberScene(engine)`. See #1122.
 
-    DisposableEffect(mainLightNode) {
+    DisposableEffect(nodeManager, mainLightNode) {
         mainLightNode?.let { nodeManager.addNode(it) }
         // Adding or removing the sun relights every surface in the scene, and neither the node nor
         // Filament reports it — `addNode` moves no transform, so `onTransformChanged` never fires.
@@ -759,7 +759,7 @@ fun SceneView(
 
     // ── Fill light node ───────────────────────────────────────────────────────────────────────────
 
-    DisposableEffect(fillLightNode) {
+    DisposableEffect(nodeManager, fillLightNode) {
         fillLightNode?.let { nodeManager.addNode(it) }
         frameRateGate.requestRender()
         onDispose {
@@ -794,7 +794,7 @@ fun SceneView(
     // unions every registered child node instead.
     val autoFitState = remember { SceneAutoFitState() }
 
-    DisposableEffect(autoCenterContent, contentRoot) {
+    DisposableEffect(nodeManager, autoCenterContent, contentRoot) {
         if (autoCenterContent) {
             nodeManager.addNode(contentRoot)
         }
@@ -1012,8 +1012,11 @@ fun SceneView(
     // dragging/twisting/pinching an editable helmet would also orbit/pan/zoom the camera
     // simultaneously (because both detectors received every event), making per-node
     // editing feel "leaky" and unresponsive.
+    // Both surface listeners outlive changes to the collision system and the app's callback.
+    val currentCollisionSystem = rememberUpdatedState(collisionSystem)
+    val currentOnTouchEvent = rememberUpdatedState(onTouchEvent)
     val touchDispatcher: (MotionEvent) -> Unit = { event ->
-        val hitResult = collisionSystem.hitTest(event).firstOrNull { it.node.isTouchable }
+        val hitResult = currentCollisionSystem.value.hitTest(event).firstOrNull { it.node.isTouchable }
         val hitNode = hitResult?.node
         // Touch-target capture (#2845): the node that consumed the ACTION_DOWN keeps the rest of
         // the stream, even the events whose ray misses it. Without this, a press dragged off an
@@ -1029,7 +1032,7 @@ fun SceneView(
         val capturedNode = capturedTouchNodeRef.get()?.takeIf { it !== hitNode }
         var consumedByNode = false
         // The raw callback keeps its absolute priority, capture or not.
-        if (onTouchEvent?.invoke(event, hitResult) != true) {
+        if (currentOnTouchEvent.value?.invoke(event, hitResult) != true) {
             consumedByNode = capturedNode?.onCapturedTouchEvent(event) == true ||
                     (hitResult != null && hitNode?.onTouchEvent(event, hitResult) == true)
             if (!consumedByNode) {

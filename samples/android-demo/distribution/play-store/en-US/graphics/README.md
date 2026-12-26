@@ -1,6 +1,6 @@
 # Play Store graphics
 
-Store listing artwork for `io.github.sceneview.demo`. The `play-store.yml`
+Store listing artwork for `io.github.sceneview.demo`. The `release.yml`
 listing-sync job uploads this directory to the Play Console (#1710).
 
 This is the Android counterpart of

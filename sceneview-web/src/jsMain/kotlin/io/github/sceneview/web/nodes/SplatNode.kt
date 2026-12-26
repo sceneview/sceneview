@@ -413,6 +413,8 @@ class SplatNode internal constructor(
     override fun onFrame(deltaTime: Float) {
         super.onFrame(deltaTime)
         if (isDestroyed) return
+        // The first frame back must not count time offscreen as GPU latency.
+        if (deltaTime == 0f) frameLatency.restart()
         // Map the camera world position into this node's model space so
         // parented/transformed nodes sort correctly (splat positions are model-space).
         val cameraLocal = cameraPositionProvider
