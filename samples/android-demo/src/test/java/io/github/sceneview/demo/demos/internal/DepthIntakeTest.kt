@@ -7,18 +7,17 @@ import org.junit.Test
 class DepthIntakeTest {
     @Test
     fun `a line counts each outcome since the last one, then starts over`() {
-        val intake = DepthIntake(intervalNanos = SECOND)
+        val intake = DepthIntake()
         assertNull("nothing counted yet", intake.lineIfDue(0L, total = 0))
         repeat(3) { intake.count(DepthIntake.Outcome.Grew) }
         repeat(12) { intake.count(DepthIntake.Outcome.Stale) }
         intake.count(DepthIntake.Outcome.Busy)
-        assertNull("not due before the interval", intake.lineIfDue(SECOND / 2, total = 80_000))
+        assertNull("not due before the interval", intake.lineIfDue(DUE / 2, total = 80_000))
         assertEquals(
             "depth frames: busy=1 stale=12 grew=3 total=80000",
-            intake.lineIfDue(SECOND, total = 80_000),
+            intake.lineIfDue(DUE, total = 80_000),
         )
-        assertEquals(0, intake[DepthIntake.Outcome.Stale])
-        assertNull("all counted already", intake.lineIfDue(2 * SECOND, total = 80_000))
+        assertNull("all counted already", intake.lineIfDue(2 * DUE, total = 80_000))
     }
 
     /**
@@ -29,7 +28,7 @@ class DepthIntakeTest {
     @Test
     fun `doubtful depth keeps the map flat and the log names it`() {
         val fusion = DenseFusion()
-        val intake = DepthIntake(intervalNanos = SECOND)
+        val intake = DepthIntake()
         fun fuse(frame: DepthFrame) {
             val samples = DepthBackProjection.project(frame)
             if (samples.count == 0) {
@@ -42,18 +41,18 @@ class DepthIntakeTest {
         intake.lineIfDue(0L, fusion.count)
         for (i in 0 until 10) fuse(wall(x = i * 0.5f, confidence = 250))
         val grown = fusion.count
-        assertEquals("depth frames: grew=10 total=$grown", intake.lineIfDue(SECOND, fusion.count))
+        assertEquals("depth frames: grew=10 total=$grown", intake.lineIfDue(DUE, fusion.count))
         // The phone sweeps new ground, but ARCore's depth is doubtful everywhere.
         for (i in 10 until 30) fuse(wall(x = i * 0.5f, confidence = 100))
         assertEquals("the map does not grow", grown, fusion.count)
-        assertEquals("depth frames: empty=20 total=$grown", intake.lineIfDue(2 * SECOND, fusion.count))
+        assertEquals("depth frames: empty=20 total=$grown", intake.lineIfDue(2 * DUE, fusion.count))
         // Seeing the same wall again only merges.
         fuse(wall(x = 0f, confidence = 250))
-        assertEquals("depth frames: known=1 total=$grown", intake.lineIfDue(3 * SECOND, fusion.count))
+        assertEquals("depth frames: known=1 total=$grown", intake.lineIfDue(3 * DUE, fusion.count))
     }
 
     private companion object {
-        const val SECOND = 1_000_000_000L
+        const val DUE = DepthIntake.LOG_INTERVAL_NS
         const val W = 32
         const val H = 18
 
