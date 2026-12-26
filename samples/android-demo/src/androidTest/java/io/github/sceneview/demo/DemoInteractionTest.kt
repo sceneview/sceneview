@@ -959,8 +959,8 @@ class DemoInteractionTest {
         screenshot("86_collision_after_taps")
 
         // #4386: the toaster below the shapes answers part by part, here its body then its lid.
-        device.click((w * 0.49).toInt(), (h * 0.77).toInt()); Thread.sleep(600)
-        device.click((w * 0.49).toInt(), (h * 0.675).toInt()); Thread.sleep(600)
+        device.click((w * 0.49).toInt(), (h * 0.735).toInt()); Thread.sleep(600)
+        device.click((w * 0.49).toInt(), (h * 0.68).toInt()); Thread.sleep(600)
         screenshot("86b_collision_toaster_parts")
 
         tap("Reset Colors")

@@ -420,7 +420,7 @@ private object PickingLayout {
     const val CARD_SCALE = 0.35f
 
     /** Below the shapes, clear of the action bar. */
-    val TOASTER_POSITION = Position(x = 0f, y = -0.65f, z = 0f)
+    val TOASTER_POSITION = Position(x = 0f, y = -0.69f, z = 0f)
     const val TOASTER_SIZE = 0.55f
 
     private const val COLUMN_X = 0.25f
