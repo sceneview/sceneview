@@ -4,6 +4,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
@@ -77,6 +80,28 @@ class ContactShadowLabelsVisibleTest {
         }
         composeRule.waitForIdle()
         assertEquals("Taps on Lift bar edges must not leak to the 3D scene behind it", 0, backgroundClicks)
+    }
+
+    @Test
+    fun aFingerThatSlidesAlongTheTrackLiftsTheObject() {
+        var gap by mutableFloatStateOf(0f)
+        composeRule.setContent {
+            SceneViewDemoTheme(darkTheme = false, dynamicColor = false) {
+                Box(modifier = Modifier.width(328.dp)) {
+                    LiftScrubberBar(gapMeters = { gap }, onGapChange = { gap = it })
+                }
+            }
+        }
+
+        // Small steps, as a finger sends them: whatever sits around the slider sees each move first
+        // or last, and one that consumes it cancels the drag.
+        composeRule.onNodeWithContentDescription("Hauteur").performTouchInput {
+            down(Offset(width * 0.05f, centerY))
+            repeat(20) { moveBy(Offset(width * 0.03f, 0f)) }
+            up()
+        }
+        composeRule.waitForIdle()
+        assertTrue("The object must follow the finger (got $gap m)", gap > CONTACT_MAX_MANUAL_GAP_METERS * 0.4f)
     }
 
     @Test
