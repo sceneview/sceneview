@@ -6,7 +6,7 @@
     <string name="product_configurator_tap_hint">Touchez une pièce de la montre</string>
     <string name="product_configurator_part_selected">%1$s</string>
     <string name="product_configurator_part_summary_one">%1$s · %2$s</string>
-    <string name="product_configurator_part_summary_both">%1$s · %2$s · %3$s</string>
+    <string name="product_configurator_part_summary_both">%1$s · %3$s %2$s</string>
     <string name="product_configurator_tab_parts">Pièces</string>
     <string name="product_configurator_tab_editions">Éditions</string>
     <string name="product_configurator_scope_single">Cette pièce</string>

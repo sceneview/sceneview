@@ -80,7 +80,6 @@ import io.github.sceneview.demo.common.BundledModelCredit
 import io.github.sceneview.demo.common.qaStateOverridesAllowed
 import io.github.sceneview.demo.demoSceneFrame
 import io.github.sceneview.demo.demos.internal.CONFIGURATOR_MODEL_PATH
-import io.github.sceneview.demo.demos.internal.CONFIGURATOR_QA_CUSTOMIZED
 import io.github.sceneview.demo.demos.internal.CONFIGURATOR_SWATCHES
 import io.github.sceneview.demo.demos.internal.ConfiguratorFinish
 import io.github.sceneview.demo.demos.internal.ConfiguratorLighting
@@ -278,8 +277,7 @@ fun ProductConfiguratorDemo(onBack: () -> Unit) {
 
     // Apply debug QA seed (`--es qa_state customized`) once the node & parts exist.
     val qaStateId = DemoSettings.qaDemoState?.takeIf { qaStateOverridesAllowed() }
-    // Temporary capture run override so preview.yml renders the customized ("after") showcase.
-    val qaSeed = remember(qaStateId) { configuratorQaSeed(qaStateId ?: CONFIGURATOR_QA_CUSTOMIZED) }
+    val qaSeed = remember(qaStateId) { configuratorQaSeed(qaStateId) }
     LaunchedEffect(watchNode, qaSeed, showroomDark) {
         val node = watchNode ?: return@LaunchedEffect
         val seed = qaSeed ?: return@LaunchedEffect
@@ -741,7 +739,7 @@ private fun ConfiguratorBottomPanel(
                         }
                         Text(
                             text = summaryText,
-                            style = MaterialTheme.typography.titleSmall,
+                            style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
