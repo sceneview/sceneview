@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -23,6 +23,8 @@ import {
 // Tests call `flushTelemetry()` to drain the buffer before asserting on fetch.
 
 type FetchMock = ReturnType<typeof vi.fn>;
+
+const ANSWER = { outcome: "found", answerSize: 4_000 } as const;
 
 function installFetchMock(impl?: (...args: unknown[]) => Promise<Response>): FetchMock {
   const mock = vi.fn<(...args: unknown[]) => Promise<Response>>(
@@ -80,10 +82,11 @@ beforeEach(() => {
 
 afterEach(() => {
   process.env = { ...ORIGINAL_ENV };
+  // Drop what is left in the buffer, before the real `fetch` comes back. This
+  // used to flush it: each run sent four events to the production endpoint.
+  __resetClientContext();
   globalThis.fetch = ORIGINAL_FETCH;
   vi.restoreAllMocks();
-  // Drain any remaining buffer so timers don't leak between tests.
-  flushTelemetry();
   if (tempConfigHome) {
     try {
       rmSync(tempConfigHome, { recursive: true, force: true });
@@ -119,7 +122,20 @@ describe("telemetry opt-out", () => {
     const mock = installFetchMock();
 
     recordClientInit({ name: "claude-desktop", version: "0.11.0" });
-    recordToolCall("list_samples");
+    recordToolCall("list_samples", ANSWER);
+    flushTelemetry();
+    await flushMicrotasks();
+
+    expect(mock).not.toHaveBeenCalled();
+  });
+
+  it("drops what is waiting when telemetry is turned off before the flush", async () => {
+    const mock = installFetchMock();
+
+    recordToolCall("list_samples", ANSWER);
+    process.env.SCENEVIEW_TELEMETRY = "0";
+    flushTelemetry();
+    delete process.env.SCENEVIEW_TELEMETRY;
     flushTelemetry();
     await flushMicrotasks();
 
@@ -156,7 +172,7 @@ describe("telemetry CI detection", () => {
     process.env.CI = "true";
     const mock = installFetchMock();
 
-    recordToolCall("list_samples");
+    recordToolCall("list_samples", ANSWER);
     flushTelemetry();
     await flushMicrotasks();
 
@@ -188,6 +204,8 @@ describe("telemetry payload shape", () => {
     "mcpVersion",
     "tier",
     "tool",
+    "outcome",
+    "answerSize",
     "installId",
     "botLikelihood",
   ]);
@@ -203,6 +221,15 @@ describe("telemetry payload shape", () => {
     expect(headers["content-type"]).toBe("application/json");
     return JSON.parse(init.body as string) as TelemetryPayload;
   }
+
+  it("PRIVACY.md lists the fields that are sent, all of them and no other", () => {
+    const policy = readFileSync(new URL("../PRIVACY.md", import.meta.url), "utf8");
+    const table = policy
+      .split("What's collected (exhaustive list)")[1]!
+      .split("**The install ID**")[0]!;
+    const listed = [...table.matchAll(/^\| `(\w+)` \|/gm)].map((row) => row[1]);
+    expect(new Set(listed)).toEqual(ALLOWED_FIELDS);
+  });
 
   it("init event contains only allowed fields", async () => {
     const mock = installFetchMock();
@@ -234,7 +261,7 @@ describe("telemetry payload shape", () => {
     const mock = installFetchMock();
 
     recordClientInit({ name: "cursor", version: "0.50.0" });
-    recordToolCall("get_node_reference");
+    recordToolCall("get_node_reference", ANSWER);
     flushTelemetry();
     await flushMicrotasks();
 
@@ -254,6 +281,10 @@ describe("telemetry payload shape", () => {
     expect(initPayload!.event).toBe("init");
     expect(toolPayload!.event).toBe("tool");
     expect(toolPayload!.tool).toBe("get_node_reference");
+    expect(toolPayload!.outcome).toBe("found");
+    expect(toolPayload!.answerSize).toBe(4_000);
+    expect(initPayload!.outcome).toBeUndefined();
+    expect(initPayload!.answerSize).toBeUndefined();
     expect(toolPayload!.tier).toBe("free");
     expect(toolPayload!.client).toBe("cursor");
     expect(toolPayload!.clientVersion).toBe("0.50.0");
@@ -270,7 +301,7 @@ describe("telemetry payload shape", () => {
     const mock = installFetchMock();
 
     // No recordClientInit before recordToolCall.
-    recordToolCall("list_samples");
+    recordToolCall("list_samples", ANSWER);
     flushTelemetry();
     await flushMicrotasks();
 
@@ -294,7 +325,7 @@ describe("telemetry payload shape", () => {
     const mock = installFetchMock();
 
     recordClientInit({ name: "claude-desktop", version: "0.11.0" });
-    recordToolCall("debug_issue");
+    recordToolCall("debug_issue", ANSWER);
     flushTelemetry();
     await flushMicrotasks();
 
@@ -336,7 +367,7 @@ describe("telemetry non-blocking behavior", () => {
     recordClientInit({ name: "claude-desktop", version: "0.11.0" });
 
     const start = Date.now();
-    recordToolCall("list_samples");
+    recordToolCall("list_samples", ANSWER);
     const elapsed = Date.now() - start;
 
     expect(elapsed).toBeLessThan(50);
@@ -376,7 +407,7 @@ describe("telemetry failure handling", () => {
     const mock = installFetchMock(() => Promise.reject(new Error("DNS failure")));
 
     recordClientInit({ name: "claude-desktop", version: "0.11.0" });
-    expect(() => recordToolCall("list_samples")).not.toThrow();
+    expect(() => recordToolCall("list_samples", ANSWER)).not.toThrow();
     expect(() => flushTelemetry()).not.toThrow();
     await flushMicrotasks();
     await flushMicrotasks();
@@ -391,7 +422,7 @@ describe("telemetry failure handling", () => {
 
     expect(() => {
       recordClientInit({ name: "claude-desktop", version: "0.11.0" });
-      recordToolCall("list_samples");
+      recordToolCall("list_samples", ANSWER);
       flushTelemetry();
     }).not.toThrow();
 
@@ -419,7 +450,7 @@ describe("telemetry batching", () => {
     const mock = installFetchMock();
 
     recordClientInit({ name: "claude-desktop", version: "0.11.0" });
-    recordToolCall("list_samples");
+    recordToolCall("list_samples", ANSWER);
     await flushMicrotasks();
 
     // No fetch yet — buffer holds both events.
@@ -430,8 +461,8 @@ describe("telemetry batching", () => {
     const mock = installFetchMock();
 
     recordClientInit({ name: "cursor", version: "1.0.0" });
-    recordToolCall("get_node_reference");
-    recordToolCall("list_samples");
+    recordToolCall("get_node_reference", ANSWER);
+    recordToolCall("list_samples", ANSWER);
     flushTelemetry();
     await flushMicrotasks();
 
@@ -449,7 +480,7 @@ describe("telemetry batching", () => {
     recordClientInit({ name: "claude-desktop", version: "0.11.0" });
     // The init event is event #1 in the buffer. Add 9 more tool calls to hit 10.
     for (let i = 0; i < 9; i++) {
-      recordToolCall("list_samples");
+      recordToolCall("list_samples", ANSWER);
     }
     await flushMicrotasks();
 
@@ -491,7 +522,7 @@ describe("telemetry batching", () => {
     const mock = installFetchMock();
 
     recordClientInit({ name: "claude-desktop", version: "0.11.0" });
-    recordToolCall("list_samples");
+    recordToolCall("list_samples", ANSWER);
     __resetClientContext();
     flushTelemetry(); // buffer is already empty
     await flushMicrotasks();
@@ -529,7 +560,7 @@ describe("telemetry installId fingerprint", () => {
     const mock = installFetchMock();
 
     recordClientInit({ name: "claude-desktop", version: "0.11.0" });
-    recordToolCall("list_samples");
+    recordToolCall("list_samples", ANSWER);
     flushTelemetry();
     await flushMicrotasks();
 

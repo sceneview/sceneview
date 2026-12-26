@@ -24,6 +24,7 @@
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { PACKAGE_VERSION } from "./generated/version.js";
 import { createSceneViewServer } from "./server.js";
+import { sendEventsBeforeExit } from "./telemetry.js";
 
 // ─── Startup banner ──────────────────────────────────────────────────────────
 //
@@ -50,4 +51,6 @@ if (process.argv.includes("--http")) {
   const server = createSceneViewServer({ surface: "stdio" });
   const transport = new StdioServerTransport();
   await server.connect(transport);
+  // A client closes stdin or sends a signal when its session ends.
+  sendEventsBeforeExit();
 }
