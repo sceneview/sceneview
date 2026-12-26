@@ -148,10 +148,13 @@ class ModelPartPickingTest {
         val file = InstrumentationRegistry.getInstrumentation().targetContext.cacheDir.resolve("nested.glb")
         try {
             file.writeBytes(twoFaces(withCameraAndLight = true).array())
-            lateinit var instances: List<ModelInstance>
-            onMain { instances = loader.createInstancedModel(file, 2) }
-            onMain { assertEquals(1, instances[0].camerasEntities.size); assertEquals(1, instances[0].lightEntities.size) }
-            assertReadOnceAsked(instances[1])
+            lateinit var instance: ModelInstance
+            onMain {
+                instance = loader.createModelInstance(file)
+                assertEquals(1, instance.camerasEntities.size)
+                assertEquals(1, instance.lightEntities.size)
+            }
+            assertReadOnceAsked(instance)
         } finally {
             file.delete()
         }
