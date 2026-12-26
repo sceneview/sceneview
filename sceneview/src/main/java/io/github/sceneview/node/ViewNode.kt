@@ -311,12 +311,7 @@ class ViewNode(
         engine = engine,
         windowManager = windowManager,
         materialLoader = materialLoader,
-        view = ComposeView(materialLoader.context).apply {
-            // Dispose of the Composition when the view's LifecycleOwner
-            // is destroyed
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-            setContent(content)
-        },
+        view = ownedComposeView(materialLoader.context, content),
         unlit = unlit,
         invertFrontFaceWinding = invertFrontFaceWinding,
         cameraPositionProvider = cameraPositionProvider
@@ -440,6 +435,8 @@ class ViewNode(
         if (isDestroyed) return
         surfaceTexture.setOnFrameAvailableListener(null)
         windowManager.removeView(layout)
+        // The composition of a `content` lambda ends with its node, not with the activity.
+        layout.getChildAt(0)?.let(::releaseOwnedComposeView)
         // Capture MI before super.destroy() removes the renderable component (after which
         // getMaterialInstanceAt would fail). Order: renderable (via super) → MI → texture → stream
         // → surface/surfaceTexture. The texture/stream destroys are frame-deferred via
@@ -740,4 +737,40 @@ class ViewNode(
 internal fun Context.findActivity(): ComponentActivity? {
     return generateSequence(this) { (it as? ContextWrapper)?.baseContext }.filterIsInstance<ComponentActivity>()
         .firstOrNull()
+}
+
+/**
+ * The `ComposeView`s that [ViewNode] made for a `content` lambda and has to end itself. A view
+ * handed to the node by its caller is not in it, and is left as it is.
+ */
+private val ownedComposeViews: MutableSet<View> = java.util.Collections.newSetFromMap(java.util.WeakHashMap())
+
+/** The view of a `ViewNode(content = …)`, whose composition [releaseOwnedComposeView] ends. */
+@androidx.annotation.MainThread
+internal fun ownedComposeView(context: Context, content: @Composable () -> Unit): ComposeView =
+    ComposeView(context).apply {
+        // Kept across the window detach of a paused activity, and ended with the activity at the
+        // latest; the node ends it sooner, when it is destroyed.
+        setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+        setContent(content)
+        ownedComposeViews += this
+    }
+
+/**
+ * Ends the composition of a view made by [ownedComposeView]; does nothing for any other view.
+ *
+ * `DisposeOnViewTreeLifecycleDestroyed` waits for the activity, and registers an observer on its
+ * lifecycle that holds the view. Without this, each node destroyed while the activity lives (a
+ * screen left in a single-activity app, a card switched off) kept its view, its node and what the
+ * lambda captured, and its effects and animations kept running.
+ *
+ * @return whether [view] was one of them.
+ */
+@androidx.annotation.MainThread
+internal fun releaseOwnedComposeView(view: View): Boolean {
+    if (!ownedComposeViews.remove(view)) return false
+    (view as ComposeView).disposeComposition()
+    // Replacing the strategy unregisters the observer the previous one left on the activity.
+    view.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
+    return true
 }
