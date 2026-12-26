@@ -6,6 +6,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.google.android.filament.MaterialInstance
 import com.google.android.filament.RenderableManager
+import com.google.android.filament.Scene
+import com.google.android.filament.View
+import io.github.sceneview.collision.CollisionSystem
 import io.github.sceneview.geometries.Cube
 import io.github.sceneview.loaders.EnvironmentLoader
 import io.github.sceneview.loaders.MaterialLoader
@@ -19,6 +22,9 @@ import io.github.sceneview.node.TextNodeTextureUpdateTest
 import io.github.sceneview.testing.HeadlessComposition
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -63,6 +69,40 @@ class SceneScopeGeometryTest {
         position = Position(y = 2f)
         composition.frame()
         assertEquals(-4f, geometry.boundingBox.center[2], 0f)
+        composition.dispose()
+    }
+
+    @Test
+    fun `a directly attached cube leaves the old scene before it is destroyed`() = runTest {
+        val collisions = CollisionSystem(View.wrap(1L))
+        val first = SceneNodeManager(Scene.wrap(1L), collisions)
+        val second = SceneNodeManager(Scene.wrap(2L), collisions)
+        var manager by mutableStateOf(first)
+        var visible by mutableStateOf(true)
+        val removed = mutableListOf<Scene>()
+        val composition = HeadlessComposition(this) {
+            val current = SceneScope(
+                engine, scope.modelLoader, scope.materialLoader, scope.environmentLoader,
+                scope._nodes, manager::removeNode
+            )
+            if (visible) current.CubeNode(materialInstance = material, apply = {
+                onRemovedFromScene = { removed += it }
+            })
+        }
+        // With autoCenterContent disabled each new collector adds the current roots directly.
+        val cube = scope._nodes.single()
+        first.addNode(cube)
+        manager = second
+        composition.frame()
+        assertSame(cube, scope._nodes.single())
+        second.addNode(cube)
+        assertEquals(listOf(first.scene), removed)
+        assertFalse(cube.isDestroyed)
+        engine.destroyScene(first.scene)
+        visible = false
+        composition.frame()
+        assertEquals(listOf(first.scene, second.scene), removed)
+        assertTrue(cube.isDestroyed)
         composition.dispose()
     }
 

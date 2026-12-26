@@ -2063,15 +2063,10 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         node: NodeImpl,
         content: (@Composable NodeScope.() -> Unit)?
     ) {
-        DisposableEffect(node) {
-            onDispose {
-                // Already done by the effect below. Repeated because a renderable still in the
-                // scene when its material is destroyed is a native abort; idempotent.
-                nodeRemover?.invoke(node)
-                node.destroy()
-            }
-        }
-        DisposableEffect(node, container) {
+        // Effects dispose in reverse order. Detach from the current manager before destroying
+        // the node, and keep the node alive when only the manager changes.
+        DisposableEffect(node) { onDispose { node.destroy() } }
+        DisposableEffect(node, container, nodeRemover) {
             if (!node.isDestroyed) attach(node)
             onDispose { detach(node) }
         }
