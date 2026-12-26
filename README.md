@@ -25,12 +25,13 @@ Drag to orbit, pinch to zoom and use two fingers to pan.
 
 ```kotlin
 import androidx.compose.runtime.Composable
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
 import io.github.sceneview.rememberModelInstance
 
 @Composable
 fun ModelScreen() {
-    SceneView {
+    SceneView(stage = SceneStage.Studio) {
         rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let { instance ->
             ModelNode(modelInstance = instance, scaleToUnits = 1.0f, autoAnimate = true)
         }
@@ -40,6 +41,10 @@ fun ModelScreen() {
 
 Inside `SceneView`, the scope provides `modelLoader` and the `ModelNode` composable.
 No node import is needed. `io.github.sceneview.node.ModelNode` is the underlying class.
+
+`stage = SceneStage.Studio` puts the model in your screen: its background shows behind the model,
+a soft shadow grounds it and the camera starts three-quarters above it. Without it the scene is an
+opaque black view, front-on.
 
 Use the 4.x Compose API for new code. Do not use 2.x or 3.x APIs such as
 `Scene`, `ARScene`, `rememberNodes` and `childNodes`.

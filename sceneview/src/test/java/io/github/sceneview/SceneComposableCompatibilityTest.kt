@@ -31,9 +31,10 @@ import org.junit.Test
 import kotlin.reflect.jvm.kotlinFunction
 
 /**
- * Pins the `SceneView` JVM entry points and the source overload resolution of #3898:
- * one visible overload with `disallowParentIntercept: Boolean = false`, the previous
- * descriptors kept as hidden (synthetic) binary-compatibility shims, `Scene` untouched.
+ * Pins the `SceneView` JVM entry points and the source overload resolution of #3898 and #6136:
+ * one visible overload with `disallowParentIntercept: Boolean = false` and
+ * `stage: SceneStage = SceneStage.None`, the previous descriptors kept as hidden (synthetic)
+ * binary-compatibility shims, `Scene` untouched.
  */
 class SceneComposableCompatibilityTest {
 
@@ -41,11 +42,13 @@ class SceneComposableCompatibilityTest {
 
     @Test
     fun everyPublishedSceneViewDescriptorStillLinks() {
-        val current = facade.getDeclaredMethod("SceneView", *sceneViewDescriptor(true, true))
+        val current =
+            facade.getDeclaredMethod("SceneView", *sceneViewDescriptor(true, true, withStage = true))
         assertFalse("the current overload must stay callable from source", current.isSynthetic)
         for ((label, types) in listOf(
             "pre-onAnimationFrame" to sceneViewDescriptor(false, false),
             "pre-disallowParentIntercept" to sceneViewDescriptor(true, false),
+            "pre-stage" to sceneViewDescriptor(true, true),
         )) {
             val shim = try {
                 facade.getDeclaredMethod("SceneView", *types)
@@ -76,10 +79,12 @@ class SceneComposableCompatibilityTest {
         assertTrue("existing calls must compile without naming the option", option.isOptional)
         val names = visible.single().kotlinFunction!!.parameters.map { it.name }
         assertEquals(
-            "the option sits after onAnimationFrame, before the trailing content lambda",
-            listOf("onFrame", "onAnimationFrame", "disallowParentIntercept", "content"),
-            names.takeLast(4),
+            "the options sit after onAnimationFrame, before the trailing content lambda",
+            listOf("onFrame", "onAnimationFrame", "disallowParentIntercept", "stage", "content"),
+            names.takeLast(5),
         )
+        val stage = visible.single().kotlinFunction!!.parameters.single { it.name == "stage" }
+        assertTrue("existing calls must compile without naming the stage", stage.isOptional)
     }
 
     /**
@@ -113,6 +118,7 @@ class SceneComposableCompatibilityTest {
     private fun sceneViewDescriptor(
         withAnimationFrame: Boolean,
         withDisallowParentIntercept: Boolean,
+        withStage: Boolean = false,
     ): Array<Class<*>> = buildList {
         add(Modifier::class.java)
         add(SurfaceType::class.java)
@@ -121,7 +127,8 @@ class SceneComposableCompatibilityTest {
         add(MaterialLoader::class.java)
         add(EnvironmentLoader::class.java)
         add(View::class.java)
-        add(java.lang.Boolean.TYPE) // isOpaque
+        // isOpaque: `Boolean?` since the stage decides it when nothing is said.
+        add(if (withStage) java.lang.Boolean::class.java else java.lang.Boolean.TYPE)
         add(FrameRatePolicy::class.java)
         add(RenderInvalidator::class.java)
         add(RenderQuality::class.java)
@@ -149,6 +156,7 @@ class SceneComposableCompatibilityTest {
         add(Function1::class.java) // onFrame
         if (withAnimationFrame) add(Function1::class.java)
         if (withDisallowParentIntercept) add(java.lang.Boolean.TYPE)
+        if (withStage) add(SceneStage::class.java)
         add(Function3::class.java) // content
         add(Composer::class.java)
         repeat(6) { add(java.lang.Integer.TYPE) } // 4 `$changed` + 2 `$default` masks
@@ -171,6 +179,9 @@ private fun sceneOverloadSourceCompatibility() {
     SceneView(disallowParentIntercept = true) {}
     SceneView(Modifier, disallowParentIntercept = true, content = {})
     SceneView(disallowParentIntercept = false)
+    SceneView(stage = SceneStage.None) {}
+    SceneView(isOpaque = false, surfaceType = SurfaceType.TextureSurface) {}
+    SceneView(Modifier, null, isOpaque = null, stage = SceneStage(groundShadow = false))
     SceneView(autoFitContent = true, frameRatePolicy = FrameRatePolicy.Continuous()) {}
     Scene()
     Scene {}
