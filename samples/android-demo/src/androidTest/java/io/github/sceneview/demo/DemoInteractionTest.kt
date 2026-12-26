@@ -862,14 +862,14 @@ class DemoInteractionTest {
 
         val w = device.displayWidth
         val h = device.displayHeight
-        // Tap the Dish (left), Butterfly (center), and Clock (right) across the showroom arena.
-        device.click((w * 0.27).toInt(), (h * 0.56).toInt()); Thread.sleep(500)
-        device.click((w * 0.50).toInt(), (h * 0.52).toInt()); Thread.sleep(500)
-        device.click((w * 0.73).toInt(), (h * 0.56).toInt()); Thread.sleep(600)
+        // Tap stacked pieces of the Atelier Totem (Porcelain flame, Cobalt arch, Terracotta vessel).
+        device.click((w * 0.50).toInt(), (h * 0.34).toInt()); Thread.sleep(450)
+        device.click((w * 0.50).toInt(), (h * 0.47).toInt()); Thread.sleep(450)
+        device.click((w * 0.50).toInt(), (h * 0.60).toInt()); Thread.sleep(500)
         screenshot("86_picking_after_part_taps")
 
-        // Drag left object into center to trigger collision shockwave & recoil.
-        device.swipe((w * 0.27).toInt(), (h * 0.56).toInt(), (w * 0.55).toInt(), (h * 0.56).toInt(), 18)
+        // Slide the Cobalt arch sideways and release to knock neighboring stacked pieces.
+        device.swipe((w * 0.50).toInt(), (h * 0.47).toInt(), (w * 0.72).toInt(), (h * 0.47).toInt(), 18)
         Thread.sleep(450)
         screenshot("87_picking_after_collision")
 

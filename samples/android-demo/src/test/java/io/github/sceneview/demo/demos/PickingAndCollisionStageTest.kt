@@ -1,143 +1,148 @@
 package io.github.sceneview.demo.demos
 
-import io.github.sceneview.demo.demos.internal.PickingArenaSimulation
+import android.view.MotionEvent
 import io.github.sceneview.demo.demos.internal.PickingStageMath
-import io.github.sceneview.demo.demos.internal.PickingSubjectId
-import io.github.sceneview.math.Position
-import io.github.sceneview.math.Size
+import io.github.sceneview.demo.demos.internal.TOTEM_ASSET_PATH
+import io.github.sceneview.demo.demos.internal.TOTEM_QA_DRAGGED
+import io.github.sceneview.demo.demos.internal.TOTEM_QA_IDLE
+import io.github.sceneview.demo.demos.internal.TOTEM_QA_IMPACT
+import io.github.sceneview.demo.demos.internal.TOTEM_QA_TAPPED
+import io.github.sceneview.demo.demos.internal.TotemKineticSimulation
+import io.github.sceneview.demo.demos.internal.TotemPartId
+import io.github.sceneview.demo.demos.internal.TotemTouchState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.math.hypot
+import kotlin.math.abs
 
 class PickingAndCollisionStageTest {
 
     @Test
-    fun `objects colliding emit feedback spawn a shockwave and recoil apart`() {
-        val sim = PickingArenaSimulation(qaMode = false)
-        sim.attractCuePlayed = true
+    fun `tapping a piece pops it forward and tapping it again returns it home`() {
+        val sim = TotemKineticSimulation(qaMode = false)
+        assertTrue(sim.triggerTap(TotemPartId.CobaltArch))
+        assertEquals(TotemPartId.CobaltArch, sim.selectedPart)
 
-        val dish = sim.bodies.getValue(PickingSubjectId.Dish)
-        val butterfly = sim.bodies.getValue(PickingSubjectId.Butterfly)
-        val clock = sim.bodies.getValue(PickingSubjectId.Clock)
-        butterfly.x = 0f
-        butterfly.z = -0.45f
-        dish.x = -0.18f
-        dish.z = 0f
-        dish.vx = 1.1f
-        clock.x = 0.18f
-        clock.z = 0f
-        clock.vx = -1.1f
+        repeat(40) { sim.step(0.016f) }
+        val arch = sim.pieces.getValue(TotemPartId.CobaltArch)
+        assertTrue("Selected piece should pop forward toward the viewer (z=${arch.z})", arch.z > 0.05f)
+        assertTrue("Selected piece should lift slightly (y=${arch.y})", arch.y > 0.01f)
 
-        val event = sim.step(0.016f)
-        assertNotNull(event)
-        assertEquals(PickingSubjectId.Dish, event?.first)
-        assertEquals(PickingSubjectId.Clock, event?.second)
-        assertEquals(1, sim.waves.size)
-        assertTrue(dish.flash > 0.9f)
-        assertTrue(clock.flash > 0.9f)
-        assertTrue(dish.vx < 0f)
-        assertTrue(clock.vx > 0f)
+        // Tapping the same piece again deselects it and returns it smoothly to rest.
+        assertFalse(sim.triggerTap(TotemPartId.CobaltArch))
+        assertNull(sim.selectedPart)
+        repeat(160) { sim.step(0.016f) }
+        assertEquals(0f, arch.z, 0.002f)
+        assertFalse("Simulation should stop requesting frames once settled", sim.needsFrames)
     }
 
     @Test
-    fun `dragging respects circular arena bounds and rapid release leaves no stuck grab`() {
-        val sim = PickingArenaSimulation(qaMode = false)
-        sim.beginDrag(PickingSubjectId.Butterfly)
-        sim.moveDrag(PickingSubjectId.Butterfly, rawX = 4.0f, rawZ = 4.0f, dt = 0.016f)
+    fun `rapid repeated taps across every piece stay finite and bounded`() {
+        val sim = TotemKineticSimulation(qaMode = false)
+        repeat(24) { step ->
+            val part = TotemPartId.entries[step % TotemPartId.entries.size]
+            sim.triggerTap(part)
+            sim.step(0.016f)
+        }
+        repeat(120) { sim.step(0.016f) }
 
-        val butterfly = sim.bodies.getValue(PickingSubjectId.Butterfly)
-        val maxR = PickingStageMath.ARENA_RADIUS - PickingSubjectId.Butterfly.collisionRadius
-        assertTrue(hypot(butterfly.x, butterfly.z) <= maxR + 1e-4f)
-        assertTrue(butterfly.grabbed)
-
-        sim.releaseGrab(vx = 0f, vz = 0f)
-        assertFalse(butterfly.grabbed)
-        assertEquals(0f, butterfly.vx, 1e-5f)
-    }
-
-    @Test
-    fun `tapping a part hops the object and pins the 3D hit marker`() {
-        val sim = PickingArenaSimulation(qaMode = false)
-        val targetHit = Position(0.32f, 0.24f, 0.08f)
-        sim.triggerTap(PickingSubjectId.Clock, targetHit)
-
-        val clock = sim.bodies.getValue(PickingSubjectId.Clock)
-        assertEquals(targetHit, sim.markerPosition)
-        assertTrue(sim.attractCuePlayed)
-        assertTrue(clock.hopVelocity > 0f)
-
-        sim.step(0.02f)
-        assertTrue(clock.hopOffset > 0f)
-    }
-
-    @Test
-    fun `collider overlaps trigger separation and wave even at zero relative velocity`() {
-        val sim = PickingArenaSimulation(qaMode = false)
-        sim.attractCuePlayed = true
-
-        val event = sim.step(
-            dtSeconds = 0.016f,
-            colliderOverlaps = setOf(PickingSubjectId.Dish to PickingSubjectId.Butterfly),
-        )
-        assertNotNull(event)
-        assertEquals(1, sim.waves.size)
-        assertTrue(sim.bodies.getValue(PickingSubjectId.Dish).flash > 0.9f)
-        assertTrue(sim.bodies.getValue(PickingSubjectId.Butterfly).flash > 0.9f)
-    }
-
-    @Test
-    fun `qa showcase seeds deterministic contact wave and clears cleanly on reset`() {
-        val sim = PickingArenaSimulation(qaMode = true)
-        assertEquals(1, sim.waves.size)
-        assertNotNull(sim.markerPosition)
-        assertTrue(sim.bodies.getValue(PickingSubjectId.Dish).flash > 0.6f)
-
-        sim.reset(qaMode = false)
-        assertTrue(sim.waves.isEmpty())
-        assertNull(sim.markerPosition)
-        assertEquals(0f, sim.bodies.getValue(PickingSubjectId.Dish).flash, 1e-5f)
-    }
-
-    @Test
-    fun `orbit radius scales for portrait tablet and landscape without collapsing`() {
-        val portrait = PickingStageMath.fitArenaOrbitRadius(restingAspect = 0.45f, compactHeight = false)
-        val tablet = PickingStageMath.fitArenaOrbitRadius(restingAspect = 1.33f, compactHeight = false)
-        val landscape = PickingStageMath.fitArenaOrbitRadius(restingAspect = 2.15f, compactHeight = true)
-
-        assertTrue(portrait > tablet)
-        assertTrue(landscape >= 0.8f)
-        assertTrue(PickingStageMath.rayFloorIntersection(Position(0f, 1f, 0f), Position(0f, -1f, 0f), 0f) != null)
-    }
-
-    @Test
-    fun `tilted model center height stays above floor plane`() {
-        for (id in PickingSubjectId.entries) {
-            val y = PickingStageMath.restingCenterY(id, Size(0.5f, 0.5f, 0.1f), longestRawExtent = 1f)
-            assertTrue("${id.name} clipped floor: y=$y", y > 0.05f)
+        for (piece in sim.pieces.values) {
+            assertTrue(piece.x.isFinite() && abs(piece.x) <= 0.22f)
+            assertTrue(piece.y.isFinite() && piece.y in -0.02f..0.08f)
+            assertTrue(piece.z.isFinite() && piece.z in -0.06f..0.14f)
+            assertTrue(piece.pitch.isFinite() && abs(piece.pitch) <= 24f)
+            assertTrue(piece.yaw.isFinite() && abs(piece.yaw) <= 28f)
+            assertTrue(piece.roll.isFinite() && abs(piece.roll) <= 26f)
         }
     }
 
     @Test
-    fun `all expected bundled glTF part names map to string resources`() {
-        val expected = listOf(
-            PickingSubjectId.Dish to "glassCover",
-            PickingSubjectId.Dish to "glassDish",
-            PickingSubjectId.Dish to "olives",
-            PickingSubjectId.Dish to "goldLeaf",
-            PickingSubjectId.Butterfly to "Left wing",
-            PickingSubjectId.Butterfly to "Right wing",
-            PickingSubjectId.Butterfly to "Body",
-            PickingSubjectId.Clock to "wall_clock",
-            PickingSubjectId.Clock to "wall_clock_hours_hand",
-            PickingSubjectId.Clock to "wall_clock_minute_hand",
-            PickingSubjectId.Clock to "wall_clock_second_hand",
+    fun `sliding a piece sideways and releasing knocks neighboring pieces with contact glow`() {
+        val sim = TotemKineticSimulation(qaMode = false)
+        sim.beginDrag(TotemPartId.CobaltArch)
+        assertTrue(sim.pieces.getValue(TotemPartId.CobaltArch).grabbed)
+
+        // Slide smoothly sideways into the pull zone, then let go to snap back into the stack.
+        repeat(4) { sim.updateDrag(TotemPartId.CobaltArch, deltaWorldX = 0.018f, deltaWorldZ = 0.005f) }
+        val collision = sim.endDrag(TotemPartId.CobaltArch, cancelled = false)
+
+        assertNotNull("Releasing a pulled piece should knock its neighbor", collision)
+        assertEquals(TotemPartId.CobaltArch, collision?.mover)
+        assertEquals(TotemPartId.EmeraldLens, collision?.neighbor)
+        assertFalse("Piece must not stay grabbed after release", sim.pieces.getValue(TotemPartId.CobaltArch).grabbed)
+        assertTrue("Struck neighbor should receive contact glow", sim.pieces.getValue(TotemPartId.EmeraldLens).contactGlow > 0.4f)
+
+        sim.step(0.032f)
+        assertTrue(
+            "Struck neighbor should visibly recoil after knock",
+            abs(sim.pieces.getValue(TotemPartId.EmeraldLens).roll) > 0.5f,
         )
-        for ((subject, part) in expected) {
-            assertNotNull("Missing mapping for $subject::$part", PickingStageMath.knownPartLabelRes(subject, part))
+
+        repeat(220) { sim.step(0.016f) }
+        assertEquals("Contact glow must decay cleanly to zero", 0f, sim.pieces.getValue(TotemPartId.EmeraldLens).contactGlow, 0.01f)
+    }
+
+    @Test
+    fun `cancelled drag from incoming call or second finger never leaves a piece stuck`() {
+        val sim = TotemKineticSimulation(qaMode = false)
+        val touch = TotemTouchState()
+        touch.activePointerId = 0
+        touch.candidatePart = TotemPartId.TerracottaVessel
+        touch.dragging = true
+        sim.beginDrag(TotemPartId.TerracottaVessel)
+        sim.updateDrag(TotemPartId.TerracottaVessel, 0.07f, 0.02f)
+
+        val event = sim.endDrag(TotemPartId.TerracottaVessel, cancelled = true)
+        touch.clear()
+
+        assertNull("Cancelled drag should not fire a synthetic knock", event)
+        assertFalse(sim.pieces.getValue(TotemPartId.TerracottaVessel).grabbed)
+        assertEquals(MotionEvent.INVALID_POINTER_ID, touch.activePointerId)
+        assertFalse(touch.dragging)
+    }
+
+    @Test
+    fun `qa states seed deterministic resting, tapped, dragged, and impact frames`() {
+        val idle = TotemKineticSimulation(qaMode = true, qaState = TOTEM_QA_IDLE)
+        assertNull(idle.selectedPart)
+        assertEquals(0f, idle.pieces.getValue(TotemPartId.CobaltArch).z, 0.0001f)
+
+        val tapped = TotemKineticSimulation(qaMode = true, qaState = TOTEM_QA_TAPPED)
+        assertEquals(TotemPartId.CobaltArch, tapped.selectedPart)
+        assertTrue(tapped.pieces.getValue(TotemPartId.CobaltArch).z > 0.07f)
+
+        val dragged = TotemKineticSimulation(qaMode = true, qaState = TOTEM_QA_DRAGGED)
+        assertTrue(dragged.pieces.getValue(TotemPartId.CobaltArch).x > 0.10f)
+
+        val impact = TotemKineticSimulation(qaMode = true, qaState = TOTEM_QA_IMPACT)
+        assertTrue(impact.pieces.getValue(TotemPartId.EmeraldLens).contactGlow > 0.8f)
+        assertTrue(abs(impact.pieces.getValue(TotemPartId.IvoryFinial).roll) > 10f)
+    }
+
+    @Test
+    fun `camera framing fits full totem across portrait, landscape, and tablet aspect ratios`() {
+        val portrait = PickingStageMath.fitTotemOrbitRadius(aspect = 1080f / 2400f, compactHeight = false)
+        val landscape = PickingStageMath.fitTotemOrbitRadius(aspect = 2400f / 1080f, compactHeight = true)
+        val tablet = PickingStageMath.fitTotemOrbitRadius(aspect = 1600f / 2000f, compactHeight = false)
+
+        for (radius in listOf(portrait, landscape, tablet)) {
+            assertTrue("Orbit radius must be finite and positive (got $radius)", radius.isFinite() && radius > 1.0f && radius < 6.0f)
+            val eye = PickingStageMath.homeCameraEye(radius)
+            assertTrue(eye.z > 0f && eye.y > PickingStageMath.TOTEM_TARGET.y)
         }
+    }
+
+    @Test
+    fun `all six gltf part names resolve cleanly and fallback formatter humanizes unknown names`() {
+        assertEquals("procedural/atelier-totem.glb", TOTEM_ASSET_PATH)
+        for (part in TotemPartId.entries) {
+            assertEquals(part, TotemPartId.fromGltfName(part.gltfName))
+        }
+        assertNull(TotemPartId.fromGltfName("unknown_mesh"))
+        assertEquals("Upper Rim", PickingStageMath.formatFallbackPartName("upper_rim"))
+        assertEquals("Glass Dome", PickingStageMath.formatFallbackPartName("glassDome"))
     }
 }

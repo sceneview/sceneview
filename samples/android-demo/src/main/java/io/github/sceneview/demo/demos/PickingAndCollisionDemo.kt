@@ -1,15 +1,15 @@
 package io.github.sceneview.demo.demos
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -34,7 +34,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.google.android.filament.MaterialInstance
+import dev.romainguy.kotlin.math.Quaternion
 import io.github.sceneview.SceneView
 import io.github.sceneview.demo.DemoPreviewPlaceholder
 import io.github.sceneview.demo.DemoScaffold
@@ -43,16 +43,15 @@ import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.qaStateOverridesAllowed
 import io.github.sceneview.demo.common.rememberModelDemoEnvironment
 import io.github.sceneview.demo.demoSceneFrame
-import io.github.sceneview.demo.demos.internal.PickingArenaSimulation
-import io.github.sceneview.demo.demos.internal.PickingConcept
-import io.github.sceneview.demo.demos.internal.PickingConceptComparisonStage
-import io.github.sceneview.demo.demos.internal.PickingDragState
 import io.github.sceneview.demo.demos.internal.PickingStageMath
-import io.github.sceneview.demo.demos.internal.PickingSubjectId
-import io.github.sceneview.demo.demos.internal.SelectedModelPart
+import io.github.sceneview.demo.demos.internal.SelectedTotemPart
+import io.github.sceneview.demo.demos.internal.TOTEM_ASSET_PATH
+import io.github.sceneview.demo.demos.internal.TOTEM_QA_IDLE
+import io.github.sceneview.demo.demos.internal.TotemKineticSimulation
+import io.github.sceneview.demo.demos.internal.TotemPartId
+import io.github.sceneview.demo.demos.internal.TotemTouchState
 import io.github.sceneview.demo.demos.internal.applyPartGlow
-import io.github.sceneview.demo.demos.internal.detectCollisionSystemOverlaps
-import io.github.sceneview.demo.demos.internal.handleArenaTouch
+import io.github.sceneview.demo.demos.internal.handleTotemTouch
 import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.demo.rememberFirstFrameState
@@ -67,21 +66,15 @@ import io.github.sceneview.demo.ui.viewer.ShowroomViewOptions
 import io.github.sceneview.demo.ui.viewer.rememberShowroomStage
 import io.github.sceneview.demo.ui.viewer.showroomIsDark
 import io.github.sceneview.haptic.rememberHapticFeedback
-import io.github.sceneview.loaders.MaterialLoader
-import io.github.sceneview.material.setColor
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
 import io.github.sceneview.math.Scale
 import io.github.sceneview.math.Size
-import io.github.sceneview.model.model
-import io.github.sceneview.model.restPoseBoundingBox
-import io.github.sceneview.node.ConeNode as ConeNodeObj
+import io.github.sceneview.math.Transform
+import io.github.sceneview.math.quaternion
 import io.github.sceneview.node.ContactShadowContext
-import io.github.sceneview.node.ContactShadowNode as ContactShadowNodeObj
 import io.github.sceneview.node.ModelNode
-import io.github.sceneview.node.ModelPart
 import io.github.sceneview.node.ModelPartHit
-import io.github.sceneview.node.TorusNode as TorusNodeObj
 import io.github.sceneview.rememberCameraManipulator
 import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberCollisionSystem
@@ -92,35 +85,19 @@ import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberRenderInvalidator
 import io.github.sceneview.rememberView
-import kotlin.math.PI
-import kotlin.math.sin
-
-private val ARENA_TARGET = Position(0f, 0.14f, 0f)
-private const val SHOCKWAVE_POOL_SIZE = 2
-private const val DEFAULT_FOV_FOCAL_MM = 28f
+import kotlin.math.atan2
 
 /**
- * Interactive 3D part-picking and collision arena staged on SceneView's showroom cyclorama.
+ * Interactive 3D part-picking and tactile kinetic totem staged on SceneView's showroom cyclorama.
  *
- * Uses `ModelNode.onPartTap` (`ModelPartHit` -> part illumination + sculpted 3D surface marker +
- * spring hop) alongside floor dragging and `CollisionSystem` impact waves with elastic recoil.
- * Bundled trademark-free assets are credited in `CREDITS.md`.
+ * Uses `ModelNode.onPartTap` (`ModelPartHit` -> luminous ceramic glow + articulated spring pop-out)
+ * alongside horizontal piece sliding with physical momentum transfer into neighboring stacked pieces.
+ * Procedural CC0-1.0 sculpture (`tools/generate-atelier-totem.py`), credited in `CREDITS.md`.
  */
 @Composable
 fun PickingAndCollisionDemo(onBack: () -> Unit) {
     if (LocalInspectionMode.current) {
         DemoPreviewPlaceholder(title = stringResource(R.string.demo_picking_collision_title), onBack = onBack)
-        return
-    }
-    val qaConcept = remember(DemoSettings.qaDemoState) {
-        if (qaStateOverridesAllowed()) PickingConcept.fromQaState(DemoSettings.qaDemoState) else null
-    }
-    if (qaConcept != null) {
-        PickingConceptComparisonStage(
-            concept = qaConcept,
-            onBack = onBack,
-            statusPill = { text, spoken -> PickingSingleLineStatusPill(text, spoken) },
-        )
         return
     }
     val context = LocalContext.current
@@ -137,6 +114,9 @@ fun PickingAndCollisionDemo(onBack: () -> Unit) {
     val showroom = rememberShowroomStage(engine, view, materialLoader)
     val recenter = rememberCameraRecenter()
     val qaMode = DemoSettings.qaMode
+    val qaState = remember(DemoSettings.qaDemoState) {
+        DemoSettings.qaDemoState?.takeIf { qaStateOverridesAllowed() }
+    }
 
     val hdrPath = ShowroomMath.hdrPath(showroomDark)
     val firstFrame = rememberFirstFrameState(engine)
@@ -147,9 +127,8 @@ fun PickingAndCollisionDemo(onBack: () -> Unit) {
         requestRender = renderInvalidator::requestRender,
     )
     val environment = remember(baseEnvironment, showroom) { baseEnvironment.copy(skybox = showroom.skybox) }
-    val instances = PickingSubjectId.entries.associateWith { rememberModelInstance(modelLoader, it.assetPath) }
-    val allLoaded = instances.values.all { it != null }
-    firstFrame.holdUntilModels(modelLoader, instancesLoaded = allLoaded)
+    val totemInstance = rememberModelInstance(modelLoader, TOTEM_ASSET_PATH)
+    firstFrame.holdUntilModels(modelLoader, instancesLoaded = totemInstance != null)
 
     ShowroomToneMapping(engine, view, neutral = true, requestRender = renderInvalidator::requestRender)
     ShowroomViewOptions(
@@ -161,81 +140,90 @@ fun PickingAndCollisionDemo(onBack: () -> Unit) {
         requestRender = renderInvalidator::requestRender,
     )
 
-    val simulation = remember(qaMode) { PickingArenaSimulation(qaMode = qaMode) }
-    val touchState = remember { PickingDragState() }
-    val refs = remember { ArenaNodeRefs() }
-    var selectedPart by remember { mutableStateOf<SelectedModelPart?>(null) }
-    var activeLitPart by remember { mutableStateOf<ModelPart?>(null) }
+    val simulation = remember(qaMode, qaState) { TotemKineticSimulation(qaMode = qaMode, qaState = qaState) }
+    val touchState = remember { TotemTouchState() }
+    val restTransforms = remember { mutableMapOf<String, Transform>() }
+    val lastLitParts = remember { mutableSetOf<TotemPartId>() }
+    var heroNode by remember { mutableStateOf<ModelNode?>(null) }
+    var selectedPart by remember { mutableStateOf<SelectedTotemPart?>(null) }
     var spokenStatusOverride by remember { mutableStateOf<String?>(null) }
     var lastFrameNanos by remember { mutableLongStateOf(0L) }
     var resetCounter by remember { mutableIntStateOf(0) }
 
     val pickColor = PickingStageMath.pickHighlightColor(showroomDark)
-    val flashColor = PickingStageMath.collisionFlashColor(showroomDark)
-    val mats = rememberArenaMaterials(materialLoader, showroomDark, pickColor, flashColor)
+    val contactColor = PickingStageMath.contactGlowColor(showroomDark)
 
-    fun selectPartHit(id: PickingSubjectId, hit: ModelPartHit) {
-        val part = hit.part
-        if (activeLitPart !== part) {
-            activeLitPart?.reset()
-            activeLitPart = part
+    fun onPartTapped(hit: ModelPartHit) {
+        val partId = TotemPartId.fromGltfName(hit.part.name) ?: return
+        val nowSelected = simulation.triggerTap(partId)
+        selectedPart = if (nowSelected) {
+            SelectedTotemPart(partId, hit.part.name, hit.part.primitiveIndex, hit.isExact)
+        } else {
+            null
         }
-        applyPartGlow(part, pickColor, intensity = 0.95f)
-        simulation.triggerTap(id, hit.worldPosition)
-        selectedPart = SelectedModelPart(id, part.name ?: part.materialName, part.primitiveIndex, hit.worldPosition, hit.isExact)
         spokenStatusOverride = null
         haptic.selection()
+        heroNode?.let { node ->
+            syncTotemNodes(node, restTransforms, simulation, lastLitParts, pickColor, contactColor, showroomDark, forceGlow = true)
+        }
         renderInvalidator.requestRender()
     }
 
-    LaunchedEffect(allLoaded, qaMode, resetCounter, showroomDark) {
-        if (!allLoaded) return@LaunchedEffect
-        PickingSubjectId.entries.forEach { id ->
-            instances.getValue(id)?.model?.restPoseBoundingBox?.halfExtent?.let { he ->
-                simulation.updateRestingCenterY(id, Size(he[0], he[1], he[2]), maxOf(he[0], he[1], he[2]) * 2f)
-            }
+    LaunchedEffect(heroNode, totemInstance, qaMode, qaState, resetCounter, showroomDark) {
+        val node = heroNode ?: return@LaunchedEffect
+        if (node.isModelDestroyed) return@LaunchedEffect
+        node.parts.forEach { part ->
+            val key = part.name ?: return@forEach
+            restTransforms.putIfAbsent(key, Transform(part.renderableNode.transform))
         }
         if (qaMode) {
-            simulation.seedQaShowcase()
-            val clockNode = refs.subjects[PickingSubjectId.Clock]
-            val targetPart = clockNode?.parts?.firstOrNull { it.name == "wall_clock_minute_hand" } ?: clockNode?.parts?.firstOrNull()
-            if (targetPart != null) {
-                activeLitPart?.reset()
-                activeLitPart = targetPart
-                selectedPart = SelectedModelPart(
-                    PickingSubjectId.Clock, targetPart.name ?: targetPart.materialName,
-                    targetPart.primitiveIndex, simulation.markerPosition ?: Position(0.32f, 0.28f, 0.09f), true,
-                )
+            simulation.seedQaState(qaState)
+            selectedPart = if (qaState == TOTEM_QA_IDLE) {
+                null
+            } else {
+                SelectedTotemPart(TotemPartId.CobaltArch, TotemPartId.CobaltArch.gltfName, 0, true)
             }
         }
-        syncSceneNodes(simulation, refs, mats, selectedPart, activeLitPart, pickColor, flashColor, forceMaterialSync = true)
+        syncTotemNodes(node, restTransforms, simulation, lastLitParts, pickColor, contactColor, showroomDark, forceGlow = true)
         renderInvalidator.requestRender()
     }
 
     val resetDemo: () -> Unit = {
-        touchState.clear(); activeLitPart?.reset(); activeLitPart = null
-        refs.subjects.values.forEach { node -> if (!node.isModelDestroyed) node.parts.forEach { it.reset() } }
-        refs.lastFlashedIds.clear(); selectedPart = null; spokenStatusOverride = null; lastFrameNanos = 0L
-        simulation.reset(qaMode = qaMode); recenter.recenter(); resetCounter++
+        touchState.clear()
+        lastLitParts.clear()
+        heroNode?.let { node -> if (!node.isModelDestroyed) node.parts.forEach { it.reset() } }
+        selectedPart = null
+        spokenStatusOverride = null
+        lastFrameNanos = 0L
+        simulation.reset(qaMode = qaMode, qaState = qaState)
+        recenter.recenter()
+        resetCounter++
         renderInvalidator.requestRender()
     }
 
-    val statusText = resolveStatusLine(selectedPart)
+    val statusText = resolveTotemStatusLine(selectedPart)
     DemoScaffold(
-        title = stringResource(R.string.demo_picking_collision_title), onBack = onBack,
-        firstFrameRendered = firstFrame.rendered, sceneReady = firstFrame.sceneReady, contentIssue = firstFrame.contentIssue,
-        loadingLabel = stringResource(R.string.demo_picking_collision_loading), themedStage = true, actionsMenu = true,
-        onReset = resetDemo, dock = listOf(recenterDockItem(recenter)),
+        title = stringResource(R.string.demo_picking_collision_title),
+        onBack = onBack,
+        firstFrameRendered = firstFrame.rendered,
+        sceneReady = firstFrame.sceneReady,
+        contentIssue = firstFrame.contentIssue,
+        loadingLabel = stringResource(R.string.demo_picking_collision_loading),
+        themedStage = true,
+        actionsMenu = true,
+        onReset = resetDemo,
+        dock = listOf(recenterDockItem(recenter)),
         bottomOverlay = { PickingSingleLineStatusPill(statusText, spokenStatusOverride ?: statusText) },
     ) {
         val showroomPalette = if (showroomDark) SceneViewTokens.Showroom.Dark else SceneViewTokens.Showroom.Light
         BoxWithConstraints(Modifier.fillMaxSize().background(showroomPalette.horizon)) {
             val frame = demoSceneFrame()
+            val viewportWidthPx = with(LocalDensity.current) { maxWidth.toPx() }
             val orbitRadius = remember(frame.restingAspect, frame.compactHeight) {
-                PickingStageMath.fitArenaOrbitRadius(frame.restingAspect, frame.compactHeight)
+                PickingStageMath.fitTotemOrbitRadius(frame.restingAspect, frame.compactHeight)
             }
-            val homeEye = remember(orbitRadius) { PickingStageMath.homeCameraEye(orbitRadius, ARENA_TARGET) }
-            val cameraNode = rememberCameraNode(engine) { focalLength = DEFAULT_FOV_FOCAL_MM.toDouble() }
+            val homeEye = remember(orbitRadius) { PickingStageMath.homeCameraEye(orbitRadius) }
+            val cameraNode = rememberCameraNode(engine) { focalLength = PickingStageMath.CAMERA_FOCAL_MM }
 
             SideEffect {
                 val near = (orbitRadius * 0.05f).coerceIn(0.01f, 0.1f)
@@ -250,108 +238,110 @@ fun PickingAndCollisionDemo(onBack: () -> Unit) {
                     exposure = ShowroomMath.exposure(cameraNode.aperture, cameraNode.shutterSpeed, cameraNode.sensitivity),
                     lights = false,
                     staged = true,
-                    center = ARENA_TARGET,
+                    center = PickingStageMath.TOTEM_TARGET,
                     floorY = PickingStageMath.FLOOR_Y,
                     radius = PickingStageMath.STAGE_VIEW_RADIUS,
                 )
                 if (showroom.dress(look, cameraNode.worldPosition)) renderInvalidator.requestRender()
             }
 
-            val cameraManipulator = rememberCameraManipulator(orbitHomePosition = homeEye, targetPosition = ARENA_TARGET, key = recenter.generation)
+            val cameraManipulator = rememberCameraManipulator(
+                orbitHomePosition = homeEye,
+                targetPosition = PickingStageMath.TOTEM_TARGET,
+                key = recenter.generation,
+            )
             val currentOnFrame = rememberUpdatedState { nanos: Long ->
                 firstFrame.onFrame(nanos)
                 if (showroom.onFrame(cameraNode.worldPosition)) renderInvalidator.requestRender()
-                if (!qaMode && allLoaded) {
+                val node = heroNode
+                if (!qaMode && node != null && !node.isModelDestroyed) {
                     val dt = if (lastFrameNanos == 0L) 0.016f else (nanos - lastFrameNanos) * 1e-9f
                     lastFrameNanos = nanos
-                    simulation.step(dt, detectCollisionSystemOverlaps(collisionSystem, refs.subjects))?.let { event ->
-                        haptic.heavy()
-                        spokenStatusOverride = context.getString(
-                            R.string.demo_picking_collision_collision_announcement,
-                            context.getString(event.first.titleRes), context.getString(event.second.titleRes),
-                        )
-                    }
-                    syncSceneNodes(simulation, refs, mats, selectedPart, activeLitPart, pickColor, flashColor, forceMaterialSync = false)
+                    simulation.step(dt)
+                    syncTotemNodes(node, restTransforms, simulation, lastLitParts, pickColor, contactColor, showroomDark, forceGlow = false)
                 }
-                if (!allLoaded || modelLoader.isLoading || !firstFrame.sceneReady.value || (!qaMode && simulation.needsFrames)) {
+                if (totemInstance == null || modelLoader.isLoading || !firstFrame.sceneReady.value || (!qaMode && simulation.needsFrames)) {
                     renderInvalidator.requestRender()
                 }
             }
 
             SceneView(
-                modifier = Modifier.fillMaxSize(), renderInvalidator = renderInvalidator, onFrame = { currentOnFrame.value(it) },
-                engine = engine, view = view, collisionSystem = collisionSystem, modelLoader = modelLoader,
-                materialLoader = materialLoader, environmentLoader = environmentLoader, environment = environment,
-                mainLightNode = null, fillLightNode = null, autoCenterContent = false, contentPadding = frame.contentPadding,
-                cameraNode = cameraNode, cameraManipulator = cameraManipulator,
-                onTouchEvent = { event, hit ->
-                    handleArenaTouch(event, hit?.node, touchState, touchSlop, view, collisionSystem, refs.subjects, simulation, qaMode, ::selectPartHit, renderInvalidator::requestRender)
+                modifier = Modifier.fillMaxSize(),
+                renderInvalidator = renderInvalidator,
+                onFrame = { currentOnFrame.value(it) },
+                engine = engine,
+                view = view,
+                collisionSystem = collisionSystem,
+                modelLoader = modelLoader,
+                materialLoader = materialLoader,
+                environmentLoader = environmentLoader,
+                environment = environment,
+                mainLightNode = null,
+                fillLightNode = null,
+                autoCenterContent = false,
+                contentPadding = frame.contentPadding,
+                cameraNode = cameraNode,
+                cameraManipulator = cameraManipulator,
+                onTouchEvent = { event, _ ->
+                    val eye = cameraNode.worldPosition
+                    val cameraYaw = atan2(eye.x - PickingStageMath.TOTEM_TARGET.x, eye.z - PickingStageMath.TOTEM_TARGET.z)
+                    handleTotemTouch(
+                        event = event,
+                        touchState = touchState,
+                        touchSlop = touchSlop,
+                        viewportWidthPx = viewportWidthPx,
+                        cameraYawRadians = cameraYaw,
+                        collisionSystem = collisionSystem,
+                        heroNode = heroNode,
+                        simulation = simulation,
+                        qaMode = qaMode,
+                        onCollision = { collision ->
+                            haptic.heavy()
+                            selectedPart = SelectedTotemPart(collision.mover, collision.mover.gltfName, 0, true)
+                            spokenStatusOverride = context.getString(
+                                R.string.demo_picking_collision_collision_announcement,
+                                context.getString(collision.mover.labelRes),
+                                context.getString(collision.neighbor.labelRes),
+                            )
+                        },
+                        requestRender = renderInvalidator::requestRender,
+                    )
                 },
             ) {
                 ShowroomFloor(
                     stage = showroom,
-                    center = ARENA_TARGET,
+                    center = PickingStageMath.TOTEM_TARGET,
                     floorY = PickingStageMath.FLOOR_Y,
                     radius = PickingStageMath.STAGE_VIEW_RADIUS,
-                    halfWidth = PickingStageMath.ARENA_RADIUS,
-                    halfDepth = PickingStageMath.ARENA_RADIUS,
+                    halfWidth = 0.56f,
+                    halfDepth = 0.56f,
                     yawDegrees = 0f,
                     showFloor = true,
                     shadowAlpha = 0f,
                     contactCore = false,
                 )
-                TorusNode(
-                    majorRadius = PickingStageMath.ARENA_RADIUS, minorRadius = 0.0045f, majorSegments = 72, minorSegments = 12,
-                    materialInstance = mats.arenaRing, position = Position(0f, 0.003f, 0f),
-                    apply = { isTouchable = false; isShadowCaster = false; collisionShape = null },
+                ContactShadow(
+                    size = Size(1f, 0f, 1f),
+                    context = ContactShadowContext.Floor,
+                    intensity = ShowroomMath.FLOOR_SHADOW_INTENSITY,
+                    position = Position(0f, PickingStageMath.FLOOR_Y, 0f),
+                    scale = Scale(0.76f, 0.02f, 0.76f),
                 )
-                for (id in PickingSubjectId.entries) {
-                    val instance = instances.getValue(id) ?: continue
-                    val body = simulation.bodies.getValue(id)
+                ContactShadow(
+                    size = Size(1f, 0f, 1f),
+                    context = ContactShadowContext.TableTop,
+                    intensity = ShowroomMath.CONTACT_SHADOW_INTENSITY,
+                    position = Position(0f, PickingStageMath.FLOOR_Y, 0f),
+                    scale = Scale(0.54f, 0.02f, 0.54f),
+                )
+                totemInstance?.let { instance ->
                     ModelNode(
-                        modelInstance = instance, autoAnimate = false,
-                        animationName = if (id == PickingSubjectId.Butterfly && !qaMode) "Flutter" else null,
-                        animationLoop = true, animationSpeed = 0.45f, scaleToUnits = id.scaleToUnits,
-                        centerOrigin = Position(0f, 0f, 0f), position = Position(body.x, body.restingCenterY, body.z),
-                        rotation = Rotation(x = id.restingPitchDegrees, y = id.restingYawDegrees),
-                        onPartTap = { hit -> selectPartHit(id, hit) }, apply = { name = id.name; refs.subjects[id] = this },
-                    )
-                    var broad: ContactShadowNodeObj? = null
-                    ContactShadow(
-                        size = Size(1f, 0f, 1f),
-                        context = ContactShadowContext.Floor,
-                        intensity = ShowroomMath.FLOOR_SHADOW_INTENSITY,
-                        position = Position(body.x, PickingStageMath.FLOOR_Y, body.z),
-                        scale = Scale(id.collisionRadius * 2.2f, 0.02f, id.collisionRadius * 2.2f),
-                        apply = { broad = this },
-                    )
-                    ContactShadow(
-                        size = Size(1f, 0f, 1f),
-                        context = ContactShadowContext.TableTop,
-                        intensity = ShowroomMath.CONTACT_SHADOW_INTENSITY,
-                        position = Position(body.x, PickingStageMath.FLOOR_Y, body.z),
-                        scale = Scale(id.collisionRadius * 1.55f, 0.02f, id.collisionRadius * 1.55f),
-                        apply = { broad?.let { refs.shadows[id] = it to this } },
-                    )
-                }
-                TorusNode(
-                    majorRadius = 0.028f, minorRadius = 0.004f, majorSegments = 40, minorSegments = 14, materialInstance = mats.marker,
-                    apply = { isVisible = false; isTouchable = false; isShadowCaster = false; collisionShape = null; refs.markerRing = this },
-                )
-                ConeNode(
-                    radius = 0.012f, height = 0.036f, sideCount = 24, materialInstance = mats.marker, rotation = Rotation(x = 180f),
-                    apply = { isVisible = false; isTouchable = false; isShadowCaster = false; collisionShape = null; refs.markerPin = this },
-                )
-                for (i in 0 until SHOCKWAVE_POOL_SIZE) {
-                    var inner: TorusNodeObj? = null
-                    TorusNode(
-                        majorRadius = 0.13f, minorRadius = 0.011f, majorSegments = 48, minorSegments = 14, materialInstance = mats.waveInner[i],
-                        rotation = Rotation(x = 64f, y = -18f),
-                        apply = { isVisible = false; isTouchable = false; isShadowCaster = false; collisionShape = null; inner = this },
-                    )
-                    TorusNode(
-                        majorRadius = 0.21f, minorRadius = 0.008f, majorSegments = 48, minorSegments = 12, materialInstance = mats.waveOuter[i],
-                        apply = { isVisible = false; isTouchable = false; isShadowCaster = false; collisionShape = null; inner?.let { refs.waves[i] = it to this } },
+                        modelInstance = instance,
+                        onPartTap = ::onPartTapped,
+                        apply = {
+                            name = "AtelierTotem"
+                            heroNode = this
+                        },
                     )
                 }
             }
@@ -359,122 +349,94 @@ fun PickingAndCollisionDemo(onBack: () -> Unit) {
     }
 }
 
-private class ArenaNodeRefs {
-    val subjects = mutableMapOf<PickingSubjectId, ModelNode>()
-    val shadows = mutableMapOf<PickingSubjectId, Pair<ContactShadowNodeObj, ContactShadowNodeObj>>()
-    val waves = Array<Pair<TorusNodeObj, TorusNodeObj>?>(SHOCKWAVE_POOL_SIZE) { null }
-    val lastFlashedIds = mutableSetOf<PickingSubjectId>()
-    var markerRing: TorusNodeObj? = null
-    var markerPin: ConeNodeObj? = null
-}
-
-private class ArenaMaterials(
-    val arenaRing: MaterialInstance, val marker: MaterialInstance,
-    val waveInner: List<MaterialInstance>, val waveOuter: List<MaterialInstance>,
-)
+/**
+ * Keeps taps that no child control handled from leaking into the 3D viewport behind an overlay.
+ * Consumes taps only — never raw pointer moves — so any draggable child inside keeps sliding cleanly.
+ */
+internal fun Modifier.absorbOverlayTaps(): Modifier = pointerInput(Unit) { detectTapGestures { } }
 
 @Composable
-private fun rememberArenaMaterials(
-    materialLoader: MaterialLoader, isDark: Boolean, pickColor: Color, flashColor: Color,
-): ArenaMaterials {
-    val arenaRing = remember(materialLoader, isDark) { materialLoader.createUnlitColorInstance(if (isDark) Color(0x99A4C1FF) else Color(0x88334155)) }
-    val marker = remember(materialLoader, pickColor) { materialLoader.createUnlitColorInstance(pickColor.copy(alpha = 0.94f)) }
-    val waveInner = remember(materialLoader, flashColor) { List(SHOCKWAVE_POOL_SIZE) { materialLoader.createUnlitColorInstance(flashColor.copy(alpha = 0.94f)) } }
-    val waveOuter = remember(materialLoader, isDark) {
-        val rim = if (isDark) Color(0xFFFFB703) else Color(0xFFE11D48)
-        List(SHOCKWAVE_POOL_SIZE) { materialLoader.createUnlitColorInstance(rim.copy(alpha = 0.85f)) }
-    }
-    DisposableEffect(arenaRing, marker, waveInner, waveOuter) {
-        onDispose {
-            materialLoader.destroyMaterialInstance(arenaRing); materialLoader.destroyMaterialInstance(marker)
-            waveInner.forEach(materialLoader::destroyMaterialInstance); waveOuter.forEach(materialLoader::destroyMaterialInstance)
-        }
-    }
-    return remember(arenaRing, marker, waveInner, waveOuter) { ArenaMaterials(arenaRing, marker, waveInner, waveOuter) }
-}
-
-@Composable
-private fun PickingSingleLineStatusPill(text: String, spokenDescription: String) {
+internal fun PickingSingleLineStatusPill(
+    text: String,
+    spokenDescription: String,
+    modifier: Modifier = Modifier,
+) {
     val chrome = LocalStageChrome.current
-    val maxLines = if (LocalDensity.current.fontScale > 1.35f) 2 else 1
+    val largeFont = LocalDensity.current.fontScale > 1.35f
     GlassSurface(
-        modifier = Modifier.widthIn(max = 560.dp)
-            .pointerInput(Unit) { awaitEachGesture { do { val ev = awaitPointerEvent(); ev.changes.forEach { it.consume() } } while (ev.changes.any { it.pressed }) } }
-            .semantics { liveRegion = LiveRegionMode.Polite; contentDescription = spokenDescription },
+        modifier = modifier
+            .widthIn(max = 560.dp)
+            .absorbOverlayTaps()
+            .semantics {
+                liveRegion = LiveRegionMode.Polite
+                contentDescription = spokenDescription
+            },
+        shape = RoundedCornerShape(if (largeFont) SceneViewTokens.Radius.xl else SceneViewTokens.Radius.full),
     ) {
         Text(
-            text = text, style = MaterialTheme.typography.labelLarge, color = chrome.onGlass, maxLines = maxLines,
-            overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-            modifier = Modifier.padding(horizontal = SceneViewTokens.Space.md, vertical = SceneViewTokens.Space.xs + 2.dp),
+            text = text,
+            style = MaterialTheme.typography.labelLarge,
+            color = chrome.onGlass,
+            maxLines = if (largeFont) 2 else 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(
+                horizontal = SceneViewTokens.Space.md,
+                vertical = SceneViewTokens.Space.xs + 2.dp,
+            ),
         )
     }
 }
 
 @Composable
-private fun resolveStatusLine(selected: SelectedModelPart?): String {
+private fun resolveTotemStatusLine(selected: SelectedTotemPart?): String {
     if (selected == null) return stringResource(R.string.demo_picking_collision_prompt)
-    val objectLabel = stringResource(selected.subject.titleRes)
-    val mappedRes = PickingStageMath.knownPartLabelRes(selected.subject, selected.rawPartName)
-    val partLabel = if (mappedRes != null) stringResource(mappedRes) else PickingStageMath.formatFallbackPartName(selected.rawPartName).ifEmpty { objectLabel }
-    return if (partLabel == objectLabel) objectLabel else stringResource(R.string.demo_picking_collision_part_format, objectLabel, partLabel)
+    val sculptureLabel = stringResource(R.string.demo_picking_subject_totem)
+    val partLabel = selected.id?.let { stringResource(it.labelRes) }
+        ?: PickingStageMath.formatFallbackPartName(selected.rawPartName).ifEmpty { sculptureLabel }
+    return stringResource(R.string.demo_picking_collision_part_format, sculptureLabel, partLabel)
 }
 
 @Suppress("LongParameterList")
-private fun syncSceneNodes(
-    simulation: PickingArenaSimulation, refs: ArenaNodeRefs, mats: ArenaMaterials, selectedPart: SelectedModelPart?,
-    activeLitPart: ModelPart?, pickColor: Color, flashColor: Color, forceMaterialSync: Boolean,
+private fun syncTotemNodes(
+    node: ModelNode,
+    restTransforms: MutableMap<String, Transform>,
+    simulation: TotemKineticSimulation,
+    lastLitParts: MutableSet<TotemPartId>,
+    pickColor: Color,
+    contactColor: Color,
+    showroomDark: Boolean,
+    forceGlow: Boolean,
 ) {
-    for (id in PickingSubjectId.entries) {
-        val body = simulation.bodies.getValue(id); val node = refs.subjects[id] ?: continue
-        node.position = Position(body.x, body.restingCenterY + body.hopOffset, body.z)
-        node.rotation = Rotation(id.restingPitchDegrees + body.recoilPitch, id.restingYawDegrees, body.recoilRoll)
-        refs.shadows[id]?.let { (broad, core) ->
-            val liftScale = (1f + body.hopOffset * 1.6f).coerceIn(1f, 1.45f)
-            broad.position = Position(body.x, PickingStageMath.FLOOR_Y, body.z)
-            broad.scale = Scale(id.collisionRadius * 2.2f * liftScale, 0.02f, id.collisionRadius * 2.2f * liftScale)
-            core.position = Position(body.x, PickingStageMath.FLOOR_Y, body.z)
-            core.scale = Scale(id.collisionRadius * 1.55f, 0.02f, id.collisionRadius * 1.55f)
-        }
-        val isFlashing = body.flash > 0.04f
-        if ((forceMaterialSync || isFlashing || id in refs.lastFlashedIds) && !node.isModelDestroyed) {
-            val flashStrength = if (id == PickingSubjectId.Butterfly) 0.28f else 0.42f
-            for (part in node.parts) {
-                val isSelected = selectedPart?.subject == id && part === activeLitPart
-                when {
-                    isFlashing && isSelected -> applyPartGlow(part, flashColor, flashStrength * body.flash + 0.55f)
-                    isFlashing -> applyPartGlow(part, flashColor, flashStrength * body.flash)
-                    isSelected -> applyPartGlow(part, pickColor, 1.05f)
-                    else -> part.reset()
+    if (node.isModelDestroyed) return
+    val pickIntensity = if (showroomDark) 0.68f else 0.82f
+    val contactIntensity = if (showroomDark) 0.72f else 0.85f
+    for (part in node.parts) {
+        val partId = TotemPartId.fromGltfName(part.name) ?: continue
+        val state = simulation.pieces.getValue(partId)
+        val base = restTransforms.getOrPut(partId.gltfName) { Transform(part.renderableNode.transform) }
+        part.renderableNode.transform = Transform(
+            position = Position(base.position.x + state.x, base.position.y + state.y, base.position.z + state.z),
+            quaternion = base.quaternion * Quaternion.fromEuler(Rotation(state.pitch, state.yaw, state.roll)),
+            scale = base.scale,
+        )
+        val isSelected = simulation.selectedPart == partId
+        val isContactLit = state.contactGlow > PickingStageMath.GLOW_EPS
+        if (forceGlow || isSelected || isContactLit || partId in lastLitParts) {
+            when {
+                isContactLit -> {
+                    applyPartGlow(part, contactColor, contactIntensity * state.contactGlow)
+                    lastLitParts.add(partId)
+                }
+                isSelected -> {
+                    applyPartGlow(part, pickColor, pickIntensity)
+                    lastLitParts.add(partId)
+                }
+                else -> {
+                    part.reset()
+                    lastLitParts.remove(partId)
                 }
             }
-            if (isFlashing) refs.lastFlashedIds.add(id) else refs.lastFlashedIds.remove(id)
-        }
-    }
-
-    val markerPos = simulation.markerPosition.takeIf { selectedPart != null }
-    refs.markerRing?.isVisible = markerPos != null
-    refs.markerPin?.isVisible = markerPos != null
-    if (markerPos != null) {
-        val pulse = 1f + 0.22f * sin((simulation.markerPulseAge / PickingStageMath.MARKER_SETTLE_SEC) * PI).toFloat()
-        refs.markerRing?.position = Position(markerPos.x, markerPos.y + 0.004f, markerPos.z)
-        refs.markerRing?.scale = Scale(pulse)
-        refs.markerPin?.position = Position(markerPos.x, markerPos.y + 0.036f, markerPos.z)
-    }
-
-    for (i in 0 until SHOCKWAVE_POOL_SIZE) {
-        val pair = refs.waves[i] ?: continue
-        val wave = simulation.waves.getOrNull(i)?.takeIf { it.isAlive }
-        pair.first.isVisible = wave != null
-        pair.second.isVisible = wave != null
-        if (wave != null) {
-            val t = wave.progress; val fade = 1f - t * t
-            val innerScale = 0.55f + t * 2.0f; val outerScale = 0.45f + t * 2.4f
-            pair.first.position = wave.center; pair.first.scale = Scale(innerScale)
-            pair.second.position = Position(wave.center.x, 0.012f, wave.center.z)
-            pair.second.scale = Scale(outerScale, 1f, outerScale)
-            mats.waveInner[i].setColor(flashColor.copy(alpha = (0.96f * fade).coerceIn(0f, 0.96f)))
-            val outerTone = if (flashColor == Color(0xFFFF6D1F)) Color(0xFFFFB703) else Color(0xFFE11D48)
-            mats.waveOuter[i].setColor(outerTone.copy(alpha = (0.92f * fade).coerceIn(0f, 0.95f)))
         }
     }
 }

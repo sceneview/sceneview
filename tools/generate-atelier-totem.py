@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Procedural CC0-1.0 'Atelier Totem' sculpture for SceneView's Picking & Collision comparison.
+"""Procedural CC0-1.0 'Atelier Totem' sculpture for SceneView's Picking & Collision demo.
 
 Rebuilt with Python 3 standard library only — zero external assets, zero trademarks.
-Produces an uncompressed glTF 2.0 GLB of six modernist stacked ceramic and brushed-brass
-sculptural pieces arranged vertically along a central brass spine.
+Produces an uncompressed glTF 2.0 GLB of six modernist stacked ceramic, stone, and
+brushed-brass pieces arranged vertically along a machined central brass spindle so each
+part can be picked (`ModelNode.onPartTap`), popped out, and slid independently.
 """
 from __future__ import annotations
 
@@ -44,13 +45,13 @@ def make_brushed_brass_png(size: int = 128) -> bytes:
     for y in range(size):
         rows.append(0)
         band = math.sin((y / (size - 1)) * math.pi * 6.0) * 7.0
-        row_grain = (_hash2(3, y) - 0.5) * 10.0
+        row_grain = (_hash2(3, y) - 0.5) * 9.0
         for x in range(size):
             streak = row_grain + math.sin((x / size) * math.tau * 2.0) * 3.0
             rows.extend((
-                _clamp8(234 + band + streak),
-                _clamp8(192 + band * 0.85 + streak * 0.85),
-                _clamp8(104 + band * 0.55 + streak * 0.55),
+                _clamp8(236 + band + streak),
+                _clamp8(194 + band * 0.85 + streak * 0.85),
+                _clamp8(106 + band * 0.55 + streak * 0.55),
                 255,
             ))
     return _png(size, size, rows)
@@ -59,7 +60,7 @@ def make_brushed_brass_png(size: int = 128) -> bytes:
 def make_ceramic_png(
     top_rgb: tuple[int, int, int],
     bot_rgb: tuple[int, int, int],
-    speckle: float = 8.0,
+    speckle: float = 7.0,
     size: int = 128,
 ) -> bytes:
     rows = bytearray()
@@ -68,8 +69,8 @@ def make_ceramic_png(
         t = y / (size - 1)
         ts = t * t * (3.0 - 2.0 * t)
         for x in range(size):
-            wave = math.sin((x / (size - 1)) * math.tau * 3.0 + t * 4.0) * 4.0
-            grain = round((_hash2(x // 2, y // 2) - 0.5) * speckle * 0.6)
+            wave = math.sin((x / (size - 1)) * math.tau * 3.0 + t * 4.0) * 3.5
+            grain = round((_hash2(x // 2, y // 2) - 0.5) * speckle * 0.55)
             rows.extend((
                 _clamp8(top_rgb[0] * (1.0 - ts) + bot_rgb[0] * ts + wave + grain),
                 _clamp8(top_rgb[1] * (1.0 - ts) + bot_rgb[1] * ts + wave * 0.9 + grain),
@@ -94,6 +95,7 @@ class MeshBuilder:
         flute_count: int = 0,
         x_scale: float = 1.0,
         z_scale: float = 1.0,
+        y_offset: float = 0.0,
     ) -> None:
         m = len(profile)
         ys = [p[1] for p in profile]
@@ -118,7 +120,7 @@ class MeshBuilder:
                 ca, sa = math.cos(ang), math.sin(ang)
                 flute = 1.0 + flute_amp * math.cos(ang * flute_count) if flute_count > 0 else 1.0
                 r = max(0.0, r_base * flute)
-                self.pos.append((r * ca * x_scale, y, r * sa * z_scale))
+                self.pos.append((r * ca * x_scale, y + y_offset, r * sa * z_scale))
                 nx = pnr * ca / max(1e-4, x_scale)
                 ny = pny
                 nz = pnr * sa / max(1e-4, z_scale)
@@ -132,11 +134,18 @@ class MeshBuilder:
                 b, c, d = a + 1, a + cols, a + cols + 1
                 self.idx.extend((a, c, b, b, c, d))
 
-    def add_arch_tube(self, rx: float, ry: float, tube_rx: float, tube_rz: float, steps: int = 36, segs: int = 28) -> None:
-        """Sweeps an elliptical-cross-section sculpted horseshoe vault arch in XY."""
+    def add_arch_tube(
+        self,
+        rx: float,
+        ry: float,
+        tube_rx: float,
+        tube_rz: float,
+        steps: int = 40,
+        segs: int = 30,
+    ) -> None:
+        """Sweeps a smooth, outward-wound sculpted ceramic vault arch in the XY plane."""
         base = len(self.pos)
         cols = segs + 1
-        # Sweep inverted U from left foot (-rx, 0) up over crown (0, ry) to right foot (+rx, 0).
         pts = []
         tangents = []
         for i in range(steps + 1):
@@ -153,16 +162,17 @@ class MeshBuilder:
         for i in range(steps + 1):
             px, py, _ = pts[i]
             tx, ty, _ = tangents[i]
-            # Radial outward in XY plane: (-ty, tx) — check at ang=pi/2 (crown): tx=1, ty=0 -> (0, 1) upward!
             nx0, ny0 = -ty, tx
             v = i / steps
+            # Subtle foot bevel on the first/last step so the feet feel crafted even when lifted.
+            foot_taper = 0.92 if (i == 0 or i == steps) else 1.0
             for j in range(cols):
                 u = j / segs
                 a = u * math.tau
                 ca, sa = math.cos(a), math.sin(a)
-                dx = nx0 * (tube_rx * ca)
-                dy = ny0 * (tube_rx * ca)
-                dz = tube_rz * sa
+                dx = nx0 * (tube_rx * foot_taper * ca)
+                dy = ny0 * (tube_rx * foot_taper * ca)
+                dz = tube_rz * foot_taper * sa
                 self.pos.append((px + dx, py + dy, dz))
                 nnx = nx0 * ca / tube_rx
                 nny = ny0 * ca / tube_rx
@@ -177,7 +187,6 @@ class MeshBuilder:
                 b, c, d = a + 1, a + cols, a + cols + 1
                 self.idx.extend((a, b, c, b, d, c))
 
-        # End caps at left & right feet (both face downward -Y).
         for end_i in (0, steps):
             px, py, _ = pts[end_i]
             tx, ty, _ = tangents[end_i]
@@ -190,7 +199,7 @@ class MeshBuilder:
             for j in range(segs):
                 a = (j / segs) * math.tau
                 ca, sa = math.cos(a), math.sin(a)
-                self.pos.append((px + nx0 * tube_rx * ca, py + ny0 * tube_rx * ca, tube_rz * sa))
+                self.pos.append((px + nx0 * tube_rx * 0.92 * ca, py + ny0 * tube_rx * 0.92 * ca, tube_rz * 0.92 * sa))
                 self.nrm.append((0.0, -1.0, 0.0))
                 self.uv.append((0.5 + 0.5 * ca, 0.5 + 0.5 * sa))
             for j in range(segs):
@@ -215,58 +224,64 @@ def smooth_profile(raw: list[tuple[float, float]], subdiv: int = 3) -> list[tupl
 
 
 def build_obsidian_base() -> MeshBuilder:
+    """Precision-turned stepped satin-obsidian architectural plinth (zero wobbly ripples)."""
     m = MeshBuilder()
     m.add_lathe(smooth_profile([
-        (0.0, 0.0), (0.215, 0.0), (0.228, 0.015), (0.224, 0.075),
-        (0.205, 0.095), (0.175, 0.105), (0.0, 0.105),
-    ], 2), radial_segs=56, flute_amp=0.018, flute_count=24)
+        (0.0, 0.0), (0.212, 0.0), (0.228, 0.012), (0.228, 0.064),
+        (0.216, 0.078), (0.194, 0.082), (0.188, 0.098), (0.174, 0.106), (0.0, 0.106),
+    ], 2), radial_segs=56)
     return m
 
 
 def build_terracotta_vessel() -> MeshBuilder:
+    """Hand-fluted matte stoneware terracotta amphora drum."""
     m = MeshBuilder()
     m.add_lathe(smooth_profile([
-        (0.0, 0.0), (0.125, 0.0), (0.178, 0.055), (0.195, 0.135),
-        (0.176, 0.215), (0.128, 0.265), (0.118, 0.285), (0.0, 0.285),
-    ], 4), radial_segs=56, flute_amp=0.042, flute_count=18)
+        (0.0, 0.0), (0.125, 0.0), (0.180, 0.056), (0.198, 0.138),
+        (0.178, 0.218), (0.130, 0.268), (0.118, 0.286), (0.0, 0.286),
+    ], 4), radial_segs=56, flute_amp=0.044, flute_count=18)
     return m
 
 
 def build_brass_collar() -> MeshBuilder:
+    """Flaring brushed champagne-brass gallery bowl with a central machined brass spindle pin."""
     m = MeshBuilder()
-    # Sculpted flaring champagne-brass gallery bowl + central slender spine rod.
     m.add_lathe(smooth_profile([
-        (0.0, 0.0), (0.105, 0.0), (0.145, 0.018), (0.225, 0.068),
-        (0.242, 0.092), (0.222, 0.105), (0.145, 0.088), (0.095, 0.082), (0.0, 0.082),
-    ], 4), radial_segs=56)
+        (0.0, 0.0), (0.105, 0.0), (0.148, 0.018), (0.228, 0.068),
+        (0.244, 0.092), (0.224, 0.105), (0.142, 0.088), (0.090, 0.082),
+        (0.024, 0.082), (0.016, 0.092), (0.015, 0.210), (0.010, 0.225), (0.0, 0.228),
+    ], 3), radial_segs=56)
     return m
 
 
 def build_cobalt_arch() -> MeshBuilder:
+    """Glossy SceneView cobalt glazed ceramic vault arch."""
     m = MeshBuilder()
-    m.add_arch_tube(rx=0.148, ry=0.185, tube_rx=0.048, tube_rz=0.064, steps=40, segs=30)
+    m.add_arch_tube(rx=0.146, ry=0.186, tube_rx=0.049, tube_rz=0.064, steps=40, segs=30)
     return m
 
 
 def build_emerald_lens() -> MeshBuilder:
+    """Sculpted celadon-emerald bevelled stone cushion with subtle sculptural crown."""
     m = MeshBuilder()
-    # Generous rounded asymmetric jade cushion disc.
     prof = []
-    steps = 28
+    steps = 32
     for i in range(steps + 1):
         t = i / steps
         ang = -math.pi * 0.5 + math.pi * t
-        r = 0.158 * math.cos(ang)
-        y = 0.058 + 0.058 * math.sin(ang)
+        # Superellipse-like shoulder gives a crisp gallery jewel reflection along the upper rim.
+        ca, sa = math.cos(ang), math.sin(ang)
+        r = 0.162 * (abs(ca) ** 0.82)
+        y = 0.064 + 0.064 * (math.copysign(abs(sa) ** 0.88, sa))
         prof.append((max(0.0, r), y))
-    m.add_lathe(prof, radial_segs=48, x_scale=1.08, z_scale=0.86)
+    m.add_lathe(prof, radial_segs=48, x_scale=1.06, z_scale=0.88)
     return m
 
 
 def build_ivory_finial() -> MeshBuilder:
+    """Tall satin porcelain sculptural flame finial seated cleanly atop the emerald stone."""
     m = MeshBuilder()
-    # Tall sculpted porcelain flame/teardrop spire crowning the totem.
-    h = 0.265
+    h = 0.275
     prof = []
     steps = 36
     for i in range(steps + 1):
@@ -275,9 +290,9 @@ def build_ivory_finial() -> MeshBuilder:
         if t <= 0.001 or t >= 0.999:
             r = 0.0
         else:
-            r = 0.082 * math.sin(t * math.pi) * (0.38 + 0.92 * (1.0 - t) ** 0.78)
+            r = 0.084 * math.sin(t * math.pi) * (0.36 + 0.94 * (1.0 - t) ** 0.76)
         prof.append((r, y))
-    m.add_lathe(prof, radial_segs=44, flute_amp=0.025, flute_count=10)
+    m.add_lathe(prof, radial_segs=44, flute_amp=0.022, flute_count=10)
     return m
 
 
@@ -314,27 +329,27 @@ def build_glb() -> None:
 
     parts_spec = [
         ("obsidian_base", build_obsidian_base(), 0, [0.0, 0.0, 0.0]),
-        ("terracotta_vessel", build_terracotta_vessel(), 3, [0.0, 0.102, 0.0]),
-        ("brass_collar", build_brass_collar(), 1, [0.0, 0.382, 0.0]),
+        ("terracotta_vessel", build_terracotta_vessel(), 3, [0.0, 0.104, 0.0]),
+        ("brass_collar", build_brass_collar(), 1, [0.0, 0.386, 0.0]),
         ("cobalt_arch", build_cobalt_arch(), 2, [0.0, 0.478, 0.0]),
-        ("emerald_lens", build_emerald_lens(), 4, [0.0, 0.708, 0.0]),
-        ("ivory_finial", build_ivory_finial(), 5, [0.0, 0.820, 0.0]),
+        ("emerald_lens", build_emerald_lens(), 4, [0.0, 0.710, 0.0]),
+        ("ivory_finial", build_ivory_finial(), 5, [0.0, 0.834, 0.0]),
     ]
 
     textures_png = [
-        make_ceramic_png((42, 46, 56), (26, 29, 36), speckle=8.0),
+        make_ceramic_png((38, 42, 52), (22, 25, 32), speckle=5.0),
         make_brushed_brass_png(),
-        make_ceramic_png((46, 108, 252), (16, 48, 178), speckle=5.0),
-        make_ceramic_png((232, 98, 62), (186, 62, 34), speckle=15.0),
-        make_ceramic_png((30, 176, 144), (12, 108, 92), speckle=6.0),
-        make_ceramic_png((248, 244, 235), (226, 218, 204), speckle=9.0),
+        make_ceramic_png((48, 112, 255), (16, 48, 182), speckle=4.0),
+        make_ceramic_png((234, 100, 64), (186, 62, 34), speckle=14.0),
+        make_ceramic_png((28, 178, 146), (12, 108, 92), speckle=5.0),
+        make_ceramic_png((250, 246, 238), (228, 220, 206), speckle=7.0),
     ]
     images = [{"bufferView": add_view(png), "mimeType": "image/png"} for png in textures_png]
     textures = [{"source": i, "sampler": 0} for i in range(len(images))]
 
     materials = [
-        {"name": "Satin Obsidian", "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}, "metallicFactor": 0.14, "roughnessFactor": 0.36}},
-        {"name": "Brushed Champagne Brass", "pbrMetallicRoughness": {"baseColorTexture": {"index": 1}, "metallicFactor": 0.92, "roughnessFactor": 0.22}},
+        {"name": "Satin Obsidian", "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}, "metallicFactor": 0.16, "roughnessFactor": 0.30}},
+        {"name": "Brushed Champagne Brass", "pbrMetallicRoughness": {"baseColorTexture": {"index": 1}, "metallicFactor": 0.93, "roughnessFactor": 0.21}},
         {"name": "Cobalt Ceramic Glaze", "pbrMetallicRoughness": {"baseColorTexture": {"index": 2}, "metallicFactor": 0.06, "roughnessFactor": 0.14}},
         {"name": "Terracotta Stoneware", "pbrMetallicRoughness": {"baseColorTexture": {"index": 3}, "metallicFactor": 0.02, "roughnessFactor": 0.56}},
         {"name": "Emerald Celadon Glaze", "pbrMetallicRoughness": {"baseColorTexture": {"index": 4}, "metallicFactor": 0.08, "roughnessFactor": 0.16}},

@@ -1,23 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="demo_picking_collision_title">Sélectionner des objets</string>
-    <string name="demo_picking_collision_subtitle">Touchez une pièce pour l\’éclairer, ou entrechoquez deux objets</string>
-    <string name="demo_picking_collision_prompt">Touchez une pièce · Glissez pour cogner</string>
-    <string name="demo_picking_collision_loading">Chargement des objets…</string>
+    <string name="demo_picking_collision_subtitle">Touchez une pièce sculptée pour l\'éclairer, ou faites-la glisser pour heurter ses voisines</string>
+    <string name="demo_picking_collision_loading">Mise en place du totem d\'atelier…</string>
+    <string name="demo_picking_collision_prompt">Touchez une pièce ou faites-la glisser</string>
     <string name="demo_picking_collision_part_format">%1$s · %2$s</string>
-    <string name="demo_picking_collision_collision_announcement">%1$s a percuté %2$s</string>
-    <string name="demo_picking_subject_dish">Coupelle irisée</string>
-    <string name="demo_picking_subject_butterfly">Papillon cobalt</string>
-    <string name="demo_picking_subject_clock">Horloge d\’atelier</string>
-    <string name="demo_picking_part_glass_lid">Couvercle en verre</string>
-    <string name="demo_picking_part_dish_bowl">Bol en cristal</string>
-    <string name="demo_picking_part_olives">Olives</string>
-    <string name="demo_picking_part_gold_leaf">Feuille d\’or</string>
-    <string name="demo_picking_part_left_wing">Aile gauche</string>
-    <string name="demo_picking_part_right_wing">Aile droite</string>
-    <string name="demo_picking_part_body">Corps</string>
-    <string name="demo_picking_part_clock_case">Boîtier</string>
-    <string name="demo_picking_part_hour_hand">Aiguille des heures</string>
-    <string name="demo_picking_part_minute_hand">Aiguille des minutes</string>
-    <string name="demo_picking_part_second_hand">Trotteuse</string>
+    <string name="demo_picking_collision_collision_announcement">%1$s a heurté %2$s</string>
+    <string name="demo_picking_subject_totem">Totem d\'atelier</string>
+    <string name="demo_picking_part_obsidian_base">Socle obsidienne</string>
+    <string name="demo_picking_part_terracotta_vessel">Vase terre cuite</string>
+    <string name="demo_picking_part_brass_collar">Coupelle en laiton</string>
+    <string name="demo_picking_part_cobalt_arch">Arche cobalt</string>
+    <string name="demo_picking_part_emerald_lens">Pierre émeraude</string>
+    <string name="demo_picking_part_ivory_finial">Flamme porcelaine</string>
 </resources>
