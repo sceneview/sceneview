@@ -194,7 +194,14 @@ class MlDepthSession(
         if (!ready.get() || closed.get() || inFlight.get()) return false
         if (frame.camera.trackingState != TrackingState.TRACKING) return false
         val hz = effectiveHz() ?: return false
-        return frame.timestamp - lastCaptureNs >= (NANOS_PER_SECOND / hz).toLong()
+        val timestamp = frame.timestamp
+        if (timestamp < lastCaptureNs) {
+            // A replay can restart at the same camera pose on a new timeline.
+            lastCaptureNs = 0L
+            lastCapturedPose = null
+            return true
+        }
+        return timestamp - lastCaptureNs >= (NANOS_PER_SECOND / hz).toLong()
     }
 
     /** `null` when inference is paused for heat; otherwise the rate to run at. */
