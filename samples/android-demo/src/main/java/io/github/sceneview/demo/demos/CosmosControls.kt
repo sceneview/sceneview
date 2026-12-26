@@ -91,13 +91,12 @@ internal fun CosmosScaffold(
     onBloomChange: (Float) -> Unit,
     onAnimatingChange: (Boolean) -> Unit,
     onResetSettings: () -> Unit,
-    motionEnabled: Boolean = LocalMotionEnabled.current,
-    qaMode: Boolean = DemoSettings.qaMode,
     firstFrameRendered: State<Boolean>? = null,
     recorder: SceneRecorder? = null,
     scene: @Composable BoxScope.() -> Unit,
 ) {
-    val motionAvailable = CosmosChrome.motionAvailable(motionEnabled, qaMode)
+    // Every time control below follows this gate, so the callbacks need no check of their own.
+    val motionAvailable = CosmosChrome.motionAvailable(LocalMotionEnabled.current, DemoSettings.qaMode)
     val showPause = CosmosChrome.showAutoplayPause(autoplayEnabled, animating, motionAvailable)
     DemoScaffold(
         title = stringResource(R.string.demo_cosmos_title),
@@ -255,7 +254,6 @@ internal fun CosmosBottomControls(
     voyagePlaying: Boolean,
     animate: Boolean,
     onPick: (CosmosStop) -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     AnimatedVisibility(
         visible = caption != null,
@@ -275,7 +273,7 @@ internal fun CosmosBottomControls(
             )
         }
     }
-    Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         ModePillSurface {
             ConnectedChoiceRow(
                 options = CosmosChrome.switchOrder,
