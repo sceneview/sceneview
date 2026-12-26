@@ -442,8 +442,42 @@ function mentions(text: string, keywords: string[]): boolean {
   return keywords.some((keyword) => new RegExp(`\\b${keyword}s?\\b`).test(text));
 }
 
-/** One word between the number and the object, "three red cubes", but not the unit of "a 2 m cube". */
-const ADJECTIVE = "(?:(?!(?:[cm]?m|met(?:er|re)s?|x|of|and)\\b)\\w+\\s+)?";
+/** The colors a description can ask for, as Compose writes them. */
+const COLORS: Record<string, string> = {
+  red: "Color.Red",
+  green: "Color.Green",
+  blue: "Color.Blue",
+  yellow: "Color.Yellow",
+  cyan: "Color.Cyan",
+  magenta: "Color.Magenta",
+  black: "Color.Black",
+  white: "Color.White",
+  gray: "Color.Gray",
+  grey: "Color.Gray",
+  orange: "Color(1f, 0.5f, 0f)",
+  pink: "Color(1f, 0.41f, 0.71f)",
+  purple: "Color(0.5f, 0f, 0.5f)",
+  brown: "Color(0.55f, 0.35f, 0.17f)",
+  gold: "Color(1f, 0.84f, 0f)",
+  silver: "Color(0.75f, 0.75f, 0.75f)",
+  turquoise: "Color(0.25f, 0.88f, 0.82f)",
+};
+const COLOR = Object.keys(COLORS).join("|");
+
+/**
+ * What can stand between the number and the object: "three blue spinning cubes". Any single word
+ * does, but not the unit of "a 2 m cube". Several do only when none can name another object.
+ */
+const DESCRIPTION = `(?:${COLOR}|dark|light|bright|small|big|large|tiny|huge|little|shiny|metallic|wooden|\\w+ing|animated)`;
+const ADJECTIVE = `(?:${DESCRIPTION},?\\s+){0,4}(?:(?!(?:[cm]?m|met(?:er|re)s?|x|of|and)\\b)\\w+\\s+)?`;
+
+/** The color in "blue spinning cubes" or in "the cubes are blue", or undefined. */
+function askedColor(text: string, keyword: string): string | undefined {
+  const before = `\\b(${COLOR})\\s+(?:${DESCRIPTION},?\\s+){0,3}${keyword}(?:e?s)?\\b`;
+  const after = `\\b${keyword}(?:e?s)?\\s+(?:(?:that|which)\\s+)?(?:is|are|in|painted|colou?red)\\s+(${COLOR})\\b`;
+  const color = text.match(new RegExp(before))?.[1] ?? text.match(new RegExp(after))?.[1];
+  return color && COLORS[color];
+}
 
 function parseDescription(description: string): {
   objects: { mapping: ObjectMapping; count: number; position?: [number, number, number] }[];
@@ -504,7 +538,8 @@ function parseDescription(description: string): {
             count = numWords[match[1].toLowerCase()] || parseInt(match[1]) || 1;
           }
           if (pat.source.includes("s\\b") && !match[1]) count = 2; // plural default
-          objects.push({ mapping, count });
+          const color = askedColor(lower, keyword);
+          objects.push({ mapping: color ? { ...mapping, color } : mapping, count });
           break;
         }
       }
@@ -739,7 +774,6 @@ export function generateScene(description: string): GeneratedScene {
   // Animation state if needed
   const spins =
     parsed.isAnimated &&
-    !isAR &&
     geometryElements.some((e) => e.nodeType !== "PlaneNode" && !e.properties.sizes);
   if (spins) {
     lines.push("    var rotationAngle by remember { mutableFloatStateOf(0f) }");
@@ -916,10 +950,11 @@ export function generateScene(description: string): GeneratedScene {
       "The description matches no known object, so the scene is empty. Try mentioning specific objects like 'table', 'chair', 'sphere', 'cube', etc."
     );
   }
-  if (parsed.isAnimated) {
-    notes.push(
-      "Animation is enabled. A model plays the animations of its GLB file, if it has any. Shapes spin on themselves."
-    );
+  if (spins) {
+    notes.push("The shapes spin on themselves: `rotationAngle` grows on each frame.");
+  }
+  if (parsed.isAnimated && hasModel) {
+    notes.push("A model plays the animations of its GLB file, if it has any.");
   }
 
   return {

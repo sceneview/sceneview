@@ -281,7 +281,7 @@ Seven tools carry most of what assistants actually do with SceneView. If you rea
 | `validate_code` | Checks generated Kotlin against the real public API: names, imports, the arguments a composable takes and requires, did-you-mean suggestions. Swift and web code get pattern checks. It is not a compiler: the proof is a build | *"Check this SceneView code for mistakes"* |
 | `get_api_surface` | Published Android Kotlin signatures, defaults and imports | *"Show the AutoPlacementModel overloads"* |
 | `get_node_reference` | The exact signature, defaults and example for any node or composable, instead of an invented one | *"What are the parameters of ModelNode?"* |
-| `list_samples` | Browse 48 scenarios (including CI-compiled Android recipes) by tag (`recipe`, `ar`, `3d`, `ios`, `animation`, `geometry`, …) | *"What SceneView samples involve AR planes?"* |
+| `list_samples` | Browse 49 scenarios (including CI-compiled Android recipes) by tag (`recipe`, `ar`, `3d`, `ios`, `animation`, `geometry`, …) | *"What SceneView samples involve AR planes?"* |
 | `get_sample` | Returns one of them complete and compilable, in Kotlin or Swift | *"Give me the AR plane-placement sample in Kotlin"* |
 | `get_setup` | Complete Android Gradle project and 3D or AR setup | *"Set up SceneView in my Android app"* |
 | `get_ar_setup` | Permissions, session options, plane detection, image tracking | *"Add ARCore plane detection to this screen"* |
@@ -292,7 +292,7 @@ Seven tools carry most of what assistants actually do with SceneView. If you rea
 
 | Tool | What it does |
 |---|---|
-| `get_api_surface` | Read `sceneview://api-surface` or filter the published Kotlin signatures by exact `name` or `package` |
+| `get_api_surface` | Published Kotlin signatures, members and imports of one or several names (`ModelNode, AnchorNode`) or of a `package`; without filters, an index of every public name |
 | `get_setup` | Complete Android Gradle project and 3D or AR setup |
 | `get_ios_setup` | SPM dependency, Info.plist, SwiftUI for iOS / macOS / visionOS (`SceneViewSwift` 4.68.0, end of life) |
 | `get_web_setup` | The `sceneview-web` npm package (JavaScript, Filament.js WASM) for browser-based 3D |
@@ -303,7 +303,7 @@ Seven tools carry most of what assistants actually do with SceneView. If you rea
 
 | Tool | What it does |
 |---|---|
-| `get_sample` | Returns a complete, compilable code sample for any of 48 scenarios (CI-compiled Android recipes + Kotlin/Swift/Web samples) |
+| `get_sample` | Returns a complete, compilable code sample for any of 49 scenarios (CI-compiled Android recipes + Kotlin/Swift/Web samples) |
 | `list_samples` | Browse all samples, filter by tag (`recipe`, `ar`, `3d`, `ios`, `animation`, `geometry`, ...) |
 | `validate_code` | Checks generated code against 30+ rules before presenting it to the user. For Kotlin, the names and arguments come from the real public API, with did-you-mean suggestions |
 | `migrate_code` | Automatically migrates SceneView 2.x / 3.x code with detailed changelog |
@@ -496,7 +496,7 @@ The assistant calls `validate_code` with the generated snippet and checks it aga
 - Generate correct **Compose-native** 3D/AR code for Android
 - Know the nodes and their exact parameters
 - Validate code against 30+ rules before presenting it
-- Provide working, tested sample code for 48 scenarios (including CI-compiled Android recipes from `samples/recipes/`)
+- Provide working, tested sample code (including CI-compiled Android recipes from `samples/recipes/`)
 
 ---
 
@@ -505,7 +505,7 @@ The assistant calls `validate_code` with the generated snippet and checks it aga
 The MCP server's unit tests run in CI on every change ([mcp-tests.yml](https://github.com/sceneview/sceneview/actions/workflows/mcp-tests.yml)) and cover:
 
 - Every tool response (correct output, error handling, edge cases)
-- All 48 code samples (CI-compiled recipes from `samples/recipes/*.md` + Kotlin/Swift/Web samples, correct imports, no deprecated APIs)
+- All code samples (CI-compiled recipes from `samples/recipes/*.md` + Kotlin/Swift/Web samples, correct imports, no deprecated APIs)
 - Code validator rules (true positives and false-positive resistance)
 - Node reference parsing (all node types extracted correctly from `llms.txt`)
 - Resource responses (API reference, GitHub issues integration, the 3D viewer widget)
@@ -589,7 +589,7 @@ mcp/
     widgets.ts           # MCP Apps widget: ui://widget/3d-viewer.html (SceneView.js + Filament.js)
     tools/handler.ts     # Tool dispatcher
     surfaces.ts          # Which tools the anonymous remote surface serves
-    samples.ts           # 48 code samples (CI-compiled recipes from samples/recipes/ + Kotlin/Swift/Web)
+    samples.ts           # Code samples (CI-compiled recipes from samples/recipes/ + Kotlin/Swift/Web)
     validator.ts         # Code validator (30+ rules)
     node-reference.ts    # Node type parser
     guides.ts            # Best practices, AR setup, roadmap, troubleshooting

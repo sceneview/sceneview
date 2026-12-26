@@ -327,3 +327,49 @@ describe("web issues", () => {
     expect(guide).not.toContain("src/main/assets");
   });
 });
+
+describe("the way developers say it", () => {
+  it.each([
+    ["the model is not visible", "model-not-showing"], // "visible" contains "ibl": it was lighting.
+    ["nothing is displayed", "model-not-showing"],
+    ["I see nothing on screen", "model-not-showing"],
+    ["model does not appear", "model-not-showing"],
+    ["the model never shows up", "model-not-showing"],
+    ["model disappears on second tap", "model-not-showing"],
+    ["the model is too big", "model-not-showing"],
+    ["java.io.FileNotFoundException: models/chair.glb", "model-not-showing"],
+    ["the 3D view is blank", "black-screen"],
+    ["the screen stays black", "black-screen"],
+    ["white screen instead of the model", "black-screen"],
+    ["AR session failed to start", "ar-not-working"],
+    ["object drifts in AR", "ar-not-working"],
+    ["the model is floating above the floor", "ar-not-working"],
+    ["model does not appear in AR", "ar-not-working"],
+    ["frame rate is low", "performance"],
+    ["model is completely black", "lighting"],
+    ["model appears pink", "material"],
+    ["no shadows visible", "lighting"],
+    ["web black canvas", "web"],
+  ])("%j is %s", (text, category) => {
+    expect(autoDetectIssue(text)).toBe(category);
+  });
+
+  it("does not read a keyword inside another word", () => {
+    // "ios" in "scenarios", "tap" in "metaphor", "lag" in "flag", "agp" in "flagpole".
+    for (const text of ["which scenarios are supported?", "how do I set a flag?", "a flagpole"]) {
+      expect(autoDetectIssue(text), text).toBeNull();
+    }
+  });
+
+  it("starts the black screen with the file that is missing", () => {
+    const [, first] = getDebugGuide("black-screen").split("### 3D Black Screen");
+    expect(first.indexOf("rememberModelLoadState")).toBeGreaterThan(0);
+    expect(first.indexOf("rememberModelLoadState")).toBeLessThan(first.indexOf("No skybox"));
+  });
+
+  it("does not tell a phone without ARCore that it cannot install the app", () => {
+    const guide = getDebugGuide("ar-not-working");
+    expect(guide).toContain('android:name="android.hardware.camera.ar" android:required="false"');
+    expect(guide).not.toContain('camera.ar" android:required="true"');
+  });
+});
