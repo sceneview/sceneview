@@ -6,6 +6,10 @@ name: Preview
 #   gh workflow run preview.yml --ref <branch> -f suffix=.floordrag           an APK that installs next
 #                                                                             to the store one, no capture
 #   gh workflow run preview.yml --ref <branch> -f platform=ios                simulator app and captures
+#   gh workflow run preview.yml --ref <branch> -f demos=model-viewer -f gestures=auto
+#                                                                             the screens under a finger, QA
+#                                                                             mode off: a board, a film, and
+#                                                                             a warning for what looks wrong
 #
 # The files are in the artifacts of the run for 7 days: gh run download <id>. Captures are drawn by a
 # software GPU: look at them, never make a test reference of them.
@@ -23,9 +27,12 @@ on:
       suffix:
         description: "Android: application id suffix for a side-by-side APK, such as .floordrag"
         default: ''
+      gestures:
+        description: "Android: touch these screens instead. `auto`, or a list such as: tap 50 43, drag 50 43 80 43, pinch 2"
+        default: ''
 
 concurrency:
-  group: preview-${{ github.ref }}-${{ inputs.platform }}-${{ inputs.suffix }}
+  group: preview-${{ github.ref }}-${{ inputs.platform }}-${{ inputs.suffix }}-${{ inputs.gestures && 'gestures' }}
   cancel-in-progress: true
 
 permissions:
@@ -34,6 +41,7 @@ permissions:
 env:
   DEMOS: ${{ inputs.demos }}
   SUFFIX: ${{ inputs.suffix }}
+  GESTURES: ${{ inputs.gestures }}
 
 jobs:
   android:
@@ -46,6 +54,8 @@ jobs:
           # .qa is the app that local builds install, signed with another key.
           [[ "$SUFFIX" =~ ^\.[a-z][a-z0-9_]{0,30}$ && "$SUFFIX" != .qa ]] || { echo "::error::A suffix looks like .floordrag, and .qa is taken."; exit 1; }
       - uses: actions/checkout@v7
+      - if: inputs.gestures
+        run: python3 .github/scripts/preview_gestures.py "$DEMOS" "$GESTURES"
       - uses: ./.github/actions/fetch-assets
         with:
           scopes: android
@@ -72,13 +82,20 @@ jobs:
           path: apk/
           retention-days: 7
       # `swangle_indirect` is the one software GPU that survives the full demo at the size of a phone.
-      - if: ${{ !inputs.suffix }}
+      - if: ${{ !inputs.suffix && !inputs.gestures }}
         uses: ./.github/actions/emulator
         with:
           options: -gpu swangle_indirect -skin 1080x2400 -partition-size 4096
           script: >-
             adb shell wm size 1080x2400 && adb shell wm density 420 &&
             PREVIEW_SETTLE_SECONDS=60 bash .claude/scripts/ci-preview-android.sh apk/sceneview-android-demo.qa.apk captures "$DEMOS"
+      - if: ${{ !inputs.suffix && inputs.gestures }}
+        uses: ./.github/actions/emulator
+        with:
+          options: -gpu swangle_indirect -skin 360x800 -partition-size 4096
+          script: >-
+            python3 -m pip install --quiet --user --break-system-packages pillow==13.0.0 &&
+            python3 .github/scripts/preview_gestures.py "$DEMOS" "$GESTURES" apk/sceneview-android-demo.qa.apk captures
       - if: always()
         uses: actions/upload-artifact@v7
         with:
