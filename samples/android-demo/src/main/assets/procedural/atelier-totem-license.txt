@@ -1,0 +1,7 @@
+Atelier Totem (atelier-totem.glb)
+Author: SceneView contributors
+License: CC0-1.0 (https://creativecommons.org/publicdomain/zero/1.0/)
+Source: Generated procedurally by tools/generate-atelier-totem.py using Python standard library only.
+
+Original modernist ceramic, stone, and brushed-brass stacking sculpture dedicated to the public domain.
+No external assets or trademarks.

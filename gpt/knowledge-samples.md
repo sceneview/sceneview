@@ -1029,7 +1029,7 @@ by `samples/android-demo/scripts/collate-demos.sh` — never edit between the ma
 - `animation-physics` — Animation. Play, pause, scrub and blend two clips on the Phoenix.
 - `camera-path` — Camera paths. Chase a drone through a canyon along a keyframed spline.
 - `camera-gestures` — Camera & object controls. Orbit with inertia, fly to a subject, named views.
-- `picking-collision` — Select objects. Tap objects to select and inspect them.
+- `picking-collision` — Select objects. Tap a sculpted piece to light it up, or drag it into a neighbor.
 - `splat-preview` — Photographic 3D. Explore a photographic capture made of Gaussian splats.
 - `product-configurator` — Configurator. Tap any part to change its color or finish.
 

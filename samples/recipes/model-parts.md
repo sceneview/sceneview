@@ -1,8 +1,8 @@
-# Recipe: Tap a Part of a Model (Color Configurator)
+# Recipe: Tap a Part of a Model
 
-**Intent:** "Tell which part of a 3D model was tapped, change its color or material, and undo"
+**Intent:** "Tell which part of a 3D glTF model the user tapped, tint it, show its name and exact hit coordinates, and place a surface marker"
 
-**Prompt:** "Build a 3D product configurator in Jetpack Compose: the user taps a part of a GLB model, sees its name, picks a color for that part only, and can undo."
+**Prompt:** "Build a Jetpack Compose 3D viewer using SceneView that detects which part of a GLB model was tapped with `onPartTap`, tints that part with `setColor`, shows its name and exact 3D hit coordinates when `hit.isExact` is true, places a marker on the surface, and lets the user reset."
 
 **Demo:** `picking-collision`
 
@@ -13,36 +13,86 @@ Needs SceneView 4.84 or later: `onPartTap` and `ModelPart` do not exist before i
 Sheen Chair by Wayfair, LLC (Eric Chadwick), CC0 1.0, is loaded from the SceneView model library.
 
 ```kotlin
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.material3.Button
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import io.github.sceneview.SceneView
+import io.github.sceneview.math.Position
 import io.github.sceneview.node.ModelPart
+import io.github.sceneview.node.ModelPartHit
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
+import io.github.sceneview.rememberRenderInvalidator
+import java.util.Locale
 
 @Composable
-fun ChairConfigurator() {
-    var selected by remember { mutableStateOf<ModelPart?>(null) }
+fun TapModelPart() {
+    val engine = rememberEngine()
+    val materialLoader = rememberMaterialLoader(engine)
+    val modelLoader = rememberModelLoader(engine)
+    val renderInvalidator = rememberRenderInvalidator()
+    val chair = rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")
+    var selectedHit by remember { mutableStateOf<ModelPartHit?>(null) }
+    var litPart by remember { mutableStateOf<ModelPart?>(null) }
+    val markerMat = remember(materialLoader) { materialLoader.createColorInstance(Color(0xFF005BC1)) }
+    DisposableEffect(markerMat) { onDispose { materialLoader.destroyMaterialInstance(markerMat) } }
 
-    Column {
-        SceneView(modifier = Modifier.weight(1f)) {
-            rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")?.let {
-                ModelNode(modelInstance = it, scaleToUnits = 1f, onPartTap = { selected = it.part })
+    Box(Modifier.fillMaxSize()) {
+        SceneView(Modifier.fillMaxSize(), engine = engine, materialLoader = materialLoader,
+            modelLoader = modelLoader, renderInvalidator = renderInvalidator) {
+            chair?.let {
+                ModelNode(
+                    modelInstance = it,
+                    scaleToUnits = 1f,
+                    onPartTap = { hit ->
+                        if (litPart !== hit.part) litPart?.reset()
+                        litPart = hit.part
+                        hit.part.setColor(Color(0xFF005BC1))
+                        selectedHit = hit
+                        renderInvalidator.requestRender()
+                    },
+                )
+            }
+            selectedHit?.takeIf { it.isExact }?.let { hit ->
+                TorusNode(
+                    majorRadius = 0.045f,
+                    minorRadius = 0.006f,
+                    materialInstance = markerMat,
+                    position = Position(hit.worldPosition.x, hit.worldPosition.y + 0.005f, hit.worldPosition.z),
+                )
             }
         }
-        Text(selected?.name ?: "Tap a part of the chair")
-        Row {
-            Button(onClick = { selected?.setColor(Color.Red) }) { Text("Red") }
-            Button(onClick = { selected?.setColor(Color.Blue) }) { Text("Blue") }
-            Button(onClick = { selected?.reset() }) { Text("Undo") }
+        Row(
+            Modifier.align(Alignment.BottomCenter).padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val status = selectedHit?.let { hit ->
+                val name = hit.part.name ?: hit.part.materialName ?: "Part"
+                if (hit.isExact) {
+                    val p = hit.worldPosition
+                    String.format(Locale.US, "%s (%.2f, %.2f, %.2f)", name, p.x, p.y, p.z)
+                } else {
+                    name
+                }
+            } ?: "Tap any part"
+            Surface(shape = MaterialTheme.shapes.small) {
+                Text(status, Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+            }
+            if (selectedHit != null) {
+                Button(onClick = {
+                    litPart?.reset()
+                    litPart = null
+                    selectedHit = null
+                    renderInvalidator.requestRender()
+                }) { Text("Reset") }
+            }
         }
     }
 }
@@ -76,3 +126,8 @@ fun ChairConfigurator() {
 - From a gesture or a ray of your own, such as a crosshair: `collisionSystem.nearestPart(motionEvent)`
   or `nearestPart(ray)`, which return the same `hit`. They do not wait for the triangles, read once a ray
   first meets the model: until then `hit.isExact` is `false`, and the part is told by its box
+
+## See Also
+
+- `docs/nodes.md` § `ModelNode` (`onPartTap`, `ModelPartHit`, `ModelPart`)
+- `docs/recipes/product-page.md`

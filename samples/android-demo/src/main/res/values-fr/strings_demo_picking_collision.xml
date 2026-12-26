@@ -1,5 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="demo_picking_collision_title">Sélectionner des objets</string>
-    <string name="demo_picking_collision_subtitle">Appuyez sur les objets pour les sélectionner et les inspecter</string>
+    <string name="demo_picking_collision_subtitle">Touchez une pièce sculptée ou poussez-la vers sa voisine</string>
+    <string name="demo_picking_collision_loading">Mise en place du totem d\'atelier…</string>
+    <string name="demo_picking_collision_prompt">Touchez ou poussez une pièce</string>
+    <string name="demo_picking_collision_part_format">%1$s · %2$s</string>
+    <string name="demo_picking_collision_collision_announcement">%1$s a heurté %2$s</string>
+    <string name="demo_picking_stage_description">Sculpture 3D Totem d\'atelier. Utilisez les actions pour sélectionner une pièce.</string>
+    <string name="demo_picking_action_select_part">Sélectionner %1$s</string>
+    <string name="demo_picking_subject_totem">Totem d\'atelier</string>
+    <string name="demo_picking_part_obsidian_base">Socle obsidienne</string>
+    <string name="demo_picking_part_terracotta_vessel">Vase terre cuite</string>
+    <string name="demo_picking_part_brass_collar">Coupelle en laiton</string>
+    <string name="demo_picking_part_cobalt_arch">Arche cobalt</string>
+    <string name="demo_picking_part_emerald_lens">Pierre émeraude</string>
+    <string name="demo_picking_part_ivory_finial">Flamme porcelaine</string>
 </resources>

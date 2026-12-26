@@ -20,6 +20,33 @@
   },
   "models": [
     {
+      "id": "atelier_totem",
+      "shippedAs": [
+        "atelier-totem-license.txt"
+      ],
+      "name": "Atelier totem",
+      "source": "procedural",
+      "sourceUrl": "https://github.com/sceneview/sceneview/blob/main/tools/generate-atelier-totem.py",
+      "author": "SceneView contributors",
+      "license": "CC0-1.0",
+      "formats": {
+        "glb": {
+          "file": "procedural/atelier-totem.glb"
+        }
+      },
+      "usedIn": [
+        "android-demo"
+      ],
+      "tags": [
+        "sculpture",
+        "totem",
+        "procedural",
+        "ceramic",
+        "brass"
+      ],
+      "_comment": "Original ceramic and brushed-brass stacking sculpture; rebuilt with Python standard library only. Dedicated to CC0-1.0."
+    },
+    {
       "id": "cobalt_butterfly",
       "shippedAs": [
         "cobalt-butterfly-license.txt"

@@ -9,10 +9,9 @@ import io.github.sceneview.demo.R
 import io.github.sceneview.demo.demos.PickingAndCollisionDemo
 
 /**
- * Unified "Picking & Collision" demo — consolidates the retired `collision` and
- * `view-node` demos behind one entry with an internal segmented-button toggle
- * (#2239 Batch 1). The old `collision` and `view-node` deep-link ids stay
- * routable through [io.github.sceneview.demo.DeepLinkRouter.DEMO_ID_ALIASES].
+ * Interactive "Select objects" (`picking-collision`) demo showcasing per-part glTF picking
+ * (`CollisionSystem.nearestPart`) and `CollisionSystem` contact (`Node.overlapTestAll`)
+ * on the procedural Atelier Totem sculpture.
  */
 object PickingAndCollisionFragment : DemoFragment {
     override val entry: DemoEntry = DemoEntry(
@@ -25,7 +24,7 @@ object PickingAndCollisionFragment : DemoFragment {
         order = 5,
         addedIn = "4.17.0",
         recipe = "model-parts",
-        tags = setOf("picking & collision", "picking", "hit-test", "collision", "ray", "viewnode", "overlay"),
+        tags = setOf("picking & collision", "picking", "model-part", "collision", "hit-test", "touch"),
     )
 
     @Composable
