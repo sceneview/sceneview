@@ -272,7 +272,7 @@ ${ANDROID_TOOLCHAIN}
 - Reduce model polygon count (< 100K triangles)
 - Use KTX2 compressed textures (1024x1024 max)
 - Keep the default \`FrameRatePolicy.OnDemand()\`
-- Lighten or disable post-processing if not needed: \`SceneView(renderQuality = RenderQuality.Performance)\`, or \`view.isPostProcessingEnabled = false\` on the Filament \`View\`
+- Lighten the rendering: \`SceneView(renderQuality = RenderQuality.Performance)\` turns shadows, SSAO and bloom off and adds dynamic resolution
 - Profile with Android GPU Inspector
 
 ### High Memory Usage

@@ -7,12 +7,14 @@
  * remove the code after it on the same line, closing braces included.
  */
 
+import { formerNamesIn } from "./asked-name.js";
 import {
   blankCommentsAndStrings,
   closingBracket,
   findCalls,
   LIGHT_BUILDER_CALL,
   lineOf,
+  SCENE_VIEW_AS_VIEW,
 } from "./kotlin-scan.js";
 import { declareChildNodes } from "./migrate-child-nodes.js";
 
@@ -170,15 +172,6 @@ const MIGRATION_RULES: MigrationRule[] = [
     replacement: "/* engine.destroy() removed — rememberEngine() cleans up */",
     explanation:
       "Manual `engine.destroy()` removed. `rememberEngine()` destroys on composition disposal.",
-  },
-
-  // ── Environment loading ────────────────────────────────────────────────
-  {
-    id: "replace-loadEnvironment",
-    pattern: /environmentLoader\.loadEnvironment\s*\(\s*("[^"]+")\s*\)/g,
-    replacement: "environmentLoader.createHDREnvironment($1)",
-    explanation:
-      "`loadEnvironment` is now `createHDREnvironment`: `null` when it cannot decode the file, an exception when the file is missing. In a composable: `rememberHDREnvironment(environmentLoader, path) ?: rememberEnvironment(environmentLoader)`.",
   },
 
   // ── Imports ────────────────────────────────────────────────────────────
@@ -348,16 +341,18 @@ export function migrateCode(code: string): MigrationResult {
       `Since 4.84, a failed read skips \`catch (${readError})\`. Check \`loadModel\` and \`loadModelInstance\` for \`null\`, or \`loadInstancedModel\` for an empty list.`
     );
   }
-  if (code.includes("ModelRenderable.builder")) {
-    warnings.push(
-      "`ModelRenderable.builder()` has no direct equivalent. Use a GLB/glTF asset with `rememberModelInstance(modelLoader, path)` instead."
-    );
-  }
   if (/(?<![\w.])LightNode\s*\(\s*engine\s*=/.test(code)) {
     warnings.push(
       "Inside `SceneView { }`, the `LightNode` composable takes no `engine`: remove that argument. Only the `io.github.sceneview.node.LightNode` class has it."
     );
   }
+  if (SCENE_VIEW_AS_VIEW.test(blankCommentsAndStrings(code))) {
+    warnings.push(
+      '`SceneView` and `ARSceneView` are composables in 4.x, no longer Android Views: a field of that type, `findViewById` and an XML layout do not compile, and there is no `sceneView.addChildNode(…)`. This screen is to rewrite, not to rename: start from `get_sample("model-viewer")` or `get_sample("ar-model-viewer")` and declare each node in the block.'
+    );
+  }
+  // What no rule above replaced.
+  warnings.push(...formerNamesIn(blankCommentsAndStrings(result)));
   // These two still compile, so the code keeps them.
   if (/\.addChildNode\(/.test(code)) {
     warnings.push(

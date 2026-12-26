@@ -142,9 +142,11 @@ parses them, with `io.github.sceneview.core.model.UnsupportedModelFormat(extensi
 `loadModelInstance` / `loadInstancedModel` and the `*Async` callbacks log it and return `null`
 (or an empty instance list), as for a file a converter cannot parse.
 `ModelFormat.sniff(fileName: String?, head: ByteArray)` also recognises `PLY_SPLAT`, `SPZ` and
-`SPLAT`. Use `rememberSplatCloud("splats/scan.splat")` and `cloud?.let { SplatNode(splatCloud = it) }`
-in `SceneView` or `ARSceneView`. Keep the `.splat` extension for headerless captures. For bytes,
-call `SplatParser.parse(bytes, fileName)` or `SplatParser.fromSplat(bytes)`. These formats are excluded
+`SPLAT`. Use `rememberSplatCloud("splats/scan.spz")` and `cloud?.let { SplatNode(splatCloud = it) }`
+in `SceneView` or `ARSceneView`. Headerless `.splat` captures need 4.84 (`ModelFormat.SPLAT`
+included): keep their extension, and for bytes call `SplatParser.parse(bytes, fileName)` or
+`SplatParser.fromSplat(bytes)`. Before it, `SplatParser.parse(bytes)` reads `.ply` and `.spz`.
+These formats are excluded
 from `supportedFormats` and refused by `ModelConverter` / `ModelLoader` with the same typed error.
 
 For raw bytes in shared Kotlin code, use `ModelConverter.toGlb(bytes, format, unit)` from

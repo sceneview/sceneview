@@ -87,6 +87,11 @@ describe("MIGRATION_GUIDE", () => {
     expect(MIGRATION_GUIDE).toContain("addChild");
   });
 
+  it("names no `loadEnvironment` as an old call: 4.84 adds it, and 2.x never had it", () => {
+    expect(MIGRATION_GUIDE).not.toContain("loadEnvironment");
+    expect(MIGRATION_GUIDE).toContain("createHDREnvironment(path)!!");
+  });
+
   it("covers Sceneform 1.x migration", () => {
     expect(MIGRATION_GUIDE).toContain("Sceneform 1.x");
     expect(MIGRATION_GUIDE).toContain("ModelRenderable");
