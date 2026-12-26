@@ -177,7 +177,7 @@ internal class TotemKineticSimulation(
         private set
     private var attractElapsed: Float = 0f
     private var freeSettleElapsed: Float = 0f
-    private var gestureContacts: Int = 0
+    private var postReleaseContacts: Int = 0
     private val pairCooldowns = mutableMapOf<Pair<TotemPartId, TotemPartId>, Float>()
 
     // Active drag basis frozen at ACTION_DOWN so camera azimuth never distorts drag travel.
@@ -198,7 +198,7 @@ internal class TotemKineticSimulation(
         selectedPart = null
         attractElapsed = 0f
         freeSettleElapsed = 0f
-        gestureContacts = 0
+        postReleaseContacts = 0
         attractCuePlayed = qaMode
         pairCooldowns.clear()
         if (qaMode) seedQaState(qaState)
@@ -238,7 +238,7 @@ internal class TotemKineticSimulation(
     fun triggerTap(id: TotemPartId): Boolean {
         attractCuePlayed = true
         freeSettleElapsed = 0f
-        gestureContacts = 0
+        postReleaseContacts = 0
         val selecting = selectedPart != id
         selectedPart = if (selecting) id else null
         val piece = pieces.getValue(id)
@@ -255,7 +255,7 @@ internal class TotemKineticSimulation(
     fun beginDrag(id: TotemPartId, cameraYawRadians: Float) {
         attractCuePlayed = true
         freeSettleElapsed = 0f
-        gestureContacts = 0
+        postReleaseContacts = 0
         selectedPart = id
         val piece = pieces.getValue(id)
         piece.grabbed = true
@@ -335,7 +335,10 @@ internal class TotemKineticSimulation(
         val strength = (moveLen * 55f).coerceIn(0.55f, 1f)
         var reported: TotemCollisionEvent? = null
         for (hitPart in newHits) {
-            if (deliverCollisionImpulse(id, hitPart, dirX, dirY, dirZ, strength) && reported == null) {
+            if (
+                deliverCollisionImpulse(id, hitPart, dirX, dirY, dirZ, strength, countTowardReleaseCap = false) &&
+                reported == null
+            ) {
                 reported = TotemCollisionEvent(id, hitPart)
             }
         }
@@ -346,6 +349,7 @@ internal class TotemKineticSimulation(
         val piece = pieces.getValue(id)
         if (!piece.grabbed) return
         piece.grabbed = false
+        postReleaseContacts = 0
         if (cancelled) {
             piece.vx *= 0.25f; piece.vy *= 0.25f; piece.vz *= 0.25f
         }
@@ -398,7 +402,7 @@ internal class TotemKineticSimulation(
                 hardSettle -> snapPieceToTarget(p, target)
                 softSettle -> glidePieceHome(p, target, dt)
                 else -> {
-                    val event = stepPieceSpring(p, target, dt, overlapQuery)
+                    val event = stepPieceSpring(p, target, dt, countTowardReleaseCap = !anyGrabbed, overlapQuery)
                     if (reported == null && event != null) reported = event
                 }
             }
@@ -422,6 +426,7 @@ internal class TotemKineticSimulation(
         p: TotemPieceState,
         target: PieceTarget,
         dt: Float,
+        countTowardReleaseCap: Boolean,
         overlapQuery: TotemOverlapQuery,
     ): TotemCollisionEvent? {
         val id = p.id
@@ -459,7 +464,15 @@ internal class TotemKineticSimulation(
                 val strength = (preSpeed * 0.9f).coerceIn(0.4f, 1f)
                 for (hitPart in newHits) {
                     if (
-                        deliverCollisionImpulse(id, hitPart, preVx / preSpeed, preVy / preSpeed, preVz / preSpeed, strength) &&
+                        deliverCollisionImpulse(
+                            mover = id,
+                            hit = hitPart,
+                            dirX = preVx / preSpeed,
+                            dirY = preVy / preSpeed,
+                            dirZ = preVz / preSpeed,
+                            strength = strength,
+                            countTowardReleaseCap = countTowardReleaseCap,
+                        ) &&
                         reported == null
                     ) {
                         reported = TotemCollisionEvent(id, hitPart)
@@ -538,12 +551,13 @@ internal class TotemKineticSimulation(
         dirY: Float,
         dirZ: Float,
         strength: Float,
+        countTowardReleaseCap: Boolean,
     ): Boolean {
-        if (gestureContacts >= PickingStageMath.MAX_CONTACTS_PER_GESTURE) return false
+        if (countTowardReleaseCap && postReleaseContacts >= PickingStageMath.MAX_POST_RELEASE_CONTACTS) return false
         val pair = if (mover.ordinal < hit.ordinal) mover to hit else hit to mover
         if (pair in pairCooldowns) return false
         pairCooldowns[pair] = 0.22f
-        gestureContacts++
+        if (countTowardReleaseCap) postReleaseContacts++
 
         val glow = (0.52f + 0.24f * strength).coerceAtMost(0.76f)
         pieces.getValue(mover).contactGlow = maxOf(pieces.getValue(mover).contactGlow, glow)
@@ -715,7 +729,7 @@ internal object PickingStageMath {
     const val BOX_MIN_Z = -0.14f
     const val BOX_MAX_Z = 0.16f
     const val IMPACT_SPEED_THRESHOLD = 0.12f
-    const val MAX_CONTACTS_PER_GESTURE = 3
+    const val MAX_POST_RELEASE_CONTACTS = 3
     const val SOFT_SETTLE_DELAY_SEC = 1.1f
     const val HARD_SETTLE_DEADLINE_SEC = 1.75f
     const val POS_EPS = 0.0005f
