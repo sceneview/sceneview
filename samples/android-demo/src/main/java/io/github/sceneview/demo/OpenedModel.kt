@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.compose.runtime.Immutable
+import io.github.sceneview.core.model.ModelFormat
 import io.github.sceneview.core.obj.ObjLoader
 import io.github.sceneview.core.ply.PlyLoader
 import io.github.sceneview.core.stl.StlLoader
@@ -25,9 +26,14 @@ import java.util.concurrent.ConcurrentHashMap
  *   handoff could pass on.
  * @property displayName The file's own name, shown as the viewer's title — the user opened
  *   *their* file and the screen should say so.
+ * @property format The detected format. A shared file can have a misleading display name.
  */
 @Immutable
-data class OpenedModel(val location: String, val displayName: String) {
+data class OpenedModel(val location: String, val displayName: String, val format: ModelFormat? = null) {
+    val isSplat: Boolean
+        get() = format == ModelFormat.PLY_SPLAT || format == ModelFormat.SPZ || format == ModelFormat.SPLAT
+    val demoId: String get() = if (isSplat) "splat-preview" else "model-viewer"
+
     /** The staged copy on disk, for cache housekeeping. */
     fun file(): File? = Uri.parse(location).path?.let(::File)
 
@@ -56,7 +62,7 @@ data class OpenedModel(val location: String, val displayName: String) {
 object OpenedModelIntent {
 
     /** File extensions this app advertises in its manifest and accepts here. */
-    val SupportedExtensions: Set<String> = setOf("3mf", "glb", "gltf", "stl", "obj", "ply")
+    val SupportedExtensions: Set<String> = setOf("3mf", "glb", "gltf", "stl", "obj", "ply", "spz", "splat")
 
     /**
      * MIME types that name a model on their own. `application/octet-stream` is deliberately NOT
@@ -76,6 +82,8 @@ object OpenedModelIntent {
         "application/vnd.ms-pki.stl",
         "model/obj",
         "application/x-ply",
+        "application/x-splat",
+        "application/x-spz",
     )
 
     /** The URI an `ACTION_VIEW` or `ACTION_SEND` intent carries a model in, if any. */
@@ -125,7 +133,8 @@ object OpenedModelIntent {
      * Blocking I/O — call it off the main thread.
      */
     fun stage(context: Context, uri: Uri, mimeType: String?): OpenedModel? {
-        val declaredName = displayName(context, uri)
+        val declaredName = displayName(context, uri) ?: uri.lastPathSegment?.substringAfterLast('/')
+            ?.takeIf { it.endsWith(".splat", ignoreCase = true) || it.endsWith(".spz", ignoreCase = true) }
         // The user's own file name: masked in any bug report this process files (#4526).
         UserChosenNames.remember(declaredName)
         val declaredType = mimeType ?: runCatching { context.contentResolver.getType(uri) }.getOrNull()
@@ -137,11 +146,24 @@ object OpenedModelIntent {
             }
         }.isSuccess
         copying -= target
-        if (!copied || target.length() == 0L) {
+        // Preserve the name hint through staging. An explicit format MIME can supply a missing
+        // extension, but a generic octet stream alone is never evidence for raw SPLAT.
+        val type = declaredType?.substringBefore(';')?.trim()?.lowercase()
+        val hint = when {
+            declaredName?.substringAfterLast('.', "")?.lowercase() in SupportedExtensions -> declaredName
+            type == "application/x-splat" || type == "application/x-spz" -> "model.${extensionFor(type)}"
+            else -> null
+        }
+        if (!copied || (target.length() == 0L && hint?.endsWith(".splat", ignoreCase = true) != true)) {
             target.delete()
             return null
         }
-        val format = detectFormat(target)
+        val detected = detectFormat(target, hint)
+        val format = when (detected) {
+            ModelFormat.PLY_MESH, ModelFormat.PLY_SPLAT -> "ply"
+            ModelFormat.THREE_MF -> "3mf"
+            else -> detected?.name?.lowercase()
+        }
         if (format == null && !looksLikeModel(declaredName, declaredType)) {
             target.delete()
             return null
@@ -155,12 +177,16 @@ object OpenedModelIntent {
                 "$declaredName.$format"
             else -> declaredName
         }
-        return OpenedModel(location = Uri.fromFile(target).toString(), displayName = name)
+        return OpenedModel(
+            location = Uri.fromFile(target).toString(),
+            displayName = name,
+            format = detected,
+        )
     }
 
     /**
-     * The extension a file's own bytes say it is (`3mf` / `glb` / `gltf` / `ply` / `stl` / `obj`),
-     * or `null` when they say nothing this app can open.
+     * Route the staged file using its header. A raw SPLAT needs the original name. Its loader
+     * validates every record, so even a truncated file goes to the scan screen for an error.
      *
      * 3MF is confirmed with the SDK's own reader rather than by ZIP magic alone: a plain ZIP, a
      * `.docx` and a `.jar` all start with `PK`, and only [ThreeMfLoader.isThreeMf] knows whether
@@ -177,23 +203,43 @@ object OpenedModelIntent {
      *
      * Internal rather than private so `OpenedModelIntentTest` can point it at real bytes.
      */
-    internal fun detectFormat(file: File): String? {
-        val header = runCatching {
-            file.inputStream().use { stream ->
-                ByteArray(HEADER_BYTES).let { it.copyOf(maxOf(stream.read(it), 0)) }
-            }
-        }.getOrNull() ?: return null
+    internal fun detectFormat(file: File, name: String? = file.name): ModelFormat? {
+        val header = runCatching { readHeader(file) }.getOrNull() ?: return null
+        // Keep the extension hint for the two capture formats only. Mesh handling below
+        // retains the existing complete-file checks for 3MF and binary STL.
+        val captureHint = name?.takeIf { it.endsWith(".splat", true) || it.endsWith(".spz", true) }
+        val prefix = runCatching { ModelFormat.sniff(captureHint, header) }.getOrNull()
+        when (prefix) {
+            ModelFormat.SPZ, ModelFormat.SPLAT, ModelFormat.PLY_SPLAT,
+            ModelFormat.GLB, ModelFormat.GLTF, ModelFormat.PLY_MESH -> return prefix
+            else -> Unit
+        }
         return when {
-            header.startsWith(GlbMagic) -> "glb"
-            header.startsWith(ZipMagic) -> "3mf".takeIf { isThreeMfFile(file) }
-            looksLikeGltfJson(header) -> "gltf"
-            PlyLoader.isPly(header) -> "ply"
-            isStlFile(file, header) -> "stl"
+            header.startsWith(ZipMagic) -> ModelFormat.THREE_MF.takeIf { isThreeMfFile(file) }
+            isStlFile(file, header) -> ModelFormat.STL
             // The extra header byte past 4096 lets the sniff tell a line cut by the prefix from
             // a real end of file, as ModelLoader's own OBJ routing does.
-            ObjLoader.isObj(header) -> "obj"
+            ObjLoader.isObj(header) -> ModelFormat.OBJ
             else -> null
         }
+    }
+
+    // PLY comments can push the vertex properties past the normal sniff prefix. Only
+    // grow for PLY, and bound the read even if the terminator is missing.
+    private fun readHeader(file: File): ByteArray = file.inputStream().use { input ->
+        var header = ByteArray(HEADER_BYTES)
+        var size = 0
+        while (size < header.size) {
+            val read = input.read(header, size, header.size - size)
+            if (read < 0) break
+            size += read
+            if (size == header.size && size < MAX_PLY_HEADER_BYTES && PlyLoader.isPly(header) &&
+                header.decodeToString().lineSequence().none { it.trim() == "end_header" }
+            ) {
+                header = header.copyOf(minOf(size * 2, MAX_PLY_HEADER_BYTES))
+            }
+        }
+        if (size == header.size) header else header.copyOf(size)
     }
 
     private fun isThreeMfFile(file: File): Boolean {
@@ -208,12 +254,6 @@ object OpenedModelIntent {
         return runCatching { StlLoader.isStl(file.readBytes()) }.getOrDefault(false)
     }
 
-    /** A glTF JSON document opens with `{` and names its `"asset"` object near the top. */
-    private fun looksLikeGltfJson(header: ByteArray): Boolean {
-        val text = header.decodeToString().trimStart()
-        return text.startsWith("{") && text.contains("\"asset\"")
-    }
-
     private fun ByteArray.startsWith(prefix: ByteArray): Boolean =
         size >= prefix.size && prefix.indices.all { this[it] == prefix[it] }
 
@@ -222,7 +262,9 @@ object OpenedModelIntent {
      * `null` if the cache refused. A rename: the viewer reads the whole old file or the whole new one.
      */
     fun publish(context: Context, staged: OpenedModel): OpenedModel? {
-        val target = File(openedModelsDir(context), STAGED_FILE_NAME)
+        // Preserve the one extension the parser needs, without using user text as a cache path.
+        val raw = staged.format == ModelFormat.SPLAT
+        val target = File(openedModelsDir(context), if (raw) "$STAGED_FILE_NAME.splat" else STAGED_FILE_NAME)
         if (staged.file()?.renameTo(target) != true) return null
         return staged.copy(location = Uri.fromFile(target).toString())
     }
@@ -261,6 +303,8 @@ object OpenedModelIntent {
         mimeType?.contains("sla", ignoreCase = true) == true -> "stl"
         mimeType?.contains("obj", ignoreCase = true) == true -> "obj"
         mimeType?.contains("ply", ignoreCase = true) == true -> "ply"
+        mimeType?.contains("splat", ignoreCase = true) == true -> "splat"
+        mimeType?.contains("spz", ignoreCase = true) == true -> "spz"
         else -> "glb"
     }
 
@@ -313,8 +357,8 @@ object OpenedModelIntent {
     private const val STAGED_FILE_NAME = "opened-model"
 
     private const val HEADER_BYTES = 4096 + 1
+    private const val MAX_PLY_HEADER_BYTES = 1024 * 1024
     private const val MaxSniffBytes = 64L * 1024 * 1024
-    private val GlbMagic = "glTF".encodeToByteArray()
     private val ZipMagic = byteArrayOf(0x50, 0x4B, 0x03, 0x04)
 }
 

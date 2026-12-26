@@ -443,7 +443,7 @@ internal fun planeDepthConfigurationKey(
  *                                 inline, supports alpha blending).
  * @param engine                   Filament [Engine]. Use [rememberEngine], or pass your own to share
  *                                 Filament resources between views.
- * @param modelLoader              Loader for glTF/GLB models. Use [rememberModelLoader].
+ * @param modelLoader              Loader for GLB, glTF, STL, OBJ, PLY and 3MF models. Use [rememberModelLoader].
  * @param materialLoader           Loader for Filament material templates. Use [rememberMaterialLoader].
  * @param environmentLoader        Loader for HDR and KTX1 environments. Use [rememberEnvironmentLoader].
  * @param sessionFeatures          ARCore [Session.Feature]s to enable (e.g. front camera).
@@ -593,7 +593,7 @@ internal fun planeDepthConfigurationKey(
  *                                 shutter 1.2 s — 1.0 ≈ ISO 100 ≈ EV 0). **Not a signed EV-stop bias**: negative values clamp to zero
  *                                 (full black). Realistic range ~0.05 - ~16. Prefer leaving `null`:
  *                                 the [ARDefaultCameraNode] default (f/12, 1/200 s, ISO 200 ≈
- *                                 EV 11.6) matches the main and fill lights, on back and front
+ *                                 EV100 13.8) matches the main and fill lights, on back and front
  *                                 cameras. To darken or brighten by a number of stops, call
  *                                 `setExposure(aperture, shutterSpeed, sensitivity)` on your own
  *                                 [cameraNode].

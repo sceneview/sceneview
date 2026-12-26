@@ -197,7 +197,7 @@ class ModelPartRenderTest {
                 if (isBeside && (x / 3 % 4 != 0 || y / 3 % 4 != 0) || !owners.isInside(pixel)) continue
                 val ray = harness.view.screenToRay(x + 0.5f, y + 0.5f)!!
                 val start = System.nanoTime()
-                val picked = collisions.nearestPart(ray)
+                val picked = collisions.nearestPart(ray)?.part
                 nanos += System.nanoTime() - start
                 asked++
                 if (picked !== owners[pixel.index]) wrong += "$pixel: $picked, drawn: ${owners[pixel.index]}"

@@ -50,6 +50,7 @@ import io.github.sceneview.demo.common.ArOverlayMeter
 import io.github.sceneview.demo.common.CardShell
 import io.github.sceneview.demo.common.DemoStatusBanner
 import io.github.sceneview.demo.common.DemoStatusTone
+import io.github.sceneview.demo.common.onBlockingArFailure
 import io.github.sceneview.demo.common.trackingFailureMessage
 import io.github.sceneview.demo.demos.squat.SquatCoachState
 import io.github.sceneview.demo.demos.squat.SquatFeedback
@@ -204,7 +205,7 @@ fun ARBodyTrackerDemo(onBack: () -> Unit) {
             key(frontCamera) {
                 ARSceneView(
                     lifecycle = rememberHostLifecycle(),
-                    onSessionFailure = {
+                    onSessionFailure = onBlockingArFailure {
                         if (frontCamera) {
                             frontCamera = false
                             frontUnavailable = true

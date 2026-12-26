@@ -65,4 +65,5 @@ fun ChairConfigurator() {
 - A model compressed with Draco or meshopt, or of more than a million triangles, is told by the box of
   each part: exact enough for parts that stand apart, not for one part inside another. So is a model
   loaded once those of the app keep 24 MB of triangles
-- From a gesture or a ray of your own: `collisionSystem.nearestPart(motionEvent)` or `nearestPart(ray)`
+- From a gesture or a ray of your own, such as a crosshair: `collisionSystem.nearestPart(motionEvent)`
+  or `nearestPart(ray)`, which give `hit.part` and `hit.worldPosition`

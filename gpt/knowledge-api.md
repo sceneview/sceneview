@@ -284,9 +284,10 @@ parses them, with `io.github.sceneview.core.model.UnsupportedModelFormat(extensi
 `loadModelInstance` / `loadInstancedModel` and the `*Async` callbacks log it and return `null`
 (an empty list for the instanced loads), as they do for a file a converter cannot parse (an HTML
 error page saved as `.stl`).
-`ModelFormat.sniff(fileName: String?, head: ByteArray)` also recognizes `PLY_SPLAT` and `SPZ`,
-but they require `SplatNode` / `SplatParser`, not mesh loading: they are excluded from
-`supportedFormats` and refused by `ModelConverter` / `ModelLoader` with the same typed error.
+`ModelFormat.sniff(fileName: String?, head: ByteArray)` also recognizes `PLY_SPLAT`, `SPZ` and
+`SPLAT` (by its `.splat` extension). Use `rememberSplatCloud` and `SplatNode` for these three.
+They are excluded from `supportedFormats` and refused by `ModelConverter` / `ModelLoader` with
+the same typed error.
 
 For raw bytes in shared Kotlin code, use `ModelConverter.toGlb(bytes, format, unit)` from
 `io.github.sceneview.core.model`, after `ModelFormat.sniff(fileName, bytes)`. Recognizable bytes
@@ -1072,7 +1073,8 @@ Column {
 - A change stays on this part of this instance: not on the parts that share its glTF material. For all
   of them: `node.parts.filter { it.materialName == part.materialName }.forEach { it.setColor(color) }`.
 - Without a tap: `node.parts: List<ModelPart>`, e.g. `node.parts.first { it.name == "Seat" }`. From a
-  gesture or a ray of your own: `collisionSystem.nearestPart(motionEvent)`, `nearestPart(ray)`.
+  gesture or a ray of your own: `collisionSystem.nearestPart(motionEvent)`, `nearestPart(ray)`. Both
+  return a `ModelPartHit?`: `hit.part` and `hit.worldPosition`, the two of `onPartTap`.
 
 Reactive animation example (Fox, CC BY 4.0, by PixelMannen, tomkranis, AsoboStudio and scurest):
 ```kotlin
@@ -1490,16 +1492,18 @@ premultiplied-alpha blending. Clouds above 32767 splats (Filament's instance cap
     content: (@Composable NodeScope.() -> Unit)? = null
 )
 
-// Loads a .spz (v2–v4) or .ply off the main thread. null while loading or if it can't be read.
+// Loads .spz (v2–v4), INRIA .ply or .splat off the main thread. null while loading or if it can't be read.
 // fileLocation: asset path ("splats/scan.spz"), absolute path, or file:// content:// http(s):// URI
 @Composable fun rememberSplatCloud(fileLocation: String): SplatCloud?
+// Android coroutine variant. Throws SplatParseException on invalid or over-budget data.
+suspend fun loadSplatCloud(context: Context, fileLocation: String): SplatCloud
 // Builds a cloud from your own arrays; creator runs again when a key changes.
 @Composable fun rememberSplatCloud(vararg keys: Any?, creator: () -> SplatCloud): SplatCloud
 ```
 
 Usage:
 ```kotlin
-val cloud = rememberSplatCloud("splats/scan.spz")   // SplatCloud? — null while loading
+val cloud = rememberSplatCloud("splats/scan.splat") // SplatCloud? — null while loading
 SceneView {
     cloud?.let { SplatNode(splatCloud = it) }        // re-sorts off the main thread as the camera moves
 }
@@ -1509,10 +1513,26 @@ Each splat renders as an oriented ellipse: its rotation and 3-axis scale are pro
 screen-space 2D covariance, as in the reference 3DGS renderer. Color is SH degree 0 only, and it
 displays as stored (the material cancels the View's tone mapping). The back-to-front sort follows
 the scene camera by itself, in `SceneView` and `ARSceneView` alike; pass `cameraPositionProvider`
-only to sort for another viewpoint. Build a `SplatCloud` from arrays, or parse a file with
-the KMP `SplatParser.fromPly(bytes)` / `.fromSpz(bytes)` / `.parse(bytes)` (auto-detect) in
-`io.github.sceneview.core.splat`. `.spz` versions 2 and 3 (gzip) and 4 (ZSTD streams, the
-current Niantic format) are all read, in pure Kotlin on every target.
+only to sort for another viewpoint.
+
+**Parsing bytes in Kotlin Multiplatform.** Import `io.github.sceneview.core.splat.SplatParser`.
+`SplatParser.parse(bytes)` recognizes binary little-endian INRIA PLY and Niantic SPZ v2–3
+(gzip) and v4 (ZSTD). `SplatParser.parse(bytes, fileName)` also accepts headerless `.splat`.
+Pass a decoded file name or an absolute URL (case insensitive, URL query and fragment ignored).
+For a relative URL, pass its path. A literal `#` in a document name is preserved.
+For `content://` Android also checks the provider's display name. With no name, call
+`SplatParser.fromSplat(bytes)` explicitly. A length divisible by 32 alone is ambiguous.
+`fromPly(bytes)` and `fromSpz(bytes)` remain available.
+
+A `.splat` record holds six little-endian floats (xyz, linear scales), RGBA bytes and a
+byte-encoded wxyz quaternion. SceneView keeps the source axes as for INRIA PLY, normalizes
+the rotation to xyzw and uses RGBA directly. For a Y-down, Z-forward capture use
+`SplatNode(splatCloud = it, rotation = Rotation(x = 180f))` in either format.
+Invalid or partial records throw `SplatParseException`. Pass `maxDecodedBytes` as the last
+argument to `parse(bytes, fileName, maxDecodedBytes)`, `fromSplat` or `fromSpz` to cap
+decoding (default 1 GiB for SPLAT and SPZ). SPLAT needs 56 decoded bytes per point in
+addition to the 32 input bytes. Android budgets the file, cloud, sorting and texture
+uploads against the remaining app heap. A missing whole record cannot be detected.
 
 **Adaptive detail (on by default, nothing to set).** Every splat costs the GPU on every frame,
 and a scan that a recent phone draws at full rate can hold a modest one for seconds on one frame,
@@ -1535,9 +1555,9 @@ SceneView {
 ```
 
 **Web (#2646 P2):** the same rendering ships in `sceneview-web`:
-`viewer.addSplatNode(url)` (`.ply` / `.spz`) → `Promise<NodeHandle>`. Splats are oriented ellipses with the Android projection (#4046) and display the stored
-color on the bundle's Filmic view; a cloud holds at most 2^24 splats (above that the promise
-rejects with the limit in the message). The painter's sort re-runs on camera
+`viewer.addSplatNode(url)` (`.ply` / `.spz` / `.splat`) → `Promise<NodeHandle>`. Splats are oriented ellipses with the Android projection (#4046) and display the stored
+color on the bundle's Filmic view. The limit is 2^24 splats. Larger raw files are rejected
+before decoding. Disposing the viewer rejects pending splat loads. The painter's sort re-runs on camera
 motion automatically (the web node feeds it the live camera position). Detail adapts to the
 device, with nothing to set: the node starts with 8 192 splats, measures how late its frames are
 (a WebGL 2 sync object per frame), and adds splats while the page stays responsive; a device that
@@ -1943,6 +1963,9 @@ With vertical gravity and no `floorProvider`, the body keeps its horizontal spee
 and bounces. Once it stays on the floor, rolling resistance slows it by 0.5 m/s² until it stops
 and sleeps, letting an otherwise idle scene rest. A `floorProvider` keeps the body awake so it
 can follow changes to the surface.
+To push a body later, create the `PhysicsBody` yourself instead of `PhysicsNode`, call
+`body.step(now, previous)` from `node.onFrame`, and write `body.velocity`. Any value other than zero sets
+off a body at rest, each time it is written: write it from an event, not from a composition.
 Note: a `mass` overload exists but is `@Deprecated` — gravity is mass-independent, so `mass` is
 a no-op until a force/impulse API lands.
 
@@ -5229,7 +5252,7 @@ class ModelLoader(engine: Engine, context: Context, ...) {   // from rememberMod
 
     // Every create*/load* below also has an overload taking `unit: ModelUnit?` right after the
     // location/buffer (e.g. `loadModelInstance(fileLocation, unit)`), for unitless STL/OBJ/PLY.
-    // Any other input (STEP, FBX, USDZ, splat PLY/SPZ, bytes and extension unrecognised) is
+    // Any other input (STEP, FBX, USDZ, Gaussian PLY/SPZ/SPLAT, bytes and extension unrecognised) is
     // refused before any native call: create* and awaitModelInstance throw UnsupportedModelFormat,
     // the null-returning load* and *Async calls log it and return `null`.
 
@@ -5386,7 +5409,9 @@ unknown extension must not stop a print from being previewed.
 
 Android's loader reads glTF/GLB, 3MF, STL, OBJ + MTL, and PLY. PLY supports ASCII and both binary
 endiannesses, optional vertex normals and RGBA colors, and fan-triangulates polygon faces (#3487).
-The Android demo is an “Open with” target for `.3mf`, `.glb`, `.gltf`, `.stl`, `.obj`, and `.ply`.
+The Android demo is an “Open with” target for `.3mf`, `.glb`, `.gltf`, `.stl`, `.obj`, `.ply`,
+`.spz` and `.splat`. Gaussian PLY, SPZ and SPLAT open in Photographic 3D. A PLY mesh opens in
+the model viewer.
 
 ### MaterialLoader
 ```kotlin
@@ -6807,7 +6832,9 @@ val hitNode: Node? = fromPixels.firstOrNull()?.nodeOrNull
 
 // `hitTest` meets the box of a model. From 4.84.0, `nearestPart` meets its triangles: the part drawn
 // there, or null for none or behind another node. It takes a Ray or a MotionEvent.
-val part: ModelPart? = collisionSystem.nearestPart(Ray(origin = Position(0f), direction = Direction(z = -1f)))
+val hit: ModelPartHit? = collisionSystem.nearestPart(Ray(origin = Position(0f), direction = Direction(z = -1f)))
+val part: ModelPart? = hit?.part
+val touched: Position? = hit?.worldPosition   // the point met on the part, in world space
 ```
 
 A renderable node's collider tracks its geometry: every `updateGeometry(...)` overload
@@ -7140,7 +7167,7 @@ The script registers the same functions on `window.sceneview`. TypeScript declar
 | Add a model | `ModelNode(...)` | `viewer.loadModel(url)`, centered and framed, or `viewer.addModelNode(url)` → `Promise<NodeHandle>` |
 | Add a primitive | `CubeNode`, `SphereNode`, … | `viewer.addCubeNode(size)`, `viewer.addSphereNode(radius)` — no other shape, no color |
 | Add a light | `LightNode(...)` | `viewer.addLightNode("directional" \| "point" \| "spot")` — no setter for its color or intensity |
-| Add a splat cloud | `SplatNode(splatCloud)` | `viewer.addSplatNode(url)` → `Promise<NodeHandle>` (`.ply` INRIA, `.spz` Niantic) |
+| Add a splat cloud | `SplatNode(splatCloud)` | `viewer.addSplatNode(url)` → `Promise<NodeHandle>` (INRIA `.ply`, Niantic `.spz`, `.splat`) |
 | Group | `Node()` | `viewer.addNode()`, then `handle.addChild(other)` |
 | Place | `position`, `rotation`, `scale` parameters | `handle.setPosition`, `setRotation` (degrees), `setScale`, `setScaleUniform` |
 | Camera | `CameraNode(...)` | an orbit: `setCameraOrbit`, `setCameraTarget`, `setZoomLimits`, `fitToModels` |
@@ -7216,7 +7243,7 @@ sv.dispose()
 // Node scene-graph (since slice 3 / P4 of #2024) — each returns a NodeHandle
 sv.addNode()                       // → NodeHandle (empty pivot)
 sv.addModelNode(url)               // → Promise<NodeHandle> (resolves when loaded)
-sv.addSplatNode(url)               // → Promise<NodeHandle> (3D Gaussian Splatting; .ply/.spz, #2646 P2)
+sv.addSplatNode(url)               // → Promise<NodeHandle> (3D Gaussian Splatting, .ply/.spz/.splat, #2646 P2)
 sv.addCubeNode(size)               // → NodeHandle
 sv.addSphereNode(radius)           // → NodeHandle
 sv.addLightNode(type)              // type: "directional" | "point" | "spot" → NodeHandle

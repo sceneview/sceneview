@@ -465,8 +465,8 @@ deleted. To add a check, write its script and its row.
 [`nightly-ci.yml`](.github/workflows/nightly-ci.yml) runs what is too slow for a pull
 request, once a night on `main`: every row above and the night rows (lint, the release
 variant of the demo, the web browsers), the rendering tests, the AR demos on recorded
-sessions, and the signed release build of the demo, installed and started. When it is red it
-opens the issue "Nightly is red", and a green night closes it.
+sessions, a drag and takes in AR, and the signed release build of the demo, installed and
+started. When it is red it opens the issue "Nightly is red", and a green night closes it.
 
 ### Releases
 

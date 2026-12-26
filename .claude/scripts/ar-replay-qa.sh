@@ -42,10 +42,9 @@
 #   3. Pulls the machine-readable verdict `ar-qa-summary.json` the test wrote
 #      to `/sdcard/Download/SceneView/` and echoes its path.
 #
-# This is the entrypoint the slice-5 orchestrator runner (`device-qa.sh`,
-# #1566) calls for the Android-AR leg. The JSON shape mirrors the device-QA
-# harness convention: `{ harness, passed, total, demos: [{ id, verdict,
-# replayedFrames }] }` — see ARReplayHarnessTest.writeSummary().
+# `ar-emulator-ci.sh` runs it on the emulator bench. The JSON shape:
+# `{ harness, passed, total, demos: [{ id, verdict, replayedFrames }] }` — see
+# ARReplayHarnessTest.writeSummary().
 #
 # Requirements:
 #   - An ARCore-friendly emulator (or device). `setup-ar-emulator.sh`
@@ -97,7 +96,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # This script lives in `.claude/scripts/`, so the repo root is two levels up.
 # Resolving it from BASH_SOURCE (not the caller's CWD) keeps every path below
 # — `./gradlew`, the demo module — correct no matter where this script is
-# invoked from (e.g. device-qa.sh runs it with a non-repo-root CWD, #1585).
+# invoked from (#1585).
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 cd "$REPO_ROOT"
 
@@ -155,7 +154,7 @@ if [[ ! -x "$ADB" ]]; then
 fi
 
 # ── Device check ───────────────────────────────────────────────────────────
-# Remember whether a parent (device-qa.sh) handed us the serial: it already
+# Remember whether a parent script handed us the serial: it already
 # owns the pool lease under its own pid, so we must NOT lease/release around it.
 PARENT_PROVIDED_SERIAL="${ANDROID_SERIAL:-}"
 SERIAL="$(android_cli_pick_serial || true)"
@@ -211,11 +210,11 @@ if [[ -z "$PARENT_PROVIDED_SERIAL" ]]; then
   fi
 elif emu_serial_alive "$SERIAL" "$ADB"; then
   # A pre-set ANDROID_SERIAL was trusted outright as "my parent holds the
-  # lease". device-qa.sh does; a human following setup-ar-emulator.sh's own
+  # lease". A parent script does; a human following setup-ar-emulator.sh's own
   # printed `export ANDROID_SERIAL=…` does not necessarily — and that is the
   # documented happy path, so the guard never ran there (#2921). Verify.
   # emu_lease_ensure is a strict no-op when the lease is already ours by pid or
-  # session token, so device-qa.sh's lease is left untouched under its own pid;
+  # session token, so a parent's lease is left untouched under its own pid;
   # emu_lease_acquire here would instead rewrite the owner to ours and this
   # script's EXIT trap would release the parent's lease mid-run (measured).
   if ! emu_lease_ensure "$SERIAL" "$ADB"; then
@@ -253,7 +252,7 @@ fi
 
 # ── Resolve the output dir up-front ────────────────────────────────────────
 # Needed BEFORE the run so the streamed logcat and the teed instrumentation
-# output land in the artifact dir device-qa.sh uploads (device-qa-artifacts/).
+# output land in the output dir the caller uploads.
 if [[ -z "$OUT_DIR" ]]; then
   OUT_DIR="$(mktemp -d)"
 fi
@@ -279,7 +278,7 @@ LOGCAT_PID=""
 stop_logcat() { [[ -n "$LOGCAT_PID" ]] && kill "$LOGCAT_PID" >/dev/null 2>&1 || true; }
 # Release the pool lease (if this standalone run took one) on EVERY exit path,
 # together with stopping the logcat stream (#2862). emu_lease_release_all is a
-# no-op when device-qa.sh owns the lease under its own pid, and it keeps a
+# no-op when a parent script owns the lease under its own pid, and it keeps a
 # sticky session reservation (it only drops the plain pid lease taken above).
 ar_cleanup() { stop_logcat; emu_lease_release_all || true; }
 trap ar_cleanup EXIT
@@ -433,8 +432,8 @@ if [[ "$SHARDS_PULLED" -eq 0 ]]; then
     echo "[ar-replay-qa] cleanly — the harness assumeTrue-skipped before the sweep" >&2
     echo "[ar-replay-qa] (bundled recording absent). Nothing to replay; green (#1565)." >&2
     # Positive marker on stdout, deliberately NOT the PASS one: this run is
-    # green because there was nothing to exercise, and device-qa.sh grades the
-    # two apart so the report never implies demos were replayed (#2921). It
+    # green because there was nothing to exercise, and a caller must grade the
+    # two apart so its report never implies demos were replayed (#2921). It
     # exists so that a green-no-op is distinguishable from a bash-3.2 exit-0
     # abort, which prints no marker at all.
     echo "[ar-replay-qa] GREEN-NO-OP — nothing to replay; no AR demo was exercised."
@@ -553,8 +552,7 @@ demos = [by_id[k] for k in sorted(by_id)]
 # and loads models late, so a model or camera image check failing there says
 # nothing about the product. A demo whose ONLY failing checks are those is
 # reported `skipped` with that reason; ARCore failures (frames, plane, anchor),
-# a dark scene and crashes stay what they are. Set by the CI legs that run in
-# that mode (device-qa.yml `ar`, ar-emulator.yml swiftshader leg), never on a
+# a dark scene and crashes stay what they are. Set by a run in that mode, never on a
 # phone and never under `-gpu guest`, where these same checks are graded (#5956).
 PIXEL_CHECKS = {"MODEL_COVERAGE", "MODEL_DRAWN", "NO_CAMERA_IMAGE", "BACKGROUND_TEXTURE"}
 if os.environ.get("AR_MODEL_CHECKS_ADVISORY") == "1":

@@ -1,6 +1,7 @@
 # Module sceneview
 
-3D rendering for Jetpack Compose, powered by Google Filament.
+3D rendering for Jetpack Compose, powered by Google Filament. Opens GLB, glTF, STL, OBJ, PLY, 3MF
+and Gaussian splats (`.ply`, `.spz`).
 
 ## Quick start
 
@@ -41,7 +42,7 @@ fun ModelViewerScreen() {
 | Function | Returns | Description |
 |---|---|---|
 | `rememberEngine()` | `Engine` | Filament engine with EGL context. Destroyed on leave. |
-| `rememberModelLoader(engine)` | `ModelLoader` | glTF/GLB loader. Calls `updateLoad()` every frame. |
+| `rememberModelLoader(engine)` | `ModelLoader` | GLB, glTF, STL, OBJ, PLY and 3MF loader. Calls `updateLoad()` every frame. |
 | `rememberMaterialLoader(engine)` | `MaterialLoader` | Compiled `.filamat` template cache. |
 | `rememberEnvironmentLoader(engine)` | `EnvironmentLoader` | HDR/KTX1 → IBL + Skybox loader. |
 | `rememberScene(engine)` | `Scene` | Filament Scene, shareable across Views. |
@@ -53,14 +54,16 @@ fun ModelViewerScreen() {
 | `rememberCollisionSystem(view)` | `CollisionSystem` | Hit-test via View projection ray. |
 | `rememberCameraManipulator(...)` | `CameraManipulator?` | Orbit/pan/zoom. Pass `null` to disable. |
 | `rememberViewNodeManager(...)` | `ViewNodeManager` | Off-screen Window for ViewNode composables. |
-| `rememberModelInstance(...)` | `ModelInstance?` | Async GLB load; `null` while loading. |
+| `rememberModelInstance(...)` | `ModelInstance?` | Async load of a GLB, glTF, STL, OBJ, PLY or 3MF file; `null` while loading. |
+| `rememberSplatCloud(path)` | `SplatCloud?` | Async load of a Gaussian splat file (`.ply`, `.spz`); `null` while loading. |
 | `rememberOnGestureListener(...)` | `OnGestureListener` | All gesture callbacks in one object. |
 
 ### Node composables (inside `SceneView { }`)
 
 | Node | Description |
 |---|---|
-| `ModelNode` | Renders a glTF/GLB model instance with animation support. |
+| `ModelNode` | Renders a loaded model instance, with glTF animation support. |
+| `SplatNode` | Renders a Gaussian splat cloud. |
 | `LightNode` | Directional, point, spot, or sun light source. |
 | `CameraNode` | Perspective or orthographic camera (secondary viewpoint). |
 | `CubeNode` | Procedural box geometry with configurable size and center. |

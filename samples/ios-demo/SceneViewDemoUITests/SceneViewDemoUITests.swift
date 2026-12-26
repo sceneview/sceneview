@@ -1,22 +1,17 @@
 // SceneViewDemoUITests.swift
 //
 // UI-testing smoke suite for the SceneView iOS demo (#2803, part of the
-// iOS-parity tracker #2798). This target is what makes `render-tests.yml`'s
-// "iOS screenshot tests" job REAL: before it, that job ran the logic-only
-// `SceneViewDemoTests` unit target, which emits ZERO `XCTAttachment` images —
-// so the job captured nothing despite its name.
+// iOS-parity tracker #2798). The logic-only `SceneViewDemoTests` unit target
+// emits ZERO `XCTAttachment` images; this one captures the screens.
 //
 // The suite launches the app in a simulator and captures a screenshot of:
 //   1. the launch screen (Showcase tab) and every tab in the tab bar, and
 //   2. a representative subset of WORKING 3D demos, each reached headlessly via
-//      the app's `-demo <id>` launch argument — the same deep-link path the App
-//      Store screenshot pipeline uses (see
-//      `.claude/scripts/capture-appstore-screenshots.sh`) — with `-qa_mode 1`
+//      the app's `-demo <id>` launch argument, with `-qa_mode 1`
 //      to freeze auto-rotation for a deterministic frame.
 //
 // Every attachment sets `lifetime = .keepAlways` so the PNGs survive a GREEN
-// run and land in the `.xcresult`, from which `render-tests.yml` exports them
-// as real PNG artifacts.
+// run and land in the `.xcresult`.
 //
 // Scope is a deliberately honest smoke, not the full ~42-demo catalog (#2803):
 //   * AR demos are NOT screenshotted — the simulator has no camera, so ARKit

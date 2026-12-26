@@ -15,7 +15,7 @@
 # single-line `<!-- category: X -->` tag — and append every other line of a
 # fragment verbatim to the release section. A fragment in #3037 carried a
 # nine-line `<!-- RELEASE NOTE: ... -->` block (maintainer sign-off, plus the
-# publish-rn / GITHUB_REF_NAME mechanics of the release workflow): internal
+# mechanics of the release workflow): internal
 # notes, one release away from being published as user-facing release notes.
 # A human spotted it and deleted the block by hand; nothing in the repo would
 # have stopped the next one, and the collator DELETES the fragments it consumes,

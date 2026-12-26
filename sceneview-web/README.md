@@ -3,6 +3,10 @@
 A 3D model viewer for web pages, drawn by **Filament.js** (WebGL2 and WebAssembly), the rendering
 engine of SceneView Android.
 
+It opens **GLB and glTF**: `sceneview-web/react` and `sceneview-web/viewer`. The
+[main entry](#the-main-entry-splats-3mf-picking), `sceneview-web`, also opens **3MF** and
+**Gaussian splats** (`.ply`, `.spz`).
+
 ```bash
 npm install sceneview-web
 ```
@@ -100,6 +104,9 @@ viewer.fitToModels();
 ```
 
 - `loadModel(url)` **adds** a model; the ones loaded before stay.
+- `addSplatNode(url)` accepts INRIA `.ply`, Niantic `.spz` and headerless `.splat`. Keep the
+  `.splat` extension in the URL path. A query string or fragment is fine.
+  A `blob:` URL from a dropped file loses the file name, so it works for PLY and SPZ only.
 - A splat scan is drawn whole on a device that keeps up, and with fewer splats on one that does
   not: the node starts with 8 192, measures how late its frames are, and adds splats while the page
   stays responsive. `scan.drawnSplatCount` reads how many are on screen;
