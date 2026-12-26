@@ -1,11 +1,15 @@
-"""Check published dependencies before Gradle resolves conflicts or selects variants."""
+"""Check published dependencies before Gradle resolves conflicts or selects variants.
+
+check-poms.py <version> [<Maven repository folder>, default ~/.m2/repository]
+"""
 
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 version = sys.argv[1]
-repository = Path.home() / ".m2/repository/io/github/sceneview"
+root = Path(sys.argv[2]) if len(sys.argv) > 2 else Path.home() / ".m2/repository"
+repository = root / "io/github/sceneview"
 pins = {
     "org.jetbrains.kotlin:kotlin-stdlib": "2.2.20",
     "androidx.compose:compose-bom": "2026.06.01",
@@ -30,10 +34,10 @@ def coordinate_of(element):
 
 for module, coordinates in required.items():
     pom = repository / module / version / f"{module}-{version}.pom"
-    root = ET.parse(pom).getroot()
+    project = ET.parse(pom).getroot()
     # Gradle publishes platform imports under dependencyManagement.
-    dependencies = root.findall("dependencies/dependency", ns)
-    dependencies += root.findall("dependencyManagement/dependencies/dependency", ns)
+    dependencies = project.findall("dependencies/dependency", ns)
+    dependencies += project.findall("dependencyManagement/dependencies/dependency", ns)
     found = set()
     for dep in dependencies:
         coordinate = coordinate_of(dep)

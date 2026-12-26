@@ -181,9 +181,8 @@ for module in sceneview arsceneview sceneview-core sceneview-compose; do
     fi
 done
 
-# consumer-floor.yml reads the current release from gradle.properties at run time
-# (`sv: current`), so no workflow file carries VERSION_NAME: release-fast pushes the
-# bump with GITHUB_TOKEN, which may not change a workflow. Historical rows stay pinned.
+# No workflow file carries VERSION_NAME: release.yml pushes the bump with GITHUB_TOKEN, which may not
+# change a workflow.
 FLOOR_PROPS="$REPO_ROOT/tools/consumer-floor/gradle.properties"
 if [ -f "$FLOOR_PROPS" ]; then
     add_check "tools/consumer-floor/gradle.properties (sv)" "$(sed -n 's/^sv=//p' "$FLOOR_PROPS")"
@@ -1467,7 +1466,7 @@ if changed:
     # Fix the root SceneViewSwift podspec.
     #
     # This handler is not optional garnish: the matching check above is
-    # `critical`, and `release-fast.yml` runs `--fix` then asserts
+    # `critical`, and `.github/release/prepare.sh` runs `--fix` then asserts
     # "Errors (MISMATCH): 0" on the verify pass. A critical check whose version
     # `--fix` cannot move turns the next bump into a dead one-click release —
     # the check would report the mismatch it was asked to fix. Registering a

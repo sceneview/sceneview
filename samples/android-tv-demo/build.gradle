@@ -18,7 +18,7 @@ android {
     }
 
     signingConfigs {
-        // The debug APK attached to GitHub Releases (build-apks.yml) is signed
+        // The debug APK attached to GitHub Releases (release.yml) is signed
         // with one stable key, registered for Android developer verification,
         // instead of the runner's throwaway debug key. Only that workflow sets
         // SCENEVIEW_GITHUB_KEYSTORE_FILE: local and PR builds keep the debug key.

@@ -108,7 +108,7 @@ before changing placement code.
 ```sh
 ./gradlew :samples:android-demo:testDebugUnitTest --tests 'io.github.sceneview.demo.ar.*'
 python3 -m unittest discover -s tools -p 'test_ar_replay_reporting.py' -v
-gh workflow run ar-emulator.yml --ref <branch>
+gh workflow run nightly-ci.yml --ref <branch> -f part=ar
 ```
 
 Three consecutive full guest-GPU sweeps (all five shards) were green on 2026-12-09. A green

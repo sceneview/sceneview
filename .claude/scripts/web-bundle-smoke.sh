@@ -23,9 +23,7 @@
 #      consumer does and asserts `createViewer().then(...)` RESOLVES and renders.
 #
 # It runs locally (`bash .claude/scripts/web-bundle-smoke.sh`) and in CI (the
-# `web-desktop` job in ci.yml, which already has both gradle/JDK and node). The
-# spec self-skips when the bundle is not staged, so the lean node-only
-# `device-qa.sh --platform=web` leg never red-blocks on a missing artifact.
+# `web` check of ci.yml). The spec skips itself when the bundle is not staged.
 #
 # Exit codes:
 #   0 = the staged bundle boots and renders
