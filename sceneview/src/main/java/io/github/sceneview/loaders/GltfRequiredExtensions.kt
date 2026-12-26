@@ -47,7 +47,8 @@ internal object GltfRequiredExtensions {
      *
      * [GltfMaterialCompatibility] strips `KHR_materials_dispersion`, `KHR_materials_specular`
      * and `KHR_materials_volume` to avoid native crashes, so strict loads refuse them when
-     * required.
+     * required. Support for sheen, IOR and transmission also depends on the combination
+     * requested by each material, checked in [unsupported].
      *
      * Not listed although cgltf parses them, because gltfio's `AssetLoader` never reads what they
      * carry: `KHR_materials_anisotropy`, `KHR_materials_iridescence`,
@@ -82,7 +83,12 @@ internal object GltfRequiredExtensions {
         val bytes = (source as? ByteBuffer)?.duplicate()?.order(ByteOrder.LITTLE_ENDIAN) ?: return emptyList()
         val (from, length) = GltfBufferUris.jsonRange(bytes) ?: return emptyList()
         val required = bytes.requiredExtensions(from, from + length) ?: return emptyList()
-        return required.filter { it !in SUPPORTED }.distinct()
+        // Only a conditionally supported material needs a second look, before the rewrite
+        // can remove a required name. Keep embedded data URIs out of this check.
+        val stripped = GltfMaterialCompatibility.strippedIfRequired(required) {
+            GltfLimits.reducedJson(bytes, from, length)
+        }
+        return required.filter { it !in SUPPORTED || it in stripped }.distinct()
     }
 
     /** Throws [UnsupportedGltfExtensionException] when [source] requires an unsupported extension. */

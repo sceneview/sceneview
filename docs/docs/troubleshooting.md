@@ -117,12 +117,25 @@ Every Android loading API strips `KHR_materials_dispersion`, `KHR_materials_spec
 loads without their effects. If `extensionsRequired` names any of them, `awaitModelInstance`
 throws `UnsupportedGltfExtensionException` and `rememberModelLoadState` returns `Failed`.
 
+`KHR_materials_sheen`, `KHR_materials_ior` and `KHR_materials_transmission` work, except in the
+combinations Filament has no shader for. SceneView then drops the extension from that material only:
+
+| Material | Dropped |
+|---|---|
+| Sheen with `alphaMode` `MASK` or `BLEND`, or with `KHR_materials_unlit` | sheen |
+| Sheen and IOR, opaque | IOR |
+| Transmission and a sheen texture | sheen |
+| `KHR_materials_pbrSpecularGlossiness` | sheen, IOR and transmission |
+
+If `extensionsRequired` names an extension dropped from any material, the same two strict loads
+refuse the model in the same way.
+
 **Fix:** re-export without AVIF and without `KHR_meshopt_compression`: KTX2, PNG or JPEG textures
 (or WebP, which SceneView converts for you) and `EXT_meshopt_compression`, e.g.
 `npx @gltf-transform/cli optimize model.glb out.glb --texture-compress ktx2` or `--texture-compress webp`
 (`optimize` writes `EXT_meshopt_compression` by default).
 
-For the three material extensions, remove the affected names from `extensionsRequired` or use
+For the material extensions, remove the affected names from `extensionsRequired` or use
 `loadModelInstance` or `rememberModelInstance` to load the model without their effects.
 
 ### Black screen / no rendering
