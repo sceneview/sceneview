@@ -121,7 +121,7 @@ open class ImageNode private constructor(
         textureBuilderApply: ImageTexture.Builder.() -> Unit = {}
     ) : this(
         materialLoader = materialLoader,
-        bitmap = ImageTexture.getBitmap(materialLoader.assets, imageFileLocation),
+        bitmap = ImageTexture.getBitmap(materialLoader.assets, imageFileLocation, type),
         size = size,
         center = center,
         normal = normal,
@@ -148,7 +148,7 @@ open class ImageNode private constructor(
         textureBuilderApply: ImageTexture.Builder.() -> Unit = {}
     ) : this(
         materialLoader = materialLoader,
-        bitmap = ImageTexture.getBitmap(materialLoader.context, imageResId),
+        bitmap = ImageTexture.getBitmap(materialLoader.context, imageResId, type),
         size = size,
         center = center,
         normal = normal,
