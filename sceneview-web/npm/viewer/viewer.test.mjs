@@ -119,28 +119,26 @@ test("an animation plays by name, pauses on its pose and goes on from there", ()
 test("a hidden interval advances neither a playing clip nor an explicit pause", () => {
   const { viewer, poseAt } = animatedViewer();
   Object.assign(viewer, {
-    _running: true, _onScreen: true, _tabVisible: true, _rafId: null,
-    _captureTracks: new Set(), _frameCallbacks: new Set(), _videoElements: new Map(),
+    _running: true, _onScreen: true, _hasSize: true, _tabVisible: true, _rafId: null,
+    _frameCallbacks: new Set(), _videoElements: new Map(),
     _startRenderLoop() {},
   });
+  function show(onScreen, tabVisible = true) {
+    Object.assign(viewer, { _onScreen: onScreen, _tabVisible: tabVisible });
+    viewer._syncActivity();
+  }
   viewer.playAnimation("Walk");
   assert.deepEqual(poseAt(250), [1, 0.25]);
-  viewer._onScreen = false;
-  viewer._syncActivity();
+  show(false);
   assert.deepEqual(poseAt(9500), [1, 0.25]);
-  viewer._tabVisible = false;
-  viewer._onScreen = true;
-  viewer._syncActivity();
+  show(true, false);
   assert.deepEqual(poseAt(10600), [1, 0.25]);
-  viewer._tabVisible = true;
-  viewer._syncActivity();
+  show(true);
   assert.deepEqual(poseAt(10850), [1, 0.5]);
   viewer.pauseAnimation();
-  viewer._tabVisible = false;
-  viewer._syncActivity();
+  show(true, false);
   poseAt(15000);
-  viewer._tabVisible = true;
-  viewer._syncActivity();
+  show(true);
   assert.deepEqual(poseAt(16000), [1, 0.5]);
   viewer.resumeAnimation();
   assert.deepEqual(poseAt(16250), [1, 0.75]);

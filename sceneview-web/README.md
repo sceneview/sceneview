@@ -7,11 +7,14 @@ engine of SceneView Android.
 npm install sceneview-web
 ```
 
-Each viewer pauses automatically when its canvas scrolls out of view or the tab is hidden.
-The camera and animations resume without advancing through the time away. A canvas snapshot
-draws one frame off-screen. A live `canvas.captureStream()` track keeps the viewer rendering,
-as does an `onFrame` subscription in React or `sceneview-web/viewer`. Stop the tracks or
-unsubscribe when you're done. Browsers can still throttle background tabs.
+Each viewer pauses when its canvas scrolls out of view or shrinks to zero size.
+The camera and animations resume where they left off. Off-screen, `toDataURL()` and
+`toBlob()` draw one frame. In React and `sceneview-web/viewer`, an `onFrame` subscription
+keeps the viewer active off-screen until you unsubscribe.
+
+For recording, take the stream **after the viewer is ready**. Calling `canvas.captureStream()`
+keeps that viewer drawing off-screen until `dispose()`, even after you stop recording.
+Browsers can throttle or suspend `requestAnimationFrame` in background tabs.
 
 ## React
 

@@ -7,77 +7,72 @@ import org.w3c.dom.events.Event
 /** Rendering demand belongs to one canvas, independently of the caller's start/stop switch. */
 internal class CanvasActivity(
     canvas: HTMLCanvasElement,
-    private val changed: () -> Unit,
+    changed: () -> Unit,
     snapshot: () -> Unit,
 ) {
-    private var onScreen = true
-    var tabVisible: Boolean = document.asDynamic().visibilityState != "hidden"
+    private var intersects = true
+    private var hasSize = true
+    private var tabVisible = document.asDynamic().visibilityState != "hidden"
+    var streamRequested = false
         private set
-    val visible: Boolean get() = onScreen && tabVisible
+    val visible: Boolean get() = intersects && hasSize && tabVisible
+    val active: Boolean get() = visible || streamRequested
 
     private val onVisibility: (Event) -> Unit = {
         tabVisible = document.asDynamic().visibilityState != "hidden"
         changed()
     }
-    private val observer: dynamic
-    private val tracks = mutableListOf<dynamic>()
-    private val restore: () -> Unit
+    private val intersectionObserver: dynamic
+    private val resizeObserver: dynamic
+    private val restore = watchCaptures(canvas, snapshot) {
+        streamRequested = true
+        changed()
+    }
 
     init {
         document.addEventListener("visibilitychange", onVisibility)
-        // The extra threshold distinguishes touching an edge from a visible sliver.
+        // A zero-area canvas can stay intersecting as it expands. Each observer
+        // owns one signal, assumed true until the browser says otherwise.
         val intersect: (dynamic) -> Unit = { entries ->
             val entry = entries[entries.length - 1]
-            onScreen = entry.isIntersecting && entry.intersectionRect.width > 0 && entry.intersectionRect.height > 0
+            intersects = entry.isIntersecting != false && entry.intersectionRatio != 0
             changed()
         }
-        observer = js("""
+        intersectionObserver = js("""
             typeof IntersectionObserver === 'undefined' ? null :
                 new IntersectionObserver(intersect, { threshold: [0, 0.000001] })
         """)
-        observer?.observe(canvas)
-        restore = watchCaptures(canvas, snapshot) { track ->
-            tracks.add(track)
+        intersectionObserver?.observe(canvas)
+        val resize: (dynamic) -> Unit = { entries ->
+            val rect = entries[entries.length - 1].contentRect
+            hasSize = rect.width != 0 && rect.height != 0
             changed()
         }
-    }
-
-    // MediaStreamTrack.stop() sets readyState without dispatching 'ended'.
-    // Check on the loop that the track keeps alive, without a timer or a stop hook.
-    fun capturing(): Boolean {
-        for (i in tracks.lastIndex downTo 0) {
-            if (tracks[i].readyState == "ended") tracks.removeAt(i)
-        }
-        return tracks.isNotEmpty()
+        resizeObserver = js("typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(resize)")
+        resizeObserver?.observe(canvas)
     }
 
     fun dispose() {
-        observer?.disconnect()
+        intersectionObserver?.disconnect()
+        resizeObserver?.disconnect()
         document.removeEventListener("visibilitychange", onVisibility)
         restore()
-        tracks.clear()
     }
 }
 
-/**
- * The DOM has no "capture started" event. Wrap only this canvas, preserving
- * native arguments, exceptions and any methods the host installed itself.
- */
-private fun watchCaptures(
-    canvas: HTMLCanvasElement,
-    snapshot: () -> Unit,
-    capture: (dynamic) -> Unit,
-): () -> Unit = js("""
+/** Wrap only this canvas. A failed native captureStream() must not keep the viewer awake. */
+private fun watchCaptures(canvas: HTMLCanvasElement, snapshot: () -> Unit, capture: () -> Unit): () -> Unit = js("""
     (function() {
         var restore = [];
-        function wrap(name, before, after) {
+        ['captureStream', 'toDataURL', 'toBlob'].forEach(function(name) {
             var original = canvas[name];
             if (typeof original !== 'function') return;
+            var stream = name === 'captureStream';
             var own = Object.getOwnPropertyDescriptor(canvas, name);
             function wrapped() {
-                if (this === canvas && before) before();
+                if (this === canvas && !stream) snapshot();
                 var result = original.apply(this, arguments);
-                if (this === canvas && after) after(result);
+                if (this === canvas && stream) capture();
                 return result;
             }
             try { Object.defineProperty(canvas, name, { configurable: true, writable: true, value: wrapped }); }
@@ -87,10 +82,7 @@ private fun watchCaptures(
                 if (own) Object.defineProperty(canvas, name, own);
                 else delete canvas[name];
             });
-        }
-        wrap('captureStream', null, function(stream) { stream.getVideoTracks().forEach(capture); });
-        wrap('toDataURL', snapshot);
-        wrap('toBlob', snapshot);
+        });
         return function() { restore.forEach(function(fn) { fn(); }); };
     })()
 """)
