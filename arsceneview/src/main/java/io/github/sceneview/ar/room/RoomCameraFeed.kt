@@ -11,7 +11,7 @@ import android.hardware.camera2.CaptureRequest
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
-import android.util.Log
+import android.os.SystemClock
 import android.view.Surface
 import com.google.android.filament.Engine
 import com.google.android.filament.EntityManager
@@ -26,8 +26,7 @@ import dev.romainguy.kotlin.math.Float4
 import dev.romainguy.kotlin.math.Mat4
 import io.github.sceneview.ar.camera.kCameraTextureParameter
 import io.github.sceneview.ar.camera.kUVTransformParameter
-import io.github.sceneview.drainFramePipeline
-import io.github.sceneview.isValid
+import io.github.sceneview.releaseWhenBackendIdle
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.material.setExternalTexture
 import io.github.sceneview.material.setParameter
@@ -40,8 +39,6 @@ import io.github.sceneview.safeDestroyVertexBuffer
 import io.github.sceneview.safeRecycleEntity
 import java.nio.FloatBuffer
 import java.nio.ShortBuffer
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 
 /**
  * The back camera's preview drawn behind a scene, without ARCore: Camera2 writes into a
@@ -110,6 +107,13 @@ internal class RoomCameraFeed(
     @Volatile private var streamWidth = 0
     @Volatile private var streamHeight = 0
 
+    /**
+     * When the newest picture reached this process, on the sensors' clock; 0 before the first.
+     * The next frame drawn shows that picture. Main thread.
+     */
+    var imageArrivalNanos = 0L
+        private set
+
     /** The camera's own timestamp of the picture last drawn, 0 while none is. Main thread. */
     val imageTimestampNanos: Long get() = if (isDestroyed || !isShown) 0L else stream.timestamp
 
@@ -132,6 +136,7 @@ internal class RoomCameraFeed(
         setShown(false)
         scene.addEntity(entity)
         surfaceTexture.setOnFrameAvailableListener({
+            imageArrivalNanos = SystemClock.elapsedRealtimeNanos()
             if (!isDestroyed && !isShown) {
                 setShown(true)
                 onRunning(true)
@@ -206,10 +211,6 @@ internal class RoomCameraFeed(
         streamHeight = height
         val read = readLens(info)
         lens = plausibleLens(read)
-        // `adb shell setprop log.tag.SceneViewRoom DEBUG`: what this phone's camera says of itself.
-        if (Log.isLoggable("SceneViewRoom", Log.DEBUG)) {
-            Log.d("SceneViewRoom", "camera $id stream ${width}x$height lens $read used $lens sizes $sizes")
-        }
         openCount++
         manager.openCamera(id, object : CameraDevice.StateCallback() {
             override fun onOpened(camera: CameraDevice) {
@@ -291,35 +292,36 @@ internal class RoomCameraFeed(
         if (isDestroyed) return
         isDestroyed = true
         surfaceTexture.setOnFrameAvailableListener(null)
-        // The camera must let go of the surface before it is released. Closing a camera takes a
-        // few hundred milliseconds on a slow phone; do not hold the main thread longer than that.
-        val closed = CountDownLatch(1)
+        // Two things hold the SurfaceTexture: the camera, which writes into it until it is
+        // closed, and Filament, whose stream reads it. Neither is waited for on this thread
+        // (closing a camera takes hundreds of milliseconds, a backend fence has no bound):
+        // each side lets go in its own time and the last one releases it. Same order as
+        // `VideoNode.destroy()`.
+        var holders = 2
+        val letGo = { if (--holders == 0) surfaceTexture.release() }
         worker.post {
             runCatching { session?.close() }
             runCatching { device?.close() }
             session = null
             device = null
-            closed.countDown()
+            surface.release()
+            main.post(letGo)
+            thread.quitSafely()
         }
-        runCatching { closed.await(800, TimeUnit.MILLISECONDS) }
-        thread.quitSafely()
-
         runCatching { scene.remove(entity) }
         engine.safeDestroyRenderable(entity)
         engine.safeDestroyVertexBuffer(vertexBuffer)
         engine.safeDestroyIndexBuffer(indexBuffer)
         materialLoader.destroyMaterial(material)
-        if (engine.isValid) {
-            // The backend must have run the material's destruction before the texture it
-            // sampled goes: Filament aborts on a texture freed under a live instance.
-            engine.drainFramePipeline()
-            engine.safeDestroyTexture(texture)
-            engine.safeDestroyStream(stream)
-        }
         engine.safeDestroyEntity(entity)
         engine.safeRecycleEntity(entity)
-        surface.release()
-        surfaceTexture.release()
+        // The backend must have run the material's destruction before the texture it sampled
+        // goes: Filament aborts on a texture freed under a live instance.
+        engine.releaseWhenBackendIdle(onEngineGone = letGo) {
+            engine.safeDestroyTexture(texture)
+            engine.safeDestroyStream(stream)
+            letGo()
+        }
     }
 
     private fun readLens(info: CameraCharacteristics): RoomLens? {

@@ -17,11 +17,11 @@ import kotlin.math.tan
 // from the sensors, the lens field of view, the camera image mapping and where a touch lands on
 // the floor. Pinned by the `Room*Test` JVM tests.
 //
-// Scene frame: +Y up, the floor is y = 0, the phone stays at (0, eyeHeight, 0). The camera looks
+// Scene frame: +Y up, the floor is y = 0, the phone stays at (0, phoneHeight, 0). The camera looks
 // down its own -Z with +Y up and +X right, like every Filament camera.
 
 /** Height of the phone above the floor when nothing better is known, in meters. */
-internal const val ROOM_DEFAULT_EYE_HEIGHT = 1.4f
+internal const val ROOM_DEFAULT_PHONE_HEIGHT = 1.4f
 
 /** Where the model first stands, as a ground distance from the person, in meters. */
 internal const val ROOM_MIN_START_DISTANCE = 1f
@@ -69,15 +69,22 @@ internal fun rotationBetween(from: Float3, to: Float3): Quaternion {
  * The compass bearing of a camera, in degrees about +Y: 0 when it faces the scene's -Z, positive
  * toward -X (a counter-clockwise turn seen from above). `null` when it cannot be told.
  *
- * The camera's forward axis gives the bearing while it looks toward the horizon and the screen's
- * up axis gives it while it looks at the floor, so the two are blended and the bearing never
- * jumps as the phone tilts down.
+ * The camera's forward axis gives the bearing. Only where it has none, within some 25° of
+ * straight down or up, does the top of the screen take over, blended in so that the bearing
+ * never jumps as the phone tilts down. Anywhere else the screen's up axis must not count: it
+ * leans with the hand, and a phone aimed 45° down and rolled 5° read a bearing 2.9° off.
  */
 internal fun headingDegrees(camera: Quaternion): Float? {
     val forward = camera * Float3(0f, 0f, -1f)
     val screenUp = camera * Float3(0f, 1f, 0f)
-    val x = forward.x - forward.y * screenUp.x
-    val z = forward.z - forward.y * screenUp.z
+    // 0 up to 64° from the horizon, 1 from 78°.
+    val t = ((kotlin.math.abs(forward.y) - 0.90f) / 0.08f).coerceIn(0f, 1f)
+    val steep = t * t * (3f - 2f * t)
+    val flat = hypot(forward.x, forward.z)
+    val fx = if (flat > 1e-4f) forward.x / flat else 0f
+    val fz = if (flat > 1e-4f) forward.z / flat else 0f
+    val x = fx * (1f - steep) - forward.y * screenUp.x * steep
+    val z = fz * (1f - steep) - forward.y * screenUp.z * steep
     if (hypot(x, z) < 1e-4f) return null
     return Math.toDegrees(atan2(-x, -z).toDouble()).toFloat()
 }
@@ -174,11 +181,11 @@ internal fun pixelRay(
  */
 internal fun floorPoint(
     direction: Float3,
-    eyeHeight: Float,
+    phoneHeight: Float,
     maxDistance: Float = ROOM_MAX_DISTANCE,
 ): Float3? {
     if (direction.y > -1e-3f) return null
-    val t = eyeHeight / -direction.y
+    val t = phoneHeight / -direction.y
     val x = direction.x * t
     val z = direction.z * t
     val distance = hypot(x, z)
@@ -191,9 +198,9 @@ internal fun floorPoint(
  * center of the screen meets the floor, kept between [ROOM_MIN_START_DISTANCE] and
  * [ROOM_MAX_START_DISTANCE] so it is in the picture whether the phone is held up or aimed down.
  */
-internal fun startFloorPoint(camera: Quaternion, eyeHeight: Float): Float3 {
+internal fun startFloorPoint(camera: Quaternion, phoneHeight: Float): Float3 {
     val heading = Math.toRadians((headingDegrees(camera) ?: 0f).toDouble())
-    val center = floorPoint(camera * Float3(0f, 0f, -1f), eyeHeight, Float.MAX_VALUE)
+    val center = floorPoint(camera * Float3(0f, 0f, -1f), phoneHeight, Float.MAX_VALUE)
     val distance = (center?.let { hypot(it.x, it.z) } ?: ROOM_MAX_START_DISTANCE)
         .coerceIn(ROOM_MIN_START_DISTANCE, ROOM_MAX_START_DISTANCE)
     return Float3(-kotlin.math.sin(heading).toFloat() * distance, 0f, -kotlin.math.cos(heading).toFloat() * distance)

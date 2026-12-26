@@ -2,20 +2,12 @@ package io.github.sceneview.ar.room
 
 import android.Manifest
 import android.content.Context
-import android.content.ContextWrapper
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
-import android.net.Uri
 import android.os.SystemClock
-import android.provider.Settings
-import android.util.Log
-import androidx.activity.ComponentActivity
-import androidx.activity.result.ActivityResultLauncher
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
@@ -35,8 +27,8 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
@@ -58,6 +50,7 @@ import io.github.sceneview.NodeScope
 import io.github.sceneview.SceneView
 import io.github.sceneview.ar.ARDefaultCameraNode
 import io.github.sceneview.ar.rememberAREnvironment
+import io.github.sceneview.ar.rememberActivityARPermissionHandler
 import io.github.sceneview.environment.Environment
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.loaders.ModelLoader
@@ -73,7 +66,6 @@ import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberNode
 import io.github.sceneview.rememberScene
-import java.util.UUID
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sqrt
@@ -99,26 +91,26 @@ enum class RoomCameraState {
  * [rememberRoomSceneState].
  *
  * The scene is measured from the person: the floor is `y = 0`, the phone stays at
- * `(0, eyeHeight, 0)` and first looks toward `-Z`. Nothing here is measured from the room.
+ * `(0, phoneHeight, 0)` and first looks toward `-Z`. Nothing here is measured from the room.
  */
 @ExperimentalSceneViewApi
 @Stable
-class RoomSceneState internal constructor(eyeHeight: Float) {
+class RoomSceneState internal constructor(phoneHeight: Float) {
     /**
      * How high the phone is taken to be above the floor, in meters (0.3 to 3). It is an
      * assumption, never a measure, and it sets the model's apparent size: a phone really held at
      * 1.2 m with 1.4 m assumed shows the model about 15 % smaller than life. Lower it for a
      * person who is seated.
      */
-    var eyeHeight: Float
-        get() = eyeHeightState
+    var phoneHeight: Float
+        get() = phoneHeightState
         set(value) {
-            if (value.isFinite()) eyeHeightState = value.coerceIn(0.3f, 3f)
+            if (value.isFinite()) phoneHeightState = value.coerceIn(0.3f, 3f)
         }
-    private var eyeHeightState by mutableFloatStateOf(ROOM_DEFAULT_EYE_HEIGHT)
+    private var phoneHeightState by mutableFloatStateOf(ROOM_DEFAULT_PHONE_HEIGHT)
 
     init {
-        this.eyeHeight = eyeHeight
+        this.phoneHeight = phoneHeight
     }
 
     /** What is followed of the phone's motion right now. It can change while the view runs. */
@@ -148,14 +140,13 @@ class RoomSceneState internal constructor(eyeHeight: Float) {
     private var scaleState by mutableFloatStateOf(1f)
 
     /**
-     * Puts the model back in front of the phone, at its own size, and makes the direction the
+     * Puts the model back in front of the phone, at the scale it has, and makes the direction the
      * phone faces now the scene's forward again. Offer it as "Recenter": it is how a person
      * recovers after walking away or after the bearing has drifted.
      */
     fun recenter() {
         tracker?.recenter()
         position = null
-        scale = 1f
     }
 
     /** Asks for the camera again after a refusal. Does nothing once it is allowed. */
@@ -179,30 +170,58 @@ class RoomSceneState internal constructor(eyeHeight: Float) {
     internal var verticalFovDegrees = 60f
     internal var viewSize = IntSize.Zero
 
-    /** The floor point under the pixel ([x], [y]) of the view, or `null` above the horizon. */
-    internal fun floorAt(x: Float, y: Float): Float3? {
+    /**
+     * The point of the assumed floor under the pixel ([x], [y]) of the view, in the scene's
+     * axes, or `null` above the horizon and before the first frame. What a touch handler of
+     * your own needs to place or drag the model: `state.position = state.floorPointAt(x, y)`.
+     */
+    fun floorPointAt(x: Float, y: Float): Position? {
         if (viewSize.width <= 0 || viewSize.height <= 0) return null
         val ray = pixelRay(x, y, viewSize.width, viewSize.height, verticalFovDegrees, cameraRotation)
-        return floorPoint(ray, eyeHeight)
+        return floorPoint(ray, phoneHeight)
     }
 
     internal fun tap(x: Float, y: Float) {
-        val point = floorAt(x, y) ?: return
+        val point = floorPointAt(x, y) ?: return
         position = point
         rotationDegrees = facingPhoneDegrees(point)
     }
 }
 
 /**
+ * Which touches a [RoomSceneView] acts on.
+ *
+ * @property move  a touch on the floor places the model there, a drag slides it on the floor.
+ * @property turn  a two-finger twist turns it about the vertical.
+ * @property scale a pinch changes its size. Turn it off to keep the model at its real size:
+ *   the preview is approximate, a pinch makes it arbitrary.
+ */
+@ExperimentalSceneViewApi
+class RoomGestures(val move: Boolean = true, val turn: Boolean = true, val scale: Boolean = true) {
+    companion object {
+        /** Place, drag, turn and pinch. */
+        val All = RoomGestures()
+
+        /** No touch is handled: drive [RoomSceneState] yourself. */
+        val None = RoomGestures(move = false, turn = false, scale = false)
+    }
+
+    override fun equals(other: Any?): Boolean =
+        other is RoomGestures && move == other.move && turn == other.turn && scale == other.scale
+
+    override fun hashCode(): Int = (if (move) 1 else 0) or (if (turn) 2 else 0) or (if (scale) 4 else 0)
+}
+
+/**
  * Creates and remembers the [RoomSceneState] of a [RoomSceneView].
  *
- * @param eyeHeight the assumed height of the phone above the floor, in meters. See
- *   [RoomSceneState.eyeHeight].
+ * @param phoneHeight the assumed height of the phone above the floor, in meters. See
+ *   [RoomSceneState.phoneHeight].
  */
 @ExperimentalSceneViewApi
 @Composable
-fun rememberRoomSceneState(eyeHeight: Float = 1.4f): RoomSceneState =
-    remember { RoomSceneState(eyeHeight) }
+fun rememberRoomSceneState(phoneHeight: Float = 1.4f): RoomSceneState =
+    remember { RoomSceneState(phoneHeight) }
 
 /**
  * A model in the person's room **on a phone that cannot run ARCore**: the camera picture behind,
@@ -212,7 +231,7 @@ fun rememberRoomSceneState(eyeHeight: Float = 1.4f): RoomSceneState =
  *
  * **This is not AR and it never tracks.** The phone's position is not measured: when the person
  * walks, crouches or steps aside the model moves with them. The floor is assumed to be
- * [RoomSceneState.eyeHeight] below the phone and level, so the size on screen is approximate,
+ * [RoomSceneState.phoneHeight] below the phone and level, so the size on screen is approximate,
  * and nothing is known of walls, furniture or light. Use it where `ARSceneView` reports
  * [io.github.sceneview.ar.ARCoreAvailability.Unsupported], never instead of it, and read
  * [RoomSceneState.tracking]: on a phone without a gyroscope the model does not keep its place
@@ -245,9 +264,8 @@ fun rememberRoomSceneState(eyeHeight: Float = 1.4f): RoomSceneState =
  * @param materialLoader    Loader for materials. Use [rememberMaterialLoader].
  * @param environment       The light the model reflects. The room's own light is not estimated.
  * @param mainLightNode     Main directional light, or `null`.
- * @param gestures          Whether touches place, move, scale and turn the model. Pass `false`
- *                          to drive [RoomSceneState.position], `rotationDegrees` and `scale`
- *                          yourself.
+ * @param gestures          Which touches act on the model: see [RoomGestures]. For touches of
+ *                          your own, [RoomSceneState.floorPointAt] gives the floor under a pixel.
  * @param lifecycle         The camera and the sensors run while it is resumed.
  * @param notice            What tells the person this is a preview without tracking, and what
  *                          asks for the camera when it was refused. Defaults to
@@ -265,7 +283,7 @@ fun RoomSceneView(
     materialLoader: MaterialLoader = rememberMaterialLoader(engine),
     environment: Environment = rememberAREnvironment(engine),
     mainLightNode: LightNode? = rememberMainLightNode(engine),
-    gestures: Boolean = true,
+    gestures: RoomGestures = RoomGestures.All,
     lifecycle: Lifecycle = LocalLifecycleOwner.current.lifecycle,
     notice: (@Composable BoxScope.(state: RoomSceneState) -> Unit)? = { RoomSceneNotice(it) },
     content: @Composable NodeScope.() -> Unit,
@@ -292,30 +310,19 @@ fun RoomSceneView(
     }
 
     // ── Camera permission ────────────────────────────────────────────────────────────────────
-    val permissionKey = rememberSaveable { "sceneview_room_camera_${UUID.randomUUID()}" }
+    // The registration ARSceneView uses: one key per view, saved with it, released with it.
+    val permission = rememberActivityARPermissionHandler()
     var asked by rememberSaveable { mutableStateOf(false) }
-    val launcher = remember { arrayOfNulls<ActivityResultLauncher<String>>(1) }
-    DisposableEffect(context, permissionKey, state) {
-        val registry = context.findActivity()?.activityResultRegistry
-        launcher[0] = registry?.register(permissionKey, ActivityResultContracts.RequestPermission()) {
-            granted = it || context.hasCameraPermission()
-            if (!granted) state.camera = RoomCameraState.PermissionDenied
-        }
+    DisposableEffect(permission, state) {
         state.onRequestPermission = {
-            if (context.hasCameraPermission()) granted = true
-            else runCatching { launcher[0]?.launch(Manifest.permission.CAMERA) }
-        }
-        state.onOpenSettings = {
-            runCatching {
-                context.startActivity(
-                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                )
+            if (permission == null || permission.hasCameraPermission()) {
+                granted = context.hasCameraPermission()
+            } else {
+                permission.requestCameraPermission { granted = it || context.hasCameraPermission() }
             }
         }
+        state.onOpenSettings = { permission?.openAppSettings() }
         onDispose {
-            launcher[0]?.unregister()
-            launcher[0] = null
             state.onRequestPermission = {}
             state.onOpenSettings = {}
         }
@@ -350,8 +357,9 @@ fun RoomSceneView(
     val hasSize = viewSize.width > 0 && viewSize.height > 0
     DisposableEffect(feed, resumed, granted, hasSize, state.cameraAttempt) {
         when {
+            // Not while the system dialog covers the view: the refusal card would show behind it.
             !granted -> state.camera =
-                if (asked) RoomCameraState.PermissionDenied else RoomCameraState.Starting
+                if (asked && resumed) RoomCameraState.PermissionDenied else RoomCameraState.Starting
             resumed && hasSize -> {
                 state.camera = RoomCameraState.Starting
                 feed.open(viewSize.width, viewSize.height)
@@ -395,8 +403,8 @@ fun RoomSceneView(
                 )
             }
         }
-        if (gestures) {
-            Box(Modifier.matchParentSize().pointerInput(state) { roomGestures(state) })
+        if (gestures.move || gestures.turn || gestures.scale) {
+            Box(Modifier.matchParentSize().pointerInput(state, gestures) { roomGestures(state, gestures) })
         }
         notice?.invoke(this, state)
     }
@@ -412,7 +420,6 @@ internal class RoomFrame(
     private val imageDelay = RoomImageDelay()
     private var firstFrameNanos = 0L
     private var mappingKey = -1L
-    private var lastLogNanos = 0L
 
     fun update(frameTimeNanos: Long, displayRotationDegrees: Int, viewSize: IntSize) {
         if (viewSize.width <= 0 || viewSize.height <= 0) return
@@ -432,25 +439,16 @@ internal class RoomFrame(
             cameraNode.verticalFovDegrees = mapping.verticalFovDegrees
         }
 
-        // The camera of the moment the picture was taken, not of now: see RoomImageDelay.
+        // The camera of the moment the picture on screen was taken, and no other until the next
+        // picture: see RoomImageDelay and RoomOrientationTracker.cameraForImage.
         val now = SystemClock.elapsedRealtimeNanos()
-        tracker.imageDelayNanos = imageDelay.onFrame(now, feed.imageTimestampNanos)
+        val arrival = feed.imageArrivalNanos
+        tracker.imageDelayNanos = imageDelay.onFrame(arrival, feed.imageTimestampNanos)
         val tracking = tracker.tracking
-        val rotation = tracker.camera(displayRotationDegrees, now)
-        // `adb shell setprop log.tag.SceneViewRoom DEBUG`: what a phone reports, once a second.
-        if (now - lastLogNanos > 1_000_000_000L && Log.isLoggable("SceneViewRoom", Log.DEBUG)) {
-            lastLogNanos = now
-            Log.d(
-                "SceneViewRoom",
-                "tracking=$tracking fov=${cameraNode.verticalFovDegrees} " +
-                    "imageDelayMs=${tracker.imageDelayNanos / 1_000_000} " +
-                    "forward=${rotation?.let { it * Float3(0f, 0f, -1f) }} position=${state.position} " +
-                    "imageAgeMs=${(now - feed.imageTimestampNanos) / 1_000_000}",
-            )
-        }
+        val rotation = tracker.cameraForImage(displayRotationDegrees, arrival, now)
         state.tracking = if (rotation == null) RoomTracking.None else tracking
         val camera = rotation ?: Quaternion()
-        cameraNode.worldPosition = Position(0f, state.eyeHeight, 0f)
+        cameraNode.worldPosition = Position(0f, state.phoneHeight, 0f)
         cameraNode.worldQuaternion = camera
 
         state.cameraRotation = camera
@@ -462,7 +460,7 @@ internal class RoomFrame(
         if (state.position == null &&
             (rotation != null || frameTimeNanos - firstFrameNanos > 500_000_000L)
         ) {
-            val point = startFloorPoint(camera, state.eyeHeight)
+            val point = startFloorPoint(camera, state.phoneHeight)
             state.position = point
             state.rotationDegrees = facingPhoneDegrees(point)
         }
@@ -498,14 +496,15 @@ internal class RoomCameraNode(engine: Engine) : CameraNode(engine) {
     }
 }
 
-/** Listens to the orientation sensor [chooseRoomSensor] picked, and to the accelerometer. */
+/**
+ * Listens to the game rotation vector and to the accelerometer. That sensor fuses the gyroscope
+ * and the accelerometer without the compass: it does not jump near a magnet, and a room view
+ * has no use for north. A phone without it gets [RoomTracking.Tilt].
+ */
 internal class RoomSensors(context: Context) : SensorEventListener {
     private val manager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
     private val accelerometer = manager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
-    private val rotation = chooseRoomSensor(
-        listOf(SENSOR_GYROSCOPE, SENSOR_ROTATION_VECTOR, SENSOR_GAME_ROTATION_VECTOR)
-            .filterTo(HashSet()) { manager?.getDefaultSensor(it) != null }
-    )?.let { manager?.getDefaultSensor(it) }
+    private val rotation = manager?.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR)
 
     val tracker = RoomOrientationTracker(
         rotationSource = if (rotation != null) RoomTracking.Rotation else RoomTracking.None,
@@ -514,6 +513,7 @@ internal class RoomSensors(context: Context) : SensorEventListener {
     /** Main thread: the samples then arrive on it too, where the tracker is read. */
     fun start() {
         val manager = manager ?: return
+        tracker.restart()
         // 100 Hz for the orientation, so two samples always bracket a 60 Hz frame.
         rotation?.let { manager.registerListener(this, it, 10_000) }
         accelerometer?.let { manager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
@@ -541,7 +541,10 @@ internal class RoomSensors(context: Context) : SensorEventListener {
  * A touch that does not move places the model under the finger. One that moves drags it along
  * the floor, keeping the point it was taken by, and two fingers scale and turn it.
  */
-private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.roomGestures(state: RoomSceneState) {
+private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.roomGestures(
+    state: RoomSceneState,
+    gestures: RoomGestures,
+) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
         val slop = viewConfiguration.touchSlop
@@ -574,28 +577,22 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.roomGest
                 fingers = pressed
                 val centroid = event.calculateCentroid(useCurrent = true)
                 val position = state.position
-                val floor = state.floorAt(centroid.x, centroid.y)
-                if (position != null && floor != null) {
+                val floor = state.floorPointAt(centroid.x, centroid.y)
+                if (gestures.move && position != null && floor != null) {
                     val offset = grab ?: (position - floor).also { grab = it }
                     state.position = floor + offset
                 }
                 if (pressed > 1) {
-                    state.scale *= event.calculateZoom()
+                    if (gestures.scale) state.scale *= event.calculateZoom()
                     // A clockwise twist on screen is a clockwise turn seen from above.
-                    state.rotationDegrees -= event.calculateRotation()
+                    if (gestures.turn) state.rotationDegrees -= event.calculateRotation()
                 }
                 event.changes.forEach { if (it.positionChanged()) it.consume() }
             }
         } while (event.changes.any { it.pressed })
-        if (!moving && !taken) state.tap(down.position.x, down.position.y)
+        if (!moving && !taken && gestures.move) state.tap(down.position.x, down.position.y)
     }
 }
 
 private fun Context.hasCameraPermission(): Boolean =
     checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
-
-private tailrec fun Context.findActivity(): ComponentActivity? = when (this) {
-    is ComponentActivity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
-}

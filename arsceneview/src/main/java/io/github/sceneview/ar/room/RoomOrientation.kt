@@ -35,30 +35,10 @@ enum class RoomTracking {
     None,
 }
 
-/** The Android sensor types [chooseRoomSensor] picks from, by their `Sensor.TYPE_*` value. */
-internal const val SENSOR_GYROSCOPE = 4
-internal const val SENSOR_ROTATION_VECTOR = 11
-internal const val SENSOR_GAME_ROTATION_VECTOR = 15
-
 /**
- * The gyroscope-grade rotation sensor to listen to among the types a phone lists, or `null`:
- * the accelerometer alone, [RoomTracking.Tilt].
- *
- * The game rotation vector comes first: it fuses the gyroscope and the accelerometer without the
- * compass, so it does not jump when a magnet is near, and a room view has no use for north. A
- * plain rotation vector counts only when the phone lists a gyroscope: without one it is built
- * from the compass, which indoors lags and wanders too much to hold a model in place.
- */
-internal fun chooseRoomSensor(available: Set<Int>): Int? = when {
-    SENSOR_GAME_ROTATION_VECTOR in available -> SENSOR_GAME_ROTATION_VECTOR
-    SENSOR_ROTATION_VECTOR in available && SENSOR_GYROSCOPE in available -> SENSOR_ROTATION_VECTOR
-    else -> null
-}
-
-/**
- * How old the camera picture is when it is drawn, measured on each phone instead of assumed:
- * the time between the picture's own timestamp and the frame that showed it. Exposure, read-out,
- * the image processor and the queue to the screen add up to 30 ms on one phone and 120 ms on
+ * How old a camera picture is when it reaches the app, measured on each phone instead of
+ * assumed: the time between the picture's own timestamp and its arrival. Exposure, read-out
+ * and the image processor add up to 30 ms on one phone and 120 ms on
  * another, and a model placed with the newest orientation runs ahead of the picture by that much
  * while the phone turns.
  *
@@ -78,7 +58,8 @@ internal class RoomImageDelay {
     /**
      * Call once per frame, before it is drawn.
      *
-     * @param frameNanos now, on the motion sensors' clock (`SystemClock.elapsedRealtimeNanos()`).
+     * @param frameNanos when the newest picture arrived, on the motion sensors' clock
+     *   (`SystemClock.elapsedRealtimeNanos()`): the frame drawn after this call shows it.
      * @param imageNanos the timestamp of the camera picture the previous frame drew, 0 for none.
      * @return the delay to use for this frame.
      */
@@ -138,6 +119,10 @@ internal class RoomOrientationTracker(
 
     /** The turn about the vertical that [recenter] asked for, applied to rotation-vector poses. */
     private var bearingOffset: Quaternion? = null
+
+    /** The bearing the next first sample is given: 0 at the start, the last one shown after a pause. */
+    private var resumeHeading = 0f
+    private var lastCamera: Quaternion? = null
 
     /** A rotation vector sample `(x, y, z, w)` at [timestampNanos] (`SensorEvent.timestamp`). */
     fun onRotationVector(x: Float, y: Float, z: Float, w: Float, timestampNanos: Long) {
@@ -204,26 +189,72 @@ internal class RoomOrientationTracker(
      * @param nowNanos now on the sensors' clock, when known: the picture's moment is counted
      *   back from it. Without it, or with a sensor on another clock, from the last sample.
      */
+    private var heldKey = 0L
+    private var held: Quaternion? = null
+
+    /**
+     * The camera for the frame about to be drawn, which shows the picture that arrived at
+     * [imageArrivalNanos] (0: none yet, the sensors are followed as they come).
+     *
+     * A screen draws two to four frames for one picture of the camera. The model must not move
+     * between two pictures while the room stays still behind it: it would run ahead of the
+     * picture and fall back at the next one, a sawtooth of 16 px at 30°/s on a 1080 px screen.
+     * So the camera only changes when the picture does, the screen turns or the mode changes.
+     */
+    fun cameraForImage(displayRotationDegrees: Int, imageArrivalNanos: Long, nowNanos: Long): Quaternion? {
+        if (imageArrivalNanos == 0L) return camera(displayRotationDegrees, nowNanos)
+        val key = imageArrivalNanos * 31 + displayRotationDegrees * 7 + tracking.ordinal
+        if (key != heldKey || held == null) {
+            heldKey = key
+            held = camera(displayRotationDegrees, imageArrivalNanos)
+        }
+        return held
+    }
+
     fun camera(displayRotationDegrees: Int, nowNanos: Long = 0L): Quaternion? {
         val screen = screenToDevice(displayRotationDegrees)
         return when (tracking) {
             RoomTracking.Rotation -> {
-                val now = if (nowNanos - lastRotationNanos in 0..SILENT_SENSOR_NANOS) nowNanos else lastRotationNanos
+                val now = if (nowNanos in 1..lastRotationNanos + SILENT_SENSOR_NANOS) nowNanos else lastRotationNanos
                 val device = history.at(now - imageDelayNanos) ?: return null
                 val camera = normalize(device * screen)
                 // The sensors' own bearing means nothing to a room: the first pose faces -Z.
                 val offset = bearingOffset
-                    ?: headingDegrees(camera)?.let(::yaw)?.let(::inverse)?.also { bearingOffset = it }
+                    ?: headingDegrees(camera)?.let { yaw(resumeHeading - it) }?.also { bearingOffset = it }
                     ?: return camera
-                normalize(offset * camera)
+                normalize(offset * camera).also { lastCamera = it }
             }
+            // While the rotation sensor finds its vertical again after a pause, the view keeps
+            // the bearing it had: facing forward for that moment would shift the model twice.
             RoomTracking.Tilt -> gravity?.let { tiltCamera(inverse(screen) * it) }
+                ?.let { if (resumeHeading == 0f) it else normalize(yaw(resumeHeading) * it) }
             RoomTracking.None -> null
         }
     }
 
     /** Makes the direction the phone faces now the scene's forward again. */
+    /**
+     * Call when the sensors are listened to again after a pause. The fused orientation may
+     * start over from another bearing and with a vertical that is not found yet: what was
+     * read before the pause is forgotten, the first samples are doubted as at the very start,
+     * and the view comes back facing the way it faced when it stopped, since nothing knows how
+     * the person turned meanwhile.
+     */
+    fun restart() {
+        val shown = lastCamera?.let(::headingDegrees)
+        if (shown != null) {
+            resumeHeading = shown
+            bearingOffset = null
+        }
+        history.clear()
+        hasRotation = false
+        isRotationSettled = false
+        held = null
+    }
+
     fun recenter() {
+        held = null
+        resumeHeading = 0f
         bearingOffset = null
     }
 

@@ -621,25 +621,26 @@ fun MyARScreen() {
 
 Where `ARSceneView` reports `ARCoreAvailability.Unsupported`, show `RoomSceneView`
 (`io.github.sceneview.ar.room`, in `arsceneview`) instead of "AR isn't available": the back
-camera behind the model, the model standing on an **assumed** floor with the real lens'
-perspective, held in place by the phone's orientation sensors while the phone turns. A touch on
-the floor places the model, a drag moves it, a pinch scales it and a twist turns it.
+camera behind the model, the model on an **assumed** floor with the lens' perspective, turned
+with the phone's orientation sensors. Such phones only install an app declared "AR Optional"
+(see the manifest section above). Camera2 only: no ARCore, no Google Play services, no extra
+dependency.
 
 **It is not AR and it never tracks.** Say so in your UI, as the built-in notice does:
 
-- The phone's **position** is not measured: when the person walks, crouches or steps aside, the
-  model moves with them. Only turning and tilting the phone is followed.
-- The floor is assumed level and `eyeHeight` (1.4 m by default) below the phone. The model's size
-  is as right as that guess: 1.2 m real for 1.4 m assumed shows it about 15 % too small. Never
-  use it to check that furniture fits.
-- No planes, anchors, hit tests, occlusion or light estimation: `ARSceneScope` nodes do not exist
-  here. The content is plain `NodeScope` content, the same you give an `AnchorNode`.
+- The phone's **position** is not measured: when the person walks or steps aside, the model
+  moves with them. Only turning and tilting the phone is followed.
+- The floor is assumed level and `phoneHeight` (1.4 m by default) below the phone. The model's
+  size is as right as that guess: 1.2 m real for 1.4 m assumed shows it about 15 % too small.
+  Never use it to check that furniture fits.
+- No planes, anchors, hit tests, occlusion or light estimation. The content is plain `NodeScope`
+  content, the same you give an `AnchorNode`.
 - `RoomSceneState.tracking` tells what the phone's sensors follow:
 
 | `RoomTracking` | Sensors | What the person sees |
 |---|---|---|
-| `Rotation` | gyroscope + accelerometer | The model keeps its place while the phone turns and tilts. Its bearing drifts slowly; `recenter()` brings it back. |
-| `Tilt` | no gyroscope (many entry-level phones) | Floor and perspective are right as the phone tilts, but the model stays in front of the camera when the person turns around. |
+| `Rotation` | gyroscope + accelerometer | The model keeps its bearing while the phone turns and tilts; it drifts slowly, `recenter()` brings it back. |
+| `Tilt` | no gyroscope (many entry-level phones) | Floor and perspective follow the tilt, but the model stays in front of the camera when the person turns around. |
 | `None` | none answering | A fixed view, level, facing forward. |
 
 ```kotlin
@@ -672,7 +673,6 @@ fun ViewInMyRoom() {
     } else {
         ARSceneView(
             modifier = Modifier.fillMaxSize(),
-            arCoreAvailabilityOverlay = null, // The room view replaces the "AR isn't available" card.
             onARCoreAvailability = { arCore = it },
             onSessionUpdated = { _, frame ->
                 if (anchor == null) {
@@ -713,7 +713,7 @@ fun RoomSceneView(
     materialLoader: MaterialLoader = rememberMaterialLoader(engine),
     environment: Environment = rememberAREnvironment(engine),  // The room's light is not estimated.
     mainLightNode: LightNode? = rememberMainLightNode(engine),
-    gestures: Boolean = true,   // false: drive state.position / rotationDegrees / scale yourself.
+    gestures: RoomGestures = RoomGestures.All,   // RoomGestures(scale = false) keeps the real size; RoomGestures.None for your own touches.
     lifecycle: Lifecycle = LocalLifecycleOwner.current.lifecycle,  // Camera and sensors run while resumed.
     notice: (@Composable BoxScope.(state: RoomSceneState) -> Unit)? = { RoomSceneNotice(it) },  // Says "preview without AR"; asks for the camera when refused.
     content: @Composable NodeScope.() -> Unit,
@@ -721,29 +721,29 @@ fun RoomSceneView(
 
 @ExperimentalSceneViewApi
 @Composable
-fun rememberRoomSceneState(eyeHeight: Float = 1.4f): RoomSceneState
+fun rememberRoomSceneState(phoneHeight: Float = 1.4f): RoomSceneState
 ```
 
-`RoomSceneState` (snapshot state):
+`RoomSceneState` (snapshot state, not saved across an activity re-creation):
 
 - `tracking: RoomTracking`, `camera: RoomCameraState` (`Starting`, `Running`, `PermissionDenied`,
   `Unavailable`): read-only.
-- `eyeHeight: Float`: assumed phone height above the floor, meters, 0.3 to 3. Lower it for a
-  seated person.
+- `phoneHeight: Float`: assumed height of the phone above the floor, meters, 0.3 to 3. The phone,
+  not the eyes: 1.4 m standing, about 1 m seated.
 - `position: Position?` (`y = 0`; the person stands at the origin and first looks toward `-Z`;
-  `null` until the view has placed the model in front), `rotationDegrees: Float`, `scale: Float`
-  (0.1 to 10): where the model stands. Gestures write them, and so can you.
-- `recenter()`: puts the model back in front of the phone at its own size and forgets the bearing
-  drift. Offer it as a button.
+  `null` until the view has placed the model), `rotationDegrees: Float`, `scale: Float` (0.1 to
+  10): where the model stands. Gestures write them, and so can you.
+- `floorPointAt(x, y): Position?`: the assumed floor under a pixel of the view, `null` above the
+  horizon. For a touch handler of your own.
+- `recenter()`: puts the model back in front of the phone and forgets the bearing drift. Offer
+  it as a button.
 - `requestCameraPermission()`, `openAppSettings()`, `retryCamera()`: what the default notice calls.
 
-The camera permission is asked for once when the view appears. The image comes from Camera2: no
-ARCore, no Google Play services, no extra dependency. `notice` defaults to `RoomSceneNotice`: one
-line, in English or French, that says it is a preview without AR and that the size is
-approximate, or a card when the camera is refused or busy. Pass your own composable for another
-wording; pass `null` only when your screen already says it. The state is not saved across an
-activity re-creation: after a screen rotation that re-creates the activity, the model is back in
-front of the phone.
+The camera permission is asked for once when the view appears. `notice` defaults to
+`RoomSceneNotice`: one line, in English or French, saying it is a preview without AR and that
+the size is approximate, or a card when the camera is refused or busy. Pass `null` only when
+your screen already says it. The view takes the touches of its whole surface: nodes of the
+content get no tap.
 
 Use it for `Unsupported` only: with `NotInstalled`, `NeedsUpdate`, `CheckFailed` or
 `SessionFailed`, AR can still start, so keep `ARSceneView` and its overlay.

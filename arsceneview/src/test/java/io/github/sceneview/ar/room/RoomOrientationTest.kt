@@ -271,22 +271,6 @@ class RoomOrientationTest {
         assertEquals(RoomTracking.None, tracker.tracking)
     }
 
-    // ── Which sensor ────────────────────────────────────────────────────────────────────────
-
-    @Test
-    fun `only a sensor that rests on a gyroscope is listened to`() {
-        fun choice(vararg types: Int) = chooseRoomSensor(types.toSet())
-
-        // A phone with a gyroscope: the fusion without the compass.
-        assertEquals(SENSOR_GAME_ROTATION_VECTOR, choice(SENSOR_GYROSCOPE, SENSOR_ROTATION_VECTOR, SENSOR_GAME_ROTATION_VECTOR))
-        assertEquals(SENSOR_ROTATION_VECTOR, choice(SENSOR_GYROSCOPE, SENSOR_ROTATION_VECTOR))
-        // A rotation vector without a gyroscope is built on the compass: the tilt alone is used.
-        assertNull(choice(SENSOR_ROTATION_VECTOR))
-        assertNull(choice())
-        // A gyroscope with no fused sensor is not integrated here.
-        assertNull(choice(SENSOR_GYROSCOPE))
-    }
-
     @Test
     fun `a fusion that has not found the vertical yet is not believed`() {
         val tracker = RoomOrientationTracker(RoomTracking.Rotation, imageDelayNanos = 0)
@@ -357,5 +341,61 @@ class RoomOrientationTest {
             delay.onFrame(now, now + 2 * hour + it)
         }
         assertEquals(RoomImageDelay.DEFAULT_NANOS, delay.nanos)
+    }
+
+    @Test
+    fun `the model does not move between two pictures of the camera`() {
+        val tracker = RoomOrientationTracker(RoomTracking.Rotation, imageDelayNanos = 0)
+        // The person turns at 30 degrees a second, a sample every 10 ms.
+        for (i in 0..10) tracker.rotation(turned(uprightFacingNorth, 0.3f * i), 10L * i)
+        val ms = 1_000_000L
+        // A picture arrived at 40 ms: the frames drawn at 50 ms and 66 ms both show it.
+        val first = tracker.cameraForImage(0, imageArrivalNanos = 40 * ms, nowNanos = 50 * ms)!!
+        assertEquals(1.2f, headingDegrees(first)!!, 1e-2f)
+        for (i in 11..13) tracker.rotation(turned(uprightFacingNorth, 0.3f * i), 10L * i)
+        val second = tracker.cameraForImage(0, imageArrivalNanos = 40 * ms, nowNanos = 66 * ms)!!
+        assertSameRotation(first, second, 0f)
+        // The next picture, 33 ms later: one degree further, in one step.
+        val third = tracker.cameraForImage(0, imageArrivalNanos = 73 * ms, nowNanos = 83 * ms)!!
+        assertEquals(2.19f, headingDegrees(third)!!, 1e-2f)
+        // Before any picture the sensors are followed as they come.
+        assertEquals(3.9f, headingDegrees(tracker.cameraForImage(0, 0, 130 * ms)!!)!!, 1e-2f)
+    }
+
+    @Test
+    fun `back from a pause the view faces the way it did, whatever bearing the sensor restarts from`() {
+        val tracker = RoomOrientationTracker(RoomTracking.Rotation, imageDelayNanos = 0)
+        tracker.rotation(turned(uprightFacingNorth, 10f), 0)
+        tracker.rotation(turned(uprightFacingNorth, 40f), 20)
+        assertEquals(30f, headingDegrees(tracker.camera(0)!!)!!, 1e-2f)
+
+        tracker.restart()
+        assertEquals("nothing of before the pause is believed", RoomTracking.Tilt, tracker.tracking)
+        assertEquals("and the bearing does not move meanwhile", 30f, headingDegrees(tracker.camera(0)!!)!!, 1e-2f)
+        // The fusion starts over 100 degrees away, and the person turns 5 degrees after that.
+        tracker.rotation(turned(uprightFacingNorth, 140f), 5_000)
+        assertEquals(RoomTracking.Rotation, tracker.tracking)
+        assertEquals(30f, headingDegrees(tracker.camera(0)!!)!!, 1e-2f)
+        tracker.rotation(turned(uprightFacingNorth, 145f), 5_020)
+        assertEquals(35f, headingDegrees(tracker.camera(0)!!)!!, 1e-2f)
+
+        tracker.recenter()
+        assertEquals(0f, headingDegrees(tracker.camera(0)!!)!!, 1e-2f)
+    }
+
+    @Test
+    fun `without a gyroscope a hand that leans does not slide the model sideways`() {
+        // Aimed 45 degrees down, then rolled about the line of sight: 5 degrees used to move
+        // the model 2.9 degrees to the side (90 px), 10 degrees 5.8, 30 degrees 17.
+        for (roll in listOf(-30f, -10f, -5f, 0f, 5f, 10f, 30f)) {
+            val held = Quaternion.fromAxisAngle(x, -45f) * Quaternion.fromAxisAngle(z, roll)
+            val camera = tiltCamera(inverse(held) * y)!!
+            assertVector(Float3(0f, -0.7071f, -0.7071f), camera * forward, 1e-3f)
+            assertEquals("roll $roll", 0f, headingDegrees(camera)!!, 0.05f)
+        }
+        // And with a gyroscope the same lean leaves the bearing alone.
+        val level = camera(turned(uprightFacingNorth, 20f) * Quaternion.fromAxisAngle(x, -45f))
+        val leaning = camera(turned(uprightFacingNorth, 20f) * Quaternion.fromAxisAngle(x, -45f) * Quaternion.fromAxisAngle(z, 5f))
+        assertEquals(headingDegrees(level)!!, headingDegrees(leaning)!!, 0.05f)
     }
 }

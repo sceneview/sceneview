@@ -164,11 +164,11 @@ class RoomPlacementTest {
     @Test
     fun `the assumed height and the scale stay within what makes sense`() {
         val state = RoomSceneState(9f)
-        assertEquals(3f, state.eyeHeight, 0f)
-        state.eyeHeight = 0f
-        assertEquals(0.3f, state.eyeHeight, 0f)
-        state.eyeHeight = Float.NaN
-        assertEquals(0.3f, state.eyeHeight, 0f)
+        assertEquals(3f, state.phoneHeight, 0f)
+        state.phoneHeight = 0f
+        assertEquals(0.3f, state.phoneHeight, 0f)
+        state.phoneHeight = Float.NaN
+        assertEquals(0.3f, state.phoneHeight, 0f)
         state.scale = 1000f
         assertEquals(ROOM_MAX_SCALE, state.scale, 0f)
         state.scale = 0f
