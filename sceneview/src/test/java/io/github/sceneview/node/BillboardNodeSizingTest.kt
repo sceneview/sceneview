@@ -3,6 +3,7 @@ package io.github.sceneview.node
 import android.graphics.Bitmap
 import io.github.sceneview.loaders.MaterialLoader
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -97,6 +98,34 @@ class BillboardNodeSizingTest {
 
         assertSize(2f / sqrt(5f), 1f / sqrt(5f), node)
     }
+
+    @Test
+    fun `a bitmap of another size is uploaded at the size of the texture`() {
+        // Filament reads a 64 x 32 level from whatever it is handed: 16 x 16 pixels ended the
+        // process, and 32 x 64 came out sheared.
+        for ((width, height) in listOf(16 to 16, 32 to 64, 128 to 128)) {
+            val node = ImageNode(materialLoader, bitmap(64, 32))
+
+            node.bitmap = bitmap(width, height)
+
+            val uploaded = uploadedTo(node)!!
+            assertEquals("uploaded width for $width x $height", 64, uploaded.width)
+            assertEquals("uploaded height for $width x $height", 32, uploaded.height)
+        }
+    }
+
+    @Test
+    fun `a bitmap of the same size is uploaded as it is`() {
+        val node = ImageNode(materialLoader, bitmap(64, 32))
+        val replacement = bitmap(64, 32)
+
+        node.bitmap = replacement
+
+        assertTrue(uploadedTo(node) === replacement)
+    }
+
+    private fun uploadedTo(node: ImageNode) =
+        TextNodeTextureUpdateTest.Gpu.textures.getValue(node.texture.nativeObject).levelSource[0]
 
     private fun bitmap(width: Int, height: Int) =
         Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)

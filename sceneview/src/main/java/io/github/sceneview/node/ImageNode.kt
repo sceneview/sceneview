@@ -63,7 +63,7 @@ open class ImageNode private constructor(
     var bitmap = bitmap
         set(value) {
             field = value
-            texture.setBitmap(engine, value)
+            texture.setBitmap(engine, value.sizedFor(texture))
             // The upload writes level 0 only. A quad drawn smaller than its bitmap (a label a few
             // centimetres wide) is sampled from the lower mip levels, which would keep the image
             // the texture was built with: rebuild them from the new one, as the build did.
@@ -191,5 +191,22 @@ open class ImageNode private constructor(
         materialLoader.destroyMaterialInstance(imageMaterialInstance)
         // Leave the teardown margin for any other instances still sampling this texture (#874).
         EngineDestroyQueue.of(engine).enqueueTexture(texture)
+    }
+}
+
+/**
+ * This bitmap at the size [texture] was built with.
+ *
+ * Filament reads a whole level from the bitmap it is given. With a smaller one it ends the process
+ * ("buffer overflow"), and with one of another shape the picture is sheared. The quad already takes
+ * the proportions of the new bitmap, so the pixels only have to fill the texture.
+ */
+private fun Bitmap.sizedFor(texture: Texture): Bitmap {
+    val width = texture.getWidth(0)
+    val height = texture.getHeight(0)
+    return if (this.width == width && this.height == height) {
+        this
+    } else {
+        Bitmap.createScaledBitmap(this, width, height, true)
     }
 }
