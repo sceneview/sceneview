@@ -296,9 +296,13 @@ class FirstFrameBenchmark(private val model: String?, private val shaders: Strin
     }
 
     companion object {
-        /** One trial per model and mode; a single skipped one without the `models` argument. */
+        /**
+         * One trial per model and mode; a single skipped one without the `models` argument.
+         * Named by their index (`swap[0]`): the runner's `-e class …#swap` and the orchestrator
+         * only find a parameterized test under that name.
+         */
         @JvmStatic
-        @Parameterized.Parameters(name = "{0} {1}")
+        @Parameterized.Parameters
         fun trials(): List<Array<Any?>> {
             val arguments = InstrumentationRegistry.getArguments()
             val separators = Regex("[+,: ]+")
