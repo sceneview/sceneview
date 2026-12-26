@@ -5,6 +5,7 @@ import android.content.res.AssetFileDescriptor
 import android.media.MediaMetadataRetriever
 import android.util.Log
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
@@ -51,9 +52,10 @@ class AudioSource internal constructor(
  * @return The prepared [AudioSource], or `null` while probing / on failure.
  */
 @Composable
-fun rememberAudioSource(assetPath: String): AudioSource? {
+fun rememberAudioSource(assetPath: String): AudioSource? = key(assetPath) {
+    // Reset the remembered value as well as the producer, even on a quick A → B → A switch.
     val context = LocalContext.current
-    return produceState<AudioSource?>(initialValue = null, key1 = assetPath) {
+    produceState<AudioSource?>(initialValue = null) {
         value = withContext(Dispatchers.IO) {
             runCatching {
                 val durationMs = probeDurationMs(context, assetPath)
@@ -66,7 +68,7 @@ fun rememberAudioSource(assetPath: String): AudioSource? {
                 Log.w(TAG, "Failed to load audio source $assetPath: ${it.message}")
             }.getOrNull()
         }
-    }.value?.takeIf { it.assetPath == assetPath }
+    }.value
 }
 
 /** A readable clip can lack duration metadata. Let failures to open it reach the caller. */

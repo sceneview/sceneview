@@ -11,6 +11,7 @@ import androidx.compose.ui.platform.LocalContext
 import io.github.sceneview.testing.HeadlessComposition
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -24,6 +25,8 @@ import org.robolectric.shadows.ShadowArscAssetManager14
 import org.robolectric.shadows.ShadowLog
 import java.io.File
 import java.io.FileNotFoundException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], shadows = [AudioSourceTest.AudioAssets::class])
@@ -33,10 +36,19 @@ class AudioSourceTest {
         @Implementation
         fun openFd(path: String): AssetFileDescriptor {
             if (path == "missing.wav") throw FileNotFoundException(path)
+            if (path == "slow.wav") {
+                started.countDown()
+                check(resume.await(5, TimeUnit.SECONDS))
+            }
             val file = File.createTempFile("clip", ".wav").apply { writeBytes(ByteArray(8)) }
             return AssetFileDescriptor(
                 ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY), 0, file.length()
             ).also { file.delete() }
+        }
+
+        companion object {
+            val started = CountDownLatch(1)
+            val resume = CountDownLatch(1)
         }
     }
 
@@ -56,6 +68,34 @@ class AudioSourceTest {
         assertTrue(source != null || failed())
         assertNull(source)
         composition.dispose()
+    }
+
+    @Test
+    fun `returning to the first path mid-load never republishes its old source`() = runTest {
+        var path by mutableStateOf("first.wav")
+        var source: AudioSource? = null
+        val composition = HeadlessComposition(this) {
+            CompositionLocalProvider(LocalContext provides RuntimeEnvironment.getApplication()) {
+                source = rememberAudioSource(path)
+            }
+        }
+        try {
+            composition.settleUntil { composition.frame(); source != null }
+            val first = checkNotNull(source)
+            path = "slow.wav"
+            composition.frame()
+            assertTrue(AudioAssets.started.await(5, TimeUnit.SECONDS))
+            assertNull(source)
+            path = "first.wav"
+            composition.frame()
+            assertNull(source)
+            AudioAssets.resume.countDown()
+            composition.settleUntil { composition.frame(); source != null }
+            assertNotSame(first, checkNotNull(source))
+        } finally {
+            AudioAssets.resume.countDown()
+            composition.dispose()
+        }
     }
 
     @Test
