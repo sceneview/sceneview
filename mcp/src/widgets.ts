@@ -30,6 +30,14 @@
  */
 
 import { LATEST_SCENEVIEW_RELEASE, PACKAGE_VERSION } from "./generated/version.js";
+import { FILE_BOOT_JS, FILE_JS } from "./widget-file.js";
+import {
+  FILE_CSS,
+  FILE_LOOK_JS,
+  FILE_MARK_SVG,
+  FILE_PANEL_HTML,
+  FILE_STAGE_HTML,
+} from "./widget-file-look.js";
 import { SPACE_DRAWING_JS } from "./widget-space.js";
 
 /** Canonical MCP Apps mime type for widget resources. */
@@ -112,6 +120,8 @@ export function serveWidgetsTo(settings: UiExtensionSettings | null | undefined)
 /** Resource URI of the 3D viewer widget (`ui://widget/<name>.html` convention). */
 export const WIDGET_3D_VIEWER_URI = "ui://widget/3d-viewer.html";
 export const WIDGET_SHOW_IN_SPACE_URI = "ui://widget/show-in-space.html";
+/** A file from the user, not a URL: see `widget-file.ts`. */
+export const WIDGET_3D_FILE_URI = "ui://widget/3d-file.html";
 
 /**
  * MCP Apps `_meta.ui` block attached to the widget resource. `csp` is what the
@@ -161,19 +171,48 @@ export function widgetCanLoad(modelUrl: string): boolean {
 }
 
 /**
- * Full `_meta` for the widget resource: the MCP Apps `ui` block plus the
- * OpenAI Apps SDK spellings of the same two facts, for hosts that still read
- * the legacy keys. Both describe one policy, so they are derived from
- * `WIDGET_UI_META` rather than written twice.
+ * The same block for the file viewer. The user's file comes from the host or from the device, so
+ * it needs none of the model hosts above; only ChatGPT's own attachments are fetched.
  */
-export const WIDGET_RESOURCE_META = {
-  ui: WIDGET_UI_META,
-  "openai/widgetPrefersBorder": WIDGET_UI_META.prefersBorder,
-  "openai/widgetCSP": {
-    resource_domains: WIDGET_UI_META.csp.resourceDomains,
-    connect_domains: WIDGET_UI_META.csp.connectDomains,
+export const WIDGET_FILE_UI_META = {
+  prefersBorder: true,
+  csp: {
+    resourceDomains: ["https://sceneview.dev"],
+    connectDomains: ["https://sceneview.dev", "https://files.oaiusercontent.com", "blob:", "data:"],
   },
 } as const;
+
+type WidgetUiMeta = {
+  readonly prefersBorder: boolean;
+  readonly csp: {
+    readonly resourceDomains: readonly string[];
+    readonly connectDomains: readonly string[];
+  };
+};
+
+/**
+ * Full `_meta` for a widget resource: the MCP Apps `ui` block plus the
+ * OpenAI Apps SDK spellings of the same two facts, for hosts that still read
+ * the legacy keys. Both describe one policy, so they are derived from one
+ * block rather than written twice.
+ *
+ * `openai/widgetDomain` is required by OpenAI to submit a plugin with UI. It is
+ * not written as `ui.domain`: Claude reads that key too and expects a host of
+ * its own there.
+ */
+function resourceMeta(ui: WidgetUiMeta) {
+  return {
+    ui,
+    "openai/widgetPrefersBorder": ui.prefersBorder,
+    "openai/widgetDomain": "https://sceneview.dev",
+    "openai/widgetCSP": {
+      resource_domains: ui.csp.resourceDomains,
+      connect_domains: ui.csp.connectDomains,
+    },
+  };
+}
+
+export const WIDGET_RESOURCE_META = resourceMeta(WIDGET_UI_META);
 
 const CDN_BASE = "https://sceneview.dev";
 const FILAMENT_JS_URL = `${CDN_BASE}/js/filament/filament.js?v=${LATEST_SCENEVIEW_RELEASE}`;
@@ -233,13 +272,15 @@ export const OPEN_IN_AR_JS = `function openInArUrl(modelUrl, source) {
  * With no `modelUrl` from any source the widget shows a placeholder with the
  * SceneView mark, so it never renders as an empty box.
  */
-function buildWidgetHtml(space: boolean): string {
+function buildWidgetHtml(kind: "model" | "space" | "file"): string {
+  const space = kind === "space";
+  const file = kind === "file";
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>${space ? "SceneView · Real size" : "SceneView 3D Viewer"}</title>
+  <title>${space ? "SceneView · Real size" : file ? "3D file viewer" : "SceneView 3D Viewer"}</title>
   <style>
     /* Colour tokens from DESIGN.md, light first. The host picks the theme
        (MCP Apps \`hostContext.theme\`, ChatGPT \`window.openai.theme\`) and
@@ -463,13 +504,13 @@ function buildWidgetHtml(space: boolean): string {
     @media (prefers-reduced-motion: reduce) {
       #loader svg { animation: none; opacity: 0.6; }
       #canvas, #ar-open { transition: none; }
-    }
+    }${file ? FILE_CSS : ""}
   </style>
 </head>
 <body>
   <div id="stage">
     <div id="header">
-      <div id="heading"><strong id="title">${space ? "See it at real size" : "SceneView 3D Viewer"}</strong><span id="real-size" hidden></span></div>
+      <div id="heading">${file ? FILE_MARK_SVG : ""}<strong id="title">${space ? "See it at real size" : file ? "3D file viewer" : "SceneView 3D Viewer"}</strong><span id="real-size" hidden></span></div>
       <span id="brand">Powered by <a href="https://sceneview.dev" target="_blank" rel="noopener">SceneView</a></span>
     </div>
     <div id="preview">
@@ -492,26 +533,26 @@ function buildWidgetHtml(space: boolean): string {
       <div id="error" hidden>
         <div>Could not load preview</div>
         <div id="error-detail" style="font-size:0.75rem;color:#a4abb7"></div>
-      </div>
+      </div>${file ? FILE_STAGE_HTML : ""}
     </div>
       <div id="ar" hidden>
         <div id="ar-card">
           <div id="ar-qr" role="img" aria-label="QR code: scan with your phone to open this model in AR"></div>
           <div id="ar-copy">
-            <div id="ar-scan"><strong>See it in your room</strong><span>Scan with your phone's camera</span></div>
+            <div id="ar-scan"><strong>${file ? "See its size in your room" : "See it in your room"}</strong><span>${file ? "Scan on Android · box at this size" : "Scan with your phone's camera"}</span></div>
             <a id="ar-open" href="${AR_OPEN_URL}" target="_blank" rel="noopener">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/>
                 <path d="m12 7 4.5 2.5v5L12 17l-4.5-2.5v-5L12 7Z"/>
                 <path d="m7.5 9.5 4.5 2.5 4.5-2.5M12 12v5"/>
               </svg>
-              <span>Open in AR<span class="long"> on your phone</span></span>
+              <span>${file ? "See its size in AR" : "Open in AR"}<span class="long"> on your phone</span></span>
             </a>
           </div>
         </div>
       </div>
     </div>
-    <div id="footer">
+${file ? FILE_PANEL_HTML : ""}    <div id="footer">
       <span class="pill" id="format">${space ? "cm" : "GLB"}</span>
       <span class="pill" id="engine">${space ? "Size preview" : "3D preview"}</span>
       <span style="margin-left:auto" id="hint">${space ? "Human reference · 1.75 m" : "Drag to orbit · Scroll to zoom"}</span>
@@ -520,6 +561,7 @@ function buildWidgetHtml(space: boolean): string {
   <script>
     (function () {
       var SPACE_WIDGET = ${space};
+      var FILE_WIDGET = ${file};
       var WIDGET_VERSION = "${PACKAGE_VERSION}";
       var IBL_URL = "${NEUTRAL_IBL_URL}";
       var FILAMENT_URL = "${FILAMENT_JS_URL}";
@@ -654,7 +696,7 @@ function buildWidgetHtml(space: boolean): string {
           method: "ui/initialize",
           params: {
             protocolVersion: "2026-01-26",
-            appInfo: { name: "${space ? "sceneview-show-in-space" : "sceneview-3d-viewer"}", version: WIDGET_VERSION },
+            appInfo: { name: "${space ? "sceneview-show-in-space" : file ? "sceneview-3d-file" : "sceneview-3d-viewer"}", version: WIDGET_VERSION },
             appCapabilities: {},
           },
         });
@@ -738,7 +780,7 @@ function buildWidgetHtml(space: boolean): string {
       }
 
       function updateArAction(data) {
-        arLink = SPACE_WIDGET ? data.url : (data.ar === false ? null : openInArUrl(data.modelUrl, linkSource()));
+        arLink = SPACE_WIDGET || FILE_WIDGET ? data.url : (data.ar === false ? null : openInArUrl(data.modelUrl, linkSource()));
         arEl.classList.remove("has-qr");
         arQr.textContent = "";
         if (!arLink) { arEl.hidden = true; return; }
@@ -785,7 +827,10 @@ function buildWidgetHtml(space: boolean): string {
 
       arOpen.addEventListener("click", function (event) {
         if (!arLink) { event.preventDefault(); return; }
-        var link = arLink;
+        openLink(event, arLink);
+      });
+
+      function openLink(event, link) {
         var openai = window.openai;
         if (openai && typeof openai.openExternal === "function") {
           event.preventDefault();
@@ -804,7 +849,7 @@ function buildWidgetHtml(space: boolean): string {
           });
         }
         // Otherwise the anchor itself opens the link in a new tab.
-      });
+      }
 
       function showError(msg) {
         loader.hidden = true;
@@ -847,7 +892,7 @@ function buildWidgetHtml(space: boolean): string {
         titleEl.textContent = cleanTitle(SPACE_WIDGET ? data.label : data.title) || "SceneView 3D Viewer";
         // Before the model loads, and whether or not it does: a file this
         // browser cannot draw may still open in the app.
-        updateArAction(data);
+        ${file ? "" : "updateArAction(data);"}
         if (SPACE_WIDGET) {
           try {
             drawSpace(data);
@@ -879,7 +924,7 @@ function buildWidgetHtml(space: boolean): string {
         })();
       }
 
-      ${space ? SPACE_DRAWING_JS : ""}
+      ${space ? SPACE_DRAWING_JS : file ? FILE_JS + FILE_LOOK_JS : ""}
 
       // ── 3MF (#3482) ──────────────────────────────────────────────────────
       //
@@ -918,6 +963,8 @@ function buildWidgetHtml(space: boolean): string {
        * external buffers and textures against its own URL.
        */
       function resolveModelUrl(url, controller) {
+        // A file from the user, already read and turned into a GLB.
+        if (FILE_WIDGET) return Promise.resolve(url);
         var path = String(url).split("?")[0].split("#")[0].toLowerCase();
         var isThreeMfUrl = /.3mf$/.test(path);
         var isKnownGltf = /.(glb|gltf)$/.test(path);
@@ -1002,6 +1049,13 @@ function buildWidgetHtml(space: boolean): string {
         });
       }
 
+      function studio() {
+        return {
+          theme: "dark", environment: IBL_URL, shadow: 0.9, reflection: 0.08,
+          top: "#0b0f16", horizon: "#0b0f16", floor: "#111722", pool: "#232d40",
+        };
+      }
+
       function createViewer(data, signal) {
         if (viewer) return Promise.resolve(viewer);
         var kind = rendererKind;
@@ -1014,10 +1068,7 @@ function buildWidgetHtml(space: boolean): string {
             backgroundColor: [0, 0, 0, 0],
             lightIntensity: 150000,
             autoRotate: data.autoRotate !== false && !reducedMotion && !interacted,
-            studio: {
-              theme: "dark", environment: IBL_URL, shadow: 0.9, reflection: 0.08,
-              top: "#0b0f16", horizon: "#0b0f16", floor: "#111722", pool: "#232d40",
-            },
+            studio: studio(),
             fov: 35,
             iblUrl: IBL_URL,
           })).then(function (value) {
@@ -1048,14 +1099,14 @@ function buildWidgetHtml(space: boolean): string {
         );
         if (pending === data && !disposed) {
           framePreview();
-          updateRealSize();
+          ${file ? "" : "updateRealSize();"}
           reveal(data);
         }
       }
 
       function framePreview() {
         if (!viewer || interacted) return;
-        if (viewer.frameModel) viewer.frameModel({ fill: rendererKind === "filament" ? 0.9 : 0.8 });
+        if (viewer.frameModel) viewer.frameModel({ fill: ${file ? "0.7" : 'rendererKind === "filament" ? 0.9 : 0.8'} });
         if (viewer.getCameraOrbit && viewer.setCameraOrbit) {
           var orbit = viewer.getCameraOrbit();
           // The swept box has empty corners above rounded models: a 90% height
@@ -1066,7 +1117,7 @@ function buildWidgetHtml(space: boolean): string {
             var box = viewer._assetBox(viewer._asset);
             var sweep = Math.hypot(box.max[0] - box.min[0], box.max[2] - box.min[2]) / 2;
             var aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight);
-            var tangent = 0.8 * Math.tan((orbit.fov || 35) * Math.PI / 360) * aspect;
+              var tangent = ${file ? "0.7" : "0.8"} * Math.tan((orbit.fov || 35) * Math.PI / 360) * aspect;
             radius = Math.max(radius, sweep * Math.sqrt(1 + 1 / (tangent * tangent)));
           }
           // Keep the renderer's front-facing three-quarter angle.
@@ -1108,6 +1159,7 @@ function buildWidgetHtml(space: boolean): string {
         document.documentElement.dataset.renderer = rendererKind;
         document.getElementById("engine").textContent = rendererKind === "filament"
           ? "Interactive 3D" : "Compatibility preview";
+        ${file ? "fileShown();" : ""}
         notifyReady();
       }
 
@@ -1158,8 +1210,11 @@ function buildWidgetHtml(space: boolean): string {
         if (!rendererPromise) rendererPromise = (async function () {
           try {
             // A valid, empty WASM module tests the actual iframe policy, without
-            // a network request, eval(), or an invented CSP metadata permission.
+            // a network request or an invented CSP metadata permission.
             await WebAssembly.compile(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]));
+            // Filament.js also builds functions from strings. Where the policy allows WASM and
+            // not that, its start never ends: 15 seconds of spinner before the fallback.
+            new Function("return 1")();
             await loadScript(FILAMENT_URL);
             await loadScript(SCENEVIEW_URL);
             if (!window.SceneView || !window.SceneView.create) throw new Error("SceneView.js did not initialize.");
@@ -1181,13 +1236,16 @@ function buildWidgetHtml(space: boolean): string {
         if (loadController) { loadController.abort(); loadController = null; }
         viewerCreation = null;
         if (frameObserver) frameObserver.disconnect();
-        ${space ? "if (spaceObserver) spaceObserver.disconnect();" : ""}
+        ${space ? "if (spaceObserver) spaceObserver.disconnect();" : file ? "if (file) URL.revokeObjectURL(file.blobUrl);" : ""}
         if (viewer) { viewer.dispose(); viewer = null; }
       }
       window.addEventListener("pagehide", dispose);
 
       // ── Boot ─────────────────────────────────────────────────────────────
-      var initial = fromOpenAI() || fromQuery();
+${
+  file
+    ? FILE_BOOT_JS
+    : `      var initial = fromOpenAI() || fromQuery();
       if (initial) {
         render(initial);
       } else {
@@ -1197,15 +1255,19 @@ function buildWidgetHtml(space: boolean): string {
           // A model that already failed keeps its own message.
           if (!rendered && !pending && errorEl.hidden) showPlaceholder();
         }, 4000);
-      }
+      }`
+}
     })();
   </script>
 </body>
 </html>`;
 }
 
-export const WIDGET_3D_VIEWER_HTML = buildWidgetHtml(false);
-export const WIDGET_SHOW_IN_SPACE_HTML = buildWidgetHtml(true);
+export const WIDGET_3D_VIEWER_HTML = buildWidgetHtml("model");
+export const WIDGET_SHOW_IN_SPACE_HTML = buildWidgetHtml("space");
+export const WIDGET_3D_FILE_HTML = buildWidgetHtml("file");
+
+type WidgetResourceMeta = ReturnType<typeof resourceMeta>;
 
 /** Resource descriptor as returned by `resources/list`. */
 export interface WidgetResourceDescriptor {
@@ -1213,7 +1275,7 @@ export interface WidgetResourceDescriptor {
   name: string;
   description: string;
   mimeType: string;
-  _meta: typeof WIDGET_RESOURCE_META;
+  _meta: WidgetResourceMeta;
 }
 
 /** Resource contents block as returned by `resources/read`. */
@@ -1221,21 +1283,33 @@ export interface WidgetResourceContents {
   uri: string;
   mimeType: string;
   text: string;
-  _meta: typeof WIDGET_RESOURCE_META;
+  _meta: WidgetResourceMeta;
 }
 
-const WIDGETS: Record<string, { name: string; description: string; html: string }> = {
+const WIDGETS: Record<
+  string,
+  { name: string; description: string; html: string; meta: WidgetResourceMeta }
+> = {
   [WIDGET_3D_VIEWER_URI]: {
     name: "SceneView 3D Viewer",
     description:
       "MCP Apps widget: interactive SceneView.js + Filament.js viewer for a GLB / glTF model, rendered inline by the host when `view_3d_model` is called.",
     html: WIDGET_3D_VIEWER_HTML,
+    meta: WIDGET_RESOURCE_META,
   },
   [WIDGET_SHOW_IN_SPACE_URI]: {
     name: "SceneView · Show in space",
     description:
       "Dimensioned size preview with a human reference and a phone link to the SceneView app.",
     html: WIDGET_SHOW_IN_SPACE_HTML,
+    meta: WIDGET_RESOURCE_META,
+  },
+  [WIDGET_3D_FILE_URI]: {
+    name: "SceneView · 3D file viewer",
+    description:
+      "Shows an STL, 3MF, GLB, OBJ or PLY file from the user in 3D with its real dimensions. The file is read inside the view.",
+    html: WIDGET_3D_FILE_HTML,
+    meta: resourceMeta(WIDGET_FILE_UI_META),
   },
 };
 
@@ -1246,7 +1320,7 @@ export function listWidgetResources(): WidgetResourceDescriptor[] {
     name: w.name,
     description: w.description,
     mimeType: MCP_APP_MIME_TYPE,
-    _meta: WIDGET_RESOURCE_META,
+    _meta: w.meta,
   }));
 }
 
@@ -1254,5 +1328,5 @@ export function listWidgetResources(): WidgetResourceDescriptor[] {
 export function readWidgetResource(uri: string): WidgetResourceContents | null {
   const w = WIDGETS[uri];
   if (!w) return null;
-  return { uri, mimeType: MCP_APP_MIME_TYPE, text: w.html, _meta: WIDGET_RESOURCE_META };
+  return { uri, mimeType: MCP_APP_MIME_TYPE, text: w.html, _meta: w.meta };
 }

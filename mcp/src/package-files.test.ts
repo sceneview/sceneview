@@ -181,6 +181,10 @@ describe("npm tarball includes every runtime module imported by src/index.ts", (
     expect(leaked, `${leaked.length} fixture files leaked: ${leaked.join(", ")}`).toEqual([]);
   });
 
+  it("ships the privacy policy and the terms that the README links to", () => {
+    expect(tarballFiles).toEqual(expect.arrayContaining(["PRIVACY.md", "TERMS.md"]));
+  });
+
   it("ships the entry point dist/index.js", () => {
     expect(tarballSet.has("dist/index.js")).toBe(true);
   });

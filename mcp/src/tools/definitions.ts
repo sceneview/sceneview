@@ -9,6 +9,7 @@
  */
 
 import { DEBUG_CATEGORIES } from "../debug-issue.js";
+import { MODEL_FILE_TOOLS } from "../model-file.js";
 import { PLATFORM_IDS } from "../platform-setup.js";
 import { ACCEPTED_SAMPLE_IDS, SAMPLE_IDS, SAMPLES } from "../samples.js";
 import { WIDGET_3D_VIEWER_URI, WIDGET_SHOW_IN_SPACE_URI } from "../widgets.js";
@@ -1074,4 +1075,5 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
       "openai/toolInvocation/invoked": "3D model rendered",
     },
   },
+  ...MODEL_FILE_TOOLS,
 ];
