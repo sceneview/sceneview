@@ -287,6 +287,7 @@ open class SplatNode(
             if (field == clamped) return
             field = clamped
             showDrawSlots(min(clamped, sortedCount))
+            requestRender()
         }
 
     private val orderUploads = SplatOrderUploads(

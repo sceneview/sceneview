@@ -12,7 +12,7 @@ are the reference. Never mix its scripts or its methods with those of `sceneview
 ```html
 <canvas id="viewer" style="width:100%;height:100vh;display:block"></canvas>
 <script src="https://cdn.jsdelivr.net/npm/filament@1.52.3/filament.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/sceneview-web@4.82.1/sceneview-web.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sceneview-web@4.83.1/sceneview-web.js"></script>
 ```
 
 Filament comes first. With a bundler, `npm install sceneview-web` is enough:

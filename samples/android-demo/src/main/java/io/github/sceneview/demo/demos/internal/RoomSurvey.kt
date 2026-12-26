@@ -117,10 +117,9 @@ class RoomSurvey(
         get() = walls.any { it.sized && it.length.estimate } || area?.estimate == true || length?.estimate == true ||
             width?.estimate == true || perimeter?.estimate == true || ceilingHeight?.estimate == true
 
-    /** `true` when any figure is measured, and so carries a ±: the exports then say what the ± is. */
+    /** Only the floor area can carry a ± in the DXF. Wall dimensions omit the scatter. */
     val hasSpread: Boolean
-        get() = (walls.filter { it.sized }.map { it.length } + listOfNotNull(area, length, width, perimeter, ceilingHeight))
-            .any { !it.estimate }
+        get() = area != null && !area.estimate && area.plusMinus > 0f
 
     companion object {
         fun empty(gap: SurveyGap) = RoomSurvey(

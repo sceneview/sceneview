@@ -3,13 +3,16 @@ package io.github.sceneview.demo.demos
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.test.core.app.ApplicationProvider
 import io.github.sceneview.demo.demos.internal.MeasureFigureNumbers
 import io.github.sceneview.demo.demos.internal.MeasureMode
 import io.github.sceneview.demo.demos.internal.MeasureOpening
 import io.github.sceneview.demo.demos.internal.MeasurePlanOpening
 import io.github.sceneview.demo.demos.internal.MeasureUnitSystem
+import io.github.sceneview.demo.demos.internal.RoomPlanDxf
 import io.github.sceneview.demo.demos.internal.SurveyReport
 import io.github.sceneview.demo.demos.internal.measureRoomSurvey
+import io.github.sceneview.demo.demos.internal.planSurvey
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.math.Position
 import org.junit.Assert.assertEquals
@@ -20,6 +23,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.io.ByteArrayOutputStream
 import java.util.Locale
 
 /**
@@ -101,6 +105,31 @@ class MeasurePlanDecimalTest {
         assertTrue(plan.walls.toString(), "4${mark}00" in plan.walls && plan.walls.none { other.containsMatchIn(it) })
         assertEquals("12${mark}0 m²", plan.area)
         assertEquals("0${mark}5 m", plan.scale(0.5f))
+    }
+
+    @Test
+    @Config(qualifiers = "fr-rFR-w411dp-h891dp-xhdpi")
+    fun `the DXF uses French labels for the area and door`() {
+        lateinit var words: PlanWords
+        composeRule.setContent { words = rememberPlanWords(MeasureUnitSystem.Metric, Locale.FRANCE) }
+        val drawing = planDxfWords(ApplicationProvider.getApplicationContext(), page.survey, words, "Room")
+        val door = RoomPlanDxf.Opening(RoomPlanDxf.OpeningKind.Door, 1, 0.5f, 0.9f, 2.1f)
+        val out = ByteArrayOutputStream()
+        RoomPlanDxf.write(out, page.survey, words.survey, drawing, listOf(door))
+        val dxf = out.toString("US-ASCII")
+        assertTrue("area", "12,0 m\\U+00B2" in dxf)
+        assertTrue("door", "0,90 \\U+00D7 2,10" in dxf)
+    }
+
+    @Test
+    fun `the DXF explains the scatter only when the area displays it`() {
+        lateinit var words: PlanWords
+        composeRule.setContent { words = rememberPlanWords(MeasureUnitSystem.Metric, Locale.UK) }
+        val scanned = planSurvey(0f, 0f, 4f, 0f, 4f, 3f, 0f, 3f, spread = 0.3f)
+        for (survey in listOf(page.survey, scanned)) {
+            val drawing = planDxfWords(ApplicationProvider.getApplicationContext(), survey, words, "Room")
+            assertEquals(survey === scanned, words.survey.spreadNote in drawing.legend)
+        }
     }
 
     @Test

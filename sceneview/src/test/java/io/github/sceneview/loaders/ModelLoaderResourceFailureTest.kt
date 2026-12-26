@@ -8,6 +8,7 @@ import com.google.android.filament.gltfio.FilamentAsset
 import com.google.android.filament.gltfio.ResourceLoader
 import io.github.sceneview.model.Model
 import io.github.sceneview.node.FilamentWithoutJni
+import io.github.sceneview.utils.FileLoader
 import io.github.sceneview.utils.readBuffer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -122,6 +123,53 @@ class ModelLoaderResourceFailureTest {
         assertTrue("onResult must be called", result.called)
         assertNotNull(result.value)
         assertEquals(emptyList<Long>(), destroyedAssets.toList())
+    }
+
+    @Test
+    fun `a legacy bare model path still resolves its external buffer`() {
+        resourceUris = arrayOf(BUFFER)
+        val source = modelFile(withBuffer = true)
+        val model = source.copyTo(File(source.parentFile, "My Model.gltf")).apply { deleteOnExit() }
+        val location = model.absolutePath.replace("My Model", "My%20Model") + "?v=2"
+        val result = await { loader.loadModelAsync(location, onResult = it) }
+        assertNotNull(result.value)
+        assertEquals(listOf(BUFFER), fedResources.toList())
+    }
+
+    @Test
+    fun `a bare path strips buffer queries and fragments before decoding the file name`() {
+        val references = mapOf(
+            "mesh.bin?v=2" to "mesh.bin",
+            "mesh.bin#part" to "mesh.bin",
+            "mesh%3Fv%232.bin?version=1#part" to "mesh?v#2.bin",
+            "my%20mesh%2520.bin" to "my mesh%20.bin",
+            "mesh%253F%2523.bin" to "mesh%3F%23.bin",
+        )
+        resourceUris = references.keys.toTypedArray()
+        val buffers = references.keys.joinToString(",") { """{"uri":"$it","byteLength":4}""" }
+        val source = gltfIn("""{"asset":{"version":"2.0"},"buffers":[$buffers]}""", emptyMap())
+        val folder = File(source.parentFile, "room%20#1?").apply { mkdir(); deleteOnExit() }
+        val model = source.copyTo(File(folder, source.name)).apply { deleteOnExit() }
+        references.values.toSet().forEach { name ->
+            File(folder, name).apply { writeBytes(ByteArray(4)); deleteOnExit() }
+        }
+
+        val result = await { loader.loadModelAsync(model.absolutePath, onResult = it) }
+
+        assertNotNull(result.value)
+        assertTrue(fedResources.containsAll(references.keys))
+    }
+
+    @Test
+    fun `an android asset buffer is decoded by the asset reader`() {
+        val reference = "webp%2Dtexture.gltf?v=2#part"
+        val path = ModelLoader.getFolderPath("/android_asset/models/scene.gltf", reference)
+        assertEquals("/android_asset/models/$reference", path)
+        val context = RuntimeEnvironment.getApplication()
+        assertEquals(
+            FileLoader.readFileBuffer(context, "models/webp-texture.gltf"),
+            FileLoader.readFileBuffer(context, path),
+        )
     }
 
     @Test

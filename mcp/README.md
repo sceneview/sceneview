@@ -4,7 +4,7 @@
 
 [![npm version](https://img.shields.io/npm/v/sceneview-mcp?color=6c35aa)](https://www.npmjs.com/package/sceneview-mcp)
 [![npm downloads](https://img.shields.io/npm/dm/sceneview-mcp?color=blue)](https://www.npmjs.com/package/sceneview-mcp)
-[![MCP tests](https://github.com/sceneview/sceneview/actions/workflows/mcp-tests.yml/badge.svg?branch=main)](https://github.com/sceneview/sceneview/actions/workflows/mcp-tests.yml)
+[![CI](https://github.com/sceneview/sceneview/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/sceneview/sceneview/actions/workflows/ci.yml)
 [![MCP SDK](https://img.shields.io/badge/MCP%20SDK-v1.29-blue)](https://modelcontextprotocol.io/)
 [![Registry](https://img.shields.io/badge/MCP%20Registry-listed-blueviolet)](https://registry.modelcontextprotocol.io)
 [![sceneview/sceneview MCP server](https://glama.ai/mcp/servers/sceneview/sceneview/badges/score.svg)](https://glama.ai/mcp/servers/sceneview/sceneview)
@@ -266,7 +266,7 @@ Seven tools carry most of what assistants actually do with SceneView. If you rea
 | `validate_code` | Checks generated Kotlin against the real public API: names, imports, the arguments a composable takes and requires, did-you-mean suggestions. Swift and web code get pattern checks. It is not a compiler: the proof is a build | *"Check this SceneView code for mistakes"* |
 | `get_api_surface` | Published Android Kotlin signatures, defaults, members and imports of one or several names (`ModelNode, AnchorNode`) or of a `package`; without filters, an index of every public name | *"Show the AutoPlacementModel overloads"* |
 | `get_node_reference` | The import, exact signature, defaults and example for any node or composable, instead of an invented one | *"What are the parameters of ModelNode?"* |
-| `list_samples` | Browse 49 scenarios (including CI-compiled Android recipes) by tag (`recipe`, `ar`, `3d`, `ios`, `animation`, `geometry`, …) | *"What SceneView samples involve AR planes?"* |
+| `list_samples` | Browse 50 scenarios (including CI-compiled Android recipes) by tag (`recipe`, `ar`, `3d`, `ios`, `animation`, `geometry`, …) | *"What SceneView samples involve AR planes?"* |
 | `get_sample` | Returns one of them complete and compilable: Kotlin, Swift or web | *"Give me the AR plane-placement sample in Kotlin"* |
 | `get_setup` | Complete Android Gradle project and 3D or AR setup | *"Set up SceneView in my Android app"* |
 | `get_ar_setup` | Permissions, session options, plane detection, image tracking | *"Add ARCore plane detection to this screen"* |
@@ -481,7 +481,7 @@ The assistant calls `validate_code` with the generated snippet and checks it aga
 
 ## Quality
 
-The MCP server's unit tests run in CI on every change ([mcp-tests.yml](https://github.com/sceneview/sceneview/actions/workflows/mcp-tests.yml)) and cover:
+The MCP server's unit tests run in CI on every change ([ci.yml](https://github.com/sceneview/sceneview/actions/workflows/ci.yml)) and cover:
 
 - Every tool response (correct output, error handling, edge cases)
 - All code samples (CI-compiled recipes from `samples/recipes/*.md` + Kotlin/Swift/Web samples, correct imports, no deprecated APIs)

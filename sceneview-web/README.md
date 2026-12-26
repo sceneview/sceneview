@@ -3,9 +3,22 @@
 A 3D model viewer for web pages, drawn by **Filament.js** (WebGL2 and WebAssembly), the rendering
 engine of SceneView Android.
 
+It opens **GLB and glTF**: `sceneview-web/react` and `sceneview-web/viewer`. The
+[main entry](#the-main-entry-splats-3mf-picking), `sceneview-web`, also opens **3MF** and
+**Gaussian splats** (`.ply`, `.spz`).
+
 ```bash
 npm install sceneview-web
 ```
+
+The render loop pauses off-screen or at zero size. Animations resume with the latest camera
+settings and video frame. Off-screen, `toDataURL()` and `toBlob()` draw one frame, even at setup.
+In React and `sceneview-web/viewer`, `onFrame` keeps the loop active until you unsubscribe.
+Model and lighting loads and resizes can also draw one frame for full-page screenshots.
+
+Take the stream **after the viewer is ready**. A successful `canvas.captureStream()` keeps the
+viewer drawing off-screen until `dispose()`, even after recording stops. Background tabs can
+throttle or suspend `requestAnimationFrame` while the animation clock continues to advance.
 
 ## React
 

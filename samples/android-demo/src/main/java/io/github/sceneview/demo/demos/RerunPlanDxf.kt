@@ -27,7 +27,7 @@ internal suspend fun sharePlanDxf(
 }
 
 /** The drawing's words: its openings' names and the lines under the plan, the warning to check it on site first among the notes. */
-private fun planDxfWords(context: Context, survey: RoomSurvey, words: PlanWords, title: String) = RoomPlanDxf.Words(
+internal fun planDxfWords(context: Context, survey: RoomSurvey, words: PlanWords, title: String) = RoomPlanDxf.Words(
     legend = listOfNotNull(
         context.getString(R.string.demo_ar_rerun_plan_dxf_heading, title).takeIf { title.isNotBlank() },
         context.getString(R.string.demo_ar_rerun_plan_dxf_verify),

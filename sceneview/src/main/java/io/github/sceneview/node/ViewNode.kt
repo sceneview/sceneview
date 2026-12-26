@@ -212,6 +212,7 @@ class ViewNode(
         setMaterialInstanceAt(0, it)
     }
         set(value) {
+            if (value === field) return
             // Bind the new instance before destroying the old one: the other way round, the
             // renderable points at a freed instance between the two calls.
             val old = field
