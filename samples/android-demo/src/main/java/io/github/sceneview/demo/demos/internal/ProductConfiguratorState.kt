@@ -7,33 +7,15 @@ import io.github.sceneview.demo.common.BundledModelCredit
 import io.github.sceneview.demo.common.bundledModelCredits
 import io.github.sceneview.node.ModelPart
 
-/** Bundled showroom model showcased in Product Configurator (`CC-BY-4.0`, 7.4 MB). */
 internal const val CONFIGURATOR_MODEL_PATH: String = "models/khronos_chronograph_watch.glb"
-
-/**
- * Factory glTF variant whose materials match the Chronograph Watch's opening appearance in the
- * bundled GLB (`Midnight Gold`, index 1).
- */
 internal const val CONFIGURATOR_DEFAULT_EDITION_NAME: String = "Midnight Gold"
-
-/**
- * Debug-only `qa_state` value that lands on a multi-part customized timepiece (`Case` in
- * brushed titanium so the shared 12/3/6/9 dial numerals shine in silver, `Weave` in polished
- * cobalt, and `Pushers` in brushed cobalt) for before/after capture.
- */
 internal const val CONFIGURATOR_QA_CUSTOMIZED: String = "customized"
 
-internal const val CONFIGURATOR_FALLBACK_AUTHOR: String = "Darmstadt Graphics Group (Eric Chadwick)"
-internal const val CONFIGURATOR_FALLBACK_LICENSE: String = "CC-BY-4.0"
-
-/**
- * Selectable regions of the Chronograph Watch. In the glTF, `Bezel Frame` is one primitive that
- * carries the case, crown guard, and 12/3/6/9 dial numerals together, so it is labelled `Case`.
- */
 internal enum class ConfiguratorPartRole(
     val nodeNames: List<String>,
     @StringRes val labelRes: Int,
 ) {
+    // In the glTF, Bezel Frame is one primitive containing the case, crown guard, and 12/3/6/9 numerals.
     Case(listOf("Bezel Frame"), R.string.product_configurator_part_case),
     CarbonWeave(listOf("Band Carbon Fiber"), R.string.product_configurator_part_weave),
     Strap(listOf("Band Plastic"), R.string.product_configurator_part_strap),
@@ -47,7 +29,6 @@ internal enum class ConfiguratorPartRole(
     Caseback(listOf("Backplate Khronos"), R.string.product_configurator_part_caseback),
 }
 
-/** Curated PBR finishes applied per part via `copyMaterialInstance` or `setMaterialInstance`. */
 internal enum class ConfiguratorFinish(
     @StringRes val labelRes: Int,
     val metallic: Float?,
@@ -70,7 +51,6 @@ internal enum class ConfiguratorFinish(
     ),
 }
 
-/** Curated studio colorway swatches calibrated to stay balanced in light and dark showrooms. */
 internal data class ConfiguratorSwatch(
     val key: String,
     @StringRes val labelRes: Int,
@@ -89,7 +69,6 @@ internal val CONFIGURATOR_SWATCHES: List<ConfiguratorSwatch> = listOf(
     ConfiguratorSwatch("obsidian", R.string.product_configurator_color_obsidian, Color(0xFF232832), Color(0xFF2A303C)),
 )
 
-/** 360° HDR / equirectangular lighting presets driven through `rememberEnvironment`. */
 internal enum class ConfiguratorLighting(
     @StringRes val labelRes: Int,
     val showEnvironmentBackdrop: Boolean,
@@ -107,13 +86,11 @@ internal enum class ConfiguratorLighting(
     }
 }
 
-/** Per-part active customization state. */
 internal data class PartStyleOverride(
     val swatchKey: String? = null,
     val finish: ConfiguratorFinish = ConfiguratorFinish.Original,
 ) {
     val isDefault: Boolean get() = swatchKey == null && finish == ConfiguratorFinish.Original
-
     val swatch: ConfiguratorSwatch? get() = swatchKey?.let(::findConfiguratorSwatch)
 }
 
@@ -126,53 +103,36 @@ internal fun findConfiguratorSwatch(key: String?): ConfiguratorSwatch? =
     if (key == null || key == "original") null
     else CONFIGURATOR_SWATCHES.firstOrNull { it.key == key }
 
-/** Stable key identifying a single glTF mesh primitive within a [ModelNode]. */
 internal fun configuratorPartKey(part: ModelPart): String =
     "${part.name.orEmpty()}#${part.primitiveIndex}"
 
-/**
- * Resolves the glTF variant index that matches the watch's opening look (`Midnight Gold`), falling
- * back to `0` if renamed or `-1` when the model exposes no variants.
- */
-internal fun configuratorDefaultVariantIndex(variantNames: List<String>): Int {
-    if (variantNames.isEmpty()) return -1
-    val match = variantNames.indexOf(CONFIGURATOR_DEFAULT_EDITION_NAME)
-    return if (match >= 0) match else 0
+internal fun configuratorDefaultVariantIndex(variantNames: List<String>): Int = when {
+    variantNames.isEmpty() -> -1
+    else -> variantNames.indexOf(CONFIGURATOR_DEFAULT_EDITION_NAME).takeIf { it >= 0 } ?: 0
 }
 
-/**
- * Maps a tapped glTF node name to the customizable part underneath when transparent glass sits in
- * front of the dial (`Glass Face` → `Watch Face`).
- */
+/** Maps taps on the transparent crystal (`Glass Face`) to the dial underneath (`Watch Face`). */
 internal fun resolveTappedPartName(tappedName: String?): String? =
     if (tappedName == "Glass Face") "Watch Face" else tappedName
 
-/** Redirects 3D taps on the transparent crystal (`Glass Face`) to the dial (`Watch Face`). */
-internal fun resolveTappedConfiguratorPart(
-    tapped: ModelPart,
-    allParts: List<ModelPart>,
-): ModelPart {
+internal fun resolveTappedConfiguratorPart(tapped: ModelPart, allParts: List<ModelPart>): ModelPart {
     val targetName = resolveTappedPartName(tapped.name) ?: return tapped
     return if (targetName == tapped.name) tapped else allParts.firstOrNull { it.name == targetName } ?: tapped
 }
 
-/** Node names updated together when customizing [partName] (keeps all four watch hands in sync). */
 internal fun configuratorTargetPartNames(partName: String?): Set<String> = when {
     partName == null -> emptySet()
     partName in ConfiguratorPartRole.Hands.nodeNames -> ConfiguratorPartRole.Hands.nodeNames.toSet()
     else -> setOf(partName)
 }
 
-/** Parts updated together when editing [selectedPart] (all four hands move together). */
-internal fun configuratorTargetParts(
-    allParts: List<ModelPart>,
-    selectedPart: ModelPart,
-): List<ModelPart> {
-    if (selectedPart.name !in ConfiguratorPartRole.Hands.nodeNames) return listOf(selectedPart)
-    return allParts.filter { it.name in ConfiguratorPartRole.Hands.nodeNames }.ifEmpty { listOf(selectedPart) }
-}
+internal fun configuratorTargetParts(allParts: List<ModelPart>, selectedPart: ModelPart): List<ModelPart> =
+    if (selectedPart.name in ConfiguratorPartRole.Hands.nodeNames) {
+        allParts.filter { it.name in ConfiguratorPartRole.Hands.nodeNames }.ifEmpty { listOf(selectedPart) }
+    } else {
+        listOf(selectedPart)
+    }
 
-/** Human-friendly label resource for a glTF watch part name. */
 @StringRes
 internal fun configuratorPartLabelRes(partName: String?): Int? = when (partName) {
     "Bezel Frame" -> R.string.product_configurator_part_case
@@ -188,14 +148,12 @@ internal fun configuratorPartLabelRes(partName: String?): Int? = when (partName)
     else -> null
 }
 
-/** Whether resetting a base color must preserve a printed texture (dial indices, caseback engraving). */
 internal fun configuratorShouldKeepTexture(partName: String?): Boolean =
     partName == "Watch Face" || partName == "Backplate Khronos" || partName == "Clasp DGG"
 
-/** Resolves the seeded customization for debug QA (`--es qa_state customized`). */
-internal fun configuratorQaSeed(qaState: String?): ProductConfiguratorSeed? {
-    if (qaState != CONFIGURATOR_QA_CUSTOMIZED) return null
-    return ProductConfiguratorSeed(
+internal fun configuratorQaSeed(qaState: String?): ProductConfiguratorSeed? =
+    if (qaState != CONFIGURATOR_QA_CUSTOMIZED) null
+    else ProductConfiguratorSeed(
         selectedNodeName = "Bezel Frame",
         overridesByNodeName = mapOf(
             "Bezel Frame" to PartStyleOverride(swatchKey = "titanium", finish = ConfiguratorFinish.Brushed),
@@ -203,22 +161,16 @@ internal fun configuratorQaSeed(qaState: String?): ProductConfiguratorSeed? {
             "Button Metal" to PartStyleOverride(swatchKey = "cobalt", finish = ConfiguratorFinish.Brushed),
         ),
     )
-}
 
-/** Picks an appropriate default solid base color if a user activates custom Enamel without picking a swatch. */
 internal fun configuratorEffectiveEnamelColor(swatch: ConfiguratorSwatch?, isDark: Boolean): Color =
     swatch?.color ?: if (isDark) Color(0xFFD6DDE7) else Color(0xFF232832)
 
-/** Extracts bundled model attribution for [CONFIGURATOR_MODEL_PATH] from offline `CREDITS.md` content. */
-internal fun configuratorBundledCredit(creditsMarkdown: String?): BundledModelCredit {
-    val row = creditsMarkdown
-        ?.let(::bundledModelCredits)
-        ?.firstOrNull { it.path == CONFIGURATOR_MODEL_PATH }
-    return row ?: BundledModelCredit(
-        path = CONFIGURATOR_MODEL_PATH,
-        title = "Chronograph Watch",
-        source = "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/ChronographWatch",
-        author = CONFIGURATOR_FALLBACK_AUTHOR,
-        license = CONFIGURATOR_FALLBACK_LICENSE,
-    )
-}
+internal fun configuratorBundledCredit(creditsMarkdown: String?): BundledModelCredit =
+    creditsMarkdown?.let(::bundledModelCredits)?.firstOrNull { it.path == CONFIGURATOR_MODEL_PATH }
+        ?: BundledModelCredit(
+            path = CONFIGURATOR_MODEL_PATH,
+            title = "Chronograph Watch",
+            source = "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/ChronographWatch",
+            author = "Darmstadt Graphics Group (Eric Chadwick)",
+            license = "CC-BY-4.0",
+        )

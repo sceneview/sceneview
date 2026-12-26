@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="demo_product_configurator_title">Product Configurator</string>
+    <string name="demo_product_configurator_title">Configurator</string>
     <string name="demo_product_configurator_subtitle">Tap any part to change its color or finish</string>
     <string name="product_configurator_loading">Loading chronograph…</string>
     <string name="product_configurator_tap_hint">Tap a part on the watch</string>
+    <string name="product_configurator_picking">Finding part…</string>
     <string name="product_configurator_part_selected">%1$s</string>
     <string name="product_configurator_part_summary_one">%1$s · %2$s</string>
     <string name="product_configurator_part_summary_both">%1$s · %2$s %3$s</string>

@@ -1,9 +1,11 @@
 package io.github.sceneview.demo.demos
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.Color
 import io.github.sceneview.demo.ALL_DEMOS
 import io.github.sceneview.demo.DeepLinkRouter
 import io.github.sceneview.demo.DemoCategory
+import io.github.sceneview.demo.FirstFrameState
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.demos.internal.CONFIGURATOR_MODEL_PATH
 import io.github.sceneview.demo.demos.internal.CONFIGURATOR_QA_CUSTOMIZED
@@ -38,6 +40,30 @@ class ProductConfiguratorTest {
         assertEquals("product-configurator", entry.recipe)
         assertEquals("4.84.0", entry.addedIn)
         assertEquals("product-configurator", DeepLinkRouter.validate(entry.id, ALL_DEMOS))
+    }
+
+    @Test
+    fun `first frame cover lifts once stage renders while sceneReady waits for model textures`() {
+        val rendered = mutableStateOf(false)
+        val firstFrame = FirstFrameState(rendered)
+        var texturesLoading = true
+        firstFrame.holdUntilModels(instancesLoaded = false) { texturesLoading }
+
+        // Two stage frames land before the 7.4 MB watch finishes loading: cover must lift so
+        // DemoScaffold never shows "The scene has not rendered a frame yet" over the stage.
+        firstFrame.onFrame(16_000_000L)
+        firstFrame.onFrame(32_000_000L)
+        assertTrue(firstFrame.rendered.value)
+        assertFalse(firstFrame.sceneReady.value)
+
+        // Model arrives and finishes texture decode: sceneReady latches on the next frame.
+        firstFrame.holdUntilModels(instancesLoaded = true) { texturesLoading }
+        firstFrame.onFrame(48_000_000L)
+        assertFalse(firstFrame.sceneReady.value)
+
+        texturesLoading = false
+        firstFrame.onFrame(64_000_000L)
+        assertTrue(firstFrame.sceneReady.value)
     }
 
     @Test

@@ -1031,7 +1031,7 @@ by `samples/android-demo/scripts/collate-demos.sh` — never edit between the ma
 - `camera-gestures` — Camera & object controls. Orbit with inertia, fly to a subject, named views.
 - `picking-collision` — Select objects. Tap objects to select and inspect them.
 - `splat-preview` — Photographic 3D. Explore a photographic capture made of Gaussian splats.
-- `product-configurator` — Product Configurator. Tap any part to change its color or finish.
+- `product-configurator` — Configurator. Tap any part to change its color or finish.
 
 ### Scenes
 

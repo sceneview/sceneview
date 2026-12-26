@@ -8,6 +8,8 @@
 
 ## Android (Kotlin + Jetpack Compose)
 
+Needs SceneView 4.84 or later: `onPartTap`, `ModelPart`, and `ModelPartHit` do not exist before it.
+
 Chronograph Watch by Darmstadt Graphics Group GmbH (Eric Chadwick), CC-BY 4.0, is loaded from the SceneView model library.
 
 ```kotlin
@@ -80,7 +82,9 @@ fun ProductConfigurator() {
                 ModelNode(
                     modelInstance = instance,
                     scaleToUnits = 1f,
-                    onPartTap = { part, _ -> selected = part },
+                    onPartTap = { hit ->
+                        if (hit.isExact) selected = hit.part
+                    },
                     apply = { if (watchNode !== this) watchNode = this },
                 )
             }
@@ -138,7 +142,7 @@ fun ProductConfigurator() {
 
 ## Key Points
 
-- `onPartTap = { part, worldPosition -> }` returns the exact `ModelPart` (one glTF primitive) and 3D hit position under the finger so UI selection stays synced with 3D picking
+- `onPartTap = { hit -> }` returns `hit.part`, `hit.worldPosition`, and `hit.isExact`; when `hit.isExact` is `false` the pick fell back to part bounding boxes (for example on a `Buffer` model without `modelLoader.keepPartTriangles = true`, a Draco/meshopt mesh, or past the 24 MB triangle cap), so checking `hit.isExact` avoids selecting an enclosing part like the watch case
 - `part.setColor(color)` swaps albedo color while leaving sibling parts and other instances untouched; pass `keepTexture = true` to multiply and keep printed patterns
 - `part.copyMaterialInstance()` clones only the selected primitive's glTF PBR material so `setMetallicFactor`, `setRoughnessFactor`, and `setClearCoatFactor` preserve normal maps (like carbon weave)
 - Track custom `MaterialInstance`s per `ModelPart` and call `part.reset()` before destroying a replaced material or switching from a custom `createColorInstance` material back to `copyMaterialInstance()`; declare `rememberMaterialLoader` before `rememberModelInstance` so Compose tears down the model before freeing custom materials on exit
