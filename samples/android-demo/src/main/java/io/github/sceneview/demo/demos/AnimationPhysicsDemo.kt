@@ -1,11 +1,8 @@
+@file:OptIn(io.github.sceneview.ExperimentalSceneViewApi::class)
+
 package io.github.sceneview.demo.demos
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.LinearProgressIndicator
-import io.github.sceneview.demo.theme.SceneViewTokens
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
@@ -14,76 +11,95 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.google.android.filament.View
 import io.github.sceneview.ExperimentalSceneViewApi
 import io.github.sceneview.FrameRatePolicy
 import io.github.sceneview.SceneView
+import io.github.sceneview.SurfaceType
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoSettings
+import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.LoadingScrim
 import io.github.sceneview.demo.R
+import io.github.sceneview.demo.common.rememberShowcaseModelInstance as rememberModelInstance
+import io.github.sceneview.demo.demoSceneFrame
 import io.github.sceneview.demo.demos.internal.DemoMath
 import io.github.sceneview.demo.driving
+import io.github.sceneview.demo.isDemoCompactHeight
+import io.github.sceneview.demo.recenterDockItem
+import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.demo.rememberContinuousCameraManipulator
 import io.github.sceneview.demo.rememberFirstFrameState
+import io.github.sceneview.demo.theme.Atelier
+import io.github.sceneview.demo.theme.LocalStageChrome
+import io.github.sceneview.demo.theme.SceneViewTokens
+import io.github.sceneview.demo.ui.overMediaEdge
 import io.github.sceneview.environment.rememberHDREnvironment
 import io.github.sceneview.gesture.CameraGestureDetector
-import io.github.sceneview.demo.common.StageSkyFog
-import io.github.sceneview.demo.common.rememberStageSkybox
-import io.github.sceneview.demo.common.themedStageSky
 import io.github.sceneview.math.Position
-import io.github.sceneview.math.Transform
-import io.github.sceneview.math.Rotation
 import io.github.sceneview.math.Size
+import io.github.sceneview.math.Transform
 import io.github.sceneview.model.model
-import io.github.sceneview.toAabb
+import io.github.sceneview.model.restPoseBoundingBox
 import io.github.sceneview.node.ModelNode as ModelNodeImpl
 import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberEnvironment
 import io.github.sceneview.rememberEnvironmentLoader
-import io.github.sceneview.rememberRenderInvalidator
-import io.github.sceneview.demo.common.rememberShowcaseModelInstance as rememberModelInstance
-import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberMaterialLoader
+import io.github.sceneview.rememberModelLoader
+import io.github.sceneview.rememberRenderInvalidator
 import io.github.sceneview.rememberView
-import io.github.sceneview.sample.rememberMaterialInstance
 import io.github.sceneview.sample.LifecyclePausingLaunchedEffect
 import io.github.sceneview.sample.ui.LabeledSlider
+import io.github.sceneview.toAabb
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import io.github.sceneview.model.restPoseBoundingBox
 
 /** Loading completion is a content change even when the selected chip stays the same. */
 internal fun animationContentKey(activeModel: Any, modelInstance: Any?): Any = activeModel to modelInstance
@@ -147,24 +163,25 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
         rememberModelInstance(modelLoader, fileLocation = activeFileLocation)
     }
 
-    // Studio HDR light, on the stage the other showcase demos share: the themed sky, its horizon
-    // fog and a floor under the feet, in light and dark.
+    // Studio HDR IBL with transparent surface over the Atelier light/dark radial backdrop
+    // and a real directional ShadowGround catching the animated wings/foliage cleanly.
     val hdrEnvironment = rememberHDREnvironment(
         environmentLoader,
         "environments/studio_2k.hdr",
         createSkybox = false,
     )
-    val fallbackEnvironment = rememberEnvironment(environmentLoader)
+    val fallbackEnvironment = rememberEnvironment(environmentLoader, isOpaque = false)
     val renderInvalidator = rememberRenderInvalidator()
     val view = rememberView(engine)
     val materialLoader = rememberMaterialLoader(engine)
-    val sky = themedStageSky()
-    val stageSkybox = rememberStageSkybox(engine, sky, renderInvalidator::requestRender)
-    StageSkyFog(view, sky, renderInvalidator::requestRender)
-    val floor = rememberMaterialInstance(materialLoader, sky.floor, 0f, 0.62f)
-    val lightEnvironment = hdrEnvironment ?: fallbackEnvironment
-    val activeEnvironment = remember(lightEnvironment, stageSkybox) {
-        lightEnvironment.copy(skybox = stageSkybox)
+    val recenter = rememberCameraRecenter()
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val compactHeight = isDemoCompactHeight()
+    val activeEnvironment = hdrEnvironment ?: fallbackEnvironment
+
+    LaunchedEffect(view) {
+        view.setShadowType(View.ShadowType.DPCF)
+        renderInvalidator.requestRender()
     }
 
     LaunchedEffect(activeEnvironment, iblIntensity) {
@@ -184,7 +201,10 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
         if (node == null) emptyList() else (0 until node.animationCount).map { node.modelInstance.animator.getAnimationName(it) }
     }
     val duration = if (node != null && selectedAnim in animationNames.indices) node.modelInstance.animator.getAnimationDuration(selectedAnim) else 0f
-    var clipTime by remember(node, selectedAnim) { mutableFloatStateOf(0f) }
+    // In QA mode, freeze on a dramatic mid-flap frame rather than rest pose t = 0.
+    var clipTime by remember(node, selectedAnim, DemoSettings.qaMode) {
+        mutableFloatStateOf(if (DemoSettings.qaMode && duration > 0f) duration * QA_CLIP_FRACTION else 0f)
+    }
     var blendIndex by remember(node, selectedAnim) {
         mutableIntStateOf(animationNames.indices.firstOrNull { it != selectedAnim } ?: selectedAnim)
     }
@@ -496,58 +516,58 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
         renderInvalidator.requestRender()
     }
 
+    LaunchedEffect(recenter.generation) {
+        if (recenter.generation > 0) {
+            cameraMode = CameraMode.HERO
+            roundTripCamera.resumeScriptedSource()
+            renderInvalidator.requestRender()
+        }
+    }
+
     DemoScaffold(
-        bottomOverlayReservesScene = true,
         themedStage = true,
         title = stringResource(R.string.demo_animation_physics_title),
         onBack = onBack,
         firstFrameRendered = firstFrame.rendered,
         sceneReady = firstFrame.sceneReady,
-        topOverlay = {
-            Column(
-                // `surfaceContainer`, DESIGN.md's card role: in dark, plain `surface` vanishes into
-                // the loading cover (#3883).
-                modifier = Modifier.padding(horizontal = SceneViewTokens.Space.md)
-                    .background(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.shapes.small)
-                    .padding(SceneViewTokens.Space.sm),
-                verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
-            ) {
-                Text(
-                    clipName,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    if (clipsLoading) {
-                        stringResource(R.string.demo_animation_physics_clip_loading)
-                    } else {
-                        stringResource(R.string.demo_animation_physics_clip_status,
-                            stringResource(
-                                if (playing) {
-                                    R.string.demo_animation_physics_playing
-                                } else {
-                                    R.string.demo_animation_physics_paused
-                                },
-                            ),
-                            clipTime, duration)
+        peekHeader = if (compactHeight) null else clipName,
+        dock = listOf(
+            DockItem(
+                icon = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                label = stringResource(
+                    if (isPlaying) R.string.demo_animation_physics_pause
+                    else R.string.demo_animation_physics_play,
+                ),
+                selected = isPlaying,
+                onClick = {
+                    if (!isPlaying && clipTime >= duration) clipTime = 0f
+                    isPlaying = !isPlaying
+                },
+            ),
+            DockItem(
+                icon = Icons.Rounded.SwapHoriz,
+                label = stringResource(ANIMATION_MODELS[(selectedModelIndex + 1) % ANIMATION_MODELS.size].nameRes),
+                onClick = {
+                    roundTripCamera.modelChanged(io.github.sceneview.demo.ui.viewer.ViewerModelPolicy.KeepAngle)
+                    selectedModelIndex = (selectedModelIndex + 1) % ANIMATION_MODELS.size
+                },
+            ),
+            recenterDockItem(recenter),
+        ),
+        bottomOverlay = if (compactHeight || duration <= 0f) null else {
+            {
+                AnimationTimelinePill(
+                    clipTime = clipTime.coerceIn(0f, duration),
+                    duration = duration,
+                    isPlaying = playing,
+                    onTogglePlay = {
+                        if (!isPlaying && clipTime >= duration) clipTime = 0f
+                        isPlaying = !isPlaying
                     },
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                if (clipsLoading) {
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                } else {
-                    LinearProgressIndicator(
-                        progress = { if (duration > 0f) (clipTime / duration).coerceIn(0f, 1f) else 0f },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                // Only while a blend is dialled in: at 0 % the line read as a debug readout.
-                if (animationNames.size > 1 && blendWeight > 0f) Text(
-                    stringResource(R.string.demo_animation_physics_blend_status, clipName,
-                        animationNames[blendIndex], (blendWeight * 100).toInt()),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    onScrub = {
+                        isPlaying = false
+                        clipTime = it
+                    },
                 )
             }
         },
@@ -709,12 +729,19 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
             )
         }
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
+        val ground = LocalStageChrome.current.ground
+        val studioBackdrop = remember(isDark, ground) {
+            Brush.radialGradient(listOf(if (isDark) Atelier.InkSurfaceHigh else Color.White, ground))
+        }
+        BoxWithConstraints(modifier = Modifier.fillMaxSize().background(studioBackdrop)) {
             SceneView(
                 modifier = Modifier.fillMaxSize(),
+                contentPadding = demoSceneFrame().contentPadding,
                 // The subject stands at the origin and the camera aims at its middle: auto-centring
                 // would move it out of that frame (#3820).
                 autoCenterContent = false,
+                surfaceType = SurfaceType.TextureSurface,
+                isOpaque = false,
                 onFrame = { nanos ->
                     firstFrame.onFrame(nanos)
                     val animatedNode = node
@@ -755,9 +782,12 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
                     roundTripCamera.touch(event, hit)
                 },
             ) {
-                // The ground the subject walks on: grounded at y = 0 like every subject here.
-                PlaneNode(size = Size(STAGE_FLOOR_SIZE, STAGE_FLOOR_SIZE, 0f), rotation = Rotation(x = -90f),
-                    materialInstance = floor, apply = { isHittable = false })
+                // Transparent directional shadow catcher directly under the animated subject.
+                ShadowGround(
+                    size = Size(6f, 0f, 6f),
+                    position = Position(0f, 0f, 0f),
+                    shadowIntensity = if (isDark) SHADOW_INTENSITY_DARK else SHADOW_INTENSITY_LIGHT,
+                )
                 modelInstance?.let { instance ->
                     ModelNode(
                         modelInstance = instance,
@@ -767,7 +797,10 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
                         // autoAnimate = false so the ModelNode init doesn't fire-and-forget
                         // embedded animations — the scene frame callback applies the product motion.
                         autoAnimate = false,
-                        apply = { modelNodeRef.value = this },
+                        apply = {
+                            isShadowCaster = true
+                            modelNodeRef.value = this
+                        },
                     )
                     // Clear the ref only while it still holds this instance's node: on a subject
                     // switch the new node's `apply` runs before this `onDispose` (#3801).
@@ -786,6 +819,56 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
                 ),
             )
         }
+    }
+}
+
+@Composable
+private fun AnimationTimelinePill(
+    clipTime: Float,
+    duration: Float,
+    isPlaying: Boolean,
+    onTogglePlay: () -> Unit,
+    onScrub: (Float) -> Unit,
+) {
+    val chrome = LocalStageChrome.current
+    val shape = RoundedCornerShape(SceneViewTokens.Radius.full)
+    Row(
+        modifier = Modifier
+            .widthIn(max = TIMELINE_MAX_WIDTH)
+            .overMediaEdge(shape, ring = chrome.edgeRing, halo = chrome.edgeHalo)
+            .clip(shape)
+            .background(chrome.glass)
+            .padding(start = SceneViewTokens.Space.xs, end = SceneViewTokens.Space.md),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
+    ) {
+        IconButton(onClick = onTogglePlay) {
+            Icon(
+                imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                contentDescription = stringResource(
+                    if (isPlaying) R.string.demo_animation_physics_pause
+                    else R.string.demo_animation_physics_play,
+                ),
+                tint = chrome.onGlass,
+            )
+        }
+        Slider(
+            value = clipTime,
+            onValueChange = onScrub,
+            valueRange = 0f..duration.coerceAtLeast(0.001f),
+            modifier = Modifier.weight(1f),
+            colors = SliderDefaults.colors(
+                thumbColor = chrome.accent,
+                activeTrackColor = chrome.accent,
+                inactiveTrackColor = chrome.track,
+            ),
+        )
+        Text(
+            text = stringResource(R.string.demo_animation_physics_time, clipTime, duration),
+            style = MaterialTheme.typography.labelSmall,
+            color = chrome.onGlass,
+            maxLines = 1,
+        )
     }
 }
 
@@ -841,14 +924,19 @@ private class ScriptedCameraManipulator(
     override fun update(deltaTime: Float) {}
 }
 
-/** Look-down of the turntable shot: enough to show the ground under the subject. */
-private const val ANIMATION_ORBIT_ELEVATION_DEGREES = 14f
+/** Look-down of the turntable shot: enough to show the ground shadow under the wings. */
+private const val ANIMATION_ORBIT_ELEVATION_DEGREES = 16f
 
-/** Share of the frame the subject fills at the fit radius. */
-private const val ANIMATION_FILL = 0.82f
+/** Generous hero fill so the Phoenix spans ~72 % of portrait width right on open. */
+private const val ANIMATION_FILL = 1.18f
 
-/** Front three-quarter view the turntable starts from, and the QA freeze holds. */
-private const val ANIMATION_START_YAW_DEGREES = 60f
+/** Dramatic front three-quarter angle showing full wingspan & iridescent plumage. */
+private const val ANIMATION_START_YAW_DEGREES = 34f
+
+private const val QA_CLIP_FRACTION = 0.28f
+private const val SHADOW_INTENSITY_LIGHT = 0.32f
+private const val SHADOW_INTENSITY_DARK = 0.24f
+private val TIMELINE_MAX_WIDTH = 340.dp
 
 /**
  * The cross-fade a clip change plays while the subject is moving: the clip being left keeps
@@ -885,9 +973,6 @@ private class ClipFade {
 
 /** Length of the cross-fade between two clips: long enough to read as a transition, not a lag. */
 private const val CLIP_FADE_SECONDS = 0.45f
-
-/** Side of the stage floor: far past the fog, so its edge is never seen. */
-private const val STAGE_FLOOR_SIZE = 90f
 
 /** One full turntable revolution — slow enough that the animation, not the camera, leads. */
 private const val ANIMATION_TURN_MILLIS = 40_000
