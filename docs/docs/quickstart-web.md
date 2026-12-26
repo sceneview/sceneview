@@ -108,11 +108,18 @@ site; from 4.83 you can pin them on jsDelivr, with
 The [type declarations](https://github.com/sceneview/sceneview/blob/main/sceneview-web/npm/viewer/index.d.mts)
 list everything, and the [full API reference](https://sceneview.dev/llms-full.txt) explains it.
 
-## AR from a web page
+## When to use `<model-viewer>` instead
 
-This viewer has no AR and no VR. For "view in your space" from a page, use
-[`<model-viewer>`](https://modelviewer.dev/) with `ar ar-modes="webxr quick-look"`; see
-[why Scene Viewer does not open](web-ar-android.md).
+This viewer downloads about 2.0 MB Brotli (~2.45 MB gzip) of Filament WebAssembly and JavaScript
+before the model, is **Alpha**, and has no AR and no VR. For a plain embedded product viewer,
+broad browser maturity, or "view in your space" AR from a page, use Google's
+[`<model-viewer>`](https://modelviewer.dev/) (much lighter JavaScript bundle, mature, with
+`ar ar-modes="webxr quick-look"`; see [why Scene Viewer does not open](web-ar-android.md)).
+
+Choose SceneView Web when you already ship SceneView on Android and want the same Filament PBR
+engine and lighting, when you need browser rendering of `.3mf` print projects or Gaussian splats
+(`.ply`, `.spz` — see [Gaussian splats](gaussian-splats.md)), or when you want direct `addModel`,
+`setMaterial`, `setStudio` and `hitTest` control.
 
 ## Gaussian splats, 3MF and picking
 
