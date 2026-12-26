@@ -251,19 +251,24 @@ open class ModelNode(
     val parts: List<ModelPart> get() = partPicking.parts
 
     /**
-     * Called with the part of this model a finger tapped: the seat of a chair, not only the chair.
+     * Called with the part of this model a finger tapped, the seat of a chair and not only the chair,
+     * and the point it touched there, in world space: where to pin a label.
      *
      * The part is the one drawn under the finger: found on the triangles of the model, where the
      * node and its animation have them as the finger lands. Nothing is called when the finger lands
      * beside the model, inside its box, or on another touchable node drawn in front. The call comes with
-     * `onSingleTapConfirmed`: a double tap, a drag or a long press is not a tap on a part.
+     * `onSingleTapConfirmed`: a double tap, a drag or a long press is not a tap on a part. The node
+     * given there is the one whose box is the nearest, which can be another one.
      *
-     * A model compressed with Draco or meshopt, or of more than a million triangles, is told by the
-     * box of each part instead. Morph targets are not followed.
+     * A part is told by its box instead, and the point is on that box, in a model compressed with
+     * Draco or meshopt, or of more than a million triangles, or once the models of the app keep 24 MB
+     * of triangles. Morph targets and `EXT_mesh_gpu_instancing` are not followed.
+     *
+     * While it is set, the part is looked for each time a finger lands, whatever gesture follows.
      *
      * @see ModelPart
      */
-    var onPartTap: ((part: ModelPart) -> Unit)? = null
+    var onPartTap: ((part: ModelPart, worldPosition: Position) -> Unit)? = null
 
     /** What [ray] picks of this model, if anything before [maxDistance]. */
     internal fun pickPart(ray: PickRay, maxDistance: Double = PickMesh.MISS): PartPicker<ModelPart> =
@@ -287,7 +292,7 @@ open class ModelNode(
      * - **do nothing:** the node's frame, [stopAnimation], [ModelPart.setColor], [ModelPart.reset];
      * - **throw [IllegalStateException]:** [boundingBox], [halfExtent], [extents], [center],
      *   [size], [worldSize], [worldBoundingBox], [scaleToUnitCube], [centerOrigin], [parts],
-     *   [ModelPart.materialInstance],
+     *   [ModelPart.copyMaterialInstance], [ModelPart.setMaterialInstance],
      *   [animationCount], [playAnimation], [setAnimationSpeed], [skinCount], [skinNames],
      *   [materialVariantNames], [attachSkin], [detachSkin], [getJointCount]; on the sub-nodes, [ChildNode.name] (read once, when the
      *   sub-node is built), [ChildNode.extras], [ChildNode.morphTargetNames] and

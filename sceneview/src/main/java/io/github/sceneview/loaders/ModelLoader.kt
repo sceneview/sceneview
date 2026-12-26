@@ -332,7 +332,7 @@ class ModelLoader(
         resourceResolver: (resourceFileName: String) -> Buffer? = { null }
     ): Model = createModel(buffer, null, unit, releaseSourceData, resourceResolver)
 
-    /** The body of every `createModel`: [fileName]'s extension helps identify [buffer]. */
+    /** The body of every `createModel`: [fileName], for a file read here, helps identify [buffer]. */
     @MainThread
     private fun createModel(
         buffer: Buffer,
@@ -349,7 +349,7 @@ class ModelLoader(
             .also { recordingProvider.ownership.claim(it) }
             ?: throw IllegalArgumentException("Failed to parse glTF model from buffer")
         models += model
-        loadResources(model, source, gltf, resourceResolver)
+        loadResources(model, source, gltf, isOwnFile = fileName != null, resourceResolver)
         if (releaseSourceData) {
             model.releaseSourceDataIfAlive()
         }
@@ -723,7 +723,7 @@ class ModelLoader(
                     // The authored glow AR scales from (#4950): Filament cannot read it back.
                     EmissiveScale.record(model, emissiveStrengths)
                     recordFraming(model, restPose, hasSkins, animationData)
-                    PickGeometries.record(model, pickGeometry)
+                    PickGeometries.record(model, inBackground = true) { pickGeometry }
                     onLoadBegun(model)
                 }
             }
@@ -1168,7 +1168,7 @@ class ModelLoader(
         resourceResolver: (resourceFileName: String) -> Buffer? = { null }
     ): List<ModelInstance> = createInstancedModel(buffer, null, unit, count, resourceResolver)
 
-    /** The body of every `createInstancedModel`: [fileName]'s extension helps identify [buffer]. */
+    /** The body of every `createInstancedModel`: [fileName], for a file read here, helps identify [buffer]. */
     @MainThread
     private fun createInstancedModel(
         buffer: Buffer,
@@ -1185,7 +1185,7 @@ class ModelLoader(
                 .also { recordingProvider.ownership.claim(it) }
                 ?: throw IllegalArgumentException("Failed to parse glTF model from buffer")).also { model ->
                 models += model
-                loadResources(model, source, gltf, resourceResolver)
+                loadResources(model, source, gltf, isOwnFile = fileName != null, resourceResolver)
                 model.releaseSourceDataIfAlive()
             }
         }.filterNotNull()
@@ -1430,6 +1430,7 @@ class ModelLoader(
             claimAndDestroy(models, model) {
                 recordingProvider.ownership.release(it)
                 AnimationEnvelopes.forget(it)
+                PickGeometries.forget(it)
                 PartMaterials.forget(it)
             }
             return
@@ -1451,6 +1452,7 @@ class ModelLoader(
                         else {
                             recordingProvider.ownership.release(model)
                             AnimationEnvelopes.forget(model)
+                            PickGeometries.forget(model)
                             PartMaterials.forget(model)
                         }
                     },
@@ -1613,6 +1615,8 @@ class ModelLoader(
      * resources all resolve never pays for it. [loadModelThen] does that parse off the main thread.
      * The resolved resources (converted, for a WebP image) are checked against [gltf], the parse
      * `createModel` already made.
+     *
+     * @param isOwnFile the loader read [source] itself, so nothing else can change or free it.
      */
     @MainThread
     @Suppress("TooGenericExceptionCaught") // Destroy on any failure, then rethrow it unchanged.
@@ -1620,6 +1624,7 @@ class ModelLoader(
         model: Model,
         source: FilamentModelSource,
         gltf: GltfLimits.Parsed,
+        isOwnFile: Boolean,
         resourceResolver: (String) -> Buffer?,
     ) {
         // `data:` URIs are decoded by gltfio itself; only the others are resolved here.
@@ -1738,7 +1743,8 @@ class ModelLoader(
         // Read before `releaseSourceData`, while the external buffers are at hand.
         val (restPose, animationData) = gltf.framingData(resolved::get)
         recordFraming(model, restPose, gltf.hasSkins, animationData)
-        PickGeometries.record(model, gltf.pickGeometry(resolved::get))
+        // Later when the loader read all of it: the app may free its own buffers once this returns.
+        PickGeometries.record(model, inBackground = isOwnFile && resolved.isEmpty()) { gltf.pickGeometry(resolved::get) }
     }
 
     /**

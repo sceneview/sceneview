@@ -8,6 +8,7 @@ import dev.romainguy.kotlin.math.normalize
 import io.github.sceneview.math.toCollisionRay
 import io.github.sceneview.node.ModelNode
 import io.github.sceneview.node.ModelPart
+import io.github.sceneview.node.ModelPartHit
 import io.github.sceneview.utils.motionEventToRay
 import io.github.sceneview.utils.screenToRay
 import io.github.sceneview.utils.viewToRay
@@ -81,9 +82,8 @@ class CollisionSystem(var view: View) {
      * @return [HitResult] list containing the nodes that were hit sorted by distance.
      * Empty if no nodes were hit.
      */
-    fun hitTest(ray: dev.romainguy.kotlin.math.Ray): List<HitResult> {
-        val pickRay = ray.toPickRay()
-        return colliders.mapNotNull { collider ->
+    fun hitTest(ray: dev.romainguy.kotlin.math.Ray): List<HitResult> =
+        colliders.mapNotNull { collider ->
             HitResult().takeIf {
                 collider.getTransformedShape()?.rayIntersection(ray.toCollisionRay(), it) == true
             }?.apply {
@@ -93,27 +93,42 @@ class CollisionSystem(var view: View) {
                 // per-shape intersection has run — so a ViewNode can map a touch onto the right
                 // pixel when its quad is picked from behind (#3329).
                 setWorldDirection(ray.direction)
-                this.ray = pickRay
             }?.takeIf {
                 it.node.isHittable
             }
         }.sortedBy { it.getDistance() }
-    }
 
     /**
-     * The part under [motionEvent] of a model that listens to [ModelNode.onPartTap], or `null`.
+     * The part of a model under [motionEvent], from a gesture of your own. For a tap,
+     * `ModelNode(onPartTap = { part, worldPosition -> })` is all it takes.
      *
-     * Every [ModelNode] is asked for what it draws, not for its box: a finger between the legs of a
-     * table reaches the chair behind it, and one on the raised arm of an animated character reaches
-     * it outside the box of its rest pose. Any other node hides what is behind its collider.
+     * ```kotlin
+     * val part = collisionSystem.nearestPart(motionEvent)
+     * ```
+     *
+     * @see nearestPart
      */
-    internal fun tappedPart(motionEvent: MotionEvent): ModelPart? {
+    fun nearestPart(motionEvent: MotionEvent): ModelPart? =
+        view.motionEventToRay(motionEvent)?.let { nearestPart(it) }
+
+    /**
+     * The part of a model [ray] meets first, or `null` when it meets none, or another node before it.
+     *
+     * Every [ModelNode] is asked for what it draws, not for its box as [hitTest] does: a ray between
+     * the legs of a table reaches the chair behind it, and one on the raised arm of an animated
+     * character reaches it outside the box of its rest pose. Any other node hides what is behind
+     * its collider. A node that is not [touchable][io.github.sceneview.node.Node.isTouchable] or
+     * [visible][io.github.sceneview.node.Node.isVisible] hides nothing and is not picked.
+     */
+    fun nearestPart(ray: dev.romainguy.kotlin.math.Ray): ModelPart? = nearestPartHit(ray)?.part
+
+    /** What a finger landing with [motionEvent] tells [ModelNode.onPartTap], or `null`. */
+    internal fun tappedPart(motionEvent: MotionEvent): ModelPartHit? {
         if (colliders.none { (it.node as? ModelNode)?.onPartTap != null }) return null
-        return view.motionEventToRay(motionEvent)?.let(::nearestPart)?.takeIf { it.node.onPartTap != null }
+        return view.motionEventToRay(motionEvent)?.let(::nearestPartHit)?.takeIf { it.part.node.onPartTap != null }
     }
 
-    /** The part [ray] meets first, or `null` when it meets none, or another node before it. */
-    internal fun nearestPart(ray: dev.romainguy.kotlin.math.Ray): ModelPart? {
+    internal fun nearestPartHit(ray: dev.romainguy.kotlin.math.Ray): ModelPartHit? {
         val pickRay = ray.toPickRay()
         val hit = RayHit()
         var part: ModelPart? = null
@@ -132,7 +147,7 @@ class CollisionSystem(var view: View) {
                 nearest = hit.getDistance().toDouble()
             }
         }
-        return part
+        return part?.let { ModelPartHit(it, ray.origin + normalize(ray.direction) * nearest.toFloat()) }
     }
 
     /** Counts distances in metres, like the colliders, whatever the length of the direction. */

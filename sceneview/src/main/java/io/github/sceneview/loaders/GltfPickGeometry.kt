@@ -26,10 +26,10 @@ internal class GltfPickGeometry private constructor(
      * One mesh primitive.
      *
      * @property mesh its triangles, or `null` when they are not known.
-     * @property box its `[minX, minY, minZ, maxX, maxY, maxZ]`, or `null` for one that draws points
-     * or lines: no finger can aim at it.
+     * @property box its `[minX, minY, minZ, maxX, maxY, maxZ]`, or `null` when the glTF leaves it out.
+     * @property isSurface `false` when it draws points or lines: no finger can aim at it.
      */
-    class Shape(val mesh: PickMesh?, val box: DoubleArray?)
+    class Shape(val mesh: PickMesh?, val box: DoubleArray?, val isSurface: Boolean = true)
 
     /** A node with a mesh. @property skin the index of its skin, or -1. */
     class Node(val shapes: List<Shape>, val skin: Int)
@@ -39,10 +39,17 @@ internal class GltfPickGeometry private constructor(
      *
      * @property nodes the glTF node, or the position among the entities, of each.
      * @property structure how many children and how many primitives each has.
-     * @property places where each is and the box it fills, `NaN` where it is not known.
+     * @property places the matrix of each, then the center and the half extent of its box as
+     * Filament keeps them, `NaN` where they are not known.
      */
     class Tree(val nodes: IntArray, val structure: IntArray, places: () -> FloatArray) {
         val places by lazy(LazyThreadSafetyMode.NONE, places)
+
+        /** What gltfio copies as it is: where each node stands and its box, not how it is turned. */
+        val landmarks: List<Float> get() = places.indices.filter { it % PLACE_SIZE >= 12 }.map { places[it] + 0f }
+
+        // + 0: a list tells -0 from 0.
+        val position: List<Float> get() = (12..14).map { places[it] + 0f }
 
         fun distanceTo(other: Tree): Float {
             var sum = 0f
@@ -64,23 +71,59 @@ internal class GltfPickGeometry private constructor(
      * has it.
      */
     fun nodesInEntityOrder(entities: List<Tree>): IntArray? {
-        val left = roots.toMutableList()
+        if (entities.size != roots.size) return null
         val order = IntArray(entities.sumOf { it.nodes.size }) { -1 }
-        for (tree in entities) {
-            val alike = left.filter { it.structure.contentEquals(tree.structure) }
-            val root = (if (alike.size > 1) alike.minByOrNull(tree::distanceTo) else alike.firstOrNull()) ?: return null
-            left -= root
-            for (i in tree.nodes.indices) order[tree.nodes[i]] = root.nodes[i]
+        val rootsByStructure = roots.groupBy { it.structure.asList() }
+        for ((structure, alike) in entities.groupBy { it.structure.asList() }) {
+            val pairs = pair(alike, rootsByStructure[structure].orEmpty()) ?: return null
+            for ((tree, root) in pairs) for (i in tree.nodes.indices) order[tree.nodes[i]] = root.nodes[i]
         }
-        return order.takeIf { left.isEmpty() && -1 !in it }
+        return order.takeIf { -1 !in it }
+    }
+
+    /**
+     * Each of [entities] with one of [roots], all of the same structure. A scene can have thousands:
+     * they are looked up by what gltfio copies, and compared only with those that share it.
+     */
+    private fun pair(entities: List<Tree>, roots: List<Tree>): List<Pair<Tree, Tree>>? {
+        if (entities.size != roots.size) return null
+        if (roots.size == 1) return listOf(entities[0] to roots[0])
+        val pairs = ArrayList<Pair<Tree, Tree>>(roots.size)
+        val rootsLeft = LinkedHashSet(roots)
+        var entitiesLeft = entities
+        var compared = 0L
+        for (key in listOf<(Tree) -> List<Float>>(Tree::landmarks, Tree::position, { emptyList() })) {
+            val rootsByKey = rootsLeft.groupByTo(HashMap(), key)
+            entitiesLeft = entitiesLeft.filter { tree ->
+                val candidates = rootsByKey[key(tree)]
+                if (candidates.isNullOrEmpty()) return@filter true
+                var nearest = candidates.lastIndex
+                var distance = Float.POSITIVE_INFINITY
+                for (i in candidates.indices.reversed()) {
+                    if (candidates.size == 1 || distance == 0f) break
+                    compared += tree.nodes.size
+                    val other = tree.distanceTo(candidates[i])
+                    if (other < distance) { distance = other; nearest = i }
+                }
+                if (compared > MAX_COMPARED) return null
+                val root = candidates.removeAt(nearest)
+                rootsLeft -= root
+                pairs += tree to root
+                false
+            }
+        }
+        return pairs
     }
 
     companion object {
-        /** Past this many, the boxes: about 12 MB of heap for as long as the model lives. */
+        /** Past this many, the boxes: 16 MB of heap, 23 MB with a skin, for as long as the model lives. */
         const val MAX_TRIANGLES = 1_000_000L
 
         /** How many values [Tree.places] has for each node: a matrix, then a box. */
         const val PLACE_SIZE = 16 + 6
+
+        /** How many nodes [pair] compares before it gives up, and the model keeps its boxes. */
+        private const val MAX_COMPARED = 1_000_000L
 
         private const val TRIANGLES = 4
         private const val TRIANGLE_STRIP = 5
@@ -141,9 +184,11 @@ internal class GltfPickGeometry private constructor(
                         val matrix = GltfRestPose.local(nodes.optJSONObject(index))
                         for (k in 0 until 16) places[i * PLACE_SIZE + k] = matrix[k].toFloat()
                         val boxes = withMesh.getOrNull(index)?.shapes?.mapNotNull { it.box }.orEmpty()
-                        if (boxes.isNotEmpty()) for (k in 0 until 6) {
-                            places[i * PLACE_SIZE + 16 + k] =
-                                (if (k < 3) boxes.minOf { it[k] } else boxes.maxOf { it[k] }).toFloat()
+                        if (boxes.isNotEmpty()) for (axis in 0 until 3) {
+                            val min = boxes.minOf { it[axis] }.toFloat()
+                            val max = boxes.maxOf { it[axis + 3] }.toFloat()
+                            places[i * PLACE_SIZE + 16 + axis] = (max + min) * 0.5f
+                            places[i * PLACE_SIZE + 19 + axis] = (max - min) * 0.5f
                         }
                     }
                 }
@@ -164,10 +209,11 @@ internal class GltfPickGeometry private constructor(
             read: (index: Int) -> FloatArray?,
         ): Shape {
             val mode = primitive.optInt("mode", TRIANGLES)
-            if (mode != TRIANGLES && mode != TRIANGLE_STRIP) return Shape(null, null)
             val attributes = primitive.optJSONObject("attributes")
             fun attribute(name: String) = attributes?.optInt(name, -1)?.takeIf { it >= 0 }
-            val position = attribute("POSITION") ?: return Shape(null, null)
+            val position = attribute("POSITION") ?: return Shape(null, null, isSurface = false)
+            val box = box(accessors.optJSONObject(position))
+            if (mode != TRIANGLES && mode != TRIANGLE_STRIP) return Shape(null, box, isSurface = false)
             val positions = read(position)
             // Exact as floats: a mesh under the limit has fewer than 2^24 vertices.
             val indices = primitive.optInt("indices", -1).takeIf { it >= 0 }?.let(read)
@@ -178,7 +224,7 @@ internal class GltfPickGeometry private constructor(
                 if (isSkinned) attribute("JOINTS_0")?.let(read) else null,
                 if (isSkinned) attribute("WEIGHTS_0")?.let(read) else null,
             )?.takeIf { it.isSkinned || !isSkinned }
-            return Shape(mesh, box(accessors.optJSONObject(position)))
+            return Shape(mesh, box)
         }
 
         /** The corners of each triangle of a strip, every other one turned back to face the same way. */

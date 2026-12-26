@@ -627,48 +627,6 @@ public final class io/github/sceneview/collision/OctreeKt {
 	public static final fun acceleratedRayMeshIntersection (Lio/github/sceneview/collision/Ray;Ljava/util/List;Lio/github/sceneview/collision/Octree;)Lio/github/sceneview/collision/MeshCollider$MeshHitResult;
 }
 
-public final class io/github/sceneview/collision/PartPicker {
-	public fun <init> ()V
-	public fun <init> (D)V
-	public synthetic fun <init> (DILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun addBox (Ljava/lang/Object;DD)V
-	public final fun addTriangle (Ljava/lang/Object;D)V
-	public final fun getDistance ()D
-	public final fun getPart ()Ljava/lang/Object;
-	public final fun getReach ()D
-}
-
-public final class io/github/sceneview/collision/PickMesh {
-	public static final field Companion Lio/github/sceneview/collision/PickMesh$Companion;
-	public static final field MISS D
-	public synthetic fun <init> ([S[D[D[S[II[B[BLkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun distance (Lio/github/sceneview/collision/PickRay;[FZD)D
-	public static synthetic fun distance$default (Lio/github/sceneview/collision/PickMesh;Lio/github/sceneview/collision/PickRay;[FZDILjava/lang/Object;)D
-	public final fun distanceSkinned (Lio/github/sceneview/collision/PickRay;[FD)D
-	public static synthetic fun distanceSkinned$default (Lio/github/sceneview/collision/PickMesh;Lio/github/sceneview/collision/PickRay;[FDILjava/lang/Object;)D
-	public final fun getTriangleCount ()I
-	public final fun isSkinned ()Z
-}
-
-public final class io/github/sceneview/collision/PickMesh$Companion {
-	public final fun jointMatrices ([F[F)[F
-	public final fun movedBox ([D[F)[D
-	public final fun of ([F[I[F[F)Lio/github/sceneview/collision/PickMesh;
-	public static synthetic fun of$default (Lio/github/sceneview/collision/PickMesh$Companion;[F[I[F[FILjava/lang/Object;)Lio/github/sceneview/collision/PickMesh;
-}
-
-public final class io/github/sceneview/collision/PickRay {
-	public fun <init> (DDDDDD)V
-	public final fun boxEntry ([D)D
-	public final fun getDirectionX ()D
-	public final fun getDirectionY ()D
-	public final fun getDirectionZ ()D
-	public final fun getOriginX ()D
-	public final fun getOriginY ()D
-	public final fun getOriginZ ()D
-	public final fun into ([F)Lio/github/sceneview/collision/PickRay;
-}
-
 public final class io/github/sceneview/collision/Plane {
 	public static final field Companion Lio/github/sceneview/collision/Plane$Companion;
 	public fun <init> (Lio/github/sceneview/collision/Vector3;Lio/github/sceneview/collision/Vector3;)V

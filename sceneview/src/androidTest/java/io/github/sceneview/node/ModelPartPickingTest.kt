@@ -9,6 +9,7 @@ import com.google.android.filament.View
 import com.google.android.filament.gltfio.Gltfio
 import com.google.android.filament.utils.Utils
 import dev.romainguy.kotlin.math.Ray
+import dev.romainguy.kotlin.math.length
 import io.github.sceneview.SceneNodeManager
 import io.github.sceneview.collision.CollisionSystem
 import io.github.sceneview.createEglContext
@@ -82,6 +83,9 @@ class ModelPartPickingTest {
                 assertNull("$name has only the lower half", upper(x))
                 assertEquals(model, lower(x)?.node)
             }
+            // The front of the cube is 0.5 in front of its center.
+            val hit = collisions.nearestPartHit(down(2.3f, 0.2f - row * 5f))!!.worldPosition
+            assertEquals(0f, length(hit - Position(2.3f, 0.2f - row * 5f, 0.5f)), 1e-4f)
             assertEquals("a child", "c.child", part(4f, 2.5f - row * 5f)?.name)
             assertEquals("two materials", listOf(0, 1), listOf(lower(6f), upper(6f)).map { it?.primitiveIndex })
             assertEquals("d", upper(6f)?.name)
@@ -97,8 +101,10 @@ class ModelPartPickingTest {
         assertNull(part(-0.3f, -0.2f))
     }
 
-    private fun part(x: Float, y: Float) =
-        collisions.nearestPart(Ray(origin = Position(x, y, 5f), direction = Direction(z = -1f)))
+    private fun part(x: Float, y: Float) = collisions.nearestPart(down(x, y))
+
+    // Twice as long as a unit: distances are in metres all the same.
+    private fun down(x: Float, y: Float) = Ray(origin = Position(x, y, 5f), direction = Direction(z = -2f))
 
     /** `unit_cube_1m.glb` with six roots, four of them alike: a half of the front of the cube. */
     private fun sixRoots(): ByteBuffer {

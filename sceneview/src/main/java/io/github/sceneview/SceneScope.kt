@@ -262,8 +262,9 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * @param isEditable     Turns on pinch to scale and two-finger twist to rotate. A one-finger
      *                       drag also needs [NodeImpl.isPositionEditable], `false` by default.
      * @param onPartTap      Called with the part of the model that was tapped, such as the seat of a
-     *                       chair: `onPartTap = { selected = it }`, then `selected?.setColor(Color.Red)`
-     *                       and `selected?.reset()`. See [ModelPart].
+     *                       chair, and the point touched, in world space:
+     *                       `onPartTap = { part, _ -> selected = part }`, then
+     *                       `selected?.setColor(Color.Red)` and `selected?.reset()`. See [ModelPart].
      * @param apply          Additional imperative configuration applied once on creation.
      * @param content        Optional child nodes declared in a [NodeScope].
      */
@@ -284,7 +285,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         scale: Scale = Scale(1f),
         isVisible: Boolean = true,
         isEditable: Boolean = false,
-        onPartTap: ((part: ModelPart) -> Unit)? = null,
+        onPartTap: ((part: ModelPart, worldPosition: Position) -> Unit)? = null,
         apply: ModelNodeImpl.() -> Unit = {},
         content: (@Composable NodeScope.() -> Unit)? = null
     ) {

@@ -10,10 +10,8 @@ import kotlin.math.roundToInt
  *
  * Distances are counted in lengths of the direction, so they are the same in every space the ray is
  * moved [into].
- *
- * Library plumbing behind `ModelNode.onPartTap`.
  */
-class PickRay(
+internal class PickRay(
     val originX: Double,
     val originY: Double,
     val originZ: Double,
@@ -78,10 +76,8 @@ class PickRay(
  * one takes 8 more for its joints. Every [CHUNK] triangles in a row have a box, one per joint
  * that moves them, so that a ray reads the triangles of the few it crosses: the cost of a tap
  * follows what is under the finger, not the size of the model.
- *
- * Library plumbing behind `ModelNode.onPartTap`.
  */
-class PickMesh private constructor(
+internal class PickMesh private constructor(
     private val positions: ShortArray,
     private val low: DoubleArray,
     private val step: DoubleArray,
@@ -136,6 +132,12 @@ class PickMesh private constructor(
     val isSkinned: Boolean get() = joints != null
 
     val triangleCount: Int get() = corners / 3
+
+    /** The memory it keeps. */
+    val byteCount: Long
+        get() = 2L * (positions.size + (indices16?.size ?: 0) + chunkBoxes.size) +
+            4L * ((indices32?.size ?: 0) + chunkStarts.size) +
+            (joints?.size ?: 0) + (weights?.size ?: 0) + (chunkJoints?.size ?: 0)
 
     private fun vertexAt(corner: Int): Int = when {
         indices16 != null -> indices16[corner].toInt() and 0xFFFF
@@ -436,11 +438,9 @@ class PickMesh private constructor(
  * larger than it: only when no triangle was met, and the smallest box crossed then wins, not the
  * nearest. A car's body has a box that holds its wheels; a finger on a wheel crosses both.
  *
- * Library plumbing behind `ModelNode.onPartTap`.
- *
  * @param maxDistance what is hidden behind something else: nothing past it is picked.
  */
-class PartPicker<P : Any>(private val maxDistance: Double = PickMesh.MISS) {
+internal class PartPicker<P : Any>(private val maxDistance: Double = PickMesh.MISS) {
     private var byTriangle: P? = null
     private var triangleDistance = maxDistance
     private var byBox: P? = null

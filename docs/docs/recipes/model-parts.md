@@ -41,7 +41,7 @@ fun ChairConfigurator() {
     Column {
         SceneView(modifier = Modifier.weight(1f)) {
             rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")?.let {
-                ModelNode(modelInstance = it, scaleToUnits = 1f, onPartTap = { part -> selected = part })
+                ModelNode(modelInstance = it, scaleToUnits = 1f, onPartTap = { part, _ -> selected = part })
             }
         }
         Text(selected?.name ?: "Tap a part of the chair")
@@ -57,20 +57,23 @@ fun ChairConfigurator() {
 ## Key Points
 
 - `onPartTap` gives the part drawn under the finger, found on the triangles of the model where its
-  node and its animation have them. A tap beside the model, or on another node in front, calls nothing
+  node and its animation have them, and the point touched: `onPartTap = { part, worldPosition -> }`.
+  A tap beside the model, or on another node in front, calls nothing
 - A part is one glTF mesh primitive: a piece of mesh with one material. `part.name` is the name of
   its glTF node, `part.materialName` the name of its material
 - A change stays on that part: the parts that share its material and the other instances of the model
   keep theirs. `reset()` gives the model's material back
 - `setColor(color)` replaces the base color texture. `setColor(color, keepTexture = true)` multiplies
   it instead, which keeps the pattern and only darkens it
-- For anything else, set the part's own material: `part.materialInstance.setRoughnessFactor(0.1f)`,
-  or assign one from the material loader: `part.materialInstance = materialLoader.createColorInstance(Color.Gray, metallic = 1f)`
+- For anything else, change a copy of its material, which `reset()` destroys:
+  `part.copyMaterialInstance().setRoughnessFactor(0.1f)`. Or give it another one:
+  `part.setMaterialInstance(materialLoader.createColorInstance(Color.Gray, metallic = 1f))`
 - Without a tap, `modelNode.parts` lists them all. To color every part drawn with one material:
   `node.parts.filter { it.materialName == part.materialName }.forEach { it.setColor(Color.Red) }`
 - A model compressed with Draco or meshopt, or of more than a million triangles, is told by the box of
-  each part: exact enough for parts that stand apart, not for one part inside another
-- From a gesture or a ray of your own: `collisionSystem.hitTest(event).firstNotNullOfOrNull { it.part }`
+  each part: exact enough for parts that stand apart, not for one part inside another. So is a model
+  loaded once those of the app keep 24 MB of triangles
+- From a gesture or a ray of your own: `collisionSystem.nearestPart(motionEvent)` or `nearestPart(ray)`
 
 ---
 

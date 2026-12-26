@@ -12,6 +12,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlin.random.Random
 
 /** #4386: the triangles a tap on a part is matched against, read from the glTF at load. */
 @RunWith(RobolectricTestRunner::class) // org.json is an Android API
@@ -71,9 +72,16 @@ class GltfPickGeometryTest {
     @Test
     fun `points and lines are nothing to aim at`() {
         val geometry = model(primitives = """{"attributes": {"POSITION": 0}, "mode": 0}""").pickGeometry()!!
+        assertTrue(!geometry.nodes.single()!!.shapes.single().isSurface)
+    }
+
+    @Test
+    fun `compressed triangles without a min and max are still something to aim at`() {
+        val geometry = model(primitives = """{"attributes": {"POSITION": 8}, "indices": 1}""").pickGeometry()!!
         val shape = geometry.nodes.single()!!.shapes.single()
         assertNull(shape.mesh)
         assertNull(shape.box)
+        assertTrue(shape.isSurface)
     }
 
     @Test
@@ -112,11 +120,15 @@ class GltfPickGeometryTest {
             .also { identity.copyInto(it); it[12] = x }
     }
 
-    private fun roots(nodes: String, scene: String) = GltfLimits.parse(
+    private fun roots(
+        nodes: String,
+        scene: String,
+        meshes: String = """{"primitives": [{"attributes": {"POSITION": 0}}]}""",
+        accessors: String = """{"componentType": 5126, "count": 3, "type": "VEC3"}""",
+    ) = GltfLimits.parse(
         glb("""
             {"asset": {"version": "2.0"}, "scenes": [{"nodes": $scene}], "nodes": $nodes,
-             "meshes": [{"primitives": [{"attributes": {"POSITION": 0}}]}],
-             "accessors": [{"componentType": 5126, "count": 3, "type": "VEC3"}]}
+             "meshes": [$meshes], "accessors": [$accessors]}
         """),
     ).pickGeometry()!!
 
@@ -145,6 +157,65 @@ class GltfPickGeometryTest {
     }
 
     @Test
+    fun `roots at the same place are told apart by how they are turned`() {
+        val geometry = roots(
+            """[{"mesh": 0, "scale": [1, 1, 1]}, {"mesh": 0, "scale": [3, 1, 1]}, {"mesh": 0, "scale": [2, 1, 1]}]""",
+            scene = "[0, 1, 2]",
+        )
+        val entities = floatArrayOf(2.0001f, 0.9999f, 3f)
+            .mapIndexed { i, scale -> tree(i, 0, 1).also { it.places[0] = scale } }
+        assertArrayEquals(intArrayOf(2, 0, 1), geometry.nodesInEntityOrder(entities))
+    }
+
+    // Read for every model: comparing each root with all the others took 3 s here, more on a phone.
+    @Test(timeout = 5_000)
+    fun `ten thousand roots are matched at once`() {
+        val count = 10_000
+        val entities = (0 until count).shuffled(Random(7))
+        // One object each, as Blender exports them.
+        val spread = roots(
+            nodes = List(count) { """{"mesh": 0, "translation": [${it * 1.5}, 0, -0.0]}""" }.toString(),
+            scene = List(count) { it }.toString(),
+        )
+        assertArrayEquals(
+            entities.toIntArray(),
+            spread.nodesInEntityOrder(entities.mapIndexed { i, node -> tree(i, 0, 1, x = node * 1.5f) }),
+        )
+        // All at the origin, each with its own vertices, as CAD exports them. The box Filament keeps.
+        fun min(node: Int) = node * 0.1
+        fun max(node: Int) = node * 0.1 + 0.3
+        val stacked = roots(
+            nodes = List(count) { """{"mesh": $it}""" }.toString(),
+            scene = List(count) { it }.toString(),
+            meshes = List(count) { """{"primitives": [{"attributes": {"POSITION": $it}}]}""" }.joinToString(),
+            accessors = List(count) {
+                """{"componentType": 5126, "count": 3, "type": "VEC3", "min": [${min(it)}, 0, 0], "max": [${max(it)}, 1, 1]}"""
+            }.joinToString(),
+        )
+        assertArrayEquals(
+            entities.toIntArray(),
+            stacked.nodesInEntityOrder(
+                entities.mapIndexed { i, node ->
+                    tree(i, 0, 1).also {
+                        val (min, max) = min(node).toFloat() to max(node).toFloat()
+                        floatArrayOf((max + min) * 0.5f, 0.5f, 0.5f, (max - min) * 0.5f, 0.5f, 0.5f).copyInto(it.places, 16)
+                    }
+                },
+            ),
+        )
+    }
+
+    @Test
+    fun `thousands of roots nothing tells apart are left to their boxes`() {
+        val count = 3_000
+        val geometry = roots(
+            nodes = List(count) { """{"mesh": 0, "scale": [${it + 1}, 1, 1]}""" }.toString(),
+            scene = List(count) { it }.toString(),
+        )
+        assertNull(geometry.nodesInEntityOrder(List(count) { i -> tree(i, 0, 1).also { it.places[0] = i + 1.5f } }))
+    }
+
+    @Test
     fun `entities that are not those of the glTF are not matched`() {
         val geometry = roots("""[{"mesh": 0}, {}]""", scene = "[0, 1]")
         assertNull(geometry.nodesInEntityOrder(listOf(tree(0, 0, 1))))
@@ -155,7 +226,8 @@ class GltfPickGeometryTest {
     /**
      * One node, one mesh, and accessors for: 0 a triangle at the origin and 1 its indices, 2 the same
      * triangle 10 to the right, 3 a square as a strip, 4 compressed positions, 5 a huge mesh, 6 as
-     * many joints or weights as the triangle needs, 7 an inverse bind matrix.
+     * many joints or weights as the triangle needs, 7 an inverse bind matrix, 8 compressed positions
+     * without a min and max.
      */
     private fun model(primitives: String, node: String = """"name": "part"""", more: String = ""): GltfLimits.Parsed {
         val bin = ByteBuffer.allocate(256).order(ByteOrder.LITTLE_ENDIAN).apply {
@@ -181,7 +253,8 @@ class GltfPickGeometryTest {
                     {"componentType": 5122, "normalized": true, "count": 3, "type": "VEC3", "min": [-32767, 0, 0], "max": [32767, 32767, 0]},
                     {"componentType": 5126, "count": 4000000, "type": "VEC3", "min": [0, 0, 0], "max": [1, 1, 0]},
                     {"bufferView": 0, "byteOffset": 128, "componentType": 5121, "count": 3, "type": "VEC4"},
-                    {"bufferView": 0, "byteOffset": 140, "componentType": 5126, "count": 1, "type": "MAT4"}
+                    {"bufferView": 0, "byteOffset": 140, "componentType": 5126, "count": 1, "type": "MAT4"},
+                    {"componentType": 5126, "count": 3, "type": "VEC3"}
                   ],
                   "bufferViews": [{"buffer": 0, "byteLength": 256}],
                   "buffers": [{"byteLength": 256}]$more

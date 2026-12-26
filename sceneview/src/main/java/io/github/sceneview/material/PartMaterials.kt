@@ -30,12 +30,6 @@ internal object PartMaterials {
         var assigned: MaterialInstance? = null
 
         var copy: MaterialInstance? = null
-
-        /** The app holds [copy], and may draw something else with it. */
-        var isCopyHandedOut = false
-
-        /** The copies the app held that no longer draw the part. */
-        val retired = mutableListOf<MaterialInstance>()
     }
 
     // Weak: a model dropped without destroyModel still frees its entry.
@@ -56,16 +50,13 @@ internal object PartMaterials {
     }
 
     /** The copy that draws this primitive alone, made on the first call from what it is drawn with. */
-    fun own(node: ModelNode.RenderableNode, primitive: Int, handOut: Boolean): MaterialInstance {
+    fun own(node: ModelNode.RenderableNode, primitive: Int): MaterialInstance {
         val bound = node.getMaterialInstanceAt(primitive)
-        val copy = find(node, primitive)?.copy?.takeIf { it.isSame(bound) } ?: run {
-            val copy = MaterialInstance.duplicate(bound)
-            bound.materialOrNull?.let { materialRegistry.register(copy, it) }
-            assign(node, primitive, copy)
-            find(node, primitive)!!.copy = copy
-            copy
-        }
-        if (handOut) find(node, primitive)!!.isCopyHandedOut = true
+        find(node, primitive)?.copy?.takeIf { it.isSame(bound) }?.let { return it }
+        val copy = MaterialInstance.duplicate(bound)
+        bound.materialOrNull?.let { materialRegistry.register(copy, it) }
+        assign(node, primitive, copy)
+        find(node, primitive)!!.copy = copy
         return copy
     }
 
@@ -90,12 +81,10 @@ internal object PartMaterials {
         changed.dropCopy(node)
     }
 
-    /** Destroys the copy that no longer draws the part, unless the app can still use it. */
+    /** Destroys the copy that no longer draws the part. */
     private fun Changed.dropCopy(node: ModelNode.RenderableNode) {
-        val copy = copy ?: return
-        if (isCopyHandedOut) retired += copy else node.engine.safeDestroyMaterialInstance(copy)
-        this.copy = null
-        isCopyHandedOut = false
+        copy?.let(node.engine::safeDestroyMaterialInstance)
+        copy = null
     }
 
     /** The copies that draw parts of [model], in all its instances. */
@@ -116,14 +105,11 @@ internal object PartMaterials {
                 renderables.setMaterialInstanceAt(renderable, primitive, original)
             }
             changed.copy?.let(engine::safeDestroyMaterialInstance)
-            changed.retired.forEach(engine::safeDestroyMaterialInstance)
         }
     }
 
     /** Forgets [model] when the engine, and the copies with it, are gone already. */
     fun forget(model: Model) {
-        byModel.remove(model)?.values?.forEach { changed ->
-            (changed.retired + listOfNotNull(changed.copy)).forEach(materialRegistry::forget)
-        }
+        byModel.remove(model)?.values?.forEach { changed -> changed.copy?.let(materialRegistry::forget) }
     }
 }

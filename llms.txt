@@ -1383,7 +1383,7 @@ SceneView {
     scale: Scale = Scale(1f),
     isVisible: Boolean = true,
     isEditable: Boolean = false,
-    onPartTap: ((part: ModelPart) -> Unit)? = null,
+    onPartTap: ((part: ModelPart, worldPosition: Position) -> Unit)? = null,
     apply: ModelNode.() -> Unit = {},
     content: (@Composable NodeScope.() -> Unit)? = null
 )
@@ -1406,7 +1406,7 @@ var selected by remember { mutableStateOf<ModelPart?>(null) }
 Column {
     SceneView(modifier = Modifier.weight(1f)) {
         rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")?.let {
-            ModelNode(modelInstance = it, scaleToUnits = 1f, onPartTap = { part -> selected = part })
+            ModelNode(modelInstance = it, scaleToUnits = 1f, onPartTap = { part, _ -> selected = part })
         }
     }
     Text(selected?.name ?: "Tap a part")
@@ -1416,19 +1416,25 @@ Column {
 ```
 - A `ModelPart` is one glTF mesh primitive, a piece of mesh with one material: `name` (its glTF node),
   `materialName`, `node: ModelNode`, `renderableNode`, `primitiveIndex`.
+- `onPartTap = { part, worldPosition -> }`: `worldPosition` is the point touched on the part, in world
+  space, to pin a label there.
 - Picked on the triangles of the model, where the node and its animation (skins included) have them as
   the finger lands. Called with `onSingleTapConfirmed`: not for a drag, a long press, a double tap, a
-  tap beside the model or on a touchable node in front. A Draco or meshopt model, or one of more than a
-  million triangles, is picked by the box of each part. Morph targets are not followed.
+  tap beside the model or on a touchable node in front. The `node` of `onSingleTapConfirmed` is the one
+  whose box is the nearest: it can be another model.
+- Picked by the box of each part instead: a Draco or meshopt model, one of more than a million
+  triangles, or one loaded once the models of the app keep 24 MB of triangles. Morph targets and
+  `EXT_mesh_gpu_instancing` are not followed.
 - `setColor(color: Color, keepTexture: Boolean = false)`: exactly this color, in place of the base color
-  texture; `keepTexture = true` multiplies the texture. `materialInstance` (get): a copy for this part
-  alone, `part.materialInstance.setRoughnessFactor(0.1f)`; (set): any other one,
-  `part.materialInstance = materialLoader.createColorInstance(Color.Gray, metallic = 1f)`, which stays
-  yours to destroy. `reset()`: the model's material back.
+  texture; `keepTexture = true` multiplies the texture.
+- `copyMaterialInstance()`: draws the part with a copy of its material and returns the copy, for any
+  other parameter: `part.copyMaterialInstance().setRoughnessFactor(0.1f)`. Do not keep it: `reset()`
+  destroys it. `setMaterialInstance(materialLoader.createColorInstance(Color.Gray, metallic = 1f))`:
+  another material, which stays yours to destroy. `reset()`: the model's material back.
 - A change stays on this part of this instance: not on the parts that share its glTF material. For all
   of them: `node.parts.filter { it.materialName == part.materialName }.forEach { it.setColor(color) }`.
-- Without a tap: `node.parts: List<ModelPart>`, e.g. `node.parts.first { it.name == "Seat" }`. From a hit
-  test of your own: `collisionSystem.hitTest(event).firstNotNullOfOrNull { it.part }`.
+- Without a tap: `node.parts: List<ModelPart>`, e.g. `node.parts.first { it.name == "Seat" }`. From a
+  gesture or a ray of your own: `collisionSystem.nearestPart(motionEvent)`, `nearestPart(ray)`.
 
 Reactive animation example (Fox, CC BY 4.0, by PixelMannen, tomkranis, AsoboStudio and scurest):
 ```kotlin
@@ -1520,7 +1526,7 @@ clearing their handles, so the node guards each of its members that reaches them
 - Do nothing: the node's frame, `stopAnimation`, `ModelPart.setColor`, `ModelPart.reset`, the `ModelNode` composable (the node leaves the
   scene), `rememberModelAnimationState` (reads idle), the scene inspector and the editing overlay.
 - Throw `IllegalStateException` instead of a native crash: `boundingBox`, `halfExtent`, `extents`,
-  `center`, `size`, `worldSize`, `worldBoundingBox`, `scaleToUnitCube`, `centerOrigin`, `parts`, `ModelPart.materialInstance`,
+  `center`, `size`, `worldSize`, `worldBoundingBox`, `scaleToUnitCube`, `centerOrigin`, `parts`, `ModelPart.copyMaterialInstance`, `ModelPart.setMaterialInstance`,
   `animationCount`, `playAnimation`, `setAnimationSpeed`, `skinCount`, `skinNames`,
   `materialVariantNames`, `attachSkin`, `detachSkin`, `getJointCount`; on the sub-nodes, `ChildNode.name` (read once, when the sub-node is built),
   `ChildNode.extras`, `ChildNode.morphTargetNames` and `RenderableNode.getMaterialInstanceAt`; the
@@ -6765,7 +6771,7 @@ SceneView(
 ```
 
 `node` is the node whose collider the finger met: for a model, its box. For the part of the model under
-the finger, use `ModelNode(onPartTap = { part -> })`, see "ModelNode".
+the finger, use `ModelNode(onPartTap = { part, worldPosition -> })`, see "ModelNode".
 
 ---
 
@@ -9379,9 +9385,9 @@ val fromRay = collisionSystem.hitTest(                            // explicit ko
 // reset — prefer `nodeOrNull`, which returns null instead of throwing.
 val hitNode: Node? = fromPixels.firstOrNull()?.nodeOrNull
 
-// From 4.84.0, `part`: the part of the model the ray meets, on its triangles. null for another node,
-// or when the ray only crosses the box of the model.
-val part: ModelPart? = fromPixels.firstNotNullOfOrNull { it.part }
+// `hitTest` meets the box of a model. From 4.84.0, `nearestPart` meets its triangles: the part drawn
+// there, or null for none or behind another node. It takes a Ray or a MotionEvent.
+val part: ModelPart? = collisionSystem.nearestPart(Ray(origin = Position(0f), direction = Direction(z = -1f)))
 ```
 
 A renderable node's collider tracks its geometry: every `updateGeometry(...)` overload

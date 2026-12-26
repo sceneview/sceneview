@@ -6,16 +6,17 @@ import com.google.android.filament.MaterialInstance
 import io.github.sceneview.collision.PartPicker
 import io.github.sceneview.collision.PickMesh
 import io.github.sceneview.collision.PickRay
-import io.github.sceneview.loaders.GltfPickGeometry
 import io.github.sceneview.material.PartMaterials
 import io.github.sceneview.material.materialOrNull
 import io.github.sceneview.material.setBaseColorFactor
 import io.github.sceneview.material.setBaseColorIndex
 import io.github.sceneview.material.setColor
+import io.github.sceneview.math.Position
 import io.github.sceneview.math.colorOf
 import io.github.sceneview.math.toLinearSpace
 import io.github.sceneview.model.ModelInstance
 import io.github.sceneview.model.PickGeometries
+import io.github.sceneview.model.PickGeometry
 import kotlin.math.sqrt
 
 /**
@@ -27,7 +28,7 @@ import kotlin.math.sqrt
  *
  * SceneView {
  *     rememberModelInstance(modelLoader, "models/chair.glb")?.let { chair ->
- *         ModelNode(modelInstance = chair, scaleToUnits = 1f, onPartTap = { selected = it })
+ *         ModelNode(modelInstance = chair, scaleToUnits = 1f, onPartTap = { part, _ -> selected = part })
  *     }
  * }
  * Text(selected?.name ?: "Tap a part")
@@ -51,7 +52,7 @@ import kotlin.math.sqrt
  *
  * @see ModelNode.onPartTap
  * @see ModelNode.parts
- * @see io.github.sceneview.collision.HitResult.part
+ * @see io.github.sceneview.collision.CollisionSystem.nearestPart
  */
 class ModelPart internal constructor(
     /** The model this is a part of. */
@@ -72,22 +73,35 @@ class ModelPart internal constructor(
         get() = if (node.isModelDestroyed) null else PartMaterials.original(renderableNode, primitiveIndex).name
 
     /**
-     * The material of this part alone: a copy of the model's, made on the first read, to set any
-     * parameter of. Assign another instance, from a `MaterialLoader`, to replace it whole.
+     * Draws this part with a copy of its material, and returns the copy to set any parameter of:
      *
      * ```kotlin
-     * part.materialInstance.setRoughnessFactor(0.1f)
-     * part.materialInstance = materialLoader.createColorInstance(Color.Gray, metallic = 1f)
+     * part.copyMaterialInstance().setRoughnessFactor(0.1f)
      * ```
      *
-     * The copy is destroyed with the model: draw nothing else with it. An instance assigned here
-     * stays the caller's to destroy, after [reset] or the model's destruction.
+     * One copy per part: called again, it returns the same one. [reset], [setMaterialInstance] and
+     * the destruction of the model destroy it, so draw nothing else with it and ask again rather
+     * than keep it.
+     *
+     * To only read the material, use `part.renderableNode.getMaterialInstanceAt(part.primitiveIndex)`.
      *
      * @throws IllegalStateException once the model was destroyed ([ModelNode.isModelDestroyed]).
      */
-    var materialInstance: MaterialInstance
-        get() = PartMaterials.own(renderableNode, primitiveIndex, handOut = true)
-        set(value) = PartMaterials.assign(renderableNode, primitiveIndex, value)
+    fun copyMaterialInstance(): MaterialInstance = PartMaterials.own(renderableNode, primitiveIndex)
+
+    /**
+     * Draws this part with [materialInstance], from a `MaterialLoader`, until [reset]:
+     *
+     * ```kotlin
+     * part.setMaterialInstance(materialLoader.createColorInstance(Color.Gray, metallic = 1f))
+     * ```
+     *
+     * It stays the caller's to destroy, after [reset] or the model's destruction.
+     *
+     * @throws IllegalStateException once the model was destroyed ([ModelNode.isModelDestroyed]).
+     */
+    fun setMaterialInstance(materialInstance: MaterialInstance) =
+        PartMaterials.assign(renderableNode, primitiveIndex, materialInstance)
 
     /**
      * Gives this part a color, and leaves the rest of its material: roughness, metalness, relief.
@@ -101,7 +115,7 @@ class ModelPart internal constructor(
      */
     fun setColor(color: Color, keepTexture: Boolean = false) {
         if (node.isModelDestroyed) return
-        val own = PartMaterials.own(renderableNode, primitiveIndex, handOut = false)
+        val own = PartMaterials.own(renderableNode, primitiveIndex)
         val material = own.materialOrNull
         if (material == null || material.hasParameter("baseColorFactor")) {
             own.setBaseColorFactor(colorOf(color).toLinearSpace())
@@ -119,6 +133,9 @@ class ModelPart internal constructor(
     override fun toString() = "ModelPart(name=$name, primitiveIndex=$primitiveIndex)"
 }
 
+/** A [part] a ray met, and where. */
+internal class ModelPartHit(val part: ModelPart, val worldPosition: Position)
+
 /**
  * Which part of a model a ray meets, from the [PickGeometries] of the model and the transforms its
  * entities have now: moved, animated or posed, a part is met where it is drawn.
@@ -128,10 +145,9 @@ internal class ModelPartPicking(private val node: ModelNode) {
     private class Renderable(
         val node: ModelNode.RenderableNode,
         val parts: List<ModelPart>,
-        val geometry: GltfPickGeometry.Node?,
+        /** Its position among the entities, as in [PickGeometry.nodes]. */
+        val position: Int?,
     )
-
-    private val geometry = PickGeometries[node.model]
 
     private val renderables: List<Renderable> = run {
         val positions = node.modelInstance.entities.withIndex().associate { (position, entity) -> entity to position }
@@ -139,7 +155,7 @@ internal class ModelPartPicking(private val node: ModelNode) {
             Renderable(
                 node = renderable,
                 parts = List(renderable.primitiveCount) { ModelPart(node, renderable, it) },
-                geometry = positions[renderable.entity]?.let { geometry?.nodes?.getOrNull(it) },
+                position = positions[renderable.entity],
             )
         }
     }
@@ -148,16 +164,20 @@ internal class ModelPartPicking(private val node: ModelNode) {
 
     /** What [ray] picks, if anything before [maxDistance]. */
     fun pick(ray: PickRay, maxDistance: Double): PartPicker<ModelPart> {
+        // Asked each time: a part the app keeps must not keep the triangles of a destroyed model.
+        val model = PickGeometries[node.model]
         val picker = PartPicker<ModelPart>(maxDistance)
         val skins = HashMap<Int, FloatArray>()
         for (renderable in renderables) {
             if (!renderable.node.isVisible) continue
             val world = worldMatrix(renderable.node.entity)
-            val geometry = renderable.geometry?.takeIf { renderable.node.hasModelGeometry }
+            val geometry = renderable.position?.takeIf { renderable.node.hasModelGeometry }
+                ?.let { model?.nodes?.getOrNull(it) }
             val joints = geometry?.skin?.takeIf { it in 0 until node.modelInstance.skinCount }
-                ?.let { skin -> skins.getOrPut(skin) { jointMatrices(skin) } }
+                ?.let { skin -> skins.getOrPut(skin) { jointMatrices(skin, model?.inverseBinds?.getOrNull(skin)) } }
             for (part in renderable.parts) {
                 val shape = if (geometry == null) null else geometry.shapes.getOrNull(part.primitiveIndex) ?: continue
+                if (shape?.isSurface == false) continue
                 val mesh = shape?.mesh
                 if (mesh != null) {
                     val distance = if (joints != null && mesh.isSkinned) {
@@ -167,9 +187,7 @@ internal class ModelPartPicking(private val node: ModelNode) {
                     }
                     picker.addTriangle(part, distance)
                 } else {
-                    // Points and lines have no box: nothing to aim at.
-                    val box = if (shape != null) shape.box ?: continue else renderable.node.box()
-                    picker.addBox(part, box, ray, joints ?: world)
+                    picker.addBox(part, shape?.box ?: renderable.node.box(), ray, joints ?: world)
                 }
             }
         }
@@ -183,8 +201,9 @@ internal class ModelPartPicking(private val node: ModelNode) {
         addBox(part, distance, size = sqrt((0 until 3).sumOf { (drawn[it + 3] - drawn[it]) * (drawn[it + 3] - drawn[it]) }))
     }
 
+    /** `false` when its material cannot be read: destroyed by the app, for example. */
     private fun ModelNode.RenderableNode.isSingleSided(primitive: Int) =
-        getMaterialInstanceAt(primitive).cullingMode == Material.CullingMode.BACK
+        runCatching { getMaterialInstanceAt(primitive).cullingMode == Material.CullingMode.BACK }.getOrDefault(false)
 
     private fun ModelNode.RenderableNode.box(): DoubleArray = axisAlignedBoundingBox.let { box ->
         DoubleArray(6) {
@@ -196,10 +215,10 @@ internal class ModelPartPicking(private val node: ModelNode) {
     private fun worldMatrix(entity: Int): FloatArray =
         node.engine.transformManager.let { it.getWorldTransform(it.getInstance(entity), FloatArray(16)) }
 
-    private fun jointMatrices(skin: Int): FloatArray {
+    private fun jointMatrices(skin: Int, inverseBinds: FloatArray?): FloatArray {
         val joints = node.modelInstance.getJointsAt(skin)
         val worlds = FloatArray(joints.size * 16)
         joints.forEachIndexed { index, joint -> worldMatrix(joint).copyInto(worlds, index * 16) }
-        return PickMesh.jointMatrices(worlds, geometry?.inverseBinds?.getOrNull(skin))
+        return PickMesh.jointMatrices(worlds, inverseBinds)
     }
 }

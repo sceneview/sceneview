@@ -1,16 +1,16 @@
 package io.github.sceneview.collision
 
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.random.Random
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 /** The rays and triangles behind `ModelNode.onPartTap`: which part of a model is under a finger. */
 class PickMeshTest {
@@ -46,18 +46,18 @@ class PickMeshTest {
     private fun squareMesh(x: Float, y: Float, z: Float) = PickMesh.of(square(x, y, z), squareIndices)!!
 
     private fun assertClose(expected: Double, actual: Double, within: Double = 1e-4) =
-        assertTrue(abs(expected - actual) <= within, "expected $expected, was $actual")
+        assertTrue("expected $expected, was $actual", abs(expected - actual) <= within)
 
     @Test
     fun aRayMeetsTheSquareItCrossesAndMissesTheOther() {
         val left = squareMesh(-1f, 0f, 0f)
         val right = squareMesh(1f, 0f, 2f)
         assertClose(10.0, left.distance(ray(-1.0, 0.0), identity, cullBackFaces = true))
-        assertEquals(PickMesh.MISS, right.distance(ray(-1.0, 0.0), identity, cullBackFaces = true))
+        assertEquals(PickMesh.MISS, right.distance(ray(-1.0, 0.0), identity, cullBackFaces = true), 0.0)
         assertClose(8.0, right.distance(ray(1.0, 0.0), identity, cullBackFaces = true))
         // Between the two, inside the box of the whole model: neither is under the finger.
-        assertEquals(PickMesh.MISS, left.distance(ray(0.0, 0.0), identity, cullBackFaces = true))
-        assertEquals(PickMesh.MISS, right.distance(ray(0.0, 0.0), identity, cullBackFaces = true))
+        assertEquals(PickMesh.MISS, left.distance(ray(0.0, 0.0), identity, cullBackFaces = true), 0.0)
+        assertEquals(PickMesh.MISS, right.distance(ray(0.0, 0.0), identity, cullBackFaces = true), 0.0)
     }
 
     @Test
@@ -70,7 +70,7 @@ class PickMeshTest {
     fun aSingleSidedTriangleIsNotSeenFromBehind() {
         val mesh = squareMesh(0f, 0f, 0f)
         val behind = PickRay(0.0, 0.0, -10.0, 0.0, 0.0, 1.0)
-        assertEquals(PickMesh.MISS, mesh.distance(behind, identity, cullBackFaces = true))
+        assertEquals(PickMesh.MISS, mesh.distance(behind, identity, cullBackFaces = true), 0.0)
         assertClose(10.0, mesh.distance(behind, identity, cullBackFaces = false))
     }
 
@@ -87,19 +87,19 @@ class PickMeshTest {
         val world = matrix(x = 3.0, y = 2.0, scaleX = 0.01, scaleY = 0.01, scaleZ = 0.01, degreesY = 90.0)
         val fromTheRight = PickRay(5.0, 2.002, 0.003, -1.0, 0.0, 0.0)
         assertClose(1.99, mesh.distance(fromTheRight, world, cullBackFaces = true))
-        assertEquals(PickMesh.MISS, mesh.distance(ray(0.0, 0.0), world, cullBackFaces = true))
+        assertEquals(PickMesh.MISS, mesh.distance(ray(0.0, 0.0), world, cullBackFaces = true), 0.0)
     }
 
     @Test
     fun aPartFlattenedToNothingIsNotMet() {
         val mesh = squareMesh(0f, 0f, 0f)
-        assertEquals(PickMesh.MISS, mesh.distance(ray(0.0, 0.0), matrix(scaleX = 0.0), cullBackFaces = false))
+        assertEquals(PickMesh.MISS, mesh.distance(ray(0.0, 0.0), matrix(scaleX = 0.0), cullBackFaces = false), 0.0)
     }
 
     @Test
     fun nothingPastTheDistanceAskedIsMet() {
         val mesh = squareMesh(0f, 0f, 0f)
-        assertEquals(PickMesh.MISS, mesh.distance(ray(0.0, 0.0), identity, cullBackFaces = true, maxDistance = 9.0))
+        assertEquals(PickMesh.MISS, mesh.distance(ray(0.0, 0.0), identity, cullBackFaces = true, maxDistance = 9.0), 0.0)
         assertClose(10.0, mesh.distance(ray(0.0, 0.0), identity, cullBackFaces = true, maxDistance = 11.0))
     }
 
@@ -184,7 +184,7 @@ class PickMeshTest {
         assertClose(10.0, mesh.distanceSkinned(ray(0.9, 0.0), atRest))
         // Its right end lifted by 5: the strip climbs, and leaves where it was.
         val lifted = atRest.copyOf().also { matrix(y = 5.0).copyInto(it, 200 * 16) }
-        assertEquals(PickMesh.MISS, mesh.distanceSkinned(ray(0.9, 0.0), lifted))
+        assertEquals(PickMesh.MISS, mesh.distanceSkinned(ray(0.9, 0.0), lifted), 0.0)
         assertClose(10.0, mesh.distanceSkinned(ray(0.9, 4.75), lifted))
         assertClose(10.0, mesh.distanceSkinned(ray(0.0, 2.5), lifted), within = 1e-2)
         // Drawn without its skin, by a node that has none, it is where it was modelled.
@@ -195,7 +195,7 @@ class PickMeshTest {
     fun aMeshWithoutJointsIsNotSkinned() {
         val mesh = squareMesh(0f, 0f, 0f)
         assertTrue(!mesh.isSkinned)
-        assertEquals(PickMesh.MISS, mesh.distanceSkinned(ray(0.0, 0.0), identity))
+        assertEquals(PickMesh.MISS, mesh.distanceSkinned(ray(0.0, 0.0), identity), 0.0)
     }
 
     @Test
@@ -224,9 +224,9 @@ class PickMeshTest {
     fun aBoxIsEnteredOnItsNearSide() {
         val box = doubleArrayOf(-1.0, -1.0, -1.0, 1.0, 1.0, 1.0)
         assertClose(9.0, ray(0.5, 0.5).boxEntry(box))
-        assertEquals(PickMesh.MISS, ray(1.5, 0.5).boxEntry(box))
-        assertEquals(0.0, ray(0.5, 0.5, z = 0.0).boxEntry(box))
-        assertEquals(PickMesh.MISS, ray(0.5, 0.5, z = -2.0).boxEntry(box))
+        assertEquals(PickMesh.MISS, ray(1.5, 0.5).boxEntry(box), 0.0)
+        assertEquals(0.0, ray(0.5, 0.5, z = 0.0).boxEntry(box), 0.0)
+        assertEquals(PickMesh.MISS, ray(0.5, 0.5, z = -2.0).boxEntry(box), 0.0)
     }
 
     @Test
@@ -242,14 +242,14 @@ class PickMeshTest {
     fun theNearestTriangleWinsOverAnyBox() {
         val picker = PartPicker<String>()
         assertNull(picker.part)
-        assertEquals(PickMesh.MISS, picker.distance)
+        assertEquals(PickMesh.MISS, picker.distance, 0.0)
         picker.addBox("glass", distance = 1.0, size = 1.0)
         picker.addTriangle("seat", distance = 5.0)
         picker.addTriangle("legs", distance = 3.0)
         picker.addTriangle("floor", distance = 8.0)
         assertEquals("legs", picker.part)
-        assertEquals(3.0, picker.distance)
-        assertEquals(3.0, picker.reach)
+        assertEquals(3.0, picker.distance, 0.0)
+        assertEquals(3.0, picker.reach, 0.0)
     }
 
     @Test
@@ -259,7 +259,7 @@ class PickMeshTest {
         picker.addBox("far wheel", distance = 4.0, size = 0.5)
         picker.addBox("near wheel", distance = 1.5, size = 0.5)
         assertEquals("near wheel", picker.part)
-        assertEquals(1.5, picker.distance)
+        assertEquals(1.5, picker.distance, 0.0)
     }
 
     @Test

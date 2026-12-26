@@ -13,6 +13,7 @@ import com.google.android.filament.Camera
 import com.google.android.filament.IndirectLight
 import com.google.android.filament.LightManager
 import com.google.android.filament.Skybox
+import dev.romainguy.kotlin.math.Float2
 import io.github.sceneview.SceneNodeManager
 import io.github.sceneview.collision.CollisionSystem
 import io.github.sceneview.gesture.GestureDetector
@@ -21,14 +22,18 @@ import io.github.sceneview.loaders.ModelLoader
 import io.github.sceneview.material.setRoughnessFactor
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
+import io.github.sceneview.model.PickGeometries
 import io.github.sceneview.node.LightNode
 import io.github.sceneview.node.ModelNode
 import io.github.sceneview.node.ModelPart
 import io.github.sceneview.utils.screenToRay
+import io.github.sceneview.utils.worldToScreen
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -161,7 +166,7 @@ class ModelPartRenderTest {
         val tapped = mutableListOf<ModelPart>()
         for ((index, entry) in middles.entries.withIndex()) {
             val (part, pixel) = entry
-            harness.runOnMain { robot.onPartTap = { tapped += it; it.setColor(hue(index)) } }
+            harness.runOnMain { robot.onPartTap = { part, _ -> tapped += part; part.setColor(hue(index)) } }
             tap(pixel)
             assertSame("$pose: tapped at $pixel", part, tapped.lastOrNull())
             assertEquals("$pose: one call for one tap", index + 1, tapped.size)
@@ -208,7 +213,7 @@ class ModelPartRenderTest {
     @Test
     fun aTapBesideTheModelOrADoubleTapIsNotAPartTap() {
         val tapped = mutableListOf<ModelPart>()
-        harness.runOnMain { robot.onPartTap = { tapped += it } }
+        harness.runOnMain { robot.onPartTap = { part, _ -> tapped += part } }
         val untouched = capture()
         harness.runOnMain { robot.parts.forEach { it.setColor(MARK) } }
         val drawn = changes(untouched, capture()).toSet()
@@ -243,25 +248,28 @@ class ModelPartRenderTest {
         lateinit var painted: com.google.android.filament.MaterialInstance
         harness.runOnMain {
             painted = materials.createColorInstance(Color.Green)
-            // One of each: a color, a material handed to the app, one of the app, one undone.
+            // One of each: a color, a copy the app changes, a material of the app, a copy undone.
             robot.parts[0].setColor(Color.Red)
-            own = robot.parts[1].materialInstance
+            own = robot.parts[1].copyMaterialInstance()
             own.setRoughnessFactor(0.1f)
-            assertSame(own, robot.parts[1].materialInstance)
-            robot.parts[2].materialInstance = painted
-            robot.parts[3].materialInstance.setRoughnessFactor(0.2f)
+            assertSame(own, robot.parts[1].copyMaterialInstance())
+            robot.parts[2].setMaterialInstance(painted)
+            val undone = robot.parts[3].copyMaterialInstance()
             robot.parts[3].reset()
+            assertThrows(IllegalStateException::class.java) { undone.setRoughnessFactor(0.2f) }
             neighbor.parts[0].setColor(Color.Blue)
             assertEquals("Grey", robot.parts[0].materialName)
             harness.renderFrames(2)
             // A node built again around the same instance finds its parts as they were left.
             val again = ModelNode(robot.modelInstance, autoAnimate = false)
-            assertEquals(own.nativeObject, again.parts[1].materialInstance.nativeObject)
+            assertEquals(own.nativeObject, again.parts[1].copyMaterialInstance().nativeObject)
             again.parts[2].reset()
             assertEquals("Main", again.parts[2].materialName)
-            robot.parts[2].materialInstance = painted
+            robot.parts[2].setMaterialInstance(painted)
 
+            assertNotNull(PickGeometries[robot.model])
             models.destroyModel(robot.model)
+            assertNull(PickGeometries[robot.model])
             // Filament aborts here on a material that outlived its textures.
             harness.renderFrames(2)
             robot.parts[0].setColor(Color.White)
@@ -277,9 +285,14 @@ class ModelPartRenderTest {
 
     private fun tap(pixel: Pixel, expected: Boolean = true) {
         val called = CountDownLatch(1)
+        var touched = Float2(-1f)
         harness.runOnMain {
             val react = robot.onPartTap
-            robot.onPartTap = { react?.invoke(it); called.countDown() }
+            robot.onPartTap = { part, worldPosition ->
+                react?.invoke(part, worldPosition)
+                touched = harness.view.worldToScreen(worldPosition)!!
+                called.countDown()
+            }
             val time = SystemClock.uptimeMillis()
             touch(pixel, time, time, MotionEvent.ACTION_DOWN)
             touch(pixel, time, time + 20, MotionEvent.ACTION_UP)
@@ -287,6 +300,9 @@ class ModelPartRenderTest {
         // A single tap is confirmed once no second one came.
         val answered = called.await(if (expected) 3_000 else 700, TimeUnit.MILLISECONDS)
         assertEquals("a tap at $pixel answered", expected, answered)
+        if (!expected) return
+        assertEquals("where $pixel was touched", pixel.x + 0.5f, touched.x, 0.5f)
+        assertEquals("where $pixel was touched", pixel.y + 0.5f, touched.y, 0.5f)
     }
 
     private fun touch(pixel: Pixel, down: Long, time: Long, action: Int) {
