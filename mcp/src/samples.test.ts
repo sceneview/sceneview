@@ -228,6 +228,10 @@ describe("AR samples", () => {
     expect(sample.demoId).toBe("ar-placement");
     expect(sample.code).toContain("surface = PlacementSurface.WALL");
     expect(sample.code).toContain("AutoPlacementScene(");
+    // Apply the bitmap's aspect ratio inside the border, even for a panorama.
+    expect(sample.code).toContain("Size(imageWidth, imageWidth * picture.height / picture.width)");
+    expect(sample.code).toContain("Size(width, imageSize.y + 2 * border,");
+    expect(sample.code).toContain("size = imageSize,");
   });
 
   it("ar-model-viewer places the loaded model automatically at its authored size (from ar-tap-to-place recipe)", () => {

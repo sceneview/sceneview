@@ -16,7 +16,8 @@ Add `implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")` 
 
 ## Android (Kotlin + Jetpack Compose)
 
-Pass a bitmap and the frame width in metres to `ARPictureOnWall`. Point the camera at a
+Pass a bitmap and the outer frame width in metres to `ARPictureOnWall`. Allow more than
+4 cm for the two 2 cm borders. The picture keeps its aspect ratio. Point the camera at a
 wall and move slowly until ARCore detects a vertical plane. The picture appears without a tap.
 The bottom centre of the frame rests against the wall, with +Y up and +Z facing the room.
 
@@ -40,14 +41,18 @@ import io.github.sceneview.rememberMaterialLoader
 
 @Composable
 fun ARPictureOnWall(picture: Bitmap, width: Float = 0.5f) { // meters
+    val border = 0.02f
+    require(width > 2 * border)
+    val imageWidth = width - 2 * border
+    val imageSize = Size(imageWidth, imageWidth * picture.height / picture.width)
+    val frame = Size(width, imageSize.y + 2 * border, 0.02f)
+
     val engine = rememberEngine()
     val materialLoader = rememberMaterialLoader(engine)
     val state = rememberAutoPlacementState()
     val wood = remember(materialLoader) {
         materialLoader.createColorInstance(Color(0xFF3B2A1E), roughness = 0.7f)
     }
-    val frame = Size(width, width * picture.height / picture.width, 0.02f)
-    val border = 0.02f
 
     // Finds a wall, coaches the user meanwhile, and hangs the content there without a tap.
     // A drag slides it along the wall, or onto another one.
@@ -70,7 +75,7 @@ fun ARPictureOnWall(picture: Bitmap, width: Float = 0.5f) { // meters
             )
             ImageNode(
                 bitmap = picture,
-                size = Size(frame.x - 2 * border, frame.y - 2 * border),
+                size = imageSize,
                 normal = Direction(z = 1f),
                 position = Position(y = frame.y / 2f, z = frame.z + 0.001f),
                 apply = { moveAsOne() },
