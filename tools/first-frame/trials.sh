@@ -25,9 +25,10 @@
 # Each trial appends one JSON line to <out-dir>/trials.jsonl; `summary.py` turns them into a table.
 #
 # On Firebase Test Lab, one run for all of it, each test in its own process with cleared data
-# (--app is any APK: the test APK instruments itself):
+# (the test APK instruments itself; --app is only there because Test Lab asks for one, give it
+# another APK, the Android demo's for instance):
 #   gcloud firebase test android run --type instrumentation \
-#     --app sceneview-debug-androidTest.apk --test sceneview-debug-androidTest.apk \
+#     --app android-demo-debug.apk --test sceneview-debug-androidTest.apk \
 #     --device model=a05s,version=34 --use-orchestrator --timeout 20m \
 #     --test-targets "class io.github.sceneview.perf.FirstFrameBenchmark" \
 #     --environment-variables clearPackageData=true,models=khronos_fox+khronos_lantern+khronos_toy_car+khronos_sunglasses+phoenix_bird
