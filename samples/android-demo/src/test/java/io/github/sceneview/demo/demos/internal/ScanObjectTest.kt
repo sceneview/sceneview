@@ -20,21 +20,9 @@ class ScanObjectTest {
     // ── The ray ───────────────────────────────────────────────────────────────
 
     @Test
-    fun `a ray fired at a cube lands on it`() {
-        val surfel = furnished.objects.hit(EYE, toward(Vec3(CUBE_X, CUBE_SIDE, CUBE_Z)))
-        assertTrue("the ray hit nothing", surfel >= 0)
-        assertEquals(ScanSurface.Object, furnished.objects.surfaceOf(surfel))
-        val p = furnished.cloud.point(surfel)
-        assertTrue("landed at $p, off the cube", abs(p.x - CUBE_X) <= CUBE_SIDE / 2 + VOXEL)
-        assertTrue("landed at $p, off the cube", abs(p.z - CUBE_Z) <= CUBE_SIDE / 2 + VOXEL)
-        assertTrue("landed at $p, off the cube", p.y in 0f..CUBE_SIDE + VOXEL)
-    }
-
-    @Test
     fun `a ray that leaves the scan hits nothing`() {
-        assertEquals(-1, furnished.objects.hit(Vec3(0f, 5f, 0f), Vec3.Up))
         assertSame(ScanPick.Empty, furnished.objects.pick(Vec3(0f, 5f, 0f), Vec3.Up))
-        assertEquals(-1, ScanObjects.of(DenseCloud.Empty).hit(EYE, Vec3.Up))
+        assertSame(ScanPick.Empty, ScanObjects.of(DenseCloud.Empty).pick(EYE, Vec3.Up))
     }
 
     // ── The box ───────────────────────────────────────────────────────────────
@@ -89,19 +77,19 @@ class ScanObjectTest {
 
     @Test
     fun `a tap on the floor gives no box`() {
-        val ray = toward(Vec3(1.2f, 0f, -1.1f))
-        assertEquals(ScanSurface.Floor, furnished.objects.surfaceOf(furnished.objects.hit(EYE, ray)))
-        assertSame(ScanPick.Empty, furnished.objects.pick(EYE, ray))
+        val floor = Vec3(1.2f, 0f, -1.1f)
+        assertEquals(ScanSurface.Floor, furnished.objects.surfaceAt(furnished.cloud, floor))
+        assertSame(ScanPick.Empty, furnished.objects.pick(EYE, toward(floor)))
     }
 
     @Test
     fun `a tap on a wall or on the ceiling gives no box`() {
-        val wall = toward(Vec3(HALF_ROOM, 1.3f, -0.5f))
-        assertEquals(ScanSurface.Wall, furnished.objects.surfaceOf(furnished.objects.hit(EYE, wall)))
-        assertSame(ScanPick.Empty, furnished.objects.pick(EYE, wall))
-        val ceiling = toward(Vec3(0.3f, ROOM_HEIGHT, 0.2f))
-        assertEquals(ScanSurface.Ceiling, furnished.objects.surfaceOf(furnished.objects.hit(EYE, ceiling)))
-        assertSame(ScanPick.Empty, furnished.objects.pick(EYE, ceiling))
+        val wall = Vec3(HALF_ROOM, 1.3f, -0.5f)
+        assertEquals(ScanSurface.Wall, furnished.objects.surfaceAt(furnished.cloud, wall))
+        assertSame(ScanPick.Empty, furnished.objects.pick(EYE, toward(wall)))
+        val ceiling = Vec3(0.3f, ROOM_HEIGHT, 0.2f)
+        assertEquals(ScanSurface.Ceiling, furnished.objects.surfaceAt(furnished.cloud, ceiling))
+        assertSame(ScanPick.Empty, furnished.objects.pick(EYE, toward(ceiling)))
     }
 
     @Test
@@ -129,12 +117,11 @@ class ScanObjectTest {
         scene.room(HALF_ROOM, HALF_ROOM, ROOM_HEIGHT)
         scene.box(CUBE_X, CUBE_Z, yawDeg = 0f, length = CUBE_SIDE, depth = CUBE_SIDE, height = CUBE_SIDE)
         // Hanging in the room, half-way between the eye and the cube: hundreds of voxels, a hand wide.
-        scene.speck(EYE + (top - EYE) * 0.5f, SPECK_SIDE)
+        val speck = EYE + (top - EYE) * 0.5f
+        scene.speck(speck, SPECK_SIDE)
         val cloud = scene.cloud()
         val objects = ScanObjects.of(cloud)
-        val first = objects.hit(EYE, toward(top))
-        assertEquals("the speck is an object's stuff", ScanSurface.Object, objects.surfaceOf(first))
-        assertTrue("and the first thing the ray meets", cloud.point(first).y > CUBE_SIDE + SPECK_SIDE)
+        assertEquals("the speck is an object's stuff", ScanSurface.Object, objects.surfaceAt(cloud, speck))
         val box = (objects.pick(EYE, toward(top)) as ScanPick.Found).box
         assertEquals(CUBE_SIDE, box.length, VOXEL)
         assertEquals(CUBE_SIDE, box.depth, VOXEL)
@@ -147,9 +134,11 @@ class ScanObjectTest {
         val onTheFloor = Vec3(1.2f, 0f, -1.1f)
         val scene = Scene()
         scene.room(HALF_ROOM, HALF_ROOM, ROOM_HEIGHT)
-        scene.speck(EYE + (onTheFloor - EYE) * 0.5f, SPECK_SIDE)
-        val objects = ScanObjects.of(scene.cloud())
-        assertEquals(ScanSurface.Object, objects.surfaceOf(objects.hit(EYE, toward(onTheFloor))))
+        val speck = EYE + (onTheFloor - EYE) * 0.5f
+        scene.speck(speck, SPECK_SIDE)
+        val cloud = scene.cloud()
+        val objects = ScanObjects.of(cloud)
+        assertEquals(ScanSurface.Object, objects.surfaceAt(cloud, speck))
         assertSame(ScanPick.Empty, objects.pick(EYE, toward(onTheFloor)))
         // The smallest thing that is furniture: a stool, just over the speck's size.
         scene.box(-1.2f, 1.1f, yawDeg = 0f, length = STOOL_SIDE, depth = STOOL_SIDE, height = STOOL_SIDE)
@@ -315,9 +304,10 @@ class ScanObjectTest {
         scene.rect(Vec3(-1.4f, 0f, 1.2f), Vec3(0.52f, 0f, 0f), Vec3(0f, 0.23f, 0f), Vec3(0f, 0f, -1f))
         // And the smallest thing that was furniture in the same scans.
         scene.box(-1.2f, -1.1f, yawDeg = 0f, length = 0.46f, depth = 0.28f, height = 0.3f)
-        val objects = ScanObjects.of(scene.cloud())
+        val cloud = scene.cloud()
+        val objects = ScanObjects.of(cloud)
         val stick = Vec3(1.2f, 0.3f, -1.1f)
-        assertEquals("the stick is there", ScanSurface.Object, objects.surfaceOf(objects.hit(EYE, toward(stick))))
+        assertEquals("the stick is there", ScanSurface.Object, objects.surfaceAt(cloud, stick))
         assertSame("a stick", ScanPick.Empty, objects.pick(EYE, toward(stick)))
         assertSame("a flake", ScanPick.Empty, objects.pick(EYE, toward(Vec3(-1.14f, 0.12f, 1.2f))))
         val small = (objects.pick(EYE, toward(Vec3(-1.2f, 0.3f, -1.1f))) as ScanPick.Found).box
@@ -333,9 +323,10 @@ class ScanObjectTest {
         // 1.4 m of wall: under the 1.5 m a wall is recognised from, so it stays the objects' stuff.
         scene.rect(Vec3(-0.7f, 0f, -1f), Vec3(1.4f, 0f, 0f), Vec3(0f, 2.2f, 0f), Vec3(0f, 0f, 1f))
         scene.box(0f, -0.74f, yawDeg = 0f, length = 0.8f, depth = 0.5f, height = 0.7f)
-        val objects = ScanObjects.of(scene.cloud())
+        val cloud = scene.cloud()
+        val objects = ScanObjects.of(cloud)
         val onTheWall = Vec3(0f, 1.6f, -1f)
-        assertEquals("unsorted", ScanSurface.Object, objects.surfaceOf(objects.hit(EYE, toward(onTheWall))))
+        assertEquals("unsorted", ScanSurface.Object, objects.surfaceAt(cloud, onTheWall))
 
         val box = (objects.pick(EYE, toward(Vec3(0f, 0.7f, -0.6f))) as ScanPick.Found).box
         assertEquals(0.8f, box.length, VOXEL)
@@ -351,8 +342,9 @@ class ScanObjectTest {
         val alone = Scene()
         alone.floor(HALF_ROOM, HALF_ROOM, 0f)
         alone.rect(Vec3(-0.7f, 0f, -1f), Vec3(1.4f, 0f, 0f), Vec3(0f, 2.2f, 0f), Vec3(0f, 0f, 1f))
-        val sheet = ScanObjects.of(alone.cloud())
-        assertEquals(ScanSurface.Object, sheet.surfaceOf(sheet.hit(EYE, toward(Vec3(0f, 1.2f, -1f)))))
+        val cloud = alone.cloud()
+        val sheet = ScanObjects.of(cloud)
+        assertEquals(ScanSurface.Object, sheet.surfaceAt(cloud, Vec3(0f, 1.2f, -1f)))
         assertSame(ScanPick.Empty, sheet.pick(EYE, toward(Vec3(0f, 1.2f, -1f))))
 
         val corner = Scene()
@@ -582,7 +574,7 @@ class ScanObjectTest {
     }
 
     /** A scan drawn by hand: every surface sampled finer than a voxel, with its normal. */
-    private class Scene {
+    internal class Scene {
         // Primitive arrays, not boxed lists: a room is ~600k points, and this suite shares its
         // test JVM's heap with every other class of the module.
         private var positions = FloatArray(INITIAL_FLOATS)
@@ -693,6 +685,10 @@ class ScanObjectTest {
         fun toward(point: Vec3): Vec3 = (point - EYE).normalized()
 
         fun DenseCloud.point(i: Int) = Vec3(positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2])
+
+        /** What the surfel of [cloud] nearest [at] was sorted as. */
+        fun ScanObjects.surfaceAt(cloud: DenseCloud, at: Vec3): ScanSurface =
+            surfaceOf((0 until cloud.count).minBy { (cloud.point(it) - at).length() })
 
         /** A 4 × 4 m room with a cube and a turned box in it, the room scanned first. */
         val furnished: Furnished by lazy {

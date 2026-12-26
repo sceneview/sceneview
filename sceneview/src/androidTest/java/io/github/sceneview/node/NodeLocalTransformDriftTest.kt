@@ -31,8 +31,6 @@ import kotlin.math.abs
  * back into the caches, and local scale crept off 1.0 (~1e-4 over 10 000 frames) — exactly the
  * #2187 mesh-warp, reintroduced through the setter path.
  *
- * The pure-math [NodeTransformDriftTest] can NOT catch this: it models the *intended* compose-only
- * path in isolation and never exercises the real `Node` setter that round-tripped through Filament.
  * This test drives the real [Node] on a live Filament [com.google.android.filament.Engine], so it
  * exercises the actual `setTransform` / `getTransform` JNI round-trip.
  *

@@ -115,10 +115,8 @@ internal object CalloutLayout {
     }
 
     fun rotateY(local: Position, yawDegrees: Float): Position {
-        val yaw = Math.toRadians(yawDegrees.toDouble())
-        val c = cos(yaw).toFloat()
-        val s = sin(yaw).toFloat()
-        return Position(local.x * c + local.z * s, local.y, -local.x * s + local.z * c)
+        val (x, z) = DemoMath.rotateAroundCentre(local.x, local.z, yawDegrees)
+        return Position(x, local.y, z)
     }
 
     /** Turns a quad's +Z towards the eye, subtracting its parent's yaw for a local rotation. */

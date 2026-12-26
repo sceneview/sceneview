@@ -3,15 +3,11 @@ package io.github.sceneview.demo.demos.internal
 import io.github.sceneview.demo.demos.LiveDrawLoad
 import io.github.sceneview.demo.demos.ScanCapture
 import io.github.sceneview.demo.demos.ScanDenseMap
+import io.github.sceneview.demo.demos.internal.model.JvmImages
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.ByteArrayOutputStream
-import java.io.DataOutputStream
 import java.io.File
-import java.nio.ByteBuffer
-import java.util.zip.CRC32
-import java.util.zip.DeflaterOutputStream
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -131,8 +127,9 @@ class DenseFusionFarKeyTest {
             System.getenv(OUT_ENV)?.takeIf { it.isNotBlank() }?.let { out ->
                 val eye = walk.offset(LAST_ROOM).let { Vec3(it.x + STOP.x, it.y + STOP.y, it.z + STOP.z) }
                 val cloud = fusion.liveCloud(eye.x, eye.y, eye.z, maxPoints = LIVE_BUDGET)
+                val pixels = draw(cloud, fusion.voxelM, RerunSyntheticRoom.lookPose(VIEW_AT, 0f, 0f))
                 File(out).apply { mkdirs() }.resolve(IMAGE_FILE)
-                    .writeBytes(png(draw(cloud, fusion.voxelM, RerunSyntheticRoom.lookPose(VIEW_AT, 0f, 0f))))
+                    .writeBytes(JvmImages.png(pixels, LiveDrawLoad.VIEW_LONG_PX / SHRINK, LiveDrawLoad.VIEW_SHORT_PX / SHRINK))
             }
             return WalkFigures(turning, walking, report(fusion, turning, walking))
         }
@@ -229,25 +226,13 @@ class DenseFusionFarKeyTest {
 
         fun floor(): DenseFusion {
             val side = (FLOOR_M / FLOOR_STEP_M).toInt()
-            val samples = samples(side * side) { i ->
+            val samples = denseSamples(side * side) { i ->
                 floatArrayOf((i / side + 0.5f) * FLOOR_STEP_M, 0f, (i % side + 0.5f) * FLOOR_STEP_M)
             }
             val fusion = DenseFusion()
             fusion.add(samples)
             fusion.add(samples)
             return fusion
-        }
-
-        fun samples(count: Int, at: (Int) -> FloatArray): DenseSamples {
-            val positions = FloatArray(count * 3)
-            for (i in 0 until count) at(i).copyInto(positions, i * 3)
-            return DenseSamples(
-                count = count,
-                positions = positions,
-                normals = FloatArray(count * 3) { if (it % 3 == 1) 1f else 0f },
-                colors = IntArray(count) { 0xFF000000.toInt() or (it * 7919 and 0xFFFFFF) },
-                confidences = ByteArray(count) { (128 + it % 128).toByte() },
-            )
         }
 
         fun key(level: Int, x: Float, y: Float, z: Float, side: Float): Long =
@@ -337,41 +322,6 @@ class DenseFusionFarKeyTest {
                 for (y in y0 until y1) for (x in x0 until x1) pixels[y * w + x] = c
             }
             return pixels
-        }
-
-        /** [draw]'s pixels as an 8-bit RGB PNG. */
-        fun png(pixels: IntArray): ByteArray {
-            val w = LiveDrawLoad.VIEW_LONG_PX / SHRINK
-            val h = pixels.size / w
-            val rows = ByteArrayOutputStream()
-            DeflaterOutputStream(rows).use { deflate ->
-                for (y in 0 until h) {
-                    deflate.write(0) // no filter
-                    for (x in 0 until w) {
-                        val c = pixels[y * w + x]
-                        deflate.write(c shr 16 and 0xFF)
-                        deflate.write(c shr 8 and 0xFF)
-                        deflate.write(c and 0xFF)
-                    }
-                }
-            }
-            val header = ByteBuffer.allocate(13).putInt(w).putInt(h).put(8).put(2).put(0).put(0).put(0).array()
-            val file = ByteArrayOutputStream()
-            file.write(byteArrayOf(-119, 80, 78, 71, 13, 10, 26, 10))
-            DataOutputStream(file).apply {
-                chunk("IHDR", header)
-                chunk("IDAT", rows.toByteArray())
-                chunk("IEND", ByteArray(0))
-            }
-            return file.toByteArray()
-        }
-
-        fun DataOutputStream.chunk(type: String, data: ByteArray) {
-            val name = type.toByteArray()
-            writeInt(data.size)
-            write(name)
-            write(data)
-            writeInt(CRC32().apply { update(name); update(data) }.value.toInt())
         }
 
         fun List<Double>.mean(): Double = if (isEmpty()) 0.0 else sum() / size

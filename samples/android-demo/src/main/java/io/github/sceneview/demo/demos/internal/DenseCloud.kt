@@ -142,7 +142,6 @@ object SvpcCodec {
     }
 
     /** The cloud of the SVPC blob at [offset], `null` when it is not one this reader knows. */
-    @Suppress("ReturnCount") // one early return per malformed-header case
     fun decode(bytes: ByteArray, offset: Int = 0, length: Int = bytes.size - offset): DenseCloud? {
         if (offset < 0 || length < HEADER_BYTES || offset + length > bytes.size) return null
         val input = ByteBuffer.wrap(bytes, offset, length).order(ByteOrder.LITTLE_ENDIAN)
@@ -300,7 +299,6 @@ object DepthBackProjection {
      * [minConfidence] and a normal — from its neighbours, none across a depth jump
      * ([EDGE_FRACTION]) — facing the camera by at least [MIN_VIEW_COSINE].
      */
-    @Suppress("CyclomaticComplexMethod", "LoopWithTooManyJumpStatements", "NestedBlockDepth")
     fun project(frame: DepthFrame, minConfidence: Int = MIN_CONFIDENCE, farM: Float = FAR_M): DenseSamples {
         val w = frame.width
         val h = frame.height
@@ -394,12 +392,9 @@ object DenseSurfels {
     const val MAX_SURFELS = ATLAS_SIZE * ATLAS_SIZE
 
     /**
-     * The distance under which a surfel shrinks towards a dot (#4742): `scan_surfel.mat` scales
-     * it about its centre by `(depth / NEAR_FADE_M)²`, so its side on screen falls to nothing as
-     * the camera reaches it. A surfel is a few centimetres wide in the world, so one the camera
-     * passed close to — the saving orbit leaving the room through a wall, the live eye next to a
-     * surface — grew into a square over most of the screen. Farther, every level is drawn as
-     * built, so walls keep no holes.
+     * The distance under which a surfel shrinks towards a dot: `scan_surfel.mat` scales it about
+     * its centre by `(depth / NEAR_FADE_M)²`, so one the camera passes close to never fills the
+     * screen. Farther, every level is drawn as built, so walls keep no holes.
      */
     const val NEAR_FADE_M = 0.3f
 
@@ -412,9 +407,7 @@ object DenseSurfels {
 
     /**
      * [MAX_SCREEN_SIDE] over the camera: a tenth of the view's height. Surfels keep their width in
-     * the room, so what the scan has captured reads as a coat on the world (2026-11-13, Thomas:
-     * the capture must show, at a glance, what is taken), and only a surfel right by the lens is
-     * capped.
+     * the room, and only one right by the lens is capped.
      */
     const val LIVE_MAX_SCREEN_SIDE = 0.1f
 
@@ -509,16 +502,12 @@ object DenseSurfels {
         return mesh
     }
 
-    /** Surfel [index]'s texel centre; V counts from the last row, as [PointColorAtlas.uvOf]. */
-    fun uvOf(index: Int): Pair<Float, Float> = PointColorAtlas.uvOf(index, ATLAS_SIZE)
-
     /** The atlas's RGBA bytes: surfel `i` is texel `i`, row-major; no colour → [fallback]. */
     fun atlas(cloud: DenseCloud, fallback: Int): ByteArray = PointColorAtlas.pixels(cloud.colors, fallback, ATLAS_SIZE)
 
     /**
      * The half side, in voxels, the capture draws a surfel at over the camera: the saved size,
-     * so in the camera window the captured points sit on the world as fine points, never as a
-     * coat of tiles (2026-11-13, Thomas: « carreaux », « c'est horrible »).
+     * fine points rather than a coat of tiles.
      */
     const val LIVE_HALF_SIDE_VOXELS = HALF_SIDE_VOXELS
 }

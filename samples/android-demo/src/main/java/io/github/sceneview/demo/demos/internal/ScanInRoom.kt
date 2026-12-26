@@ -1,16 +1,12 @@
 package io.github.sceneview.demo.demos.internal
 
 import io.github.sceneview.ar.PlacementPhase
-import kotlin.math.roundToInt
 
 /*
  * The status pill of the `ar-splat-room` demo — the user's own Rerun recording stood on a table
  * as a dollhouse (#4075, first a stock capture in #4023) — kept out of the composable so a JVM
  * test can pin it without an AR session: the emulator cannot run ARCore (#2754).
  */
-
-/** The placement scale as a percentage of its size before any pinch (100 = unpinched). */
-internal fun realSizePercent(scaleFactor: Float): Int = (scaleFactor * 100f).roundToInt()
 
 /** What the status pill says. The composable maps each value to a string resource. */
 internal enum class ScanRoomStatus {

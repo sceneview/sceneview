@@ -17,8 +17,8 @@ not have to migrate: changing the version to 2.3.5 is free and
 | `Scene { … }` | `SceneView { … }` |
 | `ARScene { … }` | `ARSceneView { … }` |
 
-Artifacts unchanged: `io.github.sceneview:sceneview:4.83.0` for 3D-only,
-`io.github.sceneview:arsceneview:4.83.0` for AR.
+Artifacts unchanged: `io.github.sceneview:sceneview:4.83.1` for 3D-only,
+`io.github.sceneview:arsceneview:4.83.1` for AR.
 
 ## Model loading
 

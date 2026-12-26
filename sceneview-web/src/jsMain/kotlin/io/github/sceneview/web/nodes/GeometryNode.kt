@@ -2,30 +2,23 @@ package io.github.sceneview.web.nodes
 
 import io.github.sceneview.web.bindings.Engine
 import io.github.sceneview.web.bindings.Entity
-import io.github.sceneview.web.bindings.EntityManager
 import io.github.sceneview.web.bindings.FilamentAsset
+import io.github.sceneview.web.bindings.newEntity
 
 /**
- * A [Node] whose subtree is a procedural geometry primitive — the web mirror
- * of Android `io.github.sceneview.node.GeometryNode` (issue #2024, slice 2).
+ * A [Node] whose subtree is a procedural geometry primitive, the web mirror of Android's
+ * `GeometryNode`. Create it with `SceneView.addGeometryNode(config)` or the typed `addCubeNode` /
+ * `addSphereNode` / `addCylinderNode` / `addPlaneNode`.
  *
- * Created via `SceneView.addGeometryNode(config)` (or the typed
- * `addCubeNode` / `addSphereNode` / `addCylinderNode` / `addPlaneNode`
- * factories), which runs today's `addGeometry` pipeline — the KMP core
- * generators emit an in-memory GLB loaded through gltfio, so primitives get
- * the same PBR material system as models — and then re-parents the
- * generated asset's root entity under this node.
- *
- * Ownership matches [ModelNode]: each node owns its generated [FilamentAsset].
- * The scene tracker detaches it on [destroy] and defers native destruction
- * until its resource loader has stopped.
+ * Ownership matches [ModelNode]: each node owns its generated [FilamentAsset]. The scene tracker
+ * detaches it on [destroy] and defers native destruction until its resource loader has stopped.
  */
 open class GeometryNode internal constructor(
     backend: NodeBackend,
 ) : Node(backend) {
 
     /** See [Node]'s secondary constructor. */
-    constructor(engine: Engine, entity: Entity = EntityManager.get().create()) :
+    constructor(engine: Engine, entity: Entity = newEntity()) :
         this(FilamentNodeBackend(engine, entity))
 
     /** The generated gltfio asset, `null` if building failed or the node was destroyed. */
@@ -49,7 +42,7 @@ open class GeometryNode internal constructor(
  * Create via `SceneView.addCubeNode(...)`.
  */
 class CubeNode internal constructor(backend: NodeBackend) : GeometryNode(backend) {
-    constructor(engine: Engine, entity: Entity = EntityManager.get().create()) :
+    constructor(engine: Engine, entity: Entity = newEntity()) :
         this(FilamentNodeBackend(engine, entity))
 }
 
@@ -58,7 +51,7 @@ class CubeNode internal constructor(backend: NodeBackend) : GeometryNode(backend
  * Create via `SceneView.addSphereNode(...)`.
  */
 class SphereNode internal constructor(backend: NodeBackend) : GeometryNode(backend) {
-    constructor(engine: Engine, entity: Entity = EntityManager.get().create()) :
+    constructor(engine: Engine, entity: Entity = newEntity()) :
         this(FilamentNodeBackend(engine, entity))
 }
 
@@ -67,7 +60,7 @@ class SphereNode internal constructor(backend: NodeBackend) : GeometryNode(backe
  * Create via `SceneView.addCylinderNode(...)`.
  */
 class CylinderNode internal constructor(backend: NodeBackend) : GeometryNode(backend) {
-    constructor(engine: Engine, entity: Entity = EntityManager.get().create()) :
+    constructor(engine: Engine, entity: Entity = newEntity()) :
         this(FilamentNodeBackend(engine, entity))
 }
 
@@ -76,6 +69,6 @@ class CylinderNode internal constructor(backend: NodeBackend) : GeometryNode(bac
  * Create via `SceneView.addPlaneNode(...)`.
  */
 class PlaneNode internal constructor(backend: NodeBackend) : GeometryNode(backend) {
-    constructor(engine: Engine, entity: Entity = EntityManager.get().create()) :
+    constructor(engine: Engine, entity: Entity = newEntity()) :
         this(FilamentNodeBackend(engine, entity))
 }

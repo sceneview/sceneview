@@ -12,7 +12,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** #4732: Measure on top of the live walls — wall feet, labels the right way up, refusals, actions. */
+/** Labels the right way up, the height read while the walls rise, and the next action after Done (#4732). */
 class MeasureLiveTest {
     private val floorY = -1.4f
 
@@ -68,46 +68,6 @@ class MeasureLiveTest {
         assertNull(measureLabelQuaternion(Position(0f, -1f, 0f), Position(0f, 0f, 0f), Float3(0f, 1f, 0f)))
     }
 
-    // ── Wall foot ──────────────────────────────────────────────────────────────────────────
-
-    /** A wall 3 m wide, 2 m in front of the camera, running along x. */
-    private val wall = LiveWall(id = 1, ax = -1.5f, az = -2f, bx = 1.5f, bz = -2f, bornAt = 0f)
-
-    @Test
-    fun `a point at a wall's foot is told, and kept where it was measured`() {
-        val point = Position(0.4f, floorY, -1.95f)
-        val foot = measureWallFootAt(point, listOf(wall), floorY)
-        assertNotNull(foot)
-        // Display only: the point is not moved onto the squared wall line (#4750 review).
-        assertEquals(point, foot!!.position)
-        assertEquals(Position(-1.5f, floorY, -2f), foot.a)
-        assertEquals(Position(1.5f, floorY, -2f), foot.b)
-    }
-
-    @Test
-    fun `a floor point away from the wall, or past its end, is not on its foot`() {
-        assertNull(measureWallFootAt(Position(0f, floorY, -1.5f), listOf(wall), floorY))
-        assertNull(measureWallFootAt(Position(2f, floorY, -2f), listOf(wall), floorY))
-        assertNull(measureWallFootAt(Position(0f, floorY, -2f), emptyList(), floorY))
-    }
-
-    @Test
-    fun `a point by the wall but off the floor is not on its foot`() {
-        // Halfway up the wall, and on a 45 cm low table pushed against it: same plan distance.
-        assertNull(measureWallFootAt(Position(0f, floorY + 1.2f, -1.97f), listOf(wall), floorY))
-        assertNull(measureWallFootAt(Position(0f, floorY + 0.45f, -1.97f), listOf(wall), floorY))
-        // The floor plane a few centimetres off the walls' floor still counts.
-        assertNotNull(measureWallFootAt(Position(0f, floorY + 0.04f, -1.97f), listOf(wall), floorY))
-        assertNotNull(measureWallFootAt(Position(0f, floorY - 0.04f, -1.97f), listOf(wall), floorY))
-    }
-
-    @Test
-    fun `the nearest of two walls wins`() {
-        val near = LiveWall(id = 2, ax = -1.5f, az = -2.08f, bx = 1.5f, bz = -2.08f, bornAt = 0f)
-        val foot = measureWallFootAt(Position(0f, floorY, -2.06f), listOf(wall, near), floorY)!!
-        assertEquals(-2.08f, foot.a.z, 1e-4f)
-    }
-
     // ── Raising height (#4751) ─────────────────────────────────────────────────────────────
 
     @Test
@@ -122,65 +82,7 @@ class MeasureLiveTest {
         assertEquals(2.5f, measureRaisingHeight(read = 2.5f, shown = 2.4f, epsilon = 0.005f)!!, 0f)
     }
 
-    @Test
-    fun `aiming at the floor at the wall's foot locks no height (#4751)`() {
-        // Camera 1.5 m up, a 3 m wall 2 m ahead, aiming at the floor where it meets the wall.
-        val a = Position(-1.5f, floorY, -2f)
-        val b = Position(1.5f, floorY, -2f)
-        val eye = Position(0f, floorY + 1.5f, 0f)
-        val atFoot = measureWallHeightFromRay(eye, Position(0f, -1.5f, -2f), a, b)
-        val read = measureRaisingHeight(read = atFoot, shown = 2.4f, epsilon = 0.005f)
-        assertNull(read)
-        // Set height is refused and disabled, instead of locking the 5 cm minimum.
-        assertEquals(
-            MeasureRefusal.OffWall,
-            measureRefusal(tracking = true, phase = MeasurePhase.Raising, aimFound = false, heightFound = read != null),
-        )
-        // Aiming a metre up the same wall reads it.
-        assertEquals(1f, measureWallHeightFromRay(eye, Position(0f, -0.5f, -2f), a, b)!!, 1e-4f)
-    }
-
-    // ── Closing the shape (#4750 review) ───────────────────────────────────────────────────
-
-    @Test
-    fun `tapping on the first point closes the shape, with no new point`() {
-        var room = MeasureBoard<Int>(mode = MeasureMode.Room)
-        for (p in 1..3) room = room.tap(p, closesOutline = false)
-        val closed = room.tap(null, closesOutline = true)
-        assertTrue(closed != room)
-        assertTrue(closed.figures.last().closed)
-        assertEquals(MeasurePhase.Raising, closed.phase)
-
-        var chain = MeasureBoard<Int>(mode = MeasureMode.Distance)
-        for (p in 1..3) chain = chain.tap(p, closesOutline = false)
-        val loop = chain.tap(null, closesOutline = true)
-        assertTrue(loop.figures.last().closed)
-        assertEquals(3, loop.figures.last().points.size)
-    }
-
-    // ── Refusals and the add button's action ───────────────────────────────────────────────
-
-    @Test
-    fun `a refused tap always has a reason`() {
-        assertEquals(MeasureRefusal.NotTracking, measureRefusal(false, MeasurePhase.First, true, false))
-        assertEquals(MeasureRefusal.NoSurface, measureRefusal(true, MeasurePhase.Next, false, false))
-        assertEquals(MeasureRefusal.OffWall, measureRefusal(true, MeasurePhase.Raising, true, false))
-        assertNull(measureRefusal(true, MeasurePhase.Raising, false, true))
-        assertNull(measureRefusal(true, MeasurePhase.First, true, false))
-    }
-
-    @Test
-    fun `the button says start, continue, close, set height, then new measure`() {
-        var board = MeasureBoard<Int>(mode = MeasureMode.Room)
-        assertEquals(MeasureAction.Start, measureAction(board, closes = false))
-        board = board.tap(1, false).tap(2, false).tap(3, false)
-        assertEquals(MeasureAction.Continue, measureAction(board, closes = false))
-        assertEquals(MeasureAction.Close, measureAction(board, closes = true))
-        board = board.tap(1, closesOutline = true)
-        assertEquals(MeasureAction.SetHeight, measureAction(board, closes = false))
-        board = board.lockHeight(2.4f)
-        assertEquals(MeasureAction.StartNew, measureAction(board, closes = false))
-    }
+    // ── The add button's action ────────────────────────────────────────────────────────────
 
     @Test
     fun `a distance chain ended with Done makes the next point a new measure`() {

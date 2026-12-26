@@ -137,4 +137,16 @@ class SmoothTargetTRSCacheTest {
         assertEquals("in-place mutation must update the cached position", moved.position, after.first)
         assertNotEquals("must not return the stale pre-mutation position", before.first, after.first)
     }
+
+    @Test
+    fun `mutating one component of a target column in place invalidates the cache`() {
+        val cache = SmoothTargetTRSCache()
+        val mutableTarget = Transform(Position(1f, 1f, 1f), Rotation(0f, 0f, 0f), Scale(1f))
+        cache.get(mutableTarget)
+
+        // The column object stays the same: a snapshot that shared it would move along.
+        mutableTarget.w.x = 8f
+
+        assertEquals(Position(8f, 1f, 1f), cache.get(mutableTarget).first)
+    }
 }

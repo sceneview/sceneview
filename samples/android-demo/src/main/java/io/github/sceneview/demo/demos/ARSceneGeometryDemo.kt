@@ -2,8 +2,11 @@ package io.github.sceneview.demo.demos
 
 import io.github.sceneview.demo.common.demoStrings
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -58,13 +61,13 @@ import io.github.sceneview.ar.rememberHostLifecycle
 import io.github.sceneview.demo.ARCameraInitScrim
 import io.github.sceneview.demo.DemoBottomOverlayScope
 import io.github.sceneview.demo.DemoScaffold
-import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.SceneViewColors
 import io.github.sceneview.demo.common.CloudServiceStatus
 import io.github.sceneview.demo.common.CloudServiceStatusBanner
 import io.github.sceneview.demo.common.DemoStatusBanner
 import io.github.sceneview.demo.common.DemoStatusTone
+import io.github.sceneview.demo.common.DemoStrings
 import io.github.sceneview.demo.common.ForceTrackingFailureMenu
 import io.github.sceneview.demo.common.ForcedTrackingFailure
 import io.github.sceneview.demo.common.rememberHasArcoreApiKey
@@ -82,7 +85,6 @@ import io.github.sceneview.demo.demos.internal.friendlyArSessionError
 import io.github.sceneview.demo.demos.internal.onFailure
 import io.github.sceneview.demo.demos.internal.sceneGeometryWait
 import io.github.sceneview.demo.demos.internal.vpsCell
-import io.github.sceneview.demo.rememberArPlaybackDataset
 import io.github.sceneview.demo.demos.internal.rememberArMeshTintInstance
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.overMediaEdge
@@ -142,10 +144,6 @@ fun ARStreetscapeDemo(onBack: () -> Unit) = GeospatialPermissionGate(
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
-    // Replay a recorded ARCore dataset when the device-QA harness deep-links this demo
-    // with `--es ar_playback_file <path>` (#1576). `null` for every normal launch — see
-    // `rememberArPlaybackDataset` — so live AR is completely unchanged for real users.
-    val arPlaybackDataset = rememberArPlaybackDataset()
 
     // On by default: the colours are what tell a building from the ground at a glance,
     // and the retired `ar-scene-mesh` link lands here expecting them.
@@ -167,12 +165,12 @@ fun ARStreetscapeDemo(onBack: () -> Unit) = GeospatialPermissionGate(
         reflectance = 0.1f,
     )
 
-    val state = rememberSceneGeometryState()
+    val state = remember { SceneGeometryState() }
     val cloudStatus = rememberCloudStatus(state)
     val locationEnabled = rememberIsLocationEnabled()
     NoGeometryGuidanceEffect(state, cloudStatus)
-    VpsCoverageEffect(TAG, state)
-    SceneGeometryStatusLogEffect(TAG, state, cloudStatus, locationEnabled)
+    VpsCoverageEffect(state)
+    SceneGeometryStatusLogEffect(state, cloudStatus, locationEnabled)
 
     DemoScaffold(
         monitorArMotionSensors = true,
@@ -198,7 +196,7 @@ fun ARStreetscapeDemo(onBack: () -> Unit) = GeospatialPermissionGate(
             // Developer-only debug toggle — lets QA force-emit each TrackingFailureReason
             // so the actionable-message overlay can be validated without staging a real
             // failure. See io.github.sceneview.demo.common.ForcedTrackingFailure / #1881.
-            if (DemoSettings.qaMode) ForceTrackingFailureMenu()
+            ForceTrackingFailureMenu()
         },
         // Legend + status pill are hosted by the scaffold's `bottomOverlay` slot, a
         // bottom-aligned Column: they stack instead of sharing the same strip of pixels,
@@ -216,14 +214,6 @@ fun ARStreetscapeDemo(onBack: () -> Unit) = GeospatialPermissionGate(
                 state = state,
                 cloudStatus = cloudStatus,
                 locationEnabled = locationEnabled,
-                renderingText = stringResource(
-                    R.string.demo_ar_scene_mesh_streetscape_rendering,
-                    state.geometryCount,
-                ),
-                lookingText = stringResource(R.string.demo_ar_scene_mesh_streetscape_looking),
-                noGeometryHint = stringResource(
-                    R.string.demo_ar_scene_mesh_streetscape_no_geometry_hint,
-                ),
             )
         },
     ) {
@@ -234,10 +224,9 @@ fun ARStreetscapeDemo(onBack: () -> Unit) = GeospatialPermissionGate(
                 engine = engine,
                 modelLoader = modelLoader,
                 materialLoader = materialLoader,
-                playbackDataset = arPlaybackDataset,
                 planeRenderer = false,
                 sessionConfiguration = { session, config ->
-                    configureStreetscapeGeometry(TAG, session, config, state, sessionStrings)
+                    configureStreetscapeGeometry(session, config, state, sessionStrings)
                 },
                 onSessionFailed = { exception ->
                     Log.e(TAG, "AR session failed", exception)
@@ -284,12 +273,7 @@ fun ARStreetscapeDemo(onBack: () -> Unit) = GeospatialPermissionGate(
 
 // ─── Shared session plumbing ─────────────────────────────────────────────────
 
-/**
- * The Streetscape session state, and nothing else.
- *
- * [ARStreetscapeDemo] calls [rememberSceneGeometryState] at its own call site, so leaving
- * the mode drops the whole thing along with its `ARSceneView` and engine.
- */
+/** The Streetscape session state: remembered by [ARStreetscapeDemo], so it leaves with the mode. */
 private class SceneGeometryState {
     /** What belongs to the running session, forgotten when a fatal failure closes it (#5208). */
     val sessionState = StreetscapeSessionState<Session, StreetscapeGeometry>()
@@ -403,9 +387,6 @@ private class SceneGeometryState {
     }
 }
 
-@Composable
-private fun rememberSceneGeometryState(): SceneGeometryState = remember { SceneGeometryState() }
-
 /**
  * The one shared "why can't this demo work right now" answer (#3262): a missing or rejected
  * key, an exhausted Cloud quota, or no network. `earthState` only reports the ARCore-side
@@ -439,7 +420,7 @@ private fun rememberCloudStatus(state: SceneGeometryState): CloudServiceStatus {
  * answer is final for the cell.
  */
 @Composable
-private fun VpsCoverageEffect(tag: String, state: SceneGeometryState) {
+private fun VpsCoverageEffect(state: SceneGeometryState) {
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
     LaunchedEffect(state.session, state.coverageCell) {
         val session = state.session ?: return@LaunchedEffect
@@ -460,10 +441,10 @@ private fun VpsCoverageEffect(tag: String, state: SceneGeometryState) {
                 throw e
             } catch (e: ResourceExhaustedException) {
                 // ARCore throttles the lookup itself by throwing, before any answer exists.
-                Log.w(tag, "Street View coverage check rate-limited", e)
+                Log.w(TAG, "Street View coverage check rate-limited", e)
                 VpsAvailability.ERROR_RESOURCE_EXHAUSTED
             } catch (e: Exception) {
-                Log.w(tag, "Street View coverage check failed", e)
+                Log.w(TAG, "Street View coverage check failed", e)
                 null
             }
             state.vpsCloudStatus = answer.toCloudServiceStatus("Geospatial")
@@ -485,7 +466,6 @@ private fun VpsCoverageEffect(tag: String, state: SceneGeometryState) {
  */
 @Composable
 private fun SceneGeometryStatusLogEffect(
-    tag: String,
     state: SceneGeometryState,
     cloudStatus: CloudServiceStatus,
     locationEnabled: Boolean,
@@ -502,7 +482,7 @@ private fun SceneGeometryStatusLogEffect(
     ) {
         if (!state.cameraReady) return@LaunchedEffect
         Log.i(
-            tag,
+            TAG,
             "status: camera=${if (state.isTracking) "TRACKING" else "NOT_TRACKING"}" +
                 " earth=${state.earthState}" +
                 " earthTracking=${state.earthTracking}" +
@@ -554,18 +534,12 @@ private fun NoGeometryGuidanceEffect(state: SceneGeometryState, cloudStatus: Clo
     }
 }
 
-/**
- * The VPS / tracking status pill, fed the three sentences
- * that name what the mode is rendering.
- */
+/** The one status pill: the first thing that keeps geometry off the screen, or what is drawn. */
 @Composable
 private fun DemoBottomOverlayScope.SceneGeometryStatusBanner(
     state: SceneGeometryState,
     cloudStatus: CloudServiceStatus,
     locationEnabled: Boolean,
-    renderingText: String,
-    lookingText: String,
-    noGeometryHint: String,
 ) {
     // Earth states that are neither `ENABLED` nor one of the shared Cloud failures: an
     // outdated Google Play Services for AR, an internal error. They used to leave this
@@ -601,7 +575,9 @@ private fun DemoBottomOverlayScope.SceneGeometryStatusBanner(
                 ForcedTrackingFailure.override != null ->
                     (trackingFailureMessage(effectiveReason) ?: scanning) to
                         DemoStatusTone.Guidance
-                state.geometryCount > 0 -> renderingText to DemoStatusTone.Progress
+                state.geometryCount > 0 ->
+                    stringResource(R.string.demo_ar_scene_mesh_streetscape_rendering, state.geometryCount) to
+                        DemoStatusTone.Progress
                 !state.isTracking -> {
                     val failure = trackingFailureMessage(effectiveReason)
                     if (failure != null) {
@@ -634,11 +610,15 @@ private fun DemoBottomOverlayScope.SceneGeometryStatusBanner(
                     SceneGeometryWait.NoCoverage ->
                         stringResource(R.string.demo_ar_scene_mesh_no_coverage) to
                             DemoStatusTone.Guidance
-                    SceneGeometryWait.Looking -> lookingText to DemoStatusTone.Progress
+                    SceneGeometryWait.Looking ->
+                        stringResource(R.string.demo_ar_scene_mesh_streetscape_looking) to
+                            DemoStatusTone.Progress
                     SceneGeometryWait.CoveredNothingInView ->
                         stringResource(R.string.demo_ar_scene_mesh_covered_nothing_in_view) to
                             DemoStatusTone.Guidance
-                    SceneGeometryWait.NothingFound -> noGeometryHint to DemoStatusTone.Guidance
+                    SceneGeometryWait.NothingFound ->
+                        stringResource(R.string.demo_ar_scene_mesh_streetscape_no_geometry_hint) to
+                            DemoStatusTone.Guidance
                 }
             }
             DemoStatusBanner(statusText, tone = statusTone)
@@ -656,37 +636,34 @@ private fun DemoBottomOverlayScope.SceneGeometryStatusBanner(
  * user sees a clear status rather than a black screen.
  */
 private fun configureStreetscapeGeometry(
-    tag: String,
     session: Session,
     config: Config,
     state: SceneGeometryState,
-    strings: io.github.sceneview.demo.common.DemoStrings,
+    strings: DemoStrings,
 ) {
+    config.planeFindingMode = Config.PlaneFindingMode.DISABLED
     val geospatialOk = runCatching {
         session.isGeospatialModeSupported(Config.GeospatialMode.ENABLED)
     }.getOrElse { error ->
-        Log.w(tag, "isGeospatialModeSupported threw", error)
+        Log.w(TAG, "isGeospatialModeSupported threw", error)
         false
     }
     if (!geospatialOk) {
         state.geospatialUnavailable = strings.get(R.string.geometry_unavailable)
-        Log.w(tag, "Geospatial mode unsupported — running plain AR session")
-        config.planeFindingMode = Config.PlaneFindingMode.DISABLED
+        Log.w(TAG, "Geospatial mode unsupported — running plain AR session")
         return
     }
     runCatching {
         config.geospatialMode = Config.GeospatialMode.ENABLED
         config.streetscapeGeometryMode = Config.StreetscapeGeometryMode.ENABLED
-        config.planeFindingMode = Config.PlaneFindingMode.DISABLED
     }.onFailure { error ->
         // Most common cause: no ARCore Cloud API key configured for the app — Geospatial
         // then fails at configure() time with an IllegalStateException. Surface a readable
         // message instead of a hard crash.
-        Log.w(tag, "Geospatial config failed — falling back", error)
+        Log.w(TAG, "Geospatial config failed — falling back", error)
         state.geospatialUnavailable = strings.get(R.string.geometry_failed)
         config.geospatialMode = Config.GeospatialMode.DISABLED
         config.streetscapeGeometryMode = Config.StreetscapeGeometryMode.DISABLED
-        config.planeFindingMode = Config.PlaneFindingMode.DISABLED
     }
 }
 
@@ -787,10 +764,10 @@ internal fun GeospatialPermissionGate(
                                 // the user can flip the toggle manually. Needed after a
                                 // permanent deny ("Don't ask again"), where the launcher
                                 // is ignored.
-                                val intent = android.content.Intent(
-                                    android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                    android.net.Uri.fromParts("package", context.packageName, null)
-                                ).apply { flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK }
+                                val intent = Intent(
+                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    Uri.fromParts("package", context.packageName, null)
+                                ).apply { flags = Intent.FLAG_ACTIVITY_NEW_TASK }
                                 context.startActivity(intent)
                             }) { Text(stringResource(R.string.ar_permission_open_settings)) }
                         }
@@ -816,10 +793,13 @@ internal fun GeospatialPermissionGate(
 @Composable
 internal fun MeshClassificationLegend(modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(SceneViewTokens.Radius.lg)
+    // The theme's darkness, not the system's: previews and the in-app override set it.
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val scrim = if (dark) SceneViewTokens.ArOverlay.scrimDark else SceneViewTokens.ArOverlay.scrimLight
     Column(
         modifier = modifier
             .shadow(elevation = SceneViewTokens.Elevation.lg, shape = shape, clip = false)
-            .background(color = legendScrim(), shape = shape)
+            .background(color = scrim, shape = shape)
             // `over-media-edge`: the ground is a camera frame, so the edge is measured
             // against WCAG 1.4.11's 3:1 on a white wall and on a night scene.
             .overMediaEdge(shape)
@@ -864,22 +844,3 @@ private fun LegendRow(color: Color, label: String) {
         )
     }
 }
-
-/**
- * The legend's ground, and its hairline.
- *
- * Reads the *theme's* darkness rather than the system's, exactly as `DemoStatusBanner` and
- * the Cloud Anchor cards do: `SceneViewDemoTheme` takes an explicit `darkTheme` flag that
- * previews and the in-app override both set, and `isSystemInDarkTheme()` would ignore it
- * and answer for the OS.
- */
-@Composable
-private fun legendScrim(): Color = if (isLegendOnDarkTheme()) {
-    SceneViewTokens.ArOverlay.scrimDark
-} else {
-    SceneViewTokens.ArOverlay.scrimLight
-}
-
-@Composable
-private fun isLegendOnDarkTheme(): Boolean =
-    MaterialTheme.colorScheme.surface.luminance() < 0.5f

@@ -1,6 +1,5 @@
 package io.github.sceneview.demo.demos.internal
 
-
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertArrayEquals

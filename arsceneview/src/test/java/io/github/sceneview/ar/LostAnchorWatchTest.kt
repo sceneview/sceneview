@@ -60,10 +60,17 @@ class LostAnchorWatchTest {
         watch.check(0L, TRACKING)
         watch.onCameraLost()
         assertEquals(LEAVE, watch.check(200L, PAUSED))
-        assertEquals(LEAVE, watch.check(5_000L, STOPPED))
+        assertEquals(LEAVE, watch.check(5_000L, PAUSED))
         // The anchor tracks again: its pose belongs to this world.
         watch.check(5_100L, TRACKING)
         assertEquals(REPLACE, watch.check(5_200L, STOPPED))
+    }
+
+    @Test
+    fun `an anchor that stops across a camera break is never restored at the old pose`() {
+        watch.check(0L, TRACKING)
+        watch.onCameraLost()
+        assertEquals(LEAVE, watch.check(5_000L, STOPPED))
     }
 
     @Test
@@ -98,5 +105,28 @@ class LostAnchorWatchTest {
         assertEquals(REPLACE, watch.check(1_100L, PAUSED))
         assertFalse(watch.onReplaceFailed(1_100L))
         assertEquals(LEAVE, watch.check(AutoPlacementState.RECOVERY_TIMEOUT_MS, PAUSED))
+    }
+
+    @Test
+    fun `an anchor that came back by itself reports its next refusal`() {
+        watch.check(0L, PAUSED)
+        assertEquals(REPLACE, watch.check(1_000L, PAUSED))
+        assertTrue(watch.onReplaceFailed(1_000L))
+        watch.check(1_050L, TRACKING)
+        watch.check(1_100L, PAUSED)
+        assertEquals(REPLACE, watch.check(2_100L, PAUSED))
+        assertTrue(watch.onReplaceFailed(2_100L))
+        assertEquals(REPLACE, watch.check(2_200L, PAUSED))
+    }
+
+    @Test
+    fun `a resumed anchor that stops is replaced without the previous pause's backoff`() {
+        watch.check(100L, PAUSED)
+        for (now in listOf(1_100L, 1_200L, 1_400L, 1_800L)) {
+            assertEquals(REPLACE, watch.check(now, PAUSED))
+            watch.onReplaceFailed(now)
+        }
+        watch.check(1_820L, TRACKING)
+        assertEquals(REPLACE, watch.check(1_840L, STOPPED))
     }
 }

@@ -86,8 +86,8 @@ class Box : CollisionShape {
         return result
     }
 
-    /** Returns an independent copy of this box with the same size and center. */
-    override fun makeCopy(): Box = Box(getSize(), getCenter())
+    /** Returns an independent copy of this box with the same size, center and rotation. */
+    override fun makeCopy(): Box = Box(getSize(), getCenter()).also { it.rotationMatrix.set(rotationMatrix) }
 
     internal fun getRawRotationMatrix(): Matrix = rotationMatrix
 
@@ -263,6 +263,6 @@ class Box : CollisionShape {
         result.size.z = size.z * worldScale.z
 
         modelMatrix.decomposeRotation(worldScale, result.rotationMatrix)
-        Matrix.multiply(rotationMatrix, result.rotationMatrix, result.rotationMatrix)
+        Matrix.multiply(result.rotationMatrix, rotationMatrix, result.rotationMatrix)
     }
 }

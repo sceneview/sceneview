@@ -14,6 +14,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import io.github.sceneview.ar.FrameInput
 import io.github.sceneview.demo.common.ForcedTrackingFailure
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import org.junit.After
@@ -40,7 +41,7 @@ class PlacementHandoffOverlaysTest {
         ForcedTrackingFailure.override = null
         state.cameraReady = true
         state.isTracking = true
-        state.offerAsset(state.controller.selectModel(), PlacementSpec("models/car.glb", "Car Concept"))
+        state.offerAsset(state.controller.selectModel(), PlacementModel("car", "Car Concept", "models/car.glb"))
         state.controller.onFrame(FrameInput(0L, true, surfaceAvailable = false))
         state.controller.onFrame(FrameInput(10_000L, true, surfaceAvailable = false))
         state.phase = state.controller.phase
@@ -125,7 +126,6 @@ class PlacementHandoffOverlaysTest {
 
         composeRule.runOnIdle {
             state.phase = PlacementPhase.ADJUSTING
-            state.activeGesture = PlacementGesture.MOVING
             state.dragOffSurface = true
         }
         advance(800L)
@@ -133,7 +133,6 @@ class PlacementHandoffOverlaysTest {
 
         composeRule.runOnIdle {
             state.dragOffSurface = false
-            state.activeGesture = PlacementGesture.SCALING
             state.scalePercent = 120
         }
         advance(800L)

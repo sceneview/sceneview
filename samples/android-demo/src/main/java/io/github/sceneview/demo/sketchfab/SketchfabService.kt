@@ -202,18 +202,6 @@ class SketchfabService @VisibleForTesting internal constructor(
         limit = limit,
     )
 
-    /** Trending right now (sorted by `-viewCount`). */
-    suspend fun mostPopular(
-        category: String? = null,
-        animated: Boolean? = null,
-        limit: Int = 10,
-    ): List<SketchfabModel> = list(
-        sortBy = "-viewCount",
-        animated = animated,
-        category = category,
-        limit = limit,
-    )
-
     /** Recently published downloadable models. */
     suspend fun recentlyAdded(
         category: String? = null,
@@ -298,13 +286,6 @@ class SketchfabService @VisibleForTesting internal constructor(
         pruneCacheIfNeeded()
         cacheFile
     }
-
-    /**
-     * Whether [downloadModel] would return [uid] from the on-disk cache without touching the
-     * network — so a caller narrating the load can say "from the cache" instead of claiming a
-     * download that is not happening (#3825).
-     */
-    fun isCached(uid: String): Boolean = cacheFileFor(uid).exists()
 
     // ── Internal helpers ──────────────────────────────────────────────────
 

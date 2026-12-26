@@ -93,20 +93,6 @@ class DemoSubjectsTest(unittest.TestCase):
         source = (SOURCES / "demos/CameraPathDemo.kt").read_text()
         self.assertIn('rememberHDREnvironment(environmentLoader, DemoSubjects.cameraPath.environmentPath(dark))', source)
 
-    def test_home_uses_the_model_viewer_hero_and_its_bounds_in_the_showroom(self):
-        source = (SOURCES / "ui/home/HomeHeroScene.kt").read_text()
-        for expression in [
-            "HOME_HERO_MODEL: String = DemoSubjects.modelViewer.assetPath",
-            "DemoSubjects.modelViewer.environmentPath(dark)",
-            "modelInstance?.model?.restPoseBoundingBox?.toAabb()",
-            "contactShadowGrounding(", "rememberFitOrbitRadius(",
-            "scale = Scale(grounding.scale)", "position = grounding.offset",
-            "halfWidth = halfExtent.x, halfDepth = halfExtent.z",
-        ]:
-            self.assertIn(expression, source)
-        for obsolete in ["NightSet", "NightLamps", "nightCameraPose", "scaleToUnits = 4.5f"]:
-            self.assertNotIn(obsolete, source)
-
     def test_default_poster_follows_the_selected_model(self):
         source = (SOURCES / "demos/HomeModelViewerState.kt").read_text()
         self.assertIn("selectedModel: BundledViewerModel = HOME_DEFAULT_MODEL", source)

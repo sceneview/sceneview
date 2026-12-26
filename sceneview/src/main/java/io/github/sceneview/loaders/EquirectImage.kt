@@ -89,24 +89,21 @@ internal fun prepareEquirectImage(
         bitmap.copy(Bitmap.Config.ARGB_8888, false)
     } else bitmap
     val scaled = Bitmap.createScaledBitmap(readable, width, height, true)
-    try {
-        val pixels = IntArray(width * height)
-        scaled.getPixels(pixels, 0, width, 0, 0, width, height)
+    val pixels = try {
+        IntArray(width * height).also { scaled.getPixels(it, 0, width, 0, 0, width, height) }
+    } finally {
         if (scaled !== readable) scaled.recycle()
         if (readable !== bitmap) readable.recycle()
         if (recycleBitmap) bitmap.recycle()
-        val light = estimateLight(pixels, width, height, checkCancelled)
-        // Oversample the cube centre slightly so a 2048-wide photo retains its detail.
-        val skySize = Integer.highestOneBit((width / 2).coerceIn(1, 1024))
-        return EquirectImage(
-            buildCube(pixels, width, height, min(256, skySize), false, checkCancelled),
-            buildCube(pixels, width, height, skySize, true, checkCancelled),
-            light
-        )
-    } finally {
-        if (scaled !== readable && !scaled.isRecycled) scaled.recycle()
-        if (readable !== bitmap && !readable.isRecycled) readable.recycle()
     }
+    val light = estimateLight(pixels, width, height, checkCancelled)
+    // Oversample the cube centre slightly so a 2048-wide photo retains its detail.
+    val skySize = Integer.highestOneBit((width / 2).coerceIn(1, 1024))
+    return EquirectImage(
+        buildCube(pixels, width, height, min(256, skySize), false, checkCancelled),
+        buildCube(pixels, width, height, skySize, true, checkCancelled),
+        light
+    )
 }
 
 // Filament face order: +X, -X, +Y, -Y, +Z, -Z. Image rows run from top to bottom.

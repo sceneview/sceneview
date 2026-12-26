@@ -120,15 +120,8 @@ class ImageTexture {
         ): Bitmap {
             val buffer = assets.readBuffer(fileLocation)
             return BitmapFactory.decodeByteArray(
-                buffer.array(),
-                0,
-                buffer.capacity(),
-                BitmapFactory.Options().apply {
-                    // Color is the only type of texture we want to pre-multiply with the alpha
-                    // channel. Pre-multiplication is the default behavior, so we need to turn it
-                    // off here
-                    inPremultiplied = type == TextureType.COLOR
-                })
+                buffer.array(), 0, buffer.capacity(), decodeOptions(type)
+            )
         }
 
         /**
@@ -139,15 +132,11 @@ class ImageTexture {
             context: Context,
             @DrawableRes drawableResId: Int,
             type: TextureType = DEFAULT_TYPE
-        ) = BitmapFactory.decodeResource(
-            context.resources,
-            drawableResId,
-            BitmapFactory.Options().apply {
-                // Color is the only type of texture we want to pre-multiply with the alpha
-                // channel.
-                // Pre-multiplication is the default behavior, so we need to turn it off here
-                inPremultiplied = type == TextureType.COLOR
-            })
+        ) = BitmapFactory.decodeResource(context.resources, drawableResId, decodeOptions(type))
+
+        /** Color alone is pre-multiplied by its alpha: the decoder's default, off for the rest. */
+        private fun decodeOptions(type: TextureType) =
+            BitmapFactory.Options().apply { inPremultiplied = type == TextureType.COLOR }
     }
 }
 

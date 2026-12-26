@@ -223,11 +223,11 @@ jobs:
       - name: Without npx
         run: |
           npm install --no-save --prefix installed ./sceneview-mcp-*.tgz
-          node mcp/scripts/check-start.mjs node installed/node_modules/sceneview-mcp/dist/index.js
+          node mcp/scripts/check-start.mjs node installed/node_modules/sceneview-mcp/dist/sceneview-mcp.js
 
       - name: Stopped by a signal, as Claude Code does on macOS and Linux
         if: runner.os != 'Windows'
-        run: node mcp/scripts/check-start.mjs --signal node installed/node_modules/sceneview-mcp/dist/index.js
+        run: node mcp/scripts/check-start.mjs --signal node installed/node_modules/sceneview-mcp/dist/sceneview-mcp.js
 
   # Every JS/TS package carrying tests must be reachable from a workflow
   # (#3201): invoked by a step AND triggered when the package changes. This

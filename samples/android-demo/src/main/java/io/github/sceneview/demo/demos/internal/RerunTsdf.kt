@@ -13,8 +13,8 @@ import kotlin.math.sqrt
  * fresh depth, as `ScanCapture.acquireDepth` hands them out — and it runs off the main thread.
  */
 
-/** What one [RerunTsdf.integrate] did: the blocks it touched, those it created, those it dropped. */
-data class TsdfIntegration(val touched: Int, val created: Int, val dropped: Int, val voxels: Int)
+/** What one [RerunTsdf.integrate] did: the blocks a full budget made it drop. */
+class TsdfIntegration(val dropped: Int)
 
 /**
  * A sparse TSDF: voxels of [voxelM] metres, allocated by blocks of [BLOCK]³ in a hash, only
@@ -23,19 +23,21 @@ data class TsdfIntegration(val touched: Int, val created: Int, val dropped: Int,
  * that shaped it, and the average camera colour of the views that saw it close up.
  *
  * Memory is capped at [maxBytes]: past it, new blocks are dropped (never the ones already
- * built), and [budgetReached] and [droppedBlocks] say so — the trace a scan logs.
+ * built), and [droppedBlocks] says so — the trace a scan logs.
  *
  * Voxel `(i, j, k)` samples the field at `(i, j, k) · voxelM` in world space. Single-threaded:
  * one integration at a time, off the main thread; [RerunMarchingCubes] reads it once it is done.
  */
 class RerunTsdf(
     val voxelM: Float = VOXEL_M,
-    val truncationM: Float = voxelM * TRUNCATION_VOXELS,
     val maxBytes: Long = MAX_BYTES,
 ) {
     init {
-        require(voxelM > 0f && truncationM >= voxelM) { "voxel $voxelM m, truncation $truncationM m" }
+        require(voxelM > 0f) { "voxel $voxelM m" }
     }
+
+    /** The field's band either side of the surface, metres. */
+    val truncationM: Float = voxelM * TRUNCATION_VOXELS
 
     /** The most blocks [maxBytes] holds. */
     val maxBlocks: Int = (maxBytes / BYTES_PER_BLOCK).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
@@ -64,7 +66,6 @@ class RerunTsdf(
     val bytes: Long get() = blockCount.toLong() * BYTES_PER_BLOCK
     /** Retained blocks and indexing, including conservative array/list overhead. */
     internal val storageBytes: Long get() = bytes + keys.size * 8L + index.storageBytes + blockCount * 32L + 1024L
-    val budgetReached: Boolean get() = droppedBlocks > 0
 
     // The last block [update] wrote into: neighbouring updates mostly land in the same one.
     private var lastKey = Long.MIN_VALUE
@@ -88,7 +89,6 @@ class RerunTsdf(
      * skipped. Voxel-centric: every voxel of every block a ray ends in is projected into the
      * depth image, and takes the projective distance `depth − z` of the pixel it lands on.
      */
-    @Suppress("CyclomaticComplexMethod", "LongMethod", "NestedBlockDepth", "LoopWithTooManyJumpStatements")
     fun integrate(
         frame: DepthFrame,
         minConfidence: Int = DepthBackProjection.MIN_CONFIDENCE,
@@ -137,9 +137,7 @@ class RerunTsdf(
             }
         }
         // 2. Every voxel of those blocks, projected into the depth image.
-        var created = 0
         var dropped = 0
-        var voxels = 0
         for (b in 0 until touchedCount) {
             val key = touchedList[b]
             var block = index.get(key)
@@ -149,7 +147,6 @@ class RerunTsdf(
                     dropped++
                     continue
                 }
-                created++
             }
             val bx = ((key ushr 42) and MASK21).toInt() - OFFSET21
             val by = ((key ushr 21) and MASK21).toInt() - OFFSET21
@@ -188,12 +185,11 @@ class RerunTsdf(
                 sdfs[v] = (sdfs[v] * wOld + tsdf * wNew) / total
                 weights[v] = minOf(total, MAX_WEIGHT)
                 if (abs(distance) < truncationM * COLOR_BAND) blendColor(colours, colourWeights, v, frame.colors[pixel])
-                voxels++
             }
         }
         droppedBlocks += dropped
         frames++
-        return TsdfIntegration(touchedCount, created, dropped, voxels)
+        return TsdfIntegration(dropped)
     }
 
     /**
@@ -204,52 +200,18 @@ class RerunTsdf(
      * The model of a scan whose raw depth is gone: a kept session, reopened. [progress] gets the
      * share done now and then.
      */
-    @Suppress("LoopWithTooManyJumpStatements")
     fun integrateSurfels(cloud: DenseCloud, progress: (Float) -> Unit = {}) {
         val normals = cloud.normals ?: return
         for (i in 0 until cloud.count) {
             if (i % PROGRESS_STEP == 0) progress(i.toFloat() / cloud.count)
-            val px = cloud.positions[i * 3]
-            val py = cloud.positions[i * 3 + 1]
-            val pz = cloud.positions[i * 3 + 2]
-            val nx = normals[i * 3]
-            val ny = normals[i * 3 + 1]
-            val nz = normals[i * 3 + 2]
-            if (!finite(px, py, pz) || !finite(nx, ny, nz)) continue
-            val colour = cloud.colors[i]
-            val side = 1 shl cloud.levelOf(i).coerceAtMost(DenseFusion.LEVEL_LIMIT)
-            if (side == 1) {
-                splat(px, py, pz, nx, ny, nz, colour)
-                continue
-            }
-            // Two tangents of the surfel's plane, a level-0 surfel apart, centred on it.
-            val ax = if (abs(ny) < TANGENT_SWITCH) 0f else 1f
-            val ay = if (abs(ny) < TANGENT_SWITCH) 1f else 0f
-            var tx = ay * nz
-            var ty = -ax * nz
-            var tz = ax * ny - ay * nx
-            val tl = sqrt(tx * tx + ty * ty + tz * tz).takeIf { it > 1e-6f } ?: continue
-            val step = DenseFusion.VOXEL_M / tl
-            tx *= step
-            ty *= step
-            tz *= step
-            val bx = ny * tz - nz * ty
-            val by = nz * tx - nx * tz
-            val bz = nx * ty - ny * tx
-            val centre = (side - 1) / 2f
-            for (u in 0 until side) {
-                for (v in 0 until side) {
-                    val a = u - centre
-                    val c = v - centre
-                    splat(px + tx * a + bx * c, py + ty * a + by * c, pz + tz * a + bz * c, nx, ny, nz, colour)
-                }
+            ScreenedPoisson.forEachSampleOf(cloud, normals, DenseFusion.VOXEL_M, i) { x, y, z, nx, ny, nz, _, colour ->
+                splat(x, y, z, nx, ny, nz, colour)
             }
         }
         progress(1f)
     }
 
     /** One level-0 surfel at ([px], [py], [pz]), unit normal ([nx], [ny], [nz]), into the field. */
-    @Suppress("LongParameterList", "NestedBlockDepth", "LoopWithTooManyJumpStatements")
     private fun splat(px: Float, py: Float, pz: Float, nx: Float, ny: Float, nz: Float, colour: Int) {
         val reach = ceil(truncationM / voxelM).toInt()
         val lateral = LATERAL_VOXELS * voxelM
@@ -279,10 +241,10 @@ class RerunTsdf(
 
     /**
      * Blends the signed distance [distanceM] with weight [w] into voxel ([gx], [gy], [gz]), and
-     * [color] (`0xFFRRGGBB`, `0` = none) into its average. `false` when the budget has no room
+     * [color] (`0xFFRRGGBB`, `0` = none) into its average; dropped when the budget has no room
      * for its block.
      */
-    fun update(gx: Int, gy: Int, gz: Int, distanceM: Float, w: Float, color: Int = 0): Boolean {
+    fun update(gx: Int, gy: Int, gz: Int, distanceM: Float, w: Float, color: Int = 0) {
         val key = blockKey(gx shr 3, gy shr 3, gz shr 3)
         val block = if (key == lastKey) {
             lastBlock
@@ -291,7 +253,7 @@ class RerunTsdf(
             if (found < 0) found = allocate(key)
             if (found < 0) {
                 droppedBlocks++
-                return false
+                return
             }
             lastKey = key
             lastBlock = found
@@ -305,7 +267,6 @@ class RerunTsdf(
         sdfs[v] = (sdfs[v] * weights[v] + tsdf * w) / total
         weights[v] = minOf(total, MAX_WEIGHT)
         blendColor(rgb[block], colorWeight[block], v, color)
-        return true
     }
 
     /** Voxel ([gx], [gy], [gz])'s signed distance, `NaN` when no view reached it. */
@@ -395,8 +356,6 @@ class RerunTsdf(
         private const val LATERAL_VOXELS = 1.5f
         private const val MIN_SURFEL_WEIGHT = 0.05f
 
-        /** A normal this close to ±Y takes +X, not +Y, to build its tangents from. */
-        private const val TANGENT_SWITCH = 0.9f
         private const val PROGRESS_STEP = 16_384
 
         private const val MM_PER_M = 1000f
@@ -477,5 +436,3 @@ class LongIntMap(initialSlots: Int = 1 shl 12) {
         }
     }
 }
-
-private fun finite(x: Float, y: Float, z: Float) = x.isFinite() && y.isFinite() && z.isFinite()

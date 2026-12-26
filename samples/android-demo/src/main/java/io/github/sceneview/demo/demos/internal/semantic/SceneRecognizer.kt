@@ -4,15 +4,12 @@ import io.github.sceneview.demo.demos.internal.ArDebugTrace
 import io.github.sceneview.demo.demos.internal.DebugPose
 import io.github.sceneview.demo.demos.internal.DenseCloud
 import io.github.sceneview.demo.demos.internal.ReplayLens
+import io.github.sceneview.demo.demos.internal.ScanBox
 import io.github.sceneview.demo.demos.internal.ScanObjects
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlin.math.abs
-import kotlin.math.cos
-import kotlin.math.sin
-import kotlin.math.sqrt
 
 /** Keyframe [index] of a recording: its photo's [path] in the media, and the [camera] that took it. */
 class SceneKeyframe(val index: Int, val path: String, val time: Float, val camera: SceneCamera)
@@ -33,7 +30,7 @@ class SceneFrameReport(
 class SceneRecognition(
     val items: List<RecognizedItem>,
     val frames: List<SceneFrameReport>,
-    val openings: List<WallOpening>,
+    val openings: List<RecognizedItem>,
     val detector: String,
     val totalMillis: Long,
     /** What the walls' openings were found on, or why there are none ([WallSurvey.note]). */
@@ -59,7 +56,6 @@ class SceneRecognizer(
      * [image] decodes a keyframe's photo, `null` when it cannot. [picking] is held round each use
      * of [objects], which a tap shares; [pickLimit] is how many of the cloud's surfels a ray may hit.
      */
-    @Suppress("LongParameterList")
     suspend fun recognize(
         keyframes: List<SceneKeyframe>,
         cloud: DenseCloud,
@@ -109,18 +105,18 @@ class SceneRecognizer(
         private fun millis(nanos: Long) = nanos / NANOS_PER_MILLI
 
         /**
-         * Up to [maxFrames] keyframes of [trace], spread evenly over the recording, each with the
+         * Up to [MAX_FRAMES] keyframes of [trace], spread evenly over the recording, each with the
          * camera pose it was taken from; a photo with no pose is skipped. Each pose is looked up
          * alone ([poseAt]): this runs while the replay is composed, and a whole frame of the trace
          * would copy the trail and the map up to every photo.
          */
-        fun keyframes(trace: ArDebugTrace, lens: ReplayLens, maxFrames: Int = MAX_FRAMES): List<SceneKeyframe> {
+        fun keyframes(trace: ArDebugTrace, lens: ReplayLens): List<SceneKeyframe> {
             val count = trace.imageCount
-            if (count == 0 || maxFrames <= 0) return emptyList()
-            val picked = if (count <= maxFrames) {
+            if (count == 0) return emptyList()
+            val picked = if (count <= MAX_FRAMES) {
                 (0 until count).toList()
             } else {
-                (0 until maxFrames).map { (it * (count - 1).toLong() / (maxFrames - 1).coerceAtLeast(1)).toInt() }.distinct()
+                (0 until MAX_FRAMES).map { (it * (count - 1).toLong() / (MAX_FRAMES - 1)).toInt() }.distinct()
             }
             return picked.mapNotNull { index ->
                 val time = trace.imageTime(index)
@@ -146,42 +142,16 @@ class SceneRecognizer(
 
         /**
          * The furniture and the openings as one list, surest first. An opening with a piece of
-         * furniture standing in it is what the furniture hid from the scan, not a hole; a door or a
-         * window the detector also saw (a model with those classes) is the opening, surer.
+         * furniture standing in it is what the furniture hid from the scan, not a hole.
          */
-        fun merge(furniture: List<RecognizedItem>, openings: List<WallOpening>): List<RecognizedItem> {
-            val things = furniture.filterNot { it.label.isOpening }
-            val seenOpenings = furniture.filter { it.label.isOpening }
-            val holes = openings.mapNotNull { opening ->
-                val box = opening.box
-                val blocked = things.any { thing ->
-                    val near = SceneFusion.inside(thing.box, box.centerX, box.centerZ) ||
-                        SceneFusion.footprintIou(thing.box, box) > 0f ||
-                        distanceToFootprint(thing, box.centerX, box.centerZ) < IN_FRONT_M
-                    near && thing.box.baseY < box.baseY + box.height && box.baseY < thing.box.baseY + thing.box.height
-                }
-                if (blocked) return@mapNotNull null
-                val seen = seenOpenings.filter { it.label == opening.label && SceneFusion.footprintIou(it.box, box) > 0f }
-                RecognizedItem(
-                    opening.label,
-                    box,
-                    maxOf(opening.confidence, seen.maxOfOrNull { it.confidence } ?: 0f),
-                    seen.maxOfOrNull { it.views } ?: 0,
-                    IntArray(0),
-                )
-            }
-            return (things + holes).sortedByDescending { it.confidence }
-        }
+        fun merge(furniture: List<RecognizedItem>, openings: List<RecognizedItem>): List<RecognizedItem> =
+            (furniture + openings.filter { hole -> furniture.none { hides(it.box, hole.box) } })
+                .sortedByDescending { it.confidence }
 
-        private fun distanceToFootprint(item: RecognizedItem, x: Float, z: Float): Float {
-            val box = item.box
-            val dx = x - box.centerX
-            val dz = z - box.centerZ
-            val c = cos(box.yaw)
-            val s = sin(box.yaw)
-            val u = (abs(dx * c + dz * s) - box.length / 2).coerceAtLeast(0f)
-            val v = (abs(-dx * s + dz * c) - box.depth / 2).coerceAtLeast(0f)
-            return sqrt(u * u + v * v)
+        private fun hides(thing: ScanBox, hole: ScanBox): Boolean {
+            val near = SceneFusion.footprintIou(thing, hole) > 0f ||
+                SceneFusion.distanceToFootprint(thing, hole.centerX, hole.centerZ) < IN_FRONT_M
+            return near && thing.baseY < hole.baseY + hole.height && hole.baseY < thing.baseY + thing.height
         }
     }
 }

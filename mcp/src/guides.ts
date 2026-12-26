@@ -1,13 +1,9 @@
-/**
- * guides.ts
- *
- * Static content for the platform roadmap, best practices, and AR setup tools.
- */
+/** The platform roadmap, the best practices, the troubleshooting guide and the AR setup guide. */
 
 import { ANDROID_TOOLCHAIN } from "./android-toolchain.js";
 import { LATEST_SCENEVIEW_RELEASE } from "./generated/version.js";
 import { withKotlinImports } from "./kotlin-imports.js";
-import { getPlatformSetup } from "./platform-setup.js";
+import { ANDROID_AR_EXISTING_APP } from "./platform-setup.js";
 
 // ─── Platform Roadmap ─────────────────────────────────────────────────────────
 
@@ -232,8 +228,6 @@ export const BEST_PRACTICES: Record<string, string> = {
   threading: `# SceneView Best Practices\n\n${THREADING_PRACTICES}`,
 };
 
-// ─── AR Setup Guide ───────────────────────────────────────────────────────────
-
 // ─── Troubleshooting Guide ────────────────────────────────────────────────────
 
 export const TROUBLESHOOTING_GUIDE = withKotlinImports(`# SceneView Troubleshooting Guide
@@ -344,4 +338,4 @@ ${ANDROID_TOOLCHAIN}
 - The image must be physically present and visible to the camera — screenshots don't track well.
 `);
 
-export const AR_SETUP_GUIDE = getPlatformSetup("android", "ar");
+export const AR_SETUP_GUIDE = withKotlinImports(ANDROID_AR_EXISTING_APP);

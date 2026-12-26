@@ -22,7 +22,6 @@
     <string name="demo_lighting_key_color">Couleur de la lumière principale</string>
     <string name="demo_lighting_fill">Lumière d\'appoint</string>
     <string name="demo_lighting_rim">Contre-jour</string>
-    <string name="demo_lighting_markers">Montrer les lumières</string>
     <string name="demo_lighting_time_of_day">Heure de la journée</string>
     <string name="demo_lighting_haze">Brume</string>
     <string name="demo_lighting_exposure">Exposition</string>

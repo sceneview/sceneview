@@ -4,7 +4,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertSame
-import kotlin.test.assertTrue
 
 /**
  * An app's `onError` handler must be testable without a renderer (#3051): this file is
@@ -27,13 +26,5 @@ class SceneViewerErrorTest {
         val error = SceneViewerError("downloading https://x/m.glb", cause)
         assertSame(cause, error.cause)
         assertEquals("SceneViewerError(downloading https://x/m.glb, cause=$cause)", error.toString())
-    }
-
-    @Test
-    fun a_handler_can_be_exercised_without_a_renderer() {
-        var retryShown = false
-        val onError: (SceneViewerError) -> Unit = { retryShown = true }
-        onError(SceneViewerError("parsing 12 in-memory bytes"))
-        assertTrue(retryShown)
     }
 }

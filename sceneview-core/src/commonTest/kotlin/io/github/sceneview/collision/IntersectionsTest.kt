@@ -1,6 +1,7 @@
 package io.github.sceneview.collision
 
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -256,6 +257,64 @@ class IntersectionsTest {
         val ray = Ray(Vector3(0f, 0f, -5f), Vector3(0f, 0f, 1f))
         val hit = RayHit()
         assertTrue(box.rayIntersection(ray, hit))
+    }
+
+    // --- Shapes turned 30° about Z: the tip of a long shape is at (+cos, +sin), not (+cos, -sin) ---
+
+    private val turned = Quaternion.axisAngle(Vector3(0f, 0f, 1f), 30f)
+    private val tip = Vector3(1.645f, 0.95f, 0f)
+    private val mirroredTip = Vector3(1.645f, -0.95f, 0f)
+
+    private fun turnedBar() = Box(Vector3(4f, 0.2f, 0.2f)).apply { setRotation(turned) }
+
+    @Test
+    fun sphereMeetsTurnedBoxWhereTheRayDoes() {
+        for ((point, touches) in listOf(tip to true, mirroredTip to false)) {
+            val ray = Ray(Vector3(point.x, point.y, -5f), Vector3(0f, 0f, 1f))
+            assertEquals(touches, turnedBar().rayIntersection(ray, RayHit()), "ray at $point")
+            assertEquals(touches, turnedBar().shapeIntersection(Sphere(0.05f, point)), "sphere at $point")
+        }
+    }
+
+    @Test
+    fun boxMeetsTurnedBoxAtItsTip() {
+        val probe = Vector3(0.1f, 0.1f, 0.1f)
+        assertTrue(Box(probe, tip).shapeIntersection(turnedBar()))
+        assertFalse(Box(probe, mirroredTip).shapeIntersection(turnedBar()))
+    }
+
+    @Test
+    fun capsuleMeetsTurnedBoxAtItsTip() {
+        assertTrue(Capsule(0.05f, 0.2f, tip).shapeIntersection(turnedBar()))
+        assertFalse(Capsule(0.05f, 0.2f, mirroredTip).shapeIntersection(turnedBar()))
+    }
+
+    @Test
+    fun aTurnedShapeKeepsItsOwnRotationUnderItsNode() {
+        // The shape first turns 90° about Z (long axis X -> Y), then its node 90° about X (Y -> Z).
+        val quarterZ = Quaternion.axisAngle(Vector3(0f, 0f, 1f), 90f)
+        val quarterX = Quaternion.axisAngle(Vector3(1f, 0f, 0f), 90f)
+        val node = object : TransformProvider {
+            override fun getTransformationMatrix() = Matrix().apply { makeRotation(quarterX) }
+        }
+        val bar = Box(Vector3(4f, 0.2f, 0.2f)).apply { setRotation(quarterZ) }.transform(node)
+        assertTrue(bar.shapeIntersection(Sphere(0.05f, Vector3(0f, 0f, 1.9f))))
+        assertFalse(bar.shapeIntersection(Sphere(0.05f, Vector3(0f, 1.9f, 0f))))
+        val left = Vector3(-1f, 0f, 0f)
+        assertTrue(bar.rayIntersection(Ray(Vector3(5f, 0f, 1.9f), left), RayHit()))
+        assertFalse(bar.rayIntersection(Ray(Vector3(5f, 1.9f, 0f), left), RayHit()))
+
+        // A capsule stands along Y: it leans 30° toward -X, then its node lays it down (Y -> Z).
+        val leanZ = Quaternion.axisAngle(Vector3(0f, 0f, 1f), 30f)
+        val capsule = Capsule(0.1f, 4f).apply { setRotation(leanZ) }.transform(node)
+        val tip = Vector3(-0.95f, 0f, 1.645f)
+        assertTrue(capsule.shapeIntersection(Sphere(0.05f, tip)))
+        assertFalse(capsule.shapeIntersection(Sphere(0.05f, Vector3(0.95f, 0f, 1.645f))))
+        assertFalse(capsule.shapeIntersection(Sphere(0.05f, Vector3(0f, 0f, 1.9f))))
+        val down = Vector3(0f, -1f, 0f)
+        assertTrue(capsule.rayIntersection(Ray(Vector3(tip.x, 5f, tip.z), down), RayHit()))
+        assertFalse(capsule.rayIntersection(Ray(Vector3(0.95f, 5f, 1.645f), down), RayHit()))
+        assertFalse(capsule.rayIntersection(Ray(Vector3(0f, 5f, 1.9f), down), RayHit()))
     }
 
     @Test

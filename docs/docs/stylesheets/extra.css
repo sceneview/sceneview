@@ -38,10 +38,10 @@ body .masthead { position:sticky; top:0; z-index:30; flex-shrink:0; }
 /* Material measures the header for its sticky sidebars. Remove the extra space above the columns
    and use the same header height when scrolling to a content anchor. */
 .md-main__inner { margin-top:0; }
-.md-typeset :target { --md-scroll-margin:var(--docs-masthead-height,3.6rem); }
+.md-typeset :target { --md-scroll-margin:calc(var(--docs-masthead-height,3.6rem) + var(--space-16)); }
 /* Material lifts headings 0.2rem past the margin; with a sticky masthead that hides their top edge. */
 .md-typeset :is(h1,h2,h3,h4,h5,h6):target { --md-scroll-offset:0rem; }
-@media (min-width:60em) { .md-sidebar--secondary { padding-block:0; } }
+@media (min-width:60em) { .md-sidebar--secondary { padding-block:var(--space-16); } }
 .md-nav__source, .md-nav--primary .md-nav__title { background:var(--surface); color:var(--text); }
 /* The index and its section are active ancestors on a generated release page. */
 .md-nav--changelog-version .md-nav__item--active > .md-nav__link,
@@ -57,10 +57,12 @@ body .masthead { position:sticky; top:0; z-index:30; flex-shrink:0; }
   }
 }
 @media (min-width:76.25em) {
-  .md-sidebar--primary { padding-block:0; }
+  .md-sidebar--primary, .md-sidebar--secondary { padding-block:var(--space-24); }
+  .md-content__inner { padding-top:var(--space-24); }
+  .md-typeset h1 { margin-top:0; }
   [data-md-toggle="search"]:checked ~ .docs-tools { position:fixed; top:var(--space-16); left:0; right:0; }
   /* The sidebar title scrolls with its list: nothing sticks over the links, so no link is ever cut. */
-  .md-nav--primary > .md-nav__title { position:static; background:var(--page); box-shadow:none; padding:var(--space-8) var(--space-12);
+  .md-nav--primary > .md-nav__title { position:static; background:var(--page); box-shadow:none; padding:0 var(--space-12) var(--space-8);
     border-bottom:1px solid var(--hairline); }
 }
 /* Sponsors slot at the foot of the sidebar (overrides/partials/sponsors.html), styled with SceneView surfaces. */
@@ -143,14 +145,15 @@ body .masthead { position:sticky; top:0; z-index:30; flex-shrink:0; }
 
 /* Reserve a toolbar row; the copy control never covers source text. */
 .md-typeset .highlight { position:relative; }
-.md-typeset .highlight pre { padding-top:var(--space-32); }
-.md-typeset .highlight .md-clipboard { top:0; right:var(--space-4); }
-/* Copy is readable, and a line wider than the column shows an edge shadow on the side that scrolls. */
+.md-typeset .highlight pre { padding-top:var(--space-32); background:var(--md-code-bg-color); border:1px solid var(--hairline); border-radius:var(--radius-media); }
+.md-typeset .highlight .md-clipboard { top:var(--space-4); right:var(--space-8); }
+/* Copy is readable, and wide lines show a subtle scrollbar without muddy edge shadows. */
 .md-typeset :is(.md-clipboard,.md-code__button) { color:var(--text-dim); }
 .md-typeset :is(.md-clipboard,.md-code__button):is(:hover,:focus) { color:var(--text); }
-.md-typeset pre > code { background:linear-gradient(to right,var(--md-code-bg-color) 30%,transparent) left center/var(--space-48) 100% no-repeat local,linear-gradient(to left,var(--md-code-bg-color) 30%,transparent) right center/var(--space-48) 100% no-repeat local,radial-gradient(farthest-side at 0 50%,color-mix(in srgb,var(--text) 34%,transparent),transparent) left center/var(--space-16) 100% no-repeat scroll,radial-gradient(farthest-side at 100% 50%,color-mix(in srgb,var(--text) 34%,transparent),transparent) right center/var(--space-16) 100% no-repeat scroll,var(--md-code-bg-color); }
-/* On a dark block the scroll edge is a darker shade, never a light band. */
-[data-theme=dark] .md-typeset pre > code, [data-md-color-scheme=slate] .md-typeset pre > code { background:linear-gradient(to right,var(--md-code-bg-color) 30%,transparent) left center/var(--space-48) 100% no-repeat local,linear-gradient(to left,var(--md-code-bg-color) 30%,transparent) right center/var(--space-48) 100% no-repeat local,radial-gradient(farthest-side at 0 50%,color-mix(in srgb,var(--scrim) 85%,transparent),transparent) left center/var(--space-16) 100% no-repeat scroll,radial-gradient(farthest-side at 100% 50%,color-mix(in srgb,var(--scrim) 85%,transparent),transparent) right center/var(--space-16) 100% no-repeat scroll,var(--md-code-bg-color); }
+.md-typeset pre > code { background:var(--md-code-bg-color); border-radius:var(--radius-media); scrollbar-width:thin; scrollbar-color:color-mix(in srgb,var(--text-dim) 45%,transparent) transparent; }
+.md-typeset .highlight pre > code { background:transparent; border-radius:0 0 var(--radius-media) var(--radius-media); }
+.md-typeset pre > code::-webkit-scrollbar { height:6px; }
+.md-typeset pre > code::-webkit-scrollbar-thumb { background:color-mix(in srgb,var(--text-dim) 40%,transparent); border-radius:var(--radius-full); }
 
 
 .docs-tools .theme-button { display:inline-flex; align-items:center; gap:var(--space-8); box-sizing:border-box; min-height:40px; padding:var(--space-8) var(--space-12); border:1px solid var(--outline); border-radius:var(--radius-full); background:var(--page); color:var(--text); font:var(--web-small); cursor:pointer; }

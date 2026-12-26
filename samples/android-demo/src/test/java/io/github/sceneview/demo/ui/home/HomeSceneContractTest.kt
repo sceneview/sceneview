@@ -22,7 +22,6 @@ class HomeSceneContractTest {
         assertTrue(root.contains("onSamples = openSamples"))
         assertTrue(root.contains("NavigationBar(modifier = Modifier.testTag(\"root-tabs\"))"))
         assertTrue(root.indexOf("NavigationBar(") < root.indexOf("rootTransition.AnimatedContent"))
-        assertFalse(read("MainActivity.kt").contains("ProvideHomeHeroEngine"))
         assertTrue("Samples must cover the same parked scene", root.indexOf("HomeScene(") < root.indexOf("rootTransition.AnimatedContent"))
         assertTrue(home.contains("else Lifecycle.State.CREATED"))
     }
@@ -74,7 +73,7 @@ class HomeSceneContractTest {
             }
             val sections = samplesSections(listed)
             assertEquals(ids.toSet(), (sections.featured + sections.categories.flatMap { it.second } + sections.labs).map { it.id }.toSet())
-            for (id in LEGACY_FEATURED_DEMO_IDS) {
+            for (id in listOf("model-viewer", "cosmos", "splat-preview", "rolling-balls")) {
                 assertTrue("former page $id is missing", id in ids)
                 assertTrue(listed.single { it.id == id }.tags.isNotEmpty())
             }

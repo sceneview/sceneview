@@ -59,7 +59,7 @@ internal object JvmImages {
         return Image(width, height, argb)
     }
 
-    private fun bufferedImage(argb: IntArray, width: Int, height: Int): Any {
+    fun bufferedImage(argb: IntArray, width: Int, height: Int): Any {
         val int = Int::class.javaPrimitiveType
         val image = buffered.getConstructor(int, int, int).newInstance(width, height, TYPE_INT_RGB)
         buffered.getMethod("setRGB", int, int, int, int, IntArray::class.java, int, int)

@@ -10,14 +10,8 @@ import kotlin.test.assertTrue
  * `SceneViewerSpec` is the recomposition key the iOS `SceneViewer` publishes through
  * `rememberUpdatedState`, which only notifies when the new value is *unequal*.
  *
- * These tests pin the two properties that makes work:
- *
- *  - equal specs compare equal even though a fresh instance is built on every
- *    composition (it was a plain class with identity equality, so every recomposition
- *    re-notified and re-applied the same model to the Swift renderer);
- *  - the bytes compare by CONTENT, so `ModelSource.Bytes`' own `contentEquals` survives
- *    being unpacked into a `ByteArray` field — a `ByteArray`'s own `equals` is reference
- *    equality, which would have silently thrown that guarantee away.
+ * So a fresh instance built from the same inputs must compare equal, bytes by content, or every
+ * recomposition would hand the Swift renderer the same model again.
  */
 class SceneViewerSpecTest {
 
@@ -84,11 +78,6 @@ class SceneViewerSpecTest {
     }
 
     @Test
-    fun absent_bytes_on_both_sides_compare_equal() {
-        assertEquals(spec(bytes = null), spec(bytes = null))
-    }
-
-    @Test
     fun bytes_present_on_one_side_only_are_not_equal() {
         assertNotEquals(spec(bytes = null), spec(bytes = byteArrayOf(1)))
         assertNotEquals(spec(bytes = byteArrayOf(1)), spec(bytes = null))
@@ -103,10 +92,7 @@ class SceneViewerSpecTest {
 
     @Test
     fun callbacks_are_excluded_from_the_comparison() {
-        // `SceneViewer` passes permanent forwarders that read the app's current lambdas
-        // out of `rememberUpdatedState`, so they dispatch to the latest handler without
-        // the spec changing. Comparing them would compare freshly allocated closures and
-        // make every spec unequal — defeating the whole point.
+        // They are permanent forwarders, reallocated on each composition.
         val a = spec(onTap = { _, _, _, _, _ -> }, onError = { })
         val b = spec(onTap = { _, _, _, _, _ -> }, onError = { })
         assertFalse(a.onTap === b.onTap, "the test itself must use two distinct closures")

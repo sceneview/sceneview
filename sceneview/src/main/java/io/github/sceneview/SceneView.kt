@@ -57,7 +57,6 @@ import com.google.android.filament.Renderer
 import com.google.android.filament.Scene
 import com.google.android.filament.View
 import com.google.android.filament.View.BlendMode
-import io.github.sceneview.camera.CinematicCameraManipulator
 import io.github.sceneview.collision.CollisionSystem
 import io.github.sceneview.collision.HitResult
 import io.github.sceneview.environment.Environment
@@ -70,6 +69,7 @@ import io.github.sceneview.gesture.MoveGestureDetector
 import io.github.sceneview.gesture.RotateGestureDetector
 import io.github.sceneview.gesture.ScaleGestureDetector
 import io.github.sceneview.gesture.replayHandedBackDown
+import io.github.sceneview.gesture.wakeOnMoves
 import io.github.sceneview.loaders.EnvironmentLoader
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.loaders.ModelLoader
@@ -224,8 +224,10 @@ import io.github.sceneview.node.setEnvironmentLight
  *                              called" is a sound signal that there are pixels on screen. Use it to
  *                              drop a loading cover or observe per-frame state; it does not fire
  *                              while the render loop is parked on a settled scene.
- *                              Subscribing does not keep the loop awake. Use [onAnimationFrame]
- *                              to drive motion while keeping [FrameRatePolicy.OnDemand], or
+ *                              Subscribing does not keep the loop awake. A node, a light or a
+ *                              material changed here asks for one more frame, but half a second
+ *                              without a change parks the scene, and this callback with it. Use
+ *                              [onAnimationFrame] to drive motion while keeping [FrameRatePolicy.OnDemand], or
  *                              [renderInvalidator] after a change the library cannot observe.
  *                              A write here lands in the next frame, since this one is presented.
  *
@@ -590,10 +592,10 @@ fun SceneView(
         renderInvalidator?.attach(frameRateGate)
         onDispose { renderInvalidator?.detach(frameRateGate) }
     }
-    // A cinematic move started from outside the loop — a button, a `LaunchedEffect` — must wake a
-    // parked scene: once parked, nothing polls `cameraManipulator.isFrameActive` (#4652).
+    // A move started from outside the loop — a button, a `LaunchedEffect` — must wake a parked
+    // scene: once parked, nothing polls `cameraManipulator.isFrameActive` (#4652).
     DisposableEffect(cameraManipulator, sceneInvalidator) {
-        val stop = (cameraManipulator as? CinematicCameraManipulator)?.wakeOnMoves(sceneInvalidator)
+        val stop = cameraManipulator?.wakeOnMoves(sceneInvalidator)
         onDispose { stop?.invoke() }
     }
 
@@ -1418,7 +1420,7 @@ fun SceneView(
                     // dropped its loading cover and every capture in that window — the Maestro
                     // screenshot included — recorded a blank viewport.
                     if (presented) {
-                        currentOnFrame.value?.invoke(frameTimeNanos)
+                        currentOnFrame.value?.let { frameRateGate.observe(it, frameTimeNanos) }
                     }
 
                     // Pay down the settle debt only if a frame was really presented. `renderFrame`

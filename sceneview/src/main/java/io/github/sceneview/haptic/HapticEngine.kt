@@ -11,53 +11,24 @@ import android.provider.Settings
 import java.lang.ref.WeakReference
 
 /**
- * Package-internal sentinel for "let the OS pick the amplitude".
- *
- * [android.os.VibrationEffect] is an **API 26 (O)** class — referencing
- * `VibrationEffect.DEFAULT_AMPLITUDE` (or any of its static fields) on an
- * API 24-25 device throws `NoClassDefFoundError`. The preset-mapping logic in
- * [AndroidSceneViewHaptic] runs on every supported API down to `minSdk 24`,
- * so it must never name a `VibrationEffect` symbol directly. Callers pass this
- * sentinel instead; only [SystemHapticEngine]'s `>= O` branch — which is
- * already guarded by an `SDK_INT` check — resolves it to the real
- * `VibrationEffect.DEFAULT_AMPLITUDE`.
+ * "Let the OS pick the amplitude". Stands for `VibrationEffect.DEFAULT_AMPLITUDE`: that class is API 26, so
+ * only the `SDK_INT` branches of [SystemHapticEngine] may use it.
  */
 internal const val HAPTIC_DEFAULT_AMPLITUDE: Int = Int.MIN_VALUE
 
 /**
- * Internal abstraction over the actual `Vibrator.vibrate(...)` calls so the
- * preset-mapping logic in [AndroidSceneViewHaptic] is testable on a pure
- * JVM (no Robolectric). The production implementation
- * [SystemHapticEngine] delegates to a real [Vibrator]; tests pass a
- * recording fake.
- *
- * Methods take values pre-resolved into platform primitives — predefined
- * effect ids, composition primitives, raw waveform `long[]`, intensity-scaled
- * one-shot durations — so the engine itself doesn't care about presets and
- * [HapticRecipes] is the single source of truth.
- *
- * Amplitudes are plain `Int`s in `0..255`, or the API-safe
- * [HAPTIC_DEFAULT_AMPLITUDE] sentinel for "OS default". No method on this
- * interface — nor any of its callers — references [android.os.VibrationEffect]
- * unless it is inside an `SDK_INT` branch, so the engine is safe to use
- * on API 24-25.
+ * The `Vibrator` calls behind [AndroidSceneViewHaptic]: [SystemHapticEngine] on a device, a recording fake in
+ * the JVM tests. It knows nothing of the presets, which [HapticRecipes] holds.
  */
 internal interface HapticEngine {
-    /**
-     * Play a predefined effect (API 29+). Implementations on older API
-     * levels can fall back; the parameter is always passed regardless.
-     */
+    /** Plays a predefined effect (API 29+), or a short one-shot below. */
     fun playPredefined(effectId: Int)
 
-    /** Play a raw waveform (timings in ms, no per-step amplitude). */
-    fun playWaveform(timings: LongArray, repeat: Int = -1)
+    /** Plays a waveform once: alternating off and on times, in milliseconds. */
+    fun playWaveform(timings: LongArray)
 
-    /**
-     * Play a waveform with per-step amplitudes (API 26+). Each amplitude is
-     * a byte in 0..255. Implementations on older API levels fall back to a
-     * timings-only waveform.
-     */
-    fun playAmplitudeWaveform(timings: LongArray, amplitudes: IntArray, repeat: Int = -1)
+    /** [playWaveform] with one amplitude in 0..255 per step, ignored below API 26. */
+    fun playAmplitudeWaveform(timings: LongArray, amplitudes: IntArray)
 
     /**
      * One-shot vibration of [durationMs] at [amplitude] (`1..255`, or
@@ -138,9 +109,6 @@ internal class SystemHapticEngine(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             vibrate(VibrationEffect.createPredefined(effectId))
         } else {
-            // Fallback for API 24..28: tick-like single shot. `playOneShot`
-            // itself is API-safe — it never names a VibrationEffect symbol on
-            // API 24-25.
             playOneShot(durationMs = 20, amplitude = HAPTIC_DEFAULT_AMPLITUDE)
         }
     }
@@ -161,23 +129,19 @@ internal class SystemHapticEngine(
             vibrator.areAllPrimitivesSupported(*ids)
 
     @Suppress("DEPRECATION")
-    override fun playWaveform(timings: LongArray, repeat: Int) {
+    override fun playWaveform(timings: LongArray) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            vibrate(VibrationEffect.createWaveform(timings, repeat))
+            vibrate(VibrationEffect.createWaveform(timings, NO_REPEAT))
         } else {
-            // API 24-25: legacy long[] overload, no VibrationEffect reference.
-            vibrator.vibrate(timings, repeat, audioAttributes)
+            vibrator.vibrate(timings, NO_REPEAT, audioAttributes)
         }
     }
 
-    @Suppress("DEPRECATION")
-    override fun playAmplitudeWaveform(timings: LongArray, amplitudes: IntArray, repeat: Int) {
+    override fun playAmplitudeWaveform(timings: LongArray, amplitudes: IntArray) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            vibrate(VibrationEffect.createWaveform(timings, amplitudes, repeat))
+            vibrate(VibrationEffect.createWaveform(timings, amplitudes, NO_REPEAT))
         } else {
-            // API 24-25: legacy long[] overload — no per-step amplitude, no
-            // VibrationEffect reference.
-            vibrator.vibrate(timings, repeat, audioAttributes)
+            playWaveform(timings)
         }
     }
 
@@ -185,8 +149,6 @@ internal class SystemHapticEngine(
     override fun playOneShot(durationMs: Long, amplitude: Int) {
         if (durationMs <= 0L) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            // VibrationEffect is API 26 — only resolved inside this branch.
-            // The sentinel maps to the OS-default amplitude here.
             val resolved = if (amplitude == HAPTIC_DEFAULT_AMPLITUDE) {
                 VibrationEffect.DEFAULT_AMPLITUDE
             } else {
@@ -194,14 +156,16 @@ internal class SystemHapticEngine(
             }
             vibrate(VibrationEffect.createOneShot(durationMs, resolved))
         } else {
-            // API 24-25: the deprecated duration-only overload. No amplitude
-            // control and — critically — no VibrationEffect class reference.
             vibrator.vibrate(durationMs, audioAttributes)
         }
     }
 
     override fun cancel() {
         vibrator.cancel()
+    }
+
+    private companion object {
+        const val NO_REPEAT = -1
     }
 }
 

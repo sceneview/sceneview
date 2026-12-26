@@ -6,6 +6,7 @@ import android.media.PlaybackParams
 import android.os.Handler
 import android.os.Looper
 import android.os.ParcelFileDescriptor
+import dev.romainguy.kotlin.math.distance
 import io.github.sceneview.math.Position
 import java.io.File
 import java.time.Duration
@@ -105,8 +106,8 @@ class SpatialAudioPlayerTest {
         shadowOf(Looper.getMainLooper()).idle()
 
         assertTrue(native.isReallyPlaying)
-        assertTrue(player.isPlayingState.value)
-        val gain = 0.8f * AudioFalloff.gainFor(falloff, distance3(sourcePosition, listener))
+        assertTrue(player.isPlaying.value)
+        val gain = 0.8f * AudioFalloff.gainFor(falloff, distance(sourcePosition, listener))
         val (panLeft, panRight) = panLR(sourcePosition, listener, right)
         assertTrue("the source is audible", gain * panRight > 0.1f)
         assertEquals(gain * panLeft, native.gainAtSpeedChange.first, 1e-4f)
@@ -125,7 +126,7 @@ class SpatialAudioPlayerTest {
         shadowOf(Looper.getMainLooper()).idle()
 
         assertFalse(shadowOf(nativePlayer(player)).isReallyPlaying)
-        assertFalse(player.isPlayingState.value)
+        assertFalse(player.isPlaying.value)
 
         player.destroy()
     }
@@ -141,7 +142,7 @@ class SpatialAudioPlayerTest {
         player.play()
         assertTrue(native.isReallyPlaying)
         assertFalse(mp.isPlaying)
-        assertTrue(player.isPlayingState.value)
+        assertTrue(player.isPlaying.value)
         player.setPitch(1.25f)
         native.reportedPlaying = null
         player.setPitch(1.5f)
@@ -152,7 +153,7 @@ class SpatialAudioPlayerTest {
         Handler(Looper.getMainLooper()).post { native.invokeCompletionListener() }
         shadowOf(Looper.getMainLooper()).idle()
         player.setPitch(0.75f)
-        assertFalse(player.isPlayingState.value)
+        assertFalse(player.isPlaying.value)
         assertEquals(State.PLAYBACK_COMPLETED, native.state)
         assertEquals(listOf(1f, 1.25f, 1.5f), native.speedChanges)
         player.destroy()
@@ -174,7 +175,7 @@ class SpatialAudioPlayerTest {
         player.play()
         assertEquals(listOf(1f, 0.75f), native.speedsAtStart)
         assertTrue(native.isReallyPlaying)
-        assertTrue(player.isPlayingState.value)
+        assertTrue(player.isPlaying.value)
         player.destroy()
     }
 
@@ -193,12 +194,12 @@ class SpatialAudioPlayerTest {
         player.play()
         assertTrue(native.isReallyPlaying)
         shadowOf(main).idle()
-        assertTrue(player.isPlayingState.value)
+        assertTrue(player.isPlaying.value)
 
         player.stop()
         assertEquals(State.PAUSED, native.state)
         assertFalse(native.isReallyPlaying)
-        assertFalse(player.isPlayingState.value)
+        assertFalse(player.isPlaying.value)
         player.destroy()
     }
 
@@ -207,7 +208,7 @@ class SpatialAudioPlayerTest {
         val player = player(AudioFalloff.Inverse(), volume = 1f)
         val native = replayAsPreviousClipEnds(player)
         assertTrue(native.isReallyPlaying)
-        assertTrue(player.isPlayingState.value)
+        assertTrue(player.isPlaying.value)
         player.setPitch(1.25f)
         assertEquals(1.25f, native.speedChanges.last(), 0f)
 
@@ -241,7 +242,7 @@ class SpatialAudioPlayerTest {
 
         native.reportedPlaying = null
         player.setPitch(1.25f)
-        assertTrue(player.isPlayingState.value)
+        assertTrue(player.isPlaying.value)
         assertEquals(1.25f, native.speedChanges.last(), 0f)
         player.destroy()
     }

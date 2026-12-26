@@ -1,7 +1,4 @@
 package io.github.sceneview.demo.demos.internal
-import io.github.sceneview.demo.demos.internal.EnglishDemoStrings
-import io.github.sceneview.demo.demos.internal.englishScanCopy
-
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -9,11 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Locale
 
-/**
- * JVM tests for the Rerun Debug demo's on-screen copy (#3831): the demo used to open on
- * "Saving needs the Rerun recording service on a connected computer. Open Settings for
- * connection details." for every Play Store user without a computer attached.
- */
+/** Without a computer attached, the Rerun demo says what it does, in plain words (#3831). */
 class RerunStatusUxTest {
 
     private val jargon = listOf("sidecar", "service", "Settings", "ARCore", "tracking", "dev machine", "127.0.0.1")

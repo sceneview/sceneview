@@ -28,7 +28,6 @@ import io.github.sceneview.demo.R
 import io.github.sceneview.demo.SceneViewColors
 import io.github.sceneview.demo.common.DemoStatusBanner
 import io.github.sceneview.demo.common.DemoStatusTone
-import io.github.sceneview.demo.rememberArPlaybackDataset
 import io.github.sceneview.math.Direction
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberFillLightNode
@@ -59,10 +58,6 @@ fun ARFaceDemo(onBack: () -> Unit) {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
-    // Replay a recorded ARCore dataset when the device-QA harness deep-links this demo
-    // with `--es ar_playback_file <path>` (#1576). `null` for every normal launch - see
-    // `rememberArPlaybackDataset` - so live AR is completely unchanged for real users.
-    val arPlaybackDataset = rememberArPlaybackDataset()
 
     var detectedFaces by remember { mutableStateOf<List<AugmentedFace>>(emptyList()) }
     var faceCount by remember { mutableStateOf(0) }
@@ -167,7 +162,6 @@ fun ARFaceDemo(onBack: () -> Unit) {
                 engine = engine,
                 modelLoader = modelLoader,
                 materialLoader = materialLoader,
-                playbackDataset = arPlaybackDataset,
                 planeRenderer = false,
                 // Selfie lighting rig (#3576). A front-camera session never tracks the device
                 // pose — ARCore documents `Camera.getDisplayOrientedPose()` as always identity —

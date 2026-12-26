@@ -1,11 +1,9 @@
 package io.github.sceneview.demo.demos.internal
 
-import kotlin.math.cos
 import kotlin.math.roundToInt
-import kotlin.math.sin
 
 /**
- * The capture's one count as the user reads it (#4717): it only grows. A raw count that drops —
+ * The capture's one count as the user reads it: it only grows. A raw count that drops —
  * the dense map coarsening a region it left to make room ([DenseFusion]'s compaction) — moves
  * nothing on screen; what comes after the drop adds on from there. So the figure is every point
  * the capture took in, not what the map holds after it merged some: decimation stays out of it.
@@ -24,23 +22,18 @@ class MonotonicCount {
         last = now
         return shown
     }
-
-    fun reset() {
-        last = 0
-        shown = 0
-    }
 }
 
 /**
  * The confidence a capture keeps a depth pixel or a feature point at, relaxed while nothing
- * passes it (#4717). A grey wall, a tiled floor, the sky: the sensor sees something, but not one
+ * passes it. A grey wall, a tiled floor, the sky: the sensor sees something, but not one
  * sample clears [base], and a capture that gains nothing for seconds reads as frozen.
  *
- * - **Relax.** When fewer than [minPassed] samples have passed for [starveNanos] (about a second),
- *   the threshold steps down by [step] every [stepNanos], never under [floor].
+ * - **Relax.** When fewer than [minPassed] samples have passed for [STARVE_NANOS] (about a second),
+ *   the threshold steps down by [step] every [STEP_NANOS], never under [floor].
  * - **Snap back.** As soon as a frame has [minPassed] samples at [base] again, the threshold is
  *   [base] again: a textured surface never pays for a plain one.
- * - **Gaps.** A pause or a lost track leaves a gap between two frames longer than [starveNanos];
+ * - **Gaps.** A pause or a lost track leaves a gap between two frames longer than [STARVE_NANOS];
  *   the wait starts again from the next frame, so a resume is never counted as starving.
  *
  * [lowTexture] is what the coaching line reads: the capture is starving, or is getting by only on
@@ -53,8 +46,6 @@ class AdaptiveConfidence(
     val floor: Float,
     val step: Float,
     val minPassed: Int,
-    private val starveNanos: Long = STARVE_NANOS,
-    private val stepNanos: Long = STEP_NANOS,
 ) {
     init {
         require(floor in 0f..base && step > 0f) { "floor $floor, base $base, step $step" }
@@ -82,7 +73,7 @@ class AdaptiveConfidence(
      * [base] too. Returns the threshold for the next frame.
      */
     fun record(nanos: Long, passed: Int, passedAtBase: Int = passed): Float {
-        if (lastAt == Long.MIN_VALUE || nanos < lastAt || nanos - lastAt > starveNanos) {
+        if (lastAt == Long.MIN_VALUE || nanos < lastAt || nanos - lastAt > STARVE_NANOS) {
             // The first frame, a clock that went back, or a resume after a gap: start waiting now.
             passedAt = nanos
             steppedAt = nanos
@@ -100,10 +91,10 @@ class AdaptiveConfidence(
             lowTexture = relaxed
             return threshold
         }
-        val starving = nanos - passedAt >= starveNanos
+        val starving = nanos - passedAt >= STARVE_NANOS
         if (starving && threshold > floor) {
-            // The first step once starving, then one every stepNanos while it lasts.
-            val due = if (steppedAt <= passedAt) passedAt + starveNanos else steppedAt + stepNanos
+            // The first step once starving, then one every STEP_NANOS while it lasts.
+            val due = if (steppedAt <= passedAt) passedAt + STARVE_NANOS else steppedAt + STEP_NANOS
             if (nanos >= due) {
                 threshold = (threshold - step).coerceAtLeast(floor)
                 steppedAt = nanos
@@ -113,16 +104,8 @@ class AdaptiveConfidence(
         return threshold
     }
 
-    fun reset() {
-        threshold = base
-        lowTexture = false
-        lastAt = Long.MIN_VALUE
-        passedAt = Long.MIN_VALUE
-        steppedAt = Long.MIN_VALUE
-    }
-
     companion object {
-        /** Nothing passing for this long reads as frozen: the issue's "about a second". */
+        /** Nothing passing for this long reads as frozen. */
         const val STARVE_NANOS = 1_000_000_000L
 
         /** One step down every half second: [DENSE_BASE] reaches [DENSE_FLOOR] 2.5 s after the last sample. */
@@ -183,22 +166,4 @@ object ScanAreaCopy {
     private const val DECIMAL_UNDER = 10f
     private const val TENTHS = 10f
     private const val TENTHS_INT = 10
-}
-
-/**
- * This pose turned by [degrees] about the vertical, in place: what a phone held still and swung
- * round does. QA only (#4718): the emulator's phone never moves, so a paused capture turns it
- * this way to show the live view follow it while the cloud stays where it is in the room.
- */
-internal fun DebugPose.turnedBy(degrees: Float): DebugPose {
-    val half = Math.toRadians(degrees.toDouble()).toFloat() / 2f
-    val s = sin(half)
-    val c = cos(half)
-    // q' = yaw * q, with yaw = (0, s, 0, c): the turn is about the world's vertical.
-    return copy(
-        qx = c * qx + s * qz,
-        qy = c * qy + s * qw,
-        qz = c * qz - s * qx,
-        qw = c * qw - s * qy,
-    )
 }

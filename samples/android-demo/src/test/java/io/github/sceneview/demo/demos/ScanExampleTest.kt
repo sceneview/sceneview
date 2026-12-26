@@ -3,9 +3,8 @@ package io.github.sceneview.demo.demos
 import io.github.sceneview.demo.demos.internal.ArDebugTrace
 import io.github.sceneview.demo.demos.internal.ReplayManifest
 import io.github.sceneview.demo.demos.internal.RerunReplayAssets
-import io.github.sceneview.demo.demos.internal.RerunCapturePack
 import io.github.sceneview.demo.demos.internal.RerunScanFile
-import io.github.sceneview.demo.demos.internal.RerunExampleAssets
+import io.github.sceneview.demo.demos.internal.model.CleanModelCorpusTest
 import io.github.sceneview.demo.demos.internal.model.SurfelSplats
 import io.github.sceneview.demo.demos.internal.of
 import io.github.sceneview.demo.demos.internal.parseArDebugLog
@@ -20,32 +19,17 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/** The example is the bundled room replay; dense result checks use a scan opened from a file. */
+/** The example is the bundled room replay; what a result opens on is checked on a scan read from a file. */
 class ScanExampleTest {
     private val dir = listOf(
         File("src/main/assets"),
         File("samples/android-demo/src/main/assets"),
-    ).first { File(it, RerunExampleAssets.DIR).isDirectory }
+    ).first { File(it, RerunReplayAssets.DIR).isDirectory }
 
-    // Keep the dense garden as a real scan fixture, independently of the landing's example.
-    private val fileCapture = run {
-        val file = File.createTempFile("scan-result-", ".svscan")
-        try {
-            file.writeBytes(RerunScanFile.write(RerunCapturePack(
-                File(dir, RerunExampleAssets.MANIFEST).readBytes(),
-                File(dir, RerunExampleAssets.LOG).readBytes(),
-                File(dir, RerunExampleAssets.MEDIA).readBytes(),
-            )))
-            requireNotNull(RerunScanFile.read(file.readBytes()))
-        } finally {
-            file.delete()
-        }
-    }
     private val manifest = requireNotNull(ReplayManifest.parse(String(fileCapture.manifest)))
-    private val archive = fileCapture.media
     private val trace = ArDebugTrace.of(parseArDebugLog(fileCapture.log))
-    private val dense = ReplayDenseLayer.of(manifest, archive)
-    private val media = RerunReplayMedia(trace, manifest, emptyMap(), emptyMap(), archive, dense = dense)
+    private val dense = ReplayDenseLayer.of(manifest, fileCapture.media)
+    private val media = RerunReplayMedia(trace, manifest, emptyMap(), emptyMap(), fileCapture.media, dense = dense)
 
     @Test
     fun `the bundled room is a replay with photos and planes rather than a model result`() {
@@ -64,16 +48,7 @@ class ScanExampleTest {
     }
 
     @Test
-    fun `the retained garden fixture has the normals a result is built from`() {
-        val cloud = assertNotNull("the retained garden has no dense cloud", dense).let { dense!!.cloud }
-        assertTrue("only ${cloud.count} surfels: not a place one recognises", cloud.count >= MIN_SURFELS)
-        assertNotNull("surfels without normals build no model", cloud.normals)
-        val colours = cloud.colors.toSet().size
-        assertTrue("$colours colours: a place drawn in one tone", colours >= MIN_COLOURS)
-    }
-
-    @Test
-    fun `a real scan opened from a file has a surfel result`() {
+    fun `a scan opened from a file has a surfel result`() {
         val source = RerunModelSource.of(pack = fileCapture, media = media)
         assertTrue("no result to open: $source", source is RerunModelSource.Surfels)
     }
@@ -93,7 +68,7 @@ class ScanExampleTest {
         val source = RerunModelSource.of(pack = fileCapture, media = media)
         val cloud = requireNotNull(photoFirstCloud(source, dense?.cloud)) { "the result opens on a bare stage" }
         val frame = requireNotNull(ScanResultFraming.of(cloud))
-        // A box a few metres wide, standing on its floor: the garden, not a speck nor the horizon.
+        // A box a few metres wide, standing on its floor: the room, not a speck nor the horizon.
         val width = frame.local[3] - frame.local[0]
         val depth = frame.local[5] - frame.local[2]
         assertTrue("framed ${width} m by ${depth} m", width in 2f..40f && depth in 2f..40f)
@@ -138,28 +113,10 @@ class ScanExampleTest {
         assertEquals(1f, onModel.grown, 0f)
     }
 
-    @Test
-    fun `every photo the retained garden timeline names is in its archive`() {
-        assertTrue("an example without photos has nothing to texture its model", trace.imageCount > 0)
-        val missing = (0 until trace.imageCount).map { trace.imagePath(it) }.filterNot { it in manifest.media }
-        assertEquals(emptyList<String>(), missing)
-        manifest.media.values.forEach { span -> assertTrue(span.offset + span.length <= archive.size) }
-    }
-
-    @Test
-    fun `the retained garden stays light enough to ship in the app`() {
-        val bytes = listOf(RerunExampleAssets.MANIFEST, RerunExampleAssets.LOG, RerunExampleAssets.MEDIA)
-            .sumOf { File(dir, it).length() }
-        assertTrue("$bytes bytes", bytes <= MAX_BYTES)
-    }
-
     private companion object {
-        /** The dense garden has far more surfels than the sparse room replay or a small object. */
-        const val MIN_SURFELS = 100_000
-
-        /** The camera's own colours, not a fallback tone. */
-        const val MIN_COLOURS = 1_000
-
-        const val MAX_BYTES = 8L * 1024 * 1024
+        /** The ray-cast room as the recorder saves it, written to a scan file and read back. */
+        val fileCapture by lazy {
+            requireNotNull(RerunScanFile.read(RerunScanFile.write(CleanModelCorpusTest().syntheticRecording())))
+        }
     }
 }

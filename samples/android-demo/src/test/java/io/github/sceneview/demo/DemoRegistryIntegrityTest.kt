@@ -8,8 +8,6 @@ import org.junit.Test
 import java.io.File
 import io.github.sceneview.demo.fragments.TwoDInThreeDFragment
 import io.github.sceneview.demo.ui.home.FEATURED_IDS
-import io.github.sceneview.demo.ui.home.LEGACY_FEATURED_DEMO_IDS
-import io.github.sceneview.demo.ui.home.HERO_DEMO_ID
 import io.github.sceneview.demo.ui.home.samplesSections
 
 /**
@@ -224,7 +222,7 @@ class DemoRegistryIntegrityTest {
             assertEquals(listed.filter { it.status != DemoStatus.Working }.map { it.id }.toSet(), sections.labs.map { it.id }.toSet())
         }
         val ids = ALL_DEMOS.map { it.id }.toSet()
-        assertTrue((FEATURED_IDS + LEGACY_FEATURED_DEMO_IDS).all { it in ids })
+        assertTrue(FEATURED_IDS.all { it in ids })
     }
 
     @Test

@@ -209,7 +209,6 @@ import io.github.sceneview.demo.demos.internal.objectMeasureDepthHit
 import io.github.sceneview.demo.demos.internal.objectMeasureShareText
 import io.github.sceneview.demo.demos.internal.objectMeasureJson
 import io.github.sceneview.demo.demos.internal.objectMeasureChip
-import io.github.sceneview.demo.rememberArPlaybackDataset
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.geometries.Geometry
@@ -351,7 +350,6 @@ fun MeasureScreen(onBack: () -> Unit) {
     val engine = rememberEngine()
     val materialLoader = rememberMaterialLoader(engine)
     val cameraNode = rememberARCameraNode(engine)
-    val arPlaybackDataset = rememberArPlaybackDataset()
     val haptic = rememberHapticFeedback()
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -1003,7 +1001,6 @@ fun MeasureScreen(onBack: () -> Unit) {
                         surfaceType = qaCameraBackdropSurfaceType(),
                         cameraStream = if (qaBackdrop) null else cameraStream,
                         cameraNode = cameraNode,
-                        playbackDataset = arPlaybackDataset,
                         // Measure draws its own surfaces (MeasureSurfaceLayer): a faint veil and a
                         // hairline, not the library's dot grid.
                         planeRenderer = false,
