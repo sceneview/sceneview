@@ -93,9 +93,8 @@ fun PlacementChooserScreen(
     onBack: () -> Unit,
     title: String,
     teaches: String,
-    modifier: Modifier = Modifier,
-    wallMode: Boolean = false,
-    onWallModeChange: (Boolean) -> Unit = {},
+    wallMode: Boolean,
+    onWallModeChange: (Boolean) -> Unit,
 ) {
     val armedModel = models.armed(picker, wallMode)
     val ctaState = placementCtaState(arSupported = arSupported, hasArmedModel = armedModel != null)
@@ -104,7 +103,7 @@ fun PlacementChooserScreen(
     var showInfo by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
             .nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {

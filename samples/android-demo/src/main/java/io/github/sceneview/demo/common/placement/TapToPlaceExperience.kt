@@ -8,13 +8,10 @@ import io.github.sceneview.demo.telemetry.LocalSampleId
 import io.github.sceneview.demo.telemetry.ModelLoadFailure
 import io.github.sceneview.demo.telemetry.logModelLoadFailed
 import io.github.sceneview.demo.telemetry.logSampleInteraction
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.CancellationException
-import androidx.compose.ui.Modifier
 import com.google.android.filament.Engine
 import io.github.sceneview.ModelLoadState
 import io.github.sceneview.haptic.rememberHapticFeedback
@@ -22,55 +19,34 @@ import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.loaders.ModelLoader
 import io.github.sceneview.model.ModelInstance
 import io.github.sceneview.model.model
-import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelLoadState
-import io.github.sceneview.rememberModelLoader
 
 /**
- * **The** placement experience — one screen, rendered by both AR entry points
- * ([#2482](https://github.com/sceneview/sceneview/issues/2482)).
+ * The AR half of the placement demo: [TapToPlaceArSession], fed with the model the picker has armed,
+ * and the picker sheet.
  *
- * [TapToPlaceArSession] owns the engine (the automatic surface search, the anchor, the
- * status vocabulary). This composable owns the layer the user touches around it, so there
- * is exactly one implementation of:
+ * The armed [PlacementModel] is loaded here and offered to the session with an `AssetTicket`, minted
+ * per selection: a model that finishes loading after the user picked another one, or left the
+ * camera, is refused instead of placed ([#2476](https://github.com/sceneview/sceneview/issues/2476)).
+ * Changing the model while an object stands swaps it in place. A row still downloading is not
+ * offered: nothing stands in for it.
  *
- *  - **asset delivery** — the armed [PlacementModel] is resolved here and offered to the
- *    session with an [AssetTicket]. A ticket is minted per selection inside the current
- *    session generation, so a result that arrives after the user changed model or left the
- *    camera is refused rather than placed (the
- *    [#2476](https://github.com/sceneview/sceneview/issues/2476) invariant, made a type).
- *  - **unresolved assets block** — a streamed row that is still downloading is not offered.
- *    The session keeps scanning and places the real file when it lands, instead of standing
- *    a bundled stand-in in the room and swapping it later.
- *  - the **model picker** — the [PlacementModelPickerSheet], opened from the host's dock.
- *    Changing the model while an object stands replaces it at the same placement once the
- *    new asset loads (§2.2), with a `selection()` haptic.
- *
- * The scaffold hosts both surfaces, so the back arrow, the *Models* item and the *Reset
- * placement* item are the same controls in the same places on the AR View tab and in the
- * `ar-placement` demo.
- *
- * @param models Catalogue offered by the picker. May grow/shrink between compositions —
- *   selection is by id, so it cannot be shifted by a row appearing.
- * @param picker Hoisted selection + sheet state. See [rememberPlacementPickerState]. The
- *   host's dock opens the sheet with `picker::openSheet`.
- * @param onViewIn3D The no-surface card's primary action — the host decides where "3D" is.
- * @param onRestartSession The camera-error card's *Try again* — the host recreates the session.
+ * @param models the picker's catalogue. It may grow or shrink: the selection is by id.
+ * @param onViewIn3D the no-surface card's primary action.
+ * @param onRestartSession the camera-error card's "Try again": the host recreates the session.
+ * @param modelHandoff another screen's "View in AR" opened the camera with its model.
  */
 @Composable
 fun TapToPlaceExperience(
     models: List<PlacementModel>,
     picker: PlacementPickerState,
-    modifier: Modifier = Modifier,
-    state: TapToPlaceState = rememberTapToPlaceState(),
-    engine: Engine = rememberEngine(),
-    modelLoader: ModelLoader = rememberModelLoader(engine),
-    materialLoader: MaterialLoader = rememberMaterialLoader(engine),
-    onModelPlaced: ((PlacementSpec) -> Unit)? = null,
-    onViewIn3D: (() -> Unit)? = null,
-    onRestartSession: (() -> Unit)? = null,
-    modelHandoff: Boolean = false,
+    state: TapToPlaceState,
+    engine: Engine,
+    modelLoader: ModelLoader,
+    materialLoader: MaterialLoader,
+    onViewIn3D: () -> Unit,
+    onRestartSession: () -> Unit,
+    modelHandoff: Boolean,
 ) {
     val armed = models.armed(picker)
     val haptic = rememberHapticFeedback()
@@ -122,15 +98,7 @@ fun TapToPlaceExperience(
         // Reset reloads the armed row, so each new instance receives the same variant.
         instance.applyPlacementVariant(model)
         state.modelInstance = instance
-        val accepted = state.offerAsset(
-            ticket = ticket,
-            spec = PlacementSpec(
-                assetLocation = model.assetLocation,
-                displayName = model.displayName,
-                realWorldSizeMeters = model.realWorldSizeMeters,
-                sizeIsMeasured = model.sizeIsMeasured,
-            ),
-        )
+        val accepted = state.offerAsset(ticket, model)
         // §2.8 — a picker change that swaps the standing object is a selection.
         if (accepted && replacing) haptic.selection()
     }
@@ -143,24 +111,13 @@ fun TapToPlaceExperience(
         onDispose { state.clearAll(); state.modelInstance = null }
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
-        TapToPlaceArSession(
+    TapToPlaceArSession(state, engine, modelLoader, materialLoader) {
+        TapToPlaceStatusOverlays(
             state = state,
-            engine = engine,
-            modelLoader = modelLoader,
-            materialLoader = materialLoader,
-            onModelPlaced = onModelPlaced,
             onViewIn3D = onViewIn3D,
             onRestartSession = onRestartSession,
-            overlays = { s ->
-                TapToPlaceStatusOverlays(
-                    state = s,
-                    onViewIn3D = onViewIn3D,
-                    onRestartSession = onRestartSession,
-                    modelHandoff = modelHandoff,
-                    armedModel = armed,
-                )
-            },
+            modelHandoff = modelHandoff,
+            armedModel = armed,
         )
     }
 
