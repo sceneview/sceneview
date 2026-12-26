@@ -35,7 +35,8 @@ class ARCoreAvailabilityTest {
     ) : ARPermissionHandler {
 
         var checkAvailabilityCallCount = 0
-        var requestInstallCallCount = 0
+        val installRequests = mutableListOf<Boolean>()
+        val requestInstallCallCount get() = installRequests.size
 
         override fun hasCameraPermission(): Boolean = cameraGranted
 
@@ -54,7 +55,7 @@ class ARCoreAvailabilityTest {
         }
 
         override fun requestARCoreInstall(userRequestedInstall: Boolean): Boolean {
-            requestInstallCallCount++
+            installRequests += userRequestedInstall
             installThrows?.let { throw it }
             return installResult
         }
@@ -254,10 +255,32 @@ class ARCoreAvailabilityTest {
         handler.installResult = true
         arCore.checkPermissionAndInstall(handler)
 
-        // Second pass: `installRequested` is latched, so the session may start.
+        // The Play Store flow completed successfully.
+        handler.installResult = false
         assertTrue(arCore.checkPermissionAndInstall(handler))
 
         assertEquals(listOf(ARCoreAvailability.NotInstalled, null), published)
+        assertNull(arCore.arCoreAvailability)
+    }
+
+    @Test
+    fun `a cancelled install blocks session creation until an explicit retry succeeds`() {
+        handler.availability = ArCoreApk.Availability.SUPPORTED_NOT_INSTALLED
+        handler.installResult = true
+        assertFalse(arCore.checkPermissionAndInstall(handler))
+
+        // On resume ARCore reports the cancellation when asked for the result.
+        val declined = UnavailableUserDeclinedInstallationException()
+        handler.installThrows = declined
+        assertFalse(arCore.checkPermissionAndInstall(handler))
+        assertEquals(ARCoreAvailability.NotInstalled, arCore.arCoreAvailability)
+        assertEquals(listOf(declined), failures)
+
+        handler.installThrows = null
+        arCore.retryARCoreAvailability()
+        assertEquals(listOf(true, false, true), handler.installRequests)
+        handler.installResult = false
+        assertTrue(arCore.checkPermissionAndInstall(handler))
         assertNull(arCore.arCoreAvailability)
     }
 

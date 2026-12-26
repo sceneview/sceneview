@@ -632,12 +632,14 @@ class ARCore(
      * @return `true` when the session may be created now.
      */
     private fun checkARCoreInstall(handler: ARPermissionHandler): Boolean {
-        if (!checkAvailability || installRequested) {
-            // Availability checks disabled, or the user is coming back from the Play Store
-            // install we requested: the session may start, so drop any card.
+        if (!checkAvailability) {
             publishAvailability(null)
             return true
         }
+        // After INSTALL_REQUESTED, ask ARCore for the result with userRequestedInstall=false.
+        // A cancellation then reaches the existing install error handler before Session().
+        if (installRequested) return installOrCheckResult(handler)
+
         val availability = handler.checkARCoreAvailability()
         val unavailable = availability.toARCoreAvailability()
         if (unavailable == null) {
@@ -656,13 +658,13 @@ class ARCore(
         ) {
             return false
         }
-        if (!handler.requestARCoreInstall(!installRequested)) {
-            // ARCore reports it is installed after all.
-            publishAvailability(null)
-            return true
-        }
-        installRequested = true
-        return false
+        return installOrCheckResult(handler)
+    }
+
+    private fun installOrCheckResult(handler: ARPermissionHandler): Boolean {
+        installRequested = handler.requestARCoreInstall(userRequestedInstall = !installRequested)
+        if (!installRequested) publishAvailability(null)
+        return !installRequested
     }
 
     /** Publishes [availability] to [onARCoreAvailability] when it actually changed. */

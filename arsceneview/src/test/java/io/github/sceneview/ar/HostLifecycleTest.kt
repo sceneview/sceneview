@@ -1,5 +1,6 @@
 package io.github.sceneview.ar
 
+import android.Manifest
 import android.content.Context
 import android.content.ContextWrapper
 import android.os.Looper
@@ -7,10 +8,12 @@ import android.view.ContextThemeWrapper
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Test
@@ -46,6 +49,27 @@ class HostLifecycleTest {
         val wrapped = ContextThemeWrapper(ContextThemeWrapper(activity, 0), 0)
 
         assertSame(activity.lifecycle, wrapped.findHostLifecycle())
+    }
+
+    @Test
+    fun `a dialog context requests the camera through its host activity`() {
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        val wrapped = ContextThemeWrapper(ContextThemeWrapper(activity, 0), 0)
+        var handler: ARPermissionHandler? = null
+        activity.setContentView(ComposeView(activity).apply {
+            setContent {
+                CompositionLocalProvider(LocalContext provides wrapped) {
+                    handler = rememberActivityARPermissionHandler()
+                }
+            }
+        })
+        shadowOf(Looper.getMainLooper()).idle()
+
+        handler?.requestCameraPermission {}
+        assertEquals(
+            Manifest.permission.CAMERA,
+            shadowOf(activity).lastRequestedPermission?.requestedPermissions?.single(),
+        )
     }
 
     @Test
