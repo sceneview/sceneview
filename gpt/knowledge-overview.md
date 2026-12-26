@@ -239,7 +239,7 @@ kotlin {
 }
 ```
 
-**Older toolchain?** Pick a combination tested by `consumer-floor.yml`.
+**Older toolchain?** Pick a combination tested by `tools/consumer-floor`.
 
 | SceneView | compileSdk | AGP | Kotlin | App JVM target |
 |---|---|---|---|---|
