@@ -1,6 +1,9 @@
 package io.github.sceneview.demo.demos
 
 import android.view.MotionEvent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -10,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
@@ -33,8 +37,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalLocale
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import com.google.android.filament.LightManager
 import com.google.android.filament.View
 import io.github.sceneview.ExperimentalSceneViewApi
@@ -43,6 +47,7 @@ import io.github.sceneview.SurfaceType
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.DockItem
+import io.github.sceneview.demo.LocalDemoSceneCover
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.demoSceneFrame
 import io.github.sceneview.demo.demos.internal.formatMeasureLength
@@ -56,6 +61,7 @@ import io.github.sceneview.demo.rememberFirstFrameState
 import io.github.sceneview.demo.theme.Atelier
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
+import io.github.sceneview.demo.ui.GlassPill
 import io.github.sceneview.environment.rememberHDREnvironment
 import io.github.sceneview.gesture.CameraGestureDetector
 import io.github.sceneview.math.Direction
@@ -125,6 +131,10 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
     // Leave a fading trace of the tip's path: the chaos is the path, not the instant.
     var showTrail by remember { mutableStateOf(true) }
 
+    // One short opening hint that disappears permanently on the first touch, drawn over the scene
+    // (never inside a band that resizes it).
+    var grabHintDismissed by remember { mutableStateOf(false) }
+
     // The scene nodes are built in this pose, before the first frame: built at the world origin and
     // moved by the loop, the tip bob showed as a stray ball on launch (#4650).
     val releaseState = remember(length1, length2, gravity, generation) {
@@ -140,7 +150,6 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
     val environmentLoader = rememberEnvironmentLoader(engine)
     val renderInvalidator = rememberRenderInvalidator()
     val recenter = rememberCameraRecenter()
-    val hostView = LocalView.current
     val qaMode = DemoSettings.qaMode
 
     // Mutable simulation bridge shared between the physics loop and direct bob-drag gestures
@@ -192,7 +201,10 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
             DockItem(
                 icon = Icons.Filled.Refresh,
                 label = stringResource(R.string.demo_double_pendulum_release),
-                onClick = { generation++ },
+                onClick = {
+                    grabHintDismissed = true
+                    generation++
+                },
             ),
             DockItem(
                 icon = Icons.Rounded.Gesture,
@@ -255,6 +267,7 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
             Brush.radialGradient(listOf(if (isDark) Atelier.InkSurfaceHigh else Color.White, ground))
         }
         BoxWithConstraints(modifier = Modifier.fillMaxSize().background(studioBackdrop)) {
+            val cover = LocalDemoSceneCover.current
             // The scene may run under the glass (a phone held sideways has no room to
             // inset it, #4310): what covers it goes to the SDK as `contentPadding`, so
             // the hinge is centred in the free area and the swing is drawn there, not
@@ -311,6 +324,7 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
                 onTouchEvent = { event, _ ->
                     when (event.actionMasked) {
                         MotionEvent.ACTION_DOWN -> {
+                            grabHintDismissed = true
                             val ray = view.screenToRay(event.x, event.y)
                             val planeHit = ray?.let { rayToSwingPlane(it.origin, it.direction) }
                             val hitNodes = collisionSystem.hitTest(event)
@@ -588,8 +602,10 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
                         val dt = ((now - lastNanos) / 1_000_000_000.0).toFloat()
                         lastNanos = now
 
-                        // Pause physics while the user is holding a bob or the window is unfocused.
-                        if (sim.grabbed != null || !hostView.hasWindowFocus()) {
+                        // Pause physics only while the user is holding a bob; background pausing
+                        // is handled by LifecyclePausingLaunchedEffect (`Lifecycle.State.STARTED`),
+                        // so opening Settings keeps the pendulum swinging live as sliders move.
+                        if (sim.grabbed != null) {
                             accumulator = 0f
                             continue
                         }
@@ -607,6 +623,26 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
                             applyScenePose(sim.state)
                         }
                     }
+                }
+            }
+            // Opening hint drawn over the scene (never in a band that resizes it), dismissed on
+            // the very first touch just like Rolling Balls' tilt coaching pill.
+            AnimatedVisibility(
+                visible = !grabHintDismissed && !frame.compactHeight,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(horizontal = SceneViewTokens.Space.md)
+                    .padding(bottom = cover.calculateBottomPadding() + SceneViewTokens.Space.sm),
+                enter = fadeIn(SceneViewTokens.Motion.fade()),
+                exit = fadeOut(SceneViewTokens.Motion.fade()),
+            ) {
+                GlassPill {
+                    Text(
+                        text = stringResource(R.string.demo_double_pendulum_grab_hint),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = LocalStageChrome.current.onGlass,
+                        textAlign = TextAlign.Center,
+                    )
                 }
             }
         }
