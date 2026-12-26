@@ -13,6 +13,7 @@
     <string name="demo_finger_drawing_undo">Annuler</string>
     <string name="demo_finger_drawing_clear">Effacer</string>
     <string name="demo_finger_drawing_clear_all">Tout effacer</string>
+    <string name="demo_finger_drawing_restore_sample">Rétablir la sculpture</string>
     <string name="demo_finger_drawing_colour">Couleur</string>
     <string name="demo_finger_drawing_colour_coral">Corail</string>
     <string name="demo_finger_drawing_colour_azure">Azur</string>

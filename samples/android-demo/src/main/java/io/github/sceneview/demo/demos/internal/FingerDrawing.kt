@@ -2,9 +2,13 @@ package io.github.sceneview.demo.demos.internal
 
 import dev.romainguy.kotlin.math.length
 import io.github.sceneview.math.Position
+import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.max
+import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
@@ -360,4 +364,98 @@ internal object FingerDrawing {
     fun line(stroke: Stroke): List<StrokePoint> =
         centerline(stroke.points, stroke.spacing, stroke.leadIn, stroke.leadOut)
 
+    /**
+     * A pre-sculpted 3D calligraphy composition loaded when the 3D canvas opens:
+     * three interwoven enamel ribbons occupying X, Y and Z so first-time visitors see true
+     * 3D parallax, specular curvature and grounded shadow immediately rather than a blank screen.
+     */
+    fun starterDrawing(): Drawing {
+        val spacing = 0.012f
+        val pi = PI.toFloat()
+
+        // Stroke 0 (Coral): bold sweeping 3D calligraphy ribbon across X, Y and Z.
+        val coralPoints = List(26) { index ->
+            val u = -0.84f * pi + (1.68f * pi) * (index / 25f)
+            val position = Position(
+                x = 0.48f * sin(u),
+                y = 0.04f + 0.25f * sin(2f * u) + 0.04f * cos(u),
+                z = 0.30f * sin(u) * cos(u) + 0.06f * cos(u),
+            )
+            val radius = 0.030f + 0.024f * abs(sin(u))
+            StrokePoint(position, radius)
+        }
+
+        // Stroke 1 (Azure): sculptural counter-sweep weaving boldly through depth.
+        val azurePoints = List(22) { index ->
+            val v = -0.78f * pi + (1.56f * pi) * (index / 21f)
+            val position = Position(
+                x = -0.05f + 0.34f * sin(v * 0.72f),
+                y = 0.06f + 0.24f * cos(v),
+                z = 0.38f * sin(v),
+            )
+            val radius = 0.024f + 0.020f * (0.5f + 0.5f * cos(v))
+            StrokePoint(position, radius)
+        }
+
+        // Stroke 2 (Amber): luminous diagonal highlight flourish.
+        val amberPoints = List(18) { index ->
+            val t = index / 17f
+            val a = -0.55f * pi + (1.10f * pi) * t
+            val position = Position(
+                x = -0.18f + 0.62f * t,
+                y = 0.16f + 0.24f * sin(t * pi) - 0.05f * t,
+                z = -0.20f + 0.38f * sin(a * 0.65f + 0.4f),
+            )
+            val radius = 0.019f + 0.018f * sin(t * pi)
+            StrokePoint(position, radius)
+        }
+
+        return Drawing(
+            strokes = listOf(
+                Stroke(id = 0, colorIndex = 0, points = coralPoints, spacing = spacing),
+                Stroke(id = 1, colorIndex = 1, points = azurePoints, spacing = spacing),
+                Stroke(id = 2, colorIndex = 2, points = amberPoints, spacing = spacing),
+            ),
+            active = null,
+            nextId = 3,
+        )
+    }
+}
+
+/**
+ * Pure multi-touch gesture gate for [io.github.sceneview.demo.demos.FingerDrawingDemo]: guarantees
+ * that dropping a second finger mid-stroke closes the active stroke cleanly instead of drawing a
+ * bridge spike, and suppresses phantom segments until every pointer has lifted.
+ */
+internal class FingerTouchSession {
+    var drawingDown: Boolean = false
+        private set
+    private var waitForAllPointersUp: Boolean = false
+
+    /** Returns `true` if a new stroke may begin on `ACTION_DOWN`. */
+    fun onPrimaryDown(): Boolean {
+        waitForAllPointersUp = false
+        drawingDown = true
+        return true
+    }
+
+    /** Returns `true` if the active stroke should accept `ACTION_MOVE` samples. */
+    fun canMove(pointerCount: Int): Boolean =
+        drawingDown && !waitForAllPointersUp && pointerCount == 1
+
+    /** Ends active stroke cleanly when a second finger touches down or system cancels. */
+    fun onSecondaryOrCancel(): Boolean {
+        val wasDrawing = drawingDown
+        drawingDown = false
+        waitForAllPointersUp = true
+        return wasDrawing
+    }
+
+    /** Ends the single-finger stroke cleanly on `ACTION_UP`. Returns `true` if it was active. */
+    fun onPrimaryUp(): Boolean {
+        val wasDrawing = drawingDown && !waitForAllPointersUp
+        drawingDown = false
+        waitForAllPointersUp = false
+        return wasDrawing
+    }
 }

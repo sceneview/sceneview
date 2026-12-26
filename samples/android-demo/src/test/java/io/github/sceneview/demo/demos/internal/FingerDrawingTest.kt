@@ -663,4 +663,52 @@ class FingerDrawingTest {
             }
         }
     }
+
+    @Test
+    fun `starter drawing opens with three spatial strokes spanning all axes`() {
+        val starter = FingerDrawing.starterDrawing()
+        assertEquals(3, starter.strokeCount)
+        assertNull(starter.active)
+        val allPoints = starter.strokes.flatMap { FingerDrawing.line(it) }.map { it.position }
+        val spanX = allPoints.maxOf { it.x } - allPoints.minOf { it.x }
+        val spanY = allPoints.maxOf { it.y } - allPoints.minOf { it.y }
+        val spanZ = allPoints.maxOf { it.z } - allPoints.minOf { it.z }
+        assertTrue("starter composition needs depth across X/Y/Z: ($spanX, $spanY, $spanZ)", spanX > 0.5f && spanY > 0.3f && spanZ > 0.4f)
+        assertEquals(2, starter.undo().strokeCount)
+        assertTrue(starter.clear().isEmpty)
+    }
+
+    @Test
+    fun `multi-touch session closes stroke cleanly on second finger and recovers on next gesture`() {
+        val session = FingerTouchSession()
+        assertTrue(session.onPrimaryDown())
+        assertTrue(session.canMove(pointerCount = 1))
+        // Second finger down ends the active stroke and locks moves until all fingers lift.
+        assertTrue(session.onSecondaryOrCancel())
+        assertEquals(false, session.canMove(pointerCount = 2))
+        assertEquals(false, session.canMove(pointerCount = 1))
+        assertEquals(false, session.onPrimaryUp())
+        // Next consecutive single-finger gesture recovers cleanly.
+        assertTrue(session.onPrimaryDown())
+        assertTrue(session.canMove(pointerCount = 1))
+        assertTrue(session.onPrimaryUp())
+    }
+
+    @Test
+    fun `camera turned ninety degrees paints on the perpendicular YZ plane`() {
+        val rotatedEye = Position(-4f, 0f, 0f)
+        val rotatedForward = Direction(x = 1f)
+        val plane = FingerDrawingPlacement.paintPlanePoint(
+            cameraPosition = rotatedEye,
+            forward = rotatedForward,
+            pivot = Position(),
+            minDepth = 0.5f,
+            fallbackDepth = 4f,
+        )
+        val ray = normalize(Direction(1f, 0.15f, -0.25f))
+        val hit = requireNotNull(FingerDrawingPlacement.planeHit(rotatedEye, ray, plane, rotatedForward))
+        assertEquals(0f, hit.x, 1e-5f)
+        assertEquals(0.6f, hit.y, 1e-4f)
+        assertEquals(-1.0f, hit.z, 1e-4f)
+    }
 }
