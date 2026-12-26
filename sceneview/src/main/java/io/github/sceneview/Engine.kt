@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import androidx.annotation.RestrictTo
 import android.util.Log
 import androidx.annotation.MainThread
 import com.google.android.filament.Camera
@@ -229,6 +230,15 @@ internal fun Engine.whenBackendIdle(
     reclaimWithEngine = reclaimWithEngine,
     onIdle = onIdle,
 )
+
+/**
+ * Library-group bridge to [whenBackendIdle], for a stream the AR module owns: [release] runs
+ * once the backend has executed the destruction of what sampled it, without blocking the
+ * calling thread. [onEngineGone] runs instead when the engine was destroyed meanwhile.
+ */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX)
+fun Engine.releaseWhenBackendIdle(onEngineGone: () -> Unit, release: () -> Unit) =
+    whenBackendIdle(onEngineGone = onEngineGone) { release() }
 
 /**
  * Zero-timeout fence polling, then after five seconds one bounded wait per poll:

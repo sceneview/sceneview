@@ -617,6 +617,107 @@ fun MyARScreen() {
 }
 ```
 
+### ARFallbackSceneView — view in your room on a phone without ARCore (experimental)
+
+Where `ARSceneView` reports `ARCoreAvailability.Unsupported`, show `ARFallbackSceneView`
+(`io.github.sceneview.ar.fallback`, in `arsceneview`) instead of "AR isn't available": the back
+camera behind the model, the model on an **assumed** floor, turned with the phone's orientation
+sensors. Camera2 only, no extra dependency. Full page:
+https://sceneview.dev/docs/ar-fallback/
+
+What breaks if forgotten:
+
+- **It is not AR.** The phone's position is not measured (the model follows the person's steps)
+  and the size depends on a guessed `phoneHeight` (1.4 m). Never call it AR and never use it to
+  check that furniture fits. Keep the default `overlay`, which says so, unless your screen does.
+- No planes, anchors, hit tests or light estimation: the content is `NodeScope` content, the
+  same you give an `AnchorNode`.
+- `Unsupported` only. With `NotInstalled`, `NeedsUpdate`, `CheckFailed` or `SessionFailed` AR
+  can still start: keep `ARSceneView` and its overlays (do not pass
+  `arCoreAvailabilityOverlay = null`).
+- The app must be "AR Optional" in its manifest (above), or these phones cannot install it.
+- The view takes the touches of its whole surface: `gestures = ARFallbackGestures(scale = false)`
+  keeps the real size. For touches of your own pass `ARFallbackGestures.None` and put the
+  handler **in `overlay`**, before the default one; a `pointerInput` on `modifier` gets nothing:
+
+  ```kotlin notest fragment of the call above
+  overlay = {
+      Box(Modifier.matchParentSize().pointerInput(Unit) {
+          detectTapGestures { tap -> fallback.floorPointAt(tap.x, tap.y)?.let { fallback.position = it } }
+      })
+      ARFallbackOverlay(it)
+  },
+  ```
+- `state.camera == ARFallbackCameraState.NoCamera` (no back camera, or turned off by a device
+  policy) never recovers: show a plain `SceneView` instead.
+
+```kotlin
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.ui.unit.dp
+import io.github.sceneview.ExperimentalSceneViewApi
+import io.github.sceneview.NodeScope
+import io.github.sceneview.ar.ARCoreAvailability
+import io.github.sceneview.ar.ARSceneView
+import io.github.sceneview.ar.fallback.ARFallbackSceneView
+import io.github.sceneview.ar.fallback.rememberARFallbackState
+
+@OptIn(ExperimentalSceneViewApi::class)
+@Composable
+fun ViewInMyRoom() {
+    // `null` while ARCore can serve the session; `Unsupported` is final for this phone.
+    var arCore by remember { mutableStateOf<ARCoreAvailability?>(null) }
+    var anchor by remember { mutableStateOf<Anchor?>(null) }
+
+    if (arCore == ARCoreAvailability.Unsupported) {
+        val fallback = rememberARFallbackState()
+        Box(Modifier.fillMaxSize()) {
+            ARFallbackSceneView(modifier = Modifier.fillMaxSize(), state = fallback) { Chair() }
+            BasicText(
+                text = "Recenter",
+                modifier = Modifier.align(Alignment.BottomCenter).padding(24.dp).clickable { fallback.recenter() },
+            )
+        }
+    } else {
+        ARSceneView(
+            modifier = Modifier.fillMaxSize(),
+            onARCoreAvailability = { arCore = it },
+            onSessionUpdated = { _, frame ->
+                if (anchor == null) {
+                    anchor = frame.getUpdatedPlanes()
+                        .firstOrNull { it.type == Plane.Type.HORIZONTAL_UPWARD_FACING }
+                        ?.let { it.createAnchorOrNull(it.centerPose) }
+                }
+            },
+        ) {
+            anchor?.let { AnchorNode(anchor = it) { Chair() } }
+        }
+    }
+}
+
+// The same content in both: its origin is the point on the floor.
+@Composable
+fun NodeScope.Chair() {
+    rememberModelInstance(modelLoader, "models/chair.glb")?.let { instance ->
+        // Bottom-aligned: the model's feet are on the origin, whatever its authored pivot.
+        ModelNode(modelInstance = instance, centerOrigin = Position(0f, -1f, 0f))
+        // No real surface is known under the model: the shadow is what makes it stand. Over a
+        // camera picture one wide, soft shadow leaves the model floating: keep it as the penumbra
+        // and add a dark, tight one under the feet, both sized from the model's footprint.
+        ContactShadow(size = Size(x = 1.2f, y = 0f, z = 1.2f))
+        ContactShadow(size = Size(x = 0.5f, y = 0f, z = 0.5f), intensity = 0.64f)
+    }
+}
+```
+
+`ARFallbackSceneView(modifier, state, engine, modelLoader, materialLoader, environment,
+mainLightNode, gestures, lifecycle, overlay, content)`; `rememberARFallbackState(phoneHeight)`.
+`ARFallbackState`: `tracking` (`Rotation` with a gyroscope, `Tilt` without: the model stays in
+front of the camera, `None`), `camera` (`Starting`, `Running`, `PermissionDenied`,
+`Unavailable`, `NoCamera`), `phoneHeight`, `position`, `rotationDegrees`, `scale`, `floorPointAt(x, y)`,
+`recenter()` (offer it as a button), `requestCameraPermission()`, `openAppSettings()`,
+`retryCamera()`.
+
 ### Tracking-failure messages (user-facing strings)
 
 `TrackingFailureReason` carries the *why* of a tracking loss — surface it to the user with an actionable hint, not a silent black screen. This snippet is self-contained (the `android-demo` sample ships the same mapping, backed by string resources, as `demo/common/TrackingFailureMessages.kt` — copy that file if you want string resources):
