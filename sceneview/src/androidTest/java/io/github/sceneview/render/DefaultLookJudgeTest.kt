@@ -87,6 +87,7 @@ class DefaultLookJudgeTest {
         val reset = listOf(
             StageLook.shadowSoftness, StageLook.shadowIntensityOnLight,
             StageLook.keyElevationDegrees, StageLook.cameraElevationDegrees,
+            StageLook.keyAzimuthDegrees,
         )
         val focal = StageLook.focalLengthMillimeters
         StageScreen(dark = false).use { screen ->
@@ -96,6 +97,7 @@ class DefaultLookJudgeTest {
                     StageLook.shadowIntensityOnLight = reset[1]
                     StageLook.keyElevationDegrees = reset[2]
                     StageLook.cameraElevationDegrees = reset[3]
+                    StageLook.keyAzimuthDegrees = reset[4]
                     StageLook.focalLengthMillimeters = focal
                     change()
                 }
@@ -106,6 +108,18 @@ class DefaultLookJudgeTest {
             variant("shadow_0.55") { StageLook.shadowIntensityOnLight = 0.55f }
             variant("key_40") { StageLook.keyElevationDegrees = 40f }
             variant("key_68") { StageLook.keyElevationDegrees = 68f }
+            variant("key_62_shadow_0.25") {
+                StageLook.keyElevationDegrees = 62f
+                StageLook.shadowIntensityOnLight = 0.25f
+            }
+            variant("keyaz_10_el_60") {
+                StageLook.keyAzimuthDegrees = 10f
+                StageLook.keyElevationDegrees = 60f
+            }
+            variant("keyaz_-60_el_62") {
+                StageLook.keyAzimuthDegrees = -60f
+                StageLook.keyElevationDegrees = 62f
+            }
             variant("camera_10") { StageLook.cameraElevationDegrees = 10f }
             variant("camera_28") { StageLook.cameraElevationDegrees = 28f }
             variant("focal_28") { StageLook.focalLengthMillimeters = 28.0 }
@@ -152,7 +166,7 @@ class DefaultLookJudgeTest {
                 }
                 val deadline = System.currentTimeMillis() + 90_000
                 while (firstFrameAt.get() == 0L && System.currentTimeMillis() < deadline) Thread.sleep(50)
-                Thread.sleep(6_000)
+                Thread.sleep(4_000)
                 val settled = frames.get()
                 Thread.sleep(3_000)
                 val first = (firstFrameAt.get() - modelAt.get()) / 1_000_000.0
@@ -255,7 +269,7 @@ class DefaultLookJudgeTest {
         try {
             show { content(loaded) }
             val started = System.currentTimeMillis()
-            val image = captureWhenStill(timeoutMillis = 150_000) { loaded.get() >= models }
+            val image = captureWhenStill(timeoutMillis = 40_000) { loaded.get() >= models }
             comparator.saveToDisk(image, "judge_$name")
             Log.i(
                 TAG,
@@ -294,10 +308,11 @@ class DefaultLookJudgeTest {
         loaded: AtomicInteger,
         units: Float?,
     ) {
-        // `loaded` counts the scenes that presented three frames with their model in them.
+        // `loaded` counts the scenes that presented a frame with their model in them. An on-demand
+        // scene presents two and parks.
         val state = remember { IntArray(2) }
         val onFrame: (Long) -> Unit = {
-            if (state[0] == 1 && ++state[1] == 3) loaded.incrementAndGet()
+            if (state[0] == 1 && ++state[1] == 1) loaded.incrementAndGet()
         }
         val mark = { state[0] = 1 }
         if (after) {

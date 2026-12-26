@@ -138,7 +138,7 @@ class DefaultLookRenderTest {
         /** A colour no default of the library paints. */
         val APP = Color(0xFFCFE3F5)
 
-        /** One for the model, the rest for frames presented with it. */
-        const val MODEL_FRAMES = 4
+        /** One for the model, one for a frame presented with it: an on-demand scene then parks. */
+        const val MODEL_FRAMES = 2
     }
 }
