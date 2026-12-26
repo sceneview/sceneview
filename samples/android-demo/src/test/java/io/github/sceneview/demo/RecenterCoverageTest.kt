@@ -40,6 +40,8 @@ class RecenterCoverageTest {
         "DoublePendulumDemo.kt" to Regex("""remember\(shot, recenter\.generation\)"""),
         "DebugOverlayDemo.kt" to Regex("""recenterGeneration = recenter\.generation"""),
         "FingerDrawingDemo.kt" to Regex("""key = recenter\.generation"""),
+        "AnimationPhysicsDemo.kt" to
+            Regex("""LaunchedEffect\(recenter\.generation\) \{[^}]*resumeScriptedSource\(\)"""),
     )
 
     @Test
