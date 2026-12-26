@@ -73,7 +73,7 @@ class HomeSceneContractTest {
             }
             val sections = samplesSections(listed)
             assertEquals(ids.toSet(), (sections.featured + sections.categories.flatMap { it.second } + sections.labs).map { it.id }.toSet())
-            for (id in LEGACY_FEATURED_DEMO_IDS) {
+            for (id in listOf("model-viewer", "cosmos", "splat-preview", "rolling-balls")) {
                 assertTrue("former page $id is missing", id in ids)
                 assertTrue(listed.single { it.id == id }.tags.isNotEmpty())
             }

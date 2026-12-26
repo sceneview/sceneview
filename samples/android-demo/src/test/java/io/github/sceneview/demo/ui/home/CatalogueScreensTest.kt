@@ -94,7 +94,6 @@ class CatalogueScreensTest {
                 }
             }
         }
-        rule.onNodeWithTag(HomeTestTags.WHATS_NEW_ROW).assertDoesNotExist()
         rule.onNodeWithTag("home-model-viewer").assertIsDisplayed()
         rule.onNodeWithTag("home-scene-poster").assertIsDisplayed()
         rule.onNodeWithTag("home-scene-gesture-hint").assertIsDisplayed()
@@ -107,7 +106,6 @@ class CatalogueScreensTest {
         rule.onNodeWithTag("root-tabs").assertIsDisplayed()
         capture("home-scene", dark)
         rule.onNodeWithTag("root-tab-Samples").performClick()
-        rule.onNodeWithTag(HomeTestTags.HERO).assertDoesNotExist()
         rule.onNodeWithTag("home-featured-pager").assertDoesNotExist()
         rule.onNodeWithTag(HomeTestTags.FEATURED_SECTION).assertIsDisplayed()
         capture("samples", dark)

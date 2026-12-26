@@ -8,7 +8,6 @@
     <string name="scan_capture_finish">Terminer le scan</string>
     <string name="scan_capture_finish_short">Terminer</string>
     <string name="scan_capture_paused">En pause · rien n\'est capturé</string>
-    <string name="scan_capture_camera">Ce que voit la caméra</string>
     <string name="scan_capture_figures">%1$s · Sol couvert : %2$s</string>
     <string name="scan_capture_starting">Déplacez lentement votre téléphone pour démarrer</string>
     <string name="scan_capture_go_back">Revenez à votre position précédente</string>
@@ -39,7 +38,6 @@
     <string name="scan_capture_face_right">Maintenant le côté droit : tournez votre téléphone vers la droite</string>
     <string name="scan_capture_face_top">Maintenant le haut : inclinez votre téléphone vers le haut</string>
     <string name="scan_capture_saving">Enregistrement du scan…</string>
-    <string name="scan_capture_live_model">Votre scan · 3D en direct</string>
     <string name="scan_capture_sweep_object">Filmer l\'objet lentement, de tous les côtés</string>
     <string name="scan_capture_sweep_outdoor">Filmez le sol lentement en marchant</string>
     <string name="scan_capture_between_rooms">Pièce sauvegardée. Passez à la pièce suivante, puis appuyez sur Démarrer.</string>
