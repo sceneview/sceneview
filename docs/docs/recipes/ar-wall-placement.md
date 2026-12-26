@@ -16,6 +16,8 @@ Add `implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")` 
 
 ## Android (Kotlin + Jetpack Compose)
 
+In the Android demo, select **Wall** in **Place a model**, then open **Get the code**.
+
 Pass a bitmap and the outer frame width in metres to `ARPictureOnWall`. Allow more than
 4 cm for the two 2 cm borders. The picture keeps its aspect ratio. Point the camera at a
 wall and move slowly until ARCore detects a vertical plane. The picture appears without a tap.
@@ -25,6 +27,7 @@ The bottom centre of the frame rests against the wall, with +Y up and +Z facing 
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -73,13 +76,16 @@ fun ARPictureOnWall(picture: Bitmap, width: Float = 0.5f) { // meters
                 materialInstance = wood,
                 apply = { moveAsOne() },
             )
-            ImageNode(
-                bitmap = picture,
-                size = imageSize,
-                normal = Direction(z = 1f),
-                position = Position(y = frame.y / 2f, z = frame.z + 0.001f),
-                apply = { moveAsOne() },
-            )
+            // ImageNode takes its size at creation, even when the bitmap stays the same.
+            key(width) {
+                ImageNode(
+                    bitmap = picture,
+                    size = imageSize,
+                    normal = Direction(z = 1f),
+                    position = Position(y = frame.y / 2f, z = frame.z + 0.001f),
+                    apply = { moveAsOne() },
+                )
+            }
         }
         // A GLB instead (a TV, a clock, a shelf), authored with +Y up and +Z to the front:
         // AutoPlacementModel(placement, state, modelInstance, size = PlacementSize.RealWorld)

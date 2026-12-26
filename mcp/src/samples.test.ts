@@ -213,6 +213,7 @@ describe("AR samples", () => {
     // Apply the bitmap's aspect ratio inside the border, even for a panorama.
     expect(sample.code).toContain("Size(imageWidth, imageWidth * picture.height / picture.width)");
     expect(sample.code).toContain("Size(width, imageSize.y + 2 * border,");
+    expect(sample.code).toMatch(/key\(width\)\s*\{\s*ImageNode\(/);
     expect(sample.code).toContain("size = imageSize,");
   });
 
