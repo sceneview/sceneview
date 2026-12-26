@@ -537,7 +537,9 @@ internal class StageGround(
         }
         val half = floor.halfExtent
         val side = 2f * StageLook.glowReach * 0.85f * sqrt(half.x * half.x + half.z * half.z)
-        val pose = Float3(floor.center.x, floor.min.y - floor.diagonal * 0.001f, floor.center.z)
+        // A hair under the shadows: the picture writes depth, and two pictures at one height
+        // would hide each other pixel by pixel.
+        val pose = Float3(floor.center.x, floor.min.y - floor.diagonal * 0.002f, floor.center.z)
         val tolerance = side * 1e-4f
         val last = lightPose
         if (last == null || abs(last.x - pose.x) > tolerance || abs(last.y - pose.y) > tolerance ||

@@ -146,7 +146,7 @@ internal object StageLook {
      * On a dark app, a soft studio floor pool out to [glowReach] footprint radii: without it a
      * black object and its shadow melt into the screen.
      */
-    val glowOnDark = 0.06f
+    val glowOnDark = 0.07f
     val glowReach = 1.9f
 
     /** How far above the middle of the content the camera looks, as a share of its height. */
