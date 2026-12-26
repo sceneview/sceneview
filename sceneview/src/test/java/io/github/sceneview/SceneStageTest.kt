@@ -65,6 +65,8 @@ class SceneStageTest {
         assertFalse(plan(stage = SceneStage(framing = false)).framing)
         assertEquals(SceneStage.None, SceneStage(false, false, false))
         assertEquals(SceneStage.Studio, SceneStage())
+        assertFalse(SceneStage(darkBackground = true) == SceneStage.Studio)
+        assertEquals(SceneStage(darkBackground = true), SceneStage(darkBackground = true))
     }
 
     @Test

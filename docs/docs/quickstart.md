@@ -54,6 +54,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
 import io.github.sceneview.rememberModelInstance
 
@@ -66,7 +67,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun ModelScreen() {
-    SceneView(modifier = Modifier.fillMaxSize()) {
+    SceneView(modifier = Modifier.fillMaxSize(), stage = SceneStage.Studio) {
         rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let {
             ModelNode(modelInstance = it, scaleToUnits = 1f)
         }
@@ -95,28 +96,18 @@ An emulator with OpenGL ES 3.0 works too. For AR, use a phone that supports ARCo
 
 ## The model is in your app
 
-Nothing is drawn behind the model: the background of your screen shows, a soft shadow grounds the
-model and the camera starts three-quarters above it. That is the default stage,
-`SceneStage.Studio`, for a scene that sets no background, light or camera.
+`stage = SceneStage.Studio` is what places the model in your screen: nothing is drawn behind it, so
+your background shows; a soft shadow grounds it and follows it when it turns or moves; and the
+camera starts three-quarters above it, with margins sized to the view.
 
 ![The same Toy Car over a cream Compose background, from two angles](/assets/docs/quickstart-own-background.webp){ width="720" height="360" }
 
-To get the opaque black, front-on view of earlier versions, switch the stage off
-(`import io.github.sceneview.SceneStage`):
+Leave `stage` out and the scene is an opaque black view with the model front-on, as in every
+earlier version. A scene that passes its own `environment`, lights or camera is not staged
+either: it renders what you set.
 
-```kotlin
-SceneView(
-    modifier = Modifier.fillMaxSize(),
-    stage = SceneStage.None
-) {
-    rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let {
-        ModelNode(modelInstance = it, scaleToUnits = 1f)
-    }
-}
-```
-
-A scene that passes its own `environment`, lights or camera has no stage either: it renders what
-you set.
+The shadow is tuned to the system theme. If your app forces a dark or a light screen, say it:
+`stage = SceneStage(darkBackground = true)`.
 
 For a photographic background and richer light, load an [HDR environment](recipes/environment-lighting.md).
 

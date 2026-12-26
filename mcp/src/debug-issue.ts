@@ -331,9 +331,9 @@ SceneView brings Filament. Remove your own \`com.google.android.filament\` depen
 
 ### 3D Black Screen
 
-1. **The model is not there** — the most common cause. \`rememberModelInstance\` returns \`null\` while the file loads, and also when it is missing: the scene then draws nothing: the background of your screen shows, or black when the scene sets its lights, its camera or \`stage = SceneStage.None\`. Check that the path exists under \`src/main/assets/\`, without that prefix in the code, and read \`rememberModelLoadState(modelLoader, path)\`: \`Failed\` holds the error. To rule the file out, load \`"https://sceneview.dev/models/platforms/SheenChair.glb"\` instead.
+1. **The model is not there** — the most common cause. \`rememberModelInstance\` returns \`null\` while the file loads, and also when it is missing: the scene then draws its black background and nothing else. Check that the path exists under \`src/main/assets/\`, without that prefix in the code, and read \`rememberModelLoadState(modelLoader, path)\`: \`Failed\` holds the error. To rule the file out, load \`"https://sceneview.dev/models/platforms/SheenChair.glb"\` instead.
 
-2. **No skybox** — a scene with its own lights or camera, or \`stage = SceneStage.None\`, has a black background and a lit model. To see what Compose draws behind the view, pass both \`surfaceType = SurfaceType.TextureSurface\` and \`isOpaque = false\`. A scene that sets none of these is see-through already.
+2. **No skybox** — with the default environment the background is black and the model is lit. To see what Compose draws behind the view, pass both \`surfaceType = SurfaceType.TextureSurface\` and \`isOpaque = false\`.
 
 3. **Camera inside the model** — set \`scaleToUnits = 1f\` and \`centerOrigin = Position(0f, 0f, 0f)\` on ModelNode.
 

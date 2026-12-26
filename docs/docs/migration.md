@@ -1695,12 +1695,10 @@ SceneView(
     environment = rememberEnvironment(environmentLoader, isOpaque = false), // no skybox
 )
 
-SceneView(surfaceType = SurfaceType.Surface)    // SurfaceView, opaque, best performance
+SceneView(surfaceType = SurfaceType.Surface)    // SurfaceView, opaque, best performance (default)
 ```
 
-A call that sets no background, light or camera needs none of this: the default stage,
-`SceneStage.Studio`, already draws it see-through on a `TextureView`. With an environment, a light
-or a camera of your own, `TextureSurface` alone still renders an opaque black background.
+`TextureSurface` alone still renders an opaque black background.
 
 ---
 

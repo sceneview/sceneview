@@ -33,7 +33,7 @@ import kotlin.reflect.jvm.kotlinFunction
 /**
  * Pins the `SceneView` JVM entry points and the source overload resolution of #3898 and #6136:
  * one visible overload with `disallowParentIntercept: Boolean = false` and
- * `stage: SceneStage = SceneStage.Studio`, the previous descriptors kept as hidden (synthetic)
+ * `stage: SceneStage = SceneStage.None`, the previous descriptors kept as hidden (synthetic)
  * binary-compatibility shims, `Scene` untouched.
  */
 class SceneComposableCompatibilityTest {

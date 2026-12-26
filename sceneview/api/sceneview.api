@@ -663,9 +663,10 @@ public final class io/github/sceneview/SceneStage {
 	public static final field $stable I
 	public static final field Companion Lio/github/sceneview/SceneStage$Companion;
 	public fun <init> ()V
-	public fun <init> (ZZZ)V
-	public synthetic fun <init> (ZZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (ZZZLjava/lang/Boolean;)V
+	public synthetic fun <init> (ZZZLjava/lang/Boolean;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDarkBackground ()Ljava/lang/Boolean;
 	public final fun getFraming ()Z
 	public final fun getGroundShadow ()Z
 	public final fun getTransparentBackground ()Z

@@ -260,12 +260,13 @@ import io.github.sceneview.node.setEnvironmentLight
  *                              from the next touch stream. Touches on an `isEditable = true` node
  *                              still go to the node, not the camera; this option only governs the
  *                              parent.
- * @param stage                 What is set up for a scene that passes no background, light or
- *                              camera. Default [SceneStage.Studio]: the app shows behind the
- *                              content, a soft shadow grounds it and a three-quarter view frames
- *                              it. Passing [environment], [isOpaque], a light, [cameraNode] or
- *                              [cameraManipulator] switches the stage off for that call;
- *                              [SceneStage.None] switches it off by name.
+ * @param stage                 Default [SceneStage.None]: nothing. [SceneStage.Studio] places a
+ *                              scene that passes no background, light or camera in the app: the
+ *                              screen shows behind the content, a soft shadow grounds it and a
+ *                              three-quarter view frames it. Passing [environment], [isOpaque],
+ *                              [mainLightNode], [fillLightNode], [cameraNode] or
+ *                              [cameraManipulator], `null` included, switches the stage off for
+ *                              that call.
  * @param content               Declare 3D scene content using the [SceneScope] composable DSL.
  */
 @Composable
@@ -276,8 +277,8 @@ fun SceneView(
      * behind Compose, best performance) or TextureView-based ([SurfaceType.TextureSurface],
      * renders inline, supports alpha blending).
      *
-     * `null`, the default, leaves the choice to [stage]: a `TextureView` when the stage makes the
-     * view see-through, a `SurfaceView` otherwise.
+     * `null`, the default, is a `SurfaceView`, or a `TextureView` when [stage] makes the view
+     * see-through.
      */
     surfaceType: SurfaceType? = null,
     /**
@@ -307,8 +308,8 @@ fun SceneView(
     /**
      * Controls whether the render target is opaque or not.
      *
-     * `null`, the default, leaves it to [stage]. `true` or `false` is your decision about the
-     * background: the call then has no stage and renders as it did before stages existed.
+     * `null`, the default, is opaque unless [stage] makes the view see-through. `true` or `false`
+     * is your decision about the background: the call then has no stage.
      */
     isOpaque: Boolean? = null,
     /**
@@ -547,7 +548,7 @@ fun SceneView(
      * see-through view, a soft ground shadow and a three-quarter framing — see [SceneStage].
      * [SceneStage.None] restores the opaque black, front-on rendering of the versions before it.
      */
-    stage: SceneStage = SceneStage.Studio,
+    stage: SceneStage = SceneStage.None,
     content: (@Composable SceneScope.() -> Unit)? = null
 ) {
     if (LocalInspectionMode.current) {
@@ -1322,7 +1323,7 @@ fun SceneView(
                                     autoCenterContent = currentAutoCenterContent.value,
                                     autoCenterPending = autoCenterState.isFramingPending,
                                     autoFitContent = currentAutoFitContent.value ||
-                                        stageState.plan.framing,
+                                        stageState.wantsFraming,
                                     hasCameraManipulator = !stageState.plan.framing &&
                                         currentCameraManipulator.value != null,
                                     autoFitPending = autoFitState.isFramingPending
@@ -1433,6 +1434,15 @@ fun SceneView(
                                 )
                             }
                         }
+
+                        // The shadow goes where the content is this frame, framed or not.
+                        stageState.followGround(
+                            if (currentAutoCenterContent.value) {
+                                listOf(contentRoot)
+                            } else {
+                                childNodesRef.get()
+                            }
+                        )
 
                         // Read from the stage, not from the last recomposition: the orbit it
                         // has just homed on the framing drives this very frame.

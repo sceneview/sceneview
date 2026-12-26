@@ -26,6 +26,8 @@ import io.github.sceneview.node.CameraNode
 import io.github.sceneview.node.LightNode
 import io.github.sceneview.node.Node
 import io.github.sceneview.node.ImageNode
+import io.github.sceneview.node.RenderableNode
+import io.github.sceneview.node.ViewNode
 import java.util.Collections
 import java.util.WeakHashMap
 import kotlin.math.abs
@@ -36,49 +38,65 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * What [SceneView] sets up for a scene that says nothing about its background, its lights or its
- * camera — the look of `SceneView { ModelNode(…) }`.
+ * A look [SceneView] sets up, on request, for a scene that says nothing about its background, its
+ * lights or its camera: `SceneView(stage = SceneStage.Studio) { ModelNode(…) }`.
  *
- * [Studio], the default, places the model in the app instead of on a black rectangle:
+ * [Studio] places the model in the app instead of on a black rectangle:
  * - the view is see-through, so the colour, gradient or card behind it shows;
- * - a soft shadow lies under the content, and on a dark app a faint light with it;
+ * - a soft shadow lies under the content and stays under it when it turns, moves, is scaled or is
+ *   joined by another node; on a dark screen it is fainter and a faint light comes with it. A
+ *   [io.github.sceneview.node.ViewNode] casts none;
  * - the camera stands three-quarters above the content and frames all of it with air around,
- *   closer in a thumbnail than on a full screen. Orbit, pan and pinch start from there.
+ *   closer in a thumbnail than on a full screen. Orbit, pan and pinch start from there. Once the
+ *   person has moved the camera it is theirs: a new size of the view or one more node does not
+ *   frame the scene again. Only content that is entirely new does.
  *
- * The stage steps aside as soon as the scene is yours: pass `environment`, `isOpaque`, a light or
- * a camera (node or manipulator) and that call renders exactly as it did without a stage. Its
- * parts are available one by one — `isOpaque = false`, `ShadowGround()`, `autoFitContent`.
+ * [None], the default of `SceneView`, is the opaque black view with the camera where it is put.
+ *
+ * The stage dresses a scene nobody dressed. A call that passes `environment`, `isOpaque`,
+ * `mainLightNode`, `fillLightNode`, `cameraNode` or `cameraManipulator` — `null` included —
+ * renders exactly as it does without a stage. The parts are available one by one for such a
+ * scene: `isOpaque = false`, `ShadowGround()`, `autoFitContent`. Other arguments leave the stage
+ * on: it then sets the focal length (37 mm) and the view direction, and `autoFitContent` and
+ * `framingPadding`'s default give way to its framing.
  *
  * ```kotlin
- * SceneView { ModelNode(instance) }                              // staged
- * SceneView(stage = SceneStage.None) { ModelNode(instance) }     // the black, front-on view
+ * SceneView(stage = SceneStage.Studio) { ModelNode(instance) }   // staged
+ * SceneView { ModelNode(instance) }                              // the black, front-on view
  * SceneView(stage = SceneStage(groundShadow = false)) { … }      // staged, no shadow
+ * SceneView(stage = SceneStage(darkBackground = true)) { … }     // on a screen the app keeps dark
  * ```
  *
  * A see-through view is a `TextureView` ([SurfaceType.TextureSurface]): it blends, clips and
- * scrolls like any other composable, at the price of one more composition pass while the scene
- * moves — none at rest, where nothing is drawn. Pass `surfaceType = SurfaceType.Surface` to keep
- * the direct surface; the background is then opaque.
+ * scrolls like any other composable, and what the app draws under it shows through. It costs one
+ * more composition pass while the scene moves — none at rest, where nothing is drawn. Pass
+ * `surfaceType = SurfaceType.Surface` to keep the direct surface; the background is then opaque.
  *
  * @param transparentBackground The app shows behind the content.
  * @param groundShadow A soft contact shadow under the content.
  * @param framing A three-quarter view that fits the content, with margins.
+ * @param darkBackground Whether what shows behind the scene is dark: the shadow is then fainter
+ * and a faint light comes with it. `null`, the default, follows the system theme; an app that
+ * forces its own theme, or shows the scene on a surface of the other tone, says it here.
  */
 @Immutable
 class SceneStage(
     val transparentBackground: Boolean = true,
     val groundShadow: Boolean = true,
     val framing: Boolean = true,
+    val darkBackground: Boolean? = null,
 ) {
     override fun equals(other: Any?): Boolean = other is SceneStage &&
         transparentBackground == other.transparentBackground &&
-        groundShadow == other.groundShadow && framing == other.framing
+        groundShadow == other.groundShadow && framing == other.framing &&
+        darkBackground == other.darkBackground
 
     override fun hashCode(): Int =
-        (if (transparentBackground) 1 else 0) + (if (groundShadow) 2 else 0) + (if (framing) 4 else 0)
+        (if (transparentBackground) 1 else 0) + (if (groundShadow) 2 else 0) +
+            (if (framing) 4 else 0) + 8 * (darkBackground?.let { if (it) 2 else 1 } ?: 0)
 
     override fun toString(): String = "SceneStage(transparentBackground=$transparentBackground, " +
-        "groundShadow=$groundShadow, framing=$framing)"
+        "groundShadow=$groundShadow, framing=$framing, darkBackground=$darkBackground)"
 
     companion object {
         /** See-through background, ground shadow, three-quarter framing. */
@@ -158,6 +176,24 @@ internal fun stageViewDirection(azimuthDegrees: Float, elevationDegrees: Float):
         y = -sin(elevation).toFloat(),
         z = -(cos(azimuth) * cos(elevation)).toFloat(),
     )
+}
+
+/**
+ * The box the ground lies under: the content as it stands now, in world space. A panel of the
+ * app's own interface ([ViewNode]) has no shadow to cast, and [ground] is not content.
+ */
+internal fun stageGroundBounds(roots: List<Node>, ground: Node?): Aabb {
+    val bounds = BoundsAccumulator()
+    fun visit(node: Node) {
+        if (!node.isVisible || node === ground || node is ViewNode) return
+        if (node is RenderableNode) {
+            val box = runCatching { node.axisAlignedBoundingBox }.getOrNull()?.toAabb()
+            if (box != null && !box.isEmpty) bounds.add(box, node.worldTransform)
+        }
+        node.childNodes.forEach { visit(it) }
+    }
+    roots.forEach { visit(it) }
+    return bounds.bounds
 }
 
 /** Side, in pixels, of the picture of the ground. Stretched over the footprint, it stays smooth. */
@@ -295,10 +331,32 @@ internal class StageState {
     var ground: ImageNode? = null
         set(value) {
             field = value
-            placeGround()
+            // Hidden until [followGround] measures the content on the next frame.
+            groundBounds = null
+            value?.isVisible = false
         }
 
-    private var framedBounds: Aabb? = null
+    /** Whether the content was framed, or needs no framing: the ground waits for it. */
+    private var settled = false
+
+    /** What the ground lies under, as last measured. */
+    private var groundBounds: Aabb? = null
+
+    /** Where the last framing put the camera, to tell an orbit the person has moved. */
+    private var homeEye: Position? = null
+    private var homeDistance = 0f
+    private val framedNodes: MutableSet<Node> = Collections.newSetFromMap(WeakHashMap())
+
+    /**
+     * The person has turned, moved or zoomed the scene since it was framed. The camera is theirs:
+     * a new size of the view, a keyboard or one more node no longer frames it again. Only content
+     * that is entirely new does.
+     */
+    var cameraTaken = false
+        private set
+
+    /** Whether [frame] still has a framing to do. */
+    val wantsFraming: Boolean get() = plan.framing && !cameraTaken
 
     /** The manipulator that drives the camera this frame. */
     fun manipulatorOr(
@@ -324,11 +382,24 @@ internal class StageState {
         viewportWidth: Int,
         viewportHeight: Int,
     ): Boolean {
-        val first = fitState.lastFit == null
-        if (first && framedBounds != null) {
+        val nodes = contentRoots.flatMap { root -> if (autoCentered) root.childNodes else listOf(root) }
+        val eye = homeEye
+        if (!cameraTaken && eye != null) {
+            val moved = cameraNode.worldPosition - eye
+            val step = sqrt(moved.x * moved.x + moved.y * moved.y + moved.z * moved.z)
+            if (step > homeDistance * 1e-3f) cameraTaken = true
+        }
+        if (cameraTaken) {
+            // Content that shares nothing with what was framed is another subject: it is framed
+            // anew. Anything else leaves the camera where the person put it.
+            if (nodes.isEmpty() || nodes.any { it in framedNodes }) return false
+            cameraTaken = false
+            homeEye = null
+        }
+        if (fitState.lastFit == null && settled) {
             // The content was replaced: its shadow goes with it until the new one is framed.
-            framedBounds = null
-            placeGround()
+            settled = false
+            placeGround(null)
         }
         val padding = if (framingPadding == DEFAULT_FRAMING_PADDING) {
             stagePadding(min(viewportWidth, viewportHeight) / density)
@@ -378,8 +449,9 @@ internal class StageState {
         // of those states shows the content out of its clip planes on the way.
         cameraNode.frame(fit)
 
-        framedBounds = bounds
-        placeGround()
+        settled = true
+        framedNodes.clear()
+        framedNodes.addAll(nodes)
 
         val orbit = CameraGestureDetector.DefaultCameraManipulator(
             eyePosition = fit.eye,
@@ -387,12 +459,34 @@ internal class StageState {
         ).apply { modelBoundingRadius = diagonal / 2f }
         swapContinuity.cutTo(orbit)
         manipulator = orbit
+        homeEye = orbit.getTransform().position
+        homeDistance = distance
         return true
     }
 
-    private fun placeGround() {
+    /**
+     * Keeps the ground under the content as it is this frame: a model that turns, is dragged,
+     * scaled or joined by another takes its shadow along. A walk of the content's boxes, on
+     * rendered frames only.
+     */
+    fun followGround(contentRoots: List<Node>) {
+        if (!plan.groundShadow || ground == null) return
+        if (plan.framing && !settled) return
+        val bounds = stageGroundBounds(contentRoots, ground).takeUnless { it.isEmpty }
+        val last = groundBounds
+        if (bounds == last) return
+        if (bounds != null && last != null) {
+            val tolerance = bounds.diagonal * 1e-4f
+            fun near(a: Position, b: Position) = abs(a.x - b.x) <= tolerance &&
+                abs(a.y - b.y) <= tolerance && abs(a.z - b.z) <= tolerance
+            if (near(bounds.center, last.center) && near(bounds.halfExtent, last.halfExtent)) return
+        }
+        placeGround(bounds)
+    }
+
+    private fun placeGround(bounds: Aabb?) {
+        groundBounds = bounds
         val ground = ground ?: return
-        val bounds = framedBounds
         if (bounds == null || !plan.groundShadow) {
             ground.isVisible = false
             return
@@ -414,8 +508,11 @@ internal class StageState {
 
     fun clear() {
         manipulator = null
-        framedBounds = null
-        placeGround()
+        settled = false
+        cameraTaken = false
+        homeEye = null
+        framedNodes.clear()
+        placeGround(null)
     }
 }
 
@@ -448,12 +545,12 @@ internal fun rememberStageState(
         isOpaque = isOpaque,
         defaultEnvironment = StageDefaults.isDefault(environment),
         defaultLights = StageDefaults.isDefault(mainLightNode) &&
-            (fillLightNode == null || StageDefaults.isDefault(fillLightNode)),
+            StageDefaults.isDefault(fillLightNode),
         defaultCamera = StageDefaults.isDefault(cameraNode) &&
             StageDefaults.isDefault(cameraManipulator),
     )
     state.plan = plan
-    state.isDark = isSystemInDarkTheme()
+    state.isDark = stage.darkBackground ?: isSystemInDarkTheme()
     state.density = LocalDensity.current.density
 
     DisposableEffect(state, cameraNode, plan.framing) {
