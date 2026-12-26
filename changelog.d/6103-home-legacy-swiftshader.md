@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- **Demo app: Home no longer starts its 3D on the old virtual devices that cannot run it ([#6103](https://github.com/sceneview/sceneview/pull/6103)).** On x86_64 virtual devices that draw with Android's own SwiftShader library, the 3D engine closes the app a second or two after launch. The protection against it had been missing since 4.80.0. Home shows its still picture there; real phones and current emulators keep the live scene.
