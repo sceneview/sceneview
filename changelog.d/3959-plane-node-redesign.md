@@ -1,0 +1,5 @@
+<!-- category: Changed -->
+- **Demo app: redesigned Room surfaces (`ar-plane-node`), consolidated `ar-surfaces`, and promoted it into Understand your room ([#3959](https://github.com/sceneview/sceneview/issues/3959)).** Replacing the tiny amber cube markers with live growing color-coded polygon contours, translucent fills, decluttered floor/table/wall/ceiling size badges, depth-occluded SDK surface marks (`DepthMode.AUTOMATIC`), and grounded objects (`Diffuse Transmission Plant` on floors, `Antique Ceramic Vase` on tables, upright `Wall Clock` on walls with contact shadows) attached directly via `PlaneNode`. While scanning, the screen tells you what to look for with zero disabled buttons; once detected, tap any surface to move its object there. The retired `ar-surfaces` and `ar-plane-renderer-v2` deep links open this screen.
+
+<!-- category: Added -->
+- **Docs: Room surfaces & `PlaneNode` recipe (`samples/recipes/ar-plane-node.md`).** Adds a self-contained Compose recipe showing horizontal and vertical plane detection, growing footprints inside `PlaneNode`, depth occlusion, surface labels, and anchoring a model on a detected floor.

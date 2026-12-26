@@ -79,8 +79,8 @@ Each demo gets the checks it can pass (`ARReplayHarnessTest.CHECKS`):
 - `ar-cloud-anchor` gets the plane, frame and scene brightness checks. CI lacks the Cloud
   API key, so replay cannot verify hosting. A configured build waits for a detected surface.
 - Labs demos are opened for the sweep (in-memory Labs store, nothing persisted).
-- **plane demos**: frames, brightness and plane. These are `ar-plane-node`,
-  `ar-surfaces` and `ar-measure`.
+- **plane demos**: frames, brightness and plane. These are `ar-plane-node`
+  and `ar-measure`. (`ar-surfaces` merged into `ar-plane-node`.)
 - **every other demo**: frames and brightness.
 
 Every metric is recorded for every demo either way, so a demo can be promoted once its
