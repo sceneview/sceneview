@@ -81,6 +81,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
+      # The pages name this version.
+      - run: bash .github/release/served.sh "$(sed -n 's/^VERSION_NAME=//p' gradle.properties)" 10 release
       - run: GITHUB_SHA="$(git rev-parse HEAD)" bash .github/scripts/build-site.sh
         env:
           GITHUB_TOKEN: ${{ github.token }}

@@ -5,11 +5,13 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { main, request } from './http.mjs';
 
 const registry = process.env.NPM_URL ?? 'https://registry.npmjs.org';
-const npm = (...args) => execFileSync('npm', args, { stdio: 'inherit' });
+// The full path: npm takes `npm/file.tgz` for a repository of GitHub.
+const npmPublish = (file, ...options) => execFileSync('npm', ['publish', ...options, '--access', 'public', resolve(file)], { stdio: 'inherit' });
 
 function manifest(file) {
   return JSON.parse(execFileSync('tar', ['-xzOf', file, 'package/package.json'], { encoding: 'utf8' }));
@@ -42,7 +44,7 @@ async function attempt(...files) {
       continue;
     }
     await trusted(pkg);
-    npm('publish', '--dry-run', '--access', 'public', file);
+    npmPublish(file, '--dry-run');
     console.log(`npm accepts ${pkg.name} ${pkg.version} from this workflow. Nothing was published.`);
   }
 }
@@ -54,7 +56,7 @@ async function publish(...files) {
       console.log(`${pkg.name} ${pkg.version} is already on npm.`);
       continue;
     }
-    npm('publish', '--access', 'public', file);
+    npmPublish(file);
     for (let i = 0; !(await published(pkg, file)); i++) {
       if (i === 30) throw new Error(`${pkg.name} ${pkg.version} is not on npm ten minutes after its publication`);
       await sleep(20_000);

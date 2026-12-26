@@ -336,7 +336,7 @@ jobs:
     needs: [prepare, checks, apk, stage-maven]
     if: ${{ !inputs.mcp_only && !failure() && !cancelled() }}
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 130
     steps:
       - uses: actions/checkout@v7
         with:
@@ -345,10 +345,7 @@ jobs:
         run: node .github/release/central.mjs ${{ inputs.publish && 'publish' || 'drop' }} ${{ needs.stage-maven.outputs.deployment }}
         env: *central
       - if: inputs.publish
-        run: |
-          for artifact in sceneview arsceneview sceneview-core sceneview-compose; do
-            bash .claude/scripts/verify-published-version.sh maven "io.github.sceneview:$artifact" "$VERSION"
-          done
+        run: bash .github/release/served.sh "$VERSION" 60
 
   # sceneview-mcp describes the libraries of its release, so it follows them.
   publish-npm:
@@ -484,7 +481,8 @@ jobs:
           DRY_RUN: ${{ !inputs.publish }}
 
   # The number and the notes go back to main in a pull request that merges by itself. Nobody waits for
-  # it here: the site, which shows the new number, is deployed by docs.yml once it is merged.
+  # it here: the site, which shows the new number, is deployed by docs.yml once it is merged. It comes
+  # last: Maven Central serves the libraries and the release page exists, and docs.yml checks both again.
   back-to-main:
     needs: [prepare, tag, publish-npm]
     if: ${{ !failure() && !cancelled() && needs.tag.result == 'success' }}
@@ -502,6 +500,10 @@ jobs:
           ref: ${{ needs.prepare.outputs.sha }}
           fetch-depth: 0
       - run: bash .github/release/back-to-main.sh "$VERSION" ${{ needs.prepare.outputs.sha }} "$RUNNER_TEMP/main"
+      - if: ${{ !inputs.publish }}
+        run: |
+          if bash .github/release/served.sh "$VERSION" 0 release > answer; then cat answer; exit 1; fi
+          echo "docs.yml would wait here, then not deploy: $(sed 's/::error:://' answer)"
       - if: inputs.publish
         run: |
           cd "$RUNNER_TEMP/main"
