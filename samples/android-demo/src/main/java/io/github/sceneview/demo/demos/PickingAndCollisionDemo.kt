@@ -202,7 +202,7 @@ fun PickingAndCollisionDemo(onBack: () -> Unit) {
         TotemOverlapQuery { part, sim ->
             val model = heroNode ?: return@TotemOverlapQuery emptySet()
             if (model.isModelDestroyed) return@TotemOverlapQuery emptySet()
-            applySinglePartTransform(model, restTransforms, part, sim)
+            applyAllPartTransforms(model, restTransforms, sim)
             buildSet {
                 for (colliderNode in colliderNodesByPart.getValue(part)) {
                     for (otherNode in colliderNode.overlapTestAll()) {
@@ -431,7 +431,7 @@ internal fun Modifier.totemAccessibilityActions(
     stageDescription: String,
     actionLabelFor: (TotemPartId) -> String,
     onSelectPart: (TotemPartId) -> Unit,
-): Modifier = semantics {
+): Modifier = semantics(mergeDescendants = true) {
     contentDescription = stageDescription
     customActions = TotemPartId.entries.map { part ->
         CustomAccessibilityAction(label = actionLabelFor(part)) {
@@ -501,14 +501,15 @@ private fun writePartTransform(
     )
 }
 
-private fun applySinglePartTransform(
+private fun applyAllPartTransforms(
     node: ModelNode,
     restTransforms: MutableMap<TotemPartId, Transform>,
-    partId: TotemPartId,
     simulation: TotemKineticSimulation,
 ) {
-    val part = node.parts.firstOrNull { it.name == partId.gltfName } ?: return
-    writePartTransform(part.renderableNode, restTransforms, partId, simulation)
+    for (part in node.parts) {
+        val partId = TotemPartId.fromGltfName(part.name) ?: continue
+        writePartTransform(part.renderableNode, restTransforms, partId, simulation)
+    }
 }
 
 private fun syncTotemNodes(

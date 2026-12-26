@@ -259,10 +259,12 @@ internal class TotemKineticSimulation(
         dragSlideUp = 0f
     }
 
+    private fun minYFor(id: TotemPartId): Float = if (id == TotemPartId.ObsidianBase) 0f else -0.08f
+
     /**
      * Moves the grabbed piece in the frozen camera plane `(deltaRight, deltaUp)` and checks real
-     * SceneView collisions via [overlapQuery]. Stops before interpenetrating any colliding piece
-     * and pushes every struck neighbor along the actual motion direction.
+     * SceneView collisions via [overlapQuery]. Only rejects moves that create a new overlap,
+     * stops cleanly at contact, and pushes every struck neighbor along the motion direction.
      */
     fun updateDrag(
         id: TotemPartId,
@@ -279,7 +281,7 @@ internal class TotemKineticSimulation(
         val nextRight = (prevRight + deltaRight).coerceIn(-PickingStageMath.MAX_DRAG_RIGHT, PickingStageMath.MAX_DRAG_RIGHT)
         val nextUp = (prevUp + deltaUp).coerceIn(-PickingStageMath.MAX_DRAG_DOWN, PickingStageMath.MAX_DRAG_UP)
         val candX = dragOriginX + nextRight * dragRightX
-        val candY = (dragOriginY + nextUp).coerceIn(-0.08f, 0.16f)
+        val candY = (dragOriginY + nextUp).coerceIn(minYFor(id), 0.16f)
         val candZ = dragOriginZ + nextRight * dragRightZ
 
         val moveDx = candX - prevX
@@ -288,9 +290,10 @@ internal class TotemKineticSimulation(
         val moveLen = sqrt(moveDx * moveDx + moveDy * moveDy + moveDz * moveDz)
         if (moveLen < 1e-6f) return null
 
+        val prevHits = overlapQuery.overlappingParts(id, this)
         piece.x = candX; piece.y = candY; piece.z = candZ
-        val hits = overlapQuery.overlappingParts(id, this)
-        if (hits.isEmpty()) {
+        val newHits = overlapQuery.overlappingParts(id, this) - prevHits
+        if (newHits.isEmpty()) {
             dragSlideRight = nextRight
             dragSlideUp = nextUp
             piece.vx = (moveDx * 40f).coerceIn(-2f, 2f)
@@ -307,7 +310,7 @@ internal class TotemKineticSimulation(
             piece.x = prevX + moveDx * mid
             piece.y = prevY + moveDy * mid
             piece.z = prevZ + moveDz * mid
-            if (overlapQuery.overlappingParts(id, this).isEmpty()) lo = mid else hi = mid
+            if ((overlapQuery.overlappingParts(id, this) - prevHits).isEmpty()) lo = mid else hi = mid
         }
         piece.x = prevX + moveDx * lo
         piece.y = prevY + moveDy * lo
@@ -321,7 +324,7 @@ internal class TotemKineticSimulation(
         val dirZ = moveDz / moveLen
         val strength = (moveLen * 55f).coerceIn(0.55f, 1f)
         var reported: TotemCollisionEvent? = null
-        for (hitPart in hits) {
+        for (hitPart in newHits) {
             if (deliverCollisionImpulse(id, hitPart, dirX, dirY, dirZ, strength) && reported == null) {
                 reported = TotemCollisionEvent(id, hitPart)
             }
@@ -374,12 +377,21 @@ internal class TotemKineticSimulation(
             if (p.grabbed) continue
 
             val prevX = p.x; val prevY = p.y; val prevZ = p.z
+            val prevPitch = p.pitch; val prevYaw = p.yaw; val prevRoll = p.roll
+            val prevHits = overlapQuery.overlappingParts(id, this)
             val (tx, ty, tz, tYaw) = restTargetFor(id)
             p.vx += ((tx - p.x) * linStiff - p.vx * linDamp) * dt
             p.vy += ((ty - p.y) * linStiff - p.vy * linDamp) * dt
             p.vz += ((tz - p.z) * linStiff - p.vz * linDamp) * dt
             p.x = (p.x + p.vx * dt).coerceIn(-0.20f, 0.20f)
-            p.y = (p.y + p.vy * dt).coerceIn(-0.08f, 0.16f)
+            val minY = minYFor(id)
+            val rawY = p.y + p.vy * dt
+            if (rawY < minY) {
+                p.y = minY
+                if (p.vy < 0f) p.vy = 0f
+            } else {
+                p.y = rawY.coerceAtMost(0.16f)
+            }
             p.z = (p.z + p.vz * dt).coerceIn(-0.14f, 0.16f)
 
             p.vPitch += ((0f - p.pitch) * angStiff - p.vPitch * angDamp) * dt
@@ -389,28 +401,42 @@ internal class TotemKineticSimulation(
             p.yaw = (p.yaw + p.vYaw * dt).coerceIn(-24f, 24f)
             p.roll = (p.roll + p.vRoll * dt).coerceIn(-22f, 22f)
 
-            val speed = sqrt(p.vx * p.vx + p.vy * p.vy + p.vz * p.vz)
-            if (speed > 0.04f) {
-                val hits = overlapQuery.overlappingParts(id, this)
-                if (hits.isNotEmpty()) {
+            // Test contact at every speed so slow spring return never walks into a held neighbor.
+            val newHits = overlapQuery.overlappingParts(id, this) - prevHits
+            if (newHits.isNotEmpty()) {
+                p.x = prevX; p.y = prevY; p.z = prevZ
+                p.pitch = prevPitch; p.yaw = prevYaw; p.roll = prevRoll
+                val speed = sqrt(p.vx * p.vx + p.vy * p.vy + p.vz * p.vz)
+                if (speed >= PickingStageMath.IMPACT_SPEED_THRESHOLD) {
                     val dirX = p.vx / speed
                     val dirY = p.vy / speed
                     val dirZ = p.vz / speed
-                    p.x = prevX; p.y = prevY; p.z = prevZ
                     val strength = (speed * 0.9f).coerceIn(0.4f, 1f)
-                    for (hitPart in hits) {
+                    for (hitPart in newHits) {
                         if (deliverCollisionImpulse(id, hitPart, dirX, dirY, dirZ, strength) && reported == null) {
                             reported = TotemCollisionEvent(id, hitPart)
                         }
                     }
                     p.vx *= -0.35f; p.vy *= -0.35f; p.vz *= -0.35f
+                    p.vPitch *= -0.25f; p.vYaw *= -0.25f; p.vRoll *= -0.25f
+                } else {
+                    p.vx = 0f; p.vy = 0f; p.vz = 0f
+                    p.vPitch = 0f; p.vYaw = 0f; p.vRoll = 0f
                 }
             }
 
             if (!p.isActive(tx, ty, tz, tYaw)) {
-                p.x = tx; p.y = ty; p.z = tz; p.vx = 0f; p.vy = 0f; p.vz = 0f
+                val snapX = p.x; val snapY = p.y; val snapZ = p.z
+                val snapPitch = p.pitch; val snapYaw = p.yaw; val snapRoll = p.roll
+                p.x = tx; p.y = ty; p.z = tz
                 p.pitch = 0f; p.yaw = tYaw; p.roll = 0f
-                p.vPitch = 0f; p.vYaw = 0f; p.vRoll = 0f
+                if ((overlapQuery.overlappingParts(id, this) - prevHits).isEmpty()) {
+                    p.vx = 0f; p.vy = 0f; p.vz = 0f
+                    p.vPitch = 0f; p.vYaw = 0f; p.vRoll = 0f
+                } else {
+                    p.x = snapX; p.y = snapY; p.z = snapZ
+                    p.pitch = snapPitch; p.yaw = snapYaw; p.roll = snapRoll
+                }
             }
         }
         return reported
@@ -436,7 +462,9 @@ internal class TotemKineticSimulation(
         if (!hitPiece.grabbed) {
             val impulse = 0.95f * strength
             hitPiece.vx += dirX * impulse
-            hitPiece.vy += dirY * impulse
+            if (!(hit == TotemPartId.ObsidianBase && dirY < 0f)) {
+                hitPiece.vy += dirY * impulse
+            }
             hitPiece.vz += dirZ * impulse
             hitPiece.vRoll -= dirX * 125f * strength
             hitPiece.vPitch += dirZ * 105f * strength
@@ -588,6 +616,7 @@ internal object PickingStageMath {
     const val MAX_DRAG_RIGHT = 0.14f
     const val MAX_DRAG_UP = 0.12f
     const val MAX_DRAG_DOWN = 0.08f
+    const val IMPACT_SPEED_THRESHOLD = 0.12f
     const val POS_EPS = 0.0005f
     const val ANG_EPS = 0.05f
     const val GLOW_EPS = 0.01f
