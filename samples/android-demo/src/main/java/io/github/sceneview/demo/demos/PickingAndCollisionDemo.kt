@@ -40,7 +40,6 @@ import io.github.sceneview.demo.DemoPreviewPlaceholder
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.R
-import io.github.sceneview.demo.common.rememberHapticFeedback
 import io.github.sceneview.demo.common.rememberModelDemoEnvironment
 import io.github.sceneview.demo.demoSceneFrame
 import io.github.sceneview.demo.demos.internal.PickingArenaSimulation
@@ -52,24 +51,27 @@ import io.github.sceneview.demo.demos.internal.applyPartGlow
 import io.github.sceneview.demo.demos.internal.detectCollisionSystemOverlaps
 import io.github.sceneview.demo.demos.internal.handleArenaTouch
 import io.github.sceneview.demo.recenterDockItem
-import io.github.sceneview.demo.rememberCameraManipulator
 import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.demo.rememberFirstFrameState
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.GlassSurface
+import io.github.sceneview.demo.ui.viewer.ShowroomFloor
 import io.github.sceneview.demo.ui.viewer.ShowroomMath
 import io.github.sceneview.demo.ui.viewer.ShowroomStage
 import io.github.sceneview.demo.ui.viewer.ShowroomToneMapping
 import io.github.sceneview.demo.ui.viewer.ShowroomViewOptions
 import io.github.sceneview.demo.ui.viewer.rememberShowroomStage
 import io.github.sceneview.demo.ui.viewer.showroomIsDark
+import io.github.sceneview.haptic.rememberHapticFeedback
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.material.setColor
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
 import io.github.sceneview.math.Scale
 import io.github.sceneview.math.Size
+import io.github.sceneview.model.model
+import io.github.sceneview.model.restPoseBoundingBox
 import io.github.sceneview.node.ConeNode as ConeNodeObj
 import io.github.sceneview.node.ContactShadowContext
 import io.github.sceneview.node.ContactShadowNode as ContactShadowNodeObj
@@ -77,6 +79,7 @@ import io.github.sceneview.node.ModelNode
 import io.github.sceneview.node.ModelPart
 import io.github.sceneview.node.ModelPartHit
 import io.github.sceneview.node.TorusNode as TorusNodeObj
+import io.github.sceneview.rememberCameraManipulator
 import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberCollisionSystem
 import io.github.sceneview.rememberEngine
@@ -108,7 +111,7 @@ fun PickingAndCollisionDemo(onBack: () -> Unit) {
     }
     val context = LocalContext.current
     val haptic = rememberHapticFeedback()
-    val touchSlop = LocalViewConfiguration.current.scaledTouchSlop.toFloat()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
     val engine = rememberEngine()
     val view = rememberView(engine)
     val collisionSystem = rememberCollisionSystem(view)
@@ -123,14 +126,26 @@ fun PickingAndCollisionDemo(onBack: () -> Unit) {
 
     val hdrPath = ShowroomMath.hdrPath(showroomDark)
     val firstFrame = rememberFirstFrameState(engine)
-    val baseEnvironment = rememberModelDemoEnvironment(environmentLoader, firstFrame, hdrPath, renderInvalidator::requestRender)
+    val baseEnvironment = rememberModelDemoEnvironment(
+        environmentLoader = environmentLoader,
+        firstFrame = firstFrame,
+        assetPath = hdrPath,
+        requestRender = renderInvalidator::requestRender,
+    )
     val environment = remember(baseEnvironment, showroom) { baseEnvironment.copy(skybox = showroom.skybox) }
     val instances = PickingSubjectId.entries.associateWith { rememberModelInstance(modelLoader, it.assetPath) }
     val allLoaded = instances.values.all { it != null }
     firstFrame.holdUntilModels(modelLoader, instancesLoaded = allLoaded)
 
     ShowroomToneMapping(engine, view, neutral = true, requestRender = renderInvalidator::requestRender)
-    ShowroomViewOptions(view, showroomDark, staged = true, showroomLit = true, PickingStageMath.STAGE_VIEW_RADIUS, renderInvalidator::requestRender)
+    ShowroomViewOptions(
+        view = view,
+        isDark = showroomDark,
+        staged = true,
+        showroomLit = true,
+        radius = PickingStageMath.STAGE_VIEW_RADIUS,
+        requestRender = renderInvalidator::requestRender,
+    )
 
     val simulation = remember(qaMode) { PickingArenaSimulation(qaMode = qaMode) }
     val touchState = remember { PickingDragState() }
@@ -147,7 +162,10 @@ fun PickingAndCollisionDemo(onBack: () -> Unit) {
 
     fun selectPartHit(id: PickingSubjectId, hit: ModelPartHit) {
         val part = hit.part
-        if (activeLitPart !== part) { activeLitPart?.reset(); activeLitPart = part }
+        if (activeLitPart !== part) {
+            activeLitPart?.reset()
+            activeLitPart = part
+        }
         applyPartGlow(part, pickColor, intensity = 0.95f)
         simulation.triggerTap(id, hit.worldPosition)
         selectedPart = SelectedModelPart(id, part.name ?: part.materialName, part.primitiveIndex, hit.worldPosition, hit.isExact)
@@ -168,7 +186,8 @@ fun PickingAndCollisionDemo(onBack: () -> Unit) {
             val clockNode = refs.subjects[PickingSubjectId.Clock]
             val targetPart = clockNode?.parts?.firstOrNull { it.name == "wall_clock_minute_hand" } ?: clockNode?.parts?.firstOrNull()
             if (targetPart != null) {
-                activeLitPart?.reset(); activeLitPart = targetPart
+                activeLitPart?.reset()
+                activeLitPart = targetPart
                 selectedPart = SelectedModelPart(
                     PickingSubjectId.Clock, targetPart.name ?: targetPart.materialName,
                     targetPart.primitiveIndex, simulation.markerPosition ?: Position(0.32f, 0.28f, 0.09f), true,
@@ -202,16 +221,24 @@ fun PickingAndCollisionDemo(onBack: () -> Unit) {
                 PickingStageMath.fitArenaOrbitRadius(frame.restingAspect, frame.compactHeight)
             }
             val homeEye = remember(orbitRadius) { PickingStageMath.homeCameraEye(orbitRadius, ARENA_TARGET) }
-            val cameraNode = rememberCameraNode(engine) { focalLength = DEFAULT_FOV_FOCAL_MM }
+            val cameraNode = rememberCameraNode(engine) { focalLength = DEFAULT_FOV_FOCAL_MM.toDouble() }
 
             SideEffect {
                 val near = (orbitRadius * 0.05f).coerceIn(0.01f, 0.1f)
                 if (cameraNode.near != near) cameraNode.near = near
                 val look = ShowroomStage.Look(
-                    showroomPalette, showroomDark, neutral = true, ShowroomMath.upwardIrradiance(hdrPath),
-                    ShowroomMath.baseIntensity(hdrPath), slider = 1f,
-                    ShowroomMath.exposure(cameraNode.aperture, cameraNode.shutterSpeed, cameraNode.sensitivity),
-                    lights = false, staged = true, ARENA_TARGET, PickingStageMath.FLOOR_Y, PickingStageMath.STAGE_VIEW_RADIUS,
+                    palette = showroomPalette,
+                    isDark = showroomDark,
+                    neutral = true,
+                    irradiance = ShowroomMath.upwardIrradiance(hdrPath),
+                    baseIntensity = ShowroomMath.baseIntensity(hdrPath),
+                    slider = 1f,
+                    exposure = ShowroomMath.exposure(cameraNode.aperture, cameraNode.shutterSpeed, cameraNode.sensitivity),
+                    lights = false,
+                    staged = true,
+                    center = ARENA_TARGET,
+                    floorY = PickingStageMath.FLOOR_Y,
+                    radius = PickingStageMath.STAGE_VIEW_RADIUS,
                 )
                 if (showroom.dress(look, cameraNode.worldPosition)) renderInvalidator.requestRender()
             }
@@ -248,8 +275,16 @@ fun PickingAndCollisionDemo(onBack: () -> Unit) {
                 },
             ) {
                 ShowroomFloor(
-                    showroom, ARENA_TARGET, PickingStageMath.FLOOR_Y, PickingStageMath.STAGE_VIEW_RADIUS,
-                    PickingStageMath.ARENA_RADIUS, PickingStageMath.ARENA_RADIUS, yawDegrees = 0f, showFloor = true, shadowAlpha = 0f, contactCore = false,
+                    stage = showroom,
+                    center = ARENA_TARGET,
+                    floorY = PickingStageMath.FLOOR_Y,
+                    radius = PickingStageMath.STAGE_VIEW_RADIUS,
+                    halfWidth = PickingStageMath.ARENA_RADIUS,
+                    halfDepth = PickingStageMath.ARENA_RADIUS,
+                    yawDegrees = 0f,
+                    showFloor = true,
+                    shadowAlpha = 0f,
+                    contactCore = false,
                 )
                 TorusNode(
                     majorRadius = PickingStageMath.ARENA_RADIUS, minorRadius = 0.0045f, majorSegments = 72, minorSegments = 12,
@@ -269,12 +304,17 @@ fun PickingAndCollisionDemo(onBack: () -> Unit) {
                     )
                     var broad: ContactShadowNodeObj? = null
                     ContactShadow(
-                        Size(1f, 0f, 1f), ContactShadowContext.Floor, ShowroomMath.FLOOR_SHADOW_INTENSITY,
+                        size = Size(1f, 0f, 1f),
+                        context = ContactShadowContext.Floor,
+                        intensity = ShowroomMath.FLOOR_SHADOW_INTENSITY,
                         position = Position(body.x, PickingStageMath.FLOOR_Y, body.z),
-                        scale = Scale(id.collisionRadius * 2.2f, 0.02f, id.collisionRadius * 2.2f), apply = { broad = this },
+                        scale = Scale(id.collisionRadius * 2.2f, 0.02f, id.collisionRadius * 2.2f),
+                        apply = { broad = this },
                     )
                     ContactShadow(
-                        Size(1f, 0f, 1f), ContactShadowContext.TableTop, ShowroomMath.CONTACT_SHADOW_INTENSITY,
+                        size = Size(1f, 0f, 1f),
+                        context = ContactShadowContext.TableTop,
+                        intensity = ShowroomMath.CONTACT_SHADOW_INTENSITY,
                         position = Position(body.x, PickingStageMath.FLOOR_Y, body.z),
                         scale = Scale(id.collisionRadius * 1.55f, 0.02f, id.collisionRadius * 1.55f),
                         apply = { broad?.let { refs.shadows[id] = it to this } },

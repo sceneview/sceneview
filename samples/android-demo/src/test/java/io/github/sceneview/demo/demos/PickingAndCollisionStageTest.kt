@@ -21,7 +21,10 @@ class PickingAndCollisionStageTest {
         sim.attractCuePlayed = true
 
         val dish = sim.bodies.getValue(PickingSubjectId.Dish)
+        val butterfly = sim.bodies.getValue(PickingSubjectId.Butterfly)
         val clock = sim.bodies.getValue(PickingSubjectId.Clock)
+        butterfly.x = 0f
+        butterfly.z = -0.45f
         dish.x = -0.18f
         dish.z = 0f
         dish.vx = 1.1f

@@ -219,7 +219,14 @@ internal class PickingArenaSimulation(qaMode: Boolean = false) {
             val sepSpeed = (b.vx - a.vx) * nx + (b.vz - a.vz) * nz; val closing = -sepSpeed
             if (sepSpeed < 0.12f) {
                 val push = if (closing > 0.15f) (1f + PickingStageMath.OBJECT_RESTITUTION) * closing * 0.5f else PickingStageMath.MIN_SEPARATION_IMPULSE
-                if (!a.grabbed) { a.vx -= push * nx; a.vz -= push * nz }; if (!b.grabbed) { b.vx += push * nx; b.vz += push * nz }
+                if (!a.grabbed) {
+                    a.vx -= push * nx
+                    a.vz -= push * nz
+                }
+                if (!b.grabbed) {
+                    b.vx += push * nx
+                    b.vz += push * nz
+                }
             }
             val pair = if (aId.ordinal < bId.ordinal) aId to bId else bId to aId
             if ((pair != lastPairKey || pairCooldownSeconds <= 0f) && (closing > 0.06f || overlap > 0.002f || colliderHit)) {
@@ -274,7 +281,13 @@ internal fun handleArenaTouch(
             simulation.attractCuePlayed = true
             return true
         }
-        MotionEvent.ACTION_POINTER_DOWN -> { if (touchState.grabbedId != null) { touchState.clear(); simulation.releaseGrab() }; return false }
+        MotionEvent.ACTION_POINTER_DOWN -> {
+            if (touchState.grabbedId != null) {
+                touchState.clear()
+                simulation.releaseGrab()
+            }
+            return false
+        }
         MotionEvent.ACTION_MOVE -> {
             val subject = touchState.grabbedId ?: return false
             val idx = touchState.pointerId?.let { event.findPointerIndex(it) } ?: -1
@@ -303,10 +316,19 @@ internal fun handleArenaTouch(
             if (wasTap) {
                 simulation.releaseGrab()
                 (savedHit ?: view.screenToRay(event.x, event.y)?.let { collisionSystem.nearestPart(it) })?.let { onPartTap(subject, it) }
-            } else { simulation.releaseGrab(vx = body.vx, vz = body.vz); onRenderRequest() }
+            } else {
+                simulation.releaseGrab(vx = body.vx, vz = body.vz)
+                onRenderRequest()
+            }
             return true
         }
-        MotionEvent.ACTION_CANCEL -> { if (touchState.grabbedId == null) return false; touchState.clear(); simulation.releaseGrab(); onRenderRequest(); return false }
+        MotionEvent.ACTION_CANCEL -> {
+            if (touchState.grabbedId == null) return false
+            touchState.clear()
+            simulation.releaseGrab()
+            onRenderRequest()
+            return false
+        }
     }
     return false
 }

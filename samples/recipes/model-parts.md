@@ -8,7 +8,7 @@
 
 ## Android (Kotlin + Jetpack Compose)
 
-> Needs SceneView 4.84 or later: `onPartTap` and `ModelPart` do not exist before it.
+Needs SceneView 4.84 or later: `onPartTap` and `ModelPart` do not exist before it.
 
 Sheen Chair by Wayfair, LLC (Eric Chadwick), CC0 1.0, is loaded from the SceneView model library.
 
