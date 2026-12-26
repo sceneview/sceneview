@@ -1006,7 +1006,7 @@ private fun resolveHorizontalAttachment(
     anchoredWorld: Position?,
     defaultKey: Any?,
     planes: List<Plane>,
-    snapshotsByKey: Map<Plane, PlaneSnapshot>,
+    snapshotsByKey: Map<Any, PlaneSnapshot>,
 ): PinnedPlaneAttachment? {
     if (pinned != null) return resolveAttachment(pinned, defaultKey, planes)
     val fallback = (defaultKey as? Plane)?.let { PlaneNodeShowcase.resolveSurvivingPlane(it) }
