@@ -809,6 +809,7 @@ test('a project written by Bambu Studio opens plate by plate and part by part, a
     ['Plate 2: Hooks and label', 'Plate 2: Hooks and label · all 3 parts'], ['Plate 2: Hooks and label', 'hook_1'], ['Plate 2: Hooks and label', 'hook_2'], ['Plate 2: Hooks and label', 'label_1'],
   ]);
   assert.match(first.modelState.notes.join(' '), /size of 2 parts together/);
+  assert.deepEqual(first.projectParts.map(p => p.colors.join(' ')), ['#D96C47 #F1E4CC', '#D96C47', '#F1E4CC', '#3E7C6B #2E4A7D', '#3E7C6B', '#3E7C6B', '#2E4A7D']);
   assert.deepEqual(first.modelState.materialGroups.map(g => [g.name, g.triCount]), [['#D96C47', 1728], ['#F1E4CC', 768]], 'the filament of each part');
   // Size and volume as `BambuStudio --info` gives them for the STL each part came from. On the plate
   // the planter is turned by 137 degrees: its size is that of the part, not of its shadow.
@@ -980,7 +981,7 @@ function openToolPage(rel, options = {}) {
     const attrs = Object.fromEntries([...attributes.matchAll(/([\w-]+)(?:="([^"]*)")?/g)].map(m => [m[1], m[2] ?? '']));
     const handlers = {}, classes = new Set();
     const el = {
-      hidden: 'hidden' in attrs, disabled: false, checked: 'checked' in attrs, value: attrs.value || '', textContent: '', href: '', className: attrs.class || '', innerHTML: '', dataset: {}, children: [],
+      hidden: 'hidden' in attrs, disabled: false, checked: 'checked' in attrs, value: attrs.value || '', textContent: '', href: '', className: attrs.class || '', innerHTML: '', dataset: {}, style: {}, children: [],
       classList: { add: c => classes.add(c), remove: c => classes.delete(c), contains: c => classes.has(c) },
       setAttribute(k, v) { attrs[k] = String(v); }, getAttribute: k => attrs[k] ?? null, removeAttribute(k) { delete attrs[k]; },
       addEventListener: on(handlers), querySelectorAll: () => [], contains: () => false, remove() {},
@@ -1272,7 +1273,7 @@ test('the rotation button says what the model is doing', async () => {
 test('the tool pages offer the parts of a project, and no phone greys a 3MF out of its file picker', () => {
   for (const rel of TOOL_PAGES) {
     const html = readSite(rel);
-    assert.match(html, /id="vt-part-bar" hidden>[\s\S]{0,120}for="vt-part-select"[\s\S]{0,120}id="vt-part-select"/, rel);
+    assert.match(html, /id="vt-part-bar" hidden>[\s\S]{0,160}for="vt-part-select"[\s\S]{0,120}id="vt-part-select"/, rel);
     assert.match(/<p class="vp-lead lead">([\s\S]*?)<\/p>/.exec(html)[1], /Bambu Studio, OrcaSlicer (?:and|or) PrusaSlicer project/, rel);
     assert.doesNotMatch(html, /preview only|3D only/i, rel);
     // Android and iOS filter by type: a 3MF is known there by one of these, or by none at all.
@@ -1297,8 +1298,26 @@ test('choosing a part of a project measures and saves that part, and says nothin
   assert.equal(page.el('vp-name').textContent, 'planter.3mf');
   page.el('vt-export-stl').click();
   page.el('vt-export-glb').click();
+  // The same choice as buttons, with the size and the filaments. They stay when a part opens.
+  const [plates, chips] = [page.el('vt-plate-tabs').children, page.el('vt-part-chips').children];
+  const textOf = button => button.children.filter(c => c.textContent).map(c => c.textContent).join(' | ');
+  const pressed = () => [...plates, ...chips].filter(b => b.getAttribute('aria-pressed') === 'true').map(textOf);
+  assert.equal(page.el('vt-part-menu').hidden, true, 'one control, not two');
+  assert.deepEqual(plates.map(textOf), ['Plate 1: Planter', 'Plate 2: Hooks and label']);
+  assert.deepEqual(chips.filter(b => !b.hidden).map(textOf), ['Both parts', 'planter_1 | 82.0 × 82.0 × 64.0 mm', 'saucer_1 | 92.0 × 92.0 × 8.00 mm']);
+  assert.deepEqual(plates[1].children[0].children.map(dot => dot.style.backgroundColor), ['#3E7C6B', '#2E4A7D']);
+  assert.deepEqual(pressed(), ['Plate 1: Planter', 'saucer_1 | 92.0 × 92.0 × 8.00 mm']);
+  plates[1].click();
+  assert.equal(page.el('vp-viewer').hidden, false);
+  assert.equal(page.el('vt-workbench').hidden, false, 'the project stays on screen while a part is read');
+  await page.settle(() => page.log.loaded.length === 3);
+  assert.deepEqual(pressed(), ['Plate 2: Hooks and label', 'All 3 parts']);
+  assert.equal(page.el('vt-plate-tabs').children[1], plates[1]);
+  chips.find(b => /label_1/.test(textOf(b))).click();
+  await page.settle(() => page.log.loaded.length === 4);
+  assert.equal(page.el('vt-dim-d').textContent, '16.0 mm');
   assert.deepEqual(page.log.downloads.map(d => d.name), ['saucer_1.stl', 'saucer_1.glb']);
-  assert.deepEqual(page.log.events.map(e => e[1]), ['tool_file_opened', 'tool_part_chosen', 'tool_export_stl', 'tool_export_glb']);
+  assert.deepEqual(page.log.events.map(e => e[1]), ['tool_file_opened', 'tool_part_chosen', 'tool_export_stl', 'tool_export_glb', 'tool_part_chosen', 'tool_part_chosen']);
   assert.doesNotMatch(JSON.stringify(page.log.events), /planter|saucer|plate|92/i);
   // The next file has no parts: the choice goes away.
   await page.tools.openSample('bracket-stl');
@@ -1311,6 +1330,15 @@ test('choosing a part of a project measures and saves that part, and says nothin
   await page.settle(() => page.el('vt-dim-w').textContent === '1.00 mm');
   page.el('vt-export-stl').click();
   assert.equal(page.log.downloads.at(-1).name, 'a b c & d.stl');
+});
+
+test('a project with many parts keeps a menu', async () => {
+  const page = openToolPage('view.html');
+  const objects = Array.from({ length: 14 }, (_, i) => `<object id="${i + 1}">${meshXml(box(0, 0, 0, i + 1, 1, 1))}</object>`).join('');
+  await page.tools.openLocalFiles([file('many.3mf', threeMf(modelXml(objects, objects.match(/id="\d+"/g).map(id => `<item object${id}/>`).join(''))))]);
+  assert.equal(page.el('vt-part-select').children.length, 15);
+  assert.equal(page.el('vt-part-menu').hidden, false);
+  assert.equal(page.el('vt-part-chips').children.length, 0);
 });
 
 test('the step to the phone names the file each version on sale opens, and one store', async () => {

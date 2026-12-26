@@ -224,9 +224,13 @@
           <label for="vt-archive-select">Archive model:</label>
           <span class="select-control"><select id="vt-archive-select" class="field"></select></span>
         </div>
-        <div class="vt-archive-bar" id="vt-part-bar" hidden>
-          <label for="vt-part-select">Plate or part:</label>
-          <span class="select-control"><select id="vt-part-select" class="field"></select></span>
+        <div class="vt-part-nav" id="vt-part-bar" hidden>
+          <div class="vt-archive-bar" id="vt-part-menu">
+            <label for="vt-part-select">Plate or part:</label>
+            <span class="select-control"><select id="vt-part-select" class="field"></select></span>
+          </div>
+          <div class="vt-plate-tabs" id="vt-plate-tabs" role="group" aria-label="Plates of this project"></div>
+          <div class="vt-part-chips" id="vt-part-chips" role="group" aria-label="Parts on this plate"></div>
         </div>
 
         <div class="vt-workspace-layout">
@@ -250,9 +254,13 @@
             </div>
 
             <div class="vt-stage-tools" id="vt-stage-tools" hidden>
-              <a class="vt-sample-pill" id="vt-to-phone" data-vt-armv-track="stage" href="#vt-armv-bridge">See it in your room</a>
               <button type="button" class="vt-sample-pill" id="vt-reset-view">Reset camera</button>
               <button type="button" class="vt-sample-pill" id="vt-toggle-rotate" aria-pressed="true">Pause rotation</button>
+              <a class="vt-sample-pill vt-ar-jump" id="vt-to-phone" data-vt-armv-track="stage" href="#vt-armv-bridge">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg>
+                <span>See it in your room</span>
+                <small>3D AR Viewer ↓</small>
+              </a>
             </div>
           </div>
 

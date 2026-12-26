@@ -518,27 +518,108 @@
     });
   }
 
-  // A slicer project: its plates, and each part on them with its size.
+  // A slicer project: its plates, and each part on them with its size and filament colors. A few
+  // are buttons side by side; a long list stays a menu.
+  var MAX_PLATE_TABS = 6, MAX_PART_CHIPS = 12;
+  var partButtons = [];
+
   function populatePartSelector(parts, selected) {
     var bar = $('vt-part-bar');
     var sel = $('vt-part-select');
     if (!bar || !sel) return;
     bar.hidden = !parts;
     sel.replaceChildren();
-    var group = null;
+    partButtons = [];
+    var plates = [];
     (parts || []).forEach(function (part) {
-      if (part.group && (!group || group.label !== part.group)) {
-        group = document.createElement('optgroup');
-        group.label = part.group;
-        sel.appendChild(group);
+      var plate = plates[plates.length - 1];
+      if (!plate || plate.name !== part.group) {
+        plate = { name: part.group, parts: [], host: sel };
+        plates.push(plate);
+        if (part.group) {
+          plate.host = document.createElement('optgroup');
+          plate.host.label = part.group;
+          sel.appendChild(plate.host);
+        }
       }
+      plate.parts.push(part);
       var opt = document.createElement('option');
       opt.value = part.key;
-      opt.textContent = part.label + (part.size ? ' · ' + part.size.map(function (v) { return TOOLS.formatLength(v, 'mm'); }).join(' × ') + ' mm' : '');
+      opt.textContent = part.label + (part.size ? ' · ' + partSize(part) : '');
       if (part.key === selected) opt.selected = true;
-      (part.group ? group : sel).appendChild(opt);
+      plate.host.appendChild(opt);
     });
-    if (parts) sel.value = selected;
+    var tabs = $('vt-plate-tabs');
+    var chips = $('vt-part-chips');
+    if (tabs && chips) {
+      tabs.replaceChildren();
+      chips.replaceChildren();
+      var few = plates.length <= MAX_PLATE_TABS && plates.every(function (plate) { return plate.parts.length <= MAX_PART_CHIPS + 1; });
+      $('vt-part-menu').hidden = few;
+      tabs.hidden = !few || plates.length < 2;
+      if (few) {
+        plates.forEach(function (plate, i) {
+          if (plates.length > 1) addPartButton(tabs, 'vt-plate-tab', plate.parts[0], plate.name, plate.parts.length > 1 ? '' : partSize(plate.parts[0]), i, true);
+          // One part on the plate: the plate says it all.
+          if (plate.parts.length > 1) {
+            plate.parts.forEach(function (part, n) {
+              addPartButton(chips, 'vt-part-chip', part, n || !part.group ? part.label : part.label.replace(part.group + ' · ', '').replace(/^[a-z]/, function (c) { return c.toUpperCase(); }), partSize(part), i, false);
+            });
+          }
+        });
+      }
+    }
+    if (parts) markPart(selected);
+  }
+
+  function partSize(part) {
+    return part.size ? part.size.map(function (v) { return TOOLS.formatLength(v, 'mm'); }).join(' × ') + ' mm' : '';
+  }
+
+  function addPartButton(host, className, part, label, size, plate, isPlate) {
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = className;
+    var colors = (part.colors || []).filter(function (color) { return /^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(color); }).slice(0, 5);
+    if (colors.length) {
+      var dots = document.createElement('span');
+      dots.className = 'vt-swatches';
+      dots.setAttribute('aria-hidden', 'true');
+      colors.forEach(function (color) {
+        var dot = document.createElement('i');
+        dot.className = 'vt-swatch';
+        dot.style.backgroundColor = color;
+        dots.appendChild(dot);
+      });
+      btn.appendChild(dots);
+    }
+    var name = document.createElement('span');
+    name.textContent = label;
+    btn.appendChild(name);
+    if (size) {
+      var small = document.createElement('small');
+      small.textContent = size;
+      btn.appendChild(small);
+    }
+    btn.addEventListener('click', function () { choosePart(part.key); });
+    host.appendChild(btn);
+    partButtons.push({ button: btn, key: part.key, plate: plate, isPlate: isPlate });
+  }
+
+  // The buttons stay in place when another part opens, so a keyboard keeps its focus.
+  function markPart(key) {
+    $('vt-part-select').value = key;
+    var chosen = partButtons.filter(function (entry) { return entry.key === key; })[0];
+    partButtons.forEach(function (entry) {
+      entry.button.setAttribute('aria-pressed', String(entry.isPlate ? entry.plate === (chosen && chosen.plate) : entry === chosen || entry.key === key));
+      if (!entry.isPlate) entry.button.hidden = entry.plate !== (chosen && chosen.plate);
+    });
+    var chips = $('vt-part-chips');
+    if (chips) chips.hidden = !partButtons.some(function (entry) { return !entry.isPlate && !entry.button.hidden; });
+  }
+
+  function choosePart(key) {
+    if (currentJob && key) openJob(currentJob, currentJob.selectedEntry, key);
   }
 
   // Show what was read: name, numbers, downloads. The 3D preview comes after, on its own.
@@ -555,7 +636,8 @@
 
     setText('vp-name', currentState.name);
     populateArchiveSelector(res.archiveModels, res.selectedEntry);
-    populatePartSelector(res.projectParts, res.selectedPart);
+    if (part) markPart(res.selectedPart);
+    else populatePartSelector(res.projectParts, res.selectedPart);
     job.selectedEntry = res.selectedEntry;
     renderInspector();
     // Another part of the same project is not another file.
@@ -641,14 +723,23 @@
    */
   async function openJob(job, selectedEntry, selectedPart) {
     var generation = beginOpen();
-    clearModelStateAndUi();
-    if ($('vp-empty')) $('vp-empty').hidden = true;
-    if ($('vp-viewer')) $('vp-viewer').hidden = false;
-    window.scrollTo(0, 0);
-    setText('vp-name', job.name);
-    setText('vp-source', job.remoteUrl ? new URL(job.remoteUrl).hostname : 'Read in your browser · nothing uploaded');
-    setText('vp-host', job.remoteUrl ? new URL(job.remoteUrl).hostname : 'this device');
-    showLoadingVeil('Reading the file in your browser…');
+    var veil = 0;
+    if (selectedPart) {
+      // The project stays on screen while one of its parts is read, unless that takes long.
+      currentState = null;
+      markPart(selectedPart);
+      veil = setTimeout(function () { if (!isStale(generation)) showLoadingVeil('Reading the part…'); }, 400);
+    } else {
+      clearModelStateAndUi();
+      if ($('vp-empty')) $('vp-empty').hidden = true;
+      if ($('vp-viewer')) $('vp-viewer').hidden = false;
+      window.scrollTo(0, 0);
+      setText('vp-name', job.name);
+      setText('vp-source', job.source === 'sample' ? 'Sample file · read in your browser'
+        : job.remoteUrl ? new URL(job.remoteUrl).hostname : 'Read in your browser · nothing uploaded');
+      setText('vp-host', job.remoteUrl ? new URL(job.remoteUrl).hostname : 'this device');
+      showLoadingVeil('Reading the file in your browser…');
+    }
     // Choosing a file is asking for 3D: a link still waiting for "View in 3D" must not hold it back.
     var gate = document.querySelector('.scene-activate');
     if (gate) gate.click();
@@ -661,12 +752,14 @@
       if (isStale(generation)) return;
       adoptResult(job, res, selectedPart);
     } catch (err) {
+      clearTimeout(veil);
       if (isStale(generation)) return;
       showUnreadable(job, err);
       return;
     }
 
-    showLoadingVeil('Starting the 3D preview…');
+    clearTimeout(veil);
+    if (!selectedPart) showLoadingVeil('Starting the 3D preview…');
     await previewOrExplain(res.previewGlbBytes, generation);
   }
 
@@ -944,7 +1037,7 @@
     var partSel = $('vt-part-select');
     if (partSel) {
       partSel.addEventListener('change', function () {
-        if (currentJob && this.value) openJob(currentJob, currentJob.selectedEntry, this.value);
+        choosePart(this.value);
       });
     }
 

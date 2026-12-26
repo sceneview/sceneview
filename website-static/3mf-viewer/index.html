@@ -165,10 +165,10 @@
           <p class="crumbs"><a href="/demos/">Demos</a> / <a href="/view.html">3D Viewer</a></p>
           <div class="hero-eyebrow"><span class="hero-eyebrow-dot" aria-hidden="true"></span><span>Read in your browser · Never uploaded</span></div>
           <h1 id="vp-empty-title" class="vp-title">Open a 3MF file on your phone or computer</h1>
-          <p class="vp-lead lead">See a Bambu Studio, OrcaSlicer or PrusaSlicer project plate by plate, in its filament colors, with the size of every part. Save any part as STL.</p>
+          <p class="vp-lead lead">See a Bambu Studio, OrcaSlicer or PrusaSlicer project plate by plate, in its filament colors, with the size of every part. Save any part as STL or GLB.</p>
 
           <div class="vt-entry-grid">
-            <div class="card vt-panel">
+            <div class="card vt-panel vt-panel--upload">
               <h2>Choose your 3MF</h2>
               <div class="vt-drop" id="vt-drop">
                 <div><label class="btn btn--primary" for="vt-file">Choose a file</label></div>
@@ -177,14 +177,77 @@
               </div>
               <div class="vt-sample-row">
                 <span class="note">No file at hand?</span>
-                <button type="button" class="vt-sample-pill" data-vt-sample="project-3mf">Open a sample project: 2 plates, 5 parts, 4 filaments</button>
+                <button type="button" class="vt-sample-pill" data-vt-sample="project-3mf">Open a sample project</button>
               </div>
             </div>
 
-            <div class="card vt-panel">
+            <div class="card vt-panel vt-3mf-preview">
+              <div class="vt-3mf-preview__head">
+                <div>
+                  <span class="vt-3mf-kicker">Sample Bambu Studio project</span>
+                  <h2 class="vt-3mf-preview__title">A planter, two hooks and a label</h2>
+                </div>
+                <span class="vt-pill">2 plates · 5 parts · 4 filaments</span>
+              </div>
+
+              <div class="vt-3mf-tabs" role="group" aria-label="Plates of the sample project">
+                <button type="button" class="vt-3mf-tab" aria-pressed="true" data-preview-plate="0">
+                  <span class="vt-swatches" aria-hidden="true">
+                    <i class="vt-swatch vt-swatch--terracotta"></i>
+                    <i class="vt-swatch vt-swatch--cream"></i>
+                  </span>
+                  <span>Plate 1: Planter</span>
+                </button>
+                <button type="button" class="vt-3mf-tab" aria-pressed="false" data-preview-plate="1">
+                  <span class="vt-swatches" aria-hidden="true">
+                    <i class="vt-swatch vt-swatch--sage"></i>
+                    <i class="vt-swatch vt-swatch--slate"></i>
+                  </span>
+                  <span>Plate 2: Hooks &amp; label</span>
+                </button>
+              </div>
+
+              <div class="vt-3mf-stage">
+                <div class="vt-3mf-stage__panel" data-preview-of="0">
+                  <img class="theme-light-only" src="/3mf-viewer/sample-plate-1-light.webp" width="768" height="480" alt="Plate 1 of sample-planter-project.3mf showing a terracotta fluted planter and warm cream saucer" decoding="async">
+                  <img class="theme-dark-only" src="/3mf-viewer/sample-plate-1-dark.webp" width="768" height="480" alt="Plate 1 of sample-planter-project.3mf showing a terracotta fluted planter and warm cream saucer" decoding="async">
+                  <span class="vt-3mf-stage__tag">Plate 1 · 104.3 × 174.2 × 64.0 mm</span>
+                </div>
+                <div class="vt-3mf-stage__panel" data-preview-of="1" hidden>
+                  <img class="theme-light-only" src="/3mf-viewer/sample-plate-2-light.webp" width="768" height="480" loading="lazy" alt="Plate 2 of sample-planter-project.3mf showing two sage green hooks and a slate blue plant label" decoding="async">
+                  <img class="theme-dark-only" src="/3mf-viewer/sample-plate-2-dark.webp" width="768" height="480" loading="lazy" alt="Plate 2 of sample-planter-project.3mf showing two sage green hooks and a slate blue plant label" decoding="async">
+                  <span class="vt-3mf-stage__tag">Plate 2 · 86.0 × 70.0 × 8.0 mm</span>
+                </div>
+                <button type="button" class="vt-sample-pill vt-3mf-stage__open" data-vt-sample="project-3mf">Open it in 3D →</button>
+              </div>
+
+              <div class="vt-3mf-parts" data-preview-of="0">
+                <div class="vt-3mf-part">
+                  <span class="vt-3mf-part__name"><i class="vt-swatch vt-swatch--terracotta" aria-hidden="true"></i><span>planter_1</span></span>
+                  <span class="vt-3mf-part__size">82.0 × 82.0 × 64.0 mm</span>
+                </div>
+                <div class="vt-3mf-part">
+                  <span class="vt-3mf-part__name"><i class="vt-swatch vt-swatch--cream" aria-hidden="true"></i><span>saucer_1</span></span>
+                  <span class="vt-3mf-part__size">92.0 × 92.0 × 8.0 mm</span>
+                </div>
+              </div>
+
+              <div class="vt-3mf-parts" data-preview-of="1" hidden>
+                <div class="vt-3mf-part">
+                  <span class="vt-3mf-part__name"><i class="vt-swatch vt-swatch--sage" aria-hidden="true"></i><span>hook_1, hook_2</span></span>
+                  <span class="vt-3mf-part__size">36.0 × 52.0 × 8.0 mm</span>
+                </div>
+                <div class="vt-3mf-part">
+                  <span class="vt-3mf-part__name"><i class="vt-swatch vt-swatch--slate" aria-hidden="true"></i><span>label_1</span></span>
+                  <span class="vt-3mf-part__size">86.0 × 16.0 × 2.4 mm</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="card vt-panel vt-panel--features">
               <h2>What you get</h2>
               <ul class="note">
-                <li><strong>Every plate and part</strong>, listed with its size in millimeters or inches.</li>
+                <li><strong>Every plate and part</strong>, listed with its size and its colors.</li>
                 <li><strong>The colors you will print</strong>: filaments and painted faces.</li>
                 <li><strong>STL or GLB</strong> of a plate or of one part, at the scale you set.</li>
                 <li><strong>Your printer checked</strong>: does the part fit on the plate?</li>
@@ -250,9 +313,13 @@
           <label for="vt-archive-select">Archive model:</label>
           <span class="select-control"><select id="vt-archive-select" class="field"></select></span>
         </div>
-        <div class="vt-archive-bar" id="vt-part-bar" hidden>
-          <label for="vt-part-select">Plate or part:</label>
-          <span class="select-control"><select id="vt-part-select" class="field"></select></span>
+        <div class="vt-part-nav" id="vt-part-bar" hidden>
+          <div class="vt-archive-bar" id="vt-part-menu">
+            <label for="vt-part-select">Plate or part:</label>
+            <span class="select-control"><select id="vt-part-select" class="field"></select></span>
+          </div>
+          <div class="vt-plate-tabs" id="vt-plate-tabs" role="group" aria-label="Plates of this project"></div>
+          <div class="vt-part-chips" id="vt-part-chips" role="group" aria-label="Parts on this plate"></div>
         </div>
 
         <div class="vt-workspace-layout">
@@ -276,9 +343,13 @@
             </div>
 
             <div class="vt-stage-tools" id="vt-stage-tools" hidden>
-              <a class="vt-sample-pill" id="vt-to-phone" data-vt-armv-track="stage" href="#vt-armv-bridge">See it in your room</a>
               <button type="button" class="vt-sample-pill" id="vt-reset-view">Reset camera</button>
               <button type="button" class="vt-sample-pill" id="vt-toggle-rotate" aria-pressed="true">Pause rotation</button>
+              <a class="vt-sample-pill vt-ar-jump" id="vt-to-phone" data-vt-armv-track="stage" href="#vt-armv-bridge">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg>
+                <span>See it in your room</span>
+                <small>3D AR Viewer ↓</small>
+              </a>
             </div>
           </div>
 
@@ -426,5 +497,18 @@
       <span>Built with SceneView + Filament</span>
     </div>
   </footer>
+  <script>
+  // The sample project before it is opened: one plate or the other.
+  (function () {
+    var tabs = document.querySelectorAll('[data-preview-plate]');
+    tabs.forEach(function (tab) {
+      tab.addEventListener('click', function () {
+        var plate = tab.getAttribute('data-preview-plate');
+        tabs.forEach(function (other) { other.setAttribute('aria-pressed', String(other === tab)); });
+        document.querySelectorAll('[data-preview-of]').forEach(function (el) { el.hidden = el.getAttribute('data-preview-of') !== plate; });
+      });
+    });
+  })();
+  </script>
 </body>
 </html>

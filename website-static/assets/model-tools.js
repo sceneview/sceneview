@@ -2061,15 +2061,22 @@
       }
     }
 
-    function sizeOf(choice) {
+    /** What the list says of a choice: its size when it has one, and its colors, the most used first. */
+    function summaryOf(choice) {
       const min = [Infinity, Infinity, Infinity];
       const max = [-Infinity, -Infinity, -Infinity];
       const { meshes, cut } = meshesOf(choice);
-      if (cut) return null;
+      const uses = new Map();
       for (const mesh of meshes) {
-        const { points: { data }, corners } = mesh.object;
+        const { points: { data }, corners, paint } = mesh.object;
         const m = mesh.m;
-        eachShown(mesh, (_, t) => {
+        eachShown(mesh, (color, t) => {
+          uses.set(color, (uses.get(color) || 0) + 1);
+          const code = paint && project.filaments.length ? paint.get(t) : undefined;
+          if (code !== undefined) {
+            const flat = [0, 0, 0];
+            cutPaintedTriangle(code, flat, flat, flat, (_, slot) => { if (slot) uses.set(filament(slot), uses.get(filament(slot)) || 0); });
+          }
           for (let k = 0; k < 3; k++) {
             const v = corners.data[t * 3 + k] * 3;
             for (let axis = 0; axis < 3; axis++) {
@@ -2081,7 +2088,11 @@
           }
         });
       }
-      return max[0] >= min[0] ? max.map((value, axis) => value - min[axis]) : null;
+      const swatches = [...palette.values()];
+      return {
+        size: choice.alone && !cut && partsAreSure && max[0] >= min[0] ? max.map((value, axis) => value - min[axis]) : null,
+        colors: [...uses].sort((a, b) => b[1] - a[1]).map(([color]) => swatches[color]).filter(Boolean).map(swatch => swatch.name).slice(0, 8),
+      };
     }
 
     const shown = meshesOf(chosen);
@@ -2153,7 +2164,7 @@
     }
     if (chosen.items.length > 1 && !unmeasured.size) notes.push('This is the size of ' + count(chosen.items.length) + ' parts together, as they are laid out. Choose one part to measure it alone.');
     if (shown.turned && !unmeasured.size) notes.push('Measured straight, without the ' + Math.round(Math.abs(shown.turned)) + '° turn it has on the plate.');
-    const measureAll = choices.length > 1 && triangles <= limits.maxTriangles && partsAreSure;
+    const lookAtAll = choices.length > 1 && triangles <= limits.maxTriangles;
     return {
       unit: root.unit,
       positions: plain.positions,
@@ -2161,7 +2172,7 @@
       painted,
       unmeasured: [...unmeasured],
       notes,
-      choices: choices.length > 1 ? choices.map(choice => ({ key: choice.key, group: choice.group, label: choice.label, size: measureAll && choice.alone ? sizeOf(choice) : null })) : null,
+      choices: choices.length > 1 ? choices.map(choice => Object.assign({ key: choice.key, group: choice.group, label: choice.label }, lookAtAll ? summaryOf(choice) : { size: null, colors: [] })) : null,
       selected: chosen.key,
       saveAs: choices.length > 1 ? chosen.saveAs : '',
     };
