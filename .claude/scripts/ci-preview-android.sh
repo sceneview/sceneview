@@ -135,7 +135,7 @@ for id in "${IDS[@]}"; do
     if [ "$id" = home ]; then
       adbt shell am start -n "$ACTIVITY" --es telemetry_consent denied >/dev/null
     else
-      adbt shell am start -n "$ACTIVITY" --es demo "$id" --ez qa_mode true --ez qa_backdrop true --es telemetry_consent denied >/dev/null
+      adbt shell am start -n "$ACTIVITY" --es demo "$id" --ez qa_mode true --ez qa_backdrop true --es qa_state customized --es telemetry_consent denied >/dev/null
     fi
     sleep "$SETTLE"
     shoot light "$id" "$before"; rc=$?
@@ -143,6 +143,13 @@ for id in "${IDS[@]}"; do
       adbt shell cmd uimode night yes >/dev/null
       sleep "$SETTLE"
       shoot dark "$id" "$before"; rc=$?
+    fi
+    if [ "$rc" = 0 ] && [ "$id" = "product-configurator" ]; then
+      adbt shell cmd uimode night no >/dev/null
+      adbt shell am force-stop "$PKG"
+      adbt shell am start -n "$ACTIVITY" --es demo "$id" --ez qa_mode true --ez qa_backdrop true --es qa_state customized --es qa_locale fr --es telemetry_consent denied >/dev/null
+      sleep "$SETTLE"
+      shoot fr "$id" "$before"; rc=$?
     fi
     if [ "$rc" = 0 ]; then captured=$((captured + 2)); done_id=1; break; fi
     if [ "$rc" = 2 ]; then
