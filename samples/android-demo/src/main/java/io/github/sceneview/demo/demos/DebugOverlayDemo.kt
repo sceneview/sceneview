@@ -172,7 +172,7 @@ fun DebugOverlayDemo(onBack: () -> Unit) {
         }
     }
 
-    val toggleStressTest = {
+    val toggleStressTest: () -> Unit = {
         stressAborted = false
         stressRunning = !stressRunning
         if (stressRunning) {
@@ -185,7 +185,7 @@ fun DebugOverlayDemo(onBack: () -> Unit) {
         }
     }
 
-    val resetPreset = {
+    val resetPreset: () -> Unit = {
         stressAborted = false
         stressRunning = false
         targetCount = DebugOverlayLattice.DEFAULT_NODE_COUNT
