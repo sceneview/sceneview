@@ -430,7 +430,8 @@
       ? '3D AR Viewer' + since + ' opens this same ' + name + ' file. Install it, then '
       : 'Download the .glb above and install 3D AR Viewer. Then ') + (phone === 'android'
       ? 'tap ' + (file === 'same' ? 'your file' : 'that file') + ' in your file manager and choose 3D AR Viewer.'
-      : 'open its Library, tap the folder button and choose ' + (file === 'same' ? 'your file.' : 'that file.'));
+      : 'open its Library, tap the folder button and choose ' + (file === 'same' ? 'your file.' : 'that file.')) +
+      (since && file === 'same' && TOOLS.isMeasured(currentState) ? ' If your version does not open it, use the .glb above.' : '');
   }
 
   function renderArmvBridge() {
@@ -473,11 +474,11 @@
       setText('vt-armv-lead', '3D AR Viewer opens this model on an Android phone and places it in your room at its real size.' + free);
       if (qrWrap && !qrWrap.hidden) renderArmvQr(arUrl);
     } else {
-      setText('vt-armv-lead', (phone ? phoneSteps(phone) + ' It then stands in your room at its real size.'
+      setText('vt-armv-lead', (phone ? phoneSteps(phone) + ' The model then stands in your room at its real size.'
         : 'Send the file to your phone and open it with 3D AR Viewer: it stands in your room at its real size.' +
           (fileForApp('android') === 'same' && fileForApp('iphone') !== 'same'
             ? ' Android opens this .' + currentState.formatId + ' as it is' + (currentState.formatId === '3mf' ? ' (version 3.6.31 or later)' : '') +
-              (fileForApp('iphone') ? '. For an iPhone, send the .glb you download above.' : '.')
+              (fileForApp('iphone') ? (currentState.formatId === '3mf' ? '. For an iPhone or an older version, send the .glb you download above.' : '. For an iPhone, send the .glb you download above.') : '.')
             : fileForApp('android') === 'glb' ? ' Send the .glb you download above.' : '')) + free);
       if (qrWrap && !qrWrap.hidden) renderArmvQr(ARMV_PLAY_URL);
     }

@@ -8,7 +8,7 @@
 //   export default {
 //     fetch: app.fetch,
 //     async scheduled(_event: ScheduledEvent, env: Env, ctx: ExecutionContext) {
-//       ctx.waitUntil(rollupYesterday(env.DB));
+//       ctx.waitUntil(rollupYesterday(env.DB, audienceFilter(env)));
 //     },
 //   };
 
@@ -25,11 +25,14 @@ function yesterday(): string {
  * Aggregates yesterday's raw events into `daily_rollups` and then deletes raw
  * events older than 90 days from the `events` table.
  *
+ * `filter` is SQL from `audienceFilter`: rollups are kept forever and hold no
+ * install ID, so our own events must be left out here or never.
+ *
  * Safe to call multiple times — INSERT OR REPLACE overwrites any existing
  * rollup row for the same (date, event, client, mcp_ver, tier, tool) key,
  * so a retry after a partial failure is idempotent.
  */
-export async function rollupYesterday(db: D1Database): Promise<void> {
+export async function rollupYesterday(db: D1Database, filter = ""): Promise<void> {
   const date = yesterday();
 
   // ── Step 1: aggregate yesterday's raw events ─────────────────────────────
@@ -45,7 +48,7 @@ export async function rollupYesterday(db: D1Database): Promise<void> {
          COALESCE(tool, '') AS tool,
          COUNT(*)           AS count
        FROM events
-       WHERE date(ingested) = ?
+       WHERE date(ingested) = ?${filter}
        GROUP BY date(ingested), event, client, mcp_ver, tier, COALESCE(tool, '')`,
     )
     .bind(date)

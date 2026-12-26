@@ -1,0 +1,2 @@
+<!-- category: Changed -->
+- **`sceneview-mcp` 4.12.0 released to npm**: `get_setup` returns every file of an Android project that builds, 3D or AR, and `search_models` works without a key. The API reference is the one of SceneView 4.83.0, every web answer leads to the viewer that sceneview.dev runs, and `debug_issue` has a web guide. The hosted server serves the SceneView skills and lists only tools it can run (#5963, #5965, #5979).

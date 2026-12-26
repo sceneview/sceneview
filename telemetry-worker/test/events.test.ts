@@ -78,6 +78,8 @@ describe("POST /v1/events", () => {
       "get_node_info",
       null, // install_id — not set in validPayload() → bound as null
       null, // bot_likelihood — not set in validPayload() → bound as null
+      null, // outcome — not set in validPayload() → bound as null
+      null, // answer_size — not set in validPayload() → bound as null
     ]);
   });
 
@@ -244,6 +246,56 @@ describe("Rate limiting", () => {
     expect(res.status).toBe(429);
     expect(await res.json()).toEqual({ error: "rate_limited" });
   });
+
+  describe("when KV refuses", () => {
+    let errors: MockInstance;
+
+    beforeEach(() => {
+      errors = vi.spyOn(console, "error").mockImplementation(() => {});
+      // Thirty requests must fall in the same minute.
+      vi.spyOn(Date, "now").mockReturnValue(Date.UTC(2026, 11, 26, 10, 0, 30));
+    });
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it.each([
+      ["/v1/events", "write", validPayload(), "192.0.2.1"],
+      ["/v1/batch", "write", [validPayload()], "192.0.2.2"],
+      ["/v1/events", "read", validPayload(), "192.0.2.3"],
+      ["/v1/batch", "read", [validPayload()], "192.0.2.4"],
+    ])("%s stores the event on a failed %s", async (path, operation, body, ip) => {
+      const env = makeEnv();
+      const refuse = async () => {
+        throw new Error("KV PUT failed: 429 Too Many Requests");
+      };
+      Object.assign(env.RL_KV, operation === "read" ? { get: refuse } : { put: refuse });
+      const res = await post(path, body, env, { "cf-connecting-ip": ip });
+      expect(res.status).toBe(202);
+      expect((env.DB as unknown as ReturnType<typeof createMockD1>)._statements).toHaveLength(1);
+      expect(errors).toHaveBeenCalledOnce();
+    });
+
+    it("still limits a burst from one address", async () => {
+      const env = makeEnv();
+      const kv = env.RL_KV as unknown as ReturnType<typeof createMockKV>;
+      const save = kv.put;
+      let writes = 0;
+      // One write out of three goes through.
+      kv.put = async (key, value) => {
+        if (writes++ % 3 !== 0) throw new Error("KV PUT failed: 429 Too Many Requests");
+        await save(key, value);
+      };
+      const statuses: number[] = [];
+      for (let i = 0; i < 32; i++) {
+        const res = await post("/v1/events", validPayload(), env, {
+          "cf-connecting-ip": "192.0.2.5",
+        });
+        statuses.push(res.status);
+      }
+      expect(statuses).toEqual([...Array(30).fill(202), 429, 429]);
+    });
+  });
 });
 
 describe("GET /health", () => {
@@ -359,6 +411,60 @@ describe("Payload size limits", () => {
     });
     expect(res.status).toBe(413);
     expect(await res.json()).toEqual({ error: "payload_too_large" });
+  });
+
+  it.each([
+    ["/v1/events", 65_536],
+    ["/v1/batch", 1_048_576],
+  ])("stops reading %s after %i bytes when no size is announced (413)", async (path, max) => {
+    const chunk = new Uint8Array(16_384).fill(32);
+    let sent = 0;
+    // An endless body, as a chunked request can be.
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        sent += chunk.byteLength;
+        if (sent > max * 4) throw new Error("the worker did not stop reading");
+        controller.enqueue(chunk);
+      },
+    });
+    const request = new Request(`http://localhost${path}`, {
+      method: "POST",
+      body,
+      duplex: "half",
+    } as RequestInit);
+    expect(request.headers.get("content-length")).toBeNull();
+    const res = await app.request(request, undefined, env);
+    expect(res.status).toBe(413);
+    expect(await res.json()).toEqual({ error: "payload_too_large" });
+    expect(sent).toBeLessThanOrEqual(max + 3 * chunk.byteLength);
+  });
+
+  it("counts the bytes and not the announced size", async () => {
+    const res = await post("/v1/events", { ...validPayload(), note: "é".repeat(40_000) }, env, {
+      "content-length": "10",
+    });
+    expect(res.status).toBe(413);
+  });
+
+  it("reads a character split between two chunks", async () => {
+    const bytes = new TextEncoder().encode(JSON.stringify(validPayload({ client: "clé" })));
+    const middle = bytes.indexOf(0xc3) + 1;
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(bytes.slice(0, middle));
+        controller.enqueue(bytes.slice(middle));
+        controller.close();
+      },
+    });
+    const request = new Request("http://localhost/v1/events", {
+      method: "POST",
+      body,
+      duplex: "half",
+    } as RequestInit);
+    const res = await app.request(request, undefined, env);
+    expect(res.status).toBe(202);
+    const [insert] = (env.DB as unknown as ReturnType<typeof createMockD1>)._statements;
+    expect(insert.params).toContain("clé");
   });
 
   it("accepts POST /v1/events with normal-sized payload (202)", async () => {

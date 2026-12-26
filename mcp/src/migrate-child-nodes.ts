@@ -162,8 +162,12 @@ function updateImports(code: string, kept: Set<string>): string {
     result = result.replace(line("node\\.ModelNode"), "");
   }
   const add = (name: string, after: string) => {
-    if (!line(name).test(result))
-      result = result.replace(line(after), `$&import io.github.sceneview.${name}\n`);
+    if (line(name).test(result) || /^import io\.github\.sceneview\.\*/m.test(result)) return;
+    // The loader can be a parameter, with no `rememberModelLoader` in the file.
+    const place = [line(after), /^(?:import .*\n)(?![\s\S]*^import )/m].find((each) =>
+      each.test(result)
+    );
+    if (place) result = result.replace(place, `$&import io.github.sceneview.${name}\n`);
   };
   if (/\brememberModelInstance\b/.test(body)) add("rememberModelInstance", "rememberModelLoader");
   // Another call keeps the old name, so its import stays beside the new one.

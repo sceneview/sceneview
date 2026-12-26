@@ -239,13 +239,15 @@ npx sceneview-mcp --http
 
 Configuration: `PORT` (default `3333`), `HOST` (default `127.0.0.1` — set `HOST=0.0.0.0` to expose it, and put HTTPS in front), `OPENAI_APPS_CHALLENGE_TOKEN` (the value OpenAI gives you when you submit the domain). CORS allows any origin. Set `SCENEVIEW_TELEMETRY=0` to disable telemetry.
 
-By default the anonymous HTTP endpoint lists 27 tools, including keyless `search_models`.
+By default the anonymous HTTP endpoint lists 29 tools, including keyless `search_models`.
 Setting `SKETCHFAB_API_KEY` selects Sketchfab search. HTTP always omits
 `render_3d_preview`, `create_3d_artifact`, `generate_scene`, `generate_3d_model`, `analyze_project`,
 `search_android_docs` and `fetch_android_doc`.
-Run `npx sceneview-mcp` to use them. A local stdio client lists all 34 tools.
+Run `npx sceneview-mcp` to use them. A local stdio client lists all 36 tools.
 
 **Inline 3D viewer.** `view_3d_model` returns `structuredContent` plus `_meta.ui.resourceUri = ui://widget/3d-viewer.html`; the widget (SceneView.js + Filament.js, served by `resources/read` with the `text/html;profile=mcp-app` mime type and its `_meta.ui.csp`) renders the model inline in ChatGPT and any MCP Apps host.
+
+**A file of the user.** `open_3d_file` declares a [file entrypoint](https://github.com/openai/mcp-extensions/blob/main/docs/spec.md#file-extension-entrypoint) for `.stl`, `.3mf`, `.glb`, `.obj` and `.ply`. ChatGPT desktop then hands the file to `ui://widget/3d-file.html`, which reads it with `resources/read` on the host: the bytes never reach this server, local or hosted. `view_3d_file` opens the same view from a conversation. In a host without that API, Claude included, the person chooses or drops the file.
 
 Smoke test with curl (the `Accept` header is required by the spec):
 
@@ -281,7 +283,7 @@ Seven tools carry most of what assistants actually do with SceneView. If you rea
 | `validate_code` | Checks generated Kotlin against the real public API: names, imports, the arguments a composable takes and requires, did-you-mean suggestions. Swift and web code get pattern checks. It is not a compiler: the proof is a build | *"Check this SceneView code for mistakes"* |
 | `get_api_surface` | Published Android Kotlin signatures, defaults and imports | *"Show the AutoPlacementModel overloads"* |
 | `get_node_reference` | The exact signature, defaults and example for any node or composable, instead of an invented one | *"What are the parameters of ModelNode?"* |
-| `list_samples` | Browse 48 scenarios (including CI-compiled Android recipes) by tag (`recipe`, `ar`, `3d`, `ios`, `animation`, `geometry`, …) | *"What SceneView samples involve AR planes?"* |
+| `list_samples` | Browse 49 scenarios (including CI-compiled Android recipes) by tag (`recipe`, `ar`, `3d`, `ios`, `animation`, `geometry`, …) | *"What SceneView samples involve AR planes?"* |
 | `get_sample` | Returns one of them complete and compilable, in Kotlin or Swift | *"Give me the AR plane-placement sample in Kotlin"* |
 | `get_setup` | Complete Android Gradle project and 3D or AR setup | *"Set up SceneView in my Android app"* |
 | `get_ar_setup` | Permissions, session options, plane detection, image tracking | *"Add ARCore plane detection to this screen"* |
@@ -292,7 +294,7 @@ Seven tools carry most of what assistants actually do with SceneView. If you rea
 
 | Tool | What it does |
 |---|---|
-| `get_api_surface` | Read `sceneview://api-surface` or filter the published Kotlin signatures by exact `name` or `package` |
+| `get_api_surface` | Published Kotlin signatures, members and imports of one or several names (`ModelNode, AnchorNode`) or of a `package`; without filters, an index of every public name |
 | `get_setup` | Complete Android Gradle project and 3D or AR setup |
 | `get_ios_setup` | SPM dependency, Info.plist, SwiftUI for iOS / macOS / visionOS (`SceneViewSwift` 4.68.0, end of life) |
 | `get_web_setup` | The `sceneview-web` npm package (JavaScript, Filament.js WASM) for browser-based 3D |
@@ -303,7 +305,7 @@ Seven tools carry most of what assistants actually do with SceneView. If you rea
 
 | Tool | What it does |
 |---|---|
-| `get_sample` | Returns a complete, compilable code sample for any of 48 scenarios (CI-compiled Android recipes + Kotlin/Swift/Web samples) |
+| `get_sample` | Returns a complete, compilable code sample for any of 49 scenarios (CI-compiled Android recipes + Kotlin/Swift/Web samples) |
 | `list_samples` | Browse all samples, filter by tag (`recipe`, `ar`, `3d`, `ios`, `animation`, `geometry`, ...) |
 | `validate_code` | Checks generated code against 30+ rules before presenting it to the user. For Kotlin, the names and arguments come from the real public API, with did-you-mean suggestions |
 | `migrate_code` | Automatically migrates SceneView 2.x / 3.x code with detailed changelog |
@@ -341,7 +343,10 @@ Seven tools carry most of what assistants actually do with SceneView. If you rea
 | `show_in_space` | Builds one link to show a box at real scale in the SceneView Android app, or its size on the web page with an app offer. Supply width, height and depth in cm, a label, optional floor/table placement and user/estimated dimension source. No fit detection or accuracy claim. Available locally and remotely. |
 | `view_3d_model` | Renders a public GLB / glTF URL in an interactive SceneView.js + Filament.js viewer inline in ChatGPT and any MCP Apps host (orbit, auto-rotate). For an https model it adds an "Open in AR on your phone" action (an `ar.sceneview.dev/open` link to the 3D AR Model Viewer app, with a QR code on desktop). Returns `structuredContent` + `_meta.ui.resourceUri` |
 
-### 5 resources
+| `view_3d_file` | Shows an STL, 3MF, GLB, OBJ or PLY file of the user: the part in 3D with its width, depth and height, volume and mesh state. Takes a file attached in ChatGPT; without one, the view asks for it. The file is read in the view and is not uploaded to SceneView |
+| `open_3d_file` | The same viewer as a file entrypoint: ChatGPT desktop offers SceneView when someone opens one of these files. The app calls it, not the assistant |
+
+### Resources
 
 | Resource URI | What it provides |
 |---|---|
@@ -350,6 +355,7 @@ Seven tools carry most of what assistants actually do with SceneView. If you rea
 | `examples://demo-with-settings` | DemoScaffold v2 pattern — full-screen scene + Material 3 bottom sheet |
 | `examples://sketchfab-streaming` | Streaming Sketchfab CC-BY models into a demo instead of bundling GLBs |
 | `ui://widget/3d-viewer.html` | The 3D viewer widget (`text/html;profile=mcp-app`) that `view_3d_model` renders into |
+| `ui://widget/3d-file.html` | The file viewer that `view_3d_file` and `open_3d_file` render into |
 
 ---
 
@@ -496,7 +502,7 @@ The assistant calls `validate_code` with the generated snippet and checks it aga
 - Generate correct **Compose-native** 3D/AR code for Android
 - Know the nodes and their exact parameters
 - Validate code against 30+ rules before presenting it
-- Provide working, tested sample code for 48 scenarios (including CI-compiled Android recipes from `samples/recipes/`)
+- Provide working, tested sample code (including CI-compiled Android recipes from `samples/recipes/`)
 
 ---
 
@@ -505,7 +511,7 @@ The assistant calls `validate_code` with the generated snippet and checks it aga
 The MCP server's unit tests run in CI on every change ([mcp-tests.yml](https://github.com/sceneview/sceneview/actions/workflows/mcp-tests.yml)) and cover:
 
 - Every tool response (correct output, error handling, edge cases)
-- All 48 code samples (CI-compiled recipes from `samples/recipes/*.md` + Kotlin/Swift/Web samples, correct imports, no deprecated APIs)
+- All code samples (CI-compiled recipes from `samples/recipes/*.md` + Kotlin/Swift/Web samples, correct imports, no deprecated APIs)
 - Code validator rules (true positives and false-positive resistance)
 - Node reference parsing (all node types extracted correctly from `llms.txt`)
 - Resource responses (API reference, GitHub issues integration, the 3D viewer widget)
@@ -561,7 +567,7 @@ If sceneview-mcp saves you time, you can [sponsor SceneView on Open Collective](
 
 ## Anonymous telemetry
 
-Enabled by default (MCP client name/version and tool names — no personal data, no prompt content). Opt out with `SCENEVIEW_TELEMETRY=0`. See [PRIVACY.md](./PRIVACY.md#telemetry) for the full payload shape.
+Enabled by default: MCP client name and version, tool names, whether the tool had an answer and its rounded size, a random install ID kept on your machine between sessions, and a score that leaves robots out. Never your prompts, your code or what you look up. Events are deleted after 90 days. Opt out with `SCENEVIEW_TELEMETRY=0`. See [PRIVACY.md](./PRIVACY.md#telemetry) for the full payload shape.
 
 ---
 
@@ -589,7 +595,7 @@ mcp/
     widgets.ts           # MCP Apps widget: ui://widget/3d-viewer.html (SceneView.js + Filament.js)
     tools/handler.ts     # Tool dispatcher
     surfaces.ts          # Which tools the anonymous remote surface serves
-    samples.ts           # 48 code samples (CI-compiled recipes from samples/recipes/ + Kotlin/Swift/Web)
+    samples.ts           # Code samples (CI-compiled recipes from samples/recipes/ + Kotlin/Swift/Web)
     validator.ts         # Code validator (30+ rules)
     node-reference.ts    # Node type parser
     guides.ts            # Best practices, AR setup, roadmap, troubleshooting
