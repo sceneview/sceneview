@@ -1,48 +1,131 @@
 package io.github.sceneview.demo.demos
 
-import io.github.sceneview.math.Position
-import org.junit.Assert.assertFalse
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import io.github.sceneview.demo.theme.SceneViewDemoTheme
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
-import kotlin.math.cos
-import kotlin.math.sin
-import kotlin.math.sqrt
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
- * When the Contact Shadow labels are shown (#3802) — the rule the demo reads from
- * `SceneView(onFrame = …)` instead of a `Node.onFrame` that kept the scene rendering (#4450).
+ * Accessibility, touch-isolation, and large-font layout tests for [LiftScrubberBar].
  */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "fr-rFR-w360dp-h800dp-notnight-440dpi")
 class ContactShadowLabelsVisibleTest {
 
-    /** The home eye swung [yawDegrees] around the orbit target, at its own height and distance. */
-    private fun eyeAt(yawDegrees: Double): Position {
-        val dx = CONTACT_CAMERA_EYE.x - CONTACT_CAMERA_TARGET.x
-        val dz = CONTACT_CAMERA_EYE.z - CONTACT_CAMERA_TARGET.z
-        val radius = sqrt(dx * dx + dz * dz)
-        val yaw = Math.toRadians(yawDegrees)
-        return Position(
-            x = CONTACT_CAMERA_TARGET.x + (sin(yaw) * radius).toFloat(),
-            y = CONTACT_CAMERA_EYE.y,
-            z = CONTACT_CAMERA_TARGET.z + (cos(yaw) * radius).toFloat(),
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    @Test
+    fun liftScrubberExposesLabelAndFormattedValueToTalkBack() {
+        composeRule.setContent {
+            SceneViewDemoTheme(darkTheme = false, dynamicColor = false) {
+                Box(modifier = Modifier.width(328.dp)) {
+                    LiftScrubberBar(gapMeters = { 0.07f }, onGapChange = {})
+                }
+            }
+        }
+
+        val slider = composeRule.onNodeWithContentDescription("Hauteur").assertIsDisplayed()
+        val stateDesc = slider.fetchSemanticsNode().config[SemanticsProperties.StateDescription]
+        assertEquals("7 cm", stateDesc)
+        val textNodes = composeRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text))
+            .fetchSemanticsNodes()
+        assertEquals(0, textNodes.size)
+    }
+
+    @Test
+    fun tappingOutsideSliderTrackInsideLiftBarDoesNotLeakToBackground() {
+        var backgroundClicks = 0
+        composeRule.setContent {
+            SceneViewDemoTheme(darkTheme = false, dynamicColor = false) {
+                Box(
+                    modifier = Modifier
+                        .width(328.dp)
+                        .clickable { backgroundClicks++ },
+                ) {
+                    LiftScrubberBar(gapMeters = { 0.10f }, onGapChange = {})
+                }
+            }
+        }
+
+        // Tap on the leading "Hauteur" label area (x = 16 px) and trailing value area.
+        composeRule.onRoot().performTouchInput {
+            click(Offset(16f, centerY))
+            click(Offset(width - 16f, centerY))
+        }
+        composeRule.waitForIdle()
+        assertEquals("Taps on Lift bar edges must not leak to the 3D scene behind it", 0, backgroundClicks)
+    }
+
+    @Test
+    fun aFingerThatSlidesAlongTheTrackLiftsTheObject() {
+        var gap by mutableFloatStateOf(0f)
+        composeRule.setContent {
+            SceneViewDemoTheme(darkTheme = false, dynamicColor = false) {
+                Box(modifier = Modifier.width(328.dp)) {
+                    LiftScrubberBar(gapMeters = { gap }, onGapChange = { gap = it })
+                }
+            }
+        }
+
+        // Small steps, as a finger sends them: whatever sits around the slider sees each move first
+        // or last, and one that consumes it cancels the drag.
+        composeRule.onNodeWithContentDescription("Hauteur").performTouchInput {
+            // Well inside: the slider's semantics reach 10 dp past what a finger can take on each side.
+            down(Offset(width * 0.2f, centerY))
+            repeat(20) { moveBy(Offset(width * 0.025f, 0f)) }
+            up()
+        }
+        composeRule.waitForIdle()
+        assertTrue("The object must follow the finger (got $gap m)", gap > CONTACT_MAX_MANUAL_GAP_METERS * 0.4f)
+    }
+
+    @Test
+    fun liftScrubberStacksAboveTrackAt200PercentFontScaleOnNarrowPhone() {
+        composeRule.setContent {
+            val baseDensity = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(density = baseDensity.density, fontScale = 2.0f),
+            ) {
+                SceneViewDemoTheme(darkTheme = false, dynamicColor = false) {
+                    Box(modifier = Modifier.width(328.dp)) {
+                        LiftScrubberBar(gapMeters = { CONTACT_MAX_MANUAL_GAP_METERS }, onGapChange = {})
+                    }
+                }
+            }
+        }
+
+        val slider = composeRule.onNodeWithContentDescription("Hauteur").assertIsDisplayed()
+        val bounds = slider.getUnclippedBoundsInRoot()
+        val trackWidth = bounds.right - bounds.left
+        assertTrue(
+            "At 200% font scale in French on a 360 dp phone, the stacked slider track must stay wide (got $trackWidth)",
+            trackWidth >= 240.dp,
         )
-    }
-
-    @Test
-    fun `the labels are shown from the home shot`() {
-        assertTrue(contactShadowLabelsVisible(CONTACT_CAMERA_EYE))
-        assertTrue(contactShadowLabelsVisible(contactShadowHomeShot(strip = true).eye))
-    }
-
-    @Test
-    fun `the labels stay through a small orbit, on either side`() {
-        assertTrue(contactShadowLabelsVisible(eyeAt(30.0)))
-        assertTrue(contactShadowLabelsVisible(eyeAt(-30.0)))
-    }
-
-    @Test
-    fun `the labels hide once the orbit nears broadside, and behind the wall`() {
-        assertFalse(contactShadowLabelsVisible(eyeAt(50.0)))
-        assertFalse(contactShadowLabelsVisible(eyeAt(-90.0)))
-        assertFalse(contactShadowLabelsVisible(eyeAt(180.0)))
     }
 }

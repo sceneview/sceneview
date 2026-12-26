@@ -1036,7 +1036,7 @@ by `samples/android-demo/scripts/collate-demos.sh` — never edit between the ma
 ### Scenes
 
 - `lighting` — Lighting. Studio light, daylight, reflections, fog and shading.
-- `contact-shadow-preview` — Contact shadows. Compare objects with and without a contact shadow.
+- `contact-shadow-preview` — Contact shadows. Ground objects with soft contact shadows.
 - `custom-geometry` — Custom geometry. A knot generated vertex by vertex.
 - `geometry` — Built-in shapes. Show, hide and restyle the seven built-in shapes.
 - `lines-paths` — Lines & curves. Follow animated curves and paths.
