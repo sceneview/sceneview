@@ -3,7 +3,6 @@ package io.github.sceneview.demo.demos
 import android.view.MotionEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,13 +24,10 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -47,9 +43,16 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import io.github.sceneview.SceneScope
 import io.github.sceneview.SceneView
 import io.github.sceneview.SurfaceType
@@ -65,10 +68,10 @@ import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.demoSceneFrame
+import io.github.sceneview.demo.demos.internal.FalloffMode
 import io.github.sceneview.demo.demos.internal.SpatialAudioDragSession
 import io.github.sceneview.demo.demos.internal.SpatialAudioStage
 import io.github.sceneview.demo.demos.internal.formatMeasureLength
-import io.github.sceneview.demo.fitOrbitRadius
 import io.github.sceneview.demo.isDemoCompactHeight
 import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.rememberCameraRecenter
@@ -93,27 +96,48 @@ import io.github.sceneview.rememberEnvironment
 import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberView
+import io.github.sceneview.sample.LifecycleAwareLaunchedEffect
 import io.github.sceneview.sample.rememberMaterialInstance
 import io.github.sceneview.sample.rememberUnlitMaterialInstance
 import io.github.sceneview.utils.forwardDirection
 import io.github.sceneview.utils.screenToRay
 import io.github.sceneview.utils.upDirection
-import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.atan2
-import kotlin.math.cos
 import kotlin.math.roundToInt
-import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * Positional 3D audio on a studio stage ([SceneStage.Studio]) using [SpatialAudioNode],
- * [setSpatialAudioListenerPose], [AudioFalloff], and [CollisionSystem.hitTest].
+ * Positional 3D audio with [SpatialAudioNode], [setSpatialAudioListenerPose] and [AudioFalloff].
  *
- * A crafted acoustic speaker beacon either glides around a brushed showroom track or stays
- * wherever the user drags it across the floor plane (`view.screenToRay`), radiating horizontal
- * wave rings across the studio ground shadow. The camera is always the listener: orbiting it
- * pans stereo balance and shifts attenuation volume in real time.
+ * **What the scene shows:**
+ *  * The **speaker is the sound source** — the looping bell is attached to it. Rings spread over the
+ *    floor around it, so the emitter is unmistakable even with the sound off.
+ *  * The **thin circle on the floor is its path**. The speaker travels round it, or stays where the
+ *    user drags it (`collisionSystem.hitTest` to grab it, `view.screenToRay` to follow the finger).
+ *  * The **listener is the camera — the user**. It has no body in the scene, so a live readout reports
+ *    the distance from it to the speaker and the resulting volume.
+ *
+ * The camera orbits the **center of the floor**, never the speaker: from there, going round the scene
+ * moves the bell from one ear to the other. A camera aimed at the source would keep it dead ahead at
+ * a constant distance, and nothing would be left to hear.
+ *
+ * Two falloff curves are pickable ([FalloffMode]), far enough apart where the screen opens for the
+ * switch to be heard, and seen on the level meter without headphones.
+ *
+ * Implementation notes:
+ *  * The audio asset is `audio/bell.wav` (CC0, see `assets/audio/CREDITS.md`).
+ *  * The source position is Compose state, ticked by a `withFrameNanos` loop: it moves in the
+ *    recomposition domain rather than via `Node.onFrame` imperative writes, because the audio node
+ *    reads its `position` parameter through a `SideEffect`.
+ *  * The wave rings animate through `scale` and a per-frame alpha, never through `majorRadius`: a
+ *    radius change rebuilds the torus geometry, a scale change is a transform push (#2653).
+ *  * The listener pose is pushed every frame from the `SceneView`'s `onFrame` callback, so pan and
+ *    gain track the camera in real time, even while the user orbits by touch.
+ *  * A player outlives the screen being visible: `LifecycleStartEffect` pauses it when the app goes to
+ *    the background and resumes it on the way back.
+ *
+ * The scene draws no background of its own: `isOpaque = false` on a [SurfaceType.TextureSurface] lets
+ * the Compose gradient behind it show through, and a `ContactShadow` grounds the speaker.
  */
 @Composable
 fun SpatialAudioDemo(onBack: () -> Unit) {
@@ -137,19 +161,21 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
     val audioSource = rememberAudioSource("audio/bell.wav")
     var audioController by remember { mutableStateOf<AudioController?>(null) }
 
+    // Where the speaker stands, around the center of the floor. A drag writes both; the orbit turns
+    // the angle and brings the radius back to the circle.
     var orbitAngleRad by remember { mutableFloatStateOf(SpatialAudioStage.QA_ORBIT_ANGLE_RAD) }
-    var customPosition by remember { mutableStateOf<Position?>(null) }
+    var orbitRadius by remember { mutableFloatStateOf(SpatialAudioStage.ORBIT_RADIUS) }
     var waveProgress by remember { mutableFloatStateOf(QA_WAVE_PROGRESS) }
-    // Camera target tracks the speaker itself so pinching in zooms directly into the sound source.
-    var focusTarget by remember {
-        val initial = SpatialAudioStage.orbitPosition(SpatialAudioStage.QA_ORBIT_ANGLE_RAD)
-        mutableStateOf(Position(initial.x, SPEAKER_TARGET_Y, initial.z))
-    }
-    var preservedCameraEye by remember { mutableStateOf<Position?>(null) }
-    var focusGeneration by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(qaMode, autoOrbit, audioEnabled) {
-        if (qaMode) return@LaunchedEffect
+    // A `MediaPlayer` knows nothing of the screen: left alone, the loop rings on after Home or the
+    // lock button. It plays only while the sound is on **and** the app is in front.
+    LifecycleStartEffect(audioController, audioEnabled) {
+        if (audioEnabled && !qaMode) audioController?.play()
+        onStopOrDispose { audioController?.pause() }
+    }
+
+    LifecycleAwareLaunchedEffect(qaMode, autoOrbit, audioEnabled) {
+        if (qaMode || (!autoOrbit && !audioEnabled)) return@LifecycleAwareLaunchedEffect
         var lastNanos = 0L
         withFrameNanos { lastNanos = it }
         while (true) {
@@ -157,7 +183,9 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
                 val dtSec = (nowNanos - lastNanos).coerceAtLeast(0L) / NANOS_PER_SECOND
                 lastNanos = nowNanos
                 if (autoOrbit) {
-                    orbitAngleRad = (orbitAngleRad + dtSec * TAU * ORBIT_REV_PER_SEC) % TAU
+                    orbitAngleRad = (orbitAngleRad + dtSec * SpatialAudioStage.TAU * ORBIT_REV_PER_SEC) %
+                        SpatialAudioStage.TAU
+                    orbitRadius = SpatialAudioStage.easeToOrbit(orbitRadius, dtSec)
                 }
                 if (audioEnabled) {
                     waveProgress = (waveProgress + dtSec / WAVE_PERIOD_SEC) % 1f
@@ -166,17 +194,12 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
         }
     }
 
-    val sourcePosition = customPosition ?: SpatialAudioStage.orbitPosition(orbitAngleRad)
+    val sourcePosition = SpatialAudioStage.orbitPosition(orbitAngleRad, orbitRadius)
     val latestSourcePosition by rememberUpdatedState(sourcePosition)
-    val activeFalloff = remember(falloffMode) {
-        when (falloffMode) {
-            FalloffMode.Inverse -> AudioFalloff.Inverse(refDistance = 1.35f, maxDistance = 6.5f)
-            FalloffMode.Linear -> AudioFalloff.Linear(refDistance = 1.05f, maxDistance = 4.5f)
-        }
-    }
 
     var listenerDistanceMeters by remember { mutableFloatStateOf(INITIAL_DISTANCE_M) }
-    val gain = AudioFalloff.gainFor(activeFalloff, listenerDistanceMeters)
+    // The very gain the audio backend applies, so the meter cannot drift from what the ears hear.
+    val gain = AudioFalloff.gainFor(falloffMode.curve, listenerDistanceMeters)
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val accentColor = MaterialTheme.demoAccent
     val compactHeight = isDemoCompactHeight()
@@ -203,62 +226,34 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
             falloffMode = FalloffMode.Inverse
             audioEnabled = true
             autoOrbit = true
-            customPosition = null
             orbitAngleRad = SpatialAudioStage.QA_ORBIT_ANGLE_RAD
-            val initial = SpatialAudioStage.orbitPosition(SpatialAudioStage.QA_ORBIT_ANGLE_RAD)
-            focusTarget = Position(initial.x, SPEAKER_TARGET_Y, initial.z)
-            preservedCameraEye = null
-            focusGeneration++
-            if (!qaMode) audioController?.play()
+            orbitRadius = SpatialAudioStage.ORBIT_RADIUS
             recenter.recenter()
         },
         dock = listOf(
             DockItem(
                 icon = if (audioEnabled) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff,
                 label = stringResource(R.string.demo_spatial_audio_play),
-                onClick = {
-                    val next = !audioEnabled
-                    audioEnabled = next
-                    if (next) audioController?.play() else audioController?.pause()
-                },
+                onClick = { audioEnabled = !audioEnabled },
                 selected = audioEnabled,
             ),
             DockItem(
                 icon = if (autoOrbit) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                 label = stringResource(R.string.demo_spatial_audio_orbit),
-                onClick = {
-                    val next = !autoOrbit
-                    if (next) {
-                        // Resume smoothly from the speaker's current azimuth instead of snapping.
-                        customPosition?.let { dragged ->
-                            if (dragged.x != 0f || dragged.z != 0f) {
-                                orbitAngleRad = ((atan2(dragged.z, dragged.x) % TAU) + TAU) % TAU
-                            }
-                        }
-                        customPosition = null
-                        focusTarget = Position(0f, SPEAKER_TARGET_Y, 0f)
-                        preservedCameraEye = null
-                        focusGeneration++
-                    } else {
-                        val pos = latestSourcePosition
-                        focusTarget = Position(pos.x, SPEAKER_TARGET_Y, pos.z)
-                        preservedCameraEye = null
-                        focusGeneration++
-                    }
-                    autoOrbit = next
-                },
+                onClick = { autoOrbit = !autoOrbit },
                 selected = autoOrbit,
             ),
             recenterDockItem(recenter),
         ),
-        bottomOverlay = if (compactHeight) null else {
-            {
-                SpatialAudioHudPill(
-                    gain = gain,
-                    falloffMode = falloffMode,
-                    onSelectFalloff = { falloffMode = it },
-                )
-            }
+        bottomOverlay = {
+            SpatialAudioHudPill(
+                // On a phone held sideways there is one row to spare, not two: the meter's own
+                // caption gives way to the distance and the volume.
+                label = if (compactHeight) readoutText else stringResource(R.string.demo_spatial_audio_hud_level),
+                gain = gain,
+                falloffMode = falloffMode,
+                onSelectFalloff = { falloffMode = it },
+            )
         },
         controls = {
             HintText(stringResource(R.string.demo_spatial_audio_hint))
@@ -274,56 +269,24 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
             Brush.radialGradient(listOf(if (isDark) Atelier.InkSurfaceHigh else Color.White, ground))
         }
         val studioEnvironment = rememberEnvironment(environmentLoader, isOpaque = false)
-        val cameraNode = rememberCameraNode(engine) { focalLength = STUDIO_FOCAL_LENGTH_MM }
+        val cameraNode = rememberCameraNode(engine) { focalLength = SpatialAudioStage.FOCAL_LENGTH_MM }
 
         BoxWithConstraints(modifier = Modifier.fillMaxSize().background(studioBackdrop)) {
             val frame = demoSceneFrame()
-            val orbitDistance = remember(frame.restingAspect) {
-                fitOrbitRadius(
-                    extentX = STAGE_FRAMING_EXTENT_XZ,
-                    extentY = STAGE_FRAMING_EXTENT_Y,
-                    extentZ = STAGE_FRAMING_EXTENT_XZ,
-                    aspect = frame.restingAspect,
-                    elevationDegrees = CAMERA_ELEVATION_DEG,
-                    fill = HERO_FILL,
-                    focalLengthMm = STUDIO_FOCAL_LENGTH_MM,
-                )
-            }
-            val orbitHome = remember(orbitDistance, focusTarget) {
-                val az = Math.toRadians(CAMERA_AZIMUTH_DEG.toDouble())
-                val el = Math.toRadians(CAMERA_ELEVATION_DEG.toDouble())
-                Position(
-                    x = focusTarget.x + (orbitDistance * sin(az) * cos(el)).toFloat(),
-                    y = focusTarget.y + (orbitDistance * sin(el)).toFloat(),
-                    z = focusTarget.z + (orbitDistance * cos(az) * cos(el)).toFloat(),
-                )
+            val orbitHome = remember(frame.restingAspect) {
+                SpatialAudioStage.cameraHome(SpatialAudioStage.cameraDistance(frame.restingAspect))
             }
             val cameraManipulator = rememberCameraManipulator(
-                orbitHomePosition = preservedCameraEye ?: orbitHome,
-                targetPosition = focusTarget,
-                key = Pair(recenter.generation, focusGeneration),
+                orbitHomePosition = orbitHome,
+                targetPosition = SpatialAudioStage.CAMERA_TARGET,
+                key = recenter.generation,
             )
-            // Keep RecenterCoverageTest's canonical `key = recenter.generation` contract clear:
-            // recentering resets any custom drag eye offset back to the home distance.
-            LaunchedEffect(recenter.generation) {
-                preservedCameraEye = null
-                val pos = latestSourcePosition
-                focusTarget = Position(pos.x, SPEAKER_TARGET_Y, pos.z)
-            }
 
-            fun refitCameraOnSpeaker(speakerPos: Position) {
-                val camera = view.camera
-                if (camera != null) {
-                    camera.getPosition(cameraPosScratch)
-                    preservedCameraEye = Position(
-                        cameraPosScratch[0].toFloat(),
-                        cameraPosScratch[1].toFloat(),
-                        cameraPosScratch[2].toFloat(),
-                    )
+            /** The point under the finger, on the plane the speaker slides on. */
+            fun stagePointUnder(event: MotionEvent): Position? =
+                view.screenToRay(event.x, event.y)?.let {
+                    SpatialAudioStage.projectRayToStageFloor(it.origin, it.direction)
                 }
-                focusTarget = Position(speakerPos.x, SPEAKER_TARGET_Y, speakerPos.z)
-                focusGeneration++
-            }
 
             SceneView(
                 modifier = Modifier.fillMaxSize(),
@@ -345,34 +308,22 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
                             val hitBeacon = collisionSystem.hitTest(event).any { it.node in beaconNodes }
                             if (hitBeacon) {
                                 autoOrbit = false
-                                dragSession.onStartDrag()
+                                dragSession.onStartDrag(latestSourcePosition, stagePointUnder(event))
                             } else {
                                 false
                             }
                         }
                         MotionEvent.ACTION_MOVE -> {
                             if (!dragSession.canMove(event.pointerCount)) return@SceneView false
-                            val ray = view.screenToRay(event.x, event.y)
-                            val projected = ray?.let {
-                                SpatialAudioStage.projectRayToStageFloor(
-                                    rayOrigin = it.origin,
-                                    rayDirection = it.direction,
-                                    planeY = SpatialAudioStage.EMITTER_Y,
-                                )
+                            dragSession.follow(stagePointUnder(event))?.let { (angle, radius) ->
+                                orbitAngleRad = angle
+                                orbitRadius = radius
                             }
-                            if (projected != null) customPosition = projected
                             true
                         }
-                        MotionEvent.ACTION_UP -> {
-                            val endedDrag = dragSession.onPrimaryUp()
-                            if (endedDrag) refitCameraOnSpeaker(latestSourcePosition)
-                            endedDrag
-                        }
-                        MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_CANCEL -> {
-                            val cancelledDrag = dragSession.onSecondaryOrCancel()
-                            if (cancelledDrag) refitCameraOnSpeaker(latestSourcePosition)
-                            cancelledDrag
-                        }
+                        MotionEvent.ACTION_UP -> dragSession.onPrimaryUp()
+                        MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_CANCEL ->
+                            dragSession.onSecondaryOrCancel()
                         else -> false
                     }
                 },
@@ -498,9 +449,10 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
                     SpatialAudioNode(
                         source = src,
                         position = sourcePosition,
-                        falloff = activeFalloff,
+                        falloff = falloffMode.curve,
                         loop = true,
-                        autoPlay = audioEnabled && !qaMode,
+                        // Started by the lifecycle effect above, which also stops it.
+                        autoPlay = false,
                         volume = 1f,
                         apply = { audioController = this },
                     )
@@ -590,6 +542,7 @@ private fun SceneScope.AcousticBeacon(
 
 @Composable
 private fun SpatialAudioHudPill(
+    label: String,
     gain: Float,
     falloffMode: FalloffMode,
     onSelectFalloff: (FalloffMode) -> Unit,
@@ -611,10 +564,11 @@ private fun SpatialAudioHudPill(
             verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
         ) {
             Text(
-                text = stringResource(R.string.demo_spatial_audio_hud_level),
+                text = label,
                 style = MaterialTheme.typography.labelSmall,
                 color = chrome.onGlass,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             LinearProgressIndicator(
                 progress = { gain.coerceIn(0f, 1f) },
@@ -627,20 +581,18 @@ private fun SpatialAudioHudPill(
             )
         }
         Spacer(modifier = Modifier.width(SceneViewTokens.Space.xs))
+        // One chip that names the curve in use and switches to the other. It is a button with a
+        // current value, not a box that is ticked for one curve and empty for the other.
+        val falloffLabel = stringResource(R.string.demo_spatial_audio_falloff_label)
+        val modeLabel = stringResource(falloffMode.label)
         FilterChip(
-            selected = falloffMode == FalloffMode.Inverse,
-            onClick = {
-                onSelectFalloff(
-                    if (falloffMode == FalloffMode.Inverse) FalloffMode.Linear else FalloffMode.Inverse
-                )
-            },
-            label = {
-                Text(
-                    text = stringResource(
-                        if (falloffMode == FalloffMode.Inverse) R.string.demo_spatial_audio_inverse
-                        else R.string.demo_spatial_audio_linear
-                    ),
-                )
+            selected = true,
+            onClick = { onSelectFalloff(falloffMode.other) },
+            label = { Text(text = modeLabel, modifier = Modifier.clearAndSetSemantics { }) },
+            modifier = Modifier.semantics {
+                role = Role.Button
+                contentDescription = falloffLabel
+                stateDescription = modeLabel
             },
         )
     }
@@ -656,22 +608,16 @@ private fun FalloffSelector(falloffMode: FalloffMode, onSelect: (FalloffMode) ->
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
     ) {
-        FilterChip(
-            selected = falloffMode == FalloffMode.Inverse,
-            onClick = { onSelect(FalloffMode.Inverse) },
-            label = { Text(stringResource(R.string.demo_spatial_audio_inverse)) },
-        )
-        FilterChip(
-            selected = falloffMode == FalloffMode.Linear,
-            onClick = { onSelect(FalloffMode.Linear) },
-            label = { Text(stringResource(R.string.demo_spatial_audio_linear)) },
-        )
+        FalloffMode.entries.forEach { mode ->
+            FilterChip(
+                selected = falloffMode == mode,
+                onClick = { onSelect(mode) },
+                label = { Text(stringResource(mode.label)) },
+            )
+        }
     }
 }
 
-private enum class FalloffMode { Inverse, Linear }
-
-private const val TAU = 2f * PI.toFloat()
 private const val NANOS_PER_SECOND = 1_000_000_000f
 private const val ORBIT_REV_PER_SEC = 0.22f
 private const val WAVE_PERIOD_SEC = 1.8f
@@ -682,13 +628,6 @@ private const val WAVE_ALPHA_MAX = 0.78f
 private const val QA_WAVE_PROGRESS = 0.28f
 private const val READOUT_EPSILON_M = 0.01f
 private const val INITIAL_DISTANCE_M = 1.8f
-private const val STUDIO_FOCAL_LENGTH_MM = 37.0
-private const val CAMERA_AZIMUTH_DEG = 24f
-private const val CAMERA_ELEVATION_DEG = 22f
-private const val HERO_FILL = 0.90f
-private const val STAGE_FRAMING_EXTENT_XZ = 0.66f
-private const val STAGE_FRAMING_EXTENT_Y = 0.44f
-private const val SPEAKER_TARGET_Y = 0.04f
 private val WAVE_PHASES = listOf(0f, 1f / 3f, 2f / 3f)
 private val HUD_MAX_WIDTH = 340.dp
 private val METER_HEIGHT = 4.dp
