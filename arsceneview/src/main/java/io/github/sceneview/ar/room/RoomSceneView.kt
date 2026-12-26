@@ -10,7 +10,9 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.net.Uri
+import android.os.SystemClock
 import android.provider.Settings
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
@@ -57,7 +59,6 @@ import io.github.sceneview.SceneView
 import io.github.sceneview.ar.ARDefaultCameraNode
 import io.github.sceneview.ar.rememberAREnvironment
 import io.github.sceneview.environment.Environment
-import io.github.sceneview.loaders.EnvironmentLoader
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.loaders.ModelLoader
 import io.github.sceneview.math.Position
@@ -67,8 +68,6 @@ import io.github.sceneview.node.CameraNode
 import io.github.sceneview.node.LightNode
 import io.github.sceneview.rememberARView
 import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberEnvironmentLoader
-import io.github.sceneview.rememberFillLightNode
 import io.github.sceneview.rememberMainLightNode
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelLoader
@@ -216,8 +215,8 @@ fun rememberRoomSceneState(eyeHeight: Float = 1.4f): RoomSceneState =
  * [RoomSceneState.eyeHeight] below the phone and level, so the size on screen is approximate,
  * and nothing is known of walls, furniture or light. Use it where `ARSceneView` reports
  * [io.github.sceneview.ar.ARCoreAvailability.Unsupported], never instead of it, and read
- * [RoomSceneState.tracking]: on a phone without a gyroscope the model keeps its bearing by the
- * compass ([RoomTracking.Compass]) or not at all ([RoomTracking.Tilt]).
+ * [RoomSceneState.tracking]: on a phone without a gyroscope the model does not keep its place
+ * when the person turns around ([RoomTracking.Tilt]).
  *
  * ```kotlin
  * var arCore by remember { mutableStateOf<ARCoreAvailability?>(null) }
@@ -244,10 +243,8 @@ fun rememberRoomSceneState(eyeHeight: Float = 1.4f): RoomSceneState =
  * @param engine            Filament [Engine]. Use [rememberEngine].
  * @param modelLoader       Loader for glTF/GLB models. Use [rememberModelLoader].
  * @param materialLoader    Loader for materials. Use [rememberMaterialLoader].
- * @param environmentLoader Loader for environments. Use [rememberEnvironmentLoader].
  * @param environment       The light the model reflects. The room's own light is not estimated.
  * @param mainLightNode     Main directional light, or `null`.
- * @param fillLightNode     Fill light, or `null`.
  * @param gestures          Whether touches place, move, scale and turn the model. Pass `false`
  *                          to drive [RoomSceneState.position], `rotationDegrees` and `scale`
  *                          yourself.
@@ -266,10 +263,8 @@ fun RoomSceneView(
     engine: Engine = rememberEngine(),
     modelLoader: ModelLoader = rememberModelLoader(engine),
     materialLoader: MaterialLoader = rememberMaterialLoader(engine),
-    environmentLoader: EnvironmentLoader = rememberEnvironmentLoader(engine),
     environment: Environment = rememberAREnvironment(engine),
     mainLightNode: LightNode? = rememberMainLightNode(engine),
-    fillLightNode: LightNode? = rememberFillLightNode(engine),
     gestures: Boolean = true,
     lifecycle: Lifecycle = LocalLifecycleOwner.current.lifecycle,
     notice: (@Composable BoxScope.(state: RoomSceneState) -> Unit)? = { RoomSceneNotice(it) },
@@ -376,7 +371,6 @@ fun RoomSceneView(
             engine = engine,
             modelLoader = modelLoader,
             materialLoader = materialLoader,
-            environmentLoader = environmentLoader,
             view = view,
             // The camera picture changes thirty times a second whether or not the scene does.
             frameRatePolicy = FrameRatePolicy.Continuous(),
@@ -384,7 +378,6 @@ fun RoomSceneView(
             scene = scene,
             environment = environment,
             mainLightNode = mainLightNode,
-            fillLightNode = fillLightNode,
             cameraNode = cameraNode,
             cameraManipulator = null,
             lifecycle = lifecycle,
@@ -416,8 +409,10 @@ internal class RoomFrame(
     private val cameraNode: RoomCameraNode,
     private val state: RoomSceneState,
 ) {
+    private val imageDelay = RoomImageDelay()
     private var firstFrameNanos = 0L
     private var mappingKey = -1L
+    private var lastLogNanos = 0L
 
     fun update(frameTimeNanos: Long, displayRotationDegrees: Int, viewSize: IntSize) {
         if (viewSize.width <= 0 || viewSize.height <= 0) return
@@ -437,8 +432,21 @@ internal class RoomFrame(
             cameraNode.verticalFovDegrees = mapping.verticalFovDegrees
         }
 
+        // The camera of the moment the picture was taken, not of now: see RoomImageDelay.
+        val now = SystemClock.elapsedRealtimeNanos()
+        tracker.imageDelayNanos = imageDelay.onFrame(now, feed.imageTimestampNanos)
         val tracking = tracker.tracking
-        val rotation = tracker.camera(displayRotationDegrees)
+        val rotation = tracker.camera(displayRotationDegrees, now)
+        // `adb shell setprop log.tag.SceneViewRoom DEBUG`: what a phone reports, once a second.
+        if (now - lastLogNanos > 1_000_000_000L && Log.isLoggable("SceneViewRoom", Log.DEBUG)) {
+            lastLogNanos = now
+            Log.d(
+                "SceneViewRoom",
+                "tracking=$tracking fov=${cameraNode.verticalFovDegrees} " +
+                    "imageDelayMs=${tracker.imageDelayNanos / 1_000_000} " +
+                    "forward=${rotation?.let { it * Float3(0f, 0f, -1f) }} position=${state.position}",
+            )
+        }
         state.tracking = if (rotation == null) RoomTracking.None else tracking
         val camera = rotation ?: Quaternion()
         cameraNode.worldPosition = Position(0f, state.eyeHeight, 0f)
@@ -493,16 +501,13 @@ internal class RoomCameraNode(engine: Engine) : CameraNode(engine) {
 internal class RoomSensors(context: Context) : SensorEventListener {
     private val manager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
     private val accelerometer = manager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
-    private val choice = chooseRoomSensor(
-        listOf(
-            SENSOR_ACCELEROMETER, SENSOR_GYROSCOPE, SENSOR_ROTATION_VECTOR,
-            SENSOR_GAME_ROTATION_VECTOR, SENSOR_GEOMAGNETIC_ROTATION_VECTOR,
-        ).filterTo(HashSet()) { manager?.getDefaultSensor(it) != null }
-    )
-    private val rotation = choice?.let { manager?.getDefaultSensor(it.type) }
+    private val rotation = chooseRoomSensor(
+        listOf(SENSOR_GYROSCOPE, SENSOR_ROTATION_VECTOR, SENSOR_GAME_ROTATION_VECTOR)
+            .filterTo(HashSet()) { manager?.getDefaultSensor(it) != null }
+    )?.let { manager?.getDefaultSensor(it) }
 
     val tracker = RoomOrientationTracker(
-        rotationSource = if (rotation != null) choice?.tracking ?: RoomTracking.None else RoomTracking.None,
+        rotationSource = if (rotation != null) RoomTracking.Rotation else RoomTracking.None,
     )
 
     /** Main thread: the samples then arrive on it too, where the tracker is read. */

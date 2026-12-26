@@ -184,8 +184,14 @@ class RoomOrientationTest {
 
     // ── The tracker ─────────────────────────────────────────────────────────────────────────
 
-    private fun RoomOrientationTracker.rotation(device: Quaternion, millis: Long) =
+    /** A rotation sample, and by default the accelerometer sample of a phone at rest in that pose. */
+    private fun RoomOrientationTracker.rotation(device: Quaternion, millis: Long, atRest: Boolean = true) {
+        if (atRest) {
+            val up = inverse(deviceToScene(device.x, device.y, device.z, device.w)) * y
+            onAcceleration(up.x * 9.81f, up.y * 9.81f, up.z * 9.81f, millis * 1_000_000)
+        }
         onRotationVector(device.x, device.y, device.z, device.w, millis * 1_000_000)
+    }
 
     private fun RoomOrientationTracker.rest(millis: Long) = onAcceleration(0f, 9.81f, 0f, millis * 1_000_000)
 
@@ -258,22 +264,6 @@ class RoomOrientationTest {
     }
 
     @Test
-    fun `a compass is smoothed, a gyroscope is not`() {
-        val compass = RoomOrientationTracker(RoomTracking.Compass, imageDelayNanos = 0)
-        val gyroscope = RoomOrientationTracker(RoomTracking.Rotation, imageDelayNanos = 0)
-        for (tracker in listOf(compass, gyroscope)) {
-            tracker.rotation(uprightFacingNorth, 0)
-            assertNotNull(tracker.camera(0))
-            // A 10° jump in one 20 ms sample.
-            tracker.rotation(turned(uprightFacingNorth, 10f), 20)
-        }
-        assertEquals(10f, headingDegrees(gyroscope.camera(0)!!)!!, 1e-2f)
-        val smoothed = headingDegrees(compass.camera(0)!!)!!
-        assertTrue("moved by $smoothed°", smoothed > 0.3f && smoothed < 1.5f)
-        assertEquals(RoomTracking.Compass, compass.tracking)
-    }
-
-    @Test
     fun `samples that are not numbers are dropped`() {
         val tracker = RoomOrientationTracker(RoomTracking.Rotation)
         tracker.onRotationVector(Float.NaN, 0f, 0f, 1f, 0)
@@ -284,39 +274,88 @@ class RoomOrientationTest {
     // ── Which sensor ────────────────────────────────────────────────────────────────────────
 
     @Test
-    fun `the best orientation source a phone lists is chosen, and named for what it is`() {
-        val accelerometer = SENSOR_ACCELEROMETER
-        fun choice(vararg types: Int) = chooseRoomSensor(types.toSet())?.let { it.type to it.tracking }
+    fun `only a sensor that rests on a gyroscope is listened to`() {
+        fun choice(vararg types: Int) = chooseRoomSensor(types.toSet())
 
         // A phone with a gyroscope: the fusion without the compass.
-        assertEquals(
-            SENSOR_GAME_ROTATION_VECTOR to RoomTracking.Rotation,
-            choice(accelerometer, SENSOR_GYROSCOPE, SENSOR_ROTATION_VECTOR, SENSOR_GAME_ROTATION_VECTOR, SENSOR_GEOMAGNETIC_ROTATION_VECTOR),
-        )
-        assertEquals(
-            SENSOR_ROTATION_VECTOR to RoomTracking.Rotation,
-            choice(accelerometer, SENSOR_GYROSCOPE, SENSOR_ROTATION_VECTOR),
-        )
-        // Accelerometer and compass, as on many entry phones.
-        assertEquals(
-            SENSOR_GEOMAGNETIC_ROTATION_VECTOR to RoomTracking.Compass,
-            choice(accelerometer, SENSOR_ROTATION_VECTOR, SENSOR_GEOMAGNETIC_ROTATION_VECTOR),
-        )
-        // A rotation vector without a gyroscope is built on the compass: it is not called more.
-        assertEquals(SENSOR_ROTATION_VECTOR to RoomTracking.Compass, choice(accelerometer, SENSOR_ROTATION_VECTOR))
-        // An accelerometer alone, or nothing at all.
-        assertNull(choice(accelerometer))
+        assertEquals(SENSOR_GAME_ROTATION_VECTOR, choice(SENSOR_GYROSCOPE, SENSOR_ROTATION_VECTOR, SENSOR_GAME_ROTATION_VECTOR))
+        assertEquals(SENSOR_ROTATION_VECTOR, choice(SENSOR_GYROSCOPE, SENSOR_ROTATION_VECTOR))
+        // A rotation vector without a gyroscope is built on the compass: the tilt alone is used.
+        assertNull(choice(SENSOR_ROTATION_VECTOR))
         assertNull(choice())
         // A gyroscope with no fused sensor is not integrated here.
-        assertNull(choice(accelerometer, SENSOR_GYROSCOPE))
+        assertNull(choice(SENSOR_GYROSCOPE))
     }
 
     @Test
-    fun `only the modes with a bearing say the model keeps its place while the phone turns`() {
-        assertTrue(RoomTracking.Rotation.holdsBearing)
-        assertTrue(RoomTracking.Compass.holdsBearing)
-        assertTrue(!RoomTracking.Tilt.holdsBearing)
-        assertTrue(!RoomTracking.None.holdsBearing)
-        assertTrue(abs(1f) > 0f)
+    fun `a fusion that has not found the vertical yet is not believed`() {
+        val tracker = RoomOrientationTracker(RoomTracking.Rotation, imageDelayNanos = 0)
+        // The phone is upright, and the accelerometer says so.
+        tracker.rest(0)
+        // The fusion starts as if the phone lay flat, turned 40° to the side.
+        val lost = turned(Quaternion(), 40f)
+        tracker.rotation(lost, 10, atRest = false)
+        assertEquals(RoomTracking.Tilt, tracker.tracking)
+        assertEquals(0f, headingDegrees(tracker.camera(0)!!)!!, 1e-2f)
+        // It finds the vertical: believed from there, and that pose is the scene's forward.
+        tracker.rotation(turned(uprightFacingNorth, 40f), 210)
+        assertEquals(RoomTracking.Rotation, tracker.tracking)
+        assertEquals(0f, headingDegrees(tracker.camera(0)!!)!!, 1e-2f)
+        tracker.rotation(turned(uprightFacingNorth, 55f), 310)
+        assertEquals(15f, headingDegrees(tracker.camera(0)!!)!!, 1e-2f)
+
+        // Two sensors that never agree: the rotation is believed after two seconds anyway.
+        val odd = RoomOrientationTracker(RoomTracking.Rotation, imageDelayNanos = 0)
+        odd.rest(0)
+        odd.rotation(lost, 10, atRest = false)
+        odd.rest(2_100)
+        odd.rotation(lost, 2_110, atRest = false)
+        assertEquals(RoomTracking.Rotation, odd.tracking)
+    }
+
+    // ── How old the picture is ──────────────────────────────────────────────────────────────
+
+    @Test
+    fun `the picture's age is measured from its timestamp, and the camera follows it`() {
+        val delay = RoomImageDelay()
+        val ms = 1_000_000L
+        // Nothing drawn yet: the default.
+        assertEquals(RoomImageDelay.DEFAULT_NANOS, delay.onFrame(1_000 * ms, 0))
+        // A frame every 33 ms; each shows a picture taken 120 ms before it.
+        var now = 1_000 * ms
+        repeat(6) {
+            val shown = now - 120 * ms
+            now += 33 * ms
+            delay.onFrame(now, shown)
+        }
+        assertEquals(120 * ms, delay.nanos)
+        // The same picture drawn twice, then one frame that came late: the median holds.
+        delay.onFrame(now + 16 * ms, now - 33 * ms - 120 * ms)
+        now += 33 * ms
+        delay.onFrame(now + 33 * ms, now - 300 * ms)
+        assertEquals(120 * ms, delay.nanos)
+
+        val tracker = RoomOrientationTracker(RoomTracking.Rotation, imageDelayNanos = delay.nanos)
+        tracker.rotation(uprightFacingNorth, 0)
+        assertEquals(0f, headingDegrees(tracker.camera(0)!!)!!, 1e-2f)
+        // 24° in 240 ms: the picture on screen is 120 ms old, so it shows 12°.
+        tracker.rotation(turned(uprightFacingNorth, 24f), 240)
+        assertEquals(12f, headingDegrees(tracker.camera(0)!!)!!, 1e-2f)
+        // 60 ms after the last sample, the picture of 120 ms ago shows 18°.
+        assertEquals(18f, headingDegrees(tracker.camera(0, nowNanos = 300 * ms)!!)!!, 1e-2f)
+    }
+
+    @Test
+    fun `a camera on another clock keeps the default delay`() {
+        val delay = RoomImageDelay()
+        val hour = 3_600_000_000_000L
+        var now = 5 * hour
+        repeat(6) {
+            now += 33_000_000L
+            // Picture timestamps that count from another origin: hours away, or in the future.
+            delay.onFrame(now, now - 2 * hour)
+            delay.onFrame(now, now + 2 * hour + it)
+        }
+        assertEquals(RoomImageDelay.DEFAULT_NANOS, delay.nanos)
     }
 }

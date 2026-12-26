@@ -3120,7 +3120,7 @@ public final class io/github/sceneview/ar/rerun/RerunBridge$ShareResult {
 public final class io/github/sceneview/ar/room/ComposableSingletons$RoomSceneViewKt {
 	public static final field INSTANCE Lio/github/sceneview/ar/room/ComposableSingletons$RoomSceneViewKt;
 	public fun <init> ()V
-	public final fun getLambda$414237464$arsceneview_release ()Lkotlin/jvm/functions/Function4;
+	public final fun getLambda$-1669195714$arsceneview_release ()Lkotlin/jvm/functions/Function4;
 }
 
 public final class io/github/sceneview/ar/room/RoomCameraState : java/lang/Enum {
@@ -3156,17 +3156,15 @@ public final class io/github/sceneview/ar/room/RoomSceneState {
 }
 
 public final class io/github/sceneview/ar/room/RoomSceneViewKt {
-	public static final fun RoomSceneView (Landroidx/compose/ui/Modifier;Lio/github/sceneview/ar/room/RoomSceneState;Lcom/google/android/filament/Engine;Lio/github/sceneview/loaders/ModelLoader;Lio/github/sceneview/loaders/MaterialLoader;Lio/github/sceneview/loaders/EnvironmentLoader;Lio/github/sceneview/environment/Environment;Lio/github/sceneview/node/LightNode;Lio/github/sceneview/node/LightNode;ZLandroidx/lifecycle/Lifecycle;Lkotlin/jvm/functions/Function4;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
+	public static final fun RoomSceneView (Landroidx/compose/ui/Modifier;Lio/github/sceneview/ar/room/RoomSceneState;Lcom/google/android/filament/Engine;Lio/github/sceneview/loaders/ModelLoader;Lio/github/sceneview/loaders/MaterialLoader;Lio/github/sceneview/environment/Environment;Lio/github/sceneview/node/LightNode;ZLandroidx/lifecycle/Lifecycle;Lkotlin/jvm/functions/Function4;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
 	public static final fun rememberRoomSceneState (FLandroidx/compose/runtime/Composer;II)Lio/github/sceneview/ar/room/RoomSceneState;
 }
 
 public final class io/github/sceneview/ar/room/RoomTracking : java/lang/Enum {
-	public static final field Compass Lio/github/sceneview/ar/room/RoomTracking;
 	public static final field None Lio/github/sceneview/ar/room/RoomTracking;
 	public static final field Rotation Lio/github/sceneview/ar/room/RoomTracking;
 	public static final field Tilt Lio/github/sceneview/ar/room/RoomTracking;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
-	public final fun getHoldsBearing ()Z
 	public static fun valueOf (Ljava/lang/String;)Lio/github/sceneview/ar/room/RoomTracking;
 	public static fun values ()[Lio/github/sceneview/ar/room/RoomTracking;
 }

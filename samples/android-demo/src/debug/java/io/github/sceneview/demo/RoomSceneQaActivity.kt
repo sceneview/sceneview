@@ -50,7 +50,7 @@ import kotlin.math.hypot
  *     --ez rule true
  * # a thin post standing from 0.32 m to 2.32 m: against a door frame, or the emulator's wall poster
  * adb shell am start -n io.github.sceneview.demo.qa/io.github.sceneview.demo.RoomSceneQaActivity \
- *     --ef post_from_m 0.32 --ef post_to_m 2.32
+ *     --ef post_from_m 0.32 --ef post_to_m 2.32 --ez bare true
  * ```
  *
  * Tap "Recenter" to put the model back in front of the phone. Every change of the bottom line
@@ -68,6 +68,8 @@ class RoomSceneQaActivity : ComponentActivity() {
         val rule = intent.getBooleanExtra("rule", false)
         val postFrom = intent.getFloatExtra("post_from_m", 0f)
         val postTo = intent.getFloatExtra("post_to_m", 0f)
+        // No bottom line nor button over the view: a script taps the floor anywhere.
+        val bare = intent.getBooleanExtra("bare", false)
         setContent {
             SceneViewDemoTheme {
                 val room = rememberRoomSceneState(eyeHeight = eyeHeight)
@@ -104,21 +106,21 @@ class RoomSceneQaActivity : ComponentActivity() {
                             }
                         }
                     }
-                    Column(
+                    val distance = room.position?.let { hypot(it.x, it.z) }
+                    val readout = String.format(
+                        Locale.ROOT, "tracking %s · camera %s · %s · x%.2f · eye %.2f m",
+                        room.tracking, room.camera,
+                        distance?.let { String.format(Locale.ROOT, "%.2f m away", it) } ?: "not placed",
+                        room.scale, room.eyeHeight,
+                    )
+                    LaunchedEffect(readout) { Log.i("RoomSceneQa", readout) }
+                    if (!bare) Column(
                         Modifier
                             .align(Alignment.BottomCenter)
                             .windowInsetsPadding(WindowInsets.safeDrawing)
                             .padding(16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        val distance = room.position?.let { hypot(it.x, it.z) }
-                        val readout = String.format(
-                            Locale.ROOT, "tracking %s · camera %s · %s · x%.2f · eye %.2f m",
-                            room.tracking, room.camera,
-                            distance?.let { String.format(Locale.ROOT, "%.2f m away", it) } ?: "not placed",
-                            room.scale, room.eyeHeight,
-                        )
-                        LaunchedEffect(readout) { Log.i("RoomSceneQa", readout) }
                         BasicText(
                             text = readout,
                             modifier = Modifier

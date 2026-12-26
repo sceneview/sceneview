@@ -26,7 +26,6 @@ import io.github.sceneview.ar.R
 /** The sentence that tells a person what a [RoomSceneView] in this [tracking] mode does. */
 internal fun roomNoticeRes(tracking: RoomTracking): Int = when (tracking) {
     RoomTracking.Rotation -> R.string.sceneview_room_notice_rotation
-    RoomTracking.Compass -> R.string.sceneview_room_notice_compass
     RoomTracking.Tilt -> R.string.sceneview_room_notice_tilt
     RoomTracking.None -> R.string.sceneview_room_notice_none
 }

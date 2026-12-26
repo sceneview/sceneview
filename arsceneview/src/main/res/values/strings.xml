@@ -76,7 +76,6 @@
 
     <!-- RoomSceneView: a model in the room on a phone that cannot run ARCore. Never call it AR. -->
     <string name="sceneview_room_notice_rotation">Preview without AR: stay where you are and turn your phone. The size is approximate.</string>
-    <string name="sceneview_room_notice_compass">Preview without AR: stay where you are and turn your phone slowly. The size is approximate.</string>
     <string name="sceneview_room_notice_tilt">Preview without AR: the model stays in front of your camera. The size is approximate.</string>
     <string name="sceneview_room_notice_none">Preview without AR: this phone has no motion sensor, so the view is fixed. The size is approximate.</string>
     <string name="sceneview_room_camera_permission_body">Allow the camera to see the model in your room. Nothing is recorded or uploaded. If no dialog appears, allow it in Settings.</string>

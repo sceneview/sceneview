@@ -109,6 +109,9 @@ internal class RoomCameraFeed(
     @Volatile private var streamWidth = 0
     @Volatile private var streamHeight = 0
 
+    /** The camera's own timestamp of the picture last drawn, 0 while none is. Main thread. */
+    val imageTimestampNanos: Long get() = if (isDestroyed || !isShown) 0L else stream.timestamp
+
     /** How many cameras were opened so far: a new one may send another size. */
     @Volatile var openCount = 0
         private set

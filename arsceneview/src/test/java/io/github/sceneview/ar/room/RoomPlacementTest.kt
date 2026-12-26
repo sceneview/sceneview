@@ -183,6 +183,8 @@ class RoomPlacementTest {
         val tracker = RoomOrientationTracker(RoomTracking.Rotation, imageDelayNanos = 0)
         state.tracker = tracker
         val north = Quaternion.fromAxisAngle(x, 90f)
+        // The accelerometer of an upright phone: the rotation is believed once it agrees with it.
+        tracker.onAcceleration(0f, 9.81f, 0f, 0)
         tracker.onRotationVector(north.x, north.y, north.z, north.w, 0)
         assertEquals(0f, headingDegrees(tracker.camera(0)!!)!!, 1e-2f)
         val turned = Quaternion.fromAxisAngle(Float3(0f, 0f, 1f), 50f) * north

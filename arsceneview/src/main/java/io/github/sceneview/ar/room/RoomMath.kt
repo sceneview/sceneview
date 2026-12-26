@@ -109,10 +109,10 @@ internal fun lowPass(dtSeconds: Float, tauSeconds: Float): Float = when {
 }
 
 /**
- * The last half second of orientations, to read the one the camera image on screen was taken
- * with: the picture reaches the screen tens of milliseconds after the sensor sample does.
+ * The last second of orientations at 100 Hz, to read the one the camera image on screen was
+ * taken with: the picture reaches the screen tens of milliseconds after the sensor sample does.
  */
-internal class RoomOrientationHistory(private val capacity: Int = 64) {
+internal class RoomOrientationHistory(private val capacity: Int = 128) {
     private val times = LongArray(capacity)
     private val values = arrayOfNulls<Quaternion>(capacity)
     private var count = 0
