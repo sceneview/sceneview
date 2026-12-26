@@ -682,7 +682,7 @@ SceneView {
   `is MediaPlayerState.Ready` branch.
 - **`fileLocation` and `videoPath` accept a URL.** A location with a scheme (`https://`, `file://`,
   `content://`, `android.resource://`) is streamed or read from there; a location without one is
-  still a path under `assets/`. A streamed URL needs the `android.permission.INTERNET` permission.
+  still a path under `assets/`. A streamed URL uses the `INTERNET` permission the library declares.
 - **`isLooping` and `autoPlay` are reactive.** They were read once; they are now applied each time
   they change, so `autoPlay = isPlaying` is a play/pause button. If you start and pause the player
   yourself, pass `autoPlay = false` and leave it there.
