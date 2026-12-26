@@ -8,7 +8,7 @@ import { validateCode } from "../../src/validator.js";
  * The Kotlin this server answers, and the Kotlin of every public page, must pass its own validator.
  *
  * It takes a second and needs no Android SDK. The full check is `:snippets-check`, in
- * `mcp-templates-compile.yml` and `snippets-check.yml`: it compiles the answers and some pages.
+ * `.github/checks/snippets.sh`: it compiles the answers and some pages.
  */
 function kotlinBlocks(markdown: string): string[] {
   return [...markdown.matchAll(/^[ \t]*```kotlin([^\n]*)\n([\s\S]*?)^[ \t]*```/gm)]
