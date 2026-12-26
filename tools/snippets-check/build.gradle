@@ -52,7 +52,6 @@ android {
         main {
             kotlin.srcDirs += "$buildDir/generated/snippets"
             kotlin.srcDirs += "src/llm2x/kotlin"
-            kotlin.srcDirs += "src/ai_trial/kotlin"
             if (mcpTemplatesDir) {
                 kotlin.srcDir rootProject.file(mcpTemplatesDir)
             }
