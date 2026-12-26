@@ -2416,14 +2416,14 @@
   },
   {
     "file": "docs/docs/product-configurator.md",
-    "line": 153,
+    "line": 162,
     "version": "4.83.1",
     "reason": "Published release floor for automatic on-demand material writes and documented 4.83.1 configurator limits.",
     "context": "## Part selection limits in 4.83.1 and later"
   },
   {
     "file": "docs/docs/product-configurator.md",
-    "line": 155,
+    "line": 164,
     "version": "4.83.1",
     "reason": "Published release floor for automatic on-demand material writes and documented 4.83.1 configurator limits.",
     "context": "In **4.83.1 and later**, `onSingleTapConfirmed` identifies the tapped `ModelNode`, not an individual sub-mesh or primitive inside a single `.glb` file. Build part tabs, chips, or swatches in Compose UI keyed to your glTF material names (`modelNode.materialInstances`) or child `renderableNodes`."

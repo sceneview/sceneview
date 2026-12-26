@@ -1,12 +1,14 @@
 ---
-description: Load .stl, .3mf, .obj, and .ply 3D-printing models in an Android Jetpack Compose or ARCore app with SceneView, automatic units, and pure-Kotlin converters.
+description: Load .stl, .3mf, .obj, and .ply 3D-printing models in an Android Jetpack Compose or ARCore app with SceneView — millimeters by default, the unit a 3MF declares, and pure-Kotlin converters.
 ---
 
 # How do I preview STL and 3MF files in an Android app?
 
 Use SceneView (`io.github.sceneview:sceneview:{{ sceneview_version }}`) and pass a `.stl`, `.3mf`, `.obj`, `.ply`, or `.glb` asset path, `content://` URI, or HTTPS URL directly to `rememberModelInstance`.
 
-Pure-Kotlin converters in `sceneview-core` parse the mesh off the main thread, convert Z-up CAD coordinates to Y-up meters, keep `.3mf` units and filament colors, and feed the resulting glTF binary directly into Filament — no manual index/vertex buffers and no `WebView`.
+Pure-Kotlin converters in `sceneview-core` parse the mesh off the main thread, scale it to meters, and feed the resulting glTF binary directly into Filament — no manual index/vertex buffers and no `WebView`.
+
+A 3MF keeps its declared unit and its `<basematerials>` / `<m:colorgroup>` colors, and is rotated from Z-up to Y-up. STL, OBJ and PLY keep the axes of the file: rotate a Z-up STL yourself with `rotation = Rotation(x = -90f)` on the `ModelNode`.
 
 ## Answer: minimal STL / 3MF viewer in Compose
 
@@ -24,14 +26,15 @@ import io.github.sceneview.rememberModelInstance
 
 @Composable
 fun PrintModelPreview(
-    fileLocation: String = "models/printed-icosahedron.3mf",
-    overrideUnit: ModelUnit? = null, // null reads 3MF unit XML; STL/OBJ/PLY default to Millimeters
+    // Also an asset path ("models/part.stl") or a content:// URI. A URL needs the INTERNET permission.
+    fileLocation: String = "https://sceneview.dev/models/printed-icosahedron.3mf",
+    overrideUnit: ModelUnit? = null, // null: a 3MF keeps its own unit, STL/OBJ/PLY are read as millimeters
 ) {
     SceneView(modifier = Modifier.fillMaxSize()) {
         rememberModelInstance(modelLoader, fileLocation, unit = overrideUnit)?.let { instance ->
             ModelNode(
                 modelInstance = instance,
-                scaleToUnits = 1f,
+                scaleToUnits = 1f, // fits the preview: the unit shows in the measured size and in AR
                 centerOrigin = Position(0f, -1f, 0f),
             )
         }
@@ -39,7 +42,7 @@ fun PrintModelPreview(
 }
 ```
 
-Pass `unit = ModelUnit.Inches`, `ModelUnit.Centimeters`, or `ModelUnit.Meters` when loading STL, OBJ, or PLY files authored in non-millimeter CAD units.
+Pass `unit = ModelUnit.Inches`, `ModelUnit.Centimeters`, or `ModelUnit.Meters` when loading STL, OBJ, or PLY files authored in non-millimeter CAD units. `scaleToUnits = 1f` fits any model in the preview, so the unit changes the measured size below and the size in AR, not this view.
 
 ## Loading progress, errors, and millimeter size
 
@@ -89,6 +92,7 @@ fun InspectedPrintViewer(fileUri: String, unit: ModelUnit? = null) {
                         centerOrigin = Position(0f, -1f, 0f),
                     )
                 }
+                Text(sizeMm)
             }
         }
     }
@@ -144,16 +148,17 @@ fun PrintModelArPreview(fileUri: String) {
 
 | Format | Read in Android (`sceneview-core`) | Ignored or not supported yet |
 |---|---|---|
-| **`.stl`** | ASCII and binary auto-detection, Z-up to Y-up rotation, default millimeter scaling (override with `ModelUnit`), **32 MiB** and **250,000 triangles** limit. | Non-standard binary STL 2-byte per-triangle color bits; unit metadata (absent in STL spec). |
-| **`.3mf`** | Primary `3D/3dmodel.model`, `unit` attribute (`millimeter`, `centimeter`, `meter`, `inch`, `foot`, `micron`), component transforms, `<basematerials>`, and `<m:colorgroup>` hex colors (**32 MiB** entry limit). | External `p:path` part files (`3D/Objects/*.model` in multi-plate Bambu Studio / OrcaSlicer projects), `texture2d` bitmaps, `p2`/`p3` multi-color gradients, beam lattices, and sliced G-code. |
-| **`.obj` + `.mtl`** | Positions, normals, UVs, and relative `.mtl` colors (`Ka`, `Kd`, `Ke`, `Ns`, `d`, `Tr`), defaulting to millimeters. | Bitmap textures (`map_Kd`, `bump`) and free-form curves. |
-| **`.ply`** | ASCII and binary little-endian meshes with vertex `red`/`green`/`blue` colors up to **32 MiB**, **1M vertices**, and **1M triangles**; splat captures load via [`SplatNode`](gaussian-splats.md). | Big-endian binary PLY; triangleless point clouds without splat spherical-harmonics properties. |
+| **`.stl`** | ASCII and binary auto-detection, default millimeter scaling (override with `ModelUnit`), **32 MiB** and **250,000 triangles** limit. The axes of the file are kept. | Z-up to Y-up rotation (STL declares no up axis: rotate the node yourself); non-standard binary STL 2-byte per-triangle color bits; unit metadata (absent in STL spec). |
+| **`.3mf`** | Primary `3D/3dmodel.model`, `unit` attribute (`millimeter`, `centimeter`, `meter`, `inch`, `foot`, `micron`), Z-up to Y-up rotation, component transforms, `<basematerials>`, and `<m:colorgroup>` hex colors. No fixed size cap on Android: ZIP64 archives are refused, and a file too large for the heap ends in `ModelLoadState.Failed`. | External `p:path` part files (`3D/Objects/*.model` in Bambu Studio / OrcaSlicer projects: the load fails), slicer filament and painted colors (`Metadata/*.config`, `paint_color`, `mmu_segmentation`), `texture2d` bitmaps, `p2`/`p3` multi-color gradients (the triangle takes its `p1` color), beam lattices, and sliced G-code. |
+| **`.obj`** | Positions, normals, and UVs in neutral gray, defaulting to millimeters, Y-up kept. For `.mtl` colors (`Kd`, `d`, `Tr`), call `ObjLoader.toGlb(bytes, ThreeMfUnit.MILLIMETER) { siblings[it] }` from `sceneview-core` yourself and load the GLB it returns. | The `.mtl` file when the `.obj` goes through `rememberModelInstance`; `Ka`, `Ke`, and `Ns`; bitmap textures (`map_Kd`, `bump`); free-form curves. |
+| **`.ply`** | ASCII, binary little-endian, and binary big-endian meshes with vertex `red`/`green`/`blue`/`alpha` colors up to **32 MiB**, **1M vertices**, and **1M triangles**; polygons are triangulated and the axes of the file are kept; splat captures load via [`SplatNode`](gaussian-splats.md). | Point clouds with no `face` element, unless they are Gaussian splats. |
 
-Multi-plate Bambu Studio, OrcaSlicer, and PrusaSlicer `.3mf` files (which use external `3D/Objects/*.model` files) open directly in the browser [3MF viewer](https://sceneview.dev/3mf-viewer/) and can be exported to `.glb` or `.stl` with the [3D converter](https://sceneview.dev/convert/).
+Bambu Studio and OrcaSlicer projects keep their meshes in external `3D/Objects/*.model` parts: on Android the load fails. PrusaSlicer writes one `3D/3dmodel.model`, which Android reads without its filament or painted colors.
+ All three open plate by plate in the browser [3MF viewer](https://sceneview.dev/3mf-viewer/), which saves each part as `.stl` or `.glb`; the [3D converter](https://sceneview.dev/convert/) does the same.
 
 ## Pure-Kotlin KMP conversion (`sceneview-core`)
 
-To pre-convert bytes on any Kotlin Multiplatform target (Android, JVM desktop, JS) or inspect a stream before upload:
+To pre-convert bytes on any Kotlin Multiplatform target (Android, JVM desktop, JS) or inspect a stream before upload, use `io.github.sceneview:sceneview-core:{{ sceneview_version }}`, which `sceneview` already brings in:
 
 ```kotlin
 import io.github.sceneview.core.model.ModelConverter
@@ -161,10 +166,12 @@ import io.github.sceneview.core.model.ModelFormat
 import io.github.sceneview.core.model.ModelUnit
 
 fun convertCadBytesToGlb(fileName: String, rawBytes: ByteArray): ByteArray {
+    // Throws UnsupportedModelFormat for a format it does not know.
     val format = ModelFormat.sniff(fileName, rawBytes)
-        ?: error("Unsupported model format: $fileName")
+    // Throws it too for a Gaussian splat (.spz, splat .ply): that loads with SplatNode.
     return ModelConverter.toGlb(rawBytes, format, ModelUnit.Millimeters)
 }
+
 ```
 
 ## See also

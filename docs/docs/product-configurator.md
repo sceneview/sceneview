@@ -42,24 +42,28 @@ fun ProductPartConfigurator(paleOak: Boolean, brassHardware: Boolean) {
     LaunchedEffect(modelNode, paleOak, brassHardware) {
         modelNode?.materialInstances?.flatten()?.forEach { material ->
             when (material.name) {
+                // The `else` values are the ones of the file, already linear: no toLinearSpace().
                 "wood Brown" -> {
-                    val tint = if (paleOak) Color(0xFFEADBC0) else Color(0xFFFFFFFF)
-                    material.setBaseColorFactor(colorOf(tint).toLinearSpace())
-                    material.setRoughnessFactor(if (paleOak) 0.25f else 0.70f)
+                    val tint = if (paleOak) colorOf(Color(0xFFEADBC0)).toLinearSpace()
+                    else colorOf(0.14f, 0.07f, 0.01f)
+                    material.setBaseColorFactor(tint)
+                    material.setRoughnessFactor(if (paleOak) 0.25f else 1f)
                 }
 
                 "metal" -> {
-                    val finish = if (brassHardware) Color(0xFFE5C158) else Color(0xFF444850)
-                    material.setBaseColorFactor(colorOf(finish).toLinearSpace())
+                    val finish = if (brassHardware) colorOf(Color(0xFFE5C158)).toLinearSpace()
+                    else colorOf(0.28f, 0.26f, 0.23f)
+                    material.setBaseColorFactor(finish)
                     material.setMetallicFactor(1f)
-                    material.setRoughnessFactor(if (brassHardware) 0.15f else 0.35f)
+                    material.setRoughnessFactor(if (brassHardware) 0.15f else 0.3f)
                 }
             }
         }
     }
 
     SceneView(modifier = Modifier.fillMaxSize()) {
-        rememberModelInstance(modelLoader, "models/SheenChair.glb")?.let { instance ->
+        // A URL needs the INTERNET permission. Or bundle the file and pass "models/SheenChair.glb".
+        rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")?.let { instance ->
             ModelNode(
                 modelInstance = instance,
                 scaleToUnits = 1f,
@@ -73,17 +77,17 @@ fun ProductPartConfigurator(paleOak: Boolean, brassHardware: Boolean) {
 
 ### Important PBR rules for recoloring glTF models
 
-- **Convert Compose `Color` to linear space:** glTF / Filament shaders multiply in linear RGB, so wrap every `Color` in `colorOf(composeColor).toLinearSpace()`.
+- **Convert Compose `Color` to linear space:** glTF / Filament shaders multiply in linear RGB, so wrap every `Color` in `colorOf(composeColor).toLinearSpace()`. A `baseColorFactor` copied from the glTF file is already linear: pass it as `colorOf(r, g, b)`.
+- **Write the file's values to go back:** a setter replaces the value of the file, so the "off" state has to write it again. In `SheenChair.glb`, `wood Brown` is `[0.14, 0.07, 0.01]` with a roughness factor of `1.0`, and `metal` is `[0.28, 0.26, 0.23]` with `0.3`.
+
 - **`baseColorFactor` multiplies `baseColorMap`:** tinting a neutral wood grain (`#EADBC0`) keeps natural grain detail, whereas tinting an already vivid colored texture or a material using `KHR_materials_sheen` shifts the final color. For completely different fabrics or textures, swap the texture via `setBaseColorMap(texture)` or export `KHR_materials_variants`.
 - **Inspect part meshes too:** if one material name is shared across multiple nodes, walk `modelNode.renderableNodes` and match `renderableNode.name`.
 
 ## Switch `KHR_materials_variants`, studio lighting, and `ContactShadow`
 
-When artists author distinct finishes in Blender (`Oak`, `Walnut`, `Velvet Blue`), read `instance.materialVariantNames`, call `instance.applyMaterialVariant(index)`, and wake the frame with `modelNode?.requestRender()`. Wrap dynamic SKU loads in `key(modelUrl)` so the previous model's GPU resources are destroyed immediately:
+When artists author distinct finishes in the file (the Sheen Chair has `Mango Velvet` and `Peacock Velvet`), read `instance.materialVariantNames`, call `instance.applyMaterialVariant(index)`, and wake the frame with `modelNode?.requestRender()`. Wrap dynamic SKU loads in `key(modelUrl)` so the previous model's GPU resources are destroyed immediately:
 
 ```kotlin
-@file:OptIn(io.github.sceneview.ExperimentalSceneViewApi::class)
-
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -93,6 +97,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import io.github.sceneview.ExperimentalSceneViewApi
 import io.github.sceneview.SceneView
 import io.github.sceneview.environment.rememberHDREnvironment
 import io.github.sceneview.math.Position
@@ -105,11 +110,14 @@ import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
 
+// rememberHDREnvironment is experimental.
+@OptIn(ExperimentalSceneViewApi::class)
 @Composable
 fun VariantStudioConfigurator(modelUrl: String, selectedVariant: String?) {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val environmentLoader = rememberEnvironmentLoader(engine)
+    // Your own HDR, in src/main/assets/environments/. Until it is loaded, the default studio light.
     val studioEnv = rememberHDREnvironment(environmentLoader, "environments/studio_2k.hdr")
         ?: rememberEnvironment(environmentLoader)
 
@@ -131,6 +139,7 @@ fun VariantStudioConfigurator(modelUrl: String, selectedVariant: String?) {
             modifier = Modifier.fillMaxSize(),
             engine = engine,
             modelLoader = modelLoader,
+            environmentLoader = environmentLoader,
             environment = studioEnv,
         ) {
             ContactShadow(
@@ -156,10 +165,11 @@ In **4.83.1 and later**, `onSingleTapConfirmed` identifies the tapped `ModelNode
 
 ## Web configurator API (Alpha)
 
-With `sceneview-web`, reuse the same Filament PBR material parameters and lighting presets in the browser:
+With `sceneview-web`, the same recoloring by material name runs in the browser, on Filament too:
 
 ```js
-const viewer = await SceneView.modelViewer("stage", "/models/SheenChair.glb", {
+const viewer = await SceneView.modelViewer("stage", "https://sceneview.dev/models/platforms/SheenChair.glb", {
+
   studio: "light",
 });
 console.log(viewer.getMaterialNames());

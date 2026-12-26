@@ -1875,7 +1875,8 @@ body[data-sheet-scene-lab] .row dd{min-width:0;}
 .splats-code-grid,.splats-info-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-16);}
 .splats-code-grid>*,.splats-info-grid>*{min-width:0;}
 .splats-code-grid .code-block{display:flex;flex-direction:column;margin:0;}
-.splats-code-grid .code-block pre{flex:1;padding:var(--space-16);font-size:.8rem;line-height:1.5;}
+.splats-code-grid .code-block pre{flex:1;}
+body.answer-page .splats-code-grid .code-block pre{padding:var(--space-16);font-size:.8rem;line-height:1.5;}
 .splats-info-grid>*{display:flex;flex-direction:column;gap:var(--space-12);}
 .splats-info-grid .actions{margin:auto 0 0;}
 @media(min-width:821px){
@@ -1902,12 +1903,15 @@ body[data-sheet-scene-lab] .row dd{min-width:0;}
  .splats-hero-grid,.answer-hero .splats-hero-grid{gap:14px;}
  body:is(.splats-page,.answer-page) .page-intro.splats-hero{padding:16px;margin-top:12px;}
  body:is(.splats-page,.answer-page) .splats-hero .hero-eyebrow{padding:4px 10px;font-size:.66rem;line-height:1.25;margin-bottom:8px;}
- body:is(.splats-page,.answer-page) .splats-hero h1{font-size:clamp(1.62rem,6.4vw,2.15rem);line-height:1.08;margin-bottom:8px;}
+ body.splats-page .splats-hero h1{font-size:clamp(1.7rem,6.8vw,2.15rem);line-height:1.06;margin-bottom:8px;}
+ body.answer-page .splats-hero h1{font-size:clamp(1.62rem,6.4vw,2.15rem);line-height:1.08;margin-bottom:8px;}
  body:is(.splats-page,.answer-page) .splats-hero .lead{font-size:.86rem;line-height:1.38;margin:0;}
  body:is(.splats-page,.answer-page) .splats-hero .actions{margin:12px 0 0;gap:8px;}
- body:is(.splats-page,.answer-page) .splats-figure figcaption{padding:8px 12px;font-size:.74rem;line-height:1.35;}
+ body.splats-page .splats-figure figcaption{padding:8px 12px;font-size:.74rem;line-height:1.3;}
+ body.answer-page .splats-figure figcaption{padding:8px 12px;font-size:.74rem;line-height:1.35;}
  body:is(.splats-page,.answer-page) .answer-pair-label{padding:6px 8px;font-size:.74rem;line-height:1.25;}
- body:is(.splats-page,.answer-page) .splats-code-grid .code-block pre{padding:12px;font-size:.72rem;}
+ body.answer-page .splats-code-grid .code-block pre{padding:12px;font-size:.72rem;}
+
  .splat-spotlight__link{grid-template-columns:108px minmax(0,1fr);}
  .splat-spotlight__body{padding:12px 14px;gap:4px;}
  .splat-spotlight__body h3{font-size:.94rem;line-height:1.22;}
