@@ -106,7 +106,7 @@ open class RotateGestureDetector(
     /**
      * The rotation factor in degrees from the previous rotation event to the current event.
      *
-     * This value is defined as ([currentAngle] / [previousAngle]).
+     * The shortest signed turn from [previousAngle] to [currentAngle].
      */
     var rotation = 0f
         private set
@@ -225,11 +225,11 @@ open class RotateGestureDetector(
         currentSpan =
             sqrt(currentFingerDiffX * currentFingerDiffX + currentFingerDiffY * currentFingerDiffY)
         previousSpan =
-            sqrt(previousFingerDiffX * previousFingerDiffX + currentFingerDiffY * currentFingerDiffY)
+            sqrt(previousFingerDiffX * previousFingerDiffX + previousFingerDiffY * previousFingerDiffY)
 
-        previousAngle = atan2(previousFingerDiffY, currentFingerDiffX)
+        previousAngle = atan2(previousFingerDiffY, previousFingerDiffX)
         currentAngle = atan2(currentFingerDiffY, currentFingerDiffX)
-        rotation = degrees(currentAngle - previousAngle)
+        rotation = degrees(NodeEditingInertia.wrapRadians(currentAngle - previousAngle))
 
         // Pressure
         currentPressure = event.getPressure(event.actionIndex)

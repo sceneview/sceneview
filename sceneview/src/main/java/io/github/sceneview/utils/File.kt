@@ -165,13 +165,19 @@ object FileLoader {
         return stream?.use { ByteBuffer.wrap(it.readFully(onProgress = onProgress, checkCancelled = checkCancelled)) }
     }
 
-    /** A `file://` URI or a bare absolute path: a file on disk, or an APK asset under `/android_asset/`. */
-    private fun localFileStream(context: Context, uri: Uri): InputStream =
+    /** Prefer a literal disk path, then accept the escaped paths and URI suffixes older apps use. */
+    @JvmSynthetic
+    internal fun localFileStream(context: Context, uri: Uri): InputStream {
         if (uri.pathSegments.firstOrNull() == ASSET_FILE_PATH_ROOT) {
-            context.assets.open(uri.pathSegments.drop(1).joinToString("/"))
-        } else {
-            File(uri.path ?: throw IllegalArgumentException("Invalid file URI: $uri")).inputStream()
+            return context.assets.open(uri.pathSegments.drop(1).joinToString("/"))
         }
+        val path = uri.path ?: throw IllegalArgumentException("Invalid file URI: $uri")
+        if (uri.scheme == null && uri.toString() != path) {
+            val literal = File(uri.toString())
+            if (literal.exists()) return literal.inputStream()
+        }
+        return File(path).inputStream()
+    }
 }
 
 

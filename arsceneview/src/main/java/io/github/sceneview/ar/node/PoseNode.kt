@@ -213,7 +213,6 @@ open class PoseNode(
             } ?: false
         } else {
             super.onMove(detector, e)
-            parent?.onMove(detector, e) ?: false
         }
     }
 
