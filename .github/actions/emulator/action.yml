@@ -1,0 +1,31 @@
+name: Run on an emulator
+description: Boots an Android 11 emulator on KVM and runs one command against it.
+
+inputs:
+  script:
+    description: One shell command
+    required: true
+  options:
+    description: How the emulator draws. `guest` shows the pixels of Filament without a GPU, slowly
+    default: -gpu guest
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+        sudo udevadm control --reload-rules
+        sudo udevadm trigger --name-match=kvm
+    - uses: ReactiveCircus/android-emulator-runner@v2
+      with:
+        api-level: 30
+        target: google_apis
+        arch: x86_64
+        cores: 4
+        ram-size: 8192M
+        heap-size: 512M
+        emulator-boot-timeout: 900
+        disable-animations: true
+        emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -no-metrics ${{ inputs.options }}
+        script: ${{ inputs.script }}

@@ -17,8 +17,7 @@ name: AR emulator bench (reusable)
 #   - Google Play Services for AR for the emulator, installed;
 #   - env APK_DIR (the downloaded artifact), AR_CLIP (SceneView's vetted
 #     Pixel 9 recording, an ARCore dataset .mp4), AR_OUT (uploaded afterwards).
-# `.claude/scripts/ar-emulator-bench-smoke.sh` is a working `command`, run on
-# every ar-emulator.yml run.
+# `.github/checks/ar.sh` is a working `command`, run every night (nightly-ci.yml).
 #
 # The app replays a clip when its debug build provides an ARReplayProbe
 # (`LocalARSessionProbe`, SceneView 4.66+). What the bench proves: ARCore
@@ -71,6 +70,10 @@ on:
       timeout-minutes:
         type: number
         default: 40
+      not-measured:
+        description: What an infrastructure failure that repeats does, `warn` (default, the job stays green) or `fail`
+        type: string
+        default: warn
       artifact-name:
         description: Name of the uploaded captures artifact (unique per call when the bench runs in a matrix)
         type: string
@@ -159,6 +162,7 @@ jobs:
       - name: AR verdict
         env:
           KIND: ${{ steps.kind2.outputs.kind || steps.kind1.outputs.kind }}
+          NOT_MEASURED: ${{ inputs.not-measured }}
         run: |
           case "$KIND" in
             pass) echo "AR bench: pass" ;;
@@ -166,7 +170,8 @@ jobs:
             *)
               msg="AR bench not measured: infrastructure failure twice (emulator, KVM, ARCore, adb or install). Not an AR verdict."
               echo "::warning::$msg"
-              echo "### $msg" >> "$GITHUB_STEP_SUMMARY" ;;
+              echo "### $msg" >> "$GITHUB_STEP_SUMMARY"
+              [ "$NOT_MEASURED" != fail ] || exit 1 ;;
           esac
       - name: Upload captures and logs
         if: always()
