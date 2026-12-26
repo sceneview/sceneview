@@ -27,6 +27,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -671,6 +672,13 @@ private fun LiftScrubberBar(
         activeTrackColor = chrome.accent,
         inactiveTrackColor = chrome.onGlass.copy(alpha = 0.22f),
     )
+    val clampedGap = gapMeters.coerceIn(0f, CONTACT_MAX_MANUAL_GAP_METERS)
+    val sliderState = remember {
+        SliderState(clampedGap, 0, 0f..CONTACT_MAX_MANUAL_GAP_METERS)
+    }
+    if (abs(sliderState.value - clampedGap) > 1e-4f) {
+        sliderState.value = clampedGap
+    }
     GlassSurface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(SceneViewTokens.Radius.full),
@@ -699,16 +707,18 @@ private fun LiftScrubberBar(
                 )
             }
             Slider(
-                value = gapMeters.coerceIn(0f, CONTACT_MAX_MANUAL_GAP_METERS),
-                onValueChange = onGapChange,
-                valueRange = 0f..CONTACT_MAX_MANUAL_GAP_METERS,
+                state = sliderState,
+                onValueChange = { next ->
+                    sliderState.value = next
+                    onGapChange(next)
+                },
                 modifier = Modifier
                     .weight(1f)
                     .padding(horizontal = 4.dp),
                 colors = sliderColors,
-                track = { sliderState ->
+                track = { state ->
                     SliderDefaults.Track(
-                        sliderState = sliderState,
+                        sliderState = state,
                         colors = sliderColors,
                         drawStopIndicator = {},
                     )
