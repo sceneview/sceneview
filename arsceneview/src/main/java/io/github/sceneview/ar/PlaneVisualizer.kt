@@ -164,6 +164,7 @@ class PlaneVisualizer(
     private val animation = PlaneRevealAnimation()
     private var focusTarget = 0f
     private var lastTickNanos = 0L
+    private var standalone = false
 
     // Last values written to the material, so an idle plane costs no JNI call per frame.
     private var pushedOpacity = Float.NaN
@@ -248,9 +249,13 @@ class PlaneVisualizer(
 
     /**
      * Re-reads the plane's pose, polygon and type from ARCore and re-uploads the mesh.
-     * Call on the main thread.
+     * Standalone visualizers show their marks immediately. Call on the main thread.
      */
-    fun updatePlane() = updatePlane(PlaneSurface.of(plane))
+    fun updatePlane() {
+        if (isDestroyed) return
+        standalone = true
+        updatePlane(PlaneSurface.of(plane))
+    }
 
     /** Draws [surface]: the plane as ARCore reads it, or as [PlaneRenderer] merged it. */
     internal fun updatePlane(surface: PlaneSurface) {
@@ -368,6 +373,11 @@ class PlaneVisualizer(
         if (currentIndexCount == 0) {
             removePlaneFromScene()
             return
+        }
+        if (standalone) {
+            // Only PlaneRenderer drives tick(). Settle the reveal on mesh and visibility changes.
+            animation.advance(SCAN_IN_DURATION_MS / 1000f, isShowingPlane(), focusTarget)
+            pushUniforms()
         }
         updateRenderable()
     }
