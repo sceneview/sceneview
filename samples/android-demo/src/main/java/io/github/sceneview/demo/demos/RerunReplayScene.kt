@@ -165,22 +165,12 @@ internal class ReplayDenseLayer(
             return of(cloud, dense.voxelM)
         }
 
-        /**
-         * [cloud] of [voxelM] surfels, meshed and coloured for drawing, with the floor cells it
-         * covers when [withCells] (a live scan's coverage) and the map's [whole]. Off the main thread.
-         */
-        fun of(
-            cloud: DenseCloud,
-            voxelM: Float,
-            withCells: Boolean = false,
-            whole: FloatArray = cloud.positions,
-        ) = ReplayDenseLayer(
+        /** [cloud] of [voxelM] surfels, meshed and coloured for drawing. Off the main thread. */
+        fun of(cloud: DenseCloud, voxelM: Float) = ReplayDenseLayer(
             cloud = cloud,
             voxelM = voxelM,
             mesh = DenseSurfels.mesh(cloud, voxelM),
             atlas = DenseSurfels.atlas(cloud, fallback = DENSE_FALLBACK_COLOR),
-            coveredCells = if (withCells) CoverageGrid.coveredKeys(cloud.positions, cloud.count) else LongArray(0),
-            whole = whole,
         )
 
         /** A surfel the camera never coloured: the sparse points' own neutral. */
@@ -498,7 +488,7 @@ internal class ReplayLayers(
         eye: Vec3? = null,
     ) {
         syncPlanes(frame, floorY, show.planes)
-        syncMeasure(frame, pointStyle, floorY, show.measure && (show.planes || show.measureAlone), eye, locale)
+        syncMeasure(frame, pointStyle, floorY, show.measure, eye, locale)
         setMeasureOnTop(show.measureOnTop)
         // A dense cloud stands in for the sparse one, under the same toggle — a scan still
         // recording shows its feature points until the first dense snapshot.
@@ -800,13 +790,10 @@ internal data class ReplayVisibility(
     val planes: Boolean,
     val points: Boolean,
     val anchors: Boolean,
-    val trail: Boolean,
     /** The photos in the frusta the phone looked from ([DebugGroup.Cameras]). */
-    val cameras: Boolean = trail,
-    /** The room's floor-plan dimensions ([RoomMeasure]), drawn with the planes. */
+    val cameras: Boolean,
+    /** The room's floor-plan dimensions ([RoomMeasure]). */
     val measure: Boolean = false,
     /** The dimensions over everything else: the map, where the room is read as a plan. */
     val measureOnTop: Boolean = false,
-    /** The dimensions without the planes: 3D Scan's live model, which draws no plane. */
-    val measureAlone: Boolean = false,
 )
