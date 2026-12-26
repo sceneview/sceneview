@@ -25,7 +25,7 @@ import java.io.InputStreamReader
 import java.io.OutputStreamWriter
 import java.net.InetSocketAddress
 import java.net.Socket
-import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.ConcurrentLinkedQueue
 
 /**
  * Streams ARCore session data to a Rerun viewer over TCP using the
@@ -110,6 +110,14 @@ public constructor(
     )
 
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private val saveDispatcher = Dispatchers.IO.limitedParallelism(1)
+
+    // The sidecar replies in command order, with no request ID. Keep the queue on the
+    // connection so a late reply from a previous socket cannot consume a new request.
+    private class SidecarWriter(socket: Socket) :
+        BufferedWriter(OutputStreamWriter(socket.getOutputStream(), Charsets.UTF_8)) {
+        val pendingSaves = ConcurrentLinkedQueue<(ShareResult) -> Unit>()
+    }
 
     // Conflated channel: the sender never blocks; a new event replaces any
     // pending one. This gives us drop-on-backpressure semantics for free.
@@ -130,7 +138,7 @@ public constructor(
     @Volatile private var outbox = Channel<String>(capacity = Channel.CONFLATED)
 
     @Volatile private var socket: Socket? = null
-    @Volatile private var writer: BufferedWriter? = null
+    @Volatile private var writer: SidecarWriter? = null
     @Volatile private var writerJob: Job? = null
     @Volatile private var readerJob: Job? = null
     @Volatile private var lastEmitNanos: Long = 0L
@@ -153,11 +161,6 @@ public constructor(
      */
     public val eventsSent: Long
         get() = _eventsSent
-
-    // Listeners for sidecar control acknowledgments (e.g. save_now -> saved).
-    // CopyOnWriteArrayList lets us iterate from the reader thread while
-    // [requestSaveAndShare] mutates from any caller thread.
-    private val ackListeners = CopyOnWriteArrayList<(ShareResult) -> Unit>()
 
     // Runtime kill-switch. When `false`, every `log*` call is a no-op and we
     // don't even build the JSON string — safe to wire unconditionally in
@@ -203,7 +206,7 @@ public constructor(
             try {
                 val s = Socket()
                 s.connect(InetSocketAddress(host, port), /* timeout = */ 2000)
-                val w = BufferedWriter(OutputStreamWriter(s.getOutputStream(), Charsets.UTF_8))
+                val w = SidecarWriter(s)
                 localSocket = s
                 localWriter = w
                 socket = s
@@ -211,7 +214,7 @@ public constructor(
                 _isConnected = true
 
                 // Start the reader for sidecar acks AFTER the socket is live.
-                localReaderJob = scope.launch { readSidecarAcks(s) }
+                localReaderJob = scope.launch { readSidecarAcks(s, w) }
                 readerJob = localReaderJob
 
                 // `box`, not the field: this writer only ever ships events
@@ -250,16 +253,17 @@ public constructor(
 
     /**
      * Reads JSON-lines acks from the sidecar and dispatches each parsed
-     * [RerunWireFormat.ControlAck] to subscribers. Blocking — runs on its
+     * [RerunWireFormat.ControlAck] to the next caller. Blocking — runs on its
      * own coroutine. Exits when the socket closes or the scope is cancelled.
      */
-    private fun readSidecarAcks(socket: Socket) {
+    private fun readSidecarAcks(socket: Socket, writer: SidecarWriter) {
         try {
             val reader = BufferedReader(InputStreamReader(socket.getInputStream(), Charsets.UTF_8))
             while (true) {
                 val line = reader.readLine() ?: break
                 if (line.isBlank()) continue
                 val ack = RerunWireFormat.parseControlAck(line) ?: continue
+                val callback = writer.pendingSaves.poll() ?: continue
                 val result = ShareResult(
                     success = ack.success,
                     path = ack.path,
@@ -267,14 +271,10 @@ public constructor(
                     events = ack.events,
                     reason = ack.reason,
                 )
-                // Snapshot listeners; CopyOnWriteArrayList iteration is safe
-                // even if a listener calls remove during dispatch.
-                for (listener in ackListeners) {
-                    try {
-                        listener(result)
-                    } catch (e: Exception) {
-                        logWarning("ack listener threw: ${e.message}")
-                    }
+                try {
+                    callback(result)
+                } catch (e: Exception) {
+                    logWarning("ack listener threw: ${e.message}")
                 }
             }
         } catch (e: Exception) {
@@ -445,18 +445,19 @@ public constructor(
      *
      * Requires the sidecar to be running with `--save` (the demo's
      * `rerun-bridge.py` defaults to live mode). If the sidecar is in live
-     * mode, `callback` receives a [RerunWireFormat.ControlAck] with
+     * mode, `callback` receives a [ShareResult] with
      * `success = false` and a human-readable `reason`.
      *
-     * The callback fires on the bridge's I/O thread — marshal to your UI
+     * Sidecar replies arrive on the bridge's I/O thread — marshal to your UI
      * thread (e.g. via `mainHandler.post` or a Compose `LaunchedEffect`)
      * before touching UI state.
      *
-     * Returns immediately. Does nothing if the bridge is not connected
-     * (the control message would be dropped on the conflated outbox).
+     * Returns immediately. Until the connection is ready, the callback receives
+     * a failure synchronously on the calling thread.
      */
     public fun requestSaveAndShare(callback: (ShareResult) -> Unit) {
-        if (writerJob?.isActive != true) {
+        val activeWriter = writer
+        if (activeWriter == null || writerJob?.isActive != true) {
             callback(ShareResult(
                 success = false,
                 path = null,
@@ -466,24 +467,15 @@ public constructor(
             ))
             return
         }
-        // One-shot listener: fires once then unsubscribes itself.
-        lateinit var listener: (ShareResult) -> Unit
-        listener = { ack ->
-            ackListeners.remove(listener)
-            callback(ack)
-        }
-        ackListeners.add(listener)
-        // Use a non-conflated path: `outbox` is conflated which would drop
-        // pending event lines. Write directly to the writer instead.
-        scope.launch {
+        // Serialize registration and writes in the same order, outside the conflated outbox.
+        scope.launch(saveDispatcher) {
+            activeWriter.pendingSaves.add(callback)
             try {
-                writer?.let {
-                    it.write(RerunWireFormat.controlSaveNow())
-                    it.flush()
-                }
+                activeWriter.write(RerunWireFormat.controlSaveNow())
+                activeWriter.flush()
             } catch (e: Exception) {
                 logWarning("control write failed: ${e.message}")
-                ackListeners.remove(listener)
+                if (!activeWriter.pendingSaves.remove(callback)) return@launch
                 callback(ShareResult(
                     success = false,
                     path = null,

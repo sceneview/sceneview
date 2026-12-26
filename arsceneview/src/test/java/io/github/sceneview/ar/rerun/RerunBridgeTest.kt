@@ -1,6 +1,7 @@
 package io.github.sceneview.ar.rerun
 
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -9,6 +10,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import org.robolectric.util.ReflectionHelpers
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.net.ServerSocket
@@ -103,21 +105,44 @@ class RerunBridgeTest {
     }
 
     @Test
-    fun `save and share delivers the Python sidecar reply to the caller`() {
+    fun `save fails immediately while connect is still opening the socket`() {
+        val bridge = RerunBridge(port = port)
+        try {
+            // Hold connect() between launching its job and publishing the writer.
+            ReflectionHelpers.setField(bridge, "writerJob", Job())
+            var reply: RerunBridge.ShareResult? = null
+            bridge.requestSaveAndShare { reply = it }
+            assertEquals(false, reply?.success)
+        } finally {
+            bridge.close()
+        }
+    }
+
+    @Test
+    fun `save and share delivers each Python sidecar reply to its caller in order`() {
         val bridge = RerunBridge(port = port)
         try {
             bridge.connect()
             val client = acceptWithin(5000L)
             acceptedSocket = client
             assertTrue(waitFor(2000L) { bridge.isConnected })
-            val reply = CompletableDeferred<RerunBridge.ShareResult>()
-            bridge.requestSaveAndShare { reply.complete(it) }
-            assertEquals(RerunWireFormat.controlSaveNow().trimEnd(), client.lineReader(5000L).readLine())
+            val first = CompletableDeferred<RerunBridge.ShareResult>()
+            val second = CompletableDeferred<RerunBridge.ShareResult>()
+            val reader = client.lineReader(5000L)
+            bridge.requestSaveAndShare { first.complete(it) }
+            assertEquals(RerunWireFormat.controlSaveNow().trimEnd(), reader.readLine())
+            bridge.requestSaveAndShare { second.complete(it) }
+            assertEquals(RerunWireFormat.controlSaveNow().trimEnd(), reader.readLine())
             val line = """{"type": "control", "ack": "saved", "path": "/tmp/take: 1.rrd", "events": 42}"""
-            client.getOutputStream().write((line + "\n").toByteArray())
+            val next = """{"type": "control", "ack": "saved", "path": "/tmp/next.rrd", "events": 43}"""
+            client.getOutputStream().write("$line\n$next\n".toByteArray())
             assertEquals(
                 RerunBridge.ShareResult(true, "/tmp/take: 1.rrd", null, 42, null),
-                runBlocking { withTimeout(2000L) { reply.await() } },
+                runBlocking { withTimeout(2000L) { first.await() } },
+            )
+            assertEquals(
+                RerunBridge.ShareResult(true, "/tmp/next.rrd", null, 43, null),
+                runBlocking { withTimeout(2000L) { second.await() } },
             )
         } finally {
             bridge.close()
