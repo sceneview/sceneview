@@ -73,10 +73,11 @@ object StageFade {
         sky: Skybox?,
         skyTint: Float = LightingStage.STAGE_FADE_SKY_TINT,
         ground: Color? = null,
+        stageColor: Color = SceneViewTokens.Stage.background,
     ) {
         val skyTexture = sky?.texture?.takeIf { ground == null }
         val tone = when {
-            sky == null -> stageLinear
+            sky == null -> stageColor.toLinear()
             ground != null -> ground.toLinear()
             else -> floatArrayOf(skyTint, skyTint, skyTint)
         }
@@ -119,9 +120,15 @@ object StageFade {
      * linear value, so the floor runs into the background with no seam. The caller owns it and
      * destroys it with `engine.safeDestroySkybox`.
      */
-    fun stageBackdrop(engine: Engine): Skybox = Skybox.Builder()
-        .color(stageLinear[0], stageLinear[1], stageLinear[2], 1f)
-        .build(engine)
+    fun stageBackdrop(
+        engine: Engine,
+        color: Color = SceneViewTokens.Stage.background,
+    ): Skybox {
+        val linear = color.toLinear()
+        return Skybox.Builder()
+            .color(linear[0], linear[1], linear[2], 1f)
+            .build(engine)
+    }
 }
 
 /**
@@ -130,13 +137,13 @@ object StageFade {
  * [LightingStage.SHADOW_FLOOR_SIZE] for why the two are split and why the inset is a plane).
  * Neither casts: there is nothing under the floor to shade.
  *
- * Both wear the floor material ([LightingStage.FLOOR_COLOR]); the inset has its own instance
- * because the polygon offset that lets it win the depth test is set per instance.
+ * Both wear the theme-calibrated floor material ([LightingStage.floorColor]); the inset has its
+ * own instance because the polygon offset that lets it win the depth test is set per instance.
  */
 @Composable
-fun SceneScope.LightingStageFloor() {
-    val floorMaterial = rememberFloorMaterial(materialLoader)
-    val insetInstance = rememberFloorMaterial(materialLoader)
+fun SceneScope.LightingStageFloor(isDark: Boolean = true) {
+    val floorMaterial = rememberFloorMaterial(materialLoader, isDark)
+    val insetInstance = rememberFloorMaterial(materialLoader, isDark)
     val insetMaterial = remember(insetInstance) {
         insetInstance.apply {
             setPolygonOffset(
@@ -163,11 +170,11 @@ fun SceneScope.LightingStageFloor() {
 }
 
 @Composable
-private fun rememberFloorMaterial(materialLoader: MaterialLoader): MaterialInstance =
+private fun rememberFloorMaterial(materialLoader: MaterialLoader, isDark: Boolean): MaterialInstance =
     rememberMaterialInstance(
         materialLoader,
-        color = LightingStage.FLOOR_COLOR,
+        color = LightingStage.floorColor(isDark),
         metallic = 0f,
-        roughness = LightingStage.FLOOR_ROUGHNESS,
+        roughness = LightingStage.floorRoughness(isDark),
         reflectance = LightingStage.FLOOR_REFLECTANCE,
     )

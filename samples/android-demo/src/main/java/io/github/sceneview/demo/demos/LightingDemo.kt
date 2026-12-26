@@ -1,11 +1,15 @@
-@file:OptIn(io.github.sceneview.ExperimentalSceneViewApi::class)
-
 package io.github.sceneview.demo.demos
 
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.luminance
 import io.github.sceneview.demo.demos.internal.formatMeasureLength
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLocale
 import io.github.sceneview.demo.common.placement.extentScaledTo
 import io.github.sceneview.math.Size
@@ -55,6 +59,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -62,6 +67,10 @@ import com.google.android.filament.LightManager
 import com.google.android.filament.View.AntiAliasing
 import com.google.android.filament.View.Dithering
 import dev.romainguy.kotlin.math.length
+import io.github.sceneview.ExperimentalSceneViewApi
+import io.github.sceneview.demo.demoSceneFrame
+import io.github.sceneview.demo.fitOrbitRadius
+import io.github.sceneview.demo.isDemoCompactHeight
 import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.RenderQuality
@@ -81,15 +90,17 @@ import io.github.sceneview.demo.demos.internal.StageFade
 import io.github.sceneview.demo.demos.internal.rememberResidentEnvironment
 import io.github.sceneview.demo.initialDemoMode
 import io.github.sceneview.demo.rememberFirstFrameState
-import io.github.sceneview.demo.rememberFitOrbitRadius
 import io.github.sceneview.demo.rememberHeroOrbitCameraManipulator
+import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.ConnectedChoiceRow
+import io.github.sceneview.demo.ui.overMediaEdge
 import io.github.sceneview.environment.Environment
 import io.github.sceneview.environment.rememberHDREnvironment
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
 import io.github.sceneview.math.colorOf
+import io.github.sceneview.node.ContactShadowContext
 import io.github.sceneview.node.DynamicSkyNode
 import io.github.sceneview.node.FogNode
 import io.github.sceneview.rememberCameraNode
@@ -121,6 +132,8 @@ import kotlin.math.abs
  * `rememberResidentEnvironment` read their files in the background and build on main; the
  * environment on screen stays until the next one is ready.
  */
+// RenderQuality, ReflectionProbeNode, FogNode and DynamicSkyNode are currently @ExperimentalSceneViewApi.
+@OptIn(ExperimentalSceneViewApi::class)
 @Composable
 fun LightingDemo(onBack: () -> Unit) {
     val lightingStrings = io.github.sceneview.demo.common.demoStrings()
@@ -198,14 +211,27 @@ fun LightingDemo(onBack: () -> Unit) {
     val heroBaseY = LightingStage.FLOOR_TOP + 0.001f
     val heroCenterY = heroBaseY + heroExtent.y / 2f
     val stageHeight = maxOf(heroExtent.y, LightingStage.PROBE_RADIUS * 2f)
-    val orbitTarget = Position(y = heroBaseY + stageHeight / 2f)
-    val orbitRadius = rememberFitOrbitRadius(
-        extentX = maxOf(LightingStage.SUBJECT_EXTENT_X, heroFootprint),
-        extentY = stageHeight,
-        extentZ = maxOf(heroFootprint, (LightingStage.PROBE_OFFSET_Z + LightingStage.PROBE_RADIUS) * 2f),
-        elevationDegrees = LightingStage.ORBIT_ELEVATION_DEGREES,
-        fill = 0.82f,
-    )
+    val orbitTarget = Position(y = heroBaseY + stageHeight * 0.46f)
+    val configuration = LocalConfiguration.current
+    val screenAspect = remember(configuration.screenWidthDp, configuration.screenHeightDp) {
+        val width = configuration.screenWidthDp.toFloat()
+        val height = configuration.screenHeightDp.toFloat()
+        if (width > 0f && height > 0f) width / height else 0.47f
+    }
+    val orbitRadius = remember(heroFootprint, stageHeight, screenAspect) {
+        fitOrbitRadius(
+            extentX = maxOf(LightingStage.SUBJECT_EXTENT_X, heroFootprint),
+            extentY = stageHeight,
+            extentZ = maxOf(heroFootprint, (LightingStage.PROBE_OFFSET_Z + LightingStage.PROBE_RADIUS) * 2f),
+            aspect = screenAspect,
+            elevationDegrees = LightingStage.ORBIT_ELEVATION_DEGREES,
+            fill = 1f,
+            azimuthInvariant = false,
+        ) * LightingStage.HERO_DISTANCE_SCALE
+    }
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val compactHeight = isDemoCompactHeight()
+    val stageBackdropColor = LightingStage.stageBackdropColor(isDark)
 
 
     // Animate runs the sun as well as the camera; QA mode freezes both. The clock waits for the
@@ -237,9 +263,13 @@ fun LightingDemo(onBack: () -> Unit) {
         LightingRig.Sun -> sunSkyFile
     }
     val fadeSkyTint = if (rig == LightingRig.Sun) sunFadeSkyTint else LightingStage.STAGE_FADE_SKY_TINT
-    // The Image rig's photographs are rooms and streets: the far floor takes their ground tone
-    // rather than a sample of their lamps and windows (see `StageFade.apply`).
-    val fadeGround = if (rig == LightingRig.Image) LightingStage.groundToneFor(environmentFile) else null
+    // The Image rig's photographs are rooms and streets: the far floor takes a theme-calibrated
+    // ground tone rather than sampling lamps and windows (see `StageFade.apply`).
+    val fadeGround = if (rig == LightingRig.Image) {
+        LightingStage.groundToneFor(environmentFile, isDark)
+    } else {
+        null
+    }
     // The sky is drawn when the rig is *about* the world around the subject. A studio is a dark
     // surround by definition, so Studio never draws one.
     val skyVisible = when (rig) {
@@ -284,10 +314,11 @@ fun LightingDemo(onBack: () -> Unit) {
     } else {
         null
     }
-    // With no sky, the backdrop is the stage colour rather than the renderer's black clear: the
-    // floor fades into that colour (see `StageFade`), and it has to meet the same colour behind
-    // it or the fade ends on a band.
-    val stageBackdrop = remember(engine) { StageFade.stageBackdrop(engine) }
+    // With no sky, the backdrop matches the active Atelier theme colour rather than clear black:
+    // the floor fades into that colour (see `StageFade`), so floor and horizon meet without a seam.
+    val stageBackdrop = remember(engine, stageBackdropColor) {
+        StageFade.stageBackdrop(engine, stageBackdropColor)
+    }
     DisposableEffect(stageBackdrop) {
         onDispose { engine.safeDestroySkybox(stageBackdrop) }
     }
@@ -321,6 +352,7 @@ fun LightingDemo(onBack: () -> Unit) {
         sky = environment.skybox.takeIf { skyOnScreen },
         skyTint = fadeSkyTint,
         ground = fadeGround,
+        stageColor = stageBackdropColor,
     )
     SideEffect {
         // The fade's sky sample is sharp only near the far plane (LightingStage.STAGE_FAR).
@@ -368,7 +400,15 @@ fun LightingDemo(onBack: () -> Unit) {
     val renderInvalidator = rememberRenderInvalidator()
     val recenter = rememberCameraRecenter()
 
+    val selectRig: (LightingRig) -> Unit = { next ->
+        if (next != rig) {
+            io.github.sceneview.demo.telemetry.logSampleModeChange(sampleId, next.analyticsMode)
+            rig = next
+        }
+    }
+
     DemoScaffold(
+        themedStage = true,
         title = stringResource(R.string.demo_lighting_title),
         modeCode = rig.code,
         onBack = onBack,
@@ -376,7 +416,7 @@ fun LightingDemo(onBack: () -> Unit) {
         sceneReady = firstFrame.sceneReady,
         contentIssue = firstFrame.contentIssue,
         loadingLabel = stringResource(R.string.demo_lighting_loading),
-        peekHeader = when (rig) {
+        peekHeader = if (compactHeight) null else when (rig) {
             LightingRig.Image -> stringResource(
                 R.string.demo_lighting_status_image,
                 stringResource(environmentOption.label),
@@ -393,6 +433,11 @@ fun LightingDemo(onBack: () -> Unit) {
                 sunStatus.first,
                 sunStatus.second,
             )
+        },
+        bottomOverlay = if (compactHeight) null else {
+            {
+                OnStageRigPill(current = rig, onSelect = selectRig)
+            }
         },
         onResetSettings = {
             environmentOption = LightingStage.defaultEnvironment
@@ -441,12 +486,7 @@ fun LightingDemo(onBack: () -> Unit) {
             recenterDockItem(recenter),
         ),
         controls = {
-            RigSelector(rig) { next ->
-                if (next != rig) {
-                    io.github.sceneview.demo.telemetry.logSampleModeChange(sampleId, next.analyticsMode)
-                    rig = next
-                }
-            }
+            RigSelector(rig, selectRig)
             Text(
                 text = stringResource(rig.explainerRes),
                 style = MaterialTheme.typography.bodyMedium,
@@ -630,9 +670,11 @@ fun LightingDemo(onBack: () -> Unit) {
             )
         },
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val frame = demoSceneFrame()
             SceneView(
                 modifier = Modifier.fillMaxSize(),
+                contentPadding = frame.contentPadding,
                 onFrame = { frameTimeNanos ->
                     firstFrame.onFrame(frameTimeNanos)
                     if (probeEnabled) cameraPosition = cameraNode.worldPosition
@@ -698,7 +740,17 @@ fun LightingDemo(onBack: () -> Unit) {
                 }
 
                 // ── The stage ────────────────────────────────────────────────────────────────
-                LightingStageFloor()
+                LightingStageFloor(isDark = isDark)
+                if (rig == LightingRig.Image) {
+                    // IBL casts no directional shadow; a subtle contact shadow anchors the watch
+                    // cleanly to the studio sweep without inventing a fake light source.
+                    ContactShadow(
+                        size = Size(x = heroFootprint * 1.15f, y = 0f, z = heroFootprint * 1.15f),
+                        context = ContactShadowContext.Floor,
+                        intensity = if (isDark) 0.46f else 0.34f,
+                        position = Position(y = LightingStage.FLOOR_TOP + 0.001f),
+                    )
+                }
                 heroInstance?.let { instance ->
                     // Centre before rotating: an off-origin GLB must turn about its own bounds,
                     // not swing out of frame around its authored pivot.
@@ -810,6 +862,52 @@ private fun RigSelector(current: LightingRig, onRigChange: (LightingRig) -> Unit
         label = { stringResource(it.labelRes) },
     )
     Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
+}
+
+/**
+ * Direct on-stage rig switcher (`Image | Studio | Sun`) floating in frosted glass above the dock
+ * so first-time visitors can compare all three lighting rigs in one tap without opening Settings.
+ */
+@Composable
+private fun OnStageRigPill(current: LightingRig, onSelect: (LightingRig) -> Unit) {
+    val chrome = LocalStageChrome.current
+    val shape = RoundedCornerShape(SceneViewTokens.Radius.full)
+    Row(
+        modifier = Modifier
+            .overMediaEdge(shape, ring = chrome.edgeRing, halo = chrome.edgeHalo)
+            .clip(shape)
+            .background(chrome.glass)
+            .padding(SceneViewTokens.Space.xs)
+            .selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        LightingRig.entries.forEach { option ->
+            val selected = option == current
+            Box(
+                modifier = Modifier
+                    .heightIn(min = 40.dp)
+                    .clip(shape)
+                    .then(
+                        if (selected) Modifier.background(chrome.accent) else Modifier,
+                    )
+                    .selectable(
+                        selected = selected,
+                        role = Role.Tab,
+                        onClick = { onSelect(option) },
+                    )
+                    .padding(horizontal = SceneViewTokens.Space.md, vertical = SceneViewTokens.Space.xs),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = stringResource(option.labelRes),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (selected) MaterialTheme.colorScheme.onPrimary else chrome.onGlass,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
 }
 
 /**

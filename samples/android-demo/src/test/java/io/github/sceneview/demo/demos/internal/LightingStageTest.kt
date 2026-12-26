@@ -71,4 +71,14 @@ class LightingStageTest {
         // Hero and probes sit within 0.4 m of the orbit target.
         assertTrue(LightingStage.stageFadeStart(distance) > distance + 0.4f)
     }
+
+    @Test
+    fun `light and dark themes supply distinct studio floor and backdrop tones`() {
+        val lightFloor = LightingStage.floorColor(isDark = false)
+        val darkFloor = LightingStage.floorColor(isDark = true)
+        assertTrue("light floor must be brighter than dark floor", lightFloor.red > darkFloor.red)
+        val lightGround = requireNotNull(LightingStage.groundToneFor(LightingStage.defaultEnvironment.file, isDark = false))
+        val darkGround = requireNotNull(LightingStage.groundToneFor(LightingStage.defaultEnvironment.file, isDark = true))
+        assertTrue("light studio ground must be brighter than dark studio ground", lightGround.red > darkGround.red)
+    }
 }
