@@ -544,6 +544,10 @@ class ModelLoader(
      * converter cannot parse (`StlParseException` and its siblings), is logged and handed to
      * [onUnreadable] the same way: `null` by default, thrown by [awaitModelInstance].
      *
+     * A file that cannot be read at all (no network, an HTTP error, a missing file) is logged and
+     * handed to [onReadFailed]: `null` by default, as the loads document, while
+     * [awaitModelInstance] throws the `IOException` there.
+     *
      * [onProgress] gets the [Stage.Reading] and [Stage.Creating] steps, from whichever thread
      * reached them (see [awaitModelInstance], which hands them to the main thread).
      */
@@ -556,12 +560,13 @@ class ModelLoader(
         onUnsupported: (UnsupportedGltfExtensionException) -> Unit = ::logUnsupported,
         onRefused: (GltfLimitException) -> Unit = {},
         onUnreadable: (RuntimeException) -> Unit = {},
+        onReadFailed: (IOException) -> Unit = {},
         unit: ModelUnit? = null,
         onLoadBegun: (Model) -> R,
     ): R? = ModelLoadsInFlight.track {
         loadModelThenTracked(
             fileLocation, resourceResolver, create, onProgress, onDestroyedMeanwhile,
-            onUnsupported, onRefused, onUnreadable, unit, onLoadBegun,
+            onUnsupported, onRefused, onUnreadable, onReadFailed, unit, onLoadBegun,
         )
     }
 
@@ -575,14 +580,24 @@ class ModelLoader(
         onUnsupported: (UnsupportedGltfExtensionException) -> Unit,
         onRefused: (GltfLimitException) -> Unit,
         onUnreadable: (RuntimeException) -> Unit,
+        onReadFailed: (IOException) -> Unit,
         unit: ModelUnit?,
         onLoadBegun: (Model) -> R,
     ): R? {
         onProgress?.invoke(ModelLoadProgress(Stage.Reading, 0f))
-        val buffer = readModelFile(
-            fileLocation,
-            onProgress?.let { report -> { read: Float -> report(ModelLoadProgress(Stage.Reading, READING_END * read)) } },
-        ) ?: run {
+        val buffer = try {
+            readModelFile(
+                fileLocation,
+                onProgress?.let { report -> { read: Float -> report(ModelLoadProgress(Stage.Reading, READING_END * read)) } },
+            )
+        } catch (failed: IOException) {
+            // No network, an HTTP error, a missing file. An abandoned load whose socket was closed
+            // under it is a cancellation, not a failed read.
+            currentCoroutineContext().ensureActive()
+            Log.w(TAG, "Could not read $fileLocation: $failed")
+            onReadFailed(failed)
+            return null
+        } ?: run {
             Log.w(TAG, "Could not read $fileLocation")
             return null
         }
@@ -1039,6 +1054,8 @@ class ModelLoader(
                         onRefused = { throw it },
                         // And for a file in no supported format, or one its converter cannot parse.
                         onUnreadable = { throw it },
+                        // And for a file that cannot be read: the caller gets the `IOException`.
+                        onReadFailed = { throw it },
                         unit = unit,
                         onLoadBegun = { model -> releasedInstance(model).also { loaded = it } },
                     )
