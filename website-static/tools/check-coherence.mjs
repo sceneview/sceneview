@@ -131,7 +131,7 @@ function checkPage(file) {
     // - AGP 8.9.1 (arsceneview 4.x minimum AGP floor)
     // - Sceneform 1.24.1 (free 16 KB release restoring Google Sceneform 1.15–1.17.1 APIs)
     // - SceneView 2.3.5 (last 2.x release, the free 16 KB upgrade from 2.0.1–2.2.1; never the current version)
-    // - "4.83.1 and later" (features already merged on main for the upcoming 4.83.1 patch)
+    // - "4.83.1 and later" (the release a feature came out in: it keeps its number when the site moves to the next one)
     .replace(/\b(?:AGP|Android Gradle Plugin)\b[^.\n]{0,25}\b(?:8\.5\.1|8\.9\.1)\+?/g, blank)
     .replace(/\b(?:Sceneform(?:\s+Maintained)?|com\.gorisse\.thomas\.sceneform(?::sceneform)?|use|to)\b[^.\n]{0,25}\b1\.24\.1\b/gi, blank)
     .replace(/\b1\.15[–-]1\.17\.1\b/g, blank)
