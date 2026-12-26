@@ -345,7 +345,7 @@ private val VERTEX_GOLD = Color(0xFFF2A93B)
 private val GROUND_LIGHT = Color(0xFF8E99AE)
 private val GROUND_DARK = Color(0xFF47546D)
 private val STEM_LIGHT = Color(0xFFB7C0D0)
-private val STEM_DARK = Color(0xFF3E4A60)
+private val STEM_DARK = Color(0xFF5A6B88)
 
 @Preview(name = "Lines & curves (light)", showBackground = true)
 @Composable
