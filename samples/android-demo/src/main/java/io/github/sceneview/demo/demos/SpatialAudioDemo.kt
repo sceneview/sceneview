@@ -149,8 +149,8 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
     val sourcePosition = customPosition ?: SpatialAudioStage.orbitPosition(orbitAngleRad)
     val activeFalloff = remember(falloffMode) {
         when (falloffMode) {
-            FalloffMode.Inverse -> AudioFalloff.Inverse(refDistance = 0.5f, maxDistance = 6f)
-            FalloffMode.Linear -> AudioFalloff.Linear(refDistance = 0.2f, maxDistance = 4f)
+            FalloffMode.Inverse -> AudioFalloff.Inverse(refDistance = 1.6f, maxDistance = 12f)
+            FalloffMode.Linear -> AudioFalloff.Linear(refDistance = 1.2f, maxDistance = 7f)
         }
     }
 
@@ -430,21 +430,21 @@ private fun SceneScope.AcousticBeacon(
 
     Node(position = position) {
         CylinderNode(
-            radius = 0.068f,
-            height = 0.105f,
+            radius = 0.086f,
+            height = 0.130f,
             materialInstance = chassisMat,
-            position = Position(y = -0.055f),
+            position = Position(y = -0.068f),
             apply = { beaconNodes.add(this) },
         )
         SphereNode(
-            radius = 0.064f,
+            radius = 0.082f,
             materialInstance = tweeterMat,
-            position = Position(y = 0.015f),
+            position = Position(y = 0.018f),
             apply = { beaconNodes.add(this) },
         )
         TorusNode(
-            majorRadius = 0.070f,
-            minorRadius = 0.010f,
+            majorRadius = 0.090f,
+            minorRadius = 0.013f,
             majorSegments = 48,
             minorSegments = 10,
             materialInstance = glowRingMat,
@@ -477,7 +477,7 @@ private fun SpatialAudioHudPill(
             verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
         ) {
             Text(
-                text = stringResource(R.string.demo_spatial_audio_drag_hint),
+                text = stringResource(R.string.demo_spatial_audio_hud_level),
                 style = MaterialTheme.typography.labelSmall,
                 color = chrome.onGlass,
                 maxLines = 1,
@@ -553,9 +553,9 @@ private val HUD_MAX_WIDTH = 340.dp
 private val METER_HEIGHT = 4.dp
 
 private val TRACK_RING_LIGHT = Color(0xFFBDC6D6)
-private val TRACK_RING_DARK = Color(0xFF424E66)
+private val TRACK_RING_DARK = Color(0xFF566682)
 private val INNER_RING_LIGHT = Color(0xFFD9DFEB)
-private val INNER_RING_DARK = Color(0xFF2B3547)
+private val INNER_RING_DARK = Color(0xFF39465E)
 private val BEACON_CHASSIS_LIGHT = Color(0xFFF3F6FB)
 private val BEACON_CHASSIS_DARK = Color(0xFF2A3242)
 private val BEACON_DOME_LIGHT = Color(0xFF1F2737)
