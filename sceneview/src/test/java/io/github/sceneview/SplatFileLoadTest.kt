@@ -6,6 +6,7 @@ import io.github.sceneview.core.splat.SplatParseException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -16,6 +17,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.fakes.RoboCursor
+import org.robolectric.shadows.ShadowLog
+import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -28,6 +31,27 @@ class SplatFileLoadTest {
         putFloat(0.25f).putFloat(0.5f).putFloat(1f)
         putInt(0xff0000ff.toInt()).putInt(0x808080ff.toInt())
     }.array()
+
+    @Test
+    fun failureLogsOnlyThePathAndExceptionType() = runBlocking {
+        val path = "https://example.invalid/scan.splat"
+        val url = "$path#DEMO"
+        assertNull(loadSplatCloudOrNull(url, load = { throw IOException("offline at $url") }))
+        val log = ShadowLog.getLogsForTag("SceneView").single()
+        assertEquals("rememberSplatCloud: cannot load $path: IOException", log.msg)
+        assertNull(log.throwable)
+    }
+
+    @Test
+    fun aTruncatedScanLogsTheParseReasonWithoutTheSignature() = runBlocking {
+        val path = "https://example.invalid/scan.splat"
+        assertNull(loadSplatCloudOrNull("$path?signature=DEMO#scan", load = {
+            decodeSplatCloud(ByteArray(3), "scan.splat", Long.MAX_VALUE)
+        }))
+        val log = ShadowLog.getLogsForTag("SceneView").single()
+        assertTrue(log.msg, log.msg.startsWith("rememberSplatCloud: cannot load $path: SPLAT: truncated record"))
+        assertNull(log.throwable)
+    }
 
     @Test
     fun fullPathAndFileUriBothKeepTheExtension() = runBlocking {

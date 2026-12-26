@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.Base64
 import android.util.Log
+import io.github.sceneview.utils.withoutQueryOrFragment
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
@@ -153,7 +154,7 @@ internal object WebPTextureTranscoder {
     ): Transcoded = runCatching {
         rewrite(buffer.duplicate().order(ByteOrder.LITTLE_ENDIAN), transcoder, onUnsupported)
     }.getOrElse { throwable ->
-        Log.w(TAG, "WebP texture transcoding skipped: ${throwable.message}")
+        Log.w(TAG, "WebP texture transcoding skipped: ${throwable.javaClass.simpleName}")
         null
     } ?: Transcoded(buffer, emptySet())
 
@@ -323,7 +324,7 @@ internal object WebPTextureTranscoder {
         onFailure: (uri: String) -> Unit = { failed ->
             Log.e(
                 TAG,
-                "The WebP texture $failed could not be decoded, so it will render untextured: " +
+                "The WebP texture ${failed.withoutQueryOrFragment()} could not be decoded. " +
                         "Filament's Android build ships no image/webp decoder. Re-encode it to " +
                         "PNG or JPEG. See https://sceneview.dev/docs/troubleshooting/"
             )

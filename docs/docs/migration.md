@@ -31,6 +31,27 @@ support the project on [Open Collective](https://opencollective.com/sceneview).
 
 ## SceneView 4.83.x → 4.84 (Android)
 
+### Handle a failed model read
+
+**Breaking change in behavior.** If you caught `IOException`, `SecurityException` or
+`Resources.NotFoundException` to load a fallback, check the result instead. A missing asset,
+an HTTP error, a revoked permission or a missing Android resource now gives `null` from
+`loadModel` and `loadModelInstance`, or an empty list from `loadInstancedModel`. For example, use
+`modelLoader.loadModelInstance(url) ?: modelLoader.loadModelInstance("models/fallback.glb")`.
+
+`loadInstancedModel` also returns an empty list if Filament rejects the bytes after a successful
+read. It previously threw `IllegalArgumentException` in that case. Cancellation still propagates.
+
+For the **main file**, `awaitModelInstance` throws the original read exception and
+`rememberModelLoadState` exposes it in `ModelLoadState.Failed.error`. A thumbnail includes
+the error in `ModelThumbnailState.Failed.reason`. Android `SceneViewer` retries a bundled
+asset with `awaitModelInstance` only if `loadModelInstance` returns `null`. If the retry
+fails, `SceneViewerError.cause` carries its exception.
+
+If a `.gltf` opens but an external `.bin` is missing, `awaitModelInstance` throws an
+`IllegalArgumentException` without the buffer's read exception. A missing texture is
+logged and the model loads without it.
+
 ### `ModelNode` takes `onPartTap` before `apply` ([#4386](https://github.com/sceneview/sceneview/issues/4386))
 
 **Source break**, in two cases:
@@ -78,6 +99,9 @@ outside.
   installer, and at each resume after that, until it returns `false`
   ([#6116](https://github.com/sceneview/sceneview/issues/6116)). Return `false` once ARCore is ready:
   the session starts then. In 4.83 it was asked once.
+- When the user declines the ARCore install, `onSessionFailed` gets an
+  `UnavailableUserDeclinedInstallationException` at each resume, until they tap **Install** on the card
+  ([#6116](https://github.com/sceneview/sceneview/issues/6116)). Do not show a message every time.
 - An `ARSceneView` in a `Dialog` now finds the host activity: it asks for the camera permission and
   checks ARCore there ([#6116](https://github.com/sceneview/sceneview/issues/6116)). In 4.83 it had no
   handler and did neither. Pass `permissionHandler = null` if your app does both itself.
