@@ -1,0 +1,176 @@
+package io.github.sceneview.demo.demos.internal
+
+import androidx.annotation.StringRes
+import androidx.compose.ui.graphics.Color
+import io.github.sceneview.demo.R
+import io.github.sceneview.demo.common.BundledModelCredit
+import io.github.sceneview.demo.common.bundledModelCredits
+import io.github.sceneview.node.ModelPart
+
+internal const val CONFIGURATOR_MODEL_PATH: String = "models/khronos_chronograph_watch.glb"
+internal const val CONFIGURATOR_DEFAULT_EDITION_NAME: String = "Midnight Gold"
+internal const val CONFIGURATOR_QA_CUSTOMIZED: String = "customized"
+
+internal enum class ConfiguratorPartRole(
+    val nodeNames: List<String>,
+    @StringRes val labelRes: Int,
+) {
+    // In the glTF, Bezel Frame is one primitive containing the case, crown guard, and 12/3/6/9 numerals.
+    Case(listOf("Bezel Frame"), R.string.product_configurator_part_case),
+    CarbonWeave(listOf("Band Carbon Fiber"), R.string.product_configurator_part_weave),
+    Strap(listOf("Band Plastic"), R.string.product_configurator_part_strap),
+    Pushers(listOf("Button Metal"), R.string.product_configurator_part_pushers),
+    Clasp(listOf("Clasp DGG"), R.string.product_configurator_part_clasp),
+    Dial(listOf("Watch Face"), R.string.product_configurator_part_dial),
+    Hands(
+        listOf("Hand Hours", "Hand Minutes", "Hand Seconds", "Hand Setting"),
+        R.string.product_configurator_part_hands,
+    ),
+    Caseback(listOf("Backplate Khronos"), R.string.product_configurator_part_caseback),
+}
+
+internal enum class ConfiguratorFinish(
+    @StringRes val labelRes: Int,
+    val metallic: Float?,
+    val roughness: Float?,
+    val clearCoat: Float? = null,
+    val reflectance: Float = 0.5f,
+    val usesCustomMaterial: Boolean = false,
+) {
+    Original(R.string.product_configurator_finish_original, metallic = null, roughness = null),
+    Brushed(R.string.product_configurator_finish_brushed, metallic = 0.94f, roughness = 0.25f, clearCoat = 0f),
+    Polished(R.string.product_configurator_finish_polished, metallic = 1.0f, roughness = 0.08f, clearCoat = 0.35f),
+    Matte(R.string.product_configurator_finish_matte, metallic = 0.04f, roughness = 0.72f, clearCoat = 0f),
+    Enamel(
+        R.string.product_configurator_finish_enamel,
+        metallic = 0.04f,
+        roughness = 0.09f,
+        clearCoat = 1.0f,
+        reflectance = 0.85f,
+        usesCustomMaterial = true,
+    ),
+}
+
+internal data class ConfiguratorSwatch(
+    val key: String,
+    @StringRes val labelRes: Int,
+    val color: Color?,
+    val previewColor: Color,
+)
+
+internal val CONFIGURATOR_SWATCHES: List<ConfiguratorSwatch> = listOf(
+    ConfiguratorSwatch("original", R.string.product_configurator_color_original, null, Color.Transparent),
+    ConfiguratorSwatch("cobalt", R.string.product_configurator_color_cobalt, Color(0xFF1346D1), Color(0xFF1A52E8)),
+    ConfiguratorSwatch("gold", R.string.product_configurator_color_gold, Color(0xFFD9AA4E), Color(0xFFE0B45C)),
+    ConfiguratorSwatch("titanium", R.string.product_configurator_color_titanium, Color(0xFFD6DDE7), Color(0xFFD6DDE7)),
+    ConfiguratorSwatch("emerald", R.string.product_configurator_color_emerald, Color(0xFF1B6E52), Color(0xFF208362)),
+    ConfiguratorSwatch("crimson", R.string.product_configurator_color_crimson, Color(0xFFBF2E2B), Color(0xFFD33834)),
+    ConfiguratorSwatch("bronze", R.string.product_configurator_color_bronze, Color(0xFFB86C4A), Color(0xFFC27252)),
+    ConfiguratorSwatch("obsidian", R.string.product_configurator_color_obsidian, Color(0xFF232832), Color(0xFF2A303C)),
+)
+
+internal enum class ConfiguratorLighting(
+    @StringRes val labelRes: Int,
+    val showEnvironmentBackdrop: Boolean,
+) {
+    Showroom(R.string.ui_showroom, showEnvironmentBackdrop = false),
+    StudioWarm(R.string.demo_environment_studio, showEnvironmentBackdrop = false),
+    Courtyard(R.string.ui_chinese_garden, showEnvironmentBackdrop = true),
+    Sunset(R.string.demo_environment_sunset, showEnvironmentBackdrop = true);
+
+    fun assetPath(isDark: Boolean): String = when (this) {
+        Showroom -> if (isDark) "environments/studio_showroom_dark_2k.hdr" else "environments/studio_showroom_light_2k.hdr"
+        StudioWarm -> "environments/studio_warm_2k.hdr"
+        Courtyard -> "environments/chinese_garden_2k.hdr"
+        Sunset -> "environments/sky_on_fire_2k.hdr"
+    }
+}
+
+internal data class PartStyleOverride(
+    val swatchKey: String? = null,
+    val finish: ConfiguratorFinish = ConfiguratorFinish.Original,
+) {
+    val isDefault: Boolean get() = swatchKey == null && finish == ConfiguratorFinish.Original
+    val swatch: ConfiguratorSwatch? get() = swatchKey?.let(::findConfiguratorSwatch)
+}
+
+internal data class ProductConfiguratorSeed(
+    val selectedNodeName: String?,
+    val overridesByNodeName: Map<String, PartStyleOverride>,
+)
+
+internal fun findConfiguratorSwatch(key: String?): ConfiguratorSwatch? =
+    if (key == null || key == "original") null
+    else CONFIGURATOR_SWATCHES.firstOrNull { it.key == key }
+
+internal fun configuratorPartKey(part: ModelPart): String =
+    "${part.name.orEmpty()}#${part.primitiveIndex}"
+
+internal fun configuratorDefaultVariantIndex(variantNames: List<String>): Int = when {
+    variantNames.isEmpty() -> -1
+    else -> variantNames.indexOf(CONFIGURATOR_DEFAULT_EDITION_NAME).takeIf { it >= 0 } ?: 0
+}
+
+/** Maps taps on the transparent crystal (`Glass Face`) to the dial underneath (`Watch Face`). */
+internal fun resolveTappedPartName(tappedName: String?): String? =
+    if (tappedName == "Glass Face") "Watch Face" else tappedName
+
+internal fun resolveTappedConfiguratorPart(tapped: ModelPart, allParts: List<ModelPart>): ModelPart {
+    val targetName = resolveTappedPartName(tapped.name) ?: return tapped
+    return if (targetName == tapped.name) tapped else allParts.firstOrNull { it.name == targetName } ?: tapped
+}
+
+internal fun configuratorTargetPartNames(partName: String?): Set<String> = when {
+    partName == null -> emptySet()
+    partName in ConfiguratorPartRole.Hands.nodeNames -> ConfiguratorPartRole.Hands.nodeNames.toSet()
+    else -> setOf(partName)
+}
+
+internal fun configuratorTargetParts(allParts: List<ModelPart>, selectedPart: ModelPart): List<ModelPart> =
+    if (selectedPart.name in ConfiguratorPartRole.Hands.nodeNames) {
+        allParts.filter { it.name in ConfiguratorPartRole.Hands.nodeNames }.ifEmpty { listOf(selectedPart) }
+    } else {
+        listOf(selectedPart)
+    }
+
+@StringRes
+internal fun configuratorPartLabelRes(partName: String?): Int? = when (partName) {
+    "Bezel Frame" -> R.string.product_configurator_part_case
+    "Band Carbon Fiber" -> R.string.product_configurator_part_weave
+    "Band Plastic" -> R.string.product_configurator_part_strap
+    "Button Metal" -> R.string.product_configurator_part_pushers
+    "Button Plastic" -> R.string.product_configurator_part_pusher_guards
+    "Clasp DGG" -> R.string.product_configurator_part_clasp
+    "Glass Face" -> R.string.product_configurator_part_crystal
+    "Watch Face" -> R.string.product_configurator_part_dial
+    "Backplate Khronos" -> R.string.product_configurator_part_caseback
+    "Hand Hours", "Hand Minutes", "Hand Seconds", "Hand Setting" -> R.string.product_configurator_part_hands
+    else -> null
+}
+
+internal fun configuratorShouldKeepTexture(partName: String?): Boolean =
+    partName == "Watch Face" || partName == "Backplate Khronos" || partName == "Clasp DGG"
+
+internal fun configuratorQaSeed(qaState: String?): ProductConfiguratorSeed? =
+    if (qaState != CONFIGURATOR_QA_CUSTOMIZED) null
+    else ProductConfiguratorSeed(
+        selectedNodeName = "Bezel Frame",
+        overridesByNodeName = mapOf(
+            "Bezel Frame" to PartStyleOverride(swatchKey = "titanium", finish = ConfiguratorFinish.Brushed),
+            "Band Carbon Fiber" to PartStyleOverride(swatchKey = "cobalt", finish = ConfiguratorFinish.Polished),
+            "Button Metal" to PartStyleOverride(swatchKey = "cobalt", finish = ConfiguratorFinish.Brushed),
+        ),
+    )
+
+internal fun configuratorEffectiveEnamelColor(swatch: ConfiguratorSwatch?, isDark: Boolean): Color =
+    swatch?.color ?: if (isDark) Color(0xFFD6DDE7) else Color(0xFF232832)
+
+internal fun configuratorBundledCredit(creditsMarkdown: String?): BundledModelCredit =
+    creditsMarkdown?.let(::bundledModelCredits)?.firstOrNull { it.path == CONFIGURATOR_MODEL_PATH }
+        ?: BundledModelCredit(
+            path = CONFIGURATOR_MODEL_PATH,
+            title = "Chronograph Watch",
+            source = "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/ChronographWatch",
+            author = "Darmstadt Graphics Group (Eric Chadwick)",
+            license = "CC-BY-4.0",
+        )
