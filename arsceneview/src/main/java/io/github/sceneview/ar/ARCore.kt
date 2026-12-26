@@ -636,9 +636,9 @@ class ARCore(
             publishAvailability(null)
             return true
         }
-        // After INSTALL_REQUESTED, ask ARCore for the result with userRequestedInstall=false.
-        // A cancellation then reaches the existing install error handler before Session().
-        if (installRequested) return installOrCheckResult(handler)
+        // Reuse confirmed support on return from Play and on an explicit Install or Update.
+        // Checking again can return UNKNOWN_CHECKING with no resume to follow.
+        if (installRequested || arCoreAvailability.needsInstall()) return installOrCheckResult(handler)
 
         val availability = handler.checkARCoreAvailability()
         val unavailable = availability.toARCoreAvailability()
@@ -653,15 +653,14 @@ class ARCore(
         // Only the install / update states have a Play Store flow to launch.
         // `UNSUPPORTED_DEVICE_NOT_CAPABLE` makes `requestInstall` throw, and a failed check
         // has nothing to install — both are surfaced, not retried behind the user's back.
-        if (unavailable != ARCoreAvailability.NotInstalled &&
-            unavailable != ARCoreAvailability.NeedsUpdate
-        ) {
-            return false
-        }
-        return installOrCheckResult(handler)
+        return unavailable.needsInstall() && installOrCheckResult(handler)
     }
 
+    private fun ARCoreAvailability?.needsInstall() =
+        this == ARCoreAvailability.NotInstalled || this == ARCoreAvailability.NeedsUpdate
+
     private fun installOrCheckResult(handler: ARPermissionHandler): Boolean {
+        // On return from Play, false asks for the result and reports cancellation before Session().
         installRequested = handler.requestARCoreInstall(userRequestedInstall = !installRequested)
         if (!installRequested) publishAvailability(null)
         return !installRequested
@@ -675,11 +674,9 @@ class ARCore(
     }
 
     /**
-     * Re-runs the ARCore availability check after a verdict reported through
-     * [onARCoreAvailability], launching the install / update flow when there is one (#3374).
-     *
-     * Safe to call from an "Install" / "Update" / "Try again" tap: the install request is
-     * un-latched first, so a user who cancelled the Play Store flow can start it again.
+     * Retries the action reported through [onARCoreAvailability]. Install and Update reuse
+     * the device's confirmed support. If ARCore is now installed, a resumed host starts
+     * the session immediately without waiting for another lifecycle event.
      *
      * @param handler the permission handler; defaults to the one passed to [create].
      */
@@ -692,7 +689,7 @@ class ARCore(
         }
         handler ?: return
         installRequested = false
-        checkPermissionAndInstall(handler)
+        if (checkPermissionAndInstall(handler)) startSessionIfHostResumed()
     }
 
     /**

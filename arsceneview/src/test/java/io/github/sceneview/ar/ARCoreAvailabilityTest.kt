@@ -26,7 +26,7 @@ import org.junit.Test
 class ARCoreAvailabilityTest {
 
     /** Records what [ARCore] publishes, without any Android or Filament dependency. */
-    private class FakeHandler(
+    internal class FakeHandler(
         var availability: ArCoreApk.Availability = ArCoreApk.Availability.SUPPORTED_INSTALLED,
         var installResult: Boolean = false,
         var installThrows: Exception? = null,
@@ -264,7 +264,7 @@ class ARCoreAvailabilityTest {
     }
 
     @Test
-    fun `a cancelled install blocks session creation until an explicit retry succeeds`() {
+    fun `retry after cancellation opens the installer even if availability is still checking`() {
         handler.availability = ArCoreApk.Availability.SUPPORTED_NOT_INSTALLED
         handler.installResult = true
         assertFalse(arCore.checkPermissionAndInstall(handler))
@@ -277,11 +277,10 @@ class ARCoreAvailabilityTest {
         assertEquals(listOf(declined), failures)
 
         handler.installThrows = null
+        handler.availability = ArCoreApk.Availability.UNKNOWN_CHECKING
         arCore.retryARCoreAvailability()
         assertEquals(listOf(true, false, true), handler.installRequests)
-        handler.installResult = false
-        assertTrue(arCore.checkPermissionAndInstall(handler))
-        assertNull(arCore.arCoreAvailability)
+        assertEquals(ARCoreAvailability.NotInstalled, arCore.arCoreAvailability)
     }
 
     @Test
