@@ -74,7 +74,7 @@ class ModelPartRenderTest {
             camera = engine.entityManager.create()
             harness.view.camera = engine.createCamera(camera).apply {
                 setProjection(28.0, WIDTH.toDouble() / HEIGHT, 0.1, 20.0, Camera.Fov.VERTICAL)
-                lookAt(0.3, 0.35, 2.6, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0)
+                lookAt(0.3, 0.35, 2.8, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0)
             }
             // Temporal dithering changes every frame by a level or two, and FXAA makes up to a hundred
             // of them on an edge. Without it, two frames of a still scene are the same to the pixel.
@@ -89,10 +89,10 @@ class ModelPartRenderTest {
             collisions = CollisionSystem(harness.view)
             nodes = SceneNodeManager(harness.scene, collisions).apply { addNode(light) }
             val (left, right) = models.createInstancedModel("robot_expressive.glb", 2)
-            robot = ModelNode(left, autoAnimate = false, scaleToUnits = 1f, centerOrigin = Position(0f, 0f, 0f))
-            neighbor = ModelNode(right, autoAnimate = false, scaleToUnits = 1f, centerOrigin = Position(0f, 0f, 0f))
-            robot.position = robot.position + Position(x = -0.5f)
-            neighbor.position = neighbor.position + Position(x = 0.5f)
+            robot = ModelNode(left, autoAnimate = false, scaleToUnits = 0.7f, centerOrigin = Position(0f, 0f, 0f))
+            neighbor = ModelNode(right, autoAnimate = false, scaleToUnits = 0.7f, centerOrigin = Position(0f, 0f, 0f))
+            robot.position = robot.position + Position(x = -0.6f)
+            neighbor.position = neighbor.position + Position(x = 0.6f)
             nodes.addNode(robot)
             nodes.addNode(neighbor)
             gestures = GestureDetector(InstrumentationRegistry.getInstrumentation().targetContext, null)
@@ -126,7 +126,6 @@ class ModelPartRenderTest {
             robot.rotation = Rotation(y = 20f)
             val animator = robot.modelInstance.animator
             animator.applyAnimation(0, animator.getAnimationDuration(0) / 2)
-            animator.updateBoneMatrices()
         }
         seen += tapEveryPart("animated")
         val missed = robot.parts - seen
@@ -308,7 +307,11 @@ class ModelPartRenderTest {
     }
 
     private fun capture(): Bitmap {
-        harness.runOnMain { harness.renderFrames(3) }
+        harness.runOnMain {
+            // A scene does this before it draws: it is what bends a skinned mesh to its joints.
+            listOf(robot, neighbor).forEach { it.onFrame(System.nanoTime()) }
+            harness.renderFrames(3)
+        }
         return harness.capturePixels()
     }
 
@@ -358,7 +361,7 @@ class ModelPartRenderTest {
 
     private companion object {
         const val TAG = "ModelPartRenderTest"
-        const val WIDTH = 800
+        const val WIDTH = 960
         const val HEIGHT = 480
         val MARK = Color.Magenta
     }
