@@ -36,8 +36,9 @@ support the project on [Open Collective](https://opencollective.com/sceneview).
 **Source break**, in two cases:
 
 - The `ModelNode` composable has a new `onPartTap` parameter, between `isEditable` and `apply`. A call
-  that passes `apply` by position no longer compiles: name it, `apply = { … }`. A trailing lambda is
-  still `content`, and a library compiled against 4.83 still finds the previous function.
+  that passes `apply` by position no longer compiles, or, if its lambda uses nothing of the node, runs
+  at each tap: name it, `apply = { … }`. A trailing lambda is still `content`, and a library compiled
+  against 4.83 still finds the previous function.
 - The `ModelNode` class has new `parts` and `onPartTap` members, and neither can be overridden. Rename
   yours if your subclass declares one with the same name.
 
