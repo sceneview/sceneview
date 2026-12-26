@@ -191,6 +191,26 @@ class AutoPlacementStateTest {
     }
 
     @Test
+    fun `a state kept above the scene places again when the scene comes back`() {
+        // `val state = rememberAutoPlacementState()` above `if (showAr) AutoPlacementScene(state)`,
+        // one model, so the app never calls `selectModel()`. Leaving dismisses the state; coming
+        // back used to request a placement the dismissed state refused, for good.
+        val c = AutoPlacementState()
+        val before = c.ticket
+        c.requestPlacement()
+        assertEquals(FrameEffect.PLACE, c.onFrame(FrameInput(0L, true, surfaceAvailable = true)))
+        c.dismiss()
+
+        c.reopen()
+        c.requestPlacement()
+
+        assertTrue(c.wantsSurface)
+        assertEquals(FrameEffect.PLACE, c.onFrame(FrameInput(16L, true, surfaceAvailable = true)))
+        assertEquals(2, c.placementsCreated)
+        assertFalse("what was issued before the dismiss stays refused", c.acceptsAsset(before))
+    }
+
+    @Test
     fun `a new selection after dismiss opens a fresh session that places again`() {
         // Codex review of #3766, P1: the host keeps one state across chooser ↔ camera, so
         // Back (dismiss) followed by a re-entry must not leave a bricked controller.
