@@ -172,9 +172,8 @@ internal object RerunWireFormat {
         timestampNanos: Long,
         plane: Plane,
     ): String {
-        // Stable id: ARCore Plane identity is object identity; use System.identityHashCode
-        // so the Python sidecar can consistently attach the same entity path across frames.
-        val id = System.identityHashCode(plane)
+        // ARCore can return a new wrapper for the same native plane on each update.
+        val id = plane.hashCode()
         // Keep a defensive fallback (silenced) so a future ARCore Plane.Type
         // addition doesn't crash the bridge — it just shows up as "unknown".
         @Suppress("REDUNDANT_ELSE_IN_WHEN")
@@ -227,7 +226,7 @@ internal object RerunWireFormat {
         timestampNanos: Long,
         anchor: Anchor,
     ): String {
-        val id = System.identityHashCode(anchor)
+        val id = anchor.hashCode()
         val p = anchor.pose
         return anchorJson(
             timestampNanos, id,
@@ -355,10 +354,11 @@ internal object RerunWireFormat {
      * — callers should ignore it and keep reading. Hand-parsed (no JSON lib)
      * to keep the runtime dependency-free, matching the rest of this file.
      */
-    fun parseControlAck(line: String): ControlAck? {
-        // Cheap structural sniff first — avoids regex on every event line.
+    fun parseControlAck(rawLine: String): ControlAck? {
+        if (!rawLine.contains("\"ack\"")) return null
+        // Python's json.dumps adds spaces after colons. Only compact field separators.
+        val line = rawLine.replace(Regex("""("\w+")\s*:\s*"""), "$1:")
         if (!line.contains("\"type\":\"control\"")) return null
-        if (!line.contains("\"ack\"")) return null
 
         val ack = extractStringField(line, "ack") ?: return null
         return when (ack) {

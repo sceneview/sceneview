@@ -317,7 +317,8 @@ class RoomStructureTest {
          * A laptop JVM reads in 2.5 ms, a GitHub-hosted runner in 8.7 ms: this catches a complexity regression, not a
          * phone's frame budget, which wants a device.
          */
-        private const val LIVE_BUDGET_MS = 20.0
+        // A shared CI machine is several times slower from one run to the next: there, only a real drift fails.
+        private val LIVE_BUDGET_MS = if (System.getenv("CI") == null) 20.0 else 200.0
 
         /** A live area is read on a 10 cm grid: within this share of the room's (0.0 % measured here). */
         private const val LIVE_AREA_ERROR = 0.02f

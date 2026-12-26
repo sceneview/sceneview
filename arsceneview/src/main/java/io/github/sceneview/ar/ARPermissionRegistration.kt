@@ -223,7 +223,7 @@ internal class ARPermissionRegistration(
  */
 @Composable
 internal fun rememberActivityARPermissionHandler(): ARPermissionHandler? {
-    val activity = LocalContext.current as? ComponentActivity ?: return null
+    val activity = LocalContext.current.findHost<ComponentActivity>() ?: return null
     val state = rememberSaveable(saver = ARPermissionRegistrationState.Saver) {
         ARPermissionRegistrationState.create()
     }

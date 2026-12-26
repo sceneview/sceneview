@@ -18,6 +18,7 @@ import com.google.ar.core.RecordingStatus
 import com.google.ar.core.Session
 import com.google.ar.core.TrackingFailureReason
 import com.google.ar.core.exceptions.FatalException
+import com.google.ar.core.exceptions.UnavailableUserDeclinedInstallationException
 import io.github.sceneview.ar.arcore.ARSession
 
 /**
@@ -482,7 +483,10 @@ class ARCore(
         } catch (e: Exception) {
             // `requestInstall` throws `Unavailable*Exception` on a device it cannot serve.
             // Classify it so the UI can explain, then still report it to the host.
-            publishAvailability(e.toARCoreAvailability())
+            // A cancelled update leaves the old APK installed. Keep the Update action.
+            if (e !is UnavailableUserDeclinedInstallationException ||
+                arCoreAvailability != ARCoreAvailability.NeedsUpdate
+            ) publishAvailability(e.toARCoreAvailability())
             onException(e)
             false
         }
@@ -632,12 +636,14 @@ class ARCore(
      * @return `true` when the session may be created now.
      */
     private fun checkARCoreInstall(handler: ARPermissionHandler): Boolean {
-        if (!checkAvailability || installRequested) {
-            // Availability checks disabled, or the user is coming back from the Play Store
-            // install we requested: the session may start, so drop any card.
+        if (!checkAvailability) {
             publishAvailability(null)
             return true
         }
+        // Reuse confirmed support on return from Play and on an explicit Install or Update.
+        // Checking again can return UNKNOWN_CHECKING with no resume to follow.
+        if (installRequested || arCoreAvailability.needsInstall()) return installOrCheckResult(handler)
+
         val availability = handler.checkARCoreAvailability()
         val unavailable = availability.toARCoreAvailability()
         if (unavailable == null) {
@@ -651,18 +657,17 @@ class ARCore(
         // Only the install / update states have a Play Store flow to launch.
         // `UNSUPPORTED_DEVICE_NOT_CAPABLE` makes `requestInstall` throw, and a failed check
         // has nothing to install — both are surfaced, not retried behind the user's back.
-        if (unavailable != ARCoreAvailability.NotInstalled &&
-            unavailable != ARCoreAvailability.NeedsUpdate
-        ) {
-            return false
-        }
-        if (!handler.requestARCoreInstall(!installRequested)) {
-            // ARCore reports it is installed after all.
-            publishAvailability(null)
-            return true
-        }
-        installRequested = true
-        return false
+        return unavailable.needsInstall() && installOrCheckResult(handler)
+    }
+
+    private fun ARCoreAvailability?.needsInstall() =
+        this == ARCoreAvailability.NotInstalled || this == ARCoreAvailability.NeedsUpdate
+
+    private fun installOrCheckResult(handler: ARPermissionHandler): Boolean {
+        // On return from Play, false asks for the result and reports cancellation before Session().
+        installRequested = handler.requestARCoreInstall(userRequestedInstall = !installRequested)
+        if (!installRequested) publishAvailability(null)
+        return !installRequested
     }
 
     /** Publishes [availability] to [onARCoreAvailability] when it actually changed. */
@@ -673,11 +678,9 @@ class ARCore(
     }
 
     /**
-     * Re-runs the ARCore availability check after a verdict reported through
-     * [onARCoreAvailability], launching the install / update flow when there is one (#3374).
-     *
-     * Safe to call from an "Install" / "Update" / "Try again" tap: the install request is
-     * un-latched first, so a user who cancelled the Play Store flow can start it again.
+     * Retries the action reported through [onARCoreAvailability]. Install and Update reuse
+     * the device's confirmed support. If ARCore is now installed, a resumed host starts
+     * the session immediately without waiting for another lifecycle event.
      *
      * @param handler the permission handler; defaults to the one passed to [create].
      */
@@ -690,7 +693,7 @@ class ARCore(
         }
         handler ?: return
         installRequested = false
-        checkPermissionAndInstall(handler)
+        if (checkPermissionAndInstall(handler)) startSessionIfHostResumed()
     }
 
     /**

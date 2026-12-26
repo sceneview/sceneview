@@ -1,5 +1,7 @@
 package io.github.sceneview.ar.rerun
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -8,25 +10,20 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import org.robolectric.util.ReflectionHelpers
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.net.ServerSocket
 import java.net.Socket
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 
 /**
  * Integration tests for [RerunBridge] that spin up a local [ServerSocket],
  * run the bridge against it, and assert that the JSON-lines wire format
  * actually makes it over the wire.
  *
- * These tests only use parts of [RerunBridge] that don't touch ARCore —
- * [RerunBridge.logCameraPose] still needs a [com.google.ar.core.Pose], so
- * we feed it via the testable path: constructing the JSON ourselves with
- * [RerunWireFormat.cameraPoseJson] and pushing it through the bridge via
- * the package-internal [RerunBridge.testOnlyEnqueue] hook.
- *
- * We don't test the render-thread drop-on-backpressure semantics here —
- * that's a characteristic of `Channel.CONFLATED` and is covered by the
- * coroutines library's own test suite.
+ * [RerunBridge.testOnlyEnqueue] lets the socket tests send pre-built JSON lines.
  */
 class RerunBridgeTest {
 
@@ -104,6 +101,113 @@ class RerunBridgeTest {
                 "expected camera_pose JSON: ${lines[0]}",
                 lines[0].contains("\"type\":\"camera_pose\""),
             )
+        } finally {
+            bridge.close()
+        }
+    }
+
+    @Test
+    fun `save fails immediately while connect is still opening the socket`() {
+        val bridge = RerunBridge(port = port)
+        try {
+            // Hold connect() between launching its job and publishing the writer.
+            ReflectionHelpers.setField(bridge, "writerJob", Job())
+            var reply: RerunBridge.ShareResult? = null
+            bridge.requestSaveAndShare { reply = it }
+            assertEquals(false, reply?.success)
+        } finally {
+            bridge.close()
+        }
+    }
+
+    @Test
+    fun `save and share delivers each Python sidecar reply to its caller in order`() {
+        val bridge = RerunBridge(port = port)
+        try {
+            bridge.connect()
+            val client = acceptWithin(5000L)
+            acceptedSocket = client
+            assertTrue(waitFor(2000L) { bridge.isConnected })
+            val first = CompletableDeferred<RerunBridge.ShareResult>()
+            val second = CompletableDeferred<RerunBridge.ShareResult>()
+            val reader = client.lineReader(5000L)
+            bridge.requestSaveAndShare { first.complete(it) }
+            assertEquals(RerunWireFormat.controlSaveNow().trimEnd(), reader.readLine())
+            bridge.requestSaveAndShare { second.complete(it) }
+            assertEquals(RerunWireFormat.controlSaveNow().trimEnd(), reader.readLine())
+            val line = """{"type": "control", "ack": "saved", "path": "/tmp/take: 1.rrd", "events": 42}"""
+            val next = """{"type": "control", "ack": "saved", "path": "/tmp/next.rrd", "events": 43}"""
+            client.getOutputStream().write("$line\n$next\n".toByteArray())
+            assertEquals(
+                RerunBridge.ShareResult(true, "/tmp/take: 1.rrd", null, 42, null),
+                runBlocking { withTimeout(2000L) { first.await() } },
+            )
+            assertEquals(
+                RerunBridge.ShareResult(true, "/tmp/next.rrd", null, 43, null),
+                runBlocking { withTimeout(2000L) { second.await() } },
+            )
+        } finally {
+            bridge.close()
+        }
+    }
+
+    @Test
+    fun `sidecar EOF fails each outstanding save once and the next connection can save`() {
+        val bridge = RerunBridge(port = port)
+        val replies = LinkedBlockingQueue<Pair<Int, RerunBridge.ShareResult>>()
+        val command = RerunWireFormat.controlSaveNow().trimEnd()
+        try {
+            bridge.connect()
+            acceptWithin(5000L).use { client ->
+                assertTrue(waitFor(2000L) { bridge.isConnected })
+                val reader = client.lineReader(5000L)
+                repeat(2) { request ->
+                    bridge.requestSaveAndShare { replies.add(request to it) }
+                    assertEquals(command, reader.readLine())
+                }
+                // Close without acknowledging either command. No more frames will be sent.
+            }
+            repeat(2) { request ->
+                val (id, reply) = checkNotNull(replies.poll(2, TimeUnit.SECONDS))
+                assertEquals(request, id)
+                assertEquals(false, reply.success)
+                assertTrue(!reply.reason.isNullOrBlank())
+            }
+            assertEquals(false, bridge.isConnected)
+
+            bridge.connect()
+            acceptWithin(5000L).use { client ->
+                assertTrue(waitFor(2000L) { bridge.isConnected })
+                bridge.requestSaveAndShare { replies.add(2 to it) }
+                assertEquals(command, client.lineReader(5000L).readLine())
+                val ack = """{"type": "control", "ack": "saved", "path": "/tmp/new.rrd", "events": 4}"""
+                client.getOutputStream().write("$ack\n".toByteArray())
+                assertEquals(
+                    2 to RerunBridge.ShareResult(true, "/tmp/new.rrd", null, 4, null),
+                    replies.poll(2, TimeUnit.SECONDS),
+                )
+            }
+            assertTrue(waitFor(2000L) { !bridge.isConnected })
+            assertTrue(replies.isEmpty())
+        } finally {
+            bridge.close()
+        }
+    }
+
+    @Test
+    fun `local close completes saves even if their writes have not started`() {
+        val bridge = RerunBridge(port = port)
+        val replies = LinkedBlockingQueue<RerunBridge.ShareResult>()
+        try {
+            bridge.connect()
+            acceptedSocket = acceptWithin(5000L)
+            assertTrue(waitFor(2000L) { bridge.isConnected })
+            val save: (RerunBridge.ShareResult) -> Unit = { replies.add(it) }
+            bridge.requestSaveAndShare(save)
+            bridge.requestSaveAndShare(save)
+            val closing = checkNotNull(bridge.closeAsync())
+            runBlocking { withTimeout(2000L) { closing.join() } }
+            assertEquals(listOf(false, false), replies.map { it.success })
         } finally {
             bridge.close()
         }
@@ -191,19 +295,16 @@ class RerunBridgeTest {
             val connectedWithin = waitFor(timeoutMillis = 2000L) { bridge.isConnected }
             assertTrue("isConnected didn't flip true after socket open", connectedWithin)
 
-            // Send three events and confirm eventsSent reaches 3.
-            for (i in 1..3) {
-                bridge.testOnlyEnqueue(
-                    RerunWireFormat.cameraPoseJson(
-                        timestampNanos = i.toLong(),
-                        tx = i.toFloat(), ty = 0f, tz = 0f,
-                        qx = 0f, qy = 0f, qz = 0f, qw = 1f,
-                    ),
-                )
-                // Drain so the conflated channel doesn't drop the next push.
-                assertNotNull(reader.readLine())
-            }
-            val sentReached3 = waitFor(timeoutMillis = 2000L) { bridge.eventsSent >= 3L }
+            // A single event followed by a two-line batch still counts as three events.
+            fun pose(t: Long) = RerunWireFormat.cameraPoseJson(
+                timestampNanos = t, tx = 0f, ty = 0f, tz = 0f,
+                qx = 0f, qy = 0f, qz = 0f, qw = 1f,
+            )
+            bridge.testOnlyEnqueue(pose(1L))
+            assertNotNull(reader.readLine())
+            bridge.testOnlyEnqueue(pose(2L) + RerunWireFormat.pointCloudJson(2L, floatArrayOf()))
+            repeat(2) { assertNotNull(reader.readLine()) }
+            val sentReached3 = waitFor(timeoutMillis = 2000L) { bridge.eventsSent == 3L }
             assertTrue(
                 "eventsSent never reached 3 (got ${bridge.eventsSent})",
                 sentReached3,

@@ -34,6 +34,7 @@ object ModelConverter {
             ModelFormat.PLY_MESH -> PlyLoader.toGlb(bytes, meshUnit)
             ModelFormat.PLY_SPLAT -> throw UnsupportedModelFormat("ply")
             ModelFormat.SPZ -> throw UnsupportedModelFormat("spz")
+            ModelFormat.SPLAT -> throw UnsupportedModelFormat("splat")
         }
     }
 }

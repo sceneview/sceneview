@@ -167,9 +167,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
         node: [18, 24]
-        include:
-          - os: macos-latest
-            node: 22
+        # No macOS: GitHub may have no machine for it, and the whole run then ends red.
     defaults:
       run:
         shell: bash
@@ -190,7 +188,7 @@ jobs:
           for _ in first next; do
             node mcp/scripts/check-start.mjs npx -y --package="./$(ls npm/sceneview-mcp-*.tgz)" sceneview-mcp
           done
-      # Claude Code stops a server with a signal on macOS and Linux.
+      # Claude Code stops a server with a signal on macOS and Linux; the code is the same on both.
       - if: runner.os != 'Windows'
         run: |
           npm install --no-save --prefix installed ./npm/sceneview-mcp-*.tgz
