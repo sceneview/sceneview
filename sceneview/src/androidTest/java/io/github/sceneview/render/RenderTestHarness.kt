@@ -40,6 +40,7 @@ import java.util.concurrent.TimeUnit
  * **Two captures of a still scene are the same to the pixel**, so a test can compare them without
  * a tolerance. That is because [view] has no dithering, unlike an app's: Filament's is temporal,
  * it changes each frame by a level or two, which FXAA turns into up to a hundred on an edge.
+ * A picture kept from another run still needs one: a few pixels round to the next level.
  *
  * Usage:
  * ```kotlin
