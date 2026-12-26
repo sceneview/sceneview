@@ -46,6 +46,7 @@ import io.github.sceneview.math.Size
 import io.github.sceneview.math.worldToLocalDirection
 import io.github.sceneview.math.worldToLocalPosition
 import io.github.sceneview.node.ViewNode.WindowManager
+import io.github.sceneview.utils.detachedSurfaceTexture
 
 /**
  * A Node that can display an Android [View]
@@ -185,7 +186,7 @@ class ViewNode(
     private val touchForwarder = ViewTouchForwarder(layout)
 
     // internal, not private: read by ViewNodeTest to assert the release ordering fixed by #3734.
-    internal val surfaceTexture = SurfaceTexture(0).also { it.detachFromGLContext() }
+    internal val surfaceTexture = detachedSurfaceTexture()
     internal val surface = Surface(surfaceTexture)
 
     /**
