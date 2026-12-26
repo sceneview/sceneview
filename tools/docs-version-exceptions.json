@@ -2384,7 +2384,7 @@
     "line": 108,
     "version": "4.83.1",
     "reason": "Upcoming patch release (fixes merged on main): adaptive splat detail and RenderQuality reference.",
-    "context": "  console.log(\"Drawn splats:\", splat.drawnSplatCount); // 4.83.1 and later"
+    "context": "console.log(\"Drawn splats:\", splat.drawnSplatCount); // 4.83.1 and later"
   },
   {
     "file": "docs/docs/gaussian-splats.md",
