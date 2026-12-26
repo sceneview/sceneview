@@ -50,6 +50,7 @@ const RECIPE_TAGS: Record<string, string[]> = {
   "editable-model": ["model", "gestures", "environment"],
   "environment-lighting": ["environment", "lighting", "model"],
   "ground-shadow-catcher": ["model", "shadow"],
+  "model-parts": ["model", "gestures"],
   "model-viewer": ["model", "environment", "camera", "animation"],
   "multi-model": ["model", "multi-model", "environment"],
   physics: ["physics", "geometry", "animation"],

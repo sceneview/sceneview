@@ -1,0 +1,77 @@
+---
+# Generated from samples/recipes/model-parts.md by tools/generate-recipes-index.mjs. Edit the recipe, not this page.
+recipe: samples/recipes/model-parts.md
+title: "Tap a Part of a Model (Color Configurator)"
+description: "Tell which part of a 3D model was tapped, change its color or material, and undo. A complete Jetpack Compose sample for SceneView {{ sceneview_version }}, imports included."
+---
+
+# Tap a Part of a Model (Color Configurator)
+
+Tell which part of a 3D model was tapped, change its color or material, and undo.
+
+Add `implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")` to your app, then paste the Kotlin file below. To see it running, open [Select objects](https://sceneview.dev/open/?demo=picking-collision) in the Android demo app.
+
+!!! example "Prompt for a coding agent"
+    Build a 3D product configurator in Jetpack Compose: the user taps a part of a GLB model, sees its name, picks a color for that part only, and can undo.
+
+## Android (Kotlin + Jetpack Compose)
+
+Sheen Chair by Wayfair, LLC (Eric Chadwick), CC0 1.0, is loaded from the SceneView model library.
+
+```kotlin
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import io.github.sceneview.SceneView
+import io.github.sceneview.node.ModelPart
+import io.github.sceneview.rememberModelInstance
+
+@Composable
+fun ChairConfigurator() {
+    var selected by remember { mutableStateOf<ModelPart?>(null) }
+
+    Column {
+        SceneView(modifier = Modifier.weight(1f)) {
+            rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")?.let {
+                ModelNode(modelInstance = it, scaleToUnits = 1f, onPartTap = { part -> selected = part })
+            }
+        }
+        Text(selected?.name ?: "Tap a part of the chair")
+        Row {
+            Button(onClick = { selected?.setColor(Color.Red) }) { Text("Red") }
+            Button(onClick = { selected?.setColor(Color.Blue) }) { Text("Blue") }
+            Button(onClick = { selected?.reset() }) { Text("Undo") }
+        }
+    }
+}
+```
+
+## Key Points
+
+- `onPartTap` gives the part drawn under the finger, found on the triangles of the model where its
+  node and its animation have them. A tap beside the model, or on another node in front, calls nothing
+- A part is one glTF mesh primitive: a piece of mesh with one material. `part.name` is the name of
+  its glTF node, `part.materialName` the name of its material
+- A change stays on that part: the parts that share its material and the other instances of the model
+  keep theirs. `reset()` gives the model's material back
+- `setColor(color)` replaces the base color texture. `setColor(color, keepTexture = true)` multiplies
+  it instead, which keeps the pattern and only darkens it
+- For anything else, set the part's own material: `part.materialInstance.setRoughnessFactor(0.1f)`,
+  or assign one from the material loader: `part.materialInstance = materialLoader.createColorInstance(Color.Gray, metallic = 1f)`
+- Without a tap, `modelNode.parts` lists them all. To color every part drawn with one material:
+  `node.parts.filter { it.materialName == part.materialName }.forEach { it.setColor(Color.Red) }`
+- A model compressed with Draco or meshopt, or of more than a million triangles, is told by the box of
+  each part: exact enough for parts that stand apart, not for one part inside another
+- From a gesture or a ray of your own: `collisionSystem.hitTest(event).firstNotNullOfOrNull { it.part }`
+
+---
+
+[All recipes](../recipes.md) · [This recipe on GitHub](https://github.com/sceneview/sceneview/blob/main/samples/recipes/model-parts.md)

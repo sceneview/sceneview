@@ -266,7 +266,7 @@ Seven tools carry most of what assistants actually do with SceneView. If you rea
 | `validate_code` | Checks generated Kotlin against the real public API: names, imports, the arguments a composable takes and requires, did-you-mean suggestions. Swift and web code get pattern checks. It is not a compiler: the proof is a build | *"Check this SceneView code for mistakes"* |
 | `get_api_surface` | Published Android Kotlin signatures, defaults, members and imports of one or several names (`ModelNode, AnchorNode`) or of a `package`; without filters, an index of every public name | *"Show the AutoPlacementModel overloads"* |
 | `get_node_reference` | The import, exact signature, defaults and example for any node or composable, instead of an invented one | *"What are the parameters of ModelNode?"* |
-| `list_samples` | Browse 49 scenarios (including CI-compiled Android recipes) by tag (`recipe`, `ar`, `3d`, `ios`, `animation`, `geometry`, …) | *"What SceneView samples involve AR planes?"* |
+| `list_samples` | Browse 50 scenarios (including CI-compiled Android recipes) by tag (`recipe`, `ar`, `3d`, `ios`, `animation`, `geometry`, …) | *"What SceneView samples involve AR planes?"* |
 | `get_sample` | Returns one of them complete and compilable: Kotlin, Swift or web | *"Give me the AR plane-placement sample in Kotlin"* |
 | `get_setup` | Complete Android Gradle project and 3D or AR setup | *"Set up SceneView in my Android app"* |
 | `get_ar_setup` | Permissions, session options, plane detection, image tracking | *"Add ARCore plane detection to this screen"* |

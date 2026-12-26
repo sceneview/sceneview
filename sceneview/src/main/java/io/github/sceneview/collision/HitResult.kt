@@ -1,5 +1,7 @@
 package io.github.sceneview.collision
 
+import io.github.sceneview.node.ModelNode
+import io.github.sceneview.node.ModelPart
 import io.github.sceneview.node.Node
 
 /**
@@ -35,13 +37,34 @@ class HitResult(
 
     private var _node: Node? = node
 
+    /** The ray of the hit test, which [part] is picked with. */
+    internal var ray: PickRay? = null
+
+    /**
+     * The part of the model that was hit, when [node] is a [ModelNode]: found on its triangles,
+     * where the node and its animation have them now. `null` when the ray goes through the box of the
+     * model beside all of its parts, and for any other node.
+     *
+     * Each read picks it again. For a tap, `ModelNode(onPartTap = { })` is all it takes.
+     *
+     * ```kotlin
+     * val part = collisionSystem.hitTest(motionEvent).firstNotNullOfOrNull { it.part }
+     * ```
+     *
+     * @see ModelPart
+     */
+    val part: ModelPart?
+        get() = ray?.let { (nodeOrNull as? ModelNode)?.pickPart(it)?.part }
+
     internal fun set(other: HitResult) {
         super.set(other)
         _node = other.nodeOrNull
+        ray = other.ray
     }
 
     override fun reset() {
         super.reset()
         _node = null
+        ray = null
     }
 }

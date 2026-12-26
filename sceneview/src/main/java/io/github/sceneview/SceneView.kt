@@ -957,6 +957,7 @@ fun SceneView(
 
     SideEffect {
         gestureDetector.listener = onGestureListener
+        gestureDetector.collisionSystem = collisionSystem
         gestureDetector.onDoubleTapCamera = { event ->
             if (!cameraGesturesAbsorbedRef.get()) {
                 cameraGestureDetectorRef.get()?.onDoubleTap(event)

@@ -32,10 +32,12 @@ import io.github.sceneview.isValid
 import io.github.sceneview.model.Model
 import io.github.sceneview.model.ModelInstance
 import io.github.sceneview.model.AnimationEnvelopes
+import io.github.sceneview.model.PickGeometries
 import io.github.sceneview.model.RestPoseBounds
 import io.github.sceneview.model.model
 import io.github.sceneview.loaders.ModelLoadProgress.Stage
 import io.github.sceneview.material.EmissiveScale
+import io.github.sceneview.material.PartMaterials
 import io.github.sceneview.safeDestroyModel
 import io.github.sceneview.utils.FileLoader
 import io.github.sceneview.utils.loadFileBuffer
@@ -677,6 +679,7 @@ class ModelLoader(
                     val loaded = resources.toMap()
                     gltf.framingData(loaded::get, GltfLimits.RIGID_VERTICES_OFF_MAIN)
                 }
+                val pickGeometry = withContext(Dispatchers.Default) { gltf.pickGeometry(resources.toMap()::get) }
                 val hasSkins = gltf.hasSkins
                 // Read now, detached: the Main block below then holds neither `gltf` nor `source`,
                 // which both keep the whole GLB (its BIN chunk included) reachable (#5271).
@@ -720,6 +723,7 @@ class ModelLoader(
                     // The authored glow AR scales from (#4950): Filament cannot read it back.
                     EmissiveScale.record(model, emissiveStrengths)
                     recordFraming(model, restPose, hasSkins, animationData)
+                    PickGeometries.record(model, pickGeometry)
                     onLoadBegun(model)
                 }
             }
@@ -1426,6 +1430,7 @@ class ModelLoader(
             claimAndDestroy(models, model) {
                 recordingProvider.ownership.release(it)
                 AnimationEnvelopes.forget(it)
+                PartMaterials.forget(it)
             }
             return
         }
@@ -1446,6 +1451,7 @@ class ModelLoader(
                         else {
                             recordingProvider.ownership.release(model)
                             AnimationEnvelopes.forget(model)
+                            PartMaterials.forget(model)
                         }
                     },
                 )
@@ -1456,7 +1462,13 @@ class ModelLoader(
             EmissiveScale.forget(it)
             RestPoseBounds.forget(it)
             AnimationEnvelopes.forget(it)
-            if (!lifecycle.canTouchNatives) return@destroyAfterCancellingLoad
+            PickGeometries.forget(it)
+            if (!lifecycle.canTouchNatives) {
+                PartMaterials.forget(it)
+                return@destroyAfterCancellingLoad
+            }
+            // Before the textures they sample, which go with the asset.
+            PartMaterials.destroy(it)
             assetLoader.safeDestroyModel(it)
         }
     }
@@ -1726,6 +1738,7 @@ class ModelLoader(
         // Read before `releaseSourceData`, while the external buffers are at hand.
         val (restPose, animationData) = gltf.framingData(resolved::get)
         recordFraming(model, restPose, gltf.hasSkins, animationData)
+        PickGeometries.record(model, gltf.pickGeometry(resolved::get))
     }
 
     /**

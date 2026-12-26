@@ -4,7 +4,9 @@ import android.content.Context
 import android.view.MotionEvent
 import androidx.annotation.RestrictTo
 import dev.romainguy.kotlin.math.Float2
+import io.github.sceneview.collision.CollisionSystem
 import io.github.sceneview.collision.HitResult
+import io.github.sceneview.node.ModelPart
 import io.github.sceneview.node.Node
 import io.github.sceneview.node.notifyEditingPressed
 import io.github.sceneview.node.notifyEditingReleased
@@ -90,6 +92,15 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
     @set:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX)
     var emptySpaceEditTarget: (() -> Node?)? = null
 
+    /**
+     * Where the part a finger lands on is looked for, for [ModelNode.onPartTap][io.github.sceneview.node.ModelNode.onPartTap].
+     *
+     * Library plumbing between the gesture detector and the scenes.
+     */
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX)
+    @set:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX)
+    var collisionSystem: CollisionSystem? = null
+
     /** The node an edit gesture begins on: the touched one, else [emptySpaceEditTarget]. */
     private fun editTarget(): Node? = touchedNode ?: emptySpaceEditTarget?.invoke()
 
@@ -128,10 +139,13 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
         if (editingInertia.isCoasting) editingInertia.advance(deltaSeconds)
     }
 
-    private data class PendingSingleTap(val down: MotionEvent, val node: Node?)
+    private data class PendingSingleTap(val down: MotionEvent, val node: Node?, val part: ModelPart?)
 
     private var currentDown: MotionEvent? = null
     private var currentDownNode: Node? = null
+
+    // Picked as the finger lands: a model that moves has moved on by the time the tap is confirmed.
+    private var currentDownPart: ModelPart? = null
     private var pendingSingleTap: PendingSingleTap? = null
 
     private fun clearPendingSingleTap() {
@@ -139,16 +153,17 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
         pendingSingleTap = null
     }
 
-    private fun dispatchSingleTapConfirmed(e: MotionEvent, node: Node?) {
+    private fun dispatchSingleTapConfirmed(e: MotionEvent, node: Node?, part: ModelPart?) {
         node?.onSingleTapConfirmed(e)
         listener?.onSingleTapConfirmed(e, node)
+        part?.takeIf { !it.node.isDestroyed && !it.node.isModelDestroyed }?.let { it.node.onPartTap?.invoke(it) }
     }
 
     private fun confirmPendingSingleTap() {
         val pending = pendingSingleTap ?: return
         pendingSingleTap = null
         try {
-            dispatchSingleTapConfirmed(pending.down, pending.node)
+            dispatchSingleTapConfirmed(pending.down, pending.node, pending.part)
         } finally {
             pending.down.recycle()
         }
@@ -169,7 +184,7 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
             override fun onSingleTapUp(e: MotionEvent) = super.onSingleTapUp(e).also {
                 clearPendingSingleTap()
                 currentDown?.let {
-                    pendingSingleTap = PendingSingleTap(MotionEvent.obtain(it), currentDownNode)
+                    pendingSingleTap = PendingSingleTap(MotionEvent.obtain(it), currentDownNode, currentDownPart)
                 }
                 touchedNode?.onSingleTapUp(e)
                 listener?.onSingleTapUp(e, touchedNode)
@@ -207,6 +222,7 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
                     dispatchSingleTapConfirmed(
                         e,
                         if (pending != null) pending.node else touchedNode,
+                        pending?.part,
                     )
                 } finally {
                     pending?.down?.recycle()
@@ -384,6 +400,7 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
             currentDown?.recycle()
             currentDown = MotionEvent.obtain(event)
             currentDownNode = touchedNode
+            currentDownPart = collisionSystem?.tappedPart(event)
         }
 
         // Press/release is dispatched ahead of gesture recognition: the sub-detectors only
@@ -419,6 +436,7 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
             currentDown?.recycle()
             currentDown = null
             currentDownNode = null
+            currentDownPart = null
             if (event.actionMasked == MotionEvent.ACTION_CANCEL) clearPendingSingleTap()
         }
     }
