@@ -1485,10 +1485,10 @@
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 475,
+    "line": 585,
     "version": "2.3.5",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "| 2.3.5 | Use `FileLoader.httpFetcher` for custom HTTP clients. Failed URL loads throw again. | 2.6 |"
+    "context": "| 2.3.5 | Use `FileLoader.httpFetcher` for custom clients. On HTTP errors, `FileLoader.loadFileBuffer` and `awaitModelInstance` throw `IOException`. From 4.84, `loadModel` and `loadModelInstance` return `null` and `loadInstancedModel` returns an empty list. | 2.6 |"
   },
   {
     "file": "docs/docs/visionos-spatial.md",
