@@ -441,27 +441,6 @@
     "reason": "Historical final release of the retired Apple, Flutter and React Native packages."
   },
   {
-    "file": "docs/docs/quickstart.md",
-    "line": 58,
-    "version": "4.80.0",
-    "reason": "SceneView release that lowered the Android library build requirements.",
-    "context": "The Gradle example below targets JVM 21. Starting with SceneView 4.80.0, you can"
-  },
-  {
-    "file": "docs/docs/quickstart.md",
-    "line": 66,
-    "version": "9.4.1",
-    "reason": "Consumer toolchain tested by consumer-floor.yml.",
-    "context": "| Android Gradle Plugin | **9.4.1** | Tested by `consumer-floor.yml` with `compileSdk` 37. |"
-  },
-  {
-    "file": "docs/docs/quickstart.md",
-    "line": 67,
-    "version": "2.3.20",
-    "reason": "Consumer toolchain tested by consumer-floor.yml.",
-    "context": "| Kotlin | **2.3** or newer | Filament requires Kotlin 2.3+. CI uses 2.3.20. |"
-  },
-  {
     "file": "docs/docs/recipes/android-mobile-jetpack-xr-bridge.md",
     "line": 84,
     "version": "1.1.0-alpha03",
@@ -1862,55 +1841,6 @@
     "context": "- **Your own camera manipulator.** Since 2.3.0, `SceneView` takes its own interface. Wrap Filament's `Manipulator`:"
   },
   {
-    "file": "docs/docs/quickstart.md",
-    "line": 72,
-    "version": "8.9.1",
-    "reason": "Consumer toolchain tested by consumer-floor.yml.",
-    "context": "**Older toolchain?** On compileSdk 36 with AGP 8.9.1 and JVM target 21, use"
-  },
-  {
-    "file": "docs/docs/quickstart.md",
-    "line": 73,
-    "version": "4.34.0",
-    "reason": "Historical SceneView compatibility version.",
-    "context": "SceneView **4.34.0** for Kotlin 2.3 or **4.18.0** for Kotlin 2.2."
-  },
-  {
-    "file": "docs/docs/quickstart.md",
-    "line": 73,
-    "version": "4.18.0",
-    "reason": "Historical SceneView compatibility version.",
-    "context": "SceneView **4.34.0** for Kotlin 2.3 or **4.18.0** for Kotlin 2.2."
-  },
-  {
-    "file": "docs/docs/quickstart.md",
-    "line": 75,
-    "version": "2.2.1",
-    "reason": "Historical SceneView compatibility version.",
-    "context": "versions through 2.2.1 lack 16 KB page alignment."
-  },
-  {
-    "file": "docs/docs/quickstart.md",
-    "line": 76,
-    "version": "2.0.1",
-    "reason": "Historical SceneView compatibility version.",
-    "context": "An existing app on 2.0.1 to 2.2.1 can [change the version to 2.3.5](upgrading-from-2-3.md#from-20-21-or-22) and keep its 2.x code."
-  },
-  {
-    "file": "docs/docs/quickstart.md",
-    "line": 76,
-    "version": "2.2.1",
-    "reason": "Historical SceneView compatibility version.",
-    "context": "An existing app on 2.0.1 to 2.2.1 can [change the version to 2.3.5](upgrading-from-2-3.md#from-20-21-or-22) and keep its 2.x code."
-  },
-  {
-    "file": "docs/docs/quickstart.md",
-    "line": 76,
-    "version": "2.3.5",
-    "reason": "Historical SceneView compatibility version.",
-    "context": "An existing app on 2.0.1 to 2.2.1 can [change the version to 2.3.5](upgrading-from-2-3.md#from-20-21-or-22) and keep its 2.x code."
-  },
-  {
     "file": "docs/docs/comparison.md",
     "line": 171,
     "version": "1.24.1",
@@ -2142,69 +2072,6 @@
     "context": "the floor. `state.showsContactShadow` draws a soft shadow beyond the edge (on by default since 4.83.0)."
   },
   {
-    "file": "docs/docs/quickstart.md",
-    "line": 17,
-    "version": "2026.09.00",
-    "reason": "Consumer toolchain tested by consumer-floor.yml.",
-    "context": "implementation(platform(\"androidx.compose:compose-bom:2026.09.00\"))"
-  },
-  {
-    "file": "docs/docs/quickstart.md",
-    "line": 18,
-    "version": "1.13.0",
-    "reason": "Consumer toolchain tested by consumer-floor.yml.",
-    "context": "implementation(\"androidx.activity:activity-compose:1.13.0\")"
-  },
-  {
-    "file": "docs/docs/quickstart.md",
-    "line": 73,
-    "version": "9.9.2",
-    "reason": "Consumer toolchain tested by consumer-floor.yml.",
-    "context": "| Gradle | **9.9.2** | Consumer-floor CI uses this version with AGP 9.4.1. |"
-  },
-  {
-    "file": "docs/docs/quickstart.md",
-    "line": 73,
-    "version": "9.4.1",
-    "reason": "Consumer toolchain tested by consumer-floor.yml.",
-    "context": "| Gradle | **9.9.2** | Consumer-floor CI uses this version with AGP 9.4.1. |"
-  },
-  {
-    "file": "docs/docs/quickstart.md",
-    "line": 74,
-    "version": "2026.09.00",
-    "reason": "Consumer toolchain tested by consumer-floor.yml.",
-    "context": "| Compose BOM | **2026.09.00** | With activity-compose 1.13.0 in the consumer-floor project. |"
-  },
-  {
-    "file": "docs/docs/quickstart.md",
-    "line": 74,
-    "version": "1.13.0",
-    "reason": "Consumer toolchain tested by consumer-floor.yml.",
-    "context": "| Compose BOM | **2026.09.00** | With activity-compose 1.13.0 in the consumer-floor project. |"
-  },
-  {
-    "file": "docs/docs/quickstart.md",
-    "line": 90,
-    "version": "2.3.20",
-    "reason": "Consumer toolchain tested by consumer-floor.yml.",
-    "context": "dependencies { classpath(\"org.jetbrains.kotlin:kotlin-gradle-plugin:2.3.20\") }"
-  },
-  {
-    "file": "docs/docs/quickstart.md",
-    "line": 93,
-    "version": "9.4.1",
-    "reason": "Consumer toolchain tested by consumer-floor.yml.",
-    "context": "id(\"com.android.application\") version \"9.4.1\" apply false"
-  },
-  {
-    "file": "docs/docs/quickstart.md",
-    "line": 94,
-    "version": "2.3.20",
-    "reason": "Consumer toolchain tested by consumer-floor.yml.",
-    "context": "id(\"org.jetbrains.kotlin.plugin.compose\") version \"2.3.20\" apply false"
-  },
-  {
     "file": "docs/docs/native-crash-symbols.md",
     "line": 16,
     "version": "4.82.1",
@@ -2266,5 +2133,145 @@
     "version": "4.83.0",
     "reason": "SceneView release in which the documented behavior changed; historical.",
     "context": "Since 4.83.0, `AutoPlacementScene` draws a soft contact shadow under the chair by default. It captures the"
+  },
+  {
+    "file": "docs/docs/quickstart.md",
+    "line": 189,
+    "version": "2.3.20",
+    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "context": "| Kotlin | **2.3** | Required by Filament. Tested with 2.3.20. |"
+  },
+  {
+    "file": "docs/docs/quickstart.md",
+    "line": 190,
+    "version": "9.0.1",
+    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "context": "| Android Gradle Plugin | **9.0.1** | Tested with 9.0.1 and 9.4.1. With 9.0.1, Gradle only warns that `compileSdk` 37 is newer than the plugin. |"
+  },
+  {
+    "file": "docs/docs/quickstart.md",
+    "line": 190,
+    "version": "9.0.1",
+    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "context": "| Android Gradle Plugin | **9.0.1** | Tested with 9.0.1 and 9.4.1. With 9.0.1, Gradle only warns that `compileSdk` 37 is newer than the plugin. |"
+  },
+  {
+    "file": "docs/docs/quickstart.md",
+    "line": 190,
+    "version": "9.4.1",
+    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "context": "| Android Gradle Plugin | **9.0.1** | Tested with 9.0.1 and 9.4.1. With 9.0.1, Gradle only warns that `compileSdk` 37 is newer than the plugin. |"
+  },
+  {
+    "file": "docs/docs/quickstart.md",
+    "line": 190,
+    "version": "9.0.1",
+    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "context": "| Android Gradle Plugin | **9.0.1** | Tested with 9.0.1 and 9.4.1. With 9.0.1, Gradle only warns that `compileSdk` 37 is newer than the plugin. |"
+  },
+  {
+    "file": "docs/docs/quickstart.md",
+    "line": 192,
+    "version": "2026.03.01",
+    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "context": "| Compose BOM | the one of your project | Tested with 2026.03.01 and 2026.09.00. |"
+  },
+  {
+    "file": "docs/docs/quickstart.md",
+    "line": 192,
+    "version": "2026.09.00",
+    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "context": "| Compose BOM | the one of your project | Tested with 2026.03.01 and 2026.09.00. |"
+  },
+  {
+    "file": "docs/docs/quickstart.md",
+    "line": 198,
+    "version": "8.9.1",
+    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "context": "On `compileSdk` 36 with AGP 8.9.1 and JVM target 21, use SceneView **4.34.0** with Kotlin 2.3 or"
+  },
+  {
+    "file": "docs/docs/quickstart.md",
+    "line": 198,
+    "version": "4.34.0",
+    "reason": "Historical SceneView compatibility version.",
+    "context": "On `compileSdk` 36 with AGP 8.9.1 and JVM target 21, use SceneView **4.34.0** with Kotlin 2.3 or"
+  },
+  {
+    "file": "docs/docs/quickstart.md",
+    "line": 199,
+    "version": "4.18.0",
+    "reason": "Historical SceneView compatibility version.",
+    "context": "**4.18.0** with Kotlin 2.2. On Kotlin 2.1 or older, upgrade Kotlin first."
+  },
+  {
+    "file": "docs/docs/quickstart.md",
+    "line": 200,
+    "version": "2.0.1",
+    "reason": "Historical SceneView compatibility version.",
+    "context": "An existing app on 2.0.1 to 2.2.1 can [change the version to 2.3.5](upgrading-from-2-3.md#from-20-21-or-22) and keep its 2.x code."
+  },
+  {
+    "file": "docs/docs/quickstart.md",
+    "line": 200,
+    "version": "2.2.1",
+    "reason": "Historical SceneView compatibility version.",
+    "context": "An existing app on 2.0.1 to 2.2.1 can [change the version to 2.3.5](upgrading-from-2-3.md#from-20-21-or-22) and keep its 2.x code."
+  },
+  {
+    "file": "docs/docs/quickstart.md",
+    "line": 200,
+    "version": "2.3.5",
+    "reason": "Historical SceneView compatibility version.",
+    "context": "An existing app on 2.0.1 to 2.2.1 can [change the version to 2.3.5](upgrading-from-2-3.md#from-20-21-or-22) and keep its 2.x code."
+  },
+  {
+    "file": "docs/docs/quickstart.md",
+    "line": 214,
+    "version": "2.3.20",
+    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "context": "dependencies { classpath(\"org.jetbrains.kotlin:kotlin-gradle-plugin:2.3.20\") }"
+  },
+  {
+    "file": "docs/docs/quickstart.md",
+    "line": 217,
+    "version": "9.4.1",
+    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "context": "id(\"com.android.application\") version \"9.4.1\" apply false"
+  },
+  {
+    "file": "docs/docs/quickstart.md",
+    "line": 218,
+    "version": "2.3.20",
+    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "context": "id(\"org.jetbrains.kotlin.plugin.compose\") version \"2.3.20\" apply false"
+  },
+  {
+    "file": "docs/docs/cheatsheet.md",
+    "line": 181,
+    "version": "4.83.0",
+    "reason": "Release that introduced the documented behavior.",
+    "context": "the polygon. It is on by default from 4.83.0; on 4.81 and 4.82, set `state.showsContactShadow = true`. Pass"
+  },
+  {
+    "file": "docs/docs/cheatsheet.md",
+    "line": 185,
+    "version": "4.83.0",
+    "reason": "Release that introduced the documented behavior.",
+    "context": "**Walking into the object (from 4.83.0).** `state.isCameraTooClose` is `true` once the phone is closer than 15 cm"
+  },
+  {
+    "file": "docs/docs/nodes.md",
+    "line": 51,
+    "version": "4.83.0",
+    "reason": "Release that introduced the documented behavior.",
+    "context": "- [ShadowGround](#shadowground) — invisible shadow-receiving ground (from 4.83.0)"
+  },
+  {
+    "file": "docs/docs/nodes.md",
+    "line": 700,
+    "version": "4.83.0",
+    "reason": "Release that introduced the documented behavior.",
+    "context": "**From SceneView 4.83.0.** Experimental, for `SceneView`; in `ARSceneView`, use `ShadowReceiverPlane(plane = plane)`. A horizontal surface that darkens the scene only where a model casts a"
   }
 ]

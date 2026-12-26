@@ -48,7 +48,7 @@ Artifact versions: `io.github.sceneview:sceneview:{{ sceneview_version }}` and `
 - [TorusNode](#torusnode) — torus
 - [CapsuleNode](#capsulenode) — capsule
 - [PlaneNode](#planenode) — quad / plane
-- [ShadowGround](#shadowground) — invisible shadow-receiving ground
+- [ShadowGround](#shadowground) — invisible shadow-receiving ground (from 4.83.0)
 - [TubeNode](#tubenode) — line, route or stroke with a width
 - [LineNode](#linenode) — one-pixel segment, for debugging
 - [PathNode](#pathnode) — one-pixel polyline, for debugging
@@ -697,7 +697,7 @@ Read once by `PlaneNode`: `uvScale`.
 
 ## ShadowGround
 
-Experimental, for `SceneView`; in `ARSceneView`, use `ShadowReceiverPlane(plane = plane)`. A horizontal surface that darkens the scene only where a model casts a
+**From SceneView 4.83.0.** Experimental, for `SceneView`; in `ARSceneView`, use `ShadowReceiverPlane(plane = plane)`. A horizontal surface that darkens the scene only where a model casts a
 directional-light shadow. Place it at the model's floor height. It does not intercept touches.
 
 ```kotlin

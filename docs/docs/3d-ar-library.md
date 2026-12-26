@@ -37,19 +37,25 @@ implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")
 ```
 
 ```kotlin
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import io.github.sceneview.SceneView
+import io.github.sceneview.rememberModelInstance
+
 @Composable
 fun ModelScreen() {
     SceneView(modifier = Modifier.fillMaxSize()) {          // orbit camera + default lighting
         // engine and modelLoader come from the SceneView scope
-        rememberModelInstance(modelLoader, "models/helmet.glb")?.let { instance ->
+        rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let { instance ->
             ModelNode(modelInstance = instance, scaleToUnits = 1.0f, autoAnimate = true)
         }
     }
 }
 ```
 
-`models/helmet.glb` lives in `src/main/assets/`. The default camera orbits, pans and zooms with
-touch. `rememberModelInstance` returns `null` until the model is loaded,
+To ship a model in your app, save it as `src/main/assets/models/toy_car.glb` and pass
+`"models/toy_car.glb"`. The default camera orbits, pans and zooms with touch. `rememberModelInstance` returns `null` until the model is loaded,
 and keeps Filament on the main thread, which it requires.
 Requirements and the step-by-step: [Android quickstart](quickstart.md). Compared with Filament on its
 own: [Filament in Jetpack Compose](filament-jetpack-compose.md).
@@ -76,7 +82,7 @@ import io.github.sceneview.rememberModelLoader
 fun ARPlacementScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    val instance = rememberModelInstance(modelLoader, "models/chair.glb")
+    val instance = rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")
     val state = rememberAutoPlacementState()
 
     AutoPlacementScene(
@@ -91,7 +97,7 @@ fun ARPlacementScreen() {
 }
 ```
 
-Put `models/chair.glb` in `src/main/assets/`. The model keeps its authored size and accepts gestures anywhere on screen. After 600 ms
+The model keeps its authored size and accepts gestures anywhere on screen. After 600 ms
 of tracked search without a usable plane, `SURFACE` tries an estimated floor. A world
 anchor holds the model as you pan. It can ease onto a plane or a refined world anchor.
 After five seconds of eligible tracking time without a match, it keeps its estimated

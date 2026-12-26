@@ -151,7 +151,7 @@
 <div class="hero-v5-copy">
 <div class="hero-eyebrow"><span class="hero-eyebrow-dot" aria-hidden="true"></span><span>Open-Source Android 3D &amp; AR SDK · Jetpack Compose + Filament</span></div>
 <h1 id="hero-title">Declarative 3D &amp; AR,<br>written like UI.</h1>
-<p class="hero-v5-lead">An open-source Kotlin &amp; Filament SDK for Android: embed interactive <code>glTF</code>/<code>GLB</code> models in Jetpack Compose, place them at 1:1 scale in ARCore with real shadows &amp; depth occlusion, and scan whole rooms — zero game engine required.</p>
+<p class="hero-v5-lead">An open-source Kotlin &amp; Filament SDK for Android: embed interactive <code>glTF</code>/<code>GLB</code> models in Jetpack Compose and place them at 1:1 scale in ARCore with real shadows &amp; depth occlusion — zero game engine required.</p>
 <div class="actions hero-v5-actions">
 <a class="btn btn--primary" href="/docs/quickstart/">Get started</a>
 <a class="btn btn--secondary" href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo">Try Android Demo</a>
@@ -187,25 +187,19 @@
 
 <div class="hero-stage-shell" id="hero-stage-shell" data-stage-mode="circuit">
 <div class="hero-relight-code">
-<div class="hero-relight-code-bar"><span>Jetpack Compose · SceneView {{SCENEVIEW_VERSION}}</span><button class="hero-copy-btn" type="button" data-copy-text="import io.github.sceneview.SceneView&#10;import io.github.sceneview.rememberEngine&#10;import io.github.sceneview.rememberMainLightNode&#10;import io.github.sceneview.rememberModelInstance&#10;import io.github.sceneview.rememberModelLoader&#10;&#10;val engine = rememberEngine()&#10;val modelLoader = rememberModelLoader(engine)&#10;&#10;SceneView(&#10;    engine = engine,&#10;    modelLoader = modelLoader,&#10;    mainLightNode = rememberMainLightNode(engine) {&#10;        intensity = 20_000f&#10;    }&#10;) {&#10;    rememberModelInstance(modelLoader, &quot;circuit.glb&quot;)&#10;        ?.let { ModelNode(it, scaleToUnits = 1f) }&#10;}">Copy</button></div>
-<pre tabindex="0"><code><span class="k">import</span> io.github.sceneview.SceneView
-<span class="k">import</span> io.github.sceneview.rememberEngine
-<span class="k">import</span> io.github.sceneview.rememberMainLightNode
+<div class="hero-relight-code-bar"><span>Jetpack Compose · SceneView {{SCENEVIEW_VERSION}}</span><button class="hero-copy-btn" type="button" data-copy-text="import androidx.compose.runtime.Composable&#10;import io.github.sceneview.SceneView&#10;import io.github.sceneview.rememberModelInstance&#10;&#10;@Composable&#10;fun ModelScreen() {&#10;    SceneView {&#10;        rememberModelInstance(&#10;            modelLoader,&#10;            &quot;https://sceneview.dev/models/platforms/ToyCar.glb&quot;&#10;        )?.let { ModelNode(it, scaleToUnits = 1f) }&#10;    }&#10;}">Copy</button></div>
+<pre tabindex="0"><code><span class="k">import</span> androidx.compose.runtime.Composable
+<span class="k">import</span> io.github.sceneview.SceneView
 <span class="k">import</span> io.github.sceneview.rememberModelInstance
-<span class="k">import</span> io.github.sceneview.rememberModelLoader
 
-<span class="k">val</span> engine = <span class="f">rememberEngine</span>()
-<span class="k">val</span> modelLoader = <span class="f">rememberModelLoader</span>(engine)
-
-<span class="f">SceneView</span>(
-    engine = engine,
-    modelLoader = modelLoader,
-    mainLightNode = <span class="f">rememberMainLightNode</span>(engine) {
-        intensity = 20_000f
+<span class="k">@Composable</span>
+<span class="k">fun</span> <span class="f">ModelScreen</span>() {
+    <span class="f">SceneView</span> {
+        <span class="f">rememberModelInstance</span>(
+            modelLoader,
+            <span class="s">"https://sceneview.dev/models/platforms/ToyCar.glb"</span>
+        )?.let { <span class="f">ModelNode</span>(it, scaleToUnits = 1f) }
     }
-) {
-    <span class="f">rememberModelInstance</span>(modelLoader, <span class="s">"circuit.glb"</span>)
-        ?.let { <span class="f">ModelNode</span>(it, scaleToUnits = 1f) }
 }</code></pre>
 </div>
 <div id="hero-panel-circuit" class="hero-stage-viewport">
@@ -215,8 +209,8 @@
 </div>
 </div>
 <ul class="hero-clarity-strip" aria-label="What SceneView does">
-<li><strong>5 lines of Jetpack Compose</strong><span>Drop interactive PBR models inside existing Android screens via <code>SceneView { ModelNode(...) }</code>.</span></li>
-<li><strong>Grounded ARCore rendering</strong><span>Soft DPCF shadows by default, depth occlusion behind furniture with one <code>depthMode</code> parameter, and 3D room scans.</span></li>
+<li><strong>One composable</strong><span>Drop interactive PBR models inside existing Android screens via <code>SceneView { ModelNode(...) }</code>. Drag, pinch and light work by default.</span></li>
+<li><strong>Grounded ARCore rendering</strong><span>Soft DPCF shadows by default, and models that hide behind real furniture on phones with depth: <code>depthMode</code> plus <code>sceneUnderstanding</code>.</span></li>
 <li><strong>Apache 2.0 · Proven in prod</strong><span>Ships in Volkswagen, Philips Hue, IKEA, and Medal (<a href="/production.html">Google Play evidence&nbsp;→</a>).</span></li>
 </ul>
 </section>
@@ -238,22 +232,26 @@
 </div>
 <div role="tabpanel" id="cp-compose" aria-labelledby="ct-compose">
 <pre tabindex="0"><code id="home-scene-code">import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import io.github.sceneview.SceneView
 import io.github.sceneview.math.Position
 import io.github.sceneview.rememberModelInstance
 
-SceneView(modifier = Modifier.fillMaxSize()) {
-    // engine and modelLoader come
-    // from the SceneView scope
-    rememberModelInstance(
-        modelLoader, "models/perseverance_rover.glb"
-    )?.let { model -&gt;
-        ModelNode(
-            modelInstance = model,
-            scaleToUnits = 1.0f,
-            centerOrigin = Position(0f, 0f, 0f)
-        )
+@Composable
+fun ModelScreen() {
+    SceneView(modifier = Modifier.fillMaxSize()) {
+        // modelLoader comes from the SceneView scope
+        rememberModelInstance(
+            modelLoader,
+            "https://sceneview.dev/models/platforms/perseverance_rover.glb"
+        )?.let { model -&gt;
+            ModelNode(
+                modelInstance = model,
+                scaleToUnits = 1.0f,
+                centerOrigin = Position(0f, 0f, 0f)
+            )
+        }
     }
 }</code></pre>
 </div>
@@ -293,7 +291,7 @@ SceneView(modifier = Modifier.fillMaxSize()) {
 <button type="button" class="model-chip" data-model-chip="dji_mavic_3_v2" aria-pressed="false"><img src="/models/platforms/thumbnails/dji_mavic_3_v2.webp" width="24" height="24" alt="" loading="lazy">Drone</button>
 <button type="button" class="model-chip" data-model-chip="moto_helmet_v2" aria-pressed="false"><img src="/models/platforms/thumbnails/moto_helmet_v2.webp" width="24" height="24" alt="" loading="lazy">Helmet</button>
 </div>
-<p class="note" id="home-scene-status" role="status">Optional browser preview (Filament.js) loads only when you click View in 3D. Model files belong in your Android assets/models folder.</p>
+<p class="note" id="home-scene-status" role="status">The browser preview (Filament.js) loads only when you click View in 3D. Paste the file in your app: the model loads from its link.</p>
 </div>
 </div>
 <div class="actions"><a class="btn btn--secondary" href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo">Android Demo on Google Play</a><a class="btn btn--secondary" href="/docs/quickstart/">Compose quickstart</a></div>
@@ -408,7 +406,7 @@ SceneView(modifier = Modifier.fillMaxSize()) {
 </a>
 </article>
 </div>
-<div class="actions"><a class="btn btn--secondary" href="/stl-viewer/">STL &amp; 3MF viewer</a><a class="btn btn--secondary" href="/convert/">GLB ↔ STL converter</a><a class="btn btn--secondary" href="/demos/">All interactive demos</a><a class="btn btn--secondary" href="/docs/formats/">Supported 3D formats</a><a class="btn btn--secondary" href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo">Android Demo on Google Play</a></div>
+<div class="actions"><a class="btn btn--secondary" href="/3mf-viewer/">3MF viewer</a><a class="btn btn--secondary" href="/stl-viewer/">STL viewer</a><a class="btn btn--secondary" href="/convert/">3MF, STL and GLB converter</a><a class="btn btn--secondary" href="/demos/">All interactive demos</a><a class="btn btn--secondary" href="/docs/formats/">Supported 3D formats</a><a class="btn btn--secondary" href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo">Android Demo on Google Play</a></div>
 </section>
 
 <!-- 6 · BUILT WITH SCENEVIEW — Real flagship apps & products shipped with SceneView -->
@@ -428,7 +426,7 @@ SceneView(modifier = Modifier.fillMaxSize()) {
 <p>Open GLB and STL files locally, place them at true 1:1 scale in AR, export or prepare models for 3D printing, or create a 3D model from text or a photo.</p>
 <div class="showcase-links">
 <a class="btn btn--primary" href="https://thomasgorisse.github.io/arcamera/">Open 3D AR Viewer</a>
-<a class="showcase-pill" href="https://thomasgorisse.github.io/arcamera/glb-obj-stl-viewer/">GLB &amp; STL viewer</a>
+<a class="showcase-pill" href="/3mf-viewer/">3MF &amp; STL viewer</a>
 <a class="showcase-pill" href="https://play.google.com/store/apps/details?id=com.gorisse.thomas.arcamera&amp;referrer=utm_source%3Dsceneview%26utm_medium%3Dwebsite%26utm_campaign%3Dbuilt_with">Google Play</a>
 <a class="showcase-pill" href="https://apps.apple.com/app/id6790808866">App Store</a>
 </div>
@@ -703,7 +701,7 @@ SceneView(modifier = Modifier.fillMaxSize()) {
 <a class="brand" href="/"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView<small>Make room for another dimension.</small></span></a>
 <div class="footer-links">
 <div><p>Build</p><a href="/docs/">Docs</a><a href="/docs/samples/">Samples</a><a href="/api/sceneview/latest/sceneview/">API reference</a><a href="/api/sceneview/latest/arsceneview/">AR API reference</a><a href="/docs/migration/">Migration guide</a><a href="/llms.txt">llms.txt</a><a href="/docs/quickstart/">Android quickstart</a><a href="/docs/quickstart-web/">Web quickstart</a><a href="/docs/compose-multiplatform/">Desktop quickstart</a><a href="/web.html">SceneView Web</a><a href="/ai-3d.html">AI assistants</a></div>
-<div><p>Demos</p><a href="/demos/">Overview</a><a href="/showcase.html">Showcase</a><a href="/view.html">Open a model</a><a href="/web-demo/">Web demo</a></div>
+<div><p>Demos</p><a href="/demos/">Overview</a><a href="/showcase.html">Showcase</a><a href="/view.html">Open a model</a><a href="/3mf-viewer/">3MF viewer</a><a href="/stl-viewer/">STL viewer</a><a href="/web-demo/">Web demo</a></div>
 <div><p>Community</p><a href="/docs/contributing/">Contributing</a><a href="https://discord.gg/UbNDDBTNqb">Discord</a><a href="/docs/changelog/">Changelog</a><a href="/sponsors.html">Sponsors</a><a href="/production.html">Production</a></div>
 <div><p>Companies</p><a href="/companies.html">For companies</a><a href="/teams.html">Paid support</a></div>
 </div></div>

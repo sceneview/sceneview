@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' blob: https: https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com; worker-src 'self' blob:; base-uri 'self'; form-action 'self'; object-src 'none'">
+  <script>
+    (function() {
+      try {
+        var t = localStorage.getItem('sceneview-theme');
+        if (t !== 'dark' && t !== 'light') {
+          t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        }
+        document.documentElement.setAttribute('data-theme', t);
+      } catch (e) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      }
+    })();
+  </script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="color-scheme" content="dark light">
+  <meta name="ai-ready" content="true">
+  <meta name="mcp-server" content="npx -y sceneview-mcp">
+  <meta name="llms-txt" content="https://sceneview.dev/llms.txt">
+  <script src="/assets/analytics.js"></script>
+  <title>3MF Viewer: Open Bambu Studio Files on Phone or PC — SceneView</title>
+  <meta name="description" content="Open a 3MF from Bambu Studio, OrcaSlicer or PrusaSlicer on iPhone, Android or a computer. See each plate in its filament colors, measure every part, save it as STL. No upload.">
+  <meta name="apple-itunes-app" content="app-id=6790808866">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://sceneview.dev/3mf-viewer/">
+  <meta property="og:title" content="3MF Viewer: Open Bambu Studio Files on Phone or PC">
+  <meta property="og:description" content="Open a 3MF from Bambu Studio, OrcaSlicer or PrusaSlicer on iPhone, Android or a computer. See each plate in its filament colors, measure every part, save it as STL. No upload.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://sceneview.dev/3mf-viewer/">
+  <meta property="og:image" content="https://sceneview.dev/3mf-viewer/og.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="A Bambu Studio project open in the browser: its two plates, a terracotta planter with its saucer, and their dimensions">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="3MF Viewer: Open Bambu Studio Files on Phone or PC">
+  <meta name="twitter:description" content="Open a 3MF from Bambu Studio, OrcaSlicer or PrusaSlicer on iPhone, Android or a computer. See each plate in its filament colors, measure every part, save it as STL. No upload.">
+  <meta name="twitter:image" content="https://sceneview.dev/3mf-viewer/og.jpg">
+  <meta name="twitter:image:alt" content="A Bambu Studio project open in the browser: its two plates, a terracotta planter with its saucer, and their dimensions">
+  <meta property="og:site_name" content="SceneView">
+  <meta property="og:locale" content="en_US">
+  <link rel="llms" href="/llms.txt" type="text/plain" title="SceneView API Index">
+  <link rel="llms-full" href="/llms-full.txt" type="text/plain" title="SceneView Full API Reference">
+
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="icon" type="image/x-icon" href="/favicon.ico">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "SceneView 3MF Viewer",
+    "url": "https://sceneview.dev/3mf-viewer/",
+    "applicationCategory": "DesignApplication",
+    "operatingSystem": "Any",
+    "browserRequirements": "Requires JavaScript. The 3D preview requires WebGL 2.",
+    "isAccessibleForFree": true,
+    "description": "Opens Bambu Studio, OrcaSlicer and PrusaSlicer 3MF projects in the browser, plate by plate, with filament colors and the size of every part. Saves any part as STL or GLB. Nothing is uploaded.",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    }
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "How do I open a 3MF file on an iPhone or iPad?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Save it to Files, then choose it on this page. You see each plate and part, its colors and its size. To see a part in your room at its real size, download it here as .glb and open that file in 3D AR Viewer, from the folder button of its Library."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How do I open a 3MF file on Android?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Choose it on this page. Or install or update 3D AR Viewer, and tap the file in your file manager: the app opens the 3MF itself, Bambu Studio projects included, and places it in your room at its real size."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How do I turn a Bambu Studio 3MF into an STL?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Open the project here, choose a plate or one part, then tap Download .stl. The file is in millimeters. An STL holds no colors and no print settings: those stay in the 3MF."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "What is a .gcode.3mf file?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "It is what Bambu Studio writes once a plate is sliced: the instructions for the printer, sometimes with the model next to them. If the model is inside, it opens here. If not, the page says so, and you need the project file."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Which size do I read here?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "The size of the part standing straight, without the turn it may have on the plate. For a whole plate, it is the space the parts take together as they are laid out."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "What does this page leave out?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Supports, modifiers, seams, print settings, and filament changes set at a height. When the slicer cuts a shape out of a part (a negative volume), the part is shown uncut, without a size or a download, because both would be wrong."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Is my file uploaded?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No. Your browser reads it on your device. The file, its name and its measurements are never sent."
+        }
+      }
+    ]
+  }
+  </script>
+
+  <script src="/assets/theme.js"></script>
+  <script src="/assets/v2.js?v=5.7" defer></script>
+  <script src="/assets/scene-gate.js?v=5.7"></script>
+  <link rel="stylesheet" href="/assets/v2.css?v=5.13">
+  <script src="/assets/site-data.js?v=5.7" defer></script>
+  <script src="/assets/model-tools.js" defer></script>
+  <script src="/assets/view-tools.js" defer></script>
+</head>
+<body data-sheet-view data-tool-mode="3mf">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="masthead">
+    <div class="nav-shell">
+      <a class="brand" href="/" aria-label="SceneView home"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView</span></a>
+      <button class="theme-button nav-toggle" type="button" aria-label="Open main navigation" aria-expanded="false">Menu</button>
+      <nav aria-label="Main navigation">
+        <a href="/">Home</a>
+        <a href="/demos/" aria-current="page">Demos</a>
+        <a href="/docs/">Docs</a>
+        <a href="/production.html">Production</a>
+        <a href="/teams.html">For teams</a>
+      </nav>
+      <a class="header-github" data-github href="https://github.com/sceneview/sceneview" aria-label="SceneView on GitHub"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 .8a11.2 11.2 0 0 0-3.54 21.83c.56.1.77-.24.77-.54v-2.08c-3.12.68-3.78-1.33-3.78-1.33-.51-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.69.08-.69 1.13.08 1.73 1.16 1.73 1.16 1 1.72 2.63 1.22 3.27.93.1-.73.39-1.22.71-1.5-2.49-.28-5.11-1.25-5.11-5.54 0-1.23.44-2.23 1.16-3.02-.12-.28-.5-1.43.11-2.98 0 0 .95-.3 3.08 1.15a10.7 10.7 0 0 1 5.6 0c2.13-1.45 3.08-1.15 3.08-1.15.61 1.55.23 2.7.11 2.98.72.79 1.16 1.79 1.16 3.02 0 4.3-2.63 5.25-5.13 5.53.4.35.76 1.03.76 2.08v3.09c0 .3.21.65.77.54A11.2 11.2 0 0 0 12 .8Z"/></svg><span data-github-stars>{{GITHUB_STARS}}</span></a>
+      <button class="theme-button" id="theme-toggle" type="button" aria-label="Switch color theme"><span aria-hidden="true">◐</span></button>
+    </div>
+  </header>
+
+  <main id="main" class="vp-page">
+    <div class="vp-container">
+      <section id="vp-empty" class="vp-empty" aria-labelledby="vp-empty-title">
+        <div class="page-intro">
+          <p class="crumbs"><a href="/demos/">Demos</a> / <a href="/view.html">3D Viewer</a></p>
+          <div class="hero-eyebrow"><span class="hero-eyebrow-dot" aria-hidden="true"></span><span>Read in your browser · Never uploaded</span></div>
+          <h1 id="vp-empty-title" class="vp-title">Open a 3MF file on your phone or computer</h1>
+          <p class="vp-lead lead">See a Bambu Studio, OrcaSlicer or PrusaSlicer project plate by plate, in its filament colors, with the size of every part. Save any part as STL or GLB.</p>
+
+          <div class="vt-entry-grid">
+            <div class="card vt-panel vt-panel--upload">
+              <h2>Choose your 3MF</h2>
+              <div class="vt-drop" id="vt-drop">
+                <div><label class="btn btn--primary" for="vt-file">Choose a file</label></div>
+                <span class="vt-drop-formats">.3MF · .GCODE.3MF · also .STL .OBJ .PLY .GLB .ZIP</span>
+                <input id="vt-file" class="file-input" type="file" multiple accept=".stl,.3mf,.obj,.ply,.zip,.glb,.gltf,.bin,.mtl,.png,.jpg,.jpeg,.webp,model/3mf,application/vnd.ms-package.3dmanufacturing-3dmodel+xml,application/vnd.ms-3mfdocument,model/stl,application/sla,application/vnd.ms-pki.stl,application/octet-stream">
+              </div>
+              <div class="vt-sample-row">
+                <span class="note">No file at hand?</span>
+                <button type="button" class="vt-sample-pill" data-vt-sample="project-3mf">Open a sample project</button>
+              </div>
+            </div>
+
+            <div class="card vt-panel vt-3mf-preview">
+              <div class="vt-3mf-preview__head">
+                <div>
+                  <span class="vt-3mf-kicker">Sample Bambu Studio project</span>
+                  <h2 class="vt-3mf-preview__title">A planter, two hooks and a label</h2>
+                </div>
+                <span class="vt-pill">2 plates · 5 parts · 4 filaments</span>
+              </div>
+
+              <div class="vt-3mf-tabs" role="group" aria-label="Plates of the sample project">
+                <button type="button" class="vt-3mf-tab" aria-pressed="true" data-preview-plate="0">
+                  <span class="vt-swatches" aria-hidden="true">
+                    <i class="vt-swatch vt-swatch--terracotta"></i>
+                    <i class="vt-swatch vt-swatch--cream"></i>
+                  </span>
+                  <span>Plate 1: Planter</span>
+                </button>
+                <button type="button" class="vt-3mf-tab" aria-pressed="false" data-preview-plate="1">
+                  <span class="vt-swatches" aria-hidden="true">
+                    <i class="vt-swatch vt-swatch--sage"></i>
+                    <i class="vt-swatch vt-swatch--slate"></i>
+                  </span>
+                  <span>Plate 2: Hooks &amp; label</span>
+                </button>
+              </div>
+
+              <div class="vt-3mf-stage">
+                <div class="vt-3mf-stage__panel" data-preview-of="0">
+                  <img class="theme-light-only" src="/3mf-viewer/sample-plate-1-light.webp" width="768" height="480" alt="Plate 1 of sample-planter-project.3mf showing a terracotta fluted planter and warm cream saucer" decoding="async">
+                  <img class="theme-dark-only" src="/3mf-viewer/sample-plate-1-dark.webp" width="768" height="480" alt="Plate 1 of sample-planter-project.3mf showing a terracotta fluted planter and warm cream saucer" decoding="async">
+                  <span class="vt-3mf-stage__tag">Plate 1 · 104.3 × 174.2 × 64.0 mm</span>
+                </div>
+                <div class="vt-3mf-stage__panel" data-preview-of="1" hidden>
+                  <img class="theme-light-only" src="/3mf-viewer/sample-plate-2-light.webp" width="768" height="480" loading="lazy" alt="Plate 2 of sample-planter-project.3mf showing two sage green hooks and a slate blue plant label" decoding="async">
+                  <img class="theme-dark-only" src="/3mf-viewer/sample-plate-2-dark.webp" width="768" height="480" loading="lazy" alt="Plate 2 of sample-planter-project.3mf showing two sage green hooks and a slate blue plant label" decoding="async">
+                  <span class="vt-3mf-stage__tag">Plate 2 · 86.0 × 70.0 × 8.0 mm</span>
+                </div>
+                <button type="button" class="vt-sample-pill vt-3mf-stage__open" data-vt-sample="project-3mf">Open it in 3D →</button>
+              </div>
+
+              <div class="vt-3mf-parts" data-preview-of="0">
+                <div class="vt-3mf-part">
+                  <span class="vt-3mf-part__name"><i class="vt-swatch vt-swatch--terracotta" aria-hidden="true"></i><span>planter_1</span></span>
+                  <span class="vt-3mf-part__size">82.0 × 82.0 × 64.0 mm</span>
+                </div>
+                <div class="vt-3mf-part">
+                  <span class="vt-3mf-part__name"><i class="vt-swatch vt-swatch--cream" aria-hidden="true"></i><span>saucer_1</span></span>
+                  <span class="vt-3mf-part__size">92.0 × 92.0 × 8.0 mm</span>
+                </div>
+              </div>
+
+              <div class="vt-3mf-parts" data-preview-of="1" hidden>
+                <div class="vt-3mf-part">
+                  <span class="vt-3mf-part__name"><i class="vt-swatch vt-swatch--sage" aria-hidden="true"></i><span>hook_1, hook_2</span></span>
+                  <span class="vt-3mf-part__size">36.0 × 52.0 × 8.0 mm</span>
+                </div>
+                <div class="vt-3mf-part">
+                  <span class="vt-3mf-part__name"><i class="vt-swatch vt-swatch--slate" aria-hidden="true"></i><span>label_1</span></span>
+                  <span class="vt-3mf-part__size">86.0 × 16.0 × 2.4 mm</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="card vt-panel vt-panel--features">
+              <h2>What you get</h2>
+              <ul class="note">
+                <li><strong>Every plate and part</strong>, listed with its size and its colors.</li>
+                <li><strong>The colors you will print</strong>: filaments and painted faces.</li>
+                <li><strong>STL or GLB</strong> of a plate or of one part, at the scale you set.</li>
+                <li><strong>Your printer checked</strong>: does the part fit on the plate?</li>
+              </ul>
+              <div class="vt-tools-nav">
+                <a class="vt-sample-pill" href="/stl-viewer/">STL viewer and print checker →</a>
+                <a class="vt-sample-pill" href="/convert/">Convert 3MF, STL and GLB →</a>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <section class="section" aria-labelledby="faq-title">
+          <h2 id="faq-title">3MF questions</h2>
+          <div class="vt-faq-grid">
+            <details open>
+              <summary>How do I open a 3MF file on an iPhone or iPad?</summary>
+              <p>Save it to Files, then choose it on this page. You see each plate and part, its colors and its size. To see a part in your room at its real size, download it here as .glb and open that file in <a href="https://apps.apple.com/app/id6790808866" target="_blank" rel="noopener">3D AR Viewer</a>, from the folder button of its Library.</p>
+            </details>
+            <details open>
+              <summary>How do I open a 3MF file on Android?</summary>
+              <p>Choose it on this page. Or install or update <a href="https://play.google.com/store/apps/details?id=com.gorisse.thomas.arcamera&amp;referrer=utm_source%3Dsceneview%26utm_medium%3Dweb_tools%26utm_campaign%3D3mf_viewer" target="_blank" rel="noopener">3D AR Viewer</a>, and tap the file in your file manager: the app opens the 3MF itself, Bambu Studio projects included, and places it in your room at its real size.</p>
+            </details>
+            <details>
+              <summary>How do I turn a Bambu Studio 3MF into an STL?</summary>
+              <p>Open the project here, choose a plate or one part, then tap Download .stl. The file is in millimeters. An STL holds no colors and no print settings: those stay in the 3MF.</p>
+            </details>
+            <details>
+              <summary>What is a .gcode.3mf file?</summary>
+              <p>It is what Bambu Studio writes once a plate is sliced: the instructions for the printer, sometimes with the model next to them. If the model is inside, it opens here. If not, the page says so, and you need the project file.</p>
+            </details>
+            <details>
+              <summary>Which size do I read here?</summary>
+              <p>The size of the part standing straight, without the turn it may have on the plate. For a whole plate, it is the space the parts take together as they are laid out.</p>
+            </details>
+            <details>
+              <summary>What does this page leave out?</summary>
+              <p>Supports, modifiers, seams, print settings, and filament changes set at a height. When the slicer cuts a shape out of a part (a negative volume), the part is shown uncut, without a size or a download, because both would be wrong.</p>
+            </details>
+            <details>
+              <summary>Is my file uploaded?</summary>
+              <p>No. Your browser reads it on your device. The file, its name and its measurements are never sent.</p>
+            </details>
+          </div>
+        </section>
+      </section>
+
+      <!-- ── Workbench (populated when file or sample opens) ───────── -->
+      <section id="vp-viewer" aria-labelledby="vp-name" hidden>
+        <div class="vt-viewer-head">
+          <div class="vp-meta">
+            <h1 id="vp-name" class="vp-name">3D model</h1>
+            <p id="vp-source" class="vp-source"></p>
+            <div class="vt-pills">
+              <span class="vt-pill" id="vt-format-pill">3MF</span>
+              <span class="vt-pill" id="vt-size-pill"></span>
+            </div>
+          </div>
+          <button type="button" class="btn btn--secondary" id="vt-switch-file">Open another file</button>
+        </div>
+
+        <div class="vt-archive-bar" id="vt-archive-bar" hidden>
+          <label for="vt-archive-select">Archive model:</label>
+          <span class="select-control"><select id="vt-archive-select" class="field"></select></span>
+        </div>
+        <div class="vt-part-nav" id="vt-part-bar" hidden>
+          <div class="vt-archive-bar" id="vt-part-menu">
+            <label for="vt-part-select">Plate or part:</label>
+            <span class="select-control"><select id="vt-part-select" class="field"></select></span>
+          </div>
+          <div class="vt-plate-tabs" id="vt-plate-tabs" role="group" aria-label="Plates of this project"></div>
+          <div class="vt-part-chips" id="vt-part-chips" role="group" aria-label="Parts on this plate"></div>
+        </div>
+
+        <div class="vt-workspace-layout">
+          <div class="vt-stage-col">
+            <div class="vp-stage" id="vp-stage">
+              <canvas id="vp-canvas" aria-label="3D model — drag to orbit, Ctrl + scroll to zoom"></canvas>
+              <div id="vp-hint" class="vp-hint" hidden>Drag to orbit · Ctrl + scroll to zoom</div>
+
+              <div id="vp-loading" class="vp-overlay" role="status" aria-live="polite">
+                <div class="vp-spinner" aria-hidden="true"></div>
+                <p id="vp-loading-text">Loading the 3D mesh…</p>
+              </div>
+
+              <div id="vp-error" class="vp-overlay" role="alert" hidden>
+                <svg class="vp-error-icon" viewBox="0 0 24 24" width="40" height="40" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm1 15h-2v-2h2v2Zm0-4h-2V7h2v6Z"/></svg>
+                <strong id="vp-error-title">Could not open this file</strong>
+                <p id="vp-error-text"></p>
+                <code id="vp-error-url"></code>
+                <a class="vp-btn vp-btn--on-stage button btn btn--secondary" id="vp-error-back" href="/3mf-viewer/">Open another file</a>
+              </div>
+            </div>
+
+            <div class="vt-stage-tools" id="vt-stage-tools" hidden>
+              <button type="button" class="vt-sample-pill" id="vt-reset-view">Reset camera</button>
+              <button type="button" class="vt-sample-pill" id="vt-toggle-rotate" aria-pressed="true">Pause rotation</button>
+              <a class="vt-sample-pill vt-ar-jump" id="vt-to-phone" data-vt-armv-track="stage" href="#vt-armv-bridge">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg>
+                <span>See it in your room</span>
+                <small>3D AR Viewer ↓</small>
+              </a>
+            </div>
+          </div>
+
+          <div class="vt-tool-col" id="vt-workbench" hidden>
+            <section class="card vt-box" aria-labelledby="vt-inspect-title">
+              <div class="vt-box-head">
+                <h2 id="vt-inspect-title">Dimensions &amp; print check</h2>
+                <div class="vt-scale-row">
+                  <span class="note" id="vt-unit-label">Show sizes in</span>
+                  <div class="vt-seg" role="group" aria-labelledby="vt-unit-label">
+                    <button type="button" data-vt-unit="mm" aria-pressed="true">mm</button>
+                    <button type="button" data-vt-unit="cm" aria-pressed="false">cm</button>
+                    <button type="button" data-vt-unit="m" aria-pressed="false">m</button>
+                    <button type="button" data-vt-unit="in" aria-pressed="false">in</button>
+                  </div>
+                </div>
+              </div>
+              <p class="note" id="vt-unit-note"></p>
+              <div class="vt-scale-row" id="vt-source-row" hidden>
+                <span class="note" id="vt-source-label">Unit of the file</span>
+                <div class="vt-seg" role="group" aria-labelledby="vt-source-label">
+                  <button type="button" data-vt-source-unit="mm" aria-pressed="true">mm</button>
+                  <button type="button" data-vt-source-unit="cm" aria-pressed="false">cm</button>
+                  <button type="button" data-vt-source-unit="m" aria-pressed="false">m</button>
+                  <button type="button" data-vt-source-unit="in" aria-pressed="false">in</button>
+                </div>
+              </div>
+              <div class="vt-scale-row" id="vt-up-row" hidden>
+                <span class="note" id="vt-up-label">Which way is up</span>
+                <div class="vt-seg" role="group" aria-labelledby="vt-up-label">
+                  <button type="button" data-vt-up="z" aria-pressed="true">Z</button>
+                  <button type="button" data-vt-up="y" aria-pressed="false">Y</button>
+                </div>
+              </div>
+              <div class="vt-dims-grid">
+                <div class="vt-kpi"><small>Width (X)</small><strong id="vt-dim-w">—</strong></div>
+                <div class="vt-kpi"><small>Depth</small><strong id="vt-dim-d">—</strong></div>
+                <div class="vt-kpi"><small>Height</small><strong id="vt-dim-h">—</strong></div>
+              </div>
+              <p class="note" id="vt-dims-alt"></p>
+
+              <div class="vt-metrics-grid">
+                <div class="vt-kpi"><small>Triangles</small><strong id="vt-tris">—</strong></div>
+                <div class="vt-kpi"><small>Vertices / info</small><strong id="vt-verts">—</strong></div>
+                <div class="vt-kpi"><small>Closed volume</small><strong id="vt-volume">—</strong></div>
+                <div class="vt-kpi"><small>Surface area</small><strong id="vt-area">—</strong></div>
+              </div>
+
+              <div>
+                <span class="kb16-pill" id="vt-topo-pill">Checking mesh…</span>
+                <p class="note" id="vt-topo-note"></p>
+              </div>
+
+              <div class="vt-plate-row">
+                <label for="vt-plate">Printer build plate</label>
+                <span class="select-control">
+                  <select id="vt-plate" class="field">
+                    <option value="bambu-a1-mini">Bambu Lab A1 mini (180 × 180 × 180 mm)</option>
+                    <option value="bambu-a1">Bambu Lab A1 / P2S (256 × 256 × 256 mm)</option>
+                    <option value="bambu-p1s" selected>Bambu Lab P1S / P1P / X1C (256 × 256 × 250 mm)</option>
+                    <option value="bambu-h2s">Bambu Lab H2S (340 × 320 × 340 mm)</option>
+                    <option value="ender-3">Creality Ender-3 V3 / V3 SE (220 × 220 × 250 mm)</option>
+                    <option value="ender-3-v3-ke">Creality Ender-3 V3 KE (220 × 220 × 240 mm)</option>
+                    <option value="creality-k1">Creality K1 / K1C (220 × 220 × 250 mm)</option>
+                    <option value="creality-k2">Creality K2 (260 × 260 × 260 mm)</option>
+                    <option value="prusa-mini">Prusa MINI+ (180 × 180 × 180 mm)</option>
+                    <option value="prusa-mk4">Prusa MK4 / MK4S (250 × 210 × 220 mm)</option>
+                    <option value="prusa-core-one">Prusa CORE One (250 × 220 × 270 mm)</option>
+                    <option value="prusa-xl">Prusa XL (360 × 360 × 360 mm)</option>
+                    <option value="large-300">Any 300 mm printer (300 × 300 × 300 mm)</option>
+                  </select>
+                </span>
+                <div><span class="kb16-pill" id="vt-plate-verdict">—</span></div>
+                <p class="note" id="vt-plate-sub"></p>
+                <div><button type="button" class="vt-sample-pill" id="vt-apply-fit" hidden>Scale to fit</button></div>
+              </div>
+            </section>
+
+            <section class="card vt-box" aria-labelledby="vt-convert-title">
+              <div class="vt-box-head">
+                <h2 id="vt-convert-title">Convert &amp; rescale export</h2>
+              </div>
+              <div class="vt-scale-row">
+                <label for="vt-scale-pct" class="note">Export scale (%)</label>
+                <input id="vt-scale-pct" class="vt-scale-num" type="number" inputmode="decimal" min="0.1" max="10000" step="any" value="100" aria-describedby="vt-scale-error">
+                <button type="button" class="vt-sample-pill" data-vt-scale="50">50%</button>
+                <button type="button" class="vt-sample-pill" data-vt-scale="100">100%</button>
+                <button type="button" class="vt-sample-pill" data-vt-scale="114.29">28→32 mm</button>
+                <button type="button" class="vt-sample-pill" data-vt-scale="234.38">32→75 mm</button>
+              </div>
+              <p class="vp-form-error" id="vt-scale-error" role="alert" hidden>Enter a scale from 0.1 to 10000 %.</p>
+              <label class="vt-check-label" id="vt-glb-center-wrap">
+                <input type="checkbox" id="vt-glb-center" checked>
+                <span>Center the GLB on the floor origin</span>
+              </label>
+              <div class="vt-export-actions">
+                <button type="button" class="btn btn--primary" id="vt-export-glb">Download .glb</button>
+                <button type="button" class="btn btn--secondary" id="vt-export-stl">Download .stl</button>
+              </div>
+              <p class="note" id="vt-export-note"></p>
+            </section>
+
+            <section class="card vt-box vt-armv-bridge" id="vt-armv-bridge" aria-labelledby="vt-armv-title">
+              <p class="vt-armv-kicker">Continue on your phone · 3D AR Viewer</p>
+              <h2 id="vt-armv-title">See it in your room at its real size</h2>
+              <p class="note" id="vt-armv-lead"></p>
+              <div class="vt-armv-actions">
+                <a class="btn vt-armv-primary" id="vt-armv-open-url" data-vt-armv-track="open_url" href="#" hidden>Open in 3D AR Viewer</a>
+                <a class="btn btn--primary" id="vt-armv-play" data-vt-armv-track="play_store" href="https://play.google.com/store/apps/details?id=com.gorisse.thomas.arcamera&amp;referrer=utm_source%3Dsceneview%26utm_medium%3Dweb_tools%26utm_campaign%3D3mf_viewer" target="_blank" rel="noopener">Google Play</a>
+                <a class="btn btn--secondary" id="vt-armv-ios" data-vt-armv-track="app_store" href="https://apps.apple.com/app/id6790808866" target="_blank" rel="noopener">App Store</a>
+                <button type="button" class="vt-sample-pill" id="vt-armv-qr-toggle">QR for phone</button>
+              </div>
+              <div class="vt-armv-qr" id="vt-armv-qr-wrap" hidden>
+                <div class="vp-qr__code" id="vt-armv-qr-code" aria-hidden="true"></div>
+                <p class="note" id="vt-armv-qr-caption"></p>
+              </div>
+            </section>
+          </div>
+        </div>
+
+        <div class="vp-footnote">
+          <span>Processed locally in your browser. Nothing is uploaded to SceneView.</span>
+          <a href="/3mf-viewer/">Open another file</a>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <div id="vt-drop-overlay" class="vt-drop-overlay" hidden>Drop .stl, .3mf, .obj, .ply, .glb, .gltf, or .zip files to inspect</div>
+  <div id="vp-toast" class="vp-toast" role="status" aria-live="polite"></div>
+
+  <footer class="site-footer">
+    <div class="footer-top">
+      <a class="brand" href="/"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView<small>Make room for another dimension.</small></span></a>
+      <div class="footer-links">
+        <div><p>Build</p><a href="/docs/">Docs</a><a href="/docs/samples/">Samples</a><a href="/api/sceneview/latest/sceneview/">API reference</a><a href="/api/sceneview/latest/arsceneview/">AR API reference</a><a href="/docs/migration/">Migration guide</a><a href="/llms.txt">llms.txt</a><a href="/docs/quickstart/">Android quickstart</a><a href="/docs/quickstart-web/">Web quickstart</a><a href="/docs/compose-multiplatform/">Desktop quickstart</a><a href="/web.html">SceneView Web</a><a href="/ai-3d.html">AI assistants</a></div>
+        <div><p>Demos</p><a href="/demos/">Overview</a><a href="/showcase.html">Showcase</a><a href="/view.html">Open a model</a><a href="/3mf-viewer/">3MF viewer</a><a href="/stl-viewer/">STL viewer</a><a href="/web-demo/">Web demo</a></div>
+        <div><p>Community</p><a href="/docs/contributing/">Contributing</a><a href="https://discord.gg/UbNDDBTNqb">Discord</a><a href="/docs/changelog/">Changelog</a><a href="/sponsors.html">Sponsors</a><a href="/production.html">Production</a></div>
+        <div><p>Companies</p><a href="/companies.html">For companies</a><a href="/teams.html">Paid support</a></div>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>Open source · Apache 2.0</span>
+      <div><a href="/privacy.html">Privacy</a><a href="/credits.html">Credits</a></div>
+      <span>Built with SceneView + Filament</span>
+    </div>
+  </footer>
+  <script>
+  // The sample project before it is opened: one plate or the other.
+  (function () {
+    var tabs = document.querySelectorAll('[data-preview-plate]');
+    tabs.forEach(function (tab) {
+      tab.addEventListener('click', function () {
+        var plate = tab.getAttribute('data-preview-plate');
+        tabs.forEach(function (other) { other.setAttribute('aria-pressed', String(other === tab)); });
+        document.querySelectorAll('[data-preview-of]').forEach(function (el) { el.hidden = el.getAttribute('data-preview-of') !== plate; });
+      });
+    });
+  })();
+  </script>
+</body>
+</html>

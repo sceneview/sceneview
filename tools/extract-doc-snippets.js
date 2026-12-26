@@ -24,6 +24,8 @@
  * code, held to it by generate-recipes-index.mjs --check: they are left out.
  * On the pages of docs/docs that SOURCES does not name, compile the blocks that are
  * a complete file: a `package` line, or an import of `Composable`.
+ * On the site's HTML pages, compile every Kotlin block and every Copy button's text as a
+ * complete file.
  * For other sources, classify every Kotlin block:
  *
  *   - `compile`  — emitted as its own .kt file. All blocks on a docs recipe page
@@ -125,6 +127,18 @@ const SOURCES = [
 // complete file is pasted as it is.
 for (const page of markdownPages("docs/docs", "page_", { completeFilesOnly: true })) {
   if (!SOURCES.some(({ path }) => path === page.path)) SOURCES.push(page);
+}
+
+// The site's own pages. What a visitor copies there is a whole file, whatever it looks like:
+// a bare `SceneView { … }` after the imports does not compile once pasted. The home page and
+// the playground rewrite the model name in these same blocks, so theirs is covered too.
+for (const name of ["index.html", "playground.html", "ai-3d.html", "use-cases.html", "meshy/index.html"]) {
+  SOURCES.push({
+    slug: `site_${name.slice(0, -5).replace(/[^a-zA-Z0-9]/g, "_")}`,
+    path: `website-static/${name}`,
+    html: true,
+    wholeFile: true,
+  });
 }
 
 // A block that brings its imports, so they have to be complete.
@@ -328,6 +342,27 @@ function parseKotlinBlocks(text) {
   return blocks;
 }
 
+/** The Kotlin files of an HTML page: code blocks, and the text a Copy button carries. */
+function parseHtmlKotlinBlocks(text) {
+  const decode = (html) =>
+    html
+      .replace(/&#10;/g, "\n")
+      .replace(/&#39;/g, "'")
+      .replace(/&quot;/g, '"')
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&amp;/g, "&");
+  return [...text.matchAll(/<code\b[^>]*>([\s\S]*?)<\/code>|data-copy-text="([^"]*)"/g)]
+    .map((m) => ({
+      info: "",
+      line: text.slice(0, m.index).split("\n").length,
+      code: decode(m[1] !== undefined ? m[1].replace(/<[^>]*>/g, "") : m[2]),
+      platform: "android",
+      section: "",
+    }))
+    .filter(({ code }) => /^import io\.github\.sceneview\./m.test(code));
+}
+
 // ─── Classification ─────────────────────────────────────────────────────────
 
 function classify(block) {
@@ -497,7 +532,7 @@ function contextPrelude(bodyText) {
   return picked.map(([, decl]) => decl);
 }
 
-function emit(block, { slug, sharedPackage, sampleRecipe = false, ownImports = false }, index) {
+function emit(block, { slug, sharedPackage, sampleRecipe = false, ownImports = false, wholeFile = false }, index) {
   const suffix = String(index).padStart(3, "0");
   const pkg = sharedPackage ? `docsnippets.${slug}` : `docsnippets.${slug}.b${suffix}`;
   // Distinct filenames also keep Kotlin's generated JVM file classes unique.
@@ -508,7 +543,7 @@ function emit(block, { slug, sharedPackage, sampleRecipe = false, ownImports = f
   // fragment's first lines, before any code; comments are not code).
   const hoisted = [];
   const body = [];
-  const completeFile = sampleRecipe || ownImports || COMPLETE_FILE_RE.test(block.code);
+  const completeFile = sampleRecipe || wholeFile || ownImports || COMPLETE_FILE_RE.test(block.code);
   let inHeader = true;
   for (const l of codeLines) {
     if (inHeader && /^package\s+/.test(l.trim())) {
@@ -524,9 +559,9 @@ function emit(block, { slug, sharedPackage, sampleRecipe = false, ownImports = f
   }
 
   // Recipes must compile as pasted, without signature stubs or a synthetic scope.
-  const stubbed = sampleRecipe ? body : stubUninitializedProps(stubBodylessFuns(body));
+  const stubbed = sampleRecipe || wholeFile ? body : stubUninitializedProps(stubBodylessFuns(body));
   const firstCode = stubbed.find((l) => l.trim() !== "" && !/^\/\//.test(l.trim()));
-  const topLevel = sampleRecipe || (firstCode !== undefined && TOP_LEVEL_RE.test(firstCode.trim()));
+  const topLevel = sampleRecipe || wholeFile || (firstCode !== undefined && TOP_LEVEL_RE.test(firstCode.trim()));
 
   // A block's own explicit import evicts a same-simple-name explicit import
   // from the preamble (two explicit imports of one simple name is an error;
@@ -616,7 +651,8 @@ function main() {
 
   for (const src of [...SOURCES, ...answers]) {
     const text = readFileSync(join(src.dir ?? repoRoot, src.path), "utf8");
-    let blocks = parseKotlinBlocks(text);
+    let blocks = src.html ? parseHtmlKotlinBlocks(text) : parseKotlinBlocks(text);
+    if (src.html && blocks.length === 0) throw new Error(`${src.path}: no Kotlin example found`);
     if (src.sampleRecipe) {
       const sample = blocks.find((block) => /^## Android\b/.test(block.section));
       if (!sample?.code.trim()) {

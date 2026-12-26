@@ -1,6 +1,6 @@
 /**
  * Shared UI controller for SceneView browser 3D tools:
- * /view.html, /stl-viewer/, and /convert/
+ * /view.html, /stl-viewer/, /3mf-viewer/ and /convert/
  *
  * All parsing, inspection, rendering, and conversion run 100% locally in the
  * browser. Dropped files never leave the visitor's device: no request is made because of
@@ -15,15 +15,17 @@
   var VIEWER_SCRIPTS = ['/js/filament/filament.js', '/js/sceneview.js?v=4.82.1'];
   var ARMV_PACKAGE = 'com.gorisse.thomas.arcamera';
   var ARMV_LINK_HOST = 'ar.sceneview.dev';
-  var ARMV_PLAY_URL =
-    'https://play.google.com/store/apps/details?id=' +
-    ARMV_PACKAGE +
-    '&referrer=utm_source%3Dsceneview%26utm_medium%3Dweb_tools%26utm_campaign%3Dchristmas_tools';
   var ARMV_APPSTORE_URL = 'https://apps.apple.com/app/id6790808866';
 
   var $ = function (id) { return document.getElementById(id); };
 
   var mode = (document.body && document.body.getAttribute('data-tool-mode')) || 'view';
+  // The campaign says which page sent the visitor: the page, never the file.
+  var ARMV_PLAY_URL =
+    'https://play.google.com/store/apps/details?id=' +
+    ARMV_PACKAGE +
+    '&referrer=utm_source%3Dsceneview%26utm_medium%3Dweb_tools%26utm_campaign%3D' +
+    ({ '3mf': '3mf_viewer', stl: 'stl_viewer', convert: 'convert' }[mode] || 'view');
   var currentState = null;
   var currentRemoteUrl = null;
   var currentJob = null; // what is open, so the archive selector can open its neighbour
@@ -170,6 +172,7 @@
       'vt-workbench',
       'vt-stage-tools',
       'vt-archive-bar',
+      'vt-part-bar',
       'vp-actions',
       'vp-qr',
       'vp-ar-note',
@@ -389,10 +392,45 @@
           : 'This mesh is too large to write as STL here. The GLB download still works.');
   }
 
-  // The app versions on sale open GLB and STL from a link. Anything else is converted here first.
+  function visitorPhone() {
+    var ua = navigator.userAgent || '';
+    if (/Android/i.test(ua)) return 'android';
+    return /iPad|iPhone|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ? 'iphone' : '';
+  }
+
+  // The Android app downloads a GLB or STL from its link. On iPhone such a link opens a web page.
   function appOpensDirectly() {
-    return !!currentRemoteUrl && /^https:/i.test(currentRemoteUrl) && !!currentState &&
+    return !!currentRemoteUrl && /^https:/i.test(currentRemoteUrl) && !!currentState && visitorPhone() !== 'iphone' &&
       (currentState.formatId === 'glb' || currentState.formatId === 'stl') && !(currentJob && currentJob.archive);
+  }
+
+  /**
+   * Which file to open in 3D AR Viewer, from what the versions on sale read. Android, since 3.6.31:
+   * STL, OBJ, PLY, GLB and 3MF, slicer projects included. iPhone, 3.1.2: STL, OBJ, PLY and GLB, but
+   * no slicer project and no compressed GLB. Null when neither the file nor a download would do.
+   */
+  function fileForApp(phone) {
+    var id = currentState.formatId;
+    var single = !!currentJob && currentJob.source === 'local' && !currentJob.archive; // a link or a sample is not on the phone
+    if (id === 'glb' && phone === 'iphone' && currentState.compressed) return null;
+    if (single && (/^(?:stl|obj|ply|glb)$/.test(id) || (id === '3mf' && phone === 'android'))) return 'same';
+    return TOOLS.isMeasured(currentState) ? 'glb' : null;
+  }
+
+  function phoneSteps(phone) {
+    var file = fileForApp(phone);
+    var name = '.' + currentState.formatId;
+    var since = phone === 'android' && currentState.formatId === '3mf' ? ' (version 3.6.31 or later)' : '';
+    if (!file) {
+      return currentState.compressed
+        ? 'This GLB is compressed, which the iPhone app does not read yet. The Android app does.'
+        : 'Export the part as STL from your slicer, then open that file with 3D AR Viewer.';
+    }
+    return (file === 'same'
+      ? '3D AR Viewer' + since + ' opens this same ' + name + ' file. Install it, then '
+      : 'Download the .glb above and install 3D AR Viewer. Then ') + (phone === 'android'
+      ? 'tap ' + (file === 'same' ? 'your file' : 'that file') + ' in your file manager and choose 3D AR Viewer.'
+      : 'open its Library, tap the folder button and choose ' + (file === 'same' ? 'your file.' : 'that file.'));
   }
 
   function renderArmvBridge() {
@@ -400,17 +438,25 @@
     if (!box) return;
     box.hidden = false;
 
-    var ua = navigator.userAgent || '';
-    var isAndroid = /Android/i.test(ua);
-    var isIOS = /iPad|iPhone|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    var phone = visitorPhone();
     var openLinkBtn = $('vt-armv-open-url');
     var qrBtn = $('vt-armv-qr-toggle');
     var qrWrap = $('vt-armv-qr-wrap');
+    var play = $('vt-armv-play');
+    var ios = $('vt-armv-ios');
 
-    if ($('vt-armv-play')) $('vt-armv-play').href = ARMV_PLAY_URL;
-    if ($('vt-armv-ios')) $('vt-armv-ios').href = ARMV_APPSTORE_URL;
-    if (qrBtn) qrBtn.hidden = isAndroid || isIOS;
+    if (play) {
+      play.href = ARMV_PLAY_URL;
+      play.hidden = phone === 'iphone';
+    }
+    if (ios) {
+      ios.href = ARMV_APPSTORE_URL;
+      ios.hidden = phone === 'android';
+      ios.className = 'btn ' + (phone === 'iphone' ? 'btn--primary' : 'btn--secondary');
+    }
+    if (qrBtn) qrBtn.hidden = !!phone;
 
+    var free = ' Opening files, viewing and AR are free, without an account.';
     var direct = appOpensDirectly();
     if (openLinkBtn) openLinkBtn.hidden = !direct;
     if (direct) {
@@ -418,22 +464,21 @@
         (currentState.formatId === 'stl' ? '&unit=' + encodeURIComponent(currentSourceUnit) : '');
       var arUrl = 'https://' + ARMV_LINK_HOST + query + '&name=' + encodeURIComponent(currentState.name);
       if (openLinkBtn) {
-        openLinkBtn.href = isAndroid
+        openLinkBtn.href = phone === 'android'
           ? 'intent://' + ARMV_LINK_HOST + query + '#Intent;scheme=https;package=' + ARMV_PACKAGE +
             ';S.browser_fallback_url=' + encodeURIComponent(ARMV_PLAY_URL) + ';end'
           : arUrl;
-        openLinkBtn.textContent = (isAndroid || isIOS)
-          ? 'Open this model in 3D AR Viewer'
-          : 'Open model link in 3D AR Viewer';
+        openLinkBtn.textContent = phone ? 'Open this model in 3D AR Viewer' : 'Open model link in 3D AR Viewer';
       }
-      setText('vt-armv-lead', 'Open this model on Android or iPhone in 3D AR Viewer to place it at true 1:1 scale in your room in AR, prepare it for 3D printing, export formats, or generate a 3D model from text or a photo.');
+      setText('vt-armv-lead', '3D AR Viewer opens this model on an Android phone and places it in your room at its real size.' + free);
       if (qrWrap && !qrWrap.hidden) renderArmvQr(arUrl);
     } else {
-      var converts = currentState && currentState.formatId !== 'glb' && currentState.formatId !== 'stl' && TOOLS.isMeasured(currentState);
-      setText('vt-armv-lead', (converts
-        ? 'Download this model as .glb above, then open that file on Android or iPhone. '
-        : 'Your browser reads the file here. ') +
-        '3D AR Viewer opens GLB and STL files on the phone, places them at true 1:1 scale in AR, prepares models for 3D printing, exports formats, and creates 3D models from text or a photo.');
+      setText('vt-armv-lead', (phone ? phoneSteps(phone) + ' It then stands in your room at its real size.'
+        : 'Send the file to your phone and open it with 3D AR Viewer: it stands in your room at its real size.' +
+          (fileForApp('android') === 'same' && fileForApp('iphone') !== 'same'
+            ? ' Android opens this .' + currentState.formatId + ' as it is' + (currentState.formatId === '3mf' ? ' (version 3.6.31 or later)' : '') +
+              (fileForApp('iphone') ? '. For an iPhone, send the .glb you download above.' : '.')
+            : fileForApp('android') === 'glb' ? ' Send the .glb you download above.' : '')) + free);
       if (qrWrap && !qrWrap.hidden) renderArmvQr(ARMV_PLAY_URL);
     }
   }
@@ -444,7 +489,7 @@
     if (!codeHost) return;
     if (labelHost) {
       labelHost.textContent = targetUrl !== ARMV_PLAY_URL
-        ? 'Scan with Android or iPhone to open this model in 3D AR Viewer.'
+        ? 'Scan with an Android phone to open this model in 3D AR Viewer.'
         : 'Scan with an Android phone to get 3D AR Viewer on Google Play. On iPhone, use the App Store button. Your file stays on this device.';
     }
     import('/js/qrcode-min.js')
@@ -473,8 +518,112 @@
     });
   }
 
+  // A slicer project: its plates, and each part on them with its size and filament colors. A few
+  // are buttons side by side; a long list stays a menu.
+  var MAX_PLATE_TABS = 6, MAX_PART_CHIPS = 12;
+  var partButtons = [];
+
+  function populatePartSelector(parts, selected) {
+    var bar = $('vt-part-bar');
+    var sel = $('vt-part-select');
+    if (!bar || !sel) return;
+    bar.hidden = !parts;
+    sel.replaceChildren();
+    partButtons = [];
+    var plates = [];
+    (parts || []).forEach(function (part) {
+      var plate = plates[plates.length - 1];
+      if (!plate || plate.name !== part.group) {
+        plate = { name: part.group, parts: [], host: sel };
+        plates.push(plate);
+        if (part.group) {
+          plate.host = document.createElement('optgroup');
+          plate.host.label = part.group;
+          sel.appendChild(plate.host);
+        }
+      }
+      plate.parts.push(part);
+      var opt = document.createElement('option');
+      opt.value = part.key;
+      opt.textContent = part.label + (part.size ? ' · ' + partSize(part) : '');
+      if (part.key === selected) opt.selected = true;
+      plate.host.appendChild(opt);
+    });
+    var tabs = $('vt-plate-tabs');
+    var chips = $('vt-part-chips');
+    if (tabs && chips) {
+      tabs.replaceChildren();
+      chips.replaceChildren();
+      var few = plates.length <= MAX_PLATE_TABS && plates.every(function (plate) { return plate.parts.length <= MAX_PART_CHIPS + 1; });
+      $('vt-part-menu').hidden = few;
+      tabs.hidden = !few || plates.length < 2;
+      if (few) {
+        plates.forEach(function (plate, i) {
+          if (plates.length > 1) addPartButton(tabs, 'vt-plate-tab', plate.parts[0], plate.name, plate.parts.length > 1 ? '' : partSize(plate.parts[0]), i, true);
+          // One part on the plate: the plate says it all.
+          if (plate.parts.length > 1) {
+            plate.parts.forEach(function (part, n) {
+              addPartButton(chips, 'vt-part-chip', part, n || !part.group ? part.label : part.label.replace(part.group + ' · ', '').replace(/^[a-z]/, function (c) { return c.toUpperCase(); }), partSize(part), i, false);
+            });
+          }
+        });
+      }
+    }
+    if (parts) markPart(selected);
+  }
+
+  function partSize(part) {
+    return part.size ? part.size.map(function (v) { return TOOLS.formatLength(v, 'mm'); }).join(' × ') + ' mm' : '';
+  }
+
+  function addPartButton(host, className, part, label, size, plate, isPlate) {
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = className;
+    var colors = (part.colors || []).filter(function (color) { return /^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(color); }).slice(0, 5);
+    if (colors.length) {
+      var dots = document.createElement('span');
+      dots.className = 'vt-swatches';
+      dots.setAttribute('aria-hidden', 'true');
+      colors.forEach(function (color) {
+        var dot = document.createElement('i');
+        dot.className = 'vt-swatch';
+        dot.style.backgroundColor = color;
+        dots.appendChild(dot);
+      });
+      btn.appendChild(dots);
+    }
+    var name = document.createElement('span');
+    name.textContent = label;
+    btn.appendChild(name);
+    if (size) {
+      var small = document.createElement('small');
+      small.textContent = size;
+      btn.appendChild(small);
+    }
+    btn.addEventListener('click', function () { choosePart(part.key); });
+    host.appendChild(btn);
+    partButtons.push({ button: btn, key: part.key, plate: plate, isPlate: isPlate });
+  }
+
+  // The buttons stay in place when another part opens, so a keyboard keeps its focus.
+  function markPart(key) {
+    $('vt-part-select').value = key;
+    var chosen = partButtons.filter(function (entry) { return entry.key === key; })[0];
+    partButtons.forEach(function (entry) {
+      entry.button.setAttribute('aria-pressed', String(entry.isPlate ? entry.plate === (chosen && chosen.plate) : entry === chosen || entry.key === key));
+      if (!entry.isPlate) entry.button.hidden = entry.plate !== (chosen && chosen.plate);
+    });
+    var chips = $('vt-part-chips');
+    if (chips) chips.hidden = !partButtons.some(function (entry) { return !entry.isPlate && !entry.button.hidden; });
+  }
+
+  function choosePart(key) {
+    if (currentJob && key) openJob(currentJob, currentJob.selectedEntry, key);
+  }
+
   // Show what was read: name, numbers, downloads. The 3D preview comes after, on its own.
-  function adoptResult(job, res) {
+  function adoptResult(job, res, part) {
     currentState = res.modelState;
     currentRemoteUrl = job.remoteUrl || null;
     currentJob = job;
@@ -487,8 +636,13 @@
 
     setText('vp-name', currentState.name);
     populateArchiveSelector(res.archiveModels, res.selectedEntry);
+    if (part) markPart(res.selectedPart);
+    else populatePartSelector(res.projectParts, res.selectedPart);
+    job.selectedEntry = res.selectedEntry;
     renderInspector();
-    trackToolEvent('tool_file_opened', { format: currentState.formatId, source: job.source });
+    // Another part of the same project is not another file.
+    if (part) trackToolEvent('tool_part_chosen', { format: currentState.formatId });
+    else trackToolEvent('tool_file_opened', { format: currentState.formatId, source: job.source, project: res.projectParts ? 'yes' : 'no' });
   }
 
   // The turntable stops by itself when the visitor takes the model in hand, and never starts for a
@@ -559,22 +713,33 @@
     );
     currentJob = job;
     populateArchiveSelector(err && err.archiveModels, err && err.selectedEntry);
+    populatePartSelector(err && err.projectParts, err && err.selectedPart);
+    job.selectedEntry = err && err.selectedEntry;
   }
 
   /**
-   * Open a dropped file, a sample or one entry of an archive. `job.input` is what
+   * Open a dropped file, a sample, one entry of an archive or one part of a project. `job.input` is what
    * SVModelTools.openModel() takes. Every step after a wait asks whether another file was opened.
    */
-  async function openJob(job, selectedEntry) {
+  async function openJob(job, selectedEntry, selectedPart) {
     var generation = beginOpen();
-    clearModelStateAndUi();
-    if ($('vp-empty')) $('vp-empty').hidden = true;
-    if ($('vp-viewer')) $('vp-viewer').hidden = false;
-    window.scrollTo(0, 0);
-    setText('vp-name', job.name);
-    setText('vp-source', job.remoteUrl ? new URL(job.remoteUrl).hostname : 'Read in your browser · nothing uploaded');
-    setText('vp-host', job.remoteUrl ? new URL(job.remoteUrl).hostname : 'this device');
-    showLoadingVeil('Reading the file in your browser…');
+    var veil = 0;
+    if (selectedPart) {
+      // The project stays on screen while one of its parts is read, unless that takes long.
+      currentState = null;
+      markPart(selectedPart);
+      veil = setTimeout(function () { if (!isStale(generation)) showLoadingVeil('Reading the part…'); }, 400);
+    } else {
+      clearModelStateAndUi();
+      if ($('vp-empty')) $('vp-empty').hidden = true;
+      if ($('vp-viewer')) $('vp-viewer').hidden = false;
+      window.scrollTo(0, 0);
+      setText('vp-name', job.name);
+      setText('vp-source', job.source === 'sample' ? 'Sample file · read in your browser'
+        : job.remoteUrl ? new URL(job.remoteUrl).hostname : 'Read in your browser · nothing uploaded');
+      setText('vp-host', job.remoteUrl ? new URL(job.remoteUrl).hostname : 'this device');
+      showLoadingVeil('Reading the file in your browser…');
+    }
     // Choosing a file is asking for 3D: a link still waiting for "View in 3D" must not hold it back.
     var gate = document.querySelector('.scene-activate');
     if (gate) gate.click();
@@ -583,16 +748,18 @@
     try {
       if (job.load) job.input = await job.load();
       if (isStale(generation)) return;
-      res = await TOOLS.openModel(Object.assign({}, job.input, { selectedEntry: selectedEntry })).promise;
+      res = await TOOLS.openModel(Object.assign({}, job.input, { selectedEntry: selectedEntry, selectedPart: selectedPart })).promise;
       if (isStale(generation)) return;
-      adoptResult(job, res);
+      adoptResult(job, res, selectedPart);
     } catch (err) {
+      clearTimeout(veil);
       if (isStale(generation)) return;
       showUnreadable(job, err);
       return;
     }
 
-    showLoadingVeil('Starting the 3D preview…');
+    clearTimeout(veil);
+    if (!selectedPart) showLoadingVeil('Starting the 3D preview…');
     await previewOrExplain(res.previewGlbBytes, generation);
   }
 
@@ -607,7 +774,10 @@
       var name = 'calibration-bracket-40mm.stl';
       return openJob({ input: { files: [{ name: name, buffer: TOOLS.createSampleBracketStl() }] }, name: name, source: 'sample' });
     }
-    var path = sampleId === 'icosahedron-3mf' ? '/models/printed-icosahedron.3mf' : '/models/platforms/desktop_3d_printer.glb';
+    var path = {
+      'project-3mf': '/models/sample-planter-project.3mf',
+      'icosahedron-3mf': '/models/printed-icosahedron.3mf',
+    }[sampleId] || '/models/platforms/desktop_3d_printer.glb';
     var url = new URL(path, location.origin).href;
     var fileName = path.split('/').pop();
     return openJob({
@@ -698,9 +868,11 @@
     setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
   }
 
-  // "parts/left arm.stl" is saved as "left arm.glb".
-  function baseStem(name) {
-    return String(name || '').split('/').pop().replace(/\.(?:glb|gltf|3mf|stl|obj|ply|zip)$/i, '') || 'model';
+  // "parts/left arm.stl" is saved as "left arm.glb", and one part of a project under its own name.
+  function downloadStem() {
+    var name = currentState.saveAs ? currentState.saveAs.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim()
+      : String(currentState.name || '').split('/').pop();
+    return name.replace(/\.(?:glb|gltf|3mf|stl|obj|ply|zip|step|stp)$/i, '') || 'model';
   }
 
   function wireControls() {
@@ -826,9 +998,9 @@
             scaleFactor: currentScalePct / 100,
             centerAndGround: centerFloor,
           });
-          downloadBlob(glbBytes, baseStem(currentState.name) + '.glb', 'model/gltf-binary');
+          downloadBlob(glbBytes, downloadStem() + '.glb', 'model/gltf-binary');
           trackToolEvent('tool_export_glb', { from: currentState.formatId });
-          toast('Downloaded ' + baseStem(currentState.name) + '.glb');
+          toast('Downloaded ' + downloadStem() + '.glb');
         } catch (err) {
           toast(err && err.message ? err.message : 'GLB export failed');
         }
@@ -846,9 +1018,9 @@
             scaleFactor: currentScalePct / 100,
             outputInMillimeters: true,
           });
-          downloadBlob(stlBytes, baseStem(currentState.name) + '.stl', 'application/octet-stream');
+          downloadBlob(stlBytes, downloadStem() + '.stl', 'application/octet-stream');
           trackToolEvent('tool_export_stl', { from: currentState.formatId });
-          toast('Downloaded ' + baseStem(currentState.name) + '.stl');
+          toast('Downloaded ' + downloadStem() + '.stl');
         } catch (err) {
           toast(err && err.message ? err.message : 'STL export failed');
         }
@@ -859,6 +1031,13 @@
     if (archiveSel) {
       archiveSel.addEventListener('change', function () {
         if (currentJob && this.value) openJob(currentJob, this.value);
+      });
+    }
+
+    var partSel = $('vt-part-select');
+    if (partSel) {
+      partSel.addEventListener('change', function () {
+        choosePart(this.value);
       });
     }
 
@@ -923,7 +1102,7 @@
       });
     });
 
-    // Dedicated URL form on /stl-viewer/ and /convert/ (view.html keeps #vp-form in its inline script)
+    // Dedicated URL form on /stl-viewer/, /3mf-viewer/ and /convert/ (view.html keeps #vp-form in its inline script)
     var toolUrlForm = $('vt-url-form');
     if (toolUrlForm) {
       toolUrlForm.addEventListener('submit', function (e) {
