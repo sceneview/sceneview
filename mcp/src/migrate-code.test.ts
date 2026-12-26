@@ -245,6 +245,45 @@ modelLoader.loadModelAsync("models/chair.glb")
   });
 });
 
+describe("what a migration must leave alone", () => {
+  it("keeps the texts and the comments of the app", () => {
+    const code = `val label = "Scene (2026)"
+// Scene (old) was here
+val page = "ArFragment"
+Scene(engine = engine) { }`;
+    const { migratedCode, changes } = migrateCode(code);
+    expect(migratedCode).toBe(code.replace("Scene(engine", "SceneView(engine"));
+    expect(changes).toHaveLength(1);
+  });
+
+  it("imports what it writes when the loader is a parameter", () => {
+    const { migratedCode, warnings } = migrateCode(`package app
+
+import androidx.compose.runtime.Composable
+import io.github.sceneview.Scene
+import io.github.sceneview.loaders.ModelLoader
+import io.github.sceneview.node.ModelNode
+import io.github.sceneview.rememberNodes
+
+@Composable
+fun Viewer(modelLoader: ModelLoader) {
+    Scene(
+        modelLoader = modelLoader,
+        childNodes = rememberNodes {
+            add(ModelNode(modelInstance = modelLoader.createModelInstance("models/chair.glb")))
+        }
+    )
+}
+`);
+    expect(migratedCode).toContain("rememberModelInstance(modelLoader,");
+    expect(
+      migratedCode.match(/^import io\.github\.sceneview\.rememberModelInstance$/gm)
+    ).toHaveLength(1);
+    expect(migratedCode).not.toMatch(/^import .*rememberNodes/m);
+    expect(warnings).toEqual([]);
+  });
+});
+
 describe("formatMigrationResult", () => {
   it("reports no changes for clean code", () => {
     const result = migrateCode(`SceneView(engine = engine) { }`);

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { SAMPLES } from "../samples.js";
 import { dispatchTool, getAllTools, getToolDefinition, TOOL_DEFINITIONS } from "./index.js";
 
 describe("tools library — getAllTools", () => {
@@ -255,5 +256,39 @@ describe("the parameter names that assistants send", () => {
     });
     expect(content[0].text).toContain("fun ModelNode(");
     expect(content[0].text).toContain("fun AnchorNode(");
+  });
+});
+
+describe("arguments that are not in the lists", () => {
+  it.each([
+    ["get_platform_setup", { platform: "android", type: "2d" }, "Types: 3d, ar"],
+    ["get_platform_setup", { platform: "symbian", type: "3d" }, "Platforms: android"],
+    ["debug_issue", { category: "memory" }, "Available categories"],
+    ["get_api_surface", { name: "(" }, "No reference found"],
+    ["get_node_reference", { nodeType: "a|b[" }, "No reference found"],
+  ])("%s %j is an error that lists the right values", async (tool, args, text) => {
+    const { content, isError } = await dispatchTool(tool, args);
+    expect(isError).toBe(true);
+    expect(content[0].text).toContain(text);
+  });
+
+  it("reads the description when the category does not exist", async () => {
+    const { content, isError } = await dispatchTool("debug_issue", {
+      category: "blank",
+      description: "the screen stays black",
+    });
+    expect(isError).toBeFalsy();
+    expect(content[0].text).toContain("Auto-detected category: **black-screen**");
+  });
+});
+
+describe("samples", () => {
+  it("name every library that their imports need", async () => {
+    for (const { id, code, language } of Object.values(SAMPLES)) {
+      if (language && language !== "kotlin") continue;
+      if (!code.includes("import androidx.compose.material3.")) continue;
+      const { content } = await dispatchTool("get_sample", { scenario: id });
+      expect(content[0].text, id).toContain("androidx.compose.material3:material3");
+    }
   });
 });

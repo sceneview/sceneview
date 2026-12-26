@@ -317,7 +317,7 @@ describe("view_3d_model tool", () => {
 
   it("keeps posterUrl only when given (outputSchema forbids extra keys)", async () => {
     const result = await dispatchTool("view_3d_model", {
-      modelUrl: "https://example.com/chair.glb",
+      modelUrl: "https://sceneview.dev/chair.glb",
       posterUrl: "https://example.com/chair.webp",
     });
     expect(result.structuredContent).toMatchObject({
@@ -325,8 +325,23 @@ describe("view_3d_model tool", () => {
       title: "3D model",
     });
     expect("posterUrl" in (result.structuredContent ?? {})).toBe(true);
-    const without = await dispatchTool("view_3d_model", { modelUrl: "https://example.com/x.glb" });
+    const without = await dispatchTool("view_3d_model", {
+      modelUrl: "https://sceneview.dev/x.glb",
+    });
     expect("posterUrl" in (without.structuredContent ?? {})).toBe(false);
+  });
+
+  it("says that a file cannot be shown, instead of a viewer that stays empty", async () => {
+    for (const modelUrl of [
+      "https://dl.polyhaven.org/file/chair.gltf",
+      "http://sceneview.dev/models/Fox.glb",
+      "chair.glb",
+    ]) {
+      const result = await dispatchTool("view_3d_model", { modelUrl });
+      expect(result.isError).toBe(true);
+      expect(result.structuredContent).toBeUndefined();
+      expect(result.content[0]?.text).toContain("https://sceneview.dev");
+    }
   });
 
   it("refuses a missing modelUrl", async () => {

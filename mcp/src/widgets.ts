@@ -145,6 +145,21 @@ export const WIDGET_UI_META = {
   },
 } as const;
 
+/** Where the viewer may read a model from. Not the AR camera API, which serves none. */
+export const WIDGET_MODEL_ORIGINS = WIDGET_UI_META.csp.connectDomains.filter(
+  (origin) => origin.startsWith("https:") && !origin.includes("arcamera-api")
+);
+
+/** False when the iframe's policy refuses the file, whatever CORS allows. */
+export function widgetCanLoad(modelUrl: string): boolean {
+  try {
+    const { origin, protocol } = new URL(modelUrl);
+    return protocol === "data:" || (WIDGET_MODEL_ORIGINS as readonly string[]).includes(origin);
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Full `_meta` for the widget resource: the MCP Apps `ui` block plus the
  * OpenAI Apps SDK spellings of the same two facts, for hosts that still read

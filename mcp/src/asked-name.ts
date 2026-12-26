@@ -338,6 +338,9 @@ export function readNames(text: string): AskedName[] {
   const bare = text
     .replace(/[`'"@]/g, "")
     .replace(/\([^()]*\)|<[^<>]*>/g, "")
+    // `ModelNode(`, cut from a call: the name is before the bracket.
+    .replace(/[({<[][^\n]*/g, "")
+    .replace(/[^\w\s.,;-]/g, " ")
     .replace(/\bimport\s+/g, "");
   const names = bare.split(/[,;\n]+/).flatMap((piece): AskedName[] => {
     const words = piece.trim().split(/\s+/).filter(Boolean);
