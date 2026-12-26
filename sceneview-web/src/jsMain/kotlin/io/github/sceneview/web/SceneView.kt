@@ -1644,6 +1644,10 @@ class SceneView internal constructor(
         // frees engine-side component bookkeeping only.
         engine.destroyEntity(cameraEntity)
         engine.destroySwapChain(swapChain)
+        // Run the destroy commands on this engine's own WebGL context before it goes. Filament.js
+        // makes a context current in `execute()` only, so without this `Engine.destroy` flushed
+        // them into the context of whichever viewer drew last: the other viewer of the page.
+        engine.execute()
         val filament: dynamic = js("Filament")
         filament.Engine.destroy(engine)
     }

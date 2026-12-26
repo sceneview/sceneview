@@ -162,6 +162,22 @@ class WebLifecycleTest {
     }
 
     @Test
+    fun disposingRunsTheLastCommandsOnTheEnginesOwnContextBeforeDestroyingIt() {
+        // Filament.js makes a WebGL context current in `execute()` only. Without one between the
+        // last `destroy…` and `Engine.destroy`, the commands of a disposed viewer were flushed
+        // into the context of the viewer that drew last: the other one on the page.
+        val f = fixture()
+        val calls = mutableListOf<String>()
+        f.native.engine.execute = { calls += "execute" }
+        f.native.engine.destroySwapChain = { _: dynamic -> calls += "destroySwapChain" }
+        f.native.bindings.Engine.destroy = { _: dynamic -> calls += "Engine.destroy" }
+
+        f.viewer.dispose()
+
+        assertEquals(listOf("destroySwapChain", "execute", "Engine.destroy"), calls.takeLast(3))
+    }
+
+    @Test
     fun requestRenderRepaintsDirectFilamentChangesAndSettlesAgain() {
         val f = fixture()
         var exposure = 0.0
