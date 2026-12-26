@@ -32,6 +32,7 @@
 
 <script src="/assets/theme.js"></script>
 <script src="/assets/site-data.js" defer></script>
+<script src="/assets/model-tools.js" defer></script>
 <link rel="canonical" href="https://sceneview.dev/open/">
 <meta property="og:url" content="https://sceneview.dev/open/">
 </head>
@@ -101,8 +102,9 @@
         </div>
       </div>
       <p id="viewer-source" class="file-name"></p>
+      <p id="viewer-metrics" class="qr-hint" hidden></p>
       <div class="actions">
-        <a class="btn button btn--secondary" href="https://sceneview.dev/">Browse SceneView</a><a class="btn btn--secondary" href="/playground.html">Try sample models</a><a class="btn btn--secondary" href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo">3D Scan demo</a>
+        <a class="btn btn--secondary" href="/stl-viewer/">Inspect &amp; convert</a><a class="btn button btn--secondary" href="https://sceneview.dev/">Browse SceneView</a><a class="btn btn--secondary" href="/playground.html">Try sample models</a><a class="btn btn--secondary" href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo">3D Scan demo</a>
       </div>
     </div>
 
@@ -112,20 +114,20 @@
         Open this page with <code class="url">?demo=&lt;id&gt;</code> — for
         example <code class="url">?demo=ar-rerun</code> — or with
         <code class="url nowrap">?url=&lt;model&gt;</code> to view a
-        <code class="url">.3mf</code>, <code class="url">.glb</code> or
-        <code class="url">.gltf</code> right here.
+        <code class="url">.stl</code>, <code class="url">.3mf</code>,
+        <code class="url">.obj</code>, <code class="url">.ply</code>,
+        <code class="url">.glb</code> or <code class="url">.gltf</code> right here.
       </div>
-      <p id="drop-hint">…or drop a <code class="url">.3mf</code> file anywhere on this page.</p>
+      <p id="drop-hint">…or drop a <code class="url">.stl</code>, <code class="url">.3mf</code>, <code class="url">.obj</code>, <code class="url">.ply</code>, <code class="url">.glb</code> or <code class="url">.zip</code> file anywhere on this page.</p>
       <div class="actions">
-        <a class="btn btn-primary button btn--secondary" href="https://sceneview.dev/">Browse SceneView</a><a class="btn btn--secondary" href="/playground.html">Try sample models</a><a class="btn btn--secondary" href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo">3D Scan demo</a>
+        <label class="btn btn--primary" for="open-file-input">Choose local file(s)</label><input id="open-file-input" class="file-input" type="file" multiple accept=".glb,.gltf,.3mf,.stl,.obj,.ply,.zip,.bin,.mtl,.png,.jpg,.jpeg,.webp"><a class="btn btn-primary button btn--secondary" href="https://sceneview.dev/">Browse SceneView</a><a class="btn btn--secondary" href="/stl-viewer/">STL &amp; 3MF print checker</a><a class="btn btn--secondary" href="/convert/">GLB ↔ STL converter</a>
       </div>
     </div>
   </main>
 
-  <div id="drop-overlay">Drop a .3mf, .glb or .gltf file to view it</div>
+  <div id="drop-overlay">Drop a .stl, .3mf, .obj, .ply, .glb, .gltf, or .zip file to view it</div>
 
   <script type="module">
-    let activeViewer = null;
     let viewerCreatePromise = null;
     let activeBlobUrl = null;
     let loadGeneration = 0;
@@ -401,17 +403,12 @@
     // and so does every slicer. Nothing on the web opened one in 3D, so this
     // page — the one an app link already sends people to — renders it.
     //
-    // The conversion is NOT reimplemented here. `sceneview-web.js` is the
-    // compiled SceneView KMP core: the same `ThreeMfLoader` Android runs,
-    // exposed as `sceneview.threeMfToGlb(bytes)`. It is loaded ONLY for that
-    // call — never to create a viewer — so the site's own Filament build
-    // (`filamentWebsite`, a different pin from the one the bundle compiles
-    // against) is the only renderer on the page, and the two never meet.
+    // Reading, measuring and converting are not reimplemented here: `SVModelTools.openModel()`
+    // (assets/model-tools.js) is the reader of /view, /stl-viewer/ and /convert/ too, and what
+    // it hands back is a GLB for the site's own renderer.
     const VIEWER_SCRIPTS = ['/js/filament/filament.js', '/js/sceneview.js?v=4.82.1'];
-    const THREEMF_SCRIPT = '/js/sceneview-web.js?v=4.79.0';
 
     let viewerScriptsPromise = null;
-    let threeMfScriptPromise = null;
 
     function loadScript(src) {
       return new Promise((resolve, reject) => {
@@ -429,55 +426,53 @@
         viewerScriptsPromise = VIEWER_SCRIPTS.reduce(
           (chain, src) => chain.then(() => loadScript(src)),
           Promise.resolve(),
-        );
+        ).catch((error) => { viewerScriptsPromise = null; throw error; });
       }
       return viewerScriptsPromise;
     }
 
-    function loadThreeMfConverter() {
-      if (!threeMfScriptPromise) threeMfScriptPromise = loadScript(THREEMF_SCRIPT);
-      return threeMfScriptPromise;
+    /**
+     * What the stage shows for a link or for dropped files: `bytes`, a GLB with everything inside
+     * it, or null for a GLB the viewer must fetch from its own address; `format`; `summary`, one
+     * line of measured facts, or a promise of it. Null once another model was asked for.
+     */
+    async function readModel(url, files, generation) {
+      const tools = window.SVModelTools;
+      const read = async (input, options) => {
+        const result = await tools.openModel(input, options).promise;
+        return {
+          bytes: result.previewGlbBytes,
+          format: result.modelState.format,
+          entry: result.archiveModels ? result.selectedEntry : '',
+          others: result.archiveModels ? result.archiveModels.length - 1 : 0,
+          summary: tools.describeModel(result.modelState),
+        };
+      };
+      if (files && tools) return read({ files });
+
+      let buffer;
+      if (files) {
+        buffer = await files[0].arrayBuffer();
+      } else {
+        const response = await fetch(url);
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        buffer = await response.arrayBuffer();
+      }
+      if (generation !== loadGeneration) return null;
+      const input = { files: [{ name: files ? files[0].name : rawFileName(url), buffer }] };
+      // A self-contained GLB: the viewer gets the bytes already here. Given the URL, it
+      // downloaded the model a second time (2 × 4 MB for the home page's circuit).
+      if (selfContainedGlb(buffer)) {
+        const summary = tools ? read(input, { baseUrl: url }).then(result => result.summary, () => '') : '';
+        return { bytes: buffer, format: 'GLB', summary };
+      }
+      if (tools) return read(input, { baseUrl: url });
+      if (isGlb(buffer)) return { bytes: files ? buffer : null, format: 'GLB', summary: '' };
+      throw viewerError('reader', 'the file reader did not load');
     }
 
-    /**
-     * `PK\x03\x04` — the ZIP magic every 3MF starts with. The same cheap gate
-     * the Android `ModelLoader` applies before it copies anything: a GLB costs
-     * a four-byte comparison instead of a 238 kB script download.
-     */
-    function looksLikeZip(buffer) {
-      if (buffer.byteLength < 4) return false;
-      const b = new Uint8Array(buffer, 0, 4);
-      return b[0] === 0x50 && b[1] === 0x4b && b[2] === 0x03 && b[3] === 0x04;
-    }
-
-    /**
-     * A URL the viewer can load: the 3MF converted to a GLB blob, a self-contained GLB as a
-     * blob of the bytes already fetched, or `fallbackUrl` untouched for anything else (a glTF,
-     * or a GLB that names an external file), which the viewer then fetches itself.
-     */
-    async function toViewableUrl(buffer, fallbackUrl) {
-      if (!looksLikeZip(buffer)) {
-        // A self-contained GLB from a link: hand the viewer the bytes already here. Given the
-        // URL, it downloaded the model a second time (2 × 4 MB for the home page's circuit).
-        if (!fallbackUrl.startsWith('blob:') && selfContainedGlb(buffer)) {
-          return URL.createObjectURL(new Blob([buffer], { type: 'model/gltf-binary' }));
-        }
-        return fallbackUrl;
-      }
-      // `filament.js` FIRST: the Kotlin bundle declares Filament as a webpack
-      // external and reads the global as it initialises, so loading it on a
-      // bare page throws. It never *renders* with it — `sceneview.js` owns the
-      // canvas — it only needs the symbol to exist.
-      await loadViewerScripts();
-      await loadThreeMfConverter();
-      if (!window.sceneview || typeof window.sceneview.threeMfToGlb !== 'function') {
-        throw viewerError('converter', 'the 3MF converter did not load');
-      }
-      if (!window.sceneview.isThreeMf(buffer)) {
-        throw viewerError('not-3mf', 'a ZIP archive that is not a 3MF package');
-      }
-      const glb = window.sceneview.threeMfToGlb(buffer);
-      return URL.createObjectURL(new Blob([glb], { type: 'model/gltf-binary' }));
+    function isGlb(buffer) {
+      return buffer.byteLength >= 4 && new DataView(buffer).getUint32(0, true) === 0x46546C67;
     }
 
     /**
@@ -485,9 +480,9 @@
      * data: URIs. One that names an external file keeps its URL, as before this check.
      */
     function selfContainedGlb(buffer) {
-      if (buffer.byteLength < 20) return false;
+      if (buffer.byteLength < 20 || !isGlb(buffer)) return false;
       const view = new DataView(buffer);
-      if (view.getUint32(0, true) !== 0x46546C67 || view.getUint32(16, true) !== 0x4E4F534A) return false;
+      if (view.getUint32(16, true) !== 0x4E4F534A) return false;
       const jsonLength = view.getUint32(12, true);
       if (20 + jsonLength > buffer.byteLength) return false;
       try {
@@ -518,7 +513,7 @@
 
     function humanizeModelName(raw) {
       const clean = String(raw || '')
-        .replace(/\.(?:glb|gltf|3mf|usdz)$/i, '')
+        .replace(/\.(?:glb|gltf|3mf|stl|obj|ply|zip|usdz)$/i, '')
         .replace(/(?:_homepage)?_(?:meshopt|draco|compressed)$/i, '')
         .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
         .replace(/[_-]+/g, ' ')
@@ -527,14 +522,18 @@
       return clean ? clean.replace(/\b[a-z]/g, c => c.toUpperCase()) : '';
     }
 
-    function lastPathSegment(url) {
+    function rawFileName(url) {
       try {
         const path = new URL(url, location.href).pathname;
-        const raw = decodeURIComponent(path.substring(path.lastIndexOf('/') + 1));
-        return humanizeModelName(raw) || raw || url;
+        return decodeURIComponent(path.substring(path.lastIndexOf('/') + 1));
       } catch (e) {
-        return url;
+        return '';
       }
+    }
+
+    function lastPathSegment(url) {
+      const raw = rawFileName(url);
+      return humanizeModelName(raw) || raw || url;
     }
 
     function viewerStatus(text, isError, quiet) {
@@ -548,117 +547,76 @@
       label.className = isError ? 'err' : '';
     }
 
-    /** Fetch → sniff → convert → render, for a URL or a dropped file. */
-    async function viewModel(url, label, prefetched, claimedGeneration) {
-      const generation = claimedGeneration ?? ++loadGeneration;
-      const inputBlobUrl = typeof url === 'string' && url.startsWith('blob:') ? url : null;
-      let viewableUrl = null;
-      if (generation !== loadGeneration) {
-        if (inputBlobUrl && inputBlobUrl !== activeBlobUrl) URL.revokeObjectURL(inputBlobUrl);
-        return;
-      }
+    /** Read → render, for a link (`url`) or for the files a visitor chose (`files`). */
+    async function viewModel(url, label, files) {
+      const generation = ++loadGeneration;
+      const isStale = () => generation !== loadGeneration;
+      const metrics = document.getElementById('viewer-metrics');
+      const source = document.getElementById('viewer-source');
       document.getElementById('content-loading').hidden = true;
       show('content-viewer');
       document.getElementById('viewer-title').textContent = label || '3D model';
-      document.getElementById('viewer-source').textContent = '';
+      source.textContent = '';
+      metrics.textContent = '';
+      metrics.hidden = true;
       viewerStatus('Loading the model…', false);
+      if (files) window.scrollTo?.(0, 0);
 
+      let blobUrl = null;
       try {
         // A phone, a touch screen or Save-Data opts in before the model downloads (it used to
         // download first, then wait on a button drawn below the frame, out of sight).
         if (SVSceneGate.still?.()) {
-          viewerStatus(prefetched ? 'Select View in 3D to show the model.'
+          viewerStatus(files ? 'Select View in 3D to show the model.'
             : 'Select View in 3D to download and show the model.', false, true);
           await SVSceneGate.wait('viewer-canvas');
-          if (generation !== loadGeneration) return;
+          if (isStale()) return;
           viewerStatus('Loading the model…', false);
         }
-        let buffer = prefetched;
-        if (!buffer) {
-          const response = await fetch(url);
-          if (!response.ok) throw new Error('HTTP ' + response.status);
-          buffer = await response.arrayBuffer();
-        }
-        if (generation !== loadGeneration) {
-          if (inputBlobUrl && inputBlobUrl !== activeBlobUrl) URL.revokeObjectURL(inputBlobUrl);
-          return;
-        }
-        const isThreeMf = looksLikeZip(buffer);
-        viewableUrl = await toViewableUrl(buffer, url);
-        const converted = viewableUrl !== url;
-        if (inputBlobUrl && converted) URL.revokeObjectURL(inputBlobUrl);
-        if (generation !== loadGeneration) {
-          if (viewableUrl.startsWith('blob:') && viewableUrl !== activeBlobUrl) {
-            URL.revokeObjectURL(viewableUrl);
-          }
-          return;
-        }
+        const model = await readModel(url, files, generation);
+        if (isStale()) return;
 
         viewerStatus('Starting the 3D renderer…', false);
-        await loadViewerScripts();
-        if (generation !== loadGeneration) {
-          if (viewableUrl.startsWith('blob:') && viewableUrl !== activeBlobUrl) {
-            URL.revokeObjectURL(viewableUrl);
-          }
-          return;
-        }
         try {
-          if (!activeViewer) {
-            if (!viewerCreatePromise) {
-              viewerCreatePromise = SceneView.create('viewer-canvas', {
-                autoRotate: true,
-                // Let the stage's theme color show through, including later theme switches.
-                transparent: true,
-              }).then((viewer) => {
-                activeViewer = viewer;
-                return viewer;
-              }, (err) => {
-                viewerCreatePromise = null;
-                throw err;
-              });
-            }
-            await viewerCreatePromise;
+          await loadViewerScripts();
+          if (isStale()) return;
+          if (!viewerCreatePromise) {
+            viewerCreatePromise = SceneView.create('viewer-canvas', {
+              autoRotate: true,
+              // Let the stage's theme color show through, including later theme switches.
+              transparent: true,
+            });
+            viewerCreatePromise.catch(() => { viewerCreatePromise = null; });
           }
-          if (generation !== loadGeneration) {
-            if (viewableUrl.startsWith('blob:') && viewableUrl !== activeBlobUrl) {
-              URL.revokeObjectURL(viewableUrl);
-            }
-            return;
-          }
-          await activeViewer.loadModel(viewableUrl);
+          const viewer = await viewerCreatePromise;
+          if (isStale()) return;
+          if (model.bytes) blobUrl = URL.createObjectURL(new Blob([model.bytes], { type: 'model/gltf-binary' }));
+          await viewer.loadModel(blobUrl || url);
         } catch (renderError) {
-          if (generation !== loadGeneration) {
-            if (viewableUrl.startsWith('blob:') && viewableUrl !== activeBlobUrl) {
-              URL.revokeObjectURL(viewableUrl);
-            }
-            return;
-          }
+          if (isStale()) return;
           console.error('open: the renderer refused the model', renderError);
           throw viewerError('render', String(renderError && renderError.message));
         }
-        if (generation !== loadGeneration) {
-          if (viewableUrl.startsWith('blob:') && viewableUrl !== activeBlobUrl) {
-            URL.revokeObjectURL(viewableUrl);
-          }
-          return;
-        }
-        if (activeBlobUrl && activeBlobUrl !== viewableUrl) {
-          URL.revokeObjectURL(activeBlobUrl);
-        }
-        activeBlobUrl = viewableUrl.startsWith('blob:') ? viewableUrl : null;
+        if (isStale()) return;
+        if (activeBlobUrl) URL.revokeObjectURL(activeBlobUrl);
+        activeBlobUrl = blobUrl;
+        blobUrl = null;
 
         viewerStatus(null);
-        document.getElementById('viewer-source').textContent =
-          isThreeMf ? (label || '3D model') + ' — 3MF converted in your browser' : (label || '3D model');
+        source.textContent = (label || '3D model') +
+          (model.entry && model.entry !== label ? ' — showing ' + model.entry : '') +
+          (model.others ? ' (1 of ' + (model.others + 1) + ' models)' : '') +
+          (model.format === '3MF' ? ' — 3MF converted in your browser' : '');
+        const summary = await model.summary;
+        if (isStale() || !summary) return;
+        metrics.textContent = summary + ' · Read in your browser, nothing uploaded';
+        metrics.hidden = false;
       } catch (e) {
-        if (viewableUrl && viewableUrl.startsWith('blob:') && viewableUrl !== activeBlobUrl) {
-          URL.revokeObjectURL(viewableUrl);
-        } else if (inputBlobUrl && inputBlobUrl !== activeBlobUrl) {
-          URL.revokeObjectURL(inputBlobUrl);
-        }
-        if (generation !== loadGeneration) return;
+        if (isStale()) return;
         console.error('open: could not display the model', e);
-        viewerStatus(VIEWER_ERRORS[e && e.code] || VIEWER_ERRORS.fetch, true);
+        viewerStatus(e && e.forVisitor ? e.message : VIEWER_ERRORS[e && e.code] || VIEWER_ERRORS.fetch, true);
+      } finally {
+        if (blobUrl) URL.revokeObjectURL(blobUrl); // superseded or refused: nothing shows it
       }
     }
 
@@ -668,8 +626,7 @@
     const VIEWER_ERRORS = {
       fetch: 'Could not load this model. Check the link, and that its host allows ' +
         'cross-origin requests.',
-      'not-3mf': 'This file is a ZIP archive, but not a 3MF package.',
-      converter: 'The 3MF converter could not be loaded. Try again in a moment.',
+      reader: 'The page did not load completely. Reload it to try again.',
       render: 'This model could not be rendered. It may be corrupt, or use a glTF ' +
         'feature this viewer does not support.',
     };
@@ -677,7 +634,15 @@
     // ─── Drag and drop ───────────────────────────────────────────────────
     function installFileDrop() {
       const overlay = document.getElementById('drop-overlay');
+      const openFileInput = document.getElementById('open-file-input');
       let depth = 0;
+
+      if (openFileInput && typeof openFileInput.addEventListener === 'function') {
+        openFileInput.addEventListener('change', () => {
+          openFiles(openFileInput.files);
+          openFileInput.value = '';
+        });
+      }
 
       window.addEventListener('dragenter', (e) => {
         e.preventDefault();
@@ -693,22 +658,16 @@
         e.preventDefault();
         depth = 0;
         overlay.classList.remove('show');
-        const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-        if (!file) return;
-        const dropGeneration = ++loadGeneration;
-        // A local file has no URL the viewer can fetch, so its bytes are read
-        // here and handed straight to the same fetch → sniff → convert path.
-        file.arrayBuffer().then(
-          (buffer) => {
-            if (dropGeneration !== loadGeneration) return;
-            viewModel(URL.createObjectURL(file), file.name, buffer, dropGeneration);
-          },
-          (err) => {
-            if (dropGeneration !== loadGeneration) return;
-            console.error('open: could not read the dropped file', err);
-          },
-        );
+        openFiles(e.dataTransfer && e.dataTransfer.files);
       });
+    }
+
+    // Every file of a choice counts: a .gltf comes with its .bin and textures, an .obj with its .mtl.
+    function openFiles(list) {
+      const files = Array.from(list || []);
+      if (!files.length) return;
+      const main = files.find(file => /\.(?:glb|gltf|3mf|stl|obj|ply|zip)$/i.test(file.name)) || files[0];
+      viewModel(null, main.name, [main, ...files.filter(file => file !== main)]);
     }
 
     // ─── Helpers ─────────────────────────────────────────────────────────
