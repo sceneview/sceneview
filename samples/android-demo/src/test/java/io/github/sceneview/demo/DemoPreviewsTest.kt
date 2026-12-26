@@ -251,7 +251,6 @@ class DemoPreviewsTest {
             "animation-physics" to (R.drawable.preview_animation_physics_light to R.drawable.preview_animation_physics_dark),
             "contact-shadow-preview" to (R.drawable.preview_contact_shadow_preview_light to R.drawable.preview_contact_shadow_preview_dark),
             "ar-placement" to (R.drawable.preview_ar_placement_light to R.drawable.preview_ar_placement_dark),
-            "ar-surfaces" to (R.drawable.preview_ar_surfaces_light to R.drawable.preview_ar_surfaces_dark),
         )
         captures.forEach { (id, pair) ->
             assertEquals(id, pair.first, DemoPreviews.resourceFor(id, false))

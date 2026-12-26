@@ -110,7 +110,7 @@ class DemoSubjectsTest(unittest.TestCase):
             "secondaryCamera": ("moto_helmet_v2", .35),
             "pointAndAsk": ("canon_at1", .15),
             "arPlacement": ("air_jordan_1", .3),
-            "arSurfaces": ("khronos_diffuse_transmission_plant", .6),
+            "arPlaneNode": ("khronos_lantern", .45),
             "arCloudAnchor": ("khronos_lantern", .5),
             "arCollaborative": ("khronos_lantern", .5),
             "arGeospatial": ("vespa_et3", 1.8),
@@ -184,7 +184,7 @@ class DemoSubjectsTest(unittest.TestCase):
         self.assertIn(f"`{clock_path}`", (APP / "src/main/assets/CREDITS.md").read_text())
 
     def test_ar_sizes_reach_the_renderers(self):
-        for screen, filename in [("arSurfaces", "ARSurfacesDemo.kt"),
+        for screen, filename in [("arPlaneNode", "ARPlaneNodeDemo.kt"),
                                  ("arGeospatial", "ARGeospatialAnchorsDemo.kt"),
                                  ("arRecordPlayback", "ARRecordPlaybackDemo.kt"),
                                  ("arDebug", "ArDebugView.kt")]:

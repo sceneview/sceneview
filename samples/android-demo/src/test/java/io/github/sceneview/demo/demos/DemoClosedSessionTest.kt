@@ -71,26 +71,14 @@ class DemoClosedSessionARDepthOfFieldTest {
     }
 }
 
-class DemoClosedSessionARSurfacesTest {
-    @Test fun `reset removes the sofa placement and contact node but keeps the frame for the next tap`() {
-        val state = SurfaceSessionState<SessionHandle, SessionHandle, SessionHandle>()
-        val frame = SessionHandle()
-        state.latestFrame = frame
-        state.placedAnchor = SessionHandle()
-        state.anchorNode = SessionHandle()
-
-        state.resetPlacement()
-
-        assertNull(state.placedAnchor)
-        assertNull(state.anchorNode)
-        assertSame(frame, state.latestFrame)
-    }
-
-    @Test fun `fatal close drops sofa and frame but resume failure preserves both`() {
-        assertSessionLifecycle(SurfaceSessionState<SessionHandle, SessionHandle, SessionHandle>(),
-            { latestFrame = it; anchorNode = it; placedAnchor = it },
-            { listOfNotNull(latestFrame, anchorNode, placedAnchor) })
-        assertWired("ARSurfacesDemo", "SurfaceSessionState")
+class DemoClosedSessionARPlaneNodeTest {
+    @Test fun `fatal session failure clears session and latest frame while resume failure keeps both`() {
+        assertSessionLifecycle(
+            PlaneNodeSessionState<SessionHandle, SessionHandle>(),
+            { arSession = it; latestFrame = it },
+            { listOfNotNull(arSession, latestFrame) },
+        )
+        assertWired("ARPlaneNodeDemo", "PlaneNodeSessionState")
     }
 }
 
@@ -286,7 +274,7 @@ class DemoClosedSessionWiringTest {
         val expected = setOf(
             "ARBodyTrackerDemo", "ARDepthOfFieldDemo", "ARImageDemo", "ARMLObjectLabelDemo",
             "ARMeasureDemo", "ARPlaneNodeDemo", "ARPointCloudDemo", "ARRecordPlaybackDemo",
-            "ARSceneSemanticsDemo", "ARSurfacesDemo", "OrbitalARDemo",
+            "ARSceneSemanticsDemo", "OrbitalARDemo",
         )
         val scaffoldCall = Regex("""DemoScaffold\((.*?)\n[ \t]*\) \{""", RegexOption.DOT_MATCHES_ALL)
         val failureArgument = Regex("""(?m)^\s*arSessionFailed\s*=""")
@@ -315,7 +303,7 @@ class DemoClosedSessionWiringTest {
 
     @Test fun `failure flags survive resume after a rejected playback dataset`() {
         val flags = mapOf(
-            "ARSurfacesDemo" to "arSessionFailed", "ARGeospatialAnchorsDemo" to "sessionError",
+            "ARPlaneNodeDemo" to "arSessionFailed", "ARGeospatialAnchorsDemo" to "sessionError",
             "PointAndAskDemo" to "arSessionFailed",
             "ARSceneGeometryDemo" to "state.sessionError",
         )

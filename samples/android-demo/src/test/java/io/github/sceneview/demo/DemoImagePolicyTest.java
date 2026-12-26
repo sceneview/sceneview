@@ -114,7 +114,7 @@ public class DemoImagePolicyTest {
         String table = Files.readString(PACKAGE.resolve("DemoPreviews.kt"));
         for (String id : List.of("model-viewer", "lighting", "camera-gestures", "camera-path",
             "model-thumbnails", "animation-physics", "contact-shadow-preview",
-            "ar-placement", "ar-surfaces")) {
+            "ar-placement")) {
             String resource = "preview_" + id.replace('-', '_');
             assertTrue("Use both supplied scene captures for " + id, table.contains(
                 "\"" + id + "\" to Preview.Image(R.drawable." + resource + "_light, R.drawable." + resource + "_dark)"));
