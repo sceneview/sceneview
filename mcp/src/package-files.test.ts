@@ -155,9 +155,14 @@ describe("npm tarball includes every runtime module imported by src/index.ts", (
   it("declares every npm package that it imports", () => {
     // `zod` came along with the MCP SDK: found by luck in a flat node_modules, missing with pnpm.
     const { dependencies } = JSON.parse(readFileSync(resolve(MCP_ROOT, "package.json"), "utf8"));
+    // Above the first declaration: below it, `web-setup.ts` holds the imports of its examples.
+    const header = (path: string) =>
+      readFileSync(path, "utf8").split(
+        /^(?:export )?(?:async |const|function|type|interface) /m
+      )[0] as string;
     const imported = [...requiredSrcPaths].flatMap((path) =>
       [
-        ...readFileSync(path, "utf8").matchAll(
+        ...header(path).matchAll(
           /^(?:import|export)\s(?!type\b)[^'"`;]*?from\s+"((?:@[\w-]+\/)?[a-z][\w-]*)(?:\/[^"]*)?";$/gm
         ),
       ].map((match) => match[1])
