@@ -1,6 +1,8 @@
 package io.github.sceneview.demo.demos.internal
 
 import androidx.annotation.StringRes
+import dev.romainguy.kotlin.math.dot
+import dev.romainguy.kotlin.math.normalize
 import io.github.sceneview.audio.AudioFalloff
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.fitOrbitRadius
@@ -17,34 +19,56 @@ import kotlin.math.sin
 /**
  * How the bell fades with distance.
  *
- * The two curves are picked together, for the distances this scene is heard from — about 1.5 to
- * 3.5 m. Far enough apart there that switching is heard at once, on a phone's own speaker:
- * `SpatialAudioStageTest` holds the gap.
+ * The two curves are picked together, for the distances the bell is heard from — 0.3 to 0.5 m. Each
+ * makes a clear step between near and far, and they are far enough apart for the switch to be heard
+ * at once, on a phone's own speaker: `SpatialAudioStageTest` holds both.
  */
 internal enum class FalloffMode(@StringRes val label: Int, val curve: AudioFalloff) {
-    /** Physically realistic: fades fast up close, then lingers, never quite silent. */
-    Inverse(R.string.demo_spatial_audio_inverse, AudioFalloff.Inverse(refDistance = 0.9f, maxDistance = 6.5f)),
+    /** Fades fast up close, then lingers, never quite silent. A `rolloffFactor` of 1 is physical. */
+    Inverse(
+        R.string.demo_spatial_audio_inverse,
+        AudioFalloff.Inverse(refDistance = 0.22f, maxDistance = 3f, rolloffFactor = 2.5f),
+    ),
 
-    /** Full volume up to 1.5 m, then an even slope down to silence at 5 m. */
-    Linear(R.string.demo_spatial_audio_linear, AudioFalloff.Linear(refDistance = 1.5f, maxDistance = 5f));
+    /** Full volume up to 0.33 m, then an even slope down to silence at 0.62 m. */
+    Linear(R.string.demo_spatial_audio_linear, AudioFalloff.Linear(refDistance = 0.33f, maxDistance = 0.62f));
 
     val other: FalloffMode get() = if (this == Inverse) Linear else Inverse
 }
 
 /**
- * Pure geometry, framing and multi-touch drag mechanics for
+ * Pure geometry, hearing, framing and multi-touch drag mechanics for
  * [io.github.sceneview.demo.demos.SpatialAudioDemo].
  *
- * Kept engine-free so the framing, ray-to-floor dragging, multi-finger cancellation and
- * rotated-camera dragging can be pinned on the JVM.
+ * Kept engine-free so what each ear receives, the framing, ray-to-floor dragging, multi-finger
+ * cancellation and rotated-camera dragging can be pinned on the JVM.
  */
 internal object SpatialAudioStage {
 
     const val FLOOR_Y: Float = -0.18f
-    const val EMITTER_Y: Float = 0.0f
-    const val ORBIT_RADIUS: Float = 0.22f
-    const val MAX_DRAG_RADIUS: Float = 0.30f
-    const val QA_ORBIT_ANGLE_RAD: Float = 1.05f
+
+    /** Height of the bell, in the middle of the speaker's cabinet. */
+    const val EMITTER_Y: Float = -0.06f
+
+    /**
+     * The listener's ears: over the center of the floor, a head higher than the bell. That height is
+     * why the far ear keeps a little of the sound, as a real one does, instead of falling silent.
+     */
+    val EARS: Position = Position(0f, 0.12f, 0f)
+
+    /**
+     * Half-lengths of the speaker's path, an ellipse around the listener: closer at the sides, where
+     * the bell is in one ear, farther ahead and behind.
+     */
+    const val PATH_HALF_X: Float = 0.28f
+    const val PATH_HALF_Z: Float = 0.38f
+
+    /** How close to the listener, and how far, the speaker can be dragged. */
+    const val MIN_DRAG_RADIUS: Float = 0.25f
+    const val MAX_DRAG_RADIUS: Float = 0.46f
+
+    /** Where the path starts, and stands still in QA mode: at the listener's left. */
+    const val START_ANGLE_RAD: Float = 2.66f
     const val TAU: Float = 2f * PI.toFloat()
 
     /** Radius of the speaker at its widest, the collar. */
@@ -53,17 +77,14 @@ internal object SpatialAudioStage {
     /** The camera's lens, in millimeters. */
     const val FOCAL_LENGTH_MM: Double = 37.0
 
-    /**
-     * What the camera looks at and turns around: the center of the floor, at the height of the
-     * speaker's middle. Not the speaker — see [io.github.sceneview.demo.demos.SpatialAudioDemo].
-     */
-    val CAMERA_TARGET: Position = Position(0f, 0.04f, 0f)
+    /** What the camera looks at and turns around: the listener, at mid-height of the scene. */
+    val CAMERA_TARGET: Position = Position(0f, -0.06f, 0f)
 
-    private const val CAMERA_AZIMUTH_DEGREES = 24f
-    private const val CAMERA_ELEVATION_DEGREES = 22f
-    private const val FRAMING_EXTENT_XZ = 0.66f
-    private const val FRAMING_EXTENT_Y = 0.44f
-    private const val FRAMING_FILL = 0.90f
+    const val CAMERA_AZIMUTH_DEGREES: Float = 24f
+    private const val CAMERA_ELEVATION_DEGREES = 30f
+    private const val FRAMING_EXTENT_XZ = 0.80f
+    private const val FRAMING_EXTENT_Y = 0.40f
+    private const val FRAMING_FILL = 0.92f
 
     /** How quickly a speaker dragged off its circle returns to it once the orbit resumes, per second. */
     private const val ORBIT_EASE_RATE = 3f
@@ -90,17 +111,32 @@ internal object SpatialAudioStage {
         )
     }
 
-    /** [radius] after [seconds] of orbit: closer to [ORBIT_RADIUS], without a jump. */
-    fun easeToOrbit(radius: Float, seconds: Float): Float =
-        ORBIT_RADIUS + (radius - ORBIT_RADIUS) * exp(-ORBIT_EASE_RATE * seconds)
+    /** [reach] after [seconds] of orbit: closer to 1, the path itself, without a jump. */
+    fun easeToPath(reach: Float, seconds: Float): Float = 1f + (reach - 1f) * exp(-ORBIT_EASE_RATE * seconds)
 
-    /** Position on the circular studio orbit for [angleRad]. */
-    fun orbitPosition(angleRad: Float, radius: Float = ORBIT_RADIUS): Position =
+    /** Where the bell is at [angleRad] of the path, or of the same ellipse [reach] times as large. */
+    fun pathPosition(angleRad: Float, reach: Float = 1f): Position =
         Position(
-            x = cos(angleRad) * radius,
+            x = cos(angleRad) * PATH_HALF_X * reach,
             y = EMITTER_Y,
-            z = sin(angleRad) * radius,
+            z = sin(angleRad) * PATH_HALF_Z * reach,
         )
+
+    /**
+     * The part of the bell that reaches the left ear, then the right one, for a listener turned by
+     * [headingDegrees] around the vertical axis (0 faces -Z, as a camera does).
+     *
+     * `SpatialAudioNode` pans by itself, from the pose given to `setSpatialAudioListenerPose`. This is
+     * the same equal-power law, written out to draw what is heard.
+     */
+    fun earShares(bell: Position, headingDegrees: Float): Pair<Float, Float> {
+        val heading = headingDegrees / 360f * TAU
+        val right = Direction(x = cos(heading), z = -sin(heading))
+        // -1 is all the way to the left, 1 all the way to the right.
+        val pan = dot(normalize(bell - EARS), right)
+        val angle = (pan + 1f) * TAU / 8f
+        return cos(angle) to sin(angle)
+    }
 
     /**
      * Where a screen ray `(rayOrigin, rayDirection)` meets the plane the speaker slides on. `null`
@@ -141,12 +177,17 @@ internal class SpatialAudioDragSession {
     }
 
     /**
-     * Angle and radius, around the center of the floor, of a speaker whose finger is over [under] —
-     * never farther than [SpatialAudioStage.MAX_DRAG_RADIUS].
+     * Angle and reach, for [SpatialAudioStage.pathPosition], of a speaker whose finger is over [under].
+     * It stops at [SpatialAudioStage.MAX_DRAG_RADIUS], and goes round the listener rather than through.
      */
     fun follow(under: Position?): Pair<Float, Float>? {
         val held = under?.plus(grip) ?: return null
-        return atan2(held.z, held.x) to minOf(hypot(held.x, held.z), SpatialAudioStage.MAX_DRAG_RADIUS)
+        val direction = atan2(held.z, held.x)
+        val radius = hypot(held.x, held.z)
+            .coerceIn(SpatialAudioStage.MIN_DRAG_RADIUS, SpatialAudioStage.MAX_DRAG_RADIUS)
+        val x = cos(direction) * radius / SpatialAudioStage.PATH_HALF_X
+        val z = sin(direction) * radius / SpatialAudioStage.PATH_HALF_Z
+        return atan2(z, x) to hypot(x, z)
     }
 
     fun canMove(pointerCount: Int): Boolean =

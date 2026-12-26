@@ -14,27 +14,73 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.log10
+import kotlin.math.sin
 import kotlin.math.tan
 
 class SpatialAudioStageTest {
 
     @Test
-    fun `switching the falloff is heard from where the screen opens`() {
-        for (aspect in FREE_ASPECTS) {
-            val heardFrom = SpatialAudioStage.cameraDistance(aspect)
-            val inverse = AudioFalloff.gainFor(FalloffMode.Inverse.curve, heardFrom)
-            val linear = AudioFalloff.gainFor(FalloffMode.Linear.curve, heardFrom)
-            assertTrue("aspect $aspect: $inverse against $linear", linear - inverse > 0.2f)
+    fun `turning the scene takes the bell from one ear to the other`() {
+        val bell = SpatialAudioStage.pathPosition(SpatialAudioStage.START_ANGLE_RAD)
+        val turn = (0 until 360 step 5).map { rightOverLeft(bell, headingDegrees = it.toFloat()) }
+        assertTrue("left ear: ${turn.min()} dB", turn.min() < -CLEAR_DECIBELS)
+        assertTrue("right ear: ${turn.max()} dB", turn.max() > CLEAR_DECIBELS)
+    }
+
+    @Test
+    fun `the path goes round the listener's head, closer then farther`() {
+        val path = (0 until 72).map { SpatialAudioStage.pathPosition(it / 72f * SpatialAudioStage.TAU) }
+        val ears = path.map { rightOverLeft(it, SpatialAudioStage.CAMERA_AZIMUTH_DEGREES) }
+        assertTrue("${ears.min()} dB to ${ears.max()} dB", ears.min() < -CLEAR_DECIBELS && ears.max() > CLEAR_DECIBELS)
+        for (mode in FalloffMode.entries) {
+            val loudness = path.map { decibels(gain(mode, it)) }
+            assertTrue("$mode: ${loudness.max() - loudness.min()} dB", loudness.max() - loudness.min() > 3f)
         }
     }
 
     @Test
-    fun `going round the scene brings the bell nearer and farther`() {
-        // What the camera's target buys: aimed at the speaker, both numbers would be the same.
-        val speaker = SpatialAudioStage.orbitPosition(SpatialAudioStage.QA_ORBIT_ANGLE_RAD)
-        val eye = SpatialAudioStage.cameraHome(SpatialAudioStage.cameraDistance(FREE_ASPECTS.first()))
-        val across = Position(-eye.x, eye.y, -eye.z)
-        assertTrue(distance(across, speaker) - distance(eye, speaker) > 0.3f)
+    fun `dragging the speaker from edge to edge crosses the ears and goes round the listener`() {
+        val heading = SpatialAudioStage.CAMERA_AZIMUTH_DEGREES
+        val azimuth = heading / 360f * SpatialAudioStage.TAU
+        val right = Position(x = cos(azimuth), z = -sin(azimuth))
+        val session = SpatialAudioDragSession().apply { onStartDrag(Position(), Position()) }
+        val bells = (-20..20).map { step ->
+            val (angle, reach) = session.follow(right * (step / 20f))!!
+            SpatialAudioStage.pathPosition(angle, reach)
+        }
+
+        assertTrue(rightOverLeft(bells.first(), heading) < -CLEAR_DECIBELS)
+        assertTrue(rightOverLeft(bells.last(), heading) > CLEAR_DECIBELS)
+        for (bell in bells) {
+            val radius = hypot(bell.x, bell.z)
+            assertTrue("at $radius m", radius in SpatialAudioStage.MIN_DRAG_RADIUS - 1e-4f..SpatialAudioStage.MAX_DRAG_RADIUS + 1e-4f)
+        }
+        for (mode in FalloffMode.entries) {
+            val near = decibels(gain(mode, Position(SpatialAudioStage.MIN_DRAG_RADIUS, SpatialAudioStage.EMITTER_Y, 0f)))
+            val far = decibels(gain(mode, bells.last()))
+            assertTrue("$mode: ${near - far} dB", near - far > 5f)
+        }
+    }
+
+    @Test
+    fun `switching the falloff is heard wherever the speaker stands`() {
+        for (radius in listOf(SpatialAudioStage.MIN_DRAG_RADIUS, SpatialAudioStage.PATH_HALF_X, SpatialAudioStage.MAX_DRAG_RADIUS)) {
+            val bell = Position(radius, SpatialAudioStage.EMITTER_Y, 0f)
+            val step = decibels(gain(FalloffMode.Linear, bell) / gain(FalloffMode.Inverse, bell))
+            assertTrue("at $radius m: $step dB", step > 4f)
+        }
+    }
+
+    @Test
+    fun `the two ears share the bell and lose none of it`() {
+        val ahead = SpatialAudioStage.earShares(Position(0f, SpatialAudioStage.EMITTER_Y, -1f), headingDegrees = 0f)
+        assertEquals(ahead.first, ahead.second, 1e-4f)
+        val (left, right) = SpatialAudioStage.earShares(Position(1f, SpatialAudioStage.EMITTER_Y, -1f), headingDegrees = 0f)
+        assertTrue(right > left)
+        assertEquals(1f, left * left + right * right, 1e-4f)
     }
 
     @Test
@@ -45,10 +91,8 @@ class SpatialAudioStageTest {
             val right = normalize(cross(Position(0f, 1f, 0f), back))
             val tanY = tan(Math.toRadians(verticalFovDegreesForFocalLength(SpatialAudioStage.FOCAL_LENGTH_MM) / 2.0))
             for (step in 0 until 24) {
-                val center = SpatialAudioStage.orbitPosition(
-                    angleRad = step / 24f * SpatialAudioStage.TAU,
-                    radius = SpatialAudioStage.MAX_DRAG_RADIUS,
-                )
+                val angle = step / 24f * SpatialAudioStage.TAU
+                val center = Position(x = cos(angle), z = sin(angle)) * SpatialAudioStage.MAX_DRAG_RADIUS
                 val depth = away - dot(center, back)
                 val reach = (abs(dot(center, right)) + SpatialAudioStage.SPEAKER_RADIUS) / (depth * tanY * aspect)
                 assertTrue("aspect $aspect, step $step: at ${reach * 100}% of the half-width", reach < 1.0)
@@ -60,7 +104,7 @@ class SpatialAudioStageTest {
     fun `a ray finds the floor from any side and gives up above the horizon`() {
         val center = SpatialAudioStage.projectRayToStageFloor(
             rayOrigin = Position(0f, 1f, 2f),
-            rayDirection = Direction(0f, -0.5f, -1f),
+            rayDirection = Direction(0f, SpatialAudioStage.EMITTER_Y - 1f, -2f),
         )
         assertEquals(Position(0f, SpatialAudioStage.EMITTER_Y, 0f), center)
 
@@ -82,25 +126,26 @@ class SpatialAudioStageTest {
     @Test
     fun `a grabbed speaker does not jump to the finger, then follows it to the edge`() {
         val session = SpatialAudioDragSession()
-        val speaker = SpatialAudioStage.orbitPosition(SpatialAudioStage.QA_ORBIT_ANGLE_RAD)
+        val speaker = SpatialAudioStage.pathPosition(SpatialAudioStage.START_ANGLE_RAD)
         // Touched on its dome: the ray meets the floor well behind the speaker.
         val under = speaker + Position(-0.1f, 0f, -0.25f)
         session.onStartDrag(speaker, under)
 
-        val (angle, radius) = session.follow(under)!!
-        assertEquals(0f, distance(speaker, SpatialAudioStage.orbitPosition(angle, radius)), 1e-4f)
+        val (angle, reach) = session.follow(under)!!
+        assertEquals(0f, distance(speaker, SpatialAudioStage.pathPosition(angle, reach)), 1e-4f)
 
-        val (_, far) = session.follow(under + Position(5f, 0f, 0f))!!
-        assertEquals(SpatialAudioStage.MAX_DRAG_RADIUS, far, 1e-5f)
+        val (farAngle, farReach) = session.follow(under + Position(5f, 0f, 0f))!!
+        val far = SpatialAudioStage.pathPosition(farAngle, farReach)
+        assertEquals(SpatialAudioStage.MAX_DRAG_RADIUS, hypot(far.x, far.z), 1e-4f)
         assertNull("a finger above the horizon moves nothing", session.follow(null))
     }
 
     @Test
-    fun `the orbit takes a dragged speaker back to its circle without a jump`() {
-        val dragged = SpatialAudioStage.MAX_DRAG_RADIUS
-        val nextFrame = SpatialAudioStage.easeToOrbit(dragged, 1f / 60f)
-        assertTrue(nextFrame < dragged && dragged - nextFrame < 0.01f)
-        assertEquals(SpatialAudioStage.ORBIT_RADIUS, SpatialAudioStage.easeToOrbit(dragged, 3f), 1e-3f)
+    fun `the orbit takes a dragged speaker back to its path without a jump`() {
+        val dragged = SpatialAudioStage.MAX_DRAG_RADIUS / SpatialAudioStage.PATH_HALF_X
+        val nextFrame = SpatialAudioStage.easeToPath(dragged, 1f / 60f)
+        assertTrue(nextFrame < dragged && (dragged - nextFrame) * SpatialAudioStage.PATH_HALF_X < 0.01f)
+        assertEquals(1f, SpatialAudioStage.easeToPath(dragged, 3f), 1e-3f)
     }
 
     @Test
@@ -121,7 +166,21 @@ class SpatialAudioStageTest {
         assertFalse(session.dragging)
     }
 
+    private fun gain(mode: FalloffMode, bell: Position): Float =
+        AudioFalloff.gainFor(mode.curve, distance(bell, SpatialAudioStage.EARS))
+
+    /** How much louder the right ear hears [bell] than the left one, in decibels. */
+    private fun rightOverLeft(bell: Position, headingDegrees: Float): Float {
+        val (left, right) = SpatialAudioStage.earShares(bell, headingDegrees)
+        return decibels(right / left)
+    }
+
+    private fun decibels(ratio: Float): Float = 20f * log10(ratio)
+
     private companion object {
+        /** An obvious step between the ears. One decibel, what a camera in the listener's place gives, is not. */
+        const val CLEAR_DECIBELS = 12f
+
         /** Free area of a phone in portrait, narrow then usual, and of the same phone held sideways. */
         val FREE_ASPECTS = listOf(0.532f, 0.6f, 0.85f, 3f)
     }

@@ -4,8 +4,11 @@
 <resources>
     <string name="demo_spatial_audio_title">Spatial audio</string>
     <string name="demo_spatial_audio_subtitle">Positional sound that pans as you orbit</string>
-    <string name="demo_spatial_audio_hint">The acoustic beacon emits a looping bell via SpatialAudioNode while horizontal rings ripple across the floor. You are the listener (the camera): drag the beacon across the stage floor or orbit around it to hear stereo pan and distance attenuation change live.</string>
-    <string name="demo_spatial_audio_hud_level">Level</string>
+    <string name="demo_spatial_audio_hint">The small figure with headphones is you, facing the way the camera looks. The bell rings from the speaker through SpatialAudioNode: turn the scene or drag the speaker, and it passes from one ear to the other, louder as it comes closer.</string>
+    <string name="demo_spatial_audio_hud_headphones">Use headphones</string>
+    <!-- One letter each, on either side of the level meter: the left ear and the right one. -->
+    <string name="demo_spatial_audio_left">L</string>
+    <string name="demo_spatial_audio_right">R</string>
     <string name="demo_spatial_audio_play">Sound</string>
     <string name="demo_spatial_audio_orbit">Orbit</string>
     <!-- %1$s = distance in meters, already formatted; %2$d = volume percent. -->

@@ -2,8 +2,10 @@
 <resources>
     <string name="demo_spatial_audio_title">Audio spatial</string>
     <string name="demo_spatial_audio_subtitle">Son positionnel qui s\'oriente quand vous tournez</string>
-    <string name="demo_spatial_audio_hint">La balise acoustique diffuse une boucle sonore via SpatialAudioNode tandis que des ondes se propagent au sol. Vous êtes l\'auditeur (la caméra) : faites glisser la balise sur le plateau ou tournez autour pour entendre le panoramique stéréo et l\'atténuation en direct.</string>
-    <string name="demo_spatial_audio_hud_level">Niveau</string>
+    <string name="demo_spatial_audio_hint">La figurine au casque, c\'est vous, tournée dans le même sens que la caméra. L\'enceinte diffuse la cloche avec SpatialAudioNode : tournez la scène ou déplacez l\'enceinte, et le son passe d\'une oreille à l\'autre, plus fort quand il s\'approche.</string>
+    <string name="demo_spatial_audio_hud_headphones">Mieux au casque</string>
+    <string name="demo_spatial_audio_left">G</string>
+    <string name="demo_spatial_audio_right">D</string>
     <string name="demo_spatial_audio_play">Son</string>
     <string name="demo_spatial_audio_orbit">Orbite</string>
     <string name="demo_spatial_audio_readout">À %1$s · Volume %2$d%%</string>
