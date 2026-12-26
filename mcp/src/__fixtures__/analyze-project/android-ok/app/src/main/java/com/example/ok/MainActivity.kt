@@ -1,6 +1,7 @@
 package com.example.ok
 
 import androidx.compose.runtime.Composable
+import com.google.android.filament.LightManager
 import io.github.sceneview.SceneView
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberModelLoader
@@ -13,6 +14,7 @@ fun ModelScreen() {
     val modelLoader = rememberModelLoader(engine)
     val modelInstance = rememberModelInstance(modelLoader, "models/chair.glb")
     SceneView(engine = engine) {
+        LightNode(type = LightManager.Type.POINT) { SphereNode(radius = 0.1f) }
         modelInstance?.let {
             ModelNode(modelInstance = it)
         }
