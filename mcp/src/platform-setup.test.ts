@@ -84,7 +84,8 @@ describe("getPlatformSetup", () => {
 
   it("shares the automatic AR model placement sample", () => {
     const result = getPlatformSetup("android", "ar");
-    expect(result).toContain(SAMPLES["ar-model-viewer"].code);
+    const { code } = SAMPLES["ar-model-viewer"];
+    expect(result).toContain(code.slice(code.indexOf("@Composable")));
     expect(result).not.toContain("onSingleTapConfirmed");
     expect(result).toContain("planeDepthOcclusion = false");
     expect(result).toContain("depthMode = Config.DepthMode.AUTOMATIC");

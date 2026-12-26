@@ -6,7 +6,7 @@
  */
 
 import { androidStarterProject } from "./android-starter.js";
-import { ANDROID_TOOLCHAIN } from "./android-toolchain.js";
+import { ANDROID_TOOLCHAIN, ANDROID_TOOLCHAIN_SHORT } from "./android-toolchain.js";
 import { SURFACE_HINT } from "./api-surface.js";
 import {
   IOS_NODE_TYPE_COUNT,
@@ -87,35 +87,27 @@ app/src/main/assets/
 
 3D-only scenes need no special permissions or manifest entries.`;
 
-const ANDROID_AR = `## SceneView Android — AR Setup
+const AR_MANIFEST = `The \`arsceneview\` manifest already declares \`android.permission.CAMERA\` and sets
+\`com.google.ar.core\` to \`optional\`, so AR runs with nothing to add. Google Play still needs to know
+which devices can install the app.
 
-${SURFACE_HINT}
-
-${androidStarterProject(true)}
-
-### Toolchain
-
-${ANDROID_TOOLCHAIN}
-
-### 2. AndroidManifest.xml
-
-The \`arsceneview\` manifest already declares \`android.permission.CAMERA\` and sets
-\`com.google.ar.core\` to \`optional\`. The complete project above is AR Optional. For an existing AR Optional app, add these under \`<manifest>\`:
+An app that also works without AR (AR Optional) adds these under \`<manifest>\`:
 
 \`\`\`xml
 <uses-feature android:name="android.hardware.camera" android:required="false" />
 <uses-feature android:name="android.hardware.camera.ar" android:required="false" />
 \`\`\`
 
-Only for an AR Required app, set \`android.hardware.camera.ar\` to \`android:required="true"\`,
-declare \`xmlns:tools="http://schemas.android.com/tools"\` on \`<manifest>\` and override
+An app that is useless without AR (AR Required) sets \`android.hardware.camera.ar\` to \`android:required="true"\`,
+declares \`xmlns:tools="http://schemas.android.com/tools"\` on \`<manifest>\` and overrides
 the metadata inside \`<application>\`:
 
 \`\`\`xml
 <meta-data android:name="com.google.ar.core" android:value="required" tools:replace="android:value" />
-\`\`\`
+\`\`\``;
 
-### 3. Camera Permission at Runtime
+/** The AR facts that hold for a new app and for one that exists. */
+const AR_SCREEN = `### Camera Permission at Runtime
 
 For an AR Optional app, check availability before opening the AR screen. In a composable, use
 \`awaitAvailability\` (\`import io.github.sceneview.ar.arcore.awaitAvailability\`) with
@@ -123,14 +115,14 @@ For an AR Optional app, check availability before opening the AR screen. In a co
 SceneView's default handler requests camera access and checks ARCore installation in a
 \`ComponentActivity\`. Without one, handle both before showing the scene.
 
-### 4. Place a Model Automatically
+### Place a Model Automatically
 
 \`arsceneview\` provides \`AutoPlacementScene\` and \`AutoPlacementModel\`. They place a loaded
 GLB at its authored size by default (\`scaleToUnits = null\`); assets over 10 m on their longest side initially fit into 1 m.
 With no usable surface after 600 ms of tracked search, the horizontal flow tries an estimated floor
 (\`state.estimatedFallbackMillis = null\` waits for a detected surface). \`state.recenter()\` returns
 true when it queues a move in front of the camera. Read \`result.planeOrNull\` on the placement
-result (\`placement.planeOrNull\` below). Even a settled placement can lack a plane.
+result (\`placement.planeOrNull\` in the code). Even a settled placement can lack a plane.
 Use \`state.allowsOffPolygonFloorDrag = true\` to extend dragging on known floors.
 From SceneView 4.83.0 a soft contact shadow is on by default; on 4.81 and 4.82, set
 \`state.showsContactShadow = true\`.
@@ -138,14 +130,9 @@ Use \`surface = PlacementSurface.WALL\` for walls. \`ARHapticFeedback(state)\` s
 \`ARHapticEvent.InvalidMove\` when recentering fails.
 The internal ModelNode uses the default \`autoAnimate = true\`: every embedded clip starts
 when the model node is created. For one selected clip or playback controls, use a custom
-ARSceneView with AnchorNode and ModelNode(autoAnimate = false, animationName = "Walk").
-See \`get_sample("ar-model-viewer")\` for this placement screen.
+ARSceneView with AnchorNode and ModelNode(autoAnimate = false, animationName = "Walk").`;
 
-\`\`\`kotlin
-${SAMPLES["ar-model-viewer"].code}
-\`\`\`
-
-### 5. Session Configuration Options
+const AR_SESSION = `### Session Configuration Options
 
 In a custom \`ARSceneView\`, visible marks request supported depth when you omit both
 \`depthMode\` and \`sessionConfiguration\`, and keep it until the session closes. Set
@@ -179,6 +166,58 @@ Local placement and image tracking need no ARCore API key or location permission
 Geospatial and Streetscape need fine location permission before session configuration.
 Cloud Anchors and Geospatial need ARCore backend authorization. Configure these only
 when using them: https://developers.google.com/ar/develop/authorization?platform=android.`;
+
+/** From an empty folder: `get_setup` and `get_platform_setup`. */
+const ANDROID_AR = `## SceneView Android — AR Setup
+
+${SURFACE_HINT}
+
+To add AR to an app you already have, \`get_ar_setup\` is shorter.
+
+${androidStarterProject(true)}
+
+\`ARPlacement\` above is the whole AR screen. It is \`get_sample("ar-model-viewer")\`.
+
+### Toolchain
+
+${ANDROID_TOOLCHAIN_SHORT}
+
+### AndroidManifest.xml
+
+The complete project above is AR Optional. ${AR_MANIFEST}
+
+${AR_SCREEN}
+
+${AR_SESSION}`;
+
+/** For an app that exists: `get_ar_setup`. */
+export const ANDROID_AR_EXISTING_APP = `# Add AR to an Android app (Jetpack Compose)
+
+${SURFACE_HINT}
+
+For a new app, \`get_setup\` with \`type: "ar"\` returns the complete project instead.
+
+### Dependency
+
+\`\`\`kotlin
+implementation("io.github.sceneview:arsceneview:${LATEST_SCENEVIEW_RELEASE}")
+\`\`\`
+
+It brings \`sceneview\`: declare no other SceneView artifact. ${ANDROID_TOOLCHAIN_SHORT}
+
+### AndroidManifest.xml
+
+${AR_MANIFEST}
+
+${AR_SCREEN}
+
+This is the whole screen, the same as \`get_sample("ar-model-viewer")\`:
+
+\`\`\`kotlin
+${SAMPLES["ar-model-viewer"].code}
+\`\`\`
+
+${AR_SESSION}`;
 
 export const APPLE_GLTF_ROW =
   '| glTF/GLB | SceneViewSwift 4.65.0+ imports glTF 2.0 with `try await ModelNode.load("models/fox.glb")`. If a file requires Draco or meshopt, re-export it with uncompressed geometry. |';
