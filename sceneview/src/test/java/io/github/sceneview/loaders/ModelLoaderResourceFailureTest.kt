@@ -453,17 +453,24 @@ class ModelLoaderResourceFailureTest {
     }
 
     @Test
-    fun `a load failing after the model was created destroys that model`() {
+    fun `a resolver failure destroys the model and logs the call site without the message or cause`() {
+        val location = modelFile().uri
+        val url = "https://example.invalid/$TEXTURE?signature=DEMO#mesh"
         val result = await {
             loader.loadModelAsync(
-                modelFile().uri,
-                resourceResolver = { error("No location for $it") },
+                "$location?signature=DEMO#scene",
+                resourceResolver = { throw IllegalStateException("No location for $url", java.io.IOException(url)) },
                 onResult = it,
             )
         }
 
         assertTrue("onResult must be called", result.called)
         assertNull(result.value)
+        val warning = warnings().single()
+        assertEquals("Could not load $location: IllegalStateException", warning.msg)
+        val trace = warning.throwable.stackTraceToString()
+        assertTrue(trace, "ModelLoaderResourceFailureTest.kt:" in trace)
+        assertTrue(trace, "No location" !in trace && "example.invalid" !in trace && "DEMO" !in trace)
         assertEquals(
             "The model created before the failure must not stay registered (a leak per retry)",
             listOf(ASSET),
@@ -490,25 +497,32 @@ class ModelLoaderResourceFailureTest {
 
     @Test
     fun `createModel refuses an external buffer shorter than it declares, and destroys the model`() {
-        resourceUris = arrayOf(BUFFER)
+        val buffer = "$BUFFER#DEMO"
+        resourceUris = arrayOf(buffer)
 
         val failure = assertThrows(GltfLimitException::class.java) {
-            loader.createModel(modelFile(withBuffer = true, bufferBytes = 2))
+            loader.createModel(modelFile(withBuffer = true, bufferBytes = 2, buffer = buffer))
         }
 
         assertTrue(failure.message!!.contains("shorter than the 4 it declares"))
+        assertWarned("($BUFFER) is 2 bytes, shorter than the 4 it declares", "the model was destroyed")
+        assertTrue(warnings().none { "DEMO" in it.msg })
         assertEquals(listOf(ASSET), destroyedAssets.toList())
         assertEquals("gltfio must never begin reading past the buffer", emptyList<Long>(), begunAssets.toList())
     }
 
     @Test
     fun `loadModel refuses an external buffer shorter than it declares, and destroys the model`() {
-        resourceUris = arrayOf(BUFFER)
+        val buffer = "$BUFFER?signature=DEMO#mesh"
+        resourceUris = arrayOf(buffer)
+        val file = modelFile(withBuffer = true, bufferBytes = 2, buffer = buffer, bufferFile = BUFFER)
 
-        val result = await { loader.loadModelAsync(modelFile(withBuffer = true, bufferBytes = 2).uri, onResult = it) }
+        val result = await { loader.loadModelAsync(file.uri, onResult = it) }
 
         assertTrue(result.called)
         assertNull(result.value)
+        assertWarned("($BUFFER) is 2 bytes, shorter than the 4 it declares", "the model was destroyed")
+        assertTrue(warnings().none { "DEMO" in it.msg })
         assertEquals(listOf(ASSET), destroyedAssets.toList())
         assertEquals(emptyList<Long>(), begunAssets.toList())
     }

@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalContext
 import io.github.sceneview.core.splat.SplatCloud
 import io.github.sceneview.core.splat.SplatParseException
 import io.github.sceneview.core.splat.SplatParser
+import io.github.sceneview.utils.redactUrlSuffixes
 import io.github.sceneview.utils.withoutQueryOrFragment
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -144,7 +145,8 @@ internal suspend fun loadSplatCloudOrNull(
     fileLocation: String,
     load: suspend () -> SplatCloud,
     onError: (message: String, cause: Throwable) -> Unit = { message, cause ->
-        Log.e("SceneView", "$message: ${cause.javaClass.simpleName}")
+        val reason = if (cause is SplatParseException) cause.message?.redactUrlSuffixes() else cause.javaClass.simpleName
+        Log.e("SceneView", "$message: $reason")
     },
 ): SplatCloud? =
     try {

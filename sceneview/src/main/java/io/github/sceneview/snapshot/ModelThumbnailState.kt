@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import io.github.sceneview.ExperimentalSceneViewApi
+import io.github.sceneview.utils.readFailureReason
 
 /**
  * Where a thumbnail asked with [rememberModelThumbnail] stands: [Loading], then [Ready] or
@@ -26,7 +27,8 @@ sealed interface ModelThumbnailState {
      * No thumbnail: the file could not be loaded, it drew nothing (an empty model, a bounding box
      * that cannot be framed, positions quantized with `KHR_mesh_quantization`), the render timed
      * out, or the snapshot was destroyed. If reading the main file throws, [reason] includes the
-     * exception and may contain a signed URL. Logcat shows only the exception type under `ModelSnapshot`.
+     * exception and may contain a signed URL. Logcat shows the built-in downloader's reason or
+     * the exception type under `ModelSnapshot`.
      */
     data class Failed(val reason: String) : ModelThumbnailState
 
@@ -46,7 +48,7 @@ internal sealed interface SnapshotResult {
 
     class Failed(message: String, cause: Throwable? = null) : SnapshotResult {
         val reason = if (cause == null) message else "$message: $cause"
-        val logReason = cause?.javaClass?.simpleName ?: message
+        val logReason = cause?.readFailureReason() ?: message
     }
 }
 

@@ -13,6 +13,8 @@ import io.github.sceneview.snapshot.SnapshotQueue
 import io.github.sceneview.snapshot.SnapshotResult
 import io.github.sceneview.snapshot.toThumbnailState
 import io.github.sceneview.utils.FileLoader
+import io.github.sceneview.utils.LoopbackServer
+import io.github.sceneview.utils.respond
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -149,6 +151,15 @@ class ModelLoaderAsyncFailureTest {
         for (location in unreadable) {
             val failure = awaitSuspend { loader.awaitModelInstance(location) }.exceptionOrNull()
             assertTrue("$location returned $failure", failure is IOException)
+        }
+    }
+
+    @Test
+    fun `a rejected download logs the HTTP status without the signature`() {
+        LoopbackServer { respond("403 Forbidden") }.use { server ->
+            val path = "${server.baseUrl}/chair.glb"
+            assertNull(awaitSuspend { loader.loadModelInstance("$path?signature=DEMO#mesh") }.getOrThrow())
+            assertEquals("Could not read $path: HTTP 403 downloading from 127.0.0.1", warnings().single())
         }
     }
 
@@ -321,8 +332,19 @@ class ModelLoaderAsyncFailureTest {
 
         assertNull(awaitSuspend { loader.loadModelInstance(uri) }.getOrThrow())
         assertNull(awaitSuspend { loader.loadModel(uri, ModelUnit.Inches) }.getOrThrow())
-        assertTrue(warnings().any { it.startsWith("Could not load $uri") })
+        assertTrue(warnings().any { "Could not load $uri: Truncated STL binary header" in it })
         assertFalse(loader.hasGltfLoaders)
+    }
+
+    @Test
+    fun `a parser quoting invalid input keeps the reason but drops a signed URL suffix`() {
+        val ascii = "solid chair\nfacet https://example.invalid/x?signature=DEMO#mesh"
+        val uri = fileUri(".stl", ascii.encodeToByteArray())
+
+        assertNull(awaitSuspend { loader.loadModelInstance(uri) }.getOrThrow())
+        val warning = warnings().single()
+        assertTrue(warning, "Expected STL 'outer'" in warning)
+        assertFalse(warning, "DEMO" in warning || "?" in warning || "#" in warning)
     }
 
     @Test
@@ -374,6 +396,7 @@ class ModelLoaderAsyncFailureTest {
             "meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}]}""".encodeToByteArray())
 
         assertNull(awaitSuspend { loader.loadModel(uri) }.getOrThrow())
+        assertTrue(warnings().single().contains("vertex accessor 0 has a 6-byte stride that cannot be realigned"))
         assertEquals(emptyList<Any>(), awaitSuspend { loader.loadInstancedModel(uri, 2) }.getOrThrow())
         val failure = awaitSuspend { loader.awaitModelInstance(uri) }.exceptionOrNull()
         assertTrue("$failure", failure is GltfLimitException)

@@ -43,6 +43,8 @@ import io.github.sceneview.safeDestroyModel
 import io.github.sceneview.utils.FileLoader
 import io.github.sceneview.utils.loadFileBuffer
 import io.github.sceneview.utils.readBuffer
+import io.github.sceneview.utils.readFailureReason
+import io.github.sceneview.utils.redactUrlSuffixes
 import io.github.sceneview.utils.withoutQueryOrFragment
 import io.github.sceneview.whenIdle
 import kotlinx.coroutines.CancellationException
@@ -610,8 +612,7 @@ class ModelLoader(
         } catch (failed: Exception) {
             // Closing a cancelled request's socket can surface as an IO error.
             currentCoroutineContext().ensureActive()
-            // A fetcher can include the entire signed URL in its message or cause.
-            Log.w(TAG, "Could not read $logPath: ${failed.javaClass.simpleName}")
+            Log.w(TAG, "Could not read $logPath: ${failed.readFailureReason()}")
             onReadFailed(failed)
             return null
         } ?: run {
@@ -639,12 +640,7 @@ class ModelLoader(
         } catch (unreadable: RuntimeException) {
             // An unsupported format, or a file its extension sent to a converter that cannot parse
             // it (an HTML error page saved as `.stl`): logged, then the result is `null`.
-            if (!unreadable.isUnreadableModel()) throw unreadable
-            val reason = if (unreadable is UnsupportedModelFormat) {
-                unreadable.message?.withoutQueryOrFragment()
-            } else {
-                unreadable.javaClass.simpleName
-            }
+            val reason = unreadable.modelRefusalReason() ?: throw unreadable
             Log.w(TAG, "Could not load $logPath: $reason")
             onUnreadable(unreadable)
             return null
@@ -653,7 +649,7 @@ class ModelLoader(
         val violations = withContext(Dispatchers.Default) { gltf.violations(maxTextureSize) }
         if (violations.isNotEmpty()) {
             val refusal = GltfLimitException(violations)
-            Log.w(TAG, "Could not load $logPath: ${refusal.message?.withoutQueryOrFragment()}")
+            Log.w(TAG, "Could not load $logPath: ${refusal.message}")
             onRefused(refusal)
             return null
         }
@@ -730,7 +726,7 @@ class ModelLoader(
                         // Thrown by awaitModelInstance's hook: destroyOnFailure destroys the model.
                         onRefused(refusal)
                         throw UnloadableModelException(
-                            "Could not load $logPath: ${refusal.message?.withoutQueryOrFragment()}",
+                            "Could not load $logPath: ${refusal.message}",
                         )
                     }
                 }
@@ -840,7 +836,7 @@ class ModelLoader(
     ): Buffer? {
         val outcome = if (isBuffer) "the model cannot load without it" else "loading the model without it"
         fun warn(error: Exception? = null) {
-            val detail = error?.let { ": ${it.javaClass.simpleName}" }.orEmpty()
+            val detail = error?.let { ": ${it.readFailureReason()}" }.orEmpty()
             Log.w(TAG, "Could not read ${resourceLocation.withoutQueryOrFragment()} for $logPath$detail ($outcome)")
         }
         return try {
@@ -1398,14 +1394,7 @@ class ModelLoader(
         onResult: (T) -> Unit,
         load: suspend () -> T,
     ): Job = loadScope.launch {
-        val result = try {
-            load()
-        } catch (cancellation: CancellationException) {
-            throw cancellation
-        } catch (error: Exception) {
-            Log.w(TAG, "Could not load ${fileLocation.withoutQueryOrFragment()}: ${error.javaClass.simpleName}")
-            failed
-        }
+        val result = loadOrNull(TAG, fileLocation) { load() } ?: failed
         withContext(Dispatchers.Main) { onResult(result) }
     }
 
@@ -1724,7 +1713,7 @@ class ModelLoader(
                 // Logged once each: a missing texture here, a missing buffer with the failure below.
                 unresolved.forEach { (uri, error) ->
                     if (uri !in bufferUris) {
-                        val detail = error?.let { ": ${it.javaClass.simpleName}" }.orEmpty()
+                        val detail = error?.let { ": ${it.readFailureReason()}" }.orEmpty()
                         Log.w(TAG, "Could not read ${uri.withoutQueryOrFragment()}$detail (loading the model without it)")
                         // Only a declared image gets the stand-in: see loadModelThen.
                         if (uri in kinds.images) resourceLoader.addResourceData(uri, unreadableTexture())
@@ -1758,7 +1747,7 @@ class ModelLoader(
             missing.isNotEmpty() -> {
                 val causes = missing.values.filterNotNull()
                 IllegalArgumentException(
-                    "Could not load a glTF model without ${missing.keys.joinToString()}",
+                    "Could not load a glTF model without ${missing.keys.joinToString { it.withoutQueryOrFragment() }}",
                     causes.firstOrNull(),
                 ).apply { causes.drop(1).forEach(::addSuppressed) }
             }
@@ -1781,8 +1770,8 @@ class ModelLoader(
             // without `asyncCancelLoad`'s `flushAndWait` on the main thread. The eviction above is
             // safe either way: in Filament 1.72.1 the texture providers copy their source bytes.
             destroyModel(model)
-            val detail = failure.cause?.let { ": ${it.javaClass.simpleName}" }.orEmpty()
-            Log.w(TAG, "${failure.message?.withoutQueryOrFragment()}$detail; the model was destroyed")
+            val detail = failure.cause?.let { ": ${it.readFailureReason()}" }.orEmpty()
+            Log.w(TAG, "${failure.message}$detail; the model was destroyed")
             throw failure
         }
         // The authored glow AR scales from (#4950): Filament cannot read a parameter back.
@@ -2205,10 +2194,13 @@ private fun Buffer.toFilamentModelSource(
  * what the extension carries, an `EXT_texture_avif` model untextured).
  */
 private fun logUnsupported(unsupported: UnsupportedGltfExtensionException) {
-    Log.w("ModelLoader", "${unsupported.message?.withoutQueryOrFragment()}; loading it without them")
+    Log.w("ModelLoader", "${unsupported.message}; loading it without them")
 }
 
 /** What [ModelLoader]'s `null`-returning loads log and turn into `null` rather than throw. */
-private fun RuntimeException.isUnreadableModel(): Boolean =
-    this is UnsupportedModelFormat || this is StlParseException || this is ObjParseException ||
-        this is PlyParseException || this is ThreeMfParseException || this is GltfLimitException
+private fun RuntimeException.modelRefusalReason(): String? = when (this) {
+    is GltfLimitException -> message
+    is UnsupportedModelFormat, is StlParseException, is ObjParseException, is PlyParseException,
+    is ThreeMfParseException -> message?.redactUrlSuffixes()
+    else -> null
+}

@@ -25,6 +25,7 @@ import io.github.sceneview.utils.FileCache
 import io.github.sceneview.utils.fileCacheDir
 import io.github.sceneview.utils.loadFileBuffer
 import io.github.sceneview.utils.readBuffer
+import io.github.sceneview.utils.readFailureReason
 import io.github.sceneview.utils.withoutQueryOrFragment
 import io.github.sceneview.whenBackendIdle
 import kotlinx.coroutines.CancellationException
@@ -514,7 +515,7 @@ class EnvironmentLoader(
     private fun logPanoramaFailure(message: String, url: String?, error: Throwable) {
         // Decoding an in-memory bitmap or buffer can report its dimensions. A fetcher can echo a signed URL.
         if (url == null) Log.w(TAG, message, error)
-        else Log.w(TAG, "$message for ${url.withoutQueryOrFragment()}: ${error.javaClass.simpleName}")
+        else Log.w(TAG, "$message for ${url.withoutQueryOrFragment()}: ${error.readFailureReason()}")
     }
 
     private suspend fun buildPanorama(image: EquirectImage): Environment? = buildOnMain {
@@ -831,12 +832,20 @@ internal suspend fun <T : Any> buildOnMainUnlessGone(
 ) { if (canBuild() && isEngineValid()) build() else null }
 
 /** What [load] returns, or `null` once its failure is logged. A cancellation is rethrown. */
-internal inline fun <T> loadOrNull(tag: String, failure: String, load: () -> T?): T? = try {
+internal inline fun <T> loadOrNull(
+    tag: String,
+    location: String? = null,
+    failure: String = "Could not load",
+    load: () -> T?,
+): T? = try {
     load()
 } catch (cancellation: CancellationException) {
     throw cancellation
 } catch (error: Exception) {
-    Log.w(tag, "${failure.withoutQueryOrFragment()}: ${error.javaClass.simpleName}")
+    // Keep the call site of a failing app callback. Its message, causes and suppressed errors can contain credentials.
+    val frames = Throwable().apply { stackTrace = error.stackTrace }
+    val path = location?.let { " ${it.withoutQueryOrFragment()}" }.orEmpty()
+    Log.w(tag, "$failure$path: ${error.readFailureReason()}", frames)
     null
 }
 

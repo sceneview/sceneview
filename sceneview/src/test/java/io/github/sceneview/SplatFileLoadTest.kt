@@ -43,6 +43,17 @@ class SplatFileLoadTest {
     }
 
     @Test
+    fun aTruncatedScanLogsTheParseReasonWithoutTheSignature() = runBlocking {
+        val path = "https://example.invalid/scan.splat"
+        assertNull(loadSplatCloudOrNull("$path?signature=DEMO#scan", load = {
+            decodeSplatCloud(ByteArray(3), "scan.splat", Long.MAX_VALUE)
+        }))
+        val log = ShadowLog.getLogsForTag("SceneView").single()
+        assertTrue(log.msg, log.msg.startsWith("rememberSplatCloud: cannot load $path: SPLAT: truncated record"))
+        assertNull(log.throwable)
+    }
+
+    @Test
     fun fullPathAndFileUriBothKeepTheExtension() = runBlocking {
         val file = folder.newFile("my scan.SPLAT").apply { writeBytes(point) }
         for (path in listOf(file.absolutePath, Uri.fromFile(file).toString())) {
