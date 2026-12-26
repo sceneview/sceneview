@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.core.model.ModelFormat
 import io.github.sceneview.core.splat.SplatCloud
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -86,11 +87,34 @@ class SplatFramingTest {
     }
 
     @Test
-    fun `the framing targets the capture's own centre`() {
-        val framing = scanFraming(shellCloud(radius = 0.4f, center = Triple(1f, -2f, 0.5f)))
+    fun `SPZ keeps its original orientation and center`() {
+        val framing = scanFraming(shellCloud(radius = 0.4f, center = Triple(1f, -2f, 0.5f)), ModelFormat.SPZ)
+        assertEquals(0f, framing.rotation.x, 0f)
         assertEquals(1f, framing.target.x, 1e-3f)
         assertEquals(-2f, framing.target.y, 1e-3f)
         assertEquals(0.5f, framing.target.z, 1e-3f)
+    }
+
+    @Test
+    fun `SPLAT and INRIA PLY orbit the upright center from the same height as SPZ`() {
+        val trainer = shellCloud(radius = 0.4f, center = Triple(1f, -2f, 3f))
+        val spz = scanFraming(shellCloud(radius = 0.4f, center = Triple(1f, 2f, -3f)), ModelFormat.SPZ)
+        for (format in listOf(ModelFormat.SPLAT, ModelFormat.PLY_SPLAT)) {
+            val framing = scanFraming(trainer, format)
+            assertEquals(180f, framing.rotation.x, 0f)
+            assertEquals(1f, framing.target.x, 1e-3f)
+            assertEquals(2f, framing.target.y, 1e-3f)
+            assertEquals(-3f, framing.target.z, 1e-3f)
+            assertEquals(spz.cameraPosition.y, framing.cameraPosition.y, 1e-3f)
+            assertEquals(spz.cameraPosition.z, framing.cameraPosition.z, 1e-3f)
+        }
+    }
+
+    @Test
+    fun `one splat has an extent even without a spread of centres`() {
+        val framing = scanFraming(shellCloud(radius = 0f, count = 1))
+        assertTrue(framing.cameraPosition.z > framing.target.z)
+        assertTrue(framing.cameraPosition.y.isFinite())
     }
 
     @Test

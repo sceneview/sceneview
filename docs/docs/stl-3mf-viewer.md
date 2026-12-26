@@ -154,7 +154,7 @@ fun PrintModelArPreview(fileUri: String) {
 | **`.ply`** | ASCII, binary little-endian, and binary big-endian meshes with vertex `red`/`green`/`blue`/`alpha` colors up to **32 MiB**, **1M vertices**, and **1M triangles**; polygons are triangulated and the axes of the file are kept; splat captures load via [`SplatNode`](gaussian-splats.md). | Point clouds with no `face` element, unless they are Gaussian splats. |
 
 Bambu Studio and OrcaSlicer projects keep their meshes in external `3D/Objects/*.model` parts: on Android the load fails. PrusaSlicer writes one `3D/3dmodel.model`, which Android reads without its filament or painted colors.
- All three open plate by plate in the browser [3MF viewer](https://sceneview.dev/3mf-viewer/), which saves each part as `.stl` or `.glb`; the [3D converter](https://sceneview.dev/convert/) does the same.
+All three open plate by plate in the browser [3MF viewer](https://sceneview.dev/3mf-viewer/), which saves each part as `.stl` or `.glb`; the [3D converter](https://sceneview.dev/convert/) does the same.
 
 ## Pure-Kotlin KMP conversion (`sceneview-core`)
 

@@ -774,20 +774,16 @@ fun SceneViewDemoApp(activity: MainActivity? = null) {
             navController.navigate("list") { launchSingleTop = true }
         }
     }
-    // "Open with SceneView" (#3482). Staging is async, so this always arrives after the first
-    // composition — never as a NavHost start destination. The Model Viewer is the target because
-    // it is the app's flagship viewer: framing, lighting, animation and the View-in-AR handoff are
-    // all already there, and an opened file deserves the same screen a bundled one gets.
+    // Staging is async. Gaussian captures need the splat renderer, including INRIA PLYs
+    // whose extension alone would have sent them to the mesh viewer.
     val openedModel by (activity?.pendingOpenedModelFlow?.collectAsState()
         ?: remember { MutableStateFlow<OpenedModel?>(null) }.collectAsState())
     LaunchedEffect(openedModel) {
         val opened = openedModel ?: return@LaunchedEffect
         DemoSettings.openedModel = opened
-        Telemetry.nextEntryId = "model-viewer" to "model-viewer"
-        navController.navigate("demo/model-viewer") {
-            // One viewer on the stack however many files are opened in a row.
-            popUpTo("demo/model-viewer") { inclusive = true }
-        }
+        val id = opened.demoId
+        Telemetry.nextEntryId = id to id
+        navController.navigateToOpenedModel(opened)
         activity?.consumePendingOpenedModel()
     }
 
@@ -1116,6 +1112,11 @@ internal fun CosmosHomeTransition(
             }
         }
     }
+}
+
+/** Publishing a new file removes the cached file used by both the old viewer and its AR screen. */
+internal fun NavHostController.navigateToOpenedModel(opened: OpenedModel) {
+    navigate("demo/${opened.demoId}") { popUpTo("list") }
 }
 
 /**
