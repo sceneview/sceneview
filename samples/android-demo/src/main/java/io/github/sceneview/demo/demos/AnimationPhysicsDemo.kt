@@ -14,7 +14,6 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -22,7 +21,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -624,13 +622,7 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
                         style = MaterialTheme.typography.labelLarge,
                     )
                     Spacer(modifier = Modifier.height(SceneViewTokens.Space.xs))
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                    ScrollingRow {
                         animationNames.forEachIndexed { index, name ->
                             FilterChip(
                                 selected = selectedAnim == index,
@@ -664,10 +656,7 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
                         stringResource(R.string.demo_animation_physics_blend_to),
                         style = MaterialTheme.typography.labelLarge,
                     )
-                    Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
-                    ) {
+                    ScrollingRow {
                         animationNames.forEachIndexed { index, name ->
                             if (index != selectedAnim) FilterChip(
                                 selected = blendIndex == index,
@@ -688,11 +677,7 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
                     )
                 }
             }
-            Text(
-                stringResource(R.string.demo_animation_physics_animation_explainer),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            HintText(stringResource(R.string.demo_animation_physics_animation_explainer))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -749,13 +734,7 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
             // Each product is available offline, with two motions to compare and blend.
             Text(stringResource(R.string.demo_animation_physics_subject), style = MaterialTheme.typography.labelLarge)
             Spacer(modifier = Modifier.height(SceneViewTokens.Space.xs))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            ScrollingRow {
                 ANIMATION_MODELS.forEachIndexed { index, model ->
                     FilterChip(
                         selected = selectedModelIndex == index,
@@ -771,13 +750,7 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
 
             Text(stringResource(R.string.demo_animation_physics_camera), style = MaterialTheme.typography.labelLarge)
             Spacer(modifier = Modifier.height(SceneViewTokens.Space.xs))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            ScrollingRow {
                 CameraMode.entries.forEach { camMode ->
                     FilterChip(
                         selected = cameraMode == camMode,

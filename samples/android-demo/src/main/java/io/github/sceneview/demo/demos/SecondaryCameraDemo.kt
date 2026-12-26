@@ -4,19 +4,14 @@ import io.github.sceneview.demo.demos.internal.DemoSubjects
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import io.github.sceneview.demo.common.DemoStatusBanner
 import io.github.sceneview.demo.common.DemoStatusTone
 import io.github.sceneview.demo.theme.SceneViewTokens
 import android.util.Log
 import androidx.annotation.StringRes
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -330,10 +325,7 @@ fun SecondaryCameraDemo(onBack: () -> Unit) {
             )
             val selectedStateDescription =
                 stringResource(R.string.demo_secondary_camera_chip_selected)
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm)
-            ) {
+            ScrollingRow {
                 CameraPreset.entries.forEach { preset ->
                     val selected = cameraPreset == preset
                     FilterChip(

@@ -1,6 +1,7 @@
 package io.github.sceneview.demo.demos
 
 import androidx.compose.ui.platform.LocalLocale
+import io.github.sceneview.demo.demoSceneFrame
 import java.util.Locale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -35,7 +36,6 @@ import io.github.sceneview.demo.LocalDemoChromeBottomWidth
 import io.github.sceneview.demo.LocalDemoChromeTopInset
 import io.github.sceneview.demo.LocalDemoFullScreen
 import io.github.sceneview.demo.LocalDemoSceneRestingCover
-import io.github.sceneview.demo.demoContentPadding
 import io.github.sceneview.demo.demos.internal.ArDebugGeometry
 import io.github.sceneview.demo.demos.internal.ArDebugOrbitCamera
 import io.github.sceneview.demo.demos.internal.ArDebugStyle
@@ -443,12 +443,7 @@ internal fun DollhousePreview(
         val direction = LocalLayoutDirection.current
         val safe = WindowInsets.safeDrawing.asPaddingValues()
         val cover = when {
-            !isDemoCompactHeight() -> demoContentPadding(
-                cover = LocalDemoSceneRestingCover.current,
-                sceneHeight = maxHeight,
-                left = safe.calculateLeftPadding(direction),
-                right = safe.calculateRightPadding(direction),
-            )
+            !isDemoCompactHeight() -> demoSceneFrame(LocalDemoSceneRestingCover.current).contentPadding
             LocalDemoFullScreen.current -> safe
             else -> dollhouseSideBand(
                 width = maxWidth,

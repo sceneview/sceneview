@@ -191,14 +191,7 @@ private val stage: StageChrome @Composable get() = LocalStageChrome.current
 private fun LandingPage(state: RerunLandingState, actions: RerunLandingActions) {
     val scanCopy = ScanCopy(demoStrings())
     Column(verticalArrangement = Arrangement.spacedBy(Space.md)) {
-        Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-            Text(
-                text = scanCopy.LANDING_TITLE,
-                style = Type.display.copy(color = stage.onGlass),
-                modifier = Modifier.semantics { heading() },
-            )
-            Text(text = scanCopy.LANDING_BODY, style = Type.body.copy(color = stage.onGlassMuted))
-        }
+        StageHeading(scanCopy.LANDING_TITLE, scanCopy.LANDING_BODY)
         RecordRoomCard(enabled = !state.openingFile, onClick = actions.onRecord)
         Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
             GlassAction(
@@ -218,6 +211,19 @@ private fun LandingPage(state: RerunLandingState, actions: RerunLandingActions) 
         // inside the list of sessions.
         state.notice?.let { NoticeCard(it, onDismiss = actions.onDismissNotice) }
         if (state.openingFile || state.openingExample) OpeningCard(scanCopy.OPENING_FILE)
+    }
+}
+
+/** The heading of a page of the 3D Scan stage, and the line under it. */
+@Composable
+internal fun StageHeading(title: String, body: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+        Text(
+            text = title,
+            style = Type.display.copy(color = stage.onGlass),
+            modifier = Modifier.semantics { heading() },
+        )
+        Text(text = body, style = Type.body.copy(color = stage.onGlassMuted))
     }
 }
 

@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.demoSceneFrame
 import io.github.sceneview.demo.demos.internal.formatMeasureLength
 import androidx.compose.ui.platform.LocalLocale
 import android.graphics.Bitmap
@@ -108,7 +109,6 @@ import io.github.sceneview.demo.LocalDemoSceneRestingCover
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.RequestLightStatusBarIcons
 import io.github.sceneview.demo.common.qaStateOverridesAllowed
-import io.github.sceneview.demo.demoContentPadding
 import io.github.sceneview.demo.demos.internal.ArDebugStyle
 import io.github.sceneview.demo.demos.internal.BakePhoto
 import io.github.sceneview.demo.demos.internal.DebugPose
@@ -1232,12 +1232,7 @@ internal fun RerunModelScreen(
             val cover = if (isDemoCompactHeight()) {
                 safe
             } else {
-                demoContentPadding(
-                    cover = LocalDemoSceneRestingCover.current,
-                    sceneHeight = maxHeight,
-                    left = safe.calculateLeftPadding(direction),
-                    right = safe.calculateRightPadding(direction),
-                )
+                demoSceneFrame(LocalDemoSceneRestingCover.current).contentPadding
             }
             val gutter = Space.md
             val insets = FramingInsets(

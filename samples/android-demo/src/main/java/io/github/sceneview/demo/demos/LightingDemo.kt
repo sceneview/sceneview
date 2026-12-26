@@ -2,6 +2,9 @@
 
 package io.github.sceneview.demo.demos
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.graphics.SolidColor
 import io.github.sceneview.demo.demos.internal.formatMeasureLength
 import androidx.compose.ui.platform.LocalLocale
 import io.github.sceneview.demo.common.placement.extentScaledTo
@@ -14,6 +17,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -865,41 +869,10 @@ private fun EnvironmentSwatches(
 ) {
     // Seven 34 dp circles plus gaps overflow the sheet on the narrowest phones, and a clipped
     // swatch is an environment the user cannot reach — so the row scrolls rather than truncates.
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
-    ) {
+    ScrollingRow(Modifier.selectableGroup()) {
         LightingStage.environments.forEach { option ->
-            val optionDescription = stringResource(option.label)
-            Box(
-                modifier = Modifier
-                    .size(SWATCH_SIZE)
-                    .clip(CircleShape)
-                    .background(
-                        Brush.verticalGradient(listOf(option.swatchTop, option.swatchBottom)),
-                        CircleShape,
-                    )
-                    .then(
-                        if (option == selected) {
-                            Modifier.border(
-                                SWATCH_SELECTED_BORDER,
-                                MaterialTheme.colorScheme.primary,
-                                CircleShape,
-                            )
-                        } else {
-                            Modifier.border(
-                                SWATCH_BORDER,
-                                MaterialTheme.colorScheme.outlineVariant,
-                                CircleShape,
-                            )
-                        }
-                    )
-                    .clickable { onSelect(option) }
-                    .semantics { contentDescription = optionDescription },
-            )
+            val sky = Brush.verticalGradient(listOf(option.swatchTop, option.swatchBottom))
+            Swatch(sky, stringResource(option.label), option == selected) { onSelect(option) }
         }
     }
     Spacer(modifier = Modifier.height(SceneViewTokens.Space.xs))
@@ -918,53 +891,59 @@ private fun KeyColorSwatches(
         horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.md),
     ) {
         LightingStage.keyColors.forEach { option ->
-            val optionDescription = stringResource(option.label)
-            Box(
-                modifier = Modifier
-                    .size(SWATCH_SIZE)
-                    .clip(CircleShape)
-                    .background(option.swatch, CircleShape)
-                    .then(
-                        if (option == selected) {
-                            Modifier.border(
-                                SWATCH_SELECTED_BORDER,
-                                MaterialTheme.colorScheme.primary,
-                                CircleShape,
-                            )
-                        } else {
-                            Modifier.border(
-                                SWATCH_BORDER,
-                                MaterialTheme.colorScheme.outlineVariant,
-                                CircleShape,
-                            )
-                        }
-                    )
-                    .clickable { onSelect(option) }
-                    .semantics { contentDescription = optionDescription },
-            )
+            Swatch(SolidColor(option.swatch), stringResource(option.label), option == selected) { onSelect(option) }
         }
     }
 }
 
+/** One round choice of a colour or a sky, ringed in the accent when it is the one [selected]. */
+@Composable
+private fun Swatch(fill: Brush, label: String, selected: Boolean, onClick: () -> Unit) {
+    val ring = if (selected) {
+        Modifier.border(SWATCH_SELECTED_BORDER, MaterialTheme.colorScheme.primary, CircleShape)
+    } else {
+        Modifier.border(SWATCH_BORDER, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+    }
+    Box(
+        modifier = Modifier
+            .size(SWATCH_SIZE)
+            .clip(CircleShape)
+            .background(fill, CircleShape)
+            .then(ring)
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = label },
+    )
+}
+
 /**
  * A label + switch row that is toggleable as a whole — tapping the words flips the state, and
- * UiAutomator finds one clickable ancestor instead of hunting the thumb.
+ * UiAutomator finds one clickable ancestor instead of hunting the thumb. [hint] is a second,
+ * smaller line under the label.
  */
 @Composable
 internal fun SwitchRow(
     label: String,
     checked: Boolean,
+    modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    hint: String? = null,
     onCheckedChange: (Boolean) -> Unit,
 ) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .toggleable(value = checked, enabled = enabled, onValueChange = onCheckedChange),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, style = MaterialTheme.typography.bodyLarge)
+        if (hint == null) {
+            Text(label, style = MaterialTheme.typography.bodyLarge)
+        } else {
+            Column(Modifier.weight(1f).padding(end = SceneViewTokens.Space.md)) {
+                Text(label, style = MaterialTheme.typography.bodyLarge)
+                HintText(hint)
+            }
+        }
         Switch(checked = checked, enabled = enabled, onCheckedChange = null)
     }
 }
@@ -986,6 +965,16 @@ private fun SectionHeader(text: String) {
 @Composable
 internal fun HintText(text: String) {
     Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/** A line of choices, chips or swatches, that scrolls sideways when they do not all fit. */
+@Composable
+internal fun ScrollingRow(modifier: Modifier = Modifier, choices: @Composable RowScope.() -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).then(modifier),
+        horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
+        content = choices,
+    )
 }
 
 /** Whether the environment on screen draws its sky — a plain holder, written in composition. */

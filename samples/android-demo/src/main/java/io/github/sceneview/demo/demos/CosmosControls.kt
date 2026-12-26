@@ -230,11 +230,7 @@ private fun CosmosToggleRow(
                 },
             )
             if (supportingText != null) {
-                Text(
-                    text = supportingText,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                HintText(supportingText)
             }
         }
         Switch(checked = value, enabled = enabled, onCheckedChange = null)

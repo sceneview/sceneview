@@ -15,7 +15,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -720,13 +719,7 @@ fun PointAndAskDemo(onBack: () -> Unit) {
                 style = MaterialTheme.typography.labelLarge,
             )
             Spacer(Modifier.height(4.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .testTag(PointAndAskTestTags.PROP_PICKER),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
+            ScrollingRow(Modifier.testTag(PointAndAskTestTags.PROP_PICKER)) {
                 DROP_PROPS.forEach { prop ->
                     FilterChip(
                         selected = selectedProp == prop,
@@ -881,11 +874,7 @@ fun PointAndAskDemo(onBack: () -> Unit) {
                             )
                         }
                         Spacer(Modifier.height(SceneViewTokens.Space.xs))
-                        Text(
-                            text = stringResource(R.string.demo_point_and_ask_downloading_hint),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        HintText(stringResource(R.string.demo_point_and_ask_downloading_hint))
                     }
 
                     // A failed download is fixable — say why, and offer it again (#2648).
@@ -1801,11 +1790,7 @@ private fun UnavailableCard(
             }
         }
         Spacer(Modifier.height(SceneViewTokens.Space.sm))
-        Text(
-            text = stringResource(R.string.demo_point_and_ask_fallback_body),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        HintText(stringResource(R.string.demo_point_and_ask_fallback_body))
         TextButton(
             onClick = onOpenFallback,
             modifier = Modifier.testTag(PointAndAskTestTags.FALLBACK_ACTION),

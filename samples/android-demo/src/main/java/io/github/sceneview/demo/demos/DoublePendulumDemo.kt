@@ -252,21 +252,13 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
                         stringResource(R.string.demo_double_pendulum_trail),
                         style = MaterialTheme.typography.bodyLarge,
                     )
-                    Text(
-                        stringResource(R.string.demo_double_pendulum_trail_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    HintText(stringResource(R.string.demo_double_pendulum_trail_hint))
                 }
                 Switch(checked = showTrail, onCheckedChange = null)
             }
 
             Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
-            Text(
-                stringResource(R.string.demo_double_pendulum_explainer),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            HintText(stringResource(R.string.demo_double_pendulum_explainer))
         },
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {

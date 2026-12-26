@@ -585,11 +585,7 @@ fun RollingBallsDemo(onBack: () -> Unit) {
                 ) { Text(stringResource(R.string.demo_rolling_balls_tilt_level)) }
             }
             Spacer(modifier = Modifier.height(SceneViewTokens.Space.xs))
-            Text(
-                stringResource(R.string.demo_rolling_balls_explainer),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            HintText(stringResource(R.string.demo_rolling_balls_explainer))
             Spacer(modifier = Modifier.height(SceneViewTokens.Space.md))
             Text(
                 text = stringResource(R.string.demo_rolling_balls_board_label),
@@ -635,11 +631,7 @@ fun RollingBallsDemo(onBack: () -> Unit) {
                 decimals = 0,
                 unit = "°",
             )
-            Text(
-                text = stringResource(R.string.demo_rolling_balls_tilt_explainer),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            HintText(stringResource(R.string.demo_rolling_balls_tilt_explainer))
         }
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {

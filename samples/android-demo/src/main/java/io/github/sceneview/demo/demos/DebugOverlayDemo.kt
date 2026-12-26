@@ -264,6 +264,19 @@ fun DebugOverlayDemo(onBack: () -> Unit) {
         }
     }
 
+    val toggleStressTest = {
+        stressAborted = false
+        stressRunning = !stressRunning
+        if (stressRunning) {
+            // Start fresh from a small count so the ramp is visible.
+            targetCount = 1
+            currentCount = 1
+            firstSlowCount = 0
+            measuredCount = 0
+            stressTested = true
+        }
+    }
+
     DemoScaffold(
         title = stringResource(R.string.demo_debug_overlay_title),
         onBack = onBack,
@@ -273,18 +286,7 @@ fun DebugOverlayDemo(onBack: () -> Unit) {
         dock = listOf(recenterDockItem(recenter)),
         bottomOverlay = {
             Button(
-                    onClick = {
-                        stressAborted = false
-                        stressRunning = !stressRunning
-                        if (stressRunning) {
-                            // Start fresh from a small count so the ramp is visible.
-                            targetCount = 1
-                            currentCount = 1
-                            firstSlowCount = 0
-                            measuredCount = 0
-                            stressTested = true
-                        }
-                    },
+                onClick = toggleStressTest,
                 enabled = currentCount >= targetCount,
             ) {
                 Text(if (stressRunning) stringResource(R.string.ui_stop_test) else stringResource(R.string.ui_start_stress_test))
@@ -305,11 +307,7 @@ fun DebugOverlayDemo(onBack: () -> Unit) {
             )
         },
         controls = {
-            Text(
-                stringResource(R.string.demo_debug_overlay_explainer),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            HintText(stringResource(R.string.demo_debug_overlay_explainer))
             // Without this the caption's last line sits on the first section label and the two read as
             // one paragraph. Same `Space.md` separator as CustomGeometryDemo's caption.
             Spacer(modifier = Modifier.height(SceneViewTokens.Space.md))
@@ -395,18 +393,7 @@ fun DebugOverlayDemo(onBack: () -> Unit) {
                 // sparkline shows a textbook performance cliff. The button toggles
                 // itself off when the ramp completes (see LaunchedEffect below).
                 Button(
-                    onClick = {
-                        stressAborted = false
-                        stressRunning = !stressRunning
-                        if (stressRunning) {
-                            // Start fresh from a small count so the ramp is visible.
-                            targetCount = 1
-                            currentCount = 1
-                            firstSlowCount = 0
-                            measuredCount = 0
-                            stressTested = true
-                        }
-                    },
+                    onClick = toggleStressTest,
                     contentPadding = PaddingValues(
                         horizontal = SceneViewTokens.Space.md,
                         vertical = SceneViewTokens.Space.sm,
