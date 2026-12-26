@@ -29,6 +29,17 @@ import org.robolectric.annotation.Config
 @Config(instrumentedPackages = ["com.google.android.filament"])
 class PhysicsNodeRestsTest {
 
+    @Test
+    fun `a sliding body keeps advancing after a flat landing`() {
+        val node = Node(engine, 1)
+        val body = PhysicsBody(node, restitution = 0f, initialVelocity = Position(1f, 0f, 0f))
+        val detach = attachPhysicsStep(node, body)
+        node.runFrames(10)
+        assertFalse(body.isAsleep)
+        assertTrue(node.position.x > 0.1f)
+        detach()
+    }
+
     private lateinit var engine: Engine
 
     @Before

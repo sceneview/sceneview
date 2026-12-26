@@ -1,7 +1,6 @@
 package io.github.sceneview.physics
 
 import io.github.sceneview.math.Position
-import kotlin.math.abs
 
 /**
  * Pure, platform-independent rigid-body physics state.
@@ -136,12 +135,9 @@ fun simulateStep(state: PhysicsState, deltaSeconds: Float): PhysicsState {
         // Sleep when rebound speed is negligible — but only under a vertical gravity. Under a
         // tilted vector the body is still being accelerated along the plane, so falling asleep on
         // first contact would freeze it halfway down the slope forever.
-        return if (state.isGravityVertical && abs(reboundVy) < SLEEP_THRESHOLD) {
-            state.copy(
-                position = newPosition,
-                velocity = Position(newVelocity.x, 0f, newVelocity.z),
-                isAsleep = true
-            )
+        val speedSquared = newVelocity.x * newVelocity.x + reboundVy * reboundVy + newVelocity.z * newVelocity.z
+        return if (state.isGravityVertical && speedSquared < SLEEP_THRESHOLD * SLEEP_THRESHOLD) {
+            state.copy(position = newPosition, velocity = Position(), isAsleep = true)
         } else {
             state.copy(
                 position = newPosition,
@@ -209,12 +205,9 @@ fun simulateStep(
         // momentarily edge-cull the supporting triangles and an asleep body would freeze in
         // mid-air. Only let the body sleep on the static plane.
         val canSleep = dynamicSurface == null && state.isGravityVertical
-        return if (canSleep && abs(reboundVy) < SLEEP_THRESHOLD) {
-            state.copy(
-                position = newPosition,
-                velocity = Position(newVelocity.x, 0f, newVelocity.z),
-                isAsleep = true
-            )
+        val speedSquared = newVelocity.x * newVelocity.x + reboundVy * reboundVy + newVelocity.z * newVelocity.z
+        return if (canSleep && speedSquared < SLEEP_THRESHOLD * SLEEP_THRESHOLD) {
+            state.copy(position = newPosition, velocity = Position(), isAsleep = true)
         } else {
             state.copy(
                 position = newPosition,

@@ -219,8 +219,11 @@ class PhysicsBody(
             // Never sleep under a tilted gravity: the horizontal component is still
             // accelerating the body along the plane, so an asleep body would freeze mid-slope.
             val gravityIsVertical = g.x == 0f && g.z == 0f
-            if (kotlin.math.abs(vy) < SLEEP_THRESHOLD && floorProvider == null && gravityIsVertical) {
+            val speedSquared = vx * vx + vy * vy + vz * vz
+            if (speedSquared < SLEEP_THRESHOLD * SLEEP_THRESHOLD && floorProvider == null && gravityIsVertical) {
+                vx = 0f
                 vy = 0f
+                vz = 0f
                 isAsleep = true
             }
         }

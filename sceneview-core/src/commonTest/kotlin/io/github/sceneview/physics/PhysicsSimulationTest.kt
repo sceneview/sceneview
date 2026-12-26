@@ -9,6 +9,23 @@ import kotlin.test.assertTrue
 
 class PhysicsSimulationTest {
 
+    @Test
+    fun slidingOnStaticFloorKeepsMovingWithOrWithoutDepthLookup() {
+        val state = PhysicsState(velocity = Position(0f, 0f, -2f), restitution = 0f)
+        for (next in listOf(simulateStep(state, 0.016f), simulateStep(state, 0.016f) { _, _, _, _ -> null })) {
+            assertFalse(next.isAsleep)
+            assertTrue(simulateStep(next, 0.016f).position.z < next.position.z)
+        }
+    }
+
+    @Test
+    fun sleepClearsResidualSidewaysVelocity() {
+        val state = PhysicsState(velocity = Position(0.01f, 0f, 0f), restitution = 0f)
+        val next = simulateStep(state, 0.016f)
+        assertTrue(next.isAsleep)
+        assertEquals(Position(), next.velocity)
+    }
+
     private val epsilon = 0.001f
 
     // --- simulateStep ---
