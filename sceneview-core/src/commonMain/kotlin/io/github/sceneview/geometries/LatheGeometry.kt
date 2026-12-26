@@ -60,5 +60,5 @@ fun generateLathe(
     // segments-1 → segments, closing the seam). An open lathe omits that final wrap strip,
     // leaving the seam unstitched — `segments - 1` strips.
     val strips = if (closed) segments else segments - 1
-    return GeometryData(vertices, gridIndices(strips, profile.size - 1))
+    return GeometryData(vertices, gridIndices(strips, profile.size - 1, flipped = true))
 }

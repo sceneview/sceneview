@@ -52,6 +52,39 @@ private fun assertOutwardWinding(geometry: GeometryData, label: String) {
 
 class ExtendedGeometryTest {
 
+    @Test
+    fun heightmapFacesUp() {
+        assertOutwardWinding(generateHeightmap(segmentsX = 3, segmentsZ = 2), "heightmap")
+    }
+
+    @Test
+    fun latheFacesOutward() {
+        val profile = listOf(Float2(1f, 0f), Float2(0.5f, 1f))
+        assertOutwardWinding(generateLathe(profile), "lathe")
+    }
+
+    @Test
+    fun roundedCubeFacesOutward() {
+        assertOutwardWinding(generateRoundedCube(), "rounded cube")
+    }
+
+    @Test
+    fun roundedCubeClosesEachRingAtTheSeam() {
+        val segments = 3
+        val rows = generateRoundedCube(segments = segments).vertices.chunked(segments * 4 + 1)
+        for (row in rows) {
+            assertTrue(length(row.first().position - row.last().position) < 1e-6f)
+        }
+    }
+
+    @Test
+    fun extrusionFacesOutwardForEitherSectionOrder() {
+        val section = listOf(Float2(-1f, -1f), Float2(1f, -1f), Float2(1f, 1f), Float2(-1f, 1f))
+        val path = listOf(Float3(0f), Float3(0f, 2f, 0f))
+        assertOutwardWinding(generateExtrude(section, path), "counter-clockwise section")
+        assertOutwardWinding(generateExtrude(section.reversed(), path), "clockwise section")
+    }
+
     // ----- Torus -----
 
     @Test
