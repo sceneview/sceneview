@@ -1,16 +1,15 @@
 package io.github.sceneview.demo.demos
 
-
-import kotlin.math.roundToInt
-import io.github.sceneview.demo.demos.internal.MeasureUnitSystem
-import io.github.sceneview.demo.demos.internal.formatMeasureLength
-import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -19,132 +18,87 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
-import io.github.sceneview.demo.recenterDockItem
-import io.github.sceneview.demo.rememberCameraRecenter
-import io.github.sceneview.rememberRenderInvalidator
+import androidx.compose.ui.tooling.preview.Preview
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
 import io.github.sceneview.demo.DemoPreviewPlaceholder
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.R
-import io.github.sceneview.demo.SceneViewColors
+import io.github.sceneview.demo.demoSceneFrame
 import io.github.sceneview.demo.demos.internal.CurveKind
 import io.github.sceneview.demo.demos.internal.LinesPathsScene
+import io.github.sceneview.demo.demos.internal.MeasureUnitSystem
+import io.github.sceneview.demo.demos.internal.formatMeasureLength
+import io.github.sceneview.demo.isDemoCompactHeight
+import io.github.sceneview.demo.recenterDockItem
+import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.demo.rememberFirstFrameState
-import io.github.sceneview.demo.rememberHeroOrbitCameraManipulator
+import io.github.sceneview.demo.theme.Atelier
+import io.github.sceneview.demo.theme.LocalStageChrome
+import io.github.sceneview.demo.theme.SceneViewDemoTheme
+import io.github.sceneview.demo.theme.SceneViewTokens
+import io.github.sceneview.demo.theme.demoAccent
+import io.github.sceneview.demo.ui.overMediaEdge
 import io.github.sceneview.math.Position
 import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberMaterialLoader
+import io.github.sceneview.rememberRenderInvalidator
 import io.github.sceneview.sample.LifecycleAwareLaunchedEffect
 import io.github.sceneview.sample.rememberMaterialInstance
+import io.github.sceneview.sample.rememberUnlitMaterialInstance
 import io.github.sceneview.sample.ui.LabeledSlider
+import kotlin.math.roundToInt
 
 /** One full lap of the marker around the route, in nanoseconds. */
 private const val LAP_DURATION_NANOS = 9_000_000_000.0
 
 /**
- * **Lines, paths, splines and point sets** — the reference for drawing strokes in 3D.
+ * **Lines, paths, splines and point sets** — architectural 3D strokes on [SceneStage.Studio].
  *
- * ### The thing this demo exists to teach
- *
- * `LineNode` and `PathNode` draw with Filament's `PrimitiveType.LINES`. Every mobile GL and
- * Vulkan backend rasterises that at exactly **one device pixel**, and none of them honour a
- * width request. On a 420 dpi phone that is ~0.4 dp: the previous version of this screen drew
- * its line and its polyline correctly and you could not see either of them
- * ([#3397](https://github.com/sceneview/sceneview/issues/3397),
- * [#3425](https://github.com/sceneview/sceneview/issues/3425)) — the committed render golden
- * was a black viewport with a chain of flat unlit discs across it.
- *
- * A stroke you can see has to be **geometry**. `TubeNode` sweeps a circular cross-section along
- * a polyline with rotation-minimising frames, so a line has a radius in metres, catches the
- * scene's light, occludes correctly and anti-aliases like anything else on screen. That is what
- * every stroke here is built from, and it is the recipe to copy:
- *
- * ```kotlin
- * SceneView(engine = engine, materialLoader = materialLoader) {
- *     TubeNode(
- *         points = catmullRomSpline(controlPoints, segments = 24),
- *         radius = 0.008f,          // metres — a 16 mm stroke
- *         closed = true,
- *         materialInstance = rememberMaterialInstance(materialLoader, color),
- *     )
- * }
- * ```
- *
- * ### What is on screen
- *
- * One point set, drawn four ways, so the relationship between them is visible at a glance:
- *
- * - **Route** — a closed path through eight control points, swept as a tube. The *Curve* chips
- *   rebuild it as a raw **polyline**, a polyline with **rounded** corners (quadratic Bezier
- *   fillets) or an interpolating **spline** (centripetal Catmull-Rom).
- * - **Marker and trail** — a sphere travelling the route at constant speed with a brighter tube
- *   behind it, both sampled by **arc length** so they move evenly whichever curve is selected.
- * - **Ground track** — the same eight points flattened to a plane and drawn as a **dashed**
- *   polyline that marches while the animation runs.
- * - **Control points** — the point set itself, as lit spheres rather than raw GL points.
- *
- * Curves, arc-length sampling and framing live in [LinesPathsScene] as pure functions, covered
- * by `LinesPathsSceneTest`.
- *
- * ### Why the buffers never reallocate
- *
- * Every route is [LinesPathsScene.ROUTE_SAMPLES] points long whatever the curve kind, every
- * dash is [LinesPathsScene.DASH_SAMPLES] and the trail is [LinesPathsScene.TRAIL_SAMPLES]. Point
- * counts are therefore constant for the life of the screen, so changing the curve, dragging the
- * stroke slider or advancing the animation re-uploads vertices into the Filament buffers the
- * tubes already own — no reallocation, nothing to free, and the 18 tubes on screen can be
- * rewritten every frame.
+ * Uses solid geometry ([TubeNode]) rather than 1-pixel `PrimitiveType.LINES`, framed automatically
+ * with a studio ground shadow so elevation above the dashed ground track reads clearly in both
+ * light and dark themes. All curves keep constant point counts ([LinesPathsScene.ROUTE_SAMPLES],
+ * [LinesPathsScene.TRAIL_SAMPLES], [LinesPathsScene.DASH_SAMPLES]) so switching curve modes or
+ * dragging stroke thickness rewrites existing Filament buffers without reallocating.
  */
 @Composable
 fun LinesPathsDemo(onBack: () -> Unit) {
-    // Inspection mode (Android Studio @Preview pane, Robolectric tests): bypass the
-    // Filament-backed body BEFORE rememberEngine(), which needs .so files LayoutLib lacks.
     if (LocalInspectionMode.current) {
         DemoPreviewPlaceholder(title = stringResource(R.string.demo_lines_paths_title), onBack = onBack)
         return
     }
 
-    var curve by remember { mutableStateOf(CurveKind.Smooth) }
-    var strokeMillimetres by remember { mutableFloatStateOf(LinesPathsScene.DEFAULT_STROKE_MM) }
-    var showPoints by remember { mutableStateOf(true) }
-    var animating by remember { mutableStateOf(true) }
+    var curve by rememberSaveable { mutableStateOf(CurveKind.Smooth) }
+    var strokeMillimetres by rememberSaveable { mutableFloatStateOf(LinesPathsScene.DEFAULT_STROKE_MM) }
+    var showPoints by rememberSaveable { mutableStateOf(true) }
+    var animating by rememberSaveable { mutableStateOf(true) }
 
     val engine = rememberEngine()
     val materialLoader = rememberMaterialLoader(engine)
-    // IBL: the strokes are lit geometry, so without an environment they read as flat silhouettes
-    // — exactly the look the unlit beads this demo replaces had.
-    rememberEnvironmentLoader(engine)
+    val firstFrame = rememberFirstFrameState(engine)
+    val renderInvalidator = rememberRenderInvalidator()
+    val recenter = rememberCameraRecenter()
 
-    // On-brand hierarchy against the always-dark stage (`SceneViewTokens.Stage.background`):
-    // the route is the brightest ramp colour, the moving marker the second brightest so it
-    // reads against the route it sits on, the control points mid purple, and the ground track
-    // the deepest blue so it stays a backdrop rather than competing with the route.
-    val routeMaterial =
-        rememberMaterialInstance(materialLoader, SceneViewColors.TintLight, metallic = 0f, roughness = 0.35f)
-    val markerMaterial =
-        rememberMaterialInstance(materialLoader, SceneViewColors.TintSoft, metallic = 0f, roughness = 0.25f)
-    val pointMaterial =
-        rememberMaterialInstance(materialLoader, SceneViewColors.Accent, metallic = 0.1f, roughness = 0.4f)
-    val groundMaterial =
-        rememberMaterialInstance(materialLoader, SceneViewColors.TintLight, metallic = 0f, roughness = 0.5f)
-
-    // Lap progress in [0, 1). Driven off the Choreographer rather than an InfiniteTransition so
-    // it pauses with the lifecycle (#936) and freezes at a fixed phase in QA mode, which is what
-    // makes the render golden deterministic.
     var progress by remember { mutableFloatStateOf(LinesPathsScene.STATIC_PROGRESS) }
     LifecycleAwareLaunchedEffect(animating, DemoSettings.qaMode) {
         if (!animating || DemoSettings.qaMode) {
@@ -167,7 +121,6 @@ fun LinesPathsDemo(onBack: () -> Unit) {
     val locale = LocalLocale.current.platformLocale
     val strokeRadius = LinesPathsScene.strokeRadius(strokeMillimetres)
 
-    // Marker position and the trail behind it, both by arc length so the speed is constant.
     val markerDistance = progress * routeLength
     val markerPosition = LinesPathsScene.sampleAt(route, closed = true, distance = markerDistance)
     val trailLength = routeLength * LinesPathsScene.TRAIL_FRACTION
@@ -187,26 +140,30 @@ fun LinesPathsDemo(onBack: () -> Unit) {
         samples = LinesPathsScene.DASH_SAMPLES,
     )
 
-    val firstFrame = rememberFirstFrameState(engine)
-
-    // Wakes the on-demand loop for Recenter's ease home, which `SceneView` cannot see happen.
-    val renderInvalidator = rememberRenderInvalidator()
-    val recenter = rememberCameraRecenter()
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val compactHeight = isDemoCompactHeight()
+    val routeColor = MaterialTheme.demoAccent
 
     DemoScaffold(
         title = stringResource(R.string.demo_lines_paths_title),
         onBack = onBack,
         firstFrameRendered = firstFrame.rendered,
-        // A named cover, because this screen's old one was a bare spinner over black that
-        // crossfaded into an equally black scene: loading and loaded were indistinguishable
-        // (#3397). The scene itself is now the fix; the label just says what is coming.
+        sceneReady = firstFrame.sceneReady,
+        contentIssue = firstFrame.contentIssue,
+        themedStage = true,
         loadingLabel = stringResource(R.string.demo_lines_paths_loading),
-        peekHeader = stringResource(R.string.ui_follow_the_moving_marker_along_the_curve),
+        peekHeader = if (compactHeight) null else stringResource(R.string.ui_follow_the_moving_marker_along_the_curve),
         onResetSettings = {
             curve = CurveKind.Smooth
             strokeMillimetres = LinesPathsScene.DEFAULT_STROKE_MM
             showPoints = true
             animating = true
+            recenter.recenter()
+        },
+        bottomOverlay = if (compactHeight) null else {
+            {
+                CurveModeBar(curve = curve, onSelect = { curve = it })
+            }
         },
         dock = listOf(
             DockItem(
@@ -225,10 +182,10 @@ fun LinesPathsDemo(onBack: () -> Unit) {
         ),
         controls = {
             Text(stringResource(R.string.ui_curve), style = MaterialTheme.typography.labelLarge)
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(SceneViewTokens.Space.xs))
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
             ) {
                 CurveKind.entries.forEach { kind ->
                     FilterChip(
@@ -239,7 +196,7 @@ fun LinesPathsDemo(onBack: () -> Unit) {
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
 
             LabeledSlider(
                 label = stringResource(R.string.ui_stroke),
@@ -254,88 +211,151 @@ fun LinesPathsDemo(onBack: () -> Unit) {
                 },
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
-
+            Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
             SwitchRow(stringResource(R.string.ui_control_points), showPoints) { showPoints = it }
-
-            Spacer(modifier = Modifier.height(4.dp))
-
+            Spacer(modifier = Modifier.height(SceneViewTokens.Space.xxs))
             SwitchRow(stringResource(R.string.demo_geometry_animate), animating) { animating = it }
         },
     ) {
-        SceneView(
-            modifier = Modifier.fillMaxSize(),
-            onFrame = firstFrame.onFrame,
-            engine = engine,
-            materialLoader = materialLoader,
-            // The dashes move every frame, so a bounding box that changes 60 times a second
-            // would have the library re-centring the scene continuously and the whole
-            // composition would breathe. LinesPathsScene.SCENE_LIFT centres it instead, once.
-            autoCenterContent = false,
-            // Keyed on `animating` so the Animate control stops the camera as well as the
-            // marker: a toggle labelled "Animate" that leaves the scene turning is a lie, and a
-            // still frame is what someone reaches for the pause for.
-            cameraManipulator = rememberHeroOrbitCameraManipulator(
-                trigger = animating,
-                radius = LinesPathsScene.orbitRadius(),
-                yHeight = LinesPathsScene.orbitHeight(),
-                recenterGeneration = recenter.generation,
-                requestRender = renderInvalidator::requestRender,
-            ),
-            renderInvalidator = renderInvalidator,
-        ) {
-            Node(position = Position(y = LinesPathsScene.SCENE_LIFT)) {
-                // The ground track: a straight-segment polyline, drawn as marching dashes. Each
-                // dash is its own short tube with the default flat caps, or the ends would read as
-                // hollow pipes.
-                dashes.forEachIndexed { index, dash ->
-                    key(index) {
+        val ground = LocalStageChrome.current.ground
+        val studioBackdrop = remember(isDark, ground) {
+            Brush.radialGradient(listOf(if (isDark) Atelier.InkSurfaceHigh else Color.White, ground))
+        }
+        val routeMaterial = rememberMaterialInstance(
+            materialLoader, routeColor, metallic = 0.12f, roughness = 0.25f,
+        )
+        val markerMaterial = rememberMaterialInstance(
+            materialLoader, if (isDark) MARKER_DARK else MARKER_LIGHT, metallic = 0.08f, roughness = 0.20f,
+        )
+        val pointMaterial = rememberMaterialInstance(
+            materialLoader, VERTEX_GOLD, metallic = 0.35f, roughness = 0.26f,
+        )
+        val groundMaterial = rememberMaterialInstance(
+            materialLoader, if (isDark) GROUND_DARK else GROUND_LIGHT, metallic = 0.10f, roughness = 0.55f,
+        )
+        val stemMaterial = rememberUnlitMaterialInstance(
+            materialLoader, if (isDark) STEM_DARK else STEM_LIGHT,
+        )
+
+        Box(modifier = Modifier.fillMaxSize().background(studioBackdrop)) {
+            key(recenter.generation) {
+                SceneView(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = demoSceneFrame().contentPadding,
+                    onFrame = firstFrame.onFrame,
+                    engine = engine,
+                    materialLoader = materialLoader,
+                    autoCenterContent = false,
+                    renderInvalidator = renderInvalidator,
+                    stage = SceneStage(darkBackground = isDark),
+                ) {
+                    Node(position = Position(y = LinesPathsScene.SCENE_LIFT)) {
+                        // Dashed ground projection loop resting below the elevated 3D spline.
+                        dashes.forEachIndexed { index, dash ->
+                            key(index) {
+                                TubeNode(
+                                    points = dash,
+                                    radius = strokeRadius * GROUND_TRACK_RATIO,
+                                    radialSegments = LinesPathsScene.TUBE_SEGMENTS,
+                                    materialInstance = groundMaterial,
+                                )
+                            }
+                        }
+
+                        // Primary curve loop: Polyline, Rounded or Catmull-Rom Spline.
                         TubeNode(
-                            points = dash,
-                            radius = strokeRadius * LinesPathsScene.GROUND_STROKE_RATIO,
+                            points = route,
+                            radius = strokeRadius,
                             radialSegments = LinesPathsScene.TUBE_SEGMENTS,
-                            materialInstance = groundMaterial,
+                            closed = true,
+                            materialInstance = routeMaterial,
                         )
-                    }
-                }
 
-                // The hero: the closed route, whichever curve family is selected.
-                TubeNode(
-                    points = route,
-                    radius = strokeRadius,
-                    radialSegments = LinesPathsScene.TUBE_SEGMENTS,
-                    closed = true,
-                    materialInstance = routeMaterial,
-                )
+                        // Coral highlight trail & marker travelling by arc length.
+                        TubeNode(
+                            points = trail,
+                            radius = strokeRadius * 1.35f,
+                            radialSegments = LinesPathsScene.TUBE_SEGMENTS,
+                            materialInstance = markerMaterial,
+                        )
+                        SphereNode(
+                            radius = LinesPathsScene.MARKER_RADIUS,
+                            materialInstance = markerMaterial,
+                            position = markerPosition,
+                        )
 
-                // The trail rides slightly fatter than the route so it reads as a highlight on
-                // top of it rather than z-fighting with it.
-                TubeNode(
-                    points = trail,
-                    radius = strokeRadius * 1.35f,
-                    radialSegments = LinesPathsScene.TUBE_SEGMENTS,
-                    materialInstance = markerMaterial,
-                )
-
-                SphereNode(
-                    radius = LinesPathsScene.MARKER_RADIUS,
-                    materialInstance = markerMaterial,
-                    position = markerPosition,
-                )
-
-                // The point set the whole scene is built from — lit spheres, not GL points.
-                if (showPoints) {
-                    LinesPathsScene.controlPoints.forEachIndexed { index, point ->
-                        key(index) {
-                            SphereNode(
-                                radius = LinesPathsScene.POINT_RADIUS,
-                                materialInstance = pointMaterial,
-                                position = point,
-                            )
+                        // Control vertices + slim architectural drop stems linking altitude to floor.
+                        if (showPoints) {
+                            LinesPathsScene.controlPoints.forEachIndexed { index, point ->
+                                key(index) {
+                                    TubeNode(
+                                        points = listOf(point, LinesPathsScene.groundTrack[index]),
+                                        radius = DROP_STEM_RADIUS,
+                                        radialSegments = 6,
+                                        materialInstance = stemMaterial,
+                                    )
+                                    SphereNode(
+                                        radius = LinesPathsScene.POINT_RADIUS,
+                                        materialInstance = pointMaterial,
+                                        position = point,
+                                    )
+                                }
+                            }
                         }
                     }
+                    SideEffect { renderInvalidator.requestRender() }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun CurveModeBar(curve: CurveKind, onSelect: (CurveKind) -> Unit) {
+    val chrome = LocalStageChrome.current
+    val shape = RoundedCornerShape(SceneViewTokens.Radius.full)
+    Row(
+        modifier = Modifier
+            .overMediaEdge(shape, ring = chrome.edgeRing, halo = chrome.edgeHalo)
+            .clip(shape)
+            .background(chrome.glass)
+            .padding(horizontal = SceneViewTokens.Space.xs, vertical = SceneViewTokens.Space.xxs),
+        horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CurveKind.entries.forEach { kind ->
+            FilterChip(
+                selected = curve == kind,
+                onClick = { onSelect(kind) },
+                label = { Text(stringResource(kind.label)) },
+            )
+        }
+    }
+}
+
+private const val GROUND_TRACK_RATIO = 0.48f
+private const val DROP_STEM_RADIUS = 0.0028f
+
+private val MARKER_LIGHT = Color(0xFFE85D4A)
+private val MARKER_DARK = Color(0xFFFF7964)
+private val VERTEX_GOLD = Color(0xFFF2A93B)
+private val GROUND_LIGHT = Color(0xFF8E99AE)
+private val GROUND_DARK = Color(0xFF47546D)
+private val STEM_LIGHT = Color(0xFFB7C0D0)
+private val STEM_DARK = Color(0xFF3E4A60)
+
+@Preview(name = "Lines & curves (light)", showBackground = true)
+@Composable
+private fun LinesPathsDemoPreviewLight() {
+    SceneViewDemoTheme(darkTheme = false) { LinesPathsDemo(onBack = {}) }
+}
+
+@Preview(
+    name = "Lines & curves (dark)",
+    showBackground = true,
+    uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES,
+)
+@Composable
+private fun LinesPathsDemoPreviewDark() {
+    SceneViewDemoTheme(darkTheme = true) { LinesPathsDemo(onBack = {}) }
 }
