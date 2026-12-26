@@ -626,16 +626,40 @@ describe("composable/model-instance-null-check", () => {
     expect(hasRule(code, RULE)).toBe(false);
   });
 
-  it("does NOT fire when guarded with !!", () => {
-    const code = `
+  it("refuses !!, which crashes on the first composition", () => {
+    const onUse = `
       val instance = rememberModelInstance(modelLoader, "models/chair.glb")
       ModelNode(modelInstance = instance!!, scaleToUnits = 1f)
     `;
-    expect(hasRule(code, RULE)).toBe(false);
+    const onCall = `
+      val instance = rememberModelInstance(modelLoader, "models/chair.glb")!!
+      ModelNode(modelInstance = instance, scaleToUnits = 1f)
+    `;
+    const inline = `ModelNode(modelInstance = rememberModelInstance(modelLoader, "a.glb")!!)`;
+    for (const code of [onUse, onCall, inline]) {
+      const [issue] = validateCode(code).filter((each) => each.rule === RULE);
+      expect(issue?.severity).toBe("error");
+      expect(issue.message).toContain("NullPointerException");
+    }
+    expect(validateCode(onUse).find((each) => each.rule === RULE)?.line).toBe(3);
+  });
+
+  it("does NOT fire on a !! that a null check makes useless", () => {
+    for (const code of [
+      `val instance = rememberModelInstance(modelLoader, "a.glb")
+       if (instance != null) ModelNode(modelInstance = instance!!)`,
+      `val instance = rememberModelInstance(modelLoader, "a.glb")
+       if (instance == null) return
+       ModelNode(modelInstance = instance!!)`,
+      `val instance = rememberModelInstance(modelLoader, "a.glb") ?: return
+       ModelNode(modelInstance = instance!!)`,
+    ]) {
+      expect(hasRule(code, RULE)).toBe(false);
+    }
   });
 
   it("does NOT fire when the call itself returns early on null", () => {
-    for (const early of ["?: return", "?: return@SceneView", '?: error("missing")', "!!"]) {
+    for (const early of ["?: return", "?: return@SceneView", '?: error("missing")']) {
       const code = `
         val instance = rememberModelInstance(modelLoader, "models/chair.glb") ${early}
         ModelNode(modelInstance = instance, scaleToUnits = 1f)
@@ -1893,5 +1917,30 @@ describe("what AI answers still got wrong, and the compiler or the eye found", (
           .map(({ rule, message }) => `${id} ${rule}: ${message}`)
       );
     expect(errors).toEqual([]);
+  });
+});
+
+describe("migration/old-api — SceneView held as an Android View", () => {
+  const RULE = "migration/old-api";
+
+  it("refuses a field or a findViewById of that type", () => {
+    for (const code of [
+      "lateinit var sceneView: ArSceneView",
+      "val sceneView = findViewById<SceneView>(R.id.sceneView)",
+      "private val arSceneView: ARSceneView by lazy { binding.sceneView }",
+    ]) {
+      const [issue] = validateCode(code).filter((each) => each.rule === RULE);
+      expect(issue?.severity).toBe("error");
+      expect(issue.message).toContain("composables in 4.x");
+    }
+  });
+
+  it("accepts the composables and their scopes", () => {
+    const code = `
+      val scope: ARSceneScope? = null
+      SceneView(modifier = Modifier.fillMaxSize()) { }
+      ARSceneView(modifier = Modifier.fillMaxSize()) { }
+    `;
+    expect(hasRule(code, RULE)).toBe(false);
   });
 });
