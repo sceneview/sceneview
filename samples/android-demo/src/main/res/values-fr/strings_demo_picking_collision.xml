@@ -3,9 +3,10 @@
     <string name="demo_picking_collision_title">Sélectionner des objets</string>
     <string name="demo_picking_collision_subtitle">Touchez une pièce sculptée ou poussez-la vers sa voisine</string>
     <string name="demo_picking_collision_loading">Mise en place du totem d\'atelier…</string>
-    <string name="demo_picking_collision_prompt">Touchez une pièce ou poussez-la vers sa voisine</string>
+    <string name="demo_picking_collision_prompt">Touchez ou poussez une pièce</string>
     <string name="demo_picking_collision_part_format">%1$s · %2$s</string>
     <string name="demo_picking_collision_collision_announcement">%1$s a heurté %2$s</string>
+    <string name="demo_picking_stage_description">Sculpture 3D Totem d\'atelier. Utilisez les actions pour sélectionner une pièce.</string>
     <string name="demo_picking_action_select_part">Sélectionner %1$s</string>
     <string name="demo_picking_subject_totem">Totem d\'atelier</string>
     <string name="demo_picking_part_obsidian_base">Socle obsidienne</string>

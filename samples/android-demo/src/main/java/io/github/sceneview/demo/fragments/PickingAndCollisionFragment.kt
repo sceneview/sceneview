@@ -10,8 +10,8 @@ import io.github.sceneview.demo.demos.PickingAndCollisionDemo
 
 /**
  * Interactive "Select objects" (`picking-collision`) demo showcasing per-part glTF picking
- * (`ModelNode.onPartTap` / `CollisionSystem.nearestPart`) and `CollisionSystem` contact
- * (`Node.overlapTestAll`) on the procedural Atelier Totem sculpture.
+ * (`CollisionSystem.nearestPart`) and `CollisionSystem` contact (`Node.overlapTestAll`)
+ * on the procedural Atelier Totem sculpture.
  */
 object PickingAndCollisionFragment : DemoFragment {
     override val entry: DemoEntry = DemoEntry(

@@ -10,6 +10,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -95,10 +96,10 @@ import kotlin.math.atan2
 /**
  * Interactive 3D part-picking and `CollisionSystem` contact showcase on SceneView's showroom stage.
  *
- * Uses `ModelNode.onPartTap` / `CollisionSystem.nearestPart` to pick individual glTF pieces of the
- * procedural CC0 **Atelier Totem** (`tools/generate-atelier-totem.py`), and attaches compound
- * `Box` / `Sphere` `CollisionShape` collider nodes to each piece so `Node.overlapTestAll()` drives
- * real physical contact against the central brass spindle and stacked neighbors.
+ * Picks individual glTF pieces of the procedural CC0 **Atelier Totem** (`tools/generate-atelier-totem.py`)
+ * with `CollisionSystem.nearestPart(event)` from `ACTION_DOWN`, and parents compound `Box`/`Sphere`
+ * collider `Node`s directly under each piece's drawn `RenderableNode` so `Node.overlapTestAll()`
+ * drives real physical contact against the central brass spindle and stacked neighbors.
  */
 @Composable
 fun PickingAndCollisionDemo(onBack: () -> Unit) {
@@ -148,7 +149,7 @@ fun PickingAndCollisionDemo(onBack: () -> Unit) {
 
     val simulation = remember(qaMode, qaState) { TotemKineticSimulation(qaMode = qaMode, qaState = qaState) }
     val touchState = remember { TotemTouchState() }
-    val restTransforms = remember { mutableMapOf<String, Transform>() }
+    val restTransforms = remember { mutableMapOf<TotemPartId, Transform>() }
     val lastLitParts = remember { mutableSetOf<TotemPartId>() }
     val colliderNodesByPart = remember { TotemPartId.entries.associateWith { mutableListOf<Node>() } }
     val partByColliderNode = remember { mutableMapOf<Node, TotemPartId>() }
@@ -158,9 +159,50 @@ fun PickingAndCollisionDemo(onBack: () -> Unit) {
     var lastFrameNanos by remember { mutableLongStateOf(0L) }
     var resetCounter by remember { mutableIntStateOf(0) }
 
+    // Parent collider Nodes directly under each piece's drawn RenderableNode so their world
+    // transforms follow the rendered geometry automatically with a single source of truth.
+    DisposableEffect(heroNode, collisionSystem) {
+        val model = heroNode
+        val sceneCollision = collisionSystem
+        val created = mutableListOf<Node>()
+        if (model != null && !model.isModelDestroyed) {
+            val partNodeById = model.parts.mapNotNull { p ->
+                TotemPartId.fromGltfName(p.name)?.let { it to p.renderableNode }
+            }.toMap()
+            partNodeById.forEach { (partId, partNode) ->
+                restTransforms.putIfAbsent(partId, Transform(partNode.transform))
+            }
+            for (volume in TotemColliderLayout.volumes) {
+                val parentPartNode = partNodeById[volume.part] ?: continue
+                val colliderNode = Node(engine = engine).apply {
+                    name = "${volume.part.gltfName}:${volume.id}"
+                    isTouchable = false
+                    isHittable = false
+                    parent = parentPartNode
+                    this.collisionSystem = sceneCollision
+                    collisionShape = volume.makeShape()
+                }
+                created.add(colliderNode)
+                colliderNodesByPart.getValue(volume.part).add(colliderNode)
+                partByColliderNode[colliderNode] = volume.part
+            }
+        }
+        onDispose {
+            for (colliderNode in created) {
+                colliderNode.parent = null
+                colliderNode.collisionSystem = null
+                colliderNode.destroy()
+            }
+            colliderNodesByPart.values.forEach { it.clear() }
+            partByColliderNode.clear()
+        }
+    }
+
     val sceneOverlapQuery = remember(colliderNodesByPart, partByColliderNode) {
         TotemOverlapQuery { part, sim ->
-            syncColliderNodes(colliderNodesByPart, sim)
+            val model = heroNode ?: return@TotemOverlapQuery emptySet()
+            if (model.isModelDestroyed) return@TotemOverlapQuery emptySet()
+            applySinglePartTransform(model, restTransforms, part, sim)
             buildSet {
                 for (colliderNode in colliderNodesByPart.getValue(part)) {
                     for (otherNode in colliderNode.overlapTestAll()) {
@@ -178,14 +220,13 @@ fun PickingAndCollisionDemo(onBack: () -> Unit) {
         spokenStatusOverride = null
         haptic.selection()
         heroNode?.let { node ->
-            syncTotemNodes(node, restTransforms, colliderNodesByPart, simulation, lastLitParts, showroomDark, forceGlow = true)
+            syncTotemNodes(node, restTransforms, simulation, lastLitParts, showroomDark, forceGlow = true)
         }
         renderInvalidator.requestRender()
     }
 
     fun announceCollision(collision: TotemCollisionEvent) {
         haptic.heavy()
-        selectedPart = collision.mover
         spokenStatusOverride = context.getString(
             R.string.demo_picking_collision_collision_announcement,
             context.getString(collision.mover.labelRes),
@@ -197,14 +238,15 @@ fun PickingAndCollisionDemo(onBack: () -> Unit) {
         val node = heroNode ?: return@LaunchedEffect
         if (node.isModelDestroyed) return@LaunchedEffect
         node.parts.forEach { part ->
-            val key = part.name ?: return@forEach
-            restTransforms.putIfAbsent(key, Transform(part.renderableNode.transform))
+            TotemPartId.fromGltfName(part.name)?.let { id ->
+                restTransforms.putIfAbsent(id, Transform(part.renderableNode.transform))
+            }
         }
         if (qaMode) {
             simulation.seedQaState(qaState)
             selectedPart = if (qaState == TOTEM_QA_IDLE) null else TotemPartId.CobaltArch
         }
-        syncTotemNodes(node, restTransforms, colliderNodesByPart, simulation, lastLitParts, showroomDark, forceGlow = true)
+        syncTotemNodes(node, restTransforms, simulation, lastLitParts, showroomDark, forceGlow = true)
         renderInvalidator.requestRender()
     }
 
@@ -222,6 +264,7 @@ fun PickingAndCollisionDemo(onBack: () -> Unit) {
     }
 
     val statusText = resolveTotemStatusLine(selectedPart)
+    val stageDescription = stringResource(R.string.demo_picking_stage_description)
     DemoScaffold(
         title = stringResource(R.string.demo_picking_collision_title),
         onBack = onBack,
@@ -241,6 +284,7 @@ fun PickingAndCollisionDemo(onBack: () -> Unit) {
                 .fillMaxSize()
                 .background(showroomPalette.horizon)
                 .totemAccessibilityActions(
+                    stageDescription = stageDescription,
                     actionLabelFor = { part ->
                         context.getString(R.string.demo_picking_action_select_part, context.getString(part.labelRes))
                     },
@@ -288,7 +332,7 @@ fun PickingAndCollisionDemo(onBack: () -> Unit) {
                     val dt = if (lastFrameNanos == 0L) 0.016f else (nanos - lastFrameNanos) * 1e-9f
                     lastFrameNanos = nanos
                     simulation.step(dt, sceneOverlapQuery)?.let(::announceCollision)
-                    syncTotemNodes(node, restTransforms, colliderNodesByPart, simulation, lastLitParts, showroomDark, forceGlow = false)
+                    syncTotemNodes(node, restTransforms, simulation, lastLitParts, showroomDark, forceGlow = false)
                 }
                 if (totemInstance == null || modelLoader.isLoading || !firstFrame.sceneReady.value || (!qaMode && simulation.needsFrames)) {
                     renderInvalidator.requestRender()
@@ -365,24 +409,9 @@ fun PickingAndCollisionDemo(onBack: () -> Unit) {
                     position = Position(0f, PickingStageMath.FLOOR_Y, 0f),
                     scale = Scale(0.54f, 0.02f, 0.54f),
                 )
-                for (volume in TotemColliderLayout.volumes) {
-                    Node(
-                        position = Position(0f, volume.part.restY, 0f),
-                        apply = {
-                            name = "${volume.part.gltfName}:${volume.id}"
-                            isTouchable = false
-                            isHittable = false
-                            collisionShape = volume.makeShape()
-                            val list = colliderNodesByPart.getValue(volume.part)
-                            if (this !in list) list.add(this)
-                            partByColliderNode[this] = volume.part
-                        },
-                    )
-                }
                 totemInstance?.let { instance ->
                     ModelNode(
                         modelInstance = instance,
-                        onPartTap = { hit -> TotemPartId.fromGltfName(hit.part.name)?.let(::selectOrTogglePart) },
                         apply = {
                             name = "AtelierTotem"
                             heroNode = this
@@ -397,11 +426,13 @@ fun PickingAndCollisionDemo(onBack: () -> Unit) {
 /** Keeps unhandled taps inside an overlay from leaking to the 3D scene without cancelling child drags. */
 internal fun Modifier.absorbOverlayTaps(): Modifier = pointerInput(Unit) { detectTapGestures { } }
 
-/** Exposes TalkBack custom actions so screen-reader users can select every piece of the totem. */
+/** Makes the 3D stage focusable in TalkBack with custom actions to select every totem piece. */
 internal fun Modifier.totemAccessibilityActions(
+    stageDescription: String,
     actionLabelFor: (TotemPartId) -> String,
     onSelectPart: (TotemPartId) -> Unit,
 ): Modifier = semantics {
+    contentDescription = stageDescription
     customActions = TotemPartId.entries.map { part ->
         CustomAccessibilityAction(label = actionLabelFor(part)) {
             onSelectPart(part)
@@ -455,52 +486,56 @@ private fun resolveTotemStatusLine(selected: TotemPartId?): String {
     )
 }
 
-private fun syncColliderNodes(
-    colliderNodesByPart: Map<TotemPartId, List<Node>>,
+private fun writePartTransform(
+    partNode: ModelNode.RenderableNode,
+    restTransforms: MutableMap<TotemPartId, Transform>,
+    partId: TotemPartId,
     simulation: TotemKineticSimulation,
 ) {
-    for (partId in TotemPartId.entries) {
-        val world = simulation.worldTransformOf(partId)
-        for (node in colliderNodesByPart.getValue(partId)) {
-            node.transform = world
-        }
-    }
+    val state = simulation.pieces.getValue(partId)
+    val base = restTransforms.getOrPut(partId) { Transform(partNode.transform) }
+    partNode.transform = Transform(
+        position = Position(base.position.x + state.x, base.position.y + state.y, base.position.z + state.z),
+        quaternion = base.quaternion * Quaternion.fromEuler(Rotation(state.pitch, state.yaw, state.roll)),
+        scale = base.scale,
+    )
+}
+
+private fun applySinglePartTransform(
+    node: ModelNode,
+    restTransforms: MutableMap<TotemPartId, Transform>,
+    partId: TotemPartId,
+    simulation: TotemKineticSimulation,
+) {
+    val part = node.parts.firstOrNull { it.name == partId.gltfName } ?: return
+    writePartTransform(part.renderableNode, restTransforms, partId, simulation)
 }
 
 private fun syncTotemNodes(
     node: ModelNode,
-    restTransforms: MutableMap<String, Transform>,
-    colliderNodesByPart: Map<TotemPartId, List<Node>>,
+    restTransforms: MutableMap<TotemPartId, Transform>,
     simulation: TotemKineticSimulation,
     lastLitParts: MutableSet<TotemPartId>,
     showroomDark: Boolean,
     forceGlow: Boolean,
 ) {
     if (node.isModelDestroyed) return
-    syncColliderNodes(colliderNodesByPart, simulation)
     val pickIntensity = if (showroomDark) 0.34f else 0.44f
     val contactIntensity = if (showroomDark) 0.56f else 0.68f
     for (part in node.parts) {
         val partId = TotemPartId.fromGltfName(part.name) ?: continue
+        writePartTransform(part.renderableNode, restTransforms, partId, simulation)
         val state = simulation.pieces.getValue(partId)
-        val base = restTransforms.getOrPut(partId.gltfName) { Transform(part.renderableNode.transform) }
-        part.renderableNode.transform = Transform(
-            position = Position(base.position.x + state.x, base.position.y + state.y, base.position.z + state.z),
-            quaternion = base.quaternion * Quaternion.fromEuler(Rotation(state.pitch, state.yaw, state.roll)),
-            scale = base.scale,
-        )
         val isSelected = simulation.selectedPart == partId
         val isContactLit = state.contactGlow > PickingStageMath.GLOW_EPS
         if (forceGlow || isSelected || isContactLit || partId in lastLitParts) {
             when {
                 isContactLit -> {
-                    val glowColor = PickingStageMath.selfGlowColor(partId, lighten = 0.45f)
-                    applyPartGlow(part, glowColor, contactIntensity * state.contactGlow)
+                    applyPartGlow(part, PickingStageMath.selfGlowColor(partId, lighten = 0.45f), contactIntensity * state.contactGlow)
                     lastLitParts.add(partId)
                 }
                 isSelected -> {
-                    val glowColor = PickingStageMath.selfGlowColor(partId, lighten = 0.32f)
-                    applyPartGlow(part, glowColor, pickIntensity)
+                    applyPartGlow(part, PickingStageMath.selfGlowColor(partId, lighten = 0.32f), pickIntensity)
                     lastLitParts.add(partId)
                 }
                 else -> {

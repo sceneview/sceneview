@@ -3,9 +3,10 @@
     <string name="demo_picking_collision_title">Select objects</string>
     <string name="demo_picking_collision_subtitle">Tap a sculpted piece to light it up, or drag it into a neighbor</string>
     <string name="demo_picking_collision_loading">Setting up Atelier Totem…</string>
-    <string name="demo_picking_collision_prompt">Tap a piece, or drag it into a neighbor</string>
+    <string name="demo_picking_collision_prompt">Tap or push any piece</string>
     <string name="demo_picking_collision_part_format">%1$s · %2$s</string>
     <string name="demo_picking_collision_collision_announcement">%1$s bumped %2$s</string>
+    <string name="demo_picking_stage_description">Atelier Totem 3D sculpture. Use actions to select a piece.</string>
     <string name="demo_picking_action_select_part">Select %1$s</string>
     <string name="demo_picking_subject_totem">Atelier Totem</string>
     <string name="demo_picking_part_obsidian_base">Obsidian base</string>

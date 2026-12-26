@@ -36,8 +36,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Touch-isolation, TalkBack single-announcement + custom actions, and large-font no-truncation
- * tests for the Picking & Collision overlay chrome.
+ * Touch-isolation, TalkBack focusable stage + custom actions, single-announcement live region,
+ * and French 125% / 200% font-scale no-truncation tests for the Picking & Collision chrome.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "fr-rFR-w360dp-h800dp-notnight-440dpi")
@@ -69,14 +69,13 @@ class PickingOverlayTouchTest {
         assertEquals("Taps on the status pill must never fall through to the 3D view", 0, backgroundClicks)
     }
 
-    @Test
-    fun statusPillMergesSemanticsSoTalkBackReadsItOnceAndWrapsWithoutTruncationInFrench() {
-        val frenchPrompt = "Touchez une pièce ou poussez-la vers sa voisine"
+    private fun assertFrenchPromptFitsWithoutTruncation(fontScale: Float) {
+        val frenchPrompt = "Touchez ou poussez une pièce"
         var layoutResult: TextLayoutResult? = null
         composeRule.setContent {
             val baseDensity = LocalDensity.current
             CompositionLocalProvider(
-                LocalDensity provides Density(density = baseDensity.density, fontScale = 1.25f),
+                LocalDensity provides Density(density = baseDensity.density, fontScale = fontScale),
             ) {
                 SceneViewDemoTheme(darkTheme = false, dynamicColor = false) {
                     Box(modifier = Modifier.width(328.dp)) {
@@ -99,14 +98,25 @@ class PickingOverlayTouchTest {
         )
         assertNotNull(layoutResult)
         assertFalse(
-            "French prompt at 125% font scale on a 360 dp phone must not truncate",
+            "French prompt at ${(fontScale * 100).toInt()}% font scale on 360 dp phone must not truncate",
             layoutResult!!.hasVisualOverflow,
         )
     }
 
     @Test
-    fun talkBackCustomActionsExposeEveryTotemPieceAndSelectItWhenInvoked() {
+    fun statusPillMergesSemanticsAndWrapsWithoutTruncationInFrenchAt125Percent() {
+        assertFrenchPromptFitsWithoutTruncation(1.25f)
+    }
+
+    @Test
+    fun statusPillWrapsWithoutTruncationInFrenchAt200Percent() {
+        assertFrenchPromptFitsWithoutTruncation(2.0f)
+    }
+
+    @Test
+    fun talkBackStageHasFocusableDescriptionAndCustomActionsForEveryTotemPiece() {
         val selected = mutableListOf<TotemPartId>()
+        val stageDesc = "Sculpture 3D Totem d'atelier. Utilisez les actions pour sélectionner une pièce."
         composeRule.setContent {
             SceneViewDemoTheme(darkTheme = false, dynamicColor = false) {
                 Box(
@@ -114,6 +124,7 @@ class PickingOverlayTouchTest {
                         .width(320.dp)
                         .testTag("totem-stage")
                         .totemAccessibilityActions(
+                            stageDescription = stageDesc,
                             actionLabelFor = { "Sélectionner ${it.gltfName}" },
                             onSelectPart = { selected.add(it) },
                         ),
@@ -121,9 +132,9 @@ class PickingOverlayTouchTest {
             }
         }
 
-        val actions = composeRule.onNodeWithTag("totem-stage")
-            .fetchSemanticsNode()
-            .config[SemanticsActions.CustomActions]
+        val config = composeRule.onNodeWithTag("totem-stage").fetchSemanticsNode().config
+        assertEquals(listOf(stageDesc), config[SemanticsProperties.ContentDescription])
+        val actions = config[SemanticsActions.CustomActions]
         assertEquals("Every sculpted piece must have a TalkBack selection action", TotemPartId.entries.size, actions.size)
         assertTrue(actions.first { it.label == "Sélectionner cobalt_arch" }.action())
         assertEquals(listOf(TotemPartId.CobaltArch), selected)

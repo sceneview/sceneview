@@ -48,6 +48,27 @@ class PickingAndCollisionStageTest {
     // ── Real SceneView CollisionShape overlap & directional response ─────────
 
     @Test
+    fun `tapping a piece pops it forward cleanly and tapping it again returns it home`() {
+        val sim = TotemKineticSimulation(qaMode = false)
+        assertTrue(sim.triggerTap(TotemPartId.CobaltArch))
+        assertEquals(TotemPartId.CobaltArch, sim.selectedPart)
+
+        var contacts = 0
+        repeat(80) { if (sim.step(0.016f, TotemShapeOverlapQuery) != null) contacts++ }
+        val arch = sim.pieces.getValue(TotemPartId.CobaltArch)
+        assertEquals("Selecting a piece must settle without rattling against neighbors", 0, contacts)
+        assertTrue("Selected piece must slide forward cleanly (z=${arch.z})", arch.z > 0.06f)
+        assertFalse("Simulation must stop requesting frames once settled", sim.needsFrames)
+
+        assertFalse(sim.triggerTap(TotemPartId.CobaltArch))
+        assertNull(sim.selectedPart)
+        repeat(100) { if (sim.step(0.016f, TotemShapeOverlapQuery) != null) contacts++ }
+        assertEquals("Deselecting must also settle with zero contacts", 0, contacts)
+        assertEquals(0f, arch.z, 0.002f)
+        assertFalse("Simulation must settle completely at rest", sim.needsFrames)
+    }
+
+    @Test
     fun `all six pieces are strictly non-overlapping at rest`() {
         val sim = TotemKineticSimulation(qaMode = false)
         for (part in TotemPartId.entries) {

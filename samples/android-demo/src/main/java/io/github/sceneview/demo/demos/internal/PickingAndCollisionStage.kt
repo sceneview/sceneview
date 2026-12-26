@@ -4,11 +4,9 @@ import android.view.MotionEvent
 import androidx.annotation.StringRes
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
-import dev.romainguy.kotlin.math.Quaternion
 import io.github.sceneview.collision.Box
 import io.github.sceneview.collision.CollisionShape
 import io.github.sceneview.collision.Sphere
-import io.github.sceneview.collision.TransformProvider
 import io.github.sceneview.collision.Vector3
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.fitOrbitRadius
@@ -17,11 +15,8 @@ import io.github.sceneview.material.setEmissiveFactor
 import io.github.sceneview.material.setEmissiveIndex
 import io.github.sceneview.material.setEmissiveStrength
 import io.github.sceneview.math.Position
-import io.github.sceneview.math.Rotation
-import io.github.sceneview.math.Transform
 import io.github.sceneview.math.colorOf
 import io.github.sceneview.math.toLinearSpace
-import io.github.sceneview.math.toMatrix
 import io.github.sceneview.node.ModelPart
 import kotlin.math.PI
 import kotlin.math.abs
@@ -41,24 +36,23 @@ internal const val TOTEM_QA_IMPACT = "impact"
 internal enum class TotemPartId(
     val gltfName: String,
     @param:StringRes val labelRes: Int,
-    val restY: Float,
     val popDirectionX: Float,
     val popYawDegrees: Float,
     val baseTint: Color,
 ) {
-    ObsidianBase("obsidian_base", R.string.demo_picking_part_obsidian_base, 0.000f, -0.012f, 6f, Color(0xFF4A5468)),
-    TerracottaVessel("terracotta_vessel", R.string.demo_picking_part_terracotta_vessel, 0.104f, -0.028f, 9f, Color(0xFFE06844)),
-    BrassCollar("brass_collar", R.string.demo_picking_part_brass_collar, 0.386f, 0.024f, -8f, Color(0xFFEBC066)),
-    CobaltArch("cobalt_arch", R.string.demo_picking_part_cobalt_arch, 0.478f, 0.042f, -11f, Color(0xFF2864FA)),
-    EmeraldLens("emerald_lens", R.string.demo_picking_part_emerald_lens, 0.710f, -0.032f, 10f, Color(0xFF1AA688)),
-    IvoryFinial("ivory_finial", R.string.demo_picking_part_ivory_finial, 0.834f, 0.018f, -7f, Color(0xFFF6F1E7));
+    ObsidianBase("obsidian_base", R.string.demo_picking_part_obsidian_base, -0.012f, 6f, Color(0xFF4A5468)),
+    TerracottaVessel("terracotta_vessel", R.string.demo_picking_part_terracotta_vessel, -0.024f, 8f, Color(0xFFE06844)),
+    BrassCollar("brass_collar", R.string.demo_picking_part_brass_collar, 0.022f, -8f, Color(0xFFEBC066)),
+    CobaltArch("cobalt_arch", R.string.demo_picking_part_cobalt_arch, 0.036f, -11f, Color(0xFF2864FA)),
+    EmeraldLens("emerald_lens", R.string.demo_picking_part_emerald_lens, -0.028f, 9f, Color(0xFF1AA688)),
+    IvoryFinial("ivory_finial", R.string.demo_picking_part_ivory_finial, 0.016f, -7f, Color(0xFFF6F1E7));
 
     companion object {
         fun fromGltfName(name: String?): TotemPartId? = entries.firstOrNull { it.gltfName == name }
     }
 }
 
-/** One SceneView [CollisionShape] attached to a totem piece in that piece's local frame. */
+/** One SceneView [CollisionShape] attached as a child of a piece's drawn glTF node. */
 internal data class TotemColliderVolume(
     val part: TotemPartId,
     val id: String,
@@ -66,11 +60,11 @@ internal data class TotemColliderVolume(
 )
 
 /**
- * Exact compound SceneView [CollisionShape] layout matching `atelier-totem.glb`.
+ * Compound SceneView [CollisionShape] layout fitted to `atelier-totem.glb`.
  *
- * Vertical breathing clearances (8–14 mm) keep all six pieces strictly non-overlapping at rest,
- * while the Cobalt Arch's two separate leg boxes frame the Brass Bowl's central spindle (81 mm
- * clear on each side) so sliding the arch hits the brass pin instead of passing through it.
+ * Vertical bounds are inset slightly (leaving 8–14 mm of vertical clearance between stacked shapes)
+ * so all six pieces stay strictly non-overlapping at rest, while the Cobalt Arch's separate leg
+ * boxes frame the Brass Bowl's 32 mm central spindle with 81 mm clearance on each side.
  */
 internal object TotemColliderLayout {
     val volumes: List<TotemColliderVolume> = listOf(
@@ -108,39 +102,11 @@ internal object TotemColliderLayout {
 }
 
 /**
- * Queries which other totem pieces currently intersect [part] using SceneView's [CollisionShape]s.
- *
- * At runtime, [PickingAndCollisionDemo] implements this via real collider [Node]s registered in
- * `CollisionSystem` (`node.overlapTestAll()`). In JVM tests and deterministic QA seeding,
- * [TotemShapeOverlapQuery] evaluates the same `CollisionShape.transform` + `shapeIntersection`.
+ * Queries which other totem pieces currently intersect [part] in SceneView's `CollisionSystem`.
+ * At runtime, implemented directly with child collider nodes (`node.overlapTestAll()`).
  */
 internal fun interface TotemOverlapQuery {
     fun overlappingParts(part: TotemPartId, simulation: TotemKineticSimulation): Set<TotemPartId>
-}
-
-/** Pure-Kotlin evaluator of [TotemColliderLayout] using `sceneview-core`'s [CollisionShape] SAT. */
-internal object TotemShapeOverlapQuery : TotemOverlapQuery {
-    private val localShapesByPart: Map<TotemPartId, List<CollisionShape>> =
-        TotemColliderLayout.volumes.groupBy({ it.part }, { it.makeShape() })
-
-    override fun overlappingParts(part: TotemPartId, simulation: TotemKineticSimulation): Set<TotemPartId> {
-        val partShapes = transformedShapes(part, simulation)
-        val hits = mutableSetOf<TotemPartId>()
-        for (other in TotemPartId.entries) {
-            if (other == part) continue
-            val otherShapes = transformedShapes(other, simulation)
-            if (partShapes.any { a -> otherShapes.any { b -> a.shapeIntersection(b) } }) {
-                hits.add(other)
-            }
-        }
-        return hits
-    }
-
-    private fun transformedShapes(part: TotemPartId, sim: TotemKineticSimulation): List<CollisionShape> {
-        val matrix = sim.worldTransformOf(part).toMatrix()
-        val provider = TransformProvider { matrix }
-        return localShapesByPart.getValue(part).map { it.transform(provider) }
-    }
 }
 
 internal data class TotemCollisionEvent(
@@ -173,7 +139,7 @@ internal class TotemPieceState(val id: TotemPartId) {
         contactGlow = 0f; grabbed = false
     }
 
-    fun isActive(tx: Float, ty: Float, tz: Float, tPitch: Float, tYaw: Float): Boolean =
+    fun isActive(tx: Float, ty: Float, tz: Float, tYaw: Float): Boolean =
         grabbed ||
             abs(x - tx) > PickingStageMath.POS_EPS ||
             abs(y - ty) > PickingStageMath.POS_EPS ||
@@ -181,7 +147,7 @@ internal class TotemPieceState(val id: TotemPartId) {
             abs(vx) > PickingStageMath.POS_EPS ||
             abs(vy) > PickingStageMath.POS_EPS ||
             abs(vz) > PickingStageMath.POS_EPS ||
-            abs(pitch - tPitch) > PickingStageMath.ANG_EPS ||
+            abs(pitch) > PickingStageMath.ANG_EPS ||
             abs(yaw - tYaw) > PickingStageMath.ANG_EPS ||
             abs(roll) > PickingStageMath.ANG_EPS ||
             abs(vPitch) > PickingStageMath.ANG_EPS ||
@@ -193,10 +159,10 @@ internal class TotemPieceState(val id: TotemPartId) {
 /**
  * Spring-and-collision simulation for the six stacked pieces of the Atelier Totem.
  *
- * Every collision comes strictly from [TotemOverlapQuery] (SceneView `CollisionSystem` /
- * `CollisionShape` intersections). Drag displacement lives in a camera-frozen horizontal/vertical
- * plane, stops before interpenetrating obstacles (such as the central brass spindle), and pushes
- * struck pieces along the mover's actual direction of travel.
+ * Every collision comes strictly from [TotemOverlapQuery] (SceneView `Node.overlapTestAll()` at
+ * runtime). Selected pieces slide cleanly forward at a level attitude (+2 mm lift, 0° pitch) so
+ * every piece settles calmly in < 1 s without rattling against the piece above and remains freely
+ * draggable.
  */
 internal class TotemKineticSimulation(
     qaMode: Boolean = false,
@@ -223,14 +189,6 @@ internal class TotemKineticSimulation(
         if (qaMode) seedQaState(qaState)
     }
 
-    fun worldTransformOf(id: TotemPartId): Transform {
-        val p = pieces.getValue(id)
-        return Transform(
-            position = Position(p.x, id.restY + p.y, p.z),
-            quaternion = Quaternion.fromEuler(Rotation(p.pitch, p.yaw, p.roll)),
-        )
-    }
-
     fun reset(qaMode: Boolean = false, qaState: String? = null) {
         pieces.values.forEach { it.reset() }
         selectedPart = null
@@ -240,57 +198,47 @@ internal class TotemKineticSimulation(
         if (qaMode) seedQaState(qaState)
     }
 
-    /** Seeds deterministic QA frames using the real collision query for dragged & impact shots. */
-    fun seedQaState(qaState: String?, overlapQuery: TotemOverlapQuery = TotemShapeOverlapQuery) {
+    /** Seeds deterministic QA preview poses as constants (simulation stays paused in QA mode). */
+    fun seedQaState(qaState: String?) {
         pieces.values.forEach { it.reset() }
         pairCooldowns.clear()
         attractCuePlayed = true
         when (qaState) {
-            TOTEM_QA_IDLE -> {
-                selectedPart = null
-            }
+            TOTEM_QA_IDLE -> selectedPart = null
             TOTEM_QA_DRAGGED -> {
-                // Slide the Cobalt Arch rightward right up to the central brass spindle (no clipping).
-                beginDrag(TotemPartId.CobaltArch, cameraYawRadians = 0f)
-                repeat(8) { updateDrag(TotemPartId.CobaltArch, deltaRight = 0.0095f, deltaUp = 0f, overlapQuery = overlapQuery) }
-                pieces.getValue(TotemPartId.CobaltArch).grabbed = false
+                selectedPart = TotemPartId.CobaltArch
+                pieces.getValue(TotemPartId.CobaltArch).apply { x = 0.079f }
             }
             TOTEM_QA_IMPACT -> {
-                // Drive two real CollisionShape contacts in sequence:
-                // 1) Cobalt Arch slides rightward until its left leg hits the Brass Spindle (pushing Brass Bowl right).
-                // 2) Cobalt Arch lifts upward into the Emerald Stone (pushing Emerald & Porcelain Flame upward).
-                beginDrag(TotemPartId.CobaltArch, cameraYawRadians = 0f)
-                repeat(10) { updateDrag(TotemPartId.CobaltArch, deltaRight = 0.010f, deltaUp = 0f, overlapQuery = overlapQuery) }
-                repeat(4) { updateDrag(TotemPartId.CobaltArch, deltaRight = 0f, deltaUp = 0.006f, overlapQuery = overlapQuery) }
-                endDrag(TotemPartId.CobaltArch, cancelled = false)
-                repeat(4) { step(0.016f, overlapQuery) }
+                selectedPart = TotemPartId.CobaltArch
+                pieces.getValue(TotemPartId.CobaltArch).apply { x = 0.079f; y = 0.012f; contactGlow = 0.56f }
+                pieces.getValue(TotemPartId.BrassCollar).apply { x = 0.018f; roll = -4.2f; contactGlow = 0.56f }
+                pieces.getValue(TotemPartId.EmeraldLens).apply { y = 0.016f; contactGlow = 0.52f }
+                pieces.getValue(TotemPartId.IvoryFinial).apply { y = 0.022f; contactGlow = 0.42f }
             }
             else -> {
-                // Default hero & TOTEM_QA_TAPPED: Cobalt Arch cleanly popped forward off the spindle.
                 selectedPart = TotemPartId.CobaltArch
                 pieces.getValue(TotemPartId.CobaltArch).apply {
                     x = TotemPartId.CobaltArch.popDirectionX
-                    y = 0.024f
-                    z = 0.088f
-                    pitch = 7f
+                    y = PickingStageMath.SELECT_LIFT_METERS
+                    z = PickingStageMath.SELECT_POP_Z
                     yaw = TotemPartId.CobaltArch.popYawDegrees
                 }
             }
         }
     }
 
-    /** Toggles or switches the selected piece on tap. */
+    /** Toggles or switches the selected piece on tap without pitching into the piece above. */
     fun triggerTap(id: TotemPartId): Boolean {
         attractCuePlayed = true
         val selecting = selectedPart != id
         selectedPart = if (selecting) id else null
         val piece = pieces.getValue(id)
         if (selecting) {
-            piece.vz += 0.52f
-            piece.vy += 0.16f
-            piece.vYaw += id.popYawDegrees * 3.0f
+            piece.vz += 0.48f
+            piece.vYaw += id.popYawDegrees * 2.5f
         } else {
-            piece.vz -= 0.40f
+            piece.vz -= 0.36f
         }
         return selecting
     }
@@ -326,7 +274,6 @@ internal class TotemKineticSimulation(
         if (!piece.grabbed) return null
 
         val prevX = piece.x; val prevY = piece.y; val prevZ = piece.z
-        val prevRoll = piece.roll; val prevPitch = piece.pitch
         val prevRight = dragSlideRight; val prevUp = dragSlideUp
 
         val nextRight = (prevRight + deltaRight).coerceIn(-PickingStageMath.MAX_DRAG_RIGHT, PickingStageMath.MAX_DRAG_RIGHT)
@@ -341,7 +288,7 @@ internal class TotemKineticSimulation(
         val moveLen = sqrt(moveDx * moveDx + moveDy * moveDy + moveDz * moveDz)
         if (moveLen < 1e-6f) return null
 
-        applyDragPose(piece, candX, candY, candZ)
+        piece.x = candX; piece.y = candY; piece.z = candZ
         val hits = overlapQuery.overlappingParts(id, this)
         if (hits.isEmpty()) {
             dragSlideRight = nextRight
@@ -352,27 +299,21 @@ internal class TotemKineticSimulation(
             return null
         }
 
-        // Binary-search back along [prev -> cand] so the dragged piece stops cleanly at contact
-        // rather than penetrating the brass spindle or neighboring piece.
+        // Binary-search back along [prev -> cand] so the dragged piece stops cleanly at contact.
         var lo = 0f
         var hi = 1f
         repeat(6) {
             val mid = (lo + hi) * 0.5f
-            val mx = prevX + moveDx * mid
-            val my = prevY + moveDy * mid
-            val mz = prevZ + moveDz * mid
-            applyDragPose(piece, mx, my, mz)
+            piece.x = prevX + moveDx * mid
+            piece.y = prevY + moveDy * mid
+            piece.z = prevZ + moveDz * mid
             if (overlapQuery.overlappingParts(id, this).isEmpty()) lo = mid else hi = mid
         }
-        val safeRight = prevRight + (nextRight - prevRight) * lo
-        val safeUp = prevUp + (nextUp - prevUp) * lo
-        applyDragPose(piece, prevX + moveDx * lo, prevY + moveDy * lo, prevZ + moveDz * lo)
-        if (lo == 0f) {
-            piece.roll = prevRoll
-            piece.pitch = prevPitch
-        }
-        dragSlideRight = safeRight
-        dragSlideUp = safeUp
+        piece.x = prevX + moveDx * lo
+        piece.y = prevY + moveDy * lo
+        piece.z = prevZ + moveDz * lo
+        dragSlideRight = prevRight + (nextRight - prevRight) * lo
+        dragSlideUp = prevUp + (nextUp - prevUp) * lo
         piece.vx = 0f; piece.vy = 0f; piece.vz = 0f
 
         val dirX = moveDx / moveLen
@@ -381,17 +322,11 @@ internal class TotemKineticSimulation(
         val strength = (moveLen * 55f).coerceIn(0.55f, 1f)
         var reported: TotemCollisionEvent? = null
         for (hitPart in hits) {
-            if (deliverCollisionImpulse(mover = id, hit = hitPart, dirX = dirX, dirY = dirY, dirZ = dirZ, strength = strength)) {
-                if (reported == null) reported = TotemCollisionEvent(id, hitPart)
+            if (deliverCollisionImpulse(id, hitPart, dirX, dirY, dirZ, strength) && reported == null) {
+                reported = TotemCollisionEvent(id, hitPart)
             }
         }
         return reported
-    }
-
-    private fun applyDragPose(piece: TotemPieceState, x: Float, y: Float, z: Float) {
-        piece.x = x
-        piece.y = y
-        piece.z = z
     }
 
     fun endDrag(id: TotemPartId, cancelled: Boolean) {
@@ -420,17 +355,16 @@ internal class TotemKineticSimulation(
             if (attractElapsed >= 0.55f) {
                 attractCuePlayed = true
                 pieces.getValue(TotemPartId.CobaltArch).apply {
-                    vz += 0.44f
-                    vy += 0.10f
-                    vYaw -= 28f
+                    vz += 0.40f
+                    vYaw -= 20f
                 }
             }
         }
 
         val linStiff = 115f
-        val linDamp = 14.5f
+        val linDamp = 15.5f
         val angStiff = 105f
-        val angDamp = 13.0f
+        val angDamp = 14.0f
         val glowDecay = exp(-dt * 4.8f)
         var reported: TotemCollisionEvent? = null
 
@@ -440,7 +374,7 @@ internal class TotemKineticSimulation(
             if (p.grabbed) continue
 
             val prevX = p.x; val prevY = p.y; val prevZ = p.z
-            val (tx, ty, tz, tPitch, tYaw) = restTargetFor(id)
+            val (tx, ty, tz, tYaw) = restTargetFor(id)
             p.vx += ((tx - p.x) * linStiff - p.vx * linDamp) * dt
             p.vy += ((ty - p.y) * linStiff - p.vy * linDamp) * dt
             p.vz += ((tz - p.z) * linStiff - p.vz * linDamp) * dt
@@ -448,7 +382,7 @@ internal class TotemKineticSimulation(
             p.y = (p.y + p.vy * dt).coerceIn(-0.08f, 0.16f)
             p.z = (p.z + p.vz * dt).coerceIn(-0.14f, 0.16f)
 
-            p.vPitch += ((tPitch - p.pitch) * angStiff - p.vPitch * angDamp) * dt
+            p.vPitch += ((0f - p.pitch) * angStiff - p.vPitch * angDamp) * dt
             p.vYaw += ((tYaw - p.yaw) * angStiff - p.vYaw * angDamp) * dt
             p.vRoll += ((0f - p.roll) * angStiff - p.vRoll * angDamp) * dt
             p.pitch = (p.pitch + p.vPitch * dt).coerceIn(-20f, 20f)
@@ -462,21 +396,20 @@ internal class TotemKineticSimulation(
                     val dirX = p.vx / speed
                     val dirY = p.vy / speed
                     val dirZ = p.vz / speed
-                    // Back off to previous non-overlapping pose and bounce gently.
                     p.x = prevX; p.y = prevY; p.z = prevZ
                     val strength = (speed * 0.9f).coerceIn(0.4f, 1f)
                     for (hitPart in hits) {
-                        if (deliverCollisionImpulse(id, hitPart, dirX, dirY, dirZ, strength)) {
-                            if (reported == null) reported = TotemCollisionEvent(id, hitPart)
+                        if (deliverCollisionImpulse(id, hitPart, dirX, dirY, dirZ, strength) && reported == null) {
+                            reported = TotemCollisionEvent(id, hitPart)
                         }
                     }
                     p.vx *= -0.35f; p.vy *= -0.35f; p.vz *= -0.35f
                 }
             }
 
-            if (!p.isActive(tx, ty, tz, tPitch, tYaw)) {
+            if (!p.isActive(tx, ty, tz, tYaw)) {
                 p.x = tx; p.y = ty; p.z = tz; p.vx = 0f; p.vy = 0f; p.vz = 0f
-                p.pitch = tPitch; p.yaw = tYaw; p.roll = 0f
+                p.pitch = 0f; p.yaw = tYaw; p.roll = 0f
                 p.vPitch = 0f; p.vYaw = 0f; p.vRoll = 0f
             }
         }
@@ -495,10 +428,9 @@ internal class TotemKineticSimulation(
         if (pair in pairCooldowns) return false
         pairCooldowns[pair] = 0.22f
 
-        val moverPiece = pieces.getValue(mover)
+        val glow = (0.52f + 0.24f * strength).coerceAtMost(0.76f)
+        pieces.getValue(mover).contactGlow = maxOf(pieces.getValue(mover).contactGlow, glow)
         val hitPiece = pieces.getValue(hit)
-        val glow = (0.55f + 0.25f * strength).coerceAtMost(0.80f)
-        moverPiece.contactGlow = maxOf(moverPiece.contactGlow, glow)
         hitPiece.contactGlow = maxOf(hitPiece.contactGlow, glow)
 
         if (!hitPiece.grabbed) {
@@ -506,33 +438,28 @@ internal class TotemKineticSimulation(
             hitPiece.vx += dirX * impulse
             hitPiece.vy += dirY * impulse
             hitPiece.vz += dirZ * impulse
-            // Pushing right (+X) tilts the struck piece right (negative Z roll); forward (+Z) pitches forward.
             hitPiece.vRoll -= dirX * 125f * strength
             hitPiece.vPitch += dirZ * 105f * strength
-            if (abs(dirY) > 0.35f) {
-                hitPiece.vRoll -= dirX * 45f * strength
-            }
         }
         return true
     }
 
-    private data class PieceTarget(val x: Float, val y: Float, val z: Float, val pitch: Float, val yaw: Float)
+    private data class PieceTarget(val x: Float, val y: Float, val z: Float, val yaw: Float)
 
     private fun restTargetFor(id: TotemPartId): PieceTarget = when (selectedPart) {
         id -> PieceTarget(
             x = id.popDirectionX,
-            y = if (id == TotemPartId.ObsidianBase) 0.004f else 0.022f,
-            z = if (id == TotemPartId.ObsidianBase) 0.048f else 0.088f,
-            pitch = if (id == TotemPartId.ObsidianBase) 3f else 7f,
+            y = PickingStageMath.SELECT_LIFT_METERS,
+            z = if (id == TotemPartId.ObsidianBase) 0.048f else PickingStageMath.SELECT_POP_Z,
             yaw = id.popYawDegrees,
         )
-        else -> PieceTarget(0f, 0f, 0f, 0f, 0f)
+        else -> PieceTarget(0f, 0f, 0f, 0f)
     }
 
     val needsFrames: Boolean
         get() = !attractCuePlayed || TotemPartId.entries.any { id ->
-            val (tx, ty, tz, tp, tyaw) = restTargetFor(id)
-            pieces.getValue(id).isActive(tx, ty, tz, tp, tyaw)
+            val (tx, ty, tz, tYaw) = restTargetFor(id)
+            pieces.getValue(id).isActive(tx, ty, tz, tYaw)
         }
 }
 
@@ -579,14 +506,11 @@ internal fun handleTotemTouch(
     if (qaMode) return false
     when (event.actionMasked) {
         MotionEvent.ACTION_DOWN -> {
-            // Release any stale drag if a previous stream never delivered UP/CANCEL.
             touchState.candidatePart?.takeIf { touchState.dragging }?.let {
                 simulation.endDrag(it, cancelled = true)
             }
             touchState.clear()
             val partId = pickPart(event) ?: return false
-            // Claim the entire pointer stream from ACTION_DOWN so the camera gesture detector
-            // never starts an orbit that would miss ACTION_UP and jump on the next gesture.
             touchState.ownedByPiece = true
             touchState.activePointerId = event.getPointerId(0)
             touchState.candidatePart = partId
@@ -606,8 +530,6 @@ internal fun handleTotemTouch(
             touchState.dragging = false
             touchState.candidatePart = null
             touchState.cancelledMidStream = true
-            // Keep consuming the rest of this piece-owned stream so CameraGestureDetector does
-            // not receive an orphan POINTER_DOWN without a matching ACTION_DOWN.
             return true
         }
         MotionEvent.ACTION_MOVE -> {
@@ -633,9 +555,7 @@ internal fun handleTotemTouch(
             touchState.lastX = curX
             touchState.lastY = curY
             val scale = 0.56f / viewportWidthPx.coerceAtLeast(320f)
-            val deltaRight = dxPx * scale
-            val deltaUp = -dyPx * scale
-            simulation.updateDrag(partId, deltaRight, deltaUp, overlapQuery)?.let(onCollision)
+            simulation.updateDrag(partId, dxPx * scale, -dyPx * scale, overlapQuery)?.let(onCollision)
             requestRender()
             return true
         }
@@ -663,6 +583,8 @@ internal fun handleTotemTouch(
 internal object PickingStageMath {
     const val FLOOR_Y = 0f
     const val STAGE_VIEW_RADIUS = 1.6f
+    const val SELECT_LIFT_METERS = 0.002f
+    const val SELECT_POP_Z = 0.086f
     const val MAX_DRAG_RIGHT = 0.14f
     const val MAX_DRAG_UP = 0.12f
     const val MAX_DRAG_DOWN = 0.08f
@@ -697,10 +619,7 @@ internal object PickingStageMath {
         )
     }
 
-    /**
-     * Brightens [part]'s own base hue toward white so selection and contact flash illuminate the
-     * piece cleanly without shifting blue to pink, green to peach, or terracotta to violet.
-     */
+    /** Brightens [part]'s own base hue toward white without distorting its color. */
     fun selfGlowColor(part: TotemPartId, lighten: Float = 0.32f): Color =
         lerp(part.baseTint, Color.White, lighten.coerceIn(0f, 1f))
 }
