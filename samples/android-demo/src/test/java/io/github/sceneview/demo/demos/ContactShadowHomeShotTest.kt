@@ -1,31 +1,135 @@
 package io.github.sceneview.demo.demos
 
-import org.junit.Assert.assertEquals
+import io.github.sceneview.demo.BandLens
+import io.github.sceneview.demo.demos.internal.OrbitPose
+import io.github.sceneview.math.Position
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.cos
+import kotlin.math.sin
 
+/**
+ * Real pinhole-camera projection tests for [contactShadowHomePose] and [contactShadowPlacement]
+ * across portrait (9:20, 9:16), landscape (Pixel 7a sideways), and lifted states (#3498, #4326).
+ */
 class ContactShadowHomeShotTest {
 
-    @Test
-    fun floorHomeShotIsSymmetricAcrossComparisonPair() {
-        val portrait = contactShadowHomeShot(strip = false)
-        val strip = contactShadowHomeShot(strip = true)
+    private val vesselHalfRadius = 0.125f
+    private val vesselHeight = 0.44f
+    private val vesselFootRadius = 0.072f
+    private val clockRadius = CONTACT_CLOCK_SIZE_METERS * 0.5f
 
-        assertEquals(0f, portrait.azimuthDegrees, 1e-4f)
-        assertEquals(0f, strip.azimuthDegrees, 1e-4f)
-        assertTrue("Landscape strip camera frames tighter than portrait", strip.distance < portrait.distance)
-        assertTrue("Camera elevation should keep floor shadow visible", portrait.elevationDegrees in 18f..35f)
+    /** Screen fractions `(sx, sy)` where `0..1` runs left→right and top→bottom. */
+    private fun projectScreen(pose: OrbitPose, aspect: Float, point: Position): Pair<Double, Double> {
+        val az = Math.toRadians(pose.azimuthDegrees.toDouble())
+        val el = Math.toRadians(pose.elevationDegrees.toDouble())
+        val horiz = pose.distance * cos(el)
+        val eye = Position(
+            x = (pose.target.x + horiz * sin(az)).toFloat(),
+            y = (pose.target.y + pose.distance * sin(el)).toFloat(),
+            z = (pose.target.z + horiz * cos(az)).toFloat(),
+        )
+        val lens = BandLens(eye, pose.target, focalLengthMm = 28.0, aspect = aspect)
+        val (nx, ny) = lens.project(point)
+        return (nx + 1.0) * 0.5 to (1.0 - ny) * 0.5
     }
 
     @Test
-    fun tableAndWallShotsFrameTheirSurfaceContextsCleanly() {
-        val floor = contactShadowHomePose(ContactShadowSurfaceMode.Floor, strip = false)
-        val table = contactShadowHomePose(ContactShadowSurfaceMode.Table, strip = false)
-        val wall = contactShadowHomePose(ContactShadowSurfaceMode.Wall, strip = false)
+    fun portraitFloorKeepsVesselsAndLiftedShadowInsideOpenFrame() {
+        for (aspect in listOf(0.45f, 9f / 16f)) {
+            val pose = contactShadowHomePose(ContactShadowSurfaceMode.Floor, strip = false, viewportAspect = aspect)
+            for (gap in listOf(0f, 0.12f, CONTACT_MAX_MANUAL_GAP_METERS)) {
+                val placement = contactShadowPlacement(ContactShadowSurfaceMode.Floor, gap)
+                val (leftX, _) = projectScreen(pose, aspect, Position(-CONTACT_PAIR_HALF_X_METERS - vesselHalfRadius, gap + 0.22f, 0f))
+                val (rightX, _) = projectScreen(pose, aspect, Position(CONTACT_PAIR_HALF_X_METERS + vesselHalfRadius, gap + 0.22f, 0f))
+                val (_, topY) = projectScreen(pose, aspect, Position(-CONTACT_PAIR_HALF_X_METERS, CONTACT_SURFACE_REST_CLEARANCE_METERS + gap + vesselHeight, 0f))
+                val (shCenterX, shCenterY) = projectScreen(pose, aspect, Position(placement.centerX, placement.centerY, placement.centerZ))
+                val (_, shFrontY) = projectScreen(pose, aspect, Position(placement.centerX, placement.centerY, placement.centerZ + placement.worldFadeRadius))
 
-        assertTrue("Table closeup frames closer than Floor", table.distance < floor.distance)
-        assertTrue("Table looks down onto tabletop more than Floor", table.elevationDegrees > floor.elevationDegrees)
-        assertTrue("Wall framing uses a shallow grazing yaw", wall.azimuthDegrees < 0f)
-        assertTrue("Wall framing keeps near-eye elevation", wall.elevationDegrees in 0f..12f)
+                assertTrue("Floor aspect=$aspect gap=$gap leftX=$leftX", leftX in 0.03..0.15)
+                assertTrue("Floor aspect=$aspect gap=$gap rightX=$rightX", rightX in 0.85..0.97)
+                assertTrue("Floor aspect=$aspect gap=$gap topY=$topY must clear top chrome", topY >= 0.06)
+                assertTrue("Floor aspect=$aspect gap=$gap shadow center must stay well inside screen: $shCenterX", shCenterX >= 0.15)
+                assertTrue("Floor aspect=$aspect gap=$gap shadow center sy=$shCenterY", shCenterY in 0.45..0.68)
+                assertTrue("Floor aspect=$aspect gap=$gap shadow front sy=$shFrontY must clear Lift bar", shFrontY <= 0.74)
+            }
+        }
+    }
+
+    @Test
+    fun portraitTableKeepsShadowStrictlyOnTabletopAtEveryLiftHeight() {
+        for (aspect in listOf(0.45f, 9f / 16f)) {
+            val pose = contactShadowHomePose(ContactShadowSurfaceMode.Table, strip = false, viewportAspect = aspect)
+            for (gap in listOf(0f, 0.06f, 0.10f, CONTACT_MAX_MANUAL_GAP_METERS)) {
+                val placement = contactShadowPlacement(ContactShadowSurfaceMode.Table, gap)
+                val backReachZ = placement.centerZ - placement.worldFadeRadius
+                val frontReachZ = placement.centerZ + placement.worldFadeRadius
+                assertTrue(
+                    "Table shadow back reach ($backReachZ) must stay inside tabletop (-$CONTACT_TABLE_HALF_DEPTH_METERS) at gap=$gap",
+                    backReachZ >= -CONTACT_TABLE_HALF_DEPTH_METERS + 0.005f,
+                )
+                assertTrue(
+                    "Table shadow front reach ($frontReachZ) must stay inside tabletop (+$CONTACT_TABLE_HALF_DEPTH_METERS) at gap=$gap",
+                    frontReachZ <= CONTACT_TABLE_HALF_DEPTH_METERS - 0.005f,
+                )
+
+                val (shCenterX, _) = projectScreen(pose, aspect, Position(placement.centerX, placement.centerY, placement.centerZ))
+                val (_, topY) = projectScreen(pose, aspect, Position(-CONTACT_PAIR_HALF_X_METERS, CONTACT_SURFACE_REST_CLEARANCE_METERS + gap + vesselHeight, 0f))
+                assertTrue("Table aspect=$aspect gap=$gap shadow center inside frame: $shCenterX", shCenterX >= 0.14)
+                assertTrue("Table aspect=$aspect gap=$gap rim clears top chrome: $topY", topY >= 0.05)
+            }
+        }
+    }
+
+    @Test
+    fun portraitWallKeepsBothClocksInFrameAndShadowClearOfRightClock() {
+        for (aspect in listOf(0.45f, 9f / 16f)) {
+            val pose = contactShadowHomePose(ContactShadowSurfaceMode.Wall, strip = false, viewportAspect = aspect)
+            for (gap in listOf(0f, CONTACT_MAX_MANUAL_GAP_METERS)) {
+                val placement = contactShadowPlacement(ContactShadowSurfaceMode.Wall, gap)
+                val clockZ = CONTACT_SURFACE_REST_CLEARANCE_METERS + gap * 0.65f + 0.02f
+                val (leftX, _) = projectScreen(pose, aspect, Position(-CONTACT_CLOCK_PAIR_HALF_X_METERS - clockRadius, CONTACT_CLOCK_Y_METERS, clockZ))
+                val (rightX, _) = projectScreen(pose, aspect, Position(CONTACT_CLOCK_PAIR_HALF_X_METERS + clockRadius, CONTACT_CLOCK_Y_METERS, clockZ))
+                val (_, shadowBotY) = projectScreen(pose, aspect, Position(placement.centerX, placement.centerY - placement.worldFadeRadius, placement.centerZ))
+
+                assertTrue("Wall aspect=$aspect gap=$gap left clock inside: $leftX", leftX >= 0.03)
+                assertTrue("Wall aspect=$aspect gap=$gap right clock inside: $rightX", rightX <= 0.96)
+                assertTrue("Wall aspect=$aspect gap=$gap shadow bottom clears controls: $shadowBotY", shadowBotY <= 0.72)
+
+                // Left clock's Wall shadow quad right edge must stay clear of right clock's left rim.
+                val shadowRightX = placement.centerX + placement.worldFadeRadius
+                val rightClockLeftX = CONTACT_CLOCK_PAIR_HALF_X_METERS - clockRadius
+                assertTrue(
+                    "Wall shadow right edge ($shadowRightX) must not bleed onto right clock ($rightClockLeftX) at gap=$gap",
+                    shadowRightX < rightClockLeftX,
+                )
+            }
+        }
+    }
+
+    @Test
+    fun landscapeStripKeepsFeetAndShadowStrictlyAboveControlsForAllModes() {
+        for (aspect in listOf(915f / 412f, 800f / 360f)) {
+            for (mode in listOf(ContactShadowSurfaceMode.Floor, ContactShadowSurfaceMode.Table)) {
+                val pose = contactShadowHomePose(mode, strip = true, viewportAspect = aspect)
+                val placement = contactShadowPlacement(mode, 0f)
+                val (_, topRestY) = projectScreen(pose, aspect, Position(-CONTACT_PAIR_HALF_X_METERS, CONTACT_SURFACE_REST_CLEARANCE_METERS + vesselHeight, 0f))
+                val (_, topLiftY) = projectScreen(pose, aspect, Position(-CONTACT_PAIR_HALF_X_METERS, CONTACT_SURFACE_REST_CLEARANCE_METERS + CONTACT_MAX_MANUAL_GAP_METERS + vesselHeight, 0f))
+                val (_, footY) = projectScreen(pose, aspect, Position(-CONTACT_PAIR_HALF_X_METERS, CONTACT_SURFACE_REST_CLEARANCE_METERS, vesselFootRadius))
+                val (_, shadowFrontY) = projectScreen(pose, aspect, Position(placement.centerX, placement.centerY, placement.centerZ + placement.worldFadeRadius))
+
+                assertTrue("Landscape $mode aspect=$aspect topRestY=$topRestY below top bar", topRestY >= 0.14)
+                assertTrue("Landscape $mode aspect=$aspect topLiftY=$topLiftY stays on screen", topLiftY >= 0.03)
+                assertTrue("Landscape $mode aspect=$aspect footY=$footY above controls", footY <= 0.54)
+                assertTrue("Landscape $mode aspect=$aspect shadowFrontY=$shadowFrontY above controls", shadowFrontY <= 0.59)
+            }
+
+            val wallPose = contactShadowHomePose(ContactShadowSurfaceMode.Wall, strip = true, viewportAspect = aspect)
+            val wallPlacement = contactShadowPlacement(ContactShadowSurfaceMode.Wall, 0f)
+            val (_, clockTopY) = projectScreen(wallPose, aspect, Position(-CONTACT_CLOCK_PAIR_HALF_X_METERS, CONTACT_CLOCK_Y_METERS + clockRadius, 0.02f))
+            val (_, shadowBotY) = projectScreen(wallPose, aspect, Position(wallPlacement.centerX, wallPlacement.centerY - wallPlacement.worldFadeRadius, wallPlacement.centerZ))
+            assertTrue("Landscape Wall top=$clockTopY clears top bar", clockTopY >= 0.14)
+            assertTrue("Landscape Wall shadowBot=$shadowBotY clears controls", shadowBotY <= 0.60)
+        }
     }
 }

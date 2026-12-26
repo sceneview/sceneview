@@ -488,63 +488,9 @@ class DemoMathTest {
         throw AssertionError("Could not locate $relative from ${File("").absolutePath}")
     }
 
-    // ── ContactShadowPreviewDemo bounce choreography ────────────────────────
+    // ── ContactShadowPreviewDemo grounding attenuation ───────────────────────
 
-    private val bouncePeriod = DemoMath.CONTACT_BOUNCE_PERIOD_NANOS
     private val bounceMax = DemoMath.CONTACT_BOUNCE_MAX_HEIGHT_METERS
-
-    @Test
-    fun `bounceHeight starts and lands at ground contact`() {
-        // t = 0 is the deterministic QA-mode pose: box on the floor, pool at full strength.
-        assertEquals(0f, DemoMath.bounceHeight(0L), eps)
-        // sin(π) = 0 — one full period later the box is exactly back on the floor.
-        assertEquals(0f, DemoMath.bounceHeight(bouncePeriod), eps)
-        // Negative elapsed (pre-first-frame) clamps to contact rather than extrapolating.
-        assertEquals(0f, DemoMath.bounceHeight(-1L), eps)
-    }
-
-    @Test
-    fun `bounceHeight peaks at mid-period`() {
-        assertEquals(bounceMax, DemoMath.bounceHeight(bouncePeriod / 2), eps)
-        // sin(π/4) = √2/2 at the quarter-period.
-        assertEquals(
-            bounceMax * 0.70710677f,
-            DemoMath.bounceHeight(bouncePeriod / 4),
-            eps,
-        )
-    }
-
-    @Test
-    fun `bounceHeight reduces phase over many periods without drifting`() {
-        // Integer modulo before the float conversion: a million periods in, the same
-        // phase must yield the same height — the loop can run for hours without degrading.
-        //
-        // The multiplier has to be this large to make the assertion mean anything.
-        // Measured against a float32 simulation of the rejected implementation
-        // (`elapsedNanos.toFloat() / periodNanos`, no integer modulo): at 1_000 periods
-        // it drifts by 1.1e-5 — a hundredth of `eps`, so the very implementation this
-        // test exists to reject sailed through it. At 1_000_000 periods (~2.6e15 ns,
-        // still far inside `Long`) the same implementation is off by 1.2e-2, ~12x `eps`,
-        // while the real modulo-first implementation stays under `eps` at both scales.
-        assertEquals(
-            DemoMath.bounceHeight(bouncePeriod / 3),
-            DemoMath.bounceHeight(bouncePeriod * 1_000_000 + bouncePeriod / 3),
-            eps,
-        )
-    }
-
-    @Test
-    fun `bounceHeight rises monotonically toward the peak`() {
-        // The rectified sine climbs all the way from contact to the mid-period peak —
-        // no dip that would read as a double-bounce.
-        var previous = 0f
-        for (i in 1..10) {
-            val h = DemoMath.bounceHeight(bouncePeriod / 2 * i / 10)
-            assertTrue("height at step $i should rise ($previous -> $h)", h >= previous)
-            previous = h
-        }
-        assertEquals(bounceMax, previous, eps)
-    }
 
     @Test
     fun `groundingIntensityFactor is full at contact and dimmest at the peak`() {
@@ -608,57 +554,6 @@ class DemoMathTest {
         val (dx, dz) = DemoMath.groundingShadowOffset(bounceMax, -0.35f, 0f, -0.4f)
         assertEquals(0f, dx, eps)
         assertEquals(0f, dz, eps)
-    }
-
-    // ── floatHoverY — the floating twin (#2740 differentiated-motion redesign) ───
-
-    private val floatPeriod = DemoMath.CONTACT_FLOAT_PERIOD_NANOS
-    private val floatCenter = 0.6f
-    private val floatBob = DemoMath.CONTACT_FLOAT_BOB_METERS
-
-    @Test
-    fun `floatHoverY rests at centre height at t=0 and every full period`() {
-        // t = 0 is the deterministic QA-mode pose: the floating box sits at its rest height,
-        // high above the floor (sin 0 = 0) — the same zeroed clock that lands bounceHeight.
-        assertEquals(floatCenter, DemoMath.floatHoverY(0L, floatCenter), eps)
-        // One full period later, back to the rest height (sin 2π = 0).
-        assertEquals(floatCenter, DemoMath.floatHoverY(floatPeriod, floatCenter), eps)
-        // Negative elapsed (pre-first-frame) clamps to rest rather than extrapolating.
-        assertEquals(floatCenter, DemoMath.floatHoverY(-1L, floatCenter), eps)
-    }
-
-    @Test
-    fun `floatHoverY bobs a smooth sine above and below the rest height`() {
-        // Quarter period → top of the bob (sin π/2 = 1).
-        assertEquals(floatCenter + floatBob, DemoMath.floatHoverY(floatPeriod / 4, floatCenter), eps)
-        // Half period → back through centre (sin π = 0).
-        assertEquals(floatCenter, DemoMath.floatHoverY(floatPeriod / 2, floatCenter), eps)
-        // Three-quarter period → bottom of the bob (sin 3π/2 = -1).
-        assertEquals(floatCenter - floatBob, DemoMath.floatHoverY(floatPeriod * 3 / 4, floatCenter), eps)
-    }
-
-    @Test
-    fun `floatHoverY never leaves the bob envelope`() {
-        // Sample a whole period densely: the hover must stay within ±bob of the rest height,
-        // so the floating car can never drift into the floor or the wall clock.
-        for (i in 0..200) {
-            val t = floatPeriod * i / 200
-            val y = DemoMath.floatHoverY(t, floatCenter)
-            assertTrue(
-                "y=$y out of envelope at step $i",
-                y in (floatCenter - floatBob - eps)..(floatCenter + floatBob + eps),
-            )
-        }
-    }
-
-    @Test
-    fun `contactShadow surface clearance keeps ground pairs flush above dual shadow layers`() {
-        val outerWorldY = io.github.sceneview.demo.demos.CONTACT_SHADOW_OUTER_LIFT_OFFSET_METERS + 0.005f
-        val coreWorldY = io.github.sceneview.demo.demos.CONTACT_SHADOW_CORE_LIFT_OFFSET_METERS + 0.005f
-        val restClearance = io.github.sceneview.demo.demos.CONTACT_SURFACE_REST_CLEARANCE_METERS
-        assertTrue("outer shadow lifts above plinth top", outerWorldY > 0f)
-        assertTrue("core crease stays above outer shadow", coreWorldY > outerWorldY)
-        assertTrue("model base clears core shadow", restClearance >= coreWorldY)
     }
 
     // ── slider ranges ───────────────────────────────────────────────────────

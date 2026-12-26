@@ -6,55 +6,39 @@ import org.junit.Test
 import java.util.Locale
 
 /**
- * Pins the shadow-intensity slider's value → readout mapping.
- *
- * The bug this guards (#3372): the readout was `"${(factor * 100).toInt()}%"` while the track ran
- * `0f..1.5f`, so the default `1f` printed a flat `100%` with the thumb two thirds along — a
- * percentage claiming to be full at the point the control is only two thirds open. Plain JVM, no
- * Robolectric: the mapping is arithmetic and string formatting, and it should fail in
- * milliseconds rather than behind a Compose renderer.
+ * Pins the shadow-intensity slider's range and locale-aware percentage readout.
  */
 class ShadowIntensityReadoutTest {
 
     @Test
-    fun readout_is_a_multiplier_not_a_percentage() {
-        // The demo opens on 1, two thirds along the track: a percentage would read full there.
-        assertEquals(0f..1.5f, SHADOW_INTENSITY_RANGE)
-        assertEquals("0.00×", formatShadowIntensityFactor(0f))
-        assertEquals("1.00×", formatShadowIntensityFactor(1f))
-        assertEquals("1.50×", formatShadowIntensityFactor(1.5f))
+    fun defaultIntensitySitsInsideSliderRangeAndFormatsAsPercent() {
+        assertTrue(CONTACT_DEFAULT_INTENSITY in CONTACT_SHADOW_INTENSITY_RANGE)
+        assertEquals("25%", formatShadowIntensityPercent(CONTACT_SHADOW_INTENSITY_RANGE.start, Locale.US))
+        assertEquals("96%", formatShadowIntensityPercent(CONTACT_DEFAULT_INTENSITY, Locale.US))
+        assertEquals("100%", formatShadowIntensityPercent(CONTACT_SHADOW_INTENSITY_RANGE.endInclusive, Locale.US))
     }
 
-    /** Monotonic: dragging right never prints a smaller number. */
     @Test
-    fun readout_grows_with_the_value() {
-        val printed = (0..100).map {
-            formatShadowIntensityFactor(SHADOW_INTENSITY_RANGE.start + it * STEP).dropLast(1)
-                .toFloat()
-        }
-        printed.zipWithNext { a, b ->
-            assertTrue("Readout went backwards: $a then $b", b >= a)
-        }
+    fun frenchLocaleInsertsNonBreakingSpaceBeforePercentSign() {
+        val fr = formatShadowIntensityPercent(CONTACT_DEFAULT_INTENSITY, Locale.FRANCE)
+        assertTrue("Expected French formatted percentage containing 96 and %: '$fr'", fr.startsWith("96") && fr.endsWith("%"))
+        assertTrue("French percent must separate digits from %: '$fr'", fr.length > 3)
     }
 
-    /**
-     * Locale-independent, like every other slider readout in the samples: a decimal comma would
-     * not round-trip through `toFloat()` for a reader copying the number into code.
-     */
     @Test
-    fun readout_uses_a_decimal_point_under_a_comma_locale() {
-        val previous = Locale.getDefault()
-        try {
-            Locale.setDefault(Locale.FRANCE)
-            assertEquals("1.00×", formatShadowIntensityFactor(1f))
-        } finally {
-            Locale.setDefault(previous)
-        }
-    }
+    fun readoutIsMonotonicAcrossRangeAndClampsOutOfBounds() {
+        assertEquals("0%", formatShadowIntensityPercent(-0.5f, Locale.US))
+        assertEquals("100%", formatShadowIntensityPercent(2.0f, Locale.US))
+        assertEquals("0%", formatShadowIntensityPercent(Float.NaN, Locale.US))
 
-    private companion object {
-        /** One hundredth of the track, so the sweep lands exactly on both ends. */
-        val STEP =
-            (SHADOW_INTENSITY_RANGE.endInclusive - SHADOW_INTENSITY_RANGE.start) / 100f
+        val step = (CONTACT_SHADOW_INTENSITY_RANGE.endInclusive - CONTACT_SHADOW_INTENSITY_RANGE.start) / 100f
+        val values = (0..100).map {
+            formatShadowIntensityPercent(CONTACT_SHADOW_INTENSITY_RANGE.start + it * step, Locale.US)
+                .removeSuffix("%")
+                .toInt()
+        }
+        values.zipWithNext { a, b ->
+            assertTrue("Readout decreased: $a -> $b", b >= a)
+        }
     }
 }

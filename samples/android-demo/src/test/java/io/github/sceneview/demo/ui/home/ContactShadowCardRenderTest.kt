@@ -1,6 +1,5 @@
 package io.github.sceneview.demo.ui.home
 
-import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
@@ -22,7 +21,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "en-rUS-w393dp-h851dp-notnight-440dpi")
@@ -34,14 +32,14 @@ class ContactShadowCardRenderTest {
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Config(qualifiers = "en-rUS-w393dp-h851dp-notnight-440dpi")
-    fun contactShadowListRowRendersInLightTheme() = renderRow(dark = false)
+    fun contactShadowListRowRendersInLightTheme() = assertRowRenders(dark = false)
 
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Config(qualifiers = "en-rUS-w393dp-h851dp-night-440dpi")
-    fun contactShadowListRowRendersInDarkTheme() = renderRow(dark = true)
+    fun contactShadowListRowRendersInDarkTheme() = assertRowRenders(dark = true)
 
-    private fun renderRow(dark: Boolean) {
+    private fun assertRowRenders(dark: Boolean) {
         val entry = ALL_DEMOS.first { it.id == "contact-shadow-preview" }
         rule.setContent {
             SceneViewDemoTheme(darkTheme = dark, dynamicColor = false) {
@@ -62,14 +60,9 @@ class ContactShadowCardRenderTest {
         rule.waitForIdle()
         val row = rule.onNodeWithTag(HomeTestTags.row("contact-shadow-preview")).assertIsDisplayed()
         val bitmap = row.captureToImage().asAndroidBitmap()
-        assertTrue(bitmap.width > 100 && bitmap.height > 50)
-
-        val outDir = File("/private/tmp/claude-501/gemini/20261226-082802-contact-shadow/out")
-        if (outDir.isDirectory) {
-            val file = File(outDir, if (dark) "row_dark.png" else "row_light.png")
-            file.outputStream().use { stream ->
-                bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)
-            }
-        }
+        assertTrue(
+            "Expected fused Contact shadows list row bitmap to fill 361 dp width: ${bitmap.width}x${bitmap.height}",
+            bitmap.width > 500 && bitmap.height > 200,
+        )
     }
 }

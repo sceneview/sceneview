@@ -4,6 +4,7 @@ import io.github.sceneview.math.Position
 import io.github.sceneview.math.Size
 import io.github.sceneview.node.ContactShadowContext
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -62,6 +63,15 @@ class ContactShadowStagingTest {
     }
 
     @Test
+    fun midAirSecondTapLaunchesSmoothlyFromCurrentHeight() {
+        val start = 0.09f
+        assertEquals(start, contactGravityHopHeight(0f, startHeightMeters = start), 1e-6f)
+        val rising = contactGravityHopHeight(0.05f, startHeightMeters = start)
+        assertTrue("Mid-air tap must rise from current height rather than snapping to 0: $rising", rising > start)
+        assertEquals(0f, contactGravityHopHeight(contactHopTotalSeconds(start), startHeightMeters = start), 1e-6f)
+    }
+
+    @Test
     fun openingDropStartsElevatedLandsReboundsAndSettles() {
         assertEquals(CONTACT_OPENING_DROP_METERS, contactOpeningDropHeight(0f), 1e-6f)
         assertEquals(0f, contactOpeningDropHeight(CONTACT_DROP_FIRST_LANDING_SECONDS), 1e-4f)
@@ -90,5 +100,22 @@ class ContactShadowStagingTest {
             sizeMeters = CONTACT_CLOCK_SIZE_METERS,
         )
         assertEquals(0f, grounding.offset.z, 1e-5f)
+    }
+
+    @Test
+    fun qaPresetsMapDebugStatesDeterministically() {
+        assertEquals(ContactShadowQaPreset(ContactShadowSurfaceMode.Table, 0f), contactShadowQaPreset("table"))
+        assertEquals(ContactShadowQaPreset(ContactShadowSurfaceMode.Wall, 0f), contactShadowQaPreset("wall"))
+        assertEquals(
+            ContactShadowQaPreset(ContactShadowSurfaceMode.Floor, CONTACT_MAX_MANUAL_GAP_METERS),
+            contactShadowQaPreset("floor_lift"),
+        )
+        assertEquals(ContactShadowQaPreset(ContactShadowSurfaceMode.Table, 0.10f), contactShadowQaPreset("table_lift"))
+        assertEquals(
+            ContactShadowQaPreset(ContactShadowSurfaceMode.Wall, CONTACT_MAX_MANUAL_GAP_METERS),
+            contactShadowQaPreset("wall_lift"),
+        )
+        assertNull(contactShadowQaPreset(null))
+        assertNull(contactShadowQaPreset("unknown"))
     }
 }

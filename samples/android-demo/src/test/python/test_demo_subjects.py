@@ -169,12 +169,19 @@ class DemoSubjectsTest(unittest.TestCase):
 
     def test_grounding_and_labels_use_loaded_bounds(self):
         source = (SOURCES / "demos/ContactShadowPreviewDemo.kt").read_text()
+        grounding_source = (SOURCES / "demos/ContactShadowGrounding.kt").read_text()
         self.assertIn("groundedSubject?.model?.restPoseBoundingBox?.toAabb()", source)
         self.assertIn("clockGrounded?.model?.restPoseBoundingBox?.toAabb()", source)
         self.assertIn("contactShadowGrounding(", source)
         self.assertIn("contactWallGrounding(", source)
         self.assertNotIn("CONTACT_CAR_BOUNDS", source)
         self.assertNotIn("TextNode(", source)
+        # Secondary wall-mode prop stays tied to the Android manifest and bundled credits.
+        match = re.search(r'CONTACT_CLOCK_ASSET\s*:\s*String\s*=\s*"([^"]+)"', grounding_source)
+        self.assertIsNotNone(match, "CONTACT_CLOCK_ASSET constant missing")
+        clock_path = match.group(1)
+        self.assertIn(Path(clock_path).name, ENTRIES)
+        self.assertIn(f"`{clock_path}`", (APP / "src/main/assets/CREDITS.md").read_text())
 
     def test_ar_sizes_reach_the_renderers(self):
         for screen, filename in [("arSurfaces", "ARSurfacesDemo.kt"),
