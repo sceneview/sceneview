@@ -1,5 +1,0 @@
-<!-- category: Fixed -->
-- **The first examples show a model when you paste them ([#6057](https://github.com/sceneview/sceneview/pull/6057)).** The README, the quickstart, `llms.txt` and the agent files loaded an asset that the reader does not have. They now load a model hosted on sceneview.dev.
-- **`llms.txt` starts with the six mistakes that compile and fail on screen ([#6057](https://github.com/sceneview/sceneview/pull/6057)).** A scene that sleeps needs `requestRender()` after a material write or a new clip, a drag in AR belongs to the `AnchorNode`, and glTF colors are linear: `colorOf(composeColor).toLinearSpace()`.
-- **Tap-to-place examples keep the model on the second tap ([#6057](https://github.com/sceneview/sceneview/pull/6057)).** The FAQ, the recipes and the AR codelab replaced an anchor without `key(anchor)`, and the model disappeared.
-- **The play and pause examples start again after a pause ([#6057](https://github.com/sceneview/sceneview/pull/6057)).** A clip that starts on a scene that sleeps needs `node.requestRender()`.

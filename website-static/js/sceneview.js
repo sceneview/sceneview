@@ -24,7 +24,7 @@
  * Powered by Filament.js v1.72.1 (Google's PBR renderer, WASM).
  * https://sceneview.dev
  *
- * @version 4.82.1
+ * @version 4.83.0
  * @license Apache-2.0
  */
 (function(global) {
@@ -6982,7 +6982,7 @@
   }
 
   global.SceneView = {
-    version: '4.82.1',
+    version: '4.83.0',
     create: create,
     modelViewer: modelViewer,
     /**
