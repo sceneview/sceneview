@@ -206,7 +206,7 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
 
     // The swing holds the release pose until the scene is ready — the cover gone and the studio
     // light applied — then a short beat, so that the pose is seen. Only the cold open waits: a
-    // Release or a slider change later lets go at once.
+    // Restart or a slider change later lets go at once.
     var letGo by remember { mutableStateOf(false) }
     LaunchedEffect(firstFrame) {
         snapshotFlow { firstFrame.sceneReady.value }.first { it }
@@ -220,8 +220,8 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
         firstFrameRendered = firstFrame.rendered,
         sceneReady = firstFrame.sceneReady,
         themedStage = true,
-        // Release and Trail live cleanly in the dock so the pendulum sculpture claims the full stage
-        // without stacking another pill row above the Rolling Balls mode switcher.
+        // Restart and Trail live cleanly in the dock so the pendulum sculpture claims the full
+        // stage without stacking another pill row above the Rolling Balls mode switcher.
         dock = listOf(
             DockItem(
                 icon = Icons.Filled.Refresh,
@@ -296,7 +296,7 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
             // The scene may run under the glass (a phone held sideways has no room to
             // inset it, #4310): what covers it goes to the SDK as `contentPadding`, so
             // the hinge is centred in the free area and the swing is drawn there, not
-            // behind the Release pill or the settings sheet (#4326).
+            // behind the dock or the settings sheet (#4326).
             val frame = demoSceneFrame()
             // Fitted for the free area at rest. The sheet then only narrows the band the
             // lens projects into — the same picture, smaller, follows it up — so opening
@@ -593,11 +593,13 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
                     position = releaseState.pivot,
                     apply = { isShadowCaster = true },
                 )
-                // The tip's recent path. Seeded as a short stub at the release point
-                // and rewritten in place every frame by the loop below — same point
-                // count every time, so the upload reuses its index buffer.
+                // The tip's recent path. Seeded from the live tip position (never a stale
+                // release pose when re-enabled at rest) and rewritten in place every frame —
+                // same point count every time, so the upload reuses its index buffer.
                 if (showTrail) {
-                    val seed = remember(releaseState, generation) { trailSeed(releaseState.tip) }
+                    val seed = remember(releaseState, generation) {
+                        pendulumTrailSeedForMount(sim.state, sim.trailPoints.toList())
+                    }
                     TubeNode(
                         points = seed,
                         radius = TRAIL_RADIUS,
@@ -1270,6 +1272,20 @@ private val TRAIL_ARM_DARK = Color(0xFFB596FF)
 private val TRAIL_BOB_DARK = Color(0xFFCBB2FF)
 private val TRAIL_LINE_DARK = Color(0xFFD9C4FF)
 private val HINGE_DARK = Color(0xFFD6DFEE)
+
+/**
+ * Initial points for mounting `TubeNode` when Trail is enabled. When parked at bottom equilibrium
+ * (where the frame loop is suspended), seeds a degenerate stub inside the resting tip bob rather
+ * than at `releaseState.tip` so toggling Trail back on never leaves a stray purple dot in mid-air.
+ */
+internal fun pendulumTrailSeedForMount(
+    state: DoublePendulumState,
+    trailPoints: List<Position>,
+): List<Position> = if (isPendulumAtRest(state) || trailPoints.size != TRAIL_POINTS) {
+    trailSeed(state.tip)
+} else {
+    trailPoints
+}
 
 /**
  * A degenerate trail parked at [at]: [TRAIL_POINTS] points a tenth of a millimetre apart, so no

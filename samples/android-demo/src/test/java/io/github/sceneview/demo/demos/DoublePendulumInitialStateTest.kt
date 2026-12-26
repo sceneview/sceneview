@@ -248,5 +248,13 @@ class DoublePendulumInitialStateTest {
             link2 = release.link2.copy(angle = -0.001f, angularVelocity = 0f),
         )
         assertTrue("motionless bottom equilibrium is at rest", isPendulumAtRest(parked))
+
+        // Re-enabling Trail while parked at rest must seed at the resting tip, not the release pose.
+        val staleReleaseTrail = List(TRAIL_POINTS) { release.tip }
+        val mountedAtRest = pendulumTrailSeedForMount(parked, staleReleaseTrail)
+        assertEquals(TRAIL_POINTS, mountedAtRest.size)
+        assertEquals(parked.tip.x, mountedAtRest.first().x, 1e-3f)
+        assertEquals(parked.tip.y, mountedAtRest.first().y, 1e-3f)
+        assertNotEquals(release.tip.x, mountedAtRest.first().x, 0.1f)
     }
 }
