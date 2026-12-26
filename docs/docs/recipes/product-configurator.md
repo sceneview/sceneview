@@ -2,12 +2,12 @@
 # Generated from samples/recipes/product-configurator.md by tools/generate-recipes-index.mjs. Edit the recipe, not this page.
 recipe: samples/recipes/product-configurator.md
 title: "3D Product Configurator"
-description: "Build a 3D product configurator in Jetpack Compose where tapping a part changes its color or material finish and switching glTF variants changes the base edition. A complete Jetpack Compose sample for SceneView {{ sceneview_version }}, imports included."
+description: "Build a 3D product configurator in Jetpack Compose: tap a part to change its color or finish, and switch the glTF variants."
 ---
 
 # 3D Product Configurator
 
-Build a 3D product configurator in Jetpack Compose where tapping a part changes its color or material finish and switching glTF variants changes the base edition.
+Build a 3D product configurator in Jetpack Compose: tap a part to change its color or finish, and switch the glTF variants.
 
 Add `implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")` to your app, then paste the Kotlin file below. To see it running, open [Configurator](https://sceneview.dev/open/?demo=product-configurator) in the Android demo app.
 
@@ -18,7 +18,7 @@ Add `implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")` to
 
 Needs SceneView 4.84 or later: `onPartTap`, `ModelPart`, and `ModelPartHit` do not exist before it.
 
-Chronograph Watch by Darmstadt Graphics Group GmbH (Eric Chadwick), CC-BY 4.0, is loaded from the SceneView model library. The app needs the `INTERNET` permission.
+Chronograph Watch by Darmstadt Graphics Group GmbH (Eric Chadwick), CC-BY 4.0, is loaded from the SceneView model library. There is no permission to add: the library declares `INTERNET`.
 
 ```kotlin
 import androidx.compose.foundation.layout.Arrangement

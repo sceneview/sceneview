@@ -2,7 +2,7 @@
 # Generated from samples/recipes/ar-face.md by tools/generate-recipes-index.mjs. Edit the recipe, not this page.
 recipe: samples/recipes/ar-face.md
 title: "AR Face Filter"
-description: "Apply a 3D AR face filter overlay using the front camera. A complete Jetpack Compose sample for SceneView {{ sceneview_version }}, imports included."
+description: "Apply a 3D AR face filter overlay using the front camera. Jetpack Compose code for SceneView {{ sceneview_version }}, imports included."
 ---
 
 # AR Face Filter

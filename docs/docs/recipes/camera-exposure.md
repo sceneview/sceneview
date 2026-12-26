@@ -2,7 +2,7 @@
 # Generated from samples/recipes/camera-exposure.md by tools/generate-recipes-index.mjs. Edit the recipe, not this page.
 recipe: samples/recipes/camera-exposure.md
 title: "AR Camera Exposure"
-description: "Fix a washed-out or too-dark AR camera preview. A complete Jetpack Compose sample for SceneView {{ sceneview_version }}, imports included."
+description: "Fix a washed-out or too-dark AR camera preview. Jetpack Compose code for SceneView {{ sceneview_version }}, imports included."
 ---
 
 # AR Camera Exposure

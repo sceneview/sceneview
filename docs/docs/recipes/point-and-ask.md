@@ -2,7 +2,7 @@
 # Generated from samples/recipes/point-and-ask.md by tools/generate-recipes-index.mjs. Edit the recipe, not this page.
 recipe: samples/recipes/point-and-ask.md
 title: "Point & Ask — explain what the camera sees (on-device AI)"
-description: "Build an AR app where the user taps and AI explains what the camera sees. A complete Jetpack Compose sample for SceneView {{ sceneview_version }}, imports included."
+description: "Build an AR app where the user taps and AI explains what the camera sees. Jetpack Compose code for SceneView {{ sceneview_version }}, imports included."
 ---
 
 # Point & Ask — explain what the camera sees (on-device AI)

@@ -127,7 +127,7 @@ app/
 ### Error Handling
 - **Always null-check \`rememberModelInstance\`** — it returns \`null\` during the first load and if the asset fails to load. For a new path it returns the previous model until the new one is ready.
 - **Show loading indicators** — cover the SceneView with a loading overlay keyed on the model instance being null. To see \`null\` again when the path changes, wrap the call: \`key(path) { rememberModelInstance(modelLoader, path) }\`.
-- **Handle AR session failures** — ARCore may not be installed or the device may not support AR. Check \`ArCoreApk.getInstance().checkAvailability(context)\`.
+- **Handle AR session failures** — \`ARSceneView\` offers to install a missing ARCore. \`onARCoreAvailability\` gives \`ARCoreAvailability.Unsupported\` on a phone that cannot run it: show the model in \`SceneView { }\` there.
 `;
 
 const MEMORY_PRACTICES = `## Memory Management Best Practices

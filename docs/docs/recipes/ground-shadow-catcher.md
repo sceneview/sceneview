@@ -2,7 +2,7 @@
 # Generated from samples/recipes/ground-shadow-catcher.md by tools/generate-recipes-index.mjs. Edit the recipe, not this page.
 recipe: samples/recipes/ground-shadow-catcher.md
 title: "Ground Shadow Catcher (3D scene)"
-description: "Show a soft contact shadow under a model in a non-AR SceneView, without a visible floor. A complete Jetpack Compose sample for SceneView {{ sceneview_version }}, imports included."
+description: "Show a soft contact shadow under a model in a non-AR SceneView, without a visible floor. Jetpack Compose code for SceneView {{ sceneview_version }}, imports included."
 ---
 
 # Ground Shadow Catcher (3D scene)

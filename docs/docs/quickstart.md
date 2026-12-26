@@ -290,6 +290,9 @@ camera features to the app.
 </manifest>
 ```
 
+On a phone without AR, show the same model in 3D:
+[AR when ARCore is missing](recipes/ar-without-arcore.md) is that whole screen.
+
 - **AR Required** (the app cannot run without ARCore): override the library's value with
   `tools:replace`. Without it, the manifest merger fails.
 

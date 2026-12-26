@@ -2,7 +2,7 @@
 # Generated from samples/recipes/procedural-geometry.md by tools/generate-recipes-index.mjs. Edit the recipe, not this page.
 recipe: samples/recipes/procedural-geometry.md
 title: "Procedural Geometry"
-description: "Create 3D shapes without any model files. A complete Jetpack Compose sample for SceneView {{ sceneview_version }}, imports included."
+description: "Create 3D shapes without any model files. Jetpack Compose code for SceneView {{ sceneview_version }}, imports included."
 ---
 
 # Procedural Geometry

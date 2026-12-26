@@ -27,7 +27,7 @@ SceneView(
     environmentLoader = environmentLoader,
     cameraNode = rememberCameraNode(engine),
     cameraManipulator = rememberCameraManipulator(),   // null to disable orbit
-    environment = rememberEnvironment(environmentLoader),   // the built-in studio light; or rememberHDREnvironment(…)
+    environment = rememberEnvironment(environmentLoader),   // the built-in studio light; or (environmentLoader, "environments/street.jpg"), 4.84: a 360° photo or an .hdr
     mainLightNode = rememberMainLightNode(engine),     // 10,000 lux, directional; null to disable
     isOpaque = true,
     frameRatePolicy = FrameRatePolicy.OnDemand(),       // default: draw on change, then park. Continuous(); maxFps caps either
@@ -64,6 +64,7 @@ ARSceneView(
     playbackDataset = null,                             // an MP4 from ARRecorder, to replay it instead of the camera
     onSessionUpdated = { session, frame -> /* hit tests, trackables */ },
     onTrackingFailureChanged = { reason -> /* null = tracking */ },
+    onARCoreAvailability = { availability -> /* null = AR can start; ARCoreAvailability.Unsupported = show the model in 3D */ },
 )
 ```
 

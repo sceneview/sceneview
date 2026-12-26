@@ -45,6 +45,7 @@ const RECIPE_TAGS: Record<string, string[]> = {
   "ar-face": ["face-tracking", "model"],
   "ar-tap-to-place": ["model", "anchor", "plane-detection", "placement", "gestures"],
   "ar-wall-placement": ["placement", "plane-detection", "gestures", "image"],
+  "ar-without-arcore": ["model", "placement"],
   "blender-to-sceneview": ["model", "pipeline"],
   "camera-exposure": ["camera", "exposure"],
   "contact-shadow": ["model", "shadow"],
@@ -57,6 +58,7 @@ const RECIPE_TAGS: Record<string, string[]> = {
   physics: ["physics", "geometry", "animation"],
   "point-and-ask": ["camera", "ai"],
   "procedural-geometry": ["geometry", "model"],
+  "product-configurator": ["model", "gestures", "environment"],
   "product-page": ["model", "placement", "camera"],
   "text-labels": ["text", "geometry"],
 };

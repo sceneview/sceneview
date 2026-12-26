@@ -1860,10 +1860,10 @@ body[data-sheet-scene-lab] .row dd{min-width:0;}
 .splats-shot{display:block;width:100%;height:auto;aspect-ratio:800/640;object-fit:cover;background:#000;}
 [data-theme=light] .splats-shot{background:var(--stage);}
 /* Override @layer base theme image toggles so .splats-shot never shows both dark & light variants at once. */
-:root:not([data-theme=light]) .splats-shot.theme-light-only{display:none;}
-:root:not([data-theme=light]) .splats-shot.theme-dark-only{display:block;}
-:root[data-theme=light] .splats-shot.theme-dark-only{display:none;}
-:root[data-theme=light] .splats-shot.theme-light-only{display:block;}
+:root:not([data-theme=light]) :is(.splats-shot,.splat-spotlight__img).theme-light-only{display:none;}
+:root:not([data-theme=light]) :is(.splats-shot,.splat-spotlight__img).theme-dark-only{display:block;}
+:root[data-theme=light] :is(.splats-shot,.splat-spotlight__img).theme-dark-only{display:none;}
+:root[data-theme=light] :is(.splats-shot,.splat-spotlight__img).theme-light-only{display:block;}
 .splats-figure figcaption{padding:var(--space-12) var(--space-16);font:var(--web-small);color:var(--text-dim);border-top:1px solid var(--hairline);}
 .answer-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--hairline);}
 .answer-pair-item{display:flex;flex-direction:column;min-width:0;background:var(--stage);}
@@ -1889,7 +1889,7 @@ body.answer-page .splats-code-grid .code-block pre{padding:var(--space-16);font-
  body:not(.sdk-home) .sv-compare-wrap .comparison-table tbody tr:last-child :is(th,td){border-bottom:0;}
 }
 .splat-spotlight{padding:0;margin-bottom:var(--space-24);}
-.splat-spotlight__link{display:grid;grid-template-columns:240px minmax(0,1fr);align-items:stretch;color:inherit;text-decoration:none;}
+.splat-spotlight__link{display:grid;flex:1;grid-template-columns:240px minmax(0,1fr);align-items:stretch;color:inherit;text-decoration:none;}
 .splat-spotlight__img{display:block;width:100%;height:100%;aspect-ratio:5/4;object-fit:cover;background:#000;}
 .splat-spotlight__body{padding:20px 24px;display:flex;flex-direction:column;justify-content:center;gap:6px;}
 .splat-spotlight__body h3{margin:0;font-size:1.18rem;}
@@ -1913,7 +1913,9 @@ body.answer-page .splats-code-grid .code-block pre{padding:var(--space-16);font-
  body:is(.splats-page,.answer-page) .answer-pair-label{padding:6px 8px;font-size:.74rem;line-height:1.25;}
  body.answer-page .splats-code-grid .code-block pre{padding:12px;font-size:.72rem;}
 
- .splat-spotlight__link{grid-template-columns:108px minmax(0,1fr);}
+ /* Over the text: in a narrow column, the picture lost half of its subject. */
+ .splat-spotlight__link{grid-template-columns:minmax(0,1fr);}
+ .splat-spotlight__img{height:auto;}
  .splat-spotlight__body{padding:12px 14px;gap:4px;}
  .splat-spotlight__body h3{font-size:.94rem;line-height:1.22;}
  .splat-spotlight__body p{font-size:.78rem;line-height:1.34;}

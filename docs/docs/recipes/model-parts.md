@@ -2,7 +2,7 @@
 # Generated from samples/recipes/model-parts.md by tools/generate-recipes-index.mjs. Edit the recipe, not this page.
 recipe: samples/recipes/model-parts.md
 title: "Tap a Part of a Model (Color Configurator)"
-description: "Tell which part of a 3D model was tapped, change its color or material, and undo. A complete Jetpack Compose sample for SceneView {{ sceneview_version }}, imports included."
+description: "Tell which part of a 3D model was tapped, change its color or material, and undo. Jetpack Compose code for SceneView {{ sceneview_version }}, imports included."
 ---
 
 # Tap a Part of a Model (Color Configurator)

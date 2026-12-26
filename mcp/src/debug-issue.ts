@@ -118,9 +118,9 @@ fun DebugModelViewer() {
    - \`permissionHandler = null\` turns that off.
 
 2. **ARCore installed?**
-   - Check: \`ArCoreApk.getInstance().checkAvailability(context)\`
+   - \`ARSceneView\` offers to install or update it. Do not catch ARCore exceptions nor call \`requestInstall\`.
+   - \`onARCoreAvailability\` says why AR cannot start. \`ARCoreAvailability.Unsupported\`: this phone never will, show the model in \`SceneView { }\` (\`get_sample("ar-without-arcore")\`).
    - Emulators need Google Play Services for AR manually installed.
-   - On a real device \`ARSceneView\` offers the installation itself.
 
 3. **Manifest correct?**
    \`arsceneview\` already declares the \`CAMERA\` permission and the \`com.google.ar.core\` meta-data, as "optional". Add only this, so phones without AR can still install the app:

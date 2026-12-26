@@ -6,10 +6,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark light">
 <title>How do I build a 3D product configurator on Android? — SceneView</title>
-<meta name="description" content="Build a 3D product configurator in Android Jetpack Compose with SceneView (4.83.1 and later): change part colors, metallic and roughness finishes, textures, glTF material variants, studio lighting, and AR placement.">
+<meta name="description" content="Let people tap a part of a 3D model and choose its color in Jetpack Compose, with undo. Also finishes, glTF material variants, studio lighting and AR.">
 <link rel="canonical" href="https://sceneview.dev/product-configurator.html">
 <meta property="og:title" content="How do I build a 3D product configurator on Android? — SceneView">
-<meta property="og:description" content="Update part materials on a ModelNode, switch glTF KHR_materials_variants, and light products with studio HDR and ContactShadow in SceneView 4.83.1 and later.">
+<meta property="og:description" content="Let people tap a part of a 3D model and choose its color in Jetpack Compose, with undo. Also finishes, glTF material variants, studio lighting and AR.">
 <meta property="og:image" content="https://sceneview.dev/assets/demos/configurator-after-dark.webp">
 <meta property="og:image:width" content="800">
 <meta property="og:image:height" content="640">
@@ -20,7 +20,7 @@
 <meta property="og:url" content="https://sceneview.dev/product-configurator.html">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="How do I build a 3D product configurator on Android? — SceneView">
-<meta name="twitter:description" content="Change individual part colors, roughness, metallic finish, and glTF material variants on Android in Jetpack Compose with SceneView 4.83.1 and later.">
+<meta name="twitter:description" content="Let people tap a part of a 3D model and choose its color in Jetpack Compose, with undo. Also finishes, glTF material variants, studio lighting and AR.">
 <meta name="twitter:image" content="https://sceneview.dev/assets/demos/configurator-after-dark.webp">
 <meta name="twitter:image:alt" content="Sheen Chair rendered in SceneView Filament studio with its wood frame updated to pale oak (#EADBC0) and its hardware set to brass (#E5C158)">
 <meta name="author" content="SceneView">
@@ -38,10 +38,10 @@
   "@context": "https://schema.org",
   "@type": "TechArticle",
   "headline": "How do I build a 3D product configurator on Android?",
-  "description": "Change colors, metallic/roughness finishes, textures, and KHR_materials_variants per part on a glTF model in Jetpack Compose with SceneView 4.83.1 and later.",
+  "description": "Let people tap a part of a 3D model and choose its color in Jetpack Compose, with undo. Also finishes, glTF material variants, studio lighting and AR.",
   "url": "https://sceneview.dev/product-configurator.html",
   "image": "https://sceneview.dev/assets/demos/configurator-after-dark.webp",
-  "dateModified": "2026-12-26",
+  "dateModified": "2026-12-27",
   "author": { "@type": "Organization", "name": "SceneView", "url": "https://sceneview.dev/" },
   "publisher": { "@type": "Organization", "name": "SceneView", "url": "https://sceneview.dev/" },
   "about": [ "3D product configurator Android", "Jetpack Compose Filament materials", "KHR_materials_variants", "ARCore product preview" ]
@@ -54,18 +54,26 @@
   "mainEntity": [
     {
       "@type": "Question",
-      "name": "How do I change the color or finish of a single part on Android in SceneView?",
+      "name": "How do I let people tap a part of a 3D model and change its color on Android?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Capture the ModelNode via apply = { modelNode = this }, find its material by name inside modelNode.materialInstances.flatten(), and call setBaseColorFactor(colorOf(color).toLinearSpace()), setMetallicFactor(...), setRoughnessFactor(...), or setBaseColorMap(...). In SceneView 4.83.1 and later, typed setters automatically schedule the next rendered frame."
+        "text": "With SceneView 4.84 or later, give ModelNode an onPartTap: ModelNode(modelInstance = it, onPartTap = { hit -> hit.part.setColor(Color.Red) }). hit.part is the part under the finger, one piece of mesh with one material, and only that part changes. hit.part.reset() gives it its own material back."
       }
     },
     {
       "@type": "Question",
-      "name": "Should I use material setters or KHR_materials_variants for a product configurator?",
+      "name": "How do I change every part made of one material in SceneView?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Use setBaseColorFactor and roughness/metallic setters when a part has a neutral base texture or clean swatch colors. Use glTF KHR_materials_variants (instance.materialVariantNames and instance.applyMaterialVariant(index), followed by node.requestRender()) when switching completely different textures or fabrics authored in Blender."
+        "text": "Find the material by its name in modelNode.materialInstances.flatten() and call setBaseColorFactor(colorOf(color).toLinearSpace()), setMetallicFactor(...), setRoughnessFactor(...) or setBaseColorMap(...). The scene draws the change by itself. This works before 4.84 too."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Should I color parts or use KHR_materials_variants for a product configurator?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Color parts when people choose freely, or when a part has one plain color. Use glTF KHR_materials_variants (instance.materialVariantNames and instance.applyMaterialVariant(index), followed by node.requestRender()) when an artist made the versions in the file, with different fabrics or textures."
       }
     },
     {
@@ -104,12 +112,12 @@
 <div class="splats-hero-grid">
 <div>
 <p class="crumbs"><a href="/">Home</a> / <a href="/docs/">Guides</a> / 3D product configurator</p>
-<div class="hero-eyebrow"><span class="hero-eyebrow-dot" aria-hidden="true"></span><span>Android · Compose · 4.83.1 and later</span></div>
+<div class="hero-eyebrow"><span class="hero-eyebrow-dot" aria-hidden="true"></span><span>Android · Jetpack Compose</span></div>
 <h1 id="answer-title">How do I build a 3D product configurator on Android?</h1>
-<p class="lead">Use SceneView (<code>io.github.sceneview:sceneview:{{SCENEVIEW_VERSION}}</code>) and drive finishes directly from Compose state. Capture a <code>ModelNode</code> reference to recolor named parts with linear PBR setters (<code>setBaseColorFactor</code>, <code>setMetallicFactor</code>, <code>setRoughnessFactor</code>, <code>setBaseColorMap</code>) or swap artist-authored <code>KHR_materials_variants</code> in one line — with studio lighting, PBR Neutral tone mapping, and lifecycle cleanup included.</p>
+<p class="lead">Load the product as a GLB file, give <code>ModelNode</code> an <code>onPartTap</code>, and set a color on the part it gives you: the wood, not the whole chair. <code>reset()</code> undoes it. The light, the camera gestures and the cleanup are included in <code>io.github.sceneview:sceneview:{{SCENEVIEW_VERSION}}</code>.</p>
 <div class="actions">
 <a class="btn btn--primary" href="/docs/product-configurator/">Read the configurator guide</a>
-<a class="btn btn--secondary" href="/open/?demo=product-page">Run product demo</a>
+<a class="btn btn--secondary" href="/open/?demo=product-configurator">Try it on your phone</a>
 </div>
 </div>
 <figure class="card splats-figure">
@@ -125,171 +133,167 @@
 <div class="answer-pair-label"><span class="answer-swatch answer-swatch--oak" aria-hidden="true"></span><span class="answer-swatch answer-swatch--brass" aria-hidden="true"></span><span>Pale oak + brass</span></div>
 </div>
 </div>
-<figcaption>Filament renders (SceneView Web) of <strong>Sheen Chair</strong> (<code>SheenChair.glb</code>, Wayfair, LLC / Eric Chadwick, <a href="/credits.html">CC0&nbsp;1.0</a>). Updating <code>wood Brown</code> (<code>#EADBC0</code>, roughness <code>0.25</code>) and <code>metal</code> (<code>#E5C158</code>, metallic <code>1.0</code>) changes the frame and hardware while leaving the mango velvet untouched.</figcaption>
+<figcaption>The <strong>Sheen Chair</strong> (Wayfair, LLC / Eric Chadwick, <a href="/credits.html">CC0&nbsp;1.0</a>), drawn by Filament in SceneView Web. Two of its parts got a color: the wood is now pale oak, the metal brass. The velvet did not change.</figcaption>
 </figure>
 </div>
 </section>
 
 <section class="section" aria-labelledby="code-title">
-<div class="section-head"><h2 id="code-title">Compose APIs in 4.83.1 and later</h2><p class="lead">Keep glTF loading in Compose via <code>rememberModelInstance</code> and mutate materials or variants reactively from Compose state.</p></div>
+<div class="section-head"><h2 id="code-title">The code, ready to paste</h2><p class="lead">Tap a part and choose its color, or switch between the versions an artist made in the file. Each block is a complete Kotlin file.</p></div>
 <div class="splats-code-grid">
 <div class="code-block">
-<div class="code-bar"><span>Recolor parts by material name</span>
+<div class="code-bar"><span>Tap a part, choose its color</span>
 <button type="button" data-copy>Copy code</button></div>
-<pre tabindex="0"><code>import androidx.compose.foundation.layout.fillMaxSize
+<pre tabindex="0"><code>import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import io.github.sceneview.SceneView
-import io.github.sceneview.material.setBaseColorFactor
-import io.github.sceneview.material.setMetallicFactor
-import io.github.sceneview.material.setRoughnessFactor
-import io.github.sceneview.math.Position
-import io.github.sceneview.math.colorOf
-import io.github.sceneview.math.toLinearSpace
-import io.github.sceneview.node.ModelNode
+import io.github.sceneview.node.ModelPart
 import io.github.sceneview.rememberModelInstance
 
-// A URL needs the INTERNET permission.
-private const val CHAIR =
-    "https://sceneview.dev/models/platforms/SheenChair.glb"
-
-/** A color as a picker gives it (sRGB), made linear for glTF. */
-private fun srgb(argb: Long) =
-    colorOf(Color(argb)).toLinearSpace()
-
 @Composable
-fun ChairConfigurator(paleOak: Boolean, brass: Boolean) {
-    var node by remember { mutableStateOf&lt;ModelNode?&gt;(null) }
+fun ProductConfigurator() {
+    var part by remember { mutableStateOf&lt;ModelPart?&gt;(null) }
 
-    LaunchedEffect(node, paleOak, brass) {
-        node?.materialInstances?.flatten()?.forEach { mat -&gt;
-            // Off: the values of the file, already linear.
-            if (mat.name == "wood Brown") {
-                val c = if (paleOak) srgb(0xFFEADBC0)
-                    else colorOf(0.14f, 0.07f, 0.01f)
-                mat.setBaseColorFactor(c)
-                mat.setRoughnessFactor(if (paleOak) 0.25f else 1f)
+    Column {
+        SceneView(Modifier.weight(1f)) {
+            rememberModelInstance(modelLoader, CHAIR)?.let {
+                ModelNode(
+                    modelInstance = it,
+                    scaleToUnits = 1f,
+                    // The part under the finger
+                    onPartTap = { hit -&gt; part = hit.part },
+                )
             }
-            if (mat.name == "metal") {
-                val c = if (brass) srgb(0xFFE5C158)
-                    else colorOf(0.28f, 0.26f, 0.23f)
-                mat.setBaseColorFactor(c)
-                mat.setMetallicFactor(1f)
-                mat.setRoughnessFactor(if (brass) 0.15f else 0.3f)
+        }
+        Text(part?.name ?: "Tap a part of the chair")
+        Row(
+            modifier = Modifier.padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            swatches.forEach { color -&gt;
+                Box(
+                    Modifier
+                        .size(48.dp)
+                        .background(color, CircleShape)
+                        .clickable { part?.setColor(color) }
+                )
+            }
+            Button(onClick = { part?.reset() }) {
+                Text("Undo")
             }
         }
     }
+}
 
-    SceneView(Modifier.fillMaxSize()) {
-        rememberModelInstance(modelLoader, CHAIR)
-            ?.let { instance -&gt;
-                ModelNode(
-                    modelInstance = instance,
-                    scaleToUnits = 1f,
-                    centerOrigin = Position(0f, -1f, 0f),
-                    apply = { node = this },
-                )
-            }
-    }
-}</code></pre>
+private val swatches = listOf(
+    Color(0xFFEADBC0), // pale oak
+    Color(0xFF1F4E79), // blue
+    Color(0xFFB3261E), // red
+)
+
+// Your own file: "models/chair.glb", in src/main/assets.
+private const val CHAIR =
+    "https://sceneview.dev/models/platforms/SheenChair.glb"</code></pre>
 </div>
 <div class="code-block">
-<div class="code-bar"><span>Switch KHR_materials_variants + studio HDR</span><button type="button" data-copy>Copy code</button></div>
+<div class="code-bar"><span>Switch the variants of the file, with studio light</span><button type="button" data-copy>Copy code</button></div>
 <pre tabindex="0"><code>import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import io.github.sceneview.*
-import io.github.sceneview.environment.rememberHDREnvironment
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Size
 import io.github.sceneview.node.ContactShadowContext
 import io.github.sceneview.node.ModelNode
 
-// rememberHDREnvironment is experimental.
+// rememberEnvironment(loader, url) is experimental.
 @OptIn(ExperimentalSceneViewApi::class)
 @Composable
 fun VariantConfigurator(url: String, variant: String?) {
     val engine = rememberEngine()
     val loader = rememberModelLoader(engine)
     val envLoader = rememberEnvironmentLoader(engine)
-    val env = rememberHDREnvironment(
-        envLoader,
-        "environments/studio_2k.hdr", // your HDR, in assets
-    ) ?: rememberEnvironment(envLoader)
+    // With another url, the product on screen stays
+    // until the next one is loaded.
+    val instance = rememberModelInstance(loader, url)
+    var node by remember { mutableStateOf&lt;ModelNode?&gt;(null) }
 
-    key(url) {
-        val instance = rememberModelInstance(loader, url)
-        var node by remember { mutableStateOf&lt;ModelNode?&gt;(null) }
-
-        LaunchedEffect(instance, variant, node) {
-            val idx = variant?.let {
-                instance?.materialVariantNames?.indexOf(it) ?: -1
-            } ?: -1
-            if (idx &gt;= 0) {
-                instance?.applyMaterialVariant(idx)
-                node?.requestRender()
-            }
+    LaunchedEffect(instance, variant, node) {
+        val index = instance?.materialVariantNames
+            ?.indexOf(variant) ?: -1
+        if (index &gt;= 0) {
+            instance?.applyMaterialVariant(index)
+            node?.requestRender()
         }
+    }
 
-        SceneView(
-            modifier = Modifier.fillMaxSize(),
-            engine = engine,
-            modelLoader = loader,
-            environmentLoader = envLoader,
-            environment = env,
-        ) {
-            ContactShadow(
-                size = Size(1.6f, 0f, 1.6f),
-                context = ContactShadowContext.TableTop,
+    SceneView(
+        modifier = Modifier.fillMaxSize(),
+        engine = engine,
+        modelLoader = loader,
+        environmentLoader = envLoader,
+        // Your HDR or 360° photo, in assets.
+        environment = rememberEnvironment(
+            envLoader, "environments/studio_2k.hdr"
+        ),
+    ) {
+        ContactShadow(
+            size = Size(1.6f, 0f, 1.6f),
+            context = ContactShadowContext.TableTop,
+        )
+        instance?.let {
+            ModelNode(
+                modelInstance = it,
+                scaleToUnits = 1f,
+                centerOrigin = Position(0f, -1f, 0f),
+                apply = { node = this },
             )
-            instance?.let {
-                ModelNode(
-                    modelInstance = it,
-                    scaleToUnits = 1f,
-                    centerOrigin = Position(0f, -1f, 0f),
-                    apply = { node = this },
-                )
-            }
         }
     }
 }</code></pre>
 </div>
 </div>
-<p class="answer-note">Typed setters in <code>io.github.sceneview.material</code> wake SceneView's on-demand renderer automatically in <strong>4.83.1 and later</strong>; after <code>applyMaterialVariant</code>, call <code>node?.requestRender()</code>. See also the <a href="/docs/recipes/product-page/">commerce product page recipe</a>.</p>
+<p class="answer-note"><code>onPartTap</code> came with SceneView 4.84. On an older version, <a href="/docs/product-configurator/#change-every-part-of-a-material-from-your-own-state">color the materials by their name</a>. A whole screen, with colors, enamel, editions and reset, is in the <a href="/docs/recipes/product-configurator/">configurator recipe</a>.</p>
 </section>
 
 <section class="section" aria-labelledby="capabilities-title">
-<div class="section-head"><h2 id="capabilities-title">What ships in SceneView 4.83.1 and later</h2><p class="lead">The building blocks of a configurator in the published SDK, on Android and Web (Alpha).</p></div>
+<div class="section-head"><h2 id="capabilities-title">What a configurator needs, and what SceneView does</h2><p class="lead">All of it is in the published library, on Android. The web viewer is in alpha.</p></div>
 <div class="sv-compare-wrap">
 <table class="stacked-table comparison-table comparison-table--full">
-<thead><tr><th scope="col">Configurator need</th><th scope="col">Status in 4.83.1 and later</th><th scope="col">How it works and limits</th></tr></thead>
+<thead><tr><th scope="col">Configurator need</th><th scope="col">In SceneView</th><th scope="col">How it works and limits</th></tr></thead>
 <tbody>
-<tr><th scope="row" data-label="Configurator need">Per-part colors, textures, metallic &amp; roughness</th><td data-label="Status">Shipped (<code>ModelNode.materialInstances</code>)</td><td data-label="How it works">Filter materials by <code>name</code> (or walk <code>modelNode.renderableNodes</code>) and call <code>setBaseColorFactor</code>, <code>setMetallicFactor</code>, <code>setRoughnessFactor</code>, or <code>setBaseColorMap</code>. Typed writers wake on-demand rendering automatically; glTF multiplies <code>baseColorFactor</code> with any existing <code>baseColorMap</code> texture.</td></tr>
-<tr><th scope="row" data-label="Configurator need"><code>KHR_materials_variants</code> presets</th><td data-label="Status">Shipped (<code>applyMaterialVariant</code>)</td><td data-label="How it works">Read <code>instance.materialVariantNames</code> (or <code>node.materialVariantNames</code>), apply the selected index, and call <code>modelNode?.requestRender()</code> so on-demand frames redraw immediately.</td></tr>
-<tr><th scope="row" data-label="Configurator need">SKU / model swapping</th><td data-label="Status">Shipped (<code>key(modelUrl)</code> + <code>rememberModelLoadState</code>)</td><td data-label="How it works">Leaving composition destroys the previous <code>ModelInstance</code> and its model. Use <code>rememberModelLoadState</code> when streaming multiple large product SKUs.</td></tr>
-<tr><th scope="row" data-label="Configurator need">Studio lighting &amp; accurate colors</th><td data-label="Status">Shipped (<code>RenderQuality.Default</code> + <code>ContactShadow</code>)</td><td data-label="How it works">Default <code>SceneView</code> pairs neutral studio IBL with a two-light rig and PBR Neutral tone mapping so wood grains, bright metals, and saturated fabrics stay color-true. Add <code>ContactShadow</code> to ground the product.</td></tr>
-<tr><th scope="row" data-label="Configurator need">AR "View in your space" handoff</th><td data-label="Status">Shipped (<code>arsceneview</code>)</td><td data-label="How it works">Pass the configured model to <code>AutoPlacementScene</code> + <code>AutoPlacementModel(..., size = PlacementSize.RealWorld)</code> to let buyers preview it at physical scale on floor, table, or wall.</td></tr>
-<tr><th scope="row" data-label="Configurator need">Part selection UI</th><td data-label="Status">Compose UI controls in 4.83.1 and later</td><td data-label="How it works">In 4.83.1 and later, <code>onSingleTapConfirmed</code> reports the whole <code>ModelNode</code> rather than an individual sub-mesh primitive inside one glTF file. Use Compose tabs, chips, or swatches keyed to your glTF material names.</td></tr>
-<tr><th scope="row" data-label="Configurator need">Web mirror (<code>sceneview-web</code>)</th><td data-label="Status">Alpha (Filament.js WASM)</td><td data-label="How it works">Recolor by material name in the browser with <code>viewer.getMaterialNames()</code> and <code>viewer.setMaterial(name, { baseColor, roughness, metallic })</code>, and stage the model with <code>viewer.setStudio("light" | "dark")</code>.
- See <a href="/web.html">SceneView Web</a>.</td></tr>
+<tr><th scope="row" data-label="Configurator need">Tap to select a part</th><td data-label="In SceneView">Yes: <code>ModelNode(onPartTap = …)</code></td><td data-label="How it works">The part drawn under the finger, found on its triangles, even while the model moves. In a file compressed with Draco or meshopt, or above a million triangles, the box of each part is used, and <code>hit.isExact</code> is <code>false</code>.</td></tr>
+<tr><th scope="row" data-label="Configurator need">Color one part, and undo</th><td data-label="In SceneView">Yes: <code>part.setColor(color)</code>, <code>part.reset()</code></td><td data-label="How it works">The color replaces the texture of the part. <code>keepTexture = true</code> keeps the texture, and the color multiplies it. <code>modelNode.parts</code> lists the parts for tabs or chips of your own.</td></tr>
+<tr><th scope="row" data-label="Configurator need">Metal, gloss, another material</th><td data-label="In SceneView">Yes: <code>copyMaterialInstance()</code></td><td data-label="How it works">Gives the part its own copy of the material, where you set <code>setMetallicFactor</code>, <code>setRoughnessFactor</code> or <code>setBaseColorMap</code>. <code>part.setMaterialInstance(…)</code> gives it one of yours.</td></tr>
+<tr><th scope="row" data-label="Configurator need">Versions made in Blender (<code>KHR_materials_variants</code>)</th><td data-label="In SceneView">Yes: <code>applyMaterialVariant</code></td><td data-label="How it works"><code>instance.materialVariantNames</code> lists them. Apply the index, then call <code>node.requestRender()</code>. A variant replaces a color set on a part it covers.</td></tr>
+<tr><th scope="row" data-label="Configurator need">Change product</th><td data-label="In SceneView">Yes: another URL in <code>rememberModelInstance</code></td><td data-label="How it works">The product on screen stays until the next one is loaded, then its memory is freed. <code>rememberModelLoadState</code> tells you when it loads or fails.</td></tr>
+<tr><th scope="row" data-label="Configurator need">Studio light, true colors</th><td data-label="In SceneView">Yes, by default</td><td data-label="How it works">Neutral studio light, a key light and PBR Neutral tone mapping, made to keep product colors true. <code>ContactShadow</code> puts the product on the ground, and <code>rememberEnvironment(loader, "studio.hdr")</code> takes your own light.</td></tr>
+<tr><th scope="row" data-label="Configurator need">See it in the room</th><td data-label="In SceneView">Yes: <code>arsceneview</code></td><td data-label="How it works">Pass the same model to <code>AutoPlacementScene</code> and <code>AutoPlacementModel</code>. On a phone <a href="/docs/recipes/ar-without-arcore/">without ARCore</a>, keep the 3D view.</td></tr>
+<tr><th scope="row" data-label="Configurator need">The same on the web (<code>sceneview-web</code>)</th><td data-label="In SceneView">Alpha</td><td data-label="How it works"><code>viewer.setMaterial(name, { baseColor, roughness, metallic })</code> colors every part made of one material. No tap on a part yet. See <a href="/web.html">SceneView Web</a>.</td></tr>
 </tbody>
 </table>
 </div>
 </section>
 
 <section class="section" aria-labelledby="tips-title">
-<div class="section-head"><h2 id="tips-title">Why SceneView beats raw Filament here — plus one PBR gotcha</h2></div>
+<div class="section-head"><h2 id="tips-title">Before you start</h2></div>
 <div class="splats-info-grid">
 <article class="card">
-<h3>Compared to building directly on Filament <code>ModelViewer</code></h3>
-<p>With raw <code>filament-android</code>, you manage the swapchain, Choreographer loop, HDR/KTX IBL loading, <code>gltfio</code> thread rules, tone-mapping configuration, and <code>Entity</code>/<code>Texture</code> disposal across recompositions yourself. SceneView wraps all of that in <code>SceneView</code> + <code>rememberModelInstance</code> while keeping every underlying <code>MaterialInstance</code> directly reachable.</p>
-<div class="actions"><a class="btn btn--secondary" href="/docs/filament-jetpack-compose/">Filament vs SceneView code</a></div>
+<h3>Prepare the file</h3>
+<p>A part is one piece of mesh with one material. To let people change the legs one by one, make four objects in Blender, and name them: <code>part.name</code> gives that name back. A pale, neutral texture takes a color well. On a vivid one, or on a fabric with <code>KHR_materials_sheen</code>, use <code>setColor(color)</code>, which replaces the texture, or export variants.</p>
+<div class="actions"><a class="btn btn--secondary" href="/docs/product-configurator/">Read the full guide</a></div>
 </article>
 <article class="card">
-<h3>Watch out for tinted textures &amp; <code>KHR_materials_sheen</code></h3>
-<p>Remember two real physics rules when shipping a configurator: first, <code>baseColorFactor</code> <strong>multiplies</strong> the pixels in <code>baseColorMap</code> — tinting a neutral wood grain pale oak stays natural, while tinting an already bright orange texture (or a fabric with an orange <code>KHR_materials_sheen</code> layer like Sheen Chair's mango velvet) blends the two hues. For unrelated colors on one fabric, swap textures with <code>setBaseColorMap</code> or author <code>KHR_materials_variants</code>.</p>
-<div class="actions"><a class="btn btn--secondary" href="/docs/product-configurator/">Full configurator guide</a></div>
+<h3>Why not Filament alone?</h3>
+<p>With <code>filament-android</code> you write the surface, the frame loop, the lighting, the touch on a part and the cleanup yourself. SceneView does that work, and every Filament <code>MaterialInstance</code> stays within reach.</p>
+<div class="actions"><a class="btn btn--secondary" href="/docs/filament-jetpack-compose/">Compare the code</a></div>
 </article>
 </div>
 </section>
