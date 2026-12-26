@@ -71,7 +71,7 @@ fun List<HitResult>.firstByTypeOrNull(
 }
 
 /**
- * Check for hit results first valid on provided criteria.
+ * Checks the hit against the supplied criteria, then applies [predicate] to matching hits.
  *
  * Significant geometric leeway is given when returning hit results. For example, a plane hit may be
  * generated if the ray came close, but did not actually hit within the plane extents or plane
@@ -98,7 +98,7 @@ fun HitResult.isValid(
     is DepthPoint -> depthPoint
     is InstantPlacementPoint -> instantPlacementPoint
     else -> false
-}.let { predicate?.invoke(this) ?: it }
+} && (predicate?.invoke(this) ?: true)
 
 /**
  * Creates a new anchor at the hit location.
