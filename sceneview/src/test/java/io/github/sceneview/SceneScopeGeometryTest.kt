@@ -67,7 +67,8 @@ class SceneScopeGeometryTest {
         FilamentWithoutJni.installFallbackMaterial(scope.materialLoader)
         val bitmap = Bitmap.createBitmap(4, 3, Bitmap.Config.ARGB_8888)
         val player = object : MediaPlayer() {
-            override fun getVideoWidth() = 3
+            var released = false
+            override fun getVideoWidth() = if (released) error("Player released") else 3
             override fun getVideoHeight() = 4
         }
         val size = Size(2f, 1f)
@@ -103,6 +104,13 @@ class SceneScopeGeometryTest {
             assertEquals(0.6f, video.geometry.size.x, 1e-6f)
             assertSame(image, scope._nodes.filterIsInstance<ImageNode>().single())
             assertSame(video, scope._nodes.filterIsInstance<VideoNode>().single())
+            overrideSize = Size(2f, 1f)
+            composition.frame()
+            player.released = true
+            overrideSize = null
+            composition.frame()
+            assertNull(video.size)
+            assertEquals(2f, video.geometry.size.x, 0f)
         } finally {
             composition.dispose()
             player.release()

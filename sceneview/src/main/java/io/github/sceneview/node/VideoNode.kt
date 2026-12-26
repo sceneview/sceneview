@@ -78,7 +78,7 @@ open class VideoNode(
     @JvmSynthetic
     internal fun updateVideoSize(size: Size?) {
         requestedSize = size
-        updateGeometry(size = size ?: player.planeSize())
+        updateGeometry(size = size ?: runCatching { player.planeSize() }.getOrNull() ?: return)
     }
 
     private val surfaceTexture: SurfaceTexture = SurfaceTexture(0).also {
