@@ -127,9 +127,6 @@ internal object StageLook {
      */
     var largeShadowMapSize = 2048
     const val largeViewDp = 360f
-
-    /** TEMPORARY: what each framing was computed from. */
-    var trace: ((String) -> Unit)? = null
 }
 
 /**
@@ -317,8 +314,9 @@ internal class StageState {
         val tight = fitState.lastFit ?: return false
         val bounds = fitState.lastFitBounds
 
-        // The tight fit is for this side of the content. An orbit must not push a long object out
-        // of the view, so the camera stands no closer than the distance that holds every side.
+        // The tight fit is for this side of the content. An orbit must not push a long object far
+        // out of the view, so the camera stands no closer than a share of the distance that holds
+        // every side.
         val orbitSafe = fitDistanceForBounds(
             bounds = bounds,
             verticalFovDegrees = framingVerticalFovDegrees(cameraNode.focalLength),
@@ -338,10 +336,6 @@ internal class StageState {
         // decoded, then scaled, then its animation measured — and a camera gliding between two
         // of those states shows the content out of its clip planes on the way.
         cameraNode.frame(fit)
-        StageLook.trace?.invoke(
-            "first=$first view=${viewportWidth}x$viewportHeight " +
-                "bounds=${bounds.min}..${bounds.max} tight=${tight.distance} orbit=$orbitSafe"
-        )
 
         keyLight?.updateShadowOptions {
             shadowBulbRadius = StageLook.shadowSoftness * diagonal

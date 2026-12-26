@@ -86,8 +86,6 @@ class DefaultLookJudgeTest {
     @Test
     fun e_variants() {
         val vase = products.first { it.label == "vase_light" }
-        val headphones = products.first { it.label == "headphones_black" }
-        val lamp = products.first { it.label == "lamp_tall" }
         val fox = products.first { it.label == "fox_huge" }
         val defaults = Look()
         StageScreen(dark = false).use { screen ->
@@ -99,18 +97,9 @@ class DefaultLookJudgeTest {
                 screen.full(LIGHT, product, after = true, name = "variant_$name")
             }
             variant("a_default") { }
-            variant("b_soft_0.1") { StageLook.shadowSoftness = 0.1f }
-            variant("c_map_1024") { StageLook.largeShadowMapSize = 1024 }
             variant("d_el_78") { StageLook.keyElevationDegrees = 78f }
-            variant("e_el_62") { StageLook.keyElevationDegrees = 62f }
             variant("f_shadow_0.35") { StageLook.shadowIntensityOnLight = 0.35f }
-            variant("g_shadow_0.18") { StageLook.shadowIntensityOnLight = 0.18f }
-            variant("h_camera_az_40") { StageLook.cameraAzimuthDegrees = 40f }
-            variant("i_fox_slack_1", fox) { StageLook.orbitSlack = 1f }
-            variant("j_fox_slack_0.7", fox) { StageLook.orbitSlack = 0.7f }
-            variant("k_fox_camera_az_40", fox) { StageLook.cameraAzimuthDegrees = 40f }
-            variant("l_lamp_el_78", lamp) { StageLook.keyElevationDegrees = 78f }
-            variant("m_headphones_el_78", headphones) { StageLook.keyElevationDegrees = 78f }
+            variant("h_camera_az_40", fox) { StageLook.cameraAzimuthDegrees = 40f }
             InstrumentationRegistry.getInstrumentation().runOnMainSync { defaults.apply() }
         }
     }
@@ -201,7 +190,7 @@ class DefaultLookJudgeTest {
                                         .clip(RoundedCornerShape(20.dp))
                                         .background(palette.card)
                                 ) {
-                                    Stage(Modifier.fillMaxSize(), product, after, loaded, units = 1f)
+                                    Stage(Modifier.fillMaxSize(), product, after, loaded, units = 1f, turns = products.size)
                                     Label(product.label, palette.muted, Modifier.padding(10.dp))
                                 }
                             }
@@ -221,7 +210,7 @@ class DefaultLookJudgeTest {
                                 Modifier.size(56.dp).clip(RoundedCornerShape(12.dp))
                                     .background(palette.card)
                             ) {
-                                Stage(Modifier.fillMaxSize(), product, after, loaded, units = 1f)
+                                Stage(Modifier.fillMaxSize(), product, after, loaded, units = 1f, turns = products.size)
                             }
                             Spacer(Modifier.width(16.dp))
                             Column {
@@ -275,12 +264,11 @@ class DefaultLookJudgeTest {
     ) {
         val loaded = AtomicInteger()
         try {
-            TRACE.append("== $name\n")
             show { content(loaded) }
             val started = System.currentTimeMillis()
             val deadline = started + 60_000
             while (loaded.get() < models && System.currentTimeMillis() < deadline) Thread.sleep(250)
-            Thread.sleep(5_000)
+            Thread.sleep(if (models > 3) 2 * models * TURN_MILLIS + 2_000 else 6_000)
             val image = captureWhenStill(timeoutMillis = 30_000) { true }
             comparator.saveToDisk(image, "judge_$name")
             Log.i(
@@ -319,6 +307,7 @@ class DefaultLookJudgeTest {
         after: Boolean,
         loaded: AtomicInteger,
         units: Float?,
+        turns: Int = 1,
     ) {
         // `loaded` counts the scenes that presented a frame with their model in them. An on-demand
         // scene presents two and parks.
@@ -330,10 +319,17 @@ class DefaultLookJudgeTest {
         // A software GPU builds the programs of a model over seconds, longer than the settle
         // tail of an on-demand scene: the sheet asks for frames until the picture is finished.
         val invalidator = remember { RenderInvalidator() }
+        // One scene at a time when the sheet holds several: ten scenes asking for frames
+        // together starve the last ones, whose frames the engine skips until they park empty.
         LaunchedEffect(invalidator) {
-            repeat(30) {
-                delay(500)
-                invalidator.requestRender()
+            val turn = products.indexOf(product).coerceAtLeast(0) % turns
+            repeat(if (turns > 1) 2 else 6) {
+                delay(turn * TURN_MILLIS)
+                repeat(4) {
+                    invalidator.requestRender()
+                    delay(TURN_MILLIS / 4)
+                }
+                delay((turns - turn - 1) * TURN_MILLIS)
             }
         }
         if (after) {
@@ -374,12 +370,12 @@ class DefaultLookJudgeTest {
 
         private lateinit var products: List<Product>
 
-        private val TRACE = StringBuilder()
+        private const val TURN_MILLIS = 1_200L
 
         @JvmStatic
         @BeforeClass
         fun prepare() {
-            StageLook.trace = { line -> synchronized(TRACE) { TRACE.append(line).append('\n') } }
+
             Log.i(TAG, "display before: " + StageScreen.shell("wm size") + StageScreen.shell("wm density"))
             StageScreen.shell("wm size 720x1280")
             StageScreen.shell("wm density 280")
@@ -415,8 +411,7 @@ class DefaultLookJudgeTest {
         @JvmStatic
         @AfterClass
         fun restore() {
-            StageLook.trace = null
-            File(GoldenImageComparator.outputDir(), "judge_trace.csv").writeText(TRACE.toString())
+
             StageScreen.shell("wm size reset")
             StageScreen.shell("wm density reset")
             StageScreen.shell("cmd uimode night no")
