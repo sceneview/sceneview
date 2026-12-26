@@ -2031,7 +2031,7 @@ The placed object is right without any setting:
   `groundShadows = true` adds the light-driven shadow, which stops at the edges of detected planes.
   It needs the object's bounds: `AutoPlacementNode` without `size`, or content on your own
   `AnchorNode`, gets none. Pass `groundShadows = true` there.
-- `state.isCameraTooClose` tells when the phone is closer than 15 cm to the object's bounding box
+- (v4.83+) `state.isCameraTooClose` tells when the phone is closer than 15 cm to the object's bounding box
   (30% of its longest side for a small object) or inside it, until twice that distance; never for
   an object a person fits in (a car, a room). `state.hidesWhenTooClose = true` hides the object
   meanwhile, except while it is dragged. Off by default: use it only for an object that fills its
@@ -2368,7 +2368,7 @@ that same gesture hierarchy. Supply content already sized (demo: 0.3 m longest d
 with bottom at y=0 and back at z=0. Mark selectable children editable, but disable their
 individual position/rotation/scale editing so gestures reach the contact pivot. Apply
 `opacity` to transparent materials for the 300 ms placement/tracking fade. It is also `0`
-while the phone is within 15 cm of the object's box or inside it, with `state.hidesWhenTooClose = true`.
+while the phone is within 15 cm of the object's box or inside it, with `state.hidesWhenTooClose = true` (v4.83+).
 Pass its box, `AutoPlacementNode(result, state, size = Size(w, h, d)) { opacity -> … }`
 (meters, bottom at y=0, centered on X and Z), to get the same adjustment ring and contact
 shadow as `AutoPlacementModel` (#5209).
@@ -2873,7 +2873,7 @@ hidden while the ray misses); tap-to-place itself already ships. **Web** — not
 
 ### ShadowReceiverPlane — invisible AR shadow catcher (#2241, v4.19+)
 
-It needs a tracked ARCore plane. In `SceneView`, use `ShadowGround()`.
+It needs a tracked ARCore plane. In `SceneView`, use `ShadowGround()` (v4.83+).
 
 An invisible surface bound to a detected `Plane` that renders NOTHING except the darkening of
 shadows cast onto it — placed models read as grounded on the real floor instead of floating.
@@ -5464,7 +5464,9 @@ engine lifecycle.
 
 **Ownership on key change:** the keyed async loaders destroy the **previously produced** object automatically. `rememberHDREnvironment`, `rememberKTXEnvironment` and `rememberEquirectEnvironment` retain that previous environment while its replacement loads, then publish the complete skybox + indirect-light pair together and destroy the replaced resources; rapid changes cancel or discard superseded results, so the latest request wins without a black frame. They return `null` only during the first load (or if that initial load fails); a failed replacement keeps the current environment. `rememberModelInstance` still returns `null` for a new path while it loads. Never keep a reference to a swapped-out `ModelInstance`/`Environment`; re-read the helper's return value instead. For objects you manage yourself, use the imperative loaders (`loadModelInstanceAsync`, `createHDREnvironment`) and call `destroyModel`/`destroyEnvironment` when done. `destroyModel` is safe at any point of a load, including while the textures are still decoding: it cancels that model's pending texture load first, so no app-side `resourceLoader.asyncCancelLoad()` is needed.
 
-### Ordinary 360° panoramas (Android)
+### Ordinary 360° panoramas (Android, v4.83+)
+
+`rememberEquirectEnvironment`, `loadEquirectEnvironment` and `ShadowGround` do not exist in 4.82.x and earlier.
 
 Use a JPEG, PNG or WebP equirectangular image as the sky and image-based lighting.
 The image must cover the full sphere, twice as wide as high (within 5 %). A partial or
@@ -5541,7 +5543,7 @@ from automatic framing. In ARSceneView use `ShadowReceiverPlane(plane = plane)` 
 | `rememberEnvironment(environmentLoader) { ... }` | `Environment` | Custom environment from lambda |
 | `rememberEnvironment(environmentLoader, key = hdrPath) { ... }` | `Environment` | Pass `key` when the factory depends on a changing value (e.g. an HDR path from a slider) — the lambda is otherwise memoized once and the skybox never swaps |
 | `rememberHDREnvironment(environmentLoader, "env.hdr")` | `Environment?` | `@ExperimentalSceneViewApi` — async HDR load from assets; `null` only on the initial load, then retains the current environment until a path replacement is fully ready |
-| `rememberEquirectEnvironment(environmentLoader, url)` | `Environment?` | Experimental — ordinary 360° sky and lighting, retains previous environment while loading |
+| `rememberEquirectEnvironment(environmentLoader, url)` | `Environment?` | v4.83+, experimental — ordinary 360° sky and lighting, retains previous environment while loading |
 | `rememberKTXEnvironment(environmentLoader, iblAssetFile, skyboxAssetFile)` | `Environment?` | `@ExperimentalSceneViewApi` — async pre-filtered KTX1 IBL/skybox load; retains the current environment until both replacement resources are ready |
 | `rememberCameraNode(engine) { ... }` | `CameraNode` | Custom camera; the block runs once, when the node is created |
 | `rememberMainLightNode(engine) { ... }` | `LightNode` | Primary directional light (key) with apply block — shadows ON by default; apply block is reactive (re-runs on recomposition, so Compose-state-driven intensity/direction/color update live) |
@@ -5647,9 +5649,11 @@ Touches on an `isEditable = true` node go to the node instead of the camera, inc
 close-up/home double-tap. Set `isEditable = false` on a display-only subject if dragging it should orbit
 the camera. `disallowParentIntercept` changes parent interception, not this node/camera isolation.
 
-One finger orbits, two fingers pan, and a pinch dollies. A **double-tap toggles between a
+One finger orbits, two fingers pan, and a pinch dollies. From v4.83, a **double-tap toggles between a
 close-up and the initial framing**, restoring the home distance, pivot and orbit angles. A
-**two-finger tap does nothing** by default. The toggle animates over 450 ms with
+**two-finger tap does nothing** by default. In 4.82.x and earlier, a double-tap zooms in x2, a
+two-finger tap zooms out, and `DoubleTapPolicy`, `OrbitPitchLimit`, `resetHome()` and
+`modelBoundingRadius` do not exist. The toggle animates over 450 ms with
 `CubicBezier(0.22, 1.0, 0.36, 1.0)`, or jumps when system animations are disabled.
 These defaults apply to `DefaultCameraManipulator`; custom manipulators own their tap response.
 The camera and a consumer's `onDoubleTap` listener both see the event; picking and single taps
@@ -5685,7 +5689,7 @@ to `0f` on a hand-built detector to get the old third-move behavior back.
 val manipulator = rememberCameraManipulator(orbitRadius = 3f)
 (manipulator as? CameraGestureDetector.DefaultCameraManipulator)?.apply {
     isDoubleTapZoomEnabled = false          // default true
-    doubleTapPolicy = DoubleTapPolicy.ZoomByFactor // default CloseUpAndHome
+    doubleTapPolicy = DoubleTapPolicy.ZoomByFactor // v4.83+; default CloseUpAndHome
     doubleTapZoomFactor = 2f                // legacy distance ratio per tap (must be > 1)
     doubleTapZoomDurationSeconds = 0.3f     // legacy default; toggle default 0.45; 0 = jump
 }

@@ -52,10 +52,12 @@ test('an unresolved install placeholder uses version.json before enabling Copy',
   const f=await dataFixture({install:true}); assert.match(f.dependency.textContent,/sceneview:9.8.7/); assert.equal(f.copy.disabled,false);
   const failure=await dataFixture({install:true,fail:true}); assert.equal(failure.copy.disabled,true); assert.doesNotMatch(failure.dependency.textContent,/\{\{/);
 });
+// The page's own snippet, decoded: home-demo.js rewrites the model name and the scale in it.
+const homeSceneCode = () => read('index.html').split('id="home-scene-code">')[1].split('</code>')[0].replaceAll('&gt;', '>');
 async function homeFixture({constrained=false,reducedMotion=false}={}) {
   const canvas=element({clientWidth:600,clientHeight:480}),poster=element();
   const slot=element({querySelector:selector=>selector==='canvas'?canvas:poster});
-  const choice=element({value:'perseverance_rover'}),slider=element({value:'1'}),code=element(),output=element(),status=element();
+  const choice=element({value:'perseverance_rover'}),slider=element({value:'1'}),code=element({textContent:homeSceneCode()}),output=element(),status=element();
   const nodes={'home-demo':slot,'home-model':choice,'home-scale':slider,'home-scene-code':code,'home-scale-value':output,'home-scene-status':status};
   let enter, consent, loads=0, engine=0;
   const transforms=[], removed=[], handles=[],events={};
@@ -82,7 +84,7 @@ test('the home scene loads nothing before View in 3D, on desktop as on a phone',
 test('a chip picked before View in 3D swaps the poster and downloads nothing', async () => {
   const f=await homeFixture();await f.enter();
   f.choice.value='triceratops_skeleton';f.choice.listeners.change();await flush();
-  assert.match(f.poster.src,/posters\/code-triceratops_skeleton\.webp$/);assert.match(f.code.textContent,/models\/triceratops_skeleton.glb/);
+  assert.match(f.poster.src,/posters\/code-triceratops_skeleton\.webp$/);assert.match(f.code.textContent,/\/models\/platforms\/triceratops_skeleton\.glb"/);
   assert.equal(f.loads,0);assert.equal(f.engine,0);assert.equal(f.handles.length,0);
   await f.consent();assert.deepEqual(f.handles.map(h=>h.url),['/models/platforms/triceratops_skeleton.glb']);
 });
@@ -112,7 +114,7 @@ async function gatedHome({phone,reducedMotion}) {
   const canvas=node('canvas',{clientWidth:600,clientHeight:480}),poster=node('img'),slot=node('div',{querySelector:sel=>sel==='canvas'?canvas:poster});
   canvas.parentElement=slot;
   const nodes={'home-demo':slot,'home-model':node('select',{value:'perseverance_rover'}),'home-scale':node('input',{value:'1'}),
-    'home-scene-code':node('code'),'home-scale-value':node('output'),'home-scene-status':node('p')};
+    'home-scene-code':node('code',{textContent:homeSceneCode()}),'home-scale-value':node('output'),'home-scene-status':node('p')};
   const viewer={setPixelRatio(){},setCameraOrbit(){},setOrbitLimits(){},dispose(){},
     async addModel(url,options){requests.push(url+(options.animation?' (animated)':''));return {boundingBox:{min:[-1,0,-1],max:[1,1,1]},ready:Promise.resolve(),setTransform(){},remove(){}};}};
   const context=vm.createContext({window:{addEventListener(){},removeEventListener(){}},navigator:{},URL,location:{href:'https://sceneview.dev/'},
@@ -161,7 +163,7 @@ test('model and scale changes update actual transforms and copyable Compose code
   const f=await homeFixture();await f.enter();await f.consent();
   assert.equal(f.transforms.at(-1).scale,.25);
   f.slider.value='1.4';f.slider.listeners.input();assert.equal(f.transforms.at(-1).scale,.35);assert.match(f.code.textContent,/scaleToUnits = 1.4f/);
-  f.choice.value='mech_drone';f.choice.listeners.change();await flush();assert.match(f.code.textContent,/models\/mech_drone.glb/);
+  f.choice.value='mech_drone';f.choice.listeners.change();await flush();assert.match(f.code.textContent,/\/models\/platforms\/mech_drone\.glb"/);
   assert.match(f.handles.at(-1).url,/mech_drone.glb$/);assert.equal(f.removed.length,1);assert.match(f.poster.src,/mech_drone.webp$/);
   f.events.pagehide();assert.equal(f.viewer.disposed,true);
 });
@@ -420,7 +422,7 @@ test('showcase pages exclude retired seating models', () => {
     assert.doesNotMatch(read(file), /Sheen Chair|SheenChair|Aiden/i, file);
   }
   const home = read('index.html');
-  assert.match(home, /models\/perseverance_rover\.glb/);
+  assert.match(home, /models\/platforms\/perseverance_rover\.glb/);
   for (const name of ['perseverance_rover', 'triceratops_skeleton']) {
     assert.ok(home.includes(`value="${name}"`));
   }

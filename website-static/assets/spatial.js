@@ -30,19 +30,16 @@
   let viewer, bounds, currentURL = defaultURL, clip = 0, paused = reduced.matches, objectURL, disposed = false, generation = 0;
   let resizeObserver, preparedURL, environmentGeneration = 0, pendingURL, sceneLoaded = false, fittedOrbit, fittedLimits, hasFittedOnce = false, userHasInteracted = false, lastBaseRadius = 0;
   const sceneCode = document.getElementById('playground-code');
+  // The snippet in playground.html is the template: CI compiles it as a reader pastes it.
+  const kotlinCode = document.getElementById('playground-kotlin');
+  const kotlinTemplate = kotlinCode?.textContent;
   function updateSceneCode() {
     if (!sceneCode || !sceneLoaded) return;
     const source = currentURL.startsWith('blob:') ? 'URL.createObjectURL(file)' : JSON.stringify(currentURL);
     const converted = /\.(?:3mf|gltf)(?:[?#]|$)/i.test(currentURL) || currentURL.startsWith('blob:');
-    const kotlinCode = document.getElementById('playground-kotlin');
-    if (kotlinCode) kotlinCode.textContent = `import io.github.sceneview.SceneView
-import io.github.sceneview.rememberModelInstance
-
-${converted ? '// Export your local model as GLB and add it to app/src/main/assets/models/.\n' : ''}SceneView {
-    rememberModelInstance(modelLoader, ${converted ? '"models/model.glb"' : source})?.let {
-        ModelNode(modelInstance = it, scaleToUnits = 1f, autoAnimate = ${!paused})
-    }
-}`;
+    if (kotlinCode) kotlinCode.textContent = (converted ? '// Export your model as GLB and save it in app/src/main/assets/models/.\n' : '')
+      + kotlinTemplate.replace(/"https:[^"]*"/, () => converted ? '"models/model.glb"' : source)
+        .replace('autoAnimate = true', `autoAnimate = ${!paused}`);
     const round = value => Number(value.toFixed(3));
     const orbit = fittedOrbit;
     sceneCode.textContent = `// The two scripts to load first: sceneview.dev/docs/quickstart-web

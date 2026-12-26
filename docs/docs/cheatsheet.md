@@ -177,12 +177,12 @@ past the edge at the same height up to 5 m away on the lowest tracked upward-fac
 plane at least 1 m below the camera. A low table can qualify before the floor is visible.
 An estimated floor has no polygon and allows dragging up to 5 m either way.
 
-**Shadows and depth.** A soft contact shadow grounds floor and tabletop models by default,
-including beyond the polygon. `state.showsContactShadow = false` removes it. Pass
+**Shadows and depth.** A soft contact shadow grounds floor and tabletop models, including beyond
+the polygon. It is on by default from 4.83.0; on 4.81 and 4.82, set `state.showsContactShadow = true`. Pass
 `groundShadows = true` to add the light-driven shadow: one `ShadowReceiverPlane` per tracked
 plane after placement, including during adjustment. The marks receive no shadows.
 
-**Walking into the object.** `state.isCameraTooClose` is `true` once the phone is closer than 15 cm
+**Walking into the object (from 4.83.0).** `state.isCameraTooClose` is `true` once the phone is closer than 15 cm
 to the object's bounding box (less for a small object), until twice that distance; never for a car
 or a room, which a person fits in, even with the phone in it. Set `state.hidesWhenTooClose = true` to hide the object meanwhile.
 Keep it off for a sofa or a chair: the air above the seat is inside the box.
