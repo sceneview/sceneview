@@ -73,3 +73,27 @@ enum class ScanSaveFailure {
         private const val BYTES_PER_MB = 1024.0 * 1024.0
     }
 }
+
+/** Why a re-scan was not lined up: nothing is merged. */
+enum class RescanRefusal {
+    /** One of the two clouds has no normals: there is nothing to read planes from. */
+    NoNormals,
+
+    /** No floor in one of them: the height cannot be set. */
+    NoFloor,
+
+    /** No wall, nor any vertical surface: the turn cannot be set. */
+    NoWalls,
+
+    /** Too little of the re-scan lands on what the scan saw. */
+    TooLittleOverlap,
+
+    /** What it lands on does not pin every direction down: one flat wall slides along itself. */
+    Unconstrained,
+
+    /** Two different places fit it about as well: a bare corner of a symmetric room. */
+    Ambiguous,
+
+    /** Lined up, it puts surfaces where the scan saw empty space, outside the parts to fill in. */
+    Contradicts,
+}

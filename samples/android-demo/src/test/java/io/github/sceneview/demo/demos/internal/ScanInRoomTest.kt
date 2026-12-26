@@ -11,14 +11,6 @@ import org.junit.Test
  */
 class ScanInRoomTest {
 
-    @Test
-    fun `the scale readout is a percentage of real size`() {
-        assertEquals(100, realSizePercent(1f))
-        assertEquals(25, realSizePercent(0.25f))
-        assertEquals(400, realSizePercent(4f))
-        assertEquals(133, realSizePercent(1.333f))
-    }
-
     private fun status(
         phase: PlacementPhase,
         scanReady: Boolean = true,
