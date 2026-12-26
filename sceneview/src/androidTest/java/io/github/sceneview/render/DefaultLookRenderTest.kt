@@ -237,8 +237,9 @@ class DefaultLookRenderTest {
     }
 
     /**
-     * How much of the app's light is left in the middle of the shadow, where the screen's middle
-     * column crosses it: the object turns about that column.
+     * How much of the app's light is left in the middle of the shadow, about the screen's middle
+     * column: the object turns about it. The upper quartile of a small window, so that the line
+     * of a bar's shadow crossing it, or a bar in front of it, does not count.
      */
     private fun floorMiddle(shot: Bitmap): Float {
         val app = APP.toArgb()
@@ -252,14 +253,17 @@ class DefaultLookRenderTest {
             return dim.takeIf { it in 0.3f..1.02f && distance(pixel, tinted) <= 6 }
         }
         val x = shot.width / 2
-        val shaded = (0 until shot.height).filter { y -> light(x, y)?.let { it < 0.93f } == true }
-        assertTrue("no shadow on the middle column", shaded.isNotEmpty())
+        val reach = shot.width / 30
+        val shaded = (0 until shot.height).filter { y ->
+            (x - reach..x + reach).any { column -> light(column, y)?.let { it < 0.93f } == true }
+        }
+        assertTrue("no shadow about the middle column", shaded.isNotEmpty())
         val y = (shaded.first() + shaded.last()) / 2
         val around = buildList {
-            for (dy in -4..4) for (dx in -4..4) light(x + dx, y + dy)?.let { add(it) }
-        }
+            for (dy in -reach / 3..reach / 3) for (dx in -reach..reach) light(x + dx, y + dy)?.let { add(it) }
+        }.sorted()
         assertTrue("the middle of the shadow is hidden", around.isNotEmpty())
-        return around.average().toFloat()
+        return around[around.size * 3 / 4]
     }
 
     @Test
