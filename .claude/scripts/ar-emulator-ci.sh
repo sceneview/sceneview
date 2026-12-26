@@ -3,7 +3,7 @@
 # fail unless ARCore really replayed the recording.
 #
 # Called once, as a single line, from the `script:` of
-# ReactiveCircus/android-emulator-runner in `.github/workflows/ar-emulator.yml`
+# ReactiveCircus/android-emulator-runner in `.github/workflows/ar-emulator-bench.yml`
 # (that action runs each script line in its own `sh -c`, so the logic lives
 # here instead).
 #
