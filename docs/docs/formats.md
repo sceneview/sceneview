@@ -16,9 +16,8 @@ format has no header.
 | **STL** | `.stl` (binary + ASCII) | Android · Apple | Android converts to GLB in memory; Apple reads it through ModelIO. No unit in the file: millimeters assumed. |
 | **OBJ** | `.obj` (+ `.mtl`) | Android · Apple | Android converts to GLB with material colors; Apple reads it through ModelIO with its sidecar `.mtl`. |
 | **PLY mesh** | `.ply` (binary + ASCII) | Android · Apple | Android converts to GLB; both keep vertex colors. |
-| **[Gaussian splats](#gaussian-splats)** | `.splat`, `.spz`, `.ply` | Android 3D and AR · Web | 32-byte SPLAT, Niantic SPZ v2–4 and binary little-endian INRIA PLY. |
+| **[Gaussian splats](#gaussian-splats)** | `.splat`, `.spz`, `.ply` | Android 3D and AR · Web (Alpha) | 32-byte SPLAT, Niantic SPZ v2–4 and binary little-endian INRIA PLY. |
 | **3MF** | `.3mf` | Android · Web · Apple | Android and `sceneview-web` convert `.3mf` to GLB in memory via `ThreeMfLoader` (parser in `sceneview-core`, Kotlin Multiplatform); Apple parses it in `SceneViewSwift`. Declared units are honored. On the web, `loadModel` and `modelViewer` accept `.3mf` URLs directly, and `sceneview.isThreeMf(bytes)` / `sceneview.threeMfToGlb(bytes)` are also exported for raw bytes. |
-| **Gaussian splats (`.spz`, `.ply`)** | `.spz` (v2–v4), `.ply` (binary LE) | Android · Web (Alpha) | Parsed in pure Kotlin by `SplatParser` (`sceneview-core`) and rendered via `SplatNode` / `addSplatNode`. `.splat` is not supported yet. See [Gaussian splats](gaussian-splats.md). |
 
 On Apple, `ModelFormat.sniff(contentsOf:)` decides the format from the bytes first and the
 extension second, and `MeshAsset.load(contentsOf:)` opens the STL / OBJ / PLY / 3MF files.
@@ -185,7 +184,7 @@ unsupported model to GLB for Android or Web before loading it.
 
 ## See also
 
-- [Gaussian Splats](gaussian-splats.md) — `.spz` (v2–v4) and `.ply` captures in 3D, ARCore, and Web
+- [Gaussian Splats](gaussian-splats.md) — `.splat`, `.spz` (v2–v4) and `.ply` captures in 3D, ARCore, and Web
 - [`llms-full.txt`](https://sceneview.dev/llms-full.txt) — the 3MF section in the machine-readable API reference
 - [Nodes Reference](nodes.md) — what to do with a model once it is loaded
 - [Quickstart](quickstart.md) — the shortest path to a rendered model
