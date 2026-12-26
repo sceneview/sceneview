@@ -190,6 +190,8 @@ dependencies {
 }
 ```
 Use `minSdk` 24 or higher, `compileSdk` 37, AGP 9.4.1 and Kotlin 2.3.20. Run Gradle 9.9.2 on JDK 21.
+A project created from Google's current Compose template (AGP 9.0.1, `compileSdk` 37, Kotlin 2.3.20, JVM 17) builds as it is:
+add the dependency and change nothing else in its Gradle files.
 Use Compose BOM 2026.09.00 and activity-compose 1.13.0.
 
 AGP 9 enables built-in Kotlin with a default Kotlin Gradle plugin version of 2.2.10 in this
@@ -337,7 +339,7 @@ such as `import io.github.sceneview.ar.arcore.cameraImage` for `frame.cameraImag
 - `io.github.sceneview.ar.arcore` (extensions of the ARCore types): `cameraImage`, `depthImage`, `rawDepthImage`, `rawDepthConfidenceImage`, `semanticImage`, `toArgbBitmap`, `captureCameraBitmap`, `hitTestDepth`, `hasUpdatedTrackable`, `isTracking`, `intrinsics`, `awaitAvailability`, `awaitVpsAvailability`, `AddImageResult`
 - `io.github.sceneview.material`: `setParameter`, `setColor`, `setExternalTexture`, `setSemanticsOpacity`, `setEmissiveStrength`
 - `io.github.sceneview.geometries`: `Geometry`, `Cube`, `Sphere`, `Cylinder`, `Tube`, `UvScale`
-- `io.github.sceneview.gesture`: `CameraGestureDetector`, `DoubleTapPolicy`, `Inertia`
+- `io.github.sceneview.gesture`: `CameraGestureDetector`, `DoubleTapPolicy` (v4.83+), `Inertia`
 - `io.github.sceneview.animation`: `Easing`, `AnimationState`, `PlaybackMode`, `animate`, `SpringAnimator`, `SpringConfig`, `LightCues`
 - `io.github.sceneview.audio`: `AudioFalloff`, `setSpatialAudioListenerPose`
 - `io.github.sceneview.utils`: `SurfaceMirrorer`

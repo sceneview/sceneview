@@ -105,4 +105,11 @@ class ViewerDecisionsTest {
         viewerBackAction(null, null, exit)()
         assertEquals(listOf("panel", "single", "panel", "default", "exit"), actions)
     }
+
+    @Test fun `home says animate from the poster to the first live frame`() {
+        assertTrue(dockAnimates(emptyList(), home = true, presented = false))
+        assertTrue(dockAnimates(listOf("Fly"), home = true, presented = true))
+        assertFalse(dockAnimates(emptyList(), home = true, presented = true))
+        assertFalse(dockAnimates(emptyList(), home = false, presented = false))
+    }
 }

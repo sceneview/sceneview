@@ -20,7 +20,6 @@ import com.google.ar.core.exceptions.FatalException
 import com.google.ar.core.exceptions.NotYetAvailableException
 import io.github.sceneview.ar.*
 import io.github.sceneview.ar.arcore.configure
-import io.github.sceneview.demo.ar.onCameraStartupTimeout
 import io.github.sceneview.demo.common.LocalMotionSensorSilent
 import io.github.sceneview.demo.*
 import io.github.sceneview.demo.R
@@ -55,7 +54,6 @@ internal fun ARFeatureComparison(feature: PlacementFeature, onBack: () -> Unit) 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun FeatureComparisonSession(feature: PlacementFeature, onBack: () -> Unit, onRestart: () -> Unit) {
-    val depthOcclusionCopy = DepthOcclusionCopy(demoStrings())
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
@@ -70,9 +68,7 @@ private fun FeatureComparisonSession(feature: PlacementFeature, onBack: () -> Un
     val playback = rememberArPlaybackDataset()
     var session by remember { mutableStateOf<Session?>(null) }
     var availability by remember { mutableStateOf<ARCoreAvailability?>(null) }
-    var cameraReady by remember { mutableStateOf(false) }
-    var cameraFailed by remember { mutableStateOf(false) }
-    var startupTimedOut by remember { mutableStateOf(false) }
+    val cameraFailed = state.hasCameraError(availability)
     var model by remember { mutableStateOf<ModelInstance?>(null) }
     var loadFailed by remember { mutableStateOf(false) }
     var retry by remember { mutableIntStateOf(0) }
@@ -112,16 +108,6 @@ private fun FeatureComparisonSession(feature: PlacementFeature, onBack: () -> Un
         if (state.phase == PlacementPhase.ADJUSTING) showHint = false
         if (state.phase != PlacementPhase.PLACED && state.phase != PlacementPhase.ADJUSTING) invalidMove = false
     }
-    LaunchedEffect(cameraReady, cameraFailed, availability, control.supported, playback) {
-        val awaitingFirstFrame = !cameraReady && !cameraFailed
-        if (awaitingFirstFrame && control.supported != false && availability == null) {
-            delay(AR_CAMERA_INIT_SCRIM_TIMEOUT_MS)
-            if (state.onCameraStartupTimeout(replaying = playback != null)) {
-                startupTimedOut = true
-                cameraFailed = true
-            }
-        }
-    }
     // Depth/semantics acquisition remains configured. These setters safely swap the
     // existing Filament material, including while a depth upload is in flight.
     SideEffect {
@@ -130,7 +116,10 @@ private fun FeatureComparisonSession(feature: PlacementFeature, onBack: () -> Un
         stream?.isDepthOcclusionEnabled = rendering && feature == PlacementFeature.DEPTH
         stream?.isPersonOcclusionEnabled = rendering && feature == PlacementFeature.PEOPLE
     }
-    fun reset() { invalidMove = false; state.resetPlacement(SystemClock.uptimeMillis()) }
+    fun reset() {
+        invalidMove = false
+        if (!cameraFailed) state.resetPlacement(SystemClock.uptimeMillis())
+    }
     fun toggle() {
         effectFailed = !control.toggle { enabled ->
             if (feature != PlacementFeature.STABILIZATION) true else {
@@ -187,18 +176,7 @@ private fun FeatureComparisonSession(feature: PlacementFeature, onBack: () -> Un
             }
         },
         topOverlay = {
-            if (supported && feature == PlacementFeature.DEPTH) {
-                DemoStatusCard(
-                    text = depthOcclusionCopy.stateTitle(control.enabled) + ". " +
-                        depthOcclusionCopy.stateConsequence(control.enabled),
-                    tone = DemoStatusTone.Guidance,
-                    icon = if (control.enabled) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
-                )
-            }
-            val peopleLive = feature == PlacementFeature.PEOPLE && cameraReady && !cameraFailed
-            if (supported && peopleLive) {
-                PeopleOcclusionStatusCard(if (control.enabled) peopleStatus else PeopleOcclusionStatus.Off)
-            }
+            FeatureComparisonStatus(feature, control, state, cameraFailed, peopleStatus)
         },
         bottomOverlay = {
             if (supported && !cameraFailed) {
@@ -264,6 +242,7 @@ private fun FeatureComparisonSession(feature: PlacementFeature, onBack: () -> Un
                 assetReady = model != null && supported,
                 // This screen draws the coaching below, with its own cue rules.
                 coaching = false,
+                coachingContentPadding = placementCoachingPadding(),
                 state = state, engine = engine, modelLoader = modelLoader, materialLoader = materialLoader,
                 modifier = Modifier.fillMaxSize(), cameraStream = stream, playbackDataset = playback,
                 lifecycle = rememberHostLifecycle(),
@@ -291,17 +270,11 @@ private fun FeatureComparisonSession(feature: PlacementFeature, onBack: () -> Un
                         PlacementFeature.STABILIZATION -> true
                     })
                 },
-                onSessionResumed = {
-                    cameraFailed = false
-                    startupTimedOut = false
-                },
                 onSessionUpdated = { _, frame ->
-                    cameraReady = true
                     if (feature == PlacementFeature.PEOPLE && supported) {
                         peopleStatus = PeopleOcclusion.status(enabled = true, personFraction = frame.personFraction())
                     }
                 },
-                onSessionFailed = { cameraFailed = true },
                 onSessionFailure = { failure ->
                     if (failure is ARSessionFailure.Fatal) session = null
                 },
@@ -324,12 +297,9 @@ private fun FeatureComparisonSession(feature: PlacementFeature, onBack: () -> Un
             // Silent while a card explains that AR could not start (#3986).
             ARCoachingOverlay(
                 guidance = guidance,
-                cue = if (!LocalMotionSensorSilent.current && availability == null && !startupTimedOut) guidance.cue else ArGuidanceCue.NONE,
+                cue = if (!LocalMotionSensorSilent.current && !cameraFailed) guidance.cue else ArGuidanceCue.NONE,
             )
-            ARCameraInitScrim(!cameraReady && !cameraFailed, availability)
-            if (startupTimedOut && availability == null) {
-                PlacementActionCard(PlacementCard.CAMERA_ERROR, null, {}, ::reset, onRestart)
-            }
+            PlacementCameraStartup(state, availability, replaying = playback != null, onRestart = onRestart)
         }
     }
     if (show3D) {
@@ -349,6 +319,31 @@ private fun Frame.personFraction(): Float? = try {
 } catch (_: FatalException) {
     // AR_ERROR_FATAL when this session has no semantics: nothing to report but "not yet".
     null
+}
+
+/** Session configuration can confirm support long before the first camera image arrives. */
+@Composable
+internal fun FeatureComparisonStatus(
+    feature: PlacementFeature,
+    control: FeatureComparisonControl,
+    state: AutoPlacementState,
+    cameraFailed: Boolean,
+    peopleStatus: PeopleOcclusionStatus,
+) {
+    if (control.supported != true || !state.hasCameraFrame || cameraFailed) return
+    when (feature) {
+        PlacementFeature.DEPTH -> {
+            val copy = DepthOcclusionCopy(demoStrings())
+            DemoStatusCard(
+                text = copy.stateTitle(control.enabled) + ". " + copy.stateConsequence(control.enabled),
+                tone = DemoStatusTone.Guidance,
+                icon = if (control.enabled) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
+            )
+        }
+        PlacementFeature.PEOPLE ->
+            PeopleOcclusionStatusCard(if (control.enabled) peopleStatus else PeopleOcclusionStatus.Off)
+        PlacementFeature.STABILIZATION -> Unit
+    }
 }
 
 /** The live People Occlusion status over the camera (#4649): never a silent armchair over a person. */

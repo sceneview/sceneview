@@ -115,15 +115,16 @@ internal fun computeFrenetFrames(path: List<Float3>, closed: Boolean): List<Fren
 
     // Parallel transport
     for (i in 1 until n) {
-        val b = normalize(cross(tangents[i - 1], tangents[i]))
-        if (dev.romainguy.kotlin.math.length(b) < 1e-6f) {
+        // Zero only on a straight line: a path that doubles back has a tiny one, and must turn
+        val turn = cross(tangents[i - 1], tangents[i])
+        if (dev.romainguy.kotlin.math.length(turn) == 0f) {
             normals[i] = normals[i - 1]
         } else {
             val theta = kotlin.math.acos(
                 dev.romainguy.kotlin.math.dot(tangents[i - 1], tangents[i]).coerceIn(-1f, 1f)
             )
             // Rotate previous normal around the binormal axis by theta
-            normals[i] = rotateVector(normals[i - 1], b, theta)
+            normals[i] = rotateVector(normals[i - 1], normalize(turn), theta)
         }
         binormals[i] = cross(tangents[i], normals[i])
     }

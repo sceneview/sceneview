@@ -24,6 +24,7 @@ on:
       - 'gradle.properties'
       - 'settings.gradle'
       - 'tools/consumer-floor/**'
+      - 'docs/docs/quickstart.md'
       - 'samples/android-starter/**'
       - 'samples/recipes/ar-tap-to-place.md'
       - 'mcp/src/android-starter.ts'
@@ -208,6 +209,42 @@ jobs:
           retry="$GITHUB_WORKSPACE/.github/scripts/retry-on-429.sh"
           cd "$RUNNER_TEMP/starter"
           bash "$retry" gradle :app:assembleDebug --stacktrace
+
+  # What a reader of docs/docs/quickstart.md does, on the published release: Google's current
+  # new-project template, untouched, plus the dependency line and the file copied from the page.
+  # The template moves with the Android CLI, so a requirement it does not meet shows up here.
+  quickstart:
+    if: ${{ !startsWith(github.head_ref, 'release/') }}
+    name: Quickstart in a new Android project · ${{ matrix.module }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [sceneview, arsceneview]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          # The template compiles on 17; Gradle itself runs on the last one listed.
+          java-version: |
+            17
+            21
+      - name: Install the CI Maven mirror
+        run: |
+          mkdir -p "${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
+          cp .github/actions/setup-gradle/ci-maven-mirror.gradle \
+            "${GRADLE_USER_HOME:-$HOME/.gradle}/init.d/sceneview-maven-mirror.gradle"
+      - name: Create the project and follow the quickstart
+        run: |
+          curl -fsSL https://dl.google.com/android/cli/latest/linux_x86_64/install.sh | bash
+          export PATH="$HOME/.local/bin:$PATH"
+          android create --name=My3D --output="$RUNNER_TEMP/My3D" empty-activity
+          python3 tools/consumer-floor/follow-quickstart.py "$RUNNER_TEMP/My3D" ${{ matrix.module }}
+      - name: Build it
+        working-directory: ${{ runner.temp }}/My3D
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/retry-on-429.sh" ./gradlew :app:assembleDebug --stacktrace
 
   branch:
     name: This branch · JVM 21 and 11 · June 2026 compatibility

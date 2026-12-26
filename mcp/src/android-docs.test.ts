@@ -127,6 +127,17 @@ describe("searchAndroidDocs", () => {
     expect(docsCall?.[1]).toEqual(["--no-metrics", "docs", "search", "LazyColumn paging"]);
   });
 
+  it("leaves out what the CLI logs while it downloads its index", async () => {
+    const log = "Waiting for index to be ready...\nDownloading Knowledge Base ... 100%\n";
+    programCliPresent((sub) => ({
+      err: null,
+      stdout: `${log}${sub === "search" ? "Searching docs for: lists" : "Fetching docs from: kb://lists"}\nThe answer.\n`,
+      stderr: "",
+    }));
+    expect(await searchAndroidDocs("lists")).toEqual({ ok: true, output: "The answer." });
+    expect(await fetchAndroidDoc("kb://lists")).toEqual({ ok: true, output: "The answer." });
+  });
+
   it("maps a non-zero CLI exit to a cli_error result (no throw)", async () => {
     programCliPresent((sub) => {
       if (sub === "search") {

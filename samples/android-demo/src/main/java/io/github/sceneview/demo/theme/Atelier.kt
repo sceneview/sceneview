@@ -27,18 +27,22 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 
-/** Paper and ink: identical in every product. Only the paper tint and signature change. */
+/**
+ * Paper and ink in the cool slate of the 3D stages, so a scene and the surface next to it read as
+ * one place. The dark ramp climbs from [Ink] to [InkSurfaceHigh]; muted text keeps 5:1 on all of it.
+ */
 object Atelier {
-    val Ink = Color(0xFF1B1A17)
-    val InkText = Color(0xFFF2EFE8)
-    val Surface = Color(0xFFF7F5F1)
-    val SurfaceHigh = Color(0xFFE4E0D8)
-    val Hairline = Color(0xFFD6D1C7)
-    val HairlineStrong = Color(0xFF8A857B)
-    val Muted = Color(0xFF5E5A52)
-    val InkSurface = Color(0xFF26241F)
-    val InkHairline = Color(0xFF3A372F)
-    val InkMuted = Color(0xFFA8A296)
+    val Ink = Color(0xFF121722)
+    val InkText = Color(0xFFEEF1F6)
+    val Surface = Color(0xFFF7F8FA)
+    val SurfaceHigh = Color(0xFFDDE2EA)
+    val Hairline = Color(0xFFCDD3DC)
+    val HairlineStrong = Color(0xFF727B8A)
+    val Muted = Color(0xFF525B69)
+    val InkSurface = Color(0xFF1C2331)
+    val InkSurfaceHigh = Color(0xFF2F384B)
+    val InkHairline = Color(0xFF3A465C)
+    val InkMuted = Color(0xFFA3ACBB)
 }
 
 /** One per product: a graphic colour and an AA text colour on its paper. */

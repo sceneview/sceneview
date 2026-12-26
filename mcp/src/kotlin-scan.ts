@@ -57,6 +57,16 @@ export function enclosingBlockEnd(blanked: string, offset: number): number {
   return blanked.length;
 }
 
+/** Index of the bracket that opens the one at `close`, or 0 when the snippet starts after it. */
+export function openingBracket(blanked: string, close: number): number {
+  let depth = 0;
+  for (let i = close; i >= 0; i--) {
+    if (")}]".includes(blanked[i])) depth++;
+    else if (CLOSING[blanked[i]] && --depth === 0) return i;
+  }
+  return 0;
+}
+
 export interface KotlinCall {
   name: string;
   /** Offset of the name. */
@@ -122,17 +132,22 @@ export function argumentOf(blanked: string, call: KotlinCall, name: string): str
   return undefined;
 }
 
-/** The lambda `{ … }` without what the lambdas inside it hold. */
-export function withoutInnerLambdas(lambda: string): string {
-  let depth = 0;
-  return [...lambda]
-    .filter((c) => {
-      if (c === "}") depth--;
-      const keep = depth < 2;
-      if (c === "{") depth++;
-      return keep;
-    })
-    .join("");
+/** What runs its block on the spot, unlike the callback that `onClick = { … }` keeps for later. */
+const RUNS_NOW =
+  /(?:^|[^\w@])(?:also|apply|else|filter\w*|find|first\w*|for\w*|if|let|map\w*|onEach|repeat|run|when|with)\s*$/;
+
+/** The lambda `{ … }` without the callbacks inside it, which read a value each time they run. */
+export function withoutCallbacks(lambda: string): string {
+  let text = lambda;
+  for (let i = lambda.indexOf("{") + 1; i > 0 && i < text.length; i++) {
+    if (text[i] !== "{") continue;
+    let before = text.slice(0, i).trimEnd();
+    if (before.endsWith(")")) before = before.slice(0, openingBracket(before, before.length - 1));
+    const close = closingBracket(text, i);
+    if (RUNS_NOW.test(before) || close < 0) continue;
+    text = text.slice(0, i) + blank(text.slice(i, close + 1)) + text.slice(close + 1);
+  }
+  return text;
 }
 
 export interface ComposeState {
@@ -172,11 +187,13 @@ export function composeStates(blanked: string): ComposeState[] {
   return states;
 }
 
-/** Offset of the line end that closes every bracket opened since `from`. A chained `.call()` goes on. */
-function endOfStatement(blanked: string, from: number): number {
+/** Offset where the statement at `from` ends, brackets closed. A chained `.call()` goes on. */
+export function endOfStatement(blanked: string, from: number): number {
   let i = from;
   for (; i < blanked.length; i++) {
     if (blanked[i] === "\n" && !/^\s*\??\./.test(blanked.slice(i, i + 80))) break;
+    // The end of the block that holds the statement: `{ anchor = it }`.
+    if (")}]".includes(blanked[i])) break;
     if (!CLOSING[blanked[i]]) continue;
     const close = closingBracket(blanked, i);
     if (close < 0) break;

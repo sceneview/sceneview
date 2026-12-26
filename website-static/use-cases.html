@@ -145,7 +145,20 @@
               <button type="button" data-copy>Copy</button>
             </div>
             <div class="code-card__body">
-<pre class="code"><code><span class="syn-pink">import</span> io.github.sceneview.ar.<span class="syn-purple">ARSceneView</span>
+<pre class="code"><code><span class="syn-pink">import</span> androidx.compose.foundation.layout.<span class="syn-purple">Box</span>
+<span class="syn-pink">import</span> androidx.compose.foundation.layout.<span class="syn-purple">Row</span>
+<span class="syn-pink">import</span> androidx.compose.foundation.layout.fillMaxSize
+<span class="syn-pink">import</span> androidx.compose.material3.<span class="syn-purple">Button</span>
+<span class="syn-pink">import</span> androidx.compose.material3.<span class="syn-purple">Text</span>
+<span class="syn-pink">import</span> androidx.compose.runtime.<span class="syn-purple">Composable</span>
+<span class="syn-pink">import</span> androidx.compose.runtime.getValue
+<span class="syn-pink">import</span> androidx.compose.runtime.key
+<span class="syn-pink">import</span> androidx.compose.runtime.mutableStateOf
+<span class="syn-pink">import</span> androidx.compose.runtime.remember
+<span class="syn-pink">import</span> androidx.compose.runtime.setValue
+<span class="syn-pink">import</span> androidx.compose.ui.<span class="syn-purple">Alignment</span>
+<span class="syn-pink">import</span> androidx.compose.ui.<span class="syn-purple">Modifier</span>
+<span class="syn-pink">import</span> io.github.sceneview.ar.<span class="syn-purple">ARSceneView</span>
 <span class="syn-pink">import</span> io.github.sceneview.ar.recording.rememberARRecorder
 <span class="syn-pink">import</span> java.io.<span class="syn-purple">File</span>
 
@@ -235,7 +248,17 @@
               <button type="button" data-copy>Copy</button>
             </div>
             <div class="code-card__body">
-<pre class="code"><code><span class="syn-pink">import</span> com.google.ar.core.<span class="syn-purple">Plane</span>
+<pre class="code"><code><span class="syn-pink">import</span> androidx.compose.foundation.layout.<span class="syn-purple">Box</span>
+<span class="syn-pink">import</span> androidx.compose.foundation.layout.fillMaxSize
+<span class="syn-pink">import</span> androidx.compose.material3.<span class="syn-purple">Text</span>
+<span class="syn-pink">import</span> androidx.compose.runtime.<span class="syn-purple">Composable</span>
+<span class="syn-pink">import</span> androidx.compose.runtime.getValue
+<span class="syn-pink">import</span> androidx.compose.runtime.mutableFloatStateOf
+<span class="syn-pink">import</span> androidx.compose.runtime.remember
+<span class="syn-pink">import</span> androidx.compose.runtime.setValue
+<span class="syn-pink">import</span> androidx.compose.ui.<span class="syn-purple">Alignment</span>
+<span class="syn-pink">import</span> androidx.compose.ui.<span class="syn-purple">Modifier</span>
+<span class="syn-pink">import</span> com.google.ar.core.<span class="syn-purple">Plane</span>
 <span class="syn-pink">import</span> com.google.ar.core.<span class="syn-purple">TrackingState</span>
 <span class="syn-pink">import</span> io.github.sceneview.ar.<span class="syn-purple">ARSceneView</span>
 <span class="syn-pink">import</span> io.github.sceneview.ar.arcore.polygon
@@ -340,9 +363,22 @@
               <button type="button" data-copy>Copy</button>
             </div>
             <div class="code-card__body">
-<pre class="code"><code><span class="syn-pink">import</span> androidx.compose.ui.geometry.<span class="syn-purple">Offset</span>
+<pre class="code"><code><span class="syn-pink">import</span> androidx.compose.foundation.<span class="syn-purple">Canvas</span>
+<span class="syn-pink">import</span> androidx.compose.foundation.layout.<span class="syn-purple">Column</span>
+<span class="syn-pink">import</span> androidx.compose.foundation.layout.fillMaxSize
+<span class="syn-pink">import</span> androidx.compose.foundation.layout.fillMaxWidth
+<span class="syn-pink">import</span> androidx.compose.foundation.layout.height
+<span class="syn-pink">import</span> androidx.compose.material3.<span class="syn-purple">MaterialTheme</span>
+<span class="syn-pink">import</span> androidx.compose.runtime.<span class="syn-purple">Composable</span>
+<span class="syn-pink">import</span> androidx.compose.runtime.getValue
+<span class="syn-pink">import</span> androidx.compose.runtime.mutableStateOf
+<span class="syn-pink">import</span> androidx.compose.runtime.remember
+<span class="syn-pink">import</span> androidx.compose.runtime.setValue
+<span class="syn-pink">import</span> androidx.compose.ui.<span class="syn-purple">Modifier</span>
+<span class="syn-pink">import</span> androidx.compose.ui.geometry.<span class="syn-purple">Offset</span>
 <span class="syn-pink">import</span> androidx.compose.ui.graphics.<span class="syn-purple">Path</span>
 <span class="syn-pink">import</span> androidx.compose.ui.graphics.drawscope.<span class="syn-purple">Stroke</span>
+<span class="syn-pink">import</span> androidx.compose.ui.unit.dp
 <span class="syn-pink">import</span> com.google.ar.core.<span class="syn-purple">Plane</span>
 <span class="syn-pink">import</span> com.google.ar.core.<span class="syn-purple">TrackingState</span>
 <span class="syn-pink">import</span> io.github.sceneview.ar.<span class="syn-purple">ARSceneView</span>

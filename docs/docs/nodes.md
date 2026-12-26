@@ -48,7 +48,7 @@ Artifact versions: `io.github.sceneview:sceneview:{{ sceneview_version }}` and `
 - [TorusNode](#torusnode) — torus
 - [CapsuleNode](#capsulenode) — capsule
 - [PlaneNode](#planenode) — quad / plane
-- [ShadowGround](#shadowground) — invisible shadow-receiving ground
+- [ShadowGround](#shadowground) — invisible shadow-receiving ground (from 4.83.0)
 - [TubeNode](#tubenode) — line, route or stroke with a width
 - [LineNode](#linenode) — one-pixel segment, for debugging
 - [PathNode](#pathnode) — one-pixel polyline, for debugging
@@ -329,7 +329,7 @@ instance?.let {
 ### Gotchas
 
 - **`scaleToUnits` and `scale` are mutually exclusive.** When `scaleToUnits != null`, the `scale` parameter is **ignored** — the model's scale is computed from its bounding box.
-- **Switching animations:** provide `animationName` as reactive state, set `autoAnimate = false`. The previous animation is stopped automatically when `animationName` changes. Going from `null` to a name does not wake a scene that sleeps: call `node.requestRender()` too.
+- **Switching animations:** provide `animationName` as reactive state, set `autoAnimate = false`. The previous animation is stopped automatically when `animationName` changes. Before 4.83.1, going from `null` to a name did not wake a scene that sleeps: call `node.requestRender()` too.
 - **`centerOrigin` convention:** the bounding-box point selected by the normalized origin (`-1..1` per axis, `0` = AABB center) lands on the node origin, whatever the asset's authored pivot. `null` keeps the model's authored pivot, `Position(0,0,0)` centers the bounding box on the node origin, `Position(0,-1,0)` bottom-aligns (the model sits on the origin). Composes **additively** with `position` — the alignment offset (`-(center + origin * halfExtent) * scale`) is added to `position`, so a non-zero `centerOrigin` takes effect even when `position` keeps its default, and the two can be combined (bottom-align *and* place at a point). Applied once on creation (not reactive, like `scaleToUnits`).
 - **`animationName != null` takes precedence over `autoAnimate`** — `ModelNode` passes `autoAnimate && animationName == null` to the underlying node so it does not double-play when a named animation is requested. Set `autoAnimate = false` if you also want no animation to play when `animationName` is `null`.
 
@@ -697,7 +697,7 @@ Read once by `PlaneNode`: `uvScale`.
 
 ## ShadowGround
 
-Experimental, for `SceneView`; in `ARSceneView`, use `ShadowReceiverPlane(plane = plane)`. A horizontal surface that darkens the scene only where a model casts a
+**From SceneView 4.83.0.** Experimental, for `SceneView`; in `ARSceneView`, use `ShadowReceiverPlane(plane = plane)`. A horizontal surface that darkens the scene only where a model casts a
 directional-light shadow. Place it at the model's floor height. It does not intercept touches.
 
 ```kotlin

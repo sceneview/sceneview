@@ -38,7 +38,7 @@ fun measureRoomSurvey(outline: List<Position>, height: Float?): RoomSurvey? {
         val dx = bx - ax
         val dy = by - ay
         SurveyWall(
-            tag = planWallTag(i),
+            tag = RoomSurveyor.tagOf(i),
             ax = ax,
             ay = ay,
             bx = bx,
@@ -88,7 +88,7 @@ fun measurePlanOpenings(outline: List<Position>, openings: List<MeasureOpening>)
         val index = page.order.indexOf(if (page.reversed) (traced + 1) % n else traced)
         val length = measureDistanceMeters(outline[traced], outline[(traced + 1) % n])
         val onPlan = if (page.reversed) local.copy(from = length - local.to, to = length - local.from) else local
-        index to MeasurePlanOpening(planWallTag(index), onPlan.copy(wall = index))
+        index to MeasurePlanOpening(RoomSurveyor.tagOf(index), onPlan.copy(wall = index))
     }
         .sortedWith(compareBy({ it.first }, { it.second.opening.from }))
         .map { it.second }
@@ -238,8 +238,6 @@ private fun planCorners(outline: List<Position>): PlanCorners? {
         planWidth = ys.max() - minY,
     )
 }
-
-private fun planWallTag(index: Int): String = ('A' + index).toString()
 
 private fun measured(value: Float) = SurveyFigure(value, plusMinus = 0f, estimate = false)
 

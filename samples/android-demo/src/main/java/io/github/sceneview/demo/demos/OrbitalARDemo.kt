@@ -191,8 +191,8 @@ internal data class OffscreenTarget(val angleRad: Float, val distanceMeters: Flo
  * The projection is the standard `clip = viewProjection · worldPoint`:
  *
  * - `clip.w <= 0` means the point is **behind** the camera. The perspective divide
- *   would mirror x/y, so we negate the clip x/y to recover the true direction and
- *   always treat the point as off-screen.
+ *   would mirror x/y, so the direction is the clip x/y as they are, and the point is
+ *   always off-screen.
  * - otherwise `ndc = clip.xy / clip.w` is in `[-1, 1]` when on-screen. The point is
  *   considered visible only when both components are within `[-1, 1]`.
  *
@@ -257,12 +257,14 @@ internal fun projectTarget(
 ): ProjectedTarget {
     val clip = viewProjection * Float4(targetWorld, w = 1.0f)
 
+    // Before the divide, clip x and y point the way to turn, behind the camera too: dividing by a
+    // negative w would mirror them, so a target behind keeps them as they are.
     val behindCamera = clip.w <= 0f
     // Guard against a near-zero w (target almost exactly on the camera plane) which
-    // would blow the divide up — treat it as "behind" and use raw clip x/y direction.
-    val safeW = if (abs(clip.w) < 1e-4f) 1e-4f else clip.w
-    val ndcX = if (behindCamera) -clip.x else clip.x / safeW
-    val ndcY = if (behindCamera) -clip.y else clip.y / safeW
+    // would blow the divide up.
+    val safeW = if (behindCamera) 1f else maxOf(clip.w, 1e-4f)
+    val ndcX = clip.x / safeW
+    val ndcY = clip.y / safeW
 
     val onScreen = !behindCamera && ndcX in -1f..1f && ndcY in -1f..1f
 

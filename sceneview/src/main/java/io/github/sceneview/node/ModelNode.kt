@@ -373,12 +373,21 @@ open class ModelNode(
      * decides at the end of each of its frames whether it still needs the next one.
      */
     var playingAnimations: MutableMap<Int, PlayingAnimation> =
-        mutableMapOf<Int, PlayingAnimation>().observedBy(this) { hasOwnFrameWork = true }
+        mutableMapOf<Int, PlayingAnimation>().observedBy(this, ::onAnimationAdded)
         set(value) {
-            // Seen through a view that raises `hasOwnFrameWork` on every entry added.
-            field = value.observedBy(this) { hasOwnFrameWork = true }
-            if (value.isNotEmpty()) hasOwnFrameWork = true
+            // Seen through a view that reports every entry added.
+            field = value.observedBy(this, ::onAnimationAdded)
+            if (value.isNotEmpty()) onAnimationAdded()
         }
+
+    /**
+     * Gives the model its step in the frame, and asks for that frame: a scene at rest is parked,
+     * and a parked loop does not ask its nodes whether they started moving.
+     */
+    private fun onAnimationAdded() {
+        hasOwnFrameWork = true
+        requestRender()
+    }
 
     /**
      * The clips whose transforms Filament retains on this instance's entities. Kept per
@@ -796,7 +805,7 @@ open class ModelNode(
         // A glTF animation in flight keeps the scene rendering under `FrameRatePolicy.OnDemand`:
         // the skinning / morphing write-back happens in `onOwnFrame` below, which no transform setter
         // goes through, so nothing else would invalidate. `playingAnimations` is a public mutable
-        // map — nothing reports a write to it — so the scene asks on every tick (#3724).
+        // map — nothing reports a removal from it — so the scene asks on every tick (#3724).
         addFrameActivityProvider { playingAnimations.isNotEmpty() }
         // `autoAnimate` raised it already when it started something; a rigged or still-loading
         // model raises it here, and a static one leaves it down.

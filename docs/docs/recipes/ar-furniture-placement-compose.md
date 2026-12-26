@@ -38,7 +38,7 @@ import io.github.sceneview.rememberModelLoader
 fun PlaceChair() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    val chair = rememberModelInstance(modelLoader, "models/chair.glb")
+    val chair = rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")
     val state = remember { AutoPlacementState().apply { allowsScaling = false } }
 
     AutoPlacementScene(

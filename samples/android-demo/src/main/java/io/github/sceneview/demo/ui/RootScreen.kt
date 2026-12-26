@@ -148,6 +148,7 @@ import io.github.sceneview.demo.theme.LocalMotionEnabled
 import io.github.sceneview.demo.theme.motionTween
 import io.github.sceneview.demo.ui.explore.ExploreTabScreen
 import io.github.sceneview.demo.whatsnew.rememberReturningSheetState
+import io.github.sceneview.demo.ui.home.HomeRenderer
 import io.github.sceneview.demo.ui.home.HomeScreen
 import io.github.sceneview.demo.ui.home.HomeScene
 import io.github.sceneview.demo.ui.home.SamplesFilter
@@ -385,7 +386,8 @@ internal fun RootScreen(
     }
 
     val bottomChromeVisible = homeChrome.bottomChromeVisible(homeVisible)
-    val liveScene = sceneActive && lifecycleState == Lifecycle.State.RESUMED && !inspectionMode
+    val canRender by HomeRenderer.canRender.collectAsState()
+    val liveScene = sceneActive && canRender && lifecycleState == Lifecycle.State.RESUMED && !inspectionMode
     SyncHomeStudioTheme(homeSceneState.studioTheme, liveHome = homeVisible && liveScene) {
     Scaffold(
         contentWindowInsets = ScaffoldDefaults.contentWindowInsets,

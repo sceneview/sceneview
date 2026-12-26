@@ -83,8 +83,8 @@ class WebLifecycleTest {
     fun movingAnUnregisteredAncestorRepaintsItsVisibleCube(): Promise<Unit> {
         val f = fixture()
         f.native.progress = 1
-        val pivot = Node(f.sceneView.engine, f.sceneView.newEntity())
-        val group = Node(f.sceneView.engine, f.sceneView.newEntity())
+        val pivot = Node(f.sceneView.engine)
+        val group = Node(f.sceneView.engine)
         group.parent = pivot
         val cube = f.sceneView.addCubeNode(parent = group)
         return cleanup(f, lifecycleTick().then {

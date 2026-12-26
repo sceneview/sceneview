@@ -90,7 +90,10 @@ describe("buildDiscoverResult", () => {
     expect(MCP_APP_MIME_TYPE).toBe("text/html;profile=mcp-app");
   });
 
-  it("includes instructions that point at the API resource", () => {
-    expect(buildDiscoverResult().instructions).toContain("sceneview://api");
+  it("includes instructions that point at the lookup, not at the whole documentation", () => {
+    const { instructions } = buildDiscoverResult();
+    expect(instructions).toContain("get_api_surface");
+    // 740,000 characters: no assistant can read that before its first line of code.
+    expect(instructions).not.toContain("sceneview://api`");
   });
 });

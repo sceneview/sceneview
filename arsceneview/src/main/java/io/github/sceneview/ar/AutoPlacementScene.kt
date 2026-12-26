@@ -66,8 +66,8 @@ private const val NO_PLANE_MESSAGE = "This placement has no ARCore plane. Read p
  * all (#4070): the placement then rides a depth hit or the tracked floor it was inferred from,
  * and [planeOrNull] is `null`. An estimated placement uses a world anchor. Its [anchor]
  * changes on resolution, drag, [AutoPlacementState.recenter] and when ARCore loses it right after
- * the placement. Read it at the point of use, and wrap an `AnchorNode` of your own in
- * `key(placement.anchor)`: a new anchor makes a new node, and the old one takes its content along.
+ * the placement. Read it at the point of use: the content of an `AnchorNode` of your own then moves
+ * to the new anchor.
  */
 class AutoPlacementResult internal constructor(
     anchor: Anchor,
@@ -838,6 +838,7 @@ fun AutoPlacementScene(
                     onSessionPaused?.invoke(paused)
                 },
                 onSessionCreated = { created ->
+                    state.onSessionCreated()
                     (created as? io.github.sceneview.ar.arcore.ARSession)?.onClosing {
                         currentRecenter.onCameraTracking(false)
                         val previous = placement
@@ -849,7 +850,7 @@ fun AutoPlacementScene(
                     onSessionCreated?.invoke(created)
                 },
                 onSessionFailure = onSessionFailure,
-                onSessionFailed = { state.cameraFailed(); onSessionFailed?.invoke(it) },
+                onSessionFailed = { state.onSessionFailed(); onSessionFailed?.invoke(it) },
                 onSessionUpdated = { session, frame ->
                     val tracking = frame.camera.trackingState == TrackingState.TRACKING
                     recenter.onCameraTracking(tracking)
@@ -1397,10 +1398,6 @@ private fun io.github.sceneview.NodeScope.SelectionRingNode(
         snapshotFlow { opacity.value }.collect { value ->
             rings.forEach { it.isVisible = value > 0f }
             stroke.setColor(io.github.sceneview.math.colorOf(1f, 1f, 1f, SelectionRing.ALPHA * value))
-            // A material parameter is invisible to the frame gate: ask for the frame that shows
-            // the fade, or a scene with no new camera frame (a finished playback, a paused
-            // session) keeps drawing the old ring.
-            rings.firstOrNull()?.requestRender()
         }
     }
     rings.forEach { key(it) { NodeLifecycle(it, null) } }

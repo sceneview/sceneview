@@ -2,9 +2,9 @@ package io.github.sceneview.web.nodes
 
 import io.github.sceneview.web.bindings.Engine
 import io.github.sceneview.web.bindings.Entity
-import io.github.sceneview.web.bindings.EntityManager
 import io.github.sceneview.web.bindings.LightManager
 import io.github.sceneview.web.bindings.float3
+import io.github.sceneview.web.bindings.newEntity
 
 /**
  * A [Node] that owns a Filament light — the web mirror of Android
@@ -38,7 +38,7 @@ class LightNode internal constructor(
 ) : Node(backend) {
 
     /** See [Node]'s secondary constructor. */
-    constructor(engine: Engine, type: LightType, entity: Entity = EntityManager.get().create()) :
+    constructor(engine: Engine, type: LightType, entity: Entity = newEntity()) :
         this(FilamentNodeBackend(engine, entity), type)
 
     internal var onReleaseLight: (() -> Unit)? = null

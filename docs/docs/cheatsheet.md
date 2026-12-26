@@ -177,12 +177,12 @@ past the edge at the same height up to 5 m away on the lowest tracked upward-fac
 plane at least 1 m below the camera. A low table can qualify before the floor is visible.
 An estimated floor has no polygon and allows dragging up to 5 m either way.
 
-**Shadows and depth.** A soft contact shadow grounds floor and tabletop models by default,
-including beyond the polygon. `state.showsContactShadow = false` removes it. Pass
+**Shadows and depth.** A soft contact shadow grounds floor and tabletop models, including beyond
+the polygon. It is on by default from 4.83.0; on 4.81 and 4.82, set `state.showsContactShadow = true`. Pass
 `groundShadows = true` to add the light-driven shadow: one `ShadowReceiverPlane` per tracked
 plane after placement, including during adjustment. The marks receive no shadows.
 
-**Walking into the object.** `state.isCameraTooClose` is `true` once the phone is closer than 15 cm
+**Walking into the object (from 4.83.0).** `state.isCameraTooClose` is `true` once the phone is closer than 15 cm
 to the object's bounding box (less for a small object), until twice that distance; never for a car
 or a room, which a person fits in, even with the phone in it. Set `state.hidesWhenTooClose = true` to hide the object meanwhile.
 Keep it off for a sofa or a chair: the air above the seat is inside the box.
@@ -231,7 +231,9 @@ capability, tracking, and camera failures. Copy, permissions, asset selection an
 semantic haptics belong to the app. On Android, `AutoPlacementScene` clears a cold-start
 `CAMERA_ERROR` when the session resumes successfully, preserving the pending placement.
 Hosts driving `AutoPlacementState` directly should call `cameraResumed()` from
-`onSessionResumed` to do the same.
+`onSessionResumed` to do the same. A camera frame also ends `CAMERA_ERROR`: a camera slower
+than your `cameraFailed()` deadline recovers by itself. After `onSessionFailed`, the phase
+is `CAMERA_ERROR` and `hasCameraFrame` is `false` until the session delivers a new frame.
 
 `PlacementPhase` states: `INITIALIZING`, `SCANNING`, `NO_SURFACE`,
 `PLACED`, `ADJUSTING`, `TRACKING_LOST`, `RECOVERING`, `RECOVERY_FAILED`, `CAMERA_ERROR`.

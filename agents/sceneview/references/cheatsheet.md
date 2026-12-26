@@ -77,8 +77,8 @@ There is **no `rememberARSession`** helper — configure via the
 This scene draws no reticle. After 600 ms of tracked search without a usable horizontal plane,
 the scene tries an estimated floor. Even a settled estimate may have no plane.
 Read `placement.planeOrNull`, from the `placement` its content receives. For a known floor, set `state.allowsOffPolygonFloorDrag = true`
-to drag beyond the edge. A soft contact shadow is on by default (`state.showsContactShadow`).
-For a model that fills its box, `state.hidesWhenTooClose = true` hides it while the phone is within 15 cm or inside.
+to drag beyond the edge. A soft contact shadow is on by default from 4.83 (before, set `state.showsContactShadow = true`).
+For a model that fills its box, `state.hidesWhenTooClose = true` (4.83+) hides it while the phone is within 15 cm or inside.
 Set `state.estimatedFallbackMillis = null` to wait for a detected plane, or call
 `state.recenter()` to queue a move in front of the camera. Use
 `surface = PlacementSurface.WALL` for walls.
@@ -142,7 +142,7 @@ BoxWithConstraints(Modifier.fillMaxSize()) {
 
 Plain `ARSceneView` marks receive no shadows. Add one `ShadowReceiverPlane` per tracked plane
 with or without visible marks. `PlacementScene` supplies receivers by default, `AutoPlacementScene`
-with `groundShadows = true`, including during drags. Duplicate receivers can double-darken shadows (#2657).
+with `groundShadows = true`, including during drags. Overlapping receivers darken a pixel once (#6001).
 To occlude models, explicitly request `depthMode = Config.DepthMode.AUTOMATIC` and set
 `sceneUnderstanding = SceneUnderstanding(occlusion = true)`. Implicit depth affects marks
 and ARCore hit tests, so filter for `Plane` when placing on planes.

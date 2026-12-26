@@ -97,7 +97,7 @@ class HomeLargeTextTest {
         // A rotation measures the headline once in the window it is leaving.
         var width by mutableStateOf(140.dp)
         rule.setContent {
-            SceneViewDemoTheme(darkTheme = false) { Box(Modifier.requiredWidth(width)) { HomeComposeLockup() } }
+            SceneViewDemoTheme(darkTheme = false) { Box(Modifier.requiredWidth(width)) { HomeComposeLockup("phoenix") } }
         }
         rule.onNodeWithTag("home-compose-snippet-pill").assertDoesNotExist()
         rule.runOnIdle { width = 400.dp }
@@ -119,7 +119,7 @@ class HomeLargeTextTest {
                         onBack = {},
                         onSamples = {},
                         homeCodePill = homeCodePillShown(snippetShown),
-                        topOverlay = { if (lockup) HomeComposeLockup(onSnippetShown = { snippetShown = it }) },
+                        topOverlay = { if (lockup) HomeComposeLockup("phoenix", onSnippetShown = { snippetShown = it }) },
                     ) { Box(Modifier.fillMaxSize()) }
                 }
             }

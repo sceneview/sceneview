@@ -1350,15 +1350,16 @@ test('the step to the phone names the file each version on sale opens, and one s
     assert.equal(page.el('vt-armv-ios').hidden, userAgent === android, 'App Store');
     return page.el('vt-armv-lead').textContent;
   };
-  assert.match(await lead(android, 'p.3mf', samplePlanter()), /version 3\.6\.31 or later\) opens this same \.3mf file/);
+  assert.match(await lead(android, 'p.3mf', samplePlanter()), /version 3\.6\.31 or later\) opens this same \.3mf file.* If your version does not open it, use the \.glb above\./);
   // The iPhone version on sale does not read slicer projects: a GLB from this page does the job.
   assert.match(await lead(iphone, 'p.3mf', samplePlanter()), /^Download the \.glb above and install 3D AR Viewer/);
   assert.match(await lead(iphone, 'p.stl', bracket()), /opens this same \.stl file/);
-  assert.match(await lead(undefined, 'p.3mf', samplePlanter()), /Android opens this \.3mf as it is \(version 3\.6\.31 or later\)\. For an iPhone, send the \.glb/);
+  assert.match(await lead(undefined, 'p.3mf', samplePlanter()), /Android opens this \.3mf as it is \(version 3\.6\.31 or later\)\. For an iPhone or an older version, send the \.glb/);
   // A sample is not on the phone yet.
   const page = openToolPage('3mf-viewer/index.html', { userAgent: android, fetch: () => answer(samplePlanter()) });
   await page.tools.openSample('project-3mf');
   assert.match(page.el('vt-armv-lead').textContent, /^Download the \.glb above/);
+  assert.doesNotMatch(page.el('vt-armv-lead').textContent, /your version/);
   assert.match(page.el('vt-armv-play').href, /utm_campaign%3D3mf_viewer$/);
 });
 
