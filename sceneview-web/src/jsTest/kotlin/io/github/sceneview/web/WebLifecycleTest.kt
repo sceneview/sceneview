@@ -140,6 +140,41 @@ class WebLifecycleTest {
     }
 
     @Test
+    fun resumingAfterOneSecondOffscreenKeepsFullSplatDetail() {
+        val f = fixture()
+        val manager = f.native.engine.getRenderableManager()
+        manager.getInstance = { entity: dynamic -> entity }
+        manager.setLayerMask = { _: dynamic, _: Int, _: Int -> Unit }
+        val count = 30_000
+        val splat = f.sceneView.addSplatNode(SplatCloud(
+            count, FloatArray(count * 3), FloatArray(count * 3) { 1f },
+            FloatArray(count * 4) { 0.5f }, FloatArray(count * 3) { 1f }, FloatArray(count) { 1f },
+        ))
+        splat.cameraPositionProvider = null
+        splat.isInViewProvider = null
+        splat.glContext = null // Measure tick to tick, independent of the test browser's GPU.
+        val clock = window.performance.asDynamic()
+        val originalNow = clock.now
+        var now = 0.0
+        clock.now = { now }
+        try {
+            // Reach full detail and pause while its frame latency is still being measured.
+            repeat(7) {
+                now += 16.0
+                splat.onFrame(0.016f)
+            }
+            assertEquals(count, splat.drawnSplatCount)
+            now += 1_016.0
+            splat.onFrame(0f) // SceneView resets the frame delta on return.
+            now += 16.0
+            splat.onFrame(0.016f)
+            assertEquals(count, splat.drawnSplatCount)
+        } finally {
+            clock.now = originalNow
+        }
+    }
+
+    @Test
     fun destroyingASplatDirectlyRepaintsTheRemainingCube(): Promise<Unit> {
         val f = fixture()
         f.native.progress = 1
@@ -455,11 +490,15 @@ class WebLifecycleTest {
                 assertTrue(f.native.indirectLight != null && f.native.indirectLight != first)
                 assertEquals(1, f.freed("IndirectLight"))
                 assertEquals(1, f.freed("Skybox"))
+                assertEquals(2, f.freed("Texture"))
+                assertEquals(2, f.freed("Ktx1Bundle"))
                 f.sceneView.destroy()
                 assertNull(f.native.indirectLight)
                 assertNull(f.native.skybox)
                 assertEquals(2, f.freed("IndirectLight"))
                 assertEquals(2, f.freed("Skybox"))
+                assertEquals(4, f.freed("Texture"))
+                assertEquals(4, f.freed("Ktx1Bundle"))
             }
         }.then { it })
     }
