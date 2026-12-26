@@ -1769,8 +1769,6 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
             node.splatCount = splatCount
             node.shownSplats = shownSplats // a no-op while the same array; re-sorts otherwise
         }
-        // Only the count changes what is drawn; the provider is read per frame.
-        OnChangeEffect(splatCount) { node.requestRender() }
         TransformEffects(node, position, rotation, scale)
         NodeLifecycle(node, content)
     }
