@@ -353,6 +353,19 @@ describe("view_3d_model tool", () => {
     }
   );
 
+  it("bounds rejected URLs even when the preview link would repeat them", async () => {
+    for (const prefix of ["data:model/gltf-binary;base64,", "https://example.org/a.glb?q="]) {
+      const modelUrl = prefix + "x".repeat(10_000);
+      const result = await dispatchTool("view_3d_model", { modelUrl });
+      expect(result.isError).toBe(true);
+      expect(result.content[0]?.text).toContain("…");
+      expect(result.content[0]?.text.length).toBeLessThan(1_000);
+    }
+    const modelUrl = "https://example.org/a.glb";
+    const result = await dispatchTool("view_3d_model", { modelUrl });
+    expect(result.content[0]?.text).toContain(`/view?url=${encodeURIComponent(modelUrl)}`);
+  });
+
   it("refuses a missing modelUrl", async () => {
     const result = await dispatchTool("view_3d_model", {});
     expect(result.isError).toBe(true);
