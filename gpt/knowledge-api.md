@@ -6366,17 +6366,27 @@ val rotation = quaternion.toRotation(order = RotationsOrder.ZYX)
 
 ## Surface Types and background
 
-**The background is black by default**: the default environment lights the scene and draws no image.
-To put a color, a gradient or the app's theme behind the model, let Compose draw it. That takes both
-settings: the default surface hides what is behind it, and an opaque scene is black.
+**The app shows behind the model by default**: a scene that sets no background, light or camera is
+see-through (`SceneStage.Studio`), so the color, gradient or theme Compose draws behind the view is
+its background. Nothing to set:
+
+```kotlin
+SceneView(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) { … }
+```
+
+A scene with its own lights or camera has no stage and is opaque black. To see through it, that
+takes both settings: the default surface hides what is behind it, and an opaque scene is black.
 
 ```kotlin
 SceneView(
     modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
-    surfaceType = SurfaceType.TextureSurface, // a TextureView. SurfaceType.Surface, the default, is faster
+    surfaceType = SurfaceType.TextureSurface, // a TextureView. SurfaceType.Surface is faster
     isOpaque = false,
+    cameraNode = myCamera,
 )
 ```
+
+`stage = SceneStage.None` gives the opaque black background back without setting anything else.
 
 An HDR environment draws its own image behind the model. `createSkybox = false` keeps its light only.
 
