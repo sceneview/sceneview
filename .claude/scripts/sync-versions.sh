@@ -1230,7 +1230,7 @@ fi
 
 # agents/sceneview-web/* — Web skill: jsdelivr CDN @version pin + "currently
 # `X.Y.Z`" prose line.
-for webskill in agents/sceneview-web/SKILL.md agents/sceneview-web/references/cheatsheet.md agents/sceneview-web/references/recipes.md samples/recipes/multi-model.md; do
+for webskill in agents/sceneview-web/SKILL.md agents/sceneview-web/references/cheatsheet.md agents/sceneview-web/references/recipes.md agents/sceneview-web/references/splats-and-picking.md samples/recipes/multi-model.md; do
     F="$REPO_ROOT/$webskill"
     if [ -f "$F" ]; then
         V=$(grep -m1 'sceneview-web@' "$F" | grep -oE 'sceneview-web@[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?' | grep -oE '[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?' | head -1 || echo "NOT FOUND")
@@ -1940,7 +1940,7 @@ if changed:
     fi
 
     # agents/sceneview-web/* — CDN @version + "currently `X.Y.Z`" prose.
-    for webskill in agents/sceneview-web/SKILL.md agents/sceneview-web/references/cheatsheet.md agents/sceneview-web/references/recipes.md samples/recipes/multi-model.md; do
+    for webskill in agents/sceneview-web/SKILL.md agents/sceneview-web/references/cheatsheet.md agents/sceneview-web/references/recipes.md agents/sceneview-web/references/splats-and-picking.md samples/recipes/multi-model.md; do
         F="$REPO_ROOT/$webskill"
         [ -f "$F" ] || continue
         CURRENT=$(grep -m1 'sceneview-web@' "$F" | grep -oE 'sceneview-web@[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?' | grep -oE '[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?' | head -1 || echo "")

@@ -99,7 +99,8 @@ out `scene-viewer`, which closes on open since late October 2026.
 
 ```html
 <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
-<model-viewer src="chair.glb" ios-src="chair.usdz" ar ar-modes="webxr quick-look" camera-controls></model-viewer>
+<model-viewer src="chair.glb" ios-src="chair.usdz" ar ar-modes="webxr quick-look" camera-controls
+  style="width:100%;height:480px"></model-viewer>
 ```
 
 ## Models to test with
