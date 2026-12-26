@@ -64,6 +64,10 @@ android {
         buildConfigField 'String', 'VERSION_NAME', "\"${project.properties['VERSION_NAME']}\""
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        // TEMPORARY (default look, not for merge): the emulator leg runs the two classes under
+        // review only, so their images come back in minutes.
+        testInstrumentationRunnerArguments.put('class',
+            'io.github.sceneview.render.DefaultLookRenderTest,io.github.sceneview.render.DefaultLookJudgeTest')
     }
 
     buildTypes {
