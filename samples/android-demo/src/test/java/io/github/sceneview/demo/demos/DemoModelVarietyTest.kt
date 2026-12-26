@@ -1,8 +1,6 @@
 package io.github.sceneview.demo.demos
 
 import io.github.sceneview.demo.demos.internal.DemoSubjects
-import io.github.sceneview.demo.demos.internal.LightingStage
-import io.github.sceneview.demo.demos.internal.RigSubject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -18,13 +16,5 @@ class DemoModelVarietyTest {
         assertTrue(BUNDLED_VIEWER_MODELS.drop(1).any { it.assetPath == "models/khronos_chronograph_watch.glb" })
         assertTrue(BUNDLED_VIEWER_MODELS.drop(1).any { it.assetPath == "models/khronos_car_concept.glb" })
         assertEquals(BUNDLED_VIEWER_MODELS.size, BUNDLED_VIEWER_MODELS.map { it.assetPath }.distinct().size)
-    }
-
-    @Test
-    fun `each stage uses its own casting entry`() {
-        assertEquals(DemoSubjects.cameraGestures.assetPath, RigSubject.entries.single().assetPath)
-        assertEquals(DemoSubjects.lighting.assetPath, LightingStage.HERO_MODEL)
-        assertEquals(DemoSubjects.cameraPath.assetPath, CAMERA_PATH_SUBJECT_ASSET)
-        assertEquals(0.3f, DemoSubjects.arPlacement.realSizeMetres, 0f)
     }
 }

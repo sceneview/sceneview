@@ -17,6 +17,7 @@ import io.github.sceneview.gesture.CameraGestureDetector
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Transform
 import io.github.sceneview.demo.ContinuousCameraManipulator
+import io.github.sceneview.demo.EntranceCameraManipulator
 
 /** How long a source eases a cut: the turntable glides a framing change over this. */
 private const val PRESENTED_GLIDE = ContinuousCameraManipulator.DEFAULT_CUT_BLEND_MILLIS / 1000f
@@ -55,7 +56,7 @@ internal class ViewerDoubleTapCamera(
     // turntable). Scripted shots (Animation) and authored entrances keep the table's decision.
     private val presentsStartingView: () -> Boolean = { false },
     private val onAuthoredEntrance: (Position?) -> Unit = { eye ->
-        (source() as? io.github.sceneview.demo.EntranceCameraManipulator)?.let { seedViewerEntrance(it, eye) }
+        (source() as? EntranceCameraManipulator)?.let { seedViewerEntrance(it, eye) }
     },
 ) : CameraGestureDetector.CameraManipulator {
     internal data class Pose(val eye: Position, val target: Position) {
@@ -106,7 +107,7 @@ internal class ViewerDoubleTapCamera(
     private fun transform(p: Pose) = Transform(lookAt(p.eye, p.target, Float3(0f, 1f, 0f)))
     private fun picture(): Pose {
         val t = shown ?: source().getTransform().also { shown = it }
-        val pivot = shownTarget ?: (t.position - Position(t.z.x, t.z.y, t.z.z) * length(t.position - homeTarget()))
+        val pivot = shownTarget ?: (t.position - t.z.xyz * length(t.position - homeTarget()))
         return Pose(t.position, pivot)
     }
     private fun publish(value: Float?) {
@@ -117,7 +118,7 @@ internal class ViewerDoubleTapCamera(
     }
     private fun nativePose(leaf: CameraGestureDetector.CameraManipulator, k: Float): Pose =
         (leaf as? ViewerCanonicalPose)?.canonicalPose() ?: leaf.getTransform().let {
-            Pose(it.position, it.position - Position(it.z.x, it.z.y, it.z.z) * k)
+            Pose(it.position, it.position - it.z.xyz * k)
         }
     private fun makeNative(p: Pose) {
         state = State.Free(p, previousNative = p)
@@ -168,7 +169,7 @@ internal class ViewerDoubleTapCamera(
         if (!contentReady()) return
         val start = picture()
         hit = null
-        (source() as? io.github.sceneview.demo.EntranceCameraManipulator)?.startOver()
+        (source() as? EntranceCameraManipulator)?.startOver()
         onAuthoredEntrance(homeTarget() + start.eye - start.target)
         fly(canonical(start), Kind.ToSource)
     }
@@ -250,19 +251,17 @@ internal class ViewerDoubleTapCamera(
     internal data class Snapshot(
         val state: State, val framing: Pose, val from: Pose, val goal: Pose, val time: Float,
         val shown: Transform?, val target: Position?, val published: Float?, val external: Float?,
-        val entrance: ViewerEntranceSeed?, val modelPicture: Pose?, val firstFramingApplied: Boolean,
+        val entranceStart: Position?, val modelPicture: Pose?, val firstFramingApplied: Boolean,
         val modelCenter: Position?,
     )
     internal fun snapshot() = Snapshot(state, framing, framingFrom, framingGoal, framingTime, shown, shownTarget,
-        lastPublished, lastExternal, (source() as? io.github.sceneview.demo.EntranceCameraManipulator)?.let(::captureViewerEntrance),
+        lastPublished, lastExternal, (source() as? EntranceCameraManipulator)?.flightStartEye,
         modelPicture, firstFramingApplied, lastModelCenter)
     internal fun restore(snapshot: Snapshot) {
         framing = snapshot.framing; framingFrom = snapshot.from; framingGoal = snapshot.goal; framingTime = snapshot.time
         lastPublished = snapshot.published; lastExternal = snapshot.external
         onDistanceChange(snapshot.published)
-        snapshot.entrance?.let { seed ->
-            (source() as? io.github.sceneview.demo.EntranceCameraManipulator)?.let { restoreViewerEntrance(it, seed) }
-        }
+        (source() as? EntranceCameraManipulator)?.flightStartEye = snapshot.entranceStart
         modelPicture = snapshot.modelPicture; firstFramingApplied = snapshot.firstFramingApplied
         lastModelCenter = snapshot.modelCenter
         state = snapshot.state
@@ -376,7 +375,7 @@ internal class ViewerDoubleTapCamera(
         val p = when (val s = state) {
             State.Presenting -> {
                 val t = source().getTransform()
-                val target = t.position - Position(t.z.x, t.z.y, t.z.z) * length(t.position - homeTarget())
+                val target = t.position - t.z.xyz * length(t.position - homeTarget())
                 shown = t; shownTarget = target; publish(null)
                 if (contentReady()) { modelPicture = Pose(t.position, target); lastModelCenter = modelCenter() }
                 return t
@@ -437,7 +436,7 @@ internal class ViewerDoubleTapCamera(
                     Kind.Home -> if (s.distanceEdited) s.to else boundedDestination(home())
                     Kind.ToSource -> if (s.awaitingContent) s.to else {
                         val t = source().getTransform()
-                        val target = t.position - Position(t.z.x, t.z.y, t.z.z) * length(t.position - homeTarget())
+                        val target = t.position - t.z.xyz * length(t.position - homeTarget())
                         val destination = canonical(Pose(t.position, target))
                         if (s.distanceEdited) destination.distance(s.to.k) else destination
                     }
@@ -510,38 +509,16 @@ private class CanonicalNativeCamera(eye: Position, target: Position, min: Float,
     override fun canonicalPose(): ViewerDoubleTapCamera.Pose {
         val t = getTransform()
         val k = radius.getFloat(this).coerceAtLeast(1e-4f)
-        return ViewerDoubleTapCamera.Pose(t.position, t.position - Position(t.z.x, t.z.y, t.z.z) * k)
+        return ViewerDoubleTapCamera.Pose(t.position, t.position - t.z.xyz * k)
     }
 }
 
-/** Sample compatibility bridge until EntranceCameraManipulator accepts an explicit start pose. */
-internal data class ViewerEntranceSeed(val eye: Position?, val hold: Float?)
-private object ViewerEntranceFields {
-    val eye = io.github.sceneview.demo.EntranceCameraManipulator::class.java
-        .getDeclaredField("flightStartEye").also { it.isAccessible = true }
-    val progress = io.github.sceneview.demo.EntranceCameraManipulator::class.java
-        .getDeclaredField("progress").also { it.isAccessible = true }
-    val hold = io.github.sceneview.demo.EntranceCameraManipulator::class.java
-        .getDeclaredField("recenterHoldProgress").also { it.isAccessible = true }
-}
-internal fun captureViewerEntrance(source: io.github.sceneview.demo.EntranceCameraManipulator) =
-    ViewerEntranceSeed(ViewerEntranceFields.eye.get(source) as Position?, ViewerEntranceFields.hold.get(source) as Float?)
-
-internal fun restoreViewerEntrance(source: io.github.sceneview.demo.EntranceCameraManipulator, seed: ViewerEntranceSeed) {
-    ViewerEntranceFields.eye.set(source, seed.eye)
-    ViewerEntranceFields.hold.set(source, seed.hold)
-}
-@Suppress("UNCHECKED_CAST")
 private fun viewerEntranceProgress(source: CameraGestureDetector.CameraManipulator): Float =
-    if (source is io.github.sceneview.demo.EntranceCameraManipulator)
-        (ViewerEntranceFields.progress.get(source) as () -> Float)() else 1f
+    (source as? EntranceCameraManipulator)?.progress?.invoke() ?: 1f
 
 /** Seed only the authored source's eye; Flying owns continuity of both eye and gaze. */
-internal fun seedViewerEntrance(source: io.github.sceneview.demo.EntranceCameraManipulator, eye: Position?) {
-    if (eye != null && captureViewerEntrance(source).eye != null) return
-    source.startOver()
-    // Never wait for progress to drop: home and QA progress may stay at one forever.
-    restoreViewerEntrance(source, ViewerEntranceSeed(eye, null))
+internal fun seedViewerEntrance(source: EntranceCameraManipulator, eye: Position?) {
+    if (eye == null || source.flightStartEye == null) source.flightStartEye = eye
 }
 
 @Composable

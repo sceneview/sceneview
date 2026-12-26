@@ -16,107 +16,68 @@ internal object RerunFlatBuffer {
         /** A vector of tables (or strings). */
         class Vector(val items: List<Node>) : Node()
 
-        /** A vector of fixed-size structs, already packed. */
-        class Structs(val count: Int, val alignment: Int, val bytes: ByteArray) : Node()
+        /** A vector of structs of two int64 (a record batch's nodes and buffers), already packed. */
+        class LongPairs(val bytes: ByteArray) : Node()
     }
 
     sealed class Slot(val size: Int) {
-        class U8(val value: Int) : Slot(1)
-        class Bool(val value: Boolean) : Slot(1)
-        class I16(val value: Int) : Slot(2)
-        class I32(val value: Int) : Slot(4)
-        class I64(val value: Long) : Slot(8)
+        /** A number, stored inline in [size] bytes. */
+        sealed class Scalar(val value: Long, size: Int) : Slot(size)
+        class U8(value: Int) : Scalar(value.toLong(), 1)
+        class Bool(value: Boolean) : Scalar(if (value) 1L else 0L, 1)
+        class I16(value: Int) : Scalar(value.toLong(), 2)
+        class I32(value: Int) : Scalar(value.toLong(), 4)
+        class I64(value: Long) : Scalar(value, 8)
         class Child(val node: Node) : Slot(4)
     }
 
     /** The whole buffer: a root offset, then the root table. */
     fun serialize(root: Node): ByteArray {
         val writer = Writer()
-        writer.zeros(4)
-        val rootPosition = writer.write(root)
-        writer.patchOffset(0, rootPosition)
-        return writer.toByteArray()
+        writer.out.zeros(4)
+        writer.patchOffset(0, writer.write(root))
+        return writer.out.toByteArray()
     }
 
     private class Writer {
-        private var bytes = ByteArray(INITIAL_CAPACITY)
-        var size = 0
-            private set
+        val out = LittleEndian()
 
-        fun toByteArray(): ByteArray = bytes.copyOf(size)
-
-        private fun ensure(extra: Int) {
-            if (size + extra > bytes.size) bytes = bytes.copyOf(maxOf(bytes.size * 2, size + extra))
-        }
-
-        fun append(byte: Int) {
-            ensure(1)
-            bytes[size++] = byte.toByte()
-        }
-
-        fun append(data: ByteArray) {
-            ensure(data.size)
-            data.copyInto(bytes, size)
-            size += data.size
-        }
-
-        fun zeros(count: Int) {
-            ensure(count)
-            size += count // The array is zero-filled past `size`: it only ever grows.
-        }
-
-        fun pad(alignment: Int) {
-            while (size % alignment != 0) append(0)
-        }
-
-        /** Little-endian [value] of [width] bytes at the end. */
-        fun put(value: Long, width: Int) {
-            ensure(width)
-            store(value, width, size)
-            size += width
-        }
-
-        fun store(value: Long, width: Int, position: Int) {
-            for (i in 0 until width) bytes[position + i] = (value ushr (Byte.SIZE_BITS * i)).toByte()
-        }
-
-        fun patchOffset(position: Int, target: Int) = store((target - position).toLong(), 4, position)
+        fun patchOffset(position: Int, target: Int) = out.set(position, (target - position).toLong(), 4)
 
         /** Writes [node] at the end of the buffer and returns the position offsets target. */
         fun write(node: Node): Int = when (node) {
             is Node.Text -> writeString(node.value)
             is Node.Vector -> writeVector(node.items)
-            is Node.Structs -> writeStructs(node)
+            is Node.LongPairs -> writeLongPairs(node.bytes)
             is Node.Table -> writeTable(node.slots)
         }
 
         private fun writeString(value: String): Int {
-            pad(4)
-            val position = size
+            out.pad(4)
+            val position = out.size
             val utf8 = value.encodeToByteArray()
-            put(utf8.size.toLong(), 4)
-            append(utf8)
-            append(0)
+            out.int(utf8.size)
+            out.bytes(utf8)
+            out.byte(0)
             return position
         }
 
         private fun writeVector(items: List<Node>): Int {
-            pad(4)
-            val position = size
-            put(items.size.toLong(), 4)
-            val slots = size
-            zeros(4 * items.size)
+            out.pad(4)
+            val position = out.size
+            out.int(items.size)
+            val slots = out.size
+            out.zeros(4 * items.size)
             items.forEachIndexed { index, item -> patchOffset(slots + 4 * index, write(item)) }
             return position
         }
 
-        private fun writeStructs(node: Node.Structs): Int {
-            pad(4)
-            // The elements follow the 4-byte length and must be aligned themselves.
-            while ((size + 4) % node.alignment != 0) append(0)
-            val position = size
-            put(node.count.toLong(), 4)
-            append(node.bytes)
+        private fun writeLongPairs(bytes: ByteArray): Int {
+            // The elements follow the 4-byte length and must be 8-aligned themselves.
+            while (out.size % 8 != 4) out.byte(0)
+            val position = out.size
+            out.int(bytes.size / 16)
+            out.bytes(bytes)
             return position
         }
 
@@ -135,35 +96,27 @@ internal object RerunFlatBuffer {
             }
             val slotCount = (slots.keys.maxOrNull() ?: -1) + 1
 
-            pad(2)
-            val vtable = size
-            put((4 + 2 * slotCount).toLong(), 2)
-            put(inlineSize.toLong(), 2)
-            for (id in 0 until slotCount) put((inlineOffset[id] ?: 0).toLong(), 2)
+            out.pad(2)
+            val vtable = out.size
+            out.long((4 + 2 * slotCount).toLong(), 2)
+            out.long(inlineSize.toLong(), 2)
+            for (id in 0 until slotCount) out.long((inlineOffset[id] ?: 0).toLong(), 2)
 
-            pad(maxAlignment)
-            val table = size
-            put((table - vtable).toLong(), 4)
-            zeros(inlineSize - 4)
+            out.pad(maxAlignment)
+            val table = out.size
+            out.int(table - vtable)
+            out.zeros(inlineSize - 4)
 
             val pending = ArrayList<Pair<Int, Node>>()
             for (id in order) {
                 val position = table + inlineOffset.getValue(id)
                 when (val slot = slots.getValue(id)) {
-                    is Slot.U8 -> store(slot.value.toLong(), 1, position)
-                    is Slot.Bool -> store(if (slot.value) 1L else 0L, 1, position)
-                    is Slot.I16 -> store(slot.value.toLong(), 2, position)
-                    is Slot.I32 -> store(slot.value.toLong(), 4, position)
-                    is Slot.I64 -> store(slot.value, 8, position)
+                    is Slot.Scalar -> out.set(position, slot.value, slot.size)
                     is Slot.Child -> pending += position to slot.node
                 }
             }
             for ((position, child) in pending) patchOffset(position, write(child))
             return table
-        }
-
-        private companion object {
-            const val INITIAL_CAPACITY = 256
         }
     }
 }

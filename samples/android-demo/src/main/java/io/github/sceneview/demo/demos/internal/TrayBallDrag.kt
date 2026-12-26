@@ -3,6 +3,8 @@ package io.github.sceneview.demo.demos.internal
 import android.view.MotionEvent
 import dev.romainguy.kotlin.math.Float3
 import dev.romainguy.kotlin.math.Float4
+import dev.romainguy.kotlin.math.dot
+import dev.romainguy.kotlin.math.length
 import dev.romainguy.kotlin.math.rotation as rotationMatrix
 import dev.romainguy.kotlin.math.transpose
 import io.github.sceneview.math.Rotation
@@ -48,8 +50,7 @@ object TrayBallDrag {
     fun toTrayFrame(pitchDegrees: Float, rollDegrees: Float, v: Float3): Float3 {
         if (pitchDegrees == 0f && rollDegrees == 0f) return v
         val trayRotation = rotationMatrix(Rotation(pitchDegrees, 0f, rollDegrees).toQuaternion())
-        val local = transpose(trayRotation) * Float4(v.x, v.y, v.z, 0f)
-        return Float3(local.x, local.y, local.z)
+        return (transpose(trayRotation) * Float4(v, 0f)).xyz
     }
 
     /** A candidate ball for [pickBall]: its [id], its centre in the tray's frame and its radius. */
@@ -60,18 +61,12 @@ object TrayBallDrag {
      * first within [PICK_SLOP] of its surface, or `null` when it passes clear of all of them.
      */
     fun pickBall(origin: Float3, direction: Float3, candidates: Iterable<Candidate>): Int? {
-        val d = normalizeOrNull(direction) ?: return null
-        var bestId: Int? = null
-        var bestT = Float.MAX_VALUE
-        for (c in candidates) {
-            val reach = c.radius + PICK_SLOP
-            val t = raySphere(origin, d, c.center, reach) ?: continue
-            if (t < bestT) {
-                bestT = t
-                bestId = c.id
-            }
-        }
-        return bestId
+        val reach = length(direction)
+        if (reach < 1e-6f) return null
+        val d = direction / reach
+        return candidates
+            .mapNotNull { ball -> raySphere(origin, d, ball.center, ball.radius + PICK_SLOP)?.let { ball.id to it } }
+            .minByOrNull { (_, distance) -> distance }?.first
     }
 
     /**
@@ -126,11 +121,9 @@ object TrayBallDrag {
 
     /** Nearest non-negative distance along unit [d] at which the ray enters the sphere, if any. */
     private fun raySphere(origin: Float3, d: Float3, center: Float3, radius: Float): Float? {
-        val ox = origin.x - center.x
-        val oy = origin.y - center.y
-        val oz = origin.z - center.z
-        val b = ox * d.x + oy * d.y + oz * d.z
-        val c = ox * ox + oy * oy + oz * oz - radius * radius
+        val o = origin - center
+        val b = dot(o, d)
+        val c = dot(o, o) - radius * radius
         val discriminant = b * b - c
         if (discriminant < 0f) return null
         val root = sqrt(discriminant)
@@ -141,12 +134,6 @@ object TrayBallDrag {
             far >= 0f -> 0f // The eye is inside the reach: the ball is right there.
             else -> null
         }
-    }
-
-    private fun normalizeOrNull(v: Float3): Float3? {
-        val length = sqrt(v.x * v.x + v.y * v.y + v.z * v.z)
-        if (length < 1e-6f) return null
-        return Float3(v.x / length, v.y / length, v.z / length)
     }
 
     /**

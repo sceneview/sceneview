@@ -276,6 +276,18 @@ internal object GltfLimits {
         /** The animation part of [framingData], including joint tips when available. */
         fun animationData(resource: (String) -> Buffer? = { null }) = framingData(resource).second
 
+        /** What tells the tapped part of this model, or `null` for a model without a mesh. */
+        fun pickGeometry(resource: (uri: String) -> Buffer? = { null }): GltfPickGeometry? {
+            val json = json ?: return null
+            return try {
+                GltfPickGeometry.read(json, Gltf(json, glb, bin, resource)::accessorFloats)
+            } catch (_: RuntimeException) {
+                null
+            } catch (_: OutOfMemoryError) {
+                null
+            }
+        }
+
         private fun readAnimationData(
             resource: (uri: String) -> Buffer?,
             tips: Map<Int, GltfRestPose.JointTip>,
@@ -722,6 +734,11 @@ internal object GltfLimits {
             if (offset < 0 || offset + (count - 1) * stride + elementSize > bytes.limit()) return null
             val normalized = accessor.optBoolean("normalized", false)
             val out = FloatArray((count * components).toInt())
+            if (componentType == FLOAT && stride == elementSize.toLong()) {
+                bytes.position(offset.toInt())
+                bytes.slice().order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().get(out)
+                return out
+            }
             for (e in 0 until count.toInt()) {
                 for (c in 0 until components) {
                     val at = (offset + e * stride + c * size).toInt()

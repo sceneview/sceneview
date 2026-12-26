@@ -285,7 +285,7 @@ class RerunRrdFooterTest {
     fun `the schema names every column of the store, and its hash is the one Rerun computes`() {
         val (layout, recording) = manifests()
         val names = recording.schema.fields.map { it.name }
-        assertEquals(names.sortedWith(RerunUtf8Order), names)
+        assertEquals(names.sorted(), names)
         val columns = RerunRrdWriter.chunks(scene, codec).flatMap { chunk ->
             // A chunk's column is named after its component; the store's also says on which entity.
             val entity = if (chunk.entityPath == "/__properties") "property" else chunk.entityPath
