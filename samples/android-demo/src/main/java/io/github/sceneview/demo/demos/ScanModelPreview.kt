@@ -54,7 +54,6 @@ import io.github.sceneview.demo.demos.internal.ScanHoleMarks
 import io.github.sceneview.demo.demos.internal.ScanLiveGaps
 import io.github.sceneview.demo.demos.internal.RoomDollhouse
 import io.github.sceneview.demo.demos.internal.RoomMeasure
-import io.github.sceneview.demo.demos.internal.ScanGroundMeshes
 import io.github.sceneview.demo.demos.internal.ScanModelFollow
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
@@ -191,7 +190,7 @@ internal fun ScanModelPreview(
     }
     // The floor still empty under the model: only the gap the guidance names is hatched, one
     // indication of where to go.
-    var ground by remember { mutableStateOf<ScanGroundMeshes?>(null) }
+    var marks by remember { mutableStateOf<DebugMesh?>(null) }
     val holes by rememberUpdatedState(onHoles)
     val named by rememberUpdatedState(target)
     if (coverage != null) {
@@ -240,12 +239,11 @@ internal fun ScanModelPreview(
                     markedOn = floor
                     markedFor = aim
                     val f = floor
-                    ground = if (f == null) null else withContext(Dispatchers.Default) {
+                    marks = if (f == null) null else withContext(Dispatchers.Default) {
                         val box = aim?.let { (x, z) ->
                             gaps.minByOrNull { gap(it.second, x, z) }?.takeIf { gap(it.second, x, z) <= SAME_GAP_M2 }?.first
                         }
-                        // The named gap alone, on the ground's weak layer.
-                        ScanGroundMeshes(DebugMesh(), DebugMesh(), weakFill = ScanHoleMarks.of(f, box))
+                        ScanHoleMarks.of(f, box)
                     }
                 }
                 delay(MARKS_REFRESH_MS)
@@ -253,9 +251,7 @@ internal fun ScanModelPreview(
         }
     }
     // The guidance amber on the gap named, toned into the dark stage.
-    val groundColors = ScanGroundColors.currentLive().let { base ->
-        base.copy(weak = lerp(StageChrome.Media.ground, SceneViewTokens.ArOverlay.accentGuidance, NAMED_HATCH_TINT))
-    }
+    val marksColor = lerp(StageChrome.Media.ground, SceneViewTokens.ArOverlay.accentGuidance, NAMED_HATCH_TINT)
     val orbit = remember(media) {
         ArDebugOrbitCamera(
             drift = false, band = OrbitBand.CARD,
@@ -318,7 +314,7 @@ internal fun ScanModelPreview(
                 phoneOnly = true,
                 drivesSession = false,
                 // From behind and above the phone, eased, stepping back as the room grows.
-                content = { ScanLiveGroundLayer(ground, engine, materialLoader, groundColors) },
+                content = { ScanHoleMarksLayer(marks, marksColor, engine, materialLoader) },
                 follow = { frame ->
                     phoneFollow.poseFor(
                         frame.camera, frame.time, ArDebugFraming.HOME_AZIMUTH, currentBounds, currentReach,

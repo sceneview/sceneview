@@ -8,7 +8,6 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RadialGradient
 import android.graphics.Shader
-import android.graphics.Typeface
 import androidx.annotation.ColorInt
 import com.google.android.filament.ColorGrading
 import com.google.android.filament.Engine
@@ -591,37 +590,11 @@ internal class ReplayLayers(
         measureLabels = null
     }
 
-    /**
-     * The dimensions' atlas: [labels]' width on row 0 and depth on row 1, in the ink with a halo
-     * of the ground, and the solid strip the lines sample.
-     */
+    /** The dimensions' atlas ([MeasureAtlas]) redrawn with [labels], in the ink with a halo of the ground. */
     private fun drawMeasureLabels(labels: Pair<String, String>) {
-        val width = MeasureDrawing.ATLAS_WIDTH
-        val height = MeasureDrawing.ATLAS_HEIGHT
-        val row = MeasureDrawing.ROW_HEIGHT
-        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = measureInk
-            textSize = MeasureDrawing.FONT_PX
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        }
-        val halo = Paint(ink).apply {
-            color = measureHalo
-            style = Paint.Style.STROKE
-            strokeWidth = MEASURE_HALO_PX
-            strokeJoin = Paint.Join.ROUND
-        }
-        listOf(labels.first, labels.second).forEachIndexed { index, text ->
-            val baseline = index * row + (row - ink.ascent() - ink.descent()) / 2f
-            canvas.drawText(text, MeasureDrawing.PAD_PX, baseline, halo)
-            canvas.drawText(text, MeasureDrawing.PAD_PX, baseline, ink)
-            val padded = ink.measureText(text) + 2 * MeasureDrawing.PAD_PX
-            measureLabelWidths[index] = padded.coerceAtMost(width.toFloat())
-        }
-        val solid = MeasureDrawing.ATLAS_HEIGHT - MeasureDrawing.SOLID_HEIGHT
-        canvas.drawRect(0f, solid.toFloat(), width.toFloat(), height.toFloat(), Paint().apply { color = measureInk })
-        val texture = texture(bitmap)
+        val drawn = MeasureAtlas.draw(labels, measureInk, measureHalo)
+        measureLabelWidths = drawn.labelWidths
+        val texture = texture(drawn.bitmap)
         measureMaterial.setTexture(texture, clamp)
         if (measureTexture !== atlas) {
             textures -= measureTexture
@@ -785,9 +758,6 @@ internal class ReplayLayers(
 
         /** The dimensions are rebuilt at every 5 % of zoom. */
         const val MEASURE_ZOOM_STEP = MeasureSize.ZOOM_STEP
-
-        /** The halo round the atlas's figures ([MeasureDrawing.FONT_PX] bold in a 128 px row). */
-        const val MEASURE_HALO_PX = 14f
 
         /** Two triangles per surfel ([DenseSurfels.mesh]). */
         const val INDICES_PER_SURFEL = 6

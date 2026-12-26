@@ -610,7 +610,7 @@ internal fun trailColorAt(palette: DebugPalette, age: Float): Color {
     else lerp(palette.trailMid, palette.trailNew, (f - 0.5f) * 2f)
 }
 
-private fun MaterialLoader.createLayerMaterial(paint: LayerPaint): MaterialInstance =
+internal fun MaterialLoader.createLayerMaterial(paint: LayerPaint): MaterialInstance =
     createUnlitColorInstance(paint.color).apply {
         // The opaque unlit material culls back faces; ribbons and fans are seen from both sides.
         if (paint.color.alpha >= 1f) setCullingMode(Material.CullingMode.NONE)
