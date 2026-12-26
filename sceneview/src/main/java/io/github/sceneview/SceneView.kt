@@ -1493,7 +1493,7 @@ fun SceneView(
 
 /**
  * Asynchronously loads a GLB, glTF, STL, OBJ, PLY or 3MF [ModelInstance] from [assetFileLocation].
- * Gaussian splats (`.ply`, `.spz`) load with [rememberSplatCloud].
+ * Gaussian splats (`.ply`, `.spz`, `.splat`) load with [rememberSplatCloud].
  *
  * Returns `null` while loading is in progress or after a failure (logged), then triggers
  * recomposition once the model is ready. Use [rememberModelLoadState] to distinguish loading
