@@ -1071,8 +1071,11 @@ fun NodeScope.Chair() {
     rememberModelInstance(modelLoader, "models/chair.glb")?.let { instance ->
         // Bottom-aligned: the model's feet are on the origin, whatever its authored pivot.
         ModelNode(modelInstance = instance, centerOrigin = Position(0f, -1f, 0f))
-        // No real surface is known under the model: a contact shadow is what makes it stand.
-        ContactShadow(size = Size(x = 0.8f, y = 0f, z = 0.8f))
+        // No real surface is known under the model: the shadow is what makes it stand. Over a
+        // camera picture one wide, soft shadow leaves the model floating: keep it as the penumbra
+        // and add a dark, tight one under the feet, both sized from the model's footprint.
+        ContactShadow(size = Size(x = 1.2f, y = 0f, z = 1.2f))
+        ContactShadow(size = Size(x = 0.5f, y = 0f, z = 0.5f), intensity = 0.64f)
     }
 }
 ```
