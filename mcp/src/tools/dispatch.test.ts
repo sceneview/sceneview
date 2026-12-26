@@ -1,64 +1,61 @@
 import { describe, expect, it } from "vitest";
+import { ANIMATION_GUIDE, GESTURE_GUIDE, PERFORMANCE_TIPS } from "../advanced-guides.js";
+import {
+  COLLISION_GUIDE,
+  MATERIAL_GUIDE,
+  MODEL_OPTIMIZATION_GUIDE,
+  WEB_RENDERING_GUIDE,
+} from "../extra-guides.js";
+import {
+  AR_SETUP_GUIDE,
+  BEST_PRACTICES,
+  PLATFORM_ROADMAP,
+  TROUBLESHOOTING_GUIDE,
+} from "../guides.js";
+import { MIGRATION_GUIDE } from "../migration.js";
 import { SAMPLES } from "../samples.js";
-import { dispatchTool, getAllTools, getToolDefinition, TOOL_DEFINITIONS } from "./index.js";
+import { WEB_SETUP } from "../web-setup.js";
+import {
+  API_DOCS,
+  dispatchTool,
+  getAllTools,
+  getToolDefinition,
+  TOOL_DEFINITIONS,
+} from "./index.js";
 
-describe("tools library — getAllTools", () => {
-  it("exposes at least the 15 free tools", () => {
-    const names = getAllTools().map((t) => t.name);
-    expect(names.length).toBeGreaterThanOrEqual(15);
-    for (const free of [
-      "get_sample",
-      "list_samples",
-      "get_setup",
-      "validate_code",
-      "get_node_reference",
-      "get_platform_roadmap",
-      "get_best_practices",
-      "get_troubleshooting",
-      "debug_issue",
-      "list_platforms",
-      "get_animation_guide",
-      "get_gesture_guide",
-      "get_performance_tips",
-      "get_material_guide",
-      "get_collision_guide",
-    ]) {
-      expect(names).toContain(free);
-    }
-  });
-
-  it("has no duplicate tool names", () => {
-    const names = TOOL_DEFINITIONS.map((t) => t.name);
-    const unique = new Set(names);
-    expect(unique.size).toBe(names.length);
-  });
-
-  it("returns a copy — mutating the result does not affect internal state", () => {
-    const a = getAllTools();
-    a.pop();
-    const b = getAllTools();
-    expect(b.length).toBe(a.length + 1);
-  });
+it("gives a program that embeds the tools their list, one by name, and the reference", () => {
+  getAllTools().pop();
+  expect(getAllTools()).toEqual(TOOL_DEFINITIONS);
+  expect(getToolDefinition("get_sample")?.name).toBe("get_sample");
+  expect(getToolDefinition("definitely_not_a_tool")).toBeUndefined();
+  expect(API_DOCS).toContain("ModelNode");
 });
 
-describe("tools library — getToolDefinition", () => {
-  it("finds a known tool by name", () => {
-    const def = getToolDefinition("get_sample");
-    expect(def).toBeDefined();
-    expect(def?.description).toMatch(/complete sample/i);
-  });
-
-  it("returns undefined for unknown names", () => {
-    expect(getToolDefinition("definitely_not_a_tool")).toBeUndefined();
-  });
+it("defines each tool once", () => {
+  const names = TOOL_DEFINITIONS.map((t) => t.name);
+  expect(new Set(names).size).toBe(names.length);
 });
 
 describe("tools library — dispatchTool", () => {
-  it("runs a simple free tool without args", async () => {
-    const result = await dispatchTool("get_migration_guide", undefined);
-    expect(result.isError).toBeFalsy();
-    expect(result.content[0]?.type).toBe("text");
-    expect(result.content[0]?.text.length).toBeGreaterThan(0);
+  it.each([
+    ["get_animation_guide", ANIMATION_GUIDE],
+    ["get_ar_setup", AR_SETUP_GUIDE],
+    ["get_best_practices", BEST_PRACTICES.all],
+    ["get_collision_guide", COLLISION_GUIDE],
+    ["get_gesture_guide", GESTURE_GUIDE],
+    ["get_material_guide", MATERIAL_GUIDE],
+    ["get_migration_guide", MIGRATION_GUIDE],
+    ["get_model_optimization_guide", MODEL_OPTIMIZATION_GUIDE],
+    ["get_performance_tips", PERFORMANCE_TIPS],
+    ["get_platform_roadmap", PLATFORM_ROADMAP],
+    ["get_troubleshooting", TROUBLESHOOTING_GUIDE],
+    ["get_web_rendering_guide", WEB_RENDERING_GUIDE],
+    ["get_web_setup", WEB_SETUP],
+  ])("%s answers with its guide and the disclaimer", async (name, guide) => {
+    const { content, isError } = await dispatchTool(name, undefined);
+    expect(isError).toBeUndefined();
+    expect(content).toEqual([{ type: "text", text: expect.stringContaining(guide) }]);
+    expect(content[0].text).toMatch(/\*Generated code suggestion\. Review before use/);
   });
 
   it("runs a tool that needs args", async () => {

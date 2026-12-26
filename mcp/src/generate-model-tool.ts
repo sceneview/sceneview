@@ -33,18 +33,13 @@ import {
   type ParametricPart,
 } from "./generate-model-parametric.js";
 import { remoteAllowsKeyedGeneration } from "./surfaces.js";
-import type { DispatchContext, ToolResult } from "./tools/types.js";
+import { type DispatchContext, isLocalCaller, type ToolResult } from "./tools/types.js";
 
 /** Largest parametric GLB returned inline (base64) when no `save_to_path` is given. */
 export const MAX_INLINE_GLB_BYTES = 512 * 1024;
 
 function errorResult(text: string): ToolResult {
   return { content: [{ type: "text", text }], isError: true };
-}
-
-/** A shared, multi-user surface must never write to its own disk on a caller's behalf. */
-function canWriteToDisk(ctx: DispatchContext): boolean {
-  return ctx.extras?.surface !== "remote" && !ctx.userId && !ctx.apiKeyId;
 }
 
 function fmt(v: number): string {
@@ -103,7 +98,7 @@ export async function runGenerate3dModel(
   const overwrite = a.overwrite === true;
   let savePath: string | null = null;
   if (a.save_to_path !== undefined && a.save_to_path !== null) {
-    if (!canWriteToDisk(ctx)) {
+    if (!isLocalCaller(ctx)) {
       return errorResult(
         "`save_to_path` is only available in the local package (`npx -y sceneview-mcp`): the hosted endpoint is shared and has no access to your disk. Omit it, or run the server locally."
       );
