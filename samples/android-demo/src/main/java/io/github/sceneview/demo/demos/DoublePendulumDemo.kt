@@ -169,7 +169,7 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
             ),
             DockItem(
                 icon = Icons.Rounded.Gesture,
-                label = stringResource(R.string.demo_double_pendulum_trail),
+                label = stringResource(R.string.demo_double_pendulum_trail_dock),
                 selected = showTrail,
                 onClick = { showTrail = !showTrail },
             ),
