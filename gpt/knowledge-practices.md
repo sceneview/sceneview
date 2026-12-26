@@ -14,17 +14,18 @@
 ## Render Quality
 
 ```kotlin
-enum class RenderQuality { Cinematic, Default, Performance, Adaptive }
+enum class RenderQuality { Cinematic, Default, Performance, @ExperimentalSceneViewApi Adaptive }
 
-// Android 4.84. Used when SceneView omits renderQuality. ARSceneView ignores it.
+// Android 4.84. ARSceneView and deprecated overloads ignore this default.
+@ExperimentalSceneViewApi
 val LocalRenderQuality: ProvidableCompositionLocal<RenderQuality>   // RenderQuality.Default
 ```
 
 | Preset | Shadows | SSAO | Bloom | AA | HDR buffer | Use case |
 |---|---|---|---|---|---|---|
 | `Cinematic` | soft, contact-hardening (PCSS) | HIGH, HIGH upsampling | 0.15 | MSAA 4x + FXAA | HIGH | hero shots on flagship GPUs |
-| `Default` | soft (DPCF), front key light | MEDIUM, bilateral upsampling | 0.10 | FXAA | MEDIUM | the SceneView default: a premium product shot at mid-range cost (Adreno 618 class, 60 fps) |
-| `Adaptive` | DPCF, then PCF if needed | MEDIUM, then off if needed | 0.10 | FXAA | MEDIUM | reduce detail during motion on slower phones |
+| `Default` | soft (DPCF), front key light | MEDIUM, bilateral upsampling | 0.10 | FXAA | MEDIUM | the standard SceneView product shot |
+| `Adaptive` | DPCF, then PCF if needed | MEDIUM, then off if needed | 0.10 | FXAA | MEDIUM | experimental, reduce detail during motion on slower phones |
 | `Performance` | off | OFF | OFF | FXAA | LOW + dynamic resolution | low-end devices, many-model scenes, battery-sensitive flows |
 
 In AR (`createARView` / `rememberARView`), every preset keeps SSAO and bloom off over the camera
@@ -46,23 +47,29 @@ LaunchedEffect(arView) { arView.applyRenderQuality(RenderQuality.Performance) }
 ARSceneView(engine = engine, view = arView) { /* your nodes */ }
 ```
 
-**Android 4.84** adds `SceneView(renderQuality = RenderQuality.Adaptive)`. Each scene starts at
-`Default`. After warm-up, six consecutive frames over the 30 fps budget reduce each dimension to
-67% during motion. If the scene still misses 25 fps, it tries 50%, PCF shadows and no SSAO.
-A lower `maxFps` relaxes those budgets. Adaptive rolls back changes that save less than 15%.
-On-demand scenes restore full detail at rest and remember only confirmed savings between gestures.
-`Continuous` counts as motion. Use `Default` for captures or manual switches. `ARSceneView` and
-direct `applyRenderQuality` calls skip frame measurements and adaptation.
+**Android 4.84, experimental.** Pass `renderQuality = RenderQuality.Adaptive` to one `SceneView`
+or provide it as the default below. Each scene starts at `Default` and uses GPU timings across
+short gestures to choose detail before each drag. Slow frames can lower resolution and simplify
+shading. Adaptive rolls back ineffective changes and raises quality as the load drops.
+On-demand scenes restore full detail at rest. `Continuous` counts as motion. On battery, pair
+Adaptive with `maxFps` to limit the frame rate. Use `Default` for captures or manual switches.
+`ARSceneView` and direct `applyRenderQuality` calls skip frame measurements and adaptation.
 
 ```kotlin
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import io.github.sceneview.ExperimentalSceneViewApi
+import io.github.sceneview.FrameRatePolicy
 import io.github.sceneview.LocalRenderQuality
 import io.github.sceneview.RenderQuality
 import io.github.sceneview.SceneView
 
-// Set a default for every SceneView that omits renderQuality.
-CompositionLocalProvider(LocalRenderQuality provides RenderQuality.Adaptive) {
-    SceneView { /* Your nodes */ }
+@OptIn(ExperimentalSceneViewApi::class)
+@Composable
+fun ProductViewer() {
+    CompositionLocalProvider(LocalRenderQuality provides RenderQuality.Adaptive) {
+        SceneView(frameRatePolicy = FrameRatePolicy.OnDemand(maxFps = 30)) { /* Your nodes */ }
+    }
 }
 ```
 

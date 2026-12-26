@@ -614,7 +614,7 @@ class DemoInteractionTest {
         tap("Smoke"); screenshot("33d_lab_fog_smoke")
         tap("Mist")
         tap("Fog")
-        tap("Smooth edges · geometry"); screenshot("34_lab_msaa_on")
+        tap("Smooth edges · geometry"); screenshot("34_lab_msaa_off")
         tap("Smooth edges · geometry")
         tap("Smooth edges · image"); screenshot("34a_lab_fxaa_off")
         tap("Smooth edges · image")

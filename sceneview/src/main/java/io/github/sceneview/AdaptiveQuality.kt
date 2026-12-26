@@ -103,6 +103,7 @@ internal class AdaptiveQuality(
     private val budget = (1_000_000_000L + fps - 1) / fps
     private val frames = Array(4) { Renderer.FrameInfo() }
     private var readFrom = NEVER
+    private var readUntil = NEVER
     private var lastChange = NEVER
     private var lastMotion = NEVER
     private var measure = false
@@ -112,11 +113,11 @@ internal class AdaptiveQuality(
     private var step = Step.Full
     private var confirmed = step
     private var baseline = 0L
-    private var retryAt = NEVER
+    private var failed = false
     private var upgradedAt = NEVER
     private var upgradeDelay = 0L
     private var upgradeAt = NEVER
-    private val costs = LongArray(6) // Five slow shader compilations alone must never trigger a drop.
+    private val costs = LongArray(6)
     private var samples = 0
     private var easyFrames = 0
     private var emptyReads = 0 // Negative after the first usable duration.
@@ -130,29 +131,28 @@ internal class AdaptiveQuality(
         val moving = animating || interacting || (requested && now - lastChange < REST)
         // ACTION_UP invalidates once more. It must not extend a run of drag events.
         if (interacting || animating) lastChange = NEVER else if (requested) lastChange = now
-        if (moving) lastMotion = now
-        val idle = now - lastMotion >= REST
-        // Don't repeat a failed experiment in the middle of the same orbit.
-        if (!this.interacting && now >= retryAt) retryAt = NEVER
-        this.interacting = interacting
-        val warmingUp = loading || readFrom == NEVER
-        if (idle || warmingUp) {
-            // A trial needs comparable samples on both sides of the switch.
-            step = confirmed
+        if (loading || readFrom == NEVER) {
+            confirmed = Step.Full
+            failed = false
             baseline = 0L
-            resetWindow(if (warmingUp) now + 500 * MS else now)
+            upgradedAt = NEVER
+            changeTo(confirmed, now, warmup = 500 * MS)
         }
-        val next = when {
-            idle -> Step.Full.savings
-            !moving && !loading -> written // Never start a trial during the settle window.
-            else -> held ?: step.savings
-        }
-        if (next != written) {
+        if (moving) {
+            lastMotion = now
+            if (readUntil != Long.MAX_VALUE) readFrom = maxOf(readFrom, now)
+            readUntil = Long.MAX_VALUE
+            // Choose before the first frame of a drag, then hold it until the finger lifts.
+            if (!interacting || !this.interacting) adjust(now, interacting)
+        } else if (readUntil == Long.MAX_VALUE) readUntil = now
+        this.interacting = interacting
+        val next = if (moving) held ?: step.savings else Step.Full.savings
+        if (next != written && (moving || now - lastMotion >= REST)) {
             write(next)
             written = next
-            resetWindow(now + 200 * MS) // A new shader variant may compile after a switch.
         }
-        measure = moving && held == null && now >= readFrom
+        // Drain late completions during settling. Only frames begun in motion count.
+        measure = held == null && now >= readFrom && now - lastMotion <= SETTLE_DURATION_NANOS
     }
 
     fun restore() {
@@ -164,13 +164,14 @@ internal class AdaptiveQuality(
         if (!measure) return
         for (i in readFrames(frames) - 1 downTo 0) {
             val frame = frames[i]
-            if (frame.beginFrame < readFrom || frame.gpuFrameDuration <= 0L) continue
+            if (frame.beginFrame !in readFrom until readUntil || frame.gpuFrameDuration <= 0L) continue
             if (BuildConfig.DEBUG && emptyReads >= 0) {
                 log("First GPU duration: ${frame.gpuFrameDuration / MS} ms")
                 emptyReads = -1
             }
             readFrom = frame.beginFrame + 1
-            if (sample(frame.gpuFrameDuration, frame.beginFrame)) break
+            costs[samples++ % costs.size] = frame.gpuFrameDuration
+            easyFrames = if (frame.gpuFrameDuration < budget * 0.4) easyFrames + 1 else 0
         }
         if (BuildConfig.DEBUG && emptyReads in 0 until costs.size) {
             emptyReads++
@@ -178,18 +179,20 @@ internal class AdaptiveQuality(
         }
     }
 
-    private fun resetWindow(from: Long) {
-        readFrom = maxOf(readFrom, from)
+    private fun changeTo(next: Step, now: Long, warmup: Long = 200 * MS) {
+        if (step != next) log("$step to $next")
+        step = next
+        readFrom = now + warmup
+        costs.fill(Long.MAX_VALUE)
         samples = 0
         easyFrames = 0
     }
 
-    private fun sample(duration: Long, now: Long): Boolean {
-        costs[samples++ % costs.size] = duration
-        // At 67% a pixel-bound scene needs 2.23 times the work to return to full resolution.
-        easyFrames = if (!interacting && duration < budget * 0.4) easyFrames + 1 else 0
-        if (samples < costs.size) return false
+    private fun adjust(now: Long, startingDrag: Boolean) {
+        if (samples < 2) return
         val cost = costs.min() // Even the fastest frame must miss the target.
+        // Two slow frames can consume the whole window's budget in a short drag.
+        if (samples < costs.size && (!startingDrag || cost < budget * costs.size / samples)) return
         val late = when (step) {
             Step.Full -> cost > budget
             Step.Reduced -> cost > budget * 6 / 5 // Accept 25 fps before changing shading.
@@ -202,34 +205,29 @@ internal class AdaptiveQuality(
                 confirmed = step
                 baseline = 0
             } else if (late) {
-                return changeTo(Step.Minimum)
+                return changeTo(Step.Minimum, now)
             } else {
                 baseline = 0
-                retryAt = now + 60_000 * MS
-                return changeTo(confirmed)
+                failed = true
+                return changeTo(confirmed, now)
             }
         }
-        if (late && retryAt == NEVER) {
+        if (late && !failed) {
             // A premature upgrade backs off for 2, 8, then 30 seconds. Forget it after 10 good seconds.
             upgradeDelay = if (now - upgradedAt < 10_000 * MS) {
                 (upgradeDelay * 4).coerceIn(2_000 * MS, 30_000 * MS)
             } else 0L
             upgradeAt = now + upgradeDelay
             baseline = cost
-            return changeTo(if (step == Step.Full) Step.Reduced else Step.Minimum)
+            return changeTo(if (step == Step.Full) Step.Reduced else Step.Minimum, now)
         }
-        if (step != Step.Full && easyFrames >= 30 && now >= upgradeAt) {
+        if (easyFrames >= 30 && now >= upgradeAt) {
+            failed = false
+            if (step == Step.Full) return
             upgradedAt = now
             confirmed = if (step == Step.Minimum) Step.Reduced else Step.Full
-            return changeTo(confirmed)
+            changeTo(confirmed, now)
         }
-        return false
-    }
-
-    private fun changeTo(next: Step): Boolean {
-        log("$step to $next")
-        step = next
-        return true
     }
 }
 

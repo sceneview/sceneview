@@ -284,17 +284,30 @@ Measure the real cost on your target devices with Android GPU Inspector.
     low-end devices it can take a large share of the 16.6ms frame budget on its own.
     Disable it on devices below your mid-tier threshold.
 
-!!! tip "Adapt detail during motion on Android (4.84)"
-    Use `SceneView(renderQuality = RenderQuality.Adaptive)` to start at `Default` and lower
-    resolution after sustained slow frames. If the scene still misses 25 fps, it can also
-    switch to PCF shadows and turn off SSAO. On-demand scenes restore full detail at rest.
-    Continuous rendering counts as motion. Actual frame rates depend on the scene and GPU.
+!!! tip "Experimental adaptive quality on Android (4.84)"
+    `SceneView(renderQuality = RenderQuality.Adaptive)` starts at `Default`. Repeated slow frames
+    can lower resolution, simplify shadows and disable SSAO. The scene uses timings from short
+    gestures to choose detail before each drag and raise it again when the load drops.
+    On-demand scenes restore full detail at rest. Continuous rendering counts as motion.
+    On battery, pair this preset with a frame cap such as `FrameRatePolicy.OnDemand(maxFps = 30)`.
 
-    To opt in throughout an app, provide the preset above your `SceneView` calls.
+    To share the preset, provide it above the scenes that should use it.
 
     ```kotlin
-    CompositionLocalProvider(LocalRenderQuality provides RenderQuality.Adaptive) {
-        SceneView { /* Your nodes */ }
+    import androidx.compose.runtime.Composable
+    import androidx.compose.runtime.CompositionLocalProvider
+    import io.github.sceneview.ExperimentalSceneViewApi
+    import io.github.sceneview.FrameRatePolicy
+    import io.github.sceneview.LocalRenderQuality
+    import io.github.sceneview.RenderQuality
+    import io.github.sceneview.SceneView
+
+    @OptIn(ExperimentalSceneViewApi::class)
+    @Composable
+    fun ProductViewer() {
+        CompositionLocalProvider(LocalRenderQuality provides RenderQuality.Adaptive) {
+            SceneView(frameRatePolicy = FrameRatePolicy.OnDemand(maxFps = 30)) { /* Your nodes */ }
+        }
     }
     ```
 

@@ -180,6 +180,19 @@ class MainActivityDeepLinkTest {
     }
 
     @Test(timeout = 60_000)
+    fun qualityTrialRequiresAnExplicitDebugExtraOnEachLaunch() {
+        launch(link("lighting")) { scenario ->
+            scenario.onActivity { activity ->
+                assertNull(DemoSettings.qaQuality)
+                activity.applyLaunchExtras(Intent().putExtra("quality", "adaptive"))
+                assertEquals(if (BuildConfig.DEBUG) DemoQuality.Adaptive else null, DemoSettings.qaQuality)
+                activity.applyLaunchExtras(Intent())
+                assertNull(DemoSettings.qaQuality)
+            }
+        }
+    }
+
+    @Test(timeout = 60_000)
     fun relaunchFromRecentsWithoutSavedState_ignoresTheOldLink() {
         launch(link("cosmos?tab=starlight").addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)) {
             assertHome()

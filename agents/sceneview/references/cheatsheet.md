@@ -31,7 +31,7 @@ SceneView(
     mainLightNode = rememberMainLightNode(engine),     // 10,000 lux, directional; null to disable
     isOpaque = true,
     frameRatePolicy = FrameRatePolicy.OnDemand(),       // default: draw on change, then park. Continuous(); maxFps caps either
-    renderQuality = LocalRenderQuality.current,         // Default unless provided. Adaptive (4.84) adjusts detail during motion
+    renderQuality = RenderQuality.Default,              // Omit to inherit LocalRenderQuality (experimental in 4.84)
     onGestureListener = rememberOnGestureListener(
         onSingleTapConfirmed = { event, node -> /* node is null on the background */ }
     ),
@@ -40,7 +40,9 @@ SceneView(
 ) { /* SceneScope content */ }
 ```
 
-Full signature is in `llms.txt § Core Composables`.
+Full signature is in `llms.txt § Core Composables`. In 4.84, use
+`@OptIn(ExperimentalSceneViewApi::class)` for `RenderQuality.Adaptive` or `LocalRenderQuality`.
+Adaptive learns from short gestures. On battery, pair it with `FrameRatePolicy.OnDemand(maxFps = 30)`.
 
 ## `ARSceneView` extras
 

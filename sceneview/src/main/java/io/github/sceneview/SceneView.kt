@@ -263,6 +263,7 @@ import io.github.sceneview.node.setEnvironmentLight
  *                              parent.
  * @param content               Declare 3D scene content using the [SceneScope] composable DSL.
  */
+@OptIn(ExperimentalSceneViewApi::class)
 @Composable
 fun SceneView(
     modifier: Modifier = Modifier,
@@ -1303,9 +1304,9 @@ fun SceneView(
                                 vsyncPeriodNanos = vsyncPeriodNanos(sceneRenderer.refreshRate)
                             ) { frameRateGate.shouldRender(active, frameTimeNanos) }
                             if (present) adaptive?.beforeFrame(
-                                frameTimeNanos, activeNode || animation || policy is FrameRatePolicy.Continuous,
-                                requested, loading,
-                                interacting = gesture || cameraMoved || coasting
+                                frameTimeNanos,
+                                activeNode || animation || cameraMoved || coasting || policy is FrameRatePolicy.Continuous,
+                                requested, loading, interacting = gesture
                             )
                             present
                         }

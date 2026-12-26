@@ -42,6 +42,7 @@ class RenderQualitySpecTest {
     }
 
     @Test
+    @OptIn(ExperimentalSceneViewApi::class)
     fun adaptiveStartsAsDefault() {
         // A GPU that keeps up must not see the difference: AdaptiveQuality only lowers from here.
         assertEquals(RenderQuality.Default.spec(), RenderQuality.Adaptive.spec())

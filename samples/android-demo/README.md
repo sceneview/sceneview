@@ -50,8 +50,9 @@ presented, then disappears immediately. This extra is independent of `qa_mode`, 
 in release builds, and resets to false on the next intent that omits it. Use the installed
 debug package id if it was built with a custom `demoApplicationIdSuffix`.
 
-The demo uses `RenderQuality.Adaptive` for 3D scenes. QA captures and filming use `Default`.
-In a 4.84 debug build, pass `--es quality default` or `--es quality adaptive` to compare them.
+Adaptive quality is off in the published demo and on normal debug launches. Lighting keeps
+`Cinematic`. In a 4.84 debug build, pass `--es quality default` or `--es quality adaptive` to
+compare the same starting settings, including in Lighting. A launch without the extra clears it.
 To hold individual changes during motion, combine a percentage (25–100), `shadows` (PCF) and
 `ssao` (off) with `+`.
 

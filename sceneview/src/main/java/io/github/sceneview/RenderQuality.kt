@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalSceneViewApi::class)
+
 package io.github.sceneview
 
 import androidx.annotation.RestrictTo
@@ -17,10 +19,8 @@ import java.util.WeakHashMap
  * dynamic resolution, etc. individually.
  *
  * Choose the preset based on what the user is doing in the scene:
- * - [Default] — the out-of-the-box look: a single product model reads as a studio product shot
- *   (soft shadows, tuned SSAO, subtle bloom, PBR Neutral tone mapping) at a cost a mid-range
- *   phone (Adreno 618 class) holds at 60 fps.
- * - [Adaptive] starts with [Default] and can reduce detail during motion to improve frame rate.
+ * - [Default] gives a model soft shadows, tuned SSAO, subtle bloom and PBR Neutral tone mapping.
+ * - [Adaptive] (experimental) starts with [Default] and can reduce detail during motion.
  * - [Cinematic] for hero shots and marketing captures on flagship GPUs: 4× MSAA, high-quality
  *   SSAO, contact-hardening shadows, a HIGH HDR buffer.
  * - [Performance] for low-end Android devices, many-model scenes or battery-sensitive flows —
@@ -88,23 +88,23 @@ enum class RenderQuality {
     Performance,
 
     /**
-     * Starts each Android [SceneView] at [Default]. After warm-up, six consecutive frames over
-     * the 30 fps budget lower the moving scene to 67% resolution on each axis. If it still misses
-     * 25 fps, it tries 50%, PCF shadows and no SSAO. A lower frame rate cap relaxes both targets.
-     *
-     * A step must save at least 15%. Upgrades wait for sustained headroom outside a gesture.
-     * [FrameRatePolicy.OnDemand] restores full detail before parking. [FrameRatePolicy.Continuous]
-     * treats the scene as moving. Use [Default] for repeatable screenshots and manual switches.
+     * Starts at [Default]. Slow frames can lower resolution and simplify shading during motion.
+     * Each Android [SceneView] learns across gestures, keeps detail steady during a drag and
+     * raises it again when frames stay cheap. [FrameRatePolicy.OnDemand] restores full detail
+     * at rest. [FrameRatePolicy.Continuous] counts as motion. On battery, pair this preset with
+     * a frame cap such as `FrameRatePolicy.OnDemand(maxFps = 30)`.
      *
      * On a reused view, restores creation defaults for settings left by [Performance] or
      * [Cinematic]. Adaptation respects custom shadow filters, SSAO settings and scaling applied
      * after the preset. An edit identical to the current setting cannot be detected.
      * Software rendering, `ARSceneView` and direct [applyRenderQuality] calls skip adaptation.
      */
+    @ExperimentalSceneViewApi
     Adaptive,
 }
 
-/** The preset for Android [SceneView] calls that omit `renderQuality`. `ARSceneView` ignores it. */
+/** Default for the current Android [SceneView] overload. AR and deprecated overloads ignore it. */
+@ExperimentalSceneViewApi
 val LocalRenderQuality: ProvidableCompositionLocal<RenderQuality> = compositionLocalOf { RenderQuality.Default }
 
 /**

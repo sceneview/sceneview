@@ -86,12 +86,13 @@ outside.
 **Source break** if your code lists every `ModelFormat` in a `when` without an `else`: add a branch for
 `SPLAT`, the headerless Gaussian scan. Open it with `rememberSplatCloud`, as `SPZ` and `PLY_SPLAT`.
 
-### `RenderQuality` adds `Adaptive` ([#6060](https://github.com/sceneview/sceneview/pull/6060))
+### `RenderQuality` adds experimental `Adaptive` ([#6160](https://github.com/sceneview/sceneview/pull/6160))
 
 **Source break for exhaustive `when` expressions.** Add a `RenderQuality.Adaptive` branch.
 If you group presets by their initial settings, handle it alongside `RenderQuality.Default`.
-Existing scenes keep their default. To opt in, pass `renderQuality = RenderQuality.Adaptive`
-to `SceneView` or provide it through `LocalRenderQuality`.
+Existing scenes keep their default. Annotate code that references the new entry or
+`LocalRenderQuality` with `@OptIn(ExperimentalSceneViewApi::class)`. Pass
+`renderQuality = RenderQuality.Adaptive` to `SceneView` or provide it through `LocalRenderQuality`.
 
 ### Smaller changes in behavior ([#6102](https://github.com/sceneview/sceneview/issues/6102))
 

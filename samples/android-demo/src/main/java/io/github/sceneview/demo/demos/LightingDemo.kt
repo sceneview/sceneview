@@ -64,7 +64,6 @@ import com.google.android.filament.View.Dithering
 import dev.romainguy.kotlin.math.length
 import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.rememberCameraRecenter
-import io.github.sceneview.LocalRenderQuality
 import io.github.sceneview.RenderQuality
 import io.github.sceneview.SceneView
 import io.github.sceneview.createEnvironment
@@ -116,7 +115,7 @@ import kotlin.math.abs
  * - [LightingRig.Sun]: `DynamicSkyNode`, a sun on a clock, and a sky HDR that follows the hour.
  *
  * Every rig also has exposure (a camera setting, not a light), a `ReflectionProbeNode` and a
- * `FogNode`, both off at first. SSAO, FXAA and dithering start on. MSAA starts off.
+ * `FogNode`, both off at first, and switches for SSAO, MSAA, FXAA and dithering, all on.
  *
  * Every Filament call runs on the main thread. `rememberModelInstance` and
  * `rememberResidentEnvironment` read their files in the background and build on main; the
@@ -168,12 +167,13 @@ fun LightingDemo(onBack: () -> Unit) {
         probeEnabled = enabled
         if (enabled) probeEnvironmentRequested = true
     }
+    val preset = DemoSettings.qaQuality?.renderQuality ?: RenderQuality.Cinematic
     var ssaoEnabled by remember { mutableStateOf(true) }
-    var msaaEnabled by remember { mutableStateOf(false) }
+    var msaaEnabled by remember(preset) { mutableStateOf(preset == RenderQuality.Cinematic) }
     var fxaaEnabled by remember { mutableStateOf(true) }
     var ditheringEnabled by remember { mutableStateOf(true) }
     // Stop adapting as soon as the user takes control of these settings.
-    var frameTuned by remember { mutableStateOf(false) }
+    var frameTuned by remember(preset) { mutableStateOf(false) }
     var fogEnabled by remember { mutableStateOf(false) }
     var fogDensity by remember { mutableFloatStateOf(DEFAULT_FOG_DENSITY) }
     var fogColor by remember { mutableStateOf(LightingStage.fogColors.first()) }
@@ -405,7 +405,7 @@ fun LightingDemo(onBack: () -> Unit) {
             probeZone = LightingStage.PROBE_ZONE_DEFAULT
             frameTuned = false
             ssaoEnabled = true
-            msaaEnabled = false
+            msaaEnabled = preset == RenderQuality.Cinematic
             fxaaEnabled = true
             ditheringEnabled = true
             fogEnabled = false
@@ -649,7 +649,7 @@ fun LightingDemo(onBack: () -> Unit) {
                 environmentLoader = environmentLoader,
                 environment = environment,
                 cameraNode = cameraNode,
-                renderQuality = if (frameTuned) RenderQuality.Default else LocalRenderQuality.current,
+                renderQuality = if (frameTuned && preset == RenderQuality.Adaptive) RenderQuality.Default else preset,
                 // Every rig brings its own light; the library's two would flatten the difference.
                 mainLightNode = null,
                 fillLightNode = null,
@@ -760,7 +760,7 @@ fun LightingDemo(onBack: () -> Unit) {
                 }
             }
             // Apply the switches after SceneView applies its preset.
-            LaunchedEffect(view, frameTuned, ssaoEnabled, msaaEnabled, fxaaEnabled) {
+            LaunchedEffect(view, preset, frameTuned, ssaoEnabled, msaaEnabled, fxaaEnabled) {
                 view.ambientOcclusionOptions = view.ambientOcclusionOptions.apply { enabled = ssaoEnabled }
                 view.multiSampleAntiAliasingOptions =
                     view.multiSampleAntiAliasingOptions.apply { enabled = msaaEnabled }

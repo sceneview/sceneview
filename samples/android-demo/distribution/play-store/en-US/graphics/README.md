@@ -10,10 +10,6 @@ Both stores are *meant* to show the same demos framed the same way (#2773). Sinc
 captioned set, and both tablet classes carry four uncaptioned frames of the
 4.69.0 release APK. The iOS classes still carry their own captioned v3 set.
 
-For captures with a 4.84 debug build, pass `--es quality default` when launching
-a demo to keep full detail during motion. The `qa_mode` and `qa_clean_home_frame`
-capture modes already do this.
-
 ## What each class actually ships right now
 
 | Class | Files | Set |

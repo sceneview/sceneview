@@ -147,11 +147,6 @@ object DemoSettings {
     /** QA-only quality of every scene (`--es quality <spec>`), read by [DemoQuality.parse]. Debug builds only. */
     internal var qaQuality: DemoQuality? by mutableStateOf(null)
 
-    /** What the scenes of the app are drawn with. A capture gets the same picture on every run. */
-    internal val quality: DemoQuality
-        get() = qaQuality
-            ?: if (qaMode || qaCleanHomeFrame || meshyCapture) DemoQuality.Default else DemoQuality.Adaptive
-
     /**
      * QA-only synthetic camera backdrop for the AR demos (#3308). `null` (default) follows
      * [qaMode]; `--ez qa_backdrop true|false` forces it. See

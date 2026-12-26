@@ -272,7 +272,7 @@ class MainActivity : ComponentActivity() {
                 // The only writer of the status-bar icon appearance: screens request light
                 // icons, this applies the result (#3984).
                 ProvideStatusBarIcons {
-                    val quality = DemoSettings.quality
+                    val quality = DemoSettings.qaQuality ?: DemoQuality.Default
                     // Debug AR QA: one replay/fault probe for every ARSceneView of every demo.
                     // Null, so no effect at all, for a normal launch.
                     CompositionLocalProvider(
