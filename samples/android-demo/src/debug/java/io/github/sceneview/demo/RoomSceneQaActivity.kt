@@ -1,5 +1,10 @@
 package io.github.sceneview.demo
 
+import android.content.Context
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
@@ -16,11 +21,14 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
@@ -34,6 +42,7 @@ import io.github.sceneview.math.Size
 import io.github.sceneview.rememberModelInstance
 import java.util.Locale
 import kotlin.math.hypot
+import kotlin.math.sqrt
 
 /**
  * Debug-only trial of the SDK's `RoomSceneView` (a model in the room without ARCore), on any
@@ -114,6 +123,7 @@ class RoomSceneQaActivity : ComponentActivity() {
                         room.scale, room.eyeHeight,
                     )
                     LaunchedEffect(readout) { Log.i("RoomSceneQa", readout) }
+                    if (bare) GyroscopeLog()
                     if (!bare) Column(
                         Modifier
                             .align(Alignment.BottomCenter)
@@ -143,5 +153,41 @@ class RoomSceneQaActivity : ComponentActivity() {
                 }
             }
         }
+    }
+}
+
+/**
+ * Logs how far the raw gyroscope says the phone turned, once a second: tells a script whether
+ * the way it moves an emulator reaches the gyroscope at all.
+ */
+@Composable
+private fun GyroscopeLog() {
+    val context = LocalContext.current
+    DisposableEffect(Unit) {
+        val manager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+        val listener = object : SensorEventListener {
+            var last = 0L
+            var logged = 0L
+            var turned = 0.0
+            var total = 0.0
+            var samples = 0
+            override fun onSensorChanged(event: SensorEvent) {
+                val v = event.values
+                if (last != 0L) turned += Math.toDegrees(sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).toDouble()) * (event.timestamp - last) / 1e9
+                last = event.timestamp
+                samples++
+                if (event.timestamp - logged > 1_000_000_000L) {
+                    total += turned
+                    Log.i("RoomSceneQa", String.format(Locale.ROOT, "gyroscope %.1f° in the last second, %.1f° in all, %d samples", turned, total, samples))
+                    logged = event.timestamp
+                    turned = 0.0
+                    samples = 0
+                }
+            }
+            override fun onAccuracyChanged(sensor: Sensor, accuracy: Int) = Unit
+        }
+        manager.getDefaultSensor(Sensor.TYPE_GYROSCOPE)?.let { manager.registerListener(listener, it, 10_000) }
+            ?: Log.i("RoomSceneQa", "gyroscope: none")
+        onDispose { manager.unregisterListener(listener) }
     }
 }
