@@ -514,8 +514,15 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          sparse-checkout: .github/scripts
+          sparse-checkout: |
+            .github/scripts
+            website-static/tools
       - name: Wait for the Pages build, retry it at most 3 times
         env:
           PAGES_TOKEN: ${{ secrets.PAGES_REBUILD_TOKEN || secrets.PERSONAL_TOKEN }}
         run: bash .github/scripts/pages-build-ensure.sh
+      # Bing learns of a page the day it is published, and ChatGPT search and
+      # Copilot read Bing. Never fails the deploy: the site is live already.
+      - name: Tell Bing which pages exist (IndexNow)
+        continue-on-error: true
+        run: python3 .github/scripts/indexnow.py
