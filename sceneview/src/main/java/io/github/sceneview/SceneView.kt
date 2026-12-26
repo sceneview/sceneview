@@ -949,6 +949,9 @@ fun SceneView(
     // the rest of the camera gestures get below (#3608).
     val cameraGesturesAbsorbedRef = remember { AtomicBoolean(false) }
 
+    // True while the scene's detectors hold a stream whose end they have not seen.
+    val detectorsMidStreamRef = remember { AtomicBoolean(false) }
+
     // True between ACTION_DOWN and ACTION_UP/ACTION_CANCEL. A *pull* source for the frame gate
     // (see [isSceneFrameActive]): a finger held still on the screen sends no MotionEvent at all,
     // so the per-event `requestRender()` below would let the scene settle under a motionless
@@ -1032,11 +1035,13 @@ fun SceneView(
         }
         val capturedNode = capturedTouchNodeRef.get()?.takeIf { it !== hitNode }
         var consumedByNode = false
+        var reachedDetectors = false
         // The raw callback keeps its absolute priority, capture or not.
         if (currentOnTouchEvent.value?.invoke(event, hitResult) != true) {
             consumedByNode = capturedNode?.onCapturedTouchEvent(event) == true ||
                     (hitResult != null && hitNode?.onTouchEvent(event, hitResult) == true)
             if (!consumedByNode) {
+                reachedDetectors = true
                 // Skip the camera detector when the touch is on an editable node — the node
                 // owns the gesture. We check the hit node's master `isEditable` (and not the
                 // per-axis flags) so a node that's "editable but with all axes locked" still
@@ -1061,6 +1066,21 @@ fun SceneView(
                     cameraGestureDetectorRef.get()?.stopInertia()
                 }
             }
+        }
+        val streamEnds = event.actionMasked == MotionEvent.ACTION_UP ||
+                event.actionMasked == MotionEvent.ACTION_CANCEL
+        if (reachedDetectors) {
+            detectorsMidStreamRef.set(!streamEnds)
+        } else if ((streamEnds || event.actionMasked == MotionEvent.ACTION_DOWN) &&
+            detectorsMidStreamRef.getAndSet(false)
+        ) {
+            // The app's callback or a node took the end of a stream the detectors had begun.
+            // They would wait for it for ever: a long press fires with no finger down, an
+            // editable node stays pressed. Tell them it is over.
+            val cancel = MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL }
+            gestureDetector.onTouchEvent(cancel, hitResult)
+            cameraGestureDetectorRef.get()?.onTouchEvent(cancel)
+            cancel.recycle()
         }
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {

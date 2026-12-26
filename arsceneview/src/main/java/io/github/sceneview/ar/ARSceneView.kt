@@ -1272,6 +1272,8 @@ fun ARSceneView(
     // Both surface listeners outlive changes to the collision system and the app's callback.
     val currentCollisionSystem = rememberUpdatedState(collisionSystem)
     val currentOnTouchEvent = rememberUpdatedState(onTouchEvent)
+    // True while the scene's detectors hold a stream they have not seen the end of.
+    val detectorsMidStreamRef = remember { AtomicBoolean(false) }
     val touchDispatcher: (MotionEvent) -> Unit = { event ->
         val hitResult = currentCollisionSystem.value.hitTest(event).firstOrNull { it.node.isTouchable }
         val hitNode = hitResult?.node
@@ -1286,11 +1288,13 @@ fun ARSceneView(
         // defaults to `false`, leaving every other node on the untouched path below.
         val capturedNode = capturedTouchNodeRef.get()?.takeIf { it !== hitNode }
         var consumedByNode = false
+        var reachedDetectors = false
         // The raw callback keeps its absolute priority, capture or not.
         if (currentOnTouchEvent.value?.invoke(event, hitResult) != true) {
             consumedByNode = capturedNode?.onCapturedTouchEvent(event) == true ||
                     (hitResult != null && hitNode?.onTouchEvent(event, hitResult) == true)
             if (!consumedByNode) {
+                reachedDetectors = true
                 // A drag that started on an interactive ViewNode may just have been handed back
                 // (#4033): replay the DOWN the detectors never saw. Mirrors SceneView.
                 replayHandedBackDown(
@@ -1300,6 +1304,21 @@ fun ARSceneView(
                 gestureDetector.onTouchEvent(event, hitResult)
                 cameraGestureDetectorRef.get()?.onTouchEvent(event)
             }
+        }
+        val streamEnds = event.actionMasked == MotionEvent.ACTION_UP ||
+                event.actionMasked == MotionEvent.ACTION_CANCEL
+        if (reachedDetectors) {
+            detectorsMidStreamRef.set(!streamEnds)
+        } else if ((streamEnds || event.actionMasked == MotionEvent.ACTION_DOWN) &&
+            detectorsMidStreamRef.getAndSet(false)
+        ) {
+            // The app's callback or a node took the end of a stream the detectors had begun.
+            // They would wait for it for ever: a long press fires with no finger down, an
+            // editable node stays pressed. Tell them it is over. Mirrors SceneView.
+            val cancel = MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL }
+            gestureDetector.onTouchEvent(cancel, hitResult)
+            cameraGestureDetectorRef.get()?.onTouchEvent(cancel)
+            cancel.recycle()
         }
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> capturedTouchNodeRef.set(hitNode.takeIf { consumedByNode })
