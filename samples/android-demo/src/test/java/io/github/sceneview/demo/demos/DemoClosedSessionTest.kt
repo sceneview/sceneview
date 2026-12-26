@@ -136,9 +136,9 @@ class DemoClosedSessionARRecordPlaybackTest {
             { arSession = it; latestFrame = it; anchors += it },
             { listOfNotNull(arSession, latestFrame) + anchors })
         val source = demoSource("ARRecordPlaybackDemo")
-        assertTrue(source.contains("onSessionFailure = { take.onSessionFailure() }"))
+        assertTrue(source.contains("onSessionFailure = take.onSessionFailure"))
         assertTrue(source.contains("sessionState.onFailure(fatal = true)"))
-        val failureHandler = source.substringAfter("fun onSessionFailure()")
+        val failureHandler = source.substringAfter("val onSessionFailure = onBlockingArFailure {")
         assertTrue(failureHandler.indexOf("recorder.detach()") < failureHandler.indexOf("recorder.stop()"))
     }
 }
@@ -297,6 +297,12 @@ class DemoClosedSessionWiringTest {
             } }
             .map { it.nameWithoutExtension }.toSet()
         assertEquals(expected, actual)
+        actual.forEach { name ->
+            val source = demoSource(name)
+            assertTrue("$name must leave the SDK's retry action in the scene",
+                source.contains("arSessionFailedUnexplained(") ||
+                    source.contains("onSessionFailure = onBlockingArFailure {"))
+        }
     }
 
     @Test fun `scaffold closes also clear references on nonfatal failures`() {
@@ -352,7 +358,8 @@ private fun demoSource(name: String) =
 private fun assertWired(name: String, holder: String) {
     val source = demoSource(name)
     assertTrue(source.contains(holder))
-    assertTrue(source.contains("onSessionFailure = {"))
+    val handler = if (name in scaffoldClosingDemos) "onBlockingArFailure {" else "{"
+    assertTrue(source.contains("onSessionFailure = $handler"))
     val clearCall = if (name in scaffoldClosingDemos) "sessionState.onFailure(fatal = true)"
         else "sessionState.onFailure(failure)"
     assertTrue(source.contains(clearCall))

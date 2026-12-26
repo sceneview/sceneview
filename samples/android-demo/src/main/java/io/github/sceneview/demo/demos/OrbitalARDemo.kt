@@ -85,6 +85,7 @@ import io.github.sceneview.demo.ARCameraInitScrim
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.QaCameraBackdrop
+import io.github.sceneview.demo.common.onBlockingArFailure
 import io.github.sceneview.demo.common.qaCameraBackdropEnabled
 import io.github.sceneview.demo.common.qaCameraBackdropSurfaceType
 import io.github.sceneview.demo.common.rememberQaCameraBackdropActive
@@ -478,7 +479,7 @@ fun OrbitalARDemo(onBack: () -> Unit) {
                     cameraStream = if (qaBackdrop) null else cameraStream,
                     planeRenderer = false,
                     onARCoreAvailability = { arCoreAvailability = it },
-                    onSessionFailure = {
+                    onSessionFailure = onBlockingArFailure {
                         arSessionFailed = true
                         if (sessionState.onFailure(fatal = true)) {
                             cameraReady = false; isTracking = false; projectedTargets = emptyMap()
