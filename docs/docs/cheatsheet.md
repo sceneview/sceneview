@@ -231,7 +231,9 @@ capability, tracking, and camera failures. Copy, permissions, asset selection an
 semantic haptics belong to the app. On Android, `AutoPlacementScene` clears a cold-start
 `CAMERA_ERROR` when the session resumes successfully, preserving the pending placement.
 Hosts driving `AutoPlacementState` directly should call `cameraResumed()` from
-`onSessionResumed` to do the same.
+`onSessionResumed` to do the same. A camera frame also ends `CAMERA_ERROR`: a camera slower
+than your `cameraFailed()` deadline recovers by itself. After `onSessionFailed`, the phase
+is `CAMERA_ERROR` and `hasCameraFrame` is `false` until the session delivers a new frame.
 
 `PlacementPhase` states: `INITIALIZING`, `SCANNING`, `NO_SURFACE`,
 `PLACED`, `ADJUSTING`, `TRACKING_LOST`, `RECOVERING`, `RECOVERY_FAILED`, `CAMERA_ERROR`.

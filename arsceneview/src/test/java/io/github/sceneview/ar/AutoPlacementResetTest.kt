@@ -39,6 +39,34 @@ class AutoPlacementResetTest {
     }
 
     @Test
+    fun `a failed session must deliver a new frame, and keeps its placement`() {
+        val state = AutoPlacementState()
+        state.requestPlacement()
+        assertEquals(FrameEffect.PLACE, state.onFrame(FrameInput(0L, true, true)))
+
+        // Back from the background, another app holds the camera: the resume fails.
+        state.onSessionFailed()
+        assertFalse(state.hasCameraFrame)
+        assertEquals(PlacementPhase.CAMERA_ERROR, state.phase)
+
+        // Retry resumes the same session, but no frame comes: the deadline fires again.
+        state.cameraResumed()
+        assertEquals(PlacementPhase.INITIALIZING, state.phase)
+        state.cameraFailed()
+        assertEquals(PlacementPhase.CAMERA_ERROR, state.phase)
+
+        // The camera is back: the object still stands on its anchor, nothing is placed twice.
+        state.cameraResumed()
+        state.onFrame(FrameInput(30_000L, false, false))
+        assertTrue(state.hasCameraFrame)
+        assertEquals(PlacementPhase.INITIALIZING, state.phase)
+        assertEquals(FrameEffect.NONE, state.onFrame(FrameInput(30_100L, true, true, true)))
+        assertEquals(PlacementPhase.PLACED, state.phase)
+        assertTrue(state.hasPlacement)
+        assertEquals(1, state.placementsCreated)
+    }
+
+    @Test
     fun `scan again and resume in the same session keep the camera frame`() {
         val state = AutoPlacementState()
         state.requestPlacement()

@@ -41,7 +41,10 @@ enum class PlacementPhase {
     /** [AutoPlacementState.RECOVERY_TIMEOUT_MS] of recovering — offer *Scan again*. */
     RECOVERY_FAILED,
 
-    /** The session never delivered a single frame past the init scrim's timeout. */
+    /**
+     * No camera frame: none came before the start-up deadline, or ARCore reported that the
+     * session failed. The next frame ends it.
+     */
     CAMERA_ERROR,
 }
 
@@ -664,9 +667,20 @@ class AutoPlacementState {
     /**
      * The init scrim gave up and no frame ever came. A no-op once any frame arrived: a
      * session that delivers frames but has not started tracking yet is starting, not broken.
+     * The verdict is a deadline, not a fact: the next frame ends it (see [onFrame]).
      */
     fun cameraFailed() {
         if (phase == PlacementPhase.INITIALIZING && !hasCameraFrame) phase = PlacementPhase.CAMERA_ERROR
+    }
+
+    /**
+     * ARCore reported that the session could not be created, resumed or updated. Frames seen
+     * before that prove nothing about the camera now: the next resume must deliver its own.
+     * The placement and its anchor stay; the first tracked frame brings the phase back.
+     */
+    internal fun onSessionFailed() {
+        hasCameraFrame = false
+        phase = PlacementPhase.CAMERA_ERROR
     }
 
     /** A new ARCore session has its own first frame and world, even when retry keeps the asset. */
@@ -705,13 +719,13 @@ class AutoPlacementState {
         anchorPending: Boolean = false,
         commit: (PlacementSource) -> PlacementAttempt,
     ): FrameEffect = when {
-        dismissed || phase == PlacementPhase.CAMERA_ERROR -> FrameEffect.NONE
+        dismissed -> FrameEffect.NONE
         !input.tracking -> {
-            if (!hasCameraFrame) hasCameraFrame = true
+            onCameraFrame()
             loseTracking()
         }
         else -> {
-            if (!hasCameraFrame) hasCameraFrame = true
+            onCameraFrame()
             if (phase == PlacementPhase.TRACKING_LOST) phase = phaseBeforeLoss
             when {
                 hasPlacement -> followAnchor(input, anchorPaused, anchorPending)
@@ -719,6 +733,12 @@ class AutoPlacementState {
                 else -> tryPlacement(input, estimatedAvailable, commit)
             }
         }
+    }
+
+    /** A frame proves the camera runs, even after a start-up deadline called it broken. */
+    private fun onCameraFrame() {
+        if (!hasCameraFrame) hasCameraFrame = true
+        if (phase == PlacementPhase.CAMERA_ERROR) phase = PlacementPhase.INITIALIZING
     }
 
     private fun loseTracking(): FrameEffect {

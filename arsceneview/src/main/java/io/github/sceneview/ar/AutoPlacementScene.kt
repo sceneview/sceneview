@@ -844,7 +844,7 @@ fun AutoPlacementScene(
                     onSessionCreated?.invoke(created)
                 },
                 onSessionFailure = onSessionFailure,
-                onSessionFailed = { state.cameraFailed(); onSessionFailed?.invoke(it) },
+                onSessionFailed = { state.onSessionFailed(); onSessionFailed?.invoke(it) },
                 onSessionUpdated = { session, frame ->
                     val tracking = frame.camera.trackingState == TrackingState.TRACKING
                     recenter.onCameraTracking(tracking)
