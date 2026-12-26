@@ -715,7 +715,7 @@ try:
         # section as before, so existing tags keep working.
         # `gsub(/\./, "\\.", ver)` escapes the dots in `4.3.1` so the
         # regex doesn't also match `4-3-1` etc. Same hygiene as
-        # play-store.yml's awk extractor.
+        # play_store_notes.py.
         awk_out = subprocess.run(
             ["awk", "-v", f"ver=## v{version_string}",
              r'BEGIN { gsub(/\./, "\\.", ver) } '

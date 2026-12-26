@@ -44,7 +44,7 @@ See the [development setup](CONTRIBUTING.md#development-environment-setup).
 SceneView 4.80.0 supports app JVM targets 11 and 21. Its Android libraries declare
 `minCompileSdk` 35 and emit Kotlin 2.2 metadata. Filament still requires `compileSdk` 37
 and Kotlin 2.3+.
-CI builds a standalone app with these settings in [consumer-floor.yml](.github/workflows/consumer-floor.yml).
+CI builds a standalone app with these settings in [tools/consumer-floor](tools/consumer-floor).
 
 | SceneView | compileSdk | AGP | Kotlin | App JVM target |
 |---|---|---|---|---|
