@@ -58,9 +58,18 @@ class ExtendedGeometryTest {
     }
 
     @Test
-    fun latheFacesOutward() {
-        val profile = listOf(Float2(1f, 0f), Float2(0.5f, 1f))
-        assertOutwardWinding(generateLathe(profile), "lathe")
+    fun latheFacesOutwardForEitherProfileOrder() {
+        val profile = listOf(Float2(1f, 0f), Float2(0.8f, 0.5f), Float2(0.9f, 1f))
+        for (points in listOf(profile, profile.reversed())) {
+            val lathe = generateLathe(points)
+            assertEquals(96 * 3, lathe.indices.size)
+            assertOutwardWinding(lathe, "lathe $points")
+            // Winding and normals can agree while both face inwards.
+            for (vertex in lathe.vertices) {
+                val p = vertex.position
+                assertTrue(dot(vertex.normal!!, Float3(p.x, 0f, p.z)) > 0f, "Inward normal at $p")
+            }
+        }
     }
 
     @Test
