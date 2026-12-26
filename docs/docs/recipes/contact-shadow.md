@@ -52,7 +52,7 @@ fun WallMountedTv() {
         modelLoader = modelLoader,
     ) {
         // Your wall-mounted model, placed at the wall pose.
-        tv?.let { ModelNode(modelInstance = it) }
+        tv?.let { ModelNode(modelInstance = it, position = Position(x = 0f, y = 1.3f, z = -2.0f)) }
 
         // Procedural grounding pool: wide, faint haze pushed below the panel,
         // where a grazing ceiling light leaves a soft shadow on the wall.
@@ -76,6 +76,10 @@ each situation — you rarely tune anything by hand:
 | `TableTop` | tight, crisp | small object close to a table or shelf |
 
 `intensity` overrides the peak opacity if you need to; everything else follows the context.
+When you need an explicit metric outline and fade width (for example, a circular foot or a wide
+rectangular base), pass `footprint = ContactShadowFootprint(halfU, halfV, fade, cornerRadius)` —
+the shader then evaluates that metric rounded-rectangle SDF in place of the context's UV ellipse,
+and scaling the node scales the footprint with it without rebuilding the mesh.
 
 **Match `size` to `normal` — the one real footgun.** `Plane` does **not** rotate its geometry to
 match its `normal` parameter, so the quad's plane is decided by which `size` component is zero:
@@ -98,9 +102,11 @@ generously — the gradient fades out well before the edge.
 
 They compose: nothing stops a floor from catching a real shadow while a wall gets a procedural
 one. The non-AR `ContactShadowPreviewDemo` (runs on any emulator, no ARCore) makes the value
-visible: two boxes side by side with deliberately different motion — one bounces and *lands*,
-grounded by a height-responsive contact pool, while its twin hovers high and never touches down,
-shadowless — plus a wall-mounted TV with switchable per-surface presets.
+visible: two identical unbranded ceramic vessels (and round wall clocks in **Wall** mode) sit side
+by side at the same height and distance across switchable **Floor**, **Table**, and **Wall** stages
+— the left anchored by a deep round `ContactShadowFootprint` while the right stays unshadowed.
+Dragging the inline **Lift** bar or tapping the stage lifts and drops both models together so the
+shadow's spread, drift, and touchdown lock can be felt directly.
 
 > **Platform status.** `ContactShadow` is an Android API.
 
