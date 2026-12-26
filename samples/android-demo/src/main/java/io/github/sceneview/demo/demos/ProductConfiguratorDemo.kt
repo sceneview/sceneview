@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -450,119 +451,121 @@ fun ProductConfiguratorDemo(onBack: () -> Unit) {
         },
     ) {
         val showroomPalette = if (showroomDark) SceneViewTokens.Showroom.Dark else SceneViewTokens.Showroom.Light
-        val frame = demoSceneFrame()
-        val orbitRadius = remember(worldExtents, frame.restingAspect) {
-            fitOrbitRadius(
-                extentX = worldExtents.x,
-                extentY = worldExtents.y,
-                extentZ = worldExtents.z,
-                aspect = frame.restingAspect,
-                elevationDegrees = 18f,
-                fill = CONFIGURATOR_FILL,
-                focalLengthMm = VIEWER_FOCAL_LENGTH_MM,
-            )
-        }
-        val cameraNode = rememberCameraNode(engine) { focalLength = VIEWER_FOCAL_LENGTH_MM }
-        val mainLight = rememberMainLightNode(engine)
-        val fillLight = rememberFillLightNode(engine)
-
-        SideEffect {
-            val near = (orbitRadius * 0.05f).coerceIn(0.005f, 0.08f)
-            if (cameraNode.near != near) cameraNode.near = near
-            val look = ShowroomStage.Look(
-                palette = showroomPalette,
-                isDark = showroomDark,
-                neutral = showroomLit,
-                irradiance = ShowroomMath.upwardIrradiance(lightingPath),
-                baseIntensity = ShowroomMath.baseIntensity(lightingPath),
-                slider = 1f,
-                exposure = ShowroomMath.exposure(cameraNode.aperture, cameraNode.shutterSpeed, cameraNode.sensitivity),
-                lights = !showroomLit,
-                staged = showroomStaged,
-                center = modelCenter,
-                floorY = 0f,
-                radius = stageRadius,
-            )
-            if (showroom.dress(look, cameraNode.worldPosition)) renderInvalidator.requestRender()
-        }
-
-        val cameraManipulator = rememberHeroOrbitCameraManipulator(
-            trigger = autoOrbit && !userPausedOrbit && modelInstance != null,
-            radius = orbitRadius,
-            yHeight = LightingStage.orbitHeight(orbitRadius),
-            recenterGeneration = recenter.generation,
-            requestRender = renderInvalidator::requestRender,
-            durationMillis = HERO_SPIN_MILLIS,
-            staticYaw = LightingStage.STATIC_YAW,
-            target = modelCenter,
-            maxPolarDegrees = LightingStage.maxOrbitPolarDegrees(orbitRadius, modelCenter.y),
-        )
-        val stageOnFrame: (Long) -> Unit = remember(firstFrame, showroom, cameraNode, renderInvalidator) {
-            { nanos ->
-                firstFrame.onFrame(nanos)
-                if (showroom.onFrame(cameraNode.worldPosition)) renderInvalidator.requestRender()
+        BoxWithConstraints(Modifier.fillMaxSize().background(showroomPalette.horizon)) {
+            val frame = demoSceneFrame()
+            val orbitRadius = remember(worldExtents, frame.restingAspect) {
+                fitOrbitRadius(
+                    extentX = worldExtents.x,
+                    extentY = worldExtents.y,
+                    extentZ = worldExtents.z,
+                    aspect = frame.restingAspect,
+                    elevationDegrees = 18f,
+                    fill = CONFIGURATOR_FILL,
+                    focalLengthMm = VIEWER_FOCAL_LENGTH_MM,
+                )
             }
-        }
-        // Immediate tactile & status feedback while the first tap waits for background triangle parsing.
-        val gestureListener = rememberOnGestureListener(
-            onSingleTapConfirmed = { _, node ->
-                if (node != null) {
-                    haptic.selection()
-                    userPausedOrbit = true
-                    pickingPart = true
-                    tapFeedbackToken++
-                }
-            },
-        )
+            val cameraNode = rememberCameraNode(engine) { focalLength = VIEWER_FOCAL_LENGTH_MM }
+            val mainLight = rememberMainLightNode(engine)
+            val fillLight = rememberFillLightNode(engine)
 
-        SceneView(
-            modifier = Modifier.fillMaxSize().background(showroomPalette.horizon),
-            renderInvalidator = renderInvalidator,
-            onFrame = stageOnFrame,
-            engine = engine,
-            view = view,
-            modelLoader = modelLoader,
-            materialLoader = materialLoader,
-            environmentLoader = environmentLoader,
-            environment = stagedEnvironment,
-            mainLightNode = mainLight.takeUnless { showroomLit },
-            fillLightNode = fillLight.takeUnless { showroomLit },
-            autoCenterContent = false,
-            contentPadding = frame.contentPadding,
-            cameraNode = cameraNode,
-            cameraManipulator = cameraManipulator,
-            onGestureListener = gestureListener,
-            onTouchEvent = { event, _ ->
-                if (event.actionMasked == MotionEvent.ACTION_MOVE) userPausedOrbit = true
-                false
-            },
-        ) {
-            if (modelInstance != null) {
-                ShowroomFloor(
-                    stage = showroom,
+            SideEffect {
+                val near = (orbitRadius * 0.05f).coerceIn(0.005f, 0.08f)
+                if (cameraNode.near != near) cameraNode.near = near
+                val look = ShowroomStage.Look(
+                    palette = showroomPalette,
+                    isDark = showroomDark,
+                    neutral = showroomLit,
+                    irradiance = ShowroomMath.upwardIrradiance(lightingPath),
+                    baseIntensity = ShowroomMath.baseIntensity(lightingPath),
+                    slider = 1f,
+                    exposure = ShowroomMath.exposure(cameraNode.aperture, cameraNode.shutterSpeed, cameraNode.sensitivity),
+                    lights = !showroomLit,
+                    staged = showroomStaged,
                     center = modelCenter,
                     floorY = 0f,
                     radius = stageRadius,
-                    halfWidth = modelHalfExtent.x,
-                    halfDepth = modelHalfExtent.z,
-                    yawDegrees = LightingStage.HERO_YAW_DEGREES,
-                    showFloor = showroomStaged,
-                    shadowAlpha = 1f,
                 )
-                Node(position = Position(y = modelCenter.y), rotation = Rotation(y = LightingStage.HERO_YAW_DEGREES)) {
-                    ModelNode(
-                        modelInstance = modelInstance,
-                        scaleToUnits = LightingStage.HERO_UNITS,
-                        centerOrigin = Position(),
-                        autoAnimate = false,
-                        onPartTap = { hit ->
-                            pickingPart = false
-                            // Bezel Frame's bounding box covers the whole watch; ignore non-exact box hits.
-                            if (!hit.isExact) return@ModelNode
-                            selectPart(resolveTappedConfiguratorPart(hit.part, hit.part.node.parts), playHaptic = false)
-                        },
-                        apply = { if (watchNode !== this) watchNode = this },
+                if (showroom.dress(look, cameraNode.worldPosition)) renderInvalidator.requestRender()
+            }
+
+            val cameraManipulator = rememberHeroOrbitCameraManipulator(
+                trigger = autoOrbit && !userPausedOrbit && modelInstance != null,
+                radius = orbitRadius,
+                yHeight = LightingStage.orbitHeight(orbitRadius),
+                recenterGeneration = recenter.generation,
+                requestRender = renderInvalidator::requestRender,
+                durationMillis = HERO_SPIN_MILLIS,
+                staticYaw = LightingStage.STATIC_YAW,
+                target = modelCenter,
+                maxPolarDegrees = LightingStage.maxOrbitPolarDegrees(orbitRadius, modelCenter.y),
+            )
+            val stageOnFrame: (Long) -> Unit = remember(firstFrame, showroom, cameraNode, renderInvalidator) {
+                { nanos ->
+                    firstFrame.onFrame(nanos)
+                    if (showroom.onFrame(cameraNode.worldPosition)) renderInvalidator.requestRender()
+                }
+            }
+            // Immediate tactile & status feedback while the first tap waits for background triangle parsing.
+            val gestureListener = rememberOnGestureListener(
+                onSingleTapConfirmed = { _, node ->
+                    if (node != null) {
+                        haptic.selection()
+                        userPausedOrbit = true
+                        pickingPart = true
+                        tapFeedbackToken++
+                    }
+                },
+            )
+
+            SceneView(
+                modifier = Modifier.fillMaxSize(),
+                renderInvalidator = renderInvalidator,
+                onFrame = stageOnFrame,
+                engine = engine,
+                view = view,
+                modelLoader = modelLoader,
+                materialLoader = materialLoader,
+                environmentLoader = environmentLoader,
+                environment = stagedEnvironment,
+                mainLightNode = mainLight.takeUnless { showroomLit },
+                fillLightNode = fillLight.takeUnless { showroomLit },
+                autoCenterContent = false,
+                contentPadding = frame.contentPadding,
+                cameraNode = cameraNode,
+                cameraManipulator = cameraManipulator,
+                onGestureListener = gestureListener,
+                onTouchEvent = { event, _ ->
+                    if (event.actionMasked == MotionEvent.ACTION_MOVE) userPausedOrbit = true
+                    false
+                },
+            ) {
+                if (modelInstance != null) {
+                    ShowroomFloor(
+                        stage = showroom,
+                        center = modelCenter,
+                        floorY = 0f,
+                        radius = stageRadius,
+                        halfWidth = modelHalfExtent.x,
+                        halfDepth = modelHalfExtent.z,
+                        yawDegrees = LightingStage.HERO_YAW_DEGREES,
+                        showFloor = showroomStaged,
+                        shadowAlpha = 1f,
                     )
+                    Node(position = Position(y = modelCenter.y), rotation = Rotation(y = LightingStage.HERO_YAW_DEGREES)) {
+                        ModelNode(
+                            modelInstance = modelInstance,
+                            scaleToUnits = LightingStage.HERO_UNITS,
+                            centerOrigin = Position(),
+                            autoAnimate = false,
+                            onPartTap = { hit ->
+                                pickingPart = false
+                                // Bezel Frame's bounding box covers the whole watch; ignore non-exact box hits.
+                                if (!hit.isExact) return@ModelNode
+                                selectPart(resolveTappedConfiguratorPart(hit.part, hit.part.node.parts), playHaptic = false)
+                            },
+                            apply = { if (watchNode !== this) watchNode = this },
+                        )
+                    }
                 }
             }
         }
