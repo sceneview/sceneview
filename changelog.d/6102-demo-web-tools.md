@@ -1,0 +1,6 @@
+<!-- category: Fixed -->
+- **The demo app tells TalkBack which model is selected and where to find an offscreen butterfly ([#6102](https://github.com/sceneview/sceneview/issues/6102)).** Resetting an unmeasured model now refers to its preview size.
+- **The demo app opens the shared space without asking for camera access.** Pieces stay inside the floor. A photo alone no longer creates an empty 3D scan, and DXF plans use the same decimal separator throughout their labels and explain ± only when it appears.
+- **Double-click a model in `sceneview-web` to zoom in, then double-click again to restore the framing ([#6102](https://github.com/sceneview/sceneview/issues/6102)).** The website viewer also lights the model from the same direction as Android and Kotlin/JS.
+- **The MCP server flags invalid `ShadowGround` parameters and accepts children inside `LightNode`.** `view_3d_model` returns an error for non-HTTPS addresses so you can correct the URL before the viewer opens. The wall placement sample is now a recipe you can copy from the docs.
+- **The cold-start script reports launch times without waiting for retired log messages.** Local and CI installs of Maestro now use the requested version, and the telemetry deployment guide applies the migration to the remote database.
