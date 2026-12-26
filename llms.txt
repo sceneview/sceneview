@@ -1728,7 +1728,6 @@ import io.github.sceneview.geometries.Plane // the geometry defaults, not com.go
     content: (@Composable NodeScope.() -> Unit)? = null
 )
 ```
-Read once by `ImageNode`: `size`, `center`, `normal`.
 
 ### TextNode — 3D text label
 ```kotlin
@@ -1915,7 +1914,7 @@ sealed interface MediaPlayerState {
     class Failed(val cause: Exception) : MediaPlayerState   // FileNotFoundException, MediaPlayerException(what, extra), …
 }
 ```
-Read once by `VideoNode`: `chromaKeyColor`, `size`.
+Read once by `VideoNode`: `chromaKeyColor`.
 
 The video is prepared off the main thread (`prepareAsync`), never during composition. The node
 appears once the video is prepared; until then, and if it fails, `VideoNode(videoPath)` emits
