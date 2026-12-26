@@ -63,6 +63,19 @@ class PlacementChooserBoundaryTest {
     val composeRule = createComposeRule()
 
     @Test
+    fun inScenePickerAnnouncesTheSelectedModel() {
+        val chair = PlacementModel(id = "chair", displayName = "Chair", assetLocation = "chair.glb")
+        var selected by mutableStateOf(false)
+        composeRule.setContent {
+            SceneViewDemoTheme(darkTheme = false) {
+                PlacementModelCard(chair, selected) { selected = true }
+            }
+        }
+        composeRule.onNodeWithText("Chair").assertIsNotSelected().performClick()
+        composeRule.onNodeWithText("Chair").assertIsSelected()
+    }
+
+    @Test
     fun barsDrawFullWidthBoundaries() {
         renderChooser(darkTheme = true)
 
