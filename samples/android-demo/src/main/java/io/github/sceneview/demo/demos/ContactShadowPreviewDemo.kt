@@ -5,21 +5,33 @@ import android.view.MotionEvent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.rounded.Height
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -33,8 +45,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
-import com.google.android.filament.Box as FilamentBox
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import com.google.android.filament.LightManager
+import com.google.android.filament.MaterialInstance
 import io.github.sceneview.SceneScope
 import io.github.sceneview.SceneView
 import io.github.sceneview.demo.DemoPreviewPlaceholder
@@ -52,16 +66,20 @@ import io.github.sceneview.demo.isDemoCompactHeight
 import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.rememberFirstFrameState
 import io.github.sceneview.demo.theme.LocalMotionEnabled
+import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
+import io.github.sceneview.demo.theme.withAtelierMono
 import io.github.sceneview.demo.ui.ConnectedChoiceRow
+import io.github.sceneview.demo.ui.GlassSurface
 import io.github.sceneview.demo.ui.viewer.ShowroomMath
 import io.github.sceneview.demo.ui.viewer.ShowroomStage
 import io.github.sceneview.demo.ui.viewer.ShowroomToneMapping
 import io.github.sceneview.demo.ui.viewer.ShowroomViewOptions
-import io.github.sceneview.demo.ui.viewer.ViewerGroundGrid
 import io.github.sceneview.demo.ui.viewer.rememberShowroomStage
 import io.github.sceneview.demo.ui.viewer.showroomIsDark
+import io.github.sceneview.haptic.rememberHapticFeedback
 import io.github.sceneview.material.setColor
+import io.github.sceneview.material.setReflectance
 import io.github.sceneview.material.setRoughness
 import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Position
@@ -87,15 +105,16 @@ import io.github.sceneview.rememberRenderInvalidator
 import io.github.sceneview.rememberView
 import io.github.sceneview.sample.ui.LabeledSlider
 import io.github.sceneview.toAabb
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * **Contact Shadows** — side-by-side comparison of grounded vs unshadowed objects across three
- * surface contexts (`Floor`, `Table`, `Wall`).
+ * **Contact Shadows** — tactile gallery showcase proving how procedural contact shadows anchor
+ * real 3D models to a Floor, Table, or Wall without a shadow-casting light.
  *
- * Directional shadow casting is intentionally off so contact shadows alone carry the depth cue:
- * the left twin rests with full visual weight on the illuminated studio surface while the right twin
- * shares the exact same coordinates and lighting without ambient occlusion.
+ * Directional shadows are intentionally disabled so `ContactShadow` carries 100% of the grounding
+ * cue. Left and right twins share identical coordinates and lighting; dragging the inline Lift bar
+ * or tapping the stage lets the user physically levitate and drop them with haptic touchdown.
  */
 @Composable
 fun ContactShadowPreviewDemo(onBack: () -> Unit) {
@@ -111,6 +130,7 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
     val compactHeight = isDemoCompactHeight()
     val isDark = showroomIsDark()
     val motionAllowed = LocalMotionEnabled.current
+    val haptic = rememberHapticFeedback()
 
     var viewportAspect by remember(compactHeight) {
         mutableFloatStateOf(if (compactHeight) 1.35f else 0.45f)
@@ -124,7 +144,7 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
     val renderInvalidator = rememberRenderInvalidator()
     val cameraNode = rememberCameraNode(engine)
 
-    // Calibrated depth bounds keep 1.5 mm shadow-layer separation crisp across all GPUs.
+    // Calibrated depth bounds keep 1.2 mm shadow-layer separation crisp across GPUs.
     SideEffect {
         if (cameraNode.near != CAMERA_NEAR_METERS) cameraNode.near = CAMERA_NEAR_METERS
         if (cameraNode.far != CAMERA_FAR_METERS) cameraNode.far = CAMERA_FAR_METERS
@@ -178,31 +198,44 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
         label = "contact-shadow-floor-y",
     )
 
+    // Continuous PBR studio surface: receives real Filament spot illumination in Dark mode
+    // so a natural circular spotlight pool glows around both objects with no rectangular box.
+    val floorMaterial = remember(materialLoader) {
+        materialLoader.createColorInstance(
+            Color(0.95f, 0.95f, 0.94f),
+            metallic = 0f,
+            roughness = 0.94f,
+            reflectance = 0.10f,
+        )
+    }
     val surfaceMaterial = remember(materialLoader) {
         materialLoader.createColorInstance(
-            Color(0.77f, 0.76f, 0.73f),
+            Color(0.90f, 0.87f, 0.82f),
             metallic = 0f,
-            roughness = 0.88f,
-            reflectance = 0.24f,
+            roughness = 0.84f,
+            reflectance = 0.18f,
         )
     }
     val pedestalMaterial = remember(materialLoader) {
         materialLoader.createColorInstance(
-            Color(0.24f, 0.25f, 0.27f),
-            metallic = 0.16f,
-            roughness = 0.56f,
-            reflectance = 0.42f,
+            Color(0.18f, 0.18f, 0.20f),
+            metallic = 0.18f,
+            roughness = 0.54f,
+            reflectance = 0.36f,
         )
     }
-    LaunchedEffect(surfaceMaterial, pedestalMaterial, demoState.surfaceMode, isDark) {
+    LaunchedEffect(floorMaterial, surfaceMaterial, pedestalMaterial, demoState.surfaceMode, isDark) {
         val look = stageSurfaceColors(demoState.surfaceMode, isDark)
+        floorMaterial.setColor(look.floorAlbedo)
+        floorMaterial.setRoughness(look.floorRoughness)
+        floorMaterial.setReflectance(look.floorReflectance)
         surfaceMaterial.setColor(look.surfaceAlbedo)
         surfaceMaterial.setRoughness(look.surfaceRoughness)
         pedestalMaterial.setColor(look.pedestalAlbedo)
         renderInvalidator.requestRender()
     }
 
-    // Shadows disabled on directional light so contact shadows alone communicate grounding.
+    // Directional shadow casting is off so ContactShadow alone communicates surface contact.
     val mainLight = rememberMainLightNode(engine) { isShadowCaster = false }
     SideEffect {
         val keyDirection = if (demoState.surfaceMode == ContactShadowSurfaceMode.Wall) {
@@ -290,15 +323,48 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
         )
     }
 
-    // Bounce stays grounded during QA captures and when the user sets an explicit gap.
+    // One-shot weighted gravity hop triggered by tapping the stage.
+    var hopTriggerCount by remember { mutableIntStateOf(0) }
+    var hopHeightMeters by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(hopTriggerCount, motionAllowed, DemoSettings.qaMode) {
+        if (hopTriggerCount == 0 || !motionAllowed || DemoSettings.qaMode) {
+            hopHeightMeters = 0f
+            return@LaunchedEffect
+        }
+        var startNanos = -1L
+        var landedOnce = false
+        while (true) {
+            var done = false
+            withFrameNanos { frameNanos ->
+                if (startNanos < 0L) startNanos = frameNanos
+                val elapsedSec = (frameNanos - startNanos) / 1_000_000_000f
+                if (!landedOnce && elapsedSec >= CONTACT_HOP_FIRST_LANDING_SECONDS) {
+                    landedOnce = true
+                    haptic.medium()
+                }
+                val next = contactGravityHopHeight(elapsedSec)
+                if (next != hopHeightMeters) {
+                    hopHeightMeters = next
+                    renderInvalidator.requestRender()
+                }
+                if (elapsedSec >= CONTACT_HOP_TOTAL_SECONDS) done = true
+            }
+            if (done) break
+        }
+        hopHeightMeters = 0f
+        renderInvalidator.requestRender()
+    }
+
+    // Continuous dwell-lift-drop loop when Bounce is toggled on in the dock.
     val animateBounce = demoState.motionEnabled &&
         motionAllowed &&
         !DemoSettings.qaMode &&
-        demoState.manualHeightMeters <= MANUAL_GAP_EPSILON
-    var animatedLiftMeters by remember { mutableFloatStateOf(0f) }
+        demoState.manualHeightMeters <= MANUAL_GAP_EPSILON &&
+        hopHeightMeters <= MANUAL_GAP_EPSILON
+    var bounceHeightMeters by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(animateBounce) {
         if (!animateBounce) {
-            animatedLiftMeters = 0f
+            bounceHeightMeters = 0f
             return@LaunchedEffect
         }
         var startNanos = -1L
@@ -306,18 +372,18 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
             withFrameNanos { frameNanos ->
                 if (startNanos < 0L) startNanos = frameNanos
                 val next = contactStudioLift(frameNanos - startNanos)
-                if (next != animatedLiftMeters) {
-                    animatedLiftMeters = next
+                if (next != bounceHeightMeters) {
+                    bounceHeightMeters = next
                     renderInvalidator.requestRender()
                 }
             }
         }
     }
 
-    val effectiveGapMeters = if (demoState.manualHeightMeters > MANUAL_GAP_EPSILON) {
-        demoState.manualHeightMeters
-    } else {
-        animatedLiftMeters
+    val effectiveGapMeters = when {
+        demoState.manualHeightMeters > MANUAL_GAP_EPSILON -> demoState.manualHeightMeters
+        hopHeightMeters > MANUAL_GAP_EPSILON -> hopHeightMeters
+        else -> bounceHeightMeters
     }
 
     val sceneOnFrame: (Long) -> Unit = remember(firstFrame, showroom, cameraNode, renderInvalidator) {
@@ -327,19 +393,8 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
         }
     }
 
-    var spotNode by remember { mutableStateOf<LightNodeImpl?>(null) }
-    val spotCandela = gallerySpotCandela(demoState.surfaceMode, isDark)
-    LaunchedEffect(spotNode, spotCandela) {
-        spotNode?.setIntensityCandela(spotCandela)
-        renderInvalidator.requestRender()
-    }
-
+    var wasElevatedBySlider by remember { mutableStateOf(false) }
     val bounceActive = demoState.motionEnabled && demoState.manualHeightMeters <= MANUAL_GAP_EPSILON
-    val peekHeader = if (demoState.shadowsEnabled) {
-        stringResource(demoState.surfaceMode.peekRes)
-    } else {
-        stringResource(R.string.contact_shadow_peek_off)
-    }
 
     DemoScaffold(
         title = stringResource(R.string.demo_contact_shadow_preview_title),
@@ -348,25 +403,31 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
         sceneReady = firstFrame.sceneReady,
         contentIssue = firstFrame.contentIssue,
         themedStage = true,
-        peekHeader = peekHeader,
         onReset = {
+            hopTriggerCount = 0
+            hopHeightMeters = 0f
             demoState.reset()
         },
         dock = listOf(
             DockItem(
                 icon = Icons.Outlined.Layers,
                 label = stringResource(R.string.contact_shadow_dock_shadows),
-                onClick = { demoState.shadowsEnabled = !demoState.shadowsEnabled },
+                onClick = {
+                    haptic.selection()
+                    demoState.shadowsEnabled = !demoState.shadowsEnabled
+                },
                 selected = demoState.shadowsEnabled,
             ),
             DockItem(
                 icon = if (bounceActive) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                 label = stringResource(R.string.contact_shadow_dock_bounce),
                 onClick = {
+                    haptic.selection()
                     if (bounceActive) {
                         demoState.motionEnabled = false
                     } else {
                         demoState.manualHeightMeters = 0f
+                        hopHeightMeters = 0f
                         demoState.motionEnabled = true
                     }
                 },
@@ -375,16 +436,37 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
             recenterDockItem(demoState::recenter),
         ),
         bottomOverlay = {
-            Box(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = SceneViewTokens.Space.lg),
-                contentAlignment = Alignment.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
             ) {
+                LiftScrubberBar(
+                    gapMeters = effectiveGapMeters,
+                    onGapChange = { rawGap ->
+                        val snapped = if (rawGap < TOUCHDOWN_SNAP_METERS) 0f else rawGap
+                        if (snapped == 0f && wasElevatedBySlider) {
+                            haptic.medium()
+                            wasElevatedBySlider = false
+                        } else if (snapped > 0f) {
+                            wasElevatedBySlider = true
+                        }
+                        demoState.motionEnabled = false
+                        hopHeightMeters = 0f
+                        demoState.manualHeightMeters = snapped
+                    },
+                )
                 ConnectedChoiceRow(
                     options = ContactShadowSurfaceMode.entries,
                     selected = demoState.surfaceMode,
-                    onSelect = { demoState.surfaceMode = it },
+                    onSelect = { nextMode ->
+                        if (nextMode != demoState.surfaceMode) {
+                            haptic.selection()
+                            demoState.surfaceMode = nextMode
+                        }
+                    },
                     label = { stringResource(it.labelRes) },
                 )
             }
@@ -400,7 +482,10 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
                 label = stringResource(R.string.contact_shadow_motion_toggle),
                 checked = bounceActive,
                 onCheckedChange = { enabled ->
-                    if (enabled) demoState.manualHeightMeters = 0f
+                    if (enabled) {
+                        demoState.manualHeightMeters = 0f
+                        hopHeightMeters = 0f
+                    }
                     demoState.motionEnabled = enabled
                 },
             )
@@ -419,6 +504,7 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
                 value = effectiveGapMeters,
                 onValueChange = { gap ->
                     demoState.motionEnabled = false
+                    hopHeightMeters = 0f
                     demoState.manualHeightMeters = gap
                 },
                 valueRange = 0f..CONTACT_MAX_MANUAL_GAP_METERS,
@@ -428,7 +514,7 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val nextAspect = if (maxHeight.value > 0f) maxWidth.value / maxHeight.value else 0.45f
-            if (kotlin.math.abs(nextAspect - viewportAspect) > 0.01f) {
+            if (abs(nextAspect - viewportAspect) > 0.01f) {
                 SideEffect { viewportAspect = nextAspect }
             }
             // No contentPadding on SceneView: post-projection scaling clips ViewerBackdrop's skybox
@@ -455,6 +541,14 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
                     false
                 },
                 onGestureListener = rememberOnGestureListener(
+                    onSingleTapConfirmed = { _, _ ->
+                        // Tap anywhere on the stage to launch a weighted gravity hop & drop.
+                        haptic.selection()
+                        demoState.motionEnabled = false
+                        demoState.manualHeightMeters = 0f
+                        wasElevatedBySlider = false
+                        hopTriggerCount++
+                    },
                     onDoubleTap = { _, _ ->
                         val home = contactShadowHomePose(
                             demoState.surfaceMode,
@@ -468,23 +562,23 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
                 StudioBackdropNodes(
                     mode = demoState.surfaceMode,
                     stageFloorY = stageFloorY,
-                    isDark = isDark,
-                    showroom = showroom,
+                    floorMaterial = floorMaterial,
                     surfaceMaterial = surfaceMaterial,
                     pedestalMaterial = pedestalMaterial,
-                    requestRender = renderInvalidator::requestRender,
                 )
 
-                GallerySpotlightNode(
-                    mode = demoState.surfaceMode,
-                    candela = spotCandela,
-                    onNodeCreated = { spotNode = it },
-                )
+                // Re-key on theme & mode so spotlight cone geometry updates cleanly at runtime.
+                key(demoState.surfaceMode, isDark) {
+                    GallerySpotlightNode(
+                        mode = demoState.surfaceMode,
+                        isDark = isDark,
+                    )
+                }
 
                 when (demoState.surfaceMode) {
                     ContactShadowSurfaceMode.Floor,
                     ContactShadowSurfaceMode.Table -> {
-                        HorizontalComparisonPair(
+                        VesselComparisonPair(
                             mode = demoState.surfaceMode,
                             groundedInstance = groundedSubject,
                             unshadowedInstance = unshadowedSubject,
@@ -521,127 +615,129 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
 }
 
 @Composable
+private fun LiftScrubberBar(
+    gapMeters: Float,
+    onGapChange: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val chrome = LocalStageChrome.current
+    val locale = LocalLocale.current.platformLocale
+    GlassSurface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(SceneViewTokens.Radius.full),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = SceneViewTokens.Space.md, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Height,
+                contentDescription = null,
+                tint = chrome.onGlass,
+                modifier = Modifier.size(18.dp),
+            )
+            Text(
+                text = stringResource(R.string.contact_shadow_lift_label),
+                style = MaterialTheme.typography.labelLarge,
+                color = chrome.onGlass,
+            )
+            Slider(
+                value = gapMeters.coerceIn(0f, CONTACT_MAX_MANUAL_GAP_METERS),
+                onValueChange = onGapChange,
+                valueRange = 0f..CONTACT_MAX_MANUAL_GAP_METERS,
+                modifier = Modifier.weight(1f),
+                colors = SliderDefaults.colors(
+                    thumbColor = chrome.accent,
+                    activeTrackColor = chrome.accent,
+                    inactiveTrackColor = chrome.onGlass.copy(alpha = 0.22f),
+                ),
+            )
+            Text(
+                text = formatMeasureLength(gapMeters, locale),
+                style = MaterialTheme.typography.labelMedium.withAtelierMono(),
+                color = chrome.onGlass.copy(alpha = 0.88f),
+                modifier = Modifier.widthIn(min = 46.dp),
+                textAlign = TextAlign.End,
+            )
+        }
+    }
+}
+
+@Composable
 private fun SceneScope.StudioBackdropNodes(
     mode: ContactShadowSurfaceMode,
     stageFloorY: Float,
-    isDark: Boolean,
-    showroom: ShowroomStage,
-    surfaceMaterial: com.google.android.filament.MaterialInstance,
-    pedestalMaterial: com.google.android.filament.MaterialInstance,
-    requestRender: () -> Unit,
+    floorMaterial: MaterialInstance,
+    surfaceMaterial: MaterialInstance,
+    pedestalMaterial: MaterialInstance,
 ) {
-    val side = ShowroomMath.FLOOR_SIZE_RADII * STAGE_RADIUS_METERS
+    // Seamless infinite matte PBR cyclorama floor: catches the theatrical spotlight pool in Dark
+    // mode and dissolves naturally into ShowroomStage's horizon fog with zero grid clutter.
     PlaneNode(
-        size = Size(1f, 0f, 1f),
-        materialInstance = showroom.floorMaterial,
-        position = Position(0f, stageFloorY - ShowroomMath.FLOOR_DROP_RADII * STAGE_RADIUS_METERS, 0f),
-        scale = Scale(side, STAGE_RADIUS_METERS, side),
+        size = Size(STUDIO_FLOOR_SPAN_METERS, 0f, STUDIO_FLOOR_SPAN_METERS),
+        materialInstance = floorMaterial,
+        position = Position(0f, stageFloorY, 0f),
         apply = {
             isShadowCaster = false
             isShadowReceiver = false
             isTouchable = false
             setCulling(false)
-            axisAlignedBoundingBox = FilamentBox(0f, 1f, 0f, 0.5f, 1f, 0.5f)
         },
     )
 
-    if (mode == ContactShadowSurfaceMode.Floor) {
-        ViewerGroundGrid(
-            floorY = stageFloorY,
-            target = Position(),
-            isDark = isDark,
-            requestRender = requestRender,
-        )
-    }
-
     when (mode) {
-        ContactShadowSurfaceMode.Floor -> {
-            // Low-profile architectural floor pad sits directly on the gridded showroom floor.
-            CubeNode(
-                size = Size(0.80f, 0.008f, 0.42f),
-                center = Position(0f, -0.004f, 0f),
-                materialInstance = surfaceMaterial,
-                apply = stagePropFlags,
-            )
-            CubeNode(
-                size = Size(0.77f, 0.006f, 0.39f),
-                center = Position(0f, -0.011f, 0f),
-                materialInstance = pedestalMaterial,
-                apply = stagePropFlags,
-            )
-            ContactShadow(
-                size = Size(0.98f, 0f, 0.60f),
-                context = ContactShadowContext.Floor,
-                intensity = 0.50f,
-                footprint = ContactShadowFootprint(
-                    halfU = 0.39f,
-                    halfV = 0.20f,
-                    fade = 0.065f,
-                    cornerRadius = 0.014f,
-                ),
-                position = Position(0f, stageFloorY + CONTACT_SHADOW_OUTER_LIFT_OFFSET_METERS, 0f),
-            )
-        }
+        ContactShadowSurfaceMode.Floor -> Unit
 
         ContactShadowSurfaceMode.Table -> {
-            // Elevated travertine slab over a dark architectural pedestal column reads clearly as a table.
+            // Wide gallery travertine tabletop spanning smoothly past frame edges over recessed apron.
             CubeNode(
-                size = Size(0.78f, 0.036f, 0.42f),
-                center = Position(0f, -0.018f, 0f),
+                size = Size(1.80f, 0.044f, 0.54f),
+                center = Position(0f, -0.022f, 0f),
                 materialInstance = surfaceMaterial,
                 apply = stagePropFlags,
             )
             CubeNode(
-                size = Size(0.74f, 0.012f, 0.38f),
-                center = Position(0f, -0.042f, 0f),
+                size = Size(1.74f, 0.016f, 0.48f),
+                center = Position(0f, -0.052f, 0f),
                 materialInstance = pedestalMaterial,
                 apply = stagePropFlags,
             )
             CubeNode(
-                size = Size(0.50f, 0.092f, 0.24f),
-                center = Position(0f, -0.094f, 0f),
+                size = Size(0.68f, 0.20f, 0.28f),
+                center = Position(0f, -0.16f, 0f),
                 materialInstance = pedestalMaterial,
                 apply = stagePropFlags,
             )
             ContactShadow(
-                size = Size(0.70f, 0f, 0.42f),
+                size = Size(1.05f, 0f, 0.62f),
                 context = ContactShadowContext.Floor,
-                intensity = 0.60f,
+                intensity = 0.68f,
                 footprint = ContactShadowFootprint(
-                    halfU = 0.25f,
-                    halfV = 0.12f,
-                    fade = 0.065f,
-                    cornerRadius = 0.012f,
+                    halfU = 0.34f,
+                    halfV = 0.14f,
+                    fade = 0.12f,
+                    cornerRadius = 0.02f,
                 ),
                 position = Position(0f, stageFloorY + CONTACT_SHADOW_OUTER_LIFT_OFFSET_METERS, 0f),
             )
         }
 
         ContactShadowSurfaceMode.Wall -> {
-            // Architectural plaster wall panel anchored to a dark skirting plinth on the showroom floor.
+            // Full-frame matte gallery plaster wall with architectural shadow-gap skirting below.
             CubeNode(
-                size = Size(1.00f, 0.64f, 0.044f),
-                center = Position(0f, CONTACT_CLOCK_Y_METERS, -0.022f),
+                size = Size(4.20f, 2.80f, 0.06f),
+                center = Position(0f, 0.65f, -0.03f),
                 materialInstance = surfaceMaterial,
                 apply = stagePropFlags,
             )
             CubeNode(
-                size = Size(1.04f, 0.045f, 0.080f),
-                center = Position(0f, -0.307f, -0.016f),
+                size = Size(4.20f, 0.06f, 0.09f),
+                center = Position(0f, -0.45f, -0.015f),
                 materialInstance = pedestalMaterial,
                 apply = stagePropFlags,
-            )
-            ContactShadow(
-                size = Size(1.20f, 0f, 0.26f),
-                context = ContactShadowContext.Floor,
-                intensity = 0.54f,
-                footprint = ContactShadowFootprint(
-                    halfU = 0.52f,
-                    halfV = 0.045f,
-                    fade = 0.060f,
-                    cornerRadius = 0.010f,
-                ),
-                position = Position(0f, stageFloorY + CONTACT_SHADOW_OUTER_LIFT_OFFSET_METERS, -0.016f),
             )
         }
     }
@@ -650,34 +746,43 @@ private fun SceneScope.StudioBackdropNodes(
 @Composable
 private fun SceneScope.GallerySpotlightNode(
     mode: ContactShadowSurfaceMode,
-    candela: Float,
-    onNodeCreated: (LightNodeImpl) -> Unit,
+    isDark: Boolean,
 ) {
     val isWall = mode == ContactShadowSurfaceMode.Wall
-    val position = if (isWall) Position(-0.14f, 0.92f, 1.32f) else Position(-0.06f, 1.38f, 0.30f)
-    val direction = if (isWall) Direction(0.10f, -0.56f, -0.82f) else Direction(0.04f, -0.97f, -0.22f)
+    val position = if (isWall) Position(0f, 1.55f, 0.65f) else Position(-0.04f, 1.80f, 0.18f)
+    val direction = if (isWall) Direction(0f, -0.90f, -0.43f) else Direction(0.02f, -0.99f, -0.10f)
+    val candela = gallerySpotCandela(mode, isDark)
+    val innerCone = when {
+        isWall -> 0.30f
+        isDark -> 0.17f
+        else -> 0.36f
+    }
+    val outerCone = when {
+        isWall -> 0.72f
+        isDark -> 0.40f
+        else -> 0.85f
+    }
 
     LightNode(
         type = LightManager.Type.SPOT,
         intensity = null,
         direction = direction,
         position = position,
-        color = colorOf(1.0f, 0.98f, 0.95f),
+        color = colorOf(1.0f, 0.985f, 0.96f),
         apply = {
-            spotLightCone(SPOT_INNER_CONE_RADIANS, SPOT_OUTER_CONE_RADIANS)
+            spotLightCone(innerCone, outerCone)
             falloff(SPOT_FALLOFF_METERS)
             castShadows(false)
             intensityCandela(candela)
         },
         nodeApply = {
             setIntensityCandela(candela)
-            onNodeCreated(this)
         },
     )
 }
 
 @Composable
-private fun SceneScope.HorizontalComparisonPair(
+private fun SceneScope.VesselComparisonPair(
     mode: ContactShadowSurfaceMode,
     groundedInstance: ModelInstance?,
     unshadowedInstance: ModelInstance?,
@@ -697,49 +802,75 @@ private fun SceneScope.HorizontalComparisonPair(
             lightDirY = CONTACT_KEY_LIGHT_DIRECTION.y,
             lightDirZ = CONTACT_KEY_LIGHT_DIRECTION.z,
         )
+
+        // Layer 1: Wide photographic ambient penumbra that blooms and drifts when lifted.
         val outerIntensity = (shadowIntensity *
             DemoMath.groundingIntensityFactor(gapMeters) *
-            if (isTable) 0.30f else 0.34f).coerceIn(0f, 1f)
-
-        // Matching rounded-rectangle footprint eliminates the elliptical UV ring contour.
+            if (isTable) 0.38f else 0.44f).coerceIn(0f, 1f)
+        val outerRadius = 0.082f * spread
         ContactShadow(
-            size = Size(0.58f * spread, 0f, 0.46f * spread),
+            size = Size(0.66f * spread, 0f, 0.66f * spread),
             context = mode.shadowContext,
             intensity = outerIntensity,
             footprint = ContactShadowFootprint(
-                halfU = 0.130f * spread,
-                halfV = 0.072f * spread,
-                fade = 0.095f * spread,
-                cornerRadius = 0.036f,
+                halfU = outerRadius,
+                halfV = outerRadius,
+                fade = 0.170f * spread,
+                cornerRadius = outerRadius,
             ),
             position = Position(
                 x = -CONTACT_PAIR_HALF_X_METERS + dx,
                 y = CONTACT_SHADOW_OUTER_LIFT_OFFSET_METERS,
                 z = CONTACT_SUBJECT_Z_METERS + dz,
             ),
-            rotation = Rotation(y = CONTACT_PAIR_YAW_DEGREES),
         )
 
+        // Layer 2: Belly-overhang occlusion beneath the curved lower body of the ceramic vessel.
+        val midIntensity = (shadowIntensity *
+            contactMidFactor(gapMeters) *
+            if (isTable) 0.72f else 0.68f).coerceIn(0f, 1f)
+        if (midIntensity > 0.01f) {
+            val midSpread = 1f + 0.22f * (spread - 1f)
+            val midRadius = 0.072f * midSpread
+            ContactShadow(
+                size = Size(0.44f * midSpread, 0f, 0.44f * midSpread),
+                context = mode.shadowContext,
+                intensity = midIntensity,
+                footprint = ContactShadowFootprint(
+                    halfU = midRadius,
+                    halfV = midRadius,
+                    fade = 0.082f * midSpread,
+                    cornerRadius = midRadius,
+                ),
+                position = Position(
+                    x = -CONTACT_PAIR_HALF_X_METERS + dx * 0.45f,
+                    y = CONTACT_SHADOW_MID_LIFT_OFFSET_METERS,
+                    z = CONTACT_SUBJECT_Z_METERS + dz * 0.45f,
+                ),
+            )
+        }
+
+        // Layer 3: Ink-dark razor contact crease directly under the circular porcelain foot.
         val coreIntensity = (shadowIntensity *
             contactCoreFactor(gapMeters) *
-            if (isTable) 0.92f else 0.86f).coerceIn(0f, 1f)
+            if (isTable) 0.98f else 0.96f).coerceIn(0f, 1f)
         if (coreIntensity > 0.01f) {
+            val coreRadius = if (isTable) 0.062f else 0.065f
             ContactShadow(
-                size = Size(0.42f, 0f, 0.30f),
+                size = Size(0.28f, 0f, 0.28f),
                 context = mode.shadowContext,
                 intensity = coreIntensity,
                 footprint = ContactShadowFootprint(
-                    halfU = if (isTable) 0.140f else 0.144f,
-                    halfV = if (isTable) 0.082f else 0.086f,
+                    halfU = coreRadius,
+                    halfV = coreRadius,
                     fade = if (isTable) 0.020f else 0.026f,
-                    cornerRadius = 0.028f,
+                    cornerRadius = coreRadius,
                 ),
                 position = Position(
                     x = -CONTACT_PAIR_HALF_X_METERS,
                     y = CONTACT_SHADOW_CORE_LIFT_OFFSET_METERS,
                     z = CONTACT_SUBJECT_Z_METERS,
                 ),
-                rotation = Rotation(y = CONTACT_PAIR_YAW_DEGREES),
             )
         }
     }
@@ -786,16 +917,23 @@ private fun SceneScope.WallComparisonPair(
 
     if (shadowsEnabled) {
         val spread = DemoMath.groundingSpread(wallGap)
-        val dx = wallGap * 0.18f
-        val dy = -(0.022f * spread + wallGap * 0.40f)
-        val outerIntensity = (shadowIntensity * DemoMath.groundingIntensityFactor(wallGap) * 0.46f)
-            .coerceIn(0f, 1f)
+        val dx = wallGap * 0.16f
+        val dy = -(0.028f * spread + wallGap * 0.45f)
 
+        val outerIntensity = (shadowIntensity * DemoMath.groundingIntensityFactor(wallGap) * 0.48f)
+            .coerceIn(0f, 1f)
+        val outerR = 0.155f * spread
         ContactShadow(
-            size = Size(0.38f * spread, 0.39f * spread, 0f),
+            size = Size(0.62f * spread, 0.62f * spread, 0f),
             context = ContactShadowContext.Wall,
             normal = Direction(z = 1f),
             intensity = outerIntensity,
+            footprint = ContactShadowFootprint(
+                halfU = outerR,
+                halfV = outerR,
+                fade = 0.125f * spread,
+                cornerRadius = outerR,
+            ),
             position = Position(
                 x = -CONTACT_CLOCK_PAIR_HALF_X_METERS + dx,
                 y = CONTACT_CLOCK_Y_METERS + dy,
@@ -803,16 +941,23 @@ private fun SceneScope.WallComparisonPair(
             ),
         )
 
-        val coreIntensity = (shadowIntensity * contactCoreFactor(wallGap) * 0.78f).coerceIn(0f, 1f)
+        val coreIntensity = (shadowIntensity * contactCoreFactor(wallGap) * 0.90f).coerceIn(0f, 1f)
         if (coreIntensity > 0.01f) {
+            val coreR = 0.158f
             ContactShadow(
-                size = Size(0.315f, 0.315f, 0f),
+                size = Size(0.42f, 0.42f, 0f),
                 context = ContactShadowContext.Wall,
                 normal = Direction(z = 1f),
                 intensity = coreIntensity,
+                footprint = ContactShadowFootprint(
+                    halfU = coreR,
+                    halfV = coreR,
+                    fade = 0.032f,
+                    cornerRadius = coreR,
+                ),
                 position = Position(
-                    x = -CONTACT_CLOCK_PAIR_HALF_X_METERS + dx * 0.35f,
-                    y = CONTACT_CLOCK_Y_METERS - 0.010f,
+                    x = -CONTACT_CLOCK_PAIR_HALF_X_METERS + dx * 0.3f,
+                    y = CONTACT_CLOCK_Y_METERS - 0.012f,
                     z = CONTACT_SHADOW_CORE_LIFT_OFFSET_METERS,
                 ),
             )
@@ -842,6 +987,9 @@ private fun SceneScope.WallComparisonPair(
 }
 
 private data class StageSurfaceColors(
+    val floorAlbedo: Color,
+    val floorRoughness: Float,
+    val floorReflectance: Float,
     val surfaceAlbedo: Color,
     val surfaceRoughness: Float,
     val pedestalAlbedo: Color,
@@ -849,55 +997,46 @@ private data class StageSurfaceColors(
 
 private fun stageSurfaceColors(mode: ContactShadowSurfaceMode, isDark: Boolean): StageSurfaceColors =
     if (isDark) {
-        // Spotlighted mid-tone stone reads authentically dark-studio while keeping 6:1+ black shadows.
-        when (mode) {
-            ContactShadowSurfaceMode.Floor -> StageSurfaceColors(
-                surfaceAlbedo = Color(0.43f, 0.45f, 0.49f),
-                surfaceRoughness = 0.90f,
-                pedestalAlbedo = Color(0.08f, 0.09f, 0.11f),
-            )
-            ContactShadowSurfaceMode.Table -> StageSurfaceColors(
-                surfaceAlbedo = Color(0.47f, 0.44f, 0.41f),
-                surfaceRoughness = 0.84f,
-                pedestalAlbedo = Color(0.08f, 0.09f, 0.11f),
-            )
-            ContactShadowSurfaceMode.Wall -> StageSurfaceColors(
-                surfaceAlbedo = Color(0.45f, 0.46f, 0.49f),
-                surfaceRoughness = 0.90f,
-                pedestalAlbedo = Color(0.09f, 0.10f, 0.12f),
-            )
-        }
+        // Matte dark-slate floor catches the focused circular spotlight pool cleanly while melting
+        // into the obsidian horizon outside the beam.
+        StageSurfaceColors(
+            floorAlbedo = Color(0.40f, 0.43f, 0.48f),
+            floorRoughness = 0.92f,
+            floorReflectance = 0.14f,
+            surfaceAlbedo = when (mode) {
+                ContactShadowSurfaceMode.Table -> Color(0.44f, 0.42f, 0.39f)
+                else -> Color(0.42f, 0.44f, 0.48f)
+            },
+            surfaceRoughness = if (mode == ContactShadowSurfaceMode.Table) 0.84f else 0.92f,
+            pedestalAlbedo = Color(0.08f, 0.09f, 0.11f),
+        )
     } else {
-        when (mode) {
-            ContactShadowSurfaceMode.Floor -> StageSurfaceColors(
-                surfaceAlbedo = Color(0.77f, 0.76f, 0.73f),
-                surfaceRoughness = 0.88f,
-                pedestalAlbedo = Color(0.24f, 0.25f, 0.27f),
-            )
-            ContactShadowSurfaceMode.Table -> StageSurfaceColors(
-                surfaceAlbedo = Color(0.84f, 0.80f, 0.74f),
-                surfaceRoughness = 0.82f,
-                pedestalAlbedo = Color(0.22f, 0.20f, 0.19f),
-            )
-            ContactShadowSurfaceMode.Wall -> StageSurfaceColors(
-                surfaceAlbedo = Color(0.85f, 0.84f, 0.81f),
-                surfaceRoughness = 0.90f,
-                pedestalAlbedo = Color(0.24f, 0.25f, 0.27f),
-            )
-        }
+        // High-key gallery chalk floor makes the deep ink-velvet contact shadow the darkest,
+        // boldest graphic anchor in the entire frame.
+        StageSurfaceColors(
+            floorAlbedo = Color(0.96f, 0.955f, 0.94f),
+            floorRoughness = 0.94f,
+            floorReflectance = 0.10f,
+            surfaceAlbedo = when (mode) {
+                ContactShadowSurfaceMode.Table -> Color(0.92f, 0.89f, 0.84f)
+                else -> Color(0.95f, 0.945f, 0.93f)
+            },
+            surfaceRoughness = if (mode == ContactShadowSurfaceMode.Table) 0.82f else 0.92f,
+            pedestalAlbedo = Color(0.20f, 0.19f, 0.18f),
+        )
     }
 
 private fun stageFloorHeightFor(mode: ContactShadowSurfaceMode): Float = when (mode) {
-    ContactShadowSurfaceMode.Floor -> -0.014f
-    ContactShadowSurfaceMode.Table -> -0.140f
-    ContactShadowSurfaceMode.Wall -> -0.330f
+    ContactShadowSurfaceMode.Floor -> 0f
+    ContactShadowSurfaceMode.Table -> -0.26f
+    ContactShadowSurfaceMode.Wall -> -0.48f
 }
 
 private fun gallerySpotCandela(mode: ContactShadowSurfaceMode, isDark: Boolean): Float = when {
-    isDark && mode == ContactShadowSurfaceMode.Wall -> 98_000f
-    isDark -> 105_000f
-    mode == ContactShadowSurfaceMode.Wall -> 62_000f
-    else -> 68_000f
+    isDark && mode == ContactShadowSurfaceMode.Wall -> 145_000f
+    isDark -> 190_000f
+    mode == ContactShadowSurfaceMode.Wall -> 68_000f
+    else -> 65_000f
 }
 
 internal fun contactShadowRecenter(
@@ -919,7 +1058,7 @@ internal fun contactShadowRecenter(
 internal class ContactShadowDemoState {
     var surfaceMode: ContactShadowSurfaceMode by mutableStateOf(ContactShadowSurfaceMode.Floor)
     var shadowsEnabled: Boolean by mutableStateOf(true)
-    var motionEnabled: Boolean by mutableStateOf(true)
+    var motionEnabled: Boolean by mutableStateOf(false)
     var intensity: Float by mutableFloatStateOf(CONTACT_DEFAULT_INTENSITY)
     var manualHeightMeters: Float by mutableFloatStateOf(0f)
     var cameraHomeGeneration: Int by mutableIntStateOf(0)
@@ -932,7 +1071,7 @@ internal class ContactShadowDemoState {
     fun reset() {
         surfaceMode = ContactShadowSurfaceMode.Floor
         shadowsEnabled = true
-        motionEnabled = true
+        motionEnabled = false
         intensity = CONTACT_DEFAULT_INTENSITY
         manualHeightMeters = 0f
         recenter()
@@ -948,14 +1087,14 @@ private val stagePropFlags: io.github.sceneview.node.CubeNode.() -> Unit = {
     isTouchable = false
 }
 
-private const val STAGE_RADIUS_METERS: Float = 1.2f
-private const val HOME_FIT_DISTANCE_METERS: Float = 2.15f
+private const val STUDIO_FLOOR_SPAN_METERS: Float = 36f
+private const val STAGE_RADIUS_METERS: Float = 1.6f
+private const val HOME_FIT_DISTANCE_METERS: Float = 1.75f
 private const val CAMERA_NEAR_METERS: Float = 0.08f
 private const val CAMERA_FAR_METERS: Float = 60f
 private const val CAMERA_FLIGHT_MS: Int = 380
-private const val KEY_LIGHT_LUX_LIGHT: Float = 38_000f
-private const val KEY_LIGHT_LUX_DARK: Float = 22_000f
-private const val SPOT_INNER_CONE_RADIANS: Float = 0.24f
-private const val SPOT_OUTER_CONE_RADIANS: Float = 0.54f
-private const val SPOT_FALLOFF_METERS: Float = 5.5f
+private const val KEY_LIGHT_LUX_LIGHT: Float = 32_000f
+private const val KEY_LIGHT_LUX_DARK: Float = 12_000f
+private const val SPOT_FALLOFF_METERS: Float = 5.0f
 private const val MANUAL_GAP_EPSILON: Float = 0.0001f
+private const val TOUCHDOWN_SNAP_METERS: Float = 0.004f

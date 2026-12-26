@@ -3,14 +3,11 @@
     <string name="demo_contact_shadow_preview_title">Contact shadows</string>
     <string name="demo_contact_shadow_preview_subtitle">Ground objects with soft contact shadows</string>
     <string name="contact_shadow_toggle">Contact shadows</string>
-    <string name="contact_shadow_motion_toggle">Lift &amp; land motion</string>
+    <string name="contact_shadow_motion_toggle">Continuous bounce</string>
     <!-- Dock toggles: concise one-word captions (#3727). -->
     <string name="contact_shadow_dock_shadows">Shadows</string>
     <string name="contact_shadow_dock_bounce">Bounce</string>
+    <string name="contact_shadow_lift_label">Lift</string>
     <string name="contact_shadow_intensity_label">Shadow intensity</string>
     <string name="contact_shadow_height_label">Surface gap</string>
-    <string name="contact_shadow_peek_floor">Grounded vs unshadowed</string>
-    <string name="contact_shadow_peek_table">Tabletop contact vs unshadowed</string>
-    <string name="contact_shadow_peek_wall">Wall shadow · grazing ceiling light</string>
-    <string name="contact_shadow_peek_off">Shadows off — both appear weightless</string>
 </resources>

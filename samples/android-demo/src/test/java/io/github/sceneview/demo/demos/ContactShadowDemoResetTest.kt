@@ -12,13 +12,13 @@ class ContactShadowDemoResetTest {
         val state = ContactShadowDemoState()
         assertEquals(ContactShadowSurfaceMode.Floor, state.surfaceMode)
         assertTrue(state.shadowsEnabled)
-        assertTrue(state.motionEnabled)
+        assertFalse(state.motionEnabled)
         assertEquals(CONTACT_DEFAULT_INTENSITY, state.intensity, 1e-6f)
         assertEquals(0f, state.manualHeightMeters, 1e-6f)
 
         state.surfaceMode = ContactShadowSurfaceMode.Wall
         state.shadowsEnabled = false
-        state.motionEnabled = false
+        state.motionEnabled = true
         state.intensity = 0.42f
         state.manualHeightMeters = 0.11f
 
@@ -26,13 +26,13 @@ class ContactShadowDemoResetTest {
         assertEquals(1, state.cameraHomeGeneration)
         assertEquals(ContactShadowSurfaceMode.Wall, state.surfaceMode)
         assertFalse(state.shadowsEnabled)
-        assertFalse(state.motionEnabled)
+        assertTrue(state.motionEnabled)
 
         state.reset()
 
         assertEquals(ContactShadowSurfaceMode.Floor, state.surfaceMode)
         assertTrue(state.shadowsEnabled)
-        assertTrue(state.motionEnabled)
+        assertFalse(state.motionEnabled)
         assertEquals(CONTACT_DEFAULT_INTENSITY, state.intensity, 1e-6f)
         assertEquals(0f, state.manualHeightMeters, 1e-6f)
         assertEquals(2, state.cameraHomeGeneration)
