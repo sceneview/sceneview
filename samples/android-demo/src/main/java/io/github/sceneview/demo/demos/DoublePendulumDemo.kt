@@ -1,7 +1,8 @@
+@file:OptIn(io.github.sceneview.ExperimentalSceneViewApi::class)
+
 package io.github.sceneview.demo.demos
 
-import io.github.sceneview.demo.demos.internal.formatMeasureLength
-import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.rounded.Gesture
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -28,25 +30,30 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import com.google.android.filament.LightManager
-import io.github.sceneview.demo.recenterDockItem
-import io.github.sceneview.demo.rememberCameraRecenter
+import com.google.android.filament.View
 import io.github.sceneview.SceneView
+import io.github.sceneview.SurfaceType
 import io.github.sceneview.demo.DemoScaffold
+import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.R
-import io.github.sceneview.demo.common.StageSkyFog
-import io.github.sceneview.demo.common.rememberStageSkybox
-import io.github.sceneview.demo.common.themedStageSky
 import io.github.sceneview.demo.demoSceneFrame
+import io.github.sceneview.demo.demos.internal.formatMeasureLength
 import io.github.sceneview.demo.fitOrbitRadius
 import io.github.sceneview.demo.pendulumCeiling
 import io.github.sceneview.demo.pendulumSubject
 import io.github.sceneview.demo.pendulumSwingExtent
+import io.github.sceneview.demo.recenterDockItem
+import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.demo.rememberFirstFrameState
+import io.github.sceneview.demo.theme.Atelier
+import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
-import io.github.sceneview.demo.ui.GlassActionPill
 import io.github.sceneview.environment.rememberHDREnvironment
 import io.github.sceneview.gesture.CameraGestureDetector
 import io.github.sceneview.math.Direction
@@ -54,7 +61,6 @@ import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
 import io.github.sceneview.math.Scale
 import io.github.sceneview.math.Size
-import io.github.sceneview.material.setColor
 import io.github.sceneview.node.CubeNode as CubeNodeImpl
 import io.github.sceneview.node.SphereNode as SphereNodeImpl
 import io.github.sceneview.node.TubeNode as TubeNodeImpl
@@ -117,34 +123,18 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
     val renderInvalidator = rememberRenderInvalidator()
     val recenter = rememberCameraRecenter()
 
-    // Warm studio HDR for IBL. The backdrop is the themed stage sky over a floor (#4083): with
-    // nothing still in frame, an orbit reads as the pendulum spinning, not as the camera moving.
+    // Warm studio HDR IBL over the light/dark Atelier radial backdrop with soft DPCF ShadowGround.
     val hdrEnvironment = rememberHDREnvironment(
         environmentLoader,
         "environments/studio_warm_2k.hdr",
         createSkybox = false,
     )
-    val fallbackEnvironment = rememberEnvironment(environmentLoader)
-    val sky = themedStageSky()
-    val stageSkybox = rememberStageSkybox(engine, sky, renderInvalidator::requestRender)
-    StageSkyFog(view, sky, renderInvalidator::requestRender)
-    val lightEnvironment = hdrEnvironment ?: fallbackEnvironment
-    val activeEnvironment = remember(lightEnvironment, stageSkybox) {
-        lightEnvironment.copy(skybox = stageSkybox)
-    }
+    val fallbackEnvironment = rememberEnvironment(environmentLoader, isOpaque = false)
+    val activeEnvironment = hdrEnvironment ?: fallbackEnvironment
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
 
-    // Floor and its measuring grid, recoloured in place on a light/dark flip — the activity
-    // handles `uiMode` itself, so the materials outlive the toggle.
-    val gridColor = sky.grid
-    val floorMaterial = remember(materialLoader) {
-        materialLoader.createColorInstance(sky.floor, metallic = 0f, roughness = 0.62f)
-    }
-    val gridMaterial = remember(materialLoader) {
-        materialLoader.createColorInstance(gridColor, metallic = 0f, roughness = 0.8f)
-    }
-    LaunchedEffect(floorMaterial, gridMaterial, sky.floor, gridColor) {
-        floorMaterial.setColor(sky.floor)
-        gridMaterial.setColor(gridColor)
+    LaunchedEffect(view) {
+        view.setShadowType(View.ShadowType.DPCF)
         renderInvalidator.requestRender()
     }
 
@@ -168,20 +158,23 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
         onBack = onBack,
         firstFrameRendered = firstFrame.rendered,
         sceneReady = firstFrame.sceneReady,
-        // Release is the one thing to do here, so it lives on the scene; the
-        // sheet keeps the parameters, which apply live as they are dragged.
-        // No `bottomOverlayReservesScene`: an inset scene leaves solid black bands over a light
-        // stage (#5378). `contentPadding` below keeps the swing in the free area.
-        dock = listOf(recenterDockItem(recenter)),
-        bottomOverlay = {
-            // `Refresh`, a swing started again: `RestartAlt` is the dock's Recenter.
-            GlassActionPill(
+        themedStage = true,
+        // Release and Trail live cleanly in the dock so the pendulum sculpture claims the full stage
+        // without stacking another pill row above the Rolling Balls mode switcher.
+        dock = listOf(
+            DockItem(
                 icon = Icons.Filled.Refresh,
                 label = stringResource(R.string.demo_double_pendulum_release),
                 onClick = { generation++ },
-                modifier = Modifier.align(Alignment.CenterHorizontally),
-            )
-        },
+            ),
+            DockItem(
+                icon = Icons.Rounded.Gesture,
+                label = stringResource(R.string.demo_double_pendulum_trail),
+                selected = showTrail,
+                onClick = { showTrail = !showTrail },
+            ),
+            recenterDockItem(recenter),
+        ),
         controls = {
             LabeledSlider(
                 label = stringResource(R.string.demo_double_pendulum_lead_arm),
@@ -230,7 +223,11 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
             HintText(stringResource(R.string.demo_double_pendulum_explainer))
         },
     ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val ground = LocalStageChrome.current.ground
+        val studioBackdrop = remember(isDark, ground) {
+            Brush.radialGradient(listOf(if (isDark) Atelier.InkSurfaceHigh else Color.White, ground))
+        }
+        BoxWithConstraints(modifier = Modifier.fillMaxSize().background(studioBackdrop)) {
             // The scene may run under the glass (a phone held sideways has no room to
             // inset it, #4310): what covers it goes to the SDK as `contentPadding`, so
             // the hinge is centred in the free area and the swing is drawn there, not
@@ -262,6 +259,8 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
                 environment = activeEnvironment,
                 renderInvalidator = renderInvalidator,
                 cameraNode = cameraNode,
+                surfaceType = SurfaceType.TextureSurface,
+                isOpaque = false,
                 // The rig is authored around the hinge; re-centring on the moving
                 // arms' bounds is what pushed the pendulum off-centre at open.
                 autoCenterContent = false,
@@ -332,47 +331,31 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
                 var tipBobRef by remember { mutableStateOf<SphereNodeImpl?>(null) }
                 var trailRef by remember { mutableStateOf<TubeNodeImpl?>(null) }
 
-                // --- The stage: floor, measuring grid, stand -------------------
-                // Everything here is still, so every camera move shows against it.
-                PlaneNode(
-                    size = Size(x = FLOOR_SIZE, y = 0f, z = FLOOR_SIZE),
-                    normal = Direction(y = 1f),
-                    materialInstance = floorMaterial,
+                // --- Transparent studio ShadowGround + sculpted metallic stand ---
+                ShadowGround(
+                    size = Size(8f, 0f, 8f),
+                    position = Position(0f, 0f, 0f),
+                    shadowIntensity = if (isDark) SHADOW_INTENSITY_DARK else SHADOW_INTENSITY_LIGHT,
                 )
-                // A metre-scale grid centred under the hinge: its perspective lines
-                // swing with an orbit, and it gives the swing a scale to read against.
-                val gridLines = GRID_HALF_LINES * 2 + 1
-                val gridSpan = GRID_SPACING * GRID_HALF_LINES * 2f
-                repeat(gridLines) { i ->
-                    val offset = (i - GRID_HALF_LINES) * GRID_SPACING
-                    CubeNode(
-                        size = Size(x = GRID_LINE_WIDTH, y = GRID_LINE_HEIGHT, z = gridSpan),
-                        position = Position(x = offset, y = GRID_LINE_HEIGHT / 2f),
-                        materialInstance = gridMaterial,
-                    )
-                    CubeNode(
-                        size = Size(x = gridSpan, y = GRID_LINE_HEIGHT, z = GRID_LINE_WIDTH),
-                        position = Position(y = GRID_LINE_HEIGHT / 2f, z = offset),
-                        materialInstance = gridMaterial,
-                    )
-                }
-                // The stand: a base plate, a post behind the swing plane and an axle
-                // out to the hinge — the arms hang from something, not from the air.
-                CubeNode(
-                    size = Size(x = STAND_BASE_WIDTH, y = STAND_BASE_HEIGHT, z = STAND_BASE_DEPTH),
+                CylinderNode(
+                    radius = STAND_BASE_WIDTH * 0.56f,
+                    height = STAND_BASE_HEIGHT,
                     position = Position(y = STAND_BASE_HEIGHT / 2f, z = STAND_POST_Z),
                     materialInstance = hingeMaterial,
                     apply = { isShadowCaster = true },
                 )
-                CubeNode(
-                    size = Size(x = STAND_POST_SIZE, y = PIVOT_HEIGHT, z = STAND_POST_SIZE),
+                CylinderNode(
+                    radius = STAND_POST_SIZE * 0.5f,
+                    height = PIVOT_HEIGHT,
                     position = Position(y = PIVOT_HEIGHT / 2f, z = STAND_POST_Z),
                     materialInstance = hingeMaterial,
                     apply = { isShadowCaster = true },
                 )
-                CubeNode(
-                    size = Size(x = STAND_AXLE_SIZE, y = STAND_AXLE_SIZE, z = -STAND_POST_Z),
+                CylinderNode(
+                    radius = STAND_AXLE_SIZE * 0.55f,
+                    height = -STAND_POST_Z,
                     position = Position(y = PIVOT_HEIGHT, z = STAND_POST_Z / 2f),
+                    rotation = Rotation(x = 90f),
                     materialInstance = hingeMaterial,
                     apply = { isShadowCaster = true },
                 )
@@ -436,7 +419,11 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
                         radius = TRAIL_RADIUS,
                         radialSegments = TRAIL_RADIAL_SEGMENTS,
                         materialInstance = trailBobMaterial,
-                        apply = { trailRef = this },
+                        apply = {
+                            isShadowCaster = false
+                            isShadowReceiver = false
+                            trailRef = this
+                        },
                     )
                     // The node is destroyed when the switch turns it off. This clears the
                     // ref in the same composition pass, and the loop re-reads `trailRef`
@@ -616,15 +603,6 @@ internal const val PENDULUM_ELEVATION_DEGREES = 10f
  */
 internal const val PIVOT_HEIGHT = 1.4f
 
-/** Side of the square floor: far past where the stage sky's fog has swallowed it. */
-private const val FLOOR_SIZE = 90f
-
-/** Grid: lines every 25 cm, 6 either side of the stand — a 3 m square of measured floor. */
-private const val GRID_SPACING = 0.25f
-private const val GRID_HALF_LINES = 6
-private const val GRID_LINE_WIDTH = 0.008f
-private const val GRID_LINE_HEIGHT = 0.002f
-
 /** The stand, behind the swing plane (the bobs reach 8.5 cm either side of it). */
 internal const val STAND_POST_Z = -0.18f
 internal const val STAND_POST_SIZE = 0.05f
@@ -635,8 +613,10 @@ internal const val STAND_BASE_HEIGHT = 0.03f
 
 /** Trail: the tip's last ~0.8 s at 60 fps, drawn as a thin tube. */
 private const val TRAIL_POINTS = 48
-private const val TRAIL_RADIUS = 0.007f
-private const val TRAIL_RADIAL_SEGMENTS = 6
+private const val TRAIL_RADIUS = 0.011f
+private const val TRAIL_RADIAL_SEGMENTS = 8
+private const val SHADOW_INTENSITY_LIGHT = 0.34f
+private const val SHADOW_INTENSITY_DARK = 0.24f
 
 /**
  * A degenerate trail parked at [at]: [TRAIL_POINTS] points a tenth of a millimetre apart, so no
