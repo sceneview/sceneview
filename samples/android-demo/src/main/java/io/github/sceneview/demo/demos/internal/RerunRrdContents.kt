@@ -12,17 +12,12 @@ import kotlin.math.roundToInt
  * `RerunRRDReader.Contents`.
  */
 internal class RerunRrdContents(chunks: List<RrdChunk>) {
-    private class Photo(val time: Long, val order: Int, val data: ByteArray, val mediaType: String?)
+    private class Photo(val time: Long, val data: ByteArray, val mediaType: String?)
 
     /** One row of `world/points/live`: what the camera saw at [time]. */
-    private class Sighting(val time: Long, val order: Int, val positions: FloatArray)
+    private class Sighting(val time: Long, val positions: FloatArray)
 
-    private class CameraRow(
-        val time: Long,
-        val order: Int,
-        val position: Vec3?,
-        val orientation: RerunExportScene.Quat?,
-    )
+    private class CameraRow(val time: Long, val position: Vec3?, val orientation: RerunExportScene.Quat?)
 
     class Plane(val name: String) {
         var outline: List<Vec3>? = null
@@ -52,7 +47,6 @@ internal class RerunRrdContents(chunks: List<RrdChunk>) {
     private var path: List<Vec3> = emptyList()
     private val planes = LinkedHashMap<String, Plane>()
     private val anchors = LinkedHashMap<String, Anchor>()
-    private var order = 0
 
     init {
         for (chunk in chunks) read(chunk)
@@ -80,7 +74,7 @@ internal class RerunRrdContents(chunks: List<RrdChunk>) {
                 val positions = chunk.floatVectors("Points3D:positions", 3)
                 chunk.times?.forEachIndexed { row, time ->
                     val flat = positions?.getOrNull(row)
-                    if (time != null && flat != null && flat.size >= 3) sightings += Sighting(time, order++, flat)
+                    if (time != null && flat != null && flat.size >= 3) sightings += Sighting(time, flat)
                 }
             }
             "world/camera" -> readCamera(chunk)
@@ -101,9 +95,9 @@ internal class RerunRrdContents(chunks: List<RrdChunk>) {
             if (time == null) return@forEachIndexed
             val position = translations?.get(row)?.takeIf { it.size >= 3 }?.let { Vec3(it[0], it[1], it[2]) }
             val orientation = rotations?.get(row)?.let(::quaternion)
-            if (position != null || orientation != null) cameraRows += CameraRow(time, order++, position, orientation)
+            if (position != null || orientation != null) cameraRows += CameraRow(time, position, orientation)
             blobs?.get(row)?.firstOrNull()?.let { blob ->
-                photos += Photo(time, order++, blob, mediaTypes?.get(row)?.firstOrNull())
+                photos += Photo(time, blob, mediaTypes?.get(row)?.firstOrNull())
             }
         }
         last(chunk.floatVectors("Pinhole:image_from_camera", 9))?.let { pinhole = it }
@@ -142,8 +136,6 @@ internal class RerunRrdContents(chunks: List<RrdChunk>) {
 
     private class AnchorEvent(val entity: String, val position: Vec3, val orientation: RerunExportScene.Quat)
 
-    private class Shot(val time: Long, val data: ByteArray, val mediaType: String?)
-
     /** The recording as a capture; [codec] re-encodes plane texels as PNG. */
     fun recording(codec: RerunImageCodec): RerunRrdReader.Recording {
         val poses = RerunRrdReader.pathPoses(resolvedPoses(), path, photos.map { it.time })
@@ -160,7 +152,7 @@ internal class RerunRrdContents(chunks: List<RrdChunk>) {
             rrdFail(Failure.NothingToReplay())
         }
         // The session starts at 0 on the writer's timeline (seconds since the first event).
-        val seen = sightings.sortedWith(compareBy<Sighting> { it.time }.thenBy { it.order })
+        val seen = sightings.sortedBy { it.time }
         val times = poses.map { it.time } + shots.map { it.time } + seen.map { it.time }
         val start = minOf(0L, times.minOrNull() ?: 0L)
         val end = maxOf(start, times.maxOrNull() ?: start)
@@ -307,7 +299,7 @@ internal class RerunRrdContents(chunks: List<RrdChunk>) {
      */
     private fun cameraLines(
         poses: List<PoseRow>,
-        shots: List<Shot>,
+        shots: List<Photo>,
         sightings: List<Pair<Long, String>>,
         log: StringBuilder,
     ): List<Pair<String, ByteArray>> {
@@ -376,7 +368,7 @@ internal class RerunRrdContents(chunks: List<RrdChunk>) {
         var position: Vec3? = null
         var orientation = RerunExportScene.Quat.Identity
         val out = ArrayList<PoseRow>()
-        for (row in cameraRows.sortedWith(compareBy<CameraRow> { it.time }.thenBy { it.order })) {
+        for (row in cameraRows.sortedBy { it.time }) {
             row.position?.let { position = it }
             row.orientation?.let { orientation = it }
             val p = position ?: continue
@@ -386,14 +378,12 @@ internal class RerunRrdContents(chunks: List<RrdChunk>) {
     }
 
     /** The photos in time order, each once: two keyframes that shared a photo logged it twice. */
-    private fun distinctPhotos(): List<Shot> {
-        val out = ArrayList<Shot>()
-        for (photo in photos.sortedWith(compareBy<Photo> { it.time }.thenBy { it.order })) {
+    private fun distinctPhotos(): List<Photo> {
+        val out = ArrayList<Photo>()
+        for (photo in photos.sortedBy { it.time }) {
             if (photo.data.isEmpty()) continue
             val last = out.lastOrNull()
-            if (last == null || last.time != photo.time || !last.data.contentEquals(photo.data)) {
-                out += Shot(photo.time, photo.data, photo.mediaType)
-            }
+            if (last == null || last.time != photo.time || !last.data.contentEquals(photo.data)) out += photo
         }
         return out
     }
