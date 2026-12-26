@@ -313,7 +313,7 @@ describe("getSample", () => {
 // caller: an AI reading `io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}`
 // writes exactly that into build.gradle.kts. Biome's `noTemplateCurlyInString`
 // had been reporting it since adoption, to a lint script no CI job ever ran.
-// That rule is a WARNING, so `mcp-ts-check.yml` would NOT fail on a relapse —
+// That rule is a WARNING, so CI would NOT fail on a relapse —
 // this test is what pins the fix.
 describe("version interpolation (#3054)", () => {
   it("no sample field leaks the LATEST_SCENEVIEW_RELEASE identifier", () => {
