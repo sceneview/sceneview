@@ -2357,5 +2357,40 @@
     "version": "4.83.0",
     "reason": "Release that introduced the documented behavior.",
     "context": "**From SceneView 4.83.0.** Experimental, for `SceneView`; in `ARSceneView`, use `ShadowReceiverPlane(plane = plane)`. A horizontal surface that darkens the scene only where a model casts a"
+  },
+  {
+    "file": "docs/docs/gaussian-splats.md",
+    "line": 62,
+    "version": "4.83.1",
+    "reason": "Upcoming patch release (fixes merged on main): adaptive splat detail and RenderQuality reference.",
+    "context": "## Adaptive detail (4.83.1 and later)"
+  },
+  {
+    "file": "docs/docs/gaussian-splats.md",
+    "line": 64,
+    "version": "4.83.1",
+    "reason": "Upcoming patch release (fixes merged on main): adaptive splat detail and RenderQuality reference.",
+    "context": "Drawing hundreds of thousands of splats on frame one can stall modest GPUs and trigger a driver reset. In **4.83.1 and later**, `SplatNode` enables adaptive detail by default on both Android and Web:"
+  },
+  {
+    "file": "docs/docs/gaussian-splats.md",
+    "line": 91,
+    "version": "4.83.1",
+    "reason": "Upcoming patch release (fixes merged on main): adaptive splat detail and RenderQuality reference.",
+    "context": "To control surrounding scene post-processing (shadows, SSAO, bloom, dynamic resolution) when combining splats with PBR models, pass `renderQuality = RenderQuality.Performance` (see **4.83.1 and later** release notes and [Performance](performance.md))."
+  },
+  {
+    "file": "docs/docs/gaussian-splats.md",
+    "line": 108,
+    "version": "4.83.1",
+    "reason": "Upcoming patch release (fixes merged on main): adaptive splat detail and RenderQuality reference.",
+    "context": "  console.log(\"Drawn splats:\", splat.drawnSplatCount); // 4.83.1 and later"
+  },
+  {
+    "file": "docs/docs/gaussian-splats.md",
+    "line": 112,
+    "version": "4.83.1",
+    "reason": "Upcoming patch release (fixes merged on main): adaptive splat detail and RenderQuality reference.",
+    "context": "Adaptive detail and the WebGL context-loss notice ship in **4.83.1 and later**. See [Web quickstart](quickstart-web.md#gaussian-splats-3mf-and-picking)."
   }
 ]

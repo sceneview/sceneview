@@ -164,9 +164,9 @@
   <section class="web-compare" id="compare">
     <div class="web-compare__container">
       <div class="web-compare__header">
-        <h2 class="web-compare__title">Why SceneView Web?</h2>
+        <h2 class="web-compare__title">When to pick SceneView Web — and when not to</h2>
         <p class="web-compare__subtitle lead">
-          Web is Alpha. Compare the rendering engine and integration requirements.
+          SceneView Web is <strong>Alpha</strong> and ships a WebAssembly renderer. For a plain embedded product viewer or web AR, Google’s <code>&lt;model-viewer&gt;</code> is lighter and the safer choice.
         </p>
       </div>
 
@@ -182,34 +182,40 @@
         </thead>
         <tbody>
           <tr>
+            <td data-label="Feature">Maturity</td>
+            <td class="web-compare__dim" data-label="SceneView Web">Alpha</td>
+            <td class="web-compare__dim" data-label="Three.js">Mature</td>
+            <td class="web-compare__highlight" data-label="model-viewer">Mature</td>
+          </tr>
+          <tr>
+            <td data-label="Feature">Download before model</td>
+            <td class="web-compare__dim" data-label="SceneView Web">~2.0 MB Brotli (~2.45 MB gzip: WASM + JS)</td>
+            <td class="web-compare__dim" data-label="Three.js">Varies by imports</td>
+            <td class="web-compare__highlight" data-label="model-viewer">~72 KB gzip npm (Three.js peer dep; lighter standalone than WASM)</td>
+          </tr>
+          <tr>
             <td data-label="Feature">Rendering engine</td>
             <td class="web-compare__highlight" data-label="SceneView Web">Filament (WASM)</td>
-            <td class="web-compare__dim" data-label="Three.js">Custom WebGL</td>
+            <td class="web-compare__dim" data-label="Three.js">Custom WebGL / WebGPU</td>
             <td class="web-compare__dim" data-label="model-viewer">Three.js</td>
           </tr>
           <tr>
-            <td data-label="Feature">PBR quality</td>
-            <td class="web-compare__highlight" data-label="SceneView Web">Filament PBR · Alpha</td>
-            <td class="web-compare__dim" data-label="Three.js">Good</td>
-            <td class="web-compare__dim" data-label="model-viewer">Good</td>
-          </tr>
-          <tr>
             <td data-label="Feature">Setup complexity</td>
-            <td class="web-compare__highlight" data-label="SceneView Web">2 script tags + 1 function call</td>
+            <td class="web-compare__dim" data-label="SceneView Web">2 script tags + 1 function call</td>
             <td class="web-compare__dim" data-label="Three.js">Scene, camera, renderer and loader setup</td>
-            <td class="web-compare__dim" data-label="model-viewer">1 script tag + 1 HTML tag</td>
+            <td class="web-compare__highlight" data-label="model-viewer">1 script tag + 1 HTML tag</td>
           </tr>
           <tr>
             <td data-label="Feature">glTF / GLB</td>
             <td class="web-compare__highlight" data-label="SceneView Web">Native</td>
-            <td class="web-compare__dim" data-label="Three.js">Plugin (GLTFLoader)</td>
+            <td class="web-compare__dim" data-label="Three.js">GLTFLoader</td>
             <td class="web-compare__dim" data-label="model-viewer">Native</td>
           </tr>
           <tr>
-            <td data-label="Feature">Auto-rotate / orbit</td>
-            <td class="web-compare__highlight" data-label="SceneView Web">Built-in</td>
-            <td class="web-compare__dim" data-label="Three.js">Manual (OrbitControls)</td>
-            <td class="web-compare__dim" data-label="model-viewer">Built-in</td>
+            <td data-label="Feature">3MF &amp; Gaussian splats</td>
+            <td class="web-compare__highlight" data-label="SceneView Web">Built-in (<code>.3mf</code>; <code>.ply</code>/<code>.spz</code> via <code>createViewer</code>)</td>
+            <td class="web-compare__dim" data-label="Three.js">Third-party loaders</td>
+            <td class="web-compare__dim" data-label="model-viewer">No</td>
           </tr>
           <tr>
             <td data-label="Feature">Programmatic API</td>
@@ -221,10 +227,20 @@
             <td data-label="Feature">WebXR AR/VR</td>
             <td class="web-compare__dim" data-label="SceneView Web">Not yet</td>
             <td class="web-compare__dim" data-label="Three.js">Yes</td>
-            <td class="web-compare__dim" data-label="model-viewer">AR only</td>
+            <td class="web-compare__highlight" data-label="model-viewer">AR (WebXR + Quick Look)</td>
           </tr>
         </tbody>
       </table>
+      </div>
+      <div class="web-honest-grid">
+        <div class="card">
+          <h3>Choose <code>&lt;model-viewer&gt;</code> when…</h3>
+          <p>You need a fast-loading single product viewer on a web page, broad production maturity today, or “View in your space” AR via WebXR and iOS Quick Look. For plain embeds, its smaller JavaScript download beats any WebAssembly engine.</p>
+        </div>
+        <div class="card">
+          <h3>Choose SceneView Web (Alpha) when…</h3>
+          <p>You already ship SceneView on Android and want the same Filament PBR lighting and materials, need browser rendering of <strong>3MF print projects</strong> or <strong>Gaussian splats (<code>.ply</code>, <code>.spz</code>)</strong> from the same SDK, or want direct <code>addModel</code>, <code>setMaterial</code>, <code>setStudio</code>, and <code>hitTest</code> control. <a href="/gaussian-splats.html">Gaussian splats guide&nbsp;→</a></p>
+        </div>
       </div>
     </div>
   </section>
@@ -277,8 +293,7 @@
 
           <h3 class="web-feature-card__title">What it weighs</h3>
           <p class="web-feature-card__text">
-            About 2 MB to download before the model: 1.9 MB of WebAssembly and 135 KB of JavaScript,
-            compressed (measured in December 2026).
+            About 2.0 MB Brotli (~2.45 MB gzip) before the model: 1.89 MB of WebAssembly and 127 KB of JavaScript with Brotli (2.30 MB + 151 KB gzip, measured from this site’s JS/WASM bundle in December 2026). That is heavier than pure-JS viewers like <code>&lt;model-viewer&gt;</code> because Filament ships as WebAssembly.
           </p>
         </div>
 
