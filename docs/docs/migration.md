@@ -72,6 +72,11 @@ faced inward, so a single-sided material showed the inside of the shape. They no
 reversed the indices or culled the front faces to make up for it, remove that: it would now hide the
 outside.
 
+### `ModelFormat` has a `SPLAT` value ([#2646](https://github.com/sceneview/sceneview/issues/2646))
+
+**Source break** if your code lists every `ModelFormat` in a `when` without an `else`: add a branch for
+`SPLAT`, the headerless Gaussian scan. Open it with `rememberSplatCloud`, as `SPZ` and `PLY_SPLAT`.
+
 ### Smaller changes in behavior ([#6102](https://github.com/sceneview/sceneview/issues/6102))
 
 - `AnimatableModel.animate(repeat = false)` plays the animations once. It repeated them forever: pass
