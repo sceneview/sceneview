@@ -178,7 +178,7 @@ class RoomPlacementTest {
     }
 
     @Test
-    fun `recentering forgets the place and the size, and re-aims the tracker`() {
+    fun `recentering forgets the place, keeps the size, and re-aims the tracker`() {
         val state = state()
         val tracker = RoomOrientationTracker(RoomTracking.Rotation, imageDelayNanos = 0)
         state.tracker = tracker
@@ -194,7 +194,7 @@ class RoomPlacementTest {
         state.scale = 2f
         state.recenter()
         assertNull(state.position)
-        assertEquals(1f, state.scale, 0f)
+        assertEquals("a size the person chose is not theirs to lose", 2f, state.scale, 0f)
         assertEquals(0f, headingDegrees(tracker.camera(0)!!)!!, 1e-2f)
     }
 }

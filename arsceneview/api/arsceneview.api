@@ -3120,7 +3120,7 @@ public final class io/github/sceneview/ar/rerun/RerunBridge$ShareResult {
 public final class io/github/sceneview/ar/room/ComposableSingletons$RoomSceneViewKt {
 	public static final field INSTANCE Lio/github/sceneview/ar/room/ComposableSingletons$RoomSceneViewKt;
 	public fun <init> ()V
-	public final fun getLambda$-1669195714$arsceneview_release ()Lkotlin/jvm/functions/Function4;
+	public final fun getLambda$-25495993$arsceneview_release ()Lkotlin/jvm/functions/Function4;
 }
 
 public final class io/github/sceneview/ar/room/RoomCameraState : java/lang/Enum {

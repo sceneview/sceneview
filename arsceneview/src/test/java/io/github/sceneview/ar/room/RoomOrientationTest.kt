@@ -346,8 +346,11 @@ class RoomOrientationTest {
     @Test
     fun `the model does not move between two pictures of the camera`() {
         val tracker = RoomOrientationTracker(RoomTracking.Rotation, imageDelayNanos = 0)
-        // The person turns at 30 degrees a second, a sample every 10 ms.
-        for (i in 0..10) tracker.rotation(turned(uprightFacingNorth, 0.3f * i), 10L * i)
+        // The first pose is the scene's forward. Then the person turns at 30 degrees a second,
+        // a sample every 10 ms.
+        tracker.rotation(uprightFacingNorth, 0)
+        assertEquals(0f, headingDegrees(tracker.camera(0)!!)!!, 1e-2f)
+        for (i in 1..10) tracker.rotation(turned(uprightFacingNorth, 0.3f * i), 10L * i)
         val ms = 1_000_000L
         // A picture arrived at 40 ms: the frames drawn at 50 ms and 66 ms both show it.
         val first = tracker.cameraForImage(0, imageArrivalNanos = 40 * ms, nowNanos = 50 * ms)!!
@@ -366,6 +369,7 @@ class RoomOrientationTest {
     fun `back from a pause the view faces the way it did, whatever bearing the sensor restarts from`() {
         val tracker = RoomOrientationTracker(RoomTracking.Rotation, imageDelayNanos = 0)
         tracker.rotation(turned(uprightFacingNorth, 10f), 0)
+        assertEquals(0f, headingDegrees(tracker.camera(0)!!)!!, 1e-2f)
         tracker.rotation(turned(uprightFacingNorth, 40f), 20)
         assertEquals(30f, headingDegrees(tracker.camera(0)!!)!!, 1e-2f)
 
