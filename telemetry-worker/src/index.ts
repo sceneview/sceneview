@@ -211,9 +211,31 @@ const eventValues = (p: EventPayload) => [
   p.answerSize ?? null,
 ];
 
+/**
+ * The body as text, or null above `maxBytes`. It counts what arrives: a chunked
+ * or HTTP/2 request can leave `Content-Length` out.
+ */
+async function readBody(request: Request, maxBytes: number): Promise<string | null> {
+  if (!request.body) return "";
+  const reader = request.body.getReader();
+  const decoder = new TextDecoder();
+  let size = 0;
+  let text = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return text + decoder.decode();
+    size += value.byteLength;
+    if (size > maxBytes) {
+      await reader.cancel();
+      return null;
+    }
+    text += decoder.decode(value, { stream: true });
+  }
+}
+
 // ── POST /v1/events ──────────────────────────────────────────────────────────
 app.post("/v1/events", async (c) => {
-  // Body size guard — reject oversized payloads before parsing JSON
+  // An announced size that is too large is refused at once; readBody checks the rest.
   const maxSize = 65536; // 64 KB
   const cl = parseInt(c.req.header("content-length") ?? "0", 10);
   if (cl > maxSize) return c.json({ error: "payload_too_large" }, 413);
@@ -232,7 +254,9 @@ app.post("/v1/events", async (c) => {
   // Parse & validate
   let body: unknown;
   try {
-    body = await c.req.json();
+    const text = await readBody(c.req.raw, maxSize);
+    if (text === null) return c.json({ error: "payload_too_large" }, 413);
+    body = JSON.parse(text);
   } catch {
     return c.json({ error: "invalid_json" }, 400, {
       "X-RateLimit-Limit": String(rl.limit),
@@ -271,7 +295,6 @@ app.post("/v1/events", async (c) => {
 
 // ── Batch endpoint (future-proof for client-side batching) ───────────────────
 app.post("/v1/batch", async (c) => {
-  // Body size guard — 1 MB ceiling for batch payloads
   const maxBatchSize = 1_048_576; // 1 MB
   const cl = parseInt(c.req.header("content-length") ?? "0", 10);
   if (cl > maxBatchSize) return c.json({ error: "payload_too_large" }, 413);
@@ -288,7 +311,9 @@ app.post("/v1/batch", async (c) => {
 
   let body: unknown;
   try {
-    body = await c.req.json();
+    const text = await readBody(c.req.raw, maxBatchSize);
+    if (text === null) return c.json({ error: "payload_too_large" }, 413);
+    body = JSON.parse(text);
   } catch {
     return c.json({ error: "invalid_json" }, 400, {
       "X-RateLimit-Limit": String(rl.limit),
