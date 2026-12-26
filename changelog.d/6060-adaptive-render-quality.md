@@ -1,5 +1,5 @@
 <!-- category: Added -->
-- **`RenderQuality.Adaptive`: the default look, kept fluid on a weak phone ([#6060](https://github.com/sceneview/sceneview/pull/6060)).** A scene that costs more than 33 ms per frame is drawn at a lower resolution while it moves, then with simpler shadows and no SSAO if that is not enough. At rest, and on a phone that keeps up, it looks exactly like `RenderQuality.Default`. An option you set yourself on the `View` is never touched. Pass it to one `SceneView`, or to all of them with the new `LocalRenderQuality`. A `when` over `RenderQuality` without an `else` needs one more branch.
+- **Android scenes can adapt to slow frames ([#6060](https://github.com/sceneview/sceneview/pull/6060)).** Pass `RenderQuality.Adaptive` to one `SceneView` or provide it through `LocalRenderQuality`. Moving scenes can lower resolution and simplify shading. On-demand scenes restore full detail at rest. The default stays the same. Add an `Adaptive` branch to exhaustive `when` expressions over `RenderQuality`.
 
-<!-- category: Performance -->
-- **Demo app: demos adapt to phones with a small graphics chip.** Rolling balls, Lighting, Camera gestures and others drop some detail while they move when the phone cannot keep up, and come back sharp when they stop.
+<!-- category: Changed -->
+- **Demo app: detail adjusts during motion.** On slower phones, demos such as Rolling balls and Camera gestures can reduce detail while you move. Lighting starts with MSAA off and follows your switches once you change them.

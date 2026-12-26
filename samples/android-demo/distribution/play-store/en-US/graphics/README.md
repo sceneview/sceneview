@@ -10,6 +10,10 @@ Both stores are *meant* to show the same demos framed the same way (#2773). Sinc
 captioned set, and both tablet classes carry four uncaptioned frames of the
 4.69.0 release APK. The iOS classes still carry their own captioned v3 set.
 
+For captures with a 4.84 debug build, pass `--es quality default` when launching
+a demo to keep full detail during motion. The `qa_mode` and `qa_clean_home_frame`
+capture modes already do this.
+
 ## What each class actually ships right now
 
 | Class | Files | Set |
@@ -289,10 +293,9 @@ regenerated on the next boot (this frees ~5 GB per tablet AVD).
 > landscape-native while a 7" one is portrait-native.
 
 The script builds a debug APK, launches each demo cold via
-`am start --es demo <id> --es telemetry_consent denied --es quality default`
-(debug-only extras: the first keeps the usage-statistics consent sheet out of
-the frame on an EEA-locale emulator, and sends nothing; the second keeps the
-scene from adapting to a slow emulator), captures with the Google `android` CLI (no
+`am start --es demo <id> --es telemetry_consent denied` (the debug-only extra
+that keeps the usage-statistics consent sheet out of the frame on an EEA-locale
+emulator, and sends nothing), captures with the Google `android` CLI (no
 `adb shell screencap` LF/CRLF corruption), crops the status bar, and runs a
 **variance check** on each capture so a blank/uniform frame fails loudly rather
 than silently shipping to the store — the #917 failure mode. It also writes

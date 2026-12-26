@@ -50,9 +50,10 @@ presented, then disappears immediately. This extra is independent of `qa_mode`, 
 in release builds, and resets to false on the next intent that omits it. Use the installed
 debug package id if it was built with a custom `demoApplicationIdSuffix`.
 
-To compare what `RenderQuality.Adaptive` can give up on a slow phone, a debug build also takes
-`--es quality <spec>`: `default`, `adaptive`, or the savings to hold while a scene moves, joined by
-`+` (a percentage of the width and height, `shadows`, `ssao`):
+The demo uses `RenderQuality.Adaptive` for 3D scenes. QA captures and filming use `Default`.
+In a 4.84 debug build, pass `--es quality default` or `--es quality adaptive` to compare them.
+To hold individual changes during motion, combine a percentage (25–100), `shadows` (PCF) and
+`ssao` (off) with `+`.
 
 ```bash
 adb shell am start -S -n io.github.sceneview.demo.qa/io.github.sceneview.demo.MainActivity --es demo rolling-balls --es quality 67+shadows+ssao

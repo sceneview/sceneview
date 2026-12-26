@@ -284,17 +284,19 @@ Measure the real cost on your target devices with Android GPU Inspector.
     low-end devices it can take a large share of the 16.6ms frame budget on its own.
     Disable it on devices below your mid-tier threshold.
 
-!!! tip "Let the scene adapt"
-    With `RenderQuality.Adaptive`, a scene that costs more than 33 ms per frame is drawn at a lower
-    resolution while it moves, then with simpler shadows and no SSAO if that is not enough. At rest,
-    and on a phone that keeps up, it looks exactly like `RenderQuality.Default`. It never touches an
-    option you set yourself on the `View`. To use it in every `SceneView` of your app:
+!!! tip "Adapt detail during motion on Android (4.84)"
+    Use `SceneView(renderQuality = RenderQuality.Adaptive)` to start at `Default` and lower
+    resolution after sustained slow frames. If the scene still misses 25 fps, it can also
+    switch to PCF shadows and turn off SSAO. On-demand scenes restore full detail at rest.
+    Continuous rendering counts as motion. Actual frame rates depend on the scene and GPU.
+
+    To opt in throughout an app, provide the preset above your `SceneView` calls.
 
     ```kotlin
     CompositionLocalProvider(LocalRenderQuality provides RenderQuality.Adaptive) { MyApp() }
     ```
 
-    `adb logcat -s SceneView` shows each step, and what it saved.
+    Use `adb logcat -s SceneView` to see changes and compare frame costs. Use `Default` for captures.
 
 Enable effects selectively based on device tier (see [Device Tiers](#device-tiers)
 below).
