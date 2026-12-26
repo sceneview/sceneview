@@ -123,9 +123,6 @@ class SceneFrameDispatch {
     internal var buildCount = 0
         private set
 
-    /** How many nodes the plan references. Exposed for the leak tests. */
-    internal val retainedNodeCount: Int get() = steps.size
-
     /** Builds the plan for [roots] without ticking anything. Exposed for the order test. */
     internal fun planOnly(roots: List<Node>) = build(roots, FrameDispatchEpoch.current)
 
