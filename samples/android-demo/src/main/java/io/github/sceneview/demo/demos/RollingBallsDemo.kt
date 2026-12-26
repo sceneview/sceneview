@@ -6,7 +6,6 @@ import android.view.MotionEvent
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -53,16 +52,14 @@ import io.github.sceneview.SceneView
 import io.github.sceneview.SurfaceType
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DockItem
-import io.github.sceneview.demo.MIN_RESERVED_SCENE_HEIGHT
 import io.github.sceneview.demo.R
-import io.github.sceneview.demo.common.DemoStatusCard
-import io.github.sceneview.demo.common.DemoStatusTone
 import io.github.sceneview.demo.demoFreeAspect
 import io.github.sceneview.demo.demoSceneFrame
 import io.github.sceneview.demo.demos.internal.TrayBallDrag
 import io.github.sceneview.demo.demos.internal.TrayMotion
 import io.github.sceneview.demo.demos.internal.TrayMotion.Tilt
 import io.github.sceneview.demo.demos.internal.TrayStage
+import io.github.sceneview.demo.isDemoCompactHeight
 import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.demo.rememberFirstFrameState
@@ -454,11 +451,18 @@ fun RollingBallsDemo(onBack: () -> Unit) {
         }
     }
 
+    val compactHeight = isDemoCompactHeight()
+
     DemoScaffold(
         title = stringResource(R.string.demo_rolling_balls_title),
         onBack = onBack,
         firstFrameRendered = firstFrame.rendered,
         themedStage = true,
+        peekHeader = when {
+            compactHeight || hintDismissed -> null
+            tiltEnabled -> stringResource(R.string.demo_rolling_balls_tilt_hint)
+            else -> stringResource(R.string.demo_rolling_balls_orbit_hint)
+        },
         // Single scrollable row of ball finishes + burst cascade; Tilt, Wood and Reset live in
         // the dock so portrait screens keep generous vertical breathing room around the tray.
         bottomOverlay = {
@@ -587,17 +591,7 @@ fun RollingBallsDemo(onBack: () -> Unit) {
             Brush.radialGradient(listOf(if (isDark) Atelier.InkSurfaceHigh else Color.White, ground))
         }
         BoxWithConstraints(modifier = Modifier.fillMaxSize().background(studioBackdrop)) {
-            // The scene runs edge to edge under the glass: the title row, the controls band and
-            // the settings sheet all float over the live stage. What they cover is handed to the
-            // SDK as `contentPadding`, so the camera treats the band they leave free as its
-            // viewport — the board is drawn, and picked, there, and follows the sheet wherever
-            // the finger takes it. The surface is not resized and the user's orbit is not touched.
             val cover = demoSceneFrame().contentPadding
-            // The hint sits at the foot of that band. Under a sheet dragged all the way up, or in
-            // landscape, the band is barely taller than the hint and the board is all it has
-            // room for.
-            val visibleHeight = maxHeight - cover.calculateTopPadding() - cover.calculateBottomPadding()
-            val hintFits = visibleHeight >= MIN_RESERVED_SCENE_HEIGHT + TRAY_HINT_CLEARANCE
             val aspect = demoFreeAspect(maxWidth, maxHeight, cover)
             val framing = remember(aspect) { trayFraming(aspect) }
             // One manipulator for the life of the screen: it carries the user's orbit, and a
@@ -732,26 +726,6 @@ fun RollingBallsDemo(onBack: () -> Unit) {
                         }
                     }
                 }
-            }
-
-            // Gesture hint, over the scene rather than in the bottom band (#4073): it sits just
-            // above whatever covers the bottom of the scene — the controls, or the sheet — so it
-            // never changes the size the board is framed in. It names what a drag does in the
-            // current mode and leaves once the user has done it; flipping Tilt brings it back for
-            // the new mode.
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = cover.calculateBottomPadding() + SceneViewTokens.Space.md),
-            ) {
-                DemoStatusCard(
-                    text = when {
-                        hintDismissed || !hintFits -> null
-                        tiltEnabled -> stringResource(R.string.demo_rolling_balls_tilt_hint)
-                        else -> stringResource(R.string.demo_rolling_balls_orbit_hint)
-                    },
-                    tone = DemoStatusTone.Guidance,
-                )
             }
         }
     }
@@ -1125,12 +1099,6 @@ private const val PHYSICS_FRAME_WIDTH_FILL = 0.92f
 /** Most of the viewport height the table may span — the binding axis in landscape. */
 private const val PHYSICS_FRAME_HEIGHT_FILL = 0.84f
 
-/**
- * Height the gesture hint takes at the foot of the free band, margin included. The hint shows
- * only when the band keeps the least height a scene is framed in above it.
- */
-private val TRAY_HINT_CLEARANCE = 80.dp
-
 /** SceneView's stock lens, which the demo's camera keeps. */
 private const val PHYSICS_FOCAL_LENGTH_MM = 28.0
 
@@ -1175,8 +1143,8 @@ private const val PHYSICS_GLASS_REFLECTANCE = 0.5f
  */
 private const val PHYSICS_STAGE_FLOOR_Y = -1.10f
 private const val PHYSICS_STAGE_FLOOR_SIZE = 10f
-private const val SHADOW_INTENSITY_LIGHT = 0.36f
-private const val SHADOW_INTENSITY_DARK = 0.28f
+private const val SHADOW_INTENSITY_LIGHT = 0.24f
+private const val SHADOW_INTENSITY_DARK = 0.20f
 
 /** One fixed simulation step, in seconds. */
 private const val PHYSICS_STEP_SECONDS = PHYSICS_STEP_NANOS / 1e9f
