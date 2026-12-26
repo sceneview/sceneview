@@ -163,18 +163,18 @@ object LightingStage {
     /** Distance from the stage centre to every analytic light in the rig. */
     const val RIG_RADIUS: Float = 1.35f
 
-    /** Key light elevation — the classic 35–45° portrait key, at the low end so the visor lights. */
-    const val KEY_ELEVATION_DEGREES: Float = 38f
+    /** Key light elevation — 34° illuminates the recessed watch dial without bezel self-shadowing. */
+    const val KEY_ELEVATION_DEGREES: Float = 34f
 
-    /** Fill sits low and opposite the key: it opens the shadow side, it does not model. */
-    const val FILL_ELEVATION_DEGREES: Float = 12f
+    /** Fill sits front-right opposite the key: opens the crown, pushers and gold bezel. */
+    const val FILL_ELEVATION_DEGREES: Float = 22f
 
-    /** Fill is 180° across from the key, offset so the two never stack into one source. */
-    const val FILL_AZIMUTH_OFFSET_DEGREES: Float = 155f
+    /** Fill sits 85° right of the front-left key so both sides of the watch face read clearly. */
+    const val FILL_AZIMUTH_OFFSET_DEGREES: Float = 85f
 
-    /** Rim comes from behind and above to draw the silhouette's edge. */
-    const val RIM_ELEVATION_DEGREES: Float = 46f
-    const val RIM_AZIMUTH_OFFSET_DEGREES: Float = -125f
+    /** Rim comes from behind-right to trace the black strap and brushed steel clasp. */
+    const val RIM_ELEVATION_DEGREES: Float = 44f
+    const val RIM_AZIMUTH_OFFSET_DEGREES: Float = 155f
 
     /**
      * Position of a light on the rig sphere.
@@ -511,8 +511,8 @@ object LightingStage {
     const val KEY_INTENSITY_MAX: Float = 220_000f
 
     /** Fill and rim are expressed as a fraction of the key, so one slider keeps the rig in ratio. */
-    const val FILL_RATIO: Float = 0.28f
-    const val RIM_RATIO: Float = 0.75f
+    const val FILL_RATIO: Float = 0.45f
+    const val RIM_RATIO: Float = 0.85f
 
     /** Sun intensity, lux. Above Filament's 110 klx default so it reads against a bright sky. */
     const val SUN_INTENSITY: Float = 160_000f
