@@ -1,5 +1,3 @@
-@file:OptIn(io.github.sceneview.ExperimentalSceneViewApi::class)
-
 package io.github.sceneview.demo.demos
 
 import androidx.annotation.StringRes
@@ -52,7 +50,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.google.android.filament.View
 import io.github.sceneview.ExperimentalSceneViewApi
@@ -68,6 +69,7 @@ import io.github.sceneview.demo.common.rememberShowcaseModelInstance as remember
 import io.github.sceneview.demo.demoSceneFrame
 import io.github.sceneview.demo.demos.internal.DemoMath
 import io.github.sceneview.demo.driving
+import io.github.sceneview.demo.fitOrbitRadius
 import io.github.sceneview.demo.isDemoCompactHeight
 import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.rememberCameraRecenter
@@ -136,6 +138,7 @@ private val ANIMATION_MODELS = listOf(
  * The id stays `animation-physics`, from when the tray of [RollingBallsDemo] was its second tab:
  * deep links, the home card preview and the render golden resolve through it.
  */
+// ShadowGround is currently @ExperimentalSceneViewApi while stage shadow APIs settle.
 @OptIn(ExperimentalSceneViewApi::class)
 @Composable
 fun AnimationPhysicsDemo(onBack: () -> Unit) {
@@ -237,17 +240,37 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
         if (!(largest > 0f)) fallback
         else Position(extents.x * units / largest, extents.y * units / largest, extents.z * units / largest)
     }
-    val baseRadius = io.github.sceneview.demo.rememberFitOrbitRadius(
-        subjectSize.x, subjectSize.y, subjectSize.z,
-        elevationDegrees = ANIMATION_ORBIT_ELEVATION_DEGREES,
-        fill = ANIMATION_FILL,
-    )
-    // Eye height above the target for the orbit: a slight look down on the subject.
+    val configuration = LocalConfiguration.current
+    val screenAspect = remember(configuration.screenWidthDp, configuration.screenHeightDp) {
+        val width = configuration.screenWidthDp.toFloat()
+        val height = configuration.screenHeightDp.toFloat()
+        if (width > 0f && height > 0f) width / height else 0.47f
+    }
+    // Wide winged subjects (Phoenix) frame tight across their wingspan without cylindrical diagonal
+    // bloat so they command the portrait viewport; tall upright subjects (Plant) keep a calm margin.
+    val isWideSubject = subjectSize.x > subjectSize.y * 1.15f
+    val baseRadius = remember(subjectSize, screenAspect, isWideSubject) {
+        val tightFit = fitOrbitRadius(
+            extentX = subjectSize.x,
+            extentY = subjectSize.y,
+            extentZ = subjectSize.z,
+            aspect = screenAspect,
+            elevationDegrees = ANIMATION_ORBIT_ELEVATION_DEGREES,
+            fill = 1f,
+            azimuthInvariant = false,
+        )
+        tightFit * if (isWideSubject) ANIMATION_WIDE_DISTANCE_SCALE else ANIMATION_TALL_DISTANCE_SCALE
+    }
+    // Eye height above the target for the orbit: low enough for a heroic silhouette while still
+    // revealing the cast shadow on the floor below.
     val elevationRadians = Math.toRadians(ANIMATION_ORBIT_ELEVATION_DEGREES.toDouble())
     val baseYHeight = baseRadius * kotlin.math.tan(elevationRadians).toFloat()
     val subjectHeight = subjectSize.y
-    // Aim at the middle of the grounded subject: head and feet equidistant from the frame edges.
-    val target = remember(subjectHeight) { Position(0f, subjectHeight * 0.5f, 0f) }
+    // Aim slightly lower on wide soaring subjects so the spread wings climb cleanly into the
+    // upper-middle frame instead of leaving the top half empty.
+    val target = remember(subjectHeight, isWideSubject) {
+        Position(0f, subjectHeight * if (isWideSubject) 0.26f else 0.48f, 0f)
+    }
 
     // Vertical field of view of the default lens. VERTIGO animates away from it.
     val defaultFovDegrees = DemoMath.DEFAULT_FOV_DEGREES
@@ -542,17 +565,20 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
             ),
             recenterDockItem(recenter),
         ),
-        bottomOverlay = if (compactHeight || duration <= 0f) null else {
+        bottomOverlay = if (compactHeight) null else {
             {
                 AnimationTimelinePill(
-                    clipTime = clipTime.coerceIn(0f, duration),
+                    clipTime = if (duration > 0f) clipTime.coerceIn(0f, duration) else 0f,
                     duration = duration,
                     isPlaying = playing,
+                    enabled = duration > 0f,
                     onTogglePlay = {
+                        if (duration <= 0f) return@AnimationTimelinePill
                         if (!isPlaying && clipTime >= duration) clipTime = 0f
                         isPlaying = !isPlaying
                     },
                     onScrub = {
+                        if (duration <= 0f) return@AnimationTimelinePill
                         isPlaying = false
                         clipTime = it
                     },
@@ -815,11 +841,13 @@ private fun AnimationTimelinePill(
     clipTime: Float,
     duration: Float,
     isPlaying: Boolean,
+    enabled: Boolean,
     onTogglePlay: () -> Unit,
     onScrub: (Float) -> Unit,
 ) {
     val chrome = LocalStageChrome.current
     val shape = RoundedCornerShape(SceneViewTokens.Radius.full)
+    val scrubLabel = stringResource(R.string.demo_animation_physics_scrub)
     Row(
         modifier = Modifier
             .widthIn(max = TIMELINE_MAX_WIDTH)
@@ -830,7 +858,7 @@ private fun AnimationTimelinePill(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
     ) {
-        IconButton(onClick = onTogglePlay) {
+        IconButton(onClick = onTogglePlay, enabled = enabled) {
             Icon(
                 imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                 contentDescription = stringResource(
@@ -843,8 +871,11 @@ private fun AnimationTimelinePill(
         Slider(
             value = clipTime,
             onValueChange = onScrub,
-            valueRange = 0f..duration.coerceAtLeast(0.001f),
-            modifier = Modifier.weight(1f),
+            enabled = enabled,
+            valueRange = 0f..duration.coerceAtLeast(1f),
+            modifier = Modifier
+                .weight(1f)
+                .semantics { contentDescription = scrubLabel },
             colors = SliderDefaults.colors(
                 thumbColor = chrome.accent,
                 activeTrackColor = chrome.accent,
@@ -912,16 +943,19 @@ private class ScriptedCameraManipulator(
     override fun update(deltaTime: Float) {}
 }
 
-/** Look-down of the turntable shot: enough to show the ground shadow under the wings. */
-private const val ANIMATION_ORBIT_ELEVATION_DEGREES = 16f
+/** Low heroic look-down: shows open wings soaring upward while keeping the ground shadow visible. */
+private const val ANIMATION_ORBIT_ELEVATION_DEGREES = 11f
 
-/** Generous hero fill so the Phoenix spans ~72 % of portrait width right on open. */
-private const val ANIMATION_FILL = 1.18f
+/** Distance multiplier for wide winged subjects so the Phoenix fills ~80 % of portrait width. */
+private const val ANIMATION_WIDE_DISTANCE_SCALE = 0.72f
+
+/** Distance multiplier for tall upright subjects (Plant) so foliage clears top and bottom chrome. */
+private const val ANIMATION_TALL_DISTANCE_SCALE = 0.96f
 
 /** Dramatic front three-quarter angle showing full wingspan & iridescent plumage. */
-private const val ANIMATION_START_YAW_DEGREES = 34f
+private const val ANIMATION_START_YAW_DEGREES = 26f
 
-private const val QA_CLIP_FRACTION = 0.28f
+private const val QA_CLIP_FRACTION = 0.24f
 private const val SHADOW_INTENSITY_LIGHT = 0.32f
 private const val SHADOW_INTENSITY_DARK = 0.24f
 private val TIMELINE_MAX_WIDTH = 340.dp

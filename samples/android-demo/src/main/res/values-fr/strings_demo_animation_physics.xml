@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="demo_animation_physics_title">Animations</string>
-    <string name="demo_animation_physics_subtitle">Lire, mettre en pause, parcourir et mélanger deux clips sur le Phoenix</string>
+    <string name="demo_animation_physics_subtitle">Lire, mettre en pause, parcourir et fondre deux animations sur le Phénix</string>
     <string name="demo_animation_physics_loading">Chargement de %1$s…</string>
     <string name="demo_animation_physics_no_clip">Aucun clip d\'animation disponible</string>
     <string name="demo_animation_physics_clip_loading">Chargement…</string>
     <string name="demo_animation_physics_scrub">Parcourir les poses · met la lecture en pause</string>
     <string name="demo_animation_physics_time">%1$.1f / %2$.1f s</string>
-    <string name="demo_animation_physics_blend_to">Mélanger avec un deuxième clip</string>
+    <string name="demo_animation_physics_blend_to">Fondre avec un deuxième clip</string>
     <string name="demo_animation_physics_blend">%1$s → %2$s</string>
     <string name="demo_animation_physics_weight">%1$d%%</string>
-    <string name="demo_animation_physics_animation_explainer">Lisez ou mettez en pause l\'animation Phoenix, ou parcourez la chronologie pour inspecter une pose. Choisissez un deuxième clip et ajustez le mélange pour mélanger les deux animations.</string>
+    <string name="demo_animation_physics_animation_explainer">Lisez ou mettez en pause l\'animation du Phénix, ou parcourez la chronologie pour inspecter une pose. Choisissez un deuxième clip et ajustez le fondu pour combiner les deux animations.</string>
     <string name="demo_animation_physics_subject">Sujet</string>
     <string name="demo_animation_physics_camera">Caméra · cadrage secondaire</string>
     <string name="demo_animation_physics_clip">Clip d\'animation</string>
