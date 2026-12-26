@@ -1,5 +1,6 @@
 package io.github.sceneview.ar.rerun
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -18,15 +19,7 @@ import java.net.Socket
  * run the bridge against it, and assert that the JSON-lines wire format
  * actually makes it over the wire.
  *
- * These tests only use parts of [RerunBridge] that don't touch ARCore —
- * [RerunBridge.logCameraPose] still needs a [com.google.ar.core.Pose], so
- * we feed it via the testable path: constructing the JSON ourselves with
- * [RerunWireFormat.cameraPoseJson] and pushing it through the bridge via
- * the package-internal [RerunBridge.testOnlyEnqueue] hook.
- *
- * We don't test the render-thread drop-on-backpressure semantics here —
- * that's a characteristic of `Channel.CONFLATED` and is covered by the
- * coroutines library's own test suite.
+ * [RerunBridge.testOnlyEnqueue] lets the socket tests send pre-built JSON lines.
  */
 class RerunBridgeTest {
 
@@ -103,6 +96,28 @@ class RerunBridgeTest {
             assertTrue(
                 "expected camera_pose JSON: ${lines[0]}",
                 lines[0].contains("\"type\":\"camera_pose\""),
+            )
+        } finally {
+            bridge.close()
+        }
+    }
+
+    @Test
+    fun `save and share delivers the Python sidecar reply to the caller`() {
+        val bridge = RerunBridge(port = port)
+        try {
+            bridge.connect()
+            val client = acceptWithin(5000L)
+            acceptedSocket = client
+            assertTrue(waitFor(2000L) { bridge.isConnected })
+            val reply = CompletableDeferred<RerunBridge.ShareResult>()
+            bridge.requestSaveAndShare { reply.complete(it) }
+            assertEquals(RerunWireFormat.controlSaveNow().trimEnd(), client.lineReader(5000L).readLine())
+            val line = """{"type": "control", "ack": "saved", "path": "/tmp/take: 1.rrd", "events": 42}"""
+            client.getOutputStream().write((line + "\n").toByteArray())
+            assertEquals(
+                RerunBridge.ShareResult(true, "/tmp/take: 1.rrd", null, 42, null),
+                runBlocking { withTimeout(2000L) { reply.await() } },
             )
         } finally {
             bridge.close()
@@ -191,19 +206,16 @@ class RerunBridgeTest {
             val connectedWithin = waitFor(timeoutMillis = 2000L) { bridge.isConnected }
             assertTrue("isConnected didn't flip true after socket open", connectedWithin)
 
-            // Send three events and confirm eventsSent reaches 3.
-            for (i in 1..3) {
-                bridge.testOnlyEnqueue(
-                    RerunWireFormat.cameraPoseJson(
-                        timestampNanos = i.toLong(),
-                        tx = i.toFloat(), ty = 0f, tz = 0f,
-                        qx = 0f, qy = 0f, qz = 0f, qw = 1f,
-                    ),
-                )
-                // Drain so the conflated channel doesn't drop the next push.
-                assertNotNull(reader.readLine())
-            }
-            val sentReached3 = waitFor(timeoutMillis = 2000L) { bridge.eventsSent >= 3L }
+            // A single event followed by a two-line batch still counts as three events.
+            fun pose(t: Long) = RerunWireFormat.cameraPoseJson(
+                timestampNanos = t, tx = 0f, ty = 0f, tz = 0f,
+                qx = 0f, qy = 0f, qz = 0f, qw = 1f,
+            )
+            bridge.testOnlyEnqueue(pose(1L))
+            assertNotNull(reader.readLine())
+            bridge.testOnlyEnqueue(pose(2L) + RerunWireFormat.pointCloudJson(2L, floatArrayOf()))
+            repeat(2) { assertNotNull(reader.readLine()) }
+            val sentReached3 = waitFor(timeoutMillis = 2000L) { bridge.eventsSent == 3L }
             assertTrue(
                 "eventsSent never reached 3 (got ${bridge.eventsSent})",
                 sentReached3,

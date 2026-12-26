@@ -43,9 +43,9 @@ import java.util.concurrent.CopyOnWriteArrayList
  * ### Threading
  *
  * All I/O runs on [Dispatchers.IO] via a dedicated supervisor scope. The
- * public `log*` methods are non-blocking: each event is enqueued on a
- * rendezvous [Channel] with `CONFLATED` behaviour so the newest event wins
- * and backpressure drops frames silently. This is the only correct choice
+ * public `log*` methods are non-blocking. A conflated [Channel] keeps the
+ * newest pending event or complete [logFrame] batch, dropping older ones
+ * under backpressure. This is the only correct choice
  * for a render-loop callback — Filament's main-thread contract forbids
  * blocking inside `onSessionUpdated`.
  *
@@ -217,11 +217,11 @@ public constructor(
                 // `box`, not the field: this writer only ever ships events
                 // enqueued for ITS connection, so a cancellation that lands
                 // late can no longer strand the next connection's first event.
-                for (line in box) {
+                for (batch in box) {
                     try {
-                        w.write(line)
+                        w.write(batch)
                         w.flush()
-                        _eventsSent++
+                        _eventsSent += batch.count { it == '\n' }
                     } catch (e: Exception) {
                         logWarning("write failed: ${e.message}")
                         break
@@ -350,21 +350,24 @@ public constructor(
      */
     public fun logFrame(session: Session, frame: Frame) {
         if (!enabled) return
-        if (!shouldEmit(frame.timestamp)) return
-        logCameraPose(frame.camera.pose, frame.timestamp)
-        for (plane in frame.getUpdatedPlanes()) {
-            if (plane.trackingState != TrackingState.TRACKING) continue
-            enqueue(RerunWireFormat.plane(frame.timestamp, plane))
-        }
-        try {
-            frame.acquirePointCloud().use { cloud ->
-                enqueue(RerunWireFormat.pointCloud(frame.timestamp, cloud))
+        val timestamp = frame.timestamp
+        if (!shouldEmit(timestamp)) return
+        val batch = buildString {
+            append(RerunWireFormat.cameraPose(timestamp, frame.camera.pose))
+            for (plane in frame.getUpdatedPlanes()) {
+                if (plane.trackingState != TrackingState.TRACKING) continue
+                append(RerunWireFormat.plane(timestamp, plane))
             }
-        } catch (e: Exception) {
-            // Point cloud acquisition can fail if the depth API isn't ready
-            // — not a hard error, just drop the event for this frame.
-            logVerbose("pointCloud skipped: ${e.message}")
+            try {
+                frame.acquirePointCloud().use { cloud ->
+                    append(RerunWireFormat.pointCloud(timestamp, cloud))
+                }
+            } catch (e: Exception) {
+                // The rest of the frame is useful even when the point cloud isn't ready.
+                logVerbose("pointCloud skipped: ${e.message}")
+            }
         }
+        enqueue(batch)
     }
 
     // ── Low-level per-event loggers ───────────────────────────────────────
@@ -509,7 +512,7 @@ public constructor(
     }
 
     /**
-     * Enqueue a serialized JSON line for the writer loop. Non-blocking —
+     * Enqueue one or more complete JSON lines for the writer loop. Non-blocking —
      * uses `trySend`, so if the channel already has a pending event the
      * new one overwrites it (conflated).
      */
