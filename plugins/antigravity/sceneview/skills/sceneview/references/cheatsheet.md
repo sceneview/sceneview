@@ -1,7 +1,7 @@
 # SceneView cheat sheet
 
 Verified against `llms.txt` and the demos of the repository. When in doubt **read the closest
-[copyable sample](recipes.md#copyable-samples), do not improvise**. The package of each name is in
+sample of `references/recipes.md`, do not improvise**. The package of each name is in
 the "Packages" table of `SKILL.md`; the nodes need no import.
 
 ## Top-level entrypoints
@@ -86,7 +86,7 @@ See "Place a model in AR" in `references/recipes.md`.
 
 **Manual placement.** `PlacementScene` and `WallPlacementScene` are deprecated with a
 warning. For one object per tap, keep a list of anchors in an `ARSceneView`, and ignore the taps
-whose `node` is not null: they hit a model ([complete screen](recipes.md#one-object-per-tap)).
+whose `node` is not null: they hit a model (complete screen: `references/recipes.md` § One object per tap).
 The manual `PlacementScene` reticle hides within 15 cm of a visible anchor after placement.
 See [From PlacementScene to AutoPlacementScene](https://sceneview.dev/docs/migration/#from-placementscene-to-autoplacementscene).
 
@@ -220,7 +220,7 @@ plumbed by default in `SceneView`'s param list above) — not a node type. See
 | --- | --- | --- |
 | `AnchorNode(anchor: Anchor) { … }` | `ARPlacementDemo.kt` | Wraps a `com.google.ar.core.Anchor` and detaches it when the node leaves: to remove an object, drop its anchor from your state. Never `detach()` in `onDispose`, the session is already closed. To hide it, keep the node and pass `isVisible = false` to its content |
 | `AugmentedImageNode(augmentedImage = …) { … }` | `ARImageDemo.kt` | Tracked image marker — takes the detected `AugmentedImage` trackable. +Y points out of the image: a video or a picture laid on it takes `rotation = Rotation(x = -90f)` |
-| `AugmentedFaceNode(augmentedFace, meshMaterialInstance)` | `ARFaceDemo.kt` | Face mesh overlay — takes the detected `AugmentedFace` trackable. Its `content` stays at the scene's origin: for glasses or a hat, [place a `Node` at the pose of the face](recipes.md#glasses-on-a-face) |
+| `AugmentedFaceNode(augmentedFace, meshMaterialInstance)` | `ARFaceDemo.kt` | Face mesh overlay — takes the detected `AugmentedFace` trackable. Its `content` stays at the scene's origin: for glasses or a hat, place a `Node` at the pose of the face (`references/recipes.md` § Glasses on a face) |
 | `HitResultNode(xPx, yPx) { … }` | `llms.txt § HitResultNode` | Continuous screen-coordinate surface cursor; for one-shot taps prefer `frame.hitTest(event)` + `AnchorNode` |
 
 There are NO `AnchorNode.image() / .face() / .plane() / .body()` factory
