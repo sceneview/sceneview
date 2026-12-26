@@ -240,7 +240,7 @@ class ScanGround private constructor(
         }
 
         /** [cells] with every hole filled: what the outside cannot reach is inside. */
-        private fun filled(cells: BooleanArray, columns: Int, rows: Int): BooleanArray {
+        internal fun filled(cells: BooleanArray, columns: Int, rows: Int): BooleanArray {
             val outside = BooleanArray(cells.size)
             val stack = IntArray(cells.size)
             var top = 0
