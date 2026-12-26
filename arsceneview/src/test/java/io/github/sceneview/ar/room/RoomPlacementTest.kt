@@ -27,7 +27,7 @@ class RoomPlacementTest {
     }
 
     @Test
-    fun `the centre of the screen is where the camera looks`() {
+    fun `the center of the screen is where the camera looks`() {
         assertVector(Float3(0f, 0f, -1f), pixelRay(540f, 1200f, 1080, 2400, 60f, level))
         assertVector(Float3(1f, 0f, 0f), pixelRay(540f, 1200f, 1080, 2400, 60f, Quaternion.fromAxisAngle(Float3(0f, 1f, 0f), -90f)))
     }
@@ -88,7 +88,7 @@ class RoomPlacementTest {
 
     @Test
     fun `the model starts where the phone aims, when that is a sensible distance`() {
-        // Aimed 35° down from 1.4 m: the centre of the screen meets the floor 2 m away.
+        // Aimed 35° down from 1.4 m: the center of the screen meets the floor 2 m away.
         val start = startFloorPoint(aimedDown(35f), 1.4f)
         assertVector(Float3(0f, 0f, -1.4f / tan(Math.toRadians(35.0)).toFloat()), start)
     }

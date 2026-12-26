@@ -725,7 +725,7 @@ fun rememberRoomSceneState(eyeHeight: Float = 1.4f): RoomSceneState
 
 - `tracking: RoomTracking`, `camera: RoomCameraState` (`Starting`, `Running`, `PermissionDenied`,
   `Unavailable`): read-only.
-- `eyeHeight: Float`: assumed phone height above the floor, metres, 0.3 to 3. Lower it for a
+- `eyeHeight: Float`: assumed phone height above the floor, meters, 0.3 to 3. Lower it for a
   seated person.
 - `position: Position?` (`y = 0`; the person stands at the origin and first looks toward `-Z`;
   `null` until the view has placed the model in front), `rotationDegrees: Float`, `scale: Float`
@@ -1075,8 +1075,8 @@ ARSceneView(
     ARFogNode(
         cameraStream = cameraStream,
         density = 0.08f,          // 1/m, range [0, 1]
-        start = 0.5f,             // metres — closer than this stays crisp
-        end = 6.0f,               // metres — fully fogged past this distance
+        start = 0.5f,             // meters — closer than this stays crisp
+        end = 6.0f,               // meters — fully fogged past this distance
         color = Color(0xFFCCDDFF),
         enabled = true,
     )
@@ -1920,11 +1920,11 @@ rings so the seam has no crease.
 ```kotlin
 @Composable fun TubeNode(
     points: List<Position> = Tube.DEFAULT_POINTS,
-    radius: Float = Tube.DEFAULT_RADIUS,          // metres — 0.02 default
+    radius: Float = Tube.DEFAULT_RADIUS,          // meters — 0.02 default
     radialSegments: Int = Tube.DEFAULT_RADIAL_SEGMENTS,  // 8
     closed: Boolean = false,                      // join the last point back to the first
     capStyle: Tube.CapStyle = Tube.CapStyle.Flat, // None | Flat (disc) | Round (hemisphere); ignored when closed
-    radii: List<Float>? = null,                   // one radius per point, metres; null = `radius` everywhere
+    radii: List<Float>? = null,                   // one radius per point, meters; null = `radius` everywhere
     capacity: Int = 0,                            // 0 = exactly points.size; > 0 = reserve max(capacity, points.size)
     materialInstance: MaterialInstance? = null,
     position: Position = Position(x = 0f),
@@ -1959,7 +1959,7 @@ val stroke = List(40) { i -> Position(x = i * 0.01f, y = 0.05f * sin(i * 0.2f)) 
 val widths = List(stroke.size) { i -> 0.004f + 0.006f * sin(PI.toFloat() * i / (stroke.size - 1)) }
 TubeNode(
     points = stroke,
-    radii = widths,                               // one per point, metres
+    radii = widths,                               // one per point, meters
     radialSegments = 12,
     capStyle = Tube.CapStyle.Round,
     capacity = 256,                               // room to grow before any reallocation
@@ -2771,7 +2771,7 @@ fun placementBoundsFit(
     boundsCenter: Position,          // model-local authored box centre
     boundsHalfExtent: Size,          // HALF-side lengths, in the same coordinates
     modelToPlane: Transform,        // complete model-local → plane-local affine transform
-    planePolygon: FloatArray,       // plane-local [x0, z0, x1, z1, …], metres, either winding
+    planePolygon: FloatArray,       // plane-local [x0, z0, x1, z1, …], meters, either winding
 ): PlacementBoundsFit?
 
 fun Plane.placementBoundsFit(
@@ -3442,7 +3442,7 @@ ARSceneView(
 )
 val depth by mlDepth.depthFrames.collectAsState()   // ArDepthFrame?, Source.Ml
 val state by mlDepth.state.collectAsState()          // MlDepthState
-depth?.depthMetersAt(x, y)                            // metres, NaN where none
+depth?.depthMetersAt(x, y)                            // meters, NaN where none
 ```
 
 Public API (exact signatures):
@@ -3470,7 +3470,7 @@ data class MlDepthStats(val lastInferenceMs: Float, val medianInferenceMs: Float
     val publishedHz: Float, val anchors: Int, val inliers: Int,
     val rmsRelativeError: Float, val holding: Boolean)
 class ArDepthFrame(val timestampNs: Long, val width: Int, val height: Int,
-    val millimetres: ShortBuffer, val confidence: ByteBuffer?, val intrinsics: DepthIntrinsics,
+    val millimeters: ShortBuffer, val confidence: ByteBuffer?, val intrinsics: DepthIntrinsics,
     val cameraPose: Pose, val source: ArDepthFrame.Source) {
     enum class Source { Native, Ml }      // iOS: ARDepthFrame.Source.native / .ml
     fun depthMetersAt(x: Int, y: Int): Float
@@ -4765,7 +4765,7 @@ ARSceneView(
                 session = session,            // resolve reads session.earth itself
                 latitude = 48.8584,           // Eiffel Tower
                 longitude = 2.2945,
-                altitudeAboveTerrain = 1.5,   // metres above terrain (0 = on the ground)
+                altitudeAboveTerrain = 1.5,   // meters above terrain (0 = on the ground)
                 // East-up-south rotation. Identity = the model faces north (fine for a
                 // signpost). To face the user: earth.getGeospatialPose(pose).eastUpSouthQuaternion.
                 eusQuaternion = Quaternion(),
@@ -5323,7 +5323,7 @@ fun rememberModelInstance(
     resourceResolver: (resourceFileName: String) -> String = { ModelLoader.getFolderPath(fileLocation, it) }
 ): ModelInstance?
 
-// Same, choosing the unit of a unitless STL/OBJ/PLY mesh (GLB/glTF stay metres, 3MF keeps its own)
+// Same, choosing the unit of a unitless STL/OBJ/PLY mesh (GLB/glTF stay meters, 3MF keeps its own)
 @Composable
 fun rememberModelInstance(
     modelLoader: ModelLoader,
@@ -5802,7 +5802,7 @@ are compressed to keep bloom from spilling onto the model.
 ```kotlin
 @ExperimentalSceneViewApi
 @Composable fun ShadowGround(
-    size: Size = Size(10f, 0f, 10f),    // metres
+    size: Size = Size(10f, 0f, 10f),    // meters
     position: Position = Position(0f),  // at the model's floor height
     shadowIntensity: Float = 0.6f       // 0..1
 )
@@ -5871,7 +5871,7 @@ val mat = remember(materialLoader) {
 
 ```kotlin
 // Orbit / pan / zoom (default) — say the DISTANCE you want. The camera starts
-// `orbitRadius` metres from the target along the default 3/4 angle (slightly above,
+// `orbitRadius` meters from the target along the default 3/4 angle (slightly above,
 // looking down). With the default target this is exactly the camera-to-subject distance.
 SceneView(cameraManipulator = rememberCameraManipulator(orbitRadius = 4.5f))
 
@@ -7871,7 +7871,7 @@ public struct ModelNode: @unchecked Sendable {
     public func rotation(_ rotation: simd_quatf) -> ModelNode
     public func rotation(angle: Float, axis: SIMD3<Float>) -> ModelNode
     public func scaleToUnits(_ units: Float = 1.0) -> ModelNode   // fits in cube of 'units' meters
-    public var worldSize: SIMD3<Float>          // width, height, depth in world metres (own bounds × world scale; rotation ignored)
+    public var worldSize: SIMD3<Float>          // width, height, depth in world meters (own bounds × world scale; rotation ignored)
     public var worldBoundingBox: BoundingBox    // world AABB after every transform; min.y = floor contact
     public func centerOrigin(_ target: SIMD3<Float> = .zero) -> ModelNode  // moves the bounds centre to `target` (absolute point); `.zero` = center on origin
     public func centerOrigin(normalized origin: SIMD3<Float>) -> ModelNode  // normalized AABB origin (-1..1, 0 = centre) — Android `centerOrigin(Position)` parity; `SIMD3(0,-1,0)` bottom-aligns
@@ -7959,10 +7959,10 @@ so a later `.scale(_:)` is yours and does not destroy the correction.
 ```swift
 import SceneViewSwift
 
-// A 3D-printing STL — millimetres by default, so this is 21 cm tall in AR.
+// A 3D-printing STL — millimeters by default, so this is 21 cm tall in AR.
 let part = try await ModelNode.load(contentsOf: stlURL)
 
-// A photogrammetry OBJ authored in centimetres.
+// A photogrammetry OBJ authored in centimeters.
 let scan = try await ModelNode.load(contentsOf: objURL, unit: .centimeters)
 
 // A PLY from a phone scanner, straight from the app bundle.
@@ -7976,7 +7976,7 @@ the main actor:
 let asset = try MeshAsset.load(contentsOf: url)      // sniffs the format
 print(asset.format, asset.unit, asset.triangleCount) // e.g. stl millimeters 15234
 if let size = asset.boundsInMeters?.extents {
-    print("real size:", size)                        // metres, unit applied
+    print("real size:", size)                        // meters, unit applied
 }
 let node = try await ModelNode(asset)                // then display it
 ```

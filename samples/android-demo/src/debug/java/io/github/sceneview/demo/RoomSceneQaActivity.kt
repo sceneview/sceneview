@@ -54,7 +54,7 @@ import kotlin.math.sqrt
  * # another model, made 1.7 m long, with the phone taken to be 1.2 m above the floor
  * adb shell am start -n io.github.sceneview.demo.qa/io.github.sceneview.demo.RoomSceneQaActivity \
  *     --es model models/vespa_et3.glb --ef size_m 1.7 --ef eye_height_m 1.2
- * # a one-metre rule on the floor instead of the model: lay a real one next to it
+ * # a one-meter rule on the floor instead of the model: lay a real one next to it
  * adb shell am start -n io.github.sceneview.demo.qa/io.github.sceneview.demo.RoomSceneQaActivity \
  *     --ez rule true
  * # a thin post standing from 0.32 m to 2.32 m: against a door frame, or the emulator's wall poster
@@ -95,7 +95,7 @@ class RoomSceneQaActivity : ComponentActivity() {
                                 materialInstance = paint,
                             )
                         } else if (rule) {
-                            // One metre long, on the floor, across the view.
+                            // One meter long, on the floor, across the view.
                             val paint = remember(materialLoader) {
                                 materialLoader.createColorInstance(Color(0xFFFFC400), metallic = 0f, roughness = 0.8f)
                             }

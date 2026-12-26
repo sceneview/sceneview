@@ -20,10 +20,10 @@ import kotlin.math.tan
 // Scene frame: +Y up, the floor is y = 0, the phone stays at (0, eyeHeight, 0). The camera looks
 // down its own -Z with +Y up and +X right, like every Filament camera.
 
-/** Height of the phone above the floor when nothing better is known, in metres. */
+/** Height of the phone above the floor when nothing better is known, in meters. */
 internal const val ROOM_DEFAULT_EYE_HEIGHT = 1.4f
 
-/** Where the model first stands, as a ground distance from the person, in metres. */
+/** Where the model first stands, as a ground distance from the person, in meters. */
 internal const val ROOM_MIN_START_DISTANCE = 1f
 internal const val ROOM_MAX_START_DISTANCE = 3.5f
 
@@ -188,13 +188,13 @@ internal fun floorPoint(
 
 /**
  * Where the model stands before any touch: on the floor straight ahead of the camera, where the
- * centre of the screen meets the floor, kept between [ROOM_MIN_START_DISTANCE] and
+ * center of the screen meets the floor, kept between [ROOM_MIN_START_DISTANCE] and
  * [ROOM_MAX_START_DISTANCE] so it is in the picture whether the phone is held up or aimed down.
  */
 internal fun startFloorPoint(camera: Quaternion, eyeHeight: Float): Float3 {
     val heading = Math.toRadians((headingDegrees(camera) ?: 0f).toDouble())
-    val centre = floorPoint(camera * Float3(0f, 0f, -1f), eyeHeight, Float.MAX_VALUE)
-    val distance = (centre?.let { hypot(it.x, it.z) } ?: ROOM_MAX_START_DISTANCE)
+    val center = floorPoint(camera * Float3(0f, 0f, -1f), eyeHeight, Float.MAX_VALUE)
+    val distance = (center?.let { hypot(it.x, it.z) } ?: ROOM_MAX_START_DISTANCE)
         .coerceIn(ROOM_MIN_START_DISTANCE, ROOM_MAX_START_DISTANCE)
     return Float3(-kotlin.math.sin(heading).toFloat() * distance, 0f, -kotlin.math.cos(heading).toFloat() * distance)
 }
@@ -206,9 +206,9 @@ internal fun facingPhoneDegrees(position: Float3): Float =
 
 /** What the lens and the sensor say about the camera, from `CameraCharacteristics`. */
 internal data class RoomLens(
-    /** `LENS_INFO_AVAILABLE_FOCAL_LENGTHS[0]`, in millimetres. */
+    /** `LENS_INFO_AVAILABLE_FOCAL_LENGTHS[0]`, in millimeters. */
     val focalLengthMm: Float,
-    /** `SENSOR_INFO_PHYSICAL_SIZE`, in millimetres: the size of the whole pixel array. */
+    /** `SENSOR_INFO_PHYSICAL_SIZE`, in millimeters: the size of the whole pixel array. */
     val sensorWidthMm: Float,
     val sensorHeightMm: Float,
     /** `SENSOR_INFO_PIXEL_ARRAY_SIZE`. */

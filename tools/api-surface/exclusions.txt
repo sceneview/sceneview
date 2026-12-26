@@ -53,6 +53,9 @@ ar.recording.ARRecordInterpreterKt.rememberARRecordInterpreter/0
 ar.recording.ARRecorderKt.rememberARPlaybackStatus/1
 ar.recording.ARRecorderKt.rememberARRecorder/0
 ar.rerun.RememberRerunBridgeKt.rememberRerunBridge/4
+ar.room.RoomSceneNoticeKt.RoomSceneNotice/2
+ar.room.RoomSceneViewKt.RoomSceneView/11
+ar.room.RoomSceneViewKt.rememberRoomSceneState/1
 ar.xr.XrFaceNodeKt.XrFaceNode/6
 ar.xr.XrHandNodeKt.XrHandNode/6
 

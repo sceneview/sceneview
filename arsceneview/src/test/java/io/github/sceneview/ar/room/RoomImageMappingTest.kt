@@ -75,7 +75,7 @@ class RoomImageMappingTest {
     }
 
     @Test
-    fun `the centre of the view is the centre of the buffer, whichever way the phone is held`() {
+    fun `the center of the view is the center of the buffer, whichever way the phone is held`() {
         for (rotation in listOf(0, 90, 180, 270)) {
             val (w, h) = if (rotation % 180 == 0) 1080 to 2400 else 2400 to 1080
             val mapping = roomImageMapping(lens, 1920, 1080, rotation, w, h)

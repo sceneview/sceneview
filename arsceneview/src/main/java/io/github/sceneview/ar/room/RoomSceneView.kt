@@ -105,7 +105,7 @@ enum class RoomCameraState {
 @Stable
 class RoomSceneState internal constructor(eyeHeight: Float) {
     /**
-     * How high the phone is taken to be above the floor, in metres (0.3 to 3). It is an
+     * How high the phone is taken to be above the floor, in meters (0.3 to 3). It is an
      * assumption, never a measure, and it sets the model's apparent size: a phone really held at
      * 1.2 m with 1.4 m assumed shows the model about 15 % smaller than life. Lower it for a
      * person who is seated.
@@ -196,7 +196,7 @@ class RoomSceneState internal constructor(eyeHeight: Float) {
 /**
  * Creates and remembers the [RoomSceneState] of a [RoomSceneView].
  *
- * @param eyeHeight the assumed height of the phone above the floor, in metres. See
+ * @param eyeHeight the assumed height of the phone above the floor, in meters. See
  *   [RoomSceneState.eyeHeight].
  */
 @ExperimentalSceneViewApi
