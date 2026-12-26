@@ -48,6 +48,7 @@ One Kotlin file each, imports included, compiled against the current SDK. Shorte
 | [Physics Simulation](recipes/physics.md) | Add gravity and bounce physics to objects in a scene. |
 | [Point & Ask — explain what the camera sees (on-device AI)](recipes/point-and-ask.md) | Build an AR app where the user taps and AI explains what the camera sees. |
 | [Procedural Geometry](recipes/procedural-geometry.md) | Create 3D shapes without any model files. |
+| [3D Product Configurator](recipes/product-configurator.md) | Build a 3D product configurator in Jetpack Compose where tapping a part changes its color or material finish and switching glTF variants changes the base edition. |
 | [Product Page (3D Hero + View in Your Space AR)](recipes/product-page.md) | Build a product page with a 3D hero that rotates as the page scrolls and a View in your space AR button. |
 | [3D Text Labels](recipes/text-labels.md) | Add floating text labels in a 3D scene. |
 

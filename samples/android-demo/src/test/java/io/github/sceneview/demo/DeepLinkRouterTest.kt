@@ -565,11 +565,12 @@ class DeepLinkRouterTest {
             )
             assertNull("'$retired' is retired", ALL_DEMOS.find { it.id == retired })
         }
-        // Consolidating `ar-surfaces` into redesigned `ar-plane-node` (#3959) brings the count
-        // from 47 to 46 while keeping `ar-surfaces` and `ar-plane-renderer-v2` resolvable.
+        // Product Configurator brought the total to 48; consolidating `ar-surfaces` into
+        // redesigned `ar-plane-node` (#3959) leaves 47 while keeping `ar-surfaces` and
+        // `ar-plane-renderer-v2` resolvable.
         assertEquals(
-            "Android registers 46 demos after consolidating ar-surfaces into ar-plane-node",
-            46,
+            "Android registers 47 demos including Product Configurator after consolidating ar-surfaces into ar-plane-node",
+            47,
             ALL_DEMOS.size,
         )
     }

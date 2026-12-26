@@ -53,13 +53,14 @@ describe("SAMPLE_IDS", () => {
       "ground-shadow-catcher",
       "model-parts",
       "point-and-ask",
+      "product-configurator",
       "product-page",
     ];
     for (const id of addedRecipeIds) {
       expect(ANDROID_IDS).toContain(id);
     }
 
-    expect(ANDROID_IDS).toHaveLength(38);
+    expect(ANDROID_IDS).toHaveLength(39);
   });
 
   it("contains all 8 iOS samples", () => {
@@ -74,9 +75,9 @@ describe("SAMPLE_IDS", () => {
     expect(IOS_IDS).toHaveLength(8);
   });
 
-  it("has 50 total samples (38 Android [18 CI recipes + 20 hand-written] + 8 iOS + 4 Web)", () => {
+  it("has 51 total samples (39 Android [19 CI recipes + 20 hand-written] + 8 iOS + 4 Web)", () => {
     expect(RECIPE_SAMPLE_IDS).toHaveLength(GENERATED_RECIPES.length);
-    expect(SAMPLE_IDS).toHaveLength(50);
+    expect(SAMPLE_IDS).toHaveLength(51);
   });
 });
 
@@ -254,8 +255,8 @@ describe("3D samples", () => {
     }
   });
 
-  it("has 28 Android pure-3D samples", () => {
-    expect(android3dIds).toHaveLength(28);
+  it("has 29 Android pure-3D samples", () => {
+    expect(android3dIds).toHaveLength(29);
   });
 
   it("has 6 iOS 3D samples", () => {

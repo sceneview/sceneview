@@ -1031,11 +1031,12 @@ by `samples/android-demo/scripts/collate-demos.sh` — never edit between the ma
 - `camera-gestures` — Camera & object controls. Orbit with inertia, fly to a subject, named views.
 - `picking-collision` — Select objects. Tap objects to select and inspect them.
 - `splat-preview` — Photographic 3D. Explore a photographic capture made of Gaussian splats.
+- `product-configurator` — Configurator. Tap any part to change its color or finish.
 
 ### Scenes
 
 - `lighting` — Lighting. Studio light, daylight, reflections, fog and shading.
-- `contact-shadow-preview` — Contact shadows. Compare objects with and without a contact shadow.
+- `contact-shadow-preview` — Contact shadows. Ground objects with soft contact shadows.
 - `custom-geometry` — Custom geometry. A knot generated vertex by vertex.
 - `geometry` — Built-in shapes. Show, hide and restyle the seven built-in shapes.
 - `lines-paths` — Lines & curves. Follow animated curves and paths.
