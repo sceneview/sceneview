@@ -383,8 +383,8 @@ Three policies:
 
 **Read this before generating any code that changes a scene at runtime — it is the one way `OnDemand` goes wrong, and it fails silently.** Nothing crashes, logs or throws: the screen keeps showing the previous frame, and the user reads it as a dead control.
 
-- **Every public mutator of a SceneView type asks for its own frame.** `lightNode.intensity`, `.color`, `.lightDirection`, `.falloff`, `.isShadowCaster`, `setIntensityCandela`, `setSpotLightCone`; `cameraNode.setExposure(…)`, `setProjection`, `setLensProjection`, `focusDistance`, `lookAt`, `projectionTransform`; a node's `transform` / `position` / `quaternion` / `scale`, `isVisible`, `materialInstance`, `setMaterialInstanceAt`, `setGeometry`, `setPriority`, `setCulling`, `setLayerMask`, `setMorphWeights`, `setBonesAsMatrices`, `axisAlignedBoundingBox`, shadow and blend-order flags. Do **not** generate a `requestRender()` after these, and do not reach for `Continuous()` to make them show — they invalidate on their own (`Component.onComponentChanged()`). **One exception: a `CameraManipulator` called from your own code** (`scrollUpdate`, `grabUpdate`, `doubleTapZoom` from a button, not from a touch on the scene) does not wake a parked scene: emit a `requestRender()` after it.
-- **Nothing written on a raw Filament object does.** The library hands the object out and never sees it again, so no bookkeeping is left to observe the write. Exhaustively: a `MaterialInstance` parameter written with `setParameter`; a light property written through `LightManager`; a `Skybox` or `IndirectLight` assigned or mutated (`intensity`, `setRotation`) straight on the Filament `Scene`; morph-target weights and bone transforms written through `RenderableManager`; an external `Stream` (camera, video) pushing content; runtime `View` options (bloom, AO, dynamic resolution, blend mode) on a `View` you own. **If the type you are writing to is in `com.google.android.filament`, emit a `requestRender()`.**
+- **Every public mutator of a SceneView type asks for its own frame.** `lightNode.intensity`, `.color`, `.lightDirection`, `.falloff`, `.isShadowCaster`, `setIntensityCandela`, `setSpotLightCone`; `cameraNode.setExposure(…)`, `setProjection`, `setLensProjection`, `focusDistance`, `lookAt`, `projectionTransform`; a node's `transform` / `position` / `quaternion` / `scale`, `isVisible`, `materialInstance`, `setMaterialInstanceAt`, `setGeometry`, `setPriority`, `setCulling`, `setLayerMask`, `setMorphWeights`, `setBonesAsMatrices`, `axisAlignedBoundingBox`, shadow and blend-order flags; `playAnimation` and a write to `playingAnimations`; a node's `onFrame`; the material setters of `io.github.sceneview.material` (`setColor`, `setBaseColorFactor`, `setRoughnessFactor`…). Do **not** generate a `requestRender()` after these, and do not reach for `Continuous()` to make them show — they invalidate on their own (`Component.onComponentChanged()`). So does a move of the library's camera manipulators from your own code (`scrollUpdate`, `grabUpdate`, `doubleTapZoom` from a button); before 4.83.1 it needed a `requestRender()`, and a `CameraManipulator` class you write yourself still does. A material value that is already on screen draws nothing, so a `SideEffect` may repeat it. Write only the final value: a default color then the real one on every recomposition are two changes, and keep the scene awake. A texture (`setBaseColorMap`, `setTexture`) always draws, so set it from `LaunchedEffect(texture)`, not on every recomposition.
+- **Nothing written on a raw Filament object does.** The library hands the object out and never sees it again, so no bookkeeping is left to observe the write. Exhaustively: a `MaterialInstance` parameter written with Filament's own `setParameter`; a pose written through `node.animator`; a light property written through `LightManager`; a `Skybox` or `IndirectLight` assigned or mutated (`intensity`, `setRotation`) straight on the Filament `Scene`; morph-target weights and bone transforms written through `RenderableManager`; an external `Stream` (camera, video) pushing content; runtime `View` options (bloom, AO, dynamic resolution, blend mode) on a `View` you own. **If the type you are writing to is in `com.google.android.filament`, emit a `requestRender()`.**
 
 Both escape hatches are main-thread and fire-and-forget, so before a `PixelCopy` or screenshot you request the frame and then wait for your next `onFrame`:
 
@@ -392,7 +392,7 @@ Both escape hatches are main-thread and fire-and-forget, so before a `PixelCopy`
 // A node you hold asks for its own frame:
 node.requestRender()
 
-// Anything else (a material, the image-based light, a PixelCopy to come) goes through an invalidator:
+// Anything else (a raw material parameter, the image-based light, a PixelCopy to come) goes through an invalidator:
 val scene = rememberScene(engine)
 val invalidator = rememberRenderInvalidator()
 SceneView(engine = engine, scene = scene, renderInvalidator = invalidator) { /* your nodes */ }
@@ -418,13 +418,13 @@ The callback runs before scene updates on every render-loop tick with a ready
 surface, including ticks the GPU declines to present; `maxFps` still caps presentation. Mutating
 Compose state here is supported; direct node writes can affect the same frame, while Compose
 changes reach nodes after recomposition. `onFrame` stays a pure observer called only after a
-presented frame and never keeps the scene awake. The existing overload is retained for binary
+presented frame and never keeps the scene awake by itself. The existing overload is retained for binary
 compatibility and hidden from source calls. This callback is Android `SceneView`-specific: `ARSceneView` uses
 its ARCore session loop, and other platforms have separate render loops and callback APIs.
 
 **A camera pose written from `onFrame` is overwritten on the next frame while a `cameraManipulator` is installed:** the loop updates the manipulator, calls its `getTransform()` exactly once, passes that pose through the camera-swap continuity resolver, and applies the resolved transform when it differs from `cameraNode.transform`. Pass `cameraManipulator = null` while a script owns the camera (as `applyCinematicOrbit` requires), or install a manipulator whose `getTransform()` returns the scripted pose—for example, a wrapper around the default manipulator that returns `cameraNode.transform` while the script owns it.
 
-**`SceneView(onFrame = …)` and `node.onFrame = { … }` are opposites, despite the name.** `SceneView`'s runs *after* its frame was presented and holds the loop open for nothing — it is an observer. `Node.onFrame` runs *before* the frame is drawn and **pins the loop**: `Node.isFrameActive` reads a non-null slot as a standing request for a frame every tick, because it is a driver (`PhysicsNode` steps its simulation there) and a driver that only runs when a frame happens could never produce the first one. So `node.onFrame = null` is how a node stops asking, and a transform written in it is on screen in the same frame, not one late. Do not generate a `node.onFrame` that merely observes — hold the value in Compose state instead, or the scene never parks. The library's own per-frame work does not use that slot and pins nothing: `BillboardNode` and `TextNode` re-orient only when the camera actually moved, a settled `PhysicsNode` reports itself idle, `rememberModelAnimationState` observes for free.
+**`SceneView(onFrame = …)` and `node.onFrame = { … }` are opposites, despite the name.** `SceneView`'s runs *after* its frame was presented and holds the loop open for nothing — it is an observer. Only a change it writes asks for another frame: a node, a light, or a new material value (materials from 4.83.1). So a motion written there plays until its first half second without a change (a blink that stays on, a fade that starts later), then the scene parks, `onFrame` stops with it, and nothing resumes: drive motion from `onAnimationFrame`. `Node.onFrame` runs *before* the frame is drawn and **pins the loop**: `Node.isFrameActive` reads a non-null slot as a standing request for a frame every tick, because it is a driver (`PhysicsNode` steps its simulation there) and a driver that only runs when a frame happens could never produce the first one. So `node.onFrame = null` is how a node stops asking, and a transform written in it is on screen in the same frame, not one late. Do not generate a `node.onFrame` that merely observes — hold the value in Compose state instead, or the scene never parks. The library's own per-frame work does not use that slot and pins nothing: `BillboardNode` and `TextNode` re-orient only when the camera actually moved, a settled `PhysicsNode` reports itself idle, `rememberModelAnimationState` observes for free.
 
 A **new or resized surface** (first attach, app foregrounded, foldable folded/unfolded, split-screen resize) holds no pixels of its own, so the library always presents into it before parking again — you never have to handle a configuration change yourself. An **async model load** finalizes correctly too: `ModelLoader.isLoading` is one of the tracked sources, because Filament finishes texture uploads from inside the frame loop. Do not generate `modelLoader.progress < 1f` for this: `progress` reports Filament's progress over the last async resource load and is **0**, not 1, for a loader that was never asked for one — a procedural scene would read as "still loading" forever and never park.
 
@@ -1028,7 +1028,7 @@ Key behaviors:
 - `scaleToUnits`: uniformly scales to fit within a cube of this size (meters). `null` = original size. **`scale` is ignored while `scaleToUnits` is set.**
 - `centerOrigin`: aligns the model's bounding box with the node origin — the AABB point selected by the normalized origin (`-1..1` per axis, `0` = AABB center) lands on the node origin, whatever the asset's authored pivot. `Position(0,0,0)` = center model. `Position(0,-1,0)` = center horizontal, bottom-aligned (model sits on the origin). `null` = keep the authored pivot. Composes **additively** with `position` — the alignment offset (`-(center + origin * halfExtent) * scale`) is added to `position`, so a non-zero `centerOrigin` takes effect even when `position` is left at its default, and the two can be combined (bottom-align *and* place at a point).
 - `autoAnimate = true` + `animationName = null`: plays ALL animations, looped, at normal speed: `animationLoop` and `animationSpeed` apply to `animationName` only.
-- `animationName = "Walk"`: plays only that named animation (stops previous). Follows Compose state: a new name starts with the `animationLoop` and `animationSpeed` of that moment. Going from `null` to a name does not wake a scene that sleeps: call `node.requestRender()` too.
+- `animationName = "Walk"`: plays only that named animation (stops previous). Follows Compose state: a new name starts with the `animationLoop` and `animationSpeed` of that moment. Before 4.83.1, going from `null` to a name did not wake a scene that sleeps: call `node.requestRender()` too.
 - **One `ModelInstance` per `ModelNode`.** Two nodes on one instance move the same entities and draw a ghost; SceneView logs a warning when it sees it. For several copies, call `rememberModelInstance` once per node, or `modelLoader.createInstancedModel(assetFileLocation, count)` and give each node its own element of the list.
 
 Reactive animation example (Fox, CC BY 4.0, by PixelMannen, tomkranis, AsoboStudio and scurest):
@@ -1088,7 +1088,6 @@ import io.github.sceneview.node.ModelNode
 fun paint(node: ModelNode, materialName: String) {
     node.materialInstances.flatten().filter { it.name == materialName }
         .forEach { it.setBaseColorFactor(colorOf(0.8f, 0.1f, 0.1f)) } // linear RGB
-    node.requestRender() // a material change does not ask for a frame by itself
 }
 
 // Holds the clip at `seconds`. setAnimationSpeed(clip, 0f) freezes the pose too, but the clip's time
@@ -1103,7 +1102,7 @@ fun pauseAt(node: ModelNode, clip: Int, seconds: Float) {
 fun resumeFrom(node: ModelNode, clip: Int, seconds: Float) {
     val start = System.nanoTime() - (seconds * 1_000_000_000L).toLong()
     node.playingAnimations[clip] = ModelNode.PlayingAnimation(startTime = start)
-    node.requestRender() // a scene that sleeps does not see a new clip by itself
+    node.requestRender() // only needed before 4.83.1
 }
 ```
 
@@ -2316,7 +2315,7 @@ When ARCore drops the object's anchor right after the placement while the camera
 tracking, the scene puts a new anchor at the same spot on the same surface: no code needed,
 but read `result.anchor` at the point of use, never from a copy. Around an `AnchorNode` of your
 own, write `key(result.anchor) { AnchorNode(anchor = result.anchor) { … } }`: a new anchor makes a
-new node, and without the `key` its content leaves with the old one.
+new node, and before 4.83.1 its content leaves with the old one without the `key`.
 `onARCoreAvailability`, `onTrackingFailureChanged`, and `onSessionFailed` expose
 capability, tracking, and camera failures. A refused camera is explained by
 `ARSceneView`'s own card and the wrappers silence their coaching while it is up; on a
@@ -2661,13 +2660,14 @@ ARSceneView(
 }
 ```
 
-If your state can go from one anchor to another, wrap the node: `key(a) { AnchorNode(anchor = a) { … } }`.
-Without `key`, the model disappears.
-
 `AnchorNode` owns its anchor and detaches it when it leaves the scene. To remove an object, drop its
 anchor from your state. Do not call `detach()` in `onDispose`: `ARSceneView` closes its session first,
 and the late call can crash the app in native code. To hide an object for a while, keep the node and pass
 `isVisible = false` to its content: a detached anchor never shows again.
+
+Set the state to another anchor (a second tap) and the content moves there: it keeps its size, its
+rotation and its animation. `CloudAnchorNode` does the same. Before 4.83.1 the model disappeared:
+wrap the node, `key(a) { AnchorNode(anchor = a) { … } }`, which rebuilds the content.
 
 ### PoseNode — position at ARCore Pose
 ```kotlin
@@ -6611,8 +6611,9 @@ fun frameCount(durationSeconds: Float, frameRate: Int): Int
 
 Light cues — brightness curves for animated lights and emissive surfaces. Each is a pure
 function of time returning a level, `0` (dark) to `1` (full): multiply a light's intensity or a
-material's `emissiveStrength` by it in `SceneView(onFrame = …)`. No state, no allocation, so a
-paused clock holds the picture and a test can assert any frame:
+material's `setEmissiveStrength` by it in `SceneView(onAnimationFrame = …)`. Not in `onFrame`: a cue
+that waits or holds its level for half a second would let the scene sleep, and never resume. No
+state, no allocation, so a paused clock holds the picture and a test can assert any frame:
 
 ```kotlin
 fun LightCues.ignition(seconds: Float, startSeconds: Float = 0f, durationSeconds: Float = 0.8f, seed: Int = 0): Float  // neon striking: 0, flickers, then 1

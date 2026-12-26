@@ -136,6 +136,9 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
 
     // ── Attachment helpers ────────────────────────────────────────────────────────────────────────
 
+    /** What [attach] adds nodes to: the scene's list here, the parent node in a [NodeScope]. */
+    internal open val container: Any get() = _nodes
+
     /**
      * Attach [node] to this scope's container. Overridden in [NodeScope] to attach to a parent.
      */
@@ -2415,6 +2418,12 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * Attaches [node] to this scope's container on entry and detaches/destroys it on exit.
      * Also runs any nested [content] inside a [NodeScope] receiver.
      *
+     * A composable whose key changed (another model, another anchor) passes a new [node] here. What
+     * [content] declares is still declared, so it moves to the new node as it is: only [node] is
+     * destroyed. Effects are disposed in the reverse order of their declaration, which takes each
+     * child off the old node before that node goes, and run in order, which puts it under the new
+     * one once that one is in the scene.
+     *
      * **Extension point:** subclasses (e.g. [io.github.sceneview.ar.ARSceneScope]) should call this
      * method from their own node composables to get automatic lifecycle management. The [attach] and
      * [detach] methods can be overridden to customize how nodes are added/removed (see [NodeScope]).
@@ -2426,11 +2435,16 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         content: (@Composable NodeScope.() -> Unit)?
     ) {
         DisposableEffect(node) {
-            attach(node)
             onDispose {
-                detach(node)
+                // Already done by the effect below. Repeated because a renderable still in the
+                // scene when its material is destroyed is a native abort; idempotent.
+                nodeRemover?.invoke(node)
                 node.destroy()
             }
+        }
+        DisposableEffect(node, container) {
+            if (!node.isDestroyed) attach(node)
+            onDispose { detach(node) }
         }
         if (content != null) {
             NodeScope(parentNode = node, scope = this).content()
@@ -2500,6 +2514,8 @@ class NodeScope internal constructor(
     // Mirrors the contract enforced by SceneScope (root) and ARSceneScope.
     nodeRemover = scope.nodeRemover
 ) {
+    override val container: Any get() = parentNode
+
     /**
      * Attaches [node] as a child of [parentNode].
      */

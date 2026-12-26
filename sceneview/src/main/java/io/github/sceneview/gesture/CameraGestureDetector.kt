@@ -1,6 +1,8 @@
 package io.github.sceneview.gesture
 
+import io.github.sceneview.RenderInvalidator
 import io.github.sceneview.ViewportCoordinates
+import io.github.sceneview.camera.CinematicCameraManipulator
 import android.animation.ValueAnimator
 import android.os.Build
 import android.content.res.Resources
@@ -330,6 +332,26 @@ open class CameraGestureDetector(
         override val isFrameActive: Boolean
             get() = isCoasting || animationDuration > 0f
 
+        private var moveListeners: List<() -> Unit> = emptyList()
+
+        /** Calls [listener] on every input that moves the camera; returns the call that stops it. */
+        internal fun addMoveListener(listener: () -> Unit): () -> Unit {
+            moveListeners = moveListeners + listener
+            return { moveListeners = moveListeners - listener }
+        }
+
+        /**
+         * Runs one [input] and announces the move it made or started: nobody else sees a button
+         * that calls the manipulator while the scene is at rest.
+         */
+        private inline fun announcing(input: () -> Unit) {
+            val before = orbitPose ?: manipulator.transform
+            input()
+            if (isFrameActive || before != (orbitPose ?: manipulator.transform)) {
+                moveListeners.forEach { it() }
+            }
+        }
+
         override fun stopInertia() {
             cancelDoubleTapZoom()
             if (grabCoasting) {
@@ -590,7 +612,7 @@ open class CameraGestureDetector(
             grabInertia.addSample(nowSeconds(), coastX, coastY)
         }
 
-        override fun grabUpdate(x: Int, y: Int) {
+        override fun grabUpdate(x: Int, y: Int) = announcing {
             applyGrab(x, y)
             if (grabbing) {
                 coastX = x.toFloat()
@@ -679,7 +701,9 @@ open class CameraGestureDetector(
             currentOrbitDistance()
         }
 
-        override fun scrollUpdate(x: Int, y: Int, prevSeparation: Float, currSeparation: Float) {
+        override fun scrollUpdate(
+            x: Int, y: Int, prevSeparation: Float, currSeparation: Float,
+        ) = announcing {
             // The damping curve lives in [pinchZoomDelta] so it can be unit-tested on the JVM (no
             // Filament Manipulator instance needed).
             val zoomDelta =
@@ -726,7 +750,10 @@ open class CameraGestureDetector(
         }
 
         /** Animate the configured tap policy, optionally focusing the close-up on a hit point. */
-        override fun doubleTapZoom(x: Int, y: Int, zoomIn: Boolean) {
+        override fun doubleTapZoom(x: Int, y: Int, zoomIn: Boolean) =
+            announcing { startDoubleTapZoom(x, y, zoomIn) }
+
+        private fun startDoubleTapZoom(x: Int, y: Int, zoomIn: Boolean) {
             if (!isDoubleTapZoomEnabled) return
             val distance = if (isOrbitMode()) currentOrbitDistance() else -1f
             // Non-orbit modes (MAP scrolls an extent, FREE_FLIGHT a move speed): a
@@ -1362,9 +1389,28 @@ class FovZoomCameraManipulator @JvmOverloads constructor(
 
     override val isFrameActive: Boolean get() = fovInertia.isCoasting || inner.isFrameActive
 
+    /** See the top-level [wakeOnMoves]. A pinch goes to [cameraNode], which asks for its frame. */
+    internal fun wakeOnMoves(invalidator: RenderInvalidator) = inner.wakeOnMoves(invalidator)
+
     companion object {
         const val DEFAULT_PINCH_FOV_SPEED: Float = 0.05f
     }
+}
+
+/**
+ * Wakes [invalidator] on every move of the library's manipulators that no touch and no frame shows,
+ * a button that zooms for one; returns the call that stops it. `SceneView` wires its own render
+ * invalidator here: a parked loop polls nothing, not even
+ * [CameraGestureDetector.CameraManipulator.isFrameActive]. A manipulator class of the app's own
+ * announces nothing, and its moves need a `requestRender()`.
+ */
+internal fun CameraGestureDetector.CameraManipulator.wakeOnMoves(
+    invalidator: RenderInvalidator,
+): () -> Unit = when (this) {
+    is CameraGestureDetector.DefaultCameraManipulator -> addMoveListener(invalidator::requestRender)
+    is FovZoomCameraManipulator -> wakeOnMoves(invalidator)
+    is CinematicCameraManipulator -> wakeOnMoves(invalidator)
+    else -> ({})
 }
 
 // Filament's Float2 helpers are inline and ship JVM 21 bytecode, which cannot be inlined into
