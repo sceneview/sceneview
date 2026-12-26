@@ -1,0 +1,95 @@
+name: First frame of a model (emulator trials)
+
+# What the first display of a model costs the picture, with the loader building its shader
+# programs ahead and with the first draw building them (#3717): tools/first-frame/trials.sh on
+# x86_64 emulators. Their GPU is software, so the milliseconds are not a phone's; the two modes
+# on one machine compare. By hand only: a build and twelve emulators.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: first-frame-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build the test APK with five demo models
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-gradle
+
+      - name: Stage the models
+        run: |
+          bash tools/fetch-assets.sh --scope android
+          bash tools/first-frame/trials.sh --stage
+
+      - name: Build androidTest APK
+        run: ./gradlew :sceneview:assembleDebugAndroidTest --stacktrace
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: first-frame-apk
+          path: sceneview/build/outputs/apk/androidTest/debug/sceneview-debug-androidTest.apk
+          retention-days: 14
+
+  emulator:
+    name: Trials, ${{ matrix.scenarios }}, ${{ matrix.modes }} (${{ matrix.boot }})
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        # A software GPU keeps what it compiled: only the first trial of a model on an emulator
+        # is cold. Every order of modes and scenarios, each on three fresh emulators, gives three
+        # cold trials per model, mode and scenario.
+        scenarios: ["swap firstScreen", "firstScreen swap"]
+        modes: ["atDraw ahead", "ahead atDraw"]
+        boot: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: tools/first-frame
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: first-frame-apk
+          path: apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Trials on the emulator
+        uses: ReactiveCircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          # As the library render tests: `swiftshader_indirect` crashes on the first Filament frames.
+          emulator-options: -no-window -gpu guest -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          # Each line runs in its own `sh -c`: keep every command on one line.
+          script: |
+            SCENARIOS="${{ matrix.scenarios }}" MODES="${{ matrix.modes }}" bash tools/first-frame/trials.sh apk/sceneview-debug-androidTest.apk results
+
+      - name: Summary
+        if: always()
+        run: |
+          [ -f results/trials.jsonl ] || { echo "No trial ran." >> "$GITHUB_STEP_SUMMARY"; exit 0; }
+          python3 tools/first-frame/summary.py results/trials.jsonl | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: first-frame-${{ strategy.job-index }}
+          path: results/
+          retention-days: 14
+          if-no-files-found: ignore

@@ -434,6 +434,7 @@ public final class io/github/sceneview/RenderInvalidator {
 	public static final field $stable I
 	public fun <init> ()V
 	public final fun attach (Lio/github/sceneview/FrameRateGate;)V
+	public final fun attach (Lio/github/sceneview/FrameRateGate;Lcom/google/android/filament/View;)V
 	public final fun detach (Lio/github/sceneview/FrameRateGate;)V
 	public final fun requestRender ()V
 }
