@@ -290,9 +290,10 @@ class ModelLoader(
      *
      * `false` by default, and right for most apps: the file of a model is read again, in the
      * background, once it is given an `onPartTap`, or a finger or a ray that looks for a part may be on
-     * it. Without either, a model costs nothing. Some models cannot be read again: one created from a [Buffer], one whose
-     * buffers a `resourceResolver` of yours reads, one from a URL no longer in `FileCache`. Their parts
-     * are then told by their boxes, and the log says why. Set this to `true` before loading them:
+     * it. Without either, a model costs nothing. Some models cannot be read again: one created from a
+     * [Buffer], one whose buffers a `resourceResolver` of yours reads, one from a URL no longer in
+     * `FileCache`. Their parts are then told by their boxes, and the log says why. Set this to `true`
+     * before loading them:
      *
      * ```kotlin
      * val modelLoader = rememberModelLoader(engine).apply { keepPartTriangles = true }
