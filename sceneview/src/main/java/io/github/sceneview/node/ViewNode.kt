@@ -561,10 +561,10 @@ class ViewNode(
 
             // Sanity that the surface is valid.
             val viewSurface = surface.takeIf { it.isValid } ?: return
-            val surfaceCanvas = viewSurface.lockCanvas(null)
-            surfaceCanvas.drawColor(android.graphics.Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
-            super.dispatchDraw(surfaceCanvas)
-            viewSurface.unlockCanvasAndPost(surfaceCanvas)
+            viewSurface.drawSoftware { surfaceCanvas ->
+                surfaceCanvas.drawColor(android.graphics.Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
+                super.dispatchDraw(surfaceCanvas)
+            }
         }
     }
 
@@ -773,4 +773,53 @@ internal fun releaseOwnedComposeView(view: View): Boolean {
     // Replacing the strategy unregisters the observer the previous one left on the activity.
     view.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
     return true
+}
+
+/**
+ * Draws on a software canvas of this surface and posts it, whatever [draw] does.
+ *
+ * A hardware bitmap cannot be drawn on a software canvas: Android throws, from inside the window
+ * traversal, which ends the app. Image loaders (Coil, Glide) decode to hardware bitmaps by default,
+ * so an `AsyncImage` in a `ViewNode` did exactly that when its picture arrived. That one refusal is
+ * logged, once per process, and the frame is posted with what was drawn before it: the drawing
+ * stops at the image, so what the view draws after it is missing too until the loader is told to
+ * decode in software. A surface locked this way cannot be switched to a hardware canvas.
+ *
+ * @return `false` when the content could not be drawn in full.
+ */
+internal inline fun Surface.drawSoftware(draw: (Canvas) -> Unit): Boolean {
+    val canvas = lockCanvas(null)
+    try {
+        draw(canvas)
+        return true
+    } catch (refused: RuntimeException) {
+        if (!refused.isHardwareBitmapRefusal()) throw refused
+        warnHardwareBitmapOnce(refused)
+        return false
+    } finally {
+        unlockCanvasAndPost(canvas)
+    }
+}
+
+/**
+ * The exception of `BaseCanvas` for a hardware bitmap on a software canvas: an
+ * `IllegalStateException` on Android 8.0 and 8.1, an `IllegalArgumentException` since Android 9,
+ * with the same message.
+ */
+internal fun RuntimeException.isHardwareBitmapRefusal(): Boolean =
+    (this is IllegalArgumentException || this is IllegalStateException) &&
+        message?.contains("hardware bitmaps") == true
+
+private var warnedHardwareBitmap = false
+
+internal fun warnHardwareBitmapOnce(refused: RuntimeException) {
+    if (warnedHardwareBitmap) return
+    warnedHardwareBitmap = true
+    Log.w(
+        "ViewNode",
+        "A hardware bitmap cannot be drawn in a ViewNode, which draws its view in software. " +
+            "Ask the image loader for a software bitmap: allowHardware(false) with Coil, " +
+            "disallowHardwareConfig() with Glide.",
+        refused
+    )
 }
