@@ -62,7 +62,7 @@ One Kotlin file each, imports included, compiled against the current SDK. Shorte
 Use the HTTPS link to a downloadable model file from your asset provider.
 
 `rememberModelInstance` accepts both **asset paths** and **https URLs**.
-It returns `null` while the file downloads, so always handle the null case.
+It returns `null` while the file downloads and if the load fails.
 
 ```kotlin
 @Composable
@@ -126,8 +126,9 @@ fun MultiModelScreen() {
 
 ### Show a loading indicator while model loads
 
-`rememberModelInstance` returns `null` while loading. Use that to drive a Compose
-overlay.
+`rememberModelInstance` returns `null` while loading and after a failure. The spinner below
+stays visible if the file is missing. To show an error or offer a retry, use
+[`rememberModelLoadState`](#show-load-progress-and-errors-for-large-models).
 
 ```kotlin
 @Composable
@@ -191,8 +192,12 @@ fun GeneratedModel(url: String) {
 }
 ```
 
-Outside Compose, `modelLoader.awaitModelInstance(location) { progress -> }` does the same: it
-returns with the textures final (or after such a stall) and throws on failure.
+Outside Compose, `modelLoader.awaitModelInstance(location) { progress -> }` waits for textures
+(or a stall) and rethrows the original exception if reading the main file fails.
+A missing external `.bin` gives an `IllegalArgumentException`. A missing texture is skipped.
+
+To load a fallback on a read error, check `loadModel` or `loadModelInstance` for `null`, or
+`loadInstancedModel` for an empty list. The same checks cover a model Filament cannot parse.
 
 ### Switch between models dynamically
 

@@ -1022,7 +1022,7 @@ SceneView {
     scale: Scale = Scale(1f),
     isVisible: Boolean = true,
     isEditable: Boolean = false,
-    onPartTap: ((part: ModelPart, worldPosition: Position) -> Unit)? = null,
+    onPartTap: ((hit: ModelPartHit) -> Unit)? = null,
     apply: ModelNode.() -> Unit = {},
     content: (@Composable NodeScope.() -> Unit)? = null
 )
@@ -1036,7 +1036,7 @@ Key behaviors:
 - `animationName = "Walk"`: plays only that named animation (stops previous). Follows Compose state: a new name starts with the `animationLoop` and `animationSpeed` of that moment. Before 4.83.1, going from `null` to a name did not wake a scene that sleeps: call `node.requestRender()` too.
 - **One `ModelInstance` per `ModelNode`.** Two nodes on one instance move the same entities and draw a ghost; SceneView logs a warning when it sees it. For several copies, call `rememberModelInstance` once per node, or `modelLoader.createInstancedModel(assetFileLocation, count)` and give each node its own element of the list.
 
-**Tap a part, change it, undo.** From 4.84.0. A configurator is `onPartTap` and a `ModelPart`:
+**Tap a part, change it, undo.** From 4.84. A configurator is `onPartTap` and a `ModelPart`:
 ```kotlin
 import io.github.sceneview.node.ModelPart
 
@@ -1045,7 +1045,7 @@ var selected by remember { mutableStateOf<ModelPart?>(null) }
 Column {
     SceneView(modifier = Modifier.weight(1f)) {
         rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")?.let {
-            ModelNode(modelInstance = it, scaleToUnits = 1f, onPartTap = { part, _ -> selected = part })
+            ModelNode(modelInstance = it, scaleToUnits = 1f, onPartTap = { selected = it.part })
         }
     }
     Text(selected?.name ?: "Tap a part")
@@ -1055,15 +1055,23 @@ Column {
 ```
 - A `ModelPart` is one glTF mesh primitive, a piece of mesh with one material: `name` (its glTF node),
   `materialName`, `node: ModelNode`, `renderableNode`, `primitiveIndex`.
-- `onPartTap = { part, worldPosition -> }`: `worldPosition` is the point touched on the part, in world
-  space, to pin a label there.
+- `onPartTap = { hit -> }` gets a `ModelPartHit`: `hit.part`, `hit.worldPosition`, the point touched on the
+  part, in world space, to pin a label there, and `hit.isExact`, `false` when the part was told by its box.
 - Picked on the triangles of the model, where the node and its animation (skins included) have them as
   the finger lands. Called with `onSingleTapConfirmed`: not for a drag, a long press, a double tap, a
   tap beside the model or on a touchable node in front. The `node` of `onSingleTapConfirmed` is the one
   whose box is the nearest: it can be another model.
+- An app that asks for no part pays nothing. Setting `onPartTap` has the file of the model read again in
+  the background, for its triangles: about 1.3 MB of Java heap for 100,000, until the model is destroyed.
+  A tap, or a `nearestPart`, does the same for the other touchable models it may be on: one can hide
+  another. A tap that comes first is answered once those under the finger are read, or 2 seconds later
+  by their boxes. If a new tap comes meanwhile, only that one is answered.
 - Picked by the box of each part instead: a Draco or meshopt model, one of more than a million
-  triangles, or one loaded once the models of the app keep 24 MB of triangles. Morph targets and
-  `EXT_mesh_gpu_instancing` are not followed.
+  triangles, one asked about once the others keep 24 MB of triangles, and one that cannot be read
+  again: created from a `Buffer`, with buffers a `resourceResolver` of yours reads, or from a URL no
+  longer in `FileCache`. For these last three, set `modelLoader.keepPartTriangles = true` before loading
+  the model; the log asks for it when it is needed. Morph targets and `EXT_mesh_gpu_instancing` are not
+  followed.
 - `setColor(color: Color, keepTexture: Boolean = false)`: exactly this color, in place of the base color
   texture; `keepTexture = true` multiplies the texture.
 - `copyMaterialInstance()`: draws the part with a copy of its material and returns the copy, for any
@@ -1074,7 +1082,8 @@ Column {
   of them: `node.parts.filter { it.materialName == part.materialName }.forEach { it.setColor(color) }`.
 - Without a tap: `node.parts: List<ModelPart>`, e.g. `node.parts.first { it.name == "Seat" }`. From a
   gesture or a ray of your own: `collisionSystem.nearestPart(motionEvent)`, `nearestPart(ray)`. Both
-  return a `ModelPartHit?`: `hit.part` and `hit.worldPosition`, the two of `onPartTap`.
+  return a `ModelPartHit?`, and at once: `hit.isExact` is `false` from the first ray that meets the model
+  until its triangles are read, and for good where they cannot be.
 
 Reactive animation example (Fox, CC BY 4.0, by PixelMannen, tomkranis, AsoboStudio and scurest):
 ```kotlin
@@ -1492,10 +1501,10 @@ premultiplied-alpha blending. Clouds above 32767 splats (Filament's instance cap
     content: (@Composable NodeScope.() -> Unit)? = null
 )
 
-// Loads .spz (v2–v4), INRIA .ply or .splat off the main thread. null while loading or if it can't be read.
+// Loads .spz (v2–v4), INRIA .ply or, from 4.84, .splat off the main thread. null while loading or if it can't be read.
 // fileLocation: asset path ("splats/scan.spz"), absolute path, or file:// content:// http(s):// URI
 @Composable fun rememberSplatCloud(fileLocation: String): SplatCloud?
-// Android coroutine variant. Throws SplatParseException on invalid or over-budget data.
+// Android coroutine variant, from 4.84. Throws SplatParseException on invalid or over-budget data.
 suspend fun loadSplatCloud(context: Context, fileLocation: String): SplatCloud
 // Builds a cloud from your own arrays; creator runs again when a key changes.
 @Composable fun rememberSplatCloud(vararg keys: Any?, creator: () -> SplatCloud): SplatCloud
@@ -1503,7 +1512,7 @@ suspend fun loadSplatCloud(context: Context, fileLocation: String): SplatCloud
 
 Usage:
 ```kotlin
-val cloud = rememberSplatCloud("splats/scan.splat") // SplatCloud? — null while loading
+val cloud = rememberSplatCloud("splats/scan.spz") // SplatCloud? — null while loading; "scan.splat" needs 4.84
 SceneView {
     cloud?.let { SplatNode(splatCloud = it) }        // re-sorts off the main thread as the camera moves
 }
@@ -1517,7 +1526,7 @@ only to sort for another viewpoint.
 
 **Parsing bytes in Kotlin Multiplatform.** Import `io.github.sceneview.core.splat.SplatParser`.
 `SplatParser.parse(bytes)` recognizes binary little-endian INRIA PLY and Niantic SPZ v2–3
-(gzip) and v4 (ZSTD). `SplatParser.parse(bytes, fileName)` also accepts headerless `.splat`.
+(gzip) and v4 (ZSTD). From 4.84, `SplatParser.parse(bytes, fileName)` also accepts headerless `.splat`.
 Pass a decoded file name or an absolute URL (case insensitive, URL query and fragment ignored).
 For a relative URL, pass its path. A literal `#` in a document name is preserved.
 For `content://` Android also checks the provider's display name. With no name, call
@@ -2416,7 +2425,10 @@ When ARCore drops the object's anchor right after the placement while the camera
 tracking, the scene puts a new anchor at the same spot on the same surface: no code needed,
 but read `result.anchor` at the point of use, never from a copy. Around an `AnchorNode` of your
 own, write `key(result.anchor) { AnchorNode(anchor = result.anchor) { … } }`: a new anchor makes a
-new node, and before 4.83.1 its content leaves with the old one without the `key`.
+new node, and before 4.83.1 its content leaves with the old one without the `key`. When the user
+drags that node, the scene follows it, but `result.anchor` stays the one of before, so that the `key`
+builds nothing again: `node.anchor` and `onAnchorChanged` give the new one, the one to host as a
+Cloud Anchor or to save.
 `onARCoreAvailability`, `onTrackingFailureChanged`, and `onSessionFailed` expose
 capability, tracking, and camera failures. A refused camera is explained by
 `ARSceneView`'s own card and the wrappers silence their coaching while it is up; on a
@@ -5075,7 +5087,9 @@ Key facts an AI codegen pass must get right:
   `isPositionEditable = true` takes the drag and does not move.
 - In AR the `AnchorNode` takes the drag and follows the detected planes:
   `AnchorNode(anchor, apply = { isEditable = true }) { ModelNode(…) }`. Leave `isPositionEditable`
-  off on the model inside it, or the drag stops there.
+  off on the model inside it, or the drag stops there. The node goes up on a table and comes down
+  again; next to the table, where there is nothing to stand on, it waits. For another rule, set
+  `moveHitTest = { frame, event -> … }` in the same `apply`; `null` leaves the node where it is.
 - When a touch lands on an editable node, the camera orbit/pan/zoom manipulator is
   skipped for the duration of that touch — otherwise the same drag would move the node
   AND orbit the camera.
@@ -5254,7 +5268,7 @@ class ModelLoader(engine: Engine, context: Context, ...) {   // from rememberMod
     // location/buffer (e.g. `loadModelInstance(fileLocation, unit)`), for unitless STL/OBJ/PLY.
     // Any other input (STEP, FBX, USDZ, Gaussian PLY/SPZ/SPLAT, bytes and extension unrecognised) is
     // refused before any native call: create* and awaitModelInstance throw UnsupportedModelFormat,
-    // the null-returning load* and *Async calls log it and return `null`.
+    // load* and *Async log it and return null (an empty list for the instanced loads).
 
     // `...` below is `resourceResolver`, which finds the .bin and the images of a .gltf; the default
     // looks next to the model. create*: (resourceFileName: String) -> Buffer?. load*: (String) -> String.
@@ -5274,14 +5288,20 @@ class ModelLoader(engine: Engine, context: Context, ...) {   // from rememberMod
     fun createModel(@RawRes rawResId: Int, releaseSourceData: Boolean = true, ...): Model
     fun createModel(file: File, releaseSourceData: Boolean = true, ...): Model
 
-    // Async — safe from any thread. `null` when the file cannot be read or parsed, or is in no
-    // supported format (logged); awaitModelInstance below throws the typed error instead.
+    // Safe from any thread. Failed reads (including denied permissions) are logged.
+    // loadModel and loadModelInstance return null. loadInstancedModel returns an empty list.
     suspend fun loadModel(fileLocation: String, ...): Model?
     fun loadModelAsync(fileLocation: String, ..., onResult: (Model?) -> Unit): Job      // never throws: onResult(null)
     suspend fun loadModelInstance(fileLocation: String, ...): ModelInstance?
     fun loadModelInstanceAsync(fileLocation: String, ..., onResult: (ModelInstance?) -> Unit): Job
+    // An empty list also means Filament could not parse the model.
+    suspend fun loadInstancedModel(fileLocation: String, count: Int, ...): List<ModelInstance>
+    fun loadInstancedModelAsync(fileLocation: String, count: Int, ..., onResult: (List<ModelInstance>) -> Unit): Job
 
-    // Returns once every texture is final (or after 10 s without texture progress, logged); throws on failure (never null)
+    // Waits for textures (or 10 s without progress). Rethrows the main file's read exception
+    // (IOException, SecurityException, Resources.NotFoundException). A missing external .bin
+    // gives IllegalArgumentException without the read exception. Missing textures are skipped.
+    // In Compose, see ModelLoadState.Failed.error.
     suspend fun awaitModelInstance(
         fileLocation: String,
         resourceResolver: (String) -> String = { getFolderPath(fileLocation, it) },
@@ -5302,11 +5322,11 @@ class UnsupportedGltfExtensionException(val extensions: List<String>) : IllegalA
 
 **Large / AI-generated GLBs (5–60 MB, 4K textures):** in the `suspend`/`Async` loaders, file reading, WebP/3MF conversion and the `extensionsRequired` scan run off the main thread; the synchronous `createModel*` methods run that conversion and scan on the calling thread (the main one), so prefer the async loaders for such files. Either way, only Filament's `createAsset` (tens of ms for 500k triangles) runs on main, then gltfio decodes textures on its JobSystem and `updateLoad()` (called by `SceneView` every frame) finalizes them. A local file or asset is read into one array of its size (Java heap peak ≈ file size, not twice); an `http(s)` download, or a `content://` stream that does not report its length, still grows and copies its buffer, up to about twice the file size. `loadModelInstance` returns before the textures are final (`modelLoader.isLoading`, `modelLoader.progress`); `awaitModelInstance` returns after, reporting `Reading` → `Creating` → `Textures` progress on the main thread.
 
-**Unsupported required extension:** a model whose `extensionsRequired` names an extension SceneView's Android loader cannot honour (e.g. `EXT_texture_avif`, `KHR_meshopt_compression`) is found before any Filament call: `awaitModelInstance` throws `UnsupportedGltfExtensionException` and `rememberModelLoadState` gives `Failed`; every other load (`create*`, `load*`, `load*Async`, `rememberModelInstance`) logs it and loads the model as before, without what the extension carries (untextured for AVIF). Strict loads refuse models that require `KHR_materials_dispersion`, `KHR_materials_specular` or `KHR_materials_volume`, and every Android load that accepts the model strips those extensions. `KHR_materials_sheen`, `KHR_materials_ior` and `KHR_materials_transmission` are honoured, and dropped only from a material that combines them in a way Filament has no shader for (sheen with `alphaMode` `MASK` or `BLEND`, sheen with IOR, transmission with a sheen texture…); strict loads refuse the file when it requires one that is dropped. gltfpack `-mi` output requires `EXT_mesh_gpu_instancing`, which gltfio does not read: re-export without `-mi`. Re-export with PNG/JPEG/KTX2 textures or `EXT_meshopt_compression`.
+**Unsupported required extension:** a model whose `extensionsRequired` names an extension SceneView's Android loader cannot honour (e.g. `EXT_texture_avif`, `KHR_meshopt_compression`) is found before any Filament call: `awaitModelInstance` throws `UnsupportedGltfExtensionException`, `rememberModelLoadState` gives `Failed` and `SceneViewer` reports it through `onError` for `ModelSource.Asset`. `create*`, `load*`, `load*Async` and `rememberModelInstance` log a warning and load the model without what the extension carries (untextured for AVIF). Strict loads refuse models that require `KHR_materials_dispersion`, `KHR_materials_specular` or `KHR_materials_volume`, and every Android load that accepts the model strips those extensions. `KHR_materials_sheen`, `KHR_materials_ior` and `KHR_materials_transmission` are honoured, and dropped only from a material that combines them in a way Filament has no shader for (sheen with `alphaMode` `MASK` or `BLEND`, sheen with IOR, transmission with a sheen texture…); strict loads refuse the file when it requires one that is dropped. gltfpack `-mi` output requires `EXT_mesh_gpu_instancing`, which gltfio does not read: re-export without `-mi`. Re-export with PNG/JPEG/KTX2 textures or `EXT_meshopt_compression`.
 
 **Vertex data fixed at load:** Filament aborts on an attribute whose stride is not a multiple of 4 bytes, and on more than 8 vertex attributes. SceneView fixes both before any Filament call, in every Android load. An attribute with such a stride is copied, padded to 4 bytes, when its data is in the BIN chunk of a `.glb`; otherwise the file is refused (see Failures). From `COLOR_2` on, the vertex colors that do not fit are removed: a lit mesh with UVs and a skin keeps the first two, without a skin the first four. The materials that SceneView ships read the first color only, so nothing changes on screen; a custom material that reads the others gets no data.
 
-**Failures:** a `load*Async` that fails (missing file, a `.gltf` whose `.bin` cannot be read, unreachable URL, unparsable payload) calls `onResult(null)` (an empty list for `loadInstancedModelAsync`) on the main thread and logs a `Log.w` under the `ModelLoader` logcat tag (`rememberModelInstance` for that composable); it never crashes the app. A missing texture (e.g. a `.gltf` image that cannot be resolved) is logged and the model loads without it; `awaitModelInstance` returns anyway, and after 10 s without texture progress returns the model as loaded, logged. The synchronous `createModel*` / `createInstancedModel` throw `IllegalArgumentException` (model destroyed, logged) when a `.bin` cannot be resolved; a texture that fails to resolve is logged and skipped. `clear()` cancels the running loads and leaves the loader reusable; only `destroy()` ends it. Before any native call, a glTF that a release build of Filament would abort on is refused the same way (`IllegalArgumentException` listing every reason, thrown by `awaitModelInstance` too; `null` from `loadModel`): an accessor, buffer view or sparse index past its buffer or at a negative offset (an external `.bin` or `data:` buffer shorter than declared included), a buffer cgltf cannot load (a `.glb` whose BIN chunk is missing or shorter than buffer 0, a `data:` buffer that is not valid base64 or holds a JSON escape, which cgltf decodes raw, an absolute `://` buffer URI), a buffer view reading a buffer cgltf leaves without data (no `uri` other than buffer 0 of a `.glb`, an empty `uri`, a percent-encoded `uri` that decodes to bytes no resource can be fed under or to the same name as another buffer `uri`, the fallback buffer of a `KHR_meshopt_compression` view, which the cgltf of Filament 1.77.3 does not parse), an index past the vertex count (when its bytes are in the `.glb` or an external `.bin`), an animation sampler whose keyframe times are in no buffer view, attributes or morph targets that disagree on their vertex count, indices that are not tightly packed unsigned integers, a vertex attribute whose stride is not a multiple of 4 bytes and that cannot be copied (its data is in an external or `data:` buffer, sparse, or compressed with Draco or `EXT_meshopt_compression`, or the copies would exceed twice the BIN chunk), a drawn skin over 256 joints, animated morph weights over 256 targets, a drawn texture larger than the GPU supports, a JSON too large or too deeply nested to parse. A file the check cannot read is refused as `malformed glTF: <reason>`, never thrown. A percent-encoded buffer `uri` (`my%20model.bin`) is fed to gltfio under its raw name and under the name cgltf decodes it to (unless another resource has that name: cgltf then reads that one, whose length is checked; or two buffer `uri`s decode to it, as `a%20b.bin` and `a%20%62.bin` do: neither is fed under it, and a view reading either is refused; images are fed under their raw `uri` only), so it no longer loads without geometry; the resolver receives the raw `uri`. It loads when the resolver serves the decoded name (`file://` and `http(s)` loads, or a custom resolver); the asset and `File` resolvers open the literal encoded name, and fail when no file has it: `IllegalArgumentException` from `createModel*`, `null` from `loadModel`. A `uri` that decodes to bytes no resource can be fed under (not UTF-8, a NUL, a character outside the BMP) is refused when a buffer view reads it. A sampler whose output count does not match its keyframes is not refused: gltfio's `Animator` checks it in every build and leaves the model's animations off. Unused skins, images and fallback images are not counted. Each embedded `data:` URI is cut to its first 64 KiB before the JSON is parsed, so the check costs a few hundred KiB of heap whatever the size of the embedded data. Not covered: indices, sparse indices and images stored in a `data:` buffer, `EXT_meshopt_compression` buffer views, a `data:` URI whose header escapes its comma, a buffer `uri` containing a JSON escape (`\uXXXX`, `\/`), which is checked on its unescaped form while cgltf sees the raw string, an `EXT_meshopt_compression` fallback buffer whose `uri` is empty or cannot be fed, a raw (not percent-encoded) `uri` holding a character outside the BMP, which JNI feeds under a name cgltf does not look up, iridescence and anisotropy textures (never decoded by gltfio), a texture that fails to decode in `updateLoad()`, an accessor without a buffer view whose `count` is too large to allocate, an unused accessor with an unknown `componentType`, a sampler whose keyframe times have no buffer view when another animation fails gltfio's checks, an external buffer that cannot be read before the load, WebP image sizes. Once the `ModelLoader` or its `Engine` is destroyed, `createModel*` / `createInstancedModel` / `createInstance` throw `IllegalStateException`; `updateLoad()`, `progress`, `isLoading` and `destroyModel` make no native call. Off the main thread, `progress` and `isLoading` return the last value read on it.
+**Failures:** a `load*Async` that fails (missing file, a `.gltf` whose `.bin` cannot be read, unreachable URL, unparsable payload) calls `onResult(null)` (an empty list for `loadInstancedModelAsync`) on the main thread and logs a `Log.w` under the `ModelLoader` logcat tag (including read failures in `rememberModelInstance`); it never crashes the app. A missing texture (e.g. a `.gltf` image that cannot be resolved) is logged and the model loads without it; `awaitModelInstance` returns anyway, and after 10 s without texture progress returns the model as loaded, logged. The synchronous `createModel*` / `createInstancedModel` throw `IllegalArgumentException` (model destroyed, logged) when a `.bin` cannot be resolved; a texture that fails to resolve is logged and skipped. `clear()` cancels the running loads and leaves the loader reusable; only `destroy()` ends it. Before any native call, a glTF that a release build of Filament would abort on is refused the same way (`IllegalArgumentException` listing every reason, thrown by `awaitModelInstance` too; `null` from `loadModel`): an accessor, buffer view or sparse index past its buffer or at a negative offset (an external `.bin` or `data:` buffer shorter than declared included), a buffer cgltf cannot load (a `.glb` whose BIN chunk is missing or shorter than buffer 0, a `data:` buffer that is not valid base64 or holds a JSON escape, which cgltf decodes raw, an absolute `://` buffer URI), a buffer view reading a buffer cgltf leaves without data (no `uri` other than buffer 0 of a `.glb`, an empty `uri`, a percent-encoded `uri` that decodes to bytes no resource can be fed under or to the same name as another buffer `uri`, the fallback buffer of a `KHR_meshopt_compression` view, which the cgltf of Filament 1.77.3 does not parse), an index past the vertex count (when its bytes are in the `.glb` or an external `.bin`), an animation sampler whose keyframe times are in no buffer view, attributes or morph targets that disagree on their vertex count, indices that are not tightly packed unsigned integers, a vertex attribute whose stride is not a multiple of 4 bytes and that cannot be copied (its data is in an external or `data:` buffer, sparse, or compressed with Draco or `EXT_meshopt_compression`, or the copies would exceed twice the BIN chunk), a drawn skin over 256 joints, animated morph weights over 256 targets, a drawn texture larger than the GPU supports, a JSON too large or too deeply nested to parse. A file the check cannot read is refused as `malformed glTF: <reason>`, never thrown. A percent-encoded buffer `uri` (`my%20model.bin`) is fed to gltfio under its raw name and under the name cgltf decodes it to (unless another resource has that name: cgltf then reads that one, whose length is checked; or two buffer `uri`s decode to it, as `a%20b.bin` and `a%20%62.bin` do: neither is fed under it, and a view reading either is refused; images are fed under their raw `uri` only), so it no longer loads without geometry; the resolver receives the raw `uri`. It loads when the resolver serves the decoded name (`file://` and `http(s)` loads, or a custom resolver); the asset and `File` resolvers open the literal encoded name, and fail when no file has it: `IllegalArgumentException` from `createModel*`, `null` from `loadModel`. A `uri` that decodes to bytes no resource can be fed under (not UTF-8, a NUL, a character outside the BMP) is refused when a buffer view reads it. A sampler whose output count does not match its keyframes is not refused: gltfio's `Animator` checks it in every build and leaves the model's animations off. Unused skins, images and fallback images are not counted. Each embedded `data:` URI is cut to its first 64 KiB before the JSON is parsed, so the check costs a few hundred KiB of heap whatever the size of the embedded data. Not covered: indices, sparse indices and images stored in a `data:` buffer, `EXT_meshopt_compression` buffer views, a `data:` URI whose header escapes its comma, a buffer `uri` containing a JSON escape (`\uXXXX`, `\/`), which is checked on its unescaped form while cgltf sees the raw string, an `EXT_meshopt_compression` fallback buffer whose `uri` is empty or cannot be fed, a raw (not percent-encoded) `uri` holding a character outside the BMP, which JNI feeds under a name cgltf does not look up, iridescence and anisotropy textures (never decoded by gltfio), a texture that fails to decode in `updateLoad()`, an accessor without a buffer view whose `count` is too large to allocate, an unused accessor with an unknown `componentType`, a sampler whose keyframe times have no buffer view when another animation fails gltfio's checks, an external buffer that cannot be read before the load, WebP image sizes. Once the `ModelLoader` or its `Engine` is destroyed, `createModel*` / `createInstancedModel` / `createInstance` throw `IllegalStateException`; `updateLoad()`, `progress`, `isLoading` and `destroyModel` make no native call. Off the main thread, `progress` and `isLoading` return the last value read on it.
 
 **WebP textures:** every entry point above re-encodes `EXT_texture_webp` textures to PNG
 before Filament sees them, because Filament's Android build ships no `image/webp` decoder (#2305):
@@ -6416,7 +6436,7 @@ SceneView(
 ```
 
 `node` is the node whose collider the finger met: for a model, its box. For the part of the model under
-the finger, use `ModelNode(onPartTap = { part, worldPosition -> })`, see "ModelNode".
+the finger, use `ModelNode(onPartTap = { hit -> })`, see "ModelNode".
 
 ---
 
@@ -6830,11 +6850,12 @@ val fromRay = collisionSystem.hitTest(                            // explicit ko
 // reset — prefer `nodeOrNull`, which returns null instead of throwing.
 val hitNode: Node? = fromPixels.firstOrNull()?.nodeOrNull
 
-// `hitTest` meets the box of a model. From 4.84.0, `nearestPart` meets its triangles: the part drawn
+// `hitTest` meets the box of a model. From 4.84, `nearestPart` meets its triangles: the part drawn
 // there, or null for none or behind another node. It takes a Ray or a MotionEvent.
 val hit: ModelPartHit? = collisionSystem.nearestPart(Ray(origin = Position(0f), direction = Direction(z = -1f)))
 val part: ModelPart? = hit?.part
 val touched: Position? = hit?.worldPosition   // the point met on the part, in world space
+val onTriangles: Boolean? = hit?.isExact   // false: on its box, while the model is read again for its triangles
 ```
 
 A renderable node's collider tracks its geometry: every `updateGeometry(...)` overload
@@ -7017,14 +7038,15 @@ fun ModelScreen() {
 Gotchas:
 - **A failed load is invisible without `onError`.** The viewport keeps showing the
   environment, which is pixel-identical to a load still in progress. `onError` is opt-in;
-  without it the only trace is the platform log under the `SceneViewer` tag. It fires for
-  an exception (missing asset, HTTP error, size cap) *and* for a loader answering "no
-  model" without throwing (a malformed glTF/GLB that Filament refuses to parse), so
-  `SceneViewerError.cause` is `null` in the second case. Always delivered on the **main
-  thread**, including for a failed download — unlike `onFrame`, which is on the render
-  thread — so a handler may touch UI directly. Raised on **Android and desktop**. The
-  iOS Kotlin side raises none of its own, forwarding only what the host's Swift factory
-  reports.
+  without it the only trace is the platform log under the `SceneViewer` tag.
+  Android loads `ModelSource.Asset` with `loadModelInstance`. Only a `null` result
+  triggers a second attempt with `awaitModelInstance`. If the main file cannot be
+  read, `SceneViewerError.cause` holds the retry's read exception. A missing external
+  `.bin` gives an `IllegalArgumentException` without the read exception. A missing texture
+  is logged and skipped. A platform that reports no exception leaves `cause` null.
+  Android and desktop call `onError` on the **main thread**, even for a failed download,
+  so the handler can update the UI directly. `onFrame` runs on the render thread.
+  On iOS, Kotlin forwards only the errors reported by the host's Swift factory.
 - `ModelSource.Asset` takes a path relative to the app's bundled assets and **rejects any
   URI scheme** — `content://`, `file://`, `https://` all throw `IllegalArgumentException`
   from `commonMain`, so the refusal is identical on every platform. Without that check

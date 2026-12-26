@@ -142,9 +142,11 @@ parses them, with `io.github.sceneview.core.model.UnsupportedModelFormat(extensi
 `loadModelInstance` / `loadInstancedModel` and the `*Async` callbacks log it and return `null`
 (or an empty instance list), as for a file a converter cannot parse.
 `ModelFormat.sniff(fileName: String?, head: ByteArray)` also recognises `PLY_SPLAT`, `SPZ` and
-`SPLAT`. Use `rememberSplatCloud("splats/scan.splat")` and `cloud?.let { SplatNode(splatCloud = it) }`
-in `SceneView` or `ARSceneView`. Keep the `.splat` extension for headerless captures. For bytes,
-call `SplatParser.parse(bytes, fileName)` or `SplatParser.fromSplat(bytes)`. These formats are excluded
+`SPLAT`. Use `rememberSplatCloud("splats/scan.spz")` and `cloud?.let { SplatNode(splatCloud = it) }`
+in `SceneView` or `ARSceneView`. Headerless `.splat` captures need 4.84 (`ModelFormat.SPLAT`
+included): keep their extension, and for bytes call `SplatParser.parse(bytes, fileName)` or
+`SplatParser.fromSplat(bytes)`. Before it, `SplatParser.parse(bytes)` reads `.ply` and `.spz`.
+These formats are excluded
 from `supportedFormats` and refused by `ModelConverter` / `ModelLoader` with the same typed error.
 
 For raw bytes in shared Kotlin code, use `ModelConverter.toGlb(bytes, format, unit)` from
@@ -201,9 +203,10 @@ Rules an agent must not get wrong:
   passed as `Bytes` loads *incomplete and silently*.
 - **A failed load has no pixels.** The viewport keeps showing the environment, which is
   indistinguishable from a load still in progress. Pass `onError` — without it the only
-  trace is the platform log under the `SceneViewer` tag. It fires both for an exception
-  (missing asset, HTTP error) and for a malformed model Filament refuses to parse, where
-  `SceneViewerError.cause` is `null`.
+  trace is the platform log under the `SceneViewer` tag. On Android, `ModelSource.Asset`
+  uses `loadModelInstance`. Only a `null` result triggers a retry with `awaitModelInstance`.
+  If it fails, `SceneViewerError.cause` carries its exception. A platform that reports
+  a failure without an exception leaves `cause` null.
 - **Platform status**: Android and desktop render with Filament; desktop needs JDK 21 or
   later. iOS renders (RealityKit) once the app registers `SceneViewerBridge.factory` at
   launch — a KMP module cannot depend on a Swift Package. Without it the viewport shows a

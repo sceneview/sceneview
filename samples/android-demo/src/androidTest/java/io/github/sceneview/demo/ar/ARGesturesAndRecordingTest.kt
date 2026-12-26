@@ -36,7 +36,9 @@ import androidx.test.uiautomator.Until
 import com.google.ar.core.Anchor
 import com.google.ar.core.CameraConfigFilter
 import com.google.ar.core.Frame
+import com.google.ar.core.Plane
 import com.google.ar.core.PlaybackStatus
+import com.google.ar.core.Pose
 import com.google.ar.core.Session
 import com.google.ar.core.TrackingState
 import com.google.ar.core.exceptions.NotYetAvailableException
@@ -62,6 +64,8 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import kotlin.math.abs
+import kotlin.math.hypot
 import kotlin.math.sqrt
 import io.github.sceneview.ar.node.AnchorNode as AnchorNodeImpl
 
@@ -107,7 +111,10 @@ class ARGesturesAndRecordingTest {
     @Test
     fun placedObject_followsTheFinger_andStaysWhereItIsLeft() = dragAside(ownAnchorNode = false)
 
-    /** The drag of an app's own `AnchorNode` detaches the anchor that the scene placed (#6041). */
+    /**
+     * The drag of an app's own `AnchorNode` detaches the anchor that the scene placed (#6041). In
+     * the room of the recording, the level of the mattress passes between the finger and the floor.
+     */
     @Test
     fun ownAnchorNode_followsTheFinger_andStaysWhereItIsLeft() = dragAside(ownAnchorNode = true)
 
@@ -121,11 +128,12 @@ class ARGesturesAndRecordingTest {
         // in the room, so a larger one in the view once the object is closer.
         val near = 0.1f + DRAG_BEGINS * before.cameraDistance / held.cameraDistance
         assertTrue("Under the finger", (held.grip - finger).getDistance() < near)
-        assertTrue("It stays where it was left", distance(held.position, later.position) < STILL_M)
+        assertTrue("On the floor or on real furniture, not in mid-air", held.isOnSurface)
+        assertStays(held, later)
         assertSame("The dragged node is still the one drawn", before.node, later.node)
         assertNotSame("It has an anchor of its own there", before.anchor, later.anchor)
         assertEquals("Its anchor", TrackingState.TRACKING, later.anchor.trackingState)
-        if (!ownAnchorNode) assertEquals(PlacementPhase.PLACED, later.phase)
+        assertEquals(PlacementPhase.PLACED, later.phase)
     }
 
     @Test
@@ -134,13 +142,19 @@ class ARGesturesAndRecordingTest {
         val (before, held, later) = drag(untilAccepted = false) { it.copy(y = 0.03f) }
 
         for (stand in listOf(held, later)) {
-            assertEquals("On the floor", before.position.y, stand.position.y, STILL_M)
+            assertEquals("On the floor", before.position.y, stand.position.y, LEVEL_M)
             // The drag's own limit is 5 m from the camera, which walks on.
             assertTrue("Within reach", stand.cameraDistance < 6f)
         }
-        assertTrue("It stays where it was left", distance(held.position, later.position) < STILL_M)
+        assertStays(held, later)
         assertEquals("Its anchor", TrackingState.TRACKING, later.anchor.trackingState)
         assertEquals(PlacementPhase.PLACED, later.phase)
+    }
+
+    /** An object placed on a guessed floor comes down on the real one once the finger is gone. */
+    private fun assertStays(held: Stand, later: Stand) {
+        val move = later.position - held.position
+        assertTrue("It stays where it was left: $move", hypot(move.x, move.z) < STILL_M && abs(move.y) < LEVEL_M)
     }
 
     // What the scene composed. Main thread only.
@@ -160,6 +174,7 @@ class ARGesturesAndRecordingTest {
         val node: Node,
         val anchor: Anchor,
         val phase: PlacementPhase,
+        val isOnSurface: Boolean,
     )
 
     private fun standOrNull(): Stand? = onMain {
@@ -167,14 +182,16 @@ class ARGesturesAndRecordingTest {
         val anchor = anchorNode?.anchor ?: placed?.anchor ?: return@onMain null
         val position = node.worldPosition
         val grip = live.project(position + MIDDLE) ?: return@onMain null
-        Stand(position, grip, distance(position, live.camera), node, anchor, sceneState?.phase ?: return@onMain null)
+        val phase = sceneState?.phase ?: return@onMain null
+        Stand(position, grip, distance(position, live.camera), node, anchor, phase, live.isOnSurface(position))
     }
 
     private fun stand(moment: String) = checkNotNull(standOrNull()) { "$moment: nothing in front of the camera" }.also {
         Log.i(
             TAG,
             "$moment: at ${it.position}, in the view ${it.grip}, ${it.cameraDistance} m away, " +
-                "anchor ${it.anchor.trackingState}, ${it.phase}, move refused=$isMoveRefused",
+                "anchor ${it.anchor.trackingState}, ${it.phase}, on a surface=${it.isOnSurface}, " +
+                "move refused=$isMoveRefused",
         )
     }
 
@@ -232,6 +249,8 @@ class ARGesturesAndRecordingTest {
                         apply = {
                             isEditable = true
                             anchorNode = this
+                            val surface = moveHitTest
+                            moveHitTest = { frame, e -> surface(this, frame, e).also { isMoveRefused = it == null } }
                         },
                     ) {
                         CubeNode(size = BOX, center = MIDDLE, materialInstance = red, apply = handOver)
@@ -523,6 +542,20 @@ class ARGesturesAndRecordingTest {
             }
         }
 
+        /** Within the edges of a detected plane, at its height. The floor goes on past its edges. */
+        fun isOnSurface(point: Position): Boolean {
+            val planes = session!!.getAllTrackables(Plane::class.java).filter {
+                it.trackingState == TrackingState.TRACKING && it.subsumedBy == null &&
+                    it.type == Plane.Type.HORIZONTAL_UPWARD_FACING
+            }
+            val floor = planes.minOfOrNull { it.centerPose.ty() } ?: return false
+            return planes.any {
+                val height = it.centerPose.ty()
+                abs(height - point.y) < LEVEL_M && (height - floor < LEVEL_M ||
+                    it.isPoseInPolygon(Pose.makeTranslation(point.x, height, point.z)))
+            }
+        }
+
         /** Where [point] shows in the view, both axes from 0 to 1; `null` behind the camera. */
         fun project(point: Position): Offset? {
             val clip = FloatArray(4)
@@ -563,6 +596,9 @@ class ARGesturesAndRecordingTest {
         const val DRAG = 0.25f
         const val DRAG_BEGINS = 0.1f
         const val STILL_M = 0.06f
+
+        /** Two planes of one floor can be this far apart, and a guessed floor from the real one. */
+        const val LEVEL_M = 0.15f
 
         const val HOLD_MILLIS = 5_000L
         const val TAKE_MILLIS = 15_000L

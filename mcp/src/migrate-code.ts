@@ -7,12 +7,14 @@
  * remove the code after it on the same line, closing braces included.
  */
 
+import { formerNamesIn } from "./asked-name.js";
 import {
   blankCommentsAndStrings,
   closingBracket,
   findCalls,
   LIGHT_BUILDER_CALL,
   lineOf,
+  SCENE_VIEW_AS_VIEW,
 } from "./kotlin-scan.js";
 import { declareChildNodes } from "./migrate-child-nodes.js";
 
@@ -51,7 +53,33 @@ const loadModelInstance = (_match: string, path: string, _offset: string, code: 
     : `rememberModelInstance(modelLoader, ${path})`;
 
 const LOAD_MODEL_EXPLANATION =
-  "`rememberModelInstance(modelLoader, path)` is a composable and returns `null` while loading. In a coroutine, use the suspend function `modelLoader.loadModelInstance(path)`.";
+  "`rememberModelInstance(modelLoader, path)` returns `null` while loading or after a failure. In a coroutine, check `modelLoader.loadModelInstance(path)` for `null` if the read fails. Use `awaitModelInstance` for the main file's `IOException`.";
+
+/** Match the handlers of this try block only, including one after a cancellation handler. */
+function caughtModelReadError(code: string): string | undefined {
+  const text = blankCommentsAndStrings(code);
+  for (const match of text.matchAll(/\btry\s*\{/g)) {
+    const open = (match.index ?? 0) + match[0].length - 1;
+    let close = closingBracket(text, open);
+    if (
+      close < 0 ||
+      !/\b(loadModel|loadModelInstance|loadInstancedModel)\s*\(/.test(text.slice(open, close))
+    ) {
+      continue;
+    }
+    while (close >= 0) {
+      const handler = /^\s*catch\s*\(\s*\w+\s*:\s*([\w.]+)\s*\)\s*\{/.exec(text.slice(close + 1));
+      if (!handler) break;
+      if (
+        /(?:^|\.)(IOException|SecurityException|Resources\.NotFoundException)$/.test(handler[1])
+      ) {
+        return handler[1];
+      }
+      close = closingBracket(text, close + handler[0].length);
+    }
+  }
+  return undefined;
+}
 
 const MIGRATION_RULES: MigrationRule[] = [
   // ── Composable renames ──────────────────────────────────────────────────
@@ -144,15 +172,6 @@ const MIGRATION_RULES: MigrationRule[] = [
     replacement: "/* engine.destroy() removed — rememberEngine() cleans up */",
     explanation:
       "Manual `engine.destroy()` removed. `rememberEngine()` destroys on composition disposal.",
-  },
-
-  // ── Environment loading ────────────────────────────────────────────────
-  {
-    id: "replace-loadEnvironment",
-    pattern: /environmentLoader\.loadEnvironment\s*\(\s*("[^"]+")\s*\)/g,
-    replacement: "environmentLoader.createHDREnvironment($1)",
-    explanation:
-      "`loadEnvironment` is now `createHDREnvironment`: `null` when it cannot decode the file, an exception when the file is missing. In a composable: `rememberHDREnvironment(environmentLoader, path) ?: rememberEnvironment(environmentLoader)`.",
   },
 
   // ── Imports ────────────────────────────────────────────────────────────
@@ -316,9 +335,10 @@ export function migrateCode(code: string): MigrationResult {
   }
 
   // Add warnings for things that need manual attention
-  if (code.includes("ModelRenderable.builder")) {
+  const readError = caughtModelReadError(code);
+  if (readError) {
     warnings.push(
-      "`ModelRenderable.builder()` has no direct equivalent. Use a GLB/glTF asset with `rememberModelInstance(modelLoader, path)` instead."
+      `Since 4.84, a failed read skips \`catch (${readError})\`. Check \`loadModel\` and \`loadModelInstance\` for \`null\`, or \`loadInstancedModel\` for an empty list.`
     );
   }
   if (/(?<![\w.])LightNode\s*\(\s*engine\s*=/.test(code)) {
@@ -326,6 +346,13 @@ export function migrateCode(code: string): MigrationResult {
       "Inside `SceneView { }`, the `LightNode` composable takes no `engine`: remove that argument. Only the `io.github.sceneview.node.LightNode` class has it."
     );
   }
+  if (SCENE_VIEW_AS_VIEW.test(blankCommentsAndStrings(code))) {
+    warnings.push(
+      '`SceneView` and `ARSceneView` are composables in 4.x, no longer Android Views: a field of that type, `findViewById` and an XML layout do not compile, and there is no `sceneView.addChildNode(…)`. This screen is to rewrite, not to rename: start from `get_sample("model-viewer")` or `get_sample("ar-model-viewer")` and declare each node in the block.'
+    );
+  }
+  // What no rule above replaced.
+  warnings.push(...formerNamesIn(blankCommentsAndStrings(result)));
   // These two still compile, so the code keeps them.
   if (/\.addChildNode\(/.test(code)) {
     warnings.push(

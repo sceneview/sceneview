@@ -471,7 +471,6 @@ internal fun ScanDiscardDialog(onCancel: () -> Unit, onDiscard: () -> Unit) {
 @Composable
 internal fun ScanLiveView(
     session: ArDebugSession,
-    orbit: ArDebugOrbitCamera,
     lens: ScanLens,
     coverage: ScanCoverageState,
     media: RerunReplayMedia,
@@ -479,6 +478,7 @@ internal fun ScanLiveView(
     modelLoader: ModelLoader,
     materialLoader: MaterialLoader,
 ) {
+    val orbit = remember(media) { ArDebugOrbitCamera(drift = false) }
     val observed = remember(coverage) { ScanObserveGate() }
     ArDebugSceneView(
         session = session,

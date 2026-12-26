@@ -20,6 +20,12 @@ describe("MIGRATION_GUIDE", () => {
     expect(MIGRATION_GUIDE).toContain("rememberModelInstance");
   });
 
+  it("explains how to handle a failed read in a coroutine", () => {
+    expect(MIGRATION_GUIDE).toMatch(/IOException.*loadModel.*loadModelInstance.*null/);
+    expect(MIGRATION_GUIDE).toMatch(/loadInstancedModel.*empty list/);
+    expect(MIGRATION_GUIDE).toContain("awaitModelInstance");
+  });
+
   it("covers removed nodes", () => {
     expect(MIGRATION_GUIDE).toContain("TransformableNode");
     expect(MIGRATION_GUIDE).toContain("PlacementNode");
@@ -79,6 +85,11 @@ describe("MIGRATION_GUIDE", () => {
   it("covers setParent / addChild migration", () => {
     expect(MIGRATION_GUIDE).toContain("setParent");
     expect(MIGRATION_GUIDE).toContain("addChild");
+  });
+
+  it("names no `loadEnvironment` as an old call: 4.84 adds it, and 2.x never had it", () => {
+    expect(MIGRATION_GUIDE).not.toContain("loadEnvironment");
+    expect(MIGRATION_GUIDE).toContain("createHDREnvironment(path)!!");
   });
 
   it("covers Sceneform 1.x migration", () => {

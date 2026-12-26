@@ -450,6 +450,9 @@ internal class PartPicker<P : Any>(private val maxDistance: Double = PickMesh.MI
     /** The part picked so far. */
     val part: P? get() = byTriangle ?: byBox
 
+    /** Whether it was picked on a triangle, not on its box. */
+    val isExact: Boolean get() = byTriangle != null
+
     /** How far it is, [PickMesh.MISS] without one. */
     val distance: Double
         get() = if (byTriangle != null) triangleDistance else if (byBox != null) boxDistance else PickMesh.MISS

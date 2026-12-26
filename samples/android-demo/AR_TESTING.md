@@ -336,9 +336,10 @@ gh workflow run nightly-ci.yml --ref <branch> -f part=ar -f demos=ar-pool,ar-mea
 The `gestures` part does what a replay never does (`ARGesturesAndRecordingTest`, run by
 `.github/checks/ar-gestures.sh`). Same command, with `-f part=gestures`.
 
-- **Drag**, over the bundled recording: the object follows the finger and stays where it was
-  left, with `AutoPlacementNode` and with an `AnchorNode` of the app (#6041). Dragged past the
-  floor, it does not fly away.
+- **Drag**, over the bundled recording: the object follows the finger, stays where it was left and
+  the scene goes on, with `AutoPlacementNode` and with an `AnchorNode` of the app (#6041). It stands
+  on the floor or on furniture ARCore has detected, never in mid-air at the level of a bed further
+  on. Dragged past the floor, it does not fly away.
 - **Record**, on the live virtual scene: a take, a take at another image size (#5970, #6042), one
   cut by the Home button, and one after which ARCore refuses the camera (#6109). The camera goes
   on, or comes back with "Try again", and ARCore plays each file back to its end.

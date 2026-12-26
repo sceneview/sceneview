@@ -14,7 +14,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.random.Random
 
-/** #4386: the triangles a tap on a part is matched against, read from the glTF at load. */
+/** #4386: the triangles a tap on a part is matched against, read from the glTF. */
 @RunWith(RobolectricTestRunner::class) // org.json is an Android API
 class GltfPickGeometryTest {
 
@@ -120,6 +120,21 @@ class GltfPickGeometryTest {
             .also { identity.copyInto(it); it[12] = x }
     }
 
+    /** With the box Filament keeps, of a mesh from [min] to [max] along x. */
+    private fun GltfPickGeometry.Tree.withBox(min: Double, max: Double) = also {
+        val (low, high) = min.toFloat() to max.toFloat()
+        floatArrayOf((high + low) * 0.5f, 0.5f, 0.5f, (high - low) * 0.5f, 0.5f, 0.5f).copyInto(places, 16)
+    }
+
+    private fun meshes(count: Int) =
+        List(count) { """{"primitives": [{"attributes": {"POSITION": $it}}]}""" }.joinToString()
+
+    /** `[min, max]` along x, for each of [count] accessors. */
+    private fun accessors(count: Int, box: (Int) -> Pair<Double, Double>? = { null }) = List(count) { index ->
+        val bounds = box(index)?.let { (min, max) -> """, "min": [$min, 0, 0], "max": [$max, 1, 1]""" }.orEmpty()
+        """{"componentType": 5126, "count": 3, "type": "VEC3"$bounds}"""
+    }.joinToString()
+
     private fun roots(
         nodes: String,
         scene: String,
@@ -147,10 +162,22 @@ class GltfPickGeometryTest {
     }
 
     @Test
+    fun `a camera or a light is a root of its own, as ModelNode makes it`() {
+        val light = """"extensions": {"KHR_lights_punctual": {"light": 0}}"""
+        val geometry = roots(
+            """[{"children": [1, 2, 4]}, {"camera": 0, "children": [3]}, {"mesh": 0}, {}, {$light}]""", scene = "[0]",
+        )
+        // The entities come in the order of the glTF tree: 0, 1, 3, 2, 4.
+        val body = GltfPickGeometry.Tree(intArrayOf(0, 3), intArrayOf(1, 0, 0, 1)) { FloatArray(0) }
+        val order = geometry.nodesInEntityOrder(listOf(body, tree(1, 1, 0, 0, 0), tree(4, 0, 0)))
+        assertArrayEquals(intArrayOf(0, 1, 3, 2, 4), order)
+    }
+
+    @Test
     fun `roots of the same shape are told apart by where they stand`() {
         val geometry = roots(
-            """[{"mesh": 0, "translation": [1, 0, 0]}, {"mesh": 0, "translation": [2, 0, 0]}, {"mesh": 0}]""",
-            scene = "[0, 1, 2]",
+            """[{"mesh": 0, "translation": [1, 0, 0]}, {"mesh": 1, "translation": [2, 0, 0]}, {"mesh": 2}]""",
+            scene = "[0, 1, 2]", meshes(3), accessors(3),
         )
         val order = geometry.nodesInEntityOrder(listOf(tree(0, 0, 1, x = 2f), tree(1, 0, 1), tree(2, 0, 1, x = 1f)))
         assertArrayEquals(intArrayOf(1, 2, 0), order)
@@ -159,48 +186,67 @@ class GltfPickGeometryTest {
     @Test
     fun `roots at the same place are told apart by how they are turned`() {
         val geometry = roots(
-            """[{"mesh": 0, "scale": [1, 1, 1]}, {"mesh": 0, "scale": [3, 1, 1]}, {"mesh": 0, "scale": [2, 1, 1]}]""",
-            scene = "[0, 1, 2]",
+            """[{"mesh": 0, "scale": [1, 1, 1]}, {"mesh": 1, "scale": [3, 1, 1]}, {"mesh": 2, "scale": [2, 1, 1]}]""",
+            scene = "[0, 1, 2]", meshes(3), accessors(3),
         )
         val entities = floatArrayOf(2.0001f, 0.9999f, 3f)
             .mapIndexed { i, scale -> tree(i, 0, 1).also { it.places[0] = scale } }
         assertArrayEquals(intArrayOf(2, 0, 1), geometry.nodesInEntityOrder(entities))
     }
 
-    // Read for every model: comparing each root with all the others took 3 s here, more on a phone.
+    @Test
+    fun `roots the app moved are told apart by their boxes`() {
+        val geometry = roots(
+            """[{"mesh": 0}, {"mesh": 1, "translation": [5, 0, 0]}, {"mesh": 2}]""",
+            scene = "[0, 1, 2]", meshes(3), accessors(3) { it * 0.1 to it * 0.1 + 0.3 },
+        )
+        // The second one now stands where the first one was, and the others are elsewhere.
+        val entities = listOf(
+            tree(0, 0, 1, x = 9f).withBox(0.2, 0.5),
+            tree(1, 0, 1, x = 0f).withBox(0.1, 0.4),
+            tree(2, 0, 1, x = 7f).withBox(0.0, 0.3),
+        )
+        assertArrayEquals(intArrayOf(2, 1, 0), geometry.nodesInEntityOrder(entities))
+    }
+
+    @Test
+    fun `moved roots nothing tells apart are left to their boxes, unless they draw the same`() {
+        val nodes = """[{"mesh": 0}, {"mesh": 1, "translation": [5, 0, 0]}]"""
+        // A glTF without the min and max of its positions: Filament has a box, not the file.
+        fun moved(vararg x: Float) = x.mapIndexed { i, at -> tree(i, 0, 1, x = at).withBox(0.0, 1.0) }
+        assertNull(roots(nodes, scene = "[0, 1]", meshes(2), accessors(2)).nodesInEntityOrder(moved(9f, 7f)))
+        // One that has not moved leaves a single root for the other.
+        assertArrayEquals(
+            intArrayOf(0, 1),
+            roots(nodes, scene = "[0, 1]", meshes(2), accessors(2)).nodesInEntityOrder(moved(0f, 7f)),
+        )
+        val same = """[{"mesh": 0}, {"mesh": 0, "translation": [5, 0, 0]}]"""
+        assertArrayEquals(intArrayOf(0, 1), roots(same, scene = "[0, 1]").nodesInEntityOrder(moved(9f, 7f))!!.sortedArray())
+    }
+
+    // Comparing each root with all the others took 3 s here, more on a phone.
     @Test(timeout = 5_000)
     fun `ten thousand roots are matched at once`() {
         val count = 10_000
         val entities = (0 until count).shuffled(Random(7))
         // One object each, as Blender exports them.
         val spread = roots(
-            nodes = List(count) { """{"mesh": 0, "translation": [${it * 1.5}, 0, -0.0]}""" }.toString(),
-            scene = List(count) { it }.toString(),
+            nodes = List(count) { """{"mesh": ${it % 2}, "translation": [${it * 1.5}, 0, -0.0]}""" }.toString(),
+            scene = List(count) { it }.toString(), meshes(2), accessors(2),
         )
         assertArrayEquals(
             entities.toIntArray(),
             spread.nodesInEntityOrder(entities.mapIndexed { i, node -> tree(i, 0, 1, x = node * 1.5f) }),
         )
-        // All at the origin, each with its own vertices, as CAD exports them. The box Filament keeps.
-        fun min(node: Int) = node * 0.1
-        fun max(node: Int) = node * 0.1 + 0.3
+        // All at the origin, each with its own vertices, as CAD exports them. The app has moved half of them.
         val stacked = roots(
             nodes = List(count) { """{"mesh": $it}""" }.toString(),
-            scene = List(count) { it }.toString(),
-            meshes = List(count) { """{"primitives": [{"attributes": {"POSITION": $it}}]}""" }.joinToString(),
-            accessors = List(count) {
-                """{"componentType": 5126, "count": 3, "type": "VEC3", "min": [${min(it)}, 0, 0], "max": [${max(it)}, 1, 1]}"""
-            }.joinToString(),
+            scene = List(count) { it }.toString(), meshes(count), accessors(count) { it * 0.1 to it * 0.1 + 0.3 },
         )
         assertArrayEquals(
             entities.toIntArray(),
             stacked.nodesInEntityOrder(
-                entities.mapIndexed { i, node ->
-                    tree(i, 0, 1).also {
-                        val (min, max) = min(node).toFloat() to max(node).toFloat()
-                        floatArrayOf((max + min) * 0.5f, 0.5f, 0.5f, (max - min) * 0.5f, 0.5f, 0.5f).copyInto(it.places, 16)
-                    }
-                },
+                entities.mapIndexed { i, node -> tree(i, 0, 1, x = i % 2f).withBox(node * 0.1, node * 0.1 + 0.3) },
             ),
         )
     }
@@ -209,8 +255,8 @@ class GltfPickGeometryTest {
     fun `thousands of roots nothing tells apart are left to their boxes`() {
         val count = 3_000
         val geometry = roots(
-            nodes = List(count) { """{"mesh": 0, "scale": [${it + 1}, 1, 1]}""" }.toString(),
-            scene = List(count) { it }.toString(),
+            nodes = List(count) { """{"mesh": $it, "scale": [${it + 1}, 1, 1]}""" }.toString(),
+            scene = List(count) { it }.toString(), meshes(count), accessors(count),
         )
         assertNull(geometry.nodesInEntityOrder(List(count) { i -> tree(i, 0, 1).also { it.places[0] = i + 1.5f } }))
     }

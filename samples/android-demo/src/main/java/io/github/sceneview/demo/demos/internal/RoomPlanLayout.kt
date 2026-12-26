@@ -482,8 +482,8 @@ object RoomPlanLayout {
                 val swing = swingPoints(hx, hy, ix, iy, tx, ty, radius)
                 // The hinge and the swing's end stand on the door's own wall: the points between are the room's.
                 val path = listOf(hx to hy) + swing
-                val inRoom = (0 until swing.lastIndex).all { inside(swing[it].first, swing[it].second) } &&
-                    LEAF_SAMPLES.all { inside(hx + ix * radius * it, hy + iy * radius * it) }
+                val inRoom = (0 until swing.lastIndex).all { survey.contains(swing[it].first, swing[it].second) } &&
+                    LEAF_SAMPLES.all { survey.contains(hx + ix * radius * it, hy + iy * radius * it) }
                 val crosses = (1 until path.size).any { k -> crossesAWall(index, path[k - 1], path[k]) }
                 if (inRoom && !crosses) return radius
                 radius *= SWING_SHRINK
@@ -611,7 +611,7 @@ object RoomPlanLayout {
                 for (i in 1 until POLE_STEPS) {
                     val px = survey.planLength * i / POLE_STEPS
                     val py = survey.planWidth * j / POLE_STEPS
-                    if (!inside(px, py)) continue
+                    if (!survey.contains(px, py)) continue
                     // A label is wider than it is high: the room to its sides counts half.
                     var reach = Float.MAX_VALUE
                     for (wall in survey.walls) {
@@ -634,16 +634,6 @@ object RoomPlanLayout {
                 val noteWidth = metrics.measure(note, NOTE_TEXT * u)
                 placed += PlanText(note, x(bestX), at, NOTE_TEXT * u, noteWidth, PlanTextRole.AreaNote)
             }
-        }
-
-        private fun inside(px: Float, py: Float): Boolean {
-            var crossings = 0
-            for (wall in survey.walls) {
-                if ((wall.ay > py) == (wall.by > py)) continue
-                val at = wall.ax + (py - wall.ay) * (wall.bx - wall.ax) / (wall.by - wall.ay)
-                if (at > px) crossings++
-            }
-            return crossings % 2 == 1
         }
 
         /** Each wall's letter, just inside it — where it covers nothing else. */

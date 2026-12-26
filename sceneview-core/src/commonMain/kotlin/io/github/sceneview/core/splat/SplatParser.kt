@@ -125,6 +125,6 @@ object SplatParser {
         } catch (e: SplatParseException) {
             throw e
         } catch (e: Exception) {
-            splatError("$kind parse failed: ${e.message}", e)
+            splatError("$kind parse failed: ${e::class.simpleName}", e)
         }
 }

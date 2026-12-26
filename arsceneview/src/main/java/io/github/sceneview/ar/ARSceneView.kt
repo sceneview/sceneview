@@ -1269,8 +1269,11 @@ fun ARSceneView(
     val emptySpaceEditTarget = LocalEmptySpaceEditTarget.current
     SideEffect { gestureDetector.emptySpaceEditTarget = emptySpaceEditTarget }
 
+    // Both surface listeners outlive changes to the collision system and the app's callback.
+    val currentCollisionSystem = rememberUpdatedState(collisionSystem)
+    val currentOnTouchEvent = rememberUpdatedState(onTouchEvent)
     val touchDispatcher: (MotionEvent) -> Unit = { event ->
-        val hitResult = collisionSystem.hitTest(event).firstOrNull { it.node.isTouchable }
+        val hitResult = currentCollisionSystem.value.hitTest(event).firstOrNull { it.node.isTouchable }
         val hitNode = hitResult?.node
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
             // A new gesture supersedes a stream still held by an earlier one (it ended off-node,
@@ -1284,7 +1287,7 @@ fun ARSceneView(
         val capturedNode = capturedTouchNodeRef.get()?.takeIf { it !== hitNode }
         var consumedByNode = false
         // The raw callback keeps its absolute priority, capture or not.
-        if (onTouchEvent?.invoke(event, hitResult) != true) {
+        if (currentOnTouchEvent.value?.invoke(event, hitResult) != true) {
             consumedByNode = capturedNode?.onCapturedTouchEvent(event) == true ||
                     (hitResult != null && hitNode?.onTouchEvent(event, hitResult) == true)
             if (!consumedByNode) {
