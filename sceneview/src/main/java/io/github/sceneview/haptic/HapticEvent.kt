@@ -10,13 +10,12 @@ package io.github.sceneview.haptic
  *
  * Platform behaviour:
  * - **Android API 26+** — events render via [android.os.VibrationEffect.createWaveform]
- *   with per-step amplitudes scaled from [intensity] (0.0..1.0 → 1..255). The
+ *   with per-step amplitudes scaled from [intensity] (0.0..1.0 → 0..255). The
  *   [sharpness] value is currently informational on Android; the legacy API does
  *   not expose a wave-shape knob.
  * - **Android API 24..25** — events render via the legacy
- *   [android.os.Vibrator.vibrate] long[] overload (no amplitude control); [intensity]
- *   and [sharpness] are ignored at runtime but kept in the model so the same
- *   pattern definitions work across API levels.
+ *   [android.os.Vibrator.vibrate] long[] overload. Zero intensity is silent.
+ *   Positive intensities share the same strength and [sharpness] is ignored.
  * - **iOS / visionOS** — events render via `CHHapticEngine` with full intensity +
  *   sharpness fidelity (Core Haptics).
  * - **Web** — events render via `navigator.vibrate(durationsMs[])`; [intensity] and
