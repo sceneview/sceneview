@@ -645,11 +645,17 @@ describe("composable/model-instance-null-check", () => {
   });
 
   it("does NOT fire on a !! that a null check makes useless", () => {
-    const code = `
-      val instance = rememberModelInstance(modelLoader, "models/chair.glb")
-      if (instance != null) ModelNode(modelInstance = instance!!)
-    `;
-    expect(hasRule(code, RULE)).toBe(false);
+    for (const code of [
+      `val instance = rememberModelInstance(modelLoader, "a.glb")
+       if (instance != null) ModelNode(modelInstance = instance!!)`,
+      `val instance = rememberModelInstance(modelLoader, "a.glb")
+       if (instance == null) return
+       ModelNode(modelInstance = instance!!)`,
+      `val instance = rememberModelInstance(modelLoader, "a.glb") ?: return
+       ModelNode(modelInstance = instance!!)`,
+    ]) {
+      expect(hasRule(code, RULE)).toBe(false);
+    }
   });
 
   it("does NOT fire when the call itself returns early on null", () => {

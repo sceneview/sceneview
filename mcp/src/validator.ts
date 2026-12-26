@@ -477,16 +477,16 @@ const RULES: Rule[] = [
       const varName = assignMatch[1];
       const end = closingBracket(blanked, assignMatch.index + assignMatch[0].length - 1);
       const after = end > 0 ? blanked.slice(end + 1) : "";
-      // After `if (x != null)` the `!!` is only useless.
-      if (!new RegExp(`\\b${varName}\\s*!=\\s*null`).test(blanked)) {
+      // `?: return` on the call itself leaves a non-null value.
+      if (/^\s*\?:/.test(after)) return issues;
+      // After `if (x != null)` or `if (x == null) return`, the `!!` is only useless.
+      if (!new RegExp(`\\b${varName}\\s*[!=]=\\s*null`).test(blanked)) {
         const asserted = new RegExp(`\\bmodelInstance\\s*=\\s*${varName}\\s*!!`).exec(blanked);
         if (asserted) {
           crash(varName, asserted.index);
           return issues;
         }
       }
-      // `?: return` on the call itself leaves a non-null value.
-      if (/^\s*\?:/.test(after)) return issues;
       // A smart cast or a shadowing lambda parameter makes the same name non-null.
       const guarded = new RegExp(
         `\\b${varName}\\s*!=\\s*null|\\b${varName}\\s*==\\s*null|\\b${varName}\\s*\\?:|\\b${varName}\\s*\\?\\.(?:let|also|run|apply)\\b`
