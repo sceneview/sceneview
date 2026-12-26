@@ -64,10 +64,7 @@ import io.github.sceneview.ar.rememberHostLifecycle
 import io.github.sceneview.ar.AutoPlacementState
 import io.github.sceneview.ar.PlacementPhase
 import io.github.sceneview.ar.rememberArGuidanceState
-import io.github.sceneview.demo.ar.onCameraStartupTimeout
 import io.github.sceneview.demo.common.LocalMotionSensorSilent
-import io.github.sceneview.demo.ARCameraInitScrim
-import io.github.sceneview.demo.AR_CAMERA_INIT_SCRIM_TIMEOUT_MS
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoTopOverlayScope
 import io.github.sceneview.demo.LocalDemoChromeBottomInset
@@ -80,6 +77,7 @@ import io.github.sceneview.demo.common.ArCameraStagePermissionGate
 import io.github.sceneview.demo.common.DemoStatusBanner
 import io.github.sceneview.demo.common.DemoStatusTone
 import io.github.sceneview.demo.common.placement.PlacementActionCard
+import io.github.sceneview.demo.common.placement.PlacementCameraStartup
 import io.github.sceneview.demo.common.rememberArCameraPermission
 import io.github.sceneview.demo.common.placement.PlacementCard
 import io.github.sceneview.demo.demos.internal.ArDebugOrbitCamera
@@ -225,12 +223,6 @@ internal fun RoomDollhouseScreen(
     if (inRoom && !camera.granted) {
         DollhousePermissionScreen(camera, onBack, onViewIn3D = { previewChosen = true })
         return
-    }
-    LaunchedEffect(state.phase, availability, inRoom, arPlaybackDataset) {
-        if (inRoom && state.phase == PlacementPhase.INITIALIZING && availability == null) {
-            delay(AR_CAMERA_INIT_SCRIM_TIMEOUT_MS)
-            state.onCameraStartupTimeout(replaying = arPlaybackDataset != null)
-        }
     }
     fun reset() {
         invalidMove = false
@@ -521,7 +513,10 @@ internal fun RoomDollhouseScreen(
                         }
                     }
                 }
-                ARCameraInitScrim(state.phase == PlacementPhase.INITIALIZING && !state.hasCameraFrame, availability)
+                PlacementCameraStartup(
+                    state, availability, replaying = arPlaybackDataset != null,
+                    onRestart = { ar = ar.restart() },
+                )
                 }
             }
         }

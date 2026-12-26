@@ -29,7 +29,7 @@ import kotlinx.coroutines.delay
 internal fun AutoPlacementState.hasCameraError(availability: ARCoreAvailability?): Boolean =
     availability != null || phase == PlacementPhase.CAMERA_ERROR
 
-/** Pool and feature comparisons share the same first-frame deadline and recovery action. */
+/** Every automatic-placement scene shares this first-frame deadline, scrim and recovery action. */
 @Composable
 internal fun BoxScope.PlacementCameraStartup(
     state: AutoPlacementState,
