@@ -1,6 +1,7 @@
 package io.github.sceneview.demo
 
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,9 +48,13 @@ import kotlin.math.hypot
  * # a one-metre rule on the floor instead of the model: lay a real one next to it
  * adb shell am start -n io.github.sceneview.demo.qa/io.github.sceneview.demo.RoomSceneQaActivity \
  *     --ez rule true
+ * # a thin post standing from 0.32 m to 2.32 m: against a door frame, or the emulator's wall poster
+ * adb shell am start -n io.github.sceneview.demo.qa/io.github.sceneview.demo.RoomSceneQaActivity \
+ *     --ef post_from_m 0.32 --ef post_to_m 2.32
  * ```
  *
- * Tap "Recenter" to put the model back in front of the phone.
+ * Tap "Recenter" to put the model back in front of the phone. Every change of the bottom line
+ * is also logged under the `RoomSceneQa` tag, for a script that drives the screen.
  */
 @OptIn(ExperimentalSceneViewApi::class)
 class RoomSceneQaActivity : ComponentActivity() {
@@ -60,12 +66,24 @@ class RoomSceneQaActivity : ComponentActivity() {
         val sizeMetres = intent.getFloatExtra("size_m", 0.6f)
         val eyeHeight = intent.getFloatExtra("eye_height_m", 1.4f)
         val rule = intent.getBooleanExtra("rule", false)
+        val postFrom = intent.getFloatExtra("post_from_m", 0f)
+        val postTo = intent.getFloatExtra("post_to_m", 0f)
         setContent {
             SceneViewDemoTheme {
                 val room = rememberRoomSceneState(eyeHeight = eyeHeight)
                 Box(Modifier.fillMaxSize().background(Color.Black)) {
                     RoomSceneView(modifier = Modifier.fillMaxSize(), state = room) {
-                        if (rule) {
+                        if (postTo > postFrom) {
+                            // Bright and thin: easy to find in a capture, hides little of the room.
+                            val paint = remember(materialLoader) {
+                                materialLoader.createColorInstance(Color(0xFF00FFFF), metallic = 0f, roughness = 1f)
+                            }
+                            CubeNode(
+                                size = Size(0.06f, postTo - postFrom, 0.06f),
+                                center = Position(0f, (postFrom + postTo) / 2f, 0f),
+                                materialInstance = paint,
+                            )
+                        } else if (rule) {
                             // One metre long, on the floor, across the view.
                             val paint = remember(materialLoader) {
                                 materialLoader.createColorInstance(Color(0xFFFFC400), metallic = 0f, roughness = 0.8f)
@@ -94,13 +112,15 @@ class RoomSceneQaActivity : ComponentActivity() {
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         val distance = room.position?.let { hypot(it.x, it.z) }
+                        val readout = String.format(
+                            Locale.ROOT, "tracking %s · camera %s · %s · x%.2f · eye %.2f m",
+                            room.tracking, room.camera,
+                            distance?.let { String.format(Locale.ROOT, "%.2f m away", it) } ?: "not placed",
+                            room.scale, room.eyeHeight,
+                        )
+                        LaunchedEffect(readout) { Log.i("RoomSceneQa", readout) }
                         BasicText(
-                            text = String.format(
-                                Locale.ROOT, "tracking %s · camera %s · %s · x%.2f · eye %.2f m",
-                                room.tracking, room.camera,
-                                distance?.let { String.format(Locale.ROOT, "%.2f m away", it) } ?: "not placed",
-                                room.scale, room.eyeHeight,
-                            ),
+                            text = readout,
                             modifier = Modifier
                                 .testTag("room-qa-readout")
                                 .background(Color(0xCC101114), RoundedCornerShape(12.dp))

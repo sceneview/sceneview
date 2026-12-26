@@ -61,10 +61,12 @@
             android:exported="true"
             android:theme="@style/Theme.SceneViewDemo" />
         <!-- Debug-only trial of the SDK's RoomSceneView (a model in the room without ARCore),
-             on any phone. See RoomSceneQaActivity.kt. -->
+             on any phone. It keeps its state when the screen turns, so a script can compare the
+             four rotations. See RoomSceneQaActivity.kt. -->
         <activity
             android:name=".RoomSceneQaActivity"
             android:exported="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:theme="@style/Theme.SceneViewDemo" />
         <!-- Debug-only side-by-side of the render presets on a plain SceneView.
              See RenderPresetQaActivity.kt. -->
