@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- **`validate_code` gives the right advice on web code ([#6141](https://github.com/sceneview/sceneview/pull/6141)).** Its web rules were for the Kotlin classes that no registry has. On correct JavaScript they asked for a Kotlin null check and for `startRendering()`, which the viewer of `SceneView.create()` does not have: following the advice broke the page. They now accept what the web guide gives, refuse Kotlin for the web, AR and that call, and send AR to `<model-viewer>`. JSX that imports `sceneview-web/react` is no longer read as Android code.
