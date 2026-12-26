@@ -268,10 +268,6 @@
     <string name="demo_loading_retry">Retry</string>
     <string name="demo_content_slow">Still loading part of this scene…</string>
     <string name="demo_content_failed">Part of this scene could not load. Return to the catalog and reopen this demo to try again.</string>
-    <!-- Loading narration (#3825): each line names the step the code is in at that moment,
-         and a trailing ellipsis is animated by NarrationText. Never add a line for a step
-         the code does not actually run. -->
-    <string name="demo_loading_generic">Loading…</string>
     <string name="demo_settings_title">Settings</string>
     <string name="demo_settings_fab_cd">Demo settings</string>
     <string name="demo_more_options_cd">More options</string>
