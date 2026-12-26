@@ -49,7 +49,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -99,69 +98,24 @@ import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberScene
 import io.github.sceneview.rememberView
 import io.github.sceneview.safeDestroySkybox
-import io.github.sceneview.sample.rememberMaterialInstance
-import io.github.sceneview.sample.rememberUnlitMaterialInstance
 import io.github.sceneview.sample.ui.LabeledSlider
 import kotlin.math.abs
-import com.google.android.filament.Scene as FilamentScene
 
 /**
- * **Lighting** — *where does the light come from, and what does the frame do with it?*
+ * **Lighting**: one subject on one stage, lit three ways.
  *
- * ## One screen, not a pair
+ * - [LightingRig.Image]: an HDR environment and nothing else. Pick one of seven, show or hide its
+ *   sky, turn its light around the subject. The screen opens on it: it is what most apps ship.
+ * - [LightingRig.Studio]: three analytic lights. A spot key that casts the shadow, a point fill
+ *   opposite and a spot rim behind; fill and rim keep their ratio to the key.
+ * - [LightingRig.Sun]: `DynamicSkyNode`, a sun on a clock, and a sky HDR that follows the hour.
  *
- * Until #3496 / #3497 the catalogue carried seven lighting modes across two cards. #3496 rebuilt
- * them as a pair over one shared stage ([LightingStage]): this screen for the rigs, a separate
- * `lighting-lab` for the frame options. On the device the two still read as the same sample twice
- * — same helmet, same floor, same exposure and environment sliders — and QA could not say which
- * one to open (#4603). So the lab's bench now lives here, below the rig controls, and applies to
- * whichever rig is on screen:
+ * Every rig also has exposure (a camera setting, not a light), a `ReflectionProbeNode` and a
+ * `FogNode`, both off at first, and switches for SSAO, MSAA, FXAA and dithering, all on.
  *
- * - **Reflections** — `ReflectionProbeNode`, a local IBL that swaps the reflection for a sunset
- *   while the camera is inside its zone;
- * - **Frame** — SSAO, `FogNode`, MSAA, FXAA and dithering. Each switch starts from the value the
- *   screen actually renders with (`RenderQuality.Cinematic`, so all on), and flipping one shows
- *   what that option buys.
- *
- * `lighting-lab` and the ids that used to land in it (`reflection-probes`, `post-processing`,
- * `fog`) resolve here through `DeepLinkRouter.DEMO_ID_ALIASES`.
- *
- * ## The three rigs
- *
- * - **[LightingRig.Image]** — an HDR environment and nothing else. Pick one of the seven bundled
- *   environments from a swatch row, show or hide its sky, and rotate the environment: the chrome
- *   probe ball mirrors it turning while the helmet's specular travels with it. This is the rig
- *   most apps actually ship, and it is deliberately the one that opens.
- * - **[LightingRig.Studio]** — a three-point rig of analytic lights: a focused-spot key with a
- *   shadow, an opposing point fill and a spot rim, each drawn as a small unlit marker so a light
- *   is a thing you can *see* rather than infer. The key's angle, colour and intensity are the
- *   controls; fill and rim are kept in ratio to the key so the rig stays balanced as it moves.
- * - **[LightingRig.Sun]** — `DynamicSkyNode`, a sun on a clock. The hour drives the sun's colour,
- *   elevation and intensity, and the skybox swaps with it, so midnight is night rather than a
- *   dark noon.
- *
- * Exposure sits outside the rigs because it belongs to the camera, not to a light: it is the one
- * control on every rig, and it is what makes "add more light" and "open the lens" visibly
- * different operations.
- *
- * ## Threading
- *
- * Every Filament call here runs on the composition (main) thread, as the JNI contract requires:
- * the model comes from `rememberModelInstance`; `rememberResidentEnvironment` decodes HDR pixels
- * off main, then uploads and prefilters them on main. It returns null only for the first load.
- * During every later selection it retains the current environment until the replacement skybox
- * and IBL are both ready, swaps them together, then releases the old pair.
- *
- * While the Sun clock runs, the rig's three skies are loaded once and kept resident behind the
- * one on screen, so a sky change is a swap and not a load: a day is ~34 s and crosses four of
- * them, the shortest for 3.3 s — less than a load takes on a slow device. They are released when
- * the clock stops.
- *
- * ## What the default frame is allowed to allocate
- *
- * A control that is off must not have paid for itself yet (#3554): the reflection probe's own
- * 2 048² HDR is built the first time the probe is switched on, never before, and without a skybox
- * — see `probeEnvironment`.
+ * Every Filament call runs on the main thread. `rememberModelInstance` and
+ * `rememberResidentEnvironment` read their files in the background and build on main; the
+ * environment on screen stays until the next one is ready.
  */
 @Composable
 fun LightingDemo(onBack: () -> Unit) {
@@ -231,7 +185,7 @@ fun LightingDemo(onBack: () -> Unit) {
     // Held here rather than left to `SceneView`'s default so the stage fade can be written to it.
     val view = rememberView(engine)
     // Held here because `ReflectionProbeNode` writes the probe's IBL into the Filament scene.
-    val scene: FilamentScene = rememberScene(engine)
+    val scene = rememberScene(engine)
     val heroInstance = rememberModelInstance(modelLoader, LightingStage.HERO_MODEL)
     val heroExtent = remember(heroInstance) {
         heroInstance?.extentScaledTo(LightingStage.HERO_UNITS) ?: Size(LightingStage.HERO_UNITS)
@@ -383,17 +337,18 @@ fun LightingDemo(onBack: () -> Unit) {
     // fade is solved for. A plain holder, not state: it is written from `onFrame` and must not
     // recompose the screen once per frame.
     val eyeDistance = remember { FloatArray(1) { Float.NaN } }
+    fun applyStageFade(cameraDistance: Float) = StageFade.apply(
+        view = view,
+        cameraDistance = cameraDistance,
+        sky = environment.skybox.takeIf { skyOnScreen },
+        skyTint = fadeSkyTint,
+        ground = fadeGround,
+    )
     SideEffect {
         // The fade's sky sample is sharp only near the far plane (LightingStage.STAGE_FAR).
         if (cameraNode.far != LightingStage.STAGE_FAR) cameraNode.far = LightingStage.STAGE_FAR
         if (!fogEnabled) {
-            StageFade.apply(
-                view = view,
-                cameraDistance = eyeDistance[0].takeIf { it.isFinite() } ?: orbitRadius,
-                sky = environment.skybox.takeIf { skyOnScreen },
-                skyTint = fadeSkyTint,
-                ground = fadeGround,
-            )
+            applyStageFade(eyeDistance[0].takeIf { it.isFinite() } ?: orbitRadius)
         } else {
             // `FogNode` takes the view's fog over; without this its fog keeps the sky's colour.
             StageFade.release(view)
@@ -562,11 +517,7 @@ fun LightingDemo(onBack: () -> Unit) {
                         unit = "°",
                         enabled = !skyVisible,
                     )
-                    Text(
-                        text = stringResource(R.string.demo_lighting_rotation_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    HintText(stringResource(R.string.demo_lighting_rotation_hint))
                     SwitchRow(
                         label = stringResource(R.string.demo_lighting_sky),
                         checked = showSky,
@@ -647,11 +598,7 @@ fun LightingDemo(onBack: () -> Unit) {
 
             Spacer(modifier = Modifier.height(SceneViewTokens.Space.md))
             SectionHeader(stringResource(R.string.demo_lighting_section_reflections))
-            Text(
-                text = stringResource(R.string.demo_lighting_probe_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            HintText(stringResource(R.string.demo_lighting_probe_hint))
             SwitchRow(
                 label = stringResource(R.string.demo_lighting_probe),
                 checked = probeEnabled,
@@ -668,11 +615,7 @@ fun LightingDemo(onBack: () -> Unit) {
 
             Spacer(modifier = Modifier.height(SceneViewTokens.Space.md))
             SectionHeader(stringResource(R.string.demo_lighting_section_frame))
-            Text(
-                text = stringResource(R.string.demo_lighting_ssao_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            HintText(stringResource(R.string.demo_lighting_ssao_hint))
             SwitchRow(
                 label = stringResource(R.string.demo_lighting_ssao),
                 checked = ssaoEnabled,
@@ -732,13 +675,7 @@ fun LightingDemo(onBack: () -> Unit) {
                     val distance = length(cameraNode.worldPosition - orbitTarget)
                     if (!fogEnabled && !(abs(distance - eyeDistance[0]) < EYE_DISTANCE_EPSILON)) {
                         eyeDistance[0] = distance
-                        StageFade.apply(
-                            view = view,
-                            cameraDistance = distance,
-                            sky = environment.skybox.takeIf { skyOnScreen },
-                            skyTint = fadeSkyTint,
-                            ground = fadeGround,
-                        )
+                        applyStageFade(distance)
                         cameraNode.requestRender()
                     }
                 },
@@ -844,7 +781,7 @@ fun LightingDemo(onBack: () -> Unit) {
                                 type = LightManager.Type.POINT,
                                 intensity = keyIntensity * LightingStage.FILL_RATIO,
                                 position = fillPosition,
-                                color = colorOf(FILL_R, FILL_G, FILL_B),
+                                color = FILL_COLOR,
                                 apply = { falloff(RIG_FALLOFF) },
                             )
                         }
@@ -854,7 +791,7 @@ fun LightingDemo(onBack: () -> Unit) {
                                 intensity = keyIntensity * LightingStage.RIM_RATIO,
                                 direction = LightingStage.aimAtStage(rimPosition),
                                 position = rimPosition,
-                                color = colorOf(RIM_R, RIM_G, RIM_B),
+                                color = RIM_COLOR,
                                 apply = {
                                     spotLightCone(RIM_CONE_INNER, RIM_CONE_OUTER)
                                     falloff(RIG_FALLOFF)
@@ -966,11 +903,7 @@ private fun EnvironmentSwatches(
         }
     }
     Spacer(modifier = Modifier.height(SceneViewTokens.Space.xs))
-    Text(
-        text = stringResource(selected.label),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+    HintText(stringResource(selected.label))
 }
 
 @Composable
@@ -1049,6 +982,12 @@ private fun SectionHeader(text: String) {
     Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
 }
 
+/** The small, quiet line that explains the controls around it. */
+@Composable
+internal fun HintText(text: String) {
+    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
 /** Whether the environment on screen draws its sky — a plain holder, written in composition. */
 private class PresentedSky(var visible: Boolean)
 
@@ -1091,14 +1030,8 @@ private const val RIG_FALLOFF = 6f
 
 // Fill is cool and rim is cold-white: the two conventions that keep a three-point rig readable
 // whatever colour the key is gelled.
-private const val FILL_R = 0.62f
-private const val FILL_G = 0.72f
-private const val FILL_B = 0.92f
-private const val RIM_R = 0.86f
-private const val RIM_G = 0.92f
-private const val RIM_B = 1f
-private val FILL_MARKER_COLOR = Color(0xFF9EB8E8)
-private val RIM_MARKER_COLOR = Color(0xFFDDEBFF)
+private val FILL_COLOR = colorOf(0.62f, 0.72f, 0.92f)
+private val RIM_COLOR = colorOf(0.86f, 0.92f, 1f)
 
 /** Swatch geometry. 34 dp inside a 48 dp row keeps the touch target legal without a grid. */
 private val SWATCH_SIZE = 34.dp

@@ -11,22 +11,17 @@ import io.github.sceneview.demo.theme.SceneViewTokens
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -46,7 +41,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.google.android.filament.LightManager
 import com.google.android.filament.Skybox
 import io.github.sceneview.SceneView
@@ -108,18 +102,8 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
     var intensityFactor by demoState::intensityFactor
     var wallContext by demoState::wallContext
 
-    // Whether a shadow is actually DRAWN — the toggle being on is not enough, because the
-    // intensity slider reaches 0 and makes the pool fully transparent. THE single source for
-    // every label that reports the shadow state (peek header + [GroundingLegend]): the first
-    // fix of this contradiction updated the legend alone and left the peek header still
-    // reading the raw toggle, so at intensity 0 the banner announced "Grounded vs floating"
-    // when no shadow was drawn at all. One value means a future label cannot diverge
-    // again (#2740).
-    //
-    // `derivedStateOf`, not a plain expression: reading `intensityFactor` directly in the
-    // demo body would drag the scaffold, top bar and settings sheet into every tick of a
-    // slider drag. The derived boolean only invalidates when it actually flips — same
-    // recomposition-scope discipline as the hop clock read inside the scene lambda below.
+    // Whether a shadow is drawn, for every label that says so: the intensity slider reaches 0 with
+    // the toggle still on (#2740). Derived, so a slider drag recomposes only when the answer flips.
     val shadowVisible by remember {
         derivedStateOf { shadowsEnabled && intensityFactor > 0f }
     }
@@ -215,8 +199,6 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
         landed = litEnvironment != null && groundedSubject != null && floatingSubject != null && clock != null,
     )
 
-    val resetAll: () -> Unit = demoState::reset
-
     // #3802: whether the "Shadow" / "No shadow" labels are shown — see [contactShadowLabelsVisible].
     // Read from the scene's own `onFrame`, which observes each presented frame without asking for
     // the next one. A `Node.onFrame` on the labels did the same job but is a standing request for
@@ -254,10 +236,8 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
             if (shadowVisible) R.string.contact_shadow_peek_on
             else R.string.contact_shadow_peek_off
         ),
-        // One reset, offered once: this demo has no settings-only state to restore apart from
-        // what `resetAll` already covers, so wiring `onResetSettings` to the same lambda would
-        // put the very same action twice in the merged sheet (#3328).
-        onReset = resetAll,
+        // No `onResetSettings`: the sheet would offer the same reset twice (#3328).
+        onReset = demoState::reset,
         dock = listOf(
             io.github.sceneview.demo.DockItem(
                 icon = Icons.Filled.Contrast,
@@ -481,27 +461,10 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
 }
 
 /**
- * The wall clock's own beat: the preset picker for its pool, anchored on screen next to the thing
- * it controls, with a one-line verdict for the preset in force.
+ * The preset picker for the clock's pool, with a line on what the chosen preset suits.
  *
- * **Why this is not a settings-sheet row (#2740 follow-up).** The picker used to live in the
- * sheet, which failed the clock twice. The sheet's scrim dims the scene, so the wall pool could
- * never be watched *while* being changed — a sequential, half-blind comparison, the very flaw
- * the subject pair was redesigned to escape. And sitting among the global controls it read as
- * global, while it only ever drove [wallContext] — the clock's pool, never the two subjects a viewer
- * takes to be the subject. The previous mitigation was to rename it "TV wall preset": a label
- * patch over a scope mismatch. Anchoring the control in the clock's half of the frame makes the
- * scope self-evident and the A/B live, and it takes the settings sheet from four controls down
- * to three.
- *
- * **Why every preset gets a verdict, not just the wrong ones.** A caption that appeared only
- * for a mis-set preset would communicate by *absence* — and an absence reads as nothing at
- * all. Each preset states what it costs on a wall, so switching to `Floor` teaches ("too dark,
- * too round — a sticker") rather than merely looking different.
- *
- * Like [GroundingLegend], this is anchored to the *frame*, not to the clock's projected position:
- * the camera is an orbit manipulator, so any drag moves the clock under a fixed overlay. It sits
- * in the upper half because the home framing puts the clock there.
+ * On the stage and not in the settings sheet, so the pool can be watched while it changes. It
+ * drives the clock alone, never the two subjects (#2740).
  */
 @Composable
 internal fun WallShadowBeat(
@@ -526,30 +489,11 @@ internal fun WallShadowBeat(
             }
         }
         Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
-        Text(
-            text = stringResource(wallContext.wallVerdictRes()),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        HintText(stringResource(wallContext.wallVerdictRes()))
     }
 }
 
-/**
- * The one-line verdict shown under the picker for each preset, phrased as what that preset
- * costs *on a wall* — see [WallShadowBeat] for why all three are covered.
- *
- * Exhaustive `when` on purpose: a new [ContactShadowContext] must fail this compile rather
- * than ship a chip with no verdict under it.
- *
- * **The Wall verdict is worded to the measurement, not to the ambition (#2957).** It used to
- * promise "a faint, wide halo below the panel". Device QA sampled the wall against the
- * detected panel bbox and the pool is real but *narrow*: 18.6/255 darker in the first 70 px
- * under a 314 px-tall panel, 0.4 at 70–130 px, 0.0 beyond — and ~12 levels of the same
- * darkening sits above the panel too. "Wide" therefore described something a viewer looking
- * for it cannot find, and a caption whose cue is not on screen teaches nothing (#2740). The
- * wording now names the cue that *is* visible — the thin band of shade against the panel's
- * lower edge — and states what it buys: the panel reads as pressed against the wall.
- */
+/** The line under the picker. An exhaustive `when`: a new preset cannot ship without its line. */
 @StringRes
 private fun ContactShadowContext.wallVerdictRes(): Int = when (this) {
     ContactShadowContext.Floor -> R.string.contact_shadow_wall_verdict_floor
@@ -566,39 +510,17 @@ internal fun ContactShadowControls(
     intensityFactor: Float,
     onIntensityFactorChange: (Float) -> Unit,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .toggleable(
-                value = shadowsEnabled,
-                onValueChange = onShadowsEnabledChange,
-            ),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            stringResource(R.string.contact_shadow_toggle),
-            style = MaterialTheme.typography.bodyMedium
-        )
-        Switch(checked = shadowsEnabled, onCheckedChange = null)
-    }
+    SwitchRow(
+        label = stringResource(R.string.contact_shadow_toggle),
+        checked = shadowsEnabled,
+        onCheckedChange = onShadowsEnabledChange,
+    )
     Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .toggleable(
-                value = motionEnabled,
-                onValueChange = onMotionEnabledChange,
-            ),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            stringResource(R.string.contact_shadow_motion_toggle),
-            style = MaterialTheme.typography.bodyMedium
-        )
-        Switch(checked = motionEnabled, onCheckedChange = null)
-    }
+    SwitchRow(
+        label = stringResource(R.string.contact_shadow_motion_toggle),
+        checked = motionEnabled,
+        onCheckedChange = onMotionEnabledChange,
+    )
     Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
     LabeledSlider(
         label = stringResource(R.string.contact_shadow_intensity_label),
@@ -661,9 +583,6 @@ internal val SUBJECT_FLOAT_BASE_METERS = SUBJECT_SIZE_METERS / 2f
 /** Conservative height for room-framing tests; live labels use the loaded bounds. */
 internal val SUBJECT_HEIGHT_METERS = SUBJECT_SIZE_METERS
 
-/** Conservative footprint for room-framing tests; no side exceeds the fitted size. */
-internal val SUBJECT_FOOTPRINT_METERS = SUBJECT_SIZE_METERS
-
 /**
  * Half the centre-to-centre spacing of the comparison pair, metres: 34 cm of floor between the
  * two real-size subjects, so each reads as its own object.
@@ -718,8 +637,8 @@ private const val ROOM_WIDTH_METERS = 80f
 private val KEY_LIGHT_DIRECTION = Direction(-0.35f, -1f, -0.4f)
 
 /**
- * Side of the grounded subject's square shadow quad, metres. About twice the subject's footprint
- * ([SUBJECT_FOOTPRINT_METERS]) — the Floor gradient fades out well before the quad
+ * Side of the grounded subject's square shadow quad, metres. About twice the subject's size
+ * ([SUBJECT_SIZE_METERS]) — the Floor gradient fades out well before the quad
  * edge, so the dark core hugs the base — while keeping the pool clear of the shadowless twin at
  * [SUBJECT_HALF_SPACING], including at the peak of the hop, where it has slid furthest out from
  * under its own subject. Only the grounded subject has a quad; the comparison depends on the twin's
@@ -727,7 +646,6 @@ private val KEY_LIGHT_DIRECTION = Direction(-0.35f, -1f, -0.4f)
  */
 internal const val SHADOW_QUAD_METERS = 0.9f
 
-/** Camera eye — see the comment at its `rememberCameraManipulator` call site. */
 /**
  * What "Reset demo" in the Contact Shadow Preview restores (#3728), held outside the composable
  * so the reset can be tested without a GPU.
@@ -742,7 +660,7 @@ internal const val SHADOW_QUAD_METERS = 0.9f
 internal class ContactShadowDemoState {
     var shadowsEnabled by mutableStateOf(true)
 
-    /** Start with wheels on the floor; the optional "Bounce motion" toggle survives [reset]. */
+    /** Off: the screen opens with the grounded subject at rest on the floor. */
     var motionEnabled by mutableStateOf(false)
 
     /**
@@ -798,12 +716,7 @@ internal fun contactShadowLabelsVisible(eye: Position): Boolean =
 
 internal val CONTACT_CAMERA_EYE = Position(x = 0.0f, y = 1.35f, z = 3.3f)
 
-/**
- * Camera orbit target — see the comment at its `rememberCameraManipulator` call site. Also the
- * front-on reference the "Shadow" / "No shadow" labels fade around (#3802): [CONTACT_CAMERA_EYE] sits at
- * `0°` yaw in [CONTACT_CAMERA_EYE]/[CONTACT_CAMERA_TARGET]'s convention, which is why [contactShadowLabelsVisible]
- * passes `referenceYawDegrees = 0f`.
- */
+/** The orbit's target. The home eye faces it at the 0° yaw [contactShadowLabelsVisible] expects. */
 internal val CONTACT_CAMERA_TARGET = Position(x = 0.0f, y = 0.75f, z = -0.5f)
 
 /** Where the home shot stands, what it looks at and through which lens. */

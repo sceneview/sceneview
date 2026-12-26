@@ -54,9 +54,9 @@ class ContactShadowStagingTest {
 
     @Test
     fun `the grounded subject's pool stays clear of its shadowless twin`() {
-        // The pool quad, centred under the grounded subject, never reaches the twin's footprint
-        // (SUBJECT_FOOTPRINT_METERS across) — the comparison needs the twin's floor bare.
-        val twinNearEdge = 2f * SUBJECT_HALF_SPACING - SUBJECT_FOOTPRINT_METERS / 2f
+        // The pool quad, centred under the grounded subject, never reaches the twin's footprint,
+        // at most SUBJECT_SIZE_METERS across — the comparison needs the twin's floor bare.
+        val twinNearEdge = 2f * SUBJECT_HALF_SPACING - SUBJECT_SIZE_METERS / 2f
         assertTrue(SHADOW_QUAD_METERS / 2f < twinNearEdge)
     }
 }

@@ -320,11 +320,7 @@ fun SecondaryCameraDemo(onBack: () -> Unit) {
             }
         },
         controls = {
-            Text(
-                stringResource(R.string.demo_secondary_camera_explainer),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            HintText(stringResource(R.string.demo_secondary_camera_explainer))
             // Mark the section label as a heading so TalkBack users can
             // navigate to it and understand the chip row that follows.
             Text(
