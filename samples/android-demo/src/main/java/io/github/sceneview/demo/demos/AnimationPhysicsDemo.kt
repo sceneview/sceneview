@@ -204,8 +204,11 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
     // once (see `key` above), but the ref is cleared later, when the scene drops the old node:
     // reading or posing that node in between is a native use-after-free (#3801).
     val node = modelNodeRef.value?.takeIf { it.modelInstance === modelInstance }
+    // glTF lets a clip have no name, and the Plant's has none.
+    val unnamedClip = stringResource(R.string.demo_animation_physics_clip)
     val animationNames = remember(node, activeModel) {
-        if (node == null) emptyList() else (0 until node.animationCount).map { node.modelInstance.animator.getAnimationName(it) }
+        if (node == null) emptyList()
+        else (0 until node.animationCount).map { node.modelInstance.animator.getAnimationName(it).ifBlank { unnamedClip } }
     }
     val duration = if (node != null && selectedAnim in animationNames.indices) node.modelInstance.animator.getAnimationDuration(selectedAnim) else 0f
     // In QA mode, freeze on a dramatic mid-flap frame rather than rest pose t = 0.
@@ -225,15 +228,12 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
     // No node yet: the subject is loading, which is not the same as a subject without a clip.
     val clipsLoading = node == null
     val clipName = animationNames.getOrNull(selectedAnim)
-        ?: stringResource(
-            if (clipsLoading) R.string.demo_animation_physics_clip else R.string.demo_animation_physics_no_clip,
-        )
+        ?: if (clipsLoading) unnamedClip else stringResource(R.string.demo_animation_physics_no_clip)
 
     // Framing (#3820) — measured from the subject, never assumed, and over every pose of its clips: a
     // beating wing goes well past the box the bird rests in. The node is grounded
     // (`centerOrigin = (0, -1, 0)`: feet on y = 0, centered on the vertical axis) and scaled so its
     // largest side is `scaleToUnits`; `stageBounds` does the same to the box.
-    // Every shot below is in multiples of the fit radius and the subject's height.
     val subject = remember(modelInstance, activeModel) {
         val units = activeModel.scaleToUnits
         modelInstance?.let { instance ->
@@ -249,28 +249,29 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
     }
     // Width over height of what the bars leave free. The scene below measures it.
     var freeAspect by remember { mutableFloatStateOf(PORTRAIT_FREE_ASPECT) }
-    val baseRadius = remember(subject, freeAspect, activeModel) {
-        AnimationStage.orbitRadius(subject, freeAspect, activeModel.fill)
-    }
+    // The script below counts in fit radii, and the camera asks for the radius on every frame: full
+    // screen makes the free area taller at once, and the camera has to stand back in that same frame.
+    val fitRadius = { AnimationStage.orbitRadius(subject, freeAspect, activeModel.fill) }
     // Eye height above the target for the orbit: low enough for a heroic silhouette while still
     // revealing the cast shadow on the floor below.
     val elevationRadians = Math.toRadians(AnimationStage.ELEVATION_DEGREES.toDouble())
-    val baseYHeight = baseRadius * kotlin.math.tan(elevationRadians).toFloat()
+    val heroLiftRatio = kotlin.math.tan(elevationRadians).toFloat()
     val subjectHeight = subject.max.y
     val target = remember(subject) { Position(0f, subject.center.y, 0f) }
 
     // Vertical field of view of the default lens. VERTIGO animates away from it.
     val defaultFovDegrees = DemoMath.DEFAULT_FOV_DEGREES
 
-    // Animatables that drive the scripted camera. yaw/radius/yHeight are spherical
-    // coordinates, eyeOverride lets TRACKING bypass them with an absolute position,
-    // and fovAnim is wired straight into cameraNode.setProjection.
+    // Animatables that drive the scripted camera. yaw/radius/yHeight are spherical coordinates,
+    // the last two in fit radii. eyeOverride lets TRACKING bypass them, and fovAnim is wired
+    // straight into cameraNode.setProjection.
     val yawAnim = remember { Animatable(0f) }
-    val radiusAnim = remember { Animatable(baseRadius) }
-    val yHeightAnim = remember { Animatable(baseYHeight) }
+    val radiusAnim = remember { Animatable(1f) }
+    val yHeightAnim = remember { Animatable(heroLiftRatio) }
     val fovAnim = remember { Animatable(defaultFovDegrees) }
-    // Tracking shot's straight-line eye position — when non-null the manipulator uses
-    // it instead of (yaw,radius,yHeight). null means scripted spherical mode is active.
+    // Tracking shot's straight-line eye position, in fit radii from the top of the subject. When
+    // non-null the manipulator uses it instead of (yaw,radius,yHeight). null means scripted
+    // spherical mode is active.
     val trackingEye = remember { androidx.compose.runtime.mutableStateOf<Position?>(null) }
 
     // The one source of scripted poses, for the life of the screen; `roundTripCamera` below takes over
@@ -287,16 +288,12 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
     // `awaitResumed()` while the app is in the background and goes on from there.
     // `LifecycleAwareLaunchedEffect` would run the block again from the top on every return, and
     // each arm's `snapTo` would throw the camera back to its start (#936).
-    //
-    // The turntable does not start over when only the distance changes, which is what full screen does:
-    // the effect after this one moves the camera in or out, and the turn goes on.
-    val shotRadius = if (cameraMode == CameraMode.HERO && !DemoSettings.qaMode) null else baseRadius
-    LifecyclePausingLaunchedEffect(cameraMode, DemoSettings.qaMode, activeModel, shotRadius, subject) { gate ->
+    LifecyclePausingLaunchedEffect(cameraMode, DemoSettings.qaMode, activeModel, subject) { gate ->
         // QA freeze — match the hero-orbit helper so screenshot tests stay stable.
         if (DemoSettings.qaMode) {
             yawAnim.snapTo(ANIMATION_START_YAW_DEGREES)
-            radiusAnim.snapTo(baseRadius)
-            yHeightAnim.snapTo(baseYHeight)
+            radiusAnim.snapTo(1f)
+            yHeightAnim.snapTo(heroLiftRatio)
             fovAnim.snapTo(defaultFovDegrees)
             trackingEye.value = null
             return@LifecyclePausingLaunchedEffect
@@ -326,8 +323,8 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
                 // Turntable (#3820): the fit radius at a slight look-down, one full turn every
                 // ANIMATION_TURN_MILLIS at constant speed, so the eye stays on the subject. The snap
                 // back by 360° is the same pose: the loop has no seam.
-                radiusAnim.snapTo(baseRadius)
-                yHeightAnim.snapTo(baseYHeight)
+                radiusAnim.snapTo(1f)
+                yHeightAnim.snapTo(heroLiftRatio)
                 yawAnim.snapTo(ANIMATION_START_YAW_DEGREES)
                 while (true) {
                     awaitStage()
@@ -344,8 +341,8 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
                 // Distances are multiples of the fit radius and the look-down is a fixed ratio of
                 // the distance, so the whole subject and its ground line stay in frame whatever
                 // its size. No yaw motion — the dolly IS the shot; 15° keeps it off-axis.
-                val close = baseRadius * 0.6f
-                val wide = baseRadius * 1.35f
+                val close = 0.6f
+                val wide = 1.35f
                 yawAnim.snapTo(15f)
                 radiusAnim.snapTo(close)
                 yHeightAnim.snapTo(close * REVEAL_LIFT_RATIO)
@@ -373,8 +370,8 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
                 // the background appears to compress. Then reverse for the vertigo-out.
                 // Radii are fit-radius multiples chosen so r·tan(fov/2) — the subject's screen
                 // size — is the same at both ends: 0.7·tan 30° ≈ 1.75·tan 12.5°.
-                val near = baseRadius * 0.7f
-                val far = baseRadius * 1.75f
+                val near = 0.7f
+                val far = 1.75f
                 yawAnim.snapTo(20f)
                 yHeightAnim.snapTo(0f)
                 radiusAnim.snapTo(near)
@@ -408,10 +405,10 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
                 // Straight lateral pass along X, aimed at the subject on every frame. Standoff, track
                 // length and height scale with the subject. The eye is just above its head, so the
                 // shot looks slightly down and keeps the ground in view.
-                val zStandoff = baseRadius * 0.9f
-                val yLevel = subjectHeight + baseRadius * 0.15f
-                val startX = -baseRadius * 1.3f
-                val endX = baseRadius * 1.3f
+                val zStandoff = 0.9f
+                val yLevel = 0.15f
+                val startX = -1.3f
+                val endX = 1.3f
                 // Reuse a single Animatable across loop iterations — animateTo will
                 // mutate `value` continuously and we publish each step into trackingEye
                 // via a child coroutine that observes via snapshotFlow.
@@ -453,12 +450,6 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
         }
     }
 
-    LaunchedEffect(baseRadius) {
-        if (cameraMode != CameraMode.HERO || DemoSettings.qaMode || radiusAnim.value == baseRadius) return@LaunchedEffect
-        launch { yHeightAnim.animateTo(baseYHeight, tween(CUT_EASE_MILLIS, easing = FastOutSlowInEasing)) }
-        radiusAnim.animateTo(baseRadius, tween(CUT_EASE_MILLIS, easing = FastOutSlowInEasing))
-    }
-
     // Our own camera node, so that VERTIGO can drive its field of view.
     val cameraNode = rememberCameraNode(engine)
 
@@ -470,13 +461,13 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
     }
 
     // One manipulator for every scripted shot.
-    val scriptedManipulator = remember(activeModel, target) {
+    val scriptedManipulator = remember(activeModel, subject) {
         ScriptedCameraManipulator(
             target = target,
             yawProvider = { yawAnim.value },
-            radiusProvider = { radiusAnim.value },
-            yHeightProvider = { yHeightAnim.value },
-            eyeOverrideProvider = { trackingEye.value },
+            radiusProvider = { radiusAnim.value * fitRadius() },
+            yHeightProvider = { yHeightAnim.value * fitRadius() },
+            eyeOverrideProvider = { trackingEye.value?.let { it * fitRadius() + Position(y = subjectHeight) } },
         )
     }
     // `contentShown` keeps its default, true: the stage shows through the loading scrim, so a new
@@ -488,7 +479,7 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
     // The fitted starting shot is independent of the current script and the previous model's
     // Animatable values (which may still be easing when this composition measures a new subject).
     val homeYaw = Math.toRadians(ANIMATION_START_YAW_DEGREES.toDouble()).toFloat()
-    val freeHomeEye = target + Position(sin(homeYaw) * baseRadius, baseYHeight, cos(homeYaw) * baseRadius)
+    val freeHomeEye = target + Position(sin(homeYaw), heroLiftRatio, cos(homeYaw)) * fitRadius()
     val roundTripCamera = io.github.sceneview.demo.ui.viewer.rememberViewerDoubleTap(
         screen = "animation",
         source = activeManipulator,
