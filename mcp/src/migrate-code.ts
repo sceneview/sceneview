@@ -3,8 +3,8 @@
  *
  * Automatic migration of SceneView 2.x / 3.x and Sceneform Kotlin code to 4.x.
  *
- * Whatever a rule cannot translate, it replaces with a block comment: a line comment would also
- * remove the code after it on the same line, closing braces included.
+ * Removed APIs get block comments so the code after them stays visible. An ambiguous light
+ * block stays intact with a warning, since its children can already be valid Kotlin.
  */
 
 import {
@@ -233,19 +233,35 @@ const ON_TAP_AR_PLANE_EXPLANATION =
   "`.onTapArPlane` removed. Keep the latest `Frame` from `onSessionUpdated`, then in `ARSceneView(onGestureListener = rememberOnGestureListener(onSingleTapConfirmed = { motionEvent, node -> if (node == null) ... }))` call `latestFrame?.hitTest(motionEvent)?.firstOrNull { (it.trackable as? Plane)?.isPoseInPolygon(it.hitPose) == true }?.createAnchorOrNull()`. Never place on a raw `ACTION_UP` in `onTouchEvent`: it also fires when a drag or a pinch ends. Imports: `com.google.ar.core.Plane`, `io.github.sceneview.ar.arcore.createAnchorOrNull`, `io.github.sceneview.rememberOnGestureListener`.";
 
 /** `LightNode(…) { intensity(…) }` → `LightNode(…, apply = { intensity(…) })`. */
-function moveLightNodeBlocks(code: string, changes: MigrationChange[]): string {
-  let result = code;
-  // Last call first, so that the offsets of the others stay valid.
-  for (const call of misplacedLightBlocks(code).reverse()) {
+function moveLightNodeBlocks(code: string, changes: MigrationChange[], warnings: string[]): string {
+  const manual = (line: number) => {
+    warnings.push(
+      `Left the code unchanged. Check \`LightNode\` on line ${line} by hand. Only move Filament settings into \`apply = { … }\`. Keep child nodes in the trailing block and leave constructor builders in place.`
+    );
+  };
+  const calls = misplacedLightBlocks(code, manual);
+  // An edit inside another call would invalidate its closing offsets. Check every range
+  // before making the first edit, including nested calls inside argument expressions.
+  for (const [index, call] of calls.entries()) {
     if (!call.lambda) continue;
-    const args = result.slice(call.open + 1, call.close);
-    const block = result.slice(call.lambda.open, call.lambda.close + 1);
-    if (/\bapply\s*=/.test(args)) continue;
-    const before = result.slice(call.start, call.lambda.close + 1);
-    const separator = args.trim() ? `${args.trimEnd().replace(/,$/, "")}, ` : "";
-    const after = `LightNode(${separator}apply = ${block})`;
+    const next = calls[index + 1];
+    if (
+      (next && next.start < call.lambda.close) ||
+      /\/\/|\/\*/.test(code.slice(call.start, call.lambda.open))
+    ) {
+      manual(lineOf(code, call.start));
+    }
+  }
+  if (warnings.length) return code;
+  let result = code;
+  for (const call of calls.reverse()) {
+    if (!call.lambda) continue;
+    const head = code.slice(call.start, call.close).trimEnd().replace(/,$/, "");
+    const block = code.slice(call.lambda.open, call.lambda.close + 1);
+    const before = code.slice(call.start, call.lambda.close + 1);
+    const after = `${head}, apply = ${block})`;
     changes.push({
-      line: lineOf(result, call.start),
+      line: lineOf(code, call.start),
       before,
       after,
       rule: "fix-lightnode-trailing-lambda",
@@ -283,8 +299,10 @@ function removeOnTapArPlane(code: string, changes: MigrationChange[]): string {
 export function migrateCode(code: string): MigrationResult {
   const changes: MigrationChange[] = [];
   const warnings: string[] = [];
-  const declared = declareChildNodes(code, changes, warnings);
-  let result = removeOnTapArPlane(moveLightNodeBlocks(declared.code, changes), changes);
+  const lights = moveLightNodeBlocks(code, changes, warnings);
+  if (warnings.length) return { originalCode: code, migratedCode: code, changes, warnings };
+  const declared = declareChildNodes(lights, changes, warnings);
+  let result = removeOnTapArPlane(declared.code, changes);
 
   for (const rule of MIGRATION_RULES) {
     if (rule.onlyIf && !rule.onlyIf(code)) continue;
@@ -318,11 +336,6 @@ export function migrateCode(code: string): MigrationResult {
   if (code.includes("ModelRenderable.builder")) {
     warnings.push(
       "`ModelRenderable.builder()` has no direct equivalent. Use a GLB/glTF asset with `rememberModelInstance(modelLoader, path)` instead."
-    );
-  }
-  if (/(?<![\w.])LightNode\s*\(\s*engine\s*=/.test(code)) {
-    warnings.push(
-      "Inside `SceneView { }`, the `LightNode` composable takes no `engine`: remove that argument. Only the `io.github.sceneview.node.LightNode` class has it."
     );
   }
   // These two still compile, so the code keeps them.

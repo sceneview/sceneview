@@ -144,10 +144,60 @@ view.setBackground(drawable)`;
 
   it("leaves light settings in a child or a node constructor", () => {
     const code = `LightNode(type = LightManager.Type.POINT) {
+      SphereNode(position = pose.position())
+      SphereNode(position = position())
+      pose.position()
       LightNode(type = LightManager.Type.POINT, apply = { intensity(500f) })
     }
-    val sun = LightNode(engine, LightManager.Type.SUN) { intensity(100_000f) }`;
+    val sun = LightNode(renderEngine, LightManager.Type.SUN) { intensity(100_000f) }
+    val point = LightNode(renderer.engine(), type = LightManager.Type.POINT) { intensity(500f) }
+    val named = LightNode(engine = renderer, type = LightManager.Type.POINT) { intensity(500f) }`;
+    expect(migrateCode(code)).toMatchObject({ migratedCode: code, changes: [], warnings: [] });
+  });
+
+  it("leaves application callbacks in their composable scope", () => {
+    const code = `fun draw(intensity: (Float) -> Unit) {
+      val position = { x: Float -> place(x) }
+      LightNode(type = LightManager.Type.POINT) { intensity(500f); position(1f) }
+    }`;
     expect(migrateCode(code).migratedCode).toBe(code);
+  });
+
+  it.each([
+    "LightNode(type = LightManager.Type.SUN) { intensity(400f); SphereNode() }",
+    "LightNode(type = LightManager.Type.POINT, apply = { falloff(2f) }) { intensity(400f) }",
+    "LightNode(first, second) { intensity(400f) }",
+    "LightNode(type = LightManager.Type.SUN) { intensity(remember { 400f }) }",
+    "LightNode(type = LightManager.Type.SUN, // day\n) { intensity(400f) }",
+    "LightNode(type = choose { LightNode(type = sun) { intensity(500f) } }) { intensity(400f) }",
+    `LightNode(type = LightManager.Type.SUN) {
+      intensity(400f)
+      LightNode(type = LightManager.Type.POINT) { intensity(500f) }
+    }`,
+  ])("keeps an ambiguous light intact and explains where to edit it in %s", (call) => {
+    // Even the independent Scene rename must wait for the manual review.
+    const code = `Scene {\n  ${call}\n}`;
+    const result = migrateCode(code);
+    expect(result.migratedCode).toBe(code);
+    expect(result.changes).toEqual([]);
+    expect(result.warnings.join(" ")).toMatch(/LightNode.*line 2.*apply/);
+    expect(formatMigrationResult(result)).toContain("Manual Attention Required");
+  });
+
+  it("moves only complete settings blocks and keeps offsets of sibling lights", () => {
+    const code = `LightNode(type = LightManager.Type.SUN) {
+      SphereNode(position = pose.position())
+      LightNode(LightManager.Type.POINT) { intensity(400f); castShadows(true) }
+      LightNode(type = LightManager.Type.SUN) { intensity(500f) }
+    }`;
+    const result = migrateCode(code);
+    expect(result.migratedCode).toBe(`LightNode(type = LightManager.Type.SUN) {
+      SphereNode(position = pose.position())
+      LightNode(LightManager.Type.POINT, apply = { intensity(400f); castShadows(true) })
+      LightNode(type = LightManager.Type.SUN, apply = { intensity(500f) })
+    }`);
+    expect(result.warnings).toEqual([]);
+    expect(migrateCode(result.migratedCode).changes).toEqual([]);
   });
 
   it("removes Sceneform imports instead of inventing a SceneView one", () => {
