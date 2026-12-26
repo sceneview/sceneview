@@ -1,8 +1,10 @@
 package io.github.sceneview.demo.demos
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -213,7 +215,7 @@ fun LinesPathsDemo(onBack: () -> Unit) {
 
             Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
             SwitchRow(stringResource(R.string.ui_control_points), showPoints) { showPoints = it }
-            Spacer(modifier = Modifier.height(SceneViewTokens.Space.xxs))
+            Spacer(modifier = Modifier.height(SceneViewTokens.Space.xs))
             SwitchRow(stringResource(R.string.demo_geometry_animate), animating) { animating = it }
         },
     ) {
@@ -237,7 +239,7 @@ fun LinesPathsDemo(onBack: () -> Unit) {
             materialLoader, if (isDark) STEM_DARK else STEM_LIGHT,
         )
 
-        Box(modifier = Modifier.fillMaxSize().background(studioBackdrop)) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize().background(studioBackdrop)) {
             key(recenter.generation) {
                 SceneView(
                     modifier = Modifier.fillMaxSize(),
@@ -319,7 +321,8 @@ private fun CurveModeBar(curve: CurveKind, onSelect: (CurveKind) -> Unit) {
             .overMediaEdge(shape, ring = chrome.edgeRing, halo = chrome.edgeHalo)
             .clip(shape)
             .background(chrome.glass)
-            .padding(horizontal = SceneViewTokens.Space.xs, vertical = SceneViewTokens.Space.xxs),
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = SceneViewTokens.Space.sm, vertical = SceneViewTokens.Space.xs),
         horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
