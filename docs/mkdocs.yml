@@ -68,6 +68,7 @@ nav:
     - API Cheatsheet: cheatsheet.md
     - Nodes Reference: nodes.md
     - Model Formats: formats.md
+    - Gaussian Splats: gaussian-splats.md
     - Recipes:
       - Overview: recipes.md
       - Tap to place in AR: recipes/tap-to-place-ar-compose.md

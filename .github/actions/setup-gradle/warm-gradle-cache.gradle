@@ -5,7 +5,7 @@ import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 // configurations without that project's lock ("attempted without an exclusive
 // lock"), which a single root task did on 2026-12-12 (run 48907230185).
 // A configuration that cannot resolve (variant ambiguity) is logged and skipped;
-// a network error fails the writer so its cache entry is purged.
+// a network error fails the writer, which then saves nothing.
 gradle.allprojects { project ->
     project.tasks.register('warmCiGradleCache') {
         doLast {
@@ -19,8 +19,7 @@ gradle.allprojects { project ->
                         }.files.files
                         warmed++
                     } catch (Exception e) {
-                        // A network failure must fail the writer so the purge job drops
-                        // its entry; only non-network resolution problems are skipped.
+                        // Only the problems that are not the network's are skipped.
                         def chain = []
                         for (Throwable t = e; t != null && !chain.contains(t); t = t.cause) chain << t
                         if (chain.any { "${it.message}" =~ /Received status code|Could not (GET|HEAD)|Connection (reset|refused)|timed out/ }) throw e

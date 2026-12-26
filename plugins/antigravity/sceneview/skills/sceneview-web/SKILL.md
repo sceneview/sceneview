@@ -5,7 +5,7 @@ license: Apache-2.0
 metadata:
   author: SceneView
   source: https://github.com/sceneview/sceneview
-  last-updated: '2026-12-23'
+  last-updated: '2026-12-26'
   keywords: sceneview, sceneview-web, 3d, web, webgl, wasm, filament, filament.js, model viewer, javascript, gltf, glb
 ---
 
@@ -73,7 +73,7 @@ canvas and no `dispose()`. A `ref` gives the viewer.
 ```js
 import { modelViewer } from 'sceneview-web/viewer';
 
-const viewer = await modelViewer(document.querySelector('canvas'), '/models/chair.glb', { studio: 'light' });
+const viewer = await modelViewer('viewer', '/models/chair.glb', { studio: 'light' }); // the id of a <canvas>, or the element
 // when the component goes away:
 viewer.dispose();
 ```

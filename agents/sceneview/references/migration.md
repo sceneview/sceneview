@@ -30,6 +30,7 @@ Artifacts unchanged: `io.github.sceneview:sceneview:4.83.1` for 3D-only,
 **Always handle the null:** the first recomposition pass returns `null`.
 
 ```kotlin
+// inside SceneView { }
 val helmet = rememberModelInstance(modelLoader, "models/helmet.glb")
 helmet?.let { ModelNode(modelInstance = it, scaleToUnits = 0.3f) }
 ```
@@ -58,6 +59,7 @@ extras (e.g. `falloff`, `spotLightCone`) go inside the `apply = { … }`
 lambda.
 
 ```kotlin
+// inside SceneView { }; LightManager is com.google.android.filament.LightManager
 LightNode(
     type = LightManager.Type.POINT,
     intensity = 30_000f,

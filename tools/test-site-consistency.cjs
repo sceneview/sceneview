@@ -312,7 +312,7 @@ test('in-site and README anchors point at a real target', () => {
 
 test('copyable code on the site and in the docs only uses APIs and commands that exist', () => {
   const decode = text => text.replace(/<[^>]*>/g, '').replaceAll('&quot;', '"').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&');
-  // The Kotlin of these pages is compiled as it is pasted: tools/extract-doc-snippets.js, run by snippets-check.yml.
+  // The Kotlin of these pages is compiled as it is pasted: tools/extract-doc-snippets.js, run by .github/checks/snippets.sh.
   // sceneview-web exposes dispose() on the viewer (destroy() belongs to NodeHandle); copyable paths are complete.
   const pages = fs.readdirSync('website-static', {recursive: true}).filter(file => /\.(?:html|js)$/.test(file) && !/^(?:api|docs|js)\//.test(file));
   for (const file of pages) {
