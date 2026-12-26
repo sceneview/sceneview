@@ -1373,7 +1373,10 @@ private fun SingleModelSection(
         topOverlay = if (homeState != null && homeLockupFits()) {
             {
                 AnimatedVisibility(visible = !gestureSeen && !homeError, enter = fadeIn(), exit = fadeOut()) {
-                    HomeComposeLockup(onSnippetShown = { snippetShown = it })
+                    HomeComposeLockup(
+                        modelName = codeNameOf(selectedModel.takeIf { streamedFileUrl == null }),
+                        onSnippetShown = { snippetShown = it },
+                    )
                 }
             }
         } else null,
@@ -1585,10 +1588,11 @@ private fun SingleModelSection(
         // whole window, and gets its band back on the way out.
         val fullScreen = LocalDemoFullScreen.current
         val navigationBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val modelBand = viewerModelBand(home = homeState != null)
         val bottomInset = if (fullScreen) {
             navigationBottom
         } else {
-            maxOf(SETTINGS_FAB_RESERVED_SPACE + navigationBottom, sheetCover)
+            maxOf(modelBand.bottom, sheetCover)
         }
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             // A phone held sideways (#4326): the lens projects into the area the chrome and the
@@ -1607,14 +1611,13 @@ private fun SingleModelSection(
                 null
             }
             val restingAspect = sceneFrame?.restingAspect
-            val homeFramingTop = if (homeState != null && homeLockupFits()) topInset + HOME_LOCKUP_TOP_RESERVE else topInset
-            val framing = remember(bounds, maxWidth, maxHeight, homeFramingTop, bottomInset, restingAspect, homeState != null) {
+            val framing = remember(bounds, maxWidth, maxHeight, modelBand.top, bottomInset, restingAspect, homeState != null) {
                 val extents = bounds?.extents ?: return@remember null
                 viewerHomeFraming(
                     extents = extents,
                     viewportWidth = maxWidth.value,
                     viewportHeight = maxHeight.value,
-                    topInset = homeFramingTop.value,
+                    topInset = modelBand.top.value,
                     bottomInset = bottomInset.value,
                     restingAspect = restingAspect,
                     fill = if (homeState != null) HOME_VIEWER_FILL else DemoMath.VIEWER_FILL,
@@ -3100,10 +3103,48 @@ internal fun viewerHomeFraming(
     }
 }
 
+/**
+ * The variable a developer would hold [model] in: `phoenix`, `motoHelmet`, `airJordan1`. A name
+ * too long for the pill keeps its last word: "Diffuse Transmission Plant" is `plant`. `model` for a
+ * file that is not in the catalogue, and for a name Kotlin would not compile.
+ */
+internal fun codeNameOf(model: BundledViewerModel?): String {
+    val words = model?.displayName.orEmpty().lowercase().split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }
+    val wholeName = words.joinToString("") { it.replaceFirstChar(Char::uppercase) }.replaceFirstChar(Char::lowercase)
+    val name = if (wholeName.length <= MAX_CODE_NAME_LENGTH) wholeName else words.last()
+    return name.takeIf { it.firstOrNull() in 'a'..'z' && it !in KOTLIN_KEYWORDS } ?: "model"
+}
+
+/** The words Kotlin never takes as a name. */
+private val KOTLIN_KEYWORDS = setOf(
+    "as", "break", "class", "continue", "do", "else", "false", "for", "fun", "if", "in", "interface", "is", "null",
+    "object", "package", "return", "super", "this", "throw", "true", "try", "typealias", "typeof", "val", "var",
+    "when", "while",
+)
+
+/** With ten letters, the whole snippet still shows on a 360 dp wide phone. */
+private const val MAX_CODE_NAME_LENGTH = 10
+
 private const val LIVE_FPS_CHECK_MILLIS = 250L
 private val HOME_LOCKUP_TOP_RESERVE = 48.dp
 private const val HOME_VIEWER_FILL = 0.76f
 private const val HOME_VIEWER_HORIZONTAL_FILL = 0.84f
+
+/** The heights the chrome covers at the [top] and [bottom] of an upright scene. */
+internal data class ViewerModelBand(val top: Dp, val bottom: Dp) {
+    /** How far below the middle of the scene the camera puts the model: in the middle of what is left. */
+    val modelOffset: Dp get() = (top - bottom) / 2
+}
+
+/**
+ * What the viewer's camera frames the model between, and [home]'s still is placed by. The navigation
+ * bar is part of it: three buttons hold the model higher than a gesture bar does.
+ */
+@Composable
+internal fun viewerModelBand(home: Boolean): ViewerModelBand = ViewerModelBand(
+    top = LocalDemoChromeTopInset.current + if (home && homeLockupFits()) HOME_LOCKUP_TOP_RESERVE else 0.dp,
+    bottom = SETTINGS_FAB_RESERVED_SPACE + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
+)
 
 /** Large text puts the gesture hint over the model: it leaves, and the scene stays clear. */
 @Composable
@@ -3124,11 +3165,12 @@ private const val HOME_LOCKUP_MIN_HEIGHT_DP = 600
 internal fun homeCodePillShown(snippetShown: Boolean): Boolean = !snippetShown || !homeLockupFits()
 
 /**
- * Compact editorial headline + tappable one-line Compose snippet floating cleanly above the Phoenix.
+ * Compact editorial headline + tappable one-line Compose snippet floating cleanly above the model.
+ * [modelName] is the model on stage, as code would name it ([codeNameOf]).
  * [onSnippetShown] says whether the snippet is there to open the code; the "Code" pill is, otherwise.
  */
 @Composable
-internal fun HomeComposeLockup(onSnippetShown: (Boolean) -> Unit = {}) {
+internal fun HomeComposeLockup(modelName: String, onSnippetShown: (Boolean) -> Unit = {}) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         // Large text on a narrow window: the headline wraps, and the snippet, a preview of the code
         // that it opens, leaves to the "Code" pill rather than being cut.
@@ -3178,7 +3220,7 @@ internal fun HomeComposeLockup(onSnippetShown: (Boolean) -> Unit = {}) {
                 )
                 Spacer(Modifier.size(6.dp))
                 Text(
-                    text = stringResource(R.string.home_hero_compose_snippet),
+                    text = stringResource(R.string.home_hero_compose_snippet, modelName),
                     style = MaterialTheme.typography.labelSmall.withAtelierMono(),
                     color = LocalStageChrome.current.onGlass,
                     maxLines = 1,

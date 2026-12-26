@@ -99,7 +99,7 @@ The card ids above use hyphens; their `preview_*` drawable names use underscores
 
 | Images | Subject and capture handoff |
 |---|---|
-| `home_scene_poster_*` (light and dark, 1080×1828) | **captured — 2026-12-23, emulator (1080×2400, 420 dpi)**, `phoenix_bird.glb`, APK of `88fcf42871a` with `qa_mode` + `qa_clean_home_frame`. Cropped to the whole `home-scene-viewport` (it starts under the status bar), so the first live frame lands on the poster. The 136 px under the status bar are the backdrop below them, mirrored: the capture has the clock there. WebP q85 |
+| `home_scene_poster_*` (light and dark, 1080×1828) | **captured — 2026-12-23, emulator (1080×2400, 420 dpi)**, `phoenix_bird.glb`, APK of `88fcf42871a` with `qa_mode` + `qa_clean_home_frame`. Cropped to the whole `home-scene-viewport` (it starts under the status bar), so the first live frame lands on the poster. The 136 px under the status bar are the backdrop below them, mirrored: the capture has the clock there. WebP q85. On a scene of another height, `HomeScenePoster` moves it so that the Phoenix stays where the live one is drawn: a capture on another window needs another `HOME_STILL_MODEL_OFFSET` |
 | `drawable-land-nodpi/home_scene_poster_*` (light and dark, 2264×807) | **captured — 2026-12-23, emulator (2400×1080, 420 dpi)**, `phoenix_bird.glb`, APK of `e01736f82ed` with `qa_mode` + `qa_clean_home_frame`, phone held sideways. The upright poster, cropped to a sideways window, showed a Phoenix eight times larger than the live one. Same crop and same treatment under the status bar (74 px). WebP q85 |
 
 ## Image provenance and decisions
