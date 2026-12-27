@@ -602,10 +602,12 @@ class DemoScaffoldBottomBandTest {
 
     @Test
     fun snackbar_partiallyExpandedSheetWithTallControls_releasesTheStackRestingLine() {
+        // Controls tall enough for an Expanded detent above the 36% peek (> 321 dp) while fitting
+        // under the 56% portrait cap (<= 499 dp) so reaching Reset keeps the sheet at peek.
         showResetSnackbar(
             bottomOverlay = { Box(Modifier.fillMaxWidth().height(360.dp).testTag(OVERLAY_PROBE)) },
             closeSheet = false,
-            controls = { Box(Modifier.fillMaxWidth().height(420.dp)) },
+            controls = { Box(Modifier.fillMaxWidth().height(90.dp)) },
         )
         assertEquals(
             SheetValue.PartiallyExpanded,
@@ -617,6 +619,20 @@ class DemoScaffoldBottomBandTest {
         assertTrue("the peek sheet should be below the tall stack", sheet.top > stack.top)
         assertTrue("settled peek must release the stack resting line", snackbar.bottom > stack.top)
         assertEquals(SceneViewTokens.Space.md.value, (sheet.top - snackbar.bottom).value, HALF_A_DP)
+    }
+
+    @Test
+    fun snackbar_cappedTallSheetScrolledToReset_staysAboveSheetAndBelowTopChrome() {
+        showResetSnackbar(
+            bottomOverlay = { Box(Modifier.fillMaxWidth().height(360.dp).testTag(OVERLAY_PROBE)) },
+            closeSheet = false,
+            controls = { Box(Modifier.fillMaxWidth().height(420.dp)) },
+        )
+        val sheet = composeRule.onNodeWithTag(DemoScaffoldTestTags.SETTINGS_SHEET).getUnclippedBoundsInRoot()
+        val snackbar = composeRule.onNodeWithTag(DemoScaffoldTestTags.SNACKBAR).getUnclippedBoundsInRoot()
+        assertTrue("capped tall sheet $sheet must keep upper viewport clear", sheet.top >= 300.dp)
+        assertEquals(SceneViewTokens.Space.md.value, (sheet.top - snackbar.bottom).value, HALF_A_DP)
+        assertTrue("snackbar $snackbar must stay inside the viewport below top chrome", snackbar.top >= 48.dp)
     }
 
     @Test

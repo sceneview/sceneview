@@ -691,7 +691,7 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
                 ) {
                     Text(
                         text = stringResource(R.string.demo_double_pendulum_grab_hint),
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.bodySmall,
                         color = LocalStageChrome.current.onGlassMuted,
                         textAlign = TextAlign.Center,
                     )
