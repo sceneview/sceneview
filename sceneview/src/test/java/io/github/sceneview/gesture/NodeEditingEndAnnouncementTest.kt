@@ -101,6 +101,18 @@ class NodeEditingEndAnnouncementTest {
     }
 
     @Test
+    fun `the size of a mirrored node is announced as well`() {
+        composeRule.runOnIdle {
+            feedback.scaleBaseline = -1f
+            node.scale = Scale(-1.27f, 1.27f, 1.27f)
+            feedback.onEditingBegin(node, NodeEditingKind.Scale)
+        }
+        composeRule.runOnIdle { feedback.onEditingEnd(node, NodeEditingKind.Scale) }
+
+        composeRule.onNodeWithContentDescription("Scale 127 percent").assert(politeLiveRegion)
+    }
+
+    @Test
     fun `the next gesture clears the announcement so its own end is a change again`() {
         composeRule.runOnIdle {
             feedback.onEditingBegin(node, NodeEditingKind.Rotate)
