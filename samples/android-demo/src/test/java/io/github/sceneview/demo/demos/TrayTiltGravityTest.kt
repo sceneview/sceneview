@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.demos.internal.TrayMotion
 import io.github.sceneview.node.PhysicsBody
 import kotlin.math.sqrt
 import org.junit.Assert.assertEquals
@@ -38,6 +39,22 @@ class TrayTiltGravityTest {
                     -PhysicsBody.GRAVITY,
                     magnitude(g.x, g.y, g.z),
                     epsilon,
+                )
+            }
+        }
+    }
+
+    @Test
+    fun theTippedBoardNeverReachesTheGroundUnderIt() {
+        // The ground only shows the board's shadow: a corner that went through it would be seen
+        // sinking into its own shadow. A diagonal drag tips both axes to the stop.
+        val stop = TrayMotion.MAX_TILT_DEGREES
+        for (pitch in listOf(-stop, 0f, stop)) {
+            for (roll in listOf(-stop, 0f, stop)) {
+                val lowest = trayLowestPoint(pitch, roll)
+                assertTrue(
+                    "pitch=$pitch roll=$roll: the corner is at $lowest, the ground at $PHYSICS_STAGE_FLOOR_Y",
+                    lowest > PHYSICS_STAGE_FLOOR_Y,
                 )
             }
         }
