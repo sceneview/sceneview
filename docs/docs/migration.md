@@ -100,6 +100,8 @@ quarter of a second and fades in over the ellipse.
 
 `door.rotation = Rotation(y = 90f)` now keeps the door's position and scale from the file or
 the latest animation frame. Remove any workaround that reads `door.transform` first or sets all three components.
+A part the file mirrors reads as mirrored on X, whatever axis the file used: turn it from where it is,
+`part.quaternion *= Quaternion.fromAxisAngle(Direction(y = 1f), 90f)`, rather than to an absolute angle.
 
 ### `centerOrigin` makes the point the origin of the node
 
