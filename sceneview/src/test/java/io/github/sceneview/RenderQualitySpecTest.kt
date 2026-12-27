@@ -91,4 +91,17 @@ class RenderQualitySpecTest {
             )
         }
     }
+
+    @Test
+    fun `a see-through staged scene takes its silhouettes from multisampling`() {
+        for (quality in listOf(RenderQuality.Default, RenderQuality.Cinematic)) {
+            val spec = quality.spec().seeThrough(quality)
+            assertEquals(SEE_THROUGH_MSAA_SAMPLES, spec.msaaSampleCount)
+            assertEquals(false, spec.fxaa)
+            // Nothing else of the preset moves.
+            assertEquals(quality.spec(), spec.copy(msaaSampleCount = quality.spec().msaaSampleCount, fxaa = true))
+        }
+        val performance = RenderQuality.Performance.spec()
+        assertEquals(performance, performance.seeThrough(RenderQuality.Performance))
+    }
 }

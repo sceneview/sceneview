@@ -260,6 +260,13 @@ import io.github.sceneview.node.setEnvironmentLight
  *                              from the next touch stream. Touches on an `isEditable = true` node
  *                              still go to the node, not the camera; this option only governs the
  *                              parent.
+ * @param stage                 Default [SceneStage.None]: nothing. [SceneStage.Studio] places a
+ *                              scene that passes no background, light or camera in the app: the
+ *                              screen shows behind the content, a soft shadow grounds it and a
+ *                              three-quarter view frames it. Passing [environment], [isOpaque],
+ *                              [mainLightNode], [fillLightNode], [cameraNode] or
+ *                              [cameraManipulator], `null` included, switches the stage off for
+ *                              that call.
  * @param content               Declare 3D scene content using the [SceneScope] composable DSL.
  */
 @Composable
@@ -269,8 +276,11 @@ fun SceneView(
      * Selects whether the backing surface is SurfaceView-based ([SurfaceType.Surface], renders
      * behind Compose, best performance) or TextureView-based ([SurfaceType.TextureSurface],
      * renders inline, supports alpha blending).
+     *
+     * `null`, the default, is a `SurfaceView`, or a `TextureView` when [stage] makes the view
+     * see-through.
      */
-    surfaceType: SurfaceType = SurfaceType.Surface,
+    surfaceType: SurfaceType? = null,
     /**
      * Provide your own instance if you want to share Filament resources between multiple views.
      */
@@ -296,9 +306,12 @@ fun SceneView(
      */
     view: View = rememberView(engine),
     /**
-     * Controls whether the render target is opaque or not. Default `true`.
+     * Controls whether the render target is opaque or not.
+     *
+     * `null`, the default, is opaque unless [stage] makes the view see-through. `true` or `false`
+     * is your decision about the background: the call then has no stage.
      */
-    isOpaque: Boolean = true,
+    isOpaque: Boolean? = null,
     /**
      * How often the scene presents a frame. Default [FrameRatePolicy.OnDemand].
      *
@@ -460,23 +473,23 @@ fun SceneView(
     /**
      * Defines the lighting environment and the skybox of the scene.
      */
-    environment: Environment = rememberEnvironment(environmentLoader, isOpaque = isOpaque),
+    environment: Environment = rememberStageEnvironment(environmentLoader, isOpaque),
     /**
      * Always add a direct light source since it is required for shadowing.
      * We highly recommend adding an [IndirectLight] as well.
      */
-    mainLightNode: LightNode? = rememberEnvironmentMainLight(engine, environment),
+    mainLightNode: LightNode? = rememberStageMainLight(engine, environment),
     /**
      * Optional secondary "fill" directional light that softens the shadows produced by
      * [mainLightNode]. Default mirrors iOS RealityKit's two-light setup (main + fill at 30%).
      * Pass `null` for a single-light scene.
      */
-    fillLightNode: LightNode? = rememberEnvironmentFillLight(engine, environment),
+    fillLightNode: LightNode? = rememberStageFillLight(engine, environment),
     /**
      * Represents a virtual camera, which determines the perspective through which the scene is
      * viewed.
      */
-    cameraNode: CameraNode = rememberCameraNode(engine),
+    cameraNode: CameraNode = rememberStageCameraNode(engine),
     /**
      * Physics system to handle collision between nodes, hit testing on nodes, etc.
      */
@@ -484,9 +497,8 @@ fun SceneView(
     /**
      * Helper that enables camera interaction similar to sketchfab or Google Maps.
      */
-    cameraManipulator: CameraGestureDetector.CameraManipulator? = rememberDefaultCameraManipulator(
-        initialEyePosition = cameraNode.worldPosition
-    ),
+    cameraManipulator: CameraGestureDetector.CameraManipulator? =
+        rememberStageCameraManipulator(cameraNode),
     /**
      * Used for [SceneScope.ViewNode] composables — manages the off-screen window attachment.
      * Obtain with [rememberViewNodeManager].
@@ -529,6 +541,12 @@ fun SceneView(
      */
     disallowParentIntercept: Boolean = false,
     /**
+     * [SceneStage.None], the default, sets nothing up. [SceneStage.Studio] gives a scene that
+     * passes no background, light or camera a see-through view, a soft ground shadow and a
+     * three-quarter framing — see [SceneStage].
+     */
+    stage: SceneStage = SceneStage.None,
+    /**
      * Declare scene nodes using the [SceneScope] DSL.
      */
     content: (@Composable SceneScope.() -> Unit)? = null
@@ -567,6 +585,39 @@ fun SceneView(
     // frames over 6.3 s before the ToyCar's clearcoat variants are warm. [SETTLE_DURATION_NANOS] is
     // that tail, and it is what makes "stops drawing" mean "stops drawing the finished picture".
     val frameRateGate = remember(engine, view, renderer) { FrameRateGate() }
+
+    // ── Stage ─────────────────────────────────────────────────────────────────────────────────────
+    // Decided from the arguments as the caller wrote them; from here on the names below are what
+    // the stage resolved them to, so the rest of this function reads one set of values.
+    val stageState = rememberStageState(
+        stage = stage,
+        surfaceType = surfaceType,
+        isOpaque = isOpaque,
+        engine = engine,
+        materialLoader = materialLoader,
+        environment = environment,
+        mainLightNode = mainLightNode,
+        fillLightNode = fillLightNode,
+        cameraNode = cameraNode,
+        cameraManipulator = cameraManipulator,
+        addNode = nodeManager::addNode,
+        removeNode = nodeManager::removeNode,
+        requestRender = frameRateGate::requestRender,
+    )
+    val stagedSeeThrough = isOpaque == null && !stageState.plan.isOpaque
+    @Suppress("NAME_SHADOWING")
+    val environment = if (stagedSeeThrough) {
+        // See-through: nothing is drawn behind the content, not even a transparent skybox.
+        remember(environment) { environment.copy(skybox = null) }
+    } else {
+        environment
+    }
+    @Suppress("NAME_SHADOWING")
+    val surfaceType = stageState.plan.surfaceType
+    @Suppress("NAME_SHADOWING")
+    val isOpaque = stageState.plan.isOpaque
+    @Suppress("NAME_SHADOWING")
+    val cameraManipulator = stageState.manipulatorOr(cameraManipulator)
 
     // Publish the gate to every [Node] in this scene. Nodes reach it through a registry keyed on
     // the Filament [Scene] they are attached to (see [SceneRenderInvalidators]) rather than a
@@ -687,8 +738,10 @@ fun SceneView(
     // `view.bloomOptions.strength`, etc. tweaks — breaking the contract documented
     // at `RenderQuality.kt`'s "Apply additional View tweaks AFTER calling this —
     // they will not be undone".
-    LaunchedEffect(view, renderQuality) {
-        view.applyRenderQuality(renderQuality)
+    LaunchedEffect(view, renderQuality, stagedSeeThrough) {
+        // A scene its stage made see-through takes its silhouettes from multisampling: FXAA
+        // reads the transparent black around the content, not the screen behind it.
+        view.applyStagedRenderQuality(renderQuality, stagedSeeThrough = stagedSeeThrough)
         // MSAA, FXAA, bloom, dynamic resolution: the same scene renders differently from now on.
         frameRateGate.requestRender()
     }
@@ -1002,7 +1055,10 @@ fun SceneView(
     // removed blanket `SideEffect` under another name.
     LaunchedEffect(cameraManipulator) {
         // A manipulator suspends auto-fit. Drop its node references without re-arming the gate.
-        if (cameraManipulator != null) autoFitState.playbackTracker.clear()
+        // The staged orbit is the exception: it comes from a framing, it does not replace one.
+        if (cameraManipulator != null && !stageState.plan.framing) {
+            autoFitState.playbackTracker.clear()
+        }
         frameRateGate.requestRender()
     }
 
@@ -1269,8 +1325,9 @@ fun SceneView(
                                 framingPending = isFramingPending(
                                     autoCenterContent = currentAutoCenterContent.value,
                                     autoCenterPending = autoCenterState.isFramingPending,
-                                    autoFitContent = currentAutoFitContent.value,
-                                    hasCameraManipulator =
+                                    autoFitContent = currentAutoFitContent.value ||
+                                        stageState.wantsFraming,
+                                    hasCameraManipulator = !stageState.plan.framing &&
                                         currentCameraManipulator.value != null,
                                     autoFitPending = autoFitState.isFramingPending
                                 )
@@ -1341,8 +1398,30 @@ fun SceneView(
                         // on a stable diagonal within two frames and would frame a mid-glide pose.
                         val centreGliding =
                             currentAutoCenterContent.value && autoCenterState.isGliding
-                        if (currentAutoFitContent.value && currentCameraManipulator.value == null &&
-                            !centreGliding
+                        if (stageState.plan.framing) {
+                            // The staged orbit is the user's once a finger is on it.
+                            if (gestureInFlightRef.get()) stageState.onTouch()
+                            if (!centreGliding && !gestureInFlightRef.get()) {
+                                val viewport = view.viewport
+                                stageState.frame(
+                                    fitState = autoFitState,
+                                    cameraNode = cameraNode,
+                                    contentRoots = if (currentAutoCenterContent.value) {
+                                        listOf(contentRoot)
+                                    } else {
+                                        childNodesRef.get()
+                                    },
+                                    autoCentered = currentAutoCenterContent.value,
+                                    framingPadding = currentFramingPadding.value,
+                                    fitMode = currentFitMode.value,
+                                    animationEnvelope = currentAnimationEnvelope.value,
+                                    swapContinuity = cameraSwapContinuity,
+                                    viewportWidth = viewport.width,
+                                    viewportHeight = viewport.height,
+                                )
+                            }
+                        } else if (currentAutoFitContent.value &&
+                            currentCameraManipulator.value == null && !centreGliding
                         ) {
                             if (currentAutoCenterContent.value) {
                                 autoFitState.maybeFitAutoCentered(
@@ -1360,7 +1439,19 @@ fun SceneView(
                             }
                         }
 
-                        val manipulatorNow = currentCameraManipulator.value
+                        // The shadow goes where the content is this frame, framed or not.
+                        stageState.followGround(
+                            if (currentAutoCenterContent.value) {
+                                listOf(contentRoot)
+                            } else {
+                                childNodesRef.get()
+                            }
+                        )
+
+                        // Read from the stage, not from the last recomposition: the orbit it
+                        // has just homed on the framing drives this very frame.
+                        val manipulatorNow =
+                            stageState.manipulatorOr(currentCameraManipulator.value)
                         if (manipulatorNow == null) cameraSwapContinuity.clearSource()
                         manipulatorNow?.let { manipulator ->
                             manipulator.update(frameDelta)
@@ -2581,6 +2672,95 @@ private fun ScenePreview(modifier: Modifier) {
         }
     }
 }
+
+/**
+ * The `SceneView` of the versions before [SceneStage]. A caller compiled against it keeps the
+ * rendering it was built with: opaque black background, no ground, the camera where it is put.
+ */
+@Deprecated(
+    "Binary-compatibility overload. Use the SceneView overload that takes `stage`.",
+    level = DeprecationLevel.HIDDEN,
+)
+@Suppress("LongParameterList")
+@Composable
+fun SceneView(
+    modifier: Modifier = Modifier,
+    surfaceType: SurfaceType = SurfaceType.Surface,
+    engine: Engine = rememberEngine(),
+    modelLoader: ModelLoader = rememberModelLoader(engine),
+    materialLoader: MaterialLoader = rememberMaterialLoader(engine),
+    environmentLoader: EnvironmentLoader = rememberEnvironmentLoader(engine),
+    view: View = rememberView(engine),
+    isOpaque: Boolean = true,
+    frameRatePolicy: FrameRatePolicy = FrameRatePolicy.OnDemand(),
+    renderInvalidator: RenderInvalidator? = null,
+    renderQuality: RenderQuality = RenderQuality.Default,
+    autoCenterContent: Boolean = true,
+    autoFitContent: Boolean = false,
+    framingPadding: Float = DEFAULT_FRAMING_PADDING,
+    fitMode: FitMode? = null,
+    animationEnvelope: AnimationEnvelope? = null,
+    contentPadding: PaddingValues = PaddingValues(0.dp),
+    clipToContentPadding: Boolean = false,
+    renderer: Renderer = rememberRenderer(engine),
+    scene: Scene = rememberScene(engine),
+    environment: Environment = rememberEnvironment(environmentLoader, isOpaque = isOpaque),
+    mainLightNode: LightNode? = rememberEnvironmentMainLight(engine, environment),
+    fillLightNode: LightNode? = rememberEnvironmentFillLight(engine, environment),
+    cameraNode: CameraNode = rememberCameraNode(engine),
+    collisionSystem: CollisionSystem = rememberCollisionSystem(view),
+    cameraManipulator: CameraGestureDetector.CameraManipulator? = rememberDefaultCameraManipulator(
+        initialEyePosition = cameraNode.worldPosition
+    ),
+    viewNodeWindowManager: ViewNode.WindowManager? = null,
+    surfaceMirrorer: SurfaceMirrorer? = null,
+    onGestureListener: GestureDetector.OnGestureListener? = rememberOnGestureListener(),
+    onTouchEvent: ((e: MotionEvent, hitResult: HitResult?) -> Boolean)? = null,
+    activity: ComponentActivity? = LocalContext.current as? ComponentActivity,
+    lifecycle: Lifecycle = LocalLifecycleOwner.current.lifecycle,
+    onFrame: ((frameTimeNanos: Long) -> Unit)? = null,
+    onAnimationFrame: ((frameTimeNanos: Long) -> Unit)? = null,
+    disallowParentIntercept: Boolean = false,
+    content: (@Composable SceneScope.() -> Unit)? = null
+) = SceneView(
+    modifier = modifier,
+    surfaceType = surfaceType,
+    engine = engine,
+    modelLoader = modelLoader,
+    materialLoader = materialLoader,
+    environmentLoader = environmentLoader,
+    view = view,
+    isOpaque = isOpaque,
+    frameRatePolicy = frameRatePolicy,
+    renderInvalidator = renderInvalidator,
+    renderQuality = renderQuality,
+    autoCenterContent = autoCenterContent,
+    autoFitContent = autoFitContent,
+    framingPadding = framingPadding,
+    fitMode = fitMode,
+    animationEnvelope = animationEnvelope,
+    contentPadding = contentPadding,
+    clipToContentPadding = clipToContentPadding,
+    renderer = renderer,
+    scene = scene,
+    environment = environment,
+    mainLightNode = mainLightNode,
+    fillLightNode = fillLightNode,
+    cameraNode = cameraNode,
+    collisionSystem = collisionSystem,
+    cameraManipulator = cameraManipulator,
+    viewNodeWindowManager = viewNodeWindowManager,
+    surfaceMirrorer = surfaceMirrorer,
+    onGestureListener = onGestureListener,
+    onTouchEvent = onTouchEvent,
+    activity = activity,
+    lifecycle = lifecycle,
+    onFrame = onFrame,
+    onAnimationFrame = onAnimationFrame,
+    disallowParentIntercept = disallowParentIntercept,
+    stage = SceneStage.None,
+    content = content,
+)
 
 /**
  * Binary-compatibility overload preserving the JVM descriptor published before `onAnimationFrame`
