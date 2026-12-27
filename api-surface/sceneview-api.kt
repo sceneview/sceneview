@@ -30,6 +30,7 @@ import dev.romainguy.kotlin.math.Float2
 import io.github.sceneview.collision.CollisionSystem
 import io.github.sceneview.collision.HitResult
 import io.github.sceneview.core.model.ModelUnit
+import io.github.sceneview.core.splat.SplatCloud
 import io.github.sceneview.environment.Environment
 import io.github.sceneview.geometries.Capsule
 import io.github.sceneview.geometries.Cone
@@ -106,6 +107,7 @@ open class SceneScope {
   @Composable fun ViewNode(windowManager:ViewNodeImpl.WindowManager,unlit:Boolean=false,invertFrontFaceWinding:Boolean=false,position:Position=Position(x=0f),rotation:Rotation=Rotation(x=0f),scale:Scale=Scale(1f),isVisible:Boolean=true,cameraPositionProvider:(()->Position)?=null,apply:ViewNodeImpl.()->Unit={},content:(@Composable NodeScope.()->Unit)?=null,viewContent:@Composable ()->Unit)
   @Composable fun LineNode(start:Position=io.github.sceneview.geometries.Line.DEFAULT_START,end:Position=io.github.sceneview.geometries.Line.DEFAULT_END,materialInstance:MaterialInstance?=null,position:Position=Position(x=0f),rotation:Rotation=Rotation(x=0f),scale:Scale=Scale(1f),apply:LineNodeImpl.()->Unit={},content:(@Composable NodeScope.()->Unit)?=null)
   @Composable fun PathNode(points:List<Position> =io.github.sceneview.geometries.Path.DEFAULT_POINTS,closed:Boolean=false,materialInstance:MaterialInstance?=null,position:Position=Position(x=0f),rotation:Rotation=Rotation(x=0f),scale:Scale=Scale(1f),apply:PathNodeImpl.()->Unit={},content:(@Composable NodeScope.()->Unit)?=null)
+  @Composable fun SplatNode(splatCloud:SplatCloud,cameraPositionProvider:(()->Position)?=null,splatCount:Int=splatCloud.count,shownSplats:BooleanArray?=null,position:Position=Position(x=0f),rotation:Rotation=Rotation(x=0f),scale:Scale=Scale(1f),apply:SplatNodeImpl.()->Unit={},content:(@Composable NodeScope.()->Unit)?=null)
   @Composable fun ShapeNode(polygonPath:List<Position2> =listOf(),polygonHoles:List<Int> =listOf(),delaunayPoints:List<Position2> =listOf(),normal:Direction=io.github.sceneview.geometries.Shape.DEFAULT_NORMAL,uvScale:UvScale=UvScale(1.0f),color:Color?=null,materialInstance:MaterialInstance?=null,position:Position=Position(x=0f),rotation:Rotation=Rotation(x=0f),scale:Scale=Scale(1f),apply:ShapeNodeImpl.()->Unit={},content:(@Composable NodeScope.()->Unit)?=null)
 }
 class NodeScope : SceneScope {
@@ -136,6 +138,8 @@ class NodeScope : SceneScope {
 @Composable fun rememberCameraManipulator(orbitHomePosition:Position?=null,targetPosition:Position?=null,inertia:Inertia=Inertia.Default,key:Any?=null,creator:()->CameraGestureDetector.CameraManipulator={ createDefaultCameraManipulator(orbitHomePosition,targetPosition) }):CameraGestureDetector.CameraManipulator
 @Composable fun rememberCameraManipulator(orbitHomePosition:Position?=null,targetPosition:Position?=null,inertia:Inertia=Inertia.Default,creator:()->CameraGestureDetector.CameraManipulator={ createDefaultCameraManipulator(orbitHomePosition,targetPosition) }):CameraGestureDetector.CameraManipulator
 @Composable fun rememberViewNodeManager(context:Context=LocalContext.current,creator:()->ViewNode.WindowManager={ createViewNodeManager(context) }):ViewNode.WindowManager
+@Composable fun rememberSplatCloud(vararg keys:Any?,creator:()->SplatCloud):SplatCloud
+@Composable fun rememberSplatCloud(fileLocation:String):SplatCloud?
 enum class SurfaceType { Surface, TextureSurface }
 
 package io.github.sceneview.ar

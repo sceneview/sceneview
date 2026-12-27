@@ -1790,8 +1790,11 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      *
      * ```kotlin
      * val cloud = rememberSplatCloud("splats/scan.spz") // .spz, .ply or .splat, null while loading
-     * SceneView {
-     *     cloud?.let { SplatNode(splatCloud = it) }
+     * SceneView(autoCenterContent = false) { // by default, it centers what it shows
+     *     // 30 cm for its longest side, standing on the origin of the scene
+     *     cloud?.let {
+     *         SplatNode(splatCloud = it, scaleToUnits = 0.3f, centerOrigin = Position(0f, -1f, 0f))
+     *     }
      * }
      * ```
      *
@@ -1806,9 +1809,32 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * @param shownSplats            Which splats are drawn (`shownSplats[i] == false` hides splat
      *                               `i`), or `null` for all. Pass a new array to change it: the
      *                               node keeps its textures and applies it at its next sort.
-     * @param position               World-space position.
-     * @param rotation               World-space rotation (Euler angles in degrees).
-     * @param scale                  Uniform or non-uniform scale.
+     * @param scaleToUnits           Uniformly scales the scan so that its subject fits within a cube
+     *                               of this size (meters), as on [ModelNode]: a scan rarely comes at
+     *                               the size you need. The size is the subject's: the outermost 0.5 %
+     *                               of the splats at each end of each axis, usually lost far from it,
+     *                               are left out, so they may draw outside the cube. Read once, when
+     *                               the node is created. When set, [scale] is ignored. `null` (the
+     *                               default) leaves the size to [scale].
+     * @param centerOrigin           The point of the subject's box that becomes the origin of the
+     *                               node, `-1..1` per axis, as on [ModelNode], read once, when the
+     *                               node is created. The scan turns ([rotation], a two-finger twist)
+     *                               and is scaled about it, and [position] says where it goes.
+     *                               - `null` (the default) keeps the capture's own origin
+     *                               - `Position(0f, 0f, 0f)` centers the subject
+     *                               - `Position(0f, -1f, 0f)` stands it on the node origin
+     *
+     *                               The axes are those of the file. In a scan stored Y down, shown
+     *                               with `rotation = Rotation(x = 180f)`, the bottom is `y = 1f`.
+     *
+     *                               A scan given [scaleToUnits] or [centerOrigin] is touched, centered
+     *                               and fitted by the box of its subject, as a model is by its own.
+     *                               Without them the node has no collision shape, and `SceneView`
+     *                               leaves it where it is.
+     * @param position               Local position: where the node's origin is, the point
+     *                               [centerOrigin] chose when there is one.
+     * @param rotation               Local rotation (Euler angles in degrees).
+     * @param scale                  Uniform or non-uniform scale. Ignored when [scaleToUnits] is set.
      * @param apply                  Additional configuration on the [SplatNodeImpl].
      * @param content                Optional child nodes.
      *
@@ -1821,18 +1847,23 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         cameraPositionProvider: (() -> Position)? = null,
         splatCount: Int = splatCloud.count,
         shownSplats: BooleanArray? = null,
+        scaleToUnits: Float? = null,
+        centerOrigin: Position? = null,
         position: Position = Position(x = 0f),
         rotation: Rotation = Rotation(x = 0f),
         scale: Scale = Scale(1f),
         apply: SplatNodeImpl.() -> Unit = {},
         content: (@Composable NodeScope.() -> Unit)? = null
     ) {
-        val node = remember(engine, splatCloud) {
-            SplatNodeImpl(
+        val (node, isSized) = remember(engine, splatCloud) {
+            val splatNode = SplatNodeImpl(
                 materialLoader = materialLoader,
                 splatCloud = splatCloud,
-                cameraPositionProvider = cameraPositionProvider
-            ).apply(apply)
+                cameraPositionProvider = cameraPositionProvider,
+                scaleToUnits = scaleToUnits,
+                centerOrigin = centerOrigin
+            )
+            splatNode.apply(apply) to (scaleToUnits != null)
         }
         SideEffect {
             // Cheap var assignments — keep the latest lambda + count without re-keying the node.
@@ -1840,9 +1871,47 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
             node.splatCount = splatCount
             node.shownSplats = shownSplats // a no-op while the same array; re-sorts otherwise
         }
-        TransformEffects(node, position, rotation, scale)
+        PositionEffect(node, position)
+        RotationEffect(node, rotation)
+        DisposableEffect(node, scale.x, scale.y, scale.z) {
+            if (!isSized) node.scale = scale // else the node computed its own
+            onDispose {}
+        }
         NodeLifecycle(node, content)
     }
+
+    /**
+     * Binary-compatibility shim for the [SplatNode] without `scaleToUnits` and `centerOrigin`: a
+     * library compiled against it keeps linking.
+     */
+    @Deprecated(
+        "Binary-compatibility overload. Use the SplatNode overload that takes `scaleToUnits`.",
+        level = DeprecationLevel.HIDDEN,
+    )
+    @Composable
+    fun SplatNode(
+        splatCloud: SplatCloud,
+        cameraPositionProvider: (() -> Position)? = null,
+        splatCount: Int = splatCloud.count,
+        shownSplats: BooleanArray? = null,
+        position: Position = Position(x = 0f),
+        rotation: Rotation = Rotation(x = 0f),
+        scale: Scale = Scale(1f),
+        apply: SplatNodeImpl.() -> Unit = {},
+        content: (@Composable NodeScope.() -> Unit)? = null
+    ) = SplatNode(
+        splatCloud = splatCloud,
+        cameraPositionProvider = cameraPositionProvider,
+        splatCount = splatCount,
+        shownSplats = shownSplats,
+        scaleToUnits = null,
+        centerOrigin = null,
+        position = position,
+        rotation = rotation,
+        scale = scale,
+        apply = apply,
+        content = content,
+    )
 
     // ── ReflectionProbeNode ───────────────────────────────────────────────────────────────────────
 

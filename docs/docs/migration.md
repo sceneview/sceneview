@@ -111,6 +111,19 @@ inside the node, so picking follows the model while `node.worldTransform` and ch
 stay relative to the pivot. In Kotlin/JS, `node.centerOrigin(…)` also works while the model
 loads. The last choice takes effect before `onLoaded`.
 
+### `SplatNode` takes `scaleToUnits` and `centerOrigin`
+
+They follow the rule above: the chosen point of the scan's box is the node's origin. They sit
+before `position` in the composable, as on `ModelNode`, so a call that passes `position` without
+naming it no longer compiles. Name it:
+
+```kotlin
+SplatNode(splatCloud = cloud, position = Position(z = -2f))
+```
+
+A call that names its parameters needs no change, and a scan without the two new ones renders,
+and is touched, as before.
+
 ---
 
 ## SceneView 4.83.x → 4.84 (Android)

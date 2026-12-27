@@ -43,6 +43,42 @@ Android limits raw SPLAT input as it reads to leave room for decoding, sorting, 
 
 The SDK preserves the axes of raw SPLAT and INRIA PLY. If the capture uses Y down and Z forward, import `io.github.sceneview.math.Rotation` and pass `rotation = Rotation(x = 180f)` to `SplatNode`. The Android demo applies this rotation automatically to both formats and leaves SPZ upright.
 
+## Set its size and stand it on the floor (since 4.85)
+
+A scan comes at the size and place the phone gave it. Since 4.85, `SplatNode` takes the same `scaleToUnits` and `centerOrigin` as `ModelNode`:
+
+```kotlin
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import io.github.sceneview.SceneView
+import io.github.sceneview.math.Position
+import io.github.sceneview.rememberSplatCloud
+
+@Composable
+fun ScanOnTheFloor() {
+    val cloud = rememberSplatCloud("splats/scan.spz")
+    // By default, SceneView centers what it shows.
+    SceneView(modifier = Modifier.fillMaxSize(), autoCenterContent = false) {
+        cloud?.let {
+            SplatNode(
+                splatCloud = it,
+                scaleToUnits = 1f, // 1 m for its longest side
+                centerOrigin = Position(0f, -1f, 0f), // standing on y = 0
+            )
+        }
+    }
+}
+```
+
+- `scaleToUnits` replaces `scale`, which is then ignored.
+- `centerOrigin` makes that point the origin of the node. The scan turns and is scaled about it, by `rotation`, `scale` or two fingers, and `position` says where it goes.
+- A scan given either of them is touched, centered and fitted by the box of its subject, as a model is by its own: `SceneView` counts it in `autoCenterContent` and `autoFitContent`, and `apply = { isEditable = true }` lets two fingers turn and scale it. Without them, `SceneView` leaves the scan where it is and it has no collision shape, as before 4.85.
+- The size is the subject's. A scan always holds a few splats lost far away or under its floor, so the outermost 0.5% at each end of each axis are left out of the measure. They are still drawn.
+- If more than about 0.5% of the splats are lost under the floor, or 1% all around, the box grows to them. A capture that kept its surroundings is measured with them. Crop the scan first.
+- `centerOrigin` follows the axes of the file. For a Y-down file shown with `rotation = Rotation(x = 180f)`, the bottom is `Position(0f, 1f, 0f)`.
+- Before 4.85, set `scale` and `position` yourself.
+
 ## In ARCore (`ARSceneView`)
 
 `SplatNode` is a member of `SceneScope`, which `ARSceneScope` inherits. It automatically sorts for the live AR camera:
