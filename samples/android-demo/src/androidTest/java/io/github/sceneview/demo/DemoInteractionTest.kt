@@ -853,38 +853,28 @@ class DemoInteractionTest {
     // ── 20/21. Image + Text Labels ─────────────────────────────
     // Retired image/text links open the Media gallery, covered in section 12.
 
-    // ── 22a. ViewNode — visible toggle + coord-tap on the in-scene card ──────
+    // ── 22a. Picking & Collision — part tap highlight, drag collision, recenter ─
 
     @Test
-    fun viewNode_visibleAndTapCounter() {
-        // #3329 — `picking-collision`'s two tabs are now one scene: the shapes and the
-        // Compose card share it, so there is no tab to switch to any more.
+    fun pickingCollision_partTapAndDrag() {
         openDemo("picking-collision")
-        screenshot("88_viewNode_visible_default")
+        screenshot("85_picking_default")
 
-        // ViewNode's card is rendered inside a Compose hierarchy attached to the 3D-textured
-        // quad, so UiAutomator still cannot *see* it — it has no node in the accessibility
-        // tree of the host window. It can be driven by raw coordinates though: since #2845
-        // SceneView converts the picking hit into a view pixel and dispatches the stream into
-        // that Compose tree, so a click on the quad is a real click on the card (which is
-        // `Card(onClick = …)`, with the "Tap me" Button inside it). We click three distinct
-        // positions so three genuine up-events fire (tapping the same pixel back-to-back can
-        // coalesce into a double-tap sequence on some gesture stacks); the counter must read 3.
-        // The card now floats at world y = 0.52 above the shape row, with the eye pulled back
-        // to 4.2 m (PickingLayout). Measured on the emulator at 1080x2400 for #3329: the card
-        // centre lands at 0.38 x h, spanning roughly +/-0.07 x h and +/-0.17 x w around it.
-        val cx = device.displayWidth / 2
-        val cy = (device.displayHeight * 0.38).toInt()
-        device.click(cx - 40, cy); Thread.sleep(500)
-        device.click(cx, cy + 40); Thread.sleep(500)
-        device.click(cx + 40, cy); Thread.sleep(700)
-        screenshot("89_viewNode_tapped_3")
+        val w = device.displayWidth
+        val h = device.displayHeight
+        // Tap stacked pieces of the Atelier Totem (Porcelain flame, Cobalt arch, Terracotta vessel).
+        device.click((w * 0.50).toInt(), (h * 0.34).toInt()); Thread.sleep(450)
+        device.click((w * 0.50).toInt(), (h * 0.47).toInt()); Thread.sleep(450)
+        device.click((w * 0.50).toInt(), (h * 0.60).toInt()); Thread.sleep(500)
+        screenshot("86_picking_after_part_taps")
 
-        tap("Compose card")
-        screenshot("90_viewNode_hidden")
+        // Slide the Cobalt arch sideways and release to knock neighboring stacked pieces.
+        device.swipe((w * 0.50).toInt(), (h * 0.47).toInt(), (w * 0.72).toInt(), (h * 0.47).toInt(), 18)
+        Thread.sleep(450)
+        screenshot("87_picking_after_collision")
 
-        tap("Compose card")
-        screenshot("91_viewNode_visible_back")
+        tap("Recenter")
+        screenshot("88_picking_after_recenter")
     }
 
     // ── 22b. Video ─────────────────────────────────────
@@ -932,40 +922,7 @@ class DemoInteractionTest {
         pinch(open = false, percent = 0.25f); screenshot("93e_modelViewer_zoom_out")
     }
 
-    // ── 23. Collision — reset-colors button + shape taps ──────────────────────
-
-    @Test
-    fun collision_shapeTapAndReset() {
-        // #3329 — one scene now: the shape row and the Compose card share it, and the
-        // row was pulled in to x = ±0.5 with the eye at 4.2 m so it stops being clipped
-        // by the portrait viewport edges (see PickingLayout).
-        openDemo("picking-collision")
-        screenshot("85_collision_default")
-
-        val w = device.displayWidth
-        val h = device.displayHeight
-        // Measured off the emulator at 1080x2400 while validating #3329 (not projected by
-        // hand — these are the pixels the shapes actually landed on):
-        //   spheres (world y = -0.05) → 0.54 x h
-        //   cubes   (world y = -0.30) → 0.61 x h
-        //   x = -0.5 → 0.19 | -0.25 → 0.34 | 0 → 0.50 | 0.25 → 0.65 | 0.5 → 0.81
-        val sphereY = (h * 0.54).toInt()
-        val cubeY   = (h * 0.61).toInt()
-        device.click((w * 0.19).toInt(), cubeY);   Thread.sleep(300)  // cube   0
-        device.click((w * 0.34).toInt(), sphereY); Thread.sleep(300)  // sphere 1
-        device.click((w * 0.50).toInt(), cubeY);   Thread.sleep(300)  // cube   2
-        device.click((w * 0.65).toInt(), sphereY); Thread.sleep(300)  // sphere 3
-        device.click((w * 0.81).toInt(), cubeY);   Thread.sleep(400)  // cube   4
-        screenshot("86_collision_after_taps")
-
-        // #4386: the toaster below the shapes answers part by part, here its body then its lid.
-        device.click((w * 0.49).toInt(), (h * 0.735).toInt()); Thread.sleep(600)
-        device.click((w * 0.49).toInt(), (h * 0.68).toInt()); Thread.sleep(600)
-        screenshot("86b_collision_toaster_parts")
-
-        tap("Reset Colors")
-        screenshot("87_collision_after_reset")
-    }
+    // ── 23. Picking & Collision covered in `pickingCollision_partTapAndDrag` above ──
 
     // ── 24. Model Thumbnails — the grid fills ─────────────────────────────────
 

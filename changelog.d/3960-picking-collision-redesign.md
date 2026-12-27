@@ -1,0 +1,2 @@
+<!-- category: Changed -->
+- **Demo app:** Rebuilt **Select objects** (`picking-collision`) around an original CC0 ceramic-and-brass **Atelier Totem** sculpture (`procedural/atelier-totem.glb`) on SceneView's showroom stage — tapping any sculpted piece picks it via `CollisionSystem.nearestPart`, illuminates it in its own hue, and pops it cleanly forward, while dragging drives real `CollisionSystem` (`Node.overlapTestAll()`) contact against the central brass spindle and neighboring stacked pieces ([#3960](https://github.com/sceneview/sceneview/issues/3960)).
