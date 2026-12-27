@@ -32,7 +32,7 @@ object TwoDInThreeDFragment : DemoFragment {
         icon = Icons.Filled.WebAsset,
         order = 14,
         addedIn = "4.17.0",
-        updatedIn = "4.86.0",
+        updatedIn = "4.85.0",
         tags = setOf(
             "2d in 3d",
             "2d", "viewnode", "compose", "quad", "image", "video", "occlusion", "picking",
