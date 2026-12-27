@@ -175,7 +175,9 @@ class DemoSubjectsTest(unittest.TestCase):
         self.assertIn("contactShadowGrounding(", source)
         self.assertIn("contactWallGrounding(", source)
         self.assertNotIn("CONTACT_CAR_BOUNDS", source)
-        self.assertNotIn("TextNode(", source)
+        # The names are painted on the surface. Billboards turned with the camera over the shadows.
+        self.assertNotIn("cameraPositionProvider", source)
+        self.assertNotIn("BillboardNode(", source)
         # Secondary wall-mode prop stays tied to the Android manifest and bundled credits.
         match = re.search(r'CONTACT_CLOCK_ASSET\s*:\s*String\s*=\s*"([^"]+)"', grounding_source)
         self.assertIsNotNone(match, "CONTACT_CLOCK_ASSET constant missing")
