@@ -37,8 +37,8 @@ import kotlin.coroutines.resume
  * ([Engine.compile] reads them from the view), plus its depth program, skinned for a material
  * of skinned or morphed meshes, rigid for a material of rigid ones, both only for a material of
  * both: a program nobody draws is built on the same single compiler thread, ahead of the ones the
- * model waits for (a skinned model asked for twice its programs until 4.85, and came a second
- * later on a Galaxy A05s). `Material.compile` is not used: it takes families of variants, a dozen
+ * model waits for (a skinned model asked for twice its programs in 4.84 and 4.85; asking for one
+ * showed a skinned fox 0.2 s sooner on a Galaxy A05s). `Material.compile` is not used: it takes families of variants, a dozen
  * programs for the one that is drawn.
  *
  * Only a picture that was on screen when the model was asked for is protected: the scene somebody
