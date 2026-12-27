@@ -104,7 +104,7 @@ fun SplatPreviewDemo(onBack: () -> Unit) {
     // loading — the SplatNode is only declared once the cloud is ready, mirroring the SDK's
     // "returns null while loading, always handle the null case" resource-loading contract.
     var scan by remember { mutableStateOf<LoadedScan?>(null) }
-    var failure by remember { mutableStateOf<String?>(null) }
+    var failure by remember { mutableStateOf<Int?>(null) }
     // How many of the captured points are drawn. 0 until the file is open, then the whole scan:
     // set with the scan, so the first frame that carries it carries all of it.
     var drawnPoints by remember { mutableIntStateOf(0) }
@@ -137,16 +137,16 @@ fun SplatPreviewDemo(onBack: () -> Unit) {
             throw cancellation
         } catch (error: OutOfMemoryError) {
             Log.w(TAG, "Insufficient memory for scan", error)
-            failure = context.getString(R.string.demo_splat_preview_large)
+            failure = R.string.demo_splat_preview_large
             firstFrame.reportContentFailed()
         } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
             Log.w(TAG, "Failed to open scan", error)
             failure = if (error is SplatParseException && error.message?.contains("budget") == true) {
-                context.getString(R.string.demo_splat_preview_large)
+                R.string.demo_splat_preview_large
             } else if (file?.displayName?.endsWith(".splat", ignoreCase = true) == true) {
-                context.getString(R.string.demo_splat_preview_invalid)
+                R.string.demo_splat_preview_invalid
             } else {
-                context.getString(R.string.viewer_file_failed_body)
+                R.string.viewer_file_failed_body
             }
             firstFrame.reportContentFailed()
         }
@@ -187,7 +187,7 @@ fun SplatPreviewDemo(onBack: () -> Unit) {
         firstFrameRendered = firstFrame.rendered,
         sceneReady = firstFrame.sceneReady,
         contentIssue = firstFrame.contentIssue,
-        contentFailureLabel = failure,
+        contentFailureLabel = failure?.let { stringResource(it) },
         loadingLabel = stringResource(R.string.demo_splat_preview_loading),
         peekHeader = scan?.let {
             val strings = demoStrings()
