@@ -3,6 +3,7 @@ package io.github.sceneview.demo.ar
 import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.media.Image
 import android.media.MediaMetadataRetriever
 import android.opengl.Matrix
@@ -50,9 +51,12 @@ import io.github.sceneview.ar.AutoPlacementState
 import io.github.sceneview.ar.PlacementPhase
 import io.github.sceneview.ar.recording.ARRecorder
 import io.github.sceneview.ar.rememberAutoPlacementState
+import io.github.sceneview.capture.SceneRecorder
+import io.github.sceneview.capture.rememberSceneRecorder
 import io.github.sceneview.demo.demoPackage
 import io.github.sceneview.math.Position
 import io.github.sceneview.node.Node
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -87,6 +91,7 @@ class ARGesturesAndRecordingTest {
     private val device = UiDevice.getInstance(instrumentation)
     private val folder = context.getExternalFilesDir("ar-gestures")!!
     private val live = LiveView()
+    private val nothingYet = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
     private lateinit var activity: ComponentActivity
 
     @Before
@@ -151,6 +156,62 @@ class ARGesturesAndRecordingTest {
         assertEquals(PlacementPhase.PLACED, later.phase)
     }
 
+    /** What a "share" button saves: the room and the object in it, as a photo and as a video. */
+    @Test
+    fun photoAndVideo_holdTheRoomAndTheObject() {
+        place(ownAnchorNode = false)
+        // The camera of the recording walks on: the video has to run while the object is in view.
+        assertTrue("It records: ${sceneRecorder.lastError}", onMain { sceneRecorder.startRecording() })
+        // An emulator shows the object seconds after ARCore placed it, and a person taps once they see it.
+        firstThatShows(
+            "photo",
+            generateSequence {
+                SystemClock.sleep(200)
+                runBlocking { sceneRecorder.takePhoto() } ?: nothingYet
+            },
+        )
+        val shownAt = onMain { sceneRecorder.elapsedMillis }
+        SystemClock.sleep(HOLD_MILLIS)
+        val video = checkNotNull(onMain { sceneRecorder.stopRecording() }) { "No video: ${sceneRecorder.lastError}" }
+        MediaMetadataRetriever().run {
+            setDataSource(video.file.path)
+            // The photo is a moment old once it is judged.
+            val moments = (shownAt downTo 0L step 250L).asSequence()
+            firstThatShows("video", moments.mapNotNull { getFrameAtTime(it * 1_000, MediaMetadataRetriever.OPTION_CLOSEST) })
+            release()
+        }
+    }
+
+    private fun firstThatShows(name: String, images: Sequence<Bitmap>) {
+        val deadline = SystemClock.uptimeMillis() + IMAGES_MILLIS
+        var failure = AssertionError("No $name")
+        for (image in images) {
+            try {
+                return assertShowsTheRoomAndTheObject(name, image)
+            } catch (notYet: AssertionError) {
+                failure = notYet
+            }
+            if (SystemClock.uptimeMillis() > deadline) break
+        }
+        throw failure
+    }
+
+    /** The box is the only thing this red in the recording, whose room is neither black nor plain. */
+    private fun assertShowsTheRoomAndTheObject(name: String, image: Bitmap) {
+        // In the app's own files: the shell may not read Android/data, and `run-as` may read these.
+        val saved = File(context.filesDir, "$name.png")
+        saved.outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        val pixels = IntArray(image.width * image.height)
+        image.getPixels(pixels, 0, image.width, 0, 0, image.width, image.height)
+        val (box, room) = pixels.map { Color(it) }.partition { it.red > 0.25f && it.red > 3 * maxOf(it.green, it.blue) }
+        val light = room.map { (it.red + it.green + it.blue) / 3 }
+        val mean = light.average()
+        val contrast = sqrt(light.sumOf { (it - mean) * (it - mean) } / light.size)
+        Log.i(TAG, "$name: ${image.width} x ${image.height}, box ${box.size} px, room $mean +- $contrast")
+        assertTrue("The object is in the $name", box.size > pixels.size / 500)
+        assertTrue("The room is in the $name", mean > 0.05 && contrast > 0.03)
+    }
+
     /** An object placed on a guessed floor comes down on the real one once the finger is gone. */
     private fun assertStays(held: Stand, later: Stand) {
         val move = later.position - held.position
@@ -159,6 +220,7 @@ class ARGesturesAndRecordingTest {
 
     // What the scene composed. Main thread only.
     private var sceneState: AutoPlacementState? = null
+    private lateinit var sceneRecorder: SceneRecorder
     private var placed: AutoPlacementResult? = null
     private var anchorNode: AnchorNodeImpl? = null
     private var box: Node? = null
@@ -220,6 +282,7 @@ class ARGesturesAndRecordingTest {
     @Composable
     private fun PlacementUnderTest(clip: File, ownAnchorNode: Boolean) {
         val state = rememberAutoPlacementState()
+        val recorder = rememberSceneRecorder()
         AutoPlacementScene(
             assetReady = true,
             modifier = Modifier.fillMaxSize().onGloballyPositioned { viewport = it.boundsInWindow() },
@@ -228,6 +291,7 @@ class ARGesturesAndRecordingTest {
             playbackDataset = clip,
             onSessionFailed = { live.failure = it.toString() },
             onSessionUpdated = live::onFrame,
+            surfaceMirrorer = recorder.surfaceMirrorer,
         ) { placement ->
             val red = remember(materialLoader) { materialLoader.createColorInstance(Color.Red) }
             // The box takes the touch, its parent does the moving.
@@ -240,6 +304,7 @@ class ARGesturesAndRecordingTest {
             }
             SideEffect {
                 sceneState = state
+                sceneRecorder = recorder
                 placed = placement
             }
             if (ownAnchorNode) {
