@@ -978,6 +978,11 @@ open class CameraGestureDetector(
     }
 
     private var currentGesture = Gesture.NONE
+
+    /** Whether the fingers are orbiting, panning or zooming the camera now. */
+    internal val isGestureUnderWay: Boolean
+        get() = currentGesture != Gesture.NONE && cameraManipulator != null
+
     private var previousSeparation = 0f
 
     /**
@@ -1213,8 +1218,7 @@ open class CameraGestureDetector(
 
     /**
      * Stops whatever the camera is still coasting from the previous gesture. Called on every
-     * touch-down; `SceneView` also calls it when the touch lands on an editable node, which this
-     * detector then never sees.
+     * touch-down, one that lands on an editable node included.
      */
     fun stopInertia() {
         val manipulator = cameraManipulator ?: return

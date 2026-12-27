@@ -101,8 +101,24 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
     @set:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX)
     var collisionSystem: CollisionSystem? = null
 
-    /** The node an edit gesture begins on: the touched one, else [emptySpaceEditTarget]. */
-    private fun editTarget(): Node? = touchedNode ?: emptySpaceEditTarget?.invoke()
+    /**
+     * The editable node that has taken the stream, still the one to edit when the finger leaves it
+     * before the edit begins. `SceneView` sets it before each event.
+     */
+    internal var editOwner: Node? = null
+
+    /**
+     * Whether the finger is only crossing [touchedNode], on its way to move the camera: the node is
+     * not edited then. `SceneView` sets it before each event.
+     */
+    internal var isCrossedByCamera = false
+
+    /** The node an edit gesture begins on: its owner, else the touched one, else [emptySpaceEditTarget]. */
+    private fun editTarget(): Node? = if (isCrossedByCamera) {
+        null
+    } else {
+        editOwner?.takeUnless { it.isDestroyed } ?: touchedNode ?: emptySpaceEditTarget?.invoke()
+    }
 
     /** Drag / twist / pinch coasting after release — see [NodeEditingInertia]. */
     private val editingInertia = NodeEditingInertia { listener }
