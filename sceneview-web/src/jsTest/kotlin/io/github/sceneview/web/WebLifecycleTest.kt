@@ -1,9 +1,17 @@
 package io.github.sceneview.web
 
+import io.github.sceneview.collision.Ray
+import io.github.sceneview.collision.Vector3
 import io.github.sceneview.core.splat.SplatCloud
 import io.github.sceneview.math.Position
+import io.github.sceneview.math.Rotation
+import io.github.sceneview.math.Scale
+import io.github.sceneview.math.Transform
+import io.github.sceneview.math.times
+import io.github.sceneview.math.toTransform
 import io.github.sceneview.web.nodes.GeometryConfig
 import io.github.sceneview.web.nodes.Node
+import io.github.sceneview.web.nodes.centerOrigin
 import io.github.sceneview.web.splat.SplatWebBuffers
 import kotlinx.browser.window
 import kotlin.js.Promise
@@ -346,6 +354,79 @@ class WebLifecycleTest {
             tick()
             assertEquals(settled + RenderGate.SETTLE_FRAMES + 1, f.submittedFrames)
         }
+    }
+
+    /** Follow the matrices and parents actually sent to Filament, starting in file coordinates. */
+    private fun WebLifecycleFixture.assertDrawnAt(point: Position, expected: Position) {
+        var entity = native.assets[0].getRoot()
+        var drawn = point
+        while (entity != null) {
+            drawn = entity.matrix.unsafeCast<FloatArray>().toTransform() * drawn
+            entity = entity.parent
+        }
+        assertEquals(expected.x, drawn.x, 1e-4f)
+        assertEquals(expected.y, drawn.y, 1e-4f)
+        assertEquals(expected.z, drawn.z, 1e-4f)
+    }
+
+    @Test
+    fun centerOriginKeepsTheModelOnItsPivotThroughEditsAndReparenting(): Promise<Unit> {
+        val f = fixture()
+        f.respond()
+        f.native.progress = 1
+        f.native.bounds = js("({min: [2,3,-4], max: [4,7,-2]})")
+        val bottom = Position(3f, 3f, -3f)
+        val center = Position(3f, 5f, -3f)
+        return cleanup(f, f.viewer.addModelNode("chair.glb").then { handle ->
+            handle.setPosition(5.0, 1.0, 2.0)
+            handle.centerOrigin(0.0, -1.0, 0.0)
+            handle.setRotation(0.0, 0.0, 90.0)
+            handle.setScale(-2.0, 3.0, 4.0)
+            f.assertDrawnAt(bottom, Position(5f, 1f, 2f))
+            f.assertDrawnAt(center, Position(-1f, 1f, 2f))
+            handle.centerOrigin(0.0, -1.0, 0.0)
+            f.assertDrawnAt(bottom, Position(5f, 1f, 2f))
+            assertEquals(listOf(5.0, 1.0, 2.0), handle.getWorldPosition().toList())
+
+            handle.setPosition(1.0, 2.0, 3.0)
+            val parent = f.viewer.addNode()
+            parent.setPosition(10.0, 0.0, 0.0)
+            parent.setScaleUniform(2.0)
+            parent.addChild(handle)
+            val pivot = Position(12f, 4f, 6f)
+            f.assertDrawnAt(bottom, pivot)
+            handle.centerOrigin(0.0, 0.0, 0.0)
+            f.assertDrawnAt(center, pivot)
+            handle.node.smoothTransform = Transform(Position(1f, 2f, 3f), Rotation(y = 60f), Scale(2f))
+            repeat(10) {
+                handle.node.onFrame(0.016f)
+                f.assertDrawnAt(center, pivot)
+            }
+        })
+    }
+
+    @Test
+    fun centerOriginBeforeLoadUsesTheLastPointAndPickingFollowsTheScaledModel(): Promise<Unit> {
+        val f = fixture()
+        f.respond()
+        f.native.progress = 1
+        f.native.bounds = js("({min: [2,3,-4], max: [4,7,-2]})")
+        val node = f.sceneView.addModelNode("chair.glb", scale = 2f)
+        node.centerOrigin()
+        node.centerOrigin(Position(y = -1f))
+        fun pick(y: Float) = f.sceneView.hitTest(Ray(Vector3(0f, y, 10f), Vector3(0f, 0f, -1f)))
+        return cleanup(f, lifecycleTick().then {
+            f.assertDrawnAt(Position(3f, 3f, -3f), Position())
+            f.assertDrawnAt(Position(3f, 5f, -3f), Position(0f, 4f, 0f))
+            assertEquals(node, pick(4f).single().node)
+            node.centerOrigin(Position(y = 1f))
+            f.assertDrawnAt(Position(3f, 7f, -3f), Position())
+            assertTrue(pick(4f).isEmpty())
+            assertEquals(node, pick(-4f).single().node)
+            node.collisionShape = null
+            node.centerOrigin()
+            assertTrue(pick(0f).isEmpty())
+        })
     }
 
     @Test

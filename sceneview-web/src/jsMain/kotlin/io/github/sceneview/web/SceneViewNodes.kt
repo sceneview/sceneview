@@ -1,7 +1,5 @@
 package io.github.sceneview.web
 
-import io.github.sceneview.collision.Box as CollisionBox
-import io.github.sceneview.math.toVector3
 import io.github.sceneview.web.bindings.FilamentAsset
 import io.github.sceneview.web.bindings.newEntity
 import io.github.sceneview.web.bindings.readFloat3
@@ -55,11 +53,7 @@ internal fun SceneView.addModelNodeInternal(
     loadModelInternal(
         url,
         onLoaded = { asset ->
-            // The bounds are readable only now, and do not include the root [scale].
-            if (!node.isDestroyed) {
-                node.asset = asset
-                node.collisionShape = assetCollisionBox(asset, scale)
-            }
+            if (!node.isDestroyed) node.bind(asset, scale)
             onLoaded?.invoke(asset)
         },
         autoAnimate = autoAnimate,
@@ -259,12 +253,4 @@ fun SceneView.applyNodeVisibility(node: Node) {
     val entities = asset.getEntities()
     if (node.isVisible) scene.addEntities(entities) else scene.removeEntities(entities)
     requestRender()
-}
-
-/** The picking box of a loaded asset: its asset-space bounds, times the root's [scale]. */
-private fun assetCollisionBox(asset: FilamentAsset, scale: Float): CollisionBox {
-    val aabb = asset.getBoundingBox()
-    val min = readFloat3(aabb.min)
-    val max = readFloat3(aabb.max)
-    return CollisionBox(((max - min) * scale).toVector3(), ((max + min) / 2f * scale).toVector3())
 }

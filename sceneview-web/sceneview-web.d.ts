@@ -48,13 +48,10 @@ export interface NodeHandle {
   /** Uniform local scale on all three axes — the common case. */
   setScaleUniform(s: number): void;
 
-  /** Align the AABB point selected by a **normalized** origin with the node
-   *  origin — Android `ModelNode.centerOrigin(Position)` parity (#2763).
-   *  `0` = bounding-box center, `±1` = bounding-box faces, per axis;
-   *  `(0, -1, 0)` bottom-aligns, `(0, 1, 0)` hangs the model from the origin.
-   *  Composes additively with the current position. A no-op for a handle
-   *  that does not wrap a model node, or whose model hasn't finished
-   *  loading yet. */
+  /** Choose where the model turns and scales. On each bounding-box axis
+   *  `0` selects the center and `±1` a face. Use `(0, -1, 0)` for bottom center.
+   *  Each call replaces the previous choice and leaves the node's position
+   *  unchanged. Other node types ignore this call. */
   centerOrigin(originX: number, originY: number, originZ: number): void;
 
   /** Show/hide the node's renderable content. For a model/geometry node this
