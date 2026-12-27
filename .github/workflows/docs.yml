@@ -39,16 +39,27 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
+      checks: read
       pull-requests: read
+      statuses: write
     steps:
       - env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           BRANCH: ${{ inputs.after }}
         run: |
+          # The pull request waits for `verdict`, and GitHub does not show it the checks of a run that a
+          # workflow started: copy the conclusion to its commit as a status.
           for _ in $(seq 1 110); do
-            state="$(gh pr view "$BRANCH" --json state -q .state)"
+            read -r state sha <<<"$(gh pr view "$BRANCH" --json state,headRefOid -q '"\(.state) \(.headRefOid)"')"
             [ "$state" = OPEN ] || break
+            read -r verdict url <<<"$(gh api "repos/$GH_REPO/commits/$sha/check-runs?check_name=verdict" \
+              -q '.check_runs[0] | select(.conclusion) | "\(.conclusion) \(.html_url)"')" || true
+            case "$verdict" in
+              '') ;;
+              success) gh api "repos/$GH_REPO/statuses/$sha" -f state=success -f context=verdict -f target_url="$url" --silent ;;
+              *) echo "::error::verdict: $verdict, $url"; exit 1 ;;
+            esac
             sleep 30
           done
           echo "$BRANCH: $state"
