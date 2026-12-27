@@ -23,6 +23,7 @@ object PickingAndCollisionFragment : DemoFragment {
         icon = Icons.Filled.TouchApp,
         order = 5,
         addedIn = "4.17.0",
+        updatedIn = "4.85.0",
         recipe = "model-parts",
         tags = setOf("picking & collision", "picking", "model-part", "collision", "hit-test", "touch"),
     )

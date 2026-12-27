@@ -319,7 +319,7 @@ Every other name: the "Imports" section of `llms.txt`.
 
 | Not in 4.x | Write |
 |---|---|
-| `scaleToUnits`, `centerOrigin` or `engine` on `SplatNode` | `SplatNode(splatCloud = it, scale = Scale(0.5f))` |
+| `engine` on `SplatNode`, or `scaleToUnits` and `centerOrigin` before 4.85 | `SplatNode(splatCloud = it, scale = Scale(0.5f))` |
 | `rememberSplatCloud` in `io.github.sceneview.splat`, `rememberOnGestureListener` in `io.github.sceneview.ar` | the same names in `io.github.sceneview` |
 | `SceneViewer` in `io.github.sceneview`, `ModelSource` in `io.github.sceneview.model` | both in `io.github.sceneview.compose` |
 | `onTap`, `onTapOnPlane`, `planeDetection` or `childNodes` on `ARSceneView` | `AutoPlacementScene`, which needs no tap, or `onGestureListener = rememberOnGestureListener(onSingleTapConfirmed = { event, node -> … })` with `frame.hitTest(event)` |

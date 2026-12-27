@@ -20,7 +20,7 @@ object ArPlaneNodeFragment : DemoFragment {
         icon = Icons.AutoMirrored.Filled.ViewQuilt,
         order = 28,
         addedIn = "4.13.0",
-        updatedIn = "4.84.0",
+        updatedIn = "4.85.0",
         tags = setOf("plane", "surface", "surfaces", "planenode", "floor", "table", "wall", "outline", "ar", "lifecycle"),
     )
 
