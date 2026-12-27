@@ -17,6 +17,7 @@ import com.google.android.filament.gltfio.ResourceLoader
 import com.google.android.filament.gltfio.UbershaderProvider
 import com.google.android.filament.gltfio.isReleased
 import com.google.android.filament.gltfio.releaseSourceDataIfAlive
+import io.github.sceneview.Aabb
 import io.github.sceneview.BuildConfig
 import io.github.sceneview.core.model.ModelConverter
 import io.github.sceneview.core.model.ModelFormat
@@ -30,6 +31,7 @@ import io.github.sceneview.GltfioTextureTables
 import io.github.sceneview.isAsyncLoadPending
 import io.github.sceneview.isBackendBusy
 import io.github.sceneview.isValid
+import io.github.sceneview.math.Position
 import io.github.sceneview.model.Model
 import io.github.sceneview.model.ModelInstance
 import io.github.sceneview.model.AnimationEnvelopes
@@ -329,6 +331,38 @@ class ModelLoader(
         get() = shaders.enabled
         set(value) {
             shaders.enabled = value
+        }
+
+    /**
+     * The model-space bounds of an animated GLB or glTF at time zero with default playback.
+     * `firstFrameBounds("models/train.glb")?.extents` is its size, in the units of the file.
+     *
+     * Reads [fileLocation] and any sibling buffers off the main thread on each call. Applies
+     * every clip in file order and measures the indexed vertices after morphing and skinning.
+     * This creates no Filament asset and leaves playback and rest-pose sizing alone.
+     *
+     * Returns `null` for a file without animation, unreadable geometry (including Draco, meshopt
+     * or embedded data URI buffers), or a measurement over budget (two million vertices,
+     * counting repeated meshes and active position targets).
+     */
+    suspend fun firstFrameBounds(fileLocation: String): Aabb? =
+        loadOrNull(TAG, fileLocation, "Could not measure") {
+            withContext(Dispatchers.Default) {
+                val file = readModelFile(fileLocation, null) ?: return@withContext null
+                val gltf = GltfLimits.parse(file)
+                val json = gltf.json ?: return@withContext null
+                if (!json.has("animations")) return@withContext null
+                gltf.check(maxTextureSize = 0)
+                val buffers = json.getJSONArray("buffers")
+                val resources = mutableMapOf<String, Buffer>()
+                for (i in 0 until buffers.length()) {
+                    val uri = buffers.getJSONObject(i).optString("uri")
+                    if (uri.isEmpty() || uri.startsWith("data:") || uri in resources) continue
+                    resources[uri] = readModelFile(getFolderPath(fileLocation, uri), null) ?: return@withContext null
+                }
+                val box = gltf.firstFrameBounds(resources::get) ?: return@withContext null
+                Aabb.fromMinMax(Position(box[0], box[1], box[2]), Position(box[3], box[4], box[5]))
+            }
         }
 
     /**

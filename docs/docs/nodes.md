@@ -656,6 +656,35 @@ Read once by `ModelNode`: `autoAnimate`, `animationLoop`, `animationSpeed`, `sca
 
 `autoAnimate`, `scaleToUnits`, and `centerOrigin` are construction settings; `animationLoop` and `animationSpeed` are sampled when `animationName` starts a named animation.
 
+### How big is the model when playback starts?
+
+Some files leave parts anywhere at rest and put them in place on the first frame of the
+animation: a locomotive whose rods lie across it spans 11.5 meters at rest and 4.2 as soon as it
+plays. `scaleToUnits` and `centerOrigin` read the rest pose, so such a model comes out too small
+and off center. On Android from 4.86, `modelLoader.firstFrameBounds` gives the box to use instead:
+
+```kotlin
+import dev.romainguy.kotlin.math.max
+
+val train = rememberModelInstance(modelLoader, "models/train.glb")
+val opening by produceState<Aabb?>(null) {
+    value = modelLoader.firstFrameBounds("models/train.glb")
+}
+
+val box = opening
+if (train != null && box != null) {
+    // One meter long, centered on the parent, measured as it opens.
+    Node(scale = Scale(1f / max(box.extents))) {
+        ModelNode(modelInstance = train, position = -box.center)
+    }
+}
+```
+
+Each call reads the file again, off the main thread, and measures the vertices with every clip
+at time zero, morphs and skinning included. It returns `null` for a file without animation, whose
+rest pose is its size, and for one it cannot measure, such as a Draco or meshopt file: fall back
+on `scaleToUnits` there. Nothing else reads this box.
+
 ### Example
 
 <div class="sv-node-demo" markdown="1">

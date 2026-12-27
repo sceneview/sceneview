@@ -12,6 +12,8 @@ import io.github.sceneview.loaders.ModelLoader
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
 import io.github.sceneview.math.Scale
+import io.github.sceneview.model.collisionShape
+import io.github.sceneview.model.restPoseBoundingBox
 import io.github.sceneview.safeDestroy
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -68,6 +70,18 @@ class ModelWorldSizeTest {
         val child = cube()
         parent.addChildNode(child)
         assertEquals(2f, child.worldSize.y, EPS)
+    }
+
+    @Test
+    fun autoplayKeepsTheRestPoseForSizingAndCollision() = onMain {
+        val instance = loader.createModelInstance("robot_expressive.glb")
+        val rest = instance.asset.restPoseBoundingBox
+        val node = ModelNode(instance, scaleToUnits = 1f, centerOrigin = Position(0f))
+        // The robot changes height and moves sideways as soon as its Wave clip starts.
+        assertEquals(2f * rest.halfExtent[1], node.extents.y, EPS)
+        assertEquals(rest.center[0], node.center.x, EPS)
+        assertEquals(1f / (2f * rest.halfExtent.max()), node.scale.x, EPS)
+        assertEquals(2f * rest.halfExtent[1], instance.asset.collisionShape.getSize().y, EPS)
     }
 
     @Test
