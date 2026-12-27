@@ -22,7 +22,7 @@ import io.github.sceneview.demo.demos.rememberFingerBrush
  */
 object FingerDrawingFragment : DemoFragment {
     val modes = listOf(
-        DemoMode("3d", R.string.demo_mode_3d),
+        DemoMode("3d", R.string.demo_mode_3d, recipe = "finger-drawing"),
         DemoMode("ar", R.string.demo_mode_ar),
     )
 
@@ -30,6 +30,7 @@ object FingerDrawingFragment : DemoFragment {
         id = "finger-drawing",
         modes = modes,
         sourcePath = "src/main/java/io/github/sceneview/demo/demos/FingerDrawingDemo.kt",
+        recipe = "finger-drawing",
         titleRes = R.string.demo_finger_drawing_title,
         subtitleRes = R.string.demo_finger_drawing_subtitle,
         category = DemoCategory.PLAY,
