@@ -111,6 +111,8 @@ const push = (map, key, value) => map.set(key, [...(map.get(key) ?? []), value])
 for (const file of SOURCE_DIRS.flatMap((dir) => kotlinFiles(join(root, dir)))) {
   const source = readFileSync(file, "utf8");
   for (const item of declarations(source, file, { every: true })) {
+    // Kept for the apps already compiled: a listing of it shows a call that does not compile.
+    if (item.attrs.includes("HIDDEN")) continue;
     const shown = !item.hidden?.match(/private|protected|internal/);
     if (item.fields && shown) push(classes, item.name, { ...item, args: item.fields });
     if (item.member === false) types[shown ? "shown" : "hidden"].add(item.name);
