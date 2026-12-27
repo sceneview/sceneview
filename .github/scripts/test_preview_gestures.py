@@ -17,6 +17,15 @@ class ParseTest(unittest.TestCase):
     def test_auto_is_a_list_like_another(self):
         self.assertEqual(gestures.parse("auto"), gestures.parse(gestures.AUTO))
 
+    def test_editing_turns_the_object_between_two_taps_on_move(self):
+        requested = gestures.parse("twist 120")
+        xml = '<node content-desc="Move" bounds="[108,704][162,752]" />'
+        enter, twist, leave = gestures.edit_steps(xml)
+        self.assertEqual(gestures.command(enter), "input tap 135 728")
+        self.assertEqual(enter, leave)
+        self.assertEqual([twist], requested)
+        self.assertIn("--es gesture twist --ef degrees 120", gestures.command(twist))
+
     def test_what_is_not_a_gesture_never_reaches_the_shell(self):
         for text in ("", "tap 50", "tap 50 50; reboot", "tap 500 50", "pinch 9", "drag 1 2 3", "swipe 1 2 3 4", "tap 5 5,"):
             with self.subTest(text), self.assertRaises(ValueError):

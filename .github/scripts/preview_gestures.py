@@ -7,7 +7,7 @@
 preview.yml calls it. Gestures are `auto` (AUTO below) or a list. A comma waits for the screen to come
 to rest, a `+` does not. Places are percents of the screen, a pinch above 1 spreads the fingers:
 
-    tap 50 43, drag 50 43 80 43 + drag 50 43 20 43, pinch 2
+    tap 50 43, drag 50 43 80 43 + drag 50 43 20 43, pinch 2, twist 120
 
 QA mode stops the simulations, so its captures cannot show a scene that never calms down. Here each
 gesture is followed by a wait: three seconds without a change, and the screen is at rest. The out
@@ -47,14 +47,26 @@ def parse(text):
     for step in (AUTO if text.strip() == "auto" else text).split(","):
         moves = []
         for move in step.split("+"):
-            match = re.fullmatch(r"\s*(tap|drag|pinch)((?:\s+\d+(?:\.\d+)?)+)\s*", move)
+            match = re.fullmatch(r"\s*(tap|drag|pinch|twist)((?:\s+\d+(?:\.\d+)?)+)\s*", move)
             name, numbers = (match[1], [float(n) for n in match[2].split()]) if match else ("", [])
-            top = 5 if name == "pinch" else 100
-            if len(numbers) != {"tap": 2, "drag": 4, "pinch": 1}.get(name) or not all(0 < n < top for n in numbers):
-                raise ValueError(f"`{move.strip()}` is not a gesture: tap X Y, drag X Y X Y (percents) or pinch SCALE")
+            top = {"pinch": 5, "twist": 360}.get(name, 100)
+            count = {"tap": 2, "drag": 4, "pinch": 1, "twist": 1}.get(name)
+            if len(numbers) != count or not all(0 < n < top for n in numbers):
+                raise ValueError(f"Unknown gesture `{move.strip()}`. "
+                                 "Use tap X Y, drag X Y X Y (percents), pinch SCALE or twist DEGREES")
             moves.append((name, *numbers))
         steps.append(moves)
     return steps
+
+
+def edit_steps(xml):
+    """Move gives the centered model the touches that would otherwise orbit the camera."""
+    move = re.search(r'<node [^>]*(?:text|content-desc)="Move"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml)
+    if not move:
+        raise ValueError("No Move button on camera-gestures")
+    left, top, right, bottom = map(int, move.groups())
+    tap = [("tap", (left + right) * 50 / WIDTH, (top + bottom) * 50 / HEIGHT)]
+    return [tap, *parse("twist 120"), tap]
 
 
 def write(step):
@@ -72,6 +84,8 @@ def command(step):
             # `input` has one finger: the debug app plays the second one (QaGestures.kt).
             "pinch": lambda: f"am broadcast -p {PACKAGE} -a io.github.sceneview.demo.QA_GESTURE --es gesture pinch "
                              f"--ef scale {n[0]} --el ms {DRAG_MS} >/dev/null; sleep {DRAG_MS / 1000 + 0.2}",
+            "twist": lambda: f"am broadcast -p {PACKAGE} -a io.github.sceneview.demo.QA_GESTURE --es gesture twist "
+                             f"--ef degrees {n[0]} --ef y 0.5 --el ms 3000 >/dev/null; sleep 3.2",
         }[name]())
     return "; ".join(lines)
 
@@ -279,13 +293,18 @@ def main(demos, gestures, apk=None, out=None):
         crash, screen = "", Screen(demo, out)
         try:
             lively = not screen.play([])
-            for step in steps:
+            turns = []
+            if gestures.strip() == "auto" and demo == "camera-gestures":
+                turns = edit_steps(adb("shell", "uiautomator dump /sdcard/move.xml >/dev/null && cat /sdcard/move.xml"))
+            for step in turns + steps:
                 if crash := screen.crash():
                     break
                 screen.play(step, lively)
             crash = crash or screen.crash()
         except Lost:
             crash = "The emulator went away, which says nothing about the screen: run it again"
+        except ValueError as wrong:
+            crash = str(wrong)
         adb("emu", "screenrecord", "stop")
         time.sleep(2)  # The film is closed.
         if screen.rows:

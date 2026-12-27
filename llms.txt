@@ -416,6 +416,7 @@ import io.github.sceneview.environment.rememberEquirectEnvironment
 import io.github.sceneview.environment.rememberHDREnvironment
 import io.github.sceneview.environment.rememberKTXEnvironment
 import io.github.sceneview.gesture.NodeEditingOverlay
+import io.github.sceneview.gesture.NodeEditingOverlayColors
 import io.github.sceneview.gesture.rememberNodeEditingFeedback
 import io.github.sceneview.haptic.rememberHapticFeedback
 import io.github.sceneview.node.DynamicSkyNode
@@ -2788,8 +2789,10 @@ The placed object is right without any setting:
   from the start.
 
 Automatic placement has no reticle. The marks appear during discovery and adjustment,
-then fade over about 0.4 s from placement or release. The white footprint ring appears
-only during adjustment. Use `state.guide.dimensions` to show dimension marks for 3 s after
+then fade over about 0.4 s from placement or release. The footprint ring appears during
+adjustment. From 4.86, `AutoPlacementModel` on a wall uses `NodeEditingOverlay` for the
+ring, twist angle and pinch percentage. Set `state.showsSelectionRing = false` to hide
+them. Use `state.guide.dimensions` to show dimension marks for 3 s after
 landing and while selected or moving. Set `state.alwaysShowsDimensions = true` to keep
 them visible or `state.showsPlaneGuide = false` to hide the surface marks.
 By default, drag, twist and pinch can start anywhere in `AutoPlacementScene`. Double-tap anywhere to toggle between 100% and the last resized scale.
@@ -5819,6 +5822,11 @@ Key facts an AI codegen pass must get right:
 - Register the feedback on the node the gestures actually **edit**. In
   `AnchorNode(…, apply = { isEditable = true }) { ModelNode(…, isEditable = true) }` the anchor
   moves while the model turns and grows: call `rememberNodeEditingFeedback` once for each.
+- A two-finger twist turns the edited node around its **local +Y**. From 4.86, the ring
+  and sweep follow its XZ plane in perspective. For a picture on a wall, point the
+  editable pivot's +Y out of the wall and orient the picture inside it. Pass
+  `colors = NodeEditingOverlayColors(accent = …)` to change the blue. The thin edge
+  adjusts to the tint so the ring stays visible over the camera image.
 - `yawDegrees` comes from an `atan2` extraction, not `node.rotation.y` — the Euler
   decomposition saturates at ±90° on the Y axis.
 - `scaleLimit` is non-null exactly while `editableScaleRange` is rejecting updates. That
