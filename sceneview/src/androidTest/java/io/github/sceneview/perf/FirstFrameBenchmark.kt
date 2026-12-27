@@ -101,6 +101,7 @@ class FirstFrameBenchmark(private val model: String?, private val shaders: Strin
                         remember(modelLoader) {
                             modelLoader.compileShadersAhead = ahead
                             probe.attach(engine, modelLoader)
+                            modelLoader
                         }
                         SceneView(
                             modifier = Modifier.fillMaxSize(),
