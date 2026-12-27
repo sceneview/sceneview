@@ -591,9 +591,9 @@ fun LightingDemo(onBack: () -> Unit) {
                     extentZ = maxOf(heroFootprint, (LightingStage.PROBE_OFFSET_Z + LightingStage.PROBE_RADIUS) * 2f),
                     aspect = frame.restingAspect,
                     elevationDegrees = LIGHTING_ORBIT_ELEVATION_DEGREES,
-                    fill = 1f,
+                    fill = LIGHTING_FRAME_FILL,
                     azimuthInvariant = false,
-                ) * LIGHTING_HERO_DISTANCE_SCALE
+                )
             }
             SceneView(
                 modifier = Modifier.fillMaxSize(),
@@ -958,8 +958,8 @@ internal fun ScrollingRow(modifier: Modifier = Modifier, choices: @Composable Ro
 /** Low hero elevation for Lighting's dial-forward framing (independent of ProductConfigurator). */
 private const val LIGHTING_ORBIT_ELEVATION_DEGREES = 13f
 
-/** Distance scale over a 1.0 fit so the watch fills ~74 % of the free viewport width. */
-private const val LIGHTING_HERO_DISTANCE_SCALE = 0.80f
+/** Share of the free viewport the watch occupies in portrait, landscape and fullscreen. */
+private const val LIGHTING_FRAME_FILL = 0.88f
 
 /** Front-left 16° off camera: illuminates the -30° watch dial directly while casting a crisp shadow back-right. */
 private const val DEFAULT_KEY_AZIMUTH = -16f
