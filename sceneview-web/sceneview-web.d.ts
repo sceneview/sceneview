@@ -1,12 +1,15 @@
 // TypeScript declarations for `sceneview-web`, the browser build of SceneView (Filament.js).
 // To show a model, prefer `sceneview-web/viewer` or `sceneview-web/react`: colors, animations,
-// sharp on high-density screens. This entry adds Gaussian splats, 3MF and picking.
+// sharp on high-density screens. This entry adds STL, OBJ, PLY, 3MF, Gaussian splats and picking.
 
 export as namespace sceneview;
 
 /** Compile-time version string (e.g. `"4.14.0"`). Same value the
  *  Kotlin sources advertise via `SCENEVIEW_VERSION`. */
 export const version: string;
+
+/** Source unit for STL, OBJ and PLY meshes. Defaults to millimeters. */
+export type ModelUnit = 'mm' | 'cm' | 'm' | 'in';
 
 /** What each argument of {@link createViewerFull} means. No function takes this object:
  *  `createViewerFull` takes the values one by one. */
@@ -97,11 +100,13 @@ export interface NodeHandle {
  * doesn't surface in the JS runtime.
  */
 export interface SceneViewer {
-  /** Load a glTF, GLB or 3MF model from a URL. Resolves with the URL after loading.
-   *  It **adds** the model: the ones loaded before stay, and nothing removes them.
+  /** Load glTF, GLB, 3MF, STL, OBJ or a PLY mesh from a URL, including a blob URL.
+   *  Only STL, OBJ and PLY use `unit` (default 'mm'). For Gaussian PLY use {@link addSplatNode}.
+   *  Resolves with the URL after loading.
+   *  It adds the model. Loading the same URL again replaces that model.
    *  Rejects if loading fails, including when a 3MF model part exceeds 128 MiB
    *  after decompression, regardless of the downloaded archive size. */
-  loadModel(url: string): Promise<string>;
+  loadModel(url: string, unit?: ModelUnit): Promise<string>;
 
   /** Apply environment-map lighting (IBL only). `iblUrl` points at a
    *  Filament KTX1 environment file. */
@@ -179,10 +184,11 @@ export interface SceneViewer {
    *  under it (`handle.addChild`) to move them together. */
   addNode(): NodeHandle;
 
-  /** Load a glTF/GLB model as a node. The Promise resolves with the handle
+  /** Load a model as a node with the same formats and units as {@link loadModel}.
+   *  The Promise resolves with the handle
    *  once the model has finished loading (its content already in the scene).
    *  Rejects if the viewer is uninitialised. */
-  addModelNode(url: string): Promise<NodeHandle>;
+  addModelNode(url: string, unit?: ModelUnit): Promise<NodeHandle>;
 
   /** Load a 3D Gaussian Splatting capture (INRIA `.ply`, Niantic `.spz` or `.splat`) as a
    *  node and return its handle. The Promise resolves once the splat cloud has
@@ -295,6 +301,13 @@ export function modelViewerAutoRotate(
  * Detection can succeed for a model part that exceeds the web conversion limit.
  */
 export function isThreeMf(bytes: ArrayBuffer | ArrayBufferView): boolean;
+
+/** For a glTF-only renderer. Detect a mesh by content and convert it to GLB in meters.
+ *  3MF keeps its declared unit. Throws on damaged or unsupported data, including Gaussian PLY. */
+export function convertMesh(bytes: ArrayBuffer | ArrayBufferView, unit?: ModelUnit): {
+  format: '3MF' | 'STL' | 'OBJ' | 'PLY';
+  glb: Uint8Array;
+};
 
 /**
  * Converts a **3MF** to a self-contained GLB: metres, Y-up, flat-shaded, one material per 3MF

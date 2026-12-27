@@ -1,5 +1,7 @@
 package io.github.sceneview.web
 
+import io.github.sceneview.core.model.ModelConverter
+import io.github.sceneview.core.model.ModelFormat
 import io.github.sceneview.core.threemf.ThreeMfLoader
 import io.github.sceneview.web.nodes.defaultMainLightConfig
 import kotlinx.browser.document
@@ -42,6 +44,8 @@ fun main() {
     // wants the GLB — e.g. to hand it to another glTF viewer, or to a Blob URL.
     api["isThreeMf"] = ::jsIsThreeMf
     api["threeMfToGlb"] = ::jsThreeMfToGlb
+    // The MCP widget needs the same conversion without starting a second renderer.
+    api["convertMesh"] = ::jsConvertMesh
 
     // Cross-platform haptic facade (mirrors Android `SceneViewHaptic` and iOS
     // `SceneViewSwift.SceneViewHaptic`) — exposed as `sceneview.haptic.*` so
@@ -124,6 +128,22 @@ fun jsThreeMfToGlb(bytes: dynamic): Uint8Array {
             "threeMfToGlb expects an ArrayBuffer or an ArrayBufferView (Uint8Array, …)",
         )
     return Uint8Array(ThreeMfLoader.toGlb(threeMf).toArrayBuffer())
+}
+
+/** Convert a print or mesh for a glTF-only renderer, including one running without WebAssembly. */
+internal fun jsConvertMesh(bytes: dynamic, unit: String? = null): dynamic {
+    val source = asBytes(bytes)
+        ?: throw IllegalArgumentException("convertMesh expects an ArrayBuffer or an ArrayBufferView")
+    val format = meshFormat(source)
+    val result = js("({})")
+    result.format = when (format) {
+        ModelFormat.THREE_MF -> "3MF"
+        ModelFormat.PLY_MESH -> "PLY"
+        ModelFormat.STL, ModelFormat.OBJ -> format.name
+        else -> throw IllegalArgumentException("Expected 3MF, STL, OBJ or a PLY mesh.")
+    }
+    result.glb = Uint8Array(ModelConverter.toGlb(source, format, meshUnit(unit)).toArrayBuffer())
+    return result
 }
 
 /**

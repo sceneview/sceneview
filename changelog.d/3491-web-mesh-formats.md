@@ -1,0 +1,2 @@
+<!-- category: Added -->
+- **Open STL, OBJ and PLY meshes on the web ([#3491](https://github.com/sceneview/sceneview/issues/3491)).** The main `sceneview-web` entry and the MCP tool `view_3d_model` recognize the file by its contents. A 100 mm cube opens at 0.1 m. For a file drawn in inches, use `viewer.loadModel(url, "in")` or pass `unit: "in"` to the tool. Gaussian PLY scans still open with `viewer.addSplatNode(url)`.

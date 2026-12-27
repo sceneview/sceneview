@@ -15,6 +15,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { runInNewContext } from "node:vm";
+import { gzipSync } from "node:zlib";
 import { checkScriptViewer } from "./viewer/rendering.mjs";
 
 const moduleDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -121,6 +122,11 @@ test("the packed tarball works in consumer projects", async (t) => {
     .trim()
     .split("\n")
     .pop();
+  for (const file of ["sceneview-web.js", "sceneview-web-browser.js", "viewer/index.mjs", "viewer/react.mjs"]) {
+    const bytes = fs.readFileSync(path.join(staged, file));
+    t.diagnostic(`[bundle-size] ${file}: ${bytes.length} bytes, ${gzipSync(bytes, { level: 9 }).length} gzip`);
+  }
+  t.diagnostic(`[bundle-size] npm pack: ${fs.statSync(path.join(work, tarball)).size} bytes`);
 
   // 2. Install the tarball in an empty project, the way a consumer does.
   const consumer = path.join(work, "consumer");
@@ -156,15 +162,26 @@ console.log(JSON.stringify({ kinds, version, sameAsGlobal: createViewer === glob
   assert.equal(esm.namespaceKind, "function");
   assert.equal(esm.sameAsGlobal, true);
 
-  // 4. Same through require().
+  // 4. Same through require(). The widget's converter works without WebGL and respects subviews.
   fs.writeFileSync(
     path.join(consumer, "cjs.cjs"),
     `const sceneview = require("sceneview-web");
-console.log(JSON.stringify({ createViewer: typeof sceneview.createViewer, isThreeMf: sceneview.isThreeMf(new Uint8Array(4)) }));
+const header = ["skip!ply", "format binary_little_endian 1.0", "element vertex 3",
+  ...["x", "y", "z", "red", "green", "blue"].map(key => "property uchar " + key),
+  "element face 1", "property list uchar uchar vertex_indices", "end_header", ""].join("\\n");
+const ply = Buffer.concat([Buffer.from(header), Buffer.from([
+  0, 0, 0, 255, 0, 0,  100, 0, 0, 0, 255, 0,  0, 100, 0, 0, 0, 255,  3, 0, 1, 2,
+])]);
+const { format, glb } = sceneview.convertMesh(ply.subarray(5));
+const bytes = Buffer.from(glb);
+const doc = JSON.parse(bytes.toString("utf8", 20, 20 + bytes.readUInt32LE(12)));
+console.log(JSON.stringify({ createViewer: typeof sceneview.createViewer,
+  isThreeMf: sceneview.isThreeMf(new Uint8Array(4)), format, magic: bytes.toString("ascii", 0, 4),
+  colors: "COLOR_0" in doc.meshes[0].primitives[0].attributes }));
 `
   );
   const cjs = JSON.parse(run("node", ["cjs.cjs"], consumer).trim().split("\n").pop());
-  assert.deepEqual(cjs, { createViewer: "function", isThreeMf: false });
+  assert.deepEqual(cjs, { createViewer: "function", isThreeMf: false, format: "PLY", magic: "glTF", colors: true });
 
   // Deep imports of the bundle, with and without the extension: browser bundlers read the
   // `browser` condition of `exports` and get the build that knows its .wasm, Node the plain one.

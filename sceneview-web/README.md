@@ -4,8 +4,9 @@ A 3D model viewer for web pages, drawn by **Filament.js** (WebGL2 and WebAssembl
 engine of SceneView Android.
 
 It opens **GLB and glTF**: `sceneview-web/react` and `sceneview-web/viewer`. The
-[main entry](#the-main-entry-splats-3mf-picking), `sceneview-web`, also opens **3MF** and
-**Gaussian splats** (`.ply`, `.spz`).
+[main entry](#the-main-entry-splats-3mf-picking), `sceneview-web`, also opens **3MF**,
+**STL, OBJ and PLY meshes** (from 4.86) and **Gaussian splats** (`.ply`, `.spz`, `.splat`).
+For a GLB or glTF page, `/viewer` and `/react` skip the Kotlin mesh readers.
 
 ```bash
 npm install sceneview-web
@@ -92,7 +93,7 @@ This package has no AR and no VR. For "view in your space" from a page, use
 ## The main entry: splats, 3MF, picking
 
 `import … from "sceneview-web"` is another viewer, with its own API and its own Filament.js. Use it
-for what `sceneview-web/viewer` does not have: Gaussian splats, 3MF files and picking. Vite and
+for Gaussian splats, 3MF, STL, OBJ, PLY meshes and picking. Vite and
 webpack 5 build it; Turbopack, the default of Next.js, does not.
 
 ```js
@@ -103,7 +104,13 @@ const scan = await viewer.addSplatNode("/scans/garden.spz");
 viewer.fitToModels();
 ```
 
-- `loadModel(url)` **adds** a model; the ones loaded before stay.
+- `loadModel(url)` **adds** a model. Loading the same URL again replaces that model.
+- `loadModel`, `addModelNode` and `modelViewer` recognize files by content, even from a
+  `blob:` URL. For a Gaussian PLY scan, use `addSplatNode`. A PLY mesh keeps its vertex colors.
+  OBJ loads in neutral gray without fetching an external `.mtl` or textures.
+- STL, OBJ and PLY meshes have no standard unit. The viewer preserves the axes and assumes
+  millimeters, so a 100 mm cube measures 0.1 m. Pass `"mm"`, `"cm"`, `"m"` or `"in"` as the second
+  argument to `loadModel` or `addModelNode`. GLB and glTF use meters and 3MF keeps its declared unit.
 - `addSplatNode(url)` accepts INRIA `.ply`, Niantic `.spz` and headerless `.splat`. Keep the
   `.splat` extension in the URL path. A query string or fragment is fine.
   A `blob:` URL from a dropped file loses the file name, so it works for PLY and SPZ only.
@@ -118,6 +125,20 @@ viewer.fitToModels();
 - Nothing sets a color, a material or an animation: the first animation of the file plays.
 - It draws at one canvas pixel per CSS pixel. `dispose()` does not release the WebGL context, and
   browsers keep about 16 of them: prefer `sceneview-web/viewer` for a page that opens and closes viewers.
+
+For a file selected on the page, keep its URL until loading finishes. A damaged file rejects
+the promise with a message you can display.
+
+```js
+const url = URL.createObjectURL(file);
+try {
+  await viewer.loadModel(url, "in"); // This part was drawn in inches.
+} catch (error) {
+  document.getElementById("status").textContent = error.message;
+} finally {
+  URL.revokeObjectURL(url);
+}
+```
 
 From 4.85, `sceneview-web.js` alone provides `isThreeMf` and `threeMfToGlb`. Load the matching Filament.js before creating a viewer.
 
@@ -143,6 +164,7 @@ The npm import registers the same functions on `globalThis.sceneview`.
 | `sceneview.modelViewerAutoRotate(canvasId, modelUrl, autoRotate)` | Like `modelViewer` with explicit auto-rotate override |
 | `sceneview.isThreeMf(bytes)` | `true` if the `ArrayBuffer` / typed array is a 3MF package |
 | `sceneview.threeMfToGlb(bytes)` | Convert 3MF bytes to GLB bytes (`Uint8Array`); `loadModel` already accepts a `.3mf` URL directly |
+| `sceneview.convertMesh(bytes, unit?)` | For a glTF-only renderer, convert STL, OBJ, a PLY mesh or 3MF to `{ format, glb }`. The GLB is a `Uint8Array` in meters. |
 | `sceneview.haptic` | Cross-platform haptic facade (`sceneview.haptic.light()` etc.); no-op where the browser has no vibration API |
 | `sceneview.version` | Library version string |
 
@@ -155,7 +177,7 @@ to release it. Initialization errors have no viewer.
 
 | Method | Description |
 |---|---|
-| `viewer.loadModel(url)` | Add a glTF, GLB or 3MF model, centered and framed; resolves when decoded |
+| `viewer.loadModel(url, unit?)` | Add a glTF, GLB, 3MF, STL, OBJ or PLY mesh, centered and framed. Resolves with the URL. |
 | `viewer.setEnvironment(iblUrl)` | Apply IBL environment lighting (KTX1) |
 | `viewer.setEnvironmentWithSkybox(iblUrl, skyboxUrl)` | Apply environment lighting AND skybox |
 | `viewer.setCameraOrbit(theta, phi, distance)` | Set camera orbit in spherical coordinates |

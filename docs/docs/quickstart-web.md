@@ -124,9 +124,11 @@ engine and lighting, when you need browser rendering of `.3mf` print projects or
 
 ## Gaussian splats, 3MF and picking
 
-The main entry of the package, `import { createViewer } from "sceneview-web"`, is another viewer
-with another API. Use it for what the one above does not have: Gaussian splats
-(`addSplatNode`, `.ply`, `.spz` and `.splat`), 3MF files, and picking (`hitTest`).
+Use `import { createViewer } from "sceneview-web"` for Gaussian splats
+(`addSplatNode`, `.ply`, `.spz` and `.splat`), 3MF files and picking (`hitTest`).
+From 4.86 this entry also opens [STL, OBJ and PLY meshes](formats.md) by content, even from a
+`blob:` URL. Use `await viewer.loadModel(url)` for millimeters or pass a second argument
+such as `await viewer.loadModel(url, "in")` for inches.
 
 ```html
 <canvas id="scene-canvas" style="display:block;width:100%;height:480px"></canvas>
@@ -142,6 +144,6 @@ with another API. Use it for what the one above does not have: Gaussian splats
 ```
 
 It has its own Filament.js ({{ filament_web_version }}): do not mix the scripts of the two
-viewers. Here `loadModel(url)` adds to the scene instead of replacing the model, and nothing sets
-a color, a material or an animation. Splats render as oriented ellipses using the stored base color.
+viewers. Here `loadModel(url)` adds to the scene. Loading the same URL again replaces that model.
+This viewer has no color, material or animation controls. Splats render as oriented ellipses using the stored base color.
 See its [declarations](https://github.com/sceneview/sceneview/blob/main/sceneview-web/sceneview-web.d.ts).

@@ -14,22 +14,12 @@ import kotlin.test.assertFalse
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
-/**
- * Unit tests for [ThreeMfConverter] — the step that lets `loadModel` take a `.3mf` URL (#3482).
- *
- * The parsing itself is covered by `sceneview-core`'s 23 3MF tests, on both the JVM and this
- * very JS target. What is web-specific, and what these cover, is the *plumbing*: the cheap ZIP
- * gate, the no-copy pass-through for everything that is not a 3MF, and the `ArrayBuffer` ⇄
- * `ByteArray` round trip that a wrong `unsafeCast` would corrupt in silence.
- *
- * The fixture is byte-identical to `ThreeMfTestFixtures.CubeThreeMf` in the core tests — a real
- * 20 mm two-coloured cube written by Python's `zipfile` with `ZIP_DEFLATED`.
- */
-class ThreeMfConverterTest {
+/** Web-specific byte views and routing. The mesh readers are tested in sceneview-core. */
+class ModelPayloadTest {
 
     @Test
     fun convertsARealThreeMfToGlb() {
-        val glb = ThreeMfConverter.convert(cubeThreeMf())
+        val glb = modelPayload(cubeThreeMf())
         val head = Uint8Array(glb, 0, 4)
         assertEquals(
             "glTF",
@@ -49,7 +39,7 @@ class ThreeMfConverterTest {
         assertTrue(jsIsThreeMf(bytes), "the archive still contains a model part")
         val conversionError = assertFailsWith<ThreeMfParseException> { jsThreeMfToGlb(bytes) }
         assertContains(conversionError.message.orEmpty(), "134217728-byte limit")
-        val error = assertFailsWith<ThreeMfParseException> { ThreeMfConverter.convert(bytes.buffer) }
+        val error = assertFailsWith<ThreeMfParseException> { modelPayload(bytes.buffer) }
         assertContains(error.message.orEmpty(), "134217728-byte limit")
     }
 
@@ -63,24 +53,47 @@ class ThreeMfConverterTest {
         // The cheap gate's whole point: a 100 MB GLB must not be copied just to
         // find out it is not a 3MF. Identity, not equality, is the assertion.
         val glb = bufferOf(0x67, 0x6C, 0x54, 0x46, 0x02, 0x00, 0x00, 0x00)
-        assertSame(glb, ThreeMfConverter.convert(glb))
+        assertSame(glb, modelPayload(glb))
         assertFalse(jsIsThreeMf(glb))
     }
 
     @Test
-    fun aPlainZipThatIsNotAThreeMfIsReturnedUntouched() {
-        // Passes the 4-byte magic gate, fails the central-directory lookup: the
-        // payload must come back untouched rather than throw or return garbage.
-        val zip = bufferOf(0x50, 0x4B, 0x03, 0x04, 0x14, 0x00, 0x00, 0x00)
-        assertSame(zip, ThreeMfConverter.convert(zip))
-        assertFalse(jsIsThreeMf(zip))
+    fun jsonGltfKeepsItsOriginalBuffer() {
+        val gltf = """{"asset":{"version":"2.0"},"buffers":[{"uri":"mesh.bin","byteLength":12}]}"""
+            .encodeToByteArray().toArrayBuffer()
+        assertSame(gltf, modelPayload(gltf, meshUnit("in")))
     }
 
     @Test
-    fun aTruncatedPayloadIsReturnedUntouched() {
-        val tiny = bufferOf(0x50, 0x4B)
-        assertSame(tiny, ThreeMfConverter.convert(tiny))
-        assertFalse(jsIsThreeMf(tiny))
+    fun rejectsUnknownAndTruncatedFilesBeforeFilament() {
+        for (zip in listOf(bufferOf(0x50, 0x4B, 0x03, 0x04), bufferOf(0x50, 0x4B))) {
+            assertFalse(jsIsThreeMf(zip))
+            val error = assertFailsWith<IllegalArgumentException> { modelPayload(zip) }
+            assertContains(error.message.orEmpty(), "damaged")
+        }
+    }
+
+    @Test
+    fun asciiStlUsesTheSelectedUnitInMeters() {
+        val stl = """
+            solid plate
+            facet normal 0 0 1
+            outer loop
+            vertex 0 0 0
+            vertex 100 0 0
+            vertex 0 100 0
+            endloop
+            endfacet
+            endsolid plate
+        """.trimIndent().encodeToByteArray().toArrayBuffer()
+        for ((unit, width) in listOf(null to 0.1, "mm" to 0.1, "cm" to 1.0, "m" to 100.0, "in" to 2.54)) {
+            val glb = modelPayload(stl, meshUnit(unit))
+            val length = org.khronos.webgl.DataView(glb).getInt32(12, true)
+            val json = Int8Array(glb, 20, length).unsafeCast<ByteArray>().decodeToString()
+            val doc = JSON.parse<dynamic>(json)
+            assertEquals(width, doc.accessors[0].max[0] as Double, 0.00001)
+        }
+        assertFailsWith<IllegalArgumentException> { meshUnit("yards") }
     }
 
     @Test

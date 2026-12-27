@@ -1,5 +1,6 @@
 package io.github.sceneview.web
 
+import io.github.sceneview.core.model.ModelUnit
 import io.github.sceneview.web.bindings.FilamentAsset
 import io.github.sceneview.web.bindings.newEntity
 import io.github.sceneview.web.bindings.readFloat3
@@ -20,7 +21,7 @@ import io.github.sceneview.web.nodes.SplatNode
 // Content factories that return a node: extensions, not members, to keep SceneView small.
 
 /**
- * Loads a glTF/GLB model and wraps it in a [ModelNode] added to the retained
+ * Loads a model and wraps it in a [ModelNode] added to the retained
  * node tree — the web mirror of Android's `ModelNode(modelInstance)`.
  *
  * The returned node is usable immediately; the model content attaches to it
@@ -46,6 +47,7 @@ internal fun SceneView.addModelNodeInternal(
     scale: Float = 1f,
     onLoaded: ((FilamentAsset) -> Unit)? = null,
     onError: ((Throwable) -> Unit)? = null,
+    unit: ModelUnit? = null,
 ): ModelNode {
     val node = ModelNode(engine, newEntity())
     node.onReleaseAsset = { releaseModelAsset(node) }
@@ -59,6 +61,7 @@ internal fun SceneView.addModelNodeInternal(
         autoAnimate = autoAnimate,
         scale = scale,
         modelNode = node,
+        unit = unit,
         onError = onError,
     )
     return node

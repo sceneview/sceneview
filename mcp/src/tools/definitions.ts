@@ -12,7 +12,7 @@ import { DEBUG_CATEGORIES } from "../debug-issue.js";
 import { MODEL_FILE_TOOLS } from "../model-file.js";
 import { PLATFORM_IDS } from "../platform-setup.js";
 import { ACCEPTED_SAMPLE_IDS, SAMPLE_IDS, SAMPLES } from "../samples.js";
-import { WIDGET_3D_VIEWER_URI, WIDGET_SHOW_IN_SPACE_URI } from "../widgets.js";
+import { MODEL_UNITS, WIDGET_3D_VIEWER_URI, WIDGET_SHOW_IN_SPACE_URI } from "../widgets.js";
 import type { ToolAnnotations, ToolDefinition } from "./types.js";
 
 /** `openWorldHint` marks the tools that reach beyond this server: the network, the CLI, the disk. */
@@ -812,14 +812,20 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "view_3d_model",
     description:
-      "Shows an interactive 3D model in the conversation, from a public GLB, glTF or 3MF URL: orbit, zoom, auto-rotate, and a link to view it in AR on a phone. A 3MF file, the format of 3D printing, is converted to glTF in the browser, so a printable model can be previewed without a download.",
+      "Shows a public GLB, glTF, 3MF, STL, OBJ or PLY mesh in the conversation with orbit, zoom, auto-rotation and a phone AR link. The browser detects the format from the file contents. Gaussian splat scans need a splat viewer.",
     inputSchema: {
       type: "object",
       properties: {
         modelUrl: {
           type: "string",
           description:
-            "Public HTTPS URL to a .glb, .gltf or .3mf 3D model file (`model/gltf-binary`, `model/gltf+json`, `model/3mf`). Must be CORS-enabled. Works with assets from sceneview.dev, model-viewer-textured CDN, Sketchfab download URLs, and the 3D media of a Shopify product (`cdn.shopify.com/3d/models/…`, found as the `model` media in the product page's public `.js` JSON). A 3MF — what a 3D-print flow or a slicer produces — is converted to glTF inside the widget, in real-world units.",
+            "Public, CORS-enabled HTTPS URL to a .glb, .gltf, .3mf (model/3mf), .stl, .obj or .ply mesh. The link can omit the extension. Supported hosts include sceneview.dev, modelviewer.dev, Sketchfab downloads and Shopify product media (cdn.shopify.com/3d/models/…).",
+        },
+        unit: {
+          type: "string",
+          enum: MODEL_UNITS,
+          description:
+            "Source unit for STL, OBJ and PLY meshes. Defaults to millimeters (mm). GLB and glTF use meters and 3MF keeps its declared unit.",
         },
         title: {
           type: "string",
@@ -849,6 +855,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
       type: "object",
       properties: {
         modelUrl: { type: "string" },
+        unit: { type: "string", enum: MODEL_UNITS },
         title: { type: "string" },
         autoRotate: { type: "boolean" },
         ar: { type: "boolean" },

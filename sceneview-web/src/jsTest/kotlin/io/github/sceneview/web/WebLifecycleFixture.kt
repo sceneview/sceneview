@@ -157,8 +157,8 @@ internal class WebLifecycleFixture {
             val response: dynamic = js("({})")
             response.ok = status in 200..299
             response.status = status
-            // Invalid GLB bytes are handed to the recording AssetLoader.
-            response.arrayBuffer = { -> Promise.resolve<dynamic>(js("new ArrayBuffer(16)")) }
+            // The recording AssetLoader decides whether this GLB is valid.
+            response.arrayBuffer = { -> Promise.resolve<dynamic>(js("new Uint8Array([103,108,84,70]).buffer")) }
             Promise.resolve<dynamic>(response)
         }
     }

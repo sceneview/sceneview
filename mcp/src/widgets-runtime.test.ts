@@ -28,8 +28,12 @@ const model = {
   modelUrl: "https://modelviewer.dev/shared-assets/models/Astronaut.glb",
   title: "Astronaut",
 };
+const download = (body = "glTF") => ({
+  ok: true,
+  arrayBuffer: async () => new TextEncoder().encode(body).buffer,
+});
 const flush = async () => {
-  for (let i = 0; i < 40; i++) await Promise.resolve();
+  for (let i = 0; i < 80; i++) await Promise.resolve();
 };
 
 // Exercise the website renderer's real camera math without creating a GPU context.
@@ -68,6 +72,7 @@ function harness(
     height?: number;
     openai?: Record<string, unknown>;
     query?: string;
+    convertMesh?: (bytes: ArrayBuffer, unit: string) => unknown;
     fetch?: (input: string, init?: { signal?: AbortSignal }) => Promise<unknown>;
   } = {}
 ) {
@@ -142,6 +147,8 @@ function harness(
   const listeners: Record<string, (event: any) => void> = {};
   const messages: any[] = [];
   const scripts: string[] = [];
+  const blobs: Blob[] = [];
+  const revoked: string[] = [];
   const primary = {
     loadModel: vi.fn(async () => {
       if (options.primaryLoadError) throw new Error("HTTP 404 loading the model");
@@ -225,6 +232,9 @@ function harness(
       appendChild: (script: any) => {
         scripts.push(script.src);
         if (script.src?.includes("sceneview.js")) window.SceneView = { create: primaryFactory };
+        if (script.src?.includes("sceneview-web.js")) {
+          window.sceneview = { convertMesh: options.convertMesh };
+        }
         if (script.src === fallbackUrl) {
           if (fallbackDownloadFailures > 0) {
             fallbackDownloadFailures--;
@@ -252,11 +262,8 @@ function harness(
   const wasm = vi.fn(async () => {
     if (options.wasm === false) throw new WebAssembly.CompileError("WASM blocked by CSP");
   });
-  const fetchModel = vi.fn(
-    options.fetch ||
-      (async () => {
-        throw new Error("Unexpected model fetch");
-      })
+  const fetchModel = vi.fn<NonNullable<typeof options.fetch>>(
+    options.fetch ?? (async () => download())
   );
   runInNewContext(scriptOf(options.space ? WIDGET_SHOW_IN_SPACE_HTML : WIDGET_3D_VIEWER_HTML), {
     window,
@@ -269,7 +276,11 @@ function harness(
       }
       observe() {}
     },
-    URL,
+    Blob,
+    URL: Object.assign(class extends URL {}, {
+      createObjectURL: (blob: Blob) => `blob:${blobs.push(blob)}`,
+      revokeObjectURL: (url: string) => revoked.push(url),
+    }),
     URLSearchParams,
     Uint8Array,
     AbortController,
@@ -295,6 +306,8 @@ function harness(
         .addEventListener.mock.calls.find((call: unknown[]) => call[0] === event)[1](),
     messages,
     scripts,
+    blobs,
+    revoked,
     primary,
     fallback,
     primaryFactory,
@@ -355,6 +368,81 @@ describe("widget renderer selection", () => {
       h.close();
     }
     expect(h.primary.dispose).toHaveBeenCalledOnce();
+  });
+  it("downloads a GLB once without the converter and keeps a JSON glTF URL for sidecars", async () => {
+    const h = harness({
+      fetch: async (url) => (url.endsWith("part.stl") ? download() : download(' {"asset":{}}')),
+    });
+    try {
+      h.deliver({ modelUrl: "https://sceneview.dev/part.stl" });
+      await flush();
+      expect(h.fetchModel).toHaveBeenCalledOnce();
+      expect(h.elements.get("format").textContent).toBe("GLB");
+      expect(await h.blobs[0].text()).toBe("glTF");
+      expect(h.revoked).toEqual(["blob:1"]);
+      h.deliver({ modelUrl: "https://sceneview.dev/download" });
+      await flush();
+      expect(h.elements.get("format").textContent).toBe("glTF");
+      expect(h.primary.loadModel).toHaveBeenLastCalledWith("https://sceneview.dev/download");
+      expect(h.scripts.some((src) => src.includes("sceneview-web.js"))).toBe(false);
+    } finally {
+      h.close();
+    }
+  });
+  it.each(["3MF", "STL", "OBJ", "PLY"])(
+    "converts %s by content for either renderer",
+    async (format) => {
+      const convertMesh = vi.fn(() => ({ format, glb: new TextEncoder().encode("glTF") }));
+      const h = harness({
+        convertMesh,
+        fetch: async () => download("mesh"),
+        primaryLoadError: true,
+      });
+      try {
+        h.deliver({ ...model, unit: "in" });
+        await flush();
+        expect(convertMesh).toHaveBeenCalledWith(new TextEncoder().encode("mesh").buffer, "in");
+        expect(h.elements.get("format").textContent).toBe(
+          format === "3MF" ? "3MF" : `${format} · in`
+        );
+        expect(await h.blobs[0].text()).toBe("glTF");
+        expect(h.primary.loadModel).toHaveBeenCalledWith("blob:1");
+        expect(h.fallback.loadModel).toHaveBeenCalledWith("blob:1");
+        expect(h.revoked).toEqual(["blob:1"]);
+      } finally {
+        h.close();
+      }
+    }
+  );
+  it("reports conversion errors and can retry a nameless mesh in millimeters", async () => {
+    const convertMesh = vi
+      .fn()
+      .mockImplementationOnce(() => {
+        throw new Error("PLY has no face element");
+      })
+      .mockReturnValue({ format: "STL", glb: new Uint8Array(4) });
+    const h = harness({
+      convertMesh,
+      fetch: async (url) => (url === model.modelUrl ? download() : download("mesh")),
+    });
+    try {
+      h.deliver();
+      await flush();
+      const data = { modelUrl: "https://sceneview.dev/download" };
+      h.deliver(data);
+      await flush();
+      expect(h.elements.get("error-detail").textContent).toBe("PLY has no face element");
+      expect(h.primary.loadModel).toHaveBeenCalledOnce();
+      expect(h.primary.dispose).toHaveBeenCalledOnce();
+      h.deliver(data);
+      await flush();
+      expect(convertMesh).toHaveBeenLastCalledWith(expect.any(ArrayBuffer), "mm");
+      expect(h.primaryFactory).toHaveBeenCalledTimes(2);
+      expect(h.elements.get("format").textContent).toBe("STL · assumed mm");
+      expect(h.elements.get("error").hidden).toBe(true);
+    } finally {
+      h.close();
+    }
   });
   it("does not download Filament after a CSP-denied WASM probe", async () => {
     const h = harness({ wasm: false });
@@ -506,7 +594,8 @@ describe("widget renderer selection", () => {
       h.deliver({ ...model, modelUrl: "https://sceneview.dev/new.glb", title: "New model" });
       await flush();
       expect(h.primaryFactory).toHaveBeenCalledOnce();
-      expect(h.primary.loadModel).toHaveBeenCalledWith("https://sceneview.dev/new.glb");
+      expect(h.fetchModel.mock.calls[0][0]).toBe("https://sceneview.dev/new.glb");
+      expect(h.primary.loadModel).toHaveBeenCalledWith("blob:1");
       expect(h.elements.get("title").textContent).toBe("New model");
     } finally {
       h.close();
@@ -520,7 +609,7 @@ describe("widget renderer selection", () => {
         modelUrl: "https://sceneview.github.io/models/platforms/moto_helmet_v2.glb?v=1",
       });
       await flush();
-      expect(h.primary.loadModel).toHaveBeenCalledWith(
+      expect(h.fetchModel.mock.calls[0][0]).toBe(
         "https://sceneview.dev/models/platforms/moto_helmet_v2.glb?v=1"
       );
     } finally {
@@ -535,7 +624,7 @@ describe("widget renderer selection", () => {
     });
     try {
       await flush();
-      expect(h.primary.loadModel).toHaveBeenCalledWith(
+      expect(h.fetchModel.mock.calls[0][0]).toBe(
         "https://sceneview.dev/models/platforms/moto_helmet_v2.glb"
       );
     } finally {
@@ -545,7 +634,8 @@ describe("widget renderer selection", () => {
   it("aborts a stale 3MF download and starts the latest GLB independently", async () => {
     let staleSignal: AbortSignal | undefined;
     const h = harness({
-      fetch: async (_input, init) => {
+      fetch: async (input, init) => {
+        if (input.endsWith("latest.glb")) return download();
         staleSignal = init?.signal;
         return await new Promise(() => {});
       },
@@ -560,7 +650,8 @@ describe("widget renderer selection", () => {
 
       expect(staleSignal?.aborted).toBe(true);
       expect(h.primary.loadModel).toHaveBeenCalledOnce();
-      expect(h.primary.loadModel).toHaveBeenCalledWith("https://example.com/latest.glb");
+      expect(h.fetchModel.mock.calls[1][0]).toBe("https://example.com/latest.glb");
+      expect(h.primary.loadModel).toHaveBeenCalledWith("blob:1");
       expect(h.elements.get("title").textContent).toBe("Latest");
       expect(h.elements.get("html").dataset.renderer).toBe("filament");
     } finally {

@@ -3,6 +3,7 @@ package io.github.sceneview.web
 import io.github.sceneview.collision.Ray
 import io.github.sceneview.collision.TransformProvider
 import io.github.sceneview.core.model.ModelFormat
+import io.github.sceneview.core.model.ModelUnit
 import io.github.sceneview.core.splat.SplatParser
 import io.github.sceneview.math.toMatrix
 import io.github.sceneview.math.toTransform
@@ -525,14 +526,13 @@ class SceneView internal constructor(
     }
 
     /**
-     * Load a glTF/GLB, or a **3MF** (`.3mf`), model from a URL and add it to the scene. On the web,
-     * a 3MF model part may occupy up to 128 MiB after decompression, whatever the archive size.
+     * Load a glTF, GLB, 3MF, STL, OBJ or PLY mesh. Unitless meshes default to millimeters.
+     * A 3MF model part may occupy up to 128 MiB after decompression.
      *
      * Loading the same URL again replaces the previous direct load. Use [addModelNode] for
      * independent instances of the same model.
      *
-     * @param url URL to the .glb, .gltf or .3mf file, including a `blob:` URL (a file dropped on
-     *   the page)
+     * @param url URL of the model, including a `blob:` URL for a file dropped on the page
      * @param onLoaded Optional callback when the model is fully loaded (with resources)
      * @param autoAnimate When `true` (default) the render loop plays the model's animation 0;
      *   `false` renders it static.
@@ -566,6 +566,7 @@ class SceneView internal constructor(
         scale: Float = 1f,
         modelNode: ModelNode? = null,
         onError: ((Throwable) -> Unit)? = null,
+        unit: ModelUnit? = null,
     ) {
         if (destroyed) {
             onError?.invoke(CancellationException("SceneView has been destroyed"))
@@ -610,8 +611,7 @@ class SceneView internal constructor(
                 settleLoad(CancellationException("Model load cancelled: $url"))
                 return@then null
             }
-            // A `.3mf` becomes a GLB here; anything else passes through as the same instance.
-            val payload = ThreeMfConverter.convert(buffer.unsafeCast<ArrayBuffer>())
+            val payload = modelPayload(buffer.unsafeCast<ArrayBuffer>(), unit)
             // Filament.js has no `image/webp` texture provider: re-encode embedded WebP images to
             // PNG. A model without WebP passes through as the same instance.
             WebPTextureTranscoder.transcode(payload)
@@ -686,7 +686,7 @@ class SceneView internal constructor(
             }
         }.catch { error ->
             if (loadedAssets.current(assetKey) == createdAsset) loadedAssets.release(assetKey)
-            console.error("SceneView: Error fetching model from $url", error)
+            console.error("SceneView: Error loading model from $url", error)
             settleLoad(error)
         }
     }
@@ -1357,7 +1357,7 @@ class SceneViewBuilder(private val sceneView: SceneView) {
         lightConfig = config
     }
 
-    /** Add a glTF/GLB model by URL. */
+    /** Add a model by URL with the same formats and default units as [SceneView.loadModel]. */
     fun model(url: String, block: ModelConfig.() -> Unit = {}) {
         modelConfigs.add(ModelConfig(url).apply(block))
     }

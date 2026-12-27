@@ -78,7 +78,7 @@ VERSION="$VERSION" FILAMENT_VERSION="$FILAMENT_VERSION" OUT_DIR="$OUT_DIR" node 
   const manifest = {
     name: "sceneview-web",
     version: process.env.VERSION,
-    description: "3D model viewer for web pages and React, drawn by Filament.js (WebGL2, WebAssembly). Opens GLB and glTF; the main entry also opens 3MF and Gaussian splats (.ply, .spz).",
+    description: "3D model viewer for web pages and React, drawn by Filament.js (WebGL2, WebAssembly). Opens GLB and glTF. The main entry also opens STL, OBJ, PLY, 3MF and Gaussian splats.",
     // `index.js` re-exports the API by name for `import` / `require`.
     main: "index.js",
     browser: {
@@ -126,7 +126,7 @@ VERSION="$VERSION" FILAMENT_VERSION="$FILAMENT_VERSION" OUT_DIR="$OUT_DIR" node 
     unpkg: "sceneview-web.js",
     dependencies: { filament: process.env.FILAMENT_VERSION },
     keywords: [
-      "3d", "webgl", "filament", "sceneview", "gltf", "glb", "3mf", "gaussian-splatting", "model-viewer", "react", "wasm",
+      "3d", "webgl", "filament", "sceneview", "gltf", "glb", "3mf", "stl", "obj", "ply", "gaussian-splatting", "model-viewer", "react", "wasm",
     ],
     homepage: "https://github.com/sceneview/sceneview",
     repository: {
