@@ -4658,6 +4658,10 @@ public final class io/github/sceneview/utils/DebugStats {
 public final class io/github/sceneview/utils/DebugStats$Companion {
 }
 
+public final class io/github/sceneview/utils/DetachedSurfaceTextureKt {
+	public static final fun detachedSurfaceTexture ()Landroid/graphics/SurfaceTexture;
+}
+
 public final class io/github/sceneview/utils/FileCache {
 	public static final field $stable I
 	public static final field DIRECTORY_NAME Ljava/lang/String;

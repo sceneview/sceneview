@@ -39,6 +39,7 @@ import io.github.sceneview.safeDestroyStream
 import io.github.sceneview.safeDestroyTexture
 import io.github.sceneview.safeDestroyVertexBuffer
 import io.github.sceneview.safeRecycleEntity
+import io.github.sceneview.utils.detachedSurfaceTexture
 import java.nio.FloatBuffer
 import java.nio.ShortBuffer
 
@@ -66,7 +67,7 @@ internal class ARFallbackCameraFeed(
     private val thread = HandlerThread("SceneViewFallbackCamera").apply { start() }
     private val worker = Handler(thread.looper)
 
-    private val surfaceTexture = SurfaceTexture(0).apply { detachFromGLContext() }
+    private val surfaceTexture = detachedSurfaceTexture()
     private val surface = Surface(surfaceTexture)
     private val stream: Stream =
         StreamHelper.setStreamSource(Stream.Builder(), surfaceTexture).build(engine)
