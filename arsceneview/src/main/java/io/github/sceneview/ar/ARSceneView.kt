@@ -1682,9 +1682,10 @@ fun ARSceneView(
     // content first, so its disposals still see an open session. `Compat2xARChildNodes` releases
     // the 2.x `childNodes` anchors there; composed earlier, they would be detached through a closed
     // session (#5216, crash class of #4026).
-    // The AR camera starts at the origin. Put a bare root panel one meter along world -Z.
-    // A child (in particular, a panel under an anchor) always starts at its parent's origin.
-    ProvideViewNodeHost(viewNodeWindowManager, lifecycle, cameraNode, rootZ = -1f) {
+    ProvideViewNodeHost(
+        viewNodeWindowManager, lifecycle, cameraNode,
+        isCameraTracking = { cameraNode.frame != null && cameraNode.trackingState == TrackingState.TRACKING },
+    ) {
         if (content == null) return@ProvideViewNodeHost
         val scope = remember(engine, modelLoader, materialLoader, environmentLoader, nodeManager) {
             ARSceneScope(

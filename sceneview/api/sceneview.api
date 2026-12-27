@@ -714,7 +714,7 @@ public final class io/github/sceneview/SurfaceType : java/lang/Enum {
 }
 
 public final class io/github/sceneview/ViewNodeHostKt {
-	public static final fun ProvideViewNodeHost (Lio/github/sceneview/node/ViewNode$WindowManager;Landroidx/lifecycle/Lifecycle;Lio/github/sceneview/node/CameraNode;FLkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;I)V
+	public static final fun ProvideViewNodeHost (Lio/github/sceneview/node/ViewNode$WindowManager;Landroidx/lifecycle/Lifecycle;Lio/github/sceneview/node/CameraNode;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
 }
 
 public final class io/github/sceneview/ViewportPadding {

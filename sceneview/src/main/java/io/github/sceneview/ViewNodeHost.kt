@@ -7,6 +7,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.DefaultLifecycleObserver
@@ -14,14 +15,17 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import io.github.sceneview.math.Position
 import io.github.sceneview.node.CameraNode
+import io.github.sceneview.node.ViewNode
 import io.github.sceneview.node.ViewNode.WindowManager
 
 /** The same window and camera reach root nodes, children and AR anchors. */
 internal class ViewNodeHost(
     val window: ViewNodeWindow,
-    val cameraPosition: () -> Position,
-    val rootZ: Float,
-)
+    val camera: CameraNode,
+    val isCameraTracking: (() -> Boolean)?,
+) {
+    val cameraPosition: () -> Position = { camera.worldPosition }
+}
 
 internal val LocalViewNodeHost = compositionLocalOf<ViewNodeHost> {
     error("Declare ViewNode inside SceneView or ARSceneView")
@@ -37,7 +41,7 @@ fun ProvideViewNodeHost(
     windowManager: WindowManager?,
     lifecycle: Lifecycle,
     cameraNode: CameraNode,
-    rootZ: Float,
+    isCameraTracking: (() -> Boolean)? = null,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
@@ -58,11 +62,32 @@ fun ProvideViewNodeHost(
     }
     // A caller can also attach imperative nodes to an explicitly supplied scene manager.
     if (windowManager != null) window.Attach()
-    val host = remember(window, cameraNode, rootZ) {
-        ViewNodeHost(window, { cameraNode.worldPosition }, rootZ)
+    val host = remember(window, cameraNode, isCameraTracking) {
+        ViewNodeHost(window, cameraNode, isCameraTracking)
     }
     CompositionLocalProvider(LocalViewNodeHost provides host) {
         content()
+    }
+}
+
+/** Sample the camera after its AR update and before the panel turns to face it on the same frame. */
+@Composable
+internal fun PlaceRootViewNode(node: ViewNode, host: ViewNodeHost, isVisible: Boolean) {
+    val currentHost = rememberUpdatedState(host)
+    val visible = rememberUpdatedState(isVisible)
+    DisposableEffect(node) {
+        node.isVisible = false
+        var placed = false
+        node.updateRootPlacement = {
+            val scene = currentHost.value
+            val show = visible.value && scene.isCameraTracking?.invoke() == true
+            if (show && !placed) {
+                node.position = scene.camera.getWorldPosition(Position(z = -1f))
+                placed = true
+            }
+            node.isVisible = show
+        }
+        onDispose { node.updateRootPlacement = null }
     }
 }
 

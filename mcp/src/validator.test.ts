@@ -677,12 +677,13 @@ describe("ViewNode panels", () => {
     ).toEqual([]);
   });
 
-  it("warns about replacing the default depth only at the AR scene root", () => {
+  it("warns about implicit world z = 0 only at the AR scene root", () => {
     const panel = "ViewNode(position = Position(y = 0.2f)) {}";
     const rule = "api/view-node-ar-depth";
     const [issue] = validateCode(`ARSceneView { ${panel} }`);
     expect(issue).toMatchObject({ rule, severity: "warning" });
-    expect(issue.message).toContain("Position(y = 0.2f, z = -1f)");
+    expect(issue.message).toContain("Omit `position`");
+    expect(issue.message).toContain("first tracked frame");
     expect(hasRule("ARSceneView(engine = engine) { ViewNode(Position(x = 0.2f)) {} }", rule)).toBe(
       true
     );

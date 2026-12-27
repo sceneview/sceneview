@@ -169,6 +169,8 @@ class ViewNode(
 
     private val cameraFacing = CameraFacing(NodeCameraFacingTarget(this), cameraPositionProvider)
 
+    internal var updateRootPlacement: (() -> Unit)? = null
+
     /**
      * Where the camera is, in world space. The quad turns to face it; `null` (default) leaves the
      * orientation alone.
@@ -241,7 +243,10 @@ class ViewNode(
         )
         // The library's own frame hook, not the public `onFrame`: that one pins the render loop.
         // The activity provider below answers for the activity instead.
-        internalOnFrame = { _ -> cameraFacing.onFrame() }
+        internalOnFrame = {
+            updateRootPlacement?.invoke()
+            cameraFacing.onFrame()
+        }
         // The view draws and the camera moves without telling this node, so the scene asks on
         // every tick (#3724). A view that has finished drawing lets the scene park.
         addFrameActivityProvider { frameSignal.isActive() || cameraFacing.isPending }

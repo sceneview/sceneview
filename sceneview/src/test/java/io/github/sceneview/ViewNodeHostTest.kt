@@ -36,6 +36,8 @@ import com.google.android.filament.Renderer
 import com.google.android.filament.Scene
 import com.google.android.filament.View
 import com.google.android.filament.Viewport
+import dev.romainguy.kotlin.math.Quaternion
+import dev.romainguy.kotlin.math.distance
 import io.github.sceneview.collision.CollisionSystem
 import io.github.sceneview.collision.HitResult
 import io.github.sceneview.environment.Environment
@@ -74,7 +76,7 @@ import org.robolectric.annotation.Config
 @Config(
     instrumentedPackages = ["com.google.android.filament"],
     shadows = [
-        SceneScopeTransformTest.IdentityTransforms::class,
+        SplatNodeSizeTest.KeptTransforms::class,
         TextNodeTextureUpdateTest.GpuTextures::class,
         TextNodeTextureUpdateTest.GpuUploads::class,
         TextNodeTextureUpdateTest.GpuMaterials::class,
@@ -98,10 +100,10 @@ class ViewNodeHostTest {
         engine, allocateWithoutJni(ModelLoader::class.java), loader,
         allocateWithoutJni(EnvironmentLoader::class.java), mutableStateListOf(),
     )
-    private val camera = object : CameraNode(engine, 1) {
+    private val camera = object : CameraNode(engine, TextNodeTextureUpdateTest.Gpu.entity()) {
         override val camera = Camera.wrap(1L)
-        override var worldPosition = Position(z = 2f)
-    }
+    }.apply { worldPosition = Position(z = 2f) }
+    private var tracking = false
     private val owner = object : LifecycleOwner {
         override val lifecycle = LifecycleRegistry(this)
     }
@@ -135,10 +137,11 @@ class ViewNodeHostTest {
 
     private fun TestScope.panels(
         manager: ViewNode.WindowManager? = null,
-        rootZ: Float = 0f,
+        ar: Boolean = false,
         content: @Composable SceneScope.() -> Unit,
     ) = compose {
-        ProvideViewNodeHost(manager, lifecycle, camera, rootZ) { scope.content() }
+        val isTracking: (() -> Boolean)? = if (ar) ({ tracking }) else null
+        ProvideViewNodeHost(manager, lifecycle, camera, isTracking) { scope.content() }
     }
 
     @Test
@@ -146,7 +149,7 @@ class ViewNodeHostTest {
         var count by mutableStateOf(0)
         lateinit var first: ViewNode
         lateinit var second: ViewNode
-        panels(rootZ = -1f) {
+        panels(ar = true) {
             if (count > 0) ViewNode(apply = { first = this }) {}
             if (count > 1) Node { ViewNode(apply = { second = this }) {} }
         }
@@ -157,8 +160,9 @@ class ViewNodeHostTest {
         assertSame(manager, second.windowManager)
         assertEquals(1, lifecycle.observerCount)
         assertTrue(manager.layout.isAttachedToWindow)
-        assertEquals(-1f, first.position.z, 0f)
-        assertEquals(0f, second.position.z, 0f)
+        assertFalse(first.isVisible)
+        assertTrue(second.isVisible)
+        assertEquals(Position(0f), second.position)
         assertEquals(camera.worldPosition, second.cameraPositionProvider?.invoke())
         camera.worldPosition = Position(x = 3f)
         assertEquals(camera.worldPosition, first.cameraPositionProvider?.invoke())
@@ -243,6 +247,8 @@ class ViewNodeHostTest {
             }
         }
         assertTrue(panel.layout.isAttachedToWindow)
+        assertTrue(panel.isVisible)
+        assertEquals(Position(0f), panel.position)
         assertEquals(camera.worldPosition, panel.cameraPositionProvider?.invoke())
         val hit = HitResult(panel) // Center of the quad, looking down -Z.
         val downTime = SystemClock.uptimeMillis()
@@ -362,8 +368,99 @@ class ViewNodeHostTest {
     }
 
     @Test
+    fun `an AR root panel appears where the camera points and keeps its position across tracking loss`() = runTest {
+        panels(ar = true) { ViewNode {} }
+        val panel = scope._nodes.single() as ViewNode
+        val dispatch = SceneFrameDispatch()
+        val nodes = scope._nodes.toList()
+        assertFalse(panel.isVisible)
+        dispatch.dispatch(nodes, 1L)
+        assertFalse(panel.isVisible)
+
+        camera.worldPosition = Position(2f, 1.5f, 3f)
+        camera.worldQuaternion = Quaternion.fromEuler(Rotation(x = -41f))
+        tracking = true
+        dispatch.dispatch(nodes, 2L)
+        assertTrue(panel.isVisible)
+        // The camera looks along -Z and the panel faces along +Z, already on this frame.
+        val panelInCamera = camera.getLocalPosition(panel.worldPosition)
+        val cameraInPanel = panel.getLocalPosition(camera.worldPosition)
+        assertEquals(0f, distance(Position(z = -1f), panelInCamera), 1e-4f)
+        assertEquals(0f, distance(Position(z = 1f), cameraInPanel), 1e-4f)
+        val placed = panel.position.copy()
+
+        camera.worldPosition = Position(x = 4f)
+        camera.worldQuaternion = Quaternion()
+        dispatch.dispatch(nodes, 3L)
+        assertEquals(placed, panel.position)
+        tracking = false
+        dispatch.dispatch(nodes, 4L)
+        assertFalse(panel.isVisible)
+        tracking = true
+        dispatch.dispatch(nodes, 5L)
+        assertTrue(panel.isVisible)
+        assertEquals(placed, panel.position)
+    }
+
+    @Test
+    fun `late and returning AR panels each use their own first visible frame`() = runTest {
+        var show by mutableStateOf(false)
+        var visible by mutableStateOf(false)
+        tracking = true
+        panels(ar = true) {
+            ViewNode {}
+            if (show) ViewNode(isVisible = visible, rotation = Rotation(y = 30f)) {}
+        }
+        val first = scope._nodes.single() as ViewNode
+        first.onFrame(1L)
+        assertEquals(Position(z = 1f), first.position)
+        show = true
+        frame()
+        val late = scope._nodes.last() as ViewNode
+        late.onFrame(2L)
+        assertFalse(late.isVisible)
+        camera.worldPosition = Position(x = 3f)
+        visible = true
+        frame()
+        late.onFrame(3L)
+        assertTrue(late.isVisible)
+        assertEquals(Position(x = 3f, z = -1f), late.position)
+        assertEquals(30f, late.rotation.y, 0.001f)
+        show = false
+        frame()
+        assertTrue(late.isDestroyed)
+        camera.worldPosition = Position(x = 5f)
+        show = true
+        frame()
+        val returned = scope._nodes.last() as ViewNode
+        returned.onFrame(4L)
+        first.onFrame(4L)
+        assertEquals(Position(x = 5f, z = -1f), returned.position)
+        assertEquals(Position(z = 1f), first.position)
+    }
+
+    @Test
+    fun `an explicit position cancels pending AR placement even for the old default coordinates`() = runTest {
+        var position by mutableStateOf<Position?>(null)
+        panels(ar = true) { ViewNode(position = position) {} }
+        val panel = scope._nodes.single() as ViewNode
+        assertFalse(panel.isVisible)
+        position = Position(z = -1f)
+        frame()
+        assertSame(panel, scope._nodes.single())
+        assertTrue(panel.isVisible)
+        tracking = true
+        panel.onFrame(1L)
+        assertEquals(Position(z = -1f), panel.position)
+        position = Position(0f)
+        frame()
+        panel.onFrame(2L)
+        assertEquals(Position(0f), panel.position)
+    }
+
+    @Test
     fun `a supplied AR position is absolute at the root and local under a node`() = runTest {
-        panels(rootZ = -1f) {
+        panels(ar = true) {
             ViewNode(position = Position(y = 0.2f, z = -1f)) {}
             ViewNode(position = Position(y = 0.2f, z = 0f)) {}
             Node { ViewNode(position = Position(y = 0.2f)) {} }
@@ -382,7 +479,7 @@ class ViewNodeHostTest {
         lateinit var manual: ViewNode
         var facing by mutableStateOf(true)
         try {
-            panels(shared, rootZ = -1f) {
+            panels(shared, ar = true) {
                 CompositionLocalProvider(LocalDensity provides Density(3f)) {
                     ViewNode(apply = { automatic = this }) {}
                     ViewNode(separate, apply = { manual = this }) {}

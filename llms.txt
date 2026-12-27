@@ -2323,7 +2323,7 @@ SceneView {
 
 ```kotlin
 @Composable fun ViewNode(
-    position: Position = Position(x = 0f), // Position(z = -1f) at the AR scene root
+    position: Position? = null, // local origin except at the AR root
     rotation: Rotation? = null,
     scale: Scale = Scale(1f),
     isVisible: Boolean = true,
@@ -2347,9 +2347,8 @@ Read once by `ViewNode`: `unlit`, `invertFrontFaceWinding`.
   Set `apply = { pxPerUnits = 500f }` to use a fixed number of pixels per meter.
 - **Facing** defaults to the scene camera. Pass `rotation = Rotation(y = 30f)` to hold a fixed
   angle, even with a custom camera target. Pass `rotation = null` to resume facing the camera.
-- **AR root** panels start at `Position(z = -1f)` in world space. A position replaces all three
-  coordinates. To raise the panel 20 cm, use `ViewNode(position = Position(y = 0.2f, z = -1f))`.
-  With only `Position(y = 0.2f)`, z is zero at the phone's starting depth.
+- At the **AR root**, a panel without `position` appears one meter in front of the camera on
+  the panel's first tracked frame and stays at that world position.
   Children start at the parent's origin. Use `AnchorNode(anchor) { ViewNode { Text("Here") } }`
   for a tracked point.
 - The first panel opens a shared window. It stays attached until the scene pauses or leaves,

@@ -1492,7 +1492,7 @@ fun SceneView(
 
     // ── DSL content ───────────────────────────────────────────────────────────────────────────────
 
-    ProvideViewNodeHost(viewNodeWindowManager, lifecycle, cameraNode, rootZ = 0f) {
+    ProvideViewNodeHost(viewNodeWindowManager, lifecycle, cameraNode) {
         if (content == null) return@ProvideViewNodeHost
         val scope = remember(engine, modelLoader, materialLoader, environmentLoader, nodeManager) {
             SceneScope(

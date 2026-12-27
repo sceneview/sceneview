@@ -1031,7 +1031,7 @@ const RULES: Rule[] = [
           severity: "warning",
           rule: "api/view-node-ar-depth",
           message:
-            "At the `ARSceneView` root, `position` replaces all three coordinates. Omitting `z` puts the panel at the phone's starting depth. Use `Position(y = 0.2f, z = -1f)` to raise it while keeping it a meter ahead.",
+            "At the `ARSceneView` root, an explicit `position` sets all three world coordinates, with `z` defaulting to zero. Omit `position` to place the panel one meter in front of the camera on its first tracked frame.",
           line: call.line,
         });
       }

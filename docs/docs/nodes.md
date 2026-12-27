@@ -928,9 +928,10 @@ SceneView {
 
 [Use the button to change a sphere's finish](recipes/two-d-in-three-d.md).
 
-An AR root panel starts at `Position(z = -1f)` in world space. Supplying a position replaces
-all three coordinates. To raise it 20 cm, write `ViewNode(position = Position(y = 0.2f, z = -1f))`.
-With just `Position(y = 0.2f)`, the panel sits at the phone's starting depth.
+At the `ARSceneView` root, a panel without `position` appears one meter in front of the camera
+on the panel's first tracked frame and stays at that world position. If tracking pauses, the panel
+hides until tracking resumes. If the panel leaves composition and returns, it uses the new
+camera pose. An explicit `position` sets all three world coordinates.
 
 A nested panel starts at its parent's origin. Put it under a tracked anchor to keep the button
 in the room.
@@ -952,7 +953,7 @@ fun SelectInAR(anchor: com.google.ar.core.Anchor, onSelect: () -> Unit) {
 
 ```kotlin
 fun ViewNode(
-    position: Position = Position(x = 0f), // Position(z = -1f) at the AR scene root
+    position: Position? = null, // local origin except at the AR root
     rotation: Rotation? = null,
     scale: Scale = Scale(1f),
     isVisible: Boolean = true,

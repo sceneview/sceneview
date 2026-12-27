@@ -1427,10 +1427,9 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * A `TextField` cannot open the soft keyboard.
      * `LocalView` belongs to the hidden window. Capture the scene's view outside the panel if needed.
      *
-     * @param position Local position in meters. Defaults to the origin, except at the AR scene
-     *   root where it starts at `Position(z = -1f)`. A supplied position replaces all three
-     *   coordinates. To raise an AR root panel, use `Position(y = 0.2f, z = -1f)`. With only
-     *   `y`, the panel sits at the phone's starting depth. Children use their parent's origin.
+     * @param position Local position in meters, defaulting to the origin except at the AR root,
+     *   where the panel appears one meter along the camera's view on its first tracked frame
+     *   and stays at that world position.
      * @param rotation Fixed local Euler angles in degrees. Omit or pass `null` to face the camera.
      *   An explicit rotation takes precedence over [cameraPositionProvider].
      * @param scale Multiplier of the measured size, uniform or per axis.
@@ -1446,7 +1445,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      */
     @Composable
     fun ViewNode(
-        position: Position = defaultViewNodePosition(),
+        position: Position? = null,
         rotation: Rotation? = null,
         scale: Scale = Scale(1f),
         isVisible: Boolean = true,
@@ -1490,10 +1489,6 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         SideEffect { node.updateDensity(density.density) }
         ViewNodeEffects(node, position, rotation, scale, isVisible, target, content)
     }
-
-    @Composable
-    private fun defaultViewNodePosition(): Position =
-        if (this is NodeScope) Position(x = 0f) else Position(z = LocalViewNodeHost.current.rootZ)
 
     @Composable
     private fun defaultViewNodeCamera(): () -> Position = LocalViewNodeHost.current.cameraPosition
@@ -1545,7 +1540,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
     @NonRestartableComposable
     private fun ViewNodeEffects(
         node: ViewNodeImpl,
-        position: Position,
+        position: Position?,
         rotation: Rotation?,
         scale: Scale,
         isVisible: Boolean,
@@ -1553,10 +1548,15 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         content: (@Composable NodeScope.() -> Unit)?,
     ) {
         SideEffect { node.cameraPositionProvider = target }
-        PositionEffect(node, position)
+        val host = if (position == null && this !is NodeScope) LocalViewNodeHost.current else null
+        if (host?.isCameraTracking != null) {
+            PlaceRootViewNode(node, host, isVisible)
+        } else {
+            PositionEffect(node, position ?: Position(x = 0f))
+            DisposableEffect(node, isVisible) { node.isVisible = isVisible; onDispose {} }
+        }
         if (rotation != null) RotationEffect(node, rotation)
         ScaleEffect(node, scale)
-        DisposableEffect(node, isVisible) { node.isVisible = isVisible; onDispose {} }
         NodeLifecycle(node, content)
     }
 
