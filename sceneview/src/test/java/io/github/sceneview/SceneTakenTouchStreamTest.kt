@@ -316,6 +316,19 @@ class SceneTakenTouchStreamTest {
     }
 
     @Test
+    fun `a double tap on an editable node can return to the starting orbit too`() {
+        val orbit = createDefaultCameraManipulator(eyePosition = Position(z = 4f))
+        val home = orbit.getTransform()
+        setScene(editable = true, recenterOnDoubleTap = orbit)
+        orbit.scrollUpdate(0, 0, 100f, 200f)
+
+        touch { doubleClick() }
+        assertEquals(listOf("doubleTap"), gestures)
+        repeat(60) { orbit.update(1f / 60f) }
+        assertEquals(home, orbit.getTransform())
+    }
+
+    @Test
     fun `a touch the app gives up at the second finger is a pinch from there`() {
         setScene()
         takeSingles = true

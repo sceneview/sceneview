@@ -1096,7 +1096,7 @@ open class CameraGestureDetector(
     fun onDoubleTap(event: MotionEvent) {
         if (!isDoubleTapZoomEnabled) return
         twoFingerTapDown = null
-        // The tap's DOWN reaches this detector after its double tap: close what an earlier stream
+        // The tap's DOWN may reach this detector after its double tap: close what an earlier stream
         // left open now, so that DOWN finds nothing to stop and the zoom requested here survives.
         abandonGesture()
         stopInertia()
@@ -1148,9 +1148,9 @@ open class CameraGestureDetector(
                 val abandoned = abandonGesture()
                 gestureFingers = 0
                 land(event, touch)
-                // GestureDetector reports a double tap before this detector sees its second
-                // DOWN. Stop the previous move, without cancelling the move just requested by
-                // that same DOWN. The double-tap path already stopped the previous animation.
+                // An app that feeds both detectors itself may report a double tap before this
+                // second DOWN. Stop the previous move, without cancelling the move just requested
+                // by that same DOWN. The double-tap path already stopped the previous animation.
                 if (tapDownState.onDown(event.downTime) || abandoned) stopInertia()
             }
 
