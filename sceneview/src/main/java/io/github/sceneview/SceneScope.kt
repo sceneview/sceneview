@@ -33,6 +33,7 @@ import io.github.sceneview.geometries.Capsule
 import io.github.sceneview.geometries.Cone
 import io.github.sceneview.geometries.Cube
 import io.github.sceneview.geometries.Cylinder
+import io.github.sceneview.geometries.Geometry
 import io.github.sceneview.geometries.Plane
 import io.github.sceneview.geometries.Sphere
 import io.github.sceneview.geometries.Torus
@@ -59,6 +60,7 @@ import io.github.sceneview.node.ContactShadowFootprint
 import io.github.sceneview.node.ContactShadowNode as ContactShadowNodeImpl
 import io.github.sceneview.node.CubeNode as CubeNodeImpl
 import io.github.sceneview.node.CylinderNode as CylinderNodeImpl
+import io.github.sceneview.node.GeometryNode as GeometryNodeImpl
 import io.github.sceneview.node.ImageNode as ImageNodeImpl
 import io.github.sceneview.node.LightNode as LightNodeImpl
 import io.github.sceneview.node.LineNode as LineNodeImpl
@@ -1742,6 +1744,74 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         null, 0, materialInstance, position, rotation, scale, apply, content,
     )
 
+    // ── GeometryNode ──────────────────────────────────────────────────────────────────────────────
+
+    /**
+     * Builds a [Geometry] for [GeometryNode] and updates its vertices and indices together.
+     * Pass new lists for edits. Buffers are reused while counts and attributes match.
+     * Changing [primitiveType] creates a new geometry. Use three counterclockwise indices
+     * per triangle or two per line.
+     */
+    @Composable
+    fun rememberGeometry(
+        vertices: List<Geometry.Vertex>,
+        indices: List<Int>,
+        primitiveType: RenderableManager.PrimitiveType = RenderableManager.PrimitiveType.TRIANGLES
+    ): Geometry {
+        require(indices.isNotEmpty()) { "Geometry requires at least one index" }
+        val geometry = remember(engine, primitiveType) {
+            Geometry.Builder(primitiveType).vertices(vertices).indices(indices).build(engine)
+        }
+        RetainGeometry(geometry)
+        OnChangeEffect(vertices, indices) { geometry.update(engine, vertices, listOf(indices)) }
+        return geometry
+    }
+
+    /**
+     * Draws all submeshes of [geometry] with one material, keeping the node and its children
+     * when either input changes. [apply] runs once when the node is created. As on [CubeNode],
+     * a null material uses the default on creation and keeps the current material on update.
+     *
+     * The last node or [rememberGeometry] holding [geometry] releases its buffers, and the
+     * caller owns [materialInstance].
+     */
+    @Composable
+    @NonSkippableComposable
+    fun GeometryNode(
+        geometry: Geometry,
+        materialInstance: MaterialInstance? = null,
+        position: Position = Position(x = 0f),
+        rotation: Rotation = Rotation(x = 0f),
+        scale: Scale = Scale(1f),
+        apply: GeometryNodeImpl.() -> Unit = {},
+        content: (@Composable NodeScope.() -> Unit)? = null
+    ) {
+        RetainGeometry(geometry)
+        val node = remember(engine) {
+            GeometryNodeImpl(engine, geometry, materialInstance).apply(apply)
+        }
+        SideEffect { if (node.geometry !== geometry) node.replaceGeometry(geometry) }
+        MaterialEffect(node, materialInstance)
+        TransformEffects(node, position, rotation, scale)
+        NodeLifecycle(node, content)
+    }
+
+    // Keep a remembered geometry alive with no nodes, and a node's next geometry alive until
+    // its SideEffect binds it. When two nodes trade shapes, either may release its old one first.
+    @Composable
+    @NonRestartableComposable
+    private fun RetainGeometry(geometry: Geometry) {
+        remember<Geometry.Consumer>(geometry) {
+            object : Geometry.Consumer {
+                override fun validate(primitiveCount: Int) = Unit
+                override fun rebind() = Unit
+            }.also { geometry.attach(it) }
+        }.releaseOnExit {
+            geometry.detach(it)
+            engine.safeDestroyGeometry(geometry)
+        }
+    }
+
     // ── MeshNode ──────────────────────────────────────────────────────────────────────────────────
 
     /**
@@ -2197,8 +2267,9 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         content: (@Composable NodeScope.() -> Unit)?
     ) {
         // Effects dispose in reverse order. Detach from the current manager before destroying
-        // the node, and keep the node alive when only the manager changes.
-        DisposableEffect(node) { onDispose { node.destroy() } }
+        // the node, and keep the node alive when only the manager changes. releaseOnExit also
+        // covers a composition abandoned before the attachment effect runs.
+        node.releaseOnExit { it.destroy() }
         DisposableEffect(node, container, nodeRemover) {
             if (!node.isDestroyed) attach(node)
             onDispose { detach(node) }

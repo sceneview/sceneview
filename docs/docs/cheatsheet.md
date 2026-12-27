@@ -469,6 +469,7 @@ bright. For a camera image that is too dark, see the
 | `FogNode` | `view`, `density`, `height`, `color`, `enabled` |
 | `ReflectionProbeNode` | `filamentScene`, `environment`, `position`, `radius`, `cameraPosition` |
 | `PhysicsNode` | `node`, `restitution`, `linearVelocity`, `floorY`, `radius` (`floorProvider` and `gravity` require explicit `import io.github.sceneview.node.PhysicsNode`; `mass` overload is deprecated — no-op) |
+| `GeometryNode` | `geometry = rememberGeometry(vertices, indices)`, `materialInstance` (from 4.86) |
 | `MeshNode` | `primitiveType`, `vertexBuffer`, `indexBuffer`, `materialInstance` |
 | `Node` | `position`, `rotation`, `scale` + child content |
 | `SecondaryCamera` | `apply` — non-active camera (formerly `CameraNode`) |

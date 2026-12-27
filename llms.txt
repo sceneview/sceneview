@@ -2475,37 +2475,46 @@ allocates. Both go through the same one-upload-in-flight rule (see "Custom geome
 below): a rebuild asked for while the previous upload is still with Filament waits for it, and
 until it goes out `vertexBuffer`, `indexBuffer`, `primitivesOffsets` and `boundingBox` keep
 describing the buffers still on screen — `vertices` and `primitivesIndices` are already the new
-ones. A `Geometry` passed to several `GeometryNode`s is shared: one `geometry.update(...)`
-updates them all, and it is destroyed with the last node bound to it. An update with no vertex, or
-a path with fewer than 2 points, throws `IllegalArgumentException`.
+ones. One `geometry.update(...)` updates all the nodes sharing that geometry. An update with
+no vertex, or a path with fewer than 2 points, throws `IllegalArgumentException`.
 
-### MeshNode — custom geometry
+### GeometryNode — custom geometry (Android, from 4.86)
+
+Inside `SceneView { }` or `ARSceneView { }`, pass your vertices and indices to `rememberGeometry`.
+Both calls are scope members. Import `io.github.sceneview.geometries.Geometry` for `Geometry.Vertex`.
+
 ```kotlin
-@Composable fun MeshNode(
-    primitiveType: RenderableManager.PrimitiveType,
-    vertexBuffer: VertexBuffer,
-    indexBuffer: IndexBuffer,
-    boundingBox: Box? = null,
+@Composable fun rememberGeometry(
+    vertices: List<Geometry.Vertex>,
+    indices: List<Int>,
+    primitiveType: RenderableManager.PrimitiveType = RenderableManager.PrimitiveType.TRIANGLES
+): Geometry
+
+@Composable fun GeometryNode(
+    geometry: Geometry,
     materialInstance: MaterialInstance? = null,
-    apply: MeshNode.() -> Unit = {},
+    position: Position = Position(x = 0f),
+    rotation: Rotation = Rotation(x = 0f),
+    scale: Scale = Scale(1f),
+    apply: GeometryNode.() -> Unit = {},
     content: (@Composable NodeScope.() -> Unit)? = null
 )
 ```
-Read once by `MeshNode`: `primitiveType`, `boundingBox`.
-Build the buffers with `Geometry.Builder`, which takes plain `Geometry.Vertex(position, normal, uvCoordinate, color)` records — generate them however you like:
+
+Pass new lists to `rememberGeometry` for edits. The node draws all submeshes with one material
+and keeps its children and gesture edits when you change the geometry or material. As on
+`CubeNode`, `null` uses the default material on creation and keeps the current one on update.
+The last node or `rememberGeometry` holding the geometry releases its buffers. You own the material.
+
 ```kotlin
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import com.google.android.filament.MaterialInstance
-import com.google.android.filament.RenderableManager
 import dev.romainguy.kotlin.math.normalize
 import io.github.sceneview.SceneScope
 import io.github.sceneview.geometries.Geometry
 import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Position
-import io.github.sceneview.safeDestroyGeometry
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -2513,28 +2522,9 @@ import kotlin.math.sin
 @Composable
 fun SceneScope.Cloth(columns: Int, phase: Float, material: MaterialInstance) {
     val vertices = remember(columns, phase) { clothVertices(columns, phase) }
-    // Key the Geometry on the vertex COUNT, not on the values: same count = same buffers.
-    // MeshNode borrows the buffers and is NOT re-pointed if an update replaces them, so a
-    // count change must build a new Geometry (as here). Prefer GeometryNode otherwise.
-    val geometry = remember(engine, columns) {
-        Geometry.Builder(RenderableManager.PrimitiveType.TRIANGLES)
-            .vertices(vertices)
-            .indices(clothIndices(columns))
-            .build(engine)
-    }
-    // Animate by rewriting the existing buffers — no reallocation, no leak.
-    SideEffect { geometry.update(engine, vertices) }
-    // MeshNode does NOT own buffers it was handed: free them yourself. Destruction is
-    // immediate, so declare this BEFORE the MeshNode — it is then disposed after it.
-    DisposableEffect(geometry) { onDispose { engine.safeDestroyGeometry(geometry) } }
-
-    MeshNode(
-        primitiveType = RenderableManager.PrimitiveType.TRIANGLES,
-        vertexBuffer = geometry.vertexBuffer,
-        indexBuffer = geometry.indexBuffer,
-        boundingBox = geometry.boundingBox,
-        materialInstance = material,
-    )
+    val indices = remember(columns) { clothIndices(columns) }
+    val cloth = rememberGeometry(vertices, indices)
+    GeometryNode(geometry = cloth, materialInstance = material)
 }
 
 // Two vertices per column, front then back.
@@ -2556,7 +2546,7 @@ fun clothIndices(columns: Int): List<Int> =
 ```
 Vertices are pure data and can be generated on any thread; `Geometry.Builder.build` / `Geometry.update` are Filament JNI calls and must run on the **main thread**. `Geometry.update` is safe to call every frame, even while no frame is being presented, whether or not the update changes the vertex or index count: a geometry keeps one upload in flight — a rewrite of its buffers or a rebuild of them — and only the latest state set while Filament has not consumed it (the raw `VertexBuffer.setVertices` / `IndexBuffer.setIndices` extensions have no such bound). The upload in flight is not recalled, so after two updates before a frame, that frame may show the first and the next one the latest. To change vertices and indices together, pass both to one `update(engine, vertices, primitivesIndices)` — they are uploaded together; `setVertices` then `setPrimitivesIndices` are two updates and can show one frame of new vertices on old indices. The lists are copied during the call, so a `MutableList` can be reused afterwards. Pass `PrimitiveType.LINES` with an edge index list to draw the same vertices as a wireframe. Full worked example: `CustomGeometryDemo.kt` (a runtime-generated torus knot with live segment / twist / ripple controls).
 
-When the topology changes at runtime, hand the `Geometry` to a `GeometryNode` instead of lending its buffers to a `MeshNode`: the node owns it, follows every `geometry.update(...)` — buffer rebuilds included — and destroys it for you.
+For a different material per submesh, use the imperative `io.github.sceneview.node.GeometryNode` class.
 ```kotlin
 val material = materialLoader.createColorInstance(Color.Red)
 val sphere = Sphere.Builder().stacks(8).slices(8).build(engine)   // one submesh per stack
@@ -2568,7 +2558,23 @@ val striped = GeometryNode(
 val merged = GeometryNode(engine, sphere, materialInstance = material)     // …or one for all
 sphere.update(engine, stacks = 32, slices = 32)   // rebuilds the buffers, re-points both nodes
 ```
-`GeometryNode`'s primary constructor takes `mergePrimitives: Boolean` (last parameter): `false` draws the geometry's natural submeshes with one material each, `true` draws every submesh as a single primitive with one material — the single-`materialInstance` constructor sets it for you. Those are the two supported layouts; any other `primitivesOffsets` throws `IllegalArgumentException`. Adding a submesh on a natural-layout node rebuilds its Filament renderable (new submeshes take the last material; a skinning buffer or `InstanceBuffer` set outside `builderApply` is not carried over). `RenderableNode.setGeometry(other)` destroys the geometry it replaces once no other node uses it.
+`GeometryNode`'s primary constructor takes `mergePrimitives: Boolean` (last parameter): `false` draws the geometry's natural submeshes with one material each, `true` draws every submesh as a single primitive with one material — the single-`materialInstance` constructor sets it for you. Those are the two supported layouts; any other `primitivesOffsets` throws `IllegalArgumentException`. Adding a submesh on a natural-layout node rebuilds its Filament renderable (new submeshes take the last material; a skinning buffer or `InstanceBuffer` set outside `builderApply` is not carried over). `RenderableNode.setGeometry(other)` releases the previous buffers once no node or `rememberGeometry` holds them.
+
+### MeshNode — raw Filament buffers
+```kotlin
+@Composable fun MeshNode(
+    primitiveType: RenderableManager.PrimitiveType,
+    vertexBuffer: VertexBuffer,
+    indexBuffer: IndexBuffer,
+    boundingBox: Box? = null,
+    materialInstance: MaterialInstance? = null,
+    apply: MeshNode.() -> Unit = {},
+    content: (@Composable NodeScope.() -> Unit)? = null
+)
+```
+Read once by `MeshNode`: `primitiveType`, `boundingBox`.
+The caller owns both buffers and must release them after the mesh leaves the scene.
+Use `GeometryNode` for a `Geometry` so buffer replacements and bounds changes reach the node.
 
 ### ShapeNode — 2D polygon shape
 ```kotlin
