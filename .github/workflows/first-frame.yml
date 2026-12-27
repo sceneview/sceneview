@@ -44,6 +44,9 @@ jobs:
     timeout-minutes: 75
     strategy:
       fail-fast: false
+      # Four emulators at a time: the repository gets twenty machines, and the checks of the
+      # pull requests wait behind these.
+      max-parallel: 4
       matrix:
         # A software GPU keeps what it compiled: only the first trial of a model on an emulator
         # is cold. Every order of modes and scenarios, each on three fresh emulators, gives three
