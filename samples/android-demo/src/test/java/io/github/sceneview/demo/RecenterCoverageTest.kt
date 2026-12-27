@@ -33,7 +33,7 @@ class RecenterCoverageTest {
         "GalleryModelViewerScreen.kt" to Regex(Regex.escape("onClick = { viewerCamera[0]?.invoke() }")),
         "PickingAndCollisionDemo.kt" to Regex("""key = recenter\.generation"""),
         "LightingDemo.kt" to Regex("""recenterGeneration = recenter\.generation"""),
-        "LinesPathsDemo.kt" to Regex("""recenterGeneration = recenter\.generation"""),
+        "LinesPathsDemo.kt" to Regex("""key = recenter\.generation"""),
         "CustomGeometryDemo.kt" to Regex("""key = recenter\.generation"""),
         "SpatialAudioDemo.kt" to Regex("""key = recenter\.generation"""),
         "TwoDInThreeDDemo.kt" to Regex("""remember\(home, recenter\.generation\)"""),
