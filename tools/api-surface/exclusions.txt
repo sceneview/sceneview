@@ -75,7 +75,7 @@ SurfaceMirroringKt.rememberSurfaceMirrorer/1
 animation.AnimationStateKt.rememberModelAnimationState/1
 audio.AudioSourceKt.rememberAudioSource/1
 audio.SpatialAudioNodeKt.AudioListener/2
-audio.SpatialAudioNodeKt.SpatialAudioNode/10
+audio.SpatialAudioNodeKt.SpatialAudioNode/11
 camera.CameraPathPlayerKt.rememberCameraPathPlayer/2
 camera.CinematicCameraManipulatorKt.rememberCinematicCameraManipulator/2
 capture.SceneRecorderKt.rememberSceneRecorder/1

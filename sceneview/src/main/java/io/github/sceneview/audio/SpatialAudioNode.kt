@@ -62,6 +62,12 @@ import io.github.sceneview.releaseOnExit
  * @param volume     Base linear gain in `[0f, 1f]` multiplied with the falloff curve.
  *                   Default `1f`.
  * @param pitch      Playback pitch and speed multiplier, clamped to `[0.5f, 2f]`. Defaults to `1f`.
+ * @param handleAudioFocus Whether the sound takes over from the user's music, for a soundtrack or a voice.
+ *                   By default it plays over the music, like the sound of a game. With `true`,
+ *                   it asks for Android's audio focus, shared by every node that does. The music
+ *                   stops. A call pauses the sound, which plays again after it unless you pause
+ *                   it meanwhile. Unplugged headphones, or music started elsewhere, pause it
+ *                   until [AudioController.play]. Like [source], a new value restarts the sound.
  * @param apply      Imperative configuration on the underlying [AudioController]. Use it
  *                   to capture a reference for play / pause from outside the tree.
  * @param content    Optional child nodes — declared in a [NodeScope] like any other node.
@@ -75,18 +81,20 @@ fun SceneScope.SpatialAudioNode(
     autoPlay: Boolean = true,
     volume: Float = 1f,
     pitch: Float = 1f,
+    handleAudioFocus: Boolean = false,
     apply: AudioController.() -> Unit = {},
     content: (@Composable NodeScope.() -> Unit)? = null,
 ) {
     // Only carries the children: the sound follows the `position` parameter, not this node.
     Node(position = position) {
-        val player = remember(source) {
+        val player = remember(source, handleAudioFocus) {
             SpatialAudioPlayer(
                 source = source,
                 initialFalloff = falloff,
                 initialLoop = loop,
                 initialVolume = volume,
                 initialPitch = pitch,
+                handleAudioFocus = handleAudioFocus,
             )
         }.releaseOnExit { it.destroy() }
 
@@ -109,6 +117,24 @@ fun SceneScope.SpatialAudioNode(
         content?.let { it() }
     }
 }
+
+/** Binary-compatibility shim: a library compiled before `handleAudioFocus` keeps linking. */
+@Deprecated(
+    "Binary-compatibility overload. Use the SpatialAudioNode overload that takes `handleAudioFocus`.",
+    level = DeprecationLevel.HIDDEN,
+)
+@Composable
+fun SceneScope.SpatialAudioNode(
+    source: AudioSource,
+    position: Position = Position(x = 0f),
+    falloff: AudioFalloff = AudioFalloff.Inverse(refDistance = 1f, maxDistance = 100f),
+    loop: Boolean = false,
+    autoPlay: Boolean = true,
+    volume: Float = 1f,
+    pitch: Float = 1f,
+    apply: AudioController.() -> Unit = {},
+    content: (@Composable NodeScope.() -> Unit)? = null,
+) = SpatialAudioNode(source, position, falloff, loop, autoPlay, volume, pitch, false, apply, content)
 
 /**
  * Declares that the [SpatialAudioNode]s of this scene are heard from the camera.
