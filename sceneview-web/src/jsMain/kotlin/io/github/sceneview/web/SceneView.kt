@@ -359,8 +359,8 @@ class SceneView internal constructor(
                     onError?.invoke(e)
                 }
             }
-            // Step 1: Initialize Filament WASM module and preload any assets
-            if (assets.isEmpty() && filamentIsReady()) start() else init(assets, start)
+            // The Kotlin import of init reads Filament.init at bundle load, even for converters.
+            if (assets.isEmpty() && filamentIsReady()) start() else js("Filament").init(assets, start)
         }
 
         /**

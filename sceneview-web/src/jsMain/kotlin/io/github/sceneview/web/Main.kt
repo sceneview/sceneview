@@ -14,7 +14,7 @@ import kotlin.js.Promise
  *
  * Registers the SceneView API on `window.sceneview` so it can be used
  * from plain JavaScript after loading via `<script>` tag. Filament.js is not
- * bundled: its script must come first.
+ * bundled. Load it before creating a viewer.
  *
  * Usage:
  * ```html
@@ -156,6 +156,10 @@ internal fun createViewerImpl(
     // white blob (the /view Duck bug). Calibrated on the Khronos Duck.
     lightIntensity: Double = 15_000.0
 ): Promise<SceneViewJS> {
+    val filament: dynamic = js("typeof Filament === 'undefined' ? null : Filament")
+    if (jsTypeOf(filament?.init) != "function") {
+        return Promise.reject(Throwable("Load filament.js before creating a viewer."))
+    }
     val canvas = document.getElementById(canvasId) as? HTMLCanvasElement
         ?: return Promise.reject(Throwable("Canvas element '$canvasId' not found"))
 
