@@ -222,6 +222,12 @@ function checkCoverage(t, ref) {
   // the previous release, and a removed one may still exist there.
   if (ref === "HEAD") {
     assert.match(text, /fun AutoPlacementScene\(.*sceneContent:/);
+    const viewNode = text.match(/fun ViewNode\(.+/)?.[0];
+    assert.equal(text.match(/fun ViewNode\(/g)?.length, 1);
+    assert.doesNotMatch(viewNode, /windowManager/);
+    assert.match(viewNode, /rotation:Rotation\?=null/);
+    assert.match(viewNode, /unlit:Boolean=true/);
+    assert.match(viewNode, /viewContent:@Composable \(\)->Unit\)$/);
     assert.doesNotMatch(text, /fun (?:Wall)?PlacementScene\(/);
     assert.deepEqual(remaining.map(key).sort(), [...exclusions].sort(), "Review new or removed calls");
   }

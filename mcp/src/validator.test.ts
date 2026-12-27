@@ -635,6 +635,77 @@ describe("api/transparent-scene-surface", () => {
   });
 });
 
+describe("ViewNode panels", () => {
+  it("warns about the manager overload and explains the changed defaults", () => {
+    for (const arg of [
+      "windowManager = rememberViewNodeManager()",
+      "windowManager = shared",
+      "rememberViewNodeManager()",
+      "manager",
+    ]) {
+      const issues = validateCode(`SceneView {\n  ViewNode(${arg}) { Text("Hi") }\n}`);
+      expect(issues).toHaveLength(1);
+      expect(issues[0]).toMatchObject({
+        rule: "api/view-node-window-manager",
+        severity: "warning",
+        line: 2,
+      });
+      for (const term of ["ViewNode {", "theme", "lighting", "250 dp", "600 dp", "rotation"]) {
+        expect(issues[0].message).toContain(term);
+      }
+    }
+    expect(
+      hasRule(
+        "val wm = rememberViewNodeManager()\nSceneView { ViewNode(wm) {} }",
+        "api/view-node-window-manager"
+      )
+    ).toBe(true);
+  });
+
+  it("accepts a scene manager, a fixed rotation and an imperative node", () => {
+    expect(
+      validateCode(
+        "SceneView(viewNodeWindowManager = manager) { ViewNode(rotation = Rotation(y = 30f)) {} }"
+      )
+    ).toEqual([]);
+    expect(validateCode("SceneView { ViewNode(Position(y = 0.2f)) {} }")).toEqual([]);
+    expect(
+      validateCode(
+        "val panel = ViewNode(engine, windowManager = manager, materialLoader = loader, view = view)"
+      )
+    ).toEqual([]);
+    expect(
+      validateCode('SceneView { ViewNode { Text("ViewNode(windowManager = manager)") } }')
+    ).toEqual([]);
+  });
+
+  it("warns about implicit world z = 0 only at the AR scene root", () => {
+    const panel = "ViewNode(position = Position(y = 0.2f)) {}";
+    const rule = "api/view-node-ar-depth";
+    const [issue] = validateCode(`ARSceneView { ${panel} }`);
+    expect(issue).toMatchObject({ rule, severity: "warning" });
+    expect(issue.message).toContain("Omit `position`");
+    expect(issue.message).toContain("first tracked frame");
+    expect(hasRule("ARSceneView(engine = engine) { ViewNode(Position(x = 0.2f)) {} }", rule)).toBe(
+      true
+    );
+    for (const code of [
+      `SceneView { ${panel} }`,
+      `ARSceneView { AnchorNode(anchor) { ${panel} } }`,
+      `ARSceneView { Node { ${panel} } }`,
+      'ARSceneView { ViewNode { Text("Here") } }',
+      "ARSceneView { ViewNode(position = Position(y = 0.2f, z = 0f)) {} }",
+      "ARSceneView { ViewNode(position = Position(0f, 0.2f, -1f)) {} }",
+      "ARSceneView { ViewNode(position = point) {} }",
+      "ARSceneView { ViewNode(position = Position(y = 0.2f) + offset) {} }",
+      "ARSceneView { ViewNode(windowManager = manager, position = Position(y = 0.2f)) {} }",
+      "ARSceneView { ViewNode(manager, position = Position(y = 0.2f)) {} }",
+    ]) {
+      expect(hasRule(code, rule), code).toBe(false);
+    }
+  });
+});
+
 describe("api/billboard-missing-camera", () => {
   it("flags a BillboardNode that never turns, not a label or a node class", () => {
     const RULE = "api/billboard-missing-camera";
@@ -1228,10 +1299,13 @@ describe("symbols/unknown-parameter", () => {
     expect(hasRule("FogNode(view = view, thickness = 1f)", RULE)).toBe(true);
   });
 
-  it("proposes no parameter that only a deprecated overload has", () => {
-    const issue = validateCode("ARSceneView(exposure = 1f) { }").find((i) => i.rule === RULE);
-    expect(issue?.message).toContain("Did you mean `objectExposure`?");
-    expect(issue?.message).not.toContain("cameraExposure");
+  it.each([
+    ["ARSceneView(exposure = 1f) { }", "objectExposure", "cameraExposure"],
+    ["ViewNode(positon = point) { }", "position", "windowManager"],
+  ])("suggests only current parameters for %s", (code, current, deprecated) => {
+    const issue = validateCode(code).find((i) => i.rule === RULE);
+    expect(issue?.message).toContain(`Did you mean \`${current}\`?`);
+    expect(issue?.message).not.toContain(deprecated);
   });
 
   it("fires on an engine passed to a node composable", () => {
@@ -1577,10 +1651,17 @@ describe("symbols/missing-argument", () => {
     expect(messages("AutoPlacementNode(placement, state)")[0]).toContain("content");
   });
 
+  it("accepts a ViewNode with just UI in 3D and AR, but still requires the UI", () => {
+    expect(
+      validateCode('SceneView { ViewNode { Button(onClick = {}) { Text("Use gold") } } }')
+    ).toEqual([]);
+    expect(
+      validateCode('ARSceneView { AnchorNode(anchor) { ViewNode { Text("Here") } } }')
+    ).toEqual([]);
+    expect(messages("SceneView { ViewNode() }")[0]).toContain("viewContent");
+  });
+
   it("names the argument and where it comes from", () => {
-    const [message] = messages("SceneView { ViewNode { Text(label) } }");
-    expect(message).toContain("`ViewNode` needs `windowManager: ViewNode.WindowManager`");
-    expect(message).toContain("rememberViewNodeManager()");
     expect(messages("val modelLoader = rememberModelLoader()")).toHaveLength(1);
     expect(messages("SceneView { ModelNode(scaleToUnits = 1f) }")[0]).toContain("`modelInstance:");
   });
@@ -1592,7 +1673,7 @@ describe("symbols/missing-argument", () => {
         SceneView {
           ImageNode("images/poster.png")
           LightNode(LightManager.Type.POINT) { CubeNode() }
-          ViewNode(windowManager = manager) { Text("Hi") }
+          ViewNode { Text("Hi") }
         }
       `)
     ).toEqual([]);

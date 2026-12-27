@@ -96,11 +96,8 @@ class PanelsStageLayoutTest {
     }
 
     @Test
-    fun `cardScale delivers uniform world width across screen densities`() {
-        val low = layout.cardScale(layout.VIEW_CARD_METERS.x, layout.CARD_WIDTH_DP, density = 2.0f)
-        val high = layout.cardScale(layout.VIEW_CARD_METERS.x, layout.CARD_WIDTH_DP, density = 3.5f)
-        assertEquals(layout.VIEW_CARD_METERS.x, (layout.CARD_WIDTH_DP * 2.0f / layout.VIEW_PIXELS_PER_UNIT) * low, epsilon)
-        assertEquals(layout.VIEW_CARD_METERS.x, (layout.CARD_WIDTH_DP * 3.5f / layout.VIEW_PIXELS_PER_UNIT) * high, epsilon)
+    fun `the finish card fits its reserved width at 250 dp per meter`() {
+        assertEquals(layout.VIEW_CARD_METERS.x, layout.CARD_WIDTH_DP / 250f * layout.cardScale, epsilon)
     }
 
     @Test
