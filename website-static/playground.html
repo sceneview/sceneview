@@ -101,12 +101,13 @@
 <div class="code-block" id="playground-kt" role="tabpanel" aria-labelledby="playground-kt-tab">
 <div class="code-bar"><span>Kotlin · Android Compose</span><button type="button" data-copy>Copy code</button></div>
 <pre tabindex="0" class="code"><code id="playground-kotlin">import androidx.compose.runtime.Composable
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
 import io.github.sceneview.rememberModelInstance
 
 @Composable
 fun ModelScreen() {
-    SceneView {
+    SceneView(stage = SceneStage.Studio) {
         rememberModelInstance(modelLoader, "https://sceneview.dev/web-demo/models/phoenix_bird.glb")?.let {
             ModelNode(modelInstance = it, scaleToUnits = 1f, autoAnimate = true)
         }

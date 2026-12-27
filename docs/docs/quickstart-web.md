@@ -118,7 +118,7 @@ broad browser maturity, or "view in your space" AR from a page, use Google's
 
 Choose SceneView Web when you already ship SceneView on Android and want the same Filament PBR
 engine and lighting, when you need browser rendering of `.3mf` print projects or Gaussian splats
-(`.ply`, `.spz` — see [Gaussian splats](gaussian-splats.md)), or when you want direct `addModel`,
+(`.splat`, `.spz`, `.ply` — see [Gaussian splats](gaussian-splats.md)), or when you want direct `addModel`,
 `setMaterial`, `setStudio` and `hitTest` control.
 
 ## Gaussian splats, 3MF and picking

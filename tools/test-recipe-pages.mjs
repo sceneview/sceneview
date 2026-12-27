@@ -12,6 +12,7 @@ import {
   dropRetiredSections,
   HANDWRITTEN,
   FRAGMENTS_DIR,
+  metaDescription,
   navLabel,
   readDemos,
   renderRecipePage,
@@ -45,6 +46,13 @@ test('each recipe has a page with the very code that CI compiles, or a hand-writ
     const page = readFileSync(join(repoRoot, `docs/docs/recipes/${HANDWRITTEN[id] ?? id}.md`), 'utf8');
     if (HANDWRITTEN[id]) continue;
     assert.equal(firstKotlin(page), firstKotlin(readFileSync(join(repoRoot, `samples/recipes/${id}.md`), 'utf8')), id);
+  }
+});
+
+test('the description of a recipe page fits in a search result', () => {
+  for (const { id, intent } of recipes.filter((recipe) => !HANDWRITTEN[recipe.id])) {
+    const shown = metaDescription(intent).replace('{{ sceneview_version }}', '4.84.0');
+    assert.ok(shown.length <= 160, `${id}: ${shown.length} characters, shorten its Intent line`);
   }
 });
 

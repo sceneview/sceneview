@@ -27,7 +27,7 @@ SceneView(
     environmentLoader = environmentLoader,
     cameraNode = rememberCameraNode(engine),
     cameraManipulator = rememberCameraManipulator(),   // null to disable orbit
-    environment = rememberEnvironment(environmentLoader),   // the built-in studio light; or rememberHDREnvironment(…)
+    environment = rememberEnvironment(environmentLoader),   // the built-in studio light; or (environmentLoader, "environments/street.jpg"), 4.84: a 360° photo or an .hdr
     mainLightNode = rememberMainLightNode(engine),     // 10,000 lux, directional; null to disable
     isOpaque = true,
     frameRatePolicy = FrameRatePolicy.OnDemand(),       // default: draw on change, then park. Continuous(); maxFps caps either
@@ -39,6 +39,10 @@ SceneView(
     surfaceMirrorer = rememberSurfaceMirrorer(),        // optional: photo / MP4 of the rendered scene in-app — pass rememberSceneRecorder().surfaceMirrorer. Also on ARSceneView
 ) { /* SceneScope content */ }
 ```
+
+For a model in a screen, a card or a list, write `SceneView(stage = SceneStage.Studio) { … }` (4.84): see-through
+background, soft shadow, three-quarter framing. It does nothing in a call that passes `environment`, `isOpaque`,
+`mainLightNode`, `fillLightNode`, `cameraNode` or `cameraManipulator`, as the one above does.
 
 Full signature is in `llms.txt § Core Composables`.
 
@@ -64,6 +68,7 @@ ARSceneView(
     playbackDataset = null,                             // an MP4 from ARRecorder, to replay it instead of the camera
     onSessionUpdated = { session, frame -> /* hit tests, trackables */ },
     onTrackingFailureChanged = { reason -> /* null = tracking */ },
+    onARCoreAvailability = { availability -> /* null = AR can start; ARCoreAvailability.Unsupported = show the model in 3D */ },
 )
 ```
 

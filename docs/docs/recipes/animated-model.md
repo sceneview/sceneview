@@ -2,7 +2,7 @@
 # Generated from samples/recipes/animated-model.md by tools/generate-recipes-index.mjs. Edit the recipe, not this page.
 recipe: samples/recipes/animated-model.md
 title: "Animated Model with Controls"
-description: "Load an animated model and control its animation playback. A complete Jetpack Compose sample for SceneView {{ sceneview_version }}, imports included."
+description: "Load an animated model and control its animation playback. Jetpack Compose code for SceneView {{ sceneview_version }}, imports included."
 ---
 
 # Animated Model with Controls

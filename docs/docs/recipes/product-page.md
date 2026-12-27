@@ -2,7 +2,7 @@
 # Generated from samples/recipes/product-page.md by tools/generate-recipes-index.mjs. Edit the recipe, not this page.
 recipe: samples/recipes/product-page.md
 title: "Product Page (3D Hero + View in Your Space AR)"
-description: "Build a product page with a 3D hero that rotates as the page scrolls and a View in your space AR button. A complete Jetpack Compose sample for SceneView {{ sceneview_version }}, imports included."
+description: "Build a product page with a 3D hero that rotates as the page scrolls and a View in your space AR button."
 ---
 
 # Product Page (3D Hero + View in Your Space AR)

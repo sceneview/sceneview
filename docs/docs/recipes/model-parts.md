@@ -2,7 +2,7 @@
 # Generated from samples/recipes/model-parts.md by tools/generate-recipes-index.mjs. Edit the recipe, not this page.
 recipe: samples/recipes/model-parts.md
 title: "Tap a Part of a Model (Color Configurator)"
-description: "Tell which part of a 3D model was tapped, change its color or material, and undo. A complete Jetpack Compose sample for SceneView {{ sceneview_version }}, imports included."
+description: "Tell which part of a 3D model was tapped, change its color or material, and undo. Jetpack Compose code for SceneView {{ sceneview_version }}, imports included."
 ---
 
 # Tap a Part of a Model (Color Configurator)
@@ -32,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
 import io.github.sceneview.node.ModelPart
 import io.github.sceneview.rememberModelInstance
@@ -41,7 +42,7 @@ fun ChairConfigurator() {
     var selected by remember { mutableStateOf<ModelPart?>(null) }
 
     Column {
-        SceneView(modifier = Modifier.weight(1f)) {
+        SceneView(modifier = Modifier.weight(1f), stage = SceneStage.Studio) {
             rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")?.let {
                 ModelNode(modelInstance = it, scaleToUnits = 1f, onPartTap = { selected = it.part })
             }

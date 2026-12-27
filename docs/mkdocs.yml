@@ -55,6 +55,7 @@ theme:
 # Documentation sections live in the sidebar beneath the shared site navigation.
 nav:
   - Documentation: index.md
+  - "What's New": whats-new.md
   - Get Started:
     - Which 3D & AR library: 3d-ar-library.md
     - Quickstart: quickstart.md
@@ -88,6 +89,7 @@ nav:
         - "AR Face Filter": recipes/ar-face.md
         - "AR Placement": recipes/ar-tap-to-place.md
         - "AR Wall Placement": recipes/ar-wall-placement.md
+        - "AR When ARCore Is Missing": recipes/ar-without-arcore.md
         - "AR Camera Exposure": recipes/camera-exposure.md
         - "Contact Shadow": recipes/contact-shadow.md
         - "Editable Model": recipes/editable-model.md
