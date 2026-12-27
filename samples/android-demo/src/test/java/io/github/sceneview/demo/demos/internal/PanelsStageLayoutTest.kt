@@ -117,7 +117,7 @@ class PanelsStageLayoutTest {
     }
 
     @Test
-    fun `turntable spin wraps angles cleanly across +/-180 degrees`() {
+    fun `turntable spin wraps angles past a half turn`() {
         assertEquals(42f, layout.nextTurntableYaw(42f, 0L), 0f)
         assertEquals(42f, layout.nextTurntableYaw(42f, -1L), 0f)
         assertEquals(18f, layout.nextTurntableYaw(0f, 1_000_000_000L), epsilon)

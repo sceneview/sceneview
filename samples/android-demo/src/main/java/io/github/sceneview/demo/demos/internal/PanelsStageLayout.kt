@@ -119,11 +119,11 @@ internal object PanelsStageLayout {
 
     /** World base position (`minY = 0`) for the pedestal and stand mixer hero. */
     fun pedestalOrigin(strip: Boolean): Position =
-        if (strip) studioPoint(-0.04f, 0f, 0.02f) else studioPoint(-0.145f, 0f, 0.03f)
+        if (strip) studioPoint(-0.04f, 0f, 0.02f) else studioPoint(-0.165f, 0f, 0.03f)
 
     /** World center of the Compose [io.github.sceneview.node.ViewNode], recessed behind the hero arc. */
     fun cardAnchor(strip: Boolean): Position =
-        if (strip) studioPoint(0.42f, 0.355f, -0.05f) else studioPoint(0.180f, 0.365f, -0.05f)
+        if (strip) studioPoint(0.42f, 0.355f, -0.05f) else studioPoint(0.200f, 0.365f, -0.05f)
 
     fun cardRestingRotation(): Rotation =
         Rotation(x = CARD_RESTING_PITCH_DEGREES, y = CARD_RESTING_YAW_DEGREES)

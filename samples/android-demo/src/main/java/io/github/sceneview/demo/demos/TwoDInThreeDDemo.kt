@@ -468,8 +468,8 @@ fun TwoDInThreeDDemo(onBack: () -> Unit) {
                         }
                     }
 
-                    // Key on faceCamera so toggling it updates cameraPositionProvider and leaves the
-                    // card fixed at its current world orientation when cleared.
+                    // A ViewNode reads its cameraPositionProvider once: keyed on faceCamera, it is built again
+                    // with or without one. Without, the card goes back to its resting angle.
                     key(faceCamera) {
                         ViewNode(
                             windowManager = manager,
