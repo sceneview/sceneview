@@ -204,6 +204,19 @@ jobs:
           path: app/
           compression-level: 0
           retention-days: 3
+      # Which commit this file comes from, for the tool that manages the rollout. Nothing waits for it.
+      - continue-on-error: true
+        timeout-minutes: 2
+        run: |
+          printf '{"produit":"demo-android","commit":"%s","code":%s,"sha256":"%s","run":%s}\n' \
+            "$GITHUB_SHA" ${{ steps.version.outputs.code }} "$(sha256sum app/sceneview-android-demo.aab | cut -d' ' -f1)" "$GITHUB_RUN_ID" | tee fabrication.json
+      - continue-on-error: true
+        timeout-minutes: 2
+        uses: actions/upload-artifact@v7
+        with:
+          name: fabrication-demo-android-${{ steps.version.outputs.code }}
+          path: fabrication.json
+          overwrite: true
 
   # The build that started goes to the internal track of Google Play, where maintainers get it.
   internal:
