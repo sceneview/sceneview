@@ -8,6 +8,7 @@ import org.json.JSONObject
 import java.nio.Buffer
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.BitSet
 
 /**
  * A glTF model gltfio would abort the app on, rather than refuse: what [GltfLimits] found.
@@ -240,6 +241,21 @@ internal object GltfLimits {
             val tips = mutableMapOf<Int, GltfRestPose.JointTip>()
             val bounds = restPoseBounds(resource, tips, maxRigidVertices)
             return bounds to readAnimationData(resource, if (bounds != null) tips else emptyMap())
+        }
+
+        /** Only [ModelLoader.firstFrameBounds] asks for this pass. Loading a model never does. */
+        fun firstFrameBounds(resource: (String) -> Buffer? = { null }): FloatArray? {
+            val json = json ?: return null
+            return try {
+                val gltf = Gltf(json, glb, bin, resource)
+                GltfFirstFrame(json, gltf::frameFloats, gltf::usedVertices).bounds()
+            } catch (_: JSONException) {
+                null
+            } catch (_: RuntimeException) {
+                null
+            } catch (_: OutOfMemoryError) {
+                null
+            }
         }
 
         /** Whether it declares a skin: [restPoseBounds] then follows the joints. */
@@ -556,7 +572,7 @@ internal object GltfLimits {
          * The largest value of an index accessor, read as `cgltf_validate` does, or `null` when its
          * bytes are not at hand: tangents are computed on the CPU from these, vertex by vertex.
          */
-        private fun indexBound(indices: JSONObject): Long? {
+        private inline fun indexBound(indices: JSONObject, visit: (Long) -> Unit = {}): Long? {
             val bytes = bufferViewBytes(bufferView(indices.optInt("bufferView", -1)) ?: return null) ?: return null
             val size = componentSize(indices.optInt("componentType"))
             val count = indices.optLong("count", 0)
@@ -571,9 +587,21 @@ internal object GltfLimits {
                     2 -> bytes.getShort(at + 2 * i).toLong() and 0xFFFF
                     else -> bytes.getInt(at + 4 * i).toLong() and 0xFFFFFFFFL
                 }
+                visit(value)
                 if (value > bound) bound = value
             }
             return bound
+        }
+
+        /** Several primitives can reference different subsets of one POSITION accessor. */
+        fun usedVertices(indices: JSONObject, count: Int): BitSet? {
+            require(!indices.has("sparse"))
+            val used = BitSet()
+            checkNotNull(indexBound(indices) { v ->
+                require(v >= 0 && v < count)
+                used.set(v.toInt())
+            })
+            return used.takeUnless { it.cardinality() == count }
         }
 
         /** The skins gltfio builds: those of a node that also has a mesh. */
@@ -724,19 +752,52 @@ internal object GltfLimits {
         fun accessorFloats(index: Int): FloatArray? {
             val accessor = accessors?.optJSONObject(index) ?: return null
             if (accessor.has("sparse")) return null
-            val view = bufferView(accessor.optInt("bufferView", -1)) ?: return null
-            val bytes = bufferViewBytes(view) ?: return null
+            return floats(accessor, Int.MAX_VALUE)
+        }
+
+        /** The opening key needs just a prefix. A sparse morph often has no base buffer at all. */
+        fun frameFloats(index: Int, elements: Int): FloatArray? {
+            val accessor = accessors?.optJSONObject(index) ?: return null
+            val sparse = accessor.optJSONObject("sparse") ?: return floats(accessor, elements)
+            if (elements != Int.MAX_VALUE) return null // gltfio rejects sparse animation samplers.
+            val width = components(accessor.getString("type"))
+            val count = accessor.getLong("count")
+            if (width <= 0 || count !in 1..MAX_READ_COMPONENTS / width) return null
+            val out = if (accessor.has("bufferView")) floats(accessor, elements) ?: return null
+                else FloatArray(count.toInt() * width)
+            val n = sparse.getInt("count")
+            if (n <= 0 || n > count) return null
+            val indices = sparse.getJSONObject("indices")
+            val keys = decode(indices, n.toLong(), 1, indices.getInt("componentType"), false) ?: return null
+            val values = decode(sparse.getJSONObject("values"), n.toLong(), width,
+                accessor.getInt("componentType"), accessor.optBoolean("normalized")) ?: return null
+            for (i in keys.indices) {
+                val at = keys[i].toInt()
+                if (at < 0 || at >= count) return null
+                values.copyInto(out, at * width, i * width, (i + 1) * width)
+            }
+            return out
+        }
+
+        private fun floats(accessor: JSONObject, elements: Int): FloatArray? {
             val type = accessor.optString("type")
             val componentType = accessor.optInt("componentType", 0)
             val components = components(type).takeIf { type != "MAT2" && type != "MAT3" } ?: 0
+            return decode(accessor, minOf(accessor.optLong("count", 0), elements.toLong()),
+                components, componentType, accessor.optBoolean("normalized", false))
+        }
+
+        private fun decode(
+            accessor: JSONObject, count: Long, components: Int, componentType: Int, normalized: Boolean,
+        ): FloatArray? {
+            val view = bufferView(accessor.optInt("bufferView", -1)) ?: return null
+            val bytes = bufferViewBytes(view) ?: return null
             val size = componentSize(componentType)
-            val count = accessor.optLong("count", 0)
-            if (components == 0 || size == 0 || count <= 0 || count * components > MAX_READ_COMPONENTS) return null
+            if (components == 0 || size == 0 || count !in 1..MAX_READ_COMPONENTS / components) return null
             val elementSize = size * components
             val stride = view.optInt("byteStride", 0).takeIf { it > 0 }?.toLong() ?: elementSize.toLong()
             val offset = accessor.optLong("byteOffset", 0)
             if (offset < 0 || offset + (count - 1) * stride + elementSize > bytes.limit()) return null
-            val normalized = accessor.optBoolean("normalized", false)
             val out = FloatArray((count * components).toInt())
             if (componentType == FLOAT && stride == elementSize.toLong()) {
                 bytes.position(offset.toInt())
