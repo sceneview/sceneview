@@ -525,14 +525,13 @@ class SceneView internal constructor(
     }
 
     /**
-     * Load a glTF/GLB, or a **3MF** (`.3mf`), model from a URL and add it to the scene. On the web,
-     * a 3MF model part may occupy up to 128 MiB after decompression, whatever the archive size.
+     * Load a glTF, GLB, 3MF, STL, OBJ or PLY mesh. Unitless meshes default to millimeters.
+     * A 3MF model part may occupy up to 128 MiB after decompression.
      *
      * Loading the same URL again replaces the previous direct load. Use [addModelNode] for
      * independent instances of the same model.
      *
-     * @param url URL to the .glb, .gltf or .3mf file, including a `blob:` URL (a file dropped on
-     *   the page)
+     * @param url URL of the model, including a `blob:` URL for a file dropped on the page
      * @param onLoaded Optional callback when the model is fully loaded (with resources)
      * @param autoAnimate When `true` (default) the render loop plays the model's animation 0;
      *   `false` renders it static.
@@ -566,6 +565,7 @@ class SceneView internal constructor(
         scale: Float = 1f,
         modelNode: ModelNode? = null,
         onError: ((Throwable) -> Unit)? = null,
+        unit: String? = null,
     ) {
         if (destroyed) {
             onError?.invoke(CancellationException("SceneView has been destroyed"))
@@ -592,43 +592,24 @@ class SceneView internal constructor(
             if (error != null) onError?.invoke(error)
             return true
         }
+        val controller = js("new AbortController()")
         loadCancellations[assetKey] = { error ->
+            controller.abort()
             if (loadedAssets.current(assetKey) == createdAsset) loadedAssets.release(assetKey)
             settleLoad(error)
         }
 
-        window.fetch(url).then { response ->
+        window.fetch(url, js("({signal: controller.signal})")).then { response ->
+            if (loadSettled) throw CancellationException("Model load cancelled: $url")
             if (!response.ok) error("Failed to fetch model from $url (HTTP ${response.status})")
-            response.arrayBuffer()
+            readModelBytes(response, url, controller)
         }.then { buffer ->
-            // See [destroyed]. `superseded` only covers the later loadResources step.
-            if (loadSettled || destroyed || modelNode?.isDestroyed == true) {
-                console.log(
-                    "SceneView: dropped stale model load for $url " +
-                        "(SceneView or ModelNode destroyed before fetch resolved)",
-                )
-                settleLoad(CancellationException("Model load cancelled: $url"))
-                return@then null
-            }
-            // A `.3mf` becomes a GLB here; anything else passes through as the same instance.
-            val payload = ThreeMfConverter.convert(buffer.unsafeCast<ArrayBuffer>())
-            // Filament.js has no `image/webp` texture provider: re-encode embedded WebP images to
-            // PNG. A model without WebP passes through as the same instance.
-            WebPTextureTranscoder.transcode(payload)
+            modelPayload(buffer.unsafeCast<ArrayBuffer>(), url, unit, controller.signal)
         }.then { transcoded ->
-            // `null` is the destroyed-before-fetch bail-out above, already settled.
-            val modelBytes = transcoded.unsafeCast<ArrayBuffer?>() ?: return@then
-            // The transcode is async too: same guard as above.
-            if (loadSettled || destroyed || modelNode?.isDestroyed == true) {
-                console.log(
-                    "SceneView: dropped stale model load for $url " +
-                        "(SceneView or ModelNode destroyed during WebP transcode)",
-                )
-                settleLoad(CancellationException("Model load cancelled: $url"))
-                return@then
-            }
+            // Disposal, node destruction and same-URL replacement all settle the load.
+            if (loadSettled) return@then
             // A Uint8Array view: embind rejects a raw ArrayBuffer.
-            val asset = loader.createAsset(Uint8Array(modelBytes))
+            val asset = loader.createAsset(Uint8Array(transcoded.unsafeCast<ArrayBuffer>()))
             if (asset != null) {
                 createdAsset = asset
                 // Before anything else can fail: the tracker hides the replaced asset now, and
@@ -685,8 +666,9 @@ class SceneView internal constructor(
                 settleLoad(error)
             }
         }.catch { error ->
+            if (loadSettled) return@catch
             if (loadedAssets.current(assetKey) == createdAsset) loadedAssets.release(assetKey)
-            console.error("SceneView: Error fetching model from $url", error)
+            console.error("SceneView: Error loading model from $url", error)
             settleLoad(error)
         }
     }
@@ -1357,7 +1339,7 @@ class SceneViewBuilder(private val sceneView: SceneView) {
         lightConfig = config
     }
 
-    /** Add a glTF/GLB model by URL. */
+    /** Add a model by URL with the same formats and default units as [SceneView.loadModel]. */
     fun model(url: String, block: ModelConfig.() -> Unit = {}) {
         modelConfigs.add(ModelConfig(url).apply(block))
     }

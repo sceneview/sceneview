@@ -7403,7 +7403,7 @@ Which one:
 | An HTML page, no build step | [`sceneview.js`](#one-html-page-with-sceneviewjs), two script tags |
 | React, Next.js | `sceneview-web/react`, from 4.83 |
 | Vue, Svelte, plain modules with Vite, webpack or Next.js | `sceneview-web/viewer`, from 4.83: the methods of `sceneview.js` |
-| Gaussian splats, 3MF files or picking | the main entry, `sceneview-web` |
+| Gaussian splats, 3MF, picking or STL, OBJ and PLY meshes (from 4.86) | the main entry, `sceneview-web` |
 
 `npm view sceneview-web version` prints the current version. Before 4.83, load the two script tags from the app.
 
@@ -7486,8 +7486,29 @@ The script registers the same functions on `window.sceneview`. TypeScript declar
 | Camera | `CameraNode(...)` | an orbit: `setCameraOrbit`, `setCameraTarget`, `setZoomLimits`, `fitToModels` |
 | Animation | `animationName`, `autoAnimate` | the model's first animation plays; there is no control |
 
-Colors, materials and animations come from the GLB: nothing sets them afterwards. `viewer.loadModel(url)` adds a
-model, it does not replace the one before. Both are what `sceneview-web/viewer` is for.
+For material or animation controls, use `sceneview-web/viewer` with a GLB or glTF.
+On the main entry, `viewer.loadModel(url)` adds a model. Loading the same URL again replaces that model.
+
+From 4.86, `loadModel`, `addModelNode` and `modelViewer` also recognize STL, OBJ and PLY meshes
+by content. Use `await viewer.loadModel(url)` for millimeters. A 100 mm part measures 0.1 m.
+The optional second argument to `loadModel` and `addModelNode` is `"mm"`, `"cm"`, `"m"` or `"in"`.
+These meshes keep the file axes. OBJ loads gray geometry without external materials or textures.
+PLY meshes keep vertex colors. Gaussian PLY scans use `addSplatNode`. GLB and glTF use meters,
+and 3MF keeps its declared unit. If self-hosting, put `sceneview-mesh.mjs` next to `sceneview-web.js`.
+It loads only for STL, OBJ and PLY meshes.
+
+For a dropped file, keep its blob URL alive until the promise settles.
+
+```js
+const url = URL.createObjectURL(file);
+try {
+  await viewer.loadModel(url);
+} catch (error) {
+  document.getElementById("status").textContent = error.message;
+} finally {
+  URL.revokeObjectURL(url);
+}
+```
 
 ---
 
@@ -7516,6 +7537,9 @@ const viewer = await sceneview.modelViewer(canvasId, modelUrl).catch(async error
 sceneview.isThreeMf(bytes)      // ArrayBuffer | ArrayBufferView -> boolean, never throws
 sceneview.threeMfToGlb(bytes)   // -> Uint8Array (GLB), throws for unreadable 3MF or a model part over 128 MiB uncompressed
 
+// From 4.86, convert STL, OBJ, a PLY mesh or 3MF without starting a renderer.
+const { format, glb } = await sceneview.convertMesh(bytes, "in"); // GLB as Uint8Array in meters
+
 // Full viewer (camera + light customization)
 sceneview.createViewer(canvasId)          // autoRotate=true, cameraControls=true
 sceneview.createViewerAutoRotate(canvasId, autoRotate)
@@ -7533,7 +7557,7 @@ sceneview.createViewer(canvasId)
 
 SceneViewer instance methods. They return nothing unless noted: do not chain them. The factories start the render loop.
 ```js
-sv.loadModel(url)           // → Promise<url>; adds the model, the ones before stay
+sv.loadModel(url, unit)     // → Promise<string> with the URL. Optional unit from 4.86.
 sv.setEnvironment(iblUrl)
 sv.setEnvironmentWithSkybox(iblUrl, skyboxUrl)
 sv.setCameraOrbit(theta, phi, distance)  // radians — sceneview-web only; the hand-written sceneview.js takes an object, setCameraOrbit({ angle, height, radius }), see above
@@ -7555,7 +7579,7 @@ sv.dispose()
 
 // Node scene-graph (since slice 3 / P4 of #2024) — each returns a NodeHandle
 sv.addNode()                       // → NodeHandle (empty pivot)
-sv.addModelNode(url)               // → Promise<NodeHandle> (resolves when loaded)
+sv.addModelNode(url, unit)         // → Promise<NodeHandle>. Same optional unit as loadModel.
 sv.addSplatNode(url)               // → Promise<NodeHandle> (3D Gaussian Splatting, .ply/.spz/.splat, #2646 P2)
 sv.addCubeNode(size)               // → NodeHandle
 sv.addSphereNode(radius)           // → NodeHandle

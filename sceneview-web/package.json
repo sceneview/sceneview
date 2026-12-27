@@ -13,7 +13,7 @@
     "react-dom": "19.3.1",
     "vite": "7.3.8"
   },
-  "description": "3D model viewer for web pages and React, drawn by Filament.js (WebGL2, WebAssembly). Opens GLB and glTF; the main entry also opens 3MF and Gaussian splats (.ply, .spz).",
+  "description": "3D model viewer for web pages and React, drawn by Filament.js (WebGL2, WebAssembly). Opens GLB and glTF. The main entry also opens STL, OBJ, PLY, 3MF and Gaussian splats.",
   "keywords": [
     "3d",
     "webgl",

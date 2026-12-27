@@ -16,11 +16,12 @@ import io.github.sceneview.web.nodes.Node
 import io.github.sceneview.web.nodes.PlaneNode
 import io.github.sceneview.web.nodes.SphereNode
 import io.github.sceneview.web.nodes.SplatNode
+import kotlin.coroutines.cancellation.CancellationException
 
 // Content factories that return a node: extensions, not members, to keep SceneView small.
 
 /**
- * Loads a glTF/GLB model and wraps it in a [ModelNode] added to the retained
+ * Loads a model and wraps it in a [ModelNode] added to the retained
  * node tree — the web mirror of Android's `ModelNode(modelInstance)`.
  *
  * The returned node is usable immediately; the model content attaches to it
@@ -37,15 +38,18 @@ fun SceneView.addModelNode(
     autoAnimate: Boolean = true,
     scale: Float = 1f,
     onLoaded: ((FilamentAsset) -> Unit)? = null,
-): ModelNode = addModelNodeInternal(url, parent, autoAnimate, scale, onLoaded)
+): ModelNode = addModelNodeInternal(url, parent, autoAnimate, scale, onLoaded = { _, asset ->
+    onLoaded?.invoke(asset)
+})
 
 internal fun SceneView.addModelNodeInternal(
     url: String,
     parent: Node? = null,
     autoAnimate: Boolean = true,
     scale: Float = 1f,
-    onLoaded: ((FilamentAsset) -> Unit)? = null,
+    onLoaded: (ModelNode, FilamentAsset) -> Unit,
     onError: ((Throwable) -> Unit)? = null,
+    unit: String? = null,
 ): ModelNode {
     val node = ModelNode(engine, newEntity())
     node.onReleaseAsset = { releaseModelAsset(node) }
@@ -54,12 +58,20 @@ internal fun SceneView.addModelNodeInternal(
         url,
         onLoaded = { asset ->
             if (!node.isDestroyed) node.bind(asset, scale)
-            onLoaded?.invoke(asset)
+            onLoaded(node, asset)
         },
         autoAnimate = autoAnimate,
         scale = scale,
         modelNode = node,
-        onError = onError,
+        unit = unit,
+        onError = { error ->
+            // JS receives a handle only on success. A cancellation already destroys the pivot.
+            if (onError != null && error !is CancellationException) {
+                removeNode(node)
+                node.destroy()
+            }
+            onError?.invoke(error)
+        },
     )
     return node
 }

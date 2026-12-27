@@ -133,4 +133,5 @@ viewer.setRenderMode("onDemand");                             // draw only while
 
 - No AR and no VR. For "view in your space" from a page, use \`<model-viewer ar ar-modes="webxr quick-look">\`: leave out \`scene-viewer\`, which closes on open since late October 2026
 - WebGL2 is required, and the canvas needs a CSS size
-- Gaussian splats (SPLAT, SPZ, PLY), 3MF files and picking are in the main entry, \`import { createViewer } from "sceneview-web"\`: another viewer with another API, described in its \`sceneview-web.d.ts\``;
+- Use the main entry, \`import { createViewer } from "sceneview-web"\`, for 3MF, picking and Gaussian splats (\`viewer.addSplatNode(url)\`).
+- From 4.86, that entry also reads STL, OBJ and PLY meshes with \`await viewer.loadModel(url)\`. The default is millimeters. Pass \`"mm"\`, \`"cm"\`, \`"m"\` or \`"in"\` as the second argument to \`loadModel\` or \`addModelNode\`. A new URL adds a model. See \`sceneview-web.d.ts\`.`;

@@ -62,11 +62,10 @@ log "building :sceneview-web:jsBrowserProductionWebpack"
 [[ -f "$BUNDLE_OUT" ]] || { echo "[web-bundle-smoke] FATAL: bundle not produced at $BUNDLE_OUT" >&2; exit 1; }
 
 # 2. Stage bundle + version-matched filament.js/.wasm beside the fixture page.
-#    filament.js resolves filament.wasm relative to its own URL, so all three
-#    must sit together in $STAGE (the fixture index.html + splat.html are checked
-#    in there).
+#    Filament resolves its WASM and SceneView resolves its mesh reader relative to each script.
 mkdir -p "$STAGE"
 cp "$BUNDLE_OUT" "$STAGE/sceneview-web.js"
+cp sceneview-web/mesh/build/kotlin-webpack/js/productionExecutable/sceneview-mesh.mjs "$STAGE/"
 if [[ -f "$FILAMENT_DIR/filament.js" && -f "$FILAMENT_DIR/filament.wasm" ]]; then
   cp "$FILAMENT_DIR/filament.js" "$STAGE/filament.js"
   cp "$FILAMENT_DIR/filament.wasm" "$STAGE/filament.wasm"
@@ -75,7 +74,7 @@ else
   echo "  (the Kotlin/JS build downloads it — did the gradle build above succeed?)" >&2
   exit 1
 fi
-log "staged: $(cd "$STAGE" && ls -1 sceneview-web.js filament.js filament.wasm | tr '\n' ' ')"
+log "staged: $(cd "$STAGE" && ls -1 sceneview-web.js sceneview-mesh.mjs filament.js filament.wasm | tr '\n' ' ')"
 
 # 3. Ensure Playwright + chromium. `@playwright/test` + `http-server` are
 #    already declared devDependencies, so a plain `npm install` materialises
