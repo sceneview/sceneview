@@ -20,7 +20,10 @@ import androidx.compose.runtime.withFrameNanos
  */
 internal class RetainedResourceState<T>(private val release: (T) -> Unit) {
     private var requestId = 0L
-    private val retiredResources = mutableListOf<T>()
+    // Key the release effect by the swap itself. Distinct resources can compare equal.
+    class Retirement<T>(val resource: T)
+    var retired by mutableStateOf<Retirement<T>?>(null)
+        private set
 
     /** By identity: two empty `Environment`s are equal, yet each one has to be released. */
     var value: T? by mutableStateOf(null, referentialEqualityPolicy())
@@ -37,16 +40,15 @@ internal class RetainedResourceState<T>(private val release: (T) -> Unit) {
         if (resource == null) return false
         if (resource === value) return true
 
-        val previous = value
+        retired = value?.let { Retirement(it) }
         value = resource
-        previous?.let(retiredResources::add)
         return true
     }
 
     /** Releases resources replaced by successful requests. Safe to call repeatedly. */
     fun releaseRetired() {
-        retiredResources.forEach(release)
-        retiredResources.clear()
+        retired?.resource?.let(release)
+        retired = null
     }
 
     /** Invalidates every in-flight request and releases the currently visible resource once. */
@@ -82,9 +84,11 @@ internal fun <T : Any> rememberRetainedResource(
     val state = remember(owner) { RetainedResourceState(release) }
     LaunchedEffect(owner, *keys) {
         val request = state.beginRequest()
+        // Never start a third allocation while the previous two still overlap.
+        while (state.retired != null) withFrameNanos { }
         state.complete(request, load())
     }
-    LaunchedEffect(state.value) {
+    if (state.retired != null) LaunchedEffect(state.retired) {
         // Keep the replaced resource alive until its consumer has observed the new value and
         // presented it. Two frame boundaries avoid destroying the old one in the apply phase
         // that schedules the swap.

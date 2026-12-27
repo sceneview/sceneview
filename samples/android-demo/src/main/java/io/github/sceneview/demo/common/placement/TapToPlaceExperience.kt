@@ -5,15 +5,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import io.github.sceneview.demo.telemetry.AR_VIEW_SAMPLE_ID
 import io.github.sceneview.demo.telemetry.LocalSampleId
-import io.github.sceneview.demo.telemetry.ModelLoadFailure
-import io.github.sceneview.demo.telemetry.logModelLoadFailed
+import io.github.sceneview.demo.common.loadForStage
+import io.github.sceneview.demo.common.rememberModelSwitch
 import io.github.sceneview.demo.telemetry.logSampleInteraction
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import kotlinx.coroutines.CancellationException
+import androidx.compose.runtime.SideEffect
 import com.google.android.filament.Engine
 import io.github.sceneview.ModelLoadState
+import io.github.sceneview.ar.AssetTicket
 import io.github.sceneview.haptic.rememberHapticFeedback
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.loaders.ModelLoader
@@ -62,8 +63,13 @@ fun TapToPlaceExperience(
     // One ticket per (selection, resolution). Keyed on what the row resolves to, so a
     // streamed row is re-offered — with a fresh ticket — the moment its file lands, and a
     // row still downloading offers nothing at all.
-    LaunchedEffect(state, armed?.id, armed?.assetLocation, armed?.pending, armed?.materialVariant, state.assetRetry) {
+    val slot = rememberModelSwitch<AssetTicket>(modelLoader)
+    LaunchedEffect(slot, state, armed?.id, armed?.assetLocation, armed?.pending, armed?.materialVariant, state.assetRetry) {
+        // Reset detaches the old node, so its instance cannot be used for a second placement.
+        if (state.modelInstance == null) slot.clear()
         val model = armed ?: return@LaunchedEffect
+        state.modelLoading = true
+        state.modelError = false
         if (model.pending) {
             // Nothing to offer yet — and the previous offer must not be placed under this
             // row's name while its file downloads.
@@ -74,43 +80,30 @@ fun TapToPlaceExperience(
         val ticket = state.controller.selectModel()
         state.controller.withdrawRequest()
         state.searchStartedAtMillis = null
-        state.modelLoading = true
-        state.modelError = false
-        val instance = try {
-            modelLoader.loadModelInstance(model.assetLocation)?.also {
-                io.github.sceneview.demo.common.muteShowcasePlantLights(model.assetLocation, it)
+        val ready = slot.select(ticket) {
+            val instance = modelLoader.loadForStage(model.assetLocation, telemetrySampleId) {
+                it.applyPlacementVariant(model)
             }
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            null
+            if (state.controller.acceptsAsset(ticket)) instance else {
+                instance?.let { modelLoader.destroyModel(it.model) }
+                null
+            }
         }
-        if (!state.controller.acceptsAsset(ticket)) {
-            instance?.let { modelLoader.destroyModel(it.model) }
-            return@LaunchedEffect
-        }
+        if (!state.controller.acceptsAsset(ticket)) return@LaunchedEffect
         state.modelLoading = false
-        if (instance == null) {
-            state.modelError = true
-            logModelLoadFailed(telemetrySampleId, ModelLoadFailure.DecodeFailed)
-            return@LaunchedEffect
-        }
-        // Reset reloads the armed row, so each new instance receives the same variant.
-        instance.applyPlacementVariant(model)
-        state.modelInstance = instance
+        state.modelError = !ready
+        if (!ready) return@LaunchedEffect
+        state.modelInstance = slot.shown?.instance
         val accepted = state.offerAsset(ticket, model)
         // §2.8 — a picker change that swaps the standing object is a selection.
         if (accepted && replacing) haptic.selection()
     }
 
-    val ownedInstance = state.modelInstance
-    DisposableEffect(ownedInstance) {
-        onDispose { ownedInstance?.let { modelLoader.destroyModel(it.model) } }
-    }
     DisposableEffect(state) {
         onDispose { state.clearAll(); state.modelInstance = null }
     }
 
+    val shown = slot.shown
     TapToPlaceArSession(state, engine, modelLoader, materialLoader) {
         TapToPlaceStatusOverlays(
             state = state,
@@ -121,7 +114,8 @@ fun TapToPlaceExperience(
         )
     }
 
-    PlacementModelPickerSheet(models = models, picker = picker)
+    SideEffect { slot.applied(shown) }
+    PlacementModelPickerSheet(models = models, picker = picker, loading = state.modelLoading)
 }
 
 internal fun placementMaterialVariantIndex(names: Array<out String>, requested: String): Int? =
@@ -147,7 +141,7 @@ internal fun rememberPlacementModelLoadState(
 }
 
 /** Called on the composition thread for each independently loaded preview or AR instance. */
-private fun ModelInstance.applyPlacementVariant(model: PlacementModel) {
+internal fun ModelInstance.applyPlacementVariant(model: PlacementModel) {
     val variant = model.materialVariant ?: return
     placementMaterialVariantIndex(materialVariantNames, variant)?.let { applyMaterialVariant(it) }
 }

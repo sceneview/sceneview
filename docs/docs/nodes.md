@@ -495,7 +495,7 @@ instance?.let { ModelNode(modelInstance = it, scaleToUnits = 1f) }
 
 - Returns `null` while the first load is in progress — **always handle the null case**.
 - Triggers recomposition when ready.
-- When the location changes, the *previous* instance is returned until the new one is ready (`produceState` retains its last value), so a `null`-based loading state does not fire during a switch. Wrap the call in `key(location) { rememberModelInstance(...) }` to observe `null` during the switch.
+- For a [model picker](recipes.md#switch-between-models-dynamically), keep the call in composition and change its location argument. The last successful instance stays visible during a replacement load and if it fails. Budget for both models during the swap.
 - Automatically disposed when the composable leaves the tree.
 - File path is relative to `src/main/assets/`.
 - For remote URLs (or `file://` / `content://`), use `rememberModelInstance(modelLoader, fileLocation = "https://…")`. A positional location with a scheme is routed to the same overload.
@@ -2585,7 +2585,7 @@ LightNode(
 | `ModelNode(scaleToUnits = sliderValue)` | The slider does nothing | `scaleToUnits` is [read once](#reactive-params): put the node in a `Node(scale = Scale(sliderValue)) { … }` |
 | Using `MeshNode` for loaded glTF content | No animations, no PBR textures | Use `ModelNode` with `rememberModelInstance` |
 | Not handling `rememberModelInstance` returning `null` | Conditional branches crash at launch | Use `?.let { }` or `if (instance != null)` guards |
-| Showing a loading state on `null` and switching locations | No loading gap — the previous instance is returned until the new one loads  | Wrap the call in `key(location) { rememberModelInstance(...) }` so `null` is observed during the switch |
+| Wrapping `rememberModelInstance` in `key(location)` | The old model disappears at the tap | Keep one call and change its path. Show progress on the selection control. |
 | glTF with WebP-encoded textures (`EXT_texture_webp`) | Model loads/animates but renders untextured; Logcat shows `Missing texture provider for image/webp` | Android and the web build both convert embedded WebP textures automatically, and Android also converts separate `.webp` files beside a `.gltf` — the message survives only for those on the web; re-encode them to PNG/JPEG/KTX2 ([details](troubleshooting.md#model-loads-but-renders-untextured-webp-textures)) |
 | Calling `node.destroy()` manually | Use-after-free, crashes on recomposition | Let the composable own the lifecycle |
 

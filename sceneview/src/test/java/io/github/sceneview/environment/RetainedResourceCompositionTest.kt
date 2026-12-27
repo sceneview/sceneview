@@ -81,6 +81,30 @@ class RetainedResourceCompositionTest {
     }
 
     @Test
+    fun `a third load waits until the oldest resource has been released`() = runTest {
+        val host = Host(this)
+        val a = Resource("a")
+        val b = Resource("b")
+        val c = Resource("c")
+        host.finishLoad("a", a)
+        host.key = "b"
+        host.frame()
+        host.finishLoad("b", b)
+        host.key = "c"
+        host.frame()
+        assertSame(b, host.value)
+        assertTrue(host.released.isEmpty())
+        assertEquals(listOf("a", "b"), host.started)
+        repeat(2) { host.frame() }
+        assertEquals(listOf(a), host.released)
+        assertEquals(listOf("a", "b", "c"), host.started)
+        host.finishLoad("c", c)
+        assertSame(c, host.value)
+        repeat(2) { host.frame() }
+        assertEquals(listOf(a, b), host.released)
+    }
+
+    @Test
     fun `leaving the composition right after a swap releases both resources once`() = runTest {
         val host = Host(this)
         val first = Resource("a")
@@ -144,6 +168,7 @@ class RetainedResourceCompositionTest {
         private var frameTime = 0L
 
         val released = mutableListOf<Resource>()
+        val started = mutableListOf<String>()
         var key by mutableStateOf("a")
         var present by mutableStateOf(true)
         var value: Resource? = null
@@ -159,7 +184,10 @@ class RetainedResourceCompositionTest {
                         owner = this,
                         requested,
                         release = { released += it },
-                    ) { load(requested).await() }
+                    ) {
+                        started += requested
+                        load(requested).await()
+                    }
                 } else {
                     null
                 }

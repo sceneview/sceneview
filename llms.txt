@@ -81,7 +81,7 @@ newer; with `arsceneview`, also `compileSdk` 36 and AGP 8.9.1 or newer. The few 
 | `Scene(…)` (`io.github.sceneview.Scene`) | `SceneView(…) { … }` (`io.github.sceneview.SceneView`); `Scene` is deprecated |
 | `ARScene(…)` (`io.github.sceneview.ar.ARScene`) | `ARSceneView(…) { … }` (`io.github.sceneview.ar.ARSceneView`); `ARScene` is deprecated |
 | `childNodes = rememberNodes { add(node) }`, `childNodes = listOf(rememberNode { … })`, `val childNodes = rememberNodes()` then `childNodes += node` | declare each node as a composable in the trailing block: `SceneView { ModelNode(…) }` |
-| `ModelNode(modelInstance = modelLoader.createModelInstance(assetFileLocation = "models/x.glb"), …)` | `rememberModelInstance(modelLoader, "models/x.glb")?.let { ModelNode(modelInstance = it, …) }` — `null` while loading or after a failure; `rememberModelLoadState` tells them apart |
+| `ModelNode(modelInstance = modelLoader.createModelInstance(assetFileLocation = "models/x.glb"), …)` | `rememberModelInstance(modelLoader, "models/x.glb")?.let { ModelNode(modelInstance = it, …) }` — `null` until the first success, then the last successful model |
 | `rememberModelNode(modelLoader, modelFileLocation = …)` | the `rememberModelInstance(…)?.let { ModelNode(…) }` form above |
 | `modelLoader.loadModelInstance(url)` in a `LaunchedEffect`, `loadModelInstanceAsync(url)` | `rememberModelInstance(modelLoader, "https://…/x.glb")` — the same call takes a URL |
 | `import io.github.sceneview.node.ModelNode`, `import io.github.sceneview.ar.node.AnchorNode` to build nodes | no import: `ModelNode`, `AnchorNode`, `CubeNode`… are members of the `SceneView { }` / `ARSceneView { }` block |
@@ -557,10 +557,10 @@ fun ModelViewerScreen() {
 
 **Loading state and errors.**
 
-`rememberModelInstance` returns `null` while loading or after a failure; use
-`rememberModelLoadState` to tell them apart. Keep the scene visible and overlay its status.
-Incrementing `retry` changes the composition `key` and starts a fresh load of the same path;
-recomposition alone does not retry.
+For a single file, `rememberModelLoadState` distinguishes loading from failure.
+Keep the scene visible and overlay its status. Increment `retry` to retry that file.
+For a picker, keep one unkeyed `rememberModelInstance(modelLoader, selectedPath)`
+call so the last successful model stays on screen during a switch.
 
 ```kotlin
 import androidx.compose.foundation.layout.Box
@@ -5867,13 +5867,11 @@ fun rememberModelInstance(
     resourceResolver: (String) -> String = { ModelLoader.getFolderPath(fileLocation, it) }
 ): ModelInstance?
 ```
-Returns `null` while loading, recomposes when ready. **Always handle the null case.** All three overloads share one body: a failed load is `null` and logged (a file in no supported format under the `ModelLoader` tag, with the `UnsupportedModelFormat` message); the instance is returned before its textures finish decoding.
-For a UI that distinguishes loading from failure and offers retry, use `rememberModelLoadState`
-as in **Start here** above.
+All three overloads return `null` until the first success and log failures. The instance can arrive before its textures finish decoding.
 
-**Lifecycle & ownership:** the composable owns the produced `ModelInstance` and its backing glTF `Model`. When the path key changes, the previous `Model` is destroyed (after any consuming `ModelNode` has detached its renderables) and the new asset is loaded; the `Model` is also destroyed on leave-composition. `ModelLoader` does NOT dedupe by path — each call is a fresh GPU allocation, not a cache hit. Never hold a swapped-out instance; for manual lifetime control use `ModelLoader.loadModelInstanceAsync` + `ModelLoader.destroyModel`.
+**Changing the model.** Pass the selected path to one `rememberModelInstance(modelLoader, selectedPath)` call. Keep the scene, camera and loader in composition. A `key(selectedPath)` around the call would dispose the model at the tap. The last successful instance stays visible during a load and after a failure, even across asset and URL changes. Frame the returned instance using its own bounds. For per-pick progress, errors and retry, see the Android demo's [ModelSwitch.kt](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/common/ModelSwitch.kt). It keeps the requested path separate from the model being drawn and waits for textures.
 
-**While a location switch loads:** the returned value is `null` only for the *first* load of a given key. When `assetFileLocation`/`fileLocation` changes, `produceState` retains the last value, so the previous `ModelInstance` is returned until the new one is ready — a caller that shows a loading state on `null` sees no loading gap during a switch. To observe `null` during the switch, wrap the call in `key(location) { rememberModelInstance(...) }` (the Animation & Physics sample does this) ([#3900](https://github.com/sceneview/sceneview/issues/3900)).
+**Ownership.** Each load allocates a fresh model. During a swap, budget for both models' buffers, materials and textures. The composable releases the previous model two frames after a successful swap and releases its models on disposal. Never save a replaced instance. For manual ownership use `modelLoader.awaitModelInstance(path)` and `modelLoader.destroyModel(instance.model)`.
 
 On Android, the `fileLocation` overload downloads HTTP(S) URLs with `HttpURLConnection` on `Dispatchers.IO`. For a custom client, set `io.github.sceneview.utils.FileLoader.httpFetcher` to a `FileLoader.HttpFetcher { url, onProgress -> … }` that returns a `ByteArray` or throws on failure. It runs only on cache misses. Report progress with `onProgress?.invoke(fraction)` when the size is known.
 
@@ -5919,7 +5917,7 @@ when (val state = rememberModelLoadState(modelLoader, "https://example.com/gener
     )
 }
 ```
-Same ownership as `rememberModelInstance`: the composable destroys the `Model` when the location changes or on leave-composition. Unlike it, a location change goes back to `Loading`.
+This call owns one request. A location change destroys its model and goes back to `Loading`. Leaving composition also destroys its model.
 
 ### ModelLoader (imperative)
 ```kotlin
@@ -6260,7 +6258,7 @@ Resources can be shared between scenes using the default engine, but their ownin
 outlive all consumers. This lifetime change applies to Android; other platforms keep their own
 engine lifecycle.
 
-**Ownership on key change:** the keyed async loaders destroy the **previously produced** object automatically. `rememberHDREnvironment`, `rememberKTXEnvironment` and `rememberEquirectEnvironment` retain that previous environment while its replacement loads, then publish the complete skybox + indirect-light pair together and destroy the replaced resources; rapid changes cancel or discard superseded results, so the latest request wins without a black frame. They return `null` only during the first load (or if that initial load fails); a failed replacement keeps the current environment. `rememberModelInstance` returns the previous model until the new one is ready; wrap the call in `key(path) { … }` to get `null`, and a loading state, during the change. Never keep a reference to a swapped-out `ModelInstance`/`Environment`; re-read the helper's return value instead. For objects you manage yourself, use the imperative loaders (`loadModelInstanceAsync`, `createHDREnvironment`) and call `destroyModel`/`destroyEnvironment` when done. `destroyModel` is safe at any point of a load, including while the textures are still decoding: it cancels that model's pending texture load first, so no app-side `resourceLoader.asyncCancelLoad()` is needed.
+**Ownership on key change:** the keyed async loaders destroy the **previously produced** object automatically. `rememberHDREnvironment`, `rememberKTXEnvironment` and `rememberEquirectEnvironment` retain that previous environment while its replacement loads, then publish the complete skybox + indirect-light pair together and destroy the replaced resources; rapid changes cancel or discard superseded results, so the latest request wins without a black frame. They return `null` only during the first load (or if that initial load fails); a failed replacement keeps the current environment. `rememberModelInstance` also keeps the last successful model. Keep the scene and loader in composition across picks. Never keep a reference to a swapped-out `ModelInstance`/`Environment`; re-read the helper's return value instead. For objects you manage yourself, use the imperative loaders (`loadModelInstanceAsync`, `createHDREnvironment`) and call `destroyModel`/`destroyEnvironment` when done. `destroyModel` is safe at any point of a load, including while the textures are still decoding: it cancels that model's pending texture load first, so no app-side `resourceLoader.asyncCancelLoad()` is needed.
 
 ### Ordinary 360° panoramas (Android, v4.83+)
 
@@ -6358,7 +6356,7 @@ from automatic framing. In ARSceneView use `ShadowReceiverPlane(plane = plane)` 
 | `rememberModelLoader(engine)` | `ModelLoader` | Loads glTF/GLB models |
 | `rememberMaterialLoader(engine)` | `MaterialLoader` | Creates material instances |
 | `rememberEnvironmentLoader(engine)` | `EnvironmentLoader` | Loads HDR/KTX environments |
-| `rememberModelInstance(modelLoader, path)` | `ModelInstance?` | Async model load — null while loading |
+| `rememberModelInstance(modelLoader, path)` | `ModelInstance?` | Async model load — null until the first success |
 | `rememberEnvironment(environmentLoader, isOpaque)` | `Environment` | IBL + skybox environment |
 | `rememberEnvironment(environmentLoader) { ... }` | `Environment` | Custom environment from lambda |
 | `rememberEnvironment(environmentLoader, key = hdrPath) { ... }` | `Environment` | Pass `key` when the factory depends on a changing value (e.g. an HDR path from a slider) — the lambda is otherwise memoized once and the skybox never swaps |

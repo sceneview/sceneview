@@ -51,6 +51,7 @@ data class ViewerEnvironment(val assetPath: String, @androidx.annotation.StringR
     environments: List<ViewerEnvironment>, selectedPath: String, intensity: Float, showEnvironment: Boolean,
     onSelect: (ViewerEnvironment) -> Unit, onIntensity: (Float) -> Unit, onShowEnvironment: (Boolean) -> Unit,
     onReset: () -> Unit, onDismiss: () -> Unit,
+    loading: Boolean = false, failed: Boolean = false,
     onCoveredHeightChange: (Dp) -> Unit = {},
 ) {
     val density = LocalDensity.current
@@ -129,7 +130,9 @@ data class ViewerEnvironment(val assetPath: String, @androidx.annotation.StringR
                                     Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
                                 )
                             }
-                            if (selected) Icon(
+                            if (selected && loading) CircularProgressIndicator(
+                                Modifier.size(SceneViewTokens.Layout.dockIconSize), strokeWidth = 2.dp,
+                            ) else if (selected && !failed) Icon(
                                 Icons.Filled.Check, null,
                                 Modifier.size(SceneViewTokens.Layout.dockIconSize).background(MaterialTheme.colorScheme.primary, MaterialTheme.shapes.extraLarge).padding(SceneViewTokens.Space.xs),
                                 tint = MaterialTheme.colorScheme.onPrimary,
@@ -148,6 +151,11 @@ data class ViewerEnvironment(val assetPath: String, @androidx.annotation.StringR
                 }
             }
         }
+        if (failed) Text(
+            stringResource(R.string.demo_lighting_environment_failed),
+            modifier = Modifier.padding(horizontal = SceneViewTokens.Space.md),
+            color = MaterialTheme.colorScheme.error,
+        )
         LabeledSlider(
             stringResource(R.string.viewer_lighting_brightness),
             intensity,
