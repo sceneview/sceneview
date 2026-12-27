@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="demo_camera_and_gestures_title">Contrôles de la caméra et des objets</string>
-    <string name="demo_camera_and_gestures_subtitle">Orbite avec inertie, vol vers un sujet, vues nommées</string>
-    <string name="camera_gestures_loading">Préparer le terrain…</string>
-    <string name="camera_gestures_action_cinematic">Cinématique</string>
+    <string name="demo_camera_and_gestures_title">Contrôler caméra et objets</string>
+    <string name="demo_camera_and_gestures_subtitle">Tournez avec élan, volez vers un objet, changez de vue</string>
+    <string name="camera_gestures_loading">Préparation de la scène…</string>
+    <string name="camera_gestures_action_cinematic">Cinéma</string>
     <string name="camera_gestures_action_move">Déplacer</string>
     <string name="camera_gestures_control_distance">Distance</string>
-    <string name="camera_gestures_control_sensitivity">Sensibilité gestuelle</string>
+    <string name="camera_gestures_control_sensitivity">Sensibilité des gestes</string>
     <string name="camera_gestures_control_inertia">Inertie</string>
-    <string name="camera_gestures_control_inertia_hint">Après un mouvement rapide, la caméra continue de tourner lorsque vous relâchez le doigt.</string>
+    <string name="camera_gestures_control_inertia_hint">Après un geste vif, la caméra continue sur sa lancée</string>
     <string name="camera_gestures_focus_scene">Scène entière</string>
     <string name="camera_gestures_hud_moving">Déplacement de %1$s</string>
     <string name="camera_gestures_hud_pose">%1$4d° az · %2$3d° el · %3$s</string>

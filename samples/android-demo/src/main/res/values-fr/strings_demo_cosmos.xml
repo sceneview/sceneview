@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="demo_cosmos_title">Cosmos</string>
-    <string name="demo_cosmos_subtitle">Regardez une galaxie, une étoile et des tempêtes de particules briller</string>
-    <string name="demo_cosmos_loading">Illuminer le cosmos</string>
+    <string name="demo_cosmos_subtitle">Regardez briller une galaxie, une étoile et des tempêtes de particules</string>
+    <string name="demo_cosmos_loading">Le cosmos s\'illumine</string>
     <string name="demo_cosmos_galaxy">Galaxie</string>
     <string name="demo_cosmos_star">Étoile</string>
     <string name="demo_cosmos_spacetime">Gravité</string>
@@ -14,8 +14,8 @@
     <string name="demo_cosmos_autoplay_pause">Désactiver la lecture automatique</string>
     <string name="demo_cosmos_autoplay_unavailable">Lecture automatique indisponible tant que les animations sont désactivées</string>
     <string name="demo_cosmos_spacetime_legend">Gravité : chaque masse plie l’espace-temps</string>
-    <string name="demo_cosmos_speed_label">Déformation temporelle : %1$s</string>
-    <string name="demo_cosmos_speed_unavailable">Déformation temporelle indisponible tant que les animations sont désactivées</string>
+    <string name="demo_cosmos_speed_label">Vitesse du temps : %1$s</string>
+    <string name="demo_cosmos_speed_unavailable">Vitesse du temps indisponible tant que les animations sont désactivées</string>
     <string name="demo_cosmos_dock_motion_off">Animations désactivées. Lecture automatique et réglage de la vitesse indisponibles.</string>
     <string name="demo_cosmos_motion_off_note">Indisponible tant que les animations sont désactivées</string>
     <string name="demo_cosmos_recenter">Recentrer</string>

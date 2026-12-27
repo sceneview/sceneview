@@ -15,5 +15,5 @@
     <string name="product_page_ar">La voir chez vous</string>
     <string name="product_page_ar_description">Posez la même basket à sa taille réelle estimée sur une surface autour de vous.</string>
     <string name="product_page_loading">Chargement de la basket…</string>
-    <string name="product_page_load_failed">La basket fournie avec l’app n’a pas pu être chargée.</string>
+    <string name="product_page_load_failed">La basket fournie avec l\'app n\'a pas pu être chargée.</string>
 </resources>

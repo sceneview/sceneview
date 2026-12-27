@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="demo_debug_overlay_title">Test de performances</string>
-    <string name="demo_debug_overlay_subtitle">Trouvez le budget de nœuds d’un rendu 3D fluide sur votre appareil</string>
+    <string name="demo_debug_overlay_subtitle">Trouvez combien de nœuds votre appareil affiche sans ralentir</string>
     <string name="demo_debug_overlay_nodes_target">Nœuds : %1$d / %2$d</string>
-    <string name="demo_debug_overlay_spawning">Ajout de sphères : %1$d / %2$d…</string>
+    <string name="demo_debug_overlay_spawning">Ajout de sphères : %1$d / %2$d…</string>
     <string name="demo_debug_overlay_preset">%1$d</string>
     <string name="demo_debug_overlay_reset">Réinitialiser</string>
     <string name="demo_debug_overlay_stop">Arrêter le test de charge</string>
@@ -17,21 +17,21 @@
         <item quantity="one">%1$d nœud · %2$s tri.</item>
         <item quantity="other">%1$d nœuds · %2$s tri.</item>
     </plurals>
-    <string name="demo_debug_overlay_frame">Durée d’image : %1$.1f ms · ≤ 16,7</string>
+    <string name="demo_debug_overlay_frame">Durée d\'image : %1$.1f ms · ≤ 16,7</string>
     <string name="demo_debug_overlay_fps_idle">Cadence : au repos · à la demande</string>
-    <string name="demo_debug_overlay_frame_idle">Durée d’image : — · scène au repos</string>
+    <string name="demo_debug_overlay_frame_idle">Durée d\'image : — · scène au repos</string>
     <string name="demo_debug_overlay_nodes">Sphères affichées : %1$d</string>
     <string name="demo_debug_overlay_triangles">Triangles estimés : %1$s</string>
     <string name="demo_debug_overlay_sparkline">Historique → maintenant · repère : 60 ips</string>
-    <string name="demo_debug_overlay_explainer">Ce test mesure la cadence d’affichage à mesure que des sphères s’ajoutent. La première baisse durable sous 55 ips marque la limite pratique de ce passage, pour un objectif de 60 ips. Moins il y a de sphères et de triangles, plus le rendu est léger.</string>
-    <string name="demo_debug_overlay_prompt">Lancez le test de charge pour trouver le budget de nœuds à 60 ips de cet appareil.</string>
+    <string name="demo_debug_overlay_explainer">Ce test mesure la cadence d\'affichage à mesure que des sphères s\'ajoutent. La première baisse durable sous 55 ips marque la limite pratique de ce passage, pour un objectif de 60 ips. Moins il y a de sphères et de triangles, plus le rendu est léger.</string>
+    <string name="demo_debug_overlay_prompt">Lancez le test de charge pour savoir combien de nœuds cet appareil affiche à 60 ips.</string>
     <plurals name="demo_debug_overlay_measuring">
-        <item quantity="one">Test de %1$d nœud — recherche d’une baisse durable sous 55 ips…</item>
-        <item quantity="other">Test de %1$d nœuds — recherche d’une baisse durable sous 55 ips…</item>
+        <item quantity="one">Test de %1$d nœud — recherche d\'une baisse durable sous 55 ips…</item>
+        <item quantity="other">Test de %1$d nœuds — recherche d\'une baisse durable sous 55 ips…</item>
     </plurals>
     <plurals name="demo_debug_overlay_no_threshold">
-        <item quantity="one">Aucune baisse durable sous 55 ips jusqu’à %1$d nœud.</item>
-        <item quantity="other">Aucune baisse durable sous 55 ips jusqu’à %1$d nœuds.</item>
+        <item quantity="one">Aucune baisse durable sous 55 ips jusqu\'à %1$d nœud.</item>
+        <item quantity="other">Aucune baisse durable sous 55 ips jusqu\'à %1$d nœuds.</item>
     </plurals>
     <plurals name="demo_debug_overlay_threshold">
         <item quantity="one">Première baisse durable sous 55 ips : environ %1$d nœud pendant ce test.</item>

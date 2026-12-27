@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="ask_studio_quota_once">Les réponses en direct ont atteint la limite actuelle. Vos questions reçoivent des réponses hors ligne jusqu\'à la fin du chronomètre.</string>
+    <string name="ask_studio_quota_once">La limite de réponses en direct est atteinte pour aujourd\'hui. Vos questions reçoivent des réponses hors ligne jusqu\'à la fin du décompte.</string>
     <string name="ask_studio_countdown">Réponses en direct dans %1$s</string>
     <string name="ask_studio_understood">Compris</string>
 </resources>
