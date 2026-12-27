@@ -211,7 +211,6 @@ import com.google.ar.core.Frame
 import com.google.ar.core.Plane
 import io.github.sceneview.ar.arcore.createAnchorOrNull
 import io.github.sceneview.rememberOnGestureListener
-// …plus androidx.compose.runtime.* and the io.github.sceneview entry points (ARSceneView, rememberEngine, …)
 
 @Composable
 fun ARTapToPlaceScreen() {

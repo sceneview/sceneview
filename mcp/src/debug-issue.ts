@@ -1,5 +1,6 @@
 import { ANDROID_TOOLCHAIN } from "./android-toolchain.js";
 import { LATEST_SCENEVIEW_RELEASE } from "./generated/version.js";
+import { withKotlinImports } from "./kotlin-imports.js";
 /**
  * debug-issue.ts
  *
@@ -648,7 +649,7 @@ export function getDebugGuide(category: DebugCategory): string {
   if (!entry) {
     return `Unknown debug category "${category}". Available: ${DEBUG_CATEGORIES.join(", ")}`;
   }
-  return `# ${entry.title}\n\n${entry.guide}`;
+  return withKotlinImports(`# ${entry.title}\n\n${entry.guide}`);
 }
 
 /**

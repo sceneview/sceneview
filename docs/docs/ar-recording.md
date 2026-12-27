@@ -27,8 +27,16 @@ ARCore replays the recording in real time and runs tracking on it again, so the 
 ## Recipe — record a session
 
 ```kotlin
-import io.github.sceneview.ar.recording.rememberARRecorder
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import io.github.sceneview.ar.ARSceneView
+import io.github.sceneview.ar.recording.rememberARRecorder
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -58,8 +66,6 @@ fun ARRecord() {
     )
 }
 ```
-
-(Compose imports — `androidx.compose.runtime.*`, `androidx.compose.foundation.layout.*`, `androidx.compose.material3.*`, `androidx.compose.ui.Modifier`, `androidx.compose.ui.platform.LocalContext` — are elided for brevity.)
 
 `ARRecorder.state`, `recorder.errorMessage`, and `recorder.recordingFile` are `MutableState`-backed; reading them in a `@Composable` triggers recomposition and `LaunchedEffect` re-keying when they change. The composable auto-stops on dispose, so leaving the screen mid-recording flushes the MP4 cleanly. After `stop()`, `recorder.recordingFile` keeps pointing at the last MP4 so the caller can list / share / replay it.
 

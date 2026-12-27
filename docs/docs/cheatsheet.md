@@ -605,11 +605,16 @@ Stream ARCore frames into the [Rerun](https://rerun.io) viewer for
 scrub-and-replay debugging.
 
 ```kotlin
+import android.content.pm.ApplicationInfo
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
+import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.ar.rerun.rememberRerunBridge
 
 @Composable
 fun ARDebugScreen() {
-    val bridge = rememberRerunBridge(rateHz = 10, enabled = BuildConfig.DEBUG)
+    val debuggable = (LocalContext.current.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+    val bridge = rememberRerunBridge(rateHz = 10, enabled = debuggable)
     ARSceneView(onSessionUpdated = { s, f -> bridge.logFrame(s, f) })
 }
 ```
