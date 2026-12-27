@@ -109,7 +109,9 @@ function composableCalls(code: string): ComposableCall[] {
       call.name === "Scene" &&
       "open" in call &&
       !/^\s*import\s+io\.github\.sceneview\.(?:Scene|\*)\s*$/m.test(code) &&
-      !overloads.flat().some(({ name }) => names.includes(name))
+      ![...overloads, ...(composableOverloads(DEPRECATED_SCENES.Scene) ?? [])]
+        .flat()
+        .some(({ name }) => names.includes(name))
     ) {
       continue;
     }
@@ -1735,8 +1737,6 @@ const RULES: Rule[] = [
 
   {
     // `ModelNode(onTap = …)`: a named argument that no overload of a SceneView composable has.
-    // The parameters come from the generated API surface, and a composable it does not hold is
-    // not checked.
     id: "symbols/unknown-parameter",
     severity: "error",
     check(code) {
@@ -1759,7 +1759,7 @@ const RULES: Rule[] = [
         }
         for (const name of call.names) {
           if (parameters.has(name) || (isNode && name === "engine")) continue;
-          // Deprecated overloads disappear from the surface. The exposure rule handles them.
+          // Only its deprecated overloads take it. The exposure rule handles them.
           if (name === "cameraExposure" && /^(ARScene|ARSceneView)$/.test(call.name)) continue;
           const hint = name === "childNodes" ? ` ${DECLARE_NODES}` : didYouMean(name, parameters);
           report(`\`${call.name}\` has no parameter \`${name}\`.${hint}`);
