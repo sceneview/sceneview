@@ -49,6 +49,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
+import io.github.sceneview.sample.ui.StudioSliderColors
+import io.github.sceneview.sample.ui.StudioSliderDefaults
 
 /**
  * Liquid-glass chrome for surfaces that float over a live 3D / AR viewport
@@ -325,4 +327,18 @@ fun GlassActionPill(
             maxLines = 1,
         )
     }
+}
+
+/** Shared [StudioSliderColors] for sliders floating on a [LocalStageChrome] glass surface. */
+@Composable
+internal fun stageSliderColors(
+    inactiveTrackAlpha: Float = 0.22f,
+): StudioSliderColors {
+    val chrome = LocalStageChrome.current
+    return StudioSliderDefaults.colors(
+        thumbColor = chrome.accent,
+        inactiveTrackColor = chrome.onGlass.copy(alpha = inactiveTrackAlpha),
+        disabledThumbColor = chrome.onGlassMuted,
+        disabledInactiveTrackColor = chrome.track,
+    )
 }

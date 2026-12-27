@@ -2,8 +2,8 @@
 <resources>
     <string name="demo_finger_drawing_title">Dessiner en 3D</string>
     <string name="demo_finger_drawing_subtitle">Peignez dans l\'air, puis tournez autour</string>
-    <string name="demo_finger_drawing_explainer">Chaque trait est un tube 3D généré en Kotlin à partir du trajet de votre doigt et dessiné par un TubeNode. Dessinez à un doigt, pincez ou glissez à deux doigts pour zoomer et tourner autour, ou activez Orbite pour tourner d\'un seul doigt.</string>
-    <string name="demo_finger_drawing_ar_explainer">Chaque trait est un tube généré en Kotlin et accroché à une ancre ARCore à portée de bras devant le téléphone. Maintenez votre doigt immobile et déplacez le téléphone pour dessiner dans la pièce.</string>
+    <string name="demo_finger_drawing_explainer">Dessinez à un doigt ; deux doigts pour orbiter et zoomer.</string>
+    <string name="demo_finger_drawing_ar_explainer">Dessinez à bout de bras ou déplacez le téléphone pour peindre dans l’espace.</string>
     <string name="demo_finger_drawing_draw_hint">Dessiner avec un doigt</string>
     <string name="demo_finger_drawing_orbit_hint">Faites glisser pour regarder autour de votre dessin</string>
     <string name="demo_finger_drawing_ar_draw_hint">Dessinez avec un doigt ou maintenez-le immobile et déplacez le téléphone</string>

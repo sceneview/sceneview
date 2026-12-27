@@ -19,7 +19,7 @@
     <string name="demo_rolling_balls_board_smoked">Smoked Oak</string>
     <string name="demo_rolling_balls_board_hinoki">Hinoki &amp; Ebony</string>
     <string name="demo_rolling_balls_board_chip">Wood</string>
-    <string name="demo_rolling_balls_explainer">PhysicsBody.step supplies gravity and the floor bounce; this sample adds mass-weighted sphere impulses at a fixed 120 Hz step. Balls roll as solid spheres do: 5/7 of the slope\'s pull, minus a little rolling resistance. Rubber bounces, steel is heavy and barely bounces, brass and glass sit in between, and gold is the heaviest of all. Tap the board to drop a ball there; drag a ball to carry it, let go mid-swipe to throw it — the held ball shoves the others aside. Reset replays the same opening shot.</string>
+    <string name="demo_rolling_balls_explainer">Tap the board to drop a ball, or flick one to throw it.</string>
     <string name="demo_rolling_balls_tilt_label">Tilt the board</string>
     <string name="demo_rolling_balls_tilt_drag">Tilt</string>
     <string name="demo_rolling_balls_tilt_level">Level</string>
@@ -27,5 +27,5 @@
     <string name="demo_rolling_balls_tilt_roll">Roll · left and right</string>
     <string name="demo_rolling_balls_tilt_hint">Drag the board to tip it · tap to drop a ball</string>
     <string name="demo_rolling_balls_orbit_hint">Drag to turn around the board · tap to drop a ball</string>
-    <string name="demo_rolling_balls_tilt_explainer">The board hangs off one pivot node, up to 35° either way. Each frame it eases towards the drag and the gravity vector is rotated into the tilt that frame shows, so the floor plane and rails stay flat in the simulation while the balls roll down the slope on screen.</string>
+    <string name="demo_rolling_balls_tilt_explainer">Gravity rotates with the board tilt up to 35° in each direction.</string>
 </resources>

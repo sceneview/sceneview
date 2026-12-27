@@ -1,10 +1,7 @@
 package io.github.sceneview.demo.demos
 
 import android.view.MotionEvent
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,18 +10,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.rounded._3dRotation
 import androidx.compose.material.icons.rounded.DeleteSweep
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -40,18 +33,15 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import com.google.android.filament.MaterialInstance
 import com.google.android.filament.View
@@ -75,7 +65,6 @@ import io.github.sceneview.demo.demos.internal.FingerTouchSession
 import io.github.sceneview.demo.demos.internal.SteadyPen
 import io.github.sceneview.demo.demos.internal.Stroke
 import io.github.sceneview.demo.demos.internal.TrayStage
-import io.github.sceneview.demo.isDemoCompactHeight
 import io.github.sceneview.demo.isDemoShortAndNarrow
 import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.rememberFirstFrameState
@@ -367,7 +356,6 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
     val strokeCount = drawing.strokeCount
     // Nobody has drawn yet: the pill says how to, rather than count the strokes of the sample.
     val onlySample = drawing.active == null && drawing.strokes === sample.strokes
-    val compactHeight = isDemoCompactHeight()
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
 
     DemoScaffold(
@@ -381,7 +369,7 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
         // would grow the chrome, the stage would center itself above it, and the paint would slide
         // out from under the finger.
         peekHeader = when {
-            compactHeight -> null
+            isDemoShortAndNarrow() -> null
             orbiting && !orbitHintSeen -> stringResource(R.string.demo_finger_drawing_orbit_hint)
             !orbiting && (strokeCount == 0 || onlySample) -> stringResource(R.string.demo_finger_drawing_draw_hint)
             else -> pluralStringResource(R.plurals.demo_finger_drawing_strokes, strokeCount, strokeCount)
@@ -435,10 +423,6 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
                 canUndo = !drawing.isEmpty,
                 onUndo = { erase(drawing.undo()) },
                 onClear = { erase(drawing.clear()) },
-                onRestoreSample = {
-                    drawing = sample
-                    orbiting = false
-                },
             )
         },
     ) {
@@ -524,9 +508,10 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
 private fun QuickInkBar(selectedColorIndex: Int, onSelectColor: (Int) -> Unit) {
     GlassChipBar(modifier = Modifier.selectableGroup()) {
         PAINT_COLORS.forEachIndexed { index, color ->
-            PaintSwatch(
-                color = color,
-                name = stringResource(PAINT_COLOR_NAMES[index]),
+        PAINT_COLORS.forEachIndexed { index, color ->
+            ColorSwatch(
+                fill = SolidColor(color),
+                label = stringResource(PAINT_COLOR_NAMES[index]),
                 selected = index == selectedColorIndex,
                 onClick = { onSelectColor(index) },
             )
@@ -696,23 +681,17 @@ internal fun FingerDrawingControls(
     canUndo: Boolean,
     onUndo: () -> Unit,
     onClear: () -> Unit,
-    onRestoreSample: (() -> Unit)? = null,
 ) {
     HintText(explainer)
-    Spacer(modifier = Modifier.height(SceneViewTokens.Space.md))
-
-    Text(
-        text = stringResource(R.string.demo_finger_drawing_colour),
-        style = MaterialTheme.typography.labelLarge,
-    )
+    SettingsSection(stringResource(R.string.demo_finger_drawing_colour))
     Row(
         modifier = Modifier.selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
     ) {
         PAINT_COLORS.forEachIndexed { index, color ->
-            PaintSwatch(
-                color = color,
-                name = stringResource(PAINT_COLOR_NAMES[index]),
+            ColorSwatch(
+                fill = SolidColor(color),
+                label = stringResource(PAINT_COLOR_NAMES[index]),
                 selected = index == brush.colorIndex,
                 onClick = { brush.colorIndex = index },
             )
@@ -734,50 +713,21 @@ internal fun FingerDrawingControls(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
     ) {
-        OutlinedButton(onClick = onUndo, enabled = canUndo, modifier = Modifier.weight(1f)) {
-            Text(stringResource(R.string.demo_finger_drawing_undo))
-        }
-        OutlinedButton(onClick = onClear, enabled = canUndo, modifier = Modifier.weight(1f)) {
-            Text(stringResource(R.string.demo_finger_drawing_clear_all))
-        }
-    }
-    if (onRestoreSample != null) {
-        Spacer(modifier = Modifier.height(SceneViewTokens.Space.xs))
-        TextButton(onClick = onRestoreSample, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.demo_finger_drawing_restore_sample))
-        }
-    }
-}
-
-/** One colour of the palette: a dot, ringed when it is the one the finger paints with. */
-@Composable
-private fun PaintSwatch(color: Color, name: String, selected: Boolean, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .size(SWATCH_TOUCH_TARGET)
-            .clip(CircleShape)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .semantics { contentDescription = name },
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(SWATCH_RING)
-                .then(
-                    if (selected) {
-                        Modifier.border(SWATCH_RING_WIDTH, MaterialTheme.colorScheme.onSurface, CircleShape)
-                    } else {
-                        Modifier
-                    }
-                ),
-            contentAlignment = Alignment.Center,
+        OutlinedButton(
+            onClick = onUndo,
+            enabled = canUndo,
+            shape = CircleShape,
+            modifier = Modifier.weight(1f),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(SWATCH_DOT)
-                    .clip(CircleShape)
-                    .background(color),
-            )
+            Text(stringResource(R.string.demo_finger_drawing_undo), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        OutlinedButton(
+            onClick = onClear,
+            enabled = canUndo,
+            shape = CircleShape,
+            modifier = Modifier.weight(1f),
+        ) {
+            Text(stringResource(R.string.demo_finger_drawing_clear_all), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -822,12 +772,6 @@ internal const val SCALE_PROBE_DP = 100f
 private const val MILLIS_PER_SECOND = 1_000f
 private const val DRAW_START_SLOP_DP = 5f
 private const val PINCH_CANCEL_WINDOW_MS = 220L
-
-// 48 dp touch target, 40 dp ring, 28 dp dot — all from the spacing scale.
-private val SWATCH_TOUCH_TARGET = SceneViewTokens.Space.xl + SceneViewTokens.Space.md
-private val SWATCH_RING = SceneViewTokens.Space.xl + SceneViewTokens.Space.sm
-private val SWATCH_DOT = SceneViewTokens.Space.lg + SceneViewTokens.Space.xs
-private val SWATCH_RING_WIDTH = SceneViewTokens.Glass.borderWidth * 2
 
 // ── Android Studio @Preview support ────────────────────────────────────────────
 

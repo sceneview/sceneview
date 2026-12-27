@@ -60,7 +60,6 @@ import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.ConnectedChoiceRow
 import io.github.sceneview.demo.ui.GlassChip
-import io.github.sceneview.demo.ui.GlassChipStyle
 import io.github.sceneview.demo.ui.ScrollingChipRow
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.math.Direction
@@ -194,7 +193,7 @@ fun GeometryDemo(onBack: () -> Unit) {
         sceneReady = firstFrame.sceneReady,
         contentIssue = firstFrame.contentIssue,
         themedStage = true,
-        onReset = state::reset,
+        onResetSettings = state::reset,
         dock = listOf(
             DockItem(
                 icon = if (state.spinning) Icons.Filled.Pause else Icons.Filled.PlayArrow,
@@ -507,9 +506,8 @@ private fun SceneScope.GeometryShapes(
 // ── Controls ─────────────────────────────────────────────────────────────────────────────────────
 
 /**
- * One switch per shape, floating over the scene — a legend of what is on the stage. Every chip
- * is glass: shown, it carries a dot of its shape's colour ([swatch]); hidden, the dot is a hollow ring and
- * the name is struck through.
+ * One switch per shape, floating over the scene — interactive monochrome glass pills with a dot of
+ * each shape's colour ([swatch]).
  */
 @Composable
 internal fun GeometryShapeChips(
@@ -526,7 +524,6 @@ internal fun GeometryShapeChips(
                 selected = shape in visibleShapes,
                 toggle = true,
                 onClick = { onToggle(shape) },
-                style = GlassChipStyle.Legend,
                 swatch = shape.swatch(finish, isDark),
             )
         }
