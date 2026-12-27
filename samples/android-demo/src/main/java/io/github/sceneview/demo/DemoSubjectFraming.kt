@@ -6,9 +6,16 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -17,6 +24,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.Aabb
+import io.github.sceneview.demo.theme.Atelier
+import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.fitDistanceForBounds
 import io.github.sceneview.math.Position
 import io.github.sceneview.verticalFovDegreesForFocalLength
@@ -155,6 +164,99 @@ internal fun demoFreeAspect(sceneWidth: Dp, sceneHeight: Dp, padding: PaddingVal
 
 /** The floor the SDK applies to `contentPadding`: a tenth of the view stays visible on each axis. */
 internal const val DEMO_MIN_VISIBLE_FRACTION = 0.1f
+
+/** Center and radius in pixels of the studio backdrop spotlight inside the free scene area. */
+internal data class DemoStudioBackdropLayout(
+    val center: Offset,
+    val radius: Float,
+)
+
+/**
+ * Places the studio radial spotlight at the center of the area left free by [leftPx], [topPx],
+ * [rightPx], [bottomPx] — the same visible rectangle `ContentPadding` shifts the camera into.
+ */
+internal fun demoStudioBackdropLayout(
+    widthPx: Float,
+    heightPx: Float,
+    leftPx: Float,
+    topPx: Float,
+    rightPx: Float,
+    bottomPx: Float,
+): DemoStudioBackdropLayout {
+    if (widthPx <= 0f || heightPx <= 0f) {
+        return DemoStudioBackdropLayout(Offset.Zero, 1f)
+    }
+    val (left, right) = fitOppositeBackdropPadding(leftPx, rightPx, widthPx)
+    val (top, bottom) = fitOppositeBackdropPadding(topPx, bottomPx, heightPx)
+    val visibleWidth = (widthPx - left - right).coerceAtLeast(1f)
+    val visibleHeight = (heightPx - top - bottom).coerceAtLeast(1f)
+    return DemoStudioBackdropLayout(
+        center = Offset(left + visibleWidth / 2f, top + visibleHeight / 2f),
+        radius = (minOf(visibleWidth, visibleHeight) / 2f).coerceAtLeast(1f),
+    )
+}
+
+private fun fitOppositeBackdropPadding(near: Float, far: Float, size: Float): Pair<Float, Float> {
+    val cleanNear = if (near.isFinite() && near > 0f) near else 0f
+    val cleanFar = if (far.isFinite() && far > 0f) far else 0f
+    val total = cleanNear + cleanFar
+    val limit = size * (1f - DEMO_MIN_VISIBLE_FRACTION)
+    if (total <= limit || total <= 0f) return cleanNear to cleanFar
+    val factor = limit / total
+    return cleanNear * factor to cleanFar * factor
+}
+
+/**
+ * Draws the seamless radial studio backdrop behind a transparent `SceneView`, centered on the
+ * free area from [LocalDemoSceneCover] and safe insets so the light sits behind the 3D subject.
+ */
+@Composable
+internal fun Modifier.demoStudioBackdrop(
+    centerColor: Color? = null,
+    edgeColor: Color? = null,
+): Modifier {
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val resolvedCenter = centerColor ?: if (isDark) Atelier.InkSurfaceHigh else Color.White
+    val resolvedEdge = edgeColor ?: LocalStageChrome.current.ground
+    val cover = LocalDemoSceneCover.current
+    val direction = LocalLayoutDirection.current
+    val safe = WindowInsets.safeDrawing.asPaddingValues()
+    val leftInset = safe.calculateLeftPadding(direction)
+    val rightInset = safe.calculateRightPadding(direction)
+    val statusBar = if (demoChromeEndInset() > 0.dp) {
+        safe.calculateTopPadding()
+    } else {
+        WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    }
+    val compactHeight = isDemoCompactHeight()
+    return drawWithCache {
+        val padding = demoContentPadding(
+            cover = cover,
+            sceneHeight = size.height.toDp(),
+            left = leftInset,
+            right = rightInset,
+            statusBar = statusBar,
+            compactHeight = compactHeight,
+            direction = direction,
+        )
+        val layout = demoStudioBackdropLayout(
+            widthPx = size.width,
+            heightPx = size.height,
+            leftPx = padding.calculateLeftPadding(direction).toPx(),
+            topPx = padding.calculateTopPadding().toPx(),
+            rightPx = padding.calculateRightPadding(direction).toPx(),
+            bottomPx = padding.calculateBottomPadding().toPx(),
+        )
+        val brush = Brush.radialGradient(
+            colors = listOf(resolvedCenter, resolvedEdge),
+            center = layout.center,
+            radius = layout.radius,
+        )
+        onDrawBehind {
+            drawRect(brush)
+        }
+    }
+}
 
 /**
  * Below this window height, in dp, a window is a phone held sideways — Material's compact height

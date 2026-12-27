@@ -1,6 +1,7 @@
 package io.github.sceneview.demo
 
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
@@ -223,5 +224,67 @@ class DemoSubjectFramingTest {
         assertEquals(330.dp, settledSheetCover(measured = 330.dp, windowHeight = 914.dp, expanded = true))
         // A window not measured yet takes nothing away.
         assertEquals(330.dp, settledSheetCover(measured = 330.dp, windowHeight = 0.dp, expanded = false))
+    }
+
+    @Test
+    fun `portrait studio backdrop centers in the area above the bottom band`() {
+        val layout = demoStudioBackdropLayout(
+            widthPx = 1080f,
+            heightPx = 2400f,
+            leftPx = 0f,
+            topPx = 180f,
+            rightPx = 0f,
+            bottomPx = 600f,
+        )
+        assertEquals(540f, layout.center.x, 0.001f)
+        assertEquals(990f, layout.center.y, 0.001f)
+        assertEquals(540f, layout.radius, 0.001f)
+    }
+
+    @Test
+    fun `landscape studio backdrop centers behind the scene pane when a column covers the right`() {
+        val layout = demoStudioBackdropLayout(
+            widthPx = 2400f,
+            heightPx = 1080f,
+            leftPx = 120f,
+            topPx = 80f,
+            rightPx = 900f,
+            bottomPx = 0f,
+        )
+        assertEquals(810f, layout.center.x, 0.001f)
+        assertEquals(580f, layout.center.y, 0.001f)
+        assertEquals(500f, layout.radius, 0.001f)
+    }
+
+    @Test
+    fun `rtl landscape studio backdrop centers behind the right scene pane`() {
+        val layout = demoStudioBackdropLayout(
+            widthPx = 2400f,
+            heightPx = 1080f,
+            leftPx = 900f,
+            topPx = 80f,
+            rightPx = 120f,
+            bottomPx = 0f,
+        )
+        assertEquals(1590f, layout.center.x, 0.001f)
+        assertEquals(580f, layout.center.y, 0.001f)
+        assertEquals(500f, layout.radius, 0.001f)
+    }
+
+    @Test
+    fun `studio backdrop clamps extreme padding to the visible scene floor`() {
+        val clamped = demoStudioBackdropLayout(
+            widthPx = 1000f,
+            heightPx = 500f,
+            leftPx = 0f,
+            topPx = 0f,
+            rightPx = 950f,
+            bottomPx = 0f,
+        )
+        val expectedVisibleWidth = 1000f * DEMO_MIN_VISIBLE_FRACTION
+        assertEquals(expectedVisibleWidth / 2f, clamped.center.x, 0.001f)
+        assertEquals(250f, clamped.center.y, 0.001f)
+        assertEquals(expectedVisibleWidth / 2f, clamped.radius, 0.001f)
+        assertEquals(DemoStudioBackdropLayout(Offset.Zero, 1f), demoStudioBackdropLayout(0f, 500f, 0f, 0f, 0f, 0f))
     }
 }
