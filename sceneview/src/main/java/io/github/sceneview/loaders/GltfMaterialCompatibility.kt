@@ -53,12 +53,14 @@ internal object GltfMaterialCompatibility {
         return strip(parse(readJson) ?: return emptySet())
     }
 
-    /** Applies both fixes to [json], or returns `null` when it needs neither. */
-    private fun fix(json: JSONObject, bytes: ByteBuffer): GltfVertexCompatibility? {
+    /** Applies the loader fixes to [json], or returns `null` when it needs none. */
+    private fun fix(json: JSONObject, bytes: ByteBuffer, blend: GltfBlendDepth): GltfVertexCompatibility? {
         // The materials first: they decide how many vertex buffers a primitive takes.
+        // A growing JSON chunk needs a copy of the entire GLB. Leave large scans alone.
+        val depth = bytes.remaining() <= 24 * 1024 * 1024 && blend.prepare(json)
         val removed = strip(json)
         val vertices = GltfVertexCompatibility(json, bytes)
-        return vertices.takeIf { it.prepare() || removed.isNotEmpty() }
+        return vertices.takeIf { it.prepare() || removed.isNotEmpty() || depth }
     }
 
     private inline fun parse(readJson: () -> String): JSONObject? = try {
@@ -107,8 +109,8 @@ internal object GltfMaterialCompatibility {
     }
 
     /**
-     * [source] with the unsupported extensions removed. [GltfVertexCompatibility] shares this
-     * pass so a model needing both fixes only has its BIN chunk copied once.
+     * [source] with unsupported extensions removed. [GltfBlendDepth] and [GltfVertexCompatibility]
+     * share this pass so a model needing several fixes only has its BIN chunk copied once.
      *
      * The fixes are decided on [gltf], the parse of [source] that [GltfLimits] needs anyway: a
      * model that needs none (nearly all of them) is neither read nor parsed a second time, whatever
@@ -131,14 +133,15 @@ internal object GltfMaterialCompatibility {
     ): Buffer {
         val bytes = (source as? ByteBuffer)?.duplicate()?.order(ByteOrder.LITTLE_ENDIAN) ?: return source
         var json = gltf.json ?: return source
-        var vertices = fix(json, bytes) ?: return source
+        val blend = GltfBlendDepth(gltf)
+        var vertices = fix(json, bytes, blend) ?: return source
         // The shared parse now describes a repaired model. Never hand gltfio the original bytes.
         fun unreadable(): Nothing = throw GltfLimitException(listOf("its glTF JSON could not be rewritten"))
         val text = GltfBufferUris.jsonText(bytes) ?: unreadable()
         if ("\"data:" in text) {
             // [GltfLimits.parse] cut these strings: write the JSON that still has them whole.
             json = parse { text } ?: unreadable()
-            vertices = fix(json, bytes) ?: unreadable()
+            vertices = fix(json, bytes, blend) ?: unreadable()
         }
         // Android JSONArray accepts infinite numbers, but JSONObject.toString() then returns null.
         val serialized: String? = json.toString()

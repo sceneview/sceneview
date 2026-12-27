@@ -139,6 +139,20 @@ refuse the model in the same way.
 For the material extensions, remove the affected names from `extensionsRequired` or use
 `loadModelInstance` or `rememberModelInstance` to load the model without their effects.
 
+### The inside of a model shows through its front
+
+Some exporters give the whole model one glTF `BLEND` material for a small window. On Android,
+`ModelLoader` draws opaque pixels first when it detects this in an embedded PNG. A material
+with no source of transparency gets a single opaque draw.
+
+The body keeps its material name and index. `materialInstances` can include extra entries at
+the end named `__sceneview_blend_N`, where `N` is the original glTF material index. Tint those
+too to tint the glass. `ModelNode.parts` still lists each original primitive once.
+
+The extra draw is skipped for large meshes, external textures, Draco, material variants and
+transmission. For reliable results across viewers, export the body as `OPAQUE` and give the
+window its own material.
+
 ### `vertex accessor N has a S-byte stride that cannot be realigned to 4 bytes`
 
 Filament needs each vertex attribute to start on a multiple of 4 bytes. Exporters that pack an

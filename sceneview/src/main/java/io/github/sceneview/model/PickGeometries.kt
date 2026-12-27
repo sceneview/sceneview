@@ -4,6 +4,7 @@ import android.util.Log
 import io.github.sceneview.loaders.GltfPickGeometry
 import io.github.sceneview.loaders.PickSource
 import io.github.sceneview.loaders.UnreadablePartsException
+import io.github.sceneview.loaders.authoredPrimitiveCount
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -208,7 +209,7 @@ internal object PickGeometries {
                 val renderable = renderableOf(position)
                 listOf(
                     childCounts[position] ?: 0,
-                    if (renderable != 0) renderables.getPrimitiveCount(renderable) else 0,
+                    if (renderable != 0) renderables.authoredPrimitiveCount(renderable) else 0,
                 )
             }
             // The root comes first.

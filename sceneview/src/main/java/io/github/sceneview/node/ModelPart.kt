@@ -6,6 +6,7 @@ import com.google.android.filament.MaterialInstance
 import io.github.sceneview.collision.PartPicker
 import io.github.sceneview.collision.PickMesh
 import io.github.sceneview.collision.PickRay
+import io.github.sceneview.loaders.authoredPrimitiveCount
 import io.github.sceneview.material.PartMaterials
 import io.github.sceneview.material.materialOrNull
 import io.github.sceneview.material.setBaseColorFactor
@@ -173,7 +174,9 @@ internal class ModelPartPicking(private val node: ModelNode) {
         node.renderableNodes.map { renderable ->
             Renderable(
                 node = renderable,
-                parts = List(renderable.primitiveCount) { ModelPart(node, renderable, it) },
+                parts = List(renderable.renderableManager.authoredPrimitiveCount(renderable.renderableInstance)) {
+                    ModelPart(node, renderable, it)
+                },
                 position = positions[renderable.entity],
             )
         }

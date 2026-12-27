@@ -178,9 +178,12 @@ internal class GltfPickGeometry private constructor(
             val roots = roots(nodes, json.optJSONArray("scenes") ?: return null)
             val skinned = nodes.objects().filter { it.has("skin") }.mapTo(HashSet()) { it.optInt("mesh", -1) }
             val used = nodes.objects().map { it.optInt("mesh", -1) }.filter { it in 0 until meshes.length() }.toSet()
-            val isLight = used.sumOf { triangles(meshes.optJSONObject(it), accessors) } <= MAX_TRIANGLES
-            val shapes = used.associateWith { mesh ->
-                meshes.optJSONObject(mesh)?.optJSONArray("primitives").objects().map { primitive ->
+            val primitives = used.associateWith { mesh ->
+                meshes.optJSONObject(mesh)?.optJSONArray("primitives").objects().filterNot { GltfBlendDepth.isPass(json, it) }
+            }
+            val isLight = primitives.values.sumOf { triangles(it, accessors) } <= MAX_TRIANGLES
+            val shapes = primitives.mapValues { (mesh, items) ->
+                items.map { primitive ->
                     shape(primitive, accessors, isSkinned = mesh in skinned, read.takeIf { isLight } ?: { null })
                 }
             }
@@ -246,8 +249,8 @@ internal class GltfPickGeometry private constructor(
             }
         }
 
-        private fun triangles(mesh: JSONObject?, accessors: JSONArray): Long =
-            mesh?.optJSONArray("primitives").objects().sumOf { primitive ->
+        private fun triangles(primitives: List<JSONObject>, accessors: JSONArray): Long =
+            primitives.sumOf { primitive ->
                 fun count(accessor: Int) = accessors.optJSONObject(accessor)?.optLong("count", 0) ?: 0
                 val vertices = count(primitive.optJSONObject("attributes")?.optInt("POSITION", -1) ?: -1)
                 maxOf(vertices, count(primitive.optInt("indices", -1))) / 3

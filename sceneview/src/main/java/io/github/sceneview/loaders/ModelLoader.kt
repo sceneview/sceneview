@@ -395,8 +395,9 @@ class ModelLoader(
      * the model untextured (#2305); separate `.webp` files are converted once [resourceResolver]
      * has read them. That costs one decode + PNG encode per WebP texture, **on the
      * calling thread** here; the `suspend` [loadModel] does it off the main thread instead. A model
-     * without WebP textures is untouched. The same goes for the one parse of the glTF JSON that
-     * checks it against Filament's limits: proportional to the JSON, never to the images.
+     * with a `BLEND` material may also need a sample of its embedded base color PNG to separate
+     * opaque surfaces from glass. The same thread does this and checks the glTF against Filament's
+     * limits.
      *
      * @see AssetLoader.createAsset
      */

@@ -1,5 +1,6 @@
 package io.github.sceneview.loaders
 
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -9,6 +10,7 @@ import com.google.android.filament.Engine
 import com.google.android.filament.LightManager
 import com.google.android.filament.Material
 import com.google.android.filament.Texture
+import com.google.android.filament.TextureSampler
 import com.google.android.filament.View
 import com.google.android.filament.gltfio.AssetLoader
 import com.google.android.filament.gltfio.FilamentAsset
@@ -236,19 +238,52 @@ class ModelLoaderPreconditionTest {
                 materials.destroy()
             }
         }
-        val loaded = pixels {
-            val loader = ModelLoader(harness.engine, context)
-            val model = loader.createModel(direct(fox))
+        val loaded = pixels { load(fox) }
+        assertTrue("the Fox is not in the picture", alone.toSet().size > 16)
+        assertArrayEquals(alone, loaded)
+    }
+
+    @Test
+    fun the_body_hides_the_inside_and_the_window_tints_it() {
+        assumeTrue(RenderTestCapabilities.isGpuReadbackAvailable)
+        val bytes = glb(bodyAndWindow())
+        val frame = pixels {
+            load(bytes) { model ->
+                val materials = model.instance.materialInstances
+                assertEquals("Body", materials[0].name)
+                // Tint just the authored material. The glass pass must not repaint the body white.
+                materials[0].setParameter("baseColorFactor", 1f, 1f, 0f, 1f)
+                assertEquals(Material.BlendingMode.MASKED, materials[0].materialOrNull?.blendingMode)
+                assertEquals(TextureSampler.CompareFunc.G, materials[1].depthFunc)
+                assertEquals(Material.CullingMode.FRONT_AND_BACK, materials[1].shadowCullingMode)
+                val manager = harness.engine.renderableManager
+                assertEquals(1, manager.authoredPrimitiveCount(manager.getInstance(model.renderableEntities.single())))
+            }
+        }
+        val body = frame[32 * 64 + 16]
+        val glass = frame[32 * 64 + 48]
+        assertTrue("Expected a yellow body, got ${body.toUInt().toString(16)}",
+            Color.red(body) > 30 && Color.green(body) > 30 && Color.red(body) > 2 * Color.blue(body))
+        assertTrue("Expected green through blue, got ${glass.toUInt().toString(16)}",
+            Color.green(glass) > 30 && Color.blue(glass) > 30)
+    }
+
+    private fun load(bytes: ByteArray, check: (FilamentAsset) -> Unit = {}): LoadedModel {
+        val loader = ModelLoader(harness.engine, context)
+        try {
+            val model = loader.createModel(direct(bytes))
             val deadline = SystemClock.uptimeMillis() + 10_000
             while (loader.isLoading && SystemClock.uptimeMillis() < deadline) {
                 loader.updateLoad()
                 SystemClock.sleep(5)
             }
             assertFalse("the texture never finished loading", loader.isLoading)
-            LoadedModel(model) { loader.destroy() }
+            check(model)
+            return LoadedModel(model) { loader.destroy() }
+        } catch (failure: Throwable) {
+            loader.destroy()
+            throw failure
         }
-        assertTrue("the Fox is not in the picture", alone.toSet().size > 16)
-        assertArrayEquals(alone, loaded)
     }
 
     private class LoadedModel(val asset: FilamentAsset, val destroy: () -> Unit)
@@ -442,6 +477,40 @@ private fun triangle(
         put("meshes", JSONArray().put(JSONObject().put("primitives", JSONArray().put(primitive))))
         put("nodes", JSONArray().put(JSONObject().put("mesh", 0)))
         put("scenes", JSONArray().put(JSONObject().put("nodes", JSONArray().put(0))))
+    }
+}
+
+/** Viewed from +X. The green back is last in the same draw, so BLEND alone paints both halves green. */
+private fun bodyAndWindow(): Gltf = BinWriter().run {
+    val atlas = Bitmap.createBitmap(8, 1, Bitmap.Config.ARGB_8888)
+    atlas.eraseColor(Color.GREEN)
+    atlas.setPixel(0, 0, Color.WHITE)
+    atlas.setPixel(1, 0, Color.argb(128, 0, 0, 255))
+    val png = ByteArrayOutputStream()
+    check(atlas.compress(Bitmap.CompressFormat.PNG, 100, png))
+    atlas.recycle()
+    val image = view(png.toByteArray())
+    val positions = accessor(floats(
+        1f, 0f, 1f, 1f, 0f, 0f, 1f, 1f, 0f, 1f, 1f, 1f,
+        0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 1f, 1f,
+    ), 5126, 8, "VEC3", 34962, bounds = true)
+    accessors.getJSONObject(positions).put("max", JSONArray("[1,1,1]"))
+    val uv = accessor(floats(
+        0f, 0f, 0.25f, 0f, 0.25f, 1f, 0f, 1f,
+        0.5f, 0f, 0.75f, 0f, 0.75f, 1f, 0.5f, 1f,
+    ), 5126, 8, "VEC2", 34962)
+    val indices = accessor(shorts(0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7), 5123, 12, "SCALAR", 34963)
+    gltf {
+        put("scenes", JSONArray("""[{"nodes":[0]}]"""))
+        put("nodes", JSONArray("""[{"mesh":0}]"""))
+        put("meshes", JSONArray("""[{"primitives":[{"attributes":{"POSITION":$positions,"TEXCOORD_0":$uv},
+            "indices":$indices,"material":0}]}]"""))
+        put("extensionsUsed", JSONArray("""["KHR_materials_unlit"]"""))
+        put("materials", JSONArray("""[{"name":"Body","alphaMode":"BLEND","extensions":{"KHR_materials_unlit":{}},
+            "pbrMetallicRoughness":{"baseColorTexture":{"index":0}}}]"""))
+        put("textures", JSONArray("""[{"source":0,"sampler":0}]"""))
+        put("samplers", JSONArray("""[{"minFilter":9728,"magFilter":9728}]"""))
+        put("images", JSONArray("""[{"bufferView":$image,"mimeType":"image/png"}]"""))
     }
 }
 

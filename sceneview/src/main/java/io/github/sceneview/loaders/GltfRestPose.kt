@@ -55,6 +55,7 @@ internal object GltfRestPose {
             val primitives = mesh.optJSONArray("primitives") ?: continue
             for (p in 0 until primitives.length()) {
                 val primitive = primitives.optJSONObject(p) ?: continue
+                if (GltfBlendDepth.isPass(json, primitive)) continue
                 val attributes = primitive.optJSONObject("attributes") ?: continue
                 val position = attributes.optInt("POSITION", -1).takeIf { it >= 0 } ?: continue
                 val posed = firstFrame?.positions(
@@ -106,6 +107,7 @@ internal object GltfRestPose {
             val keepsAxes = keepsAxes(matrix)
             for (p in 0 until primitives.length()) {
                 val primitive = primitives.optJSONObject(p) ?: continue
+                if (GltfBlendDepth.isPass(json, primitive)) continue
                 if (primitive.has("targets")) return null
                 val position = primitive.optJSONObject("attributes")?.optInt("POSITION", -1)?.takeIf { it >= 0 }
                     ?: continue

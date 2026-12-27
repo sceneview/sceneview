@@ -187,6 +187,12 @@ internal object GltfLimits {
             return Parsed(json, bytes, bytes?.let { glbChunks(it) }?.bin, unreadable)
         }
 
+        /** The bounded GLB view or data URI head available before gltfio asks for external files. */
+        fun imageBytes(index: Int): ByteBuffer? {
+            val image = json?.optJSONArray("images")?.optJSONObject(index) ?: return null
+            return Gltf(json, glb, bin) { null }.imageBytes(image)
+        }
+
         /**
          * What exceeds Filament's limits, one sentence each.
          *
@@ -734,7 +740,7 @@ internal object GltfLimits {
          * The bytes of [image]: an external file by its URI, a `data:` URI's head, or a buffer
          * view into the GLB's BIN chunk or into an external buffer. `null` when they are not at hand.
          */
-        private fun imageBytes(image: JSONObject): ByteBuffer? {
+        fun imageBytes(image: JSONObject): ByteBuffer? {
             val uri = image.optString("uri")
             if (uri.startsWith("data:")) return dataUriHead(uri)
             if (uri.isNotEmpty()) return resource(uri).asLittleEndian()

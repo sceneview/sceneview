@@ -2,6 +2,8 @@ package io.github.sceneview.loaders
 
 import com.google.android.filament.Material
 import com.google.android.filament.MaterialInstance
+import com.google.android.filament.RenderableManager
+import com.google.android.filament.TextureSampler
 import com.google.android.filament.gltfio.MaterialProvider
 import com.google.android.filament.gltfio.MaterialProvider.MaterialKey
 import com.google.android.filament.gltfio.UbershaderProvider
@@ -49,6 +51,12 @@ internal class RecordingMaterialProvider : MaterialProvider {
         extras: String?
     ): MaterialInstance? {
         val instance = delegate.createMaterialInstance(config, uvmap, label, extras) ?: return null
+        if (extras == GltfBlendDepth.MARKER && label?.startsWith(GltfBlendDepth.PREFIX) == true) {
+            // Filament uses reversed Z. Equal depth is the already shaded (possibly
+            // recolored) shell. Only the MASK draw should cast its shadow.
+            instance.depthFunc = TextureSampler.CompareFunc.G
+            instance.setCullingMode(instance.cullingMode, Material.CullingMode.FRONT_AND_BACK)
+        }
         // The Java-visible key fields and UV map hold the constrained values for this instance.
         // GltfMaterialCompatibility removes extensions whose flags the JNI bridge omits.
         // The same lookup returns its material; a copy keeps gltfio's map as is.
@@ -75,4 +83,15 @@ internal class RecordingMaterialProvider : MaterialProvider {
         ownership.releaseAll()
         ubershader = null
     }
+}
+
+/** Match both the file read again for picking and the parts exposed by ModelNode. */
+internal fun RenderableManager.authoredPrimitiveCount(renderable: Int): Int {
+    var count = getPrimitiveCount(renderable)
+    while (count > 1) {
+        val last = getMaterialInstanceAt(renderable, count - 1) ?: break
+        if (!last.name.startsWith(GltfBlendDepth.PREFIX) || last.depthFunc != TextureSampler.CompareFunc.G) break
+        count--
+    }
+    return count
 }
