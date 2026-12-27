@@ -1688,6 +1688,10 @@ ModelNode class properties (available via `apply` block):
 - `lightNodes: List<LightNode>` — embedded lights
 - `cameraNodes: List<CameraNode>` — embedded cameras
 - `boundingBox: Box` — model AABB in its rest pose, skinning included (= `model.restPoseBoundingBox`, #4949)
+- A model whose animation moves its parts into place on the first frame (Android, from 4.86): take
+  `val box = modelLoader.firstFrameBounds("models/train.glb")` in a coroutine, then
+  `Node(scale = Scale(1f / max(box.extents))) { ModelNode(instance, position = -box.center) }`.
+  `max` is `dev.romainguy.kotlin.math.max`. `scaleToUnits`, `centerOrigin` and collision read the rest pose.
 - `worldSize: Size` — width, height, depth in world meters: authored bounds × `worldScale`
   (parents included, rotation ignored); a 1 m glTF loaded without `scaleToUnits` reports 1 m
 - `worldBoundingBox: Box` — world-space AABB of the authored bounds after `worldTransform`;
@@ -5924,6 +5928,11 @@ Same ownership as `rememberModelInstance`: the composable destroys the `Model` w
 class ModelLoader(engine: Engine, context: Context, ...) {   // from rememberModelLoader(engine)
     // GLB, GLTF, THREE_MF, STL, OBJ, PLY_MESH (io.github.sceneview.core.model.ModelFormat)
     val supportedFormats: Set<ModelFormat>
+
+    // Android 4.86. Reads the file off the main thread each time. Model-space bounds with all
+    // clips applied at time zero in file order, including morphs and skinning. Null for no
+    // animation, unreadable geometry (Draco, meshopt, data URI), or a model over budget.
+    suspend fun firstFrameBounds(fileLocation: String): Aabb?
 
     // Every create*/load* below also has an overload taking `unit: ModelUnit?` right after the
     // location/buffer (e.g. `loadModelInstance(fileLocation, unit)`), for unitless STL/OBJ/PLY.
