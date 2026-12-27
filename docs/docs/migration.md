@@ -29,6 +29,17 @@ support the project on [Open Collective](https://opencollective.com/sceneview).
 
 ---
 
+## SceneView 4.85 → 4.86 (Android)
+
+### When ARCore stops sending depth ([#5992](https://github.com/sceneview/sceneview/issues/5992))
+
+SceneView clears the depth mask for models after more than 300 ms of camera time without
+a new depth image. Late images and raw depth reprojected to a new camera pose both count
+as updates. The next image restores occlusion without blending in the old view. The person
+mask is unchanged. No app changes are needed.
+
+---
+
 ## SceneView 4.84.x → 4.85 (Android and Web)
 
 ### The pinch follows the fingers
