@@ -57,9 +57,11 @@ import kotlin.math.sqrt
  * that turns on a plate without a pause gets it too: seen from the object, nothing changes.
  * Until then, while an object changes shape or leans, and for a model that plays an animation or
  * has a skeleton, the shadow is a soft ellipse under the object's box: under a character animated
- * by its skeleton it stays where the rest pose stands. Up to six objects each have their own
- * shadow; more share one. To follow the content, the shadow reads the boxes of all of it on every
- * frame of a moving scene: something to know for a model of several hundred meshes.
+ * by its skeleton it stays where the rest pose stands. A [io.github.sceneview.node.SplatNode]
+ * given `scaleToUnits` or `centerOrigin` keeps the ellipse; one left as its file has it is not
+ * framed and casts none. Up to six objects each have their own shadow; more share one. To follow
+ * the content, the shadow reads the boxes of all of it on every frame of a moving scene: something
+ * to know for a model of several hundred meshes.
  *
  * [None], the default of `SceneView`, is the opaque black view with the camera where it is put.
  *

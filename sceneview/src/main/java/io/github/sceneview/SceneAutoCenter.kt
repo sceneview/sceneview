@@ -135,12 +135,8 @@ internal fun computeContentBounds(roots: List<Node>, worldToLocal: Transform? = 
     val acc = BoundsAccumulator()
     fun visit(n: Node) {
         if (!n.isVisible) return
-        val box = when {
-            n is RenderableNode && n !is ShadowGroundNode -> runCatching { n.axisAlignedBoundingBox }.getOrNull()
-            n is SplatNode -> n.measuredBox
-            else -> null
-        }?.toAabb()
-        if (box != null && !box.isEmpty) {
+        val box = n.countedBox()
+        if (box != null) {
             val world = n.worldTransform
             acc.add(box, worldToLocal?.times(world) ?: world)
         }
@@ -149,6 +145,18 @@ internal fun computeContentBounds(roots: List<Node>, worldToLocal: Transform? = 
     roots.forEach { visit(it) }
     return acc.bounds
 }
+
+/**
+ * The box this node counts by in the content of the scene, in its own coordinates. `null` when it
+ * does not count: a light, a group, a mesh still loading, a [SplatNode] left as its file has it, a
+ * ground that only shows shadows. The camera frames these boxes and the ground of a stage lies
+ * under them.
+ */
+internal fun Node.countedBox(): Aabb? = when {
+    this is RenderableNode && this !is ShadowGroundNode -> runCatching { axisAlignedBoundingBox }.getOrNull()
+    this is SplatNode -> measuredBox
+    else -> null
+}?.toAabb()?.takeUnless { it.isEmpty }
 
 /** Transform each renderable's corners before taking extrema, boxing the scene only once. */
 internal class BoundsAccumulator {
