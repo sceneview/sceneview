@@ -2,29 +2,41 @@ package io.github.sceneview
 
 import android.graphics.Bitmap
 import android.media.MediaPlayer
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.PausableComposition
+import androidx.compose.runtime.Recomposer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.google.android.filament.Engine
+import com.google.android.filament.IndexBuffer
 import com.google.android.filament.MaterialInstance
 import com.google.android.filament.RenderableManager
 import com.google.android.filament.Scene
+import com.google.android.filament.VertexBuffer
 import com.google.android.filament.View
 import io.github.sceneview.collision.CollisionSystem
 import io.github.sceneview.geometries.Cube
+import io.github.sceneview.geometries.Geometry
 import io.github.sceneview.loaders.EnvironmentLoader
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.loaders.ModelLoader
 import io.github.sceneview.math.Position
+import io.github.sceneview.math.Scale
 import io.github.sceneview.math.Size
 import io.github.sceneview.node.CubeNode
 import io.github.sceneview.node.FilamentWithoutJni
+import io.github.sceneview.node.GeometryNode
 import io.github.sceneview.node.ImageNode
 import io.github.sceneview.node.ModelNodeAfterDestroyTest.Companion.allocateWithoutJni
 import io.github.sceneview.node.NodeMaterialTest
 import io.github.sceneview.node.TextNodeTextureUpdateTest
 import io.github.sceneview.node.VideoNode
 import io.github.sceneview.testing.HeadlessComposition
+import io.github.sceneview.testing.NoNodes
+import io.github.sceneview.testing.ShadowFilamentEngine
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -36,11 +48,16 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.shadow.api.Shadow
 
 @RunWith(RobolectricTestRunner::class)
 @Config(
     instrumentedPackages = ["com.google.android.filament"],
     shadows = [
+        SceneScopeGeometryTest.RecordingEngine::class,
+        SceneScopeTransformTest.IdentityTransforms::class,
         TextNodeTextureUpdateTest.GpuTextures::class,
         TextNodeTextureUpdateTest.GpuUploads::class,
         TextNodeTextureUpdateTest.GpuSamplers::class,
@@ -61,6 +78,135 @@ class SceneScopeGeometryTest {
         allocateWithoutJni(EnvironmentLoader::class.java), mutableStateListOf()
     )
     private val material = scope.materialLoader.createUnlitColorInstance(android.graphics.Color.RED)
+    private val released = Shadow.extract<RecordingEngine>(engine).released
+
+    @Implements(Engine::class)
+    class RecordingEngine : ShadowFilamentEngine() {
+        val released = mutableListOf<Any>()
+
+        @Implementation fun destroyVertexBuffer(buffer: VertexBuffer) { released += buffer }
+        @Implementation fun destroyIndexBuffer(buffer: IndexBuffer) { released += buffer }
+        @Implementation fun destroyMaterialInstance(instance: MaterialInstance) { released += instance }
+    }
+
+    @Test
+    fun `swapping geometry and material keeps the node and releases only the replaced buffers`() = runTest {
+        val first = Cube.Builder().build(engine)
+        val second = Cube.Builder().size(Size(2f)).build(engine)
+        val blue = scope.materialLoader.createUnlitColorInstance(android.graphics.Color.BLUE)
+        var shape by mutableStateOf(first)
+        var childShape by mutableStateOf(second)
+        var paint by mutableStateOf<MaterialInstance?>(material)
+        val position = Position(x = 1f)
+        var created = 0
+        val composition = HeadlessComposition(this) {
+            scope.GeometryNode(geometry = shape, materialInstance = paint, position = position, apply = {
+                created++
+                isEditable = true
+            }) { GeometryNode(childShape, material) }
+        }
+        val node = scope._nodes.single() as GeometryNode
+        val child = node.childNodes.single() as GeometryNode
+        val rendered = TextNodeTextureUpdateTest.Gpu.renderables.getValue(node.entity)
+        assertTrue(node.isEditable)
+        assertEquals(1, rendered.primitiveCount)
+        assertEquals(material.nativeObject, rendered.materials[0])
+        node.scale = Scale(3f) // A pinch.
+        paint = blue
+        composition.frame()
+        assertEquals(blue.nativeObject, rendered.materials[0])
+        assertTrue(released.isEmpty())
+
+        position.x = 2f
+        paint = null
+        composition.frame()
+        assertEquals(2f, node.transform.position.x, 0f)
+        assertEquals(blue.nativeObject, rendered.materials[0])
+
+        // Both shapes have a single owner before the swap. Neither may be freed midway.
+        shape = second
+        childShape = first
+        paint = material
+        composition.frame()
+        assertEquals(1, created)
+        assertSame(node, scope._nodes.single())
+        assertSame(child, node.childNodes.single())
+        assertSame(second, node.geometry)
+        assertSame(first, child.geometry)
+        assertEquals(3f, node.scale.x, 0f)
+        assertEquals(material.nativeObject, rendered.materials[0])
+        assertTrue(released.isEmpty())
+
+        childShape = second
+        composition.frame()
+        assertSame(second, child.geometry)
+        assertEquals(listOf(first.vertexBuffer, first.indexBuffer), released)
+
+        composition.dispose()
+        assertTrue(scope._nodes.isEmpty())
+        assertTrue(node.isDestroyed && child.isDestroyed)
+        assertEquals(
+            listOf(first.vertexBuffer, first.indexBuffer, second.vertexBuffer, second.indexBuffer),
+            released
+        )
+    }
+
+    @Test
+    fun `remembered vertices survive a hidden node and a topology change releases one buffer pair`() = runTest {
+        var vertices by mutableStateOf(listOf(
+            Geometry.Vertex(Position()), Geometry.Vertex(Position(x = 1f)), Geometry.Vertex(Position(y = 1f))
+        ))
+        var indices by mutableStateOf(listOf(0, 1, 2))
+        var shown by mutableStateOf(true)
+        val composition = HeadlessComposition(this) {
+            val shape = scope.rememberGeometry(vertices, indices)
+            if (shown) scope.GeometryNode(shape, material)
+        }
+        val node = scope._nodes.single() as GeometryNode
+        val shape = node.geometry
+        val old = listOf(shape.vertexBuffer, shape.indexBuffer)
+        vertices = vertices + Geometry.Vertex(Position(2f, 1f, 0f))
+        indices = listOf(0, 1, 2, 1, 3, 2)
+        composition.frame()
+        assertSame(node, scope._nodes.single())
+        assertSame(shape, node.geometry)
+        assertEquals(indices, shape.indices)
+        assertEquals(1f, shape.boundingBox.halfExtent[0], 0f)
+        assertEquals(old, released)
+
+        val buffer = shape.vertexBuffer
+        vertices = vertices.dropLast(1) + Geometry.Vertex(Position(4f, 1f, 0f))
+        composition.frame()
+        assertSame(buffer, shape.vertexBuffer)
+        assertEquals(2f, shape.boundingBox.halfExtent[0], 0f)
+
+        shown = false
+        composition.frame()
+        assertTrue(node.isDestroyed)
+        assertEquals(old, released)
+        shown = true
+        composition.frame()
+        assertSame(shape, (scope._nodes.single() as GeometryNode).geometry)
+        composition.dispose()
+        assertEquals(old + listOf(shape.vertexBuffer, shape.indexBuffer), released)
+    }
+
+    @Test
+    fun `abandoning a geometry node before attachment releases both buffers once`() = runTest {
+        val recomposer = Recomposer(backgroundScope.coroutineContext)
+        val composition = PausableComposition(NoNodes(), recomposer)
+        val shape = Cube.Builder().build(engine)
+        try {
+            val pending = composition.setPausableContent { scope.GeometryNode(shape, material) }
+            assertTrue(pending.resume { false })
+            assertTrue(released.isEmpty())
+            pending.cancel()
+        } finally {
+            composition.dispose()
+            recomposer.cancel()
+        }
+        assertEquals(listOf(shape.vertexBuffer, shape.indexBuffer), released)
+    }
 
     @Test
     fun `a retained bitmap and player pick up plane edits and can return to automatic sizing`() = runTest {
@@ -143,6 +289,21 @@ class SceneScopeGeometryTest {
 
     @Test
     fun `a directly attached cube leaves the old scene before it is destroyed`() = runTest {
+        checkSceneChange { removed ->
+            CubeNode(materialInstance = material, apply = { onRemovedFromScene = removed })
+        }
+    }
+
+    @Test
+    fun `a directly attached custom shape keeps its buffers when the scene changes`() = runTest {
+        val shape = Cube.Builder().build(engine)
+        checkSceneChange { removed ->
+            GeometryNode(shape, material, apply = { onRemovedFromScene = removed })
+        }
+        assertEquals(listOf(shape.vertexBuffer, shape.indexBuffer), released)
+    }
+
+    private fun TestScope.checkSceneChange(content: @Composable SceneScope.((Scene) -> Unit) -> Unit) {
         val collisions = CollisionSystem(View.wrap(1L))
         val first = SceneNodeManager(Scene.wrap(1L), collisions)
         val second = SceneNodeManager(Scene.wrap(2L), collisions)
@@ -154,24 +315,23 @@ class SceneScopeGeometryTest {
                 engine, scope.modelLoader, scope.materialLoader, scope.environmentLoader,
                 scope._nodes, manager::removeNode
             )
-            if (visible) current.CubeNode(materialInstance = material, apply = {
-                onRemovedFromScene = { removed += it }
-            })
+            if (visible) current.content { removed += it }
         }
         // With autoCenterContent disabled each new collector adds the current roots directly.
-        val cube = scope._nodes.single()
-        first.addNode(cube)
+        val node = scope._nodes.single()
+        first.addNode(node)
         manager = second
         composition.frame()
-        assertSame(cube, scope._nodes.single())
-        second.addNode(cube)
+        assertSame(node, scope._nodes.single())
+        second.addNode(node)
         assertEquals(listOf(first.scene), removed)
-        assertFalse(cube.isDestroyed)
+        assertFalse(node.isDestroyed)
+        assertTrue(released.isEmpty())
         engine.destroyScene(first.scene)
         visible = false
         composition.frame()
         assertEquals(listOf(first.scene, second.scene), removed)
-        assertTrue(cube.isDestroyed)
+        assertTrue(node.isDestroyed)
         composition.dispose()
     }
 

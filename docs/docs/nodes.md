@@ -168,12 +168,12 @@ The main 3D and AR composables you declare inside `SceneView { … }` or `ARScen
   <span class="sv-gallery-card__node">ShapeNode</span>
 </a>
 
-<a class="sv-gallery-card" href="#meshnode">
+<a class="sv-gallery-card" href="#geometrynode">
   <span class="sv-gallery-card__thumb">
-    <img src="/docs/assets/images/nodes/mesh-node.webp" width="540" height="490" alt="Procedural cobalt torus knot built with MeshNode" loading="lazy" decoding="async">
+    <img src="/docs/assets/images/nodes/mesh-node.webp" width="540" height="490" alt="Procedural cobalt torus knot in the Custom geometry demo" loading="lazy" decoding="async">
   </span>
-  <span class="sv-gallery-card__intent">Custom triangle mesh buffer</span>
-  <span class="sv-gallery-card__node">MeshNode</span>
+  <span class="sv-gallery-card__intent">Your own vertices and triangles</span>
+  <span class="sv-gallery-card__node">GeometryNode</span>
 </a>
 
 </div>
@@ -335,7 +335,8 @@ Screenshots show full demo scenes; the adjacent snippets isolate the featured no
 - [TubeNode](#tubenode) — visible laser ray, beam, route, or stroke with a width
 - [LineNode](#linenode) — one-pixel segment, for debugging
 - [PathNode](#pathnode) — one-pixel polyline, for debugging
-- [MeshNode](#meshnode) — custom triangle mesh from vertex buffers
+- [GeometryNode](#geometrynode) — your own vertices and indices (from 4.86)
+- [MeshNode](#meshnode) — raw Filament buffers
 - [ShapeNode](#shapenode) — filled 2D polygon / star / cutout with holes
 
 **Content & physics nodes**
@@ -553,7 +554,7 @@ NodeLifecycle(node, content) // attaches to scene + disposes on leave
 Because the effect body runs only when a declared component changes, a **bare** recomposition
 (one where `rotation` never changed) never re-applies the declared value — so a rotation a
 gesture (`NodeGestureDelegate`) or a frame-loop driver (physics, animation, camera-follow) wrote
-directly on the runtime node **survives** the recomposition. Every transformable node composable in `SceneScope` (`Node`, `ModelNode`, `ViewNode`, `CubeNode`, `SphereNode`, `CylinderNode`, `ConeNode`, `TorusNode`, `CapsuleNode`, `PlaneNode`, `ContactShadow`, `ImageNode`, `BillboardNode`, `TextNode`, `VideoNode`, `LineNode`, `PathNode`, `TubeNode`, `SplatNode`, `ShapeNode`) and `LightNode`'s `position` use the same keyed effects. (`MeshNode` has no transform parameters — wrap it in a parent `Node` to translate, rotate, or scale it.) The keys are the
+directly on the runtime node **survives** the recomposition. Every transformable node composable in `SceneScope` (`Node`, `ModelNode`, `ViewNode`, `CubeNode`, `SphereNode`, `CylinderNode`, `ConeNode`, `TorusNode`, `CapsuleNode`, `PlaneNode`, `ContactShadow`, `ImageNode`, `BillboardNode`, `TextNode`, `VideoNode`, `LineNode`, `PathNode`, `TubeNode`, `GeometryNode`, `SplatNode`, `ShapeNode`) and `LightNode`'s `position` use the same keyed effects. (`MeshNode` has no transform parameters — wrap it in a parent `Node` to translate, rotate, or scale it.) The keys are the
 individual scalar components, not the `Float3` wrapper.
 
 **Most non-transform parameters** flow through an unkeyed `SideEffect` (a few are
@@ -1625,61 +1626,63 @@ PathNode(
 
 ---
 
-## MeshNode
+## GeometryNode
 
-Arbitrary mesh from Filament vertex / index buffers. Use this when none of the procedural helpers fit — e.g. generating marching-cubes output. Build the buffers with `Geometry.Builder` from plain `Geometry.Vertex(position, normal, uvCoordinate, color)` records.
+From 4.86, draw your own shape inside `SceneView { }` or `ARSceneView { }` on Android.
+Both `rememberGeometry` and `GeometryNode` are in scope. Import `io.github.sceneview.geometries.Geometry`
+for `Geometry.Vertex`. Give three counterclockwise indices per triangle.
 
 <div class="sv-node-demo" markdown="1">
 <div class="sv-node-demo__media" markdown="1">
 
-![Cobalt procedural torus knot rendered with MeshNode on Android](assets/images/nodes/mesh-node.webp){ width="540" height="490" loading="lazy" decoding="async" }
+![Cobalt torus knot in the Android Custom geometry demo](assets/images/nodes/mesh-node.webp){ width="540" height="490" loading="lazy" decoding="async" }
 
-<p class="sv-shot-cap">One triangle using the same <code>Geometry.Builder</code> pipeline as the pictured 2,197-vertex torus knot.</p>
+<p class="sv-shot-cap">The Custom geometry demo builds this knot from 2,197 vertices. Start with three for a triangle.</p>
 
 </div>
 <div class="sv-node-demo__code" markdown="1">
 
 ```kotlin
-val geometry = remember(engine) {
-    Geometry.Builder(RenderableManager.PrimitiveType.TRIANGLES)
-        .vertices(listOf(
-            Geometry.Vertex(Position(x = -0.5f), Direction(z = 1f)),
-            Geometry.Vertex(Position(x = 0.5f), Direction(z = 1f)),
-            Geometry.Vertex(Position(y = 1f), Direction(z = 1f))
-        ))
-        .indices(listOf(0, 1, 2)) // 3 counterclockwise indices per triangle
-        .build(engine)
-}
-// MeshNode borrows these buffers: declare disposal BEFORE MeshNode
-// so Compose detaches the node before freeing GPU buffers.
-DisposableEffect(geometry) {
-    onDispose { engine.safeDestroyGeometry(geometry) }
-}
-val mat = remember(materialLoader) {
-    materialLoader.createColorInstance(Color(0xFF1565C0))
+val myShape = rememberGeometry(
+    vertices = listOf(
+        Geometry.Vertex(Position(-0.5f, -0.5f, 0f)),
+        Geometry.Vertex(Position(0.5f, -0.5f, 0f)),
+        Geometry.Vertex(Position(0f, 0.5f, 0f))
+    ),
+    indices = listOf(0, 1, 2)
+)
+val paint = remember(materialLoader) {
+    materialLoader.createUnlitColorInstance(Color(0xFF1565C0))
 }
 
-MeshNode(
-    primitiveType = RenderableManager.PrimitiveType.TRIANGLES,
-    vertexBuffer = geometry.vertexBuffer,
-    indexBuffer = geometry.indexBuffer,
-    boundingBox = geometry.boundingBox, // without it: culling and shadows disabled
-    materialInstance = mat
-)
+GeometryNode(geometry = myShape, materialInstance = paint)
 ```
 
 </div>
 </div>
 
-`MeshNode` does not own the buffers it is handed: declare `DisposableEffect(geometry)` **before** `MeshNode` so detachment runs before disposal. Supply three counterclockwise indices per triangle, and always set `boundingBox` when bounds are known — when `null`, Filament disables culling as well as shadow casting and shadow receiving.
+Pass new lists as the shape changes. `rememberGeometry` updates both together, reusing the
+buffers when the counts and vertex attributes match. For a wireframe, pass pairs of indices
+and `primitiveType = RenderableManager.PrimitiveType.LINES`.
 
-When the vertex count changes at runtime there is no `GeometryNode` composable: use the imperative class `io.github.sceneview.node.GeometryNode(engine, geometry, materialInstances)`, which owns the `Geometry` and follows `updateGeometry(vertices, indices)` rebuilds. Attach it under a composable parent with `Node(apply = { addChildNode(geometryNode) })` and destroy it yourself (`geometryNode.destroy()` in a `DisposableEffect`).
+You can also pass a `Geometry` built with `Geometry.Builder`. All its submeshes use the same
+material. The node keeps its children and gesture edits when you replace the geometry or
+material. Use `position`, `rotation`, `scale` and `apply = { isEditable = true }` as on `CubeNode`.
 
-**When to use MeshNode vs CubeNode / SphereNode:**
+The last node using a geometry releases its buffers. A `rememberGeometry` call keeps them alive
+even while the node is hidden by an `if`. Leave cleanup to Compose and keep ownership of your material.
 
-- Static primitives → use the dedicated procedural nodes. They update efficiently when params change.
-- Procedural shapes you generate at runtime → `MeshNode` + your own buffers.
-- Imported GLTF content → **never** `MeshNode`. Use `ModelNode` with `rememberModelInstance`, which handles skinning, animations, PBR materials, and texture loading for you.
+---
+
+## MeshNode
+
+Use `MeshNode` when you already own Filament vertex and index buffers. Pass `boundingBox` when
+known. Without it, Filament disables culling and shadows. Release the buffers after the mesh
+leaves the scene. If you use `DisposableEffect` for cleanup, declare it **before** `MeshNode`.
+
+For a mesh that changes size or topology, [GeometryNode](#geometrynode) follows buffer
+replacements and updates the bounds for picking. For imported glTF files, use
+[ModelNode](#modelnode) with `rememberModelInstance`.
 
 ---
 
