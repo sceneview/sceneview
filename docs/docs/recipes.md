@@ -56,7 +56,7 @@ AR
 - [![Drawing of a framed picture on a wall](assets/images/recipes/icon-ar-wall-placement.svg){ width=320 height=240 loading=lazy } **AR Wall Placement**](recipes/ar-wall-placement.md) Hang a framed picture, TV, clock or shelf on a real wall and drag it along the wall.
 - [![Drawing of a camera view with an answer under it](assets/images/recipes/icon-point-and-ask.svg){ width=320 height=240 loading=lazy } **Point & Ask**](recipes/point-and-ask.md) Build an AR app where the user taps and AI explains what the camera sees.
 - [![Drawing of a face covered by a mesh](assets/images/recipes/icon-ar-face.svg){ width=320 height=240 loading=lazy } **AR Face Filter**](recipes/ar-face.md) Apply a 3D AR face filter overlay using the front camera.
-- [![Drawing of a half-filled sun](assets/images/recipes/icon-camera-exposure.svg){ width=320 height=240 loading=lazy } **AR Camera Exposure**](recipes/camera-exposure.md) Fix a washed-out or too-dark AR camera preview.
+- [![The same orange chair in the same room three times: darker, as placed, then brighter, while the room looks the same](assets/images/recipes/camera-exposure.webp){ width=1280 height=477 loading=lazy } **Object Exposure in AR**](recipes/camera-exposure.md) My AR object is too dark or too bright in the room, or the camera image itself is too dark.
 
 </div>
 

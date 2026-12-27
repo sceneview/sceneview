@@ -56,7 +56,7 @@ ARCore is installed, and shows its own card after a refusal. It adds:
 ```kotlin
 ARSceneView(
     planeRenderer = true,
-    cameraExposure = null,                              // null = default (recommended). ABSOLUTE exposure scale (1.0 ≈ ISO 100), NOT EV stops — negative clamps to a black frame (#1179)
+    cameraExposure = null,                              // leave it: any value draws objects at least 1,700x too bright. Brighter or darker objects: cameraNode.setExposure(…), recipe camera-exposure
     planeFindingMode = Config.PlaneFindingMode.HORIZONTAL_AND_VERTICAL,
     depthMode = Config.DepthMode.AUTOMATIC,             // with the next line, real objects hide the models
     sceneUnderstanding = SceneUnderstanding(occlusion = true),   // io.github.sceneview.ar.scene

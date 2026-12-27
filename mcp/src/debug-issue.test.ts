@@ -349,6 +349,11 @@ describe("the way developers say it", () => {
     ["model does not appear in AR", "ar-not-working"],
     ["frame rate is low", "performance"],
     ["model is completely black", "lighting"],
+    ["my AR object is too dark in the room", "lighting"],
+    ["the AR camera preview is too dark", "lighting"],
+    ["AR models look washed out", "lighting"],
+    ["the AR camera feed is dark", "ar-not-working"],
+    ["ARCore says it is too dark to track", "ar-not-working"],
     ["model appears pink", "material"],
     ["no shadows visible", "lighting"],
     ["web black canvas", "web"],
@@ -367,6 +372,13 @@ describe("the way developers say it", () => {
     const [, first] = getDebugGuide("black-screen").split("### 3D Black Screen");
     expect(first.indexOf("rememberModelLoadState")).toBeGreaterThan(0);
     expect(first.indexOf("rememberModelLoadState")).toBeLessThan(first.indexOf("No skybox"));
+  });
+
+  it("tells a dark object from a dark camera image, in AR", () => {
+    const guide = getDebugGuide("lighting");
+    expect(guide).toContain("ARDefaultCameraNode.DEFAULT_ISO * 2f.pow(stops)");
+    expect(guide).toContain("Config.FlashMode.TORCH");
+    expect(guide).not.toMatch(/cameraExposure = [\d.]/);
   });
 
   it("does not tell a phone without ARCore that it cannot install the app", () => {

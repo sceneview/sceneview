@@ -288,9 +288,11 @@ export const RECIPE_MEDIA = {
     icon: 'Drawing of a face covered by a mesh',
     diagram: 'Open the front camera, track each face with MESH3D, then draw the mask with AugmentedFaceNode',
   },
+  // Three copies of the last image of the bundled recording, the slider at -1, 0 and +1.
   'camera-exposure': {
-    group: 'AR',
-    icon: 'Drawing of a half-filled sun',
+    group: 'AR', file: 'recipes/camera-exposure.webp', dark: false, w: 1280, h: 477, wide: true,
+    alt: 'The same orange chair in the same room three times: darker, as placed, then brighter, while the room looks the same',
+    caption: 'One stop down, no change, one stop up: the chair changes, the room does not.',
   },
 };
 
@@ -338,6 +340,7 @@ function renderRecipeLead(recipe, artifact, demo) {
     const drawing = { file: `recipes/diagram-${recipe.id}.svg`, dark: true, w, h, alt: media.diagram };
     return [...intro, '', picture(drawing, '../'), '{ .sv-diagram }', ...caption].join('\n');
   }
+  if (media.wide) return [...intro, '', picture(media, '../'), '{ .sv-shot-wide }', ...caption].join('\n');
   return [
     '<div class="sv-recipe-lead" markdown="1">',
     '<div class="sv-recipe-lead__meta" markdown="1">',

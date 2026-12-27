@@ -588,15 +588,15 @@ internal fun planeDepthConfigurationKey(
  *                                 single-light setup. ARCore's light estimate leaves its color and
  *                                 intensity untouched.
  * @param cameraNode               AR camera node. Use [rememberARCameraNode].
- * @param cameraExposure           Optional **absolute exposure scaling** for the AR camera
- *                                 (Filament's single-`Float` `setExposure` overload: aperture 1.0,
- *                                 shutter 1.2 s — 1.0 ≈ ISO 100 ≈ EV 0). **Not a signed EV-stop bias**: negative values clamp to zero
- *                                 (full black). Realistic range ~0.05 - ~16. Prefer leaving `null`:
- *                                 the [ARDefaultCameraNode] default (f/12, 1/200 s, ISO 200 ≈
- *                                 EV100 13.8) matches the main and fill lights, on back and front
- *                                 cameras. To darken or brighten by a number of stops, call
- *                                 `setExposure(aperture, shutterSpeed, sensitivity)` on your own
- *                                 [cameraNode].
+ * @param cameraExposure           Leave `null`. Any value draws lit objects at least 1,700 times too
+ *                                 bright, and none changes the camera image. This is Filament's
+ *                                 absolute exposure, neither stops nor a multiplier: it sets f/1.0,
+ *                                 1.2 s and ISO 100 / value, held between 10 and 204,800, so that a
+ *                                 larger value is *less* bright. The default is the exposure of
+ *                                 [ARDefaultCameraNode]: f/12, 1/200 s, ISO 200. To brighten or darken
+ *                                 the objects, call `setExposure(aperture, shutterSpeed, sensitivity)`
+ *                                 on your own [cameraNode]: twice the ISO is one stop brighter. A value
+ *                                 here overrides that call at each recomposition.
  * @param emissiveFollowsLightEstimate Whether the glow of glTF emissive materials follows the room's
  *                                 brightness under `ENVIRONMENTAL_HDR` light estimation (default
  *                                 `true`): proportional to it, never above the authored
