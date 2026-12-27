@@ -43,7 +43,7 @@ internal fun Buffer.toModelGlb(fileName: String? = null, unit: ModelUnit? = null
     // OBJ has no magic: a long comment header can push its first vertex past the prefix.
     val mayBeObj = prefix.isObjPreamble(isCut = source.remaining() > prefix.size)
     if (prefixFormat == null && !mayBeThreeMf && !mayBeStl && !mayBeObj) {
-        // A `.glb`/`.gltf` nothing else claims goes to gltfio as it is, for its own parse error.
+        // A `.glb`/`.gltf` nothing else claims still goes through the loader's glTF checks.
         if (extensionFormat == ModelFormat.GLB || extensionFormat == ModelFormat.GLTF) return this
         if (extensionFormat == ModelFormat.SPLAT) throw UnsupportedModelFormat("splat")
         if (extensionFormat == null) throw UnsupportedModelFormat(extension)
@@ -103,7 +103,7 @@ internal fun ByteBuffer.hasAscii(at: Int, text: String): Boolean =
     at + text.length <= limit() && text.indices.all { get(at + it) == text[it].code.toByte() }
 
 /** Scan the root asset key without copying embedded data or imposing a JSON-property order. */
-private fun ByteBuffer.isNativeGltf(): Boolean {
+internal fun ByteBuffer.isNativeGltf(): Boolean {
     val start = position()
     if (hasAscii(start, "glTF")) return true
     var at = start
@@ -136,7 +136,7 @@ private fun ByteBuffer.isNativeGltf(): Boolean {
     return false
 }
 
-private fun ByteBuffer.skipModelSpaces(start: Int): Int {
+internal fun ByteBuffer.skipModelSpaces(start: Int): Int {
     var at = start
     while (at < limit() && get(at).toInt().toChar() in " \t\r\n") at++
     return at

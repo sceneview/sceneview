@@ -140,11 +140,9 @@ internal object GltfBufferUris {
         return from to length
     }
 
-    /** The glTF JSON of [source] (little-endian), see [jsonRange]. Leaves its position alone. */
+    /** Full glTF JSON for Android's parser, with the same trailing commas omitted as in [GltfLimits.parse]. */
     internal fun jsonText(source: ByteBuffer): String? {
         val (from, length) = jsonRange(source) ?: return null
-        val bytes = ByteArray(length)
-        source.duplicate().apply { position(from) }.get(bytes)
-        return bytes.toString(Charsets.UTF_8).removePrefix("\uFEFF")
+        return GltfLimits.reducedJson(source, from, length, keepDataUris = true)
     }
 }
