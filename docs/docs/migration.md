@@ -48,6 +48,19 @@ ARSceneView(objectExposure = -1f) { }
   pass the slider's value: `objectExposure = stops`.
 - **`AutoPlacementScene`** takes `objectExposure` too.
 
+### A `CameraManipulator` of your own that declares `recenter()` ([#6248](https://github.com/sceneview/sceneview/issues/6248))
+
+`CameraManipulator` now has a `recenter()`, which `rememberSceneCameraState()` calls. If your own
+class already declares one, it stops compiling. Add `override`, and return `true` once it handled
+the call:
+
+```kotlin
+override fun recenter(): Boolean {
+    // your existing code
+    return true
+}
+```
+
 ### On a wall, a twist shows its angle and a pinch its size ([#3740](https://github.com/sceneview/sceneview/issues/3740))
 
 On a wall, `AutoPlacementModel` in `AutoPlacementScene` now shows the angle during a twist and
