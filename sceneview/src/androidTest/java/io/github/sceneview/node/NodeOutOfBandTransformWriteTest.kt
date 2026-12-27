@@ -15,6 +15,7 @@ import io.github.sceneview.managers.setTransform
 import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Transform
+import io.github.sceneview.math.quaternion
 import io.github.sceneview.safeDestroy
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -108,6 +109,10 @@ class NodeOutOfBandTransformWriteTest {
             val animated = requireNotNull(
                 modelNode.nodes.firstOrNull { filamentTransform(it) != before[it] }
             ) { "The animation must move at least one sub-node" }
+            val firstFrame = filamentTransform(animated)
+            assertEquals(firstFrame.position, animated.position)
+            assertEquals(firstFrame.quaternion, animated.quaternion)
+            assertEquals(firstFrame.scale, animated.scale)
 
             // 1. The application owns a pose for that sub-node.
             val pose = Position(x = 0.25f, y = 0.5f, z = 0.75f)
@@ -122,9 +127,12 @@ class NodeOutOfBandTransformWriteTest {
                 movedAwayFrom(animated, pose)
             )
             modelNode.stopAnimation(0)
+            val lastFrame = filamentTransform(animated)
 
             // 3. The application re-asserts the very same pose.
             animated.position = pose
+            assertEquals(lastFrame.quaternion, animated.quaternion)
+            assertEquals(lastFrame.scale, animated.scale)
             assertPosition(
                 "re-writing the pose the node already believed it had pushed must reach " +
                     "Filament: the animator moved the entity since",
@@ -147,6 +155,7 @@ class NodeOutOfBandTransformWriteTest {
             val pose = Position(x = 1.0f, y = 2.0f, z = 3.0f)
             cameraNode.position = pose
             assertPosition("in-band write must reach Filament", pose, cameraNode)
+            assertEquals(pose, cameraNode.worldPosition)
 
             cameraNode.lookAt(
                 eye = Position(x = 5.0f, y = 6.0f, z = 7.0f),
@@ -158,7 +167,10 @@ class NodeOutOfBandTransformWriteTest {
                 movedAwayFrom(cameraNode, pose)
             )
 
+            val facing = filamentTransform(cameraNode).quaternion
+            assertEquals(filamentTransform(cameraNode).position, cameraNode.worldPosition)
             cameraNode.position = pose
+            assertEquals(facing, cameraNode.quaternion)
             assertPosition(
                 "re-writing the pose the node already believed it had pushed must reach " +
                     "Filament: lookAt moved the camera entity since",

@@ -96,6 +96,11 @@ screenshots of a staged scene with reference images, record them again, and take
 after the last thing moved: the silhouette is taken once the object's shape has held for a
 quarter of a second and fades in over the ellipse.
 
+### Turning a glTF part keeps it in place (Android)
+
+`door.rotation = Rotation(y = 90f)` now keeps the door's position and scale from the file or
+the latest animation frame. Remove any workaround that reads `door.transform` first or sets all three components.
+
 ### `centerOrigin` makes the point the origin of the node
 
 **Breaking change in behavior.** `ModelNode(…, centerOrigin = Position(0f, 0f, 0f))` now moves the
