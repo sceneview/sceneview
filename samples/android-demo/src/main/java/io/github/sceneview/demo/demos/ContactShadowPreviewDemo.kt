@@ -1075,10 +1075,10 @@ private fun contactShowroomPalette(isDark: Boolean): ShowroomPalette =
         )
     } else {
         ShowroomPalette(
-            top = Color(0xFFD2D9E4),
-            horizon = Color(0xFFE1E6EE),
-            floor = Color(0xFFDFE5F0),
-            pool = Color(0xFFECF0F8),
+            top = Color(0xFFCAD2DF),
+            horizon = Color(0xFFD9DFE9),
+            floor = Color(0xFFD5DCE8),
+            pool = Color(0xFFE2E7F1),
         )
     }
 

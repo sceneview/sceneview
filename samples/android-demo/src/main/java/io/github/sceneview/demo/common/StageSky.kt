@@ -11,6 +11,7 @@ import com.google.android.filament.Engine
 import com.google.android.filament.Skybox
 import com.google.android.filament.View
 import io.github.sceneview.demo.SceneViewColors
+import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.theme.StageChrome
 import io.github.sceneview.demo.theme.themedStageChrome
 import io.github.sceneview.math.colorOf
@@ -36,8 +37,9 @@ import io.github.sceneview.safeDestroySkybox
  * find.
  *
  * Every colour is an existing token: the zenith is the themed stage's ground, the horizon is
- * `surface-container`, the floor is `surface-container-highest` in light and the dark
- * `surface-dim` grounding plane in dark. In both themes the horizon is the brightest band.
+ * `surface-container`, the floor is the gray of the white studio in light (lit, a paler one is as
+ * white as the screen gets and its shadows fade out) and the dark `surface-dim` grounding plane in
+ * dark. In both themes the horizon is the brightest band.
  */
 @Immutable
 class StageSky(
@@ -63,7 +65,7 @@ fun themedStageSky(): StageSky {
     return StageSky(
         zenith = chrome.ground,
         horizon = MaterialTheme.colorScheme.surfaceContainer,
-        floor = if (light) SceneViewColors.SurfaceLight else SceneViewColors.SurfaceDim,
+        floor = if (light) SceneViewTokens.Showroom.Light.top else SceneViewColors.SurfaceDim,
         grid = if (light) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.outlineVariant,
     )
 }

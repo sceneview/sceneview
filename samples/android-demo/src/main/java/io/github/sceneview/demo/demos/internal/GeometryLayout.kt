@@ -82,7 +82,7 @@ internal object GeometryLayout {
     const val STAND_RADIUS = 0.62f
     const val STAND_THICKNESS = 0.03f
 
-    /** Centre of the stand to the centre of the six shapes around it, which stand as far apart. */
+    /** Center of the stand to the center of the six shapes around it, which stand as far apart. */
     const val RING_RADIUS = 0.42f
 
     /** The six shapes around the sphere, counterclockwise from the right of the opening shot. */
@@ -104,7 +104,7 @@ internal object GeometryLayout {
         return Position(RING_RADIUS * cos(angle).toFloat(), y, -RING_RADIUS * sin(angle).toFloat())
     }
 
-    /** Height of the shape's centre once it rests on the stand. */
+    /** Height of the shape's center once it rests on the stand. */
     private fun restHeight(shape: GeometryShape): Float = when (shape) {
         GeometryShape.Cube -> CUBE_EDGE / 2f
         GeometryShape.Sphere -> SPHERE_RADIUS
