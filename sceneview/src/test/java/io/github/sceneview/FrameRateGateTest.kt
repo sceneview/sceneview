@@ -1,6 +1,8 @@
 package io.github.sceneview
 
 import androidx.compose.runtime.snapshots.Snapshot
+import com.google.android.filament.View
+import io.github.sceneview.loaders.ModelLoader
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -269,6 +271,128 @@ class FrameRateGateTest {
         invalidator.requestRender()
 
         assertFalse("a disposed scene must not be kept awake by a surviving caller", gate.isDirty)
+    }
+
+    // ── A frame on screen (#3717) ────────────────────────────────────────────────────────────────
+
+    @Test
+    fun aViewIsOnScreenAtItsSecondFrame() {
+        val gate = FrameRateGate()
+        val invalidator = RenderInvalidator().apply { attach(gate) }
+        assertFalse(invalidator.hasPresented)
+
+        gate.didRender(frameTimeNanos = 1_000_000_000L)
+        assertFalse(
+            "the first frame is only handed to Filament: the scene's own programs can keep it " +
+                "off the screen for a second, and a model loaded meanwhile must not wait",
+            invalidator.hasPresented
+        )
+
+        gate.didRender(frameTimeNanos = 1_016_000_000L)
+        assertTrue(invalidator.hasPresented)
+    }
+
+    @Test
+    fun anotherViewOnTheSameGateHasDrawnNothing() {
+        val gate = FrameRateGate()
+        val first = Any()
+        gate.presentsWith(first)
+        repeat(2) { gate.didRender(frameTimeNanos = 1_000_000_000L + it) }
+        assertTrue(gate.hasPresented)
+
+        gate.presentsWith(first)
+        assertTrue("the same view attached again keeps its frames", gate.hasPresented)
+
+        // ARSceneView keeps its gate when its view is replaced.
+        gate.presentsWith(Any())
+        assertFalse(gate.hasPresented)
+    }
+
+    @Test
+    fun aDetachedInvalidatorHasNothingOnScreen() {
+        val gate = FrameRateGate()
+        val invalidator = RenderInvalidator().apply { attach(gate) }
+        repeat(2) { gate.didRender(frameTimeNanos = 1_000_000_000L + it) }
+        assertTrue(invalidator.hasPresented)
+
+        invalidator.detach(gate)
+
+        assertFalse(invalidator.hasPresented)
+        assertNull("a disposed view must not be compiled for", invalidator.view)
+    }
+
+    // ── The screen a model is for (#3717) ────────────────────────────────────────────────────────
+
+    /** A screen: its view on its own gate, given [loader], having drawn [frames] frames. */
+    private fun screen(loader: ModelLoader, frames: Int): Pair<FrameRateGate, RenderInvalidator> {
+        val gate = FrameRateGate()
+        val invalidator = RenderInvalidator().apply { attach(gate, withoutJni<View>(), loader) }
+        repeat(frames) { gate.didRender(frameTimeNanos = 1_000_000_000L + it) }
+        return gate to invalidator
+    }
+
+    @Test
+    fun aScreenStillComposedDoesNotMakeTheFirstModelOfAnotherScreenWait() {
+        // The engine is shared by default: a screen left composed (a navigation transition, two
+        // panes) and the one being opened are both among its views.
+        val engine = InvalidatorRegistry<String>()
+        val loaderA = withoutJni<ModelLoader>()
+        val loaderB = withoutJni<ModelLoader>()
+        val (_, screenA) = screen(loaderA, frames = 2)
+        val (_, screenB) = screen(loaderB, frames = 0)
+        engine.register("engine", screenA)
+        engine.register("engine", screenB)
+
+        assertTrue(
+            "B has drawn nothing: its first model must be handed out at once, whatever A shows",
+            engine.registered("engine").onScreenFor(loaderB).isEmpty()
+        )
+        assertEquals(
+            "A model A's loader loads still finds A on screen, and only A",
+            listOf(screenA), engine.registered("engine").onScreenFor(loaderA)
+        )
+    }
+
+    @Test
+    fun twoScreensGivenTheSameLoaderBothCount() {
+        val engine = InvalidatorRegistry<String>()
+        val loader = withoutJni<ModelLoader>()
+        val (_, first) = screen(loader, frames = 2)
+        val (_, second) = screen(loader, frames = 2)
+        engine.register("engine", first)
+        engine.register("engine", second)
+
+        assertEquals(listOf(first, second), engine.registered("engine").onScreenFor(loader))
+    }
+
+    @Test
+    fun aPausedScreenHasToDrawAgainToCount() {
+        val loader = withoutJni<ModelLoader>()
+        val (gate, invalidator) = screen(loader, frames = 2)
+        assertEquals(listOf(invalidator), listOf(invalidator).onScreenFor(loader))
+
+        gate.restartPresenting()
+        assertTrue(listOf(invalidator).onScreenFor(loader).isEmpty())
+
+        repeat(2) { gate.didRender(frameTimeNanos = 2_000_000_000L + it) }
+        assertEquals(listOf(invalidator), listOf(invalidator).onScreenFor(loader))
+    }
+
+    @Test
+    fun aViewDetachedAndAttachedAgainHasDrawnNothing() {
+        // What ARSceneView does when its host pauses.
+        val loader = withoutJni<ModelLoader>()
+        val view = withoutJni<View>()
+        val gate = FrameRateGate()
+        val invalidator = RenderInvalidator().apply { attach(gate, view, loader) }
+        repeat(2) { gate.didRender(frameTimeNanos = 1_000_000_000L + it) }
+        assertTrue(invalidator.hasPresented)
+
+        invalidator.detach(gate)
+        assertNull("a disposed view must not keep its loader", invalidator.modelLoader)
+        invalidator.attach(gate, view, loader)
+
+        assertFalse(invalidator.hasPresented)
     }
 
     // ── Scene → invalidator registry (#3723) ─────────────────────────────────────────────────────
@@ -631,4 +755,11 @@ class FrameRateGateTest {
     fun aFinishedLoadStopsKeepingTheSceneActive() {
         assertFalse(isAsyncLoadPending(loadStarted = true, progress = 1f))
     }
+}
+
+/** A native type the registry only compares by identity. */
+private inline fun <reified T> withoutJni(): T {
+    val unsafeClass = Class.forName("sun.misc.Unsafe")
+    val unsafe = unsafeClass.getDeclaredField("theUnsafe").apply { isAccessible = true }.get(null)
+    return unsafeClass.getMethod("allocateInstance", Class::class.java).invoke(unsafe, T::class.java) as T
 }

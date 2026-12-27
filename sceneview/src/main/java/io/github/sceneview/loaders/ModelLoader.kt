@@ -267,6 +267,9 @@ class ModelLoader(
     // Model destroys waiting for their load to settle (#3981): the loader's own natives outlive them.
     private val settlingDestroys = SettlingDestroys(engine)
 
+    // Builds a model's shader programs before a suspending load hands it out.
+    private val shaders = ModelShaders(engine, this)
+
     // Asked before every call into gltfio that a destroyed loader or engine would turn into a
     // native abort (see LoaderLifecycle).
     private val lifecycle = LoaderLifecycle(isEngineAlive = { engine.isValid })
@@ -308,6 +311,25 @@ class ModelLoader(
      * [createModel], [createModelInstance] and [createInstancedModel], off the main thread in the others.
      */
     var keepPartTriangles: Boolean = false
+
+    /**
+     * Whether a model asked for while its scene is on screen is handed out once its shader programs
+     * are built, so that its first frame does not hold the picture to build them.
+     *
+     * `true` by default. Set it to `false` where the driver is not to be trusted to build programs
+     * beside the frames, on a GPU your crash reports name for instance: they are then built at the
+     * first draw of the model, which holds the picture for as long as that takes. It is read by each
+     * load as it begins:
+     *
+     * ```kotlin
+     * val modelLoader = rememberModelLoader(engine).apply { compileShadersAhead = false }
+     * ```
+     */
+    var compileShadersAhead: Boolean
+        get() = shaders.enabled
+        set(value) {
+            shaders.enabled = value
+        }
 
     /**
      * Creates a [Model] from the contents of a GLB or GLTF [Buffer].
@@ -623,6 +645,8 @@ class ModelLoader(
         unit: ModelUnit?,
         onLoadBegun: (Model) -> R,
     ): R? {
+        // What is on screen now is what building the model's programs at its first draw would hold.
+        val onScreen = shaders.viewsOnScreen()
         val logPath = fileLocation.withoutQueryOrFragment()
         // As it is set when the load starts, not once the file is there.
         val keepsTriangles = keepPartTriangles
@@ -787,7 +811,15 @@ class ModelLoader(
                     EmissiveScale.record(model, emissiveStrengths)
                     recordFraming(model, restPose, hasSkins, animationData)
                     if (keepsTriangles) PickGeometries.read(model) { pickGeometry } else PickGeometries.record(model, pickFile)
-                    onLoadBegun(model)
+                    val loaded = onLoadBegun(model)
+                    // The textures decode meanwhile. The first frame that draws the model then
+                    // finds its programs built, rather than holding the picture to build them.
+                    shaders.prepare(model, onScreen)
+                    if (model !in models) {
+                        onDestroyedMeanwhile()
+                        return@withContext null
+                    }
+                    loaded
                 }
             }
         } catch (failure: UnloadableModelException) {
