@@ -60,14 +60,12 @@ import io.github.sceneview.demo.fitOrbitRadius
 import io.github.sceneview.demo.pendulumSubject
 import io.github.sceneview.demo.pendulumSwingExtent
 import io.github.sceneview.demo.recenterDockItem
-import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.demo.rememberFirstFrameState
 import io.github.sceneview.demo.theme.Atelier
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.GlassPill
 import io.github.sceneview.environment.rememberHDREnvironment
-import io.github.sceneview.gesture.CameraGestureDetector
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.material.setColor
 import io.github.sceneview.material.setMetallic
@@ -84,6 +82,7 @@ import io.github.sceneview.physics.DoublePendulum
 import io.github.sceneview.physics.DoublePendulumLink
 import io.github.sceneview.physics.DoublePendulumState
 import io.github.sceneview.physics.HALF_PI
+import io.github.sceneview.rememberCameraManipulator
 import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberCollisionSystem
 import io.github.sceneview.rememberEngine
@@ -91,6 +90,7 @@ import io.github.sceneview.rememberEnvironment
 import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberRenderInvalidator
+import io.github.sceneview.rememberSceneCameraState
 import io.github.sceneview.rememberView
 import io.github.sceneview.sample.LifecyclePausingLaunchedEffect
 import io.github.sceneview.sample.ui.LabeledSlider
@@ -177,7 +177,7 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
     val materialLoader = rememberMaterialLoader(engine)
     val environmentLoader = rememberEnvironmentLoader(engine)
     val renderInvalidator = rememberRenderInvalidator()
-    val recenter = rememberCameraRecenter()
+    val camera = rememberSceneCameraState()
     val qaMode = DemoSettings.qaMode
 
     // Mutable simulation bridge shared between the physics loop and direct bob-drag gestures
@@ -237,7 +237,7 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
                 selected = showTrail,
                 onClick = { showTrail = !showTrail },
             ),
-            recenterDockItem(recenter),
+            recenterDockItem(camera::recenter),
         ),
         controls = {
             LabeledSlider(
@@ -306,13 +306,6 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
             val shot = remember(length1, length2, frame.restingAspect, frame.compactHeight) {
                 pendulumHomeShot(length1, length2, frame.restingAspect, strip = frame.compactHeight)
             }
-            // And on Recenter, which `SceneView` glides back from the user's orbit.
-            val cameraManipulator = remember(shot, recenter.generation) {
-                CameraGestureDetector.DefaultCameraManipulator(
-                    eyePosition = shot.eye,
-                    targetPosition = shot.target,
-                )
-            }
             var leadArmRef by remember { mutableStateOf<CubeNodeImpl?>(null) }
             var trailArmRef by remember { mutableStateOf<CubeNodeImpl?>(null) }
             var jointBobRef by remember { mutableStateOf<SphereNodeImpl?>(null) }
@@ -354,7 +347,11 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
                 // The rig is authored around the hinge; re-centring on the moving
                 // arms' bounds is what pushed the pendulum off-centre at open.
                 autoCenterContent = false,
-                cameraManipulator = cameraManipulator,
+                cameraState = camera,
+                cameraManipulator = rememberCameraManipulator(
+                    orbitHomePosition = shot.eye,
+                    targetPosition = shot.target,
+                ),
                 onTouchEvent = { event, _ ->
                     when (event.actionMasked) {
                         MotionEvent.ACTION_DOWN -> {

@@ -60,11 +60,12 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.google.android.filament.View.AntiAliasing
+import com.google.android.filament.Box as FilamentBox
 import io.github.sceneview.ExperimentalSceneViewApi
+import io.github.sceneview.FitMode
 import io.github.sceneview.SceneScope
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
-import io.github.sceneview.SurfaceType
 import io.github.sceneview.demo.DemoPreviewPlaceholder
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DockItem
@@ -74,7 +75,6 @@ import io.github.sceneview.demo.demos.internal.ArDebugFormat
 import io.github.sceneview.demo.demos.internal.DebugOverlayLattice
 import io.github.sceneview.demo.isDemoCompactHeight
 import io.github.sceneview.demo.recenterDockItem
-import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.demo.rememberFirstFrameState
 import io.github.sceneview.demo.theme.Atelier
 import io.github.sceneview.demo.theme.LocalStageChrome
@@ -82,21 +82,16 @@ import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.theme.demoAccent
 import io.github.sceneview.demo.ui.overMediaEdge
-import io.github.sceneview.fitCameraToBounds
-import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Size
+import io.github.sceneview.model.AnimationEnvelope
 import io.github.sceneview.node.ContactShadowFootprint
-import io.github.sceneview.rememberCameraManipulator
-import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
-import io.github.sceneview.rememberRenderInvalidator
-import io.github.sceneview.rememberView
+import io.github.sceneview.rememberSceneCameraState
 import io.github.sceneview.sample.LifecycleAwareLaunchedEffect
 import io.github.sceneview.sample.rememberMaterialInstance
 import io.github.sceneview.utils.DebugStats
 import io.github.sceneview.utils.rememberDebugStats
-import io.github.sceneview.verticalFovDegreesForFocalLength
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
@@ -110,9 +105,8 @@ import kotlinx.coroutines.isActive
  *   `onFrame` would recompose the screen on every frame to show its own frame rate.
  * - **A scene at rest renders nothing.** The reading then says "idle". The card that says it keeps
  *   its height, because the scene is framed in the room the card leaves: see [DebugOverlayHud].
- * - **A see-through scene framed by hand**: `isOpaque = false` over a Compose background,
- *   [fitCameraToBounds] on the box of the block, a `ContactShadow` on its floor. On a screen that
- *   needs no Recenter button, `SceneView(stage = SceneStage.Studio)` does all three.
+ * - **Recenter** returns to the stage's view of the full block. Its shadow only covers
+ *   spheres already on screen.
  */
 @Composable
 fun DebugOverlayDemo(onBack: () -> Unit) {
@@ -129,12 +123,10 @@ fun DebugOverlayDemo(onBack: () -> Unit) {
     var stressRunning by remember { mutableStateOf(false) }
 
     val engine = rememberEngine()
-    val view = rememberView(engine)
     val materialLoader = rememberMaterialLoader(engine)
-    val renderInvalidator = rememberRenderInvalidator()
     val firstFrame = rememberFirstFrameState(engine)
     val stats = rememberDebugStats()
-    val recenter = rememberCameraRecenter()
+    val camera = rememberSceneCameraState()
 
     var firstSlowCount by remember { mutableIntStateOf(0) }
     var stressTested by remember { mutableStateOf(false) }
@@ -241,7 +233,7 @@ fun DebugOverlayDemo(onBack: () -> Unit) {
                 label = stringResource(R.string.demo_debug_overlay_reset),
                 onClick = resetPreset,
             ),
-            recenterDockItem(recenter),
+            recenterDockItem(camera::recenter),
         ),
         bottomOverlay = if (compactHeight) null else {
             {
@@ -349,33 +341,22 @@ fun DebugOverlayDemo(onBack: () -> Unit) {
         }
 
         BoxWithConstraints(modifier = Modifier.fillMaxSize().background(studioBackdrop)) {
-            val frame = demoSceneFrame()
-            val home = remember(lattice, frame.restingAspect) {
-                fitCameraToBounds(
-                    bounds = lattice.bounds,
-                    direction = CAMERA_DIRECTION,
-                    verticalFovDegrees = verticalFovDegreesForFocalLength(FOCAL_LENGTH_MM),
-                    aspect = frame.restingAspect.toDouble(),
-                    widthFill = CAMERA_FILL,
-                    heightFill = CAMERA_FILL,
-                )
+            // Fit the completed block from the first sphere, even during the stress test.
+            val envelope = remember(lattice) {
+                val half = lattice.bounds.halfExtent
+                AnimationEnvelope(listOf(FilamentBox(0f, 0f, 0f, half.x, half.y, half.z)))
             }
+            // A new preset frames its full block even if the previous one was zoomed in.
+            LaunchedEffect(capacity) { camera.recenter() }
             SceneView(
                 modifier = Modifier.fillMaxSize(),
-                surfaceType = SurfaceType.TextureSurface,
-                isOpaque = false,
                 engine = engine,
-                view = view,
                 materialLoader = materialLoader,
-                renderInvalidator = renderInvalidator,
-                cameraNode = rememberCameraNode(engine) { focalLength = FOCAL_LENGTH_MM },
-                // A new key is a new orbit at the same start: the camera glides back, the scene stays.
-                cameraManipulator = rememberCameraManipulator(
-                    orbitHomePosition = home?.eye,
-                    targetPosition = home?.target,
-                    key = recenter.generation,
-                ),
-                contentPadding = frame.contentPadding,
+                stage = SceneStage(groundShadow = false),
+                cameraState = camera,
+                fitMode = FitMode.Corners,
+                animationEnvelope = envelope,
+                contentPadding = demoSceneFrame().contentPadding,
                 autoCenterContent = false,
                 onFrame = { frameTimeNanos ->
                     firstFrame.onFrame(frameTimeNanos)
@@ -394,16 +375,6 @@ fun DebugOverlayDemo(onBack: () -> Unit) {
                         )
                     }
                 }
-            }
-            // After SceneView, which writes its own preset first. FXAA would blend the outline of the
-            // spheres with the transparent black around them, not with the background behind the view.
-            LaunchedEffect(view) {
-                view.multiSampleAntiAliasingOptions = view.multiSampleAntiAliasingOptions.apply {
-                    enabled = true
-                    sampleCount = 4
-                }
-                view.antiAliasing = AntiAliasing.NONE
-                renderInvalidator.requestRender()
             }
         }
     }
@@ -621,15 +592,6 @@ private const val SPAWN_FRAME_DELAY_MS = 16L
 private const val FPS_HISTORY_SIZE = 120
 private const val STRESS_DURATION_MS = 10_000L
 private const val STRESS_TICK_MS = 50L
-
-/** A short telephoto: the default 28 mm stretches the near corner of the block. */
-private const val FOCAL_LENGTH_MM = 37.0
-
-/** From the camera to the block: 28° to its right and 18° above. */
-private val CAMERA_DIRECTION = Direction(x = -0.4465f, y = -0.3090f, z = -0.8397f)
-
-/** Share of the free room the block spans. */
-private const val CAMERA_FILL = 0.72f
 
 /** The shadow is whole up to [SHADOW_CORE] of the footprint and gone at [SHADOW_REACH] of it. */
 private const val SHADOW_CORE = 0.55f

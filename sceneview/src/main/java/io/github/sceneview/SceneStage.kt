@@ -48,7 +48,8 @@ import kotlin.math.sqrt
  * - the camera stands three-quarters above the content and frames all of it with air around,
  *   closer in a thumbnail than on a full screen. Orbit, pan and pinch start from there. Once the
  *   person has moved the camera it is theirs: a new size of the view or one more node does not
- *   frame the scene again. Only content that is entirely new does. An activity that is created
+ *   frame the scene again. [SceneCameraState.recenter] returns to the three-quarter view using
+ *   the current content and viewport. Entirely new content frames itself. An activity that is created
  *   again (a rotation without `configChanges`) starts from the framed view, as any scene does.
  *
  * The shape is the object's silhouette seen from below, taken once when its shape has held for a
@@ -330,7 +331,7 @@ internal class StageState {
      * The orbit that starts from the framed pose. It replaces the default manipulator, whose home
      * is where the camera stood before there was anything to frame.
      */
-    var manipulator by mutableStateOf<CameraGestureDetector.CameraManipulator?>(null)
+    var manipulator by mutableStateOf<CameraGestureDetector.DefaultCameraManipulator?>(null)
         private set
 
     var density = 1f
@@ -345,12 +346,14 @@ internal class StageState {
     /** Where the last framing put the camera, to tell an orbit the person has moved. */
     private var homeEye: Position? = null
     private var homeDistance = 0f
+    private var returnClip: ClipPlanes? = null
+    private class ClipPlanes(val near: Float, val far: Float)
     private val framedNodes: MutableSet<Node> = Collections.newSetFromMap(WeakHashMap())
 
     /**
      * The person has turned, moved or zoomed the scene since it was framed. The camera is theirs:
-     * a new size of the view, a keyboard or one more node no longer frames it again. Only content
-     * that is entirely new does.
+     * a new size of the view, a keyboard or one more node no longer frames it again. An explicit
+     * return or entirely new content hands control back to the stage.
      */
     var cameraTaken = false
         private set
@@ -358,13 +361,25 @@ internal class StageState {
     /** A finger has been on the scene since the last framing, see [onTouch]. */
     private var touched = false
 
-    /** Called on the frames a gesture is in flight. */
+    /** A request waits for the next framing pass, including any content centering in progress. */
+    var recenterPending = false
+        private set
+
+    fun requestRecenter() {
+        // The camera handles a double tap just before the app's listener. Cancel its close-up
+        // now so it cannot take a step while we wait for the new bounds.
+        manipulator?.stopInertia()
+        recenterPending = true
+    }
+
+    /** Called on DOWN, before a double-tap listener can request a return on this same touch. */
     fun onTouch() {
+        recenterPending = false
         touched = true
     }
 
     /** Whether [frame] still has a framing to do. */
-    val wantsFraming: Boolean get() = plan.framing && !cameraTaken
+    val wantsFraming: Boolean get() = plan.framing && (recenterPending || !cameraTaken)
 
     /** The manipulator that drives the camera this frame. */
     fun manipulatorOr(
@@ -390,6 +405,14 @@ internal class StageState {
         viewportWidth: Int,
         viewportHeight: Int,
     ): Boolean {
+        val recenter = recenterPending
+        if (recenter) {
+            recenterPending = false
+            cameraTaken = false
+            touched = false
+            // Even a latched fit can be stale. A pan of the subject preserves its diagonal.
+            fitState.reset()
+        }
         val nodes = if (autoCentered) contentRoots.flatMap { it.childNodes } else contentRoots
         val eye = homeEye
         // Both a touch and a camera away from the framed pose: a touch on an editable node
@@ -399,6 +422,15 @@ internal class StageState {
             val step = sqrt(moved.x * moved.x + moved.y * moved.y + moved.z * moved.z)
             if (step > homeDistance * 1e-3f) cameraTaken = true
         }
+        returnClip?.let { clip ->
+            if (manipulator?.isRecentering != true && !recenter) {
+                if (!cameraTaken) {
+                    cameraNode.near = clip.near
+                    cameraNode.far = clip.far
+                }
+                returnClip = null
+            }
+        }
         if (cameraTaken) {
             // Content that shares nothing with what was framed is another subject: it is framed
             // anew. Anything else leaves the camera where the person put it.
@@ -406,7 +438,7 @@ internal class StageState {
             cameraTaken = false
             homeEye = null
         }
-        if (fitState.lastFit == null && settled) {
+        if (!recenter && fitState.lastFit == null && settled) {
             // The content was replaced: its shadow goes with it until the new one is framed.
             settled = false
             ground?.hide()
@@ -449,27 +481,40 @@ internal class StageState {
         val target = tight.target + Position(y = bounds.extents.y * StageLook.targetLift)
         val fit = CameraFit(eye = target - direction * distance, target = target)
 
-        // Clip planes follow the subject: a few millimetres or a hundred metres both stay inside,
-        // through the whole pinch range of the orbit.
+        // A resize or another model arriving during the return can still change its destination.
+        val current = manipulator
+        val glide = recenter || current?.isRecentering == true
         val diagonal = bounds.diagonal
-        cameraNode.near = max(distance * 0.01f, 1e-4f)
-        cameraNode.far = distance * 8f + diagonal * 4f
-        // Cut, never glide: until the framing latches, the content is still arriving — a model
-        // decoded, then scaled, then its animation measured — and a camera gliding between two
-        // of those states shows the content out of its clip planes on the way.
-        cameraNode.frame(fit)
-
+        val near = max(distance * 0.01f, 1e-4f)
+        val far = distance * 8f + diagonal * 4f
         settled = true
         framedNodes.clear()
         framedNodes.addAll(nodes)
 
-        val orbit = CameraGestureDetector.DefaultCameraManipulator(
-            eyePosition = fit.eye,
-            targetPosition = fit.target,
-        ).apply { modelBoundingRadius = diagonal / 2f }
-        swapContinuity.cutTo(orbit)
-        manipulator = orbit
-        homeEye = orbit.getTransform().position
+        if (glide && current != null) {
+            // Keep the orbit under the finger. A transform blend between opposite viewpoints
+            // would take the eye through the model instead of orbiting around it.
+            current.modelBoundingRadius = diagonal / 2f
+            current.recenter(fit)
+            homeEye = fit.eye
+            // A much smaller subject's far plane can exclude the entire scene at the old
+            // distance. Cover both ends of the glide, then tighten the planes on arrival.
+            returnClip = ClipPlanes(near, far)
+            cameraNode.near = min(cameraNode.near, near)
+            cameraNode.far = max(cameraNode.far, far)
+        } else {
+            // Initial and automatic fits still cut while the content is arriving.
+            cameraNode.near = near
+            cameraNode.far = far
+            cameraNode.frame(fit)
+            val orbit = CameraGestureDetector.DefaultCameraManipulator(
+                eyePosition = fit.eye,
+                targetPosition = fit.target,
+            ).apply { modelBoundingRadius = diagonal / 2f }
+            swapContinuity.cutTo(orbit)
+            manipulator = orbit
+            homeEye = orbit.getTransform().position
+        }
         homeDistance = distance
         touched = false
         return true
@@ -488,6 +533,8 @@ internal class StageState {
 
     fun clear() {
         manipulator = null
+        recenterPending = false
+        returnClip = null
         settled = false
         cameraTaken = false
         touched = false

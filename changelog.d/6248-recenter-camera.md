@@ -1,0 +1,2 @@
+<!-- category: Added -->
+- **Recenter the Android camera ([#6248](https://github.com/sceneview/sceneview/issues/6248)).** Create `val camera = rememberSceneCameraState()`, pass it to `SceneView(cameraState = camera)` and call `camera.recenter()` from a button or double tap. Studio fits the current content and viewport again. A supplied `rememberCameraManipulator` glides back to its home pose. Both keep the scene and its nodes alive.

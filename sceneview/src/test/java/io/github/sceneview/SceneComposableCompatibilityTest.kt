@@ -31,10 +31,9 @@ import org.junit.Test
 import kotlin.reflect.jvm.kotlinFunction
 
 /**
- * Pins the `SceneView` JVM entry points and the source overload resolution of #3898 and #6136:
- * one visible overload with `disallowParentIntercept: Boolean = false` and
- * `stage: SceneStage = SceneStage.None`, the previous descriptors kept as hidden (synthetic)
- * binary-compatibility shims, `Scene` untouched.
+ * Pins the `SceneView` JVM entry points and source overload resolution through #6248:
+ * the original stage overload stays callable with positional content, older descriptors
+ * remain hidden (synthetic) compatibility shims, and `Scene` stays untouched.
  */
 class SceneComposableCompatibilityTest {
 
@@ -42,9 +41,13 @@ class SceneComposableCompatibilityTest {
 
     @Test
     fun everyPublishedSceneViewDescriptorStillLinks() {
-        val current =
-            facade.getDeclaredMethod("SceneView", *sceneViewDescriptor(true, true, withStage = true))
+        val current = facade.getDeclaredMethod(
+            "SceneView", *sceneViewDescriptor(true, true, withStage = true, withCameraState = true)
+        )
         assertFalse("the current overload must stay callable from source", current.isSynthetic)
+        val original = facade.getDeclaredMethod("SceneView", *sceneViewDescriptor(true, true, withStage = true))
+        assertFalse("positional content must still resolve", original.isSynthetic)
+        assertDescriptorIsCallable(original)
         for ((label, types) in listOf(
             "pre-onAnimationFrame" to sceneViewDescriptor(false, false),
             "pre-disallowParentIntercept" to sceneViewDescriptor(true, false),
@@ -70,21 +73,18 @@ class SceneComposableCompatibilityTest {
     }
 
     @Test
-    fun theSingleVisibleOverloadDefaultsTheOptInToOff() {
+    fun bothVisibleOverloadsKeepTheOptionsOptional() {
         val visible = facade.declaredMethods
             .filter { it.name == "SceneView" && !it.isSynthetic }
-        assertEquals("exactly one SceneView overload resolves from source", 1, visible.size)
-        val option = visible.single().kotlinFunction!!.parameters
-            .single { it.name == "disallowParentIntercept" }
-        assertTrue("existing calls must compile without naming the option", option.isOptional)
-        val names = visible.single().kotlinFunction!!.parameters.map { it.name }
-        assertEquals(
-            "the options sit after onAnimationFrame, before the trailing content lambda",
-            listOf("onFrame", "onAnimationFrame", "disallowParentIntercept", "stage", "content"),
-            names.takeLast(5),
-        )
-        val stage = visible.single().kotlinFunction!!.parameters.single { it.name == "stage" }
-        assertTrue("existing calls must compile without naming the stage", stage.isOptional)
+        assertEquals(2, visible.size)
+        val original = listOf("onFrame", "onAnimationFrame", "disallowParentIntercept", "stage")
+        val options = visible.sortedBy { it.parameterCount }.map {
+            val parameters = it.kotlinFunction!!.parameters
+            assertTrue(parameters.all { parameter -> parameter.isOptional })
+            parameters.map { parameter -> parameter.name }.dropWhile { name -> name != "onFrame" }
+        }
+        assertEquals(original + "content", options.first())
+        assertEquals(original + listOf("cameraState", "content"), options.last())
     }
 
     /**
@@ -119,6 +119,7 @@ class SceneComposableCompatibilityTest {
         withAnimationFrame: Boolean,
         withDisallowParentIntercept: Boolean,
         withStage: Boolean = false,
+        withCameraState: Boolean = false,
     ): Array<Class<*>> = buildList {
         add(Modifier::class.java)
         add(SurfaceType::class.java)
@@ -157,6 +158,7 @@ class SceneComposableCompatibilityTest {
         if (withAnimationFrame) add(Function1::class.java)
         if (withDisallowParentIntercept) add(java.lang.Boolean.TYPE)
         if (withStage) add(SceneStage::class.java)
+        if (withCameraState) add(SceneCameraState::class.java)
         add(Function3::class.java) // content
         add(Composer::class.java)
         repeat(6) { add(java.lang.Integer.TYPE) } // 4 `$changed` + 2 `$default` masks
@@ -180,6 +182,13 @@ private fun sceneOverloadSourceCompatibility() {
     SceneView(Modifier, disallowParentIntercept = true, content = {})
     SceneView(disallowParentIntercept = false)
     SceneView(stage = SceneStage.None) {}
+    val camera = rememberSceneCameraState()
+    SceneView(
+        stage = SceneStage.Studio,
+        cameraState = camera,
+        onGestureListener = rememberOnGestureListener(onDoubleTap = { _, _ -> camera.recenter() }),
+    ) {}
+    SceneView(cameraManipulator = rememberCameraManipulator(orbitRadius = 3f), cameraState = camera)
     SceneView(isOpaque = false, surfaceType = SurfaceType.TextureSurface) {}
     SceneView(Modifier, null, isOpaque = null, stage = SceneStage(groundShadow = false))
     SceneView(autoFitContent = true, frameRatePolicy = FrameRatePolicy.Continuous()) {}

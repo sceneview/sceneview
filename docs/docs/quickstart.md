@@ -215,6 +215,45 @@ Hit **Run** on a physical device or an emulator with OpenGL ES 3.0. On first lau
 - **Forced theme override**: shadow intensity tracks the system theme automatically; if your Activity forces dark or light mode regardless of OS setting, pass `stage = SceneStage(darkBackground = true)`.
 - **Custom lighting / camera**: if your `SceneView` passes its own `environment`, `lights`, or `cameraNode`, it renders your setup instead. Keep the transparent background there with `surfaceType = SurfaceType.TextureSurface` and `isOpaque = false`. For custom HDRI lighting, see the [environment lighting recipe](recipes/environment-lighting.md).
 
+### Recenter the camera
+
+From 4.86, call `camera.recenter()` to return to the starting angle. Studio measures the
+current content and available space again. The camera glides back while the model keeps
+playing its animation. A new gesture stops the glide.
+
+```kotlin
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import io.github.sceneview.SceneStage
+import io.github.sceneview.SceneView
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberSceneCameraState
+
+@Composable
+fun ChairWithRecenter() {
+    val camera = rememberSceneCameraState()
+    Box(Modifier.fillMaxSize()) {
+        SceneView(modifier = Modifier.fillMaxSize(), stage = SceneStage.Studio, cameraState = camera) {
+            rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")?.let {
+                ModelNode(modelInstance = it, scaleToUnits = 1f)
+            }
+        }
+        Button(onClick = camera::recenter, modifier = Modifier.align(Alignment.BottomCenter)) {
+            Text("Recenter")
+        }
+    }
+}
+```
+
+For a double tap, pass `onGestureListener = rememberOnGestureListener(onDoubleTap = { _, _ -> camera.recenter() })`
+to the same `SceneView`. With your own `rememberCameraManipulator(…)` instead of Studio, the
+same call returns to the orbit's configured eye and target.
+
 ### Use your own model
 
 Save a `.glb` file as `app/src/main/assets/models/my_model.glb` and pass its path:
