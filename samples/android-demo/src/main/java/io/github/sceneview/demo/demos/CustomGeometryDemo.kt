@@ -1,10 +1,14 @@
+@file:OptIn(io.github.sceneview.ExperimentalSceneViewApi::class)
+
 package io.github.sceneview.demo.demos
 
 import io.github.sceneview.demo.common.demoStrings
 import io.github.sceneview.demo.common.DemoStrings
 import io.github.sceneview.demo.demos.internal.ArDebugFormat
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -12,6 +16,7 @@ import androidx.compose.material.icons.filled.GridOn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -20,6 +25,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -27,30 +35,37 @@ import androidx.compose.ui.unit.dp
 import com.google.android.filament.LightManager
 import com.google.android.filament.MaterialInstance
 import com.google.android.filament.RenderableManager.PrimitiveType
-import io.github.sceneview.demo.recenterDockItem
-import io.github.sceneview.demo.rememberCameraRecenter
+import com.google.android.filament.View
 import io.github.sceneview.SceneScope
 import io.github.sceneview.SceneView
+import io.github.sceneview.SurfaceType
 import io.github.sceneview.demo.DemoPreviewPlaceholder
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.R
-import io.github.sceneview.demo.SceneViewColors
 import io.github.sceneview.demo.common.rememberMaterialsShowcaseEnvironment
+import io.github.sceneview.demo.demoSceneFrame
 import io.github.sceneview.demo.demos.internal.DemoMath
 import io.github.sceneview.demo.demos.internal.KnotParameters
 import io.github.sceneview.demo.demos.internal.TorusKnot
+import io.github.sceneview.demo.recenterDockItem
+import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.demo.rememberFirstFrameState
+import io.github.sceneview.demo.theme.Atelier
+import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.geometries.Geometry
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
+import io.github.sceneview.math.Size
 import io.github.sceneview.rememberCameraManipulator
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberMaterialLoader
+import io.github.sceneview.rememberRenderInvalidator
+import io.github.sceneview.rememberView
 import io.github.sceneview.safeDestroyGeometry
 import io.github.sceneview.sample.LifecycleAwareLaunchedEffect
 import io.github.sceneview.sample.rememberMaterialInstance
@@ -122,18 +137,25 @@ fun CustomGeometryDemo(onBack: () -> Unit) {
     )
 
     val engine = rememberEngine()
+    val view = rememberView(engine)
     val materialLoader = rememberMaterialLoader(engine)
     val environmentLoader = rememberEnvironmentLoader(engine)
+    val renderInvalidator = rememberRenderInvalidator()
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
 
-    // Polished metal: the ribbon's shape is the subject, and a specular surface is what
-    // makes a twist legible — the highlight travels along the band as it turns. Needs a real
-    // IBL to reflect, hence the studio environment below.
+    LaunchedEffect(view) {
+        view.setShadowType(View.ShadowType.DPCF)
+        renderInvalidator.requestRender()
+    }
+
+    // Polished metallic cobalt: specular reflections make the ribbon twist read cleanly on
+    // both bright studio paper and dark studio slate.
     val solidMaterial = rememberMaterialInstance(
         materialLoader = materialLoader,
-        color = SceneViewColors.Primary,
-        metallic = 0.7f,
-        roughness = 0.25f,
-        reflectance = 0.6f,
+        color = if (isDark) KNOT_COBALT_DARK else KNOT_COBALT_LIGHT,
+        metallic = 0.72f,
+        roughness = 0.22f,
+        reflectance = 0.65f,
     )
     // The ribbon is a closed surface, so back faces are normally hidden — but at high ripple
     // the band folds enough to show its own inside, and a single-sided material would punch
@@ -145,11 +167,10 @@ fun CustomGeometryDemo(onBack: () -> Unit) {
         onDispose { }
     }
     // Wireframe draws lines, which have no meaningful surface normal — an unlit material is
-    // the honest choice. Theme primary rather than the fixed brand blue: these are hairlines
-    // over the demo background, and #005BC1 on the dark theme's #111318 is unreadable.
+    // the honest choice, tuned for contrast on both light and dark studio backgrounds.
     val wireMaterial = rememberUnlitMaterialInstance(
         materialLoader = materialLoader,
-        color = MaterialTheme.colorScheme.primary,
+        color = if (isDark) WIRE_DARK else WIRE_LIGHT,
     )
 
     // Continuous Y spin off the Choreographer, shared with GeometryDemo's DemoMath helper.
@@ -185,6 +206,7 @@ fun CustomGeometryDemo(onBack: () -> Unit) {
         firstFrameRendered = firstFrame.rendered,
         sceneReady = firstFrame.sceneReady,
         contentIssue = firstFrame.contentIssue,
+        themedStage = true,
         // The live proof that the mesh is generated, not loaded: the counts move with the
         // Segments slider, under the user's thumb.
         peekHeader = meshCountsLabel(parameters.segments, demoStrings()),
@@ -215,63 +237,77 @@ fun CustomGeometryDemo(onBack: () -> Unit) {
             )
         },
     ) {
-        SceneView(
-            modifier = Modifier.fillMaxSize(),
-            onFrame = firstFrame.onFrame,
-            engine = engine,
-            materialLoader = materialLoader,
-            environmentLoader = environmentLoader,
-            // Photo-studio IBL, no skybox: a metallic surface with nothing to reflect reads
-            // as flat paint. The knot keeps floating on the theme background, which is what
-            // lets the same scene look right in light and dark.
-            environment = rememberMaterialsShowcaseEnvironment(environmentLoader, firstFrame),
-            // Framing lives in TorusKnot so the fit is arithmetic a unit test checks, not a
-            // number tuned by eye. The orbit distance is the LENGTH of `orbitHomePosition`
-            // — see GeometryLayout's note and #2930 — and `camera_distance` (#2652) is
-            // honoured here so a capture run can reframe the scene from adb.
-            cameraManipulator = rememberCameraManipulator(
-                orbitHomePosition = TorusKnot.orbitHomeOffset(
-                    DemoSettings.cameraDistance ?: TorusKnot.CAMERA_DISTANCE
+        val ground = LocalStageChrome.current.ground
+        val studioBackdrop = remember(isDark, ground) {
+            Brush.radialGradient(listOf(if (isDark) Atelier.InkSurfaceHigh else Color.White, ground))
+        }
+        BoxWithConstraints(modifier = Modifier.fillMaxSize().background(studioBackdrop)) {
+            SceneView(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = demoSceneFrame().contentPadding,
+                onFrame = firstFrame.onFrame,
+                engine = engine,
+                view = view,
+                materialLoader = materialLoader,
+                environmentLoader = environmentLoader,
+                renderInvalidator = renderInvalidator,
+                surfaceType = SurfaceType.TextureSurface,
+                isOpaque = false,
+                autoCenterContent = false,
+                // Photo-studio IBL, no skybox: metallic reflections stay crisp while the
+                // Atelier studio backdrop shows seamlessly behind the knot in light & dark themes.
+                environment = rememberMaterialsShowcaseEnvironment(environmentLoader, firstFrame),
+                // Framing lives in TorusKnot so the fit is arithmetic a unit test checks, not a
+                // number tuned by eye. `camera_distance` (#2652) is honoured here too.
+                cameraManipulator = rememberCameraManipulator(
+                    orbitHomePosition = TorusKnot.orbitHomeOffset(
+                        DemoSettings.cameraDistance ?: TorusKnot.CAMERA_DISTANCE
+                    ),
+                    targetPosition = Position(0f, 0f, TorusKnot.TARGET_Z),
+                    key = recenter.generation,
                 ),
-                targetPosition = Position(0f, 0f, TorusKnot.TARGET_Z),
-                // Recenter rebuilds it at that home; `SceneView` glides back there.
-                key = recenter.generation,
-            ),
-        ) {
-            // Warm key from the upper front-left. The v4.1.0 SceneView defaults already add
-            // a 10 000-lux main and a 3 000-lux fill, so this is an accent on top of them,
-            // not the light — the same 5 000-lux budget GeometryDemo settled on in #1146.
-            LightNode(
-                type = LightManager.Type.DIRECTIONAL,
-                apply = {
-                    color(1f, 0.95f, 0.88f)
-                    intensity(5_000f)
-                    direction(0.35f, -0.8f, -0.5f)
-                    castShadows(false)
-                },
-            )
-            // Cool rim from behind, in the brand accent. It draws a bright edge down the far
-            // side of the ribbon, which is what separates the knot's overlapping lobes from
-            // each other instead of letting them merge into one silhouette.
-            LightNode(
-                type = LightManager.Type.DIRECTIONAL,
-                apply = {
-                    color(0.62f, 0.68f, 1f)
-                    intensity(3_500f)
-                    direction(-0.45f, 0.35f, 0.8f)
-                    castShadows(false)
-                },
-            )
-
-            // The knot lies almost flat in XY (its Z extent is a third of its width), so
-            // face-on it reads as a rosette. A fixed tilt plus the Y spin turns it into a
-            // solid that passes in front of and behind itself.
-            Node(rotation = Rotation(x = KNOT_TILT_DEGREES, y = spinDegrees)) {
-                ProceduralKnot(
-                    parameters = parameters,
-                    wireframe = wireframe,
-                    materialInstance = if (wireframe) wireMaterial else solidMaterial,
+            ) {
+                // Warm key accent from upper front-left; SceneView's default directional main light
+                // casts the live shadow onto ShadowGround below.
+                LightNode(
+                    type = LightManager.Type.DIRECTIONAL,
+                    apply = {
+                        color(1f, 0.96f, 0.90f)
+                        intensity(6_000f)
+                        direction(0.35f, -0.8f, -0.5f)
+                        castShadows(false)
+                    },
                 )
+                // Cool rim from behind separates the knot's overlapping lobes cleanly.
+                LightNode(
+                    type = LightManager.Type.DIRECTIONAL,
+                    apply = {
+                        color(0.68f, 0.78f, 1f)
+                        intensity(5_500f)
+                        direction(-0.45f, 0.35f, 0.8f)
+                        castShadows(false)
+                    },
+                )
+
+                // Honest directional shadow catcher directly beneath the morphing ribbon.
+                if (!wireframe) {
+                    ShadowGround(
+                        size = Size(4f, 0f, 4f),
+                        position = Position(y = KNOT_SHADOW_FLOOR_Y),
+                        shadowIntensity = if (isDark) SHADOW_INTENSITY_DARK else SHADOW_INTENSITY_LIGHT,
+                    )
+                }
+
+                // The knot lies almost flat in XY (its Z extent is a third of its width), so
+                // face-on it reads as a rosette. A fixed tilt plus the Y spin turns it into a
+                // solid that passes in front of and behind itself.
+                Node(rotation = Rotation(x = KNOT_TILT_DEGREES, y = spinDegrees)) {
+                    ProceduralKnot(
+                        parameters = parameters,
+                        wireframe = wireframe,
+                        materialInstance = if (wireframe) wireMaterial else solidMaterial,
+                    )
+                }
             }
         }
     }
@@ -327,6 +363,10 @@ private fun SceneScope.ProceduralKnot(
         indexBuffer = geometry.indexBuffer,
         boundingBox = geometry.boundingBox,
         materialInstance = materialInstance,
+        apply = {
+            isShadowCaster = !wireframe
+            isShadowReceiver = false
+        },
     )
 }
 
@@ -395,6 +435,13 @@ internal val WIREFRAME_LABEL: String @Composable get() = stringResource(R.string
 
 /** Fixed tilt about X, in degrees, so the knot never reads as a flat rosette. */
 private const val KNOT_TILT_DEGREES = 24f
+private const val KNOT_SHADOW_FLOOR_Y = -0.44f
+private const val SHADOW_INTENSITY_LIGHT = 0.34f
+private const val SHADOW_INTENSITY_DARK = 0.24f
+private val KNOT_COBALT_LIGHT = Color(0xFF155EEF)
+private val KNOT_COBALT_DARK = Color(0xFF3A8BFF)
+private val WIRE_LIGHT = Color(0xFF155EEF)
+private val WIRE_DARK = Color(0xFF66B2FF)
 
 /** Spin rate about Y, in degrees per second. One revolution every 18 s. */
 private const val SPIN_DEGREES_PER_SECOND = 20f
