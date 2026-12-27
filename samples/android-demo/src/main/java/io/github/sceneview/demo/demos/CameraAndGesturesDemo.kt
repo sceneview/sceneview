@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import io.github.sceneview.SceneView
 import io.github.sceneview.demo.DemoPreviewPlaceholder
 import io.github.sceneview.demo.DemoScaffold
@@ -665,7 +666,7 @@ private fun CameraViewChips(
     onSelect: (CameraView) -> Unit,
 ) {
     val chrome = LocalStageChrome.current
-    ScrollingChipRow(spacing = SceneViewTokens.Space.xs) {
+    ScrollingChipRow(spacing = SceneViewTokens.Space.xs, verticalSpacing = 0.dp) {
         CameraView.entries.forEach { view ->
             val chipShape = FilterChipDefaults.shape
             FilterChip(

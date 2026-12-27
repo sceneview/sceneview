@@ -72,6 +72,7 @@ import io.github.sceneview.demo.demos.internal.OrbitPose
 import io.github.sceneview.demo.demos.internal.StudioCameraManipulator
 import io.github.sceneview.demo.demos.internal.formatMeasureLength
 import io.github.sceneview.demo.isDemoCompactHeight
+import io.github.sceneview.demo.isDemoSideLayout
 import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.rememberFirstFrameState
 import io.github.sceneview.demo.theme.LocalMotionEnabled
@@ -423,8 +424,9 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
             recenterDockItem(demoState::recenter),
         ),
         bottomOverlay = {
+            val horizontalPadding = if (isDemoSideLayout()) 0.dp else SceneViewTokens.Space.lg
             Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = SceneViewTokens.Space.lg)
+                modifier = Modifier.fillMaxWidth().padding(horizontal = horizontalPadding)
                     .absorbRemainingPointerEvents(),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),

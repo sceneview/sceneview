@@ -2,8 +2,6 @@
 
 package io.github.sceneview.demo.demos
 
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -12,8 +10,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -31,16 +27,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import com.google.android.filament.LightManager
 import com.google.android.filament.View
 import io.github.sceneview.SceneView
@@ -51,19 +45,19 @@ import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.demoSceneFrame
+import io.github.sceneview.demo.demoStudioBackdrop
 import io.github.sceneview.demo.demos.internal.CurveKind
 import io.github.sceneview.demo.demos.internal.LinesPathsScene
 import io.github.sceneview.demo.demos.internal.MeasureUnitSystem
 import io.github.sceneview.demo.demos.internal.formatMeasureLength
 import io.github.sceneview.demo.isDemoCompactHeight
+import io.github.sceneview.demo.isDemoSideLayout
 import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.demo.rememberFirstFrameState
-import io.github.sceneview.demo.theme.Atelier
-import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.theme.SceneViewTokens
-import io.github.sceneview.demo.ui.overMediaEdge
+import io.github.sceneview.demo.ui.GlassChipBar
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Size
 import io.github.sceneview.rememberCameraManipulator
@@ -197,6 +191,7 @@ fun LinesPathsDemo(onBack: () -> Unit) {
 
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val compactHeight = isDemoCompactHeight()
+    val hideCompactOverlay = compactHeight && !isDemoSideLayout()
     val routeColor = if (isDark) ROUTE_DARK else ROUTE_LIGHT
 
     DemoScaffold(
@@ -215,7 +210,7 @@ fun LinesPathsDemo(onBack: () -> Unit) {
             animating = true
             recenter.recenter()
         },
-        bottomOverlay = if (compactHeight) null else {
+        bottomOverlay = if (hideCompactOverlay) null else {
             {
                 CurveModeBar(curve = curve, onSelect = { curve = it })
             }
@@ -272,10 +267,6 @@ fun LinesPathsDemo(onBack: () -> Unit) {
             SwitchRow(stringResource(R.string.demo_geometry_animate), animating) { animating = it }
         },
     ) {
-        val ground = LocalStageChrome.current.ground
-        val studioBackdrop = remember(isDark, ground) {
-            Brush.radialGradient(listOf(if (isDark) Atelier.InkSurfaceHigh else Color.White, ground))
-        }
         val studioEnvironment = rememberEnvironment(environmentLoader, isOpaque = false)
         val cameraNode = rememberCameraNode(engine) { focalLength = LinesPathsScene.FOCAL_LENGTH_MM }
 
@@ -307,7 +298,7 @@ fun LinesPathsDemo(onBack: () -> Unit) {
             materialLoader, if (isDark) STEM_DARK else STEM_LIGHT,
         )
 
-        BoxWithConstraints(modifier = Modifier.fillMaxSize().background(studioBackdrop)) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize().demoStudioBackdrop()) {
             val frame = demoSceneFrame()
             val orbitHome = remember(frame.restingAspect) {
                 LinesPathsScene.cameraHome(LinesPathsScene.cameraDistance(frame.restingAspect))
@@ -450,18 +441,7 @@ fun LinesPathsDemo(onBack: () -> Unit) {
 
 @Composable
 private fun CurveModeBar(curve: CurveKind, onSelect: (CurveKind) -> Unit) {
-    val chrome = LocalStageChrome.current
-    val shape = RoundedCornerShape(SceneViewTokens.Radius.full)
-    Row(
-        modifier = Modifier
-            .overMediaEdge(shape, ring = chrome.edgeRing, halo = chrome.edgeHalo)
-            .clip(shape)
-            .background(chrome.glass)
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = SceneViewTokens.Space.sm, vertical = SceneViewTokens.Space.xs),
-        horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    GlassChipBar(sideVerticalSpacing = 0.dp) {
         CurveKind.entries.forEach { kind ->
             FilterChip(
                 selected = curve == kind,

@@ -3,12 +3,17 @@ package io.github.sceneview.demo.demos
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -21,6 +26,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
@@ -61,7 +67,13 @@ class GeometryContentPaddingTest {
     private lateinit var sceneIdentity: Any
     private val windowHeight = mutableStateOf<Int?>(null)
 
-    private fun show(direction: LayoutDirection = LayoutDirection.Ltr, font: Float = 1f) {
+    private fun show(
+        direction: LayoutDirection = LayoutDirection.Ltr,
+        font: Float = 1f,
+        bottomOverlayContent: @Composable () -> Unit = {
+            GeometryShapeChips(GeometryShape.entries.toSet(), GeometryFinish.Studio, false, {})
+        },
+    ) {
         rule.setContent {
             SceneViewDemoTheme(darkTheme = false) {
                 CompositionLocalProvider(
@@ -75,9 +87,7 @@ class GeometryContentPaddingTest {
                         title = "Geometry",
                         onBack = {},
                         dock = listOf("Animate", "Recenter").map { DockItem(Icons.Filled.Refresh, it, {}) },
-                        bottomOverlay = {
-                            GeometryShapeChips(GeometryShape.entries.toSet(), GeometryFinish.Studio, false, {})
-                        },
+                        bottomOverlay = { bottomOverlayContent() },
                         controls = { Box(Modifier.fillMaxWidth().heightIn(min = 480.dp)) },
                     ) {
                         BoxWithConstraints(Modifier.fillMaxSize().testTag("stage")) {
@@ -156,5 +166,48 @@ class GeometryContentPaddingTest {
         assertEquals(bounds("stage").width, bounds(DemoScaffoldTestTags.BOTTOM_OVERLAY).width)
         assertEquals(0.dp, resting.calculateRightPadding(LayoutDirection.Ltr))
         assertTrue(resting.calculateBottomPadding() >= bounds(DemoScaffoldTestTags.DOCK).height)
+    }
+
+    @Test
+    fun allShapeChipsStayWithinTheSideColumnAndWrapIntoRows() {
+        show()
+        val overlay = bounds(DemoScaffoldTestTags.BOTTOM_OVERLAY)
+        val rowTops = listOf("Cube", "Sphere", "Cylinder", "Cone", "Torus", "Capsule", "Plane").map { label ->
+            val chip = rule.onNodeWithText(label).assertIsDisplayed().getUnclippedBoundsInRoot()
+            assertTrue("$label clipped on left", chip.left >= overlay.left)
+            assertTrue("$label clipped on right", chip.right <= overlay.right)
+            chip.top
+        }.distinct()
+        assertTrue("Expected shape chips to wrap onto multiple rows in landscape", rowTops.size >= 2)
+    }
+
+    @Test
+    fun topEndButtonsAnchorToWindowRightAndSideColumnClearsThem() {
+        show()
+        val scene = bounds("stage")
+        val edge = scene.right - resting.calculateRightPadding(LayoutDirection.Ltr)
+        val identity = bounds(DemoScaffoldTestTags.IDENTITY_ROW)
+        val fullScreen = bounds(DemoScaffoldTestTags.FULL_SCREEN)
+        val menu = bounds(DemoScaffoldTestTags.ACTIONS_MENU)
+        assertTrue(fullScreen.left >= edge)
+        assertTrue(menu.left >= fullScreen.right)
+        assertTrue(bounds(DemoScaffoldTestTags.BOTTOM_OVERLAY).top >= identity.bottom)
+
+        rule.onNodeWithTag(DemoScaffoldTestTags.SETTINGS_FAB).performClick()
+        assertTrue(bounds(DemoScaffoldTestTags.SETTINGS_SHEET).top >= identity.bottom)
+    }
+
+    @Test
+    fun tallSideOverlayStartsAtTheTopBelowIdentityRow() {
+        show {
+            Column(Modifier.fillMaxWidth()) {
+                Text("Top configurator header")
+                Spacer(Modifier.height(480.dp))
+                Text("Bottom configurator credit")
+            }
+        }
+        val identity = bounds(DemoScaffoldTestTags.IDENTITY_ROW)
+        val header = rule.onNodeWithText("Top configurator header").assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue(header.top >= identity.bottom)
     }
 }
