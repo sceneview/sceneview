@@ -34,8 +34,11 @@ import io.github.sceneview.safeRecycleEntity
 import io.github.sceneview.splat.BackendLatencyProbe
 import io.github.sceneview.splat.SplatBuffers
 import io.github.sceneview.splat.SplatDetailGovernor
+import io.github.sceneview.splat.SplatLevel
+import io.github.sceneview.splat.SplatLevels
 import io.github.sceneview.splat.SplatOrderUpload
 import io.github.sceneview.splat.SplatOrderUploads
+import io.github.sceneview.splat.SplatViewpoint
 import io.github.sceneview.splat.isPointInView
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -44,6 +47,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.nio.Buffer
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
@@ -76,11 +80,11 @@ import kotlin.math.min
  *   compensated.
  * - **View-dependent sort** — the node re-sorts back-to-front on a background thread whenever
  *   the camera has moved beyond a small threshold (relative to the cloud radius), then
- *   re-uploads the draw-order texture (4 bytes per splat — the attribute textures never
- *   change) on the main thread. Between re-sorts the order is stale by at most the camera
- *   delta, so slow orbits stay visually correct. The camera is the one of the scene the node is
- *   in (`SceneView` or `ARSceneView`), read every frame; pass a [cameraPositionProvider] only
- *   to sort for a different viewpoint.
+ *   re-uploads the draw-order texture on the main thread (4 bytes per splat; the attribute
+ *   textures change only with the number of splats drawn). Between re-sorts the order is stale by
+ *   at most the camera delta, so slow orbits stay visually correct. The camera is the one of the
+ *   scene the node is in (`SceneView` or `ARSceneView`), read every frame; pass a
+ *   [cameraPositionProvider] only to sort for a different viewpoint.
  * - **Draw batching** — Filament clamps hardware instancing to 32767 instances per renderable
  *   ([SplatBuffers.MAX_INSTANCES_PER_BATCH]), silently. Larger clouds are split into multiple renderable
  *   batches under this single node, all sharing the same textures via each batch's
@@ -90,10 +94,11 @@ import kotlin.math.min
  *
  * ### Adaptive detail
  *
- * A scan is drawn whole on a phone whose GPU keeps up, and with fewer splats on one that does
- * not: the node starts from a few thousand, measures how late the GPU is, and adds splats while
- * it stays responsive, so opening a large capture on a modest phone shows a lighter picture
- * instead of ending the process. Nothing to set — see [adaptiveDetail] and [drawnSplatCount].
+ * A scan is drawn splat for splat on a phone whose GPU keeps up, and with fewer of them on one
+ * that does not: the node starts from a few thousand, measures how late the GPU is, and adds splats
+ * while it stays responsive, so opening a large capture on a modest phone shows a softer picture
+ * instead of ending the process. Softer, not thinner: neighbouring splats are merged into larger
+ * ones, and the subject stays whole. Nothing to set — see [adaptiveDetail] and [drawnSplatCount].
  *
  * ### Threading
  *
@@ -171,13 +176,13 @@ open class SplatNode(
     /** Contiguous instance ranges, one renderable batch each (Filament draws at most 32767 instances). */
     val batches = SplatBuffers.batchRanges(splatCloud.count)
 
-    /** Per-splat `xyz = centre, w = 3σ of the largest axis` (static) — see [SplatBuffers]. */
+    /** Per-splat `xyz = centre, w = 3σ of the largest axis` — see [SplatBuffers]. */
     val positionScaleTexture: Texture = buildDataTexture(Texture.InternalFormat.RGBA16F)
 
-    /** Per-splat `rgb = colour, a = straight opacity` (static) — see [SplatBuffers]. */
+    /** Per-splat `rgb = colour, a = straight opacity` — see [SplatBuffers]. */
     val colorOpacityTexture: Texture = buildDataTexture(Texture.InternalFormat.RGBA16F)
 
-    /** Per-splat rotation quaternion + per-axis scale, as half floats (static) — see [SplatBuffers]. */
+    /** Per-splat rotation quaternion + per-axis scale, as half floats — see [SplatBuffers]. */
     val rotationScaleTexture: Texture = buildDataTexture(Texture.InternalFormat.RGBA32UI)
 
     /** Per draw slot, the splat index drawn there — the painter's sort, re-uploaded on re-sort. */
@@ -263,12 +268,17 @@ open class SplatNode(
     /** How many splats the GPU sustains, found by measuring it — see [adaptiveDetail]. */
     private val detail = SplatDetailGovernor(splatCloud.count)
 
-    /**
-     * [SplatBuffers.detailOrder], computed on the sort thread by the first sort that leaves
-     * splats out, and kept: a cut must not wait for it. 4 bytes per splat.
-     */
-    @Volatile
-    private var detailOrder: IntArray? = null
+    /** Merges the splats a budget cannot draw one by one. Used by the sort, one at a time. */
+    private val levels = SplatLevels(splatCloud, textureSize)
+
+    /** The level of the last order submitted: the next sort keeps it while it still fits. */
+    private var level: SplatLevel? = null
+
+    /** The level the data textures hold, `null` until one was uploaded. */
+    private var uploadedLevel: SplatLevel? = null
+
+    /** Whether the order on screen leaves out splats of the budget for the pixels they take. */
+    private var isThinned = false
 
     /** Whether the last frame had a camera to sort for: without one no order ever lands. */
     private var hasSortCamera = false
@@ -302,8 +312,10 @@ open class SplatNode(
      *
      * - a phone that keeps up reaches the whole cloud within a few frames, and then draws
      *   exactly what it drew before this existed;
-     * - a phone that does not settles on what it sustains — a lighter picture of the whole scan,
-     *   the large splats that close its surfaces kept in preference to the small ones.
+     * - a phone that does not settles on what it sustains: a softer picture of the whole scan,
+     *   each splat standing for a few neighbours it was merged from;
+     * - a scene that is slow whatever the scan draws gets all of its splats: fewer would blur it
+     *   and save nothing.
      *
      * The answer is checked again about once a second for as long as the scene renders: splats
      * come back when the load drops (the camera backs away, another node leaves), and go when
@@ -313,8 +325,8 @@ open class SplatNode(
      * the GPU sustains; [drawnSplatCount] is what ends up on screen. A cloud of a few thousand
      * splats is always drawn whole.
      *
-     * Set it to `false` to draw every splat asked for on every device, as before — for a
-     * benchmark, a screenshot test, or content you have sized for your slowest device yourself.
+     * Set it to `false` to draw every splat asked for on every device — for a benchmark, a
+     * screenshot test, or content you have sized for your slowest device yourself.
      * Main thread only.
      */
     var adaptiveDetail: Boolean = true
@@ -322,9 +334,7 @@ open class SplatNode(
             if (field == value) return
             field = value
             if (!value && !hasSortLanded && shownSplats == null) {
-                // As before: the order uploaded at construction, whole, until a sort lands.
-                sortedCount = splatCloud.count
-                showDrawSlots(splatCount)
+                showCloudUnsorted()
             }
             // What the probe was timing was drawn under the other rule.
             backendLatency.restart()
@@ -339,27 +349,37 @@ open class SplatNode(
 
     /**
      * Number of splats currently drawn: [splatCount], or fewer while [shownSplats] hides some or
-     * [adaptiveDetail] holds some back. A cloud that [adaptiveDetail] does not draw whole at
+     * [adaptiveDetail] merges more of them. A cloud that [adaptiveDetail] does not draw whole at
      * once reads `0` until its first sorted order reaches the GPU, a frame or two after the node
      * is attached. Main thread only.
      */
     val drawnSplatCount: Int
-        get() = min(splatCount, sortedCount)
+        get() = when {
+            splatCount == 0 -> 0
+            hasSortLanded -> sortedCount
+            else -> min(splatCount, sortedCount)
+        }
 
     /**
      * Number of splats rendered, `0..splatCloud.count`. Defaults to the full cloud.
      *
-     * Lowering it truncates the draw to the first N texels of the current (sorted) order —
-     * a cheap LOD / reveal-animation hook. Batches that become empty are hidden; partially
-     * visible batches are rebuilt in place with the reduced instance count (the entity —
-     * and therefore the scene registration — never changes). Main thread only.
+     * Fewer splats draw the whole cloud softer, not a part of it: neighbouring splats are merged
+     * into larger ones of their mean colour, so the subject keeps its shape and its surfaces stay
+     * closed at a tenth of its splats. It saves the GPU vertices and the phone sorting, but few of
+     * the blended pixels: what is as large on screen has as much to fill.
+     *
+     * The change shows a frame or two later, once the splats are merged off the main thread; `0`
+     * hides the cloud at once. To hide a part of it, use [shownSplats]. Before a first sort (a node
+     * without a camera yet), lowering it draws the first splats of the file. Main thread only.
      */
     var splatCount: Int = splatCloud.count
         @MainThread set(value) {
             val clamped = value.coerceIn(0, splatCloud.count)
             if (field == clamped) return
             field = clamped
-            showDrawSlots(min(clamped, sortedCount))
+            showDrawSlots(drawnSplatCount)
+            // Merge for the new count on the next frame, whatever the camera did.
+            lastSortCameraPosition = null
             requestRender()
         }
 
@@ -403,13 +423,13 @@ open class SplatNode(
             requestRender()
         }
 
-    /** Draw slots the last uploaded order fills: every splat, or the [shownSplats] ones. */
+    /** Draw slots the last uploaded order fills: every splat, the [shownSplats] ones, or fewer merged ones. */
     private var sortedCount: Int = splatCloud.count
 
     /** Whether a background sort has uploaded its order yet. */
     private var hasSortLanded = false
 
-    /** Draws the first [count] slots of the current order, batch by batch as [splatCount] says. */
+    /** Draws the first [count] slots of the current order, batch by batch. */
     @MainThread
     private fun showDrawSlots(count: Int) {
         batches.forEachIndexed { index, range ->
@@ -435,32 +455,6 @@ open class SplatNode(
     }
 
     init {
-        // The attribute textures are written once, in cloud order; only the draw order changes
-        // afterwards. Initial order = as loaded; the first frame with a camera re-sorts.
-        val identityOrder = IntArray(splatCloud.count) { it }
-        uploadFloatTexture(
-            positionScaleTexture,
-            SplatBuffers.packPositionScale(splatCloud, identityOrder, textureSize)
-        )
-        uploadFloatTexture(
-            colorOpacityTexture,
-            SplatBuffers.packColorOpacity(splatCloud, identityOrder, textureSize)
-        )
-        rotationScaleTexture.setImage(
-            engine, 0,
-            Texture.PixelBufferDescriptor(
-                SplatBuffers.packRotationScale(splatCloud, identityOrder, textureSize),
-                Texture.Format.RGBA_INTEGER, Texture.Type.UINT
-            )
-        )
-        orderUploads.submit(
-            SplatOrderUpload(
-                SplatBuffers.packOrder(identityOrder, textureSize),
-                splatCloud.count,
-                isSorted = false,
-            )
-        )
-
         // The shared unit quad ([-1, 1]^2 at z = 0) instanced once per splat.
         quadVertexBuffer = VertexBuffer.Builder()
             .bufferCount(1)
@@ -506,11 +500,33 @@ open class SplatNode(
             }
         }
         if (detailBudget < splatCloud.count) {
-            // The order on the GPU is the file's, whole, and the first frame must not draw it
-            // (#6058): nothing shows until the first sort lands, with the splats of the budget.
+            // The first frame must not draw the whole cloud (#6058): nothing shows until the first
+            // sort lands, with the splats of the budget. Nothing is uploaded either: the sort
+            // brings its own splats, packed off the main thread.
             sortedCount = 0
             showDrawSlots(0)
+        } else {
+            showCloudUnsorted()
         }
+    }
+
+    /**
+     * Uploads the cloud's own splats in the order of the file and draws them, without waiting for a
+     * sort: the first frame with a camera brings one.
+     */
+    @MainThread
+    private fun showCloudUnsorted() {
+        val whole = level?.takeIf { it.isWhole } ?: levels.whole().also { level = it }
+        orderUploads.submit(
+            SplatOrderUpload(
+                SplatBuffers.packOrder(IntArray(splatCloud.count) { it }, textureSize),
+                splatCloud.count,
+                isSorted = false,
+                level = whole,
+            )
+        )
+        sortedCount = splatCloud.count
+        showDrawSlots(drawnSplatCount)
     }
 
     /**
@@ -606,9 +622,10 @@ open class SplatNode(
         val latency = backendLatency.poll(now)
         if (latency == BackendLatencyProbe.NO_SAMPLE) return
         val before = detail.budget
+        val pixelsBefore = detail.pixelBudget
         // The budget limited these frames if they showed the cloud with every splat it allows:
         // not while [splatCount] or [shownSplats] ask for fewer, whose frames cost less.
-        val limits = drawnSplatCount >= before && isCloudInView()
+        val limits = (isThinned || drawnSplatCount >= before) && isCloudInView()
         val changed = detail.onSample(latency, limits, now)
         if (Log.isLoggable(DETAIL_LOG_TAG, Log.VERBOSE)) {
             Log.v(
@@ -628,7 +645,11 @@ open class SplatNode(
                 retryDelay / NANOS_PER_MS,
             )
         }
-        if (!changed) return
+        if (!changed) {
+            // As many splats, and room for more of their pixels: sort again to bring them back.
+            if (isThinned && detail.pixelBudget > pixelsBefore) lastSortCameraPosition = null
+            return
+        }
         // Re-sort for the new budget on this frame, whatever the camera did.
         lastSortCameraPosition = null
         if (detail.budget < before && !isDetailCutLogged) {
@@ -710,25 +731,55 @@ open class SplatNode(
         lastSortCameraPosition = cameraLocal
         val shown = shownSplats
         val budget = detailBudget
+        val wanted = min(splatCount, budget).coerceAtLeast(1)
+        val lastLevel = level
+        // Only where the GPU is not known to draw it all.
+        val viewpoint = if (budget < splatCloud.count) viewpoint() else null
+        val pixelBudget = detail.pixelBudget
         sortJob = coroutineScope.launch {
-            // Only when the budget leaves splats out, and once.
-            val keptFirst = if (budget < splatCloud.count) {
-                detailOrder ?: SplatBuffers.detailOrder(splatCloud).also { detailOrder = it }
-            } else {
-                null
-            }
+            val next = levels.of(wanted, shown, lastLevel, sortKeys)
+            // A merged splat stands for shown ones only: there is nothing left to hide.
+            val drawable = if (next.isWhole) shown else null
+            val pixels = viewpoint?.blendedPixels(next.splats, drawable) ?: 0.0
+            val isTooMuch = pixels > pixelBudget
             val sorted = SplatBuffers.sortBackToFront(
-                splatCloud.positions, splatCloud.count,
+                next.splats.positions, next.splats.count,
                 cameraLocal.x, cameraLocal.y, cameraLocal.z,
-                sortKeys, sortOrder, shown, keptFirst, budget
+                sortKeys, sortOrder,
+                if (isTooMuch) {
+                    SplatViewpoint.evenly(next.splats.count, pixelBudget / pixels, drawable)
+                } else {
+                    drawable
+                }
             )
             // A fresh buffer per sort: Filament owns an upload buffer asynchronously until the
-            // GPU copy completes, so re-using one would race. 4 bytes per splat.
+            // GPU copy completes, so re-using one would race. 4 bytes per splat drawn.
             val packedOrder = SplatBuffers.packOrder(sortOrder, sorted, textureSize)
             withContext(Dispatchers.Main) {
-                orderUploads.submit(SplatOrderUpload(packedOrder, sorted, detailBudget = budget))
+                level = next
+                orderUploads.submit(
+                    SplatOrderUpload(packedOrder, sorted, detailBudget = budget, level = next, isThinned = isTooMuch)
+                )
             }
         }
+    }
+
+    /** The camera of the scene in the coordinates of the cloud; `null` before there is one. */
+    private fun viewpoint(): SplatViewpoint? {
+        val view = collisionSystem?.view ?: return null
+        val camera = view.camera ?: return null
+        val viewport = view.viewport
+        val viewFromWorld = camera.getViewMatrix(viewMatrixScratch)
+        val projection = camera.getProjectionMatrix(projectionMatrixScratch)
+        val world = worldTransform
+        // Column-major, as Filament has them: view · world.
+        val viewFromModel = FloatArray(MATRIX_SIZE) { i ->
+            val column = world[i / 4]
+            (0 until 4).sumOf { k -> viewFromWorld[k * 4 + i % 4] * column[k] }.toFloat()
+        }
+        return SplatViewpoint(
+            viewFromModel, projection[0].toFloat(), projection[5].toFloat(), viewport.width, viewport.height
+        )
     }
 
     /**
@@ -752,33 +803,51 @@ open class SplatNode(
         .format(format)
         .build(engine)
 
+    /** Writes [level] in the data textures, unless they hold it already. */
     @MainThread
-    private fun uploadFloatTexture(texture: Texture, texels: FloatBuffer) {
+    private fun uploadLevel(level: SplatLevel) {
+        if (level === uploadedLevel) return
+        val texels = level.takeTexels() ?: return
+        uploadedLevel = level
         // FLOAT32 pixel data into an RGBA16F texture: the backend converts on upload (GL ES 3
         // accepts GL_FLOAT for RGBA16F), which keeps the packing pure-JVM testable and skips a
         // manual half-float conversion.
-        texture.setImage(
-            engine, 0,
-            Texture.PixelBufferDescriptor(texels, Texture.Format.RGBA, Texture.Type.FLOAT)
+        positionScaleTexture.setRows(texels.rows, texels.positionScale, Texture.Format.RGBA, Texture.Type.FLOAT)
+        colorOpacityTexture.setRows(texels.rows, texels.colorOpacity, Texture.Format.RGBA, Texture.Type.FLOAT)
+        rotationScaleTexture.setRows(
+            texels.rows, texels.rotationScale, Texture.Format.RGBA_INTEGER, Texture.Type.UINT
         )
+    }
+
+    /** Replaces the first [rows] rows of this texture: the others are left as they are, unused. */
+    @MainThread
+    private fun Texture.setRows(
+        rows: Int,
+        texels: Buffer,
+        format: Texture.Format,
+        type: Texture.Type,
+        onReleased: (() -> Unit)? = null,
+    ) {
+        val descriptor = Texture.PixelBufferDescriptor(texels, format, type)
+        if (onReleased != null) descriptor.setCallback(orderReleaseHandler, Runnable { onReleased() })
+        setImage(engine, 0, 0, 0, textureSize, rows, descriptor)
     }
 
     @MainThread
     private fun uploadOrder(value: SplatOrderUpload, onReleased: () -> Unit) {
-        orderTexture.setImage(
-            engine, 0,
-            Texture.PixelBufferDescriptor(
-                value.order, Texture.Format.R_INTEGER, Texture.Type.UINT
-            ).apply {
-                setCallback(orderReleaseHandler, Runnable { onReleased() })
-            }
+        // The splats, then the order that numbers them, with no frame in between.
+        value.level?.let(::uploadLevel)
+        orderTexture.setRows(
+            value.order.capacity() / textureSize, value.order,
+            Texture.Format.R_INTEGER, Texture.Type.UINT, onReleased
         )
         if (value.isSorted) {
             // The order first, then the slots it fills: a pending sort must not expose slots
             // from its count while the texture still contains the previous order.
             sortedCount = value.sortedCount
+            isThinned = value.isThinned
             hasSortLanded = true
-            showDrawSlots(min(splatCount, sortedCount))
+            showDrawSlots(drawnSplatCount)
             // From here on the frames draw this budget: time them, not the ones before.
             if (detail.onDrawn(min(value.detailBudget, splatCloud.count))) backendLatency.restart()
         }

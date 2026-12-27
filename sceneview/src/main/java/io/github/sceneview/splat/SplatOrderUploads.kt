@@ -4,14 +4,18 @@ import io.github.sceneview.geometries.LatestWinsUploadGate
 import java.nio.IntBuffer
 
 /**
- * The packed order and the draw-slot count that must change together, with the detail budget the
- * order was sorted for ([SplatDetailGovernor]; every splat by default).
+ * The packed order and the draw-slot count that must change together, with the splats the order
+ * numbers ([level]) and the detail budget it was sorted for ([SplatDetailGovernor]; every splat by
+ * default).
  */
 internal data class SplatOrderUpload(
     val order: IntBuffer,
     val sortedCount: Int,
     val isSorted: Boolean = true,
     val detailBudget: Int = Int.MAX_VALUE,
+    val level: SplatLevel? = null,
+    /** `true` when some of the budget's splats were left out for the pixels they take. */
+    val isThinned: Boolean = false,
 )
 
 /**

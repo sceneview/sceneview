@@ -1934,7 +1934,9 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * @param cameraPositionProvider Optional per-frame **world** position to sort for instead of
      *                               the scene camera. `null` (the default) uses the scene camera.
      * @param splatCount             Number of splats rendered, coerced to `0..splatCloud.count`.
-     *                               Defaults to the full cloud; lower it for LOD / reveal effects.
+     *                               Defaults to the full cloud. Fewer draw all of it softer:
+     *                               neighbouring splats are merged into larger ones, so the subject
+     *                               stays whole. To hide a part of it, use [shownSplats].
      * @param shownSplats            Which splats are drawn (`shownSplats[i] == false` hides splat
      *                               `i`), or `null` for all. Pass a new array to change it: the
      *                               node keeps its textures and applies it at its next sort.
