@@ -110,6 +110,63 @@ class SplitBlendTest(unittest.TestCase):
             TOOL.split(gltf, binary)
             self.assertEqual(gltf, before)
 
+    def test_indices_that_something_else_reads_are_refused(self):
+        paint = {"attributes": {"TEXCOORD_0": 0}, "indices": 1, "material": 1}
+        for layout in ("same accessor", "same bytes", "some of the bytes"):
+            with self.subTest(layout):
+                gltf, binary = model(STRIP, [.1, .9, .2, .3])
+                gltf["materials"].append({"name": "Paint"})
+                gltf["meshes"].append({"primitives": [dict(paint)]})
+                if layout != "same accessor":
+                    gltf["accessors"].append(dict(gltf["accessors"][1]))
+                    gltf["meshes"][1]["primitives"][0]["indices"] = 2
+                if layout == "some of the bytes":
+                    gltf["accessors"][2].update(byteOffset=6, count=3)
+                before = bytes(binary)
+                with self.assertRaisesRegex(ValueError, "Body: its indices are shared with another primitive"):
+                    TOOL.split(gltf, binary)
+                self.assertEqual(bytes(binary), before)
+
+    def test_primitives_of_one_material_may_share_their_indices(self):
+        gltf, binary = model(STRIP, [.1, .9, .2, .3])
+        gltf["meshes"].append(copy.deepcopy(gltf["meshes"][0]))
+        TOOL.split(gltf, binary)
+        for mesh in gltf["meshes"]:
+            self.assertEqual([(p["material"], self.triangles(gltf, binary, p)) for p in mesh["primitives"]],
+                             [(0, [0, 2, 3]), (1, [1])])
+
+    def test_what_the_tool_cannot_read_is_refused(self):
+        def no_uv(gltf, primitive):
+            primitive["attributes"] = {"POSITION": 0}
+
+        def signed_uv(gltf, primitive):
+            gltf["accessors"][0].update(componentType=5122, normalized=True)
+
+        def draco(gltf, primitive):
+            del gltf["accessors"][0]["bufferView"], gltf["accessors"][1]["bufferView"]
+            primitive["extensions"] = {"KHR_draco_mesh_compression": {}}
+
+        def variants(gltf, primitive):
+            primitive["extensions"] = {"KHR_materials_variants": {"mappings": [{"material": 0, "variants": [0]}]}}
+
+        for change, message in ((no_uv, "a texture but no TEXCOORD_0"), (signed_uv, "signed integers"),
+                                (draco, "Draco compressed geometry"), (variants, "KHR_materials_variants")):
+            with self.subTest(message):
+                gltf, binary = model(STRIP, [.1, .9, .2])
+                change(gltf, gltf["meshes"][0]["primitives"][0])
+                with self.assertRaisesRegex(ValueError, message):
+                    TOOL.split(gltf, binary)
+
+    def test_a_mesh_drawn_with_one_material_can_be_dropped(self):
+        gltf, _ = model(STRIP, [.1])
+        gltf["materials"].append({"name": "Floor"})
+        gltf["meshes"].append({"primitives": [{"attributes": {"TEXCOORD_0": 0}, "indices": 1, "material": 1}]})
+        gltf["nodes"].append({"name": "Disk", "mesh": 1})
+        self.assertEqual(TOOL.drop(gltf, "Floor"), "Floor: dropped from 1 node")
+        self.assertEqual(gltf["nodes"], [{"name": "Car", "mesh": 0}, {"name": "Disk"}])
+        with self.assertRaisesRegex(ValueError, "no mesh is drawn only with the material Flor"):
+            TOOL.drop(gltf, "Flor")
+
     def test_alpha_survives_every_png_filter(self):
         rows = [[(x * 37 + y * 91) % 256 for x in range(7)] for y in range(5)]
         self.assertEqual([list(row) for row in TOOL.png_alpha(png(rows, [0, 1, 2, 3, 4]))], rows)

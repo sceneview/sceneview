@@ -97,7 +97,7 @@
           "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
           "sourceUrl": "https://sketchfab.com/3d-models/game-boy-classic-0ae80019e6f046168923286d7e628f6f",
           "size": 5431874,
-          "note": "The Sketchfab page is no longer online (404 since at least November 4, 2026; still 404 on December 10). The author and license are the ones Sketchfab wrote into the downloaded file. Modified derivative (CC-BY-4.0 indicate-changes): the source declares the whole console semi-transparent, so the inside of the shell showed through. The hosted GLB (#6243) gives the shell and the buttons an opaque material and keeps blending for the screen window. Vertices and textures are untouched."
+          "note": "The Sketchfab page is no longer online (404 since at least November 4, 2026; still 404 on December 10). The author and license are the ones Sketchfab wrote into the downloaded file."
         },
         {
           "file": "Models/khronos_fox.usdz",

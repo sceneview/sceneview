@@ -20,6 +20,7 @@
 .credits-card__author{font:var(--web-body);color:var(--text-dim);margin-bottom:var(--space-8);overflow-wrap:anywhere;}
 .credits-card__files{margin-top:var(--space-8);font:var(--web-body);color:var(--text-dim);overflow-wrap:anywhere;}
 .credits-card__files code{font:var(--web-code);font-variant-ligatures:none;}
+.credits-card__note{flex:1 0 100%;margin:0;font:var(--web-small);color:var(--text-dim);overflow-wrap:anywhere;}
 @media (max-width: 768px) {.credits-hero{padding:var(--space-48) 0 var(--space-24);}
 .credits-content{padding:var(--space-8) var(--gutter) calc(var(--space-4) * 16);}}
 }

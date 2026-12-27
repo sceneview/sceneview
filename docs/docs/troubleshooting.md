@@ -176,7 +176,7 @@ hide what is behind them. Exporters often write `BLEND` for a whole object becau
 npx @gltf-transform/cli inspect model.glb
 ```
 
-**Fix in Blender:** the glTF exporter picks the alpha mode from what is connected to the **Alpha**
+**Fix in Blender 4.2 and later:** the glTF exporter picks the alpha mode from what is connected to the **Alpha**
 socket of the Principled BSDF node. The **Render Method** of the material changes nothing in the file.
 
 - **Nothing should be transparent:** disconnect **Alpha** and leave it at 1. The export is opaque.
@@ -194,6 +194,9 @@ reads the texture under each triangle and gives the solid ones an opaque materia
 ```bash
 python3 split-blend-glb.py model.glb -o fixed.glb
 ```
+
+It takes a GLB with embedded PNG or JPEG textures and without Draco or Meshopt compression, and says why when
+it refuses a file.
 
 ### Black screen / no rendering
 
