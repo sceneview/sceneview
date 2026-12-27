@@ -273,9 +273,10 @@ open class ModelNode(
      * A part is told by its box instead, and [ModelPartHit.isExact] is `false`, in a model compressed
      * with Draco or meshopt, or of more than a million triangles, or once the models asked about keep
      * 24 MB of triangles. So it is when the file cannot be read again: a model created from a `Buffer`,
-     * for example. The log then says why, and `ModelLoader.keepPartTriangles` is the way out. Such a
-     * model hides nothing from this one, unless it has an `onPartTap` too. Morph targets and
-     * `EXT_mesh_gpu_instancing` are not followed.
+     * for example. And so it is when two pieces of the model have the same box and no name of their own:
+     * moved, one could pass for the other. The log then says why, and `ModelLoader.keepPartTriangles` is
+     * the way out. Such a model hides nothing from this one, unless it has an `onPartTap` too. Morph
+     * targets and `EXT_mesh_gpu_instancing` are not followed.
      *
      * While it is set, the part is looked for each time a finger lands, whatever gesture follows.
      *
