@@ -491,6 +491,7 @@ gh workflow run preview.yml --ref <branch> -f demos=home,model-viewer
 gh workflow run preview.yml --ref <branch> -f suffix=.floordrag    # an APK that installs next to the store one
 gh workflow run preview.yml --ref <branch> -f platform=ios
 gh workflow run preview.yml --ref <branch> -f demos=model-viewer -f gestures=auto    # the screen under a finger
+gh workflow run preview.yml --ref <branch> -f demos=home,model-viewer -f language=fr    # in French
 gh run list -w preview.yml -b <branch> -L 1                        # the run id
 gh run download <run-id> -n captures -D /tmp/preview               # `-n apk` for the app itself: 340 MB
 ```
@@ -499,6 +500,9 @@ gh run download <run-id> -n captures -D /tmp/preview               # `-n apk` fo
 the artifacts of a public repository, so the plain build has no key, and the screens that
 need one show their fallback. The captures come from a software GPU: use them to check
 layout, theming and "does it launch", and never copy one into a render golden.
+
+The demo speaks English and French. Look at it with `language=fr` when a change adds or rewords a text:
+French is longer, and what fits a button in English may not fit it in French.
 
 Captures are taken in QA mode, which stops the simulations: they cannot show a screen that goes
 wrong once touched. Ask for `gestures` before a new or redesigned 3D screen goes in. The run then
