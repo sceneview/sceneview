@@ -8177,6 +8177,7 @@ table is pinned in `HapticRecipesTest` and `SceneViewHapticTest`.
     autoPlay: Boolean = true,
     volume: Float = 1f,
     pitch: Float = 1f,
+    mixWithOthers: Boolean = false,
     apply: AudioController.() -> Unit = {},
     content: (@Composable NodeScope.() -> Unit)? = null
 )
@@ -8211,7 +8212,9 @@ SceneView(
 }
 ```
 
-- Load assets with `rememberAudioSource("audio/file.wav")` — returns `null` while loading, like `rememberModelInstance`. WAV / MP3 / OGG / FLAC are supported. An `AudioSource` is a lightweight, shareable handle: each `SpatialAudioNode` builds its own `MediaPlayer` from it, so two nodes never cross-talk.
+- Load assets with `rememberAudioSource("audio/file.wav")` — returns `null` while loading, like `rememberModelInstance`. WAV / MP3 / OGG / FLAC are supported. Nodes can share an `AudioSource`. Each has its own `MediaPlayer`, volume, and playback position.
+- **Android audio focus (4.86).** All scenes in the process share one request. If Android denies focus, the sound stays silent. Navigation can lower the volume. After a temporary interruption, only sounds that were playing and have not since been paused or stopped resume. A permanent loss or disconnected headset requires another `play()`.
+- For ambience over the user's music, use `SpatialAudioNode(source, loop = true, mixWithOthers = true)`. That node still pauses when headphones disconnect, but never requests or holds focus. Changing `mixWithOthers` creates a new player. Your app still decides when to pause in the background.
 - **Phase 1 listener is caller-driven.** `AudioListener()` documents the intent but `SceneScope` does not expose the camera, so you must call `setSpatialAudioListenerPose(position, forward, up)` from a `SceneView` `onFrame` callback as shown above. Automatic camera tracking is phase 2. `AudioListenerSource.Anchor` is reserved for phase 2 and falls back to the camera in phase 1.
 - `setSpatialAudioListenerPose` takes the `(position, forward, up)` basis on every platform (Android / Web).
 - `AudioFalloff` has three variants: `Inverse(refDistance, maxDistance, rolloffFactor)`, `Linear(refDistance, maxDistance)`, and `None`.
