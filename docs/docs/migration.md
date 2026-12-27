@@ -29,6 +29,40 @@ support the project on [Open Collective](https://opencollective.com/sceneview).
 
 ---
 
+## SceneView 4.84.x → 4.85 (Android)
+
+### The pinch follows the fingers
+
+**Breaking change in behavior.** Spreading two fingers by 1.4 now brings the orbit camera 1.4
+times closer, on every screen. That holds for fingers that stop before lifting; a pinch released
+in motion glides on with the speed it had, as before (`inertia`). Until 4.84 the zoom was computed from pixels, event by event: the
+same gesture zoomed by 1.5 on one phone and hit the zoom limit on another. With the defaults you
+change nothing.
+
+- **`pinchZoomSpeed` and `pinchZoomDamping` are deprecated and ignored.** A
+  `DefaultCameraManipulator(…, pinchZoomSpeed = 1f / 30f)` still compiles, with a warning, and
+  gets the pinch that follows the fingers: a value written for the old pixel gain is never read
+  as something else. Remove the two arguments. This also goes for a subclass that passes them to
+  `super(…)`, and for the `speed` and `damping` arguments of `zoomedDistanceForPinch`.
+- **To zoom further or less for the same spread, set `pinchZoomSensitivity`**, a property of
+  `DefaultCameraManipulator`: `1`, the default, follows the fingers; `2` zooms twice as far in
+  ratio. An old `pinchZoomSpeed` of `1f / 30f`, twice the old default, is
+  `.apply { pinchZoomSensitivity = 2f }`.
+- **Two calls no longer compile:** a constructor given `pinchZoomSpeed` without both
+  `eyePosition` and `targetPosition` (or `orbitRadius` without `targetPosition`), and a constructor
+  given `pinchZoomDamping` without `pinchZoomSpeed`, such as
+  `DefaultCameraManipulator(pinchZoomDamping = 1f)`. Remove the argument.
+- **A zoom button** that calls `scrollUpdate` passes a ratio, not a number of pixels: write
+  `scrollUpdate(0, 0, prevSeparation = 100f, currSeparation = 150f)` to come 1.5 times closer.
+  A call with a separation of `0`, such as
+  `scrollUpdate(0, 0, prevSeparation = 0f, currSeparation = 100f)`, has no ratio: it keeps the
+  pixel step it had in 4.84 and logs a warning that gives the new form.
+- **Your own `CameraManipulator`**: the first `scrollUpdate` of a pinch now starts from where the
+  second finger landed, the separation `scrollBegin` receives. To follow the fingers, multiply your
+  distance by `prevSeparation / currSeparation`, or call `zoomedDistanceForPinch`.
+
+---
+
 ## SceneView 4.83.x → 4.84 (Android)
 
 ### Handle a failed model read
@@ -281,9 +315,9 @@ fun SceneWithCameraButtons() {
             // your content
         }
         Button(onClick = {
-            // Two fingers moving 100 px apart. No scrollEnd(): the zoom would glide on.
-            cameraManipulator.scrollBegin(0, 0, 0f)
-            cameraManipulator.scrollUpdate(0, 0, prevSeparation = 0f, currSeparation = 100f)
+            // Two fingers spreading by 1.5: 1.5 times closer. No scrollEnd(): the zoom would glide on.
+            cameraManipulator.scrollBegin(0, 0, 100f)
+            cameraManipulator.scrollUpdate(0, 0, prevSeparation = 100f, currSeparation = 150f)
         }) { Text("Zoom in") }
         Button(onClick = { resets++ }) { Text("Reset the view") }
     }
