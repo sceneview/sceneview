@@ -213,7 +213,7 @@ class PickingAndCollisionStageTest {
     }
 
     @Test
-    fun `second finger and ACTION_CANCEL release grabbed piece cleanly without leaking trailing events`() {
+    fun `second finger gives the stream to the camera and ACTION_CANCEL releases the piece`() {
         val sim = TotemKineticSimulation(qaMode = false)
         val touch = TotemTouchState()
 
@@ -231,10 +231,10 @@ class PickingAndCollisionStageTest {
         assertTrue(send(obtainEvent(MotionEvent.ACTION_DOWN, 540f, 900f, 0L, 0L), TotemPartId.CobaltArch))
         assertTrue(send(obtainEvent(MotionEvent.ACTION_MOVE, 590f, 900f, 0L, 16L), TotemPartId.CobaltArch))
         assertTrue(sim.pieces.getValue(TotemPartId.CobaltArch).grabbed)
-        assertTrue(send(obtainSecondFingerDown(0L, 32L, 590f, 900f, 300f, 900f), TotemPartId.CobaltArch))
+        assertFalse("Two fingers look: the camera gets them", send(obtainSecondFingerDown(0L, 32L, 590f, 900f, 300f, 900f), TotemPartId.CobaltArch))
         assertFalse("Second finger must release the piece immediately", sim.pieces.getValue(TotemPartId.CobaltArch).grabbed)
-        assertTrue("Trailing MOVE stays consumed so camera gets no orphan events", send(obtainEvent(MotionEvent.ACTION_MOVE, 610f, 900f, 0L, 48L), TotemPartId.CobaltArch))
-        assertTrue(send(obtainEvent(MotionEvent.ACTION_UP, 610f, 900f, 0L, 64L), TotemPartId.CobaltArch))
+        assertFalse("and the rest of the stream", send(obtainEvent(MotionEvent.ACTION_MOVE, 610f, 900f, 0L, 48L), TotemPartId.CobaltArch))
+        assertFalse(send(obtainEvent(MotionEvent.ACTION_UP, 610f, 900f, 0L, 64L), TotemPartId.CobaltArch))
 
         // Case 2: incoming call (ACTION_CANCEL) mid-drag.
         assertTrue(send(obtainEvent(MotionEvent.ACTION_DOWN, 540f, 700f, 100L, 100L), TotemPartId.EmeraldLens))
