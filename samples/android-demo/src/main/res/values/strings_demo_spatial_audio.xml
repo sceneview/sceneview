@@ -1,18 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Strings for the `spatial-audio` demo (registered by
-     `SpatialAudioFragment.kt`). Android's resource merger
-     fans every `res/values/*.xml` file in, so `R.string.demo_spatial_audio_title` etc.
-     remains globally resolvable. Adding a new demo never needs to touch
-     this file or `strings.xml` — see #1870. -->
+     `SpatialAudioFragment.kt`). -->
 <resources>
     <string name="demo_spatial_audio_title">Spatial audio</string>
     <string name="demo_spatial_audio_subtitle">Positional sound that pans as you orbit</string>
-    <string name="demo_spatial_audio_hint">The purple sphere is the sound source: the bell loop is attached to it, and the shells pulsing out of it are the sound leaving. You are the listener — the camera. Drag to orbit and the bell pans between your ears and changes volume with distance.</string>
-    <!-- Legend rows floating over the scene: what each thing on screen is (#3332). -->
-    <string name="demo_spatial_audio_legend_source">Sound source — the bell is attached to this sphere</string>
-    <string name="demo_spatial_audio_legend_listener">Listener — the camera, i.e. you</string>
+    <string name="demo_spatial_audio_hint">The small figure with headphones is you, facing the way the camera looks. The bell rings from the speaker through SpatialAudioNode: turn the scene or drag the speaker, and it passes from one ear to the other, louder as it comes closer.</string>
+    <string name="demo_spatial_audio_hud_headphones">Use headphones</string>
+    <!-- One letter each, on either side of the level meter: the left ear and the right one. -->
+    <string name="demo_spatial_audio_left">L</string>
+    <string name="demo_spatial_audio_right">R</string>
+    <string name="demo_spatial_audio_play">Sound</string>
+    <string name="demo_spatial_audio_orbit">Orbit</string>
+    <!-- What a screen reader says for the two buttons above. -->
+    <string name="demo_spatial_audio_turn_on">Turn the sound on</string>
+    <string name="demo_spatial_audio_turn_off">Turn the sound off</string>
+    <string name="demo_spatial_audio_orbit_start">Start the orbit</string>
+    <string name="demo_spatial_audio_orbit_stop">Stop the orbit</string>
     <!-- %1$s = distance in meters, already formatted; %2$d = volume percent. -->
     <string name="demo_spatial_audio_readout">%1$s away · %2$d%% volume</string>
+    <string name="demo_spatial_audio_readout_off">%1$s away · Sound off</string>
     <string name="demo_spatial_audio_falloff_label">Distance falloff</string>
     <string name="demo_spatial_audio_inverse">Inverse</string>
     <string name="demo_spatial_audio_linear">Linear</string>
