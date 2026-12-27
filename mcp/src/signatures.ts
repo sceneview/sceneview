@@ -10,13 +10,21 @@ export interface Parameter {
 
 /**
  * What the guide and the recipes already use, and the surface gets at the next release: it is that of
- * the last one. An entry the surface holds does nothing, and can go.
+ * the last one. The parameters come right after the one named by `after`, in the overloads that have
+ * it. An entry the surface holds does nothing, and can go.
  */
-const NEXT_RELEASE: Record<string, Parameter[]> = {
-  SplatNode: [
-    { name: "scaleToUnits", type: "Float?", optional: true },
-    { name: "centerOrigin", type: "Position?", optional: true },
-  ],
+const NEXT_RELEASE: Record<string, { after: string; parameters: Parameter[] }> = {
+  AutoPlacementScene: {
+    after: "sceneContent",
+    parameters: [{ name: "surfaceMirrorer", type: "SurfaceMirrorer?", optional: true }],
+  },
+  SplatNode: {
+    after: "shownSplats",
+    parameters: [
+      { name: "scaleToUnits", type: "Float?", optional: true },
+      { name: "centerOrigin", type: "Position?", optional: true },
+    ],
+  },
 };
 
 let composables: Map<string, Parameter[][]> | undefined;
@@ -31,9 +39,12 @@ export function composableOverloads(name: string): Parameter[][] | undefined {
   const next = NEXT_RELEASE[name];
   if (next) {
     return composables.get(name)?.map((overload) => {
-      const missing = next.filter(({ name }) => !overload.some((known) => known.name === name));
-      // Before `apply` and `content`, the lambdas a node ends with.
-      return [...overload.slice(0, -2), ...missing, ...overload.slice(-2)];
+      const at = overload.findIndex(({ name }) => name === next.after) + 1;
+      if (!at) return overload;
+      const missing = next.parameters.filter(
+        ({ name }) => !overload.some((known) => known.name === name)
+      );
+      return [...overload.slice(0, at), ...missing, ...overload.slice(at)];
     });
   }
   if (!DEPRECATED_SCENES[name]) return composables.get(name);
