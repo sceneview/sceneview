@@ -29,6 +29,33 @@ support the project on [Open Collective](https://opencollective.com/sceneview).
 
 ---
 
+## SceneView 4.86.x → 4.87 (Android)
+
+### `ViewNode` no longer needs a window manager ([#6254](https://github.com/sceneview/sceneview/pull/6254))
+
+`ViewNode(windowManager = manager)` keeps its behavior and compiles with a deprecation warning. If
+warnings fail your build, add `@Suppress("DEPRECATION")` at those calls while you migrate.
+
+```kotlin
+SceneView {
+    ViewNode { Button(onClick = { useGold() }) { Text("Use gold") } }
+}
+```
+
+Remove the manager and the theme you repeated inside the panel. Three things differ from the old form:
+
+- **Size:** the panel measures 250 dp per meter on every phone. Remove any `1f / density` factor from
+  `scale`. If you tuned a fixed scale by eye, multiply it by the density of the phone you used:
+  `Scale(0.2f)` at density 3 becomes `Scale(0.6f)` on all devices.
+- **Direction:** the panel faces the camera. For a fixed sign, pass `rotation = Rotation(x = 0f)` or your
+  own angles. If you passed both a rotation and a camera target, omit the rotation to keep following the
+  target.
+- **Light:** the panel keeps its UI colors. For scene lighting, set `unlit = false`.
+
+If you have a custom window, pass `viewNodeWindowManager` only to the scene.
+
+---
+
 ## SceneView 4.85.x → 4.86 (Android)
 
 ### `cameraExposure` is deprecated, `objectExposure` is in stops ([#792](https://github.com/sceneview/sceneview/issues/792))
@@ -1969,17 +1996,7 @@ SceneView {
 }
 ```
 
-The deprecated `ViewNode(windowManager = manager)` overload keeps its behavior.
-To migrate, remove the manager arguments and the inner theme wrapper. If you have a
-custom window, pass `viewNodeWindowManager` only to the scene.
-
-- The panel now measures 250 dp per meter. Remove any `1f / density` factor from `scale`.
-  If you tuned a fixed scale by eye, multiply it by the density of the phone you used.
-  For example, `Scale(0.2f)` at density 3 becomes `Scale(0.6f)` on all devices.
-- The panel faces the camera. For a fixed sign, pass `rotation = Rotation(x = 0f)` or your
-  own angles. If you passed both a rotation and a camera target, omit the rotation to
-  keep following the target.
-- For scene lighting, set `unlit = false`. By default the panel keeps its UI colors.
+Coming from `ViewNode(windowManager = manager)`: [what changes in 4.87](#viewnode-no-longer-needs-a-window-manager-6254).
 
 See [ViewNode](nodes.md#viewnode) for AR positioning and window limitations.
 
