@@ -240,11 +240,12 @@ class DemoRegistryIntegrityTest {
                 "ar-placement", "ar-orbital", "ar-pool", "ar-image", "spatial-answer", "ask-ar",
             ),
             DemoCategory.UNDERSTAND to listOf(
-                "ar-rerun", "ar-splat-room", "ar-measure", "ar-depth-occlusion", "ar-people-occlusion",
-                "ar-face", "ar-body-tracker", "point-and-ask", "ar-scene-semantics", "ar-depth-of-field",
+                "ar-rerun", "ar-splat-room", "ar-plane-node", "ar-measure", "ar-depth-occlusion",
+                "ar-people-occlusion", "ar-face", "ar-body-tracker", "point-and-ask",
+                "ar-scene-semantics", "ar-depth-of-field",
             ),
             DemoCategory.DEV_TOOLS to listOf(
-                "model-thumbnails", "debug-overlay", "ar-plane-node", "ar-surfaces", "ar-depth-visualization",
+                "model-thumbnails", "debug-overlay", "ar-depth-visualization",
                 "ar-point-cloud", "ar-raw-depth-point-cloud", "ar-image-stabilization", "ar-cloud-anchor",
                 "ar-geospatial-anchors", "ar-ml-object-label", "ar-xr",
             ),
@@ -256,7 +257,7 @@ class DemoRegistryIntegrityTest {
     @Test
     fun `AR diagnostics retain their camera routing in Developer tools`() {
         val expected = setOf(
-            "ar-plane-node", "ar-surfaces", "ar-depth-visualization", "ar-point-cloud",
+            "ar-depth-visualization", "ar-point-cloud",
             "ar-raw-depth-point-cloud", "ar-image-stabilization", "ar-cloud-anchor",
             "ar-geospatial-anchors", "ar-ml-object-label", "ar-xr",
         )

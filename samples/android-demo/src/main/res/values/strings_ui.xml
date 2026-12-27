@@ -397,6 +397,7 @@
     <string name="ui_frames">Frames</string>
     <string name="ui_moved">Moved</string>
     <string name="ui_surface">Surface</string>
+    <string name="ui_surfaces">Surfaces</string>
     <string name="ui_the_camera_held_its_position_1_s_of_the_time_this_take_replays_we">The camera held its position %1$s%% of the time. This take replays well.</string>
     <string name="ui_the_camera_held_its_position_only_1_s_of_the_time_parts_of_this_t">The camera held its position only %1$s%% of the time. Parts of this take may not replay.</string>
     <string name="ui_no_camera_frames_yet">No camera frames yet.</string>

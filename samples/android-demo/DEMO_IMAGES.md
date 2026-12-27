@@ -1,6 +1,6 @@
 # Demo images — migration inventory and capture handoff
 
-Current catalogue: **48 demos: 48 images and 0 explicit missing entries**. Casting inventory updated **2026-12-17** from `demos/internal/DemoSubjects.kt` (#5759 & #5758 wave 2). Earlier capture dates and verification reports below preserve historical sessions.
+Current catalogue: **47 demos: 47 images and 0 explicit missing entries**. Casting inventory updated **2026-12-17** from `demos/internal/DemoSubjects.kt` (#5759 & #5758 wave 2). Earlier capture dates and verification reports below preserve historical sessions.
 
 ## Historical set A captures — 2026-12-04
 
@@ -60,14 +60,13 @@ N is conditional on headline matching; an image being listed does not mean every
 | `ar-orbital` | A; L in search: `preview_ar_orbital_light/preview_ar_orbital_dark` (P:64); H: —; N: separate animated butterfly scene (N:100,224) | Garden of procedural cobalt butterflies (`demos/OrbitalARDemo.kt:606`) | `preview_ar_orbital_light.webp` / `preview_ar_orbital_dark.webp` | **recaptured — 2026-12-07, Pixel 4a (floor replay, no chair)** |
 | `ar-people-occlusion` | A; L in search: `preview_ar_people_occlusion_light/preview_ar_people_occlusion_dark` (P:67); H: —; N: same preview (N:103) | Air Jordan 1 with people comparison (`DemoSubjects.arPlacement`) | Existing no-image state | **missing — set A capture pending** |
 | `ar-placement` | A; L in search: `preview_ar_placement_light/preview_ar_placement_dark` (P:68); X: same preview (X:601); H: —; N: room + Sloane sofa collage (N:154) | Air Jordan 1 (0.3 m) first; registry-backed AR picker | `preview_ar_placement_light.webp` / `preview_ar_placement_dark.webp` | **recapture 08/12, sujet Air Jordan 1** |
-| `ar-plane-node` | A; L in search: `preview_ar_plane_node_light/preview_ar_plane_node_dark` (P:69); H: —; N: same preview (N:103) | Camera with one cube marker per detected plane (`demos/ARPlaneNodeDemo.kt:249`) | neutral card background + existing name | **captured — 2026-12-12, AR replay on the CI emulator (recorded room session, run 48958849211, merge of #5725), one image for both themes, 800 × 640** |
+| `ar-plane-node` | A; L in search: `preview_ar_plane_node` (P:60); H: —; N: same preview (N:103) | SDK surface marks (`PlaneRenderer`) paired with growing floor, table, and wall perimeter outlines (`PlaneNode`) and one grounded Lantern (`demos/ARPlaneNodeDemo.kt`, absorbs `ar-surfaces`) | `preview_ar_plane_node.webp` | **generated 2026-12-26 (Room surfaces redesign, #3959): one image for both themes, 800 × 640** |
 | `ar-point-cloud` | A; L in search: `preview_ar_point_cloud_light/preview_ar_point_cloud_dark` (P:71); H: —; N: same preview (N:103) | Live camera feature points; no GLB (`demos/ARPointCloudDemo.kt`) | neutral card background + existing name | **captured — 2026-12-12, AR replay on the CI emulator (recorded room session, run 48958849211, merge of #5725), one image for both themes, 800 × 640** |
 | `ar-pool` | A; L in search: `preview_ar_pool_light/preview_ar_pool_dark` (P:73); H: —; N: same preview (N:103) | Procedural Family pool, Garden scale (8 × 4 m), white liner (`demos/ARPoolDemo.kt:213`) | `preview_ar_pool_light.webp` / `preview_ar_pool_dark.webp` | — |
 | `ar-raw-depth-point-cloud` | A; L in search: `preview_ar_raw_depth_point_cloud_light/preview_ar_raw_depth_point_cloud_dark` (P:74); H: —; N: same preview (N:103) | Camera raw-depth reconstruction as points; no GLB (`demos/ARRawDepthPointCloudDemo.kt:371`) | neutral card background + existing name | **captured — 2026-12-12, AR replay on the CI emulator (recorded room session, run 48958849211, merge of #5725), one image for both themes, 800 × 640** |
 | `ar-rerun` | A; L in search: `preview_ar_rerun_light/preview_ar_rerun_dark` (P:75); H: —; N: same preview (N:103) | Scan landing page; bundled session replay available without camera (`demos/ARRerunDemo.kt; ../DemoRegistry.kt:229`) | `preview_ar_rerun_light.webp` / `preview_ar_rerun_dark.webp` | — |
 | `ar-scene-semantics` | A; L in search: `preview_ar_scene_semantics_light/preview_ar_scene_semantics_dark` (P:76); H: —; N: same preview (N:103) | Camera semantic labels and outdoor legend; no GLB (`demos/ARSceneSemanticsDemo.kt:121`) | neutral card background + existing name | **missing** |
 | `ar-splat-room` | A; L in search: `preview_ar_splat_room_light/preview_ar_splat_room_dark` (P:77); H: —; N: same preview (N:103) | Rerun room-dollhouse mode; user recording or empty state (`demos/ARRerunDemo.kt; ../fragments/ArSplatRoomFragment.kt`) | `preview_ar_splat_room_light.webp` / `preview_ar_splat_room_dark.webp` | — |
-| `ar-surfaces` | A; L in search: `preview_ar_surfaces_light/preview_ar_surfaces_dark` (P:70); H: —; N: same preview (N:103) | Detected-floor dots and placement reticle; Diffuse Transmission Plant (0.6 m) after a tap | `preview_ar_surfaces_light.webp` / `preview_ar_surfaces_dark.webp` | **recaptured — 2026-12-07, Pixel 4a (floor replay, no chair)** |
 | `ar-xr` | A; L in search: `preview_ar_hand_tracking_light/preview_ar_hand_tracking_dark` (P:59); H: —; N: same preview (N:103) | Default Hands mode: static reference hand skeleton on phones (`demos/ARHandTrackingDemo.kt:45; ../fragments/ArXrFragment.kt`) | neutral card background + existing name | **missing** |
 | `ask-ar` | A; L in search: `preview_ask_ar_light/preview_ask_ar_dark` (P:66); H: —; N: room + drawn dimension collage (N:157) | A suggested question and its answer handwritten in the room; no sofa mesh | `preview_ask_ar_light.webp` / `preview_ask_ar_dark.webp` | **captured — 2026-12-07, Pixel 4a (floor replay)** |
 | `camera-gestures` | L: `preview_camera_gestures_light/preview_camera_gestures_dark` (P:78); H: —; N: same preview (N:103) | Canon AT-1 (0.15 m) | `preview_camera_gestures_light.webp` / `preview_camera_gestures_dark.webp` | **recapture 08/12, sujet Canon AT-1** |
@@ -185,7 +184,7 @@ Twelve AR demos had no card, and six more showed a replay capture with an office
 | `ar-scene-semantics` | generated 2026-12-12 | Street under a semantic segmentation overlay |
 | `ar-xr` | generated 2026-12-12 | Open hand with a hand-tracking skeleton |
 | `ar-placement` | generated 2026-12-12 | Sneaker pair on a bright floor with a cobalt placement ring (replaces the replay capture with an office chair) |
-| `ar-plane-node` | generated 2026-12-12 | Floor dots and three cobalt cube markers, one per plane |
+| `ar-plane-node` | generated 2026-12-26 (#3959) | Sunlit minimalist living room with oak floor dots, a luminous sky-blue baseboard perimeter and one grounded unbranded brass lantern, cobalt vertical wall dashes inside an amber wall outline, and white dots inside a teal tabletop outline |
 | `ar-point-cloud` | generated 2026-12-12 | Feature points clinging to a living room |
 | `ar-raw-depth-point-cloud` | generated 2026-12-12 | Room reconstructed as a coloured depth point cloud |
 | `ar-rerun` | generated 2026-12-12 | Scanned room as a floating dollhouse with a camera path |
@@ -213,7 +212,7 @@ Ten light/dark pairs (`800 × 640`, WebP q82) generated image-to-image from the 
 
 ## Missing images — real-phone capture handoff
 
-All 48 registered demos now carry a canonical image (`0 explicit Missing entries`). Automated tests cover the text-only `Missing` UI state using a synthetic fixture (`synthetic-missing-demo`) in `MissingDemoMediaTest`, `DemoPreviewsTest` and `DemoCardSurfaceTest`.
+All 47 registered demos now carry a canonical image (`0 explicit Missing entries`). Automated tests cover the text-only `Missing` UI state using a synthetic fixture (`synthetic-missing-demo`) in `MissingDemoMediaTest`, `DemoPreviewsTest` and `DemoCardSurfaceTest`.
 
 ## Remaining sofa references — set A audit
 
