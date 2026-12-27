@@ -248,6 +248,7 @@ async function fixture({intersection, theme, initialChoice, stageBox = {width:80
   const motion=element(),reset=element(),retry=element(),relightStatus=element();
   const modelUrl=Object.assign(element(),{value:'',form:element()}),submit=element();
   const kotlin=Object.assign(element(),{textContent:plain(read('playground.html').match(/<code id="playground-kotlin">([\s\S]*?)<\/code>/)[1])});
+  const kotlinLit=Object.assign(element(),{textContent:plain(read('playground.html').match(/<code id="playground-kotlin-lit">([\s\S]*?)<\/code>/)[1])});
   const presets=relightButtons.map(b=>Object.assign(element(Object.fromEntries(Object.entries(b).filter(([k])=>k.startsWith('data-')).map(([k,v])=>[k.slice(5).replace(/-(\w)/g,(_,c)=>c.toUpperCase()),v]))),{textContent:b.label}));
   const pills=options.map(o=>element({model:o.value}));
   const domOptions=options.map(o=>({value:o.value,textContent:o.label,defaultSelected:o.selected,dataset:{src:o['data-src'],author:o['data-author'],license:o['data-license'],source:o['data-source']}}));
@@ -274,7 +275,7 @@ async function fixture({intersection, theme, initialChoice, stageBox = {width:80
   let resize, observed;
   // Blob URLs name the file they hold, so the test can read which bytes went where.
   class PageURL extends URL { static createObjectURL(blob){return `blob:${blob.source}`;} static revokeObjectURL(url){revoked.push(url);} }
-  const scope={window:win,document:{documentElement:{dataset:{theme}},querySelector:()=>stage,querySelectorAll:()=>pills,getElementById:id=>({'model-choice':choice,'clip-choice':clip,'playground-code':sceneCode,'playground-kotlin':kotlin,'model-url':modelUrl,'load-model':submit,'model-search':search,'model-search-status':searchStatus}[id] || null)},location:{origin:'https://sceneview.dev',search:query,assign(url){calls.push(['navigate',url]);}},matchMedia:()=>({matches:false,addEventListener(){}}),URL:PageURL,URLSearchParams,Option:function(text,value){this.textContent=text;this.value=value;},ResizeObserver:class{constructor(callback){resize=callback;} observe(target){observed=target;} disconnect(){}},
+  const scope={window:win,document:{documentElement:{dataset:{theme}},querySelector:()=>stage,querySelectorAll:()=>pills,getElementById:id=>({'model-choice':choice,'clip-choice':clip,'playground-code':sceneCode,'playground-kotlin':kotlin,'playground-kotlin-lit':kotlinLit,'model-url':modelUrl,'load-model':submit,'model-search':search,'model-search-status':searchStatus}[id] || null)},location:{origin:'https://sceneview.dev',search:query,assign(url){calls.push(['navigate',url]);}},matchMedia:()=>({matches:false,addEventListener(){}}),URL:PageURL,URLSearchParams,Option:function(text,value){this.textContent=text;this.value=value;},ResizeObserver:class{constructor(callback){resize=callback;} observe(target){observed=target;} disconnect(){}},
     fetch:async url=>{fetches.push(url);return failing.has(url) ? {ok:false,status:503} : {ok:true,json:async()=>({min:[-3,0,-3],max:[3,5,3]}),blob:async()=>({source:url})};},navigator:{},console:{error(){}},
     SceneView:{create:async(canvas,options)=>{calls.push(['create',options]);return viewer;}},SVModelInput:{prepare:async url=>{calls.push(['prepare',url]);return url;}}};
   if (intersection) scope.IntersectionObserver=class{constructor(callback){intersection.callback=callback;} observe(target){intersection.target=target;} disconnect(){intersection.disconnected=true;}};
@@ -414,8 +415,9 @@ test('preset clicks call real environment API; latest wins and failures retain t
   const codeUses = preset => {
     const url = 'https://sceneview.dev' + preset.dataset.ibl;
     assert.ok(f.sceneCode.textContent.includes('iblUrl: "' + url + '"'));
-    assert.ok(f.kotlin.textContent.includes('loader, "' + url + '"'));
-    assert.match(f.kotlin.textContent, /import io.github.sceneview.environment.rememberKTXEnvironment/);
+    // Neutral is the studio stage of the SDK, one line; the other lights spell their environment out.
+    if (url.endsWith('/neutral_ibl.ktx')) assert.match(f.kotlin.textContent, /SceneView\(stage = SceneStage\.Studio\)/);
+    else assert.ok(f.kotlin.textContent.includes('loader, "' + url + '"'));
     assert.ok(f.kotlin.textContent.includes('phoenix_bird.glb'));
   };
   codeUses(f.presets[0]);

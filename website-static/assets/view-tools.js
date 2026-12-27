@@ -90,7 +90,7 @@
   function stageClearColor() {
     var hex = getComputedStyle(document.documentElement).getPropertyValue('--vp-studio-horizon');
     var m = /#([0-9a-f]{6})/i.exec(hex || '');
-    var n = parseInt(m ? m[1] : 'f2f4f7', 16);
+    var n = parseInt(m ? m[1] : stageStudio() === 'dark' ? '222833' : 'f2f4f7', 16);
     return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255, 1.0];
   }
 
