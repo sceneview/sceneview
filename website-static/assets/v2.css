@@ -2045,7 +2045,7 @@ body.answer-page .splats-code-grid .code-block pre{padding:var(--space-16);font-
  .sdk-home .section .actions{margin:14px 0 0;gap:8px;}
  .sdk-home .sdk-demo-layout{gap:14px;margin:14px 0 0;}
  .sdk-home #code pre{padding:8px 10px;}
- .sdk-home #code :is(pre,code){font-size:.50rem;line-height:1.34;}
+ .sdk-home #code :is(pre,code){font-size:.6875rem;line-height:1.45;}
  .sdk-home .sdk-controls{padding:12px;gap:8px;}
  .sdk-home .sdk-demo-stage,.sdk-home .sdk-demo-stage.scene-slot,.sdk-home .sdk-demo-stage.scene-slot.scene-pending,.sdk-home .sdk-demo-stage.scene-slot.scene-live{aspect-ratio:16/10;min-height:0;}
  .sdk-home .model-chips-row{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;gap:6px;scrollbar-width:none;-webkit-overflow-scrolling:touch;}

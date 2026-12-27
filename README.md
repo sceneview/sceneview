@@ -19,7 +19,7 @@
   <a href="https://github.com/sceneview/sceneview"><img src="https://img.shields.io/github/stars/sceneview/sceneview?style=flat&color=yellow&logo=github" alt="GitHub Stars" height="19"></a>
 </p>
 
-Render glTF/GLB models, ARCore shadows, and depth occlusion in Compose or the web — no game engine. Apache 2.0 successor to Sceneform, powered by Filament, with an official MCP server.
+Render glTF/GLB models in Jetpack Compose and on the web, and place them in a real room on Android with shadows and depth occlusion — no game engine. Apache 2.0 successor to Sceneform, powered by Filament, with an official MCP server.
 
 ## Try it
 

@@ -252,8 +252,10 @@
 </div>
 
 <div class="hero-relight-code" data-stage-code="web" hidden>
-<div class="hero-relight-code-bar"><span>HTML · Filament.js (Alpha)</span><button class="hero-copy-btn" type="button" data-copy-text="&lt;canvas id=&quot;viewer&quot; width=&quot;800&quot; height=&quot;480&quot;&gt;&lt;/canvas&gt;&#10;&lt;script src=&quot;https://sceneview.dev/js/filament/filament.js&quot;&gt;&lt;/script&gt;&#10;&lt;script src=&quot;https://sceneview.dev/js/sceneview.js&quot;&gt;&lt;/script&gt;&#10;&lt;script&gt;&#10;  SceneView.modelViewer(&#10;    &quot;viewer&quot;,&#10;    &quot;https://sceneview.dev/models/platforms/ToyCar.glb&quot;,&#10;    { studio: &quot;light&quot; }&#10;  );&#10;&lt;/script&gt;">Copy</button></div>
-<pre tabindex="0"><code>&lt;<span class="k">canvas</span> id=<span class="s">"viewer"</span> width=<span class="s">"800"</span> height=<span class="s">"480"</span>&gt;&lt;/<span class="k">canvas</span>&gt;
+<div class="hero-relight-code-bar"><span>HTML · Filament.js (Alpha)</span><button class="hero-copy-btn" type="button" data-copy-text="&lt;canvas id=&quot;viewer&quot; style=&quot;display: block; width: 100%; height: 480px&quot;&gt;&lt;/canvas&gt;&#10;&lt;script src=&quot;https://sceneview.dev/js/filament/filament.js&quot;&gt;&lt;/script&gt;&#10;&lt;script src=&quot;https://sceneview.dev/js/sceneview.js&quot;&gt;&lt;/script&gt;&#10;&lt;script&gt;&#10;  SceneView.modelViewer(&#10;    &quot;viewer&quot;,&#10;    &quot;https://sceneview.dev/models/platforms/ToyCar.glb&quot;,&#10;    { studio: &quot;light&quot; }&#10;  );&#10;&lt;/script&gt;">Copy</button></div>
+<pre tabindex="0"><code>&lt;<span class="k">canvas</span> id=<span class="s">"viewer"</span>
+  style=<span class="s">"display: block; width: 100%; height: 480px"</span>&gt;
+&lt;/<span class="k">canvas</span>&gt;
 &lt;<span class="k">script</span> src=<span class="s">"https://sceneview.dev/js/filament/filament.js"</span>&gt;
 &lt;/<span class="k">script</span>&gt;
 &lt;<span class="k">script</span> src=<span class="s">"https://sceneview.dev/js/sceneview.js"</span>&gt;&lt;/<span class="k">script</span>&gt;
@@ -357,7 +359,7 @@
 <section class="section" id="new" aria-labelledby="new-title">
 <div class="section-head">
 <h2 id="new-title">New in SceneView 4.85</h2>
-<p class="lead">One number to change in Gradle. <a href="/docs/whats-new/">Everything new&nbsp;→</a></p>
+<p class="lead"><a href="/docs/whats-new/">Everything new&nbsp;→</a> · Coming from 4.84? <a href="/docs/migration/">What to check&nbsp;→</a></p>
 </div>
 <div class="splats-info-grid">
 <article class="card splat-spotlight">
@@ -376,7 +378,7 @@
 <a class="splat-spotlight__link" href="/gaussian-splats.html">
 <img class="splat-spotlight__img" src="/assets/demos/splat-raccoon.webp" width="800" height="640" loading="lazy" decoding="async" alt="Three raccoons on a tree stump rendered from a 233,808-point .spz Gaussian splat capture in SceneView on Android">
 <div class="splat-spotlight__body">
-<span class="bento-tag">Android · ARCore · Web (Alpha)</span>
+<span class="bento-tag">Android · ARCore</span>
 <h3>Size &amp; stand a <code>.splat</code> scan</h3>
 <p>Give <code>SplatNode</code> <code>scaleToUnits</code> and <code>centerOrigin</code> in 4.85 so <code>.splat</code>, <code>.spz</code>, and <code>.ply</code> captures stand on the floor and pivot on the spot.</p>
 <span class="splat-spotlight__cta">Show a scan&nbsp;→</span>
@@ -395,7 +397,7 @@
 <section class="section" id="code" aria-labelledby="code-title">
 <div class="section-head">
 <h2 id="code-title">The code is the scene</h2>
-<p class="lead">Choose a sample model and adjust <code>scaleToUnits</code>. Your Jetpack Compose and Web snippets update live — click <strong>View in 3D</strong> to load the optional Filament WebGL2 preview.</p>
+<p class="lead">Choose a sample model: the Jetpack Compose and Web code follow. The size sets <code>scaleToUnits</code> in Compose. Click <strong>View in 3D</strong> to load the optional Filament WebGL2 preview.</p>
 </div>
 <div class="sdk-demo-layout">
 <div class="code-block" data-code-tabs>
