@@ -986,10 +986,10 @@ an upright card that only turns about the vertical axis, report the camera level
 `{ cameraNode.worldPosition.copy(y = 0.4f) }`.
 
 A card beside the model, off the view axis, faces the eye at an angle to the screen and reads as
-a parallelogram. To keep it parallel to the screen — a rectangle — report a point offset from the
-card the way the camera is offset from its orbit target:
-`{ card.worldPosition + (cameraNode.worldPosition - target) }`, `card` being the node kept from
-`apply`. The 2D in 3D demo's Inspect card does this.
+a parallelogram. To keep it parallel to the screen — a rectangle — report a point straight behind
+the camera, far away next to the size of the scene:
+`{ cameraNode.worldPosition + cameraNode.worldQuaternion * Position(z = 100f) }`. The labels of the
+Lines & curves demo do this.
 
 ### Example
 
@@ -1947,9 +1947,8 @@ The same on `BillboardNode`, `TextNode` and [ViewNode](#viewnode), which all tak
   `{ cameraNode.worldPosition.copy(y = signHeight) }`.
 - **Parallel to the screen**, for a card off the view axis that must stay a rectangle (facing the
   eye shows it as a parallelogram, [#4396](https://github.com/sceneview/sceneview/pull/4396)):
-  report a point offset from the node the way the camera is offset from what it looks at,
-  `{ node.worldPosition + (cameraNode.worldPosition - target) }`, with `target` the camera's
-  orbit or look-at target. Facing the eye suits a label near the view center that should turn
+  report a point straight behind the camera, far away next to the size of the scene,
+  `{ cameraNode.worldPosition + cameraNode.worldQuaternion * Position(z = 100f) }`. Facing the eye suits a label near the view center that should turn
   toward the viewer.
 - **It follows the camera, the node and its parent.** A label on a turntable keeps facing you.
 - **It follows recomposition.** Swap the provider, or pass `null` to stop turning: the node stays

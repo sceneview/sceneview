@@ -9,6 +9,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -64,11 +65,14 @@ import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.qaStateOverridesAllowed
 import io.github.sceneview.demo.common.rememberModelDemoEnvironment
+import io.github.sceneview.demo.demoSceneFrame
 import io.github.sceneview.demo.demos.internal.DemoMath
 import io.github.sceneview.demo.demos.internal.DemoSubjects
+import io.github.sceneview.demo.demos.internal.OrbitPose
 import io.github.sceneview.demo.demos.internal.StudioCameraManipulator
 import io.github.sceneview.demo.demos.internal.formatMeasureLength
-import io.github.sceneview.demo.isDemoCompactHeight
+import io.github.sceneview.demo.isDemoShortAndNarrow
+import io.github.sceneview.demo.isDemoSideLayout
 import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.rememberFirstFrameState
 import io.github.sceneview.demo.theme.LocalMotionEnabled
@@ -131,7 +135,7 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
 
     val qaPreset = if (qaStateOverridesAllowed()) contactShadowQaPreset(DemoSettings.qaDemoState) else null
     val demoState = remember { ContactShadowDemoState() }
-    val compactHeight = isDemoCompactHeight()
+    val singleRow = isDemoShortAndNarrow()
     val isDark = showroomIsDark()
     val motionAllowed = LocalMotionEnabled.current
     val animateTransitions = motionAllowed && !DemoSettings.qaMode && ValueAnimator.areAnimatorsEnabled()
@@ -145,10 +149,6 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
             demoState.motionEnabled = false
             demoState.shadowsEnabled = true
         }
-    }
-
-    var viewportAspect by remember(compactHeight) {
-        mutableFloatStateOf(if (compactHeight) 2.22f else 0.45f)
     }
 
     val engine = rememberEngine()
@@ -281,30 +281,6 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
     }
 
     val flightMillis = if (animateTransitions) CAMERA_FLIGHT_MS else 0
-    val cameraRig = remember {
-        StudioCameraManipulator(
-            initialPose = contactShadowHomePose(
-                demoState.surfaceMode,
-                strip = compactHeight,
-                viewportAspect = viewportAspect,
-            ),
-            fitDistance = { HOME_FIT_DISTANCE_METERS },
-            inertiaEnabled = { true },
-            requestRender = renderInvalidator::requestRender,
-            onHomeRequested = { demoState.recenter() },
-        )
-    }
-
-    ContactShadowCameraSyncEffect(
-        rig = cameraRig,
-        mode = demoState.surfaceMode,
-        cameraHomeGeneration = demoState.cameraHomeGeneration,
-        strip = compactHeight,
-        viewportAspect = viewportAspect,
-        durationMillis = flightMillis,
-        requestRender = renderInvalidator::requestRender,
-    )
-
     // Motion state lives in a dedicated holder so per-frame elevation updates only recompose
     // the Lift readout and the comparison pair, never the outer DemoScaffold.
     val shouldPlayOpeningDrop = qaPreset == null && animateTransitions
@@ -448,45 +424,15 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
             recenterDockItem(demoState::recenter),
         ),
         bottomOverlay = {
-            val modeSelector: @Composable (Modifier) -> Unit = { selectorModifier ->
-                ConnectedChoiceRow(
-                    options = ContactShadowSurfaceMode.entries,
-                    selected = demoState.surfaceMode,
-                    onSelect = { nextMode ->
-                        if (nextMode != demoState.surfaceMode) {
-                            haptic.selection()
-                            demoState.surfaceMode = nextMode
-                        }
-                    },
-                    label = { stringResource(it.labelRes) },
-                    modifier = selectorModifier,
-                )
-            }
-            // Absorb leftover taps and drags on padding, labels, and the 8 dp gutter so touches
-            // on the control band never leak through to orbit or hop the 3D scene.
-            val overlayModifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = SceneViewTokens.Space.lg)
-                .absorbRemainingPointerEvents()
-            if (compactHeight) {
-                Row(
-                    modifier = overlayModifier,
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
-                ) {
-                    LiftScrubberBar(readEffectiveGap, onLiftScrub, Modifier.weight(1.15f))
-                    modeSelector(Modifier.weight(1f))
-                }
-            } else {
-                Column(
-                    modifier = overlayModifier,
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
-                ) {
-                    LiftScrubberBar(readEffectiveGap, onLiftScrub)
-                    modeSelector(Modifier)
-                }
-            }
+            ContactShadowControls(
+                gapMeters = readEffectiveGap,
+                onLift = onLiftScrub,
+                mode = demoState.surfaceMode,
+                onSelect = { mode ->
+                    haptic.selection()
+                    demoState.surfaceMode = mode
+                },
+            )
         },
         controls = {
             val locale = LocalLocale.current.platformLocale
@@ -513,14 +459,36 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
         },
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val nextAspect = if (maxHeight.value > 0f) maxWidth.value / maxHeight.value else 0.45f
-            if (abs(nextAspect - viewportAspect) > 0.01f) {
-                SideEffect { viewportAspect = nextAspect }
+            // The upright showroom already accounts for the dock in its aim. Beside the controls,
+            // fit the clear area once and let the projection place the pair in it.
+            val frame = if (isDemoSideLayout()) demoSceneFrame() else null
+            // Preserve the portrait camera's initial aspect and its tolerance for small changes.
+            val viewport = if (maxHeight > 0.dp) maxWidth / maxHeight else 0.45f
+            val aspect = frame?.restingAspect ?: if (abs(viewport - 0.45f) <= 0.01f) 0.45f else viewport
+            val home = if (singleRow) {
+                contactShadowSplitPose(demoState.surfaceMode)
+            } else {
+                contactShadowHomePose(demoState.surfaceMode, aspect, framed = frame != null)
             }
-            // No contentPadding on SceneView: post-projection scaling clips ViewerBackdrop's skybox
-            // at the top title inset. We frame via target.y and live viewportAspect instead.
+            val cameraRig = remember {
+                StudioCameraManipulator(
+                    initialPose = home,
+                    fitDistance = { HOME_FIT_DISTANCE_METERS },
+                    inertiaEnabled = { true },
+                    requestRender = renderInvalidator::requestRender,
+                    onHomeRequested = { demoState.recenter() },
+                )
+            }
+            ContactShadowCameraSyncEffect(
+                rig = cameraRig,
+                home = home,
+                cameraHomeGeneration = demoState.cameraHomeGeneration,
+                durationMillis = flightMillis,
+                requestRender = renderInvalidator::requestRender,
+            )
             SceneView(
                 modifier = Modifier.fillMaxSize(),
+                contentPadding = frame?.contentPadding ?: PaddingValues(0.dp),
                 engine = engine,
                 view = view,
                 cameraNode = cameraNode,
@@ -553,11 +521,6 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
                         wasElevatedBySlider = false
                     },
                     onDoubleTap = { _, _ ->
-                        val home = contactShadowHomePose(
-                            demoState.surfaceMode,
-                            strip = compactHeight,
-                            viewportAspect = viewportAspect,
-                        )
                         cameraRig.doubleTap(home, hit = null, durationMillis = flightMillis)
                     },
                 ),
@@ -628,22 +591,47 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
 @Composable
 internal fun ContactShadowCameraSyncEffect(
     rig: StudioCameraManipulator,
-    mode: ContactShadowSurfaceMode,
+    home: OrbitPose,
     cameraHomeGeneration: Int,
-    strip: Boolean,
-    viewportAspect: Float,
     durationMillis: Int,
     requestRender: () -> Unit,
 ) {
-    LaunchedEffect(mode, cameraHomeGeneration, strip, viewportAspect) {
-        contactShadowRecenter(
-            rig = rig,
-            mode = mode,
-            strip = strip,
-            viewportAspect = viewportAspect,
-            durationMillis = durationMillis,
-            requestRender = requestRender,
+    LaunchedEffect(home, cameraHomeGeneration) {
+        rig.flyTo(home, durationMillis = durationMillis)
+        requestRender()
+    }
+}
+
+@Composable
+internal fun ContactShadowControls(
+    gapMeters: () -> Float,
+    onLift: (Float) -> Unit,
+    mode: ContactShadowSurfaceMode,
+    onSelect: (ContactShadowSurfaceMode) -> Unit,
+) {
+    val controls = Modifier.fillMaxWidth()
+        .padding(horizontal = if (isDemoSideLayout()) 0.dp else SceneViewTokens.Space.lg)
+        .absorbRemainingPointerEvents()
+    val selector: @Composable (Modifier) -> Unit = { modifier ->
+        ConnectedChoiceRow(
+            options = ContactShadowSurfaceMode.entries,
+            selected = mode,
+            onSelect = onSelect,
+            label = { stringResource(it.labelRes) },
+            modifier = modifier,
         )
+    }
+    val spacing = Arrangement.spacedBy(SceneViewTokens.Space.sm)
+    if (isDemoShortAndNarrow()) {
+        Row(controls, horizontalArrangement = spacing, verticalAlignment = Alignment.CenterVertically) {
+            LiftScrubberBar(gapMeters, onLift, Modifier.weight(1.15f))
+            selector(Modifier.weight(1f))
+        }
+    } else {
+        Column(controls, verticalArrangement = spacing, horizontalAlignment = Alignment.CenterHorizontally) {
+            LiftScrubberBar(gapMeters, onLift)
+            selector(Modifier)
+        }
     }
 }
 
@@ -1073,21 +1061,6 @@ private fun stageFloorHeightFor(mode: ContactShadowSurfaceMode): Float = when (m
     ContactShadowSurfaceMode.Floor -> 0f
     ContactShadowSurfaceMode.Table -> -0.26f
     ContactShadowSurfaceMode.Wall -> -0.48f
-}
-
-internal fun contactShadowRecenter(
-    rig: StudioCameraManipulator,
-    mode: ContactShadowSurfaceMode,
-    strip: Boolean,
-    viewportAspect: Float = if (strip) 2.22f else 0.45f,
-    durationMillis: Int,
-    requestRender: () -> Unit,
-) {
-    rig.flyTo(
-        contactShadowHomePose(mode, strip = strip, viewportAspect = viewportAspect),
-        durationMillis = durationMillis,
-    )
-    requestRender()
 }
 
 /** Held state for [ContactShadowPreviewDemo] so tests can verify reset without UI instrumentation. */

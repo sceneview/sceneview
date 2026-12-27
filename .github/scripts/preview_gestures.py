@@ -29,7 +29,8 @@ import time
 AUTO = ("tap 50 33, tap 50 43, tap 50 53, drag 50 43 80 43, drag 50 43 80 43 + drag 50 43 20 43, "
         "drag 10 62 45 62, pinch 2, pinch 0.5")
 PACKAGE = "io.github.sceneview.demo.qa"
-WIDTH, HEIGHT = 360, 800  # The screen of the emulator. At the size of a phone, a frame takes two seconds.
+SIZE = os.environ.get("PREVIEW_SIZE")
+WIDTH, HEIGHT = map(int, (SIZE or "360x800").split("x"))
 OPENING = 45  # Seconds before the first gesture: a first Filament frame on a software GPU.
 REST = 3.0  # Seconds without a change.
 # How long a scene may move after the finger left. The software GPU draws a few frames per second, and a
@@ -146,7 +147,8 @@ def picture():
 
 def difference(before, after):
     from PIL import ImageChops
-    before, after = (image.crop((0, HEIGHT // 25, WIDTH, HEIGHT)).reduce(4) for image in (before, after))  # No clock.
+    top = 24 if SIZE else HEIGHT // 25  # Skip the clock, including on a short landscape screen.
+    before, after = (image.crop((0, top, WIDTH, HEIGHT)).reduce(4) for image in (before, after))
     return sum(ImageChops.difference(before, after).convert("L").histogram()[7:])
 
 
@@ -239,14 +241,15 @@ class Screen:
 
 
 def board(rows, path):
-    """Two gestures per line: five pictures each, then how much moved over time, in red when the finger left."""
+    """Five frames per gesture and a motion graph. Each landscape sequence gets its own line."""
     from PIL import Image, ImageDraw
-    width, height, head, foot = 180, 400, 38, 46
+    width, height, head, foot = WIDTH // 2, HEIGHT // 2, 38, 46
+    columns = 1 if WIDTH > HEIGHT else 2
     block, line = 5 * width + 20, head + height + foot
-    sheet = Image.new("RGB", (2 * block, -(-len(rows) // 2) * line), (13, 17, 23))
+    sheet = Image.new("RGB", (columns * block, -(-len(rows) // columns) * line), (13, 17, 23))
     draw = ImageDraw.Draw(sheet)
     for n, row in enumerate(rows):
-        x, y = n % 2 * block, n // 2 * line
+        x, y = n % columns * block, n // columns * line
         draw.text((x + 4, y + 2), f"{n}. {write(row['step']) or 'before any gesture'}   at rest: {row['rest']}",
                   (230, 237, 243), font_size=15)
         draw.text((x + 4, y + 20), "; ".join(row["alerts"]), (255, 123, 114), font_size=14)
@@ -282,7 +285,7 @@ def main(demos, gestures, apk=None, out=None):
     out = Path(out).resolve()
     out.mkdir(parents=True, exist_ok=True)
     subprocess.run(["adb", "install", "-r", "-g", apk], check=True, timeout=300)
-    for line in ("wm density 140", "cmd uimode night no",
+    for line in ("wm density 160" if SIZE else "wm density 140", "cmd uimode night no",
                  # The emulator starts without animations, and the demo keeps still when they are off.
                  *(f"settings put global {name} 1" for name in
                    ("animator_duration_scale", "transition_animation_scale", "window_animation_scale"))):

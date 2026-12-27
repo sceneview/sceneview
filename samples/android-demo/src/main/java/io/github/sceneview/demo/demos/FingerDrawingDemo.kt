@@ -14,12 +14,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.rounded._3dRotation
@@ -46,7 +43,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
@@ -69,6 +65,7 @@ import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.demoSceneFrame
+import io.github.sceneview.demo.demoStudioBackdrop
 import io.github.sceneview.demo.fitOrbitRadius
 import io.github.sceneview.demo.demos.internal.Drawing
 import io.github.sceneview.demo.demos.internal.FingerDrawing
@@ -79,14 +76,13 @@ import io.github.sceneview.demo.demos.internal.SteadyPen
 import io.github.sceneview.demo.demos.internal.Stroke
 import io.github.sceneview.demo.demos.internal.TrayStage
 import io.github.sceneview.demo.isDemoCompactHeight
+import io.github.sceneview.demo.isDemoShortAndNarrow
 import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.demo.rememberFirstFrameState
-import io.github.sceneview.demo.theme.Atelier
-import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.theme.SceneViewTokens
-import io.github.sceneview.demo.ui.overMediaEdge
+import io.github.sceneview.demo.ui.GlassChipBar
 import io.github.sceneview.geometries.Tube
 import io.github.sceneview.loaders.MaterialLoader
 import dev.romainguy.kotlin.math.length
@@ -390,7 +386,7 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
             !orbiting && (strokeCount == 0 || onlySample) -> stringResource(R.string.demo_finger_drawing_draw_hint)
             else -> pluralStringResource(R.plurals.demo_finger_drawing_strokes, strokeCount, strokeCount)
         },
-        bottomOverlay = if (compactHeight) null else {
+        bottomOverlay = if (isDemoShortAndNarrow()) null else {
             {
                 QuickInkBar(
                     selectedColorIndex = brush.colorIndex,
@@ -446,14 +442,10 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
             )
         },
     ) {
-        val ground = LocalStageChrome.current.ground
-        val studioBackdrop = remember(isDark, ground) {
-            Brush.radialGradient(listOf(if (isDark) Atelier.InkSurfaceHigh else Color.White, ground))
-        }
         val studioEnvironment = rememberEnvironment(environmentLoader, isOpaque = false)
         val cameraNode = rememberCameraNode(engine) { focalLength = STUDIO_FOCAL_LENGTH_MM }
 
-        BoxWithConstraints(modifier = Modifier.fillMaxSize().background(studioBackdrop)) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val frame = demoSceneFrame()
             val orbitDistance = remember(frame.restingAspect) {
                 fitOrbitRadius(
@@ -491,7 +483,7 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
             }
 
             SceneView(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().demoStudioBackdrop(frame.contentPadding),
                 // What the chrome and the settings sheet cover: the camera centers the drawing in what
                 // they leave free, and `screenToRay` follows, so the paint stays under the finger.
                 contentPadding = frame.contentPadding,
@@ -533,19 +525,7 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
 /** Compact glass ink palette floating directly over the canvas so colours switch in one tap. */
 @Composable
 private fun QuickInkBar(selectedColorIndex: Int, onSelectColor: (Int) -> Unit) {
-    val chrome = LocalStageChrome.current
-    val shape = RoundedCornerShape(SceneViewTokens.Radius.full)
-    Row(
-        modifier = Modifier
-            .overMediaEdge(shape, ring = chrome.edgeRing, halo = chrome.edgeHalo)
-            .clip(shape)
-            .background(chrome.glass)
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = SceneViewTokens.Space.sm, vertical = SceneViewTokens.Space.xs)
-            .selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    GlassChipBar(modifier = Modifier.selectableGroup()) {
         PAINT_COLORS.forEachIndexed { index, color ->
             PaintSwatch(
                 color = color,

@@ -9,15 +9,24 @@ Play Store-ready showcase app demonstrating SceneView's full feature set.
 - **Samples**: search, type filters and one row per demo (one generated light/dark
   preview image each); "Browse online models" opens the online gallery (Sketchfab /
   Icosa Gallery / Poly Haven)
-- **Shared demo chrome**: edge-to-edge scene with a glass back button, identity pill
-  and overflow menu on top, and a floating bottom dock whose Controls item opens the
-  settings sheet — tap the scene to hide the chrome
+- **Shared demo chrome** — The scene fills the window behind the glass controls.
+  Below 480 dp in height and from 600 dp in width, the controls and dock share a
+  scrollable column on the right (left in RTL). Settings and Model Viewer’s Lighting
+  panel replace the controls there. In taller or narrower windows the dock stays
+  at the bottom.
 - **45 interactive demos** in six catalogue sections (43 listed on a phone)
 - 3D model viewer with fitted framing, orbit camera, HDR environments, animation
   controls and an AR handoff
 - AR tap-to-place with plane detection
 - Geometry nodes, animations, physics, dynamic sky
 - Dark mode support
+
+## Preview on GitHub Actions
+
+Run `preview.yml` with `screen=landscape` for 952 × 426 dp or `screen=portrait`
+for 426 × 952 dp. Each run captures light and dark screenshots. Add `gestures=auto`
+to film interactions instead. Set `before=true` to capture the parent commit’s
+Android demo sources at the same size.
 
 ## Run
 

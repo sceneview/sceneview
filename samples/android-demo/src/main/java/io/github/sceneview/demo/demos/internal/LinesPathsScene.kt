@@ -404,11 +404,85 @@ internal object LinesPathsScene {
     /** How far round the loop the camera opens: a quarter view, never square to an axis. */
     const val CAMERA_AZIMUTH_DEGREES = 26f
 
-    /** Width and depth of the box the camera is fitted to: the loop, its control points included. */
-    private const val FRAMING_EXTENT_XZ = 1.30f
+    /**
+     * Vertical excursion from the ground track plane up to `controlPoints[0]` (`y = 0`),
+     * in metres — annotated by the vertical elevation dimension bracket on the right flank.
+     */
+    const val ELEVATION_METERS = -GROUND_Y
 
-    /** Height of that box, from under the ground track to over the marker at the top of the wave. */
-    private const val FRAMING_EXTENT_Y = 0.72f
+    /** Width and height of the camera-facing curve identity pill (`4:1` matches `TextNode`'s bitmap). */
+    const val CURVE_LABEL_WIDTH = 0.76f
+    const val CURVE_LABEL_HEIGHT = 0.19f
+    private const val CURVE_LABEL_VERTEX_INDEX = 5
+    private const val CURVE_LABEL_Y = 0.41f
+
+    /** Position of the floating curve identity badge above the back-left peak. */
+    val curveLabelPosition: Position = controlPoints[CURVE_LABEL_VERTEX_INDEX].let {
+        Position(it.x, CURVE_LABEL_Y, it.z)
+    }
+
+    /** Short vertical witness tick connecting the back-left peak up to the curve badge. */
+    val curveLabelTick: List<Position> = controlPoints[CURVE_LABEL_VERTEX_INDEX].let { peak ->
+        listOf(
+            Position(peak.x, peak.y + 0.015f, peak.z),
+            Position(peak.x, CURVE_LABEL_Y - CURVE_LABEL_HEIGHT * 0.5f, peak.z),
+        )
+    }
+
+    /** Width and height of the vertical elevation dimension pill (`4:1` matches `TextNode`). */
+    const val ELEVATION_LABEL_WIDTH = 0.44f
+    const val ELEVATION_LABEL_HEIGHT = 0.11f
+    private const val ELEVATION_LABEL_X = 0.71f
+    private const val ELEVATION_TICK_START_X = 0.655f
+    private const val ELEVATION_TICK_END_X = 0.745f
+    private const val ELEVATION_GAP_HALF = 0.065f
+
+    /** Centre of the architectural elevation dimension pill outside `controlPoints[0]`. */
+    val elevationLabelPosition: Position = Position(ELEVATION_LABEL_X, GROUND_Y * 0.5f, 0f)
+
+    /** Top and bottom horizontal witness ticks and split vertical shaft for the elevation dimension. */
+    val elevationBracketSegments: List<List<Position>> = listOf(
+        listOf(Position(ELEVATION_TICK_START_X, 0f, 0f), Position(ELEVATION_TICK_END_X, 0f, 0f)),
+        listOf(Position(ELEVATION_TICK_START_X, GROUND_Y, 0f), Position(ELEVATION_TICK_END_X, GROUND_Y, 0f)),
+        listOf(Position(ELEVATION_LABEL_X, 0f, 0f), Position(ELEVATION_LABEL_X, GROUND_Y * 0.5f + ELEVATION_GAP_HALF, 0f)),
+        listOf(Position(ELEVATION_LABEL_X, GROUND_Y * 0.5f - ELEVATION_GAP_HALF, 0f), Position(ELEVATION_LABEL_X, GROUND_Y, 0f)),
+    )
+
+    /** World-space width, height and vertical lift of the moving marker's callout `BillboardNode`. */
+    const val MARKER_PIN_WIDTH = 0.50f
+    const val MARKER_PIN_HEIGHT = 0.1875f
+    const val MARKER_PIN_OFFSET_Y = 0.145f
+
+    /** Width, height and rotation of the flat stenciled ground-track caption in XZ. */
+    const val GROUND_LABEL_WIDTH = 1.20f
+    const val GROUND_LABEL_HEIGHT = 0.30f
+    const val GROUND_LABEL_YAW_DEGREES = 22.5f
+    private const val GROUND_LABEL_OUTSET = 0.16f
+    private const val GROUND_LABEL_LIFT = 0.002f
+
+    /** Total arc length of the octagonal dashed [groundTrack], in metres. */
+    val groundTrackLength: Float by lazy { totalLength(groundTrack, closed = true) }
+
+    /**
+     * Centre of the ground-track caption, laid parallel to the front octagon edge `1 -> 2`
+     * just outside the dashed track in the floor plane (`y = GROUND_Y + 0.002 m`).
+     */
+    val groundLabelPosition: Position = run {
+        val midX = (groundTrack[1].x + groundTrack[2].x) * 0.5f
+        val midZ = (groundTrack[1].z + groundTrack[2].z) * 0.5f
+        val radialLength = sqrt(midX * midX + midZ * midZ)
+        Position(
+            x = midX + (midX / radialLength) * GROUND_LABEL_OUTSET,
+            y = GROUND_Y + GROUND_LABEL_LIFT,
+            z = midZ + (midZ / radialLength) * GROUND_LABEL_OUTSET,
+        )
+    }
+
+    /** Width and depth of the box the camera is fitted to: the loop, ticks and ground label included. */
+    private const val FRAMING_EXTENT_XZ = 1.36f
+
+    /** Height of that box, from under the ground track to the top of the curve badge. */
+    private const val FRAMING_EXTENT_Y = 0.76f
 
     /** Share of the free area that box spans once swept about +Y; the loop itself spans ~62 %. */
     private const val FRAMING_FILL = 0.88f

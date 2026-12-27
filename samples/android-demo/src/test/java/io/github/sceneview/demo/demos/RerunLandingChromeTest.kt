@@ -70,6 +70,19 @@ class RerunLandingChromeTest {
     }
 
     @Test
+    @Config(qualifiers = "w800dp-h360dp-land-xhdpi")
+    fun `with the dock beside the list the cards use the full height without a bottom fade`() {
+        open()
+        compose.onNodeWithTag(LANDING_BOTTOM_FADE_TAG).assertDoesNotExist()
+        val list = compose.onNodeWithTag(SESSIONS_LIST_TAG)
+        val dock = compose.onNodeWithTag(DemoScaffoldTestTags.DOCK).fetchSemanticsNode().boundsInRoot
+        assertTrue(list.fetchSemanticsNode().boundsInRoot.right <= dock.left)
+        list.performScrollToKey("bottom-inset")
+        val last = compose.onAllNodesWithTag(SESSION_ROW_TAG).fetchSemanticsNodes().maxOf { it.boundsInRoot.bottom }
+        assertTrue(last > dock.top)
+    }
+
+    @Test
     fun `the solid band covers the settings button and the last card ends above the fade`() {
         open()
         val fade = compose.onNodeWithTag(LANDING_BOTTOM_FADE_TAG).fetchSemanticsNode().boundsInRoot

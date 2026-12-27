@@ -5,7 +5,6 @@ package io.github.sceneview.demo.demos
 import io.github.sceneview.demo.common.demoStrings
 import io.github.sceneview.demo.common.DemoStrings
 import io.github.sceneview.demo.demos.internal.ArDebugFormat
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,7 +24,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -44,14 +42,13 @@ import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.rememberMaterialsShowcaseEnvironment
 import io.github.sceneview.demo.demoSceneFrame
+import io.github.sceneview.demo.demoStudioBackdrop
 import io.github.sceneview.demo.demos.internal.DemoMath
 import io.github.sceneview.demo.demos.internal.KnotParameters
 import io.github.sceneview.demo.demos.internal.TorusKnot
 import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.demo.rememberFirstFrameState
-import io.github.sceneview.demo.theme.Atelier
-import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.math.Position
@@ -213,14 +210,11 @@ fun CustomGeometryDemo(onBack: () -> Unit) {
             )
         },
     ) {
-        val ground = LocalStageChrome.current.ground
-        val studioBackdrop = remember(isDark, ground) {
-            Brush.radialGradient(listOf(if (isDark) Atelier.InkSurfaceHigh else Color.White, ground))
-        }
-        BoxWithConstraints(modifier = Modifier.fillMaxSize().background(studioBackdrop)) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val frame = demoSceneFrame()
             SceneView(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = demoSceneFrame().contentPadding,
+                modifier = Modifier.fillMaxSize().demoStudioBackdrop(frame.contentPadding),
+                contentPadding = frame.contentPadding,
                 onFrame = firstFrame.onFrame,
                 engine = engine,
                 view = view,

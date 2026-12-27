@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.demoSideScenePadding
 import io.github.sceneview.demo.demos.internal.DemoSubjects
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -398,6 +399,7 @@ fun SecondaryCameraDemo(onBack: () -> Unit) {
         val mainPitch = Math.toRadians(MAIN_ELEVATION_DEGREES.toDouble())
         SceneView(
             modifier = Modifier.fillMaxSize(),
+            contentPadding = demoSideScenePadding(),
             engine = engine,
             view = mainView,
             modelLoader = modelLoader,

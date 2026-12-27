@@ -688,9 +688,12 @@ class DeepLinkRouterTest {
         assertEquals(DeepLinkRouter.Launch("two-d-in-three-d", null), launch("two-d-in-three-d"))
         assertEquals(DeepLinkRouter.Launch("two-d-in-three-d", 0), launch("two-d-in-three-d", "inspect"))
         assertEquals(DeepLinkRouter.Launch("two-d-in-three-d", 1), launch("two-d-in-three-d", "media"))
-        for (alias in listOf("text", "image", "video", "billboard")) {
+        for (alias in listOf("image", "video")) {
             assertEquals(DeepLinkRouter.Launch("two-d-in-three-d", 1), launch(alias))
             assertEquals(DeepLinkRouter.Launch("two-d-in-three-d", 0), launch(alias, "0"))
+        }
+        for (alias in listOf("text", "billboard")) {
+            assertEquals(DeepLinkRouter.Launch("lines-paths", null), launch(alias))
         }
     }
 
@@ -701,11 +704,15 @@ class DeepLinkRouterTest {
                 demoId = DeepLinkRouter.validate(id, ALL_DEMOS), rawId = id, tabParam = tab)
         // `video` alone opens Media; `?tab=inspect` is a mode of `two-d-in-three-d`, the demo
         // the link lands on, so it wins over the alias default instead of being unrecognised.
-        for (alias in listOf("text", "image", "video", "billboard")) {
+        for (alias in listOf("image", "video")) {
             assertEquals(DeepLinkRouter.Launch("two-d-in-three-d", 0), launch(alias, "inspect"))
             assertEquals(DeepLinkRouter.Launch("two-d-in-three-d", 1), launch(alias, "media"))
             // A name that belongs to another demo is still unrecognised: the alias default holds.
             assertEquals(DeepLinkRouter.Launch("two-d-in-three-d", 1), launch(alias, "spacetime"))
+        }
+        // Retired text/billboard links land on the untabbed `lines-paths` showcase.
+        for (alias in listOf("text", "billboard")) {
+            assertEquals(DeepLinkRouter.Launch("lines-paths", null), launch(alias, "media"))
         }
         // A retired id that names no mode of its new home still drops any tab, named or not.
         assertEquals(DeepLinkRouter.Launch("rolling-balls", null), launch("physics", "pendulum"))

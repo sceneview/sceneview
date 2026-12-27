@@ -1,17 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="demo_two_d_in_three_d_title">Panels &amp; media</string>
-    <string name="demo_two_d_in_three_d_subtitle">Live UI, text, images and video in a 3D scene</string>
-    <string name="demo_two_d_in_three_d_inspect_hint">Tap the rocket to restyle it</string>
-    <string name="demo_two_d_in_three_d_explainer">Everything flat here lives in the 3D scene. The card beside the rocket is live Compose UI (ViewNode): tap a part, then pick a finish. Behind it, ImageNode hangs a picture, VideoNode plays a streamed clip, BillboardNode keeps the badge turned to you and TextNode writes the labels. Drag to walk around them.</string>
-    <string name="demo_two_d_in_three_d_nose">Nose</string>
-    <string name="demo_two_d_in_three_d_body">Body</string>
-    <string name="demo_two_d_in_three_d_window">Window</string>
-    <string name="demo_two_d_in_three_d_fins">Fins</string>
-    <string name="demo_two_d_in_three_d_engine">Engine</string>
-    <string name="demo_two_d_in_three_d_matte">Matte</string>
-    <string name="demo_two_d_in_three_d_gloss">Gloss</string>
-    <string name="demo_two_d_in_three_d_metal">Brushed metal</string>
+    <string name="demo_two_d_in_three_d_subtitle">Live UI, images and video in a 3D scene</string>
+    <string name="demo_two_d_in_three_d_explainer">Compose UI (ViewNode), photography (ImageNode), and video (VideoNode) share this 3D stage with the stand mixer. Tap a part on the mixer or use the Compose card to switch materials, tap the video frame to play or pause, and drag to orbit.</string>
+    <string name="demo_two_d_in_three_d_subject_label">Stand Mixer</string>
+    <string name="demo_two_d_in_three_d_part_body">Body</string>
+    <string name="demo_two_d_in_three_d_part_bowl">Bowl &amp; trim</string>
+    <string name="demo_two_d_in_three_d_part_controls">Controls</string>
+    <string name="demo_two_d_in_three_d_cycle_part">Switch selected part</string>
+    <string name="demo_two_d_in_three_d_porcelain">Porcelain</string>
+    <string name="demo_two_d_in_three_d_cobalt">Cobalt</string>
+    <string name="demo_two_d_in_three_d_titanium">Titanium</string>
     <string name="demo_two_d_in_three_d_gold">Gold</string>
     <string name="demo_two_d_in_three_d_spin">Spin</string>
     <string name="demo_two_d_in_three_d_reset">Reset</string>
@@ -19,10 +18,9 @@
     <string name="demo_two_d_in_three_d_play">Play</string>
     <string name="demo_two_d_in_three_d_pause">Pause</string>
     <string name="demo_two_d_in_three_d_face_camera">Face camera</string>
-    <string name="demo_two_d_in_three_d_image_node">ImageNode</string>
-    <string name="demo_two_d_in_three_d_video_node">VideoNode</string>
     <string name="demo_two_d_in_three_d_video_loading">Loading video…</string>
     <string name="demo_two_d_in_three_d_video_unavailable">Video unavailable</string>
     <string name="demo_two_d_in_three_d_video_unavailable_detail">Check your connection</string>
+    <string name="demo_two_d_in_three_d_model_credit">3D model: KitchenAid stand mixer by MelissaVerdonck · CC BY 4.0</string>
     <string name="demo_two_d_in_three_d_video_credit">Video: Big Buck Bunny (excerpt) © 2008 Blender Foundation · www.bigbuckbunny.org · CC BY 3.0</string>
 </resources>

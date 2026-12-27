@@ -43,7 +43,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -70,13 +69,14 @@ import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.demoSceneFrame
+import io.github.sceneview.demo.demoStudioBackdrop
 import io.github.sceneview.demo.demos.internal.ArDebugFormat
 import io.github.sceneview.demo.demos.internal.DebugOverlayLattice
 import io.github.sceneview.demo.isDemoCompactHeight
+import io.github.sceneview.demo.isDemoShortAndNarrow
 import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.demo.rememberFirstFrameState
-import io.github.sceneview.demo.theme.Atelier
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.theme.SceneViewTokens
@@ -243,7 +243,7 @@ fun DebugOverlayDemo(onBack: () -> Unit) {
             ),
             recenterDockItem(recenter),
         ),
-        bottomOverlay = if (compactHeight) null else {
+        bottomOverlay = if (isDemoShortAndNarrow()) null else {
             {
                 // The count changes ten times a second while the test looks for a dip: only a
                 // result is worth interrupting a screen reader for.
@@ -343,12 +343,7 @@ fun DebugOverlayDemo(onBack: () -> Unit) {
             }
         }
 
-        val ground = LocalStageChrome.current.ground
-        val studioBackdrop = remember(isDark, ground) {
-            Brush.radialGradient(listOf(if (isDark) Atelier.InkSurfaceHigh else Color.White, ground))
-        }
-
-        BoxWithConstraints(modifier = Modifier.fillMaxSize().background(studioBackdrop)) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val frame = demoSceneFrame()
             val home = remember(lattice, frame.restingAspect) {
                 fitCameraToBounds(
@@ -361,7 +356,7 @@ fun DebugOverlayDemo(onBack: () -> Unit) {
                 )
             }
             SceneView(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().demoStudioBackdrop(frame.contentPadding),
                 surfaceType = SurfaceType.TextureSurface,
                 isOpaque = false,
                 engine = engine,

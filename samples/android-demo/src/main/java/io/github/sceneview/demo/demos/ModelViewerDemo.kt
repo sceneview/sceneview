@@ -108,6 +108,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.SceneView
 import io.github.sceneview.createDefaultCameraManipulator
@@ -1510,9 +1511,7 @@ private fun SingleModelSection(
         // under them. The framing below fits the band above the sheet, and `EasedFraming` flies
         // the camera there and back as the sheet opens and closes — the model is never moved.
         //
-        // #4326 — that is the upright window. On a phone held sideways the band is a strip:
-        // aiming past the model to lift it there tilts the shot, and the model ended half behind
-        // the dock. There the cover goes to the SDK as `contentPadding` instead — see below.
+        // A sideways phone uses the actual free rectangle for both projection and picking.
         val compactHeight = isDemoCompactHeight()
         val topInset = LocalDemoChromeTopInset.current
         val homeChrome = LocalHomeChromeState.current
@@ -1525,6 +1524,7 @@ private fun SingleModelSection(
         // Full screen (#4558): no dock to keep the model above, and no sheet — the model takes the
         // whole window, and gets its band back on the way out.
         val fullScreen = LocalDemoFullScreen.current
+        LaunchedEffect(fullScreen) { if (fullScreen) environmentSheetOpen = false }
         val navigationBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val modelBand = viewerModelBand(home = homeState != null)
         val bottomInset = if (fullScreen) {
@@ -2822,7 +2822,10 @@ internal fun homeResolutionOptions(hasClips: Boolean, playing: Boolean, spinning
  * Lighting sheet where it is taller than the dock — a sheet the scaffold does not know about.
  */
 internal fun viewerSceneCover(chrome: PaddingValues, lightingCover: Dp): PaddingValues =
-    PaddingValues(
+    // A side sheet replaces the dock. Ignore any bottom height still easing out after rotation.
+    if (chrome.calculateLeftPadding(LayoutDirection.Ltr) > 0.dp ||
+        chrome.calculateRightPadding(LayoutDirection.Ltr) > 0.dp
+    ) chrome else PaddingValues(
         top = chrome.calculateTopPadding(),
         bottom = maxOf(chrome.calculateBottomPadding(), lightingCover),
     )

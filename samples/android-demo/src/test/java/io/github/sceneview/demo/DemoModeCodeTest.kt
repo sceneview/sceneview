@@ -59,7 +59,7 @@ class DemoModeCodeTest {
             "lighting" to mapOf("Image" to "environment-lighting", "Studio" to null, "Sun" to null),
             "model-viewer" to mapOf("Single" to "model-viewer", "Multi" to "multi-model"),
             "rolling-balls" to mapOf("balls" to "physics", "pendulum" to null, "table" to null),
-            "two-d-in-three-d" to mapOf("inspect" to "text-labels", "media" to "text-labels"),
+            "two-d-in-three-d" to mapOf("inspect" to null, "media" to null),
         )
         val actual = (hostModes + ownModes).mapValues { (_, modes) -> modes.associate { (key, code) -> key to code.recipe } }
         assertEquals(expected, actual)

@@ -14,7 +14,7 @@ import io.github.sceneview.SceneScope
 import io.github.sceneview.ar.*
 import io.github.sceneview.demo.common.LocalMotionSensorSilent
 import io.github.sceneview.demo.DemoScaffold
-import io.github.sceneview.demo.LocalDemoChromeBottomInset
+import io.github.sceneview.demo.demoCoachingPadding
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.DemoStatusBanner
 import io.github.sceneview.demo.common.DemoStatusTone
@@ -181,7 +181,7 @@ private fun WallPlacementExperience(onBack: () -> Unit, model: PlacementModel, o
             materialLoader = materialLoader,
             // No synthetic wall shadow. See the documented renderer parity limitation.
             groundShadows = false,
-            coachingContentPadding = PaddingValues(bottom = LocalDemoChromeBottomInset.current),
+            coachingContentPadding = demoCoachingPadding(),
             onARCoreAvailability = { availability = it },
             onTrackingFailureChanged = { trackingFailure = it },
         ) { placement ->

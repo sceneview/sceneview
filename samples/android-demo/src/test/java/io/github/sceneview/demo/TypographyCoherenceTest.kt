@@ -38,10 +38,10 @@ class TypographyCoherenceTest {
         "${packagePath}demos/SpatialAnswerDemo.kt" to mapOf(
             "fontSize = labelFontSize" to "World-space dimension label texture sized to fit longer readings.",
         ),
-        "${packagePath}demos/TwoDInThreeDDemo.kt" to mapOf(
-            "fontSize = MaterialTheme.typography.headlineLarge.fontSize.value" to
-                "Theme-derived resolution for the TextNode caption texture.",
-            "fontSize = fontSize" to "Pass that texture resolution to TextNode.",
+        "${packagePath}demos/LinesPathsDemo.kt" to mapOf(
+            "fontSize = curveFontSize" to "Bitmap-fitted pixel size inside TextNode's 512x128 curve badge.",
+            "fontSize = elevationFontSize" to "Bitmap-fitted pixel size inside TextNode's elevation pill.",
+            "fontSize = groundFontSize" to "Bitmap-fitted pixel size inside TextNode's ground-track stencil.",
         ),
     )
 

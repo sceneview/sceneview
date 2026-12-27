@@ -104,25 +104,25 @@ class MotionSensorSilentCardTest {
     @Config(qualifiers = "w800dp-h360dp-land-xhdpi")
     fun phoneHeldSideways_light() {
         assertRestartCard()
-        assertWholeMessageAboveTheDock()
+        assertWholeMessageBesideTheDock()
     }
 
     @Test
     @Config(qualifiers = "w800dp-h360dp-land-xhdpi")
     fun phoneHeldSideways_dark() {
         assertRestartCard(darkTheme = true)
-        assertWholeMessageAboveTheDock()
+        assertWholeMessageBesideTheDock()
     }
 
     @Test
-    @Config(qualifiers = "w800dp-h360dp-land-xhdpi")
+    @Config(qualifiers = "w640dp-h280dp-land-xhdpi")
     fun phoneHeldSideways_light_atMaximumFontScale() {
         assertRestartCard(fontScale = 2.0f)
         assertTheCutMessageScrollsToItsEnd()
     }
 
     @Test
-    @Config(qualifiers = "w800dp-h360dp-land-xhdpi")
+    @Config(qualifiers = "w640dp-h280dp-land-xhdpi")
     fun phoneHeldSideways_dark_atMaximumFontScale() {
         assertRestartCard(fontScale = 2.0f, darkTheme = true)
         assertTheCutMessageScrollsToItsEnd()
@@ -132,7 +132,7 @@ class MotionSensorSilentCardTest {
      * Sideways at the default text size the card has the corner beside the chrome: the whole
      * message is on screen, and none of it behind the dock's glass.
      */
-    private fun assertWholeMessageAboveTheDock() {
+    private fun assertWholeMessageBesideTheDock() {
         val card = bounds(PlacementTestTags.PLACEMENT_CARD)
         val dock = bounds(DemoScaffoldTestTags.DOCK)
         val detail = detailNode().getUnclippedBoundsInRoot()
@@ -143,13 +143,13 @@ class MotionSensorSilentCardTest {
         )
         assertTrue(
             "the card reaches into the dock band, behind the dock's glass — card $card, dock $dock",
-            card.bottom <= dock.top,
+            card.right <= dock.left,
         )
     }
 
     /**
-     * Sideways at the largest text the band above the chrome is shorter than the message: it
-     * is cut, with a fading edge, and a drag brings its last line inside the card.
+     * A 280 dp window still forces the message to scroll at the largest text size.
+     * A drag should bring its last line inside the card.
      */
     private fun assertTheCutMessageScrollsToItsEnd() {
         val card = bounds(PlacementTestTags.PLACEMENT_CARD)

@@ -67,9 +67,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.core.content.FileProvider
 import io.github.sceneview.demo.DemoScaffold
-import io.github.sceneview.demo.LocalDemoBottomChromeCover
 import io.github.sceneview.demo.R
-import io.github.sceneview.demo.SETTINGS_FAB_RESERVED_SPACE
+import io.github.sceneview.demo.demoChromeEndInset
 import io.github.sceneview.demo.demos.internal.ArDebugEvent
 import io.github.sceneview.demo.demos.internal.ArDebugGeometry
 import io.github.sceneview.demo.demos.internal.DenseCloud
@@ -299,6 +298,7 @@ internal fun RerunPlanView(
         modifier = modifier
             .fillMaxSize()
             .background(stage.ground)
+            .padding(end = demoChromeEndInset())
             .testTag(RERUN_PLAN_TAG),
         contentAlignment = Alignment.TopCenter,
     ) {
@@ -335,7 +335,7 @@ internal fun RerunPlanView(
         val sharePdf = { shareFile { sharePlanPdf(context, survey, words, title, date, openings) } }
         val shareDxf = { shareFile { sharePlanDxf(context, survey, words, title, openings.openings.map(::dxfOpening)) } }
         val shareText = { sharePlanText(context, SurveyReport.text(survey, words.survey, title, date, openings), title) }
-        val dock = maxOf(SETTINGS_FAB_RESERVED_SPACE, LocalDemoBottomChromeCover.current) + Space.md
+        val dock = rerunBottomClearance()
         // Under the header: a scrolling column clips to its own box, which starts below the pills.
         val frame = Modifier
             .fillMaxSize()

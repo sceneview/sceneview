@@ -24,7 +24,7 @@ class ContactShadowCameraRenderEffectTest {
     fun modeSwitchRecenterAndResetWakeRenderLoopAndTargetRequestedPose() {
         val state = ContactShadowDemoState()
         val rig = StudioCameraManipulator(
-            initialPose = contactShadowHomePose(ContactShadowSurfaceMode.Floor, strip = false),
+            initialPose = contactShadowHomePose(ContactShadowSurfaceMode.Floor),
             fitDistance = { 1.75f },
         )
         var renderRequests = 0
@@ -32,10 +32,8 @@ class ContactShadowCameraRenderEffectTest {
         composeRule.setContent {
             ContactShadowCameraSyncEffect(
                 rig = rig,
-                mode = state.surfaceMode,
+                home = contactShadowHomePose(state.surfaceMode),
                 cameraHomeGeneration = state.cameraHomeGeneration,
-                strip = false,
-                viewportAspect = 0.45f,
                 durationMillis = 0,
                 requestRender = { renderRequests++ },
             )
@@ -45,7 +43,7 @@ class ContactShadowCameraRenderEffectTest {
         composeRule.runOnIdle { state.surfaceMode = ContactShadowSurfaceMode.Table }
         composeRule.runOnIdle {
             assertEquals(2, renderRequests)
-            val tablePose = contactShadowHomePose(ContactShadowSurfaceMode.Table, strip = false, viewportAspect = 0.45f)
+            val tablePose = contactShadowHomePose(ContactShadowSurfaceMode.Table, viewportAspect = 0.45f)
             assertEquals(tablePose.elevationDegrees, rig.pose.elevationDegrees, 1e-3f)
             assertEquals(tablePose.distance, rig.pose.distance, 1e-3f)
         }
@@ -56,7 +54,7 @@ class ContactShadowCameraRenderEffectTest {
         composeRule.runOnIdle { state.reset() }
         composeRule.runOnIdle {
             assertEquals(4, renderRequests)
-            val floorPose = contactShadowHomePose(ContactShadowSurfaceMode.Floor, strip = false, viewportAspect = 0.45f)
+            val floorPose = contactShadowHomePose(ContactShadowSurfaceMode.Floor, viewportAspect = 0.45f)
             assertEquals(floorPose.elevationDegrees, rig.pose.elevationDegrees, 1e-3f)
             assertEquals(floorPose.distance, rig.pose.distance, 1e-3f)
         }

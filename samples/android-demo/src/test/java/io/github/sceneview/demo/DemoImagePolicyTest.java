@@ -202,20 +202,13 @@ public class DemoImagePolicyTest {
     }
 
     @Test public void homeArActionHasALabelAndCatalogueKeepsItsCompactButton() throws IOException {
+        // Check the two entry points here. DemoScaffoldBottomBandTest measures both buttons.
         String viewer = Files.readString(PACKAGE.resolve("demos/ModelViewerDemo.kt"));
         String home = Files.readString(PACKAGE.resolve("ui/home/HomeScene.kt"));
-        String scaffold = Files.readString(PACKAGE.resolve("DemoScaffold.kt"));
         assertTrue(viewer.contains("inlineLabel = homeState != null"));
         assertTrue(home.contains("inlineLabel = true"));
         assertTrue(viewer.contains("stringResource(R.string.scan_result_view_ar)"));
         assertTrue(home.contains("stringResource(R.string.scan_result_view_ar)"));
-        assertTrue(scaffold.contains("val inlineLabel: Boolean = false"));
-        String labelled = scaffold.substring(scaffold.indexOf("if (accent.inlineLabel)"));
-        labelled = labelled.substring(0, labelled.indexOf("} else {"));
-        assertTrue(labelled.contains("Text(accent.label"));
-        assertTrue(labelled.contains("contentDescription = accent.label"));
-        assertTrue(labelled.contains(".heightIn(min = SceneViewTokens.Layout.touchTarget)"));
-        assertTrue(labelled.contains(".widthIn(min = SceneViewTokens.Layout.touchTarget)"));
     }
 
     @Test public void surpriseIsOnlyInTheCatalogueViewerAndHomeHintIsPlainText() throws IOException {
