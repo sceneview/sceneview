@@ -271,6 +271,10 @@ internal class StageGround(
 ) {
     private val pool = stageBitmap(stageGroundPixels(STAGE_GROUND_PIXELS, dark), STAGE_GROUND_PIXELS)
     private val patches = LinkedHashMap<Any, Patch>()
+
+    init {
+        live.add(this)
+    }
     private var decoder: Material? = null
     private var destroyed = false
     private var floorY = 0f
@@ -807,7 +811,23 @@ internal class StageGround(
         patch.node.destroy()
     }
 
+    /**
+     * Whether there is a shadow and none has anything more to come: each object shows the
+     * silhouette it can have, with no fade under way, or is one that keeps the ellipse. What a
+     * test waits for before it compares pictures; nothing in the library reads it.
+     */
+    internal val settled: Boolean
+        get() = !destroyed && patches.isNotEmpty() && patches.values.all { patch ->
+            val shape = patch.shape
+            patch.visible && patch.fadeBitmap == null && patch.fadeJob == null && (
+                !patch.capturable || patch.bounds == null || patch.entities.isEmpty() ||
+                    patch.failed == patch.signature ||
+                    (shape?.bitmap != null && patch.shown === shape.bitmap && carried(patch, shape) != null)
+                )
+        }
+
     fun destroy() {
+        live.remove(this)
         if (destroyed) return
         destroyed = true
         patches.values.forEach(::release)
@@ -816,8 +836,11 @@ internal class StageGround(
         decoder = null
     }
 
-    private companion object {
-        val IDENTITY = dev.romainguy.kotlin.math.Mat4()
-        val EMPTY = FloatArray(0)
+    internal companion object {
+        private val IDENTITY = dev.romainguy.kotlin.math.Mat4()
+        private val EMPTY = FloatArray(0)
+
+        /** The grounds alive, for a test to wait on [settled]. Main thread only. */
+        internal val live = ArrayList<StageGround>()
     }
 }

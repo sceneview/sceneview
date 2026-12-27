@@ -21,6 +21,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.google.android.filament.Scene
 import com.google.android.filament.View
 import io.github.sceneview.SceneStage
+import io.github.sceneview.StageGround
 import io.github.sceneview.RenderQuality
 import io.github.sceneview.SceneView
 import io.github.sceneview.core.splat.SplatCloud
@@ -164,7 +165,7 @@ class DefaultLookRenderTest {
     fun the_shadow_turns_with_the_model() {
         StageScreen(dark = false).use { screen ->
             val angle = mutableFloatStateOf(0f)
-            val before = screen.shoot("default_look_turn_0") { loaded ->
+            screen.shoot("default_look_turn_loaded") { loaded ->
                 SceneView(
                     Modifier.fillMaxSize(),
                     onFrame = shown(loaded),
@@ -180,10 +181,11 @@ class DefaultLookRenderTest {
                     }
                 }
             }
+            val before = screen.captureSettled().also { comparator.saveToDisk(it, "default_look_turn_0") }
             angle.floatValue = 90f
+            // The turn reaches the scene on the next frame.
             Thread.sleep(1_000)
-            val after = screen.captureWhenStill { true }
-                .also { comparator.saveToDisk(it, "default_look_turn_90") }
+            val after = screen.captureSettled().also { comparator.saveToDisk(it, "default_look_turn_90") }
 
             val (left0, right0) = shadowSpan(before)
             val (left90, right90) = shadowSpan(after)
@@ -216,16 +218,15 @@ class DefaultLookRenderTest {
                     }
                 }
             }
-            // The silhouette is taken once the content has stood still.
-            Thread.sleep(4_000)
-            val before = screen.captureWhenStill { true }
+            val before = screen.captureSettled()
                 .also { comparator.saveToDisk(it, "default_look_origin_before") }
             // The cube goes 30 cm to the left; its node, its size and the camera stay.
             InstrumentationRegistry.getInstrumentation().runOnMainSync {
                 cube.centerOrigin(Position(x = 0.6f, y = -1f))
             }
-            Thread.sleep(4_000)
-            val after = screen.captureWhenStill { true }
+            // The move reaches the shadow on the next frame.
+            Thread.sleep(1_000)
+            val after = screen.captureSettled()
                 .also { comparator.saveToDisk(it, "default_look_origin_after") }
 
             val (_, right0) = shadowSpan(before)
@@ -264,13 +265,12 @@ class DefaultLookRenderTest {
                     }
                 }
             }
-            // It never stands still: time for a software GPU to build the programs and for a
-            // silhouette to be taken on the way, if one can be.
-            Thread.sleep(20_000)
+            // It never stands still: a silhouette is taken on the way, if one can be.
+            awaitShadows(timeoutMillis = 60_000)
             val turned = screen.capture().also { comparator.saveToDisk(it, "default_look_wire_turning") }
             turning.value = false
-            Thread.sleep(2_000)
-            val still = screen.captureWhenStill { true }
+            Thread.sleep(1_000)
+            val still = screen.captureSettled()
                 .also { comparator.saveToDisk(it, "default_look_wire_still") }
             val onThePlate = floorMiddle(turned)
             val atRest = floorMiddle(still)
@@ -312,11 +312,11 @@ class DefaultLookRenderTest {
                     }
                 }
             }
-            Thread.sleep(20_000)
+            awaitShadows(timeoutMillis = 60_000)
             val moved = screen.capture().also { comparator.saveToDisk(it, "default_look_group_moving") }
             moving.value = false
-            Thread.sleep(2_000)
-            val still = screen.captureWhenStill { true }
+            Thread.sleep(1_000)
+            val still = screen.captureSettled()
                 .also { comparator.saveToDisk(it, "default_look_group_still") }
             val onTheWay = floorMiddle(moved)
             val atRest = floorMiddle(still)
@@ -372,9 +372,7 @@ class DefaultLookRenderTest {
                     CubeNode(size = Size(0.4f), position = Position(x = 1.2f, y = 0.2f))
                 }
             }
-            // The silhouettes are taken once the content has stood still.
-            Thread.sleep(4_000)
-            val shot = screen.captureWhenStill { true }
+            val shot = screen.captureSettled()
                 .also { comparator.saveToDisk(it, "default_look_two_apart") }
             // Under one box of the whole scene, the ground between the cubes is in shadow.
             val shaded = shadowColumns(shot)
@@ -470,8 +468,9 @@ class DefaultLookRenderTest {
                     }
                 }
             }
-            Thread.sleep(3_500)
-            val shot = screen.captureWhenStill(timeoutMillis = 120_000) { loaded.get() >= MODEL_FRAMES }
+            val shot = screen.captureWhenStill(timeoutMillis = 120_000) {
+                loaded.get() >= MODEL_FRAMES && shadowsSettled()
+            }
                 .also { comparator.saveToDisk(it, "default_look_dark_grounded") }
             val bgLum = luminance(darkApp.toArgb())
             var poolBrighter = 0
@@ -586,7 +585,7 @@ class DefaultLookRenderTest {
         StageScreen(dark = false).use { screen ->
             val swapped = mutableStateOf(false)
             lateinit var first: Scene
-            val before = screen.shoot("default_look_scene_first") { loaded ->
+            screen.shoot("default_look_scene_loaded") { loaded ->
                 val engine = rememberEngine()
                 first = rememberScene(engine)
                 val other = rememberScene(engine)
@@ -598,9 +597,13 @@ class DefaultLookRenderTest {
                     stage = SceneStage.Studio,
                 ) { Cube(loaded) }
             }
+            // Both pictures with the cube's own shadow: the ellipse it has first is another picture.
+            val before = screen.captureSettled()
+                .also { comparator.saveToDisk(it, "default_look_scene_first") }
             swapped.value = true
+            // The swap reaches the scene on the next frame.
             Thread.sleep(1_000)
-            val after = screen.captureWhenStill { true }
+            val after = screen.captureSettled()
                 .also { comparator.saveToDisk(it, "default_look_scene_other") }
 
             var left = 0
@@ -661,6 +664,32 @@ class DefaultLookRenderTest {
         }
         return shaded
     }
+
+    /**
+     * Waits until every shadow is the one that stays: the silhouette is taken a quarter of a
+     * second after the object's shape holds and fades in, which a slow emulator stretches past
+     * two captures that look the same. False when it did not come in [timeoutMillis].
+     */
+    private fun awaitShadows(timeoutMillis: Long = 120_000): Boolean {
+        val deadline = System.currentTimeMillis() + timeoutMillis
+        while (System.currentTimeMillis() < deadline) {
+            if (shadowsSettled()) return true
+            Thread.sleep(250)
+        }
+        return false
+    }
+
+    private fun shadowsSettled(): Boolean {
+        var settled = false
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            settled = StageGround.live.isNotEmpty() && StageGround.live.all { it.settled }
+        }
+        return settled
+    }
+
+    /** The picture once every shadow is the one that stays and the scene has parked. */
+    private fun StageScreen.captureSettled(): Bitmap =
+        captureWhenStill(timeoutMillis = 120_000) { shadowsSettled() }
 
     private fun StageScreen.shoot(
         name: String,
