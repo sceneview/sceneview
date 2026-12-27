@@ -321,7 +321,7 @@
     <string name="ui_ar_isn_t_available_on_this_device_so_your_room_is_shown_in_3d">AR isn\'t available on this device, so your room is shown in 3D.</string>
     <string name="ui_point_at_a_table_your_room_stands_on_it_as_a_miniature">Point at a table. Your room stands on it as a miniature.</string>
     <string name="ui_drag_to_move_twist_to_turn_pinch_to_resize">Drag to move · twist to turn · pinch to resize</string>
-    <string name="ui_your_own_room_recorded_with_the_3d_scan_demo_cut_open_and_stood_o">Your own room, recorded with the 3D Scan demo, cut open and stood on a table as a miniature, in the colours your phone saw. Drag it, twist it, pinch it — or switch to Real size and stand inside it.</string>
+    <string name="ui_your_own_room_recorded_with_the_3d_scan_demo_cut_open_and_stood_o">Your own room, recorded with the 3D Scan demo, cut open and stood on a table as a miniature, in the colors your phone saw. Drag it, twist it, pinch it — or switch to Real size and stand inside it.</string>
     <string name="ui_show_the_path_you_walked">Show the path you walked</string>
     <string name="ui_scale_1_1_s">Scale 1:%1$s</string>
     <string name="ui_1_surface">1 surface</string>
