@@ -455,6 +455,7 @@ class SceneCameraStateTest {
                 target = Position(x, y, z)
             }
 
+            @Suppress("FunctionOnlyReturningConstant") // Robolectric shadows mirror native signatures
             @JvmStatic @Implementation
             fun nBuilderBuild(builder: Long, mode: Int) = 1L
         }

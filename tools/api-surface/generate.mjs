@@ -7,7 +7,7 @@ import { isExtraCall, key, parseDumps } from "./dump.mjs";
 
 export const output = join(root, "api-surface", "sceneview-api.kt");
 const types = new Set(
-  `SceneScope ARSceneScope NodeScope SurfaceType PlacementReticleStyle FrameRatePolicy RenderQuality FitMode ModelUnit
+  `SceneScope ARSceneScope NodeScope SurfaceType SceneCameraState PlacementReticleStyle FrameRatePolicy RenderQuality FitMode ModelUnit
 AutoPlacementState AutoPlacementResult PlacementSurface PlacementSize
 Position Position2 Size Direction Rotation Scale Color ModelInstance ModelLoadState
 Node ModelNode CameraNode AnchorNode ARCameraNode
@@ -18,7 +18,7 @@ const calls = new Set(
 rememberHDREnvironment rememberKTXEnvironment rememberEquirectEnvironment rememberEngine rememberModelInstance rememberModelLoadState
 rememberModelLoader rememberEnvironment rememberMaterialLoader rememberEnvironmentLoader rememberView rememberARView
 rememberARCameraNode rememberARCameraStream rememberAREnvironment rememberCameraNode rememberMainLightNode
-rememberCameraManipulator rememberOnGestureListener rememberNode rememberRenderInvalidator
+rememberCameraManipulator rememberSceneCameraState rememberOnGestureListener rememberNode rememberRenderInvalidator
 rememberRenderer rememberScene rememberCollisionSystem rememberFillLightNode rememberViewNodeManager
 rememberSplatCloud`.split(
     /\s+/
