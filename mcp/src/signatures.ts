@@ -1,5 +1,6 @@
-import { API_SURFACE } from "./generated/api-surface.js";
+import { SYMBOLS } from "./generated/symbols.js";
 import { closingBracket, splitArguments } from "./kotlin-scan.js";
+import { isCurrent } from "./symbols.js";
 
 export interface Parameter {
   name: string;
@@ -8,82 +9,36 @@ export interface Parameter {
   optional: boolean;
 }
 
-/**
- * What the guide and the recipes already use, and the surface gets at the next release: it is that of
- * the last one. The parameters come right after the one named by `after`, in the overloads that have
- * it. An entry the surface holds does nothing, and can go.
- */
-const NEXT_RELEASE: Record<string, { after: string; parameters: Parameter[] }> = {
-  ARSceneView: {
-    after: "planeDepthOcclusion",
-    parameters: [{ name: "objectExposure", type: "Float", optional: true }],
-  },
-  AutoPlacementScene: {
-    after: "sceneContent",
-    parameters: [
-      { name: "surfaceMirrorer", type: "SurfaceMirrorer?", optional: true },
-      { name: "objectExposure", type: "Float", optional: true },
-    ],
-  },
-  SceneView: {
-    after: "stage",
-    parameters: [{ name: "cameraState", type: "SceneCameraState?", optional: true }],
-  },
-  SplatNode: {
-    after: "shownSplats",
-    parameters: [
-      { name: "scaleToUnits", type: "Float?", optional: true },
-      { name: "centerOrigin", type: "Position?", optional: true },
-    ],
-  },
-};
-
 let composables: Map<string, Parameter[][]> | undefined;
 
 /**
- * The parameters of the composable `name`, one list for each overload, or `undefined` when the
- * generated API surface does not hold it. Read from the surface `get_api_surface` serves, so the
- * lists cannot drift from the source.
+ * The parameters of the composable `name`, one list for each overload, or `undefined` when SceneView
+ * does not declare it. Read from the sources, like every other name the validator knows: the surface
+ * `get_api_surface` starts from is that of the last release, without the less common composables.
  */
 export function composableOverloads(name: string): Parameter[][] | undefined {
-  composables ??= readComposables(API_SURFACE);
-  const next = NEXT_RELEASE[name];
-  if (next) {
-    const overloads = composables.get(name);
-    // Leave compatibility overloads alone once the new signature ships.
-    if (
-      overloads?.some((args) => next.parameters.every((p) => args.some((a) => a.name === p.name)))
+  composables ??= readComposables(
+    Object.values(SYMBOLS.signatures).flatMap((declared) =>
+      Object.values(declared).flatMap((signatures) => {
+        const current = signatures.filter(isCurrent);
+        return current.length ? current : signatures;
+      })
     )
-      return overloads;
-    return overloads?.map((overload) => {
-      const at = overload.findIndex(({ name }) => name === next.after) + 1;
-      if (!at) return overload;
-      const args = [...overload];
-      next.parameters.forEach((p, index) => {
-        if (!args.some((a) => a.name === p.name)) args.splice(at + index, 0, p);
-      });
-      return args;
-    });
-  }
-  if (!DEPRECATED_SCENES[name]) return composables.get(name);
-  const childNodes = { name: "childNodes", type: "List<Node>", optional: true };
-  return composables.get(DEPRECATED_SCENES[name])?.map((overload) => [childNodes, ...overload]);
+  );
+  return composables.get(name);
 }
 
-/**
- * The 2.x names. The surface leaves deprecated calls out, and these take the parameters of their
- * replacement, plus the list of nodes.
- */
+/** The 2.x names, and their replacement. */
 export const DEPRECATED_SCENES: Record<string, string> = {
   Scene: "SceneView",
   ARScene: "ARSceneView",
 };
 
-function readComposables(surface: string): Map<string, Parameter[][]> {
+function readComposables(signatures: string[]): Map<string, Parameter[][]> {
   const result = new Map<string, Parameter[][]>();
-  for (const line of surface.split("\n")) {
+  for (const line of signatures) {
     const match =
-      /@Composable\s+(?:@\w+\s+)*(?:inline\s+)?fun\s+(?:<[^>]+>\s+)?(?:[\w.]+\.)?(\w+)\(/.exec(
+      /@Composable\s+(?:@\w+\s+)*(?:inline\s+)?fun\s+(?:<[^>]+>\s+)?(?:[\w.<>]+\.)?(\w+)\(/.exec(
         line
       );
     if (!match) continue;
