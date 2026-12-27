@@ -436,6 +436,9 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
         moveGestureDetector.onTouchEvent(event)
         rotateGestureDetector.onTouchEvent(event)
         scaleGestureDetector.onTouchEvent(event)
+        // An edit the previous stream left open has just been ended by this DOWN: it is not a
+        // release, nothing coasts under the new finger.
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) editingInertia.stopAll()
 
         if (event.actionMasked == MotionEvent.ACTION_UP ||
             event.actionMasked == MotionEvent.ACTION_CANCEL
