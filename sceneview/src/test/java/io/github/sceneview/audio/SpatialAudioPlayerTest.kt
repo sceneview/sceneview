@@ -102,6 +102,9 @@ class SpatialAudioPlayerTest {
     private val audio get() = shadowOf(app.getSystemService(Context.AUDIO_SERVICE) as AudioManager)
     private val focus get() = checkNotNull(audio.lastAudioFocusRequest) { "never asked for the focus" }.listener
     private val unplugged = Intent(AudioManager.ACTION_AUDIO_BECOMING_NOISY)
+    private val listensForUnplug
+        get() = shadowOf(app).registeredReceivers.any { it.intentFilter.hasAction(unplugged.action) }
+
     private fun idle() = shadowOf(Looper.getMainLooper()).idle()
     private fun isHeard(player: SpatialAudioPlayer) = shadowOf(nativePlayer(player)).isReallyPlaying
 
@@ -128,13 +131,14 @@ class SpatialAudioPlayerTest {
         assertEquals(AudioManager.AUDIOFOCUS_GAIN, request.durationHint)
         voice.play()
         assertSame(request, audio.lastAudioFocusRequest)
+        assertTrue(listensForUnplug)
 
         music.destroy()
         assertNull(audio.lastAbandonedAudioFocusListener)
         assertTrue(isHeard(voice))
         voice.pause()
         assertSame(request.listener, audio.lastAbandonedAudioFocusListener)
-        assertTrue(shadowOf(app).getReceiversForIntent(unplugged).isEmpty())
+        assertFalse(listensForUnplug)
     }
 
     @Test
@@ -182,7 +186,7 @@ class SpatialAudioPlayerTest {
         voice.play()
         idle()
         assertFalse(isHeard(voice))
-        assertTrue(shadowOf(app).getReceiversForIntent(unplugged).isEmpty())
+        assertFalse(listensForUnplug)
         audio.setNextFocusRequestResponse(AudioManager.AUDIOFOCUS_REQUEST_GRANTED)
         voice.play()
         assertTrue(isHeard(voice))
