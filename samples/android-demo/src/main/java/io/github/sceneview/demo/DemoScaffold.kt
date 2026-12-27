@@ -496,6 +496,9 @@ val LocalDemoSheetCover = androidx.compose.runtime.compositionLocalOf { 0.dp }
  */
 val LocalDemoBottomChromeCover = androidx.compose.runtime.compositionLocalOf { 0.dp }
 
+/** The dock and its gutter alone, measured: what a model stands above when the hint on the dock may cross it. */
+internal val LocalDemoDockBand = androidx.compose.runtime.compositionLocalOf { 0.dp }
+
 /**
  * What the scaffold draws **over the `scene` slot**, measured inwards from the slot's own top and
  * bottom edges: the identity row and the status bar at the top; at the bottom, whichever reaches
@@ -1310,6 +1313,7 @@ fun DemoScaffold(
                                     }
                                 },
                                 LocalDemoBottomChromeCover provides bottomChromeCover,
+                                LocalDemoDockBand provides dockBandClearance,
                                 LocalDemoSheetCover provides settingsSheetCover,
                                 LocalDemoSceneBottomCard provides reportSceneBottomCard,
                                 io.github.sceneview.ar.LocalAROverlayVisibility provides reportSdkOverlay,

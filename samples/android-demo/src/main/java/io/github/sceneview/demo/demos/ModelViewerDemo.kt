@@ -126,6 +126,7 @@ import io.github.sceneview.demo.FIRST_FRAME_SCRIM_TIMEOUT_MS
 import io.github.sceneview.demo.demos.internal.Presented
 import io.github.sceneview.demo.demos.internal.ReleaseRetiredStudioResources
 import io.github.sceneview.demo.LocalDemoChromeTopInset
+import io.github.sceneview.demo.LocalDemoDockBand
 import io.github.sceneview.demo.LocalDemoFullScreen
 import io.github.sceneview.demo.LocalDemoOpenRecipe
 import io.github.sceneview.demo.LocalDemoSceneCover
@@ -2904,7 +2905,11 @@ internal data class ViewerModelBand(val top: Dp, val bottom: Dp) {
 @Composable
 internal fun viewerModelBand(home: Boolean): ViewerModelBand = ViewerModelBand(
     top = LocalDemoChromeTopInset.current + if (home && homeLockupFits()) HOME_LOCKUP_TOP_RESERVE else 0.dp,
-    bottom = SETTINGS_FAB_RESERVED_SPACE + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
+    bottom = maxOf(
+        SETTINGS_FAB_RESERVED_SPACE + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
+        // On a narrow phone Home's tools take two rows: the dock covered the model's feet.
+        LocalDemoDockBand.current,
+    ),
 )
 
 /** Large text puts the gesture hint over the model: it leaves, and the scene stays clear. */
