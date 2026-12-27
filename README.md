@@ -61,10 +61,12 @@ import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
 import io.github.sceneview.rememberModelInstance
 
+private const val CAR = "https://sceneview.dev/models/platforms/ToyCar.glb"
+
 @Composable
 fun ModelScreen() {
     SceneView(stage = SceneStage.Studio) {
-        rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let { instance ->
+        rememberModelInstance(modelLoader, CAR)?.let { instance ->
             ModelNode(modelInstance = instance, scaleToUnits = 1.0f, autoAnimate = true)
         }
     }
@@ -133,11 +135,13 @@ import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
 
+private const val CHAIR = "https://sceneview.dev/models/platforms/SheenChair.glb"
+
 @Composable
 fun ARPlacementScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    val instance = rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")
+    val instance = rememberModelInstance(modelLoader, CHAIR)
     val state = rememberAutoPlacementState()
 
     AutoPlacementScene(
@@ -153,8 +157,8 @@ fun ARPlacementScreen() {
 ```
 
 <p align="center">
-  <img src="docs/docs/assets/images/recipes/ar-tap-to-place.webp" alt="SheenChair placed at real size on a wooden floor in Android AR with AutoPlacementScene" width="280"><br>
-  <sub><code>SheenChair.glb</code> placed on a wooden floor with <code>AutoPlacementScene</code>.</sub>
+  <img src="docs/docs/assets/images/guides/chair-ar-floor.webp" alt="Leather armchair standing on a real tiled floor in Android AR with SceneView" width="280"><br>
+  <sub>A 3D armchair on a real floor, filmed on a phone.</sub>
 </p>
 
 `AutoPlacementModel` uses the asset's actual size by default; pass `scaleToUnits` to fit it to a preview size. The surface guide fades after placement, and gestures (including double tap) work anywhere on screen. For floor-drag bounds, contact shadows, fallback timing, and `recenter()`, see [automatic placement](docs/docs/cheatsheet.md#automatic-placement-recommended) and [the placement migration guide](https://sceneview.dev/docs/migration/#from-placementscene-to-autoplacementscene). For custom hit tests, anchors and session callbacks, use [`ARSceneView`](https://sceneview.dev/docs/quickstart/).
@@ -190,18 +194,9 @@ Without React, import `sceneview-web/viewer`. See the [web guide](https://scenev
 
 ## What it opens and does on Android
 
-<p align="center">
-  <a href="https://sceneview.dev/docs/whats-new/">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="website-static/assets/brand/sceneview-4.85-release-dark.webp">
-      <img src="website-static/assets/brand/sceneview-4.85-release-light.webp" alt="SceneView 4.85 on Android: shaped shadows in SceneStage.Studio, centerOrigin pivot, grounded SplatNode scans, and ARFallbackSceneView in a room" width="100%">
-    </picture>
-  </a>
-</p>
-
 <table width="100%">
   <tr>
-    <td width="50%" align="center" valign="top">
+    <td width="33%" align="center" valign="top">
       <a href="https://sceneview.dev/product-configurator.html">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="docs/docs/assets/images/recipes/model-parts-dark.webp">
@@ -210,7 +205,7 @@ Without React, import `sceneview-web/viewer`. See the [web guide](https://scenev
       </a><br>
       <sub><strong>Part configurator:</strong> <code>onPartTap</code> + <code>hit.part.setColor()</code></sub>
     </td>
-    <td width="50%" align="center" valign="top">
+    <td width="33%" align="center" valign="top">
       <a href="https://sceneview.dev/android-stl-3mf-viewer.html">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="website-static/assets/demos/icosahedron-3mf-dark.webp">
@@ -219,10 +214,16 @@ Without React, import `sceneview-web/viewer`. See the [web guide](https://scenev
       </a><br>
       <sub><strong>3MF, STL, OBJ, PLY:</strong> converted in memory</sub>
     </td>
+    <td width="33%" align="center" valign="top">
+      <a href="https://sceneview.dev/docs/gaussian-splats/">
+        <img src="website-static/assets/demos/splat-raccoon.webp" alt="Gaussian splat scan of two raccoons in a tree trunk, rendered by SplatNode" width="100%">
+      </a><br>
+      <sub><strong>Gaussian splats:</strong> <code>SplatNode</code></sub>
+    </td>
   </tr>
 </table>
 
-**What it opens and does on Android** (the calls go inside `SceneView { }`):
+The calls go inside `SceneView { }`:
 
 - **GLB and glTF:** `rememberModelInstance(modelLoader, "models/chair.glb")?.let { ModelNode(modelInstance = it, scaleToUnits = 1.0f) }`.
 - **Tap one part of a model and color it, since 4.84:** `ModelNode(modelInstance = it, onPartTap = { hit -> hit.part.setColor(Color.Red) })`, and `hit.part.reset()` to undo. Before 4.84, a tap gives the whole model. [3D product configurator](https://sceneview.dev/product-configurator.html).
@@ -236,36 +237,13 @@ Without React, import `sceneview-web/viewer`. See the [web guide](https://scenev
 
 | Platform | Status | Install &amp; docs |
 |---|---|---|
-| Android 3D / AR | Stable | `io.github.sceneview:sceneview:4.84.0` / `arsceneview:4.84.0` · [Google Play](https://play.google.com/store/apps/details?id=io.github.sceneview.demo) |
+| Android 3D / AR | Stable | `io.github.sceneview:sceneview:4.84.0` / `io.github.sceneview:arsceneview:4.84.0` · [Google Play](https://play.google.com/store/apps/details?id=io.github.sceneview.demo) |
 | Web | Alpha | `npm install sceneview-web` or [script tags](#web) · [Web demo](https://sceneview.dev/web-demo/) |
 | Compose Multiplatform / desktop (JVM) | Alpha — viewer subset | `io.github.sceneview:sceneview-compose:4.84.0` · [Desktop sample](samples/desktop-demo/) |
 | Android TV | Alpha | Android 3D artifact · [TV sample](samples/android-tv-demo/) |
 | Android XR | Preview — opt-in | AR artifact + XR dependency · [XR setup](https://sceneview.dev/docs/android-xr/) |
-| KMP core (math, collision, geometry, physics) | Shared library | `io.github.sceneview:sceneview-core:4.84.0` / `sceneview-core-js:4.84.0` · [Architecture](https://sceneview.dev/docs/architecture/) |
+| KMP core (math, collision, geometry, physics) | Shared library | `io.github.sceneview:sceneview-core:4.84.0` / `io.github.sceneview:sceneview-core-js:4.84.0` · [Architecture](https://sceneview.dev/docs/architecture/) |
 | SwiftUI, Flutter, React Native | End of life at 4.68.0 | [What this means](DEPRECATION.md) · [Retained documentation](https://sceneview.dev/docs/end-of-life/) |
-
-<table width="100%">
-  <tr>
-    <td width="32%" align="center" valign="top">
-      <a href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo">
-        <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="website-static/assets/demos/runs-on-android-dark.webp">
-          <img src="website-static/assets/demos/runs-on-android-light.webp" alt="SceneView Android Demo rendering a 3D Phoenix model in Jetpack Compose" width="135">
-        </picture>
-      </a><br>
-      <sub><strong>Android Demo</strong> · <a href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo">Google Play</a></sub>
-    </td>
-    <td width="68%" align="center" valign="top">
-      <a href="https://sceneview.dev/web-demo/">
-        <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="website-static/assets/demos/web-demo-open-dark.webp">
-          <img src="website-static/assets/demos/web-demo-open-light.webp" alt="SceneView Web Demo rendering a KitchenAid stand mixer in Filament.js WebGL2" width="440">
-        </picture>
-      </a><br>
-      <sub><strong>Web Demo (Alpha)</strong> · <a href="https://sceneview.dev/web-demo/">Try in browser</a></sub>
-    </td>
-  </tr>
-</table>
 
 ## Use with AI
 
