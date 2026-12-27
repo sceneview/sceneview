@@ -544,4 +544,30 @@ class CollaborativeStateTest {
         assertTrue(state.apply(place("p1", clock = 5L)))
         assertEquals(1, state.placedNodes.size)
     }
+
+    @Test
+    fun `a placed node changed by the app does not change what a late joiner receives`() {
+        val state = CollaborativeState(local)
+        val sent = CollaborativeMessage.NodeState(
+            peerId = "p1",
+            nodeKey = "chair",
+            modelKey = "chair",
+            translation = floatArrayOf(0f, 0f, 0f),
+            quaternion = floatArrayOf(0f, 0f, 0f, 1f),
+            scale = floatArrayOf(1f, 1f, 1f),
+            logicalClock = 1L,
+        )
+        state.applyRemote(sent, nowEpochMs = 1L)
+
+        // The app previews a move in place, and has not published it.
+        val shown = state.placedNodes.single()
+        shown.translation[0] = 2f
+        shown.quaternion[0] = 1f
+        shown.scale[0] = 3f
+
+        val replayed = state.replayWrites().single() as CollaborativeMessage.NodeState
+        assertEquals(0f, replayed.translation[0], 0f)
+        assertEquals(0f, replayed.quaternion[0], 0f)
+        assertEquals(1f, replayed.scale[0], 0f)
+    }
 }

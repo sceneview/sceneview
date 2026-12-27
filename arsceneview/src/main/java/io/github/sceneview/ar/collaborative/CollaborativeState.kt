@@ -264,9 +264,10 @@ public constructor(
         val placed = PlacedNode(
             nodeKey = key,
             modelKey = message.modelKey,
-            translation = message.translation,
-            quaternion = message.quaternion,
-            scale = message.scale,
+            // The app holds this one and may write in its arrays. The message is replayed as it came.
+            translation = message.translation.copyOf(),
+            quaternion = message.quaternion.copyOf(),
+            scale = message.scale.copyOf(),
             ownerPeerId = message.peerId,
         )
         val version = if (message.logicalClock > 0L) {
