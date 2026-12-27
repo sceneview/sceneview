@@ -8,6 +8,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -18,7 +22,9 @@ import io.github.sceneview.RenderQuality
 import io.github.sceneview.SceneView
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberView
+import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
+import io.github.sceneview.math.Size
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.render.StageScreen.Companion.distance
 import org.junit.Assert.assertTrue
@@ -187,6 +193,158 @@ class DefaultLookRenderTest {
     }
 
     @Test
+    fun an_object_that_turns_without_a_pause_gets_the_shadow_of_its_shape() {
+        StageScreen(dark = false).use { screen ->
+            val turning = mutableStateOf(true)
+            screen.show {
+                Box(Modifier.fillMaxSize().background(APP)) {
+                    var angle by remember { mutableFloatStateOf(20f) }
+                    if (turning.value) LaunchedEffect(Unit) {
+                        val start = withFrameNanos { it }
+                        // A plate: a turn every nine seconds, a new angle on every frame.
+                        while (true) angle = 20f + (withFrameNanos { it } - start) / 1e9f * 40f
+                    }
+                    SceneView(Modifier.fillMaxSize(), stage = SceneStage.Studio) {
+                        // One object of twelve thin bars. The ellipse under its box is darkest
+                        // in the middle of the floor; its own shadow leaves the middle clear.
+                        Node(rotation = Rotation(y = angle)) {
+                            val t = 0.03f
+                            for (a in listOf(-0.5f, 0.5f)) for (b in listOf(-0.5f, 0.5f)) {
+                                CubeNode(size = Size(1f, t, t), position = Position(0f, a + 0.5f, b))
+                                CubeNode(size = Size(t, 1f, t), position = Position(a, 0.5f, b))
+                                CubeNode(size = Size(t, t, 1f), position = Position(a, b + 0.5f, 0f))
+                            }
+                        }
+                    }
+                }
+            }
+            // It never stands still: time for a software GPU to build the programs and for a
+            // silhouette to be taken on the way, if one can be.
+            Thread.sleep(20_000)
+            val turned = screen.capture().also { comparator.saveToDisk(it, "default_look_wire_turning") }
+            turning.value = false
+            Thread.sleep(2_000)
+            val still = screen.captureWhenStill { true }
+                .also { comparator.saveToDisk(it, "default_look_wire_still") }
+            val onThePlate = floorMiddle(turned)
+            val atRest = floorMiddle(still)
+            assertTrue(
+                "the middle of the floor keeps $onThePlate of its light under the turning object " +
+                    "and $atRest once it stands: it had the ellipse, not its shadow",
+                kotlin.math.abs(onThePlate - atRest) < 0.06f
+            )
+        }
+    }
+
+    /**
+     * How much of the app's light is left in the middle of the shadow, about the screen's middle
+     * column: the object turns about it. The upper quartile of a small window, so that the line
+     * of a bar's shadow crossing it, or a bar in front of it, does not count.
+     */
+    private fun floorMiddle(shot: Bitmap): Float {
+        val app = APP.toArgb()
+        fun light(x: Int, y: Int): Float? {
+            val pixel = shot.getPixel(x, y)
+            val dim = luminance(pixel) / luminance(app).toFloat()
+            val tinted = (0xFF shl 24) or
+                ((app shr 16 and 0xFF) * dim).toInt().shl(16) or
+                ((app shr 8 and 0xFF) * dim).toInt().shl(8) or
+                ((app and 0xFF) * dim).toInt()
+            return dim.takeIf { it in 0.3f..1.02f && distance(pixel, tinted) <= 6 }
+        }
+        val x = shot.width / 2
+        val reach = shot.width / 30
+        val shaded = (0 until shot.height).filter { y ->
+            (x - reach..x + reach).any { column -> light(column, y)?.let { it < 0.93f } == true }
+        }
+        assertTrue("no shadow about the middle column", shaded.isNotEmpty())
+        val y = (shaded.first() + shaded.last()) / 2
+        val around = buildList {
+            for (dy in -reach / 3..reach / 3) for (dx in -reach..reach) light(x + dx, y + dy)?.let { add(it) }
+        }.sorted()
+        assertTrue("the middle of the shadow is hidden", around.isNotEmpty())
+        return around[around.size * 3 / 4]
+    }
+
+    @Test
+    fun two_objects_apart_each_have_their_shadow() {
+        StageScreen(dark = false).use { screen ->
+            screen.shoot("default_look_two_apart_before") { loaded ->
+                SceneView(
+                    Modifier.fillMaxSize(),
+                    onFrame = shown(loaded),
+                    stage = SceneStage.Studio
+                ) {
+                    LaunchedEffect(Unit) { loaded.incrementAndGet() }
+                    CubeNode(size = Size(0.4f), position = Position(x = -1.2f, y = 0.2f))
+                    CubeNode(size = Size(0.4f), position = Position(x = 1.2f, y = 0.2f))
+                }
+            }
+            // The silhouettes are taken once the content has stood still.
+            Thread.sleep(4_000)
+            val shot = screen.captureWhenStill { true }
+                .also { comparator.saveToDisk(it, "default_look_two_apart") }
+            // Under one box of the whole scene, the ground between the cubes is in shadow.
+            val shaded = shadowColumns(shot)
+            val first = shaded.indexOf(true)
+            val last = shaded.lastIndexOf(true)
+            assertTrue("no shadow", first >= 0)
+            var gap = 0
+            var widest = 0
+            for (x in first..last) {
+                gap = if (shaded[x]) 0 else gap + 1
+                widest = maxOf(widest, gap)
+            }
+            assertTrue(
+                "the shadow runs from $first to $last of ${shot.width} with no more than $widest clear",
+                widest > shot.width / 10
+            )
+        }
+    }
+
+    @Test
+    fun on_a_dark_screen_the_shadow_grounds_the_object_on_its_floor_pool() {
+        StageScreen(dark = false).use { screen ->
+            val darkApp = Color(0xFF14161B)
+            val loaded = AtomicInteger()
+            screen.show {
+                Box(Modifier.fillMaxSize().background(darkApp)) {
+                    SceneView(
+                        Modifier.fillMaxSize(),
+                        onFrame = shown(loaded),
+                        stage = SceneStage(darkBackground = true),
+                    ) {
+                        LaunchedEffect(Unit) { loaded.incrementAndGet() }
+                        // Four legs supporting a raised seat, so the floor pool shows under it
+                        // while the contact crease carves beneath each leg.
+                        for (lx in listOf(-0.35f, 0.35f)) for (lz in listOf(-0.35f, 0.35f)) {
+                            CubeNode(size = Size(0.06f, 0.4f, 0.06f), position = Position(lx, 0.2f, lz))
+                        }
+                        CubeNode(size = Size(0.85f, 0.08f, 0.85f), position = Position(y = 0.44f))
+                    }
+                }
+            }
+            Thread.sleep(3_500)
+            val shot = screen.captureWhenStill(timeoutMillis = 120_000) { loaded.get() >= MODEL_FRAMES }
+                .also { comparator.saveToDisk(it, "default_look_dark_grounded") }
+            val bgLum = luminance(darkApp.toArgb())
+            var poolBrighter = 0
+            var contactDarker = 0
+            for (y in shot.height / 2 until shot.height * 4 / 5 step 2) {
+                for (x in shot.width / 6 until shot.width * 5 / 6 step 2) {
+                    val pixel = shot.getPixel(x, y)
+                    val lum = luminance(pixel)
+                    // Neutral floor pixels only (exclude the white/grey table geometry).
+                    if (lum in (bgLum + 3)..(bgLum + 45)) poolBrighter++
+                    if (lum < bgLum - 4) contactDarker++
+                }
+            }
+            assertTrue("expected a studio floor pool brighter than dark bg ($poolBrighter px)", poolBrighter > 40)
+            assertTrue("expected a contact shadow darker than dark bg ($contactDarker px)", contactDarker > 20)
+        }
+    }
+
+    @Test
     fun a_dark_object_on_a_see_through_scene_has_smooth_edges() {
         StageScreen(dark = false).use { screen ->
             // Multisampled, as the stage sets it.
@@ -261,11 +419,16 @@ class DefaultLookRenderTest {
 
     /** First and last column where the app is darkened without changing hue: the shadow. */
     private fun shadowSpan(shot: Bitmap): Pair<Int, Int> {
+        val shaded = shadowColumns(shot)
+        return (shaded.indexOf(true).takeIf { it >= 0 } ?: shot.width) to shaded.lastIndexOf(true)
+    }
+
+    /** For each column, whether the app is darkened there without changing hue: the shadow. */
+    private fun shadowColumns(shot: Bitmap): BooleanArray {
         val app = APP.toArgb()
-        var left = shot.width
-        var right = -1
+        val shaded = BooleanArray(shot.width)
         for (y in 0 until shot.height step 2) {
-            for (x in 0 until shot.width step 2) {
+            for (x in 0 until shot.width) {
                 val pixel = shot.getPixel(x, y)
                 val dim = luminance(pixel) / luminance(app).toFloat()
                 if (dim !in 0.6f..0.96f) continue
@@ -274,11 +437,10 @@ class DefaultLookRenderTest {
                     ((app shr 8 and 0xFF) * dim).toInt().shl(8) or
                     ((app and 0xFF) * dim).toInt()
                 if (distance(pixel, tinted) > 6) continue
-                if (x < left) left = x
-                if (x > right) right = x
+                shaded[x] = true
             }
         }
-        return left to right
+        return shaded
     }
 
     private fun StageScreen.shoot(
