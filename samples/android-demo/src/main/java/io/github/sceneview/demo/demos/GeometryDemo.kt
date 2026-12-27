@@ -32,6 +32,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.google.android.filament.MaterialInstance
+import io.github.sceneview.ExperimentalSceneViewApi
 import io.github.sceneview.SceneScope
 import io.github.sceneview.SceneView
 import io.github.sceneview.SurfaceType
@@ -56,6 +57,7 @@ import io.github.sceneview.demo.driving
 import io.github.sceneview.demo.isDemoSideLayout
 import io.github.sceneview.demo.rememberContinuousCameraManipulator
 import io.github.sceneview.demo.rememberFirstFrameState
+import io.github.sceneview.demo.theme.Atelier
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.ConnectedChoiceRow
@@ -64,6 +66,7 @@ import io.github.sceneview.demo.ui.GlassChipStyle
 import io.github.sceneview.demo.ui.ScrollingChipRow
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.math.Direction
+import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
 import io.github.sceneview.math.Size
 import io.github.sceneview.math.colorOf
@@ -71,19 +74,32 @@ import io.github.sceneview.math.toLinearSpace
 import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberEnvironmentLoader
+import io.github.sceneview.rememberMainLightNode
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberRenderInvalidator
 import io.github.sceneview.sample.LifecycleAwareLaunchedEffect
+import io.github.sceneview.sample.rememberMaterialInstance
 import io.github.sceneview.sample.ui.LabeledSlider
 
-/** Where the spin is parked in QA mode, so two captures of the same state are the same picture. */
-private const val QA_SPIN_DEGREES = 30f
+/** Where the stand is parked in QA mode, so two captures of the same state are the same picture. */
+private const val QA_SPIN_DEGREES = 0f
+
+/** The stand turns once every 20 s, slowly enough to look at a shape as it passes. */
+private const val SPIN_DEGREES_PER_SECOND = 18f
 
 /**
  * Tessellation of the round shapes, set once at creation: the library defaults (24 sides) show
  * their facets on the silhouette of a mirror finish at this size.
  */
 private const val ROUND_SEGMENTS = 48
+
+/** The rim of the stand spans the screen: more sides than the shapes. */
+private const val STAND_SEGMENTS = 128
+private const val STAND_ROUGHNESS = 0.5f
+
+private val KEY_LIGHT_DIRECTION = Direction(0.4f, -0.7f, 0.55f)
+private const val SHADOW_INTENSITY_LIGHT = 0.34f
+private const val SHADOW_INTENSITY_DARK = 0.24f
 
 /** Dielectric reflectance of the shared material — `createColorInstance`'s default, 4 % F0. */
 private const val UNIFORM_REFLECTANCE = 0.5f
@@ -93,24 +109,27 @@ private val SIDE_BY_SIDE_CONTROLS_MIN_WIDTH = 560.dp
 
 /**
  * The seven built-in geometry primitives of `SceneScope` — `CubeNode`, `SphereNode`,
- * `CylinderNode`, `ConeNode`, `TorusNode`, `CapsuleNode`, `PlaneNode` — side by side on the stage.
+ * `CylinderNode`, `ConeNode`, `TorusNode`, `CapsuleNode`, `PlaneNode` — together on a display stand.
  *
  * On screen:
- * - **Shape chips** over the scene show or hide each primitive. A hidden shape leaves its slot
+ * - The **stand** is one parent `Node`: turning it turns the seven shapes. It takes their shadows,
+ *   so each one is seen to rest on something, in the light theme and in the dark one.
+ * - **Shape chips** over the scene show or hide each primitive. A hidden shape leaves its place
  *   empty; nothing else moves and the camera stays where it is.
- * - **Animate** (dock) starts and stops the spin; **Recenter** (dock) brings the camera home.
+ * - **Animate** (dock) starts and stops the turn; **Recenter** (dock) brings the camera home.
  * - The shapes open in **studio finishes**, one material each — chrome, gold, copper, satin
- *   aluminium, glazed ceramic, two anodised metals ([studioFinish]) — lit by the warm
+ *   aluminium, glazed ceramic, anodised blue ([studioFinish]) — lit by the warm
  *   studio HDR, so what reads first is the light they reflect, not a flat tint.
  * - **Settings** switches them to **one material** they all share: Metallic and Roughness, the
  *   whole PBR range from chalk to mirror. Dragging either slider makes that switch on its own.
  *   Reset restores the screen as it opens.
  *
  * The scene is full-bleed and fitted to the band the chrome leaves free, in portrait and in
- * landscape: the band goes to `SceneView(contentPadding = …)`, [GeometryLayout] picks the
- * arrangement and frames it with `fitCameraToBounds`, [GeometryDemoState] holds what the user
- * changed, and this file wires them to the screen.
+ * landscape: the band goes to `SceneView(contentPadding = …)`, [GeometryLayout] places the shapes
+ * and frames the stand with `fitCameraToBounds`, [GeometryDemoState] holds what the user changed,
+ * and this file wires them to the screen.
  */
+@OptIn(ExperimentalSceneViewApi::class)
 @Composable
 fun GeometryDemo(onBack: () -> Unit) {
     // Inspection mode (Android Studio @Preview pane, Robolectric tests): leave before any
@@ -138,6 +157,17 @@ fun GeometryDemo(onBack: () -> Unit) {
     val materials =
         rememberShapeMaterials(materialLoader, state.finish, isDark, state.metallic, state.roughness)
     LaunchedEffect(state.finish, isDark, state.metallic, state.roughness) { renderInvalidator.requestRender() }
+
+    // The stand is no part of the finishes: a neutral, a little lighter than the backdrop.
+    val standMaterial = rememberMaterialInstance(
+        materialLoader,
+        color = if (isDark) Atelier.InkSurfaceHigh else Color.White,
+        metallic = 0f,
+        roughness = STAND_ROUGHNESS,
+    )
+
+    // From behind, on the left: the shadows fall toward the camera, where they are seen.
+    val keyLight = rememberMainLightNode(engine) { lightDirection = KEY_LIGHT_DIRECTION }
 
     val spinDegrees = rememberSpinDegrees(spinning = state.spinning)
 
@@ -187,11 +217,8 @@ fun GeometryDemo(onBack: () -> Unit) {
             // Fit once at rest. The live padding follows Settings without rebuilding the orbit.
             val frame = geometrySceneFrame()
             val restAspect = frame.restingAspect
-            val arrangement = GeometryLayout.arrangementFor(restAspect)
             val qaDistance = DemoSettings.cameraDistance
-            val home = remember(arrangement, restAspect, qaDistance) {
-                GeometryLayout.framing(arrangement, restAspect, qaDistance)
-            }
+            val home = remember(restAspect, qaDistance) { GeometryLayout.framing(restAspect, qaDistance) }
 
             // A Filament manipulator has no "go home": the orbit is rebuilt at its framing on
             // Recenter and Reset, and the continuity layer eases the camera there from wherever
@@ -206,19 +233,13 @@ fun GeometryDemo(onBack: () -> Unit) {
             // and Recenter would wait for the next touch to be seen.
             LaunchedEffect(homeOrbit) { renderInvalidator.requestRender() }
 
-            // The lens goes with the band at rest too: 28 mm on a portrait phone, longer on the
-            // shallow band a landscape one leaves, where 28 mm would stretch the ends of the row.
-            val focalLength = GeometryLayout.focalLengthMm(restAspect).toDouble()
-            val cameraNode = rememberCameraNode(engine) { this.focalLength = focalLength }
-            LaunchedEffect(cameraNode, focalLength) {
-                cameraNode.focalLength = focalLength
-                renderInvalidator.requestRender()
-            }
+            val cameraNode = rememberCameraNode(engine) { focalLength = GeometryLayout.FOCAL_LENGTH_MM }
 
             SceneView(
                 modifier = Modifier.fillMaxSize().demoStudioBackdrop(frame.contentPadding),
                 contentPadding = frame.contentPadding,
                 cameraNode = cameraNode,
+                mainLightNode = keyLight,
                 onFrame = firstFrame.onFrame,
                 engine = engine,
                 materialLoader = materialLoader,
@@ -228,15 +249,25 @@ fun GeometryDemo(onBack: () -> Unit) {
                 renderInvalidator = renderInvalidator,
                 surfaceType = SurfaceType.TextureSurface,
                 isOpaque = false,
-                // Every shape owns a slot. Auto-centring would move the survivors each time one
+                // Every shape owns a place. Auto-centring would move the survivors each time one
                 // is hidden, and the camera with them.
                 autoCenterContent = false,
             ) {
-                GeometryShapes(
-                    visibleShapes = state.visibleShapes,
-                    arrangement = arrangement,
-                    materials = materials,
-                    spinDegrees = spinDegrees.floatValue,
+                // The parent of the stand and of the shapes: one rotation turns them all.
+                Node(rotation = Rotation(y = spinDegrees.floatValue)) {
+                    CylinderNode(
+                        radius = GeometryLayout.STAND_RADIUS,
+                        height = GeometryLayout.STAND_THICKNESS,
+                        sideCount = STAND_SEGMENTS,
+                        materialInstance = standMaterial,
+                        position = Position(y = -GeometryLayout.STAND_THICKNESS / 2f),
+                    )
+                    GeometryShapes(visibleShapes = state.visibleShapes, materials = materials)
+                }
+                ShadowGround(
+                    size = Size(6f, 0f, 6f),
+                    position = Position(y = -GeometryLayout.STAND_THICKNESS),
+                    shadowIntensity = if (isDark) SHADOW_INTENSITY_DARK else SHADOW_INTENSITY_LIGHT,
                 )
             }
         }
@@ -248,10 +279,10 @@ fun GeometryDemo(onBack: () -> Unit) {
 internal fun BoxWithConstraintsScope.geometrySceneFrame() = demoSceneFrame(floatTitle = isDemoSideLayout())
 
 /**
- * The two brand blues and purples of [GeometryFinish.Uniform], in turn, so no two neighbors in a
- * row share one. The stage follows the theme and so do they: the deep pair stands out on the light
- * backdrop, where the pale one measures under 2:1, and the pale pair on the dark one, where it is
- * the deep one that sinks.
+ * The two brand blues and purples of [GeometryFinish.Uniform], in turn around the stand, so no two
+ * neighbors share one. The stage follows the theme and so do they: the deep pair stands out on the
+ * light backdrop, where the pale one measures under 2:1, and the pale pair on the dark one, where
+ * it is the deep one that sinks.
  */
 private val LIGHT_STAGE_TONES = listOf(SceneViewColors.Primary, SceneViewColors.Accent)
 private val DARK_STAGE_TONES = listOf(SceneViewColors.TintLight, SceneViewColors.TintSoft)
@@ -259,7 +290,8 @@ private val DARK_STAGE_TONES = listOf(SceneViewColors.TintLight, SceneViewColors
 /** The shape's color in [GeometryFinish.Uniform], on the light or the dark stage. */
 internal fun GeometryShape.uniformColor(isDark: Boolean): Color {
     val tones = if (isDark) DARK_STAGE_TONES else LIGHT_STAGE_TONES
-    return tones[ordinal % tones.size]
+    val slot = GeometryLayout.RING.indexOf(this).coerceAtLeast(0)
+    return tones[slot % tones.size]
 }
 
 /**
@@ -329,12 +361,6 @@ private fun rememberShapeMaterials(
         }
         instance
     }
-    // A quad has one face; without this it disappears whenever the orbit goes behind it.
-    val plane = materials.getValue(GeometryShape.Plane)
-    DisposableEffect(plane) {
-        plane.setDoubleSided(true)
-        onDispose { }
-    }
     return materials
 }
 
@@ -357,7 +383,7 @@ private fun MaterialInstance.push(
 }
 
 /**
- * The angle the shapes have turned by, advancing while [spinning] and the screen is resumed.
+ * The angle the stand has turned by, advancing while [spinning] and the screen is resumed.
  * QA mode parks it, so a capture does not depend on when it was taken.
  */
 @Composable
@@ -374,7 +400,11 @@ private fun rememberSpinDegrees(spinning: Boolean): MutableFloatState {
         while (true) {
             withFrameNanos { nanos ->
                 if (lastNanos != 0L) {
-                    degrees.floatValue = DemoMath.nextSpinDegrees(degrees.floatValue, nanos - lastNanos)
+                    degrees.floatValue = DemoMath.nextSpinDegrees(
+                        previousDegrees = degrees.floatValue,
+                        deltaNanos = nanos - lastNanos,
+                        ratePerSecond = SPIN_DEGREES_PER_SECOND,
+                    )
                 }
                 lastNanos = nanos
             }
@@ -384,29 +414,20 @@ private fun rememberSpinDegrees(spinning: Boolean): MutableFloatState {
 }
 
 /**
- * The primitives themselves, each in its slot of [arrangement]. This is the part of the demo that
- * is the public API: one `SceneScope` composable per shape, sized by plain parameters.
+ * The primitives themselves, each in its place on the stand. This is the part of the demo that is
+ * the public API: one `SceneScope` composable per shape, sized by plain parameters.
  */
 @Composable
 private fun SceneScope.GeometryShapes(
     visibleShapes: Set<GeometryShape>,
-    arrangement: GeometryLayout.Arrangement,
     materials: Map<GeometryShape, MaterialInstance>,
-    spinDegrees: Float,
 ) {
-    fun slot(shape: GeometryShape) = GeometryLayout.position(shape, arrangement)
-    fun material(shape: GeometryShape) = materials.getValue(shape)
-
-    // Tilted, then spun about the vertical: a solid of revolution turning on its own axis would
-    // look still, and a cube seen square-on would look like a square.
-    val tumble = Rotation(x = GeometryLayout.TILT_DEGREES, y = spinDegrees)
-
     if (GeometryShape.Cube in visibleShapes) {
         CubeNode(
             size = Size(GeometryLayout.CUBE_EDGE),
-            materialInstance = material(GeometryShape.Cube),
-            position = slot(GeometryShape.Cube),
-            rotation = tumble,
+            materialInstance = materials.getValue(GeometryShape.Cube),
+            position = GeometryLayout.position(GeometryShape.Cube),
+            rotation = GeometryLayout.rotation(GeometryShape.Cube),
         )
     }
     if (GeometryShape.Sphere in visibleShapes) {
@@ -414,9 +435,8 @@ private fun SceneScope.GeometryShapes(
             radius = GeometryLayout.SPHERE_RADIUS,
             stacks = ROUND_SEGMENTS,
             slices = ROUND_SEGMENTS,
-            materialInstance = material(GeometryShape.Sphere),
-            position = slot(GeometryShape.Sphere),
-            rotation = tumble,
+            materialInstance = materials.getValue(GeometryShape.Sphere),
+            position = GeometryLayout.position(GeometryShape.Sphere),
         )
     }
     if (GeometryShape.Cylinder in visibleShapes) {
@@ -424,9 +444,8 @@ private fun SceneScope.GeometryShapes(
             radius = GeometryLayout.CYLINDER_RADIUS,
             height = GeometryLayout.CYLINDER_HEIGHT,
             sideCount = ROUND_SEGMENTS,
-            materialInstance = material(GeometryShape.Cylinder),
-            position = slot(GeometryShape.Cylinder),
-            rotation = tumble,
+            materialInstance = materials.getValue(GeometryShape.Cylinder),
+            position = GeometryLayout.position(GeometryShape.Cylinder),
         )
     }
     if (GeometryShape.Cone in visibleShapes) {
@@ -434,9 +453,8 @@ private fun SceneScope.GeometryShapes(
             radius = GeometryLayout.CONE_RADIUS,
             height = GeometryLayout.CONE_HEIGHT,
             sideCount = ROUND_SEGMENTS,
-            materialInstance = material(GeometryShape.Cone),
-            position = slot(GeometryShape.Cone),
-            rotation = tumble,
+            materialInstance = materials.getValue(GeometryShape.Cone),
+            position = GeometryLayout.position(GeometryShape.Cone),
         )
     }
     if (GeometryShape.Torus in visibleShapes) {
@@ -445,11 +463,8 @@ private fun SceneScope.GeometryShapes(
             minorRadius = GeometryLayout.TORUS_MINOR_RADIUS,
             majorSegments = ROUND_SEGMENTS,
             minorSegments = ROUND_SEGMENTS / 2,
-            materialInstance = material(GeometryShape.Torus),
-            position = slot(GeometryShape.Torus),
-            // The ring lies flat (its axis is Y): stood up so the hole faces the camera once
-            // per turn instead of never.
-            rotation = Rotation(x = GeometryLayout.TORUS_TILT_DEGREES, y = spinDegrees),
+            materialInstance = materials.getValue(GeometryShape.Torus),
+            position = GeometryLayout.position(GeometryShape.Torus),
         )
     }
     if (GeometryShape.Capsule in visibleShapes) {
@@ -457,23 +472,18 @@ private fun SceneScope.GeometryShapes(
             radius = GeometryLayout.CAPSULE_RADIUS,
             height = GeometryLayout.CAPSULE_HEIGHT,
             sideSlices = ROUND_SEGMENTS,
-            materialInstance = material(GeometryShape.Capsule),
-            position = slot(GeometryShape.Capsule),
-            rotation = tumble,
+            materialInstance = materials.getValue(GeometryShape.Capsule),
+            position = GeometryLayout.position(GeometryShape.Capsule),
+            rotation = GeometryLayout.rotation(GeometryShape.Capsule),
         )
     }
     if (GeometryShape.Plane in visibleShapes) {
         PlaneNode(
-            // A flat XY quad facing +Z. `size.z` has to be 0: Plane uses all three components,
-            // and a depth would shear the quad into a diagonal surface.
-            size = Size(GeometryLayout.PLANE_EDGE, GeometryLayout.PLANE_EDGE, 0f),
-            normal = Direction(z = 1f),
-            materialInstance = material(GeometryShape.Plane),
-            position = slot(GeometryShape.Plane),
-            // Not the tumble: a zero-thickness quad spun about Y is edge-on twice a turn and
-            // vanishes. It turns in its own plane instead, tilted so it reads as a surface in
-            // space (#3237).
-            rotation = Rotation(x = GeometryLayout.TILT_DEGREES, z = spinDegrees),
+            // `x` and `z`: a flat quad. `x` and `y` would stand it upright.
+            size = Size(GeometryLayout.PLANE_EDGE, 0f, GeometryLayout.PLANE_EDGE),
+            materialInstance = materials.getValue(GeometryShape.Plane),
+            position = GeometryLayout.position(GeometryShape.Plane),
+            rotation = GeometryLayout.rotation(GeometryShape.Plane),
         )
     }
 }

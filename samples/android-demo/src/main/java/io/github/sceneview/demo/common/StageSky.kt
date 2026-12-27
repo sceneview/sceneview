@@ -58,7 +58,8 @@ class StageSky(
 @Composable
 fun themedStageSky(): StageSky {
     val chrome = themedStageChrome()
-    val light = chrome === StageChrome.Light
+    // The light chrome is built from the scheme each time: only the dark one can be compared.
+    val light = chrome !== StageChrome.Media
     return StageSky(
         zenith = chrome.ground,
         horizon = MaterialTheme.colorScheme.surfaceContainer,

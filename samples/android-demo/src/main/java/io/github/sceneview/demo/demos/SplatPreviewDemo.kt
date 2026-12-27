@@ -1,10 +1,7 @@
 package io.github.sceneview.demo.demos
 
-import io.github.sceneview.demo.common.demoStrings
-import io.github.sceneview.demo.common.DemoStrings
-import io.github.sceneview.demo.demoSideScenePadding
-import io.github.sceneview.demo.demos.internal.ArDebugFormat
 import android.util.Log
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -20,11 +17,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
 import io.github.sceneview.core.model.ModelFormat
 import io.github.sceneview.core.splat.SplatCloud
@@ -34,16 +33,24 @@ import io.github.sceneview.demo.DemoPreviewPlaceholder
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.R
+import io.github.sceneview.demo.common.DemoStrings
+import io.github.sceneview.demo.common.demoStrings
+import io.github.sceneview.demo.demoSceneFrame
+import io.github.sceneview.demo.demoSideScenePadding
+import io.github.sceneview.demo.demoStudioBackdrop
+import io.github.sceneview.demo.demos.internal.ArDebugFormat
 import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.rememberFirstFrameState
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.loadSplatCloud
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
+import io.github.sceneview.node.SplatNode
 import io.github.sceneview.rememberCameraManipulator
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberSceneCameraState
+import io.github.sceneview.rememberView
 import io.github.sceneview.sample.ui.LabeledSlider
 import kotlin.math.cos
 import kotlin.math.sin
@@ -62,6 +69,12 @@ import kotlinx.coroutines.withContext
  */
 private const val SPLAT_ASSET = "splats/raccoon_family.spz"
 
+/** Radius of the widest point kept, in the scan's meters: 99.4 % of its points are smaller. */
+private const val MAX_POINT_RADIUS = 0.01f
+
+/** The stage looks from 28° on the right. This turns the three faces halfway back to the camera. */
+private const val SCAN_TURN_DEGREES = 15f
+
 private const val TAG = "SplatPreviewDemo"
 
 /**
@@ -76,6 +89,10 @@ private const val TAG = "SplatPreviewDemo"
  * Rendering is [io.github.sceneview.node.SplatNode] (#2646): hardware-instanced oriented
  * gaussian ellipses, re-sorted back-to-front for the scene camera on a background thread whenever
  * it moves, so the translucent points composite correctly from every angle.
+ *
+ * The bundled scan is cut out by [withoutHaze] and stands in the app, on [SceneStage.Studio]: the
+ * theme shows behind it and it has a shadow. A scan the user opens can be a whole room or fade out
+ * into anything, so it keeps every point and the black view.
  */
 @Composable
 fun SplatPreviewDemo(onBack: () -> Unit) {
@@ -94,6 +111,7 @@ fun SplatPreviewDemo(onBack: () -> Unit) {
     val materialLoader = rememberMaterialLoader(engine)
     val camera = rememberSceneCameraState()
     val firstFrame = rememberFirstFrameState(engine)
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
 
     val opened by rememberSaveable(stateSaver = OpenedModelSaver) {
         val pending = DemoSettings.openedModel?.takeIf { it.isSplat }
@@ -128,7 +146,8 @@ fun SplatPreviewDemo(onBack: () -> Unit) {
                 }
                 withContext(Dispatchers.Default) {
                     val startedAt = System.nanoTime()
-                    loadedScan(SplatParser.parse(bytes), bytes.size, startedAt, ModelFormat.SPZ)
+                    val cloud = SplatParser.parse(bytes).withoutHaze(MAX_POINT_RADIUS)
+                    loadedScan(cloud, bytes.size, startedAt, ModelFormat.SPZ)
                 }
             }
             drawnPoints = loaded.cloud.count
@@ -158,7 +177,7 @@ fun SplatPreviewDemo(onBack: () -> Unit) {
     // The node sorts its points for the camera on a background thread and starts from the file's
     // own order. Frames presented while a sort is in flight are not the scan's picture yet, so
     // they neither lift the loading cover nor count towards "Scene ready" (#4459).
-    val splatNode = remember { arrayOfNulls<io.github.sceneview.node.SplatNode>(1) }
+    val splatNode = remember { arrayOfNulls<SplatNode>(1) }
     val onFrame = remember(firstFrame) {
         { frameTimeNanos: Long ->
             // Read on each frame, written only when it changed: no recomposition per frame.
@@ -176,6 +195,7 @@ fun SplatPreviewDemo(onBack: () -> Unit) {
         contentIssue = firstFrame.contentIssue,
         contentFailureLabel = failure?.let { stringResource(it) },
         loadingLabel = stringResource(R.string.demo_splat_preview_loading),
+        themedStage = opened == null,
         peekHeader = scan?.let {
             val strings = demoStrings()
             if (opened == null) splatHeader(it.cloud.count, it.fileBytes, strings)
@@ -202,9 +222,48 @@ fun SplatPreviewDemo(onBack: () -> Unit) {
     ) {
         // Nothing to draw while the file decodes: the loading cover is the screen until then.
         // A file that could not be opened still gets its stage, under the "could not load" card.
-        if (scan != null || failure != null) {
+        val loaded = scan
+        if (loaded == null && failure == null) return@DemoScaffold
+
+        // The node re-sorts for the scene camera by itself as the orbit moves.
+        val showNode: SplatNode.() -> Unit = {
+            splatNode[0] = this
+            // A screenshot test compares the whole scan, whatever GPU the emulator has: only
+            // there does the node draw every point at once.
+            adaptiveDetail = !DemoSettings.qaMode
+        }
+        if (opened == null) {
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val padding = demoSceneFrame().contentPadding
+                val view = rememberView(engine)
+                SceneView(
+                    modifier = Modifier.fillMaxSize().demoStudioBackdrop(padding),
+                    contentPadding = padding,
+                    engine = engine,
+                    view = view,
+                    materialLoader = materialLoader,
+                    stage = SceneStage(darkBackground = isDark),
+                    cameraState = camera,
+                    onFrame = onFrame,
+                ) {
+                    if (loaded != null) SplatNode(
+                        splatCloud = loaded.cloud,
+                        splatCount = drawnPoints,
+                        // With a size, the scan is framed and gets its shadow like any model.
+                        scaleToUnits = 1f,
+                        rotation = Rotation(y = SCAN_TURN_DEGREES),
+                        apply = showNode,
+                    )
+                }
+                // A point has no edge to smooth: the stage's multisampling would only cost frames.
+                LaunchedEffect(view) {
+                    view.multiSampleAntiAliasingOptions =
+                        view.multiSampleAntiAliasingOptions.apply { enabled = false }
+                }
+            }
+        } else {
             // Start at the scan's own eye and target as soon as the file opens.
-            val framing = scan?.framing
+            val framing = loaded?.framing
             SceneView(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = demoSideScenePadding(),
@@ -217,23 +276,34 @@ fun SplatPreviewDemo(onBack: () -> Unit) {
                 ),
                 onFrame = onFrame,
             ) {
-                scan?.let { loaded ->
-                    // The node re-sorts for the scene camera by itself as the orbit moves.
-                    SplatNode(
-                        splatCloud = loaded.cloud,
-                        splatCount = drawnPoints,
-                        rotation = loaded.framing.rotation,
-                        apply = {
-                            splatNode[0] = this
-                            // A screenshot test compares the whole scan, whatever GPU the
-                            // emulator has: only there does the node draw every point at once.
-                            adaptiveDetail = !DemoSettings.qaMode
-                        },
-                    )
-                }
+                if (loaded != null) SplatNode(
+                    splatCloud = loaded.cloud,
+                    splatCount = drawnPoints,
+                    rotation = loaded.framing.rotation,
+                    apply = showNode,
+                )
             }
         }
     }
+}
+
+/**
+ * The cloud without its widest points. A capture fills what the phone saw badly, under the ground
+ * and behind the subject, with a few very large points. They pass for a dark haze on black, and
+ * for a stain on any other background.
+ */
+internal fun SplatCloud.withoutHaze(maxRadius: Float): SplatCloud {
+    val kept = (0 until count).filter { i -> (0..2).all { axis -> scales[i * 3 + axis] <= maxRadius } }
+    fun FloatArray.pick(stride: Int) =
+        FloatArray(kept.size * stride) { this[kept[it / stride] * stride + it % stride] }
+    return SplatCloud(
+        count = kept.size,
+        positions = positions.pick(3),
+        scales = scales.pick(3),
+        rotations = rotations.pick(4),
+        colors = colors.pick(3),
+        opacities = opacities.pick(1),
+    )
 }
 
 private fun loadedScan(cloud: SplatCloud, bytes: Int, startedAt: Long, format: ModelFormat) =

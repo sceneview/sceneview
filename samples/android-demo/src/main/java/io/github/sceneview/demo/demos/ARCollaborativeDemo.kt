@@ -328,7 +328,7 @@ private fun SharedSpacePane(
     val skybox = rememberStageSkybox(engine, sky, invalidator::requestRender)
     StageSkyFog(view, sky, invalidator::requestRender)
     val environment = remember(baseEnvironment, skybox) { baseEnvironment.copy(skybox = skybox) }
-    val dark = themedStageChrome() !== StageChrome.Light
+    val dark = themedStageChrome() === StageChrome.Media
     // On the dark stage the `surface-dim` floor is the sky's own tone: one container step up.
     val floorColor = if (dark) MaterialTheme.colorScheme.surfaceContainerHighest else sky.floor
     val floor = rememberMaterialInstance(materials, floorColor, metallic = 0f, roughness = 0.7f)

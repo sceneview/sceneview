@@ -108,7 +108,8 @@ enum class RigSubject(
         groundX = 0f,
         groundZ = 0f,
         extent = 1f,
-        yawDegrees = 150f,
+        // The model's lens looks along +Z, where Front stands and Hero is close.
+        yawDegrees = 0f,
     ),
 }
 

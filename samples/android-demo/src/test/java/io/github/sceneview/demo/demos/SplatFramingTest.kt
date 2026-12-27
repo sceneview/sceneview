@@ -111,6 +111,19 @@ class SplatFramingTest {
     }
 
     @Test
+    fun `the haze goes and every other point stays as it was`() {
+        val cloud = shellCloud(radius = 0.4f, count = 8)
+        cloud.scales[3 * 2 + 1] = 0.05f // one axis is enough: a wide splat is often a flat one
+        val clear = cloud.withoutHaze(maxRadius = 0.02f)
+        assertEquals(7, clear.count)
+        for (i in 0 until clear.count) {
+            val source = if (i < 2) i else i + 1
+            for (axis in 0..2) assertEquals(cloud.positions[source * 3 + axis], clear.positions[i * 3 + axis], 0f)
+            for (part in 0..3) assertEquals(cloud.rotations[source * 4 + part], clear.rotations[i * 4 + part], 0f)
+        }
+    }
+
+    @Test
     fun `one splat has an extent even without a spread of centres`() {
         val framing = scanFraming(shellCloud(radius = 0f, count = 1))
         assertTrue(framing.cameraPosition.z > framing.target.z)
