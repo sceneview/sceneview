@@ -151,10 +151,10 @@ internal object PickGeometries {
     )
 
     /** Records where [model] can be read from. Nothing is, until [request]. */
-    fun record(model: Model, source: PickSource) = store.record(model) { it.reading(source) }
+    fun record(model: Model, source: PickSource) = store.record(model) { it.reading(source, mayHaveMoved = true) }
 
-    /** Reads [model] from [source] now, on this thread. */
-    fun read(model: Model, source: PickSource) = store.read(model, model.reading(source))
+    /** Reads [model] from [source] now, on this thread: it is loading, and nothing has moved it yet. */
+    fun read(model: Model, source: PickSource) = store.read(model, model.reading(source, mayHaveMoved = false))
 
     fun request(model: Model) = store.request(model)
 
@@ -169,14 +169,15 @@ internal object PickGeometries {
     fun whenRead(models: () -> Collection<Model>, action: () -> Unit) = store.whenRead(models, action)
 
     /** What is left to do in the background, once the entities of this model are listed here. */
-    private fun Model.reading(source: PickSource): () -> PickGeometry? {
+    private fun Model.reading(source: PickSource, mayHaveMoved: Boolean): () -> PickGeometry? {
         val entities = instance.entityTrees()
         // Read now, on the main thread, those that will be asked for.
         entities.groupBy { it.structure.asList() }.values.filter { it.size > 1 }.flatten().forEach { it.places }
         return {
             source.read()?.let { geometry ->
-                val order = geometry.nodesInEntityOrder(entities)
-                    ?: throw UnreadablePartsException("its nodes are not those of its file any more")
+                val order = geometry.nodesInEntityOrder(entities, mayHaveMoved) ?: throw UnreadablePartsException(
+                    "its nodes are not those of its file any more, or nothing tells two of them apart once moved"
+                )
                 PickGeometry(order.map { geometry.nodes[it] }, geometry.inverseBinds)
             }
         }
@@ -210,7 +211,9 @@ internal object PickGeometries {
                     if (renderable != 0) renderables.getPrimitiveCount(renderable) else 0,
                 )
             }
-            GltfPickGeometry.Tree(positions.toIntArray(), structure.toIntArray()) {
+            // The root comes first.
+            val name = model.getName(entities[positions.first()])
+            GltfPickGeometry.Tree(positions.toIntArray(), structure.toIntArray(), name) {
                 FloatArray(positions.size * GltfPickGeometry.PLACE_SIZE) { Float.NaN }.also { places ->
                     val matrix = FloatArray(16)
                     positions.forEachIndexed { index, position ->

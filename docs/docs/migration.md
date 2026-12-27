@@ -119,7 +119,9 @@ still holds the object. Without depth, in a session that has detected the floor 
 object goes to the floor. Past the edges, a node on the floor or on a wall stays on it. One on a table
 follows what ARCore sees at that height, up to 1 m further, and waits next to the table. A node that is
 on no detected plane still follows feature points and depth. To get the 4.83 drag back, set it on the
-node:
+node. The `DepthPoint` filter is part of it: without it, the node follows the depth that `ARSceneView`
+turns on by itself for its plane marks. Remove the filter only if your app turns depth on, with
+`depthMode` or in `sessionConfiguration`:
 
 ```kotlin
 AnchorNode(
@@ -127,7 +129,8 @@ AnchorNode(
     apply = {
         isEditable = true
         moveHitTest = { frame, event ->
-            frame.hitTest(event).firstOrNull()?.takeIf { it.trackable.trackingState == TrackingState.TRACKING }
+            frame.hitTest(event).firstOrNull { it.trackable !is DepthPoint }
+                ?.takeIf { it.trackable.trackingState == TrackingState.TRACKING }
         }
     },
 ) { /* your model */ }

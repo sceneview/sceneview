@@ -142,6 +142,42 @@ class ModelPartPickingTest {
         }
     }
 
+    /** Both halves of the front of a cube have the box of the cube: only a name tells which is which once moved. */
+    @Test
+    fun twoPiecesWithTheSameBoxAreNotMistakenOnceExchanged() {
+        for (isNamed in listOf(true, false)) {
+            val file = InstrumentationRegistry.getInstrumentation().targetContext.cacheDir.resolve("halves-$isNamed.glb")
+            try {
+                file.writeBytes(twoHalves(isNamed).array())
+                lateinit var model: ModelNode
+                onMain {
+                    model = ModelNode(loader.createModelInstance(file), autoAnimate = false).also(nodes::addNode)
+                    // Each now stands where the file has the other.
+                    val (one, other) = model.renderableNodes
+                    val place = one.transform
+                    one.transform = other.transform
+                    other.transform = place
+                    model.onPartTap = { }
+                }
+                awaitRead(model.modelInstance)
+                onMain {
+                    if (isNamed) {
+                        assertHit("lower", Position(2.3f, 0.2f, 0.5f))
+                        assertNull(part(1.7f, 0.8f))
+                        assertHit("upper", Position(-0.3f, 0.8f, 0.5f))
+                        assertNull(part(0.3f, 0.2f))
+                    } else {
+                        for (x in listOf(2.3f, -0.3f)) assertFalse(collisions.nearestPart(down(x, 0.5f))!!.isExact)
+                    }
+                    nodes.removeNode(model)
+                    model.destroy()
+                }
+            } finally {
+                file.delete()
+            }
+        }
+    }
+
     /** `ModelNode` takes them out of their tree, and `Duck.glb` has one: it still has a single root. */
     @Test
     fun aNestedCameraOrLightDoesNotHideTheTriangles() {
@@ -360,6 +396,18 @@ class ModelPartPickingTest {
             nodes.getJSONObject(0).put("children", JSONArray("[2]"))
             nodes.getJSONObject(1).put("children", JSONArray("[3]"))
         }
+    }
+
+    /** The lower and the upper half of the front of the cube, 2 apart: two roots alike, boxes included. */
+    private fun twoHalves(isNamed: Boolean): ByteBuffer = cube { gltf ->
+        for (offset in listOf(48, 54)) gltf.getJSONArray("accessors").put(
+            JSONObject("""{"bufferView": 1, "byteOffset": $offset, "componentType": 5123, "count": 3, "type": "SCALAR"}""")
+        )
+        fun mesh(indices: Int) = """{"primitives": [{"attributes": {"POSITION": 0}, "indices": $indices}]}"""
+        gltf.put("meshes", JSONArray("[${mesh(2)}, ${mesh(3)}]"))
+        fun name(name: String) = if (isNamed) """"name": "$name", """ else ""
+        gltf.put("nodes", JSONArray("""[{${name("lower")}"mesh": 0}, {${name("upper")}"mesh": 1, "translation": [2, 0, 0]}]"""))
+        gltf.getJSONArray("scenes").getJSONObject(0).put("nodes", JSONArray("[0, 1]"))
     }
 
     /** `unit_cube_1m.glb` with its JSON changed by [edit]. */

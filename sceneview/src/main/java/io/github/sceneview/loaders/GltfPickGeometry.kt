@@ -41,8 +41,9 @@ internal class GltfPickGeometry private constructor(
      * @property structure how many children and how many primitives each has.
      * @property places the matrix of each, then the center and the half extent of its box as
      * Filament keeps them, `NaN` where they are not known.
+     * @property name the name of the root, or `null`.
      */
-    class Tree(val nodes: IntArray, val structure: IntArray, places: () -> FloatArray) {
+    class Tree(val nodes: IntArray, val structure: IntArray, val name: String? = null, places: () -> FloatArray) {
         val places by lazy(LazyThreadSafetyMode.NONE, places)
 
         /** What gltfio copies as it is: where each node stands and its box, not how it is turned. */
@@ -50,6 +51,10 @@ internal class GltfPickGeometry private constructor(
 
         /** What stays once the app moves the nodes. */
         val boxes: List<Float> get() = valuesFrom(MATRIX_SIZE)
+
+        /** Whether the box of all it draws is known, as a valid glTF has it. */
+        val hasBoxes: Boolean
+            get() = nodes.indices.all { structure[it * 2 + 1] == 0 || !places[it * PLACE_SIZE + MATRIX_SIZE].isNaN() }
 
         // + 0: a list tells -0 from 0.
         val position: List<Float> get() = (12..14).map { places[it] + 0f }
@@ -81,14 +86,17 @@ internal class GltfPickGeometry private constructor(
      *
      * A part is asked for long after the load, and the app may have moved the nodes since. The
      * triangles are in the space of their node, so two roots that draw the same mesh can take each
-     * other's place, and two with the same boxes nearly so. Anything less sure is `null`.
+     * other's place. Two with the same boxes and other triangles cannot: one may stand where the file
+     * has the other, and only their names tell. Anything less sure is `null`.
+     *
+     * @param mayHaveMoved `false` while the model loads, when each still stands where the file has it.
      */
-    fun nodesInEntityOrder(entities: List<Tree>): IntArray? {
+    fun nodesInEntityOrder(entities: List<Tree>, mayHaveMoved: Boolean = true): IntArray? {
         if (entities.size != roots.size) return null
         val order = IntArray(entities.sumOf { it.nodes.size }) { -1 }
         val rootsByStructure = roots.groupBy { it.structure.asList() }
         for ((structure, alike) in entities.groupBy { it.structure.asList() }) {
-            val pairs = pair(alike, rootsByStructure[structure].orEmpty()) ?: return null
+            val pairs = pair(alike, rootsByStructure[structure].orEmpty(), mayHaveMoved) ?: return null
             for ((tree, root) in pairs) for (i in tree.nodes.indices) order[tree.nodes[i]] = root.nodes[i]
         }
         return order.takeIf { -1 !in it }
@@ -98,12 +106,21 @@ internal class GltfPickGeometry private constructor(
      * Each of [entities] with one of [roots], all of the same structure. A scene can have thousands:
      * they are looked up by what gltfio copies, and compared only with those that share it.
      */
-    private fun pair(entities: List<Tree>, roots: List<Tree>): List<Pair<Tree, Tree>>? {
+    private fun pair(entities: List<Tree>, roots: List<Tree>, mayHaveMoved: Boolean): List<Pair<Tree, Tree>>? {
         if (entities.size != roots.size) return null
         if (areAlike(roots)) return entities.zip(roots)
         val pairs = ArrayList<Pair<Tree, Tree>>(roots.size)
         val rootsLeft = LinkedHashSet(roots)
         var entitiesLeft = entities
+        if (mayHaveMoved) {
+            val named = entities.groupBy { it.name }
+            for (lookalikes in roots.groupBy(Tree::boxes).values) {
+                if (!canBeMistaken(lookalikes)) continue
+                for (root in lookalikes) pairs += (named[root.name ?: return null]?.singleOrNull() ?: return null) to root
+            }
+            rootsLeft -= pairs.mapTo(HashSet()) { it.second }
+            entitiesLeft = entities - pairs.mapTo(HashSet()) { it.first }
+        }
         var compared = 0L
         val keys = listOf(Tree::landmarks, Tree::boxes, Tree::position)
         for ((step, key) in keys.withIndex()) {
@@ -130,6 +147,10 @@ internal class GltfPickGeometry private constructor(
         }
         return if (areAlike(rootsLeft)) pairs + entitiesLeft.zip(rootsLeft) else null
     }
+
+    /** Whether one of [roots], which have the same boxes, could be given the triangles of another. */
+    private fun canBeMistaken(roots: List<Tree>): Boolean = !areAlike(roots) && roots.first().hasBoxes &&
+        roots.any { root -> root.nodes.any { index -> nodes[index]?.shapes.orEmpty().any { it.mesh != null } } }
 
     /** Whether all of [roots] draw the same meshes with the same skins, or there is none. */
     private fun areAlike(roots: Collection<Tree>): Boolean =
@@ -208,7 +229,7 @@ internal class GltfPickGeometry private constructor(
                     withMesh.getOrNull(index)?.shapes?.size ?: 0,
                 )
             }
-            return Tree(order.toIntArray(), structure.toIntArray()) {
+            return Tree(order.toIntArray(), structure.toIntArray(), nodes.optJSONObject(root)?.opt("name") as? String) {
                 FloatArray(order.size * PLACE_SIZE) { Float.NaN }.also { places ->
                     order.forEachIndexed { i, index ->
                         val matrix = GltfRestPose.local(nodes.optJSONObject(index))
