@@ -2417,13 +2417,14 @@ fun CloudPlacementScreen(resolvedAnchor: Anchor?, onFrame: (Frame) -> Unit) {
     onSessionFailure: ((failure: ARSessionFailure) -> Unit)? = null,
     lifecycle: Lifecycle = LocalLifecycleOwner.current.lifecycle,
     sceneContent: (@Composable ARSceneScope.() -> Unit)? = null,   // nodes that do not wait for the placement
+    surfaceMirrorer: SurfaceMirrorer? = null,   // pass recorder.surfaceMirrorer for photos and MP4 video (4.85+)
     content: @Composable ARSceneScope.(AutoPlacementResult) -> Unit,   // the placed object
 )
 ```
 Read once by `AutoPlacementScene`: `playbackDataset`, `sessionConfiguration`.
 
-There is no `planeRenderer`, `cameraNode`, `environment`, `surfaceMirrorer` or `onGestureListener` here: `state` drives
-the marks and the gestures. For a Compose background behind the AR viewport, use
+There is no `planeRenderer`, `cameraNode`, `environment` or `onGestureListener` here.
+`state` drives the marks and the gestures. For a Compose background behind the AR viewport, use
 `surfaceType = SurfaceType.TextureSurface` with `isOpaque = false`.
 
 Surface placement uses `Config.InstantPlacementMode.LOCAL_Y_UP`. An `InstantPlacementPoint`
@@ -6690,7 +6691,11 @@ An HDR environment draws its own image behind the model. `createSkybox = false` 
 
 ## Capture the scene — photo and MP4 (SceneRecorder, no MediaProjection)
 
-`SceneRecorder` (`io.github.sceneview.capture.SceneRecorder`) turns a `SceneView` or `ARSceneView` into a **shareable photo or video of exactly what the scene renders** — in AR, the camera feed and the virtual content composited. Never your Compose UI, no MediaProjection consent dialog, no `mediaProjection` foreground service. Built on `SurfaceMirrorer` (below), which stays available for custom encoders. `AutoPlacementScene` has no `surfaceMirrorer` parameter: use `ARSceneView(surfaceMirrorer = recorder.surfaceMirrorer)` for AR photo or video capture.
+`SceneRecorder` (`io.github.sceneview.capture.SceneRecorder`) saves a **shareable photo or video of what the scene renders**.
+Pass `surfaceMirrorer = recorder.surfaceMirrorer` to `SceneView`, `ARSceneView`, `PlacementScene` or `AutoPlacementScene` (4.85+).
+In `AutoPlacementScene`, recording can start before placement. It captures the camera feed and any virtual content as it appears.
+Coaching and other Compose overlays stay out of the capture. No MediaProjection consent dialog or foreground service is needed.
+For custom encoders, use `SurfaceMirrorer` directly (below).
 
 ```kotlin
 import androidx.compose.foundation.layout.fillMaxSize
