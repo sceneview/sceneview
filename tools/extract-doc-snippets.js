@@ -136,7 +136,7 @@ for (const page of markdownPages("docs/docs", "page_", { completeFilesOnly: true
 for (const name of [
   "index.html", "playground.html", "ai-3d.html", "use-cases.html", "meshy/index.html",
   // The answer pages: an assistant quotes their code as it is.
-  "android-stl-3mf-viewer.html", "product-configurator.html",
+  "android-stl-3mf-viewer.html", "product-configurator.html", "gaussian-splats.html",
 ]) {
 
   SOURCES.push({

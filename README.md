@@ -14,10 +14,12 @@
 
 **What it opens and does on Android** (the calls go inside `SceneView { }`):
 
-- **GLB and glTF:** `rememberModelInstance(modelLoader, "models/chair.glb")?.let { ModelNode(modelInstance = it, scaleToUnits = 1.0f) }`. To change the color or the material of one part: [3D product configurator](https://sceneview.dev/product-configurator.html).
+- **GLB and glTF:** `rememberModelInstance(modelLoader, "models/chair.glb")?.let { ModelNode(modelInstance = it, scaleToUnits = 1.0f) }`.
+- **Tap one part of a model and color it, since 4.84:** `ModelNode(modelInstance = it, onPartTap = { hit -> hit.part.setColor(Color.Red) })`, and `hit.part.reset()` to undo. Before 4.84, a tap gives the whole model. [3D product configurator](https://sceneview.dev/product-configurator.html).
 - **STL, OBJ, PLY and 3MF, since 4.35.0:** the same call, `rememberModelInstance(modelLoader, "models/part.stl")`. SceneView converts the file in memory: no parser, converter or WebView to add. Units, axes, colors and limits: [STL and 3MF on Android](https://sceneview.dev/android-stl-3mf-viewer.html).
-- **Gaussian splats (`.ply`, `.spz`), since 4.22.0:** `rememberSplatCloud("splats/scan.spz")?.let { SplatNode(splatCloud = it) }`. Loading from a path needs 4.45.0, and raw `.splat` files need 4.84.
+- **Gaussian splats (`.splat`, `.spz`, `.ply`):** `rememberSplatCloud("splats/scan.splat")?.let { SplatNode(splatCloud = it) }`. `.splat` files need 4.84; `.spz` and `.ply` load from a path since 4.45.0. [Show a scan](https://sceneview.dev/docs/gaussian-splats/).
 - **AR with ARCore:** `AutoPlacementScene` puts any of these models on the floor or a table without a tap, since 4.39.0. `ARSceneView { }` takes the same nodes, splats included.
+- **A phone without ARCore:** no crash and nothing to catch. The AR scene offers to install or update it, and `onARCoreAvailability` gets `ARCoreAvailability.Unsupported` on a phone that cannot run it: show the model in `SceneView { }` there. [Handle every phone](https://sceneview.dev/docs/recipes/ar-without-arcore/).
 - **Jetpack Compose only:** `SceneView { }` and `ARSceneView { }` are composables, with no View to wrap, no XML layout and no game engine.
 
 This screen loads a hosted model: no file to add.

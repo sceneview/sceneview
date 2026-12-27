@@ -118,9 +118,9 @@ fun DebugModelViewer() {
    - \`permissionHandler = null\` turns that off.
 
 2. **ARCore installed?**
-   - Check: \`ArCoreApk.getInstance().checkAvailability(context)\`
+   - \`ARSceneView\` offers to install or update it. Do not catch ARCore exceptions nor call \`requestInstall\`.
+   - \`onARCoreAvailability\` says why AR cannot start. \`ARCoreAvailability.Unsupported\`: this phone never will, show the model in \`SceneView { }\` (\`get_sample("ar-without-arcore")\`).
    - Emulators need Google Play Services for AR manually installed.
-   - On a real device \`ARSceneView\` offers the installation itself.
 
 3. **Manifest correct?**
    \`arsceneview\` already declares the \`CAMERA\` permission and the \`com.google.ar.core\` meta-data, as "optional". Add only this, so phones without AR can still install the app:
@@ -333,7 +333,7 @@ SceneView brings Filament. Remove your own \`com.google.android.filament\` depen
 
 1. **The model is not there** — the most common cause. \`rememberModelInstance\` returns \`null\` while the file loads, and also when it is missing: the scene then draws its black background and nothing else. Check that the path exists under \`src/main/assets/\`, without that prefix in the code, and read \`rememberModelLoadState(modelLoader, path)\`: \`Failed\` holds the error. To rule the file out, load \`"https://sceneview.dev/models/platforms/SheenChair.glb"\` instead.
 
-2. **No skybox** — with the default environment the background is black and the model is lit. To see what Compose draws behind the view, pass both \`surfaceType = SurfaceType.TextureSurface\` and \`isOpaque = false\`.
+2. **No skybox** — with the default environment the background is black and the model is lit. To see what Compose draws behind the view, pass \`stage = SceneStage.Studio\` (4.84). It does nothing beside \`environment\`, \`isOpaque\`, a light, \`cameraNode\` or \`cameraManipulator\`: there, pass both \`surfaceType = SurfaceType.TextureSurface\` and \`isOpaque = false\`.
 
 3. **Camera inside the model** — set \`scaleToUnits = 1f\` and \`centerOrigin = Position(0f, 0f, 0f)\` on ModelNode.
 

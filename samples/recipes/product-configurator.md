@@ -1,6 +1,6 @@
 # Recipe: 3D Product Configurator
 
-**Intent:** "Build a 3D product configurator in Jetpack Compose where tapping a part changes its color or material finish and switching glTF variants changes the base edition"
+**Intent:** "Build a 3D product configurator in Jetpack Compose: tap a part to change its color or finish, and switch the glTF variants"
 
 **Prompt:** "Build a 3D product configurator in Jetpack Compose with SceneView: load a hosted GLB model, let the user tap a part via ModelNode.onPartTap, customize its color, metallic roughness finish, or custom MaterialInstance, switch KHR_materials_variants editions, and reset parts safely."
 
@@ -10,7 +10,7 @@
 
 Needs SceneView 4.84 or later: `onPartTap`, `ModelPart`, and `ModelPartHit` do not exist before it.
 
-Chronograph Watch by Darmstadt Graphics Group GmbH (Eric Chadwick), CC-BY 4.0, is loaded from the SceneView model library. The app needs the `INTERNET` permission.
+Chronograph Watch by Darmstadt Graphics Group GmbH (Eric Chadwick), CC-BY 4.0, is loaded from the SceneView model library. There is no permission to add: the library declares `INTERNET`.
 
 ```kotlin
 import androidx.compose.foundation.layout.Arrangement

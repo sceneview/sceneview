@@ -60,7 +60,7 @@ The extension `View.applyRenderQuality(RenderQuality)` configures shadowing and 
 - `modelLoader.createModel*` and `modelLoader.createModelInstance*` (synchronous) — **main thread only**.
 - `materialLoader.createColorInstance(...)` — **main thread only**. Safe inside `remember { }` in SceneScope.
 - `environmentLoader.createHDREnvironment(...)` — **main thread only**.
-- In a coroutine, handle a failed read (missing asset, offline device) by checking `modelLoader.loadModelInstance(url)` or `loadModel(url)` for `null` and `loadInstancedModel(url, count)` for an empty list (since 4.84.0). Use `awaitModelInstance(url)` for the main file's `IOException`. For callbacks, use `loadModelInstanceAsync`.
+- In a coroutine, handle a failed read (missing asset, offline device) by checking `modelLoader.loadModelInstance(url)` or `loadModel(url)` for `null` and `loadInstancedModel(url, count)` for an empty list (since 4.84). Use `awaitModelInstance(url)` for the main file's `IOException`. For callbacks, use `loadModelInstanceAsync`.
 - Inside `SceneView { }` composable scope, you are on the main thread — safe for all Filament calls.
 - `EngineWarmUp.start()` — any thread. The `Engine` itself is still created on the main thread: Filament's job system adopts the creating thread, and `Engine.destroy()` must run on it.
 - `modelLoader.materialProvider` / `modelLoader.assetLoader` — the first read creates gltfio's material provider (a JNI call): **main thread only**, it throws elsewhere.
@@ -96,7 +96,7 @@ The extension `View.applyRenderQuality(RenderQuality)` configures shadowing and 
 | Model stays `null` / `onResult(null)` | Load failed: missing file or `.bin`, bad URL, unparsable payload | Read logcat tags `ModelLoader` and `rememberModelInstance`; the loader stays usable after a failure and after `clear()` |
 | Black screen | No environment / no light | Add `mainLightNode` and `environment` |
 | Crash on background thread | Filament JNI on wrong thread | Use `rememberModelInstance` or `Dispatchers.Main` |
-| AR not starting | Missing CAMERA permission or ARCore | Handle `onSessionFailure`, check `ArCoreApk.checkAvailability()` |
+| AR not starting | Missing CAMERA permission or ARCore | The scene asks for both, and shows a card with the button that repairs it. For your own screen, read `onARCoreAvailability`: `Unsupported` means no AR on this phone, show the model in `SceneView { }` ([recipe](https://sceneview.dev/docs/recipes/ar-without-arcore/)) |
 | Model too big/small | Model units mismatch | Use `scaleToUnits` parameter |
 | AR camera colors drift | Grading mismatches the camera materials | Use `rememberARView(engine)` or enable `.luminanceScaling(true)` on your custom Filmic grading (#1434, #5435) |
 | Crash on empty bounding box | Filament 1.70+ enforcement | SceneView auto-sanitizes; update to latest version |

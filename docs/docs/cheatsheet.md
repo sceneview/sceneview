@@ -81,6 +81,24 @@ SceneView(
 }
 ```
 
+### Put a model in your screen
+
+```kotlin
+SceneView(modifier = Modifier.fillMaxSize(), stage = SceneStage.Studio) {
+    rememberModelInstance(modelLoader, "models/chair.glb")?.let {
+        ModelNode(modelInstance = it, scaleToUnits = 1f)
+    }
+}
+```
+
+Your background shows behind the model, a soft shadow lies under it, and the camera starts
+three-quarters above it. Without `stage`, the scene is opaque black, front-on.
+
+The stage steps aside, without a message, when the call passes `environment`, `isOpaque`,
+`mainLightNode`, `fillLightNode`, `cameraNode` or `cameraManipulator`. Then use the parts:
+`surfaceType = SurfaceType.TextureSurface` with `isOpaque = false`, and `ShadowGround()` in the scene.
+If your app forces a dark or a light theme, say it: `SceneStage(darkBackground = true)`.
+
 ### Change the visible area without resizing
 
 Keep `SceneView` full size and animate `contentPadding`; never resize the composable for a
@@ -429,7 +447,7 @@ different mechanism (EV-stop post-process via CIColorControls) — do not copy v
 
 | Node | Key Parameters |
 |---|---|
-| `ModelNode` | `modelInstance`, `scaleToUnits`, `centerOrigin`, `position`, `rotation`, `isEditable`, `autoAnimate`, `animationName`, `animationLoop` |
+| `ModelNode` | `modelInstance`, `scaleToUnits`, `centerOrigin`, `position`, `rotation`, `isEditable`, `autoAnimate`, `animationName`, `animationLoop`, `onPartTap` |
 | `CubeNode` | `size: Size`, `materialInstance` |
 | `SphereNode` | `radius: Float`, `materialInstance` |
 | `CylinderNode` | `radius`, `height`, `materialInstance` |
@@ -478,6 +496,10 @@ node.editingInertia = Inertia.None     // stop dead on release (default: a flick
 node.isTouchable = true
 node.onSingleTapConfirmed = { event -> true }
 node.onFrame = { frameTimeNanos -> }
+
+// One part of a model: the seat of a chair, not the whole chair
+modelNode.onPartTap = { hit -> hit.part.setColor(Color.Red) }  // hit.part.reset() undoes it
+modelNode.parts.forEach { println(it.name) }
 
 // Smooth movement
 node.transform(position = Position(2f, 0f, 0f), smooth = true, smoothSpeed = 5f)
