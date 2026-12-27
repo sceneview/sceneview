@@ -195,6 +195,12 @@ past the edge at the same height up to 5 m away on the lowest tracked upward-fac
 plane at least 1 m below the camera. A low table can qualify before the floor is visible.
 An estimated floor has no polygon and allows dragging up to 5 m either way.
 
+**After release (4.86).** You can drag a lamp from the floor onto a table. Flick it
+toward the edge and it stops at the last spot on the table, even if ARCore sees the
+floor behind it. The same drag limits apply after release. With
+`allowsOffPolygonFloorDrag` enabled, a chair sliding across the floor can keep going
+past the detected patch. A picture can slide along a wall and stops at a corner.
+
 **Shadows and depth.** A soft contact shadow grounds floor and tabletop models, including beyond
 the polygon. It is on by default from 4.83.0; on 4.81 and 4.82, set `state.showsContactShadow = true`. Pass
 `groundShadows = true` to add the light-driven shadow: one `ShadowReceiverPlane` per tracked

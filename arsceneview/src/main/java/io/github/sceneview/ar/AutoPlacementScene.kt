@@ -50,6 +50,9 @@ import io.github.sceneview.model.ModelInstance
 import io.github.sceneview.model.isDestroyed
 import io.github.sceneview.ar.camera.ARCameraStream
 import io.github.sceneview.ar.node.AnchorNode
+import io.github.sceneview.ar.node.dragHits
+import io.github.sceneview.ar.node.hasDepthAbove
+import io.github.sceneview.ar.node.sharesSurfaceWith
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelLoader
@@ -2204,11 +2207,11 @@ internal class AutomaticAnchorNode(
         return true
     }
 
-    override fun onMove(detector: MoveGestureDetector, e: MotionEvent): Boolean {
+    internal override fun moveToHit(detector: MoveGestureDetector, e: MotionEvent, release: Pose?): Boolean {
         if (!state.isAdjusting) return false
         val frame = frame ?: return false
         // Same stale-frame case as PoseNode.onMove: a paused session throws from hitTest.
-        val hits = arSessionGuarded("AutoPlacement onMove", null) { frame.hitTest(e) } ?: return false
+        val hits = arSessionGuarded("AutoPlacement onMove", null) { dragHits(frame, e) } ?: return false
         val candidate = if (placement.isWall) {
             // Nearest wall under the finger — plane, extended plane or depth hit — and, on a plain
             // wall with none of those, the wall the object already stands on (#4070).
@@ -2234,11 +2237,15 @@ internal class AutomaticAnchorNode(
         if (candidate == null || !candidate.accepts(candidate.pose) ||
             !visiblePlacementPoint(frame, candidate.pose, dragDistanceLimit(candidate))
         ) {
-            invalidMove(true)
+            if (release == null) invalidMove(true)
             return false
         }
+        if (release != null) {
+            if (!release.sharesSurfaceWith(candidate.pose)) return false
+            if (!placement.isWall && hits.hasDepthAbove(release.ty())) return false
+        }
+        if (!super.onMove(detector, e, candidate.pose)) return false
         pending = candidate
-        pose = candidate.pose
         invalidMove(false)
         return true
     }
