@@ -48,10 +48,11 @@ change nothing.
   `DefaultCameraManipulator`: `1`, the default, follows the fingers; `2` zooms twice as far in
   ratio. An old `pinchZoomSpeed` of `1f / 30f`, twice the old default, is
   `.apply { pinchZoomSensitivity = 2f }`.
-- **Two calls no longer compile:** a constructor given `pinchZoomSpeed` without both
-  `eyePosition` and `targetPosition` (or `orbitRadius` without `targetPosition`), and a constructor
+- **Three calls no longer compile:** a constructor given `pinchZoomSpeed` without both
+  `eyePosition` and `targetPosition` (or `orbitRadius` without `targetPosition`), a constructor
   given `pinchZoomDamping` without `pinchZoomSpeed`, such as
-  `DefaultCameraManipulator(pinchZoomDamping = 1f)`. Remove the argument.
+  `DefaultCameraManipulator(pinchZoomDamping = 1f)`, and `zoomedDistanceForPinch(…, damping = 1f)`
+  without `speed`. Remove the argument.
 - **A zoom button** that calls `scrollUpdate` passes a ratio, not a number of pixels: write
   `scrollUpdate(0, 0, prevSeparation = 100f, currSeparation = 150f)` to come 1.5 times closer.
   A call with a separation of `0`, such as
@@ -60,6 +61,31 @@ change nothing.
 - **Your own `CameraManipulator`**: the first `scrollUpdate` of a pinch now starts from where the
   second finger landed, the separation `scrollBegin` receives. To follow the fingers, multiply your
   distance by `prevSeparation / currSeparation`, or call `zoomedDistanceForPinch`.
+
+### A touch-down ends the gesture before it ([#6177](https://github.com/sceneview/sceneview/pull/6177))
+
+**Change in behavior.** Your code still compiles. If the app or a parent view took the end of a drag
+or a pinch, the camera now ends it at the next touch-down, instead of jumping to the new finger. Your
+own `CameraManipulator` then receives `scrollEnd()` for a pinch, `grabEnd()` and `stopInertia()` before
+anything of the new gesture: let each of them do nothing when there is nothing to end.
+
+A gesture also keeps its owner until the fingers lift. An orbit goes on when it crosses an editable
+node, and a gesture that starts on an editable node no longer moves the camera once it leaves it.
+
+### `onSmoothEnd` waits for the node to arrive ([#6206](https://github.com/sceneview/sceneview/pull/6206))
+
+**Change in behavior.** Your code still compiles. A smooth move now ends 1 mm from its target, and a
+resize 0.1 % from it. Until 4.84 it ended as soon as one frame changed less than `0.001`: about 12 mm away at
+the default speed, and in a single frame for a model at a scale of `0.01`. `onSmoothEnd` therefore
+comes later: 1.4 s after the start of a 1 m move, not 0.9 s. If what follows starts too late, raise
+the speed:
+
+```kotlin
+node.smoothTransformSpeed = 8f // 5f by default
+```
+
+If you call `updateSmoothTransform` of `sceneview-core` yourself, `convergenceDelta` is now what is left
+to the target, and a share of the size for the scale. `0.012f` ends a move where `0.001f` did.
 
 ### The shadow of `SceneStage.Studio` has the shape of each object ([#6187](https://github.com/sceneview/sceneview/pull/6187))
 
@@ -119,6 +145,13 @@ naming it no longer compiles. Name it:
 
 ```kotlin
 SplatNode(splatCloud = cloud, position = Position(z = -2f))
+```
+
+The `SplatNode` class, created in code, no longer takes the camera position as a trailing lambda. Name
+that one too:
+
+```kotlin
+SplatNode(materialLoader, cloud, cameraPositionProvider = { eye })
 ```
 
 A call that names its parameters needs no change, and a scan without the two new ones renders,
