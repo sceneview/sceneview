@@ -154,9 +154,9 @@ class ModelPartPickingTest {
                     model = ModelNode(loader.createModelInstance(file), autoAnimate = false).also(nodes::addNode)
                     // Each now stands where the file has the other.
                     val (one, other) = model.renderableNodes
-                    val place = one.position
-                    one.position = other.position
-                    other.position = place
+                    val place = one.transform
+                    one.transform = other.transform
+                    other.transform = place
                     model.onPartTap = { }
                 }
                 awaitRead(model.modelInstance)
