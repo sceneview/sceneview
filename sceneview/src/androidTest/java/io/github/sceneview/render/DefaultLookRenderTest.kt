@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import io.github.sceneview.SceneStage
 import com.google.android.filament.View
 import io.github.sceneview.RenderQuality
@@ -25,6 +26,7 @@ import io.github.sceneview.rememberView
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
 import io.github.sceneview.math.Size
+import io.github.sceneview.node.ModelNode
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.render.StageScreen.Companion.distance
 import org.junit.Assert.assertTrue
@@ -188,6 +190,44 @@ class DefaultLookRenderTest {
             assertTrue(
                 "the shadow spans $left0..$right0 then $left90..$right90 of ${before.width}",
                 wide > narrow * 1.15f
+            )
+        }
+    }
+
+    @Test
+    fun the_shadow_goes_with_a_model_moved_inside_its_node() {
+        StageScreen(dark = false).use { screen ->
+            lateinit var cube: ModelNode
+            screen.shoot("default_look_origin_loaded") { loaded ->
+                SceneView(
+                    Modifier.fillMaxSize(),
+                    onFrame = shown(loaded),
+                    stage = SceneStage.Studio
+                ) {
+                    rememberModelInstance(modelLoader, "unit_cube_1m.glb")?.let { instance ->
+                        LaunchedEffect(instance) { loaded.incrementAndGet() }
+                        ModelNode(modelInstance = instance, apply = { cube = this })
+                    }
+                }
+            }
+            // The silhouette is taken once the content has stood still.
+            Thread.sleep(4_000)
+            val before = screen.captureWhenStill { true }
+                .also { comparator.saveToDisk(it, "default_look_origin_before") }
+            // The cube goes 30 cm to the left; its node, its size and the camera stay.
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                cube.centerOrigin(Position(x = 0.6f, y = -1f))
+            }
+            Thread.sleep(4_000)
+            val after = screen.captureWhenStill { true }
+                .also { comparator.saveToDisk(it, "default_look_origin_after") }
+
+            val (_, right0) = shadowSpan(before)
+            val (_, right1) = shadowSpan(after)
+            assertTrue("no shadow", right0 > 0 && right1 > 0)
+            assertTrue(
+                "the shadow ended at $right0 and now at $right1 of ${before.width}: it stayed behind",
+                right0 - right1 > before.width / 14
             )
         }
     }
