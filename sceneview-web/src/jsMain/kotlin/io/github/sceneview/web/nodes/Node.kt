@@ -179,10 +179,15 @@ open class Node internal constructor(
      */
     var smoothTransform: Transform? = null
         set(value) {
-            field = value
-            smoothTarget = value?.let {
+            val target = value?.let {
                 SmoothTransformTRSTarget(it.position, it.quaternion, it.scale)
             }
+            // Repeating the target after arrival must leave the render gate asleep.
+            if (field == null && target != null && target.position == _position &&
+                target.quaternion == _quaternion && target.scale == _scale
+            ) return
+            field = value
+            smoothTarget = target
             // Wake the on-demand render gate (#2332) so the animation's first
             // step lands on the very next frame even from an idle scene.
             onInvalidate?.invoke()
