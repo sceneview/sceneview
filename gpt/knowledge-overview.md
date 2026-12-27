@@ -94,7 +94,7 @@ newer; with `arsceneview`, also `compileSdk` 36 and AGP 8.9.1 or newer. The few 
 | `Scene(…)` (`io.github.sceneview.Scene`) | `SceneView(…) { … }` (`io.github.sceneview.SceneView`); `Scene` is deprecated |
 | `ARScene(…)` (`io.github.sceneview.ar.ARScene`) | `ARSceneView(…) { … }` (`io.github.sceneview.ar.ARSceneView`); `ARScene` is deprecated |
 | `childNodes = rememberNodes { add(node) }`, `childNodes = listOf(rememberNode { … })`, `val childNodes = rememberNodes()` then `childNodes += node` | declare each node as a composable in the trailing block: `SceneView { ModelNode(…) }` |
-| `ModelNode(modelInstance = modelLoader.createModelInstance(assetFileLocation = "models/x.glb"), …)` | `rememberModelInstance(modelLoader, "models/x.glb")?.let { ModelNode(modelInstance = it, …) }` — `null` while loading or after a failure; `rememberModelLoadState` tells them apart |
+| `ModelNode(modelInstance = modelLoader.createModelInstance(assetFileLocation = "models/x.glb"), …)` | `rememberModelInstance(modelLoader, "models/x.glb")?.let { ModelNode(modelInstance = it, …) }` — `null` until the first success, then the last successful model |
 | `rememberModelNode(modelLoader, modelFileLocation = …)` | the `rememberModelInstance(…)?.let { ModelNode(…) }` form above |
 | `modelLoader.loadModelInstance(url)` in a `LaunchedEffect`, `loadModelInstanceAsync(url)` | `rememberModelInstance(modelLoader, "https://…/x.glb")` — the same call takes a URL |
 | `import io.github.sceneview.node.ModelNode`, `import io.github.sceneview.ar.node.AnchorNode` to build nodes | no import: `ModelNode`, `AnchorNode`, `CubeNode`… are members of the `SceneView { }` / `ARSceneView { }` block |
@@ -337,6 +337,7 @@ import io.github.sceneview.environment.rememberEquirectEnvironment
 import io.github.sceneview.environment.rememberHDREnvironment
 import io.github.sceneview.environment.rememberKTXEnvironment
 import io.github.sceneview.gesture.NodeEditingOverlay
+import io.github.sceneview.gesture.NodeEditingOverlayColors
 import io.github.sceneview.gesture.rememberNodeEditingFeedback
 import io.github.sceneview.haptic.rememberHapticFeedback
 import io.github.sceneview.node.DynamicSkyNode

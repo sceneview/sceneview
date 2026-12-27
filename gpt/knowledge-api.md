@@ -143,10 +143,10 @@ fun ModelViewerScreen() {
 
 **Loading state and errors.**
 
-`rememberModelInstance` returns `null` while loading or after a failure; use
-`rememberModelLoadState` to tell them apart. Keep the scene visible and overlay its status.
-Incrementing `retry` changes the composition `key` and starts a fresh load of the same path;
-recomposition alone does not retry.
+For a single file, `rememberModelLoadState` distinguishes loading from failure.
+Keep the scene visible and overlay its status. Increment `retry` to retry that file.
+For a picker, keep one unkeyed `rememberModelInstance(modelLoader, selectedPath)`
+call so the last successful model stays on screen during a switch.
 
 ```kotlin
 import androidx.compose.foundation.layout.Box
@@ -1262,6 +1262,10 @@ ModelNode class properties (available via `apply` block):
 - `lightNodes: List<LightNode>` — embedded lights
 - `cameraNodes: List<CameraNode>` — embedded cameras
 - `boundingBox: Box` — model AABB in its rest pose, skinning included (= `model.restPoseBoundingBox`, #4949)
+- A model whose animation moves its parts into place on the first frame (Android, from 4.86): take
+  `val box = modelLoader.firstFrameBounds("models/train.glb")` in a coroutine, then
+  `Node(scale = Scale(1f / max(box.extents))) { ModelNode(instance, position = -box.center) }`.
+  `max` is `dev.romainguy.kotlin.math.max`. `scaleToUnits`, `centerOrigin` and collision read the rest pose.
 - `worldSize: Size` — width, height, depth in world meters: authored bounds × `worldScale`
   (parents included, rotation ignored); a 1 m glTF loaded without `scaleToUnits` reports 1 m
 - `worldBoundingBox: Box` — world-space AABB of the authored bounds after `worldTransform`;
@@ -2050,37 +2054,46 @@ allocates. Both go through the same one-upload-in-flight rule (see "Custom geome
 below): a rebuild asked for while the previous upload is still with Filament waits for it, and
 until it goes out `vertexBuffer`, `indexBuffer`, `primitivesOffsets` and `boundingBox` keep
 describing the buffers still on screen — `vertices` and `primitivesIndices` are already the new
-ones. A `Geometry` passed to several `GeometryNode`s is shared: one `geometry.update(...)`
-updates them all, and it is destroyed with the last node bound to it. An update with no vertex, or
-a path with fewer than 2 points, throws `IllegalArgumentException`.
+ones. One `geometry.update(...)` updates all the nodes sharing that geometry. An update with
+no vertex, or a path with fewer than 2 points, throws `IllegalArgumentException`.
 
-### MeshNode — custom geometry
+### GeometryNode — custom geometry (Android, from 4.86)
+
+Inside `SceneView { }` or `ARSceneView { }`, pass your vertices and indices to `rememberGeometry`.
+Both calls are scope members. Import `io.github.sceneview.geometries.Geometry` for `Geometry.Vertex`.
+
 ```kotlin
-@Composable fun MeshNode(
-    primitiveType: RenderableManager.PrimitiveType,
-    vertexBuffer: VertexBuffer,
-    indexBuffer: IndexBuffer,
-    boundingBox: Box? = null,
+@Composable fun rememberGeometry(
+    vertices: List<Geometry.Vertex>,
+    indices: List<Int>,
+    primitiveType: RenderableManager.PrimitiveType = RenderableManager.PrimitiveType.TRIANGLES
+): Geometry
+
+@Composable fun GeometryNode(
+    geometry: Geometry,
     materialInstance: MaterialInstance? = null,
-    apply: MeshNode.() -> Unit = {},
+    position: Position = Position(x = 0f),
+    rotation: Rotation = Rotation(x = 0f),
+    scale: Scale = Scale(1f),
+    apply: GeometryNode.() -> Unit = {},
     content: (@Composable NodeScope.() -> Unit)? = null
 )
 ```
-Read once by `MeshNode`: `primitiveType`, `boundingBox`.
-Build the buffers with `Geometry.Builder`, which takes plain `Geometry.Vertex(position, normal, uvCoordinate, color)` records — generate them however you like:
+
+Pass new lists to `rememberGeometry` for edits. The node draws all submeshes with one material
+and keeps its children and gesture edits when you change the geometry or material. As on
+`CubeNode`, `null` uses the default material on creation and keeps the current one on update.
+The last node or `rememberGeometry` holding the geometry releases its buffers. You own the material.
+
 ```kotlin
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import com.google.android.filament.MaterialInstance
-import com.google.android.filament.RenderableManager
 import dev.romainguy.kotlin.math.normalize
 import io.github.sceneview.SceneScope
 import io.github.sceneview.geometries.Geometry
 import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Position
-import io.github.sceneview.safeDestroyGeometry
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -2088,28 +2101,9 @@ import kotlin.math.sin
 @Composable
 fun SceneScope.Cloth(columns: Int, phase: Float, material: MaterialInstance) {
     val vertices = remember(columns, phase) { clothVertices(columns, phase) }
-    // Key the Geometry on the vertex COUNT, not on the values: same count = same buffers.
-    // MeshNode borrows the buffers and is NOT re-pointed if an update replaces them, so a
-    // count change must build a new Geometry (as here). Prefer GeometryNode otherwise.
-    val geometry = remember(engine, columns) {
-        Geometry.Builder(RenderableManager.PrimitiveType.TRIANGLES)
-            .vertices(vertices)
-            .indices(clothIndices(columns))
-            .build(engine)
-    }
-    // Animate by rewriting the existing buffers — no reallocation, no leak.
-    SideEffect { geometry.update(engine, vertices) }
-    // MeshNode does NOT own buffers it was handed: free them yourself. Destruction is
-    // immediate, so declare this BEFORE the MeshNode — it is then disposed after it.
-    DisposableEffect(geometry) { onDispose { engine.safeDestroyGeometry(geometry) } }
-
-    MeshNode(
-        primitiveType = RenderableManager.PrimitiveType.TRIANGLES,
-        vertexBuffer = geometry.vertexBuffer,
-        indexBuffer = geometry.indexBuffer,
-        boundingBox = geometry.boundingBox,
-        materialInstance = material,
-    )
+    val indices = remember(columns) { clothIndices(columns) }
+    val cloth = rememberGeometry(vertices, indices)
+    GeometryNode(geometry = cloth, materialInstance = material)
 }
 
 // Two vertices per column, front then back.
@@ -2131,7 +2125,7 @@ fun clothIndices(columns: Int): List<Int> =
 ```
 Vertices are pure data and can be generated on any thread; `Geometry.Builder.build` / `Geometry.update` are Filament JNI calls and must run on the **main thread**. `Geometry.update` is safe to call every frame, even while no frame is being presented, whether or not the update changes the vertex or index count: a geometry keeps one upload in flight — a rewrite of its buffers or a rebuild of them — and only the latest state set while Filament has not consumed it (the raw `VertexBuffer.setVertices` / `IndexBuffer.setIndices` extensions have no such bound). The upload in flight is not recalled, so after two updates before a frame, that frame may show the first and the next one the latest. To change vertices and indices together, pass both to one `update(engine, vertices, primitivesIndices)` — they are uploaded together; `setVertices` then `setPrimitivesIndices` are two updates and can show one frame of new vertices on old indices. The lists are copied during the call, so a `MutableList` can be reused afterwards. Pass `PrimitiveType.LINES` with an edge index list to draw the same vertices as a wireframe. Full worked example: `CustomGeometryDemo.kt` (a runtime-generated torus knot with live segment / twist / ripple controls).
 
-When the topology changes at runtime, hand the `Geometry` to a `GeometryNode` instead of lending its buffers to a `MeshNode`: the node owns it, follows every `geometry.update(...)` — buffer rebuilds included — and destroys it for you.
+For a different material per submesh, use the imperative `io.github.sceneview.node.GeometryNode` class.
 ```kotlin
 val material = materialLoader.createColorInstance(Color.Red)
 val sphere = Sphere.Builder().stacks(8).slices(8).build(engine)   // one submesh per stack
@@ -2143,7 +2137,23 @@ val striped = GeometryNode(
 val merged = GeometryNode(engine, sphere, materialInstance = material)     // …or one for all
 sphere.update(engine, stacks = 32, slices = 32)   // rebuilds the buffers, re-points both nodes
 ```
-`GeometryNode`'s primary constructor takes `mergePrimitives: Boolean` (last parameter): `false` draws the geometry's natural submeshes with one material each, `true` draws every submesh as a single primitive with one material — the single-`materialInstance` constructor sets it for you. Those are the two supported layouts; any other `primitivesOffsets` throws `IllegalArgumentException`. Adding a submesh on a natural-layout node rebuilds its Filament renderable (new submeshes take the last material; a skinning buffer or `InstanceBuffer` set outside `builderApply` is not carried over). `RenderableNode.setGeometry(other)` destroys the geometry it replaces once no other node uses it.
+`GeometryNode`'s primary constructor takes `mergePrimitives: Boolean` (last parameter): `false` draws the geometry's natural submeshes with one material each, `true` draws every submesh as a single primitive with one material — the single-`materialInstance` constructor sets it for you. Those are the two supported layouts; any other `primitivesOffsets` throws `IllegalArgumentException`. Adding a submesh on a natural-layout node rebuilds its Filament renderable (new submeshes take the last material; a skinning buffer or `InstanceBuffer` set outside `builderApply` is not carried over). `RenderableNode.setGeometry(other)` releases the previous buffers once no node or `rememberGeometry` holds them.
+
+### MeshNode — raw Filament buffers
+```kotlin
+@Composable fun MeshNode(
+    primitiveType: RenderableManager.PrimitiveType,
+    vertexBuffer: VertexBuffer,
+    indexBuffer: IndexBuffer,
+    boundingBox: Box? = null,
+    materialInstance: MaterialInstance? = null,
+    apply: MeshNode.() -> Unit = {},
+    content: (@Composable NodeScope.() -> Unit)? = null
+)
+```
+Read once by `MeshNode`: `primitiveType`, `boundingBox`.
+The caller owns both buffers and must release them after the mesh leaves the scene.
+Use `GeometryNode` for a `Geometry` so buffer replacements and bounds changes reach the node.
 
 ### ShapeNode — 2D polygon shape
 ```kotlin
@@ -2363,8 +2373,10 @@ The placed object is right without any setting:
   from the start.
 
 Automatic placement has no reticle. The marks appear during discovery and adjustment,
-then fade over about 0.4 s from placement or release. The white footprint ring appears
-only during adjustment. Use `state.guide.dimensions` to show dimension marks for 3 s after
+then fade over about 0.4 s from placement or release. The footprint ring appears during
+adjustment. From 4.86, `AutoPlacementModel` on a wall uses `NodeEditingOverlay` for the
+ring, twist angle and pinch percentage. Set `state.showsSelectionRing = false` to hide
+them. Use `state.guide.dimensions` to show dimension marks for 3 s after
 landing and while selected or moving. Set `state.alwaysShowsDimensions = true` to keep
 them visible or `state.showsPlaneGuide = false` to hide the surface marks.
 By default, drag, twist and pinch can start anywhere in `AutoPlacementScene`. Double-tap anywhere to toggle between 100% and the last resized scale.
@@ -5397,6 +5409,11 @@ Key facts an AI codegen pass must get right:
 - Register the feedback on the node the gestures actually **edit**. In
   `AnchorNode(…, apply = { isEditable = true }) { ModelNode(…, isEditable = true) }` the anchor
   moves while the model turns and grows: call `rememberNodeEditingFeedback` once for each.
+- A two-finger twist turns the edited node around its **local +Y**. From 4.86, the ring
+  and sweep follow its XZ plane in perspective. For a picture on a wall, point the
+  editable pivot's +Y out of the wall and orient the picture inside it. Pass
+  `colors = NodeEditingOverlayColors(accent = …)` to change the blue. The thin edge
+  adjusts to the tint so the ring stays visible over the camera image.
 - `yawDegrees` comes from an `atan2` extraction, not `node.rotation.y` — the Euler
   decomposition saturates at ±90° on the Y axis.
 - `scaleLimit` is non-null exactly while `editableScaleRange` is rejecting updates. That
@@ -5435,13 +5452,11 @@ fun rememberModelInstance(
     resourceResolver: (String) -> String = { ModelLoader.getFolderPath(fileLocation, it) }
 ): ModelInstance?
 ```
-Returns `null` while loading, recomposes when ready. **Always handle the null case.** All three overloads share one body: a failed load is `null` and logged (a file in no supported format under the `ModelLoader` tag, with the `UnsupportedModelFormat` message); the instance is returned before its textures finish decoding.
-For a UI that distinguishes loading from failure and offers retry, use `rememberModelLoadState`
-as in **Start here** above.
+All three overloads return `null` until the first success and log failures. The instance can arrive before its textures finish decoding.
 
-**Lifecycle & ownership:** the composable owns the produced `ModelInstance` and its backing glTF `Model`. When the path key changes, the previous `Model` is destroyed (after any consuming `ModelNode` has detached its renderables) and the new asset is loaded; the `Model` is also destroyed on leave-composition. `ModelLoader` does NOT dedupe by path — each call is a fresh GPU allocation, not a cache hit. Never hold a swapped-out instance; for manual lifetime control use `ModelLoader.loadModelInstanceAsync` + `ModelLoader.destroyModel`.
+**Changing the model.** Pass the selected path to one `rememberModelInstance(modelLoader, selectedPath)` call. Keep the scene, camera and loader in composition. A `key(selectedPath)` around the call would dispose the model at the tap. The last successful instance stays visible during a load and after a failure, even across asset and URL changes. Frame the returned instance using its own bounds. For per-pick progress, errors and retry, see the Android demo's [ModelSwitch.kt](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/common/ModelSwitch.kt). It keeps the requested path separate from the model being drawn and waits for textures.
 
-**While a location switch loads:** the returned value is `null` only for the *first* load of a given key. When `assetFileLocation`/`fileLocation` changes, `produceState` retains the last value, so the previous `ModelInstance` is returned until the new one is ready — a caller that shows a loading state on `null` sees no loading gap during a switch. To observe `null` during the switch, wrap the call in `key(location) { rememberModelInstance(...) }` (the Animation & Physics sample does this) ([#3900](https://github.com/sceneview/sceneview/issues/3900)).
+**Ownership.** Each load allocates a fresh model. During a swap, budget for both models' buffers, materials and textures. The composable releases the previous model two frames after a successful swap and releases its models on disposal. Never save a replaced instance. For manual ownership use `modelLoader.awaitModelInstance(path)` and `modelLoader.destroyModel(instance.model)`.
 
 On Android, the `fileLocation` overload downloads HTTP(S) URLs with `HttpURLConnection` on `Dispatchers.IO`. For a custom client, set `io.github.sceneview.utils.FileLoader.httpFetcher` to a `FileLoader.HttpFetcher { url, onProgress -> … }` that returns a `ByteArray` or throws on failure. It runs only on cache misses. Report progress with `onProgress?.invoke(fraction)` when the size is known.
 
@@ -5487,13 +5502,18 @@ when (val state = rememberModelLoadState(modelLoader, "https://example.com/gener
     )
 }
 ```
-Same ownership as `rememberModelInstance`: the composable destroys the `Model` when the location changes or on leave-composition. Unlike it, a location change goes back to `Loading`.
+This call owns one request. A location change destroys its model and goes back to `Loading`. Leaving composition also destroys its model.
 
 ### ModelLoader (imperative)
 ```kotlin
 class ModelLoader(engine: Engine, context: Context, ...) {   // from rememberModelLoader(engine)
     // GLB, GLTF, THREE_MF, STL, OBJ, PLY_MESH (io.github.sceneview.core.model.ModelFormat)
     val supportedFormats: Set<ModelFormat>
+
+    // Android 4.86. Reads the file off the main thread each time. Model-space bounds with all
+    // clips applied at time zero in file order, including morphs and skinning. Null for no
+    // animation, unreadable geometry (Draco, meshopt, data URI), or a model over budget.
+    suspend fun firstFrameBounds(fileLocation: String): Aabb?
 
     // Every create*/load* below also has an overload taking `unit: ModelUnit?` right after the
     // location/buffer (e.g. `loadModelInstance(fileLocation, unit)`), for unitless STL/OBJ/PLY.
@@ -5823,7 +5843,7 @@ Resources can be shared between scenes using the default engine, but their ownin
 outlive all consumers. This lifetime change applies to Android; other platforms keep their own
 engine lifecycle.
 
-**Ownership on key change:** the keyed async loaders destroy the **previously produced** object automatically. `rememberHDREnvironment`, `rememberKTXEnvironment` and `rememberEquirectEnvironment` retain that previous environment while its replacement loads, then publish the complete skybox + indirect-light pair together and destroy the replaced resources; rapid changes cancel or discard superseded results, so the latest request wins without a black frame. They return `null` only during the first load (or if that initial load fails); a failed replacement keeps the current environment. `rememberModelInstance` returns the previous model until the new one is ready; wrap the call in `key(path) { … }` to get `null`, and a loading state, during the change. Never keep a reference to a swapped-out `ModelInstance`/`Environment`; re-read the helper's return value instead. For objects you manage yourself, use the imperative loaders (`loadModelInstanceAsync`, `createHDREnvironment`) and call `destroyModel`/`destroyEnvironment` when done. `destroyModel` is safe at any point of a load, including while the textures are still decoding: it cancels that model's pending texture load first, so no app-side `resourceLoader.asyncCancelLoad()` is needed.
+**Ownership on key change:** the keyed async loaders destroy the **previously produced** object automatically. `rememberHDREnvironment`, `rememberKTXEnvironment` and `rememberEquirectEnvironment` retain that previous environment while its replacement loads, then publish the complete skybox + indirect-light pair together and destroy the replaced resources; rapid changes cancel or discard superseded results, so the latest request wins without a black frame. They return `null` only during the first load (or if that initial load fails); a failed replacement keeps the current environment. `rememberModelInstance` also keeps the last successful model. Keep the scene and loader in composition across picks. Never keep a reference to a swapped-out `ModelInstance`/`Environment`; re-read the helper's return value instead. For objects you manage yourself, use the imperative loaders (`loadModelInstanceAsync`, `createHDREnvironment`) and call `destroyModel`/`destroyEnvironment` when done. `destroyModel` is safe at any point of a load, including while the textures are still decoding: it cancels that model's pending texture load first, so no app-side `resourceLoader.asyncCancelLoad()` is needed.
 
 ### Ordinary 360° panoramas (Android, v4.83+)
 
@@ -5920,7 +5940,7 @@ from automatic framing. In ARSceneView use `ShadowReceiverPlane(plane = plane)` 
 | `rememberModelLoader(engine)` | `ModelLoader` | Loads glTF/GLB models |
 | `rememberMaterialLoader(engine)` | `MaterialLoader` | Creates material instances |
 | `rememberEnvironmentLoader(engine)` | `EnvironmentLoader` | Loads HDR/KTX environments |
-| `rememberModelInstance(modelLoader, path)` | `ModelInstance?` | Async model load — null while loading |
+| `rememberModelInstance(modelLoader, path)` | `ModelInstance?` | Async model load — null until the first success |
 | `rememberEnvironment(environmentLoader, isOpaque)` | `Environment` | IBL + skybox environment |
 | `rememberEnvironment(environmentLoader) { ... }` | `Environment` | Custom environment from lambda |
 | `rememberEnvironment(environmentLoader, key = hdrPath) { ... }` | `Environment` | Pass `key` when the factory depends on a changing value (e.g. an HDR path from a slider) — the lambda is otherwise memoized once and the skybox never swaps |
