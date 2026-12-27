@@ -43,9 +43,6 @@ android {
     }
     buildFeatures {
         compose = true
-        // llms.txt's Rerun-bridge snippet gates on BuildConfig.DEBUG — give the
-        // generated sources a real BuildConfig to resolve (preamble-imported).
-        buildConfig = true
     }
 
     sourceSets {
@@ -114,6 +111,8 @@ dependencies {
 
     // llms.txt shows how to hand ARCore's camera image to ML Kit's object detector.
     compileOnly libs.mlkit.object.detection
+    // The custom HTTP client of upgrading-from-2-3.md: the reader brings their own OkHttp.
+    compileOnly libs.okhttp
 
     // The Compose Multiplatform façade documents `SceneViewer` from commonMain,
     // and its Android variant is exactly what a documented reader compiles

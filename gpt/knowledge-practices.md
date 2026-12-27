@@ -334,15 +334,22 @@ bridge.requestSaveAndShare { result: RerunBridge.ShareResult ->
 ### Android — `rememberRerunBridge`
 
 ```kotlin
+import android.content.pm.ApplicationInfo
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.ar.rerun.rememberRerunBridge
 
 @Composable
 fun ARDebugScreen() {
+    val debuggable = (LocalContext.current.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
     val bridge = rememberRerunBridge(
         host = "127.0.0.1",          // paired with `adb reverse tcp:9876 tcp:9876`
         port = 9876,
         rateHz = 10,                  // throttle; 0 = unlimited
-        enabled = BuildConfig.DEBUG   // no-op in release builds
+        enabled = debuggable   // no-op in release builds
     )
 
     ARSceneView(
@@ -476,8 +483,18 @@ ARCore captures the **entire** AR session (camera frames, IMU, planes, depth, an
 ### Record a session
 
 ```kotlin
-import io.github.sceneview.ar.recording.rememberARRecorder
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import io.github.sceneview.ar.ARSceneView
+import io.github.sceneview.ar.recording.rememberARRecorder
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -804,6 +821,10 @@ directly: with *Touch feedback* off, **nothing vibrates**.
 ### Android (Jetpack Compose)
 
 ```kotlin
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import io.github.sceneview.haptic.rememberHapticFeedback
 
 @Composable
