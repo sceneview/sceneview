@@ -27,9 +27,13 @@ import com.google.android.filament.Scene
 import com.google.android.filament.View
 import com.google.android.filament.Viewport
 import io.github.sceneview.collision.CollisionSystem
+import io.github.sceneview.collision.Sphere
 import io.github.sceneview.environment.Environment
 import io.github.sceneview.gesture.CameraGestureDetector
 import io.github.sceneview.gesture.GestureDetector
+import io.github.sceneview.gesture.MoveGestureDetector
+import io.github.sceneview.gesture.RotateGestureDetector
+import io.github.sceneview.gesture.ScaleGestureDetector
 import io.github.sceneview.math.Transform
 import io.github.sceneview.node.CameraNode
 import io.github.sceneview.node.FilamentWithoutJni
@@ -46,9 +50,11 @@ import org.robolectric.annotation.Config
 import java.time.Duration
 
 /**
- * The touch dispatcher of a composed `SceneView`, when the app's `onTouchEvent` takes the end of a
- * stream the scene's detectors had begun: they are told it is over. A stream they get whole is
- * left exactly as it was. Touches are injected through Compose.
+ * The touch dispatcher of a composed `SceneView`, when something takes a part of the stream the
+ * scene's detectors had begun. When the app's `onTouchEvent` takes its end, they are told it is
+ * over. When the finger crosses an editable node, the camera keeps the gesture it has under way
+ * and gets nothing of a touch the node has taken. A stream they get whole is left exactly as it
+ * was. Touches are injected through Compose.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(
@@ -76,10 +82,12 @@ class SceneTakenTouchStreamTest {
     val composeRule = createComposeRule()
 
     private val gestures = mutableListOf<String>()
+    private val edits = mutableListOf<String>()
     private val manipulator = RecordingManipulator()
     private var takeUp = false
 
-    private fun setScene() {
+    /** @param editable whether a node to edit stands in the middle, 60 px wide. */
+    private fun setScene(editable: Boolean = false) {
         val engine = FilamentWithoutJni.engine()
         val view = View.wrap(1L).apply { viewport = Viewport(0, 0, 200, 200) }
         val cameraNode = object : CameraNode(engine, 1) {
@@ -92,6 +100,15 @@ class SceneTakenTouchStreamTest {
             override fun onLongPress(e: MotionEvent, node: Node?) { gestures += "longPress" }
             override fun onSingleTapConfirmed(e: MotionEvent, node: Node?) { gestures += "tap" }
             override fun onDoubleTap(e: MotionEvent, node: Node?) { gestures += "doubleTap" }
+            override fun onMoveBegin(detector: MoveGestureDetector, e: MotionEvent, node: Node?) {
+                if (node != null) edits += "move"
+            }
+            override fun onScaleBegin(detector: ScaleGestureDetector, e: MotionEvent, node: Node?) {
+                if (node != null) edits += "scale"
+            }
+            override fun onRotateBegin(detector: RotateGestureDetector, e: MotionEvent, node: Node?) {
+                if (node != null) edits += "rotate"
+            }
         }
         composeRule.setContent {
             SceneView(
@@ -103,7 +120,10 @@ class SceneTakenTouchStreamTest {
                 collisionSystem = CollisionSystem(view), lifecycle = paused.lifecycle,
                 onGestureListener = listener,
                 onTouchEvent = { event, _ -> takeUp && event.actionMasked == MotionEvent.ACTION_UP },
-            )
+            ) {
+                // The camera of the test looks along -Z without perspective: 1 is 100 px.
+                if (editable) Node(isEditable = true, apply = { collisionShape = Sphere(0.3f) })
+            }
             root = LocalView.current.rootView
         }
         // Robolectric never hands the TextureView a surface, and the camera detector is built
@@ -203,17 +223,122 @@ class SceneTakenTouchStreamTest {
         assertEquals(1, manipulator.calls.count { it == "doubleTapZoom" })
     }
 
+    // ── An editable node in the way ──────────────────────────────────────────────────────────────
+
+    /** Moves both fingers in [steps] equal steps, one event each. */
+    private fun TouchInjectionScope.pinchTo(first: Offset, second: Offset, steps: Int = 10) {
+        val from = listOf(checkNotNull(currentPosition(0)), checkNotNull(currentPosition(1)))
+        for (step in 1..steps) {
+            val part = step / steps.toFloat()
+            updatePointerTo(0, from[0] + (first - from[0]) * part)
+            updatePointerTo(1, from[1] + (second - from[1]) * part)
+            move()
+        }
+    }
+
+    private fun TouchInjectionScope.liftBoth() {
+        up(1)
+        up(0)
+    }
+
+    @Test
+    fun `a pinch that ends on an editable node leaves nothing to the next one`() {
+        setScene(editable = true)
+
+        touch {
+            down(0, Offset(20f, 100f))
+            down(1, Offset(60f, 180f))
+            pinchTo(Offset(20f, 20f), Offset(180f, 180f))
+            pinchTo(center, Offset(180f, 180f))
+            liftBoth()
+        }
+        assertEquals(1, manipulator.calls.count { it == "scrollBegin" })
+        assertEquals("the camera is told the pinch is over", 1, manipulator.calls.count { it == "scrollEnd" })
+        assertEquals("the node was only on the way", emptyList<String>(), edits)
+        manipulator.calls.clear()
+        manipulator.pinches.clear()
+
+        // From the node, and out of its box while the pinch goes on.
+        touch {
+            down(0, center)
+            down(1, Offset(100f, 160f))
+            pinchTo(Offset(20f, 100f), Offset(120f, 100f))
+            pinchTo(Offset(20f, 100f), Offset(180f, 100f))
+            liftBoth()
+        }
+
+        // Before: a first step of 226 px to 100 px or so, between two unrelated pinches.
+        assertEquals("the node's pinch never zooms the camera", emptyList<Pair<Float, Float>>(), manipulator.pinches)
+        assertEquals(listOf("stopInertia"), manipulator.calls)
+        assertEquals("the node is what the two fingers edit", listOf("rotate"), edits)
+    }
+
+    @Test
+    fun `an orbit goes on across an editable node`() {
+        setScene(editable = true)
+
+        touch {
+            down(Offset(20f, 100f))
+            repeat(16) { moveBy(Offset(10f, 0f)) }
+            up()
+        }
+
+        // Before: nothing between x = 70 and x = 130, then a jump over the whole node.
+        assertEquals((60..180 step 10).toList(), manipulator.grabs.takeLast(13))
+        assertEquals("grabEnd", manipulator.calls.last())
+        assertEquals("the node was only on the way", emptyList<String>(), edits)
+    }
+
+    @Test
+    fun `a drag that leaves the editable node it began on does not move the camera`() {
+        setScene(editable = true)
+
+        touch {
+            down(center)
+            repeat(9) { moveBy(Offset(10f, 0f)) }
+            up()
+        }
+
+        // Before: an orbit began where the finger left the node.
+        assertEquals(listOf("stopInertia"), manipulator.calls)
+        assertEquals("the drag begins outside, on the node it came from", listOf("move"), edits)
+    }
+
+    @Test
+    fun `a finger that lands just beside an editable node still drags it`() {
+        setScene(editable = true)
+
+        touch {
+            down(Offset(67f, 100f))
+            repeat(11) { moveBy(Offset(6f, 0f)) }
+            up()
+        }
+
+        assertEquals(listOf("stopInertia"), manipulator.calls)
+        assertEquals(listOf("move"), edits)
+    }
+
     private class RecordingManipulator : CameraGestureDetector.CameraManipulator {
         val calls = mutableListOf<String>()
+
+        /** Where each orbit or pan update was, and the two separations of each pinch update. */
+        val grabs = mutableListOf<Int>()
+        val pinches = mutableListOf<Pair<Float, Float>>()
 
         override fun setViewport(width: Int, height: Int) = Unit
         override fun getTransform(): Transform = Transform()
         override fun grabBegin(x: Int, y: Int, strafe: Boolean) { calls += "grabBegin" }
-        override fun grabUpdate(x: Int, y: Int) { calls += "grabUpdate" }
+        override fun grabUpdate(x: Int, y: Int) {
+            calls += "grabUpdate"
+            grabs += x
+        }
         override fun grabEnd() { calls += "grabEnd" }
-        override fun scrollBegin(x: Int, y: Int, separation: Float) = Unit
-        override fun scrollUpdate(x: Int, y: Int, prevSeparation: Float, currSeparation: Float) = Unit
-        override fun scrollEnd() = Unit
+        override fun scrollBegin(x: Int, y: Int, separation: Float) { calls += "scrollBegin" }
+        override fun scrollUpdate(x: Int, y: Int, prevSeparation: Float, currSeparation: Float) {
+            calls += "scrollUpdate"
+            pinches += prevSeparation to currSeparation
+        }
+        override fun scrollEnd() { calls += "scrollEnd" }
         override fun update(deltaTime: Float) = Unit
         override fun doubleTapZoom(x: Int, y: Int, zoomIn: Boolean) { calls += "doubleTapZoom" }
         override fun stopInertia() { calls += "stopInertia" }
