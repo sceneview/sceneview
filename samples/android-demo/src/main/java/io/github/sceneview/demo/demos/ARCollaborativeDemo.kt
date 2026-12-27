@@ -79,6 +79,7 @@ import io.github.sceneview.demo.common.rememberStageSkybox
 import io.github.sceneview.demo.common.themedStageSky
 import io.github.sceneview.demo.isDemoCompactHeight
 import io.github.sceneview.demo.rememberFirstFrameState
+import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.theme.StageChrome
 import io.github.sceneview.demo.theme.themedStageChrome
@@ -329,8 +330,8 @@ private fun SharedSpacePane(
     StageSkyFog(view, sky, invalidator::requestRender)
     val environment = remember(baseEnvironment, skybox) { baseEnvironment.copy(skybox = skybox) }
     val dark = themedStageChrome() === StageChrome.Media
-    // On the dark stage the `surface-dim` floor is the sky's own tone: one container step up.
-    val floorColor = if (dark) MaterialTheme.colorScheme.surfaceContainerHighest else sky.floor
+    // `sky.floor` is made to melt into the sky. This floor is a disc: one container step up.
+    val floorColor = MaterialTheme.colorScheme.surfaceContainerHighest
     val floor = rememberMaterialInstance(materials, floorColor, metallic = 0f, roughness = 0.7f)
     val aliceMaterial = rememberMaterialInstance(materials, peerColor(0, dark))
     val bobMaterial = rememberMaterialInstance(materials, peerColor(1, dark))
@@ -538,7 +539,7 @@ private fun PeerTag(
         Text(
             name,
             style = SceneViewTokens.Type.label,
-            color = Color.White,
+            color = LocalStageChrome.current.onGlass,
         )
     }
 }
