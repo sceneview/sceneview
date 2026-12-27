@@ -226,7 +226,7 @@
     <string name="ui_move_slowly_sideways">Déplacez-vous lentement sur le côté</string>
     <string name="ui_nothing_is_captured_while_paused">Rien n\'est capturé pendant la pause.</string>
     <string name="ui_move_slower">Déplacez-vous plus lentement</string>
-    <string name="scan_room_distance_hint">Pointer vers le sol ou un mur, à une distance de %1$s à %2$s</string>
+    <string name="scan_room_distance_hint">Visez le sol ou un mur, à une distance de %1$s à %2$s</string>
     <string name="ui_move_closer_this_surface_has_little_texture">Rapprochez-vous — cette surface manque de motifs</string>
     <string name="ui_adjusting_detail_for_a_larger_space">Adaptation des détails à un espace plus grand</string>
     <string name="ui_this_scan_is_full_save_it_to_keep_what_you_have">Ce scan a atteint sa limite. Enregistrez-le pour conserver vos captures.</string>
@@ -296,9 +296,9 @@
     <string name="ui_film_the_inside_slowly_the_back_the_sides_the_bottom_and_the_top">Filmez lentement l\'intérieur : le fond, les côtés, le bas et le haut</string>
     <string name="ui_walk_slowly_along_the_walls_with_some_floor_in_view">Longez lentement les murs en gardant une partie du sol en vue</string>
     <string name="ui_walk_slowly_with_the_ground_in_view">Marchez lentement en gardant le sol en vue</string>
-    <string name="scan_object_distance_hint">Pointer l\'objet, à une distance de %1$s à %2$s</string>
-    <string name="scan_space_distance_hint">Visez l’intérieur, à une distance de %1$s à %2$s</string>
-    <string name="scan_area_distance_hint">Pointer le sol ou ce qui se trouve dessus, à une distance de %1$s à %2$s</string>
+    <string name="scan_object_distance_hint">Visez l\'objet, à une distance de %1$s à %2$s</string>
+    <string name="scan_space_distance_hint">Visez l\'intérieur, à une distance de %1$s à %2$s</string>
+    <string name="scan_area_distance_hint">Visez le sol ou ce qui se trouve dessus, à une distance de %1$s à %2$s</string>
     <string name="ui_start">Démarrer</string>
     <string name="ui_your_home">Votre logement</string>
     <string name="ui_scan_another_room">Scanner une autre pièce</string>
@@ -434,7 +434,7 @@
     <string name="ui_pulling_back_to_see_it_whole">Prenons du recul pour la voir en entier</string>
     <string name="ui_skimming_the_arms_toward_the_core">Le long des bras, vers le cœur</string>
     <string name="ui_inside_a_particle_collision">Au cœur d\'une collision de particules</string>
-    <string name="ui_a_particle_collision_traced">Les traces d’une collision de particules</string>
+    <string name="ui_a_particle_collision_traced">Les traces d\'une collision de particules</string>
     <string name="ui_currents_swirling_into_whirlpools">Des courants qui forment des tourbillons</string>
     <string name="ui_a_hot_blue_star_and_its_magnetic_loops">Une étoile bleue et ses boucles magnétiques</string>
     <string name="ui_a_ringed_world_in_blue_starlight">Une planète à anneaux sous une lumière bleue</string>

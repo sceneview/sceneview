@@ -13,7 +13,7 @@
     <string name="demo_cosmos_autoplay_play">Lecture automatique des quatre scènes</string>
     <string name="demo_cosmos_autoplay_pause">Désactiver la lecture automatique</string>
     <string name="demo_cosmos_autoplay_unavailable">Lecture automatique indisponible tant que les animations sont désactivées</string>
-    <string name="demo_cosmos_spacetime_legend">Gravité : chaque masse plie l’espace-temps</string>
+    <string name="demo_cosmos_spacetime_legend">Gravité : chaque masse courbe l\'espace-temps</string>
     <string name="demo_cosmos_speed_label">Vitesse du temps : %1$s</string>
     <string name="demo_cosmos_speed_unavailable">Vitesse du temps indisponible tant que les animations sont désactivées</string>
     <string name="demo_cosmos_dock_motion_off">Animations désactivées. Lecture automatique et réglage de la vitesse indisponibles.</string>
