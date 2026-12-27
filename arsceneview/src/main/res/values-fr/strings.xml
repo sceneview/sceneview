@@ -68,4 +68,14 @@
     <string name="sceneview_coaching_hint_camera_unavailable">Caméra occupée</string>
     <string name="sceneview_coaching_hint_camera_unavailable_action">Fermez l\'autre application</string>
     <string name="sceneview_coaching_hint_camera_unavailable_detail">Une autre application utilise la caméra</string>
+
+    <!-- ARFallbackSceneView : un modèle dans la pièce sur un téléphone sans ARCore. Ne jamais dire que c'est de l'AR. -->
+    <string name="sceneview_fallback_notice_rotation">Aperçu sans AR : restez où vous êtes et tournez le téléphone. La taille est approximative.</string>
+    <string name="sceneview_fallback_notice_tilt">Aperçu sans AR : le modèle reste devant la caméra. La taille est approximative.</string>
+    <string name="sceneview_fallback_notice_none">Aperçu sans AR : ce téléphone n\'a pas de capteur de mouvement, la vue est donc fixe. La taille est approximative.</string>
+    <string name="sceneview_fallback_camera_permission_body">Autorisez la caméra pour voir le modèle dans votre pièce. Rien n\'est enregistré ni envoyé. Si aucune fenêtre ne s\'ouvre, autorisez-la dans les paramètres.</string>
+    <string name="sceneview_fallback_camera_unavailable_title">Caméra indisponible</string>
+    <string name="sceneview_fallback_camera_unavailable_body">Une autre application utilise peut-être la caméra. Fermez-la, puis réessayez.</string>
+    <string name="sceneview_fallback_camera_retry">Réessayer</string>
+    <string name="sceneview_fallback_no_camera_body">Ce téléphone n\'a pas de caméra utilisable par l\'application : le modèle ne peut pas être montré dans votre pièce.</string>
 </resources>
