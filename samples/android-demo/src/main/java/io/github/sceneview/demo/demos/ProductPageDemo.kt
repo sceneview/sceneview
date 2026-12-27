@@ -75,7 +75,7 @@ import io.github.sceneview.SurfaceType
 import io.github.sceneview.demo.DemoRecipeButton
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.R
-import io.github.sceneview.demo.isDemoShortAndNarrow
+import io.github.sceneview.demo.isDemoCompactHeight
 import io.github.sceneview.demo.demos.internal.productPageVariantColor
 import io.github.sceneview.demo.theme.Atelier
 import io.github.sceneview.demo.ui.ArCoreAvailabilityMemory
@@ -353,7 +353,7 @@ private fun SceneScope.ProductPageHero(
 /** The list moves faster than the shoe. Only show the hint at the very top of a tall page. */
 @Composable
 internal fun ProductPageSpinHint(listState: LazyListState) {
-    if (isDemoShortAndNarrow() || listState.canScrollBackward) return
+    if (isDemoCompactHeight() || listState.canScrollBackward) return
     ProductPagePill(stringResource(R.string.product_page_spin_hint), Modifier.padding(SceneViewTokens.Space.md))
 }
 
