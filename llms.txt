@@ -1679,10 +1679,23 @@ ModelNode class properties (available via `apply` block):
 - `lightNodes: List<LightNode>` — embedded lights
 - `cameraNodes: List<CameraNode>` — embedded cameras
 - `boundingBox: Box` — model AABB in its rest pose, skinning included (= `model.restPoseBoundingBox`, #4949)
-- A model whose animation moves its parts into place on the first frame (Android, from 4.86): take
-  `val box = modelLoader.firstFrameBounds("models/train.glb")` in a coroutine, then
-  `Node(scale = Scale(1f / max(box.extents))) { ModelNode(instance, position = -box.center) }`.
-  `max` is `dev.romainguy.kotlin.math.max`. `scaleToUnits`, `centerOrigin` and collision read the rest pose.
+- A model whose animation moves its parts into place on the first frame (Android, from 4.86):
+  `scaleToUnits`, `centerOrigin` and collision read the rest pose. Use the box of the first frame. It is
+  `null` while the file is read, and stays so without animation or with Draco or meshopt compression:
+  ```kotlin
+  import dev.romainguy.kotlin.math.max
+
+  val train = rememberModelInstance(modelLoader, "models/train.glb")
+  val firstFrame by produceState<Aabb?>(null) {
+      value = modelLoader.firstFrameBounds("models/train.glb")
+  }
+  val box = firstFrame
+  if (train != null && box != null) {
+      Node(scale = Scale(1f / max(box.extents))) { // one meter long
+          ModelNode(modelInstance = train, position = -box.center)
+      }
+  }
+  ```
 - `worldSize: Size` — width, height, depth in world meters: authored bounds × `worldScale`
   (parents included, rotation ignored); a 1 m glTF loaded without `scaleToUnits` reports 1 m
 - `worldBoundingBox: Box` — world-space AABB of the authored bounds after `worldTransform`;
