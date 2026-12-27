@@ -338,14 +338,13 @@ test('home media and main-page static content satisfy the visitor contract', () 
     for (const attr of ['muted', 'playsinline', 'poster=']) assert.ok(video[1].includes(attr), attr);
   }
   const hero=home.split('<section class="hero-v5"')[1].split('id="code"')[0];
-  assert.match(hero, /class="hero-cube-art" src="\/assets\/demos-v4\/hero-cube-3d\.webp"/);
   assert.match(hero, /<h1[^>]*>Declarative 3D/);
   assert.match(hero, /class="btn btn--primary" href="\/docs\/quickstart\/">Get started/);
   assert.match(hero, /data-hero-install/);
-  // The stage shows what SceneView renders: the Night Circuit poster comes from the real scene
-  // (tools/scenes/circuit/poster.sh). No generated film, no CSS filter posing as a lighting preset.
-  assert.match(hero, /hero-toy-car-dark\.webp/);
-  assert.match(hero, /hero-toy-car-light\.webp/);
+  // The hero stage shows the real Android output of the SceneView Compose snippet right above it.
+  assert.match(hero, /hero-sheen-chair-dark\.webp/);
+  assert.match(hero, /hero-sheen-chair-light\.webp/);
+  assert.match(hero, /https:\/\/sceneview\.dev\/models\/platforms\/SheenChair\.glb/);
   assert.match(hero, /Real Android output/);
   // The still has no 3D link: /open/ framed NightCircuit.glb on its set, a sky dome over a grey
   // plane with the car lost at the origin, not the scene the still comes from.
@@ -418,9 +417,10 @@ test('each home model poster is a sharp preview render, not an upscaled thumbnai
 test('showcase pages exclude retired seating models', () => {
   // credits.html is generated from assets/catalog.json and lists every hosted file: it is a
   // licence record, not a showcase, so it is checked by generate-credits.py --check instead.
-  for (const file of ['index.html', 'ai-3d.html']) {
-    assert.doesNotMatch(read(file), /Sheen Chair|SheenChair|Aiden/i, file);
-  }
+  // The home hero renders SheenChair.glb live via SceneStage.Studio; legacy Aiden remains excluded
+  // across showcase pages, and ai-3d.html excludes all retired seating examples.
+  assert.doesNotMatch(read('index.html'), /\bAiden\b/i, 'index.html');
+  assert.doesNotMatch(read('ai-3d.html'), /Sheen Chair|SheenChair|Aiden/i, 'ai-3d.html');
   const home = read('index.html');
   assert.match(home, /models\/platforms\/perseverance_rover\.glb/);
   for (const name of ['perseverance_rover', 'triceratops_skeleton']) {
