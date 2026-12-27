@@ -398,6 +398,11 @@ interface CameraComponent : Component {
      * shutter speed to 1.2 and the sensitivity will be computed to match the requested exposure
      * (for a desired exposure of 1.0, the sensitivity will be set to 100 ISO).
      *
+     * The sensitivity is 100 / [exposure], held between 10 and 204,800 ISO: a larger value is *less*
+     * bright, and none comes near the default exposure of SceneView's cameras, at least 1,700 times
+     * darker. To brighten or darken a scene by some stops, call the overload with an aperture, a
+     * shutter speed and a sensitivity: twice the sensitivity is one stop brighter.
+     *
      * This method is useful when trying to match the lighting of other engines or tools.
      * Many engines/tools use unit-less light intensities, which can be matched by setting the
      * exposure manually. This can be typically achieved by setting the exposure to 1.0.

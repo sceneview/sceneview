@@ -10,6 +10,9 @@ Android is Stable; Android TV, web and desktop are Alpha.
 
 ## Step 1 — Export from Blender
 
+![Blender exports one glTF Binary file, which loads on Android (Stable) and on Android TV, web and desktop (Alpha)](../assets/images/recipes/diagram-blender-pipeline-light.svg){ .sv-theme-light width=460 height=255 loading=lazy }![Blender exports one glTF Binary file, which loads on Android (Stable) and on Android TV, web and desktop (Alpha)](../assets/images/recipes/diagram-blender-pipeline-dark.svg){ .sv-theme-dark width=460 height=255 loading=lazy }
+{ .sv-diagram }
+
 Choose **File → Export → glTF 2.0**, then **glTF Binary (.glb)** to keep textures in one file.
 Bake displacement into a normal map before export. Check material colors, scale and animations in the exported model.
 

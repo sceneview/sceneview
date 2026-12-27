@@ -31,6 +31,7 @@ const ALSO_REFUSED = new Set([
   "api/change-without-render",
   "ar/anchor-detached-on-dispose",
   "ar/anchor-replaced",
+  "ar/camera-exposure-scale",
 ]);
 
 const ROOT = new URL("../../../", import.meta.url);

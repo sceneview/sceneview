@@ -7,12 +7,26 @@ description: "Let the user drag, rotate, and scale a 3D model with gestures. Jet
 
 # Editable Model (Drag, Rotate, Scale)
 
+<div class="sv-recipe-lead" markdown="1">
+<div class="sv-recipe-lead__meta" markdown="1">
+
 Let the user drag, rotate, and scale a 3D model with gestures.
 
 Add `implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")` to your app, then paste the Kotlin file below. To see it running, open [Camera & object controls](https://sceneview.dev/open/?demo=camera-gestures) in the Android demo app.
 
 !!! example "Prompt for a coding agent"
     Show a 3D model in Jetpack Compose that the user can drag, rotate with two fingers, and pinch to scale, with visual editing feedback.
+
+</div>
+<div class="sv-recipe-lead__media" markdown="1">
+
+![An orange chair being turned, with a ring around its legs and a badge that reads minus 29 degrees](../assets/images/recipes/editable-model.webp){ width=640 height=480 }
+
+During a two-finger twist, with the opt-in feedback shown at the end of this page.
+{ .sv-shot-cap }
+
+</div>
+</div>
 
 ## Android (Kotlin + Jetpack Compose)
 

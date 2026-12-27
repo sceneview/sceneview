@@ -327,7 +327,7 @@ ARSceneView(
         // Override only to opt back into AMBIENT_INTENSITY for the cost profile.
     },
     sessionFeatures = setOf(),  // e.g., Session.Feature.FRONT_CAMERA
-    cameraExposure = null,      // null = default (recommended); absolute exposure scale, NOT EV stops
+    cameraExposure = null,      // leave it; see "Object exposure in AR" below
     flashMode = Config.FlashMode.OFF,  // v4.11+: Config.FlashMode.TORCH for low-light tracking
     // playbackDataset = file,      // v4.0.8+: replay a recorded MP4 (File)
     // playbackDatasetUri = uri,    // v4.11+ scoped-storage equivalent (mutually exclusive)
@@ -419,27 +419,27 @@ videos (API 29+).
 Lower level: `rememberSurfaceMirrorer()` + `startMirroring(surface, width = …, height = …)` (any thread) /
 `stopMirroring(surface)` (main thread) mirrors the frames to your own encoder surface.
 
-### Camera exposure override
+### Object exposure in AR
 
-`cameraExposure` is Filament's **absolute exposure scale** (the single-`Float` `setExposure`
-overload — `1.0 ≈ ISO 100 ≈ EV 0`). It is **NOT a signed EV-stop bias**: negative values clamp
-to zero and render a fully black framebuffer. Realistic range is roughly `0.05`–`16`.
+Exposure brightens or darkens the 3D objects, never the camera image. Set it in stops on your own
+`cameraNode`:
 
 ```kotlin
-// Brighten a too-dark camera preview
-ARSceneView(
-    cameraExposure = 2.0f   // > 1.0 = brighter, < 1.0 = darker, null = default (recommended)
-) { }
-
-// Darken a washed-out preview
-ARSceneView(
-    cameraExposure = 0.5f   // NEVER pass a negative value — it clamps to a black frame
-) { }
+var stops by remember { mutableFloatStateOf(0f) } // 1f: twice as bright, -1f: half as bright
+val cameraNode = rememberARCameraNode(engine)
+LaunchedEffect(cameraNode, stops) {
+    cameraNode.setExposure(
+        ARDefaultCameraNode.DEFAULT_APERTURE,
+        ARDefaultCameraNode.DEFAULT_SHUTTER_SPEED,
+        ARDefaultCameraNode.DEFAULT_ISO * 2f.pow(stops), // import kotlin.math.pow
+    )
+}
+ARSceneView(engine = engine, cameraNode = cameraNode) { }
 ```
 
-Prefer leaving it `null` — the default AR camera tuning is correct for both back- and
-front-camera sessions. Note: the end-of-life **iOS** package's `ARSceneView(cameraExposure:)` is a
-different mechanism (EV-stop post-process via CIColorControls) — do not copy values across platforms.
+Leave `cameraExposure` at `null`: every other value draws the objects at least 1,700 times too
+bright. For a camera image that is too dark, see the
+[full recipe](recipes/camera-exposure.md#brighten-the-camera-image).
 
 ---
 

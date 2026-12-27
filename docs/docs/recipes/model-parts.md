@@ -7,12 +7,26 @@ description: "Tell which part of a 3D model was tapped, change its color or mate
 
 # Tap a Part of a Model (Color Configurator)
 
+<div class="sv-recipe-lead" markdown="1">
+<div class="sv-recipe-lead__meta" markdown="1">
+
 Tell which part of a 3D model was tapped, change its color or material, and undo.
 
 Add `implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")` to your app, then paste the Kotlin file below. To see it running, open [Select objects](https://sceneview.dev/open/?demo=picking-collision) in the Android demo app.
 
 !!! example "Prompt for a coding agent"
     Build a 3D product configurator in Jetpack Compose: the user taps a part of a GLB model, sees its name, picks a color for that part only, and can undo.
+
+</div>
+<div class="sv-recipe-lead__media" markdown="1">
+
+![A chair whose fabric has turned blue while its wood keeps its color](../assets/images/recipes/model-parts-light.webp){ .sv-theme-light width=640 height=480 }![A chair whose fabric has turned blue while its wood keeps its color](../assets/images/recipes/model-parts-dark.webp){ .sv-theme-dark width=640 height=480 }
+
+The fabric after a tap, tinted blue. The wood keeps its color.
+{ .sv-shot-cap }
+
+</div>
+</div>
 
 ## Android (Kotlin + Jetpack Compose)
 

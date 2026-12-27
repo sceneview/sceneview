@@ -14,6 +14,9 @@ Add `implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")` 
 !!! example "Prompt for a coding agent"
     Build an offline Android AR screen in Jetpack Compose where tapping captures the camera frame and asks on-device Gemini Nano to describe what the camera sees.
 
+![The user taps, the camera frame becomes a bitmap, Gemini Nano answers on the device, and a Compose card shows the answer](../assets/images/recipes/diagram-point-and-ask-light.svg){ .sv-theme-light width=460 height=382 }![The user taps, the camera frame becomes a bitmap, Gemini Nano answers on the device, and a Compose card shows the answer](../assets/images/recipes/diagram-point-and-ask-dark.svg){ .sv-theme-dark width=460 height=382 }
+{ .sv-diagram }
+
 Fully offline: the AR camera frame goes to **Gemini Nano on-device** (ML Kit GenAI
 Prompt API via AICore) — no cloud, frames never leave the device.
 

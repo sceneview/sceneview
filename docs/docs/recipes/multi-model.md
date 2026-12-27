@@ -7,12 +7,26 @@ description: "Display multiple 3D models in a single scene with different positi
 
 # Multi-Model Scene
 
+<div class="sv-recipe-lead" markdown="1">
+<div class="sv-recipe-lead__meta" markdown="1">
+
 Display multiple 3D models in a single scene with different positions.
 
 Add `implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")` to your app, then paste the Kotlin file below. To see it running, open [Model Viewer](https://sceneview.dev/open/?demo=model-viewer) in the Android demo app.
 
 !!! example "Prompt for a coding agent"
     Create a Jetpack Compose 3D scene that loads three GLB models and arranges them at different positions and scales under studio lighting.
+
+</div>
+<div class="sv-recipe-lead__media" markdown="1">
+
+![An orange chair, a wooden desk and a floor lamp side by side in one scene](../assets/images/recipes/multi-model.webp){ width=640 height=480 }
+
+Three GLB files in one `SceneView`.
+{ .sv-shot-cap }
+
+</div>
+</div>
 
 ## Android (Kotlin + Jetpack Compose)
 

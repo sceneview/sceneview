@@ -90,7 +90,7 @@ nav:
         - "AR Placement": recipes/ar-tap-to-place.md
         - "AR Wall Placement": recipes/ar-wall-placement.md
         - "AR When ARCore Is Missing": recipes/ar-without-arcore.md
-        - "AR Camera Exposure": recipes/camera-exposure.md
+        - "Object Exposure in AR": recipes/camera-exposure.md
         - "Contact Shadow": recipes/contact-shadow.md
         - "Editable Model": recipes/editable-model.md
         - "Environment Lighting": recipes/environment-lighting.md

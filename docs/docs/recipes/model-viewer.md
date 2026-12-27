@@ -7,12 +7,26 @@ description: "Show a 3D GLB or glTF model in Jetpack Compose that the user can o
 
 # Display a 3D GLB model in Jetpack Compose (Model Viewer)
 
+<div class="sv-recipe-lead" markdown="1">
+<div class="sv-recipe-lead__meta" markdown="1">
+
 Show a 3D GLB or glTF model in Jetpack Compose that the user can orbit, zoom and pan, rendered by Google Filament.
 
 Add `implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")` to your app, then paste the Kotlin file below. To see it running, open [Model Viewer](https://sceneview.dev/open/?demo=model-viewer) in the Android demo app.
 
 !!! example "Prompt for a coding agent"
     Build a Jetpack Compose screen that loads and displays a 3D GLB model the user can orbit, zoom, and pan with touch gestures.
+
+</div>
+<div class="sv-recipe-lead__media" markdown="1">
+
+![A toy car on a red velvet cloth, standing on a plain studio background](../assets/images/recipes/model-viewer-light.webp){ .sv-theme-light width=640 height=480 }![A toy car on a red velvet cloth, standing on a plain studio background](../assets/images/recipes/model-viewer-dark.webp){ .sv-theme-dark width=640 height=480 }
+
+A `ToyCar.glb` in `SceneStage.Studio`.
+{ .sv-shot-cap }
+
+</div>
+</div>
 
 ## Android (Kotlin + Jetpack Compose)
 

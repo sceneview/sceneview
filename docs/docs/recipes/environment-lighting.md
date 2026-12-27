@@ -7,12 +7,26 @@ description: "Light a scene with a 360° photo or an HDR file: sky, reflections 
 
 # Environment Lighting (360° photo or HDR)
 
+<div class="sv-recipe-lead" markdown="1">
+<div class="sv-recipe-lead__meta" markdown="1">
+
 Light a scene with a 360° photo or an HDR file: sky, reflections and sun.
 
 Add `implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")` to your app, then paste the Kotlin file below. To see it running, open [Lighting](https://sceneview.dev/open/?demo=lighting) in the Android demo app.
 
 !!! example "Prompt for a coding agent"
     Render a 3D GLB model in Jetpack Compose lit by a 360° panorama photo or an HDR file, with its reflections on the model, the panorama in the background and the shadow of the model on the ground.
+
+</div>
+<div class="sv-recipe-lead__media" markdown="1">
+
+![A toy car on a red cloth in front of a garden photo](../assets/images/recipes/environment-lighting.webp){ width=640 height=480 }
+
+A garden photo used as the sky and the light.
+{ .sv-shot-cap }
+
+</div>
+</div>
 
 ## Android (Kotlin + Jetpack Compose)
 

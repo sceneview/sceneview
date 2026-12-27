@@ -547,6 +547,28 @@ describe("ar/anchor-detached-on-dispose", () => {
   });
 });
 
+describe("ar/camera-exposure-scale", () => {
+  const RULE = "ar/camera-exposure-scale";
+
+  it("flags every value, the ones our docs advised first", () => {
+    for (const value of ["0.5f", "2.0f", "-1f", "exposure", "if (dark) 2f else null"]) {
+      const code = `ARSceneView(cameraExposure = ${value}) { }`;
+      expect(hasRule(code, RULE), code).toBe(true);
+    }
+  });
+
+  it("accepts null, a wrapper that passes it on, stops on the camera node and iOS", () => {
+    for (const code of [
+      "ARSceneView(cameraExposure = null) { }",
+      "ARSceneView(cameraExposure = cameraExposure) { }",
+      "ARSceneView(cameraNode = cameraNode) { }\ncameraNode.setExposure(12f, 1f / 200f, 400f)",
+      "ARSceneView(cameraExposure: 1.5)",
+    ]) {
+      expect(hasRule(code, RULE), code).toBe(false);
+    }
+  });
+});
+
 describe("api/light-out-of-reach", () => {
   const RULE = "api/light-out-of-reach";
   const lamp = (args: string) =>

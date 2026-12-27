@@ -19,6 +19,17 @@ SceneView 2.x called the underlying composable `ARScene`. In 4.x it is `ARSceneV
 
 Move the phone until the reticle finds a surface, then tap it. Each successful tap gets its own anchor and model instance. Leaving `instantPlacement` at its default of `true` also allows approximate placement before ARCore finds a plane.
 
+<div class="sv-node-demo" markdown="1">
+<div class="sv-node-demo__media" markdown="1">
+
+![A white ring lying on a wood floor covered with dots, in an AR camera view](../assets/images/recipes/ar-reticle.webp){ width=640 height=672 loading=lazy }
+
+This code before the first tap: the reticle has found the floor.
+{ .sv-shot-cap }
+
+</div>
+<div class="sv-node-demo__code" markdown="1">
+
 ```kotlin
 package com.example.placement
 
@@ -51,6 +62,9 @@ fun TapToPlaceArScreen() {
     )
 }
 ```
+
+</div>
+</div>
 
 The center reticle belongs to manual `PlacementScene`. After placement, it hides within
 15 cm of a visible anchor and returns when aimed elsewhere. The plane marks fade and

@@ -36,7 +36,7 @@ Every page below is also served as Markdown: replace the trailing `/` with `.md`
   - [AR Wall Placement](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ar-wall-placement.md): Build an Android AR screen in Jetpack Compose that hangs a framed picture on a wall automatically and lets the user drag it along the wall. (demo: `ar-placement`)
   - [AR When ARCore Is Missing (3D fallback)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ar-without-arcore.md): Build an Android screen in Jetpack Compose that shows a product in AR with ARCore, offers to install Google Play Services for AR when it is missing, and shows the same 3D model without the camera on a phone that does not support AR.
   - [Blender → SceneView Asset Pipeline](https://github.com/sceneview/sceneview/blob/main/samples/recipes/blender-to-sceneview.md): Export a 3D model from Blender as a GLB file and display it in an interactive Jetpack Compose viewer.
-  - [AR Camera Exposure](https://github.com/sceneview/sceneview/blob/main/samples/recipes/camera-exposure.md): Build an Android AR camera screen in Jetpack Compose with a slider to adjust the camera preview exposure at runtime.
+  - [Object Exposure in AR (not the camera image)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/camera-exposure.md): Build an Android AR screen in Jetpack Compose where I tap to place a 3D model, with a slider that makes the model brighter or darker, from -2 to +2 stops, and leaves the camera image as it is.
   - [Contact Shadow (procedural, works on walls)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/contact-shadow.md): Display a wall-mounted 3D TV model in Jetpack Compose with a soft procedural contact shadow behind it on the wall. (demo: `contact-shadow-preview`)
   - [Editable Model (Drag, Rotate, Scale)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/editable-model.md): Show a 3D model in Jetpack Compose that the user can drag, rotate with two fingers, and pinch to scale, with visual editing feedback. (demo: `camera-gestures`)
   - [Environment Lighting (360° photo or HDR)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/environment-lighting.md): Render a 3D GLB model in Jetpack Compose lit by a 360° panorama photo or an HDR file, with its reflections on the model, the panorama in the background and the shadow of the model on the ground. (demo: `lighting`)
@@ -528,7 +528,7 @@ fun ARSceneView(
     mainLightNode: LightNode? = rememberMainLightNode(engine),
     fillLightNode: LightNode? = rememberFillLightNode(engine),  // directional: no effect beside mainLightNode, see LightNode
     cameraNode: ARCameraNode = rememberARCameraNode(engine),
-    cameraExposure: Float? = null,  // Filament absolute exposure scale (1.0 ≈ ISO 100). NOT EV stops; negative = black framebuffer (#1179). Prefer null.
+    cameraExposure: Float? = null,  // Leave null. Filament absolute exposure (ISO = 100 / value, f/1.0, 1.2 s): any value draws lit objects at least 1,700x too bright, and never changes the camera image. Brighter or darker objects, in stops: setExposure on your own cameraNode, see "Object exposure in AR".
     emissiveFollowsLightEstimate: Boolean = true,  // ENVIRONMENTAL_HDR: glTF emissive glow follows the room (x0.2..1 of the authored KHR_materials_emissive_strength, #4950). false if you set emissiveStrength yourself.
     collisionSystem: CollisionSystem = rememberCollisionSystem(view),
     viewNodeWindowManager: ViewNode.WindowManager? = null,  // Not read: in AR, rememberViewNodeManager() alone is enough.
@@ -671,6 +671,28 @@ Text(hint ?: "Point your camera at a flat surface")
 | `NONE` / `null`            | (helper returns `null` — caller picks the idle hint)      |
 
 Ported from arcore-android-sdk's `common/helpers/TrackingStateHelper.java`.
+
+### Object exposure in AR — brighter or darker objects
+
+Exposure changes the lit objects, never the camera image, which is drawn as ARCore delivers it. For "my object is too dark in the room", set it in stops on your own camera node:
+
+```kotlin
+var stops by remember { mutableFloatStateOf(0f) } // 1f: twice as bright, -1f: half as bright
+val cameraNode = rememberARCameraNode(engine)
+LaunchedEffect(cameraNode, stops) {
+    cameraNode.setExposure(
+        ARDefaultCameraNode.DEFAULT_APERTURE,
+        ARDefaultCameraNode.DEFAULT_SHUTTER_SPEED,
+        ARDefaultCameraNode.DEFAULT_ISO * 2f.pow(stops), // import kotlin.math.pow
+    )
+}
+ARSceneView(engine = engine, cameraNode = cameraNode) { }
+```
+
+Never pass `cameraExposure` for this: every value, 0.5f and 2f included, draws lit objects entirely white. `AutoPlacementScene` has no `cameraNode` parameter: use `ARSceneView`.
+
+- **The object is dark because the room is dark:** the light follows ARCore's estimate. Keep it constant with `sessionConfiguration = { _, config -> config.lightEstimationMode = Config.LightEstimationMode.DISABLED }`, also on `AutoPlacementScene`.
+- **The camera image itself is too dark:** ARCore sets the phone's camera by itself and has no exposure setting. Turn on the torch with `flashMode = Config.FlashMode.TORCH`, or give the view a `ColorGrading` with `.toneMapper(ToneMapper.Filmic()).luminanceScaling(true).exposure(1f)`, which brightens the camera image and the objects together. Complete code: https://sceneview.dev/docs/recipes/camera-exposure/#brighten-the-camera-image
 
 ### PlaneDiscoveryGuide — plane-discovery onboarding overlay (#2241, v4.19+)
 
@@ -7690,7 +7712,7 @@ View modifiers (chainable):
 `PlaneDetectionMode` values: `.none`, `.horizontal`, `.vertical`, `.both`
 
 `cameraExposure` notes:
-- Mirrors Android's `ARSceneView(cameraExposure: Float?)`.
+- Same name as Android's `ARSceneView(cameraExposure: Float?)`, another meaning: stops here, an absolute scale to leave at `null` there. Never copy a value across.
 - Positive values brighten; negative values darken. One stop = ±0.5 brightness unit.
 - Implemented via `ARView.renderCallbacks.postProcess`.
 - It is **rendered-frame brightness**, applied to the composited camera feed AND virtual content after ARKit metered the capture — it cannot recover blown highlights. True capture exposure needs `ARConfiguration.configurableCaptureDeviceForPrimaryCamera`.

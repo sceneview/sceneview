@@ -14,6 +14,9 @@ Add `implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")` 
 !!! example "Prompt for a coding agent"
     Build an Android AR face filter screen in Jetpack Compose using the front camera and ARCore face mesh tracking to render a translucent lit mask on the user's face.
 
+![Open the front camera, track each face with MESH3D, then draw the mask with AugmentedFaceNode](../assets/images/recipes/diagram-ar-face-light.svg){ .sv-theme-light width=460 height=336 }![Open the front camera, track each face with MESH3D, then draw the mask with AugmentedFaceNode](../assets/images/recipes/diagram-ar-face-dark.svg){ .sv-theme-dark width=460 height=336 }
+{ .sv-diagram }
+
 ## Android (Kotlin + Jetpack Compose)
 
 ```kotlin
@@ -78,7 +81,7 @@ fun ARFaceFilter() {
 - Enable face tracking with `augmentedFaceMode = Config.AugmentedFaceMode.MESH3D` and disable planes (`planeFindingMode = Config.PlaneFindingMode.DISABLED`, `planeRenderer = false`)
 - ARCore disables light estimation on front-camera sessions, so aim `mainLightNode` along `-Z` instead of relying on the default overhead light
 - Keep `computeTangents = true` for lit PBR materials (`createColorInstance`); set `computeTangents = false` when using an unlit material (`createUnlitColorInstance`) to skip per-frame tangent computation
-- Do not pass a negative `cameraExposure` — leave `cameraExposure = null` (the default) for a balanced front-camera preview
+- If the face model is too dark or too bright, change the exposure of your own `cameraNode` in stops, never `cameraExposure`: see [Object Exposure in AR](https://sceneview.dev/docs/recipes/camera-exposure/). Neither changes the camera image
 - Reference demo: [`ARFaceDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/ARFaceDemo.kt) (demo id `ar-face`)
 
 ---

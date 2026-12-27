@@ -7,12 +7,26 @@ description: "Add gravity and bounce physics to objects in a scene. Jetpack Comp
 
 # Physics Simulation
 
+<div class="sv-recipe-lead" markdown="1">
+<div class="sv-recipe-lead__meta" markdown="1">
+
 Add gravity and bounce physics to objects in a scene.
 
 Add `implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")` to your app, then paste the Kotlin file below. To see it running, open [Rolling balls](https://sceneview.dev/open/?demo=rolling-balls) in the Android demo app.
 
 !!! example "Prompt for a coding agent"
     Build a Jetpack Compose 3D scene where tapping drops spheres that fall under gravity and bounce off a floor.
+
+</div>
+<div class="sv-recipe-lead__media" markdown="1">
+
+![Red balls bouncing on a gray floor](../assets/images/recipes/physics.webp){ width=640 height=480 }
+
+Each tap drops one more ball.
+{ .sv-shot-cap }
+
+</div>
+</div>
 
 ## Android (Kotlin + Jetpack Compose)
 

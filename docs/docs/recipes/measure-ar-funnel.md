@@ -15,9 +15,12 @@ description: Instrument the AR drop-off — session created, tracking ready, fir
 
 ## The five steps worth counting
 
+![Three events in order, ar_session_created, ar_tracking_ready and ar_first_placement, and two that can come at any moment, ar_tracking_lost and ar_session_failed](../assets/images/recipes/diagram-measure-ar-funnel-light.svg){ .sv-theme-light width=460 height=438 loading=lazy }![Three events in order, ar_session_created, ar_tracking_ready and ar_first_placement, and two that can come at any moment, ar_tracking_lost and ar_session_failed](../assets/images/recipes/diagram-measure-ar-funnel-dark.svg){ .sv-theme-dark width=460 height=438 loading=lazy }
+{ .sv-diagram }
+
 <div class="funnel-steps" markdown="1">
 
-| Step | Signal | What a drop here means |
+| Step | Signal | What it tells you |
 |---|---|---|
 | `ar_session_created` | `onSessionCreated` | ARCore is installed and permission was granted. |
 | `ar_tracking_ready` | first `onSessionUpdated` with `frame.camera.trackingState == TrackingState.TRACKING` | The camera found enough of the world to anchor to. |

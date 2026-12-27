@@ -373,6 +373,24 @@ SceneView(
 
 - A directional \`LightNode\` stronger than the default key light takes its place: 100,000 lux is ten times brighter. Set \`mainLightNode\` instead.
 - In AR, \`ENVIRONMENTAL_HDR\` drives the main light and the environment from the camera: do not add your own directional light on top.
+- In AR, remove \`cameraExposure\`: every value but \`null\` draws the objects at least 1,700 times too bright.
+
+### In AR: Object Too Dark in the Room, or Camera Image Too Dark
+
+- **The object** — set the exposure of your own camera node, in stops. One stop up is twice the ISO. \`get_sample("camera-exposure")\` has the screen, with a slider:
+  \`\`\`kotlin
+  val cameraNode = rememberARCameraNode(engine)
+  LaunchedEffect(cameraNode, stops) {
+      cameraNode.setExposure(
+          ARDefaultCameraNode.DEFAULT_APERTURE,
+          ARDefaultCameraNode.DEFAULT_SHUTTER_SPEED,
+          ARDefaultCameraNode.DEFAULT_ISO * 2f.pow(stops), // import kotlin.math.pow
+      )
+  }
+  ARSceneView(engine = engine, cameraNode = cameraNode) { }
+  \`\`\`
+- **The object, only in dark rooms** — the light follows the room. Keep it constant with \`sessionConfiguration = { _, config -> config.lightEstimationMode = Config.LightEstimationMode.DISABLED }\`.
+- **The camera image** — exposure does not change it: ARCore sets the phone's camera by itself. Turn on the torch with \`flashMode = Config.FlashMode.TORCH\`, or brighten the final picture with a \`ColorGrading\`: https://sceneview.dev/docs/recipes/camera-exposure/#brighten-the-camera-image
 
 ### Flat / No Shadows
 
@@ -736,6 +754,14 @@ export function autoDetectIssue(description: string): DebugCategory | null {
   // false-positives on "the orbit camera in my 3D scene renders a black
   // background" (a 3D-only issue that should route to model-not-showing
   // or material). Caught by the #940 follow-up review.
+  // "Too dark" is a picture to brighten. "The AR feed is dark" may be no picture at all, and
+  // "too dark to track" is a session that needs light.
+  if (
+    /\btoo (?:dark|dim|bright|white)\b|\bover-?exposed\b|\bwashed[ -]out\b/.test(lower) &&
+    !/\b(?:track|detect|plane|surface)/.test(lower)
+  ) {
+    return "lighting";
+  }
   const hasArContext =
     /\b(ar|arscene|arsceneview|arcore|arkit|arcore)\b/.test(lower) ||
     lower.includes("augmented reality");

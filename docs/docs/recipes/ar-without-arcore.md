@@ -7,12 +7,26 @@ description: "Show AR on a phone with ARCore and the same model in 3D on a phone
 
 # AR When ARCore Is Missing (3D fallback)
 
+<div class="sv-recipe-lead" markdown="1">
+<div class="sv-recipe-lead__meta" markdown="1">
+
 Show AR on a phone with ARCore and the same model in 3D on a phone without it, with no crash.
 
 Add `implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")` to your app, then paste the Kotlin file below.
 
 !!! example "Prompt for a coding agent"
     Build an Android screen in Jetpack Compose that shows a product in AR with ARCore, offers to install Google Play Services for AR when it is missing, and shows the same 3D model without the camera on a phone that does not support AR.
+
+</div>
+<div class="sv-recipe-lead__media" markdown="1">
+
+![An orange chair in 3D on a plain studio background](../assets/images/recipes/ar-without-arcore-light.webp){ .sv-theme-light width=640 height=480 }![An orange chair in 3D on a plain studio background](../assets/images/recipes/ar-without-arcore-dark.webp){ .sv-theme-dark width=640 height=480 }
+
+What a phone without ARCore shows.
+{ .sv-shot-cap }
+
+</div>
+</div>
 
 ## Android (Kotlin + Jetpack Compose)
 
