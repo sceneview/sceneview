@@ -264,7 +264,7 @@
     <string name="demo_ar_session_failed">L\'AR n\'a pas pu démarrer. Revenez au catalogue et rouvrez cette démo pour réessayer.</string>
     <string name="demo_spatial_answer">Réponse en 3D</string>
     <string name="demo_spatial_answer_subtitle">Donnez des dimensions, voyez l\'objet en 3D, puis en AR à l\'échelle réelle</string>
-    <string name="spatial_sentence">Montrez ici un bureau de %1$s × %2$s et de %3$s de hauteur</string>
+    <string name="spatial_sentence">Montrez un bureau de %1$s × %2$s, %3$s de hauteur</string>
     <string name="spatial_prompt">Décrivez un objet avec ses dimensions</string>
     <string name="spatial_show">Afficher</string>
     <string name="spatial_show_json">Afficher les données pour développeurs</string>

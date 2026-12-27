@@ -3,7 +3,7 @@
     <string name="demo_feel_title">Matières</string>
     <string name="demo_feel_subtitle">Six surfaces. Touchez, appuyez et explorez leurs réactions</string>
     <string name="demo_feel_loading">Préparation de l\'atelier des matières…</string>
-    <string name="demo_feel_instruction">Appuyez longuement sur la matière · Glissez de côté pour changer</string>
+    <string name="demo_feel_instruction">Appui long · Glissez pour changer</string>
     <string name="demo_feel_pulse_button">Test de chute</string>
     <string name="demo_feel_rigid_metric">Rigide</string>
     <string name="demo_feel_spec_foam">Viscoélastique · 0,35 N/mm</string>
@@ -12,7 +12,7 @@
     <string name="demo_feel_spec_leather">Grain souple · 3,5 N/mm</string>
     <string name="demo_feel_spec_marble">Pierre polie · 160 N/mm</string>
     <string name="demo_feel_spec_steel">Alliage brossé · 240 N/mm</string>
-    <string name="demo_feel_foam">Mousse à mémoire de forme</string>
+    <string name="demo_feel_foam">Mousse mémoire</string>
     <string name="demo_feel_gel">Gel</string>
     <string name="demo_feel_velvet">Velours</string>
     <string name="demo_feel_leather">Cuir</string>
