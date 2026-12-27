@@ -8,8 +8,8 @@ the "Packages" table of `SKILL.md`; the nodes need no import.
 
 | Composable | Artifact | Demo |
 | --- | --- | --- |
-| `SceneView { … }` | `io.github.sceneview:sceneview:4.83.1` | `ModelViewerDemo.kt` |
-| `ARSceneView { … }` | `io.github.sceneview:arsceneview:4.83.1` | `ARPlacementDemo.kt` |
+| `SceneView { … }` | `io.github.sceneview:sceneview:4.84.0` | `ModelViewerDemo.kt` |
+| `ARSceneView { … }` | `io.github.sceneview:arsceneview:4.84.0` | `ARPlacementDemo.kt` |
 
 ## `SceneView` parameters (most common)
 

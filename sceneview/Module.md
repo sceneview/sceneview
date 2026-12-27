@@ -7,7 +7,7 @@ and Gaussian splats (`.ply`, `.spz`).
 
 ```kotlin
 dependencies {
-    implementation("io.github.sceneview:sceneview:4.83.1")
+    implementation("io.github.sceneview:sceneview:4.84.0")
 }
 ```
 
