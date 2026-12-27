@@ -24,6 +24,7 @@ import io.github.sceneview.SceneStage
 import io.github.sceneview.RenderQuality
 import io.github.sceneview.SceneView
 import io.github.sceneview.core.splat.SplatCloud
+import io.github.sceneview.geometries.Geometry
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberScene
 import io.github.sceneview.rememberView
@@ -53,6 +54,48 @@ class DefaultLookRenderTest {
 
     @Before
     fun requireRendering() = RenderTestCapabilities.assumeGpuReadbackAvailable()
+
+    @Test
+    fun a_custom_triangle_becomes_a_square_in_another_color() {
+        StageScreen(dark = false).use { screen ->
+            var square by mutableStateOf(false)
+            val before = screen.shoot("geometry_node_triangle") { loaded ->
+                SceneView(Modifier.fillMaxSize(), autoFitContent = true, onFrame = shown(loaded)) {
+                    val vertices = listOf(
+                        Geometry.Vertex(Position(-0.5f, -0.5f, 0f)),
+                        Geometry.Vertex(Position(0.5f, -0.5f, 0f)),
+                        Geometry.Vertex(Position(0.5f, 0.5f, 0f)),
+                        Geometry.Vertex(Position(-0.5f, 0.5f, 0f)),
+                    )
+                    val shape = if (square) {
+                        rememberGeometry(vertices, listOf(0, 1, 2, 0, 2, 3))
+                    } else {
+                        rememberGeometry(vertices.take(3), listOf(0, 1, 2))
+                    }
+                    val paint = remember(materialLoader, square) {
+                        materialLoader.createUnlitColorInstance(if (square) Color.Blue else Color.Red)
+                    }
+                    LaunchedEffect(Unit) { loaded.incrementAndGet() }
+                    GeometryNode(geometry = shape, materialInstance = paint)
+                }
+            }
+            square = true
+            val after = screen.captureWhenStill { true }
+                .also { comparator.saveToDisk(it, "geometry_node_square") }
+
+            // Same bounds and camera. Repainting without replacing the mesh would leave half a square.
+            var red = 0
+            var blue = 0
+            for (y in 0 until before.height step 3) for (x in 0 until before.width step 3) {
+                val a = before.getPixel(x, y)
+                val b = after.getPixel(x, y)
+                if (android.graphics.Color.red(a) > android.graphics.Color.blue(a) + 60) red++
+                if (android.graphics.Color.blue(b) > android.graphics.Color.red(b) + 60) blue++
+            }
+            assertTrue("red triangle covers $red samples", red > 100)
+            assertTrue("red triangle $red, blue square $blue", blue.toFloat() / red in 1.8f..2.2f)
+        }
+    }
 
     @Test
     fun a_scene_that_asks_for_the_studio_is_staged_in_the_app() {
