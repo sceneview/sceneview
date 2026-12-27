@@ -547,7 +547,6 @@ fun InteractiveModel() {
     ) {
         model?.let {
             ModelNode(modelInstance = it, scaleToUnits = 1f, isEditable = true, apply = {
-                scaleGestureSensitivity = 0.3f
                 editableScaleRange = 0.2f..2.0f
             })
         }

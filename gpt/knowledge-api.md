@@ -5244,7 +5244,7 @@ node.isPositionEditable = false   // true adds the drag, over the surface of the
 node.isRotationEditable = true    // requires isEditable = true
 node.isScaleEditable = true       // requires isEditable = true
 node.editableScaleRange = 0.1f..10.0f
-node.scaleGestureSensitivity = 0.5f
+node.scaleGestureSensitivity = 1f   // the default: the node keeps its size between the fingers
 
 // Smooth transform
 node.isSmoothTransformEnabled = false
@@ -5294,7 +5294,7 @@ PlaneNode(size = Size(x = 4f, z = 4f)) {    // a floor: the drag slides on the p
             isRotationEditable = true   // two-finger twist rotates the node
             isScaleEditable = true      // pinch scales the node
             editableScaleRange = 0.1f..10.0f   // clamp pinch-to-scale (default 0.1..10)
-            scaleGestureSensitivity = 0.5f     // 0 = no scaling, 1 = raw pinch factor
+            scaleGestureSensitivity = 1f       // default: follows the fingers; 0.5 less, 2 more, 0 not
         }
     )
 }
@@ -5316,6 +5316,11 @@ Key facts an AI codegen pass must get right:
   off on the model inside it, or the drag stops there. The node goes up on a table and comes down
   again; next to the table, where there is nothing to stand on, it waits. For another rule, set
   `moveHitTest = { frame, event -> … }` in the same `apply`; `null` leaves the node where it is.
+- A pinch keeps the node's size between the fingers: twice as far apart, twice as large, at any touch
+  rate (since 4.85). Leave `scaleGestureSensitivity` at `1`; it is a power of the fingers' ratio. Past
+  `editableScaleRange` the node waits until the fingers are back.
+- In `onScale`, `detector.scaleFactor` is the step since the previous call (since 4.85): write
+  `node.scale *= detector.scaleFactor`, never `startScale * detector.scaleFactor`.
 - When a touch lands on an editable node, the camera orbit/pan/zoom manipulator is
   skipped for the duration of that touch — otherwise the same drag would move the node
   AND orbit the camera.
@@ -5396,7 +5401,7 @@ Key facts an AI codegen pass must get right:
   decomposition saturates at ±90° on the Y axis.
 - `scaleLimit` is non-null exactly while `editableScaleRange` is rejecting updates. That
   range is a window on **absolute** local scale, so a model placed with `scaleToUnits`
-  can start outside it and never respond to a pinch at all — see `NodeScaleEdit`.
+  can start outside it and ignore every pinch too small to bring it in — see `NodeScaleEdit`.
 
 The non-AR `gesture-feedback-preview` demo exercises every state on any emulator.
 
@@ -6054,13 +6059,14 @@ Set `doubleTapPolicy = DoubleTapPolicy.ZoomByFactor` to keep the previous double
 and two-finger-tap zoom-out behavior, including the 300 ms animation and the return home at the
 minimum distance. `doubleTapZoomFactor` applies only to this policy.
 
-A tap is not an orbit (#3641): one finger only starts orbiting once it has traveled
-`CameraGestureDetector.orbitTouchSlop` pixels — the platform touch slop, which `SceneView` sets
-from `ViewConfiguration.scaledTouchSlop`. A fingertip reports a few sub-pixel moves during any
+A tap is not an orbit (#3641): one finger only starts orbiting once it is more than
+`CameraGestureDetector.orbitTouchSlop` pixels from where it landed — the platform touch slop, which
+`SceneView` sets from `ViewConfiguration.scaledTouchSlop`. The camera then follows all the way
+past it, even when a swipe comes in a single `ACTION_MOVE`. A fingertip reports a few sub-pixel moves during any
 tap; without the slop each of them called `grabBegin`, which canceled the double-tap zoom it had
 just started and handed any idle camera animation over to the user on a mere touch. A custom
 manipulator can therefore treat `grabBegin` as "the user is really dragging". Set the property
-to `0f` on a hand-built detector to get the old third-move behavior back.
+to `0f` on a hand-built detector to orbit from the first move.
 
 ```kotlin
 // Opt out, or choose the legacy tap policy, on the default manipulator:
