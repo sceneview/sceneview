@@ -2,6 +2,7 @@ package io.github.sceneview.demo.ui
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -58,52 +59,10 @@ internal fun ScrollingChipRow(
         return
     }
     val scrollState = rememberScrollState()
-    val fadeWidth = SceneViewTokens.Space.xl
-    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val leftHasOverflow = if (isRtl) scrollState.canScrollForward else scrollState.canScrollBackward
-    val rightHasOverflow = if (isRtl) scrollState.canScrollBackward else scrollState.canScrollForward
-    val leftAlpha by animateFloatAsState(
-        targetValue = if (leftHasOverflow) 1f else 0f,
-        animationSpec = tween(SceneViewTokens.Duration.shortMillis),
-        label = "scrollingChipRowLeftFade",
-    )
-    val rightAlpha by animateFloatAsState(
-        targetValue = if (rightHasOverflow) 1f else 0f,
-        animationSpec = tween(SceneViewTokens.Duration.shortMillis),
-        label = "scrollingChipRowRightFade",
-    )
     Box(
         modifier
             .fillMaxWidth()
-            .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
-            .drawWithContent {
-                drawContent()
-                val w = fadeWidth.toPx().coerceAtMost(size.width * 0.25f)
-                if (w > 0f && rightAlpha > 0f) {
-                    drawRect(
-                        brush = Brush.horizontalGradient(
-                            colors = listOf(Color.Black, Color.Black.copy(alpha = 1f - rightAlpha)),
-                            startX = size.width - w,
-                            endX = size.width,
-                        ),
-                        topLeft = Offset(size.width - w, 0f),
-                        size = Size(w, size.height),
-                        blendMode = BlendMode.DstIn,
-                    )
-                }
-                if (w > 0f && leftAlpha > 0f) {
-                    drawRect(
-                        brush = Brush.horizontalGradient(
-                            colors = listOf(Color.Black.copy(alpha = 1f - leftAlpha), Color.Black),
-                            startX = 0f,
-                            endX = w,
-                        ),
-                        topLeft = Offset.Zero,
-                        size = Size(w, size.height),
-                        blendMode = BlendMode.DstIn,
-                    )
-                }
-            },
+            .horizontalScrollFade(scrollState),
         contentAlignment = Alignment.Center,
     ) {
         Row(
@@ -113,6 +72,60 @@ internal fun ScrollingChipRow(
             content = content,
         )
     }
+}
+
+/**
+ * Softly fades whichever horizontal edge of a scrolling strip still has overflowing content,
+ * respecting RTL direction so clipped chips read as scrollable across stage and sheet UI alike.
+ */
+@Composable
+internal fun Modifier.horizontalScrollFade(
+    scrollState: ScrollState,
+    fadeWidth: Dp = SceneViewTokens.Space.xl,
+): Modifier {
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val leftHasOverflow = if (isRtl) scrollState.canScrollForward else scrollState.canScrollBackward
+    val rightHasOverflow = if (isRtl) scrollState.canScrollBackward else scrollState.canScrollForward
+    val leftAlpha by animateFloatAsState(
+        targetValue = if (leftHasOverflow) 1f else 0f,
+        animationSpec = tween(SceneViewTokens.Duration.shortMillis),
+        label = "horizontalScrollLeftFade",
+    )
+    val rightAlpha by animateFloatAsState(
+        targetValue = if (rightHasOverflow) 1f else 0f,
+        animationSpec = tween(SceneViewTokens.Duration.shortMillis),
+        label = "horizontalScrollRightFade",
+    )
+    return this
+        .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+        .drawWithContent {
+            drawContent()
+            val w = fadeWidth.toPx().coerceAtMost(size.width * 0.25f)
+            if (w > 0f && rightAlpha > 0f) {
+                drawRect(
+                    brush = Brush.horizontalGradient(
+                        colors = listOf(Color.Black, Color.Black.copy(alpha = 1f - rightAlpha)),
+                        startX = size.width - w,
+                        endX = size.width,
+                    ),
+                    topLeft = Offset(size.width - w, 0f),
+                    size = Size(w, size.height),
+                    blendMode = BlendMode.DstIn,
+                )
+            }
+            if (w > 0f && leftAlpha > 0f) {
+                drawRect(
+                    brush = Brush.horizontalGradient(
+                        colors = listOf(Color.Black.copy(alpha = 1f - leftAlpha), Color.Black),
+                        startX = 0f,
+                        endX = w,
+                    ),
+                    topLeft = Offset.Zero,
+                    size = Size(w, size.height),
+                    blendMode = BlendMode.DstIn,
+                )
+            }
+        }
 }
 
 /**

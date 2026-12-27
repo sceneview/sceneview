@@ -1001,14 +1001,18 @@ fun DemoScaffold(
         layout(constraints.maxWidth, constraints.maxHeight) { content.place(0, 0) }
     }
 
-    // Fully dragged up, the sheet stops `Space.x2l` under the status bar: the identity
-    // row's back button stays reachable and the sheet never reads as a new screen.
+    // Keep at least the top ~44% of the window open so tall portrait sheets never hide the
+    // 3D scene while adjusting sliders; shorter sheets hug their own content below this cap.
     val settingsMaxHeight = if (rootHeightPx == 0) {
         Dp.Infinity
     } else {
-        with(rootDensity) {
+        val available = with(rootDensity) {
             (rootHeightPx - WindowInsets.safeDrawing.getTop(rootDensity)).toDp()
-        } - SceneViewTokens.Space.x2l
+        }
+        minOf(
+            available - SceneViewTokens.Space.x2l,
+            maxOf(SETTINGS_SHEET_MIN_CAP, available * SETTINGS_SHEET_MAX_FRACTION),
+        )
     }
 
     // `settingsExpanded` is the one driver: the dock and a restored instance state set
@@ -2008,6 +2012,8 @@ internal val LocalHomeFloatingTabs = compositionLocalOf<(@Composable () -> Unit)
 
 /** Maximum number of demo-supplied dock items before the Controls item and the accent. */
 private const val DOCK_MAX_ITEMS = 4
+private const val SETTINGS_SHEET_MAX_FRACTION = 0.56f
+private val SETTINGS_SHEET_MIN_CAP = 340.dp
 
 // The demo's recordings stop by themselves after a minute: a shareable clip, not a capture of a
 // whole session left running.
@@ -3407,6 +3413,10 @@ private fun DemoSettingsSheetColumn(
                 )
             }
         }
+        HorizontalDivider(
+            modifier = Modifier.padding(horizontal = SceneViewTokens.Space.md),
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+        )
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -3418,7 +3428,7 @@ private fun DemoSettingsSheetColumn(
                 // navigation-bar inset, so the last row (the QA-mode switch) never
                 // sits under the system bar, in 3-button nav and in gestures alike.
                 .navigationBarsPadding()
-                .padding(bottom = SceneViewTokens.Space.lg),
+                .padding(top = SceneViewTokens.Space.sm, bottom = SceneViewTokens.Space.lg),
         ) {
             if (controlsContent != null) {
                 // A demo's controls grow and shrink on their own — a section expands,
