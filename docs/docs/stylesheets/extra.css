@@ -339,6 +339,12 @@ body .masthead { position:sticky; top:0; z-index:30; flex-shrink:0; }
   padding: 0.45em 1em;
   font-size: 0.84rem;
 }
+.md-typeset .sv-offer-line {
+  margin: var(--space-8) 0 0;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--text-dim);
+}
 @media (max-width: 820px) {
   .md-typeset .sv-doc-hero,
   .md-typeset .sv-card-grid,
