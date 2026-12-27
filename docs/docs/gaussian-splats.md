@@ -145,6 +145,8 @@ To control surrounding scene post-processing (shadows, SSAO, bloom, dynamic reso
 
 ## Web (Alpha)
 
+To preview a `.splat` capture, [open the 3D viewer](https://sceneview.dev/view) and drop the file or paste its HTTPS link.
+
 Use the main `createViewer` entry of `sceneview-web`. The viewer reads `.splat`, `.spz` and `.ply`, up to 2^24 splats. Keep `.splat` in the URL path.
 
 ```js

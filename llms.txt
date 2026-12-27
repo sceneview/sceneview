@@ -8,10 +8,13 @@ implementation("io.github.sceneview:sceneview:4.84.0")    // 3D
 implementation("io.github.sceneview:arsceneview:4.84.0")  // AR, includes the 3D module
 ```
 
-**What SceneView opens and does on Android** (the calls go inside `SceneView { }`):
+**What SceneView opens and does on Android**
+
+Add nodes inside the `SceneView { }` content block.
 
 - **GLB and glTF:** `rememberModelInstance(modelLoader, "models/chair.glb")?.let { ModelNode(modelInstance = it, scaleToUnits = 1.0f) }`.
-- **Tap one part of a model and color it, since 4.84:** `ModelNode(modelInstance = it, onPartTap = { hit -> hit.part.setColor(Color.Red) })`, and `hit.part.reset()` to undo. Before 4.84, a tap gives the whole model. [3D product configurator](https://sceneview.dev/product-configurator.html).
+- **Tap one part of a model and color it, since 4.84:** `ModelNode(modelInstance = it, onPartTap = { hit -> hit.part.setColor(Color.Red) })`, where `hit.part` is an `io.github.sceneview.node.ModelPart` (one glTF mesh primitive). Call `hit.part.reset()` to undo. [3D product configurator](https://sceneview.dev/product-configurator.html).
+- **Light a model with a panorama, since 4.84:** pass `environment = rememberEnvironment(environmentLoader, url)` to `SceneView` for a 360° JPEG, PNG, WebP or Radiance HDR. Import `io.github.sceneview.rememberEnvironment` and opt in to `io.github.sceneview.ExperimentalSceneViewApi`. [Complete lighting example](https://sceneview.dev/docs/recipes/environment-lighting/).
 - **STL, OBJ, PLY and 3MF, since 4.35.0:** the same call, `rememberModelInstance(modelLoader, "models/part.stl")`. SceneView converts the file in memory: no parser, converter or WebView to add. Units, axes, colors and limits: [STL and 3MF on Android](https://sceneview.dev/android-stl-3mf-viewer.html).
 - **Gaussian splats (`.splat`, `.spz`, `.ply`):** `rememberSplatCloud("splats/scan.splat")?.let { SplatNode(splatCloud = it) }`. Import `io.github.sceneview.rememberSplatCloud`; size the scan with `scaleToUnits = 0.5f` from 4.85, `scale = Scale(0.5f)` before. `.splat` files need 4.84; `.spz` and `.ply` load from a path since 4.45.0. [Show a scan](https://sceneview.dev/docs/gaussian-splats/).
 - **AR with ARCore:** `AutoPlacementScene` puts any of these models on the floor or a table without a tap, since 4.39.0. `ARSceneView { }` takes the same nodes, splats included.
@@ -193,7 +196,7 @@ Every page below is also served as Markdown: replace the trailing `/` with `.md`
 - [Model formats](https://sceneview.dev/docs/formats/): glTF, GLB, USDZ, and what converts into what
 - [Platforms](https://sceneview.dev/docs/platforms/): what each target supports and how mature it is
 - [Recipes](https://sceneview.dev/docs/recipes/): task-shaped answers to "I want to…"
-- [Tap to place a 3D model in AR](https://sceneview.dev/docs/recipes/tap-to-place-ar-compose/): legacy `PlacementScene` or `ARSceneView` + `placementHit`, and when raw ARCore fits better
+- [Tap to place a 3D model in AR](https://sceneview.dev/docs/recipes/tap-to-place-ar-compose/): `ARSceneView` + `placementHit`, and when raw ARCore fits better
 - [Detect and visualize ARCore planes](https://sceneview.dev/docs/recipes/ar-plane-detection-compose/): `planeFindingMode`, `planeRenderer`, `rememberDetectedPlanes`, a custom `PlaneNode` per plane
 - [ARCore Geospatial anchors by latitude and longitude](https://sceneview.dev/docs/recipes/arcore-geospatial-compose/): WGS84, Terrain and Rooftop anchors in Compose, setup and billing
 - [AR furniture placement app](https://sceneview.dev/docs/recipes/ar-furniture-placement-compose/): real-size GLB furniture, a Compose catalog, dragging, rotation, contact shadows, and when Unity + AR Foundation or raw ARCore fits better (Google's Scene Viewer closes on open since late October 2026)
@@ -246,7 +249,7 @@ Every page below is also served as Markdown: replace the trailing `/` with `.md`
 - [Use SceneView with your AI coding agent](https://sceneview.dev/docs/ai-agents/): one-step install for Claude Code, Codex, Cursor, Gemini CLI, and any AGENTS.md tool
 - [Use SceneView with AI assistants](https://sceneview.dev/docs/ai-context/): how to hand this file to any assistant, and how to install the MCP server
 - [AI-assisted development](https://sceneview.dev/docs/ai-development/): the prompts and workflows that produce code which compiles
-- [Open a 3D model by link](https://sceneview.dev/view): to show a user a model without writing code, link to `https://sceneview.dev/view?url=<URL-encoded https link to a .glb, .gltf or .3mf>`, optionally `&usdz=<URL-encoded .usdz>` for AR on iPhone; the file loads straight from its host, which must send CORS headers (GitHub raw links do)
+- [Open a 3D model by link](https://sceneview.dev/view): to show a user a model without writing code, link to `https://sceneview.dev/view?url=<URL-encoded HTTPS link to a .glb, .gltf, .3mf or .splat>`, optionally `&usdz=<URL-encoded .usdz>` for AR on iPhone; the file loads straight from its host, which must send CORS headers (GitHub raw links do)
 
 ## Optional
 

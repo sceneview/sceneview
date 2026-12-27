@@ -246,6 +246,8 @@ async function fixture({intersection, theme, initialChoice, stageBox = {width:80
   const credit=Object.assign(element(),{textContent:'Animated Phoenix · NORBERTO-3D · CC BY 4.0',href:'https://sketchfab.com/phoenix'});
   const search=element(), searchStatus=element(), poster=element(), sceneCode=element(), status=element(), error=element(), detail=element();error.querySelector=()=>detail;
   const motion=element(),reset=element(),retry=element(),relightStatus=element();
+  const modelUrl=Object.assign(element(),{value:'',form:element()}),submit=element();
+  const kotlin=Object.assign(element(),{textContent:plain(read('playground.html').match(/<code id="playground-kotlin">([\s\S]*?)<\/code>/)[1])});
   const presets=relightButtons.map(b=>Object.assign(element(Object.fromEntries(Object.entries(b).filter(([k])=>k.startsWith('data-')).map(([k,v])=>[k.slice(5).replace(/-(\w)/g,(_,c)=>c.toUpperCase()),v]))),{textContent:b.label}));
   const pills=options.map(o=>element({model:o.value}));
   const domOptions=options.map(o=>({value:o.value,textContent:o.label,defaultSelected:o.selected,dataset:{src:o['data-src'],author:o['data-author'],license:o['data-license'],source:o['data-source']}}));
@@ -272,14 +274,14 @@ async function fixture({intersection, theme, initialChoice, stageBox = {width:80
   let resize, observed;
   // Blob URLs name the file they hold, so the test can read which bytes went where.
   class PageURL extends URL { static createObjectURL(blob){return `blob:${blob.source}`;} static revokeObjectURL(url){revoked.push(url);} }
-  const scope={window:win,document:{documentElement:{dataset:{theme}},querySelector:()=>stage,querySelectorAll:()=>pills,getElementById:id=>({'model-choice':choice,'clip-choice':clip,'playground-code':sceneCode,'model-search':search,'model-search-status':searchStatus}[id] || null)},location:{origin:'https://sceneview.dev',search:query},matchMedia:()=>({matches:false,addEventListener(){}}),URL:PageURL,URLSearchParams,Option:function(text,value){this.textContent=text;this.value=value;},ResizeObserver:class{constructor(callback){resize=callback;} observe(target){observed=target;} disconnect(){}},
+  const scope={window:win,document:{documentElement:{dataset:{theme}},querySelector:()=>stage,querySelectorAll:()=>pills,getElementById:id=>({'model-choice':choice,'clip-choice':clip,'playground-code':sceneCode,'playground-kotlin':kotlin,'model-url':modelUrl,'load-model':submit,'model-search':search,'model-search-status':searchStatus}[id] || null)},location:{origin:'https://sceneview.dev',search:query,assign(url){calls.push(['navigate',url]);}},matchMedia:()=>({matches:false,addEventListener(){}}),URL:PageURL,URLSearchParams,Option:function(text,value){this.textContent=text;this.value=value;},ResizeObserver:class{constructor(callback){resize=callback;} observe(target){observed=target;} disconnect(){}},
     fetch:async url=>{fetches.push(url);return failing.has(url) ? {ok:false,status:503} : {ok:true,json:async()=>({min:[-3,0,-3],max:[3,5,3]}),blob:async()=>({source:url})};},navigator:{},console:{error(){}},
     SceneView:{create:async(canvas,options)=>{calls.push(['create',options]);return viewer;}},SVModelInput:{prepare:async url=>{calls.push(['prepare',url]);return url;}}};
   if (intersection) scope.IntersectionObserver=class{constructor(callback){intersection.callback=callback;} observe(target){intersection.target=target;} disconnect(){intersection.disconnected=true;}};
   runInNewContext(read('assets/hero-fit.js'),scope);scope.SVHeroFit=win.SVHeroFit;
   const started=runInNewContext(read('assets/spatial.js'),scope);
   if (!intersection) await started;
-  return {stage,stageBox,canvas,credit,choice,sceneCode,search,searchStatus,poster,clip,pills,presets,relightStatus,detail,viewer,calls,envRequests,win,pageEvents,resize,observed,fetches,revoked,started,failFetch(url){failing.add(url);},heal(url){failing.delete(url);},failModel(){modelFailure=true;}};
+  return {stage,stageBox,canvas,credit,choice,sceneCode,kotlin,modelUrl,submit,search,searchStatus,poster,clip,pills,presets,relightStatus,detail,viewer,calls,envRequests,win,pageEvents,resize,observed,fetches,revoked,started,failFetch(url){failing.add(url);},heal(url){failing.delete(url);},failModel(){modelFailure=true;}};
 }
 const settle=async()=>{for(let i=0;i<10;i++) await new Promise(setImmediate);};
 
@@ -392,8 +394,31 @@ test('nothing 3D downloads before the scene scrolls into view', async () => {
   assert.equal(f.stage.dataset.loaded,'true');
 });
 
+test('the playground only enables Load model for a nonempty URL', async () => {
+  const {modelUrl, submit, calls} = await fixture();
+  assert.equal(submit.disabled, true);
+  modelUrl.value = 'https://example.com/chair.glb';
+  await modelUrl.emit('input');
+  assert.equal(submit.disabled, false);
+  modelUrl.value = 'https://example.com/room.splat?part=1&frame=2';
+  await modelUrl.emit('input');
+  await modelUrl.form.emit('submit', {preventDefault() {}});
+  assert.deepEqual(calls.at(-1), ['navigate', '/view.html?url=' + encodeURIComponent(modelUrl.value)]);
+  modelUrl.value = '  ';
+  await modelUrl.emit('input');
+  assert.equal(submit.disabled, true);
+});
+
 test('preset clicks call real environment API; latest wins and failures retain the active preset',async()=>{
   const f=await fixture();
+  const codeUses = preset => {
+    const url = 'https://sceneview.dev' + preset.dataset.ibl;
+    assert.ok(f.sceneCode.textContent.includes('iblUrl: "' + url + '"'));
+    assert.ok(f.kotlin.textContent.includes('loader, "' + url + '"'));
+    assert.match(f.kotlin.textContent, /import io.github.sceneview.environment.rememberKTXEnvironment/);
+    assert.ok(f.kotlin.textContent.includes('phoenix_bird.glb'));
+  };
+  codeUses(f.presets[0]);
   const backdrop=()=>f.calls.filter(c=>c[0]==='setBackgroundColor').at(-1)?.slice(1);
   const studio=f.presets[1].emit('click');await settle();
   const circuit=f.presets[2].emit('click');await settle();
@@ -401,12 +426,15 @@ test('preset clicks call real environment API; latest wins and failures retain t
   f.envRequests[1].resolve();await circuit;
   f.envRequests[0].resolve();await studio;
   assert.equal(f.stage.dataset.environment,'circuit');
+  codeUses(f.presets[2]);
   assert.equal(f.presets[2].attributes['aria-pressed'],'true');
   assert.equal(f.presets[1].attributes['aria-pressed'],'false');
   // Circuit has no wall: the canvas stays transparent; the stale studio click painted nothing.
   assert.deepEqual(f.calls.filter(c=>c[0]==='setBackgroundColor').map(c=>c.slice(1)),[[0,0,0,0]]);
   const light=f.presets[3].emit('click');await settle();f.envRequests[2].resolve();await light;
   assert.equal(f.stage.dataset.environment,'light-studio');
+  codeUses(f.presets[3]);
+  assert.match(f.kotlin.textContent,/Color\(0xFFE7EAEF\)/);
   assert.deepEqual(backdrop(),[0xE7/255,0xEA/255,0xEF/255,1]);
   // Going back to presets already seen reuses their bytes, and a click overtaken before
   // its bytes arrive never reaches the renderer.
@@ -419,6 +447,7 @@ test('preset clicks call real environment API; latest wins and failures retain t
   const ktx=f.fetches.filter(url=>url.endsWith('.ktx'));
   assert.deepEqual(ktx,['/environments/neutral_ibl.ktx','/environments/studio_showroom_dark_ibl.ktx','/environments/circuit_ibl.ktx','/environments/studio_showroom_light_ibl.ktx']);
   const dark=f.presets[1].emit('click');await settle();f.envRequests[4].reject(new Error('HTTP 404'));await dark;
+  codeUses(f.presets[0]);
   assert.equal(f.stage.dataset.environment,'neutral');assert.match(f.relightStatus.textContent,/could not load/);
 });
 
@@ -551,7 +580,7 @@ test('single gallery selector and shared model URLs update selection, code and a
   assert.equal(f.choice.value,'phoenix');assert.match(f.credit.textContent,/NORBERTO-3D/);
   assert.match(f.sceneCode.textContent, /phoenix_bird.glb/);
   // The code shown is the code the page runs, and its numbers are readable.
-  assert.match(f.sceneCode.textContent, /await SceneView\.create\("canvas", \{ autoRotate: (?:true|false) \}\)/);
+  assert.match(f.sceneCode.textContent, /await SceneView\.create\("canvas", \{\s+autoRotate: (?:true|false), transparent: true, fov: 32,/);
   assert.match(f.sceneCode.textContent, /viewer\.setCameraOrbit\(\{ angle: [-\d.]+, height: [-\d.]+, radius: [\d.]+, target: \[[-\d., ]+\] \}\)/);
   assert.doesNotMatch(f.sceneCode.textContent, /\d+\.\d{4,}|createViewer|viewer.setOrbitLimits/);
   await f.win.__spatial.load('https://sceneview.dev/web-demo/models/vespa_et3.glb');

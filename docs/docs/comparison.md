@@ -77,16 +77,19 @@ Snapshot taken on December 14, 2026.
 | **Unity as a Library** | Unity reports [90 MB of runtime RAM overhead on Android and 110 MB on iOS while unloaded, with a limit of one runtime instance](https://github.com/Unity-Technologies/uaal-example/blob/e185c592300e5b8c79ba1b123767bad210612087/README.md#L18-L25). |
 | **Rajawali** | Latest GitHub release [1.2.1970 on February 2, 2021][rajawali-release]. [Last push April 13, 2023. GitHub reports 190 open issues.](https://api.github.com/repos/Rajawali/Rajawali) |
 | **SceneView examples** | [12 lines for the README’s 3D viewer](https://github.com/sceneview/sceneview/blob/f189fdb4dd3ecf32f38fec1e75c82b2c2cbd268c/README.md#L10-L21) and [17 lines for the snapshot’s tap-to-place composable](https://github.com/sceneview/sceneview/blob/f189fdb4dd3ecf32f38fec1e75c82b2c2cbd268c/docs/docs/comparison.md#L33-L49). |
-| **SceneView 4.79.0 AAR downloads** | [`sceneview`, 4,341,689 bytes][sceneview-aar] and [`arsceneview`, 1,851,561 bytes][arsceneview-aar]. Sizes are Maven Central’s `Content-Length` for each AAR, excluding transitive dependencies. |
 
-Line counts include blank lines and comments within the linked code. Both AARs also pull in Google Filament (`filament-android`, `gltfio-android`, `filament-utils-android`) as transitive dependencies. The upstream counts cover an
+Line counts include blank lines and comments within the linked code. The upstream counts cover an
 activity file and a sample directory, respectively. The SceneView counts cover the displayed
 Kotlin snippets and exclude Gradle setup. Open issue counts use GitHub’s repository API, which
 includes open pull requests in that field.
 
 [rajawali-release]: https://github.com/Rajawali/Rajawali/releases/tag/1.2.1970
-[sceneview-aar]: https://repo.maven.apache.org/maven2/io/github/sceneview/sceneview/4.79.0/sceneview-4.79.0.aar
-[arsceneview-aar]: https://repo.maven.apache.org/maven2/io/github/sceneview/arsceneview/4.79.0/arsceneview-4.79.0.aar
+
+For the download size of a particular release, check the AARs on Maven Central
+([sceneview](https://repo.maven.apache.org/maven2/io/github/sceneview/sceneview/),
+[arsceneview](https://repo.maven.apache.org/maven2/io/github/sceneview/arsceneview/)).
+These files exclude [native dependencies](native-crash-symbols.md) such as Filament.
+Compare release builds of your app with and without SceneView to measure the difference users download.
 
 ---
 
