@@ -5735,7 +5735,7 @@ Key facts an AI codegen pass must get right:
   `editableScaleRange` the node waits until the fingers are back.
 - In `onScale`, `detector.scaleFactor` is the step since the previous call (since 4.85): write
   `node.scale *= detector.scaleFactor`, never `startScale * detector.scaleFactor`.
-- When a touch lands on an editable node, the camera orbit/pan/zoom manipulator is
+- When a touch lands on an editable node, or on a node inside it, the camera orbit/pan/zoom manipulator is
   skipped for the duration of that touch — otherwise the same drag would move the node
   AND orbit the camera.
 - These are plain `Node` properties, not composable parameters — to change them

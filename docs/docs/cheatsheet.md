@@ -52,8 +52,8 @@ until the finger lifts or the stream is canceled. The default (`false`) lets the
 intercept drags. Changes apply to the next touch stream. This option is specific to Android
 `SceneView` and works with both surface types.
 
-An `isEditable = true` node absorbs touches instead of moving the camera, including
-the close-up/home double-tap. Keep a display-only subject non-editable if dragging it should orbit the camera.
+An `isEditable = true` node absorbs touches, on it or on a node inside it, instead of moving the camera,
+including the close-up/home double-tap. Keep a display-only subject non-editable if dragging it should orbit the camera.
 
 ```kotlin
 val viewNodeManager = rememberViewNodeManager()
