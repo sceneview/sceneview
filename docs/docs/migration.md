@@ -63,6 +63,12 @@ logged and the model loads without it.
 - The `ModelNode` class has new `parts` and `onPartTap` members, and neither can be overridden. Rename
   yours if your subclass declares one with the same name.
 
+### `SceneView` takes `stage` before `content` ([#6136](https://github.com/sceneview/sceneview/pull/6136))
+
+**Source break** only for a call that passes all its arguments by position, `content` between the
+parentheses included: it no longer compiles. Name it, `content = { … }`. A trailing lambda is still
+`content`, and a library compiled against 4.83 still finds the previous function.
+
 ### Rolling bodies slow down, then stop ([#6102](https://github.com/sceneview/sceneview/issues/6102))
 
 **Breaking change in behavior.** Your code still compiles. On a level static floor, once a
