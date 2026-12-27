@@ -4,6 +4,9 @@ import dev.romainguy.kotlin.math.Float3
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.min
 
 class ConeGeometryTest {
 
@@ -85,5 +88,40 @@ class ConeGeometryTest {
             assertTrue("Missing normal", v.normal != null)
             assertTrue("Missing UV", v.uvCoordinate != null)
         }
+    }
+
+    /**
+     * The light on a pixel follows the normal its triangle interpolates there. On a cone that
+     * normal turns with the angle around the axis and nothing else: where a triangle says
+     * otherwise, the cone wears a stripe from its base to its tip.
+     */
+    @Test
+    fun `the side is lit as a round cone and not as facets`() {
+        val vertices = Cone.getVertices(1f, 2f, Float3(0f), Cone.DEFAULT_SIDE_COUNT)
+        val worst = Cone.getIndices(Cone.DEFAULT_SIDE_COUNT).single().chunked(3)
+            .map { triangle -> triangle.map(vertices::get) }
+            .filter { triangle -> triangle.none { it.normal!!.y == -1f } }
+            .flatMap { (a, b, c) ->
+                SHARES.map { (u, v) ->
+                    val w = 1f - u - v
+                    val at = a.position * u + b.position * v + c.position * w
+                    val normal = a.normal!! * u + b.normal!! * v + c.normal!! * w
+                    // Above nine tenths of the height the side is a speck.
+                    if (at.y > 0.8f) 0f else turn(atan2(at.z, at.x), atan2(normal.z, normal.x))
+                }
+            }
+            .max()
+        assertTrue("The normal is $worst degrees off", worst < 1.5f)
+    }
+
+    /** Degrees between two angles in radians, the short way around. */
+    private fun turn(from: Float, to: Float): Float {
+        val degrees = abs(Math.toDegrees((to - from).toDouble())).toFloat() % 360f
+        return min(degrees, 360f - degrees)
+    }
+
+    private companion object {
+        /** Points all over a triangle, as the shares of its first two corners. */
+        val SHARES = (0..10).flatMap { u -> (0..10 - u).map { v -> u / 10f to v / 10f } }
     }
 }
