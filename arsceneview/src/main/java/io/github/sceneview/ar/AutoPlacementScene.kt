@@ -29,6 +29,7 @@ import dev.romainguy.kotlin.math.Ray
 import io.github.sceneview.ar.arcore.getProjectionTransform
 import io.github.sceneview.ar.arcore.position
 import io.github.sceneview.ar.arcore.viewTransform
+import io.github.sceneview.capture.rememberSceneRecorder
 import io.github.sceneview.gesture.MoveGestureDetector
 import io.github.sceneview.haptic.ARHapticEvent
 import io.github.sceneview.gesture.RotateGestureDetector
@@ -49,6 +50,7 @@ import io.github.sceneview.ar.node.AnchorNode
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelLoader
+import io.github.sceneview.utils.SurfaceMirrorer
 import io.github.sceneview.utils.screenToRay
 import io.github.sceneview.rememberOnGestureListener
 import java.io.File
@@ -733,6 +735,10 @@ fun rememberAutoPlacementState(): AutoPlacementState = remember { AutoPlacementS
  *   the camera stays live while the screen animates out.
  * @param sceneContent nodes that do not wait for the placement — a resolved cloud anchor, a
  *   host's own markers — composed in the same scene whether or not the object stands.
+ * @param surfaceMirrorer pass `recorder.surfaceMirrorer` from [rememberSceneRecorder] for photos
+ *   or MP4 video. Capture includes the camera feed and any nodes [ARSceneView] renders, even
+ *   before placement. Compose draws [ARCoachingOverlay] above the scene, so it never appears
+ *   in the capture. The default `null` disables mirroring.
  */
 @Suppress("LongParameterList")
 @Composable
@@ -764,6 +770,7 @@ fun AutoPlacementScene(
     onSessionFailure: ((failure: ARSessionFailure) -> Unit)? = null,
     lifecycle: Lifecycle = LocalLifecycleOwner.current.lifecycle,
     sceneContent: (@Composable ARSceneScope.() -> Unit)? = null,
+    surfaceMirrorer: SurfaceMirrorer? = null,
     content: @Composable ARSceneScope.(AutoPlacementResult) -> Unit,
 ) {
     var viewport by remember { mutableStateOf(IntSize.Zero) }
@@ -834,6 +841,7 @@ fun AutoPlacementScene(
                 cameraStream = cameraStream,
                 isOpaque = isOpaque,
                 sessionConfiguration = sessionConfiguration,
+                surfaceMirrorer = surfaceMirrorer,
                 // Keep ARCore depth stable across discovery, placement and adjustment (#5773).
                 planeRenderer = state.showsPlaneGuide,
                 planeFindingMode = autoPlacementPlaneFindingMode(surface),
@@ -1086,6 +1094,73 @@ fun AutoPlacementScene(
     onPlaced = onPlaced,
     // Only the main overload has it: without it this call resolves to this overload again.
     sceneContent = null,
+    content = content,
+)
+
+/** Keep the JVM signature used by apps compiled before 4.85. */
+@Deprecated(
+    "Binary-compatibility overload. Use the overload that takes `surfaceMirrorer`.",
+    level = DeprecationLevel.HIDDEN,
+)
+@Composable
+fun AutoPlacementScene(
+    assetReady: Boolean,
+    modifier: Modifier = Modifier,
+    state: AutoPlacementState = rememberAutoPlacementState(),
+    surface: PlacementSurface = PlacementSurface.SURFACE,
+    engine: Engine = rememberEngine(),
+    modelLoader: ModelLoader = rememberModelLoader(engine),
+    materialLoader: MaterialLoader = rememberMaterialLoader(engine),
+    groundShadows: Boolean = false,
+    coaching: Boolean = true,
+    coachingContentPadding: PaddingValues = PaddingValues(0.dp),
+    playbackDataset: File? = null,
+    onARCoreAvailability: ((availability: ARCoreAvailability?) -> Unit)? = null,
+    onTrackingFailureChanged: ((TrackingFailureReason?) -> Unit)? = null,
+    onSessionFailed: ((Exception) -> Unit)? = null,
+    onPlaced: ((AutoPlacementResult) -> Unit)? = null,
+    onCameraPermissionStateChanged: ((ARCameraPermissionState?) -> Unit)? = null,
+    cameraStream: ARCameraStream? = rememberARCameraStream(materialLoader),
+    surfaceType: SurfaceType = SurfaceType.Surface,
+    isOpaque: Boolean = true,
+    sessionConfiguration: ((session: Session, Config) -> Unit)? = null,
+    onSessionCreated: ((session: Session) -> Unit)? = null,
+    onSessionResumed: ((session: Session) -> Unit)? = null,
+    onSessionPaused: ((session: Session) -> Unit)? = null,
+    onSessionUpdated: ((session: Session, frame: Frame) -> Unit)? = null,
+    onSessionFailure: ((failure: ARSessionFailure) -> Unit)? = null,
+    lifecycle: Lifecycle = LocalLifecycleOwner.current.lifecycle,
+    sceneContent: (@Composable ARSceneScope.() -> Unit)? = null,
+    content: @Composable ARSceneScope.(AutoPlacementResult) -> Unit,
+): Unit = AutoPlacementScene(
+    assetReady = assetReady,
+    modifier = modifier,
+    state = state,
+    surface = surface,
+    engine = engine,
+    modelLoader = modelLoader,
+    materialLoader = materialLoader,
+    groundShadows = groundShadows,
+    coaching = coaching,
+    coachingContentPadding = coachingContentPadding,
+    playbackDataset = playbackDataset,
+    onARCoreAvailability = onARCoreAvailability,
+    onTrackingFailureChanged = onTrackingFailureChanged,
+    onSessionFailed = onSessionFailed,
+    onPlaced = onPlaced,
+    onCameraPermissionStateChanged = onCameraPermissionStateChanged,
+    cameraStream = cameraStream,
+    surfaceType = surfaceType,
+    isOpaque = isOpaque,
+    sessionConfiguration = sessionConfiguration,
+    onSessionCreated = onSessionCreated,
+    onSessionResumed = onSessionResumed,
+    onSessionPaused = onSessionPaused,
+    onSessionUpdated = onSessionUpdated,
+    onSessionFailure = onSessionFailure,
+    lifecycle = lifecycle,
+    sceneContent = sceneContent,
+    surfaceMirrorer = null,
     content = content,
 )
 
