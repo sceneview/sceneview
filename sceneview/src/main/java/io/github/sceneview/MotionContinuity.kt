@@ -157,6 +157,15 @@ internal class CameraSwapContinuity(
     }
 
     /**
+     * [manipulator] takes over without a glide: its pose is the first one of what it frames, as
+     * when the default stage frames content that has just arrived.
+     */
+    fun cutTo(manipulator: Any) {
+        source = manipulator
+        blend = null
+    }
+
+    /**
      * The scene has no manipulator this frame. The next one to arrive is a swap — the camera it
      * replaces is whatever is on screen — so only the identity is forgotten.
      */

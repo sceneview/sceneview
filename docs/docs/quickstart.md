@@ -93,16 +93,15 @@ An emulator with OpenGL ES 3.0 works too. For AR, use a phone that supports ARCo
 
 ---
 
-## Put the model on your own background
+## Put the model in your app
 
-The scene is black by default. To let your screen show through, draw it in a transparent texture
-(`import io.github.sceneview.SurfaceType`):
+The scene is black by default, with the model front-on. From 4.84, one argument places it in your
+screen (`import io.github.sceneview.SceneStage`):
 
 ```kotlin
 SceneView(
     modifier = Modifier.fillMaxSize(),
-    surfaceType = SurfaceType.TextureSurface,
-    isOpaque = false
+    stage = SceneStage.Studio
 ) {
     rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let {
         ModelNode(modelInstance = it, scaleToUnits = 1f)
@@ -110,7 +109,17 @@ SceneView(
 }
 ```
 
-![The same Toy Car over a cream Compose background, from two angles](/assets/docs/quickstart-own-background.webp){ width="720" height="360" }
+![Two captures: the Toy Car seen from three-quarters above, on a light screen then on a dark one, with a faint shadow under it](/assets/docs/quickstart-stage.webp){ width="720" height="360" }
+
+*The same scene with `SceneStage.Studio`, on an Android emulator: over a light screen, then over a dark one.*
+
+Nothing is drawn behind the model, so your background shows; a soft shadow grounds it and follows
+it when it turns or moves; and the camera starts three-quarters above it, with margins sized to
+the view. A scene that passes its own `environment`, lights or camera is not staged: it renders
+what you set.
+
+The shadow is tuned to the system theme. If your app forces a dark or a light screen, say it:
+`stage = SceneStage(darkBackground = true)`.
 
 For a photographic background and richer light, load an [HDR environment](recipes/environment-lighting.md).
 
