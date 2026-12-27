@@ -33,7 +33,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
@@ -1607,67 +1606,34 @@ fun SceneView(
  * Asynchronously loads a GLB, glTF, STL, OBJ, PLY or 3MF [ModelInstance] from [assetFileLocation].
  * Gaussian splats (`.ply`, `.spz`, `.splat`) load with [rememberSplatCloud].
  *
- * Returns `null` while loading is in progress or after a failure (logged), then triggers
- * recomposition once the model is ready. Use [rememberModelLoadState] to distinguish loading
- * from failure, show the error and offer a retry. For conditional node declarations:
+ * Keep this call and the scene in place when the user picks a different file. The same
+ * [ModelInstance] stays on screen while the replacement loads and if it fails (logged).
+ * Use [rememberModelLoadState] for progress and errors on a single request.
+ *
  * ```kotlin
  * SceneView {
- *     rememberModelInstance(modelLoader, "models/helmet.glb")?.let { instance ->
+ *     rememberModelInstance(modelLoader, selectedPath)?.let { instance ->
  *         ModelNode(modelInstance = instance, scaleToUnits = 0.5f)
  *     }
  * }
  * ```
  *
- * **Lifecycle & ownership.** This composable owns the [ModelInstance] it produces (and the backing
- * glTF [Model] — a bundle of Filament textures, vertex/index buffers and materials). When
- * [assetFileLocation] changes, the previously produced instance's `Model` is destroyed
- * (`modelLoader.destroyModel(it.model)`) and the new asset is loaded; the old `Model` is also
- * destroyed when this composable leaves the composition. Disposal order relative to a consuming
- * [SceneScope.ModelNode] is **not** guaranteed: Compose forgets effects in reverse registration
- * order only within one composition, and a node declared in a child composition (a
- * `SubcomposeLayout` slot such as Material3's `Scaffold`, the common case) may detach *after* the
- * `Model` is destroyed. Either order is safe — `Node.destroy()` only touches entity ids and
- * `destroyModel` tolerates already-freed assets — so the renderables are never left dangling.
- * A key change right after the load returns, while the textures are still decoding, is safe too:
- * `destroyModel` cancels that model's pending texture load before freeing it.
- * Only a model that finished loading is disposed here: a load cancelled by a key change, or one
- * that failed, after `ModelLoader` created the `Model` has the loader destroy it before the load
- * ends. An external resource of a `.gltf` that cannot be read is logged and skipped, so the model
- * shows without it. The [ModelLoader]
- * does **not** dedupe by path — each call creates a fresh, independent `Model`; re-loading the same
- * path is a new GPU allocation, not a cache hit. For a model you manage imperatively (outside this
- * composable's keyed lifecycle), use [ModelLoader.loadModelInstanceAsync] and call
- * [ModelLoader.destroyModel] yourself.
+ * This call owns the model. A switch briefly holds both models' buffers, materials and
+ * textures. The old model is released after the swap, a superseded load is canceled, and
+ * leaving composition or changing loaders releases everything this call owns. Each load
+ * creates a separate model, even for the same path. Never keep a replaced instance.
  *
  * @param modelLoader       The [ModelLoader] to use.
  * @param assetFileLocation Path to the model file relative to the `assets` folder. A location
  *                          with a scheme (`https://…`, `file://…`, `content://…`) is loaded
  *                          from there instead, exactly as the `fileLocation` overload does.
- * @return                  `null` while the first load is in progress or after a failure; the loaded
- *                         [ModelInstance] once ready. When [assetFileLocation] changes,
- *                         the previous value is kept until the new one is ready —
- *                         `produceState` retains its last value across key changes and
- *                         only its producer coroutine is restarted — so callers that
- *                         show a loading state on `null` must wrap the call in
- *                         `key(location) { rememberModelInstance(...) }` to observe
- *                         `null` during a switch (see #3900).
+ * @return The last successful load, or `null` until the first success.
  */
 @Composable
 fun rememberModelInstance(
     modelLoader: ModelLoader,
     assetFileLocation: String
-): ModelInstance? {
-    // A positional `rememberModelInstance(modelLoader, "https://…")` resolves to THIS overload —
-    // Kotlin prefers the candidate with no defaulted parameter — and it only reads `assets/`, so
-    // the URL form llms.txt documents silently rendered nothing. Anything with a scheme is a
-    // location, not an asset path: hand it to the URL-capable overload (which sends scheme-less
-    // paths back here, so the two never loop).
-    if (android.net.Uri.parse(assetFileLocation).scheme != null) {
-        return rememberModelInstance(modelLoader, fileLocation = assetFileLocation)
-    }
-    // Every overload shares the `unit` overload's single body, so they load, log and dispose alike.
-    return rememberModelInstance(modelLoader, assetFileLocation, unit = null)
-}
+): ModelInstance? = rememberModelInstance(modelLoader, assetFileLocation, unit = null)
 
 /**
  * Creates and remembers a [ModelInstance] loaded from any file location including remote URLs.
@@ -1677,27 +1643,12 @@ fun rememberModelInstance(
  * - File URIs: `"file:///sdcard/model.glb"`
  * - HTTP/HTTPS URLs: `"https://example.com/model.glb"`
  *
- * For asset paths (no scheme), delegates to the asset-path overload.
- * For URLs, downloads the file on IO and creates the model on Main.
- * Returns `null` while loading or after a failure (logged). Use [rememberModelLoadState] to
- * distinguish loading from failure, show the error and offer a retry.
- *
- * **Lifecycle & ownership.** Like the asset overload, this composable owns the produced
- * [ModelInstance] and its backing [Model]: the previous model is destroyed when [fileLocation]
- * changes and on leave-composition, in no guaranteed order relative to a consuming
- * [SceneScope.ModelNode] — safe either way. The [ModelLoader] does not dedupe by path — each
- * distinct [fileLocation] is a fresh
- * GPU allocation. See the asset-path overload for details.
+ * The location can switch between assets and URLs at the same call site. As with the
+ * asset overload, this call owns the instance and keeps it until a replacement succeeds.
  *
  * @param modelLoader  The [ModelLoader] to use.
  * @param fileLocation Path, URI, or URL to the GLB, glTF, STL, OBJ, PLY or 3MF file.
- * @return             `null` while the first load is in progress or after a failure; the loaded
- *                    [ModelInstance] once ready. When [fileLocation] changes, the previous
- *                    value is kept until the new one is ready (see the asset-path overload:
- *                    `produceState` retains its last value across key changes), so callers
- *                    that show a loading state on `null` must wrap the call in
- *                    `key(location) { rememberModelInstance(...) }` to observe `null`
- *                    during a switch (see #3900).
+ * @return The last successful load, or `null` until the first success.
  */
 @Composable
 fun rememberModelInstance(
@@ -1706,30 +1657,13 @@ fun rememberModelInstance(
     resourceResolver: (resourceFileName: String) -> String = {
         ModelLoader.getFolderPath(fileLocation, it)
     }
-): ModelInstance? {
-    val uri = android.net.Uri.parse(fileLocation)
-    // Fast path: plain asset file name (no scheme) → use synchronous asset reader. The delegate
-    // owns its own per-key disposal, so no extra DisposableEffect is added on this branch.
-    if (uri.scheme == null) {
-        return rememberModelInstance(modelLoader, assetFileLocation = fileLocation)
-    }
-    // URL / file URI / content URI → the suspend loadModelInstance, which handles http(s).
-    return rememberModelInstance(modelLoader, fileLocation, unit = null, resourceResolver)
-}
+): ModelInstance? = rememberModelInstance(modelLoader, fileLocation, unit = null, resourceResolver = resourceResolver)
 
 /**
- * Open a supported model at its real size. [unit] overrides unitless STL/OBJ/PLY only; GLB/glTF
- * remain metres and 3MF keeps its declared unit.
- *
- * This is the body every `rememberModelInstance` overload shares (they pass `unit = null`), so all
- * of them behave alike: the result is `null` while loading and on failure, the failure logged (a
- * file in no supported format by [ModelLoader], with the `UnsupportedModelFormat` message); a glTF that requires an extension gltfio cannot
- * load is logged and loaded anyway, and the instance is returned before its textures finish
- * decoding, as [ModelLoader.loadModelInstance] does. To show typed failures, refuse such a glTF or
- * wait for its textures, use [rememberModelLoadState] instead.
- *
- * This composable owns and destroys the loaded model when the location or unit changes, and when
- * it leaves the composition. See the asset-path overload for lifecycle details.
+ * Open a model at its real size. [unit] overrides unitless STL/OBJ/PLY only.
+ * All overloads use the same composition slot, including when a location changes schemes.
+ * [ModelLoader.loadModelInstance] logs unsupported glTF extensions and returns before textures
+ * finish decoding. For a strict load with texture progress, use [rememberModelLoadState].
  */
 @Composable
 fun rememberModelInstance(
@@ -1737,34 +1671,15 @@ fun rememberModelInstance(
     fileLocation: String,
     unit: ModelUnit?,
     resourceResolver: (String) -> String = { ModelLoader.getFolderPath(fileLocation, it) },
-): ModelInstance? {
-    val instance = produceState<ModelInstance?>(
-        initialValue = null,
-        key1 = modelLoader,
-        key2 = fileLocation,
-        key3 = unit,
-    ) {
-        // The `suspend` load: bytes read on IO, 3MF/STL/OBJ/PLY → GLB and WebP → PNG converted on
-        // Default, only the Filament calls on Main (produceState's context). Converting in this
-        // coroutine ran all of it on the main thread.
-        value = loadOrNull("rememberModelInstance", fileLocation) {
-            modelLoader.loadModelInstance(fileLocation, unit, resourceResolver)
-        }
-    }.value
-    // `produceState` only cancels the producer coroutine on a key change — it never destroys the
-    // previously produced [ModelInstance]/[Model], which otherwise stays in `ModelLoader.models`
-    // (GPU-resident) until the whole loader is torn down (#2459). Keying a [DisposableEffect] on the
-    // produced value fires `onDispose` for the *previous* instance on a key swap and on
-    // leave-composition. No ordering with the consuming `ModelNode`'s `NodeLifecycle.onDispose` is
-    // relied on: reverse-registration forgetting holds within ONE composition, and the node usually
-    // lives in a child one (a `SubcomposeLayout` slot), so it may detach after `destroyModel` ran.
-    // Safe either way — `Node.destroy()` is entity-id arithmetic and `safeDestroyModel` is
-    // `runCatching`-guarded (#2954). `onDispose` runs on the composition (main) thread, satisfying
-    // the Filament JNI contract.
-    DisposableEffect(instance) {
-        onDispose { instance?.let { modelLoader.destroyModel(it.model) } }
+): ModelInstance? = rememberRetainedResource(
+    owner = modelLoader,
+    fileLocation,
+    unit,
+    release = { modelLoader.destroyModel(it.model) },
+) {
+    loadOrNull("rememberModelInstance", fileLocation) {
+        modelLoader.loadModelInstance(fileLocation, unit, resourceResolver)
     }
-    return instance
 }
 
 // ── Engine / resource lifecycle helpers ──────────────────────────────────────────────────────────

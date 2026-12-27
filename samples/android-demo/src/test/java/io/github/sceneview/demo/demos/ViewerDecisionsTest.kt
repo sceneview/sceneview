@@ -5,12 +5,13 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ViewerDecisionsTest {
-    @Test fun `a pending or rejected file has no stand-in even if the watch is ready`() {
-        assertNull(viewerModelInstance("file", null, null, "watch"))
-        assertNull(viewerModelInstance("file", "previous", "stale", "watch"))
-        assertEquals("decoded", viewerModelInstance("file", "file", "decoded", "watch"))
-        assertEquals("watch", viewerModelInstance(null, null, null, "watch"))
-        assertEquals("stream", viewerModelInstance(null, "url", "stream", "watch"))
+    @Test fun `an opened file never requests the watch or a stale URL as a stand-in`() {
+        assertNull(viewerModelLocation("file", null, null, "watch"))
+        assertNull(viewerModelLocation("file", "previous", null, "watch"))
+        assertEquals("file", viewerModelLocation("file", "file", null, "watch"))
+        assertEquals("watch", viewerModelLocation(null, null, null, "watch"))
+        assertEquals("scan", viewerModelLocation(null, null, "scan", "watch"))
+        assertEquals("url", viewerModelLocation(null, "url", null, "watch"))
     }
 
     @Test fun `home offers recovery on a failed model or capture and on a stalled first frame`() {

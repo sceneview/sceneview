@@ -260,6 +260,8 @@ data class DockItem(
      * and for an action whose [label] already changes with the state ("Play", "Pause").
      */
     val toggle: Boolean = false,
+    /** A replacement is loading. Keep the action tappable so another pick can supersede it. */
+    val loading: Boolean = false,
 )
 
 /**
@@ -2474,7 +2476,11 @@ private fun DockIconButton(item: DockItem, modifier: Modifier = Modifier) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Icon(
+        if (item.loading) androidx.compose.material3.CircularProgressIndicator(
+            modifier = Modifier.size(SceneViewTokens.Layout.dockIconSize),
+            color = contentColor,
+            strokeWidth = 2.dp,
+        ) else Icon(
             imageVector = item.icon,
             contentDescription = null,
             tint = contentColor,

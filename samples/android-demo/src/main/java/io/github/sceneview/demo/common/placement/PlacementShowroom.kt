@@ -2,11 +2,10 @@
 
 package io.github.sceneview.demo.common.placement
 
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
@@ -18,7 +17,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -27,25 +27,25 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import io.github.sceneview.ModelLoadState
 import io.github.sceneview.SceneScope
 import io.github.sceneview.SceneView
 import io.github.sceneview.SurfaceType
+import io.github.sceneview.demo.common.ModelRetry
+import io.github.sceneview.demo.common.rememberModelSelection
 import io.github.sceneview.demo.demos.internal.DemoMath
 import io.github.sceneview.demo.theme.demoAccent
 import io.github.sceneview.demo.theme.demoDarkTheme
-import io.github.sceneview.demo.theme.motionFade
 import io.github.sceneview.demo.ui.explore.components.AsyncNetworkImage
 import io.github.sceneview.demo.ui.viewer.ShowroomMath
 import io.github.sceneview.environment.rememberHDREnvironment
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
+import io.github.sceneview.math.Scale
 import io.github.sceneview.math.Size
 import io.github.sceneview.node.ContactShadowContext
 import io.github.sceneview.rememberCameraManipulator
@@ -62,6 +62,7 @@ import kotlin.math.hypot
 import kotlin.math.sin
 import kotlin.math.tan
 
+private const val HOME_DISTANCE = 3f
 private const val SHOWROOM_MODEL_SIZE = 1f
 private const val SHOWROOM_FOCAL_LENGTH = 42.0
 private const val RING_STROKE_RADIUS = 0.003f
@@ -70,6 +71,7 @@ private const val RING_STROKE_RADIUS = 0.003f
 internal fun PlacementShowroom(
     model: PlacementModel,
     wallMode: Boolean,
+    onLoadingChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val dark = MaterialTheme.demoDarkTheme
@@ -94,18 +96,12 @@ internal fun PlacementShowroom(
         if (LocalInspectionMode.current) {
             ShowroomThumbnail(model, Modifier.fillMaxSize(0.82f))
         } else {
-            LivePlacementShowroom(model, wallMode, maxWidth / maxHeight, dark) { cover ->
+            LivePlacementShowroom(model, wallMode, maxWidth / maxHeight, dark, onLoadingChange) { cover ->
                 Box(
                     modifier = cover.background(backdrop),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Crossfade(
-                        targetState = model,
-                        animationSpec = motionFade(),
-                        label = "showroom selection",
-                    ) { photographedModel ->
-                        ShowroomThumbnail(photographedModel, Modifier.fillMaxSize(0.82f))
-                    }
+                    ShowroomThumbnail(model, Modifier.fillMaxSize(0.82f))
                 }
             }
         }
@@ -114,11 +110,12 @@ internal fun PlacementShowroom(
 
 /** A single texture-backed SceneView stays mounted across selections. Orbiting is user-driven. */
 @Composable
-private fun LivePlacementShowroom(
+private fun BoxScope.LivePlacementShowroom(
     model: PlacementModel,
     wallMode: Boolean,
     aspect: Float,
     dark: Boolean,
+    onLoadingChange: (Boolean) -> Unit,
     placeholder: @Composable (Modifier) -> Unit,
 ) {
     val engine = rememberEngine()
@@ -134,16 +131,23 @@ private fun LivePlacementShowroom(
     }
     val fallback = rememberEnvironment(environmentLoader, isOpaque = false)
 
-    val load = rememberPlacementModelLoadState(modelLoader, model)
-    val instance = (load as? ModelLoadState.Ready)?.instance
+    var retry by remember { mutableIntStateOf(0) }
+    // A thumbnail can arrive independently of the model and must not restart its load.
+    val request = if (model.pending) null else model.copy(thumbnailUrl = null) to wallMode
+    val selection = rememberModelSelection(modelLoader, request, model.assetLocation, retry) {
+        it.applyPlacementVariant(model)
+    }
+    SideEffect { onLoadingChange(selection.loading) }
+    val instance = selection.shown?.instance
     LaunchedEffect(instance) { renderInvalidator.requestRender() }
     val extent = remember(instance) { instance?.extentScaledTo(SHOWROOM_MODEL_SIZE) }
-    val modelRotation = DemoMath.placementRotationFor(model.assetLocation)
-    val ringRadius = extent?.takeUnless { wallMode }?.let { maxOf(it.x, it.z) * 0.55f + 0.045f }
-    val pitch = Math.toRadians(if (wallMode) 8.0 else 20.0).toFloat()
+    val (displayed, stagedWall) = selection.shown?.key ?: (model to wallMode)
+    val modelRotation = DemoMath.placementRotationFor(displayed.assetLocation)
+    val ringRadius = extent?.takeUnless { stagedWall }?.let { maxOf(it.x, it.z) * 0.55f + 0.045f }
+    val pitch = Math.toRadians(if (stagedWall) 8.0 else 20.0).toFloat()
     val yaw = Math.toRadians(8.0).toFloat()
     val distance = remember(extent, ringRadius, aspect, pitch, yaw, modelRotation) {
-        if (extent == null) 3f else showroomCameraDistance(
+        if (extent == null) HOME_DISTANCE else showroomCameraDistance(
             extent = extent,
             ringRadius = ringRadius,
             aspect = aspect,
@@ -151,17 +155,17 @@ private fun LivePlacementShowroom(
             relativeYaw = yaw - Math.toRadians(modelRotation.y.toDouble()).toFloat(),
         )
     }
-    val horizontalDistance = distance * cos(pitch)
+    val horizontalDistance = HOME_DISTANCE * cos(pitch)
     val eye = Position(
         x = horizontalDistance * sin(yaw),
-        y = distance * sin(pitch),
+        y = HOME_DISTANCE * sin(pitch),
         z = horizontalDistance * cos(yaw),
     )
     val camera = rememberCameraManipulator(orbitHomePosition = eye, targetPosition = Position(0f))
     val cameraNode = rememberCameraNode(engine) { focalLength = SHOWROOM_FOCAL_LENGTH }
 
     // Reveal the live render once the textured model has reached the surface.
-    var hasFrame by remember(model.id, instance) { mutableStateOf(false) }
+    var hasFrame by remember { mutableStateOf(false) }
     SceneView(
         modifier = Modifier.fillMaxSize(),
         surfaceType = SurfaceType.TextureSurface,
@@ -183,31 +187,24 @@ private fun LivePlacementShowroom(
         },
     ) {
         if (instance != null && extent != null) {
-            if (ringRadius != null) {
-                ShowroomFloor(extent, ringRadius, modelRotation)
-            }
-            // Rotate around the centred bounds, even if the GLB was authored off-centre.
-            Node(rotation = modelRotation) {
-                ModelNode(
-                    modelInstance = instance,
-                    scaleToUnits = SHOWROOM_MODEL_SIZE,
-                    centerOrigin = Position(0f),
-                    autoAnimate = false,
-                )
+            // Fit the whole display to a fixed orbit. A pick must not move a camera the user turned.
+            Node(scale = Scale(HOME_DISTANCE / distance)) {
+                if (ringRadius != null) ShowroomFloor(extent, ringRadius, modelRotation)
+                Node(rotation = modelRotation) {
+                    ModelNode(
+                        modelInstance = instance,
+                        scaleToUnits = SHOWROOM_MODEL_SIZE,
+                        centerOrigin = Position(0f),
+                        autoAnimate = false,
+                    )
+                }
             }
         }
     }
 
-    val coverAlpha by key(model.id, instance) {
-        animateFloatAsState(
-            targetValue = if (hasFrame) 0f else 1f,
-            animationSpec = motionFade(),
-            label = "showroom thumbnail",
-        )
-    }
-    // Keep the cover composed at zero alpha so the next selection can dissolve from its
-    // previous thumbnail to the new one while the single renderer changes models.
-    placeholder(Modifier.fillMaxSize().graphicsLayer { alpha = coverAlpha })
+    selection.Applied()
+    if (!hasFrame) placeholder(Modifier.fillMaxSize())
+    if (selection.failed) ModelRetry(Modifier.align(Alignment.TopCenter)) { retry++ }
 }
 
 @Composable

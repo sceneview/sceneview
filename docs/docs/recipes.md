@@ -129,7 +129,7 @@ fun MultiModelScreen() {
 
 ### Show a loading indicator while model loads
 
-`rememberModelInstance` returns `null` while loading and after a failure. The spinner below
+`rememberModelInstance` returns `null` until the first successful load. The spinner below
 stays visible if the file is missing. To show an error or offer a retry, use
 [`rememberModelLoadState`](#show-load-progress-and-errors-for-large-models).
 
@@ -204,14 +204,13 @@ To load a fallback on a read error, check `loadModel` or `loadModelInstance` for
 
 ### Switch between models dynamically
 
-Change the asset path via Compose state. `rememberModelInstance` automatically
-loads the new model when the path changes.
+Keep the scene, camera and loader in composition. Change the path passed to
+`rememberModelInstance`. A `key(path)` around the call would remove the old model
+immediately. The same call keeps the last successful instance visible while the next
+one loads and if it fails. Fit the instance on screen using its own bounds.
 
 ```kotlin
-val models = listOf(
-    "models/toy_car.glb" to 1.0f,
-    "models/Fox.glb" to 1.0f,
-)
+val models = listOf("models/toy_car.glb", "models/Fox.glb")
 
 @Composable
 fun ModelSwitcherScreen() {
@@ -219,8 +218,7 @@ fun ModelSwitcherScreen() {
     val modelLoader = rememberModelLoader(engine)
 
     var selectedIndex by remember { mutableIntStateOf(0) }
-    val (path, fitSize) = models[selectedIndex]
-    val instance = rememberModelInstance(modelLoader, path)
+    val instance = rememberModelInstance(modelLoader, models[selectedIndex])
 
     Box(modifier = Modifier.fillMaxSize()) {
         SceneView(
@@ -229,7 +227,7 @@ fun ModelSwitcherScreen() {
             modelLoader = modelLoader
         ) {
             instance?.let {
-                ModelNode(modelInstance = it, scaleToUnits = fitSize)
+                ModelNode(modelInstance = it, scaleToUnits = 1f)
             }
         }
 
@@ -239,7 +237,7 @@ fun ModelSwitcherScreen() {
                 .padding(16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            models.forEachIndexed { index, (name, _) ->
+            models.forEachIndexed { index, name ->
                 FilterChip(
                     selected = index == selectedIndex,
                     onClick = { selectedIndex = index },
@@ -250,6 +248,13 @@ fun ModelSwitcherScreen() {
     }
 }
 ```
+
+For a loading indicator on the tapped button, track the request separately. A non-null
+instance can still be the previous pick. The Android demo's
+[model picker helper](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/common/ModelSwitch.kt)
+waits for textures, swaps the model and its framing together, and offers a retry on failure.
+During a switch, allow memory for the visible model plus one incoming model. The helper
+releases the old model once the scene applies its replacement.
 
 ---
 

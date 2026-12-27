@@ -51,6 +51,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -105,6 +106,7 @@ fun PlacementChooserScreen(
     onWallModeChange: (Boolean) -> Unit,
 ) {
     val armedModel = models.armed(picker, wallMode)
+    var loading by remember(armedModel) { mutableStateOf(false) }
     val ctaState = placementCtaState(arSupported = arSupported, hasArmedModel = armedModel != null)
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val accent = MaterialTheme.demoAccent
@@ -169,6 +171,7 @@ fun PlacementChooserScreen(
                         PlacementShowroom(
                             model = armedModel,
                             wallMode = wallMode,
+                            onLoadingChange = { loading = it },
                             modifier = Modifier.padding(horizontal = SceneViewTokens.Space.md),
                         )
                     }
@@ -209,7 +212,7 @@ fun PlacementChooserScreen(
                                     )
                                 }
                         }
-                        PlacementCarousel(models, armedModel?.id, wallMode, tileSize) {
+                        PlacementCarousel(models, armedModel?.id, wallMode, tileSize, loading) {
                             picker.selectedId = it
                         }
                     }
@@ -277,6 +280,7 @@ private fun PlacementCarousel(
     selectedId: String?,
     wallMode: Boolean,
     tileSize: PlacementTileSize,
+    loading: Boolean,
     onSelected: (String) -> Unit,
 ) {
     val selectedIndex = models.indexOfFirst { it.id == selectedId }
@@ -301,7 +305,7 @@ private fun PlacementCarousel(
         horizontalArrangement = Arrangement.spacedBy(PlacementTileGutter),
     ) {
         items(models, key = { it.id }) { model ->
-            ShowroomModelTile(model, model.id == selectedId, tileSize) { onSelected(model.id) }
+            ShowroomModelTile(model, model.id == selectedId, tileSize, loading) { onSelected(model.id) }
         }
     }
 }
@@ -311,6 +315,7 @@ private fun ShowroomModelTile(
     model: PlacementModel,
     selected: Boolean,
     size: PlacementTileSize,
+    loading: Boolean,
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -318,7 +323,11 @@ private fun ShowroomModelTile(
     val shape = RoundedCornerShape(20.dp)
     val description = placementModelLabel(model)
     val selection = stringResource(
-        if (selected) R.string.ar_showroom_selected else R.string.ar_showroom_unselected,
+        when {
+            !selected -> R.string.ar_showroom_unselected
+            loading -> R.string.demo_loading_generic
+            else -> R.string.ar_showroom_selected
+        },
     )
     Column(
         modifier = Modifier
@@ -347,7 +356,9 @@ private fun ShowroomModelTile(
                         .background(accent, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
+                    if (loading) androidx.compose.material3.CircularProgressIndicator(
+                        modifier = Modifier.size(14.dp), color = Color.White, strokeWidth = 2.dp,
+                    ) else Icon(
                         imageVector = Icons.Filled.Check,
                         contentDescription = null,
                         tint = Color.White,
