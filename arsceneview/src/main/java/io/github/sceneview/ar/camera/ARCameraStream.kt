@@ -410,9 +410,9 @@ open class ARCameraStream(
      *
      * ### What occludes, and what does not
      *
-     *  - The depth is filtered over time ([DepthOcclusionFilter]): a frame with no new depth
-     *    keeps the last one, one-image swings on thin or white occluders are ignored, noise on
-     *    floors and walls is averaged.
+     *  - [DepthOcclusionFilter] ignores one-image swings on thin or white occluders and averages
+     *    noise on floors and walls. After more than 300 ms of camera time without a new depth
+     *    image, models stay visible through real surfaces until the next image arrives.
      *  - The real world must be nearer than the virtual surface by a tolerance that grows with
      *    distance (3 cm + 2 % + 1 %/m, so 6 cm at 1 m, 27 cm at 4 m), a hard limit: a model
      *    standing on the floor, a shadow lying on it, is never cut by the floor's own noise.
@@ -829,12 +829,8 @@ open class ARCameraStream(
      * Feeds this frame's ARCore depth through [depthFilter] and uploads the result to
      * [depthTexture].
      *
-     * ### Never clear, never reset
-     *
-     * A frame with no depth (`NotYetAvailableException`, a full image pool) and a frame that
-     * hands back the depth image already uploaded (same `Image.timestamp`, the norm on a 60 Hz
-     * display in front of a 30 Hz depth stream) upload nothing: the texture keeps the last
-     * valid depth. Only a new depth image is filtered and uploaded.
+     * Missing or repeated images leave the mask in place until the stream stalls.
+     * [clearModelDepth] then binds the empty texture once for the whole gap.
      *
      * ### Lifecycle (#1757)
      *
@@ -854,20 +850,22 @@ open class ARCameraStream(
                     return
                 }
             }
-        }.getOrNull() ?: return
+        }.getOrNull()
+        depthFilter.onCameraFrame(boundFrameTimestamp)
         val changed = depthImage.use { image ->
+            if (image == null || image.width <= 0 || image.height <= 0) return@use false
             val plane = image.planes[0]
-            image.width > 0 && image.height > 0 &&
-                depthFilter.update(
-                    // ARCore reprojects raw depth, measured about ten times a second, to each camera
-                    // image: it is as recent as that image. Automatic depth keeps its own time.
-                    if (isRaw) frame.timestamp else image.timestamp,
-                    plane.buffer, image.width, image.height, plane.rowStride,
-                    measurementTimestampNs = image.timestamp,
-                )
+            val measurementNs = image.timestamp
+            // ARCore reprojects raw depth to each camera pose between measurements.
+            depthFilter.update(
+                if (isRaw) boundFrameTimestamp else measurementNs,
+                plane.buffer, image.width, image.height, plane.rowStride,
+                measurementTimestampNs = measurementNs,
+            )
         }
+        if (depthFilter.width == 0) return clearModelDepth()
         if (!changed) return
-        logDepthStats(frame.timestamp)
+        logDepthStats(boundFrameTimestamp)
 
         ensureDepthTexture(depthFilter.width, depthFilter.height)
         val filtered = depthFilter.output
