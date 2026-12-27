@@ -60,6 +60,21 @@ class GltfLimitsTest {
     }
 
     @Test
+    fun `a hexadecimal mesh index is refused`() {
+        assertTrue(GltfLimits.violations(text("""{"asset":{"version":"2.0"},"nodes":[{"mesh":0x1}]}"""), MAX).isNotEmpty())
+        val named = text("""{"asset":{"version":"2.0"},"nodes":[{"name":"0x1 \"box\" \\"}]}""")
+        assertEquals(emptyList<String>(), GltfLimits.violations(named, MAX))
+        assertEquals("0x1 \"box\" \\", GltfLimits.parse(named).json!!.getJSONArray("nodes").getJSONObject(0).getString("name"))
+    }
+
+    @Test
+    fun `a long embedded buffer is copied whole for a rewrite`() {
+        val payload = "QUJD".repeat(40_000)
+        val json = """{"buffers":[{"uri":"data:application/octet-stream;base64,$payload","byteLength":120000}]}"""
+        assertEquals(json, GltfBufferUris.jsonText(text(json)))
+    }
+
+    @Test
     fun `a skinned mesh of more than 256 joints is refused`() {
         val gltf = text(
             """{"asset":{"version":"2.0"},"meshes":[{"primitives":[{"attributes":{}}]}],""" +

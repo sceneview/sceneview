@@ -911,6 +911,8 @@ internal object GltfLimits {
             if (byte == '0'.code.toByte() && i < end && bytes.get(i).toInt().toChar() in '0'..'9' &&
                 out.size > 0 && out.array[out.size - 1].toInt().toChar() in ":,[ \t\r\n"
             ) continue
+            // It reads 0x1 as 1 too, where cgltf reads 0: another mesh again.
+            if (byte == 'x'.code.toByte() || byte == 'X'.code.toByte()) throw JSONException("Hexadecimal number")
             out.add(byte)
             if (byte != QUOTE) {
                 // Vertex attributes are a flat object of name/index pairs.
@@ -927,9 +929,10 @@ internal object GltfLimits {
             val nameStart = out.size - 1
             while (i < end) {
                 val c = bytes.get(i++)
-                out.add(c)
-                if (c == BACKSLASH && i < end) out.add(bytes.get(i++)) else if (c == QUOTE) break
+                if (c == BACKSLASH && i < end) i++ else if (c == QUOTE) break
             }
+            // In one copy: a rewrite keeps whole `data:` strings, megabytes long.
+            out.addAll(bytes, start + 1, i - start - 1)
             // JSONObject overwrites repeated keys. cgltf keeps both and allocates two buffers
             // for one binding, so check the raw names before JSONObject loses that information.
             if (attributeNames != null && bytes.hasAscii(bytes.skipModelSpaces(i), ":")) {
@@ -1049,6 +1052,12 @@ internal object GltfLimits {
         }
 
         fun addAll(bytes: ByteArray) = bytes.forEach(::add)
+
+        fun addAll(bytes: ByteBuffer, from: Int, length: Int) {
+            if (length > array.size - size) array = array.copyOf(maxOf(array.size * 2, size + length))
+            bytes.duplicate().apply { position(from) }.get(array, size, length)
+            size += length
+        }
 
         fun addAll(bytes: Bytes) {
             for (i in 0 until bytes.size) add(bytes.array[i])
