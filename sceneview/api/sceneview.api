@@ -2786,6 +2786,10 @@ public final class io/github/sceneview/gesture/ScaleGestureDetector$SimpleOnScal
 	public static fun onScaleEnd (Lio/github/sceneview/gesture/ScaleGestureDetector$SimpleOnScaleListener;Lio/github/sceneview/gesture/ScaleGestureDetector;Landroid/view/MotionEvent;)V
 }
 
+public final class io/github/sceneview/gesture/SceneTouchDispatcherKt {
+	public static final fun arTouchDispatcher (Lio/github/sceneview/gesture/GestureDetector;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;)Lkotlin/jvm/functions/Function1;
+}
+
 public final class io/github/sceneview/haptic/ARHapticEvent : java/lang/Enum {
 	public static final field HelpNeeded Lio/github/sceneview/haptic/ARHapticEvent;
 	public static final field InvalidMove Lio/github/sceneview/haptic/ARHapticEvent;
