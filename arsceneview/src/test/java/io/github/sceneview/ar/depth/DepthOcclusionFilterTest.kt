@@ -82,16 +82,26 @@ class DepthOcclusionFilterTest {
     }
 
     @Test
+    fun `depth stamped just ahead of the camera still hides`() {
+        val filter = DepthOcclusionFilter()
+        for (t in 0L..1_000_000_000L step 33_000_000L) {
+            assertEquals(400, filter.frame(t, t + 20_000_000L))
+            assertEquals(t + 20_000_000L, filter.lastTimestampNs)
+        }
+    }
+
+    @Test
     fun `a replay rewind or a resume cannot inherit the last view`() {
         val filter = DepthOcclusionFilter()
-        assertEquals(400, filter.frame(200, 150))
-        assertEquals(400, filter.frame(250))
-        assertNull(filter.frame(220)) // Rewound but still ahead of the last arrival.
-        assertNull(filter.frame(10, 150)) // Image from the previous playback.
-        assertEquals(3000, filter.frame(11, 11, 3000))
+        val ms = 1_000_000L
+        assertEquals(400, filter.frame(2000 * ms, 1950 * ms))
+        assertEquals(400, filter.frame(2050 * ms))
+        assertNull(filter.frame(2020 * ms)) // Rewound but still ahead of the last arrival.
+        assertNull(filter.frame(10 * ms, 1950 * ms)) // Image from the previous playback.
+        assertEquals(3000, filter.frame(11 * ms, 11 * ms, 3000))
         filter.discardHistory() // Resume at the same playback time.
-        assertNull(filter.frame(11, 11))
-        assertEquals(400, filter.frame(12, 12))
+        assertNull(filter.frame(11 * ms, 11 * ms))
+        assertEquals(400, filter.frame(12 * ms, 12 * ms))
     }
 
     @Test

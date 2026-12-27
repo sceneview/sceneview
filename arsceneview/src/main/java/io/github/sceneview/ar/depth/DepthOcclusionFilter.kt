@@ -120,7 +120,8 @@ internal class DepthOcclusionFilter(
         require(rowStrideBytes >= width * 2) { "row stride $rowStrideBytes < ${width * 2}" }
         // Only model occlusion calls onCameraFrame. Plane marks have their own timing rules.
         if (lastCameraNs != Long.MIN_VALUE) {
-            if (timestampNs <= lastTimestampNs || timestampNs > lastCameraNs) return false
+            // An image far ahead of the camera is left over from before a replay rewound.
+            if (timestampNs <= lastTimestampNs || timestampNs - lastCameraNs > MAX_SILENCE_NS) return false
             lastArrivalNs = lastCameraNs
         } else if (timestampNs == lastTimestampNs && width == this.width && height == this.height) {
             return false
