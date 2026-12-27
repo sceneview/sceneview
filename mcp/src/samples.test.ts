@@ -46,6 +46,7 @@ describe("SAMPLE_IDS", () => {
 
     const addedRecipeIds = [
       "animated-model",
+      "ar-without-arcore",
       "blender-to-sceneview",
       "camera-exposure",
       "contact-shadow",
@@ -60,7 +61,7 @@ describe("SAMPLE_IDS", () => {
       expect(ANDROID_IDS).toContain(id);
     }
 
-    expect(ANDROID_IDS).toHaveLength(39);
+    expect(ANDROID_IDS).toHaveLength(40);
   });
 
   it("contains all 8 iOS samples", () => {
@@ -75,9 +76,9 @@ describe("SAMPLE_IDS", () => {
     expect(IOS_IDS).toHaveLength(8);
   });
 
-  it("has 51 total samples (39 Android [19 CI recipes + 20 hand-written] + 8 iOS + 4 Web)", () => {
+  it("has 52 total samples (40 Android [20 CI recipes + 20 hand-written] + 8 iOS + 4 Web)", () => {
     expect(RECIPE_SAMPLE_IDS).toHaveLength(GENERATED_RECIPES.length);
-    expect(SAMPLE_IDS).toHaveLength(51);
+    expect(SAMPLE_IDS).toHaveLength(52);
   });
 });
 
@@ -159,8 +160,8 @@ describe("AR samples", () => {
     }
   });
 
-  it("has 10 Android AR samples", () => {
-    expect(androidArIds).toHaveLength(10);
+  it("has 11 Android AR samples", () => {
+    expect(androidArIds).toHaveLength(11);
   });
 
   it("has 2 iOS AR samples", () => {
@@ -215,7 +216,8 @@ describe("AR samples", () => {
     // Apply the bitmap's aspect ratio inside the border, even for a panorama.
     expect(sample.code).toContain("Size(imageWidth, imageWidth * picture.height / picture.width)");
     expect(sample.code).toContain("Size(width, imageSize.y + 2 * border,");
-    expect(sample.code).toMatch(/key\(width\)\s*\{\s*ImageNode\(/);
+    // From 4.84 `ImageNode` follows its size: no `key(width)` around it.
+    expect(sample.code).not.toContain("key(");
     expect(sample.code).toContain("size = imageSize,");
   });
 

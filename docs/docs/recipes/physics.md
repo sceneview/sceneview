@@ -2,7 +2,7 @@
 # Generated from samples/recipes/physics.md by tools/generate-recipes-index.mjs. Edit the recipe, not this page.
 recipe: samples/recipes/physics.md
 title: "Physics Simulation"
-description: "Add gravity and bounce physics to objects in a scene. A complete Jetpack Compose sample for SceneView {{ sceneview_version }}, imports included."
+description: "Add gravity and bounce physics to objects in a scene. Jetpack Compose code for SceneView {{ sceneview_version }}, imports included."
 ---
 
 # Physics Simulation

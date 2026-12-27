@@ -2,7 +2,7 @@
 # Generated from samples/recipes/ar-tap-to-place.md by tools/generate-recipes-index.mjs. Edit the recipe, not this page.
 recipe: samples/recipes/ar-tap-to-place.md
 title: "AR Placement (automatic)"
-description: "Place a 3D model on a real surface at its real size, without a tap. A complete Jetpack Compose sample for SceneView {{ sceneview_version }}, imports included."
+description: "Place a 3D model on a real surface at its real size, without a tap. Jetpack Compose code for SceneView {{ sceneview_version }}, imports included."
 ---
 
 # AR Placement (automatic)

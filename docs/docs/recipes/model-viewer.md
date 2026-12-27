@@ -2,7 +2,7 @@
 # Generated from samples/recipes/model-viewer.md by tools/generate-recipes-index.mjs. Edit the recipe, not this page.
 recipe: samples/recipes/model-viewer.md
 title: "Display a 3D GLB model in Jetpack Compose (Model Viewer)"
-description: "Show a 3D GLB or glTF model in Jetpack Compose that the user can orbit, zoom and pan, rendered by Google Filament. A complete Jetpack Compose sample for SceneView {{ sceneview_version }}, imports included."
+description: "Show a 3D GLB or glTF model in Jetpack Compose that the user can orbit, zoom and pan, rendered by Google Filament."
 ---
 
 # Display a 3D GLB model in Jetpack Compose (Model Viewer)
@@ -33,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import io.github.sceneview.ModelLoadState
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberModelLoadState
@@ -47,7 +48,13 @@ fun ModelViewer() {
 
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         // SceneView provides orbit, pinch-zoom, and two-finger pan by default.
-        SceneView(modifier = Modifier.fillMaxSize(), engine = engine, modelLoader = modelLoader) {
+        // The stage shows your screen behind the model, and a soft shadow under it.
+        SceneView(
+            modifier = Modifier.fillMaxSize(),
+            engine = engine,
+            modelLoader = modelLoader,
+            stage = SceneStage.Studio,
+        ) {
             if (state is ModelLoadState.Ready) {
                 ModelNode(modelInstance = state.instance, scaleToUnits = 1f, autoAnimate = true)
             }

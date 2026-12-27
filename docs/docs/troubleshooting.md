@@ -169,6 +169,9 @@ the camera.
 
 **Checklist:**
 
+- **Black around the model:** that is the default background. `SceneView(stage = SceneStage.Studio)` shows your
+  screen behind the model instead. It does nothing in a call that also passes `environment`, `isOpaque`, a light,
+  `cameraNode` or `cameraManipulator`.
 - **Environment and lighting:** `SceneView` provides a default neutral IBL environment and
   main/fill directional lights out of the box. If you explicitly override them with `null` lights
   and an empty environment, PBR materials render black. Give a custom HDR a fallback:
@@ -232,8 +235,9 @@ If the AR session never initializes or immediately throws an exception:
    `ComponentActivity`, `ARSceneView`'s default `permissionHandler` requests it automatically;
    request it yourself only if you pass `permissionHandler = null` or host outside a
    `ComponentActivity`.
-2. **ARCore installed.** The device needs *Google Play Services for AR*. On devices that do not
-   ship with it pre-installed, the user must install it from the Play Store.
+2. **ARCore installed.** The device needs *Google Play Services for AR*. When it is missing or too
+   old, `ARSceneView` shows a card with an **Install** or **Update** button. On a phone that cannot
+   run ARCore, show the model in 3D instead: [AR when ARCore is missing](recipes/ar-without-arcore.md).
 3. **Physical device required.** ARCore has very limited emulator support. Always test AR features
    on a physical device.
 4. **Manifest metadata.** `arsceneview` already declares `com.google.ar.core` as `optional`.
