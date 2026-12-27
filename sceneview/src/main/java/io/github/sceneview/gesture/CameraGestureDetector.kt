@@ -1157,6 +1157,7 @@ open class CameraGestureDetector(
                 twoFingerTapDown = null
                 endGesture()
                 gestureFingers = 0
+                landingFingers = 0
                 // A cancelled stream (a parent intercepted it) is not a release: nothing coasts.
                 if (event.actionMasked == MotionEvent.ACTION_CANCEL) stopInertia()
             }

@@ -104,6 +104,19 @@ class AbandonedTouchStreamTest {
     }
 
     @Test
+    fun `a touch whose DOWN the app kept does not move the camera from the touch before`() {
+        camera(MotionEvent.ACTION_DOWN, 100f)
+        camera(MotionEvent.ACTION_UP, 100f)
+        manipulator.calls.clear()
+
+        // The app took the DOWN at 700.
+        camera(MotionEvent.ACTION_MOVE, 702f)
+        camera(MotionEvent.ACTION_MOVE, 704f)
+
+        assertEquals(emptyList<String>(), manipulator.calls)
+    }
+
+    @Test
     fun `a double tap after an abandoned orbit keeps its zoom`() {
         orbitWithoutUp()
 
