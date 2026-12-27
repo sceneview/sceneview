@@ -653,14 +653,31 @@ What breaks if forgotten:
 
 ```kotlin
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.google.ar.core.Anchor
+import com.google.ar.core.Plane
 import io.github.sceneview.ExperimentalSceneViewApi
 import io.github.sceneview.NodeScope
 import io.github.sceneview.ar.ARCoreAvailability
 import io.github.sceneview.ar.ARSceneView
+import io.github.sceneview.ar.arcore.createAnchorOrNull
+import io.github.sceneview.ar.arcore.getUpdatedPlanes
 import io.github.sceneview.ar.fallback.ARFallbackSceneView
 import io.github.sceneview.ar.fallback.rememberARFallbackState
+import io.github.sceneview.math.Position
+import io.github.sceneview.math.Size
+import io.github.sceneview.rememberModelInstance
 
 @OptIn(ExperimentalSceneViewApi::class)
 @Composable
