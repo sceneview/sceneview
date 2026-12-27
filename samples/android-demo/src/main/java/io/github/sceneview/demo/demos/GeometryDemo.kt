@@ -57,7 +57,6 @@ import io.github.sceneview.demo.driving
 import io.github.sceneview.demo.isDemoSideLayout
 import io.github.sceneview.demo.rememberContinuousCameraManipulator
 import io.github.sceneview.demo.rememberFirstFrameState
-import io.github.sceneview.demo.theme.Atelier
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.ConnectedChoiceRow
@@ -96,6 +95,7 @@ private const val ROUND_SEGMENTS = 48
 /** The rim of the stand spans the screen: more sides than the shapes. */
 private const val STAND_SEGMENTS = 128
 private const val STAND_ROUGHNESS = 0.5f
+private val STAND_COLOR_DARK = Color(0xFF56607A)
 
 private val KEY_LIGHT_DIRECTION = Direction(0.4f, -0.7f, 0.55f)
 private const val SHADOW_INTENSITY_LIGHT = 0.34f
@@ -149,8 +149,8 @@ fun GeometryDemo(onBack: () -> Unit) {
     val renderInvalidator = rememberRenderInvalidator()
 
     val firstFrame = rememberFirstFrameState(engine)
-    // Warm studio HDR IBL with no skybox so metallic chrome, gold and copper reflect softboxes
-    // while floating cleanly over the light or dark Atelier studio backdrop.
+    // Warm studio HDR IBL with no skybox: chrome, gold and copper reflect its softboxes, and the
+    // light or dark Atelier studio backdrop shows behind them.
     val environment = rememberMaterialsShowcaseEnvironment(environmentLoader, firstFrame)
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
 
@@ -158,10 +158,10 @@ fun GeometryDemo(onBack: () -> Unit) {
         rememberShapeMaterials(materialLoader, state.finish, isDark, state.metallic, state.roughness)
     LaunchedEffect(state.finish, isDark, state.metallic, state.roughness) { renderInvalidator.requestRender() }
 
-    // The stand is no part of the finishes: a neutral, a little lighter than the backdrop.
+    // The stand is no part of the finishes: a plain neutral, light enough to show the shadows.
     val standMaterial = rememberMaterialInstance(
         materialLoader,
-        color = if (isDark) Atelier.InkSurfaceHigh else Color.White,
+        color = if (isDark) STAND_COLOR_DARK else Color.White,
         metallic = 0f,
         roughness = STAND_ROUGHNESS,
     )

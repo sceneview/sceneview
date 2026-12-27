@@ -243,6 +243,8 @@ fun SplatPreviewDemo(onBack: () -> Unit) {
                     view = view,
                     materialLoader = materialLoader,
                     stage = SceneStage(darkBackground = isDark),
+                    // The box of a round scan has empty corners: they are margin enough.
+                    framingPadding = 0f,
                     cameraState = camera,
                     onFrame = onFrame,
                 ) {

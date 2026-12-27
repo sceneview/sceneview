@@ -211,7 +211,7 @@ fun CameraAndGesturesDemo(onBack: () -> Unit) {
     }
     val stageHeight = subjectExtents.values.maxOf { it.y }
     val stageWidth = subjectExtents.values.maxOf { maxOf(it.x, it.z) }
-    val sceneTarget = Position(0f, stageHeight * 0.46f, 0f)
+    val sceneTarget = Position(0f, stageHeight * CameraRig.AIM_HEIGHT, 0f)
     val sceneFit = rememberFitOrbitRadius(
         extentX = stageWidth, extentY = stageHeight, extentZ = stageWidth,
         elevationDegrees = CameraView.Hero.elevationDegrees,
@@ -469,6 +469,9 @@ fun CameraAndGesturesDemo(onBack: () -> Unit) {
                     size = Size(x = FLOOR_SIZE, y = 0f, z = FLOOR_SIZE),
                     normal = Direction(y = 1f),
                     materialInstance = floorMaterial,
+                    // It takes shadows and casts none: 90 m of floor would spread the shadow map
+                    // too thin for the camera that stands on it, and streak the floor.
+                    apply = { isShadowCaster = false },
                 ) {
                     // Children of the floor: a drag slides a node over its parent's surface, and
                     // does nothing without one.

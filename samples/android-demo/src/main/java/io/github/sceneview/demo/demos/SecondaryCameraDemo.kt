@@ -454,6 +454,8 @@ private fun SceneScope.StageFloor(
         size = Size(x = FLOOR_SIZE, y = 0f, z = FLOOR_SIZE),
         normal = Direction(y = 1f),
         materialInstance = floorMaterial,
+        // As large as it is, it would spread the shadow map too thin for the subject.
+        apply = { isShadowCaster = false },
     )
     val span = GRID_SPACING * GRID_HALF_LINES * 2f
     repeat(GRID_HALF_LINES * 2 + 1) { i ->

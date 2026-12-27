@@ -1033,6 +1033,8 @@ private fun SceneScope.WallComparisonPair(
 private fun SceneScope.ComparisonLabels(onWall: Boolean, shadowsEnabled: Boolean, isDark: Boolean) {
     val without = stringResource(R.string.contact_shadow_label_without)
     val with = if (shadowsEnabled) stringResource(R.string.contact_shadow_label_with) else without
+    // On the floor, a phone in portrait crops anything wider.
+    val width = if (onWall) 0.33f else 0.28f
     val halfX = if (onWall) CONTACT_CLOCK_PAIR_HALF_X_METERS else CONTACT_PAIR_HALF_X_METERS
     Node(
         position = if (onWall) CONTACT_WALL_LABEL_POSITION else CONTACT_FLOOR_LABEL_POSITION,
@@ -1045,8 +1047,8 @@ private fun SceneScope.ComparisonLabels(onWall: Boolean, shadowsEnabled: Boolean
                 fontSize = CONTACT_LABEL_FONT_PX,
                 textColor = if (isDark) CONTACT_LABEL_DARK else CONTACT_LABEL_LIGHT,
                 backgroundColor = android.graphics.Color.TRANSPARENT,
-                widthMeters = CONTACT_LABEL_WIDTH_METERS,
-                heightMeters = CONTACT_LABEL_WIDTH_METERS / 4f, // the text's picture is 4:1
+                widthMeters = width,
+                heightMeters = width / 4f, // the text's picture is 4:1
                 position = Position(x = x),
                 apply = {
                     isShadowCaster = false
@@ -1073,10 +1075,10 @@ private fun contactShowroomPalette(isDark: Boolean): ShowroomPalette =
         )
     } else {
         ShowroomPalette(
-            top = Color(0xFFCDD3DB),
-            horizon = Color(0xFFDCE0E6),
-            floor = Color(0xFFD9DDE3),
-            pool = Color(0xFFE7E9EC),
+            top = Color(0xFFD2D9E4),
+            horizon = Color(0xFFE1E6EE),
+            floor = Color(0xFFDFE5F0),
+            pool = Color(0xFFECF0F8),
         )
     }
 
@@ -1191,7 +1193,6 @@ private const val MANUAL_GAP_EPSILON: Float = 0.0001f
 private const val TOUCHDOWN_SNAP_METERS: Float = 0.004f
 private const val LARGE_FONT_STACK_THRESHOLD: Float = 1.3f
 
-private const val CONTACT_LABEL_WIDTH_METERS: Float = 0.33f
 private const val CONTACT_LABEL_FONT_PX: Float = 52f
 private const val CONTACT_LABEL_LIGHT: Int = 0xFF2C3950.toInt()
 private const val CONTACT_LABEL_DARK: Int = 0xFFE6EEFC.toInt()

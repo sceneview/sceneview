@@ -131,22 +131,29 @@ internal object GeometryLayout {
     /** How far above the horizon the camera sits, in degrees: enough to see between the shapes. */
     const val CAMERA_PITCH_DEGREES = 30f
 
-    /** Share of the free band's height the stand and its shapes may span. */
-    const val VERTICAL_FILL = 0.90f
+    /** Share of the free band's height [BOUNDS] may span. */
+    const val VERTICAL_FILL = 0.80f
 
-    /** The stand and the space its shapes take above it, which stays the same as it turns. */
+    /**
+     * What the camera frames: the stand and the space its shapes take above it, the same at every
+     * angle it turns to. [fitCameraToBounds] fits the corners of a box and a round stand has none,
+     * so the box is a tenth narrower than the stand: the rim then lands where the corners would.
+     */
     val BOUNDS = Aabb(
         center = Position(y = (2f * SPHERE_RADIUS - STAND_THICKNESS) / 2f),
-        halfExtent = Position(STAND_RADIUS, (2f * SPHERE_RADIUS + STAND_THICKNESS) / 2f, STAND_RADIUS),
+        halfExtent = Position(
+            x = 0.9f * STAND_RADIUS,
+            y = (2f * SPHERE_RADIUS + STAND_THICKNESS) / 2f,
+            z = 0.9f * STAND_RADIUS,
+        ),
     )
 
     /**
      * The opening shot: the stand seen from [CAMERA_PITCH_DEGREES] above the horizon in a free band
      * of [aspect] (width / height).
      *
-     * [fitCameraToBounds] fits the corners of [BOUNDS]. The stand is round and has none, which
-     * leaves the margin on its left and right. The band itself is handed to
-     * `SceneView(contentPadding = …)`: the camera projects into it, and this only has to fill it.
+     * The band itself is handed to `SceneView(contentPadding = …)`: the camera projects into it, and
+     * this only has to fill it.
      *
      * @param distance Overrides the fitted distance, keeping the direction and the target — the
      *                 `?cameraDistance=` deep-link parameter QA flows use.
