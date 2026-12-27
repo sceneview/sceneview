@@ -2,7 +2,12 @@
 
 package io.github.sceneview.demo.demos
 
-import androidx.compose.foundation.background
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.graphics.Typeface
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -11,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Label
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.ScatterPlot
@@ -30,6 +36,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
@@ -59,6 +66,7 @@ import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.GlassChipBar
 import io.github.sceneview.math.Position
+import io.github.sceneview.math.Rotation
 import io.github.sceneview.math.Size
 import io.github.sceneview.rememberCameraManipulator
 import io.github.sceneview.rememberCameraNode
@@ -72,71 +80,45 @@ import io.github.sceneview.sample.LifecycleAwareLaunchedEffect
 import io.github.sceneview.sample.rememberMaterialInstance
 import io.github.sceneview.sample.rememberUnlitMaterialInstance
 import io.github.sceneview.sample.ui.LabeledSlider
+import java.text.NumberFormat
 import kotlin.math.roundToInt
 
-/** One full lap of the marker around the route, in nanoseconds. */
-private const val LAP_DURATION_NANOS = 9_000_000_000.0
+/** One full lap of the marker around the route, in seconds. */
+private const val LAP_SECONDS = 9f
+private const val LAP_DURATION_NANOS = LAP_SECONDS * 1_000_000_000.0
+private const val METERS_PER_FOOT = 0.3048f
 
 /**
- * **Lines, paths, splines and point sets** — the reference for drawing strokes in 3D.
+ * **Lines, curves and 3D labels** — the reference for strokes, dimensions and text in 3D.
  *
- * ### The thing this demo exists to teach
+ * ### Why `TubeNode` for strokes and `TextNode` / `BillboardNode` for words
  *
- * `LineNode` and `PathNode` draw with Filament's `PrimitiveType.LINES`. Every mobile GL and
- * Vulkan backend rasterizes that at exactly **one device pixel**, and none of them honor a
- * width request. On a 420 dpi phone that is ~0.4 dp: a line drawn that way is correct and
- * nobody can see it ([#3397](https://github.com/sceneview/sceneview/issues/3397),
- * [#3425](https://github.com/sceneview/sceneview/issues/3425)).
+ * Raw GL lines rasterize at 1 px on every mobile GPU (#3397). A stroke you can actually see and
+ * dimension has to be geometry (`TubeNode` sweeps a round cross-section along a polyline). Every
+ * stroke here is labeled directly in 3D so the figure and its callouts read as one diagram:
  *
- * A stroke you can see has to be **geometry**. `TubeNode` sweeps a circular cross-section along
- * a polyline with rotation-minimizing frames, so a line has a radius in meters, catches the
- * scene's light, occludes correctly, casts a shadow and anti-aliases like anything else on
- * screen. That is what every stroke here is built from, and it is the recipe to copy:
+ * - **Curve & elevation pills** — `TextNode` with `cameraPositionProvider = { cameraNode.worldPosition }`
+ *   so floating tags turn toward the viewer.
+ * - **Waypoint callout** — `BillboardNode` carrying a custom rounded `Bitmap` pin that follows
+ *   the marker along the arc without rebuilding its texture on animation frames.
+ * - **Ground track caption** — `TextNode` laid flat in the floor plane with **no**
+ *   `cameraPositionProvider`, so it foreshortens and turns with the geometry when you orbit.
  *
  * ```kotlin
  * SceneView(engine = engine, materialLoader = materialLoader) {
  *     TubeNode(
  *         points = catmullRomSpline(controlPoints, segments = 24),
- *         radius = 0.011f,          // meters — a 22 mm stroke
+ *         radius = 0.011f,
  *         closed = true,
  *         materialInstance = rememberMaterialInstance(materialLoader, color),
  *     )
+ *     TextNode(
+ *         text = "Spline · 4.23 m",
+ *         cameraPositionProvider = { cameraNode.worldPosition },
+ *         apply = { isShadowCaster = false; isShadowReceiver = false },
+ *     )
  * }
  * ```
- *
- * ### What is on screen
- *
- * One point set, drawn five ways, so the relationship between them is visible at a glance:
- *
- * - **Route** — a closed path through eight control points, swept as a tube. The curve chips
- *   rebuild it as a raw **polyline**, a polyline with **rounded** corners (quadratic Bezier
- *   fillets) or an interpolating **spline** (centripetal Catmull-Rom).
- * - **Marker and trail** — a sphere traveling the route at constant speed with a brighter tube
- *   behind it, both sampled by **arc length** so they move evenly whichever curve is selected.
- * - **Ground track** — the same eight points flattened to a plane and drawn as a **dashed**
- *   polyline that marches while the animation runs.
- * - **Control points** — the point set itself, as lit spheres rather than raw GL points.
- * - **Drop stems** — a thin tube from each control point down to its place on the ground track,
- *   so the height of the loop can be read from any angle.
- *
- * Curves, arc-length sampling and framing live in [LinesPathsScene] as pure functions, covered
- * by `LinesPathsSceneTest`.
- *
- * ### The studio around it
- *
- * The scene draws no background of its own: `isOpaque = false` on a [SurfaceType.TextureSurface]
- * lets the Compose gradient behind it show through, and a `ShadowGround` — which draws nothing
- * but the shadow it receives — puts the loop's shadow on that gradient. The camera is placed by
- * hand, at the distance [LinesPathsScene.cameraDistance] fits to the area the controls leave free.
- *
- * ### Why the buffers never reallocate
- *
- * Every route is [LinesPathsScene.ROUTE_SAMPLES] points long whatever the curve kind, every
- * dash is [LinesPathsScene.DASH_SAMPLES] and the trail is [LinesPathsScene.TRAIL_SAMPLES]. Point
- * counts are therefore constant for the life of the screen, so changing the curve, dragging the
- * stroke slider or advancing the animation re-uploads vertices into the Filament buffers the
- * tubes already own — no reallocation, nothing to free, and the dashes and the trail can be
- * rewritten every frame.
  */
 @Composable
 fun LinesPathsDemo(onBack: () -> Unit) {
@@ -150,6 +132,8 @@ fun LinesPathsDemo(onBack: () -> Unit) {
     var curve by rememberSaveable { mutableStateOf(CurveKind.Smooth) }
     var strokeMillimetres by rememberSaveable { mutableFloatStateOf(LinesPathsScene.DEFAULT_STROKE_MM) }
     var showPoints by rememberSaveable { mutableStateOf(true) }
+    var showLabels by rememberSaveable { mutableStateOf(true) }
+    var faceCamera by rememberSaveable { mutableStateOf(true) }
     var animating by rememberSaveable { mutableStateOf(true) }
 
     val engine = rememberEngine()
@@ -162,6 +146,8 @@ fun LinesPathsDemo(onBack: () -> Unit) {
 
     LaunchedEffect(view) {
         view.setShadowType(View.ShadowType.DPCF)
+        // Keep bright text pills sharp in dark mode instead of blooming into halos.
+        view.bloomOptions = view.bloomOptions.apply { enabled = false }
         renderInvalidator.requestRender()
     }
 
@@ -187,7 +173,38 @@ fun LinesPathsDemo(onBack: () -> Unit) {
     val route = remember(curve) { LinesPathsScene.route(curve) }
     val routeLength = remember(route) { LinesPathsScene.totalLength(route, closed = true) }
     val locale = LocalLocale.current.platformLocale
+    val unitSystem = MeasureUnitSystem.forLocale(locale)
     val strokeRadius = LinesPathsScene.strokeRadius(strokeMillimetres)
+
+    val curveBadgeText = stringResource(
+        R.string.demo_lines_paths_curve_badge,
+        stringResource(curve.label),
+        formatMeasureLength(routeLength, unitSystem, locale),
+    )
+    val elevationBadgeText = formatMeasureLength(LinesPathsScene.ELEVATION_METERS, unitSystem, locale)
+    val groundBadgeText = stringResource(
+        R.string.demo_lines_paths_ground_badge,
+        formatMeasureLength(LinesPathsScene.groundTrackLength, unitSystem, locale),
+    )
+    val speedMetersPerSecond = routeLength / LAP_SECONDS
+    val speedFormatter = remember(locale, unitSystem) {
+        NumberFormat.getNumberInstance(locale).apply {
+            isGroupingUsed = false
+            val decimals = if (unitSystem == MeasureUnitSystem.Metric) 2 else 1
+            minimumFractionDigits = decimals
+            maximumFractionDigits = decimals
+        }
+    }
+    val speedBadgeText = when (unitSystem) {
+        MeasureUnitSystem.Metric -> stringResource(
+            R.string.demo_lines_paths_speed_metric,
+            speedFormatter.format(speedMetersPerSecond),
+        )
+        MeasureUnitSystem.Imperial -> stringResource(
+            R.string.demo_lines_paths_speed_imperial,
+            speedFormatter.format(speedMetersPerSecond / METERS_PER_FOOT),
+        )
+    }
 
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val compactHeight = isDemoCompactHeight()
@@ -202,11 +219,13 @@ fun LinesPathsDemo(onBack: () -> Unit) {
         contentIssue = firstFrame.contentIssue,
         themedStage = true,
         loadingLabel = stringResource(R.string.demo_lines_paths_loading),
-        peekHeader = if (compactHeight) null else stringResource(R.string.ui_follow_the_moving_marker_along_the_curve),
+        peekHeader = if (compactHeight) null else stringResource(R.string.demo_lines_paths_peek),
         onResetSettings = {
             curve = CurveKind.Smooth
             strokeMillimetres = LinesPathsScene.DEFAULT_STROKE_MM
             showPoints = true
+            showLabels = true
+            faceCamera = true
             animating = true
             recenter.recenter()
         },
@@ -221,6 +240,14 @@ fun LinesPathsDemo(onBack: () -> Unit) {
                 label = stringResource(R.string.ui_points),
                 onClick = { showPoints = !showPoints },
                 selected = showPoints,
+                toggle = true,
+            ),
+            DockItem(
+                icon = Icons.Filled.Label,
+                label = stringResource(R.string.demo_lines_paths_labels),
+                onClick = { showLabels = !showLabels },
+                selected = showLabels,
+                toggle = true,
             ),
             DockItem(
                 icon = if (animating) Icons.Filled.Pause else Icons.Filled.PlayArrow,
@@ -253,7 +280,7 @@ fun LinesPathsDemo(onBack: () -> Unit) {
                 value = strokeMillimetres,
                 onValueChange = { strokeMillimetres = it },
                 valueRange = LinesPathsScene.MIN_STROKE_MM..LinesPathsScene.MAX_STROKE_MM,
-                valueText = when (MeasureUnitSystem.forLocale(locale)) {
+                valueText = when (unitSystem) {
                     MeasureUnitSystem.Metric -> "${strokeMillimetres.roundToInt()} mm"
                     MeasureUnitSystem.Imperial -> formatMeasureLength(
                         strokeMillimetres / 1000f, MeasureUnitSystem.Imperial, locale, millimeterPrecision = true,
@@ -263,6 +290,14 @@ fun LinesPathsDemo(onBack: () -> Unit) {
 
             Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
             SwitchRow(stringResource(R.string.ui_control_points), showPoints) { showPoints = it }
+            Spacer(modifier = Modifier.height(SceneViewTokens.Space.xs))
+            SwitchRow(stringResource(R.string.demo_lines_paths_labels), showLabels) { showLabels = it }
+            Spacer(modifier = Modifier.height(SceneViewTokens.Space.xs))
+            SwitchRow(
+                stringResource(R.string.demo_lines_paths_face_camera),
+                faceCamera,
+                enabled = showLabels,
+            ) { faceCamera = it }
             Spacer(modifier = Modifier.height(SceneViewTokens.Space.xs))
             SwitchRow(stringResource(R.string.demo_geometry_animate), animating) { animating = it }
         },
@@ -297,6 +332,14 @@ fun LinesPathsDemo(onBack: () -> Unit) {
         val stemMaterial = rememberUnlitMaterialInstance(
             materialLoader, if (isDark) STEM_DARK else STEM_LIGHT,
         )
+        val curveFontSize = remember(curveBadgeText) { fittedTextNodeFontSize(curveBadgeText) }
+        val elevationFontSize = remember(elevationBadgeText) {
+            fittedTextNodeFontSize(elevationBadgeText, maxWidthPx = 420f)
+        }
+        val groundFontSize = remember(groundBadgeText) {
+            fittedTextNodeFontSize(groundBadgeText, maxSizePx = 64f)
+        }
+        val labelFacing: (() -> Position)? = if (faceCamera) ({ cameraNode.worldPosition }) else null
 
         BoxWithConstraints(modifier = Modifier.fillMaxSize().demoStudioBackdrop()) {
             val frame = demoSceneFrame()
@@ -340,8 +383,8 @@ fun LinesPathsDemo(onBack: () -> Unit) {
                         },
                     )
                 }
-                // Just under the ground track. Only what stands above it casts: the route, the
-                // marker with its trail, and the control points.
+                // Just under the ground track. Only the 3D strokes and vertices cast shadows; labels
+                // stay unshadowed so crisp typography never puts dark rectangles onto the floor.
                 ShadowGround(
                     size = Size(6f, 0f, 6f),
                     position = Position(y = LinesPathsScene.GROUND_Y + LinesPathsScene.SCENE_LIFT - 0.014f),
@@ -433,6 +476,117 @@ fun LinesPathsDemo(onBack: () -> Unit) {
                             }
                         }
                     }
+
+                    if (showLabels) {
+                        // Curve stem and right-side architectural elevation bracket stay anchored in 3D.
+                        TubeNode(
+                            points = LinesPathsScene.curveLabelTick,
+                            radius = DIMENSION_STROKE_RADIUS,
+                            radialSegments = 6,
+                            materialInstance = stemMaterial,
+                            apply = {
+                                isShadowCaster = false
+                                isShadowReceiver = false
+                            },
+                        )
+                        LinesPathsScene.elevationBracketSegments.forEachIndexed { index, segment ->
+                            key(index) {
+                                TubeNode(
+                                    points = segment,
+                                    radius = DIMENSION_STROKE_RADIUS,
+                                    radialSegments = 6,
+                                    materialInstance = stemMaterial,
+                                    apply = {
+                                        isShadowCaster = false
+                                        isShadowReceiver = false
+                                    },
+                                )
+                            }
+                        }
+
+                        // Scene-placed ground caption: laid flat in XZ with no cameraPositionProvider
+                        // so perspective foreshortening and world anchoring contrast with the badges.
+                        Node(
+                            position = LinesPathsScene.groundLabelPosition,
+                            rotation = Rotation(y = LinesPathsScene.GROUND_LABEL_YAW_DEGREES),
+                        ) {
+                            Node(rotation = Rotation(x = -90f)) {
+                                TextNode(
+                                    text = groundBadgeText,
+                                    fontSize = groundFontSize,
+                                    textColor = if (isDark) GROUND_TEXT_DARK else GROUND_TEXT_LIGHT,
+                                    backgroundColor = android.graphics.Color.TRANSPARENT,
+                                    typeface = Typeface.DEFAULT_BOLD,
+                                    widthMeters = LinesPathsScene.GROUND_LABEL_WIDTH,
+                                    heightMeters = LinesPathsScene.GROUND_LABEL_HEIGHT,
+                                    apply = {
+                                        isShadowCaster = false
+                                        isShadowReceiver = false
+                                        isHittable = false
+                                    },
+                                )
+                            }
+                        }
+
+                        // Key on `faceCamera` so turning camera-facing off resets world orientation.
+                        key(faceCamera) {
+                            TextNode(
+                                text = curveBadgeText,
+                                fontSize = curveFontSize,
+                                textColor = if (isDark) CURVE_TEXT_DARK else CURVE_TEXT_LIGHT,
+                                backgroundColor = if (isDark) CURVE_BG_DARK else CURVE_BG_LIGHT,
+                                typeface = Typeface.DEFAULT_BOLD,
+                                widthMeters = LinesPathsScene.CURVE_LABEL_WIDTH,
+                                heightMeters = LinesPathsScene.CURVE_LABEL_HEIGHT,
+                                position = LinesPathsScene.curveLabelPosition,
+                                cameraPositionProvider = labelFacing,
+                                apply = {
+                                    isShadowCaster = false
+                                    isShadowReceiver = false
+                                    isHittable = false
+                                },
+                            )
+                            TextNode(
+                                text = elevationBadgeText,
+                                fontSize = elevationFontSize,
+                                textColor = if (isDark) ELEVATION_TEXT_DARK else ELEVATION_TEXT_LIGHT,
+                                backgroundColor = if (isDark) ELEVATION_BG_DARK else ELEVATION_BG_LIGHT,
+                                typeface = Typeface.DEFAULT_BOLD,
+                                widthMeters = LinesPathsScene.ELEVATION_LABEL_WIDTH,
+                                heightMeters = LinesPathsScene.ELEVATION_LABEL_HEIGHT,
+                                position = LinesPathsScene.elevationLabelPosition,
+                                cameraPositionProvider = labelFacing,
+                                apply = {
+                                    isShadowCaster = false
+                                    isShadowReceiver = false
+                                    isHittable = false
+                                },
+                            )
+                            BillboardNode(
+                                // Memoized by badge text + theme so 60 fps motion never recreates textures.
+                                bitmap = remember(
+                                    if (animating) speedBadgeText else formatMeasureLength(markerDistance, unitSystem, locale),
+                                    isDark,
+                                ) {
+                                    val label = if (animating) {
+                                        speedBadgeText
+                                    } else {
+                                        formatMeasureLength(markerDistance, unitSystem, locale)
+                                    }
+                                    createWaypointPinBitmap(text = label, isDark = isDark)
+                                },
+                                widthMeters = LinesPathsScene.MARKER_PIN_WIDTH,
+                                heightMeters = LinesPathsScene.MARKER_PIN_HEIGHT,
+                                position = markerPosition + Position(y = LinesPathsScene.MARKER_PIN_OFFSET_Y),
+                                cameraPositionProvider = labelFacing,
+                                apply = {
+                                    isShadowCaster = false
+                                    isShadowReceiver = false
+                                    isHittable = false
+                                },
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -452,7 +606,87 @@ private fun CurveModeBar(curve: CurveKind, onSelect: (CurveKind) -> Unit) {
     }
 }
 
+private fun fittedTextNodeFontSize(
+    text: String,
+    typeface: Typeface = Typeface.DEFAULT_BOLD,
+    maxWidthPx: Float = 448f,
+    maxSizePx: Float = 72f,
+    minSizePx: Float = 32f,
+): Float {
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        this.typeface = typeface
+        textSize = maxSizePx
+    }
+    val measured = paint.measureText(text).coerceAtLeast(1f)
+    return if (measured <= maxWidthPx) {
+        maxSizePx
+    } else {
+        (maxSizePx * (maxWidthPx / measured)).coerceIn(minSizePx, maxSizePx)
+    }
+}
+
+private fun createWaypointPinBitmap(text: String, isDark: Boolean): Bitmap {
+    val width = 1024
+    val height = 384
+    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+
+    val pillBottom = 320f
+    val pillPath = Path().apply {
+        addRoundRect(RectF(6f, 6f, width - 6f, pillBottom), 157f, 157f, Path.Direction.CW)
+    }
+    val pointerPath = Path().apply {
+        moveTo(width * 0.5f - 30f, pillBottom - 2f)
+        lineTo(width * 0.5f + 30f, pillBottom - 2f)
+        lineTo(width * 0.5f, height - 6f)
+        close()
+    }
+    val pinPath = Path().apply { op(pillPath, pointerPath, Path.Op.UNION) }
+
+    val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = if (isDark) PIN_BG_DARK else PIN_BG_LIGHT
+    }
+    canvas.drawPath(pinPath, fillPaint)
+
+    val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 5f
+        color = if (isDark) PIN_BORDER_DARK else PIN_BORDER_LIGHT
+    }
+    canvas.drawPath(pinPath, strokePaint)
+
+    val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = Typeface.DEFAULT_BOLD
+        textSize = 116f
+        textAlign = Paint.Align.LEFT
+        color = if (isDark) PIN_TEXT_DARK else PIN_TEXT_LIGHT
+    }
+    val dotRadius = 22f
+    val gap = 34f
+    val maxTextWidth = 740f
+    val measured = textPaint.measureText(text).coerceAtLeast(1f)
+    if (measured > maxTextWidth) {
+        textPaint.textSize = (textPaint.textSize * (maxTextWidth / measured)).coerceAtLeast(64f)
+    }
+    val fittedWidth = textPaint.measureText(text)
+    val contentWidth = dotRadius * 2f + gap + fittedWidth
+    val startX = (width - contentWidth) * 0.5f
+    val centerY = 163f
+
+    val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = (if (isDark) MARKER_DARK else MARKER_LIGHT).toArgb()
+    }
+    canvas.drawCircle(startX + dotRadius, centerY, dotRadius, dotPaint)
+
+    val baselineY = centerY - (textPaint.descent() + textPaint.ascent()) * 0.5f
+    canvas.drawText(text, startX + dotRadius * 2f + gap, baselineY, textPaint)
+    return bitmap
+}
+
 private const val DROP_STEM_RADIUS = 0.0034f
+private const val DIMENSION_STROKE_RADIUS = 0.0028f
 
 private const val SHADOW_INTENSITY_LIGHT = 0.34f
 private const val SHADOW_INTENSITY_DARK = 0.24f
@@ -467,6 +701,26 @@ private val GROUND_LIGHT = Color(0xFF6B7890)
 private val GROUND_DARK = Color(0xFF8EA8D2)
 private val STEM_LIGHT = Color(0xFF96A3B8)
 private val STEM_DARK = Color(0xFF7690B8)
+
+private const val CURVE_BG_LIGHT = 0xED121722.toInt()
+private const val CURVE_TEXT_LIGHT = android.graphics.Color.WHITE
+private const val CURVE_BG_DARK = 0xF2EEF3FA.toInt()
+private const val CURVE_TEXT_DARK = 0xFF121722.toInt()
+
+private const val ELEVATION_BG_LIGHT = 0xEB364359.toInt()
+private const val ELEVATION_TEXT_LIGHT = android.graphics.Color.WHITE
+private const val ELEVATION_BG_DARK = 0xEBDBE4F3.toInt()
+private const val ELEVATION_TEXT_DARK = 0xFF121722.toInt()
+
+private const val PIN_BG_LIGHT = 0xF7FFFFFF.toInt()
+private const val PIN_BORDER_LIGHT = 0x38121722
+private const val PIN_TEXT_LIGHT = 0xFF121722.toInt()
+private const val PIN_BG_DARK = 0xF0172133.toInt()
+private const val PIN_BORDER_DARK = 0x80FF6A57.toInt()
+private const val PIN_TEXT_DARK = 0xFFF4F7FC.toInt()
+
+private const val GROUND_TEXT_LIGHT = 0xDD2C3950.toInt()
+private const val GROUND_TEXT_DARK = 0xDDD4E0F5.toInt()
 
 @Preview(name = "Lines & curves (light)", showBackground = true)
 @Composable

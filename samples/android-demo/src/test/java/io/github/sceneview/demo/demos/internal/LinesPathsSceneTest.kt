@@ -396,6 +396,37 @@ class LinesPathsSceneTest {
     }
 
     @Test
+    fun `labels and dimension bracket stay inside every viewport across a full turn`() {
+        for (aspect in listOf(NARROWEST_EXPECTED_ASPECT, PHONE_FREE_ASPECT, 1.5f, 3f)) {
+            val (across, up) = widestLabelReach(aspect)
+            assertTrue("aspect $aspect: labels clipped on the sides, ${across * 100}%", across < 1f)
+            assertTrue("aspect $aspect: labels clipped at top or bottom, ${up * 100}%", up < 1f)
+        }
+    }
+
+    @Test
+    fun `text nodes match the 4 to 1 canvas aspect and the dimension shaft clears its pill`() {
+        assertEquals(4f, LinesPathsScene.CURVE_LABEL_WIDTH / LinesPathsScene.CURVE_LABEL_HEIGHT, 1e-4f)
+        assertEquals(4f, LinesPathsScene.ELEVATION_LABEL_WIDTH / LinesPathsScene.ELEVATION_LABEL_HEIGHT, 1e-4f)
+        assertEquals(4f, LinesPathsScene.GROUND_LABEL_WIDTH / LinesPathsScene.GROUND_LABEL_HEIGHT, 1e-4f)
+        assertEquals(8f / 3f, LinesPathsScene.MARKER_PIN_WIDTH / LinesPathsScene.MARKER_PIN_HEIGHT, 1e-4f)
+
+        val topShaftEndY = LinesPathsScene.elevationBracketSegments[2][1].y
+        val bottomShaftStartY = LinesPathsScene.elevationBracketSegments[3][0].y
+        val shaftGap = topShaftEndY - bottomShaftStartY
+        assertTrue(
+            "dimension shaft gap ($shaftGap m) must exceed pill height (${LinesPathsScene.ELEVATION_LABEL_HEIGHT} m)",
+            shaftGap > LinesPathsScene.ELEVATION_LABEL_HEIGHT,
+        )
+        assertEquals(-LinesPathsScene.GROUND_Y, LinesPathsScene.ELEVATION_METERS, 1e-5f)
+        assertEquals(
+            LinesPathsScene.totalLength(LinesPathsScene.groundTrack, closed = true),
+            LinesPathsScene.groundTrackLength,
+            1e-5f,
+        )
+    }
+
+    @Test
     fun `the scene lift centres the composition on the camera axis`() {
         // Route top and ground track bottom must straddle y = 0 once lifted.
         val top = LinesPathsScene.LOOP_WAVE + LinesPathsScene.SCENE_LIFT
@@ -460,6 +491,76 @@ class LinesPathsSceneTest {
                 val depth = distance - dot(turned, back)
                 across = maxOf(across, (abs(dot(turned, right)) + radius) / (depth * tanY * aspect))
                 upward = maxOf(upward, (abs(dot(turned, up)) + radius) / (depth * tanY))
+            }
+        }
+        return across to upward
+    }
+
+    private fun widestLabelReach(aspect: Float): Pair<Float, Float> {
+        val distance = LinesPathsScene.cameraDistance(aspect)
+        val back = normalize(LinesPathsScene.cameraHome(distance))
+        val right = normalize(cross(Position(0f, 1f, 0f), back))
+        val up = cross(back, right)
+
+        fun billboardCorners(center: Position, width: Float, height: Float): List<Position> {
+            val hw = width * 0.5f
+            val hh = height * 0.5f
+            return listOf(-hw to -hh, hw to -hh, -hw to hh, hw to hh).map { (sx, sy) ->
+                Position(
+                    x = center.x + right.x * sx + up.x * sy,
+                    y = center.y + right.y * sx + up.y * sy,
+                    z = center.z + right.z * sx + up.z * sy,
+                )
+            }
+        }
+
+        val yaw = Math.toRadians(LinesPathsScene.GROUND_LABEL_YAW_DEGREES.toDouble()).toFloat()
+        val floorRight = Position(cos(yaw), 0f, -sin(yaw))
+        val floorUp = Position(-sin(yaw), 0f, -cos(yaw))
+        val floorCorners = listOf(
+            -LinesPathsScene.GROUND_LABEL_WIDTH * 0.5f to -LinesPathsScene.GROUND_LABEL_HEIGHT * 0.5f,
+            LinesPathsScene.GROUND_LABEL_WIDTH * 0.5f to -LinesPathsScene.GROUND_LABEL_HEIGHT * 0.5f,
+            -LinesPathsScene.GROUND_LABEL_WIDTH * 0.5f to LinesPathsScene.GROUND_LABEL_HEIGHT * 0.5f,
+            LinesPathsScene.GROUND_LABEL_WIDTH * 0.5f to LinesPathsScene.GROUND_LABEL_HEIGHT * 0.5f,
+        ).map { (sx, sy) ->
+            Position(
+                x = LinesPathsScene.groundLabelPosition.x + floorRight.x * sx + floorUp.x * sy,
+                y = LinesPathsScene.groundLabelPosition.y,
+                z = LinesPathsScene.groundLabelPosition.z + floorRight.z * sx + floorUp.z * sy,
+            )
+        }
+
+        val markerPinCorners = CurveKind.entries.flatMap { LinesPathsScene.route(it) }.flatMap { point ->
+            billboardCorners(
+                Position(point.x, point.y + LinesPathsScene.MARKER_PIN_OFFSET_Y, point.z),
+                LinesPathsScene.MARKER_PIN_WIDTH,
+                LinesPathsScene.MARKER_PIN_HEIGHT,
+            )
+        }
+
+        val labelPoints = billboardCorners(
+            LinesPathsScene.curveLabelPosition,
+            LinesPathsScene.CURVE_LABEL_WIDTH,
+            LinesPathsScene.CURVE_LABEL_HEIGHT,
+        ) + LinesPathsScene.curveLabelTick + billboardCorners(
+            LinesPathsScene.elevationLabelPosition,
+            LinesPathsScene.ELEVATION_LABEL_WIDTH,
+            LinesPathsScene.ELEVATION_LABEL_HEIGHT,
+        ) + LinesPathsScene.elevationBracketSegments.flatten() + floorCorners + markerPinCorners
+
+        var across = 0f
+        var upward = 0f
+        for (turn in 0 until 360 step 15) {
+            val angle = Math.toRadians(turn.toDouble()).toFloat()
+            for (point in labelPoints) {
+                val turned = Position(
+                    x = point.x * cos(angle) + point.z * sin(angle),
+                    y = point.y + LinesPathsScene.SCENE_LIFT,
+                    z = point.z * cos(angle) - point.x * sin(angle),
+                )
+                val depth = distance - dot(turned, back)
+                across = maxOf(across, abs(dot(turned, right)) / (depth * tanY * aspect))
+                upward = maxOf(upward, abs(dot(turned, up)) / (depth * tanY))
             }
         }
         return across to upward

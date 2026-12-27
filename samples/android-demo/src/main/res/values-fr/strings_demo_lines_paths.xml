@@ -1,6 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="demo_lines_paths_title">Lignes et courbes</string>
-    <string name="demo_lines_paths_subtitle">Suivez les courbes et les tracés animés</string>
+    <string name="demo_lines_paths_subtitle">Courbes, tracés à vitesse constante et libellés 3D</string>
     <string name="demo_lines_paths_loading">Préparation du tracé…</string>
+    <string name="demo_lines_paths_peek">Pivotez pour comparer badges et texte au sol</string>
+    <string name="demo_lines_paths_labels">Libellés</string>
+    <string name="demo_lines_paths_face_camera">Face à la caméra</string>
+    <string name="demo_lines_paths_curve_badge">%1$s · %2$s</string>
+    <string name="demo_lines_paths_ground_badge">Tracé au sol · %1$s</string>
+    <string name="demo_lines_paths_speed_metric">%1$s m/s</string>
+    <string name="demo_lines_paths_speed_imperial">%1$s ft/s</string>
 </resources>
