@@ -28,6 +28,7 @@
     <string name="demo_lighting_status_sun">Sun · %1$s · %2$s</string>
 
     <!-- Controls. -->
+    <string name="demo_lighting_environment_failed">Couldn\'t load this lighting. Try another environment.</string>
     <string name="demo_lighting_environment">Environment</string>
     <string name="demo_lighting_rotation">Environment rotation</string>
     <string name="demo_lighting_rotation_hint">Filament turns the lighting, not the painted sky — hide the sky to rotate.</string>

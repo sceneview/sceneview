@@ -221,6 +221,7 @@ fun LightingDemo(onBack: () -> Unit) {
     val renderInvalidator = rememberRenderInvalidator()
     val recenter = rememberCameraRecenter()
 
+    var lightingFailed by remember(rig, environmentOption) { mutableStateOf(false) }
     val stage = rememberCommittedLightingStage(
         engine = engine,
         environmentLoader = environmentLoader,
@@ -232,9 +233,14 @@ fun LightingDemo(onBack: () -> Unit) {
         isDark = isDark,
         sceneReady = firstFrame.sceneReady.value,
         defaultSunHour = DEFAULT_HOUR,
-        onLoadFailed = firstFrame::reportContentFailed,
+        onLoadFailed = {
+            lightingFailed = true
+            firstFrame.reportContentFailed()
+        },
     )
     val activeStage = stage.committed
+    val lightingPending = !lightingFailed && (!stage.loaded || rig != activeStage.rig ||
+        (rig == LightingRig.Image && environmentOption != activeStage.environmentOption))
 
     // "Scene ready" is the subject under the rig's own light, not the empty first frames (#4459).
     firstFrame.holdUntil(landed = stage.loaded)
@@ -336,7 +342,7 @@ fun LightingDemo(onBack: () -> Unit) {
         },
         bottomOverlay = if (compactHeight) null else {
             {
-                OnStageRigPill(current = rig, onSelect = selectRig)
+                OnStageRigPill(current = rig, loading = lightingPending, onSelect = selectRig)
             }
         },
         onResetSettings = {
@@ -390,6 +396,8 @@ fun LightingDemo(onBack: () -> Unit) {
                 rig = rig,
                 onSelectRig = selectRig,
                 environmentOption = environmentOption,
+                lightingPending = lightingPending,
+                lightingFailed = lightingFailed,
                 onEnvironmentOptionChange = { environmentOption = it },
                 imageIblIntensity = imageIblIntensity,
                 onImageIblIntensityChange = { imageIblIntensity = it },
@@ -635,6 +643,8 @@ private fun LightingSettingsControls(
     rig: LightingRig,
     onSelectRig: (LightingRig) -> Unit,
     environmentOption: LightingStage.EnvironmentOption,
+    lightingPending: Boolean,
+    lightingFailed: Boolean,
     onEnvironmentOptionChange: (LightingStage.EnvironmentOption) -> Unit,
     imageIblIntensity: Float,
     onImageIblIntensityChange: (Float) -> Unit,
@@ -696,7 +706,11 @@ private fun LightingSettingsControls(
             Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
             EnvironmentSwatches(
                 selected = environmentOption,
+                loading = lightingPending,
                 onSelect = onEnvironmentOptionChange,
+            )
+            if (lightingFailed) Text(
+                stringResource(R.string.demo_lighting_environment_failed), color = MaterialTheme.colorScheme.error,
             )
             Spacer(modifier = Modifier.height(SceneViewTokens.Space.md))
             LabeledSlider(
@@ -901,7 +915,7 @@ private fun RigSelector(current: LightingRig, onRigChange: (LightingRig) -> Unit
  * so first-time visitors can compare all three lighting rigs in one tap without opening Settings.
  */
 @Composable
-private fun OnStageRigPill(current: LightingRig, onSelect: (LightingRig) -> Unit) {
+private fun OnStageRigPill(current: LightingRig, loading: Boolean, onSelect: (LightingRig) -> Unit) {
     val chrome = LocalStageChrome.current
     val shape = RoundedCornerShape(SceneViewTokens.Radius.full)
     Row(
@@ -931,7 +945,9 @@ private fun OnStageRigPill(current: LightingRig, onSelect: (LightingRig) -> Unit
                     .padding(horizontal = SceneViewTokens.Space.md, vertical = SceneViewTokens.Space.xs),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
+                if (selected && loading) androidx.compose.material3.CircularProgressIndicator(
+                    Modifier.size(16.dp), color = chrome.onAccent, strokeWidth = 2.dp,
+                ) else Text(
                     text = stringResource(option.labelRes),
                     style = MaterialTheme.typography.labelLarge,
                     color = if (selected) MaterialTheme.colorScheme.onPrimary else chrome.onGlass,
@@ -949,6 +965,7 @@ private fun OnStageRigPill(current: LightingRig, onSelect: (LightingRig) -> Unit
 @Composable
 private fun EnvironmentSwatches(
     selected: LightingStage.EnvironmentOption,
+    loading: Boolean,
     onSelect: (LightingStage.EnvironmentOption) -> Unit,
 ) {
     // Seven 34 dp circles plus gaps overflow the sheet on the narrowest phones, and a clipped
@@ -956,7 +973,7 @@ private fun EnvironmentSwatches(
     ScrollingRow(Modifier.selectableGroup()) {
         LightingStage.environments.forEach { option ->
             val sky = Brush.verticalGradient(listOf(option.swatchTop, option.swatchBottom))
-            Swatch(sky, stringResource(option.label), option == selected) { onSelect(option) }
+            Swatch(sky, stringResource(option.label), option == selected, loading) { onSelect(option) }
         }
     }
     Spacer(modifier = Modifier.height(SceneViewTokens.Space.xs))
@@ -982,7 +999,7 @@ private fun KeyColorSwatches(
 
 /** One round choice of a colour or a sky, ringed in the accent when it is the one [selected]. */
 @Composable
-private fun Swatch(fill: Brush, label: String, selected: Boolean, onClick: () -> Unit) {
+private fun Swatch(fill: Brush, label: String, selected: Boolean, loading: Boolean = false, onClick: () -> Unit) {
     val ring = if (selected) {
         Modifier.border(SWATCH_SELECTED_BORDER, MaterialTheme.colorScheme.primary, CircleShape)
     } else {
@@ -996,7 +1013,12 @@ private fun Swatch(fill: Brush, label: String, selected: Boolean, onClick: () ->
             .then(ring)
             .clickable(onClick = onClick)
             .semantics { contentDescription = label },
-    )
+        contentAlignment = Alignment.Center,
+    ) {
+        if (selected && loading) androidx.compose.material3.CircularProgressIndicator(
+            Modifier.size(20.dp), strokeWidth = 2.dp,
+        )
+    }
 }
 
 /**

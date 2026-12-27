@@ -1,5 +1,6 @@
 package io.github.sceneview
 
+import android.content.ContextWrapper
 import android.net.Uri
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -11,9 +12,13 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.github.sceneview.loaders.ModelLoader
 import io.github.sceneview.loaders.UnsupportedGltfExtensionException
 import io.github.sceneview.loaders.texturedGlb
+import io.github.sceneview.model.ModelInstance
 import io.github.sceneview.render.RenderTestHarness
+import io.github.sceneview.utils.FileLoader
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.AfterClass
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.BeforeClass
 import org.junit.Rule
@@ -53,6 +58,62 @@ class ModelLoadStateComposeTest {
 
     private fun file(name: String, glb: ByteArray): String =
         Uri.fromFile(File(context.cacheDir, name).apply { writeBytes(glb) }).toString()
+
+    @Test
+    fun an_asset_stays_visible_through_a_blocked_url_and_only_the_last_pick_replaces_it() {
+        // The GLBs are test assets. The HTTP cache belongs to the target app.
+        val loader = ModelLoader(harness.engine, object : ContextWrapper(context) {
+            override fun getAssets() = InstrumentationRegistry.getInstrumentation().context.assets
+        })
+        val previous = FileLoader.httpFetcher
+        val started = CompletableDeferred<Unit>()
+        val response = CompletableDeferred<ByteArray>()
+        val frames = CopyOnWriteArrayList<ModelInstance?>()
+        var path by mutableStateOf("unit_cube_1m.glb")
+        var shown by mutableStateOf(true)
+        try {
+            FileLoader.httpFetcher = FileLoader.HttpFetcher { _, _ ->
+                started.complete(Unit)
+                response.await()
+            }
+            compose.setContent {
+                if (shown) {
+                    val instance = rememberModelInstance(loader, path)
+                    SideEffect { frames += instance }
+                }
+            }
+            compose.waitUntil(30_000) { frames.lastOrNull() != null }
+            val first = requireNotNull(frames.last())
+            compose.runOnIdle {
+                frames.clear()
+                path = "https://example.invalid/blocked-${System.nanoTime()}.glb"
+            }
+            compose.waitUntil(30_000) { started.isCompleted && frames.isNotEmpty() }
+            // Switching schemes used to move the producer to a different composition slot.
+            compose.runOnIdle {
+                assertSame(first, frames.last())
+                assertEquals(1, loader.registeredModels())
+                path = "khronos_fox.glb"
+            }
+            compose.waitUntil(30_000) { frames.lastOrNull()?.let { it !== first } == true }
+            val third = requireNotNull(frames.last())
+            response.complete(texturedGlb(textures = 1, size = 64))
+            repeat(2) { compose.mainClock.advanceTimeByFrame() }
+            compose.waitForIdle()
+            assertTrue(frames.all { it === first || it === third })
+            assertSame(third, frames.last())
+            compose.runOnIdle {
+                assertEquals(1, loader.registeredModels())
+                shown = false
+            }
+            compose.waitForIdle()
+            assertEquals(0, loader.registeredModels())
+        } finally {
+            response.cancel()
+            FileLoader.httpFetcher = previous
+            harness.runOnMain { loader.destroy() }
+        }
+    }
 
     @Test
     fun loading_steps_end_ready_and_leaving_the_composition_destroys_the_model() {
