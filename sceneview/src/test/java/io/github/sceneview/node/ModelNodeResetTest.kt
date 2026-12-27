@@ -79,14 +79,17 @@ class ModelNodeResetTest {
     fun `origin correction does not accumulate across resets or a same-frame replacement`() {
         val instance = FilamentWithoutJni.modelInstance(engine)
         repeat(5) {
+            // The model is moved inside the node: the node stays put, the matrix has the move.
             val old = ModelNode(instance, centerOrigin = Position(y = -1f))
-            assertEquals(1f, old.position.y, 0f)
+            assertEquals(0f, old.position.y, 0f)
+            assertEquals(1f, transforms.getValue(100)[13], 0f)
             old.position = Position(y = 5f)
+            assertEquals(6f, transforms.getValue(100)[13], 0f)
 
             // Compose constructs the replacement before disposing the previous node.
             val replacement = ModelNode(instance, centerOrigin = Position(y = -1f))
             old.destroy()
-            assertEquals(1f, replacement.position.y, 0f)
+            assertEquals(0f, replacement.position.y, 0f)
             assertEquals(1f, transforms.getValue(100)[13], 0f)
             replacement.destroy()
         }

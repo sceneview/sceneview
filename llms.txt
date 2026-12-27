@@ -1604,7 +1604,7 @@ Read once by `ModelNode`: `autoAnimate`, `animationLoop`, `animationSpeed`, `sca
 
 Key behaviors:
 - `scaleToUnits`: uniformly scales to fit within a cube of this size (meters). `null` = original size. **`scale` is ignored while `scaleToUnits` is set.**
-- `centerOrigin`: aligns the model's bounding box with the node origin — the AABB point selected by the normalized origin (`-1..1` per axis, `0` = AABB center) lands on the node origin, whatever the asset's authored pivot. `Position(0,0,0)` = center model. `Position(0,-1,0)` = center horizontal, bottom-aligned (model sits on the origin). `null` = keep the authored pivot. Composes **additively** with `position` — the alignment offset (`-(center + origin * halfExtent) * scale`) is added to `position`, so a non-zero `centerOrigin` takes effect even when `position` is left at its default, and the two can be combined (bottom-align *and* place at a point).
+- `centerOrigin`: aligns the model's bounding box with the node origin — the AABB point selected by the normalized origin (`-1..1` per axis, `0` = AABB center) lands on the node origin, whatever the asset's authored pivot. `Position(0,0,0)` = center model. `Position(0,-1,0)` = center horizontal, bottom-aligned (model sits on the origin). `null` = keep the authored pivot. That point becomes the origin of the node (v4.85+): `rotation`, `scale` and the editing gestures turn and scale the model about it, and `position` says where it goes. A turntable is `ModelNode(modelInstance = it, scaleToUnits = 1f, centerOrigin = Position(0f, 0f, 0f), rotation = Rotation(y = angle))`. `worldTransform` still takes the file's coordinates to the world, so `boundingBox`, `worldBoundingBox` and child nodes keep their place on the model, while `transform` is the node's own `Transform(position, quaternion, scale)`. Until 4.84 the node was moved once instead, and a model whose pivot was elsewhere wandered when turned.
 - `autoAnimate = true` + `animationName = null`: plays ALL animations, looped, at normal speed: `animationLoop` and `animationSpeed` apply to `animationName` only.
 - `animationName = "Walk"`: plays only that named animation (stops previous). Follows Compose state: a new name starts with the `animationLoop` and `animationSpeed` of that moment. Before 4.83.1, going from `null` to a name did not wake a scene that sleeps: call `node.requestRender()` too.
 - **One `ModelInstance` per `ModelNode`.** Two nodes on one instance move the same entities and draw a ghost; SceneView logs a warning when it sees it. For several copies, call `rememberModelInstance` once per node, or `modelLoader.createInstancedModel(assetFileLocation, count)` and give each node its own element of the list.
@@ -1699,9 +1699,11 @@ ModelNode class properties (available via `apply` block):
 - `stopAnimation(animationIndex: Int)`, `stopAnimation(animationName: String)`; `playingAnimations.clear()` stops every animation
 - `setAnimationSpeed(animationIndex: Int, speed: Float)`, `setAnimationSpeed(animationName: String, speed: Float)`
 - `scaleToUnitCube(units: Float = 1.0f)`
-- `centerOrigin(origin: Position = Position(0f, 0f, 0f))` — cross-platform parity: iOS
-  `ModelNode.centerOrigin(normalized:)`, Web `NodeHandle.centerOrigin(x, y, z)` (#2763),
-  identical `-(center + origin * halfExtent) * scale` formula on all three.
+- `centerOrigin(origin: Position = Position(0f, 0f, 0f))` — makes that point of the bounding
+  box the origin of the node (v4.85+: the model is moved inside the node by
+  `-(center + origin * halfExtent)`, `node.position` is not changed, a second call replaces the
+  first). Same point as iOS `ModelNode.centerOrigin(normalized:)` and Web
+  `NodeHandle.centerOrigin(x, y, z)` (#2763), which move the node by that offset times its scale.
 - `onFrameError: ((Exception) -> Unit)?` — callback for frame errors (default: logs via Log.e)
 - `isModelDestroyed: Boolean` — `true` once the model was destroyed (`ModelLoader.destroyModel`,
   `clear`, or a `rememberModelInstance` that left the composition first). Also on the model and the
