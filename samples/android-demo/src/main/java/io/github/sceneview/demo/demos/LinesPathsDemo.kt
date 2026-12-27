@@ -43,7 +43,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.google.android.filament.LightManager
-import com.google.android.filament.View
 import io.github.sceneview.SceneView
 import io.github.sceneview.SurfaceType
 import io.github.sceneview.demo.DemoPreviewPlaceholder
@@ -148,13 +147,6 @@ fun LinesPathsDemo(onBack: () -> Unit) {
     val firstFrame = rememberFirstFrameState(engine)
     val renderInvalidator = rememberRenderInvalidator()
     val recenter = rememberCameraRecenter()
-
-    LaunchedEffect(view) {
-        view.setShadowType(View.ShadowType.DPCF)
-        // Keep bright text pills sharp in dark mode instead of blooming into halos.
-        view.bloomOptions = view.bloomOptions.apply { enabled = false }
-        renderInvalidator.requestRender()
-    }
 
     // Lap progress in [0, 1). Driven off the Choreographer rather than an InfiniteTransition so
     // it pauses with the lifecycle (#936) and freezes at a fixed phase in QA mode. Read it inside
@@ -597,6 +589,13 @@ fun LinesPathsDemo(onBack: () -> Unit) {
                         }
                     }
                 }
+            }
+
+            // Below SceneView, whose render quality would otherwise turn bloom back on.
+            LaunchedEffect(view) {
+                // Keep bright text pills sharp in dark mode instead of blooming into halos.
+                view.bloomOptions = view.bloomOptions.apply { enabled = false }
+                renderInvalidator.requestRender()
             }
         }
     }

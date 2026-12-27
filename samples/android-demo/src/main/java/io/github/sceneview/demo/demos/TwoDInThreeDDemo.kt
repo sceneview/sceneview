@@ -177,12 +177,6 @@ fun TwoDInThreeDDemo(onBack: () -> Unit) {
     val firstFrame = rememberFirstFrameState(engine)
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
 
-    LaunchedEffect(view) {
-        // Disable bloom so the bright studio Compose card never halos onto neighboring geometry.
-        view.bloomOptions = view.bloomOptions.apply { enabled = false }
-        invalidator.requestRender()
-    }
-
     val mixerInstance = rememberModelInstance(modelLoader, layout.SUBJECT_ASSET)
     firstFrame.holdUntilModels(modelLoader, instancesLoaded = mixerInstance != null)
     var mixerNode by remember { mutableStateOf<ModelNode?>(null) }
@@ -497,6 +491,16 @@ fun TwoDInThreeDDemo(onBack: () -> Unit) {
                         }
                     }
                 }
+            }
+
+            // Below SceneView, whose render quality would otherwise turn both back on.
+            LaunchedEffect(view) {
+                // Bloom would spread the bright card onto the mixer beside it.
+                view.bloomOptions = view.bloomOptions.apply { enabled = false }
+                // The stage grounds the mixer with its own soft shadow. The shadow map adds nothing
+                // you can see here, and took over half the frame time on the emulator.
+                view.setShadowingEnabled(false)
+                invalidator.requestRender()
             }
         }
     }
