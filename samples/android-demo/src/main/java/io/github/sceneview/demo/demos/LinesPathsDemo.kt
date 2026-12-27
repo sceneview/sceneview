@@ -84,6 +84,8 @@ import java.text.NumberFormat
 import kotlin.math.roundToInt
 
 /** One full lap of the marker around the route, in seconds. */
+/** How far behind the camera the labels look, in meters: far enough to read as one direction. */
+private const val LABEL_FACING_DISTANCE = 100f
 private const val LAP_SECONDS = 9f
 private const val LAP_DURATION_NANOS = LAP_SECONDS * 1_000_000_000.0
 private const val METERS_PER_FOOT = 0.3048f
@@ -97,8 +99,10 @@ private const val METERS_PER_FOOT = 0.3048f
  * dimension has to be geometry (`TubeNode` sweeps a round cross-section along a polyline). Every
  * stroke here is labeled directly in 3D so the figure and its callouts read as one diagram:
  *
- * - **Curve & elevation pills** — `TextNode` with `cameraPositionProvider = { cameraNode.worldPosition }`
- *   so floating tags turn toward the viewer.
+ * - **Curve & elevation pills** — `TextNode` with a `cameraPositionProvider`, so floating tags turn
+ *   toward the viewer. `{ cameraNode.worldPosition }` is enough for a label near the middle of the
+ *   view; these sit off to the sides, so they face a point far behind the camera instead, which
+ *   keeps them parallel to the screen rather than leaning.
  * - **Waypoint callout** — `BillboardNode` carrying a custom rounded `Bitmap` pin that follows
  *   the marker along the arc without rebuilding its texture on animation frames.
  * - **Ground track caption** — `TextNode` laid flat in the floor plane with **no**
@@ -338,7 +342,12 @@ fun LinesPathsDemo(onBack: () -> Unit) {
         val groundFontSize = remember(groundBadgeText) {
             fittedTextNodeFontSize(groundBadgeText, maxSizePx = 64f)
         }
-        val labelFacing: (() -> Position)? = if (faceCamera) ({ cameraNode.worldPosition }) else null
+        // A far point straight behind the camera: every label gets the same direction, so none leans.
+        val labelFacing: (() -> Position)? = if (faceCamera) {
+            { cameraNode.worldPosition + cameraNode.worldQuaternion * Position(z = LABEL_FACING_DISTANCE) }
+        } else {
+            null
+        }
 
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val frame = demoSceneFrame()
