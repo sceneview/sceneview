@@ -331,9 +331,9 @@ leveled with the card, `cameraPositionProvider = { cameraNode.worldPosition.copy
 To stop facing, pass `null`: `rotation` applies again.
 
 Parallel to the screen — a card beside the model, off the view axis, faces the eye at an angle to
-the screen and reads as a parallelogram. To keep it a rectangle, report a point offset from the
-card the way the camera is offset from its orbit target (`card` is the node kept from `apply`):
-`cameraPositionProvider = { card.worldPosition + (cameraNode.worldPosition - target) }`.
+the screen and reads as a parallelogram. To keep it a rectangle, report a point straight behind the
+camera, far away next to the size of the scene:
+`cameraPositionProvider = { cameraNode.worldPosition + cameraNode.worldQuaternion * Position(z = 100f) }`.
 
 ### Draw a `ViewNode` on top of everything
 

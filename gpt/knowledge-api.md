@@ -1634,8 +1634,8 @@ One parameter, one meaning on the three: `cameraPositionProvider: (() -> Positio
 - Yaw only (an upright sign): level the reported position with the node,
   `{ cameraNode.worldPosition.copy(y = signHeight) }`.
 - Parallel to the screen (a card off the view axis that must stay a rectangle, where facing the
-  eye shows a parallelogram): report a point offset from the node the way the camera is offset
-  from what it looks at, `{ node.worldPosition + (cameraNode.worldPosition - target) }`.
+  eye shows a parallelogram): report a point straight behind the camera, far away next to the size
+  of the scene, `{ cameraNode.worldPosition + cameraNode.worldQuaternion * Position(z = 100f) }`.
 - It follows the camera, the node **and its parent**: a label on a turntable keeps facing you.
 - Reactive: swap it or set it to `null` on recomposition, or through the node's
   `cameraPositionProvider` property. `null` stops the turning and leaves the node as last turned.

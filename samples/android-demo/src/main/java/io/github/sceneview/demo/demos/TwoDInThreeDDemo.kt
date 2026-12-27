@@ -46,7 +46,6 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
@@ -71,6 +70,7 @@ import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.SceneViewColors
 import io.github.sceneview.demo.demoSceneFrame
+import io.github.sceneview.demo.demoStudioBackdrop
 import io.github.sceneview.demo.demos.internal.GalleryStandSpec
 import io.github.sceneview.demo.demos.internal.MixerPart
 import io.github.sceneview.demo.demos.internal.PanelsStageLayout
@@ -82,7 +82,6 @@ import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.demo.rememberFirstFrameState
 import io.github.sceneview.demo.theme.Atelier
-import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.loaders.MaterialLoader
@@ -334,14 +333,10 @@ fun TwoDInThreeDDemo(onBack: () -> Unit) {
             )
         },
     ) {
-        val ground = LocalStageChrome.current.ground
-        val studioBackdrop = remember(isDark, ground) {
-            Brush.radialGradient(listOf(if (isDark) Atelier.InkSurfaceHigh else Color.White, ground))
-        }
-        BoxWithConstraints(Modifier.fillMaxSize().background(studioBackdrop)) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
             val sceneFrame = demoSceneFrame()
             SceneView(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().demoStudioBackdrop(sceneFrame.contentPadding),
                 contentPadding = sceneFrame.contentPadding,
                 framingPadding = layout.FRAMING_PADDING,
                 engine = engine,

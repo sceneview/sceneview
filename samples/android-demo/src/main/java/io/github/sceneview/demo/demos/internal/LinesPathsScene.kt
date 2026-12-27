@@ -454,10 +454,10 @@ internal object LinesPathsScene {
     const val MARKER_PIN_OFFSET_Y = 0.145f
 
     /** Width, height and rotation of the flat stenciled ground-track caption in XZ. */
-    const val GROUND_LABEL_WIDTH = 0.80f
-    const val GROUND_LABEL_HEIGHT = 0.20f
+    const val GROUND_LABEL_WIDTH = 1.20f
+    const val GROUND_LABEL_HEIGHT = 0.30f
     const val GROUND_LABEL_YAW_DEGREES = 22.5f
-    private const val GROUND_LABEL_OUTSET = 0.14f
+    private const val GROUND_LABEL_OUTSET = 0.16f
     private const val GROUND_LABEL_LIFT = 0.002f
 
     /** Total arc length of the octagonal dashed [groundTrack], in metres. */

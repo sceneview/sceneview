@@ -85,9 +85,8 @@ fun TextLabels(markerBitmap: Bitmap) {
             )
         }
         // 3. Custom vector-drawn BillboardNode (e.g. rounded capsule + status dot + pointer)
-        val stableBitmap = remember(markerBitmap) { markerBitmap }
         BillboardNode(
-            bitmap = stableBitmap,
+            bitmap = markerBitmap,
             widthMeters = 0.50f,
             heightMeters = 0.1875f,
             position = Position(y = 0.15f),
@@ -109,6 +108,7 @@ fun TextLabels(markerBitmap: Bitmap) {
 | Text color | `textColor = android.graphics.Color.WHITE` |
 | Typeface | `typeface = Typeface.create("serif", Typeface.ITALIC)` |
 | Facing the camera | `cameraPositionProvider = { cameraNode.worldPosition }` |
+| Parallel to the screen, for labels off to the side | `cameraPositionProvider = { cameraNode.worldPosition + cameraNode.worldQuaternion * Position(z = 100f) }` |
 | Scene-placed text | `cameraPositionProvider = null` + `Rotation(...)` |
 | Custom shapes/pins | `BillboardNode(bitmap = customBitmap)` |
 | Background | `backgroundColor = 0xCC000000.toInt()` (or `TRANSPARENT`) |

@@ -55,6 +55,7 @@ import io.github.sceneview.demo.demoSceneFrame
 import io.github.sceneview.demo.demoStudioBackdrop
 import io.github.sceneview.demo.demos.internal.CurveKind
 import io.github.sceneview.demo.demos.internal.LinesPathsScene
+import io.github.sceneview.demo.demos.internal.METERS_PER_FOOT
 import io.github.sceneview.demo.demos.internal.MeasureUnitSystem
 import io.github.sceneview.demo.demos.internal.formatMeasureLength
 import io.github.sceneview.demo.isDemoCompactHeight
@@ -84,11 +85,11 @@ import java.text.NumberFormat
 import kotlin.math.roundToInt
 
 /** One full lap of the marker around the route, in seconds. */
-/** How far behind the camera the labels look, in meters: far enough to read as one direction. */
-private const val LABEL_FACING_DISTANCE = 100f
 private const val LAP_SECONDS = 9f
 private const val LAP_DURATION_NANOS = LAP_SECONDS * 1_000_000_000.0
-private const val METERS_PER_FOOT = 0.3048f
+
+/** How far behind the camera the labels look, in meters. Keep it large next to the scene. */
+private const val LABEL_FACING_DISTANCE = 100f
 
 /**
  * **Lines, curves and 3D labels** — the reference for strokes, dimensions and text in 3D.
@@ -614,6 +615,10 @@ private fun CurveModeBar(curve: CurveKind, onSelect: (CurveKind) -> Unit) {
     }
 }
 
+/**
+ * The largest text size, in texture pixels, at which [text] fits on one line of a `TextNode`: its
+ * texture is 512 px wide, and the default [maxWidthPx] leaves 32 px of margin on each side.
+ */
 private fun fittedTextNodeFontSize(
     text: String,
     typeface: Typeface = Typeface.DEFAULT_BOLD,
@@ -727,8 +732,8 @@ private const val PIN_BG_DARK = 0xF0172133.toInt()
 private const val PIN_BORDER_DARK = 0x80FF6A57.toInt()
 private const val PIN_TEXT_DARK = 0xFFF4F7FC.toInt()
 
-private const val GROUND_TEXT_LIGHT = 0xDD2C3950.toInt()
-private const val GROUND_TEXT_DARK = 0xDDD4E0F5.toInt()
+private const val GROUND_TEXT_LIGHT = 0xFF2C3950.toInt()
+private const val GROUND_TEXT_DARK = 0xFFE6EEFC.toInt()
 
 @Preview(name = "Lines & curves (light)", showBackground = true)
 @Composable
