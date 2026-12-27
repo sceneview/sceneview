@@ -1,10 +1,4 @@
-Nouveau look, clair ou sombre, pour une douzaine d’écrans.
-Surfaces : sols, tables et murs dessinés en direct.
-Sélectionner : touchez une pièce du totem, ou glissez-la.
-Dessiner en 3D : deux doigts pour zoomer et tourner.
-Audio spatial : déplacez l’enceinte, le son change d’oreille.
-Éclairage : Image, Studio ou Soleil en un geste.
-Panneaux et médias : finitions en direct.
-Lignes et courbes : libellés 3D et cotes.
-Aussi : Animation, Billes, Pendule, Formes, Géométrie, Performance.
-Téléphone couché : les commandes passent à côté du modèle.
+Panneaux et médias : un robot de cuisine à recolorer depuis une carte posée dans la scène, à côté d’une photo et d’une vidéo.
+Lignes et courbes : chaque tracé dit son nom, sa longueur et sa hauteur en 3D.
+Téléphone couché : les commandes passent à côté de la scène, qui prend toute la hauteur.
+L’appareil photo, le scooter et l’éléphant ne montrent plus leur intérieur.

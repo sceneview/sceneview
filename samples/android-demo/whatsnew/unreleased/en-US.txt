@@ -1,10 +1,4 @@
-New look, light or dark, for a dozen screens.
-Room surfaces: floors, tables and walls outlined live.
-Select objects: tap a piece of the totem, or drag it.
-Draw in 3D: zoom and turn with two fingers.
-Spatial audio: drag the speaker, hear it change ears.
-Lighting: Image, Studio or Sun, one tap away.
-Panels & media: restyle the mixer live.
-Lines & curves: 3D labels and dimensions.
-Also: Animation, Rolling balls, Pendulum, Shapes, Custom geometry, Performance.
-Turn your phone sideways: controls move beside the scene.
+Panels & media: a stand mixer you restyle live from a card in the scene, beside a photo and a video.
+Lines & curves: every line says its name, length and height in 3D.
+Turn your phone sideways: controls move beside the scene, which takes the full height.
+The camera, the scooter and the elephant no longer show their inside.
