@@ -1,8 +1,6 @@
 package io.github.sceneview.demo.demos
 
-import dev.romainguy.kotlin.math.length
 import io.github.sceneview.demo.BandLens
-import io.github.sceneview.demo.fitOrbitRadius
 import io.github.sceneview.demo.pendulumCeiling
 import io.github.sceneview.demo.pendulumSwingExtent
 import io.github.sceneview.math.Position
@@ -99,11 +97,11 @@ class DoublePendulumHomeShotTest {
         }
 
     @Test
-    fun `in a strip the stand's foot, the arms' reach and the ceiling are drawn inside the band`() {
+    fun `in a strip the stand's foot and the full reachable swing disc are drawn inside the band`() {
         for (l1 in lengths1) for (l2 in lengths2) for (resting in restingAspects) {
             val shot = pendulumHomeShot(l1, l2, freeAspect = resting, strip = true)
             val reach = pendulumSwingExtent(l1, l2, TIP_BOB_RADIUS) / 2f
-            val points = outline(reach, top = PIVOT_HEIGHT + ceiling(l1, l2)) + basePlate()
+            val points = outline(reach, top = PIVOT_HEIGHT + reach) + basePlate()
             // The fit is made once, for the band at rest; a sheet coming up only widens it.
             listOf(resting, resting * 1.5f, resting * 3f).forEach { aspect ->
                 assertHeld(shot, points, aspect, "arms $l1 + $l2 m fitted for $resting")
@@ -120,29 +118,12 @@ class DoublePendulumHomeShotTest {
     }
 
     @Test
-    fun `in a strip the default pendulum is drawn a sixth larger than a fit to the whole disc`() {
-        val l1 = PENDULUM_DEFAULT_LENGTH_1
-        val l2 = PENDULUM_DEFAULT_LENGTH_2
-        val shot = pendulumHomeShot(l1, l2, freeAspect = 7.3f, strip = true)
-        val swing = pendulumSwingExtent(l1, l2, TIP_BOB_RADIUS)
-        // What #4326 first shipped: floor to the top of the disc, same lens, pitch and fill.
-        val wholeDisc = fitOrbitRadius(
-            extentX = swing,
-            extentY = PIVOT_HEIGHT + swing / 2f,
-            extentZ = TIP_BOB_RADIUS * 2f,
-            aspect = 7.3f,
-            elevationDegrees = PENDULUM_ELEVATION_DEGREES,
-            fill = PENDULUM_STRIP_FRAME_FILL,
-            azimuthInvariant = false,
-        )
-        val gain = wholeDisc / length(shot.eye - shot.target)
-        assertTrue("drawn $gain times as large", gain >= 1.15f)
-        // And the stand, floor to hinge, takes more than half of the band's height — under the
-        // whole-disc fit it took less.
-        val lens = BandLens(shot.eye, shot.target, focalLengthMm = 28.0, aspect = 7.3f)
-        val post = lens.heightShare(Position(0f, 0f, 0f), Position(0f, PIVOT_HEIGHT, 0f))
-        assertTrue("the stand spans $post of the band", post > 0.5)
-        assertTrue("under the whole-disc fit it spanned ${post / gain}", post / gain < 0.5)
+    fun `in a strip a bob lifted straight above the hinge stays inside the band`() {
+        for (l1 in lengths1) for (l2 in lengths2) for (resting in restingAspects) {
+            val shot = pendulumHomeShot(l1, l2, freeAspect = resting, strip = true)
+            val raisedTop = Position(0f, PIVOT_HEIGHT + l1 + l2 + TIP_BOB_RADIUS, 0f)
+            assertHeld(shot, listOf(raisedTop), resting, "raised bob for arms $l1 + $l2 m")
+        }
     }
 
     @Test
