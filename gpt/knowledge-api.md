@@ -1532,9 +1532,16 @@ suspend fun loadSplatCloud(context: Context, fileLocation: String): SplatCloud
 
 Usage:
 ```kotlin
-val cloud = rememberSplatCloud("splats/scan.spz") // SplatCloud? — null while loading; "scan.splat" needs 4.84
-SceneView {
-    cloud?.let { SplatNode(splatCloud = it) }        // re-sorts off the main thread as the camera moves
+import androidx.compose.runtime.Composable
+import io.github.sceneview.SceneView
+import io.github.sceneview.rememberSplatCloud
+
+@Composable
+fun ScanScreen() {
+    val cloud = rememberSplatCloud("splats/scan.spz") // SplatCloud? — null while loading; "scan.splat" needs 4.84
+    SceneView {
+        cloud?.let { SplatNode(splatCloud = it) }     // re-sorts off the main thread as the camera moves
+    }
 }
 ```
 
@@ -1887,7 +1894,18 @@ a path with fewer than 2 points, throws `IllegalArgumentException`.
 Read once by `MeshNode`: `primitiveType`, `boundingBox`.
 Build the buffers with `Geometry.Builder`, which takes plain `Geometry.Vertex(position, normal, uvCoordinate, color)` records — generate them however you like:
 ```kotlin
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
+import com.google.android.filament.MaterialInstance
+import com.google.android.filament.RenderableManager
 import dev.romainguy.kotlin.math.normalize
+import io.github.sceneview.SceneScope
+import io.github.sceneview.geometries.Geometry
+import io.github.sceneview.math.Direction
+import io.github.sceneview.math.Position
+import io.github.sceneview.safeDestroyGeometry
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -4025,6 +4043,9 @@ material instance — the shader maps each of the 12 label ordinals to a fixed c
 ordinal `0`, stays transparent):
 
 ```kotlin
+import com.google.android.filament.MaterialInstance
+import com.google.android.filament.Texture
+import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.material.setSemanticsOpacity
 
 // `labels` is the R8 texture that holds `semanticImage()`: upload it again each frame.
@@ -6523,8 +6544,17 @@ An HDR environment draws its own image behind the model. `createSkybox = false` 
 `SceneRecorder` (`io.github.sceneview.capture.SceneRecorder`) turns a `SceneView` or `ARSceneView` into a **shareable photo or video of exactly what the scene renders** — in AR, the camera feed and the virtual content composited. Never your Compose UI, no MediaProjection consent dialog, no `mediaProjection` foreground service. Built on `SurfaceMirrorer` (below), which stays available for custom encoders. `AutoPlacementScene` has no `surfaceMirrorer` parameter: use `ARSceneView(surfaceMirrorer = recorder.surfaceMirrorer)` for AR photo or video capture.
 
 ```kotlin
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
+import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.capture.VideoSettings
 import io.github.sceneview.capture.rememberSceneRecorder
+import java.io.File
+import kotlinx.coroutines.launch
 
 @Composable
 fun CapturableARScreen() {
@@ -7051,6 +7081,15 @@ config changes) and `rememberUnsavedCameraState(...)`.
 
 ```kotlin
 // commonMain — compiles and runs on Android today
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import io.github.sceneview.compose.EnvironmentSource
+import io.github.sceneview.compose.Lighting
+import io.github.sceneview.compose.ModelSource
+import io.github.sceneview.compose.SceneViewer
+import io.github.sceneview.compose.rememberCameraState
+
 @Composable
 fun ModelScreen() {
     val camera = rememberCameraState(distance = 4f, elevation = 15f)

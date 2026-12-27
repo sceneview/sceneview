@@ -66,11 +66,15 @@ export function kotlinImports(code: string): string[] {
   return [...[...found].sort().map((fqn) => `import ${fqn}`), ""];
 }
 
-/** Adds the imports to every ```kotlin block that declares a composable and has none. */
+/** Adds the imports it lacks to every ```kotlin block that declares a composable. A `package` line marks a finished file. */
 export function withKotlinImports(markdown: string): string {
-  return markdown.replace(/(^```kotlin\n)([\s\S]*?)(?=^```)/gm, (block, fence, code) =>
-    /^@Composable\s+fun /m.test(code) && !/^import /m.test(code)
-      ? `${fence}${kotlinImports(code).join("\n")}\n${code}`
-      : block
-  );
+  return markdown.replace(/(^```kotlin\n)([\s\S]*?)(?=^```)/gm, (block, fence, code) => {
+    if (!/^@Composable\s+fun /m.test(code) || /^package /m.test(code)) return block;
+    const own: string[] = code.match(/^import .*/gm) ?? [];
+    const names = new Set(own.map((line) => /(\w+)\s*(?:\/\/.*)?$/.exec(line)?.[1]));
+    const body = code.replace(/^import .*\n/gm, "").replace(/^\n+/, "");
+    const missing = kotlinImports(body).filter((line) => line && !names.has(line.split(".").pop()));
+    if (missing.length === 0) return block;
+    return `${fence}${[...own, ...missing].sort().join("\n")}\n\n${body}`;
+  });
 }

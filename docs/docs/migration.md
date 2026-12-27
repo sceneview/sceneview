@@ -1203,11 +1203,18 @@ SceneView can now stream an ARCore / ARKit session to the [Rerun](https://rerun.
 Quick wire-up on Android:
 
 ```kotlin
+import android.content.pm.ApplicationInfo
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.ar.rerun.rememberRerunBridge
 
 @Composable
 fun MyARScreen() {
-    val bridge = rememberRerunBridge(enabled = BuildConfig.DEBUG)
+    val debuggable = (LocalContext.current.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+    val bridge = rememberRerunBridge(enabled = debuggable)
     ARSceneView(
         modifier = Modifier.fillMaxSize(),
         onSessionUpdated = { session, frame ->
