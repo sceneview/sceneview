@@ -35,7 +35,8 @@ Assets bundled: **76**.
 ## 3D models
 
 - `models/air_jordan_1.glb` — **[Nike Air Jordan 1](https://sketchfab.com/3d-models/air-jordan-1-a4b434181fbb48008ad460722fd53725)** by makoto — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) (3.5 MB)
-- `models/canon_at1.glb` — **[Canon AT-1 (1977)](https://sketchfab.com/3d-models/canon-at-1-retro-camera-9de66868d0f240e985da00c9480bfc82)** by AleixoAlonso — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) (3.1 MB)
+- `models/canon_at1.glb` — **[Canon AT-1 (1977)](https://sketchfab.com/3d-models/canon-at-1-retro-camera-9de66868d0f240e985da00c9480bfc82)** by AleixoAlonso — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) (3.1 MB)  
+  Modified derivative (CC-BY-4.0 indicate-changes): the source declares the camera body semi-transparent, so the lens mount and the prism showed through. The hosted copy (#6243) gives the solid triangles an opaque material and keeps blending for the window of the shutter speed dial. Vertices and textures are untouched.
 - `models/dji_mavic_3_v2.glb` — **[DJI Mavic 3 Cine](https://sketchfab.com/3d-models/mavic-3-cine-60d4a042a6eb4a1e944b1af2d4e9368b)** by aurumjuda747 — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) (6.4 MB)
 - `models/dyson_hot_cool_fan.glb` — **[Dyson Hot+Cool fan](https://sketchfab.com/3d-models/dyson-hotcool-fan-f31f9a62d4f64d2293d3e3969a30737e)** by Mr. Max — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) (278 KB)
 - `models/khronos_car_concept.glb` — **[Car Concept (Android demo)](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept)** by Khronos Group (CC0) and Darmstadt Graphics Group (CC BY 4.0) — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) (6.4 MB)  
@@ -63,7 +64,8 @@ Assets bundled: **76**.
 - `models/quaternius_ranger.glb` — **[Ranger](https://quaternius.com/packs/modularcharacteroutfitsfantasy.html)** by Quaternius — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) (5.7 MB)
 - `models/shiba.glb` — **[Shiba](https://sketchfab.com/3d-models/shiba-faef9fe5ace445e7b2989d1c1ece361c)** by zixisun51 — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) (669 KB)
 - `models/smeg_toaster.glb` — **[SMEG toaster](https://sketchfab.com/3d-models/smeg-toaster-646838d76f204c83ae952e049f2948b1)** by The Fresh Lab — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) (3.0 MB)
-- `models/vespa_et3.glb` — **[Vespa Primavera ET3](https://sketchfab.com/3d-models/old-scooter-5e9b5072b2224ba982366490ad5f31d9)** by Nadia Ribitis — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) (2.6 MB)
+- `models/vespa_et3.glb` — **[Vespa Primavera ET3](https://sketchfab.com/3d-models/old-scooter-5e9b5072b2224ba982366490ad5f31d9)** by Nadia Ribitis — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) (2.6 MB)  
+  Modified derivative (CC-BY-4.0 indicate-changes): the source declares the whole scooter semi-transparent, so the wheels and the luggage showed through. The hosted copy (#6243) gives the solid triangles an opaque material and keeps blending for the tail lamp, the straps and the herbs. Vertices and textures are untouched.
 - `procedural/atelier-totem.glb` — **[Atelier totem](https://github.com/sceneview/sceneview/blob/main/tools/generate-atelier-totem.py)** by SceneView contributors — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) (484 KB)
 - `procedural/cobalt-butterfly.glb` — **[Cobalt butterfly](https://github.com/sceneview/sceneview/blob/main/tools/generate-cobalt-butterfly.py)** by SceneView contributors — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) (155 KB)
 - `splats/rainbow_sphere.ply` — **[rainbow_sphere.ply](https://github.com/sceneview/sceneview/blob/main/LICENSE)** by SceneView project — [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) (448 KB)  

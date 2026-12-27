@@ -126,8 +126,8 @@
           "license": "CC-BY-4.0",
           "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
           "sourceUrl": "https://sketchfab.com/3d-models/sony-mdr-7506-headphones-05735b74d3524f00b648231138122a28",
-          "size": 1153892,
-          "note": ""
+          "size": 1154064,
+          "note": "Modified derivative (CC-BY-4.0 indicate-changes): the source declares the cable semi-transparent, so the back of its loops showed through. The hosted copy (#6243) gives the solid part of the cable an opaque material and keeps blending for the end that fades out. Vertices and textures are untouched."
         },
         {
           "file": "models/splats/rainbow_sphere.ply",
@@ -156,8 +156,8 @@
           "license": "CC-BY-4.0",
           "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
           "sourceUrl": "https://sketchfab.com/3d-models/old-scooter-5e9b5072b2224ba982366490ad5f31d9",
-          "size": 2611440,
-          "note": ""
+          "size": 2611848,
+          "note": "Modified derivative (CC-BY-4.0 indicate-changes): the source declares the whole scooter semi-transparent, so the wheels and the luggage showed through. The hosted copy (#6243) gives the solid triangles an opaque material and keeps blending for the tail lamp, the straps and the herbs. Vertices and textures are untouched."
         },
         {
           "file": "models/vintage_camera.glb",

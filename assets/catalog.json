@@ -80,7 +80,7 @@
       "sourceUrl": "https://sketchfab.com/3d-models/game-boy-classic-0ae80019e6f046168923286d7e628f6f",
       "author": "Georg Klein (kleingeo)",
       "license": "CC-BY-4.0",
-      "note": "The Sketchfab page is no longer online (404 since at least November 4, 2026; still 404 on December 10). The author and license are the ones Sketchfab wrote into the downloaded file.",
+      "note": "The Sketchfab page is no longer online (404 since at least November 4, 2026; still 404 on December 10). The author and license are the ones Sketchfab wrote into the downloaded file. Modified derivative (CC-BY-4.0 indicate-changes): the source declares the whole console semi-transparent, so the inside of the shell showed through. The hosted GLB (#6243) gives the shell and the buttons an opaque material and keeps blending for the screen window. Vertices and textures are untouched.",
       "shippedAs": [
         "GameBoyClassic.glb"
       ],
@@ -2444,6 +2444,7 @@
       "sourceUrl": "https://sketchfab.com/3d-models/elephant-animation-idle-a8e7e10f005f4baab0a2f5079d759fcd",
       "author": "GremorySaiyan",
       "license": "CC-BY-4.0",
+      "note": "Modified derivative (CC-BY-4.0 indicate-changes): the source declares the whole elephant semi-transparent, so the far side of the body showed through. The hosted copy (#6243) gives the skin and the tusks an opaque material and keeps blending for the hair. Vertices, textures, skeleton and animation are untouched.",
       "shippedAs": [
         "AnimatedElephant.glb"
       ],
@@ -2542,6 +2543,7 @@
       "sourceUrl": "https://sketchfab.com/3d-models/coffee-cart-1a97f872c1ac4a83a0132cd749d0b2a8",
       "author": "Outlier Spa",
       "license": "CC-BY-4.0",
+      "note": "Modified derivative (CC-BY-4.0 indicate-changes): the source declares the grinder and everything on the counter semi-transparent, so the inside of the cups and of the grinder showed through. The hosted copy (#6243) gives the solid triangles an opaque material and keeps blending for the bottles, the coffee hopper and its container. Vertices and textures are untouched.",
       "shippedAs": [
         "CoffeeCart.glb"
       ],
@@ -3466,6 +3468,7 @@
       "sourceUrl": "https://sketchfab.com/3d-models/mini-cooper-s-b262744901a04cda823f17289d1a4847",
       "author": "cenobyte",
       "license": "CC-BY-4.0",
+      "note": "Modified derivative (CC-BY-4.0 indicate-changes): the source declares the whole car semi-transparent, so the cabin and the wheel arches showed through. The hosted copy (#6243) gives the body an opaque material and keeps blending for the windows and the lamp glass. Vertices and textures are untouched.",
       "shippedAs": [
         "mini_cooper_s.glb"
       ],
@@ -3568,6 +3571,7 @@
       "sourceUrl": "https://sketchfab.com/3d-models/old-scooter-5e9b5072b2224ba982366490ad5f31d9",
       "author": "Nadia Ribitis",
       "license": "CC-BY-4.0",
+      "note": "Modified derivative (CC-BY-4.0 indicate-changes): the source declares the whole scooter semi-transparent, so the wheels and the luggage showed through. The hosted copy (#6243) gives the solid triangles an opaque material and keeps blending for the tail lamp, the straps and the herbs. Vertices and textures are untouched.",
       "shippedAs": [
         "vespa_et3.glb"
       ],
@@ -3728,6 +3732,7 @@
       "sourceUrl": "https://sketchfab.com/3d-models/glass-kettle-3f646a36c0a142cfa451af70357f4235",
       "author": "Halil Kantarci",
       "license": "CC-BY-4.0",
+      "note": "Modified derivative (CC-BY-4.0 indicate-changes): the source declares the plug and the spout semi-transparent, so the inside of the plug showed through. The hosted copy (#6243) gives them an opaque material and keeps blending for the glass and the spout filter. It also drops an invisible 25 cm disk under the kettle, which cast a black shadow, so the bounds are the kettle's own (15 x 21 x 18 cm). Every other mesh and the textures are untouched.",
       "shippedAs": [
         "glass_kettle.glb"
       ],
@@ -3985,6 +3990,7 @@
       "sourceUrl": "https://sketchfab.com/3d-models/sony-mdr-7506-headphones-05735b74d3524f00b648231138122a28",
       "author": "AndreiVNK",
       "license": "CC-BY-4.0",
+      "note": "Modified derivative (CC-BY-4.0 indicate-changes): the source declares the cable semi-transparent, so the back of its loops showed through. The hosted copy (#6243) gives the solid part of the cable an opaque material and keeps blending for the end that fades out. Vertices and textures are untouched.",
       "shippedAs": [
         "sony_mdr_7506.glb"
       ],
@@ -4454,6 +4460,7 @@
       "sourceUrl": "https://sketchfab.com/3d-models/canon-at-1-retro-camera-9de66868d0f240e985da00c9480bfc82",
       "author": "AleixoAlonso",
       "license": "CC-BY-4.0",
+      "note": "Modified derivative (CC-BY-4.0 indicate-changes): the source declares the camera body semi-transparent, so the lens mount and the prism showed through. The hosted copy (#6243) gives the solid triangles an opaque material and keeps blending for the window of the shutter speed dial. Vertices and textures are untouched.",
       "shippedAs": [
         "canon_at1.glb"
       ],
