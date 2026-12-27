@@ -1816,8 +1816,9 @@ private fun ARSceneScope.AutomaticPlacementPivot(
             }
             onRotate = { _, _, _ -> rotating && state.isAdjusting }
             onScale = { detector, _, _ ->
-                // Locking real size mid-pinch stops it at once, not at the next pinch.
-                if (pinching && state.allowsScaling && state.isAdjusting) {
+                // Locking real size mid-pinch stops it at once, not at the next pinch. Once the
+                // fingers left, a glide has no span to measure: the object keeps the size they gave.
+                if (pinching && detector.isInProgress && state.allowsScaling && state.isAdjusting) {
                     val previous = logicalScale
                     val range = state.usableScaleRange
                     val rawScale = ScaleSnap.pinchRaw(pinchStartScale, pinchStartSpan, detector.currentSpan)
