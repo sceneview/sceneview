@@ -108,7 +108,8 @@ enum class RigSubject(
         groundX = 0f,
         groundZ = 0f,
         extent = 1f,
-        yawDegrees = 150f,
+        // The model's lens looks along +Z, where Front stands and Hero is close.
+        yawDegrees = 0f,
     ),
 }
 
@@ -175,18 +176,24 @@ object CameraRig {
     /** Duration of a preset / focus flight — `motion-entrance` from `DESIGN.md`. */
     const val FLIGHT_MILLIS: Int = 700
 
+    /**
+     * Where the camera aims, as a share of the subject's height. Above the middle, the subject
+     * sits lower in the frame, clear of the readout that a phone in landscape lays over its top.
+     */
+    const val AIM_HEIGHT: Float = 0.58f
+
     /** Fraction of the binding axis filled by the stage, with margin around the loaded subject. */
     const val STAGE_FILL: Float = 0.82f
 
     /**
-     * Where the camera aims when [subject] has focus: the middle of the subject's own height, not
-     * the spot it stands on. Framing an object from its feet puts it in the top half of the frame.
+     * Where the camera aims when [subject] has focus: a little above the middle of its own height
+     * ([AIM_HEIGHT]), not the spot it stands on.
      *
      * [standsAt] is the spot on the floor its node is at: Move mode drags a subject off its
      * authored spot, and a camera recentred on that one would frame the empty floor it left.
      */
     fun focusTarget(subject: RigSubject, standsAt: Position, height: Float = subject.extent): Position =
-        Position(standsAt.x, standsAt.y + height * 0.46f, standsAt.z)
+        Position(standsAt.x, standsAt.y + height * AIM_HEIGHT, standsAt.z)
 
     /** [spot] brought back within [MAX_MOVE_RADIUS] of the stage centre, at the same height. */
     fun onStage(spot: Position): Position {
