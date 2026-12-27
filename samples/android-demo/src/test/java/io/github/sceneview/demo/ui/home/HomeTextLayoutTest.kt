@@ -12,6 +12,7 @@ import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -20,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
@@ -51,6 +53,7 @@ import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoScaffoldTestTags
 import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.R
+import io.github.sceneview.demo.demos.viewerModelBand
 import io.github.sceneview.demo.listedDemos
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import kotlin.math.roundToInt
@@ -226,6 +229,31 @@ class HomeTextLayoutTest {
         val dock = rule.onNodeWithTag(DemoScaffoldTestTags.DOCK).getUnclippedBoundsInRoot()
         val rail = rule.onNodeWithTag("home-demo-rail").getUnclippedBoundsInRoot()
         assertTrue("The rail covers the dock: $dock, $rail", dock.bottom + 8.dp <= rail.top - 24.dp)
+    }
+
+    @Test
+    @Config(qualifiers = "en-w320dp-h640dp-notnight-xhdpi")
+    fun theModelStandsAboveADockOfTwoRows() {
+        var covered = 0.dp
+        rule.setContent {
+            SceneViewDemoTheme(dynamicColor = false) {
+                DemoScaffold(
+                    title = "Home",
+                    onBack = {},
+                    hasScene = false,
+                    dock = listOf("Models", "Light", "Anim", "Reset").map { DockItem(Icons.Outlined.Category, it, {}) },
+                    dockAccent = DockItem(Icons.Filled.ViewInAr, "Surprise", {}, inlineLabel = true),
+                ) {
+                    val band = viewerModelBand(home = true).bottom
+                    SideEffect { covered = band }
+                    Box(Modifier.fillMaxSize().testTag("scene"))
+                }
+            }
+        }
+        val dock = rule.onNodeWithTag(DemoScaffoldTestTags.DOCK).getUnclippedBoundsInRoot()
+        val scene = rule.onNodeWithTag("scene").getUnclippedBoundsInRoot()
+        assertTrue("The tools fit on one row: $dock", dock.bottom - dock.top > 90.dp)
+        assertTrue("The dock covers the model: $dock, $covered of $scene", scene.bottom - covered <= dock.top)
     }
 
     @Test fun frenchRailLabelsFitInPortrait() = checkRail()
