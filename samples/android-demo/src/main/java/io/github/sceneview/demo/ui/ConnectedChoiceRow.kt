@@ -66,7 +66,7 @@ fun <T> ConnectedChoiceRow(
     label: @Composable (T) -> String,
     modifier: Modifier = Modifier,
     optionTestTag: ((T) -> String)? = null,
-    optionModifier: ((T) -> Modifier)? = null,
+    optionModifier: (@Composable (T) -> Modifier)? = null,
     colors: ToggleButtonColors = demoToggleButtonColors(),
     fillWidth: Boolean = true,
     enabled: Boolean = true,
@@ -134,7 +134,7 @@ fun <T> StageModePill(
     label: @Composable (T) -> String,
     modifier: Modifier = Modifier,
     optionTestTag: ((T) -> String)? = null,
-    optionModifier: ((T) -> Modifier)? = null,
+    optionModifier: (@Composable (T) -> Modifier)? = null,
     enabled: Boolean = true,
 ) {
     val pill = SceneViewTokens.ModePill

@@ -806,7 +806,7 @@ private fun AnimationTimelinePill(
 ) {
     val chrome = LocalStageChrome.current
     val scrubLabel = stringResource(R.string.demo_animation_physics_scrub)
-    GlassSurface(modifier = modifier.widthIn(max = TIMELINE_MAX_WIDTH)) {
+    GlassSurface(modifier = Modifier.widthIn(max = TIMELINE_MAX_WIDTH)) {
         Row(
             modifier = Modifier.padding(start = SceneViewTokens.Space.xs, end = SceneViewTokens.Space.md),
             verticalAlignment = Alignment.CenterVertically,
