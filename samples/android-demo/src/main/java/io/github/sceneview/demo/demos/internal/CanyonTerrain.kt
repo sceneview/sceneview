@@ -118,3 +118,12 @@ internal fun canyonMix(a: Float, b: Float, fraction: Float) = a + (b - a) * frac
 
 /** A bump of height 1 at 0, and practically 0 two units away. */
 internal fun canyonPulse(value: Float) = exp(-value * value)
+
+/**
+ * Fades each canyon gate in well ahead of the drone and chase camera so a gate right in front
+ * of the lens never turns into a bright full-screen ring on frame 0 or in flight.
+ */
+internal fun canyonGateAlpha(lead: Float): Float =
+    canyonSmoothstep(0.08f, 0.24f, lead) * (1f - canyonSmoothstep(3f, 4.2f, lead))
+
+internal fun canyonGateFlare(lead: Float): Float = canyonPulse((lead - 0.22f) / 0.16f)

@@ -10,6 +10,8 @@ import io.github.sceneview.demo.demos.internal.CANYON_GATE_RADIUS
 import io.github.sceneview.demo.demos.internal.CanyonFlight
 import io.github.sceneview.demo.demos.internal.CanyonTerrain
 import io.github.sceneview.demo.demos.internal.buildCanyonSet
+import io.github.sceneview.demo.demos.internal.canyonGateAlpha
+import io.github.sceneview.demo.demos.internal.canyonGateFlare
 import io.github.sceneview.demo.demos.internal.paintStrata
 import io.github.sceneview.demo.demos.internal.paintWater
 import io.github.sceneview.demo.demos.internal.spineHeight
@@ -180,5 +182,16 @@ class CanyonFlightTest {
         fun red(row: Int, column: Int) = strata.argb[row * strata.width + column] shr 16 and 0xFF
         val seam = (0 until strata.height).sumOf { abs(red(it, 0) - red(it, strata.width - 1)) } / strata.height
         assertTrue("a seam of $seam levels", seam < 12)
+    }
+
+    @Test
+    fun `no gate blocks the chase lens at flight start`() {
+        val atStartLead = flight.leadTime(0f, 0f)
+        assertEquals(0f, atStartLead, 0.0001f)
+        assertEquals(0f, canyonGateAlpha(atStartLead), 0.0001f)
+        assertEquals(0f, canyonGateAlpha(-0.1f), 0.0001f)
+        assertTrue(canyonGateAlpha(0.5f) > 0.9f)
+        assertTrue(canyonGateFlare(0.22f) > 0.95f)
+        assertTrue(canyonGateFlare(0.5f) < canyonGateFlare(0.22f))
     }
 }

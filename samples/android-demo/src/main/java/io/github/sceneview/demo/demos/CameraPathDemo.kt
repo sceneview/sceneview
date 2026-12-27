@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -65,12 +68,12 @@ import io.github.sceneview.demo.demos.internal.CanyonSet
 import io.github.sceneview.demo.demos.internal.CanyonTerrain
 import io.github.sceneview.demo.demos.internal.DemoSubjects
 import io.github.sceneview.demo.demos.internal.buildCanyonSet
-import io.github.sceneview.demo.demos.internal.canyonPulse
+import io.github.sceneview.demo.demos.internal.canyonGateAlpha
+import io.github.sceneview.demo.demos.internal.canyonGateFlare
 import io.github.sceneview.demo.demos.internal.canyonSmoothstep
 import io.github.sceneview.demo.rememberFirstFrameState
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
-import io.github.sceneview.demo.ui.GlassIconButton
 import io.github.sceneview.demo.ui.GlassSurface
 import io.github.sceneview.environment.rememberHDREnvironment
 import io.github.sceneview.geometries.Geometry
@@ -201,6 +204,7 @@ fun CameraPathDemo(onBack: () -> Unit) {
         sceneReady = firstFrame.sceneReady,
         contentIssue = firstFrame.contentIssue,
         onReset = { if (sceneReady) player.restart() },
+        actionsMenu = true,
         themedStage = true,
         bottomOverlay = {
             CameraPathTimeline(
@@ -449,11 +453,11 @@ private class CanyonRoute(private val flight: CanyonFlight, createMaterial: () -
             flare = 0f,
         )
 
-        // Gone before the camera, a tenth of a second behind the drone, reaches it.
+        // Fade out ahead of the camera so a gate never wraps round the lens at start or in flight.
         fun updateGate(lead: Float) = update(
-            alpha = canyonSmoothstep(-0.07f, 0f, lead) * (1f - canyonSmoothstep(3f, 4.2f, lead)),
+            alpha = canyonGateAlpha(lead),
             distance = canyonSmoothstep(0.3f, 2.4f, lead) * 0.7f,
-            flare = canyonPulse(lead / 0.12f),
+            flare = canyonGateFlare(lead),
         )
 
         private fun update(alpha: Float, distance: Float, flare: Float) {
@@ -536,6 +540,7 @@ private const val TABULAR_FIGURES = "tnum"
  * Play / pause, a scrubber and a clock, on one glass bar. Not [enabled] while the scene is
  * loading: the bar dims and takes no input.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CameraPathTimeline(
     player: CameraPathPlayer,
@@ -551,21 +556,35 @@ private fun CameraPathTimeline(
         if (player.isPlaying) R.string.camera_path_pause else R.string.camera_path_play,
     )
     val timelineLabel = stringResource(R.string.camera_path_timeline)
+    val sliderColors = SliderDefaults.colors(
+        thumbColor = chrome.accent,
+        activeTrackColor = chrome.accent,
+        inactiveTrackColor = chrome.track,
+        disabledThumbColor = chrome.onGlassMuted,
+        disabledActiveTrackColor = chrome.onGlassMuted,
+        disabledInactiveTrackColor = chrome.track,
+    )
     GlassSurface(modifier = modifier) {
         Row(
             modifier = Modifier.padding(
-                horizontal = SceneViewTokens.Space.xs,
-                vertical = SceneViewTokens.Space.xs,
+                start = SceneViewTokens.Space.xs,
+                end = SceneViewTokens.Space.md,
+                top = SceneViewTokens.Space.xs,
+                bottom = SceneViewTokens.Space.xs,
             ),
-            horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
+            horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            GlassIconButton(
-                icon = if (player.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                contentDescription = playLabel,
+            IconButton(
                 onClick = { player.toggle() },
                 enabled = enabled,
-            )
+            ) {
+                Icon(
+                    imageVector = if (player.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                    contentDescription = playLabel,
+                    tint = if (enabled) chrome.onGlass else chrome.onGlassMuted,
+                )
+            }
             Slider(
                 value = player.progress,
                 onValueChange = { fraction ->
@@ -580,23 +599,24 @@ private fun CameraPathTimeline(
                     resumeAfterScrub = false
                 },
                 enabled = enabled && duration > 0f,
-                colors = SliderDefaults.colors(
-                    thumbColor = chrome.onGlass,
-                    activeTrackColor = chrome.onGlass,
-                    inactiveTrackColor = chrome.track,
-                    disabledThumbColor = chrome.onGlassMuted,
-                    disabledActiveTrackColor = chrome.onGlassMuted,
-                    disabledInactiveTrackColor = chrome.track,
-                ),
+                colors = sliderColors,
+                track = { state ->
+                    SliderDefaults.Track(
+                        sliderState = state,
+                        enabled = enabled && duration > 0f,
+                        colors = sliderColors,
+                        drawStopIndicator = {},
+                    )
+                },
                 modifier = Modifier
                     .weight(1f)
+                    .padding(horizontal = SceneViewTokens.Space.xs)
                     .semantics { contentDescription = timelineLabel },
             )
             Text(
                 text = stringResource(R.string.ui_1_s_2_s, ArDebugFormat.clock(player.seconds), ArDebugFormat.clock(duration)),
                 style = SceneViewTokens.Type.caption.copy(fontFeatureSettings = TABULAR_FIGURES),
                 color = if (enabled) chrome.onGlass else chrome.onGlassMuted,
-                modifier = Modifier.padding(end = SceneViewTokens.Space.sm),
             )
         }
     }
