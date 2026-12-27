@@ -1176,7 +1176,9 @@ open class CameraGestureDetector(
         if (fingers > 2 || fingers == 2 && event.eventTime - landingTimeMs < PAIR_CONFIDENCE_MS) return
         val slop = if (fingers == 1) orbitTouchSlop else kTwoFingerSlop
         val travel = distance(from.midpoint, touch.midpoint)
-        if (fingers == 2 && from.separation > 0f && abs(touch.separation - from.separation) > slop) {
+        val stretch = if (from.separation > 0f) abs(touch.separation - from.separation) else 0f
+        // A pan whose second finger stays a little behind stretches too, but travels further.
+        if (fingers == 2 && stretch > slop && (stretch > travel || !isPanEnabled)) {
             cameraManipulator?.scrollBegin(touch.x, touch.y, from.separation)
             cameraManipulator?.scrollUpdate(touch.x, touch.y, from.separation, touch.separation)
             previousSeparation = touch.separation
