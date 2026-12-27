@@ -81,7 +81,7 @@
     <string name="scan_export_save">Save file</string>
     <string name="scan_export_share">Share</string>
     <string name="scan_export_more">More formats</string>
-    <string name="scan_export_points">Coloured points — PLY</string>
+    <string name="scan_export_points">Colored points — PLY</string>
     <string name="scan_export_scan">Original scan — SVSCAN</string>
     <string name="scan_export_recording">Recording — RRD</string>
     <string name="scan_export_measurements">Inside measurements — JSON</string>

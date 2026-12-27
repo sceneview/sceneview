@@ -10,7 +10,7 @@
     <string name="demo_splat_preview_loading">Opening the scan…</string>
 
     <!-- Controls sheet -->
-    <string name="demo_splat_preview_intro">Someone walked around this tree stump filming with a phone. There is no model and no texture here — the scan is stored as coloured points, and that is what you are looking at.</string>
+    <string name="demo_splat_preview_intro">Someone walked around this tree stump filming with a phone. There is no model and no texture here — the scan is stored as colored points, and that is what you are looking at.</string>
     <string name="demo_splat_preview_points_label">Points drawn</string>
     <!-- %1$s = points currently drawn, %2$s = points in the file, both already grouped. -->
     <string name="demo_splat_preview_points_value">%1$s of %2$s</string>
