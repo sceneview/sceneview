@@ -30,8 +30,8 @@ The main 3D and AR composables you declare inside `SceneView { … }` or `ARScen
 
 <a class="sv-gallery-card" href="#modelnode">
   <span class="sv-gallery-card__thumb">
-    <img class="sv-theme-light" src="../assets/images/nodes/model-node-light.webp" width="560" height="525" alt="Gothic statue glTF model rendered on Android in light studio" decoding="async">
-    <img class="sv-theme-dark" src="../assets/images/nodes/model-node-dark.webp" width="560" height="525" alt="Gothic statue glTF model rendered on Android in dark studio" decoding="async">
+    <img class="sv-theme-light" src="/docs/assets/images/nodes/model-node-light.webp" width="630" height="490" alt="Gothic statue glTF model rendered on Android in light studio" decoding="async">
+    <img class="sv-theme-dark" src="/docs/assets/images/nodes/model-node-dark.webp" width="630" height="490" alt="Gothic statue glTF model rendered on Android in dark studio" decoding="async">
   </span>
   <span class="sv-gallery-card__intent">Load a .glb, .gltf, .3mf, or .stl model</span>
   <span class="sv-gallery-card__node">ModelNode</span>
@@ -39,7 +39,7 @@ The main 3D and AR composables you declare inside `SceneView { … }` or `ARScen
 
 <a class="sv-gallery-card" href="#splatnode">
   <span class="sv-gallery-card__thumb">
-    <img src="../assets/images/nodes/splat-node.webp" width="480" height="498" alt="Gaussian splat raccoon family scan rendered on Android" decoding="async">
+    <img src="/docs/assets/images/nodes/splat-node.webp" width="480" height="498" alt="Gaussian splat raccoon family scan rendered on Android" decoding="async">
   </span>
   <span class="sv-gallery-card__intent">Show a Gaussian splat 3D scan</span>
   <span class="sv-gallery-card__node">SplatNode</span>
@@ -53,7 +53,7 @@ The main 3D and AR composables you declare inside `SceneView { … }` or `ARScen
 
 <a class="sv-gallery-card" href="#lightnode">
   <span class="sv-gallery-card__thumb">
-    <img src="../assets/images/nodes/light-node.webp" width="560" height="456" alt="Chronograph watch lit by a directional studio light rig on Android" loading="lazy" decoding="async">
+    <img src="/docs/assets/images/nodes/light-node.webp" width="560" height="456" alt="Chronograph watch lit by a directional studio light rig on Android" loading="lazy" decoding="async">
   </span>
   <span class="sv-gallery-card__intent">Sunlight, spotlight, or point glow</span>
   <span class="sv-gallery-card__node">LightNode</span>
@@ -61,8 +61,8 @@ The main 3D and AR composables you declare inside `SceneView { … }` or `ARScen
 
 <a class="sv-gallery-card" href="#contactshadow">
   <span class="sv-gallery-card__thumb">
-    <img class="sv-theme-light" src="../assets/images/nodes/contact-shadow-floor-light.webp" width="480" height="391" alt="Ceramic vase with soft ContactShadow on light floor beside unshadowed vase" loading="lazy" decoding="async">
-    <img class="sv-theme-dark" src="../assets/images/nodes/contact-shadow-floor-dark.webp" width="480" height="391" alt="Ceramic vase with soft ContactShadow on dark floor beside unshadowed vase" loading="lazy" decoding="async">
+    <img class="sv-theme-light" src="/docs/assets/images/nodes/contact-shadow-floor-light.webp" width="540" height="480" alt="Ceramic vase with soft ContactShadow on light floor beside unshadowed vase" loading="lazy" decoding="async">
+    <img class="sv-theme-dark" src="/docs/assets/images/nodes/contact-shadow-floor-dark.webp" width="540" height="480" alt="Ceramic vase with soft ContactShadow on dark floor beside unshadowed vase" loading="lazy" decoding="async">
   </span>
   <span class="sv-gallery-card__intent">Soft floor or wall contact shadow</span>
   <span class="sv-gallery-card__node">ContactShadow</span>
@@ -70,7 +70,7 @@ The main 3D and AR composables you declare inside `SceneView { … }` or `ARScen
 
 <a class="sv-gallery-card" href="#shadowground">
   <span class="sv-gallery-card__thumb">
-    <img src="../assets/images/nodes/shadow-ground.webp" width="256" height="256" alt="White sphere casting directional shadow onto ShadowGround" loading="lazy" decoding="async">
+    <img src="/docs/assets/images/nodes/shadow-ground.webp" width="256" height="256" alt="White sphere casting directional shadow onto ShadowGround" loading="lazy" decoding="async">
   </span>
   <span class="sv-gallery-card__intent">Invisible floor catching sun shadows</span>
   <span class="sv-gallery-card__node">ShadowGround</span>
@@ -84,7 +84,8 @@ The main 3D and AR composables you declare inside `SceneView { … }` or `ARScen
 
 <a class="sv-gallery-card" href="#cubenode">
   <span class="sv-gallery-card__thumb">
-    <img src="../assets/images/nodes/cube-node.webp" width="340" height="300" alt="Blue 3D box rendered with CubeNode" loading="lazy" decoding="async">
+    <img class="sv-theme-light" src="/docs/assets/images/nodes/cube-node-light.webp" width="360" height="270" alt="Blue 3D box rendered with CubeNode in light studio" loading="lazy" decoding="async">
+    <img class="sv-theme-dark" src="/docs/assets/images/nodes/cube-node-dark.webp" width="360" height="270" alt="Blue 3D box rendered with CubeNode in dark studio" loading="lazy" decoding="async">
   </span>
   <span class="sv-gallery-card__intent">Box, pedestal, or bar</span>
   <span class="sv-gallery-card__node">CubeNode</span>
@@ -92,7 +93,8 @@ The main 3D and AR composables you declare inside `SceneView { … }` or `ARScen
 
 <a class="sv-gallery-card" href="#spherenode">
   <span class="sv-gallery-card__thumb">
-    <img src="../assets/images/nodes/sphere-node.webp" width="340" height="300" alt="Chrome 3D ball rendered with SphereNode" loading="lazy" decoding="async">
+    <img class="sv-theme-light" src="/docs/assets/images/nodes/sphere-node-light.webp" width="360" height="270" alt="Chrome 3D ball rendered with SphereNode in light studio" loading="lazy" decoding="async">
+    <img class="sv-theme-dark" src="/docs/assets/images/nodes/sphere-node-dark.webp" width="360" height="270" alt="Chrome 3D ball rendered with SphereNode in dark studio" loading="lazy" decoding="async">
   </span>
   <span class="sv-gallery-card__intent">Ball, planet, or orb</span>
   <span class="sv-gallery-card__node">SphereNode</span>
@@ -100,7 +102,8 @@ The main 3D and AR composables you declare inside `SceneView { … }` or `ARScen
 
 <a class="sv-gallery-card" href="#cylindernode">
   <span class="sv-gallery-card__thumb">
-    <img src="../assets/images/nodes/cylinder-node.webp" width="320" height="300" alt="Metallic cylinder rendered with CylinderNode" loading="lazy" decoding="async">
+    <img class="sv-theme-light" src="/docs/assets/images/nodes/cylinder-node-light.webp" width="360" height="270" alt="Metallic cylinder rendered with CylinderNode in light studio" loading="lazy" decoding="async">
+    <img class="sv-theme-dark" src="/docs/assets/images/nodes/cylinder-node-dark.webp" width="360" height="270" alt="Metallic cylinder rendered with CylinderNode in dark studio" loading="lazy" decoding="async">
   </span>
   <span class="sv-gallery-card__intent">Pillar, dial, or flat disc</span>
   <span class="sv-gallery-card__node">CylinderNode</span>
@@ -108,7 +111,8 @@ The main 3D and AR composables you declare inside `SceneView { … }` or `ARScen
 
 <a class="sv-gallery-card" href="#conenode">
   <span class="sv-gallery-card__thumb">
-    <img src="../assets/images/nodes/cone-node.webp" width="300" height="300" alt="Smooth white cone rendered with ConeNode" loading="lazy" decoding="async">
+    <img class="sv-theme-light" src="/docs/assets/images/nodes/cone-node-light.webp" width="360" height="270" alt="Smooth metallic cone rendered with ConeNode in light studio" loading="lazy" decoding="async">
+    <img class="sv-theme-dark" src="/docs/assets/images/nodes/cone-node-dark.webp" width="360" height="270" alt="Smooth metallic cone rendered with ConeNode in dark studio" loading="lazy" decoding="async">
   </span>
   <span class="sv-gallery-card__intent">Arrowhead, pointer, or tree</span>
   <span class="sv-gallery-card__node">ConeNode</span>
@@ -116,7 +120,8 @@ The main 3D and AR composables you declare inside `SceneView { … }` or `ARScen
 
 <a class="sv-gallery-card" href="#torusnode">
   <span class="sv-gallery-card__thumb">
-    <img src="../assets/images/nodes/torus-node.webp" width="320" height="300" alt="Gold ring rendered with TorusNode" loading="lazy" decoding="async">
+    <img class="sv-theme-light" src="/docs/assets/images/nodes/torus-node-light.webp" width="360" height="270" alt="Gold ring rendered with TorusNode in light studio" loading="lazy" decoding="async">
+    <img class="sv-theme-dark" src="/docs/assets/images/nodes/torus-node-dark.webp" width="360" height="270" alt="Gold ring rendered with TorusNode in dark studio" loading="lazy" decoding="async">
   </span>
   <span class="sv-gallery-card__intent">Ring, hoop, or target halo</span>
   <span class="sv-gallery-card__node">TorusNode</span>
@@ -124,15 +129,17 @@ The main 3D and AR composables you declare inside `SceneView { … }` or `ARScen
 
 <a class="sv-gallery-card" href="#capsulenode">
   <span class="sv-gallery-card__thumb">
-    <img src="../assets/images/nodes/capsule-node.webp" width="300" height="280" alt="Copper capsule pill rendered with CapsuleNode" loading="lazy" decoding="async">
+    <img class="sv-theme-light" src="/docs/assets/images/nodes/capsule-node-light.webp" width="360" height="270" alt="Copper capsule pill rendered with CapsuleNode in light studio" loading="lazy" decoding="async">
+    <img class="sv-theme-dark" src="/docs/assets/images/nodes/capsule-node-dark.webp" width="360" height="270" alt="Copper capsule pill rendered with CapsuleNode in dark studio" loading="lazy" decoding="async">
   </span>
-  <span class="sv-gallery-card__intent">Pill, limb, or rounded collider</span>
+  <span class="sv-gallery-card__intent">Pill, limb, or torso segment</span>
   <span class="sv-gallery-card__node">CapsuleNode</span>
 </a>
 
 <a class="sv-gallery-card" href="#planenode">
   <span class="sv-gallery-card__thumb">
-    <img src="../assets/images/nodes/plane-node.webp" width="300" height="260" alt="Violet tilted quad rendered with PlaneNode" loading="lazy" decoding="async">
+    <img class="sv-theme-light" src="/docs/assets/images/nodes/plane-node-light.webp" width="360" height="270" alt="Violet tilted quad rendered with PlaneNode in light studio" loading="lazy" decoding="async">
+    <img class="sv-theme-dark" src="/docs/assets/images/nodes/plane-node-dark.webp" width="360" height="270" alt="Violet tilted quad rendered with PlaneNode in dark studio" loading="lazy" decoding="async">
   </span>
   <span class="sv-gallery-card__intent">Flat floor, wall, or panel</span>
   <span class="sv-gallery-card__node">PlaneNode</span>
@@ -146,7 +153,8 @@ The main 3D and AR composables you declare inside `SceneView { … }` or `ARScen
 
 <a class="sv-gallery-card" href="#tubenode">
   <span class="sv-gallery-card__thumb">
-    <img src="../assets/images/nodes/tube-node.webp" width="560" height="498" alt="Glowing 3D spline and dashed route drawn with TubeNode" loading="lazy" decoding="async">
+    <img class="sv-theme-light" src="/docs/assets/images/nodes/tube-node-light.webp" width="640" height="480" alt="Closed 3D spline and dashed track drawn with TubeNode in light studio" loading="lazy" decoding="async">
+    <img class="sv-theme-dark" src="/docs/assets/images/nodes/tube-node-dark.webp" width="640" height="480" alt="Closed 3D spline and dashed track drawn with TubeNode in dark studio" loading="lazy" decoding="async">
   </span>
   <span class="sv-gallery-card__intent">Laser ray, beam, or 3D route</span>
   <span class="sv-gallery-card__node">TubeNode</span>
@@ -154,7 +162,7 @@ The main 3D and AR composables you declare inside `SceneView { … }` or `ARScen
 
 <a class="sv-gallery-card" href="#shapenode">
   <span class="sv-gallery-card__thumb">
-    <img src="../assets/images/nodes/shape-node.webp" width="256" height="256" alt="Yellow 5-point star polygon rendered with ShapeNode" loading="lazy" decoding="async">
+    <img src="/docs/assets/images/nodes/shape-node.webp" width="256" height="256" alt="Yellow 5-point star polygon rendered with ShapeNode" loading="lazy" decoding="async">
   </span>
   <span class="sv-gallery-card__intent">Filled 2D polygon or cutout</span>
   <span class="sv-gallery-card__node">ShapeNode</span>
@@ -162,7 +170,7 @@ The main 3D and AR composables you declare inside `SceneView { … }` or `ARScen
 
 <a class="sv-gallery-card" href="#meshnode">
   <span class="sv-gallery-card__thumb">
-    <img src="../assets/images/nodes/mesh-node.webp" width="540" height="490" alt="Procedural cobalt torus knot built with MeshNode" loading="lazy" decoding="async">
+    <img src="/docs/assets/images/nodes/mesh-node.webp" width="540" height="490" alt="Procedural cobalt torus knot built with MeshNode" loading="lazy" decoding="async">
   </span>
   <span class="sv-gallery-card__intent">Custom triangle mesh buffer</span>
   <span class="sv-gallery-card__node">MeshNode</span>
@@ -176,7 +184,7 @@ The main 3D and AR composables you declare inside `SceneView { … }` or `ARScen
 
 <a class="sv-gallery-card" href="#textnode">
   <span class="sv-gallery-card__thumb">
-    <img src="../assets/images/nodes/text-node.webp" width="256" height="256" alt="TextNode rendering Hello 3D label" loading="lazy" decoding="async">
+    <img src="/docs/assets/images/nodes/text-node.webp" width="256" height="256" alt="TextNode rendering Hello 3D label" loading="lazy" decoding="async">
   </span>
   <span class="sv-gallery-card__intent">Text on a wall or 1-line label</span>
   <span class="sv-gallery-card__node">TextNode</span>
@@ -184,8 +192,8 @@ The main 3D and AR composables you declare inside `SceneView { … }` or `ARScen
 
 <a class="sv-gallery-card" href="#imagenode">
   <span class="sv-gallery-card__thumb">
-    <img class="sv-theme-light" src="../assets/images/nodes/image-panel-light.webp" width="400" height="370" alt="Framed ImageNode picture in light studio" loading="lazy" decoding="async">
-    <img class="sv-theme-dark" src="../assets/images/nodes/image-panel-dark.webp" width="400" height="370" alt="Framed ImageNode picture in dark studio" loading="lazy" decoding="async">
+    <img class="sv-theme-light" src="/docs/assets/images/nodes/image-panel-light.webp" width="400" height="370" alt="Framed ImageNode picture in light studio" loading="lazy" decoding="async">
+    <img class="sv-theme-dark" src="/docs/assets/images/nodes/image-panel-dark.webp" width="400" height="370" alt="Framed ImageNode picture in dark studio" loading="lazy" decoding="async">
   </span>
   <span class="sv-gallery-card__intent">Photo, poster, or sprite quad</span>
   <span class="sv-gallery-card__node">ImageNode</span>
@@ -193,8 +201,8 @@ The main 3D and AR composables you declare inside `SceneView { … }` or `ARScen
 
 <a class="sv-gallery-card" href="#videonode">
   <span class="sv-gallery-card__thumb">
-    <img class="sv-theme-light" src="../assets/images/nodes/video-node-light.webp" width="420" height="370" alt="VideoNode playing video onto a 3D frame in light studio" loading="lazy" decoding="async">
-    <img class="sv-theme-dark" src="../assets/images/nodes/video-node-dark.webp" width="420" height="370" alt="VideoNode playing video onto a 3D frame in dark studio" loading="lazy" decoding="async">
+    <img class="sv-theme-light" src="/docs/assets/images/nodes/video-node-light.webp" width="420" height="370" alt="VideoNode playing video onto a 3D frame in light studio" loading="lazy" decoding="async">
+    <img class="sv-theme-dark" src="/docs/assets/images/nodes/video-node-dark.webp" width="420" height="370" alt="VideoNode playing video onto a 3D frame in dark studio" loading="lazy" decoding="async">
   </span>
   <span class="sv-gallery-card__intent">Video screen in 3D space</span>
   <span class="sv-gallery-card__node">VideoNode</span>
@@ -202,8 +210,8 @@ The main 3D and AR composables you declare inside `SceneView { … }` or `ARScen
 
 <a class="sv-gallery-card" href="#billboardnode">
   <span class="sv-gallery-card__thumb">
-    <img class="sv-theme-light" src="../assets/images/nodes/billboard-node-light.webp" width="320" height="240" alt="BillboardNode floating badge in light studio" loading="lazy" decoding="async">
-    <img class="sv-theme-dark" src="../assets/images/nodes/billboard-node-dark.webp" width="320" height="240" alt="BillboardNode floating badge in dark studio" loading="lazy" decoding="async">
+    <img class="sv-theme-light" src="/docs/assets/images/nodes/billboard-node-light.webp" width="320" height="240" alt="BillboardNode floating badge in light studio" loading="lazy" decoding="async">
+    <img class="sv-theme-dark" src="/docs/assets/images/nodes/billboard-node-dark.webp" width="320" height="240" alt="BillboardNode floating badge in dark studio" loading="lazy" decoding="async">
   </span>
   <span class="sv-gallery-card__intent">Badge that faces the camera</span>
   <span class="sv-gallery-card__node">BillboardNode</span>
@@ -211,8 +219,8 @@ The main 3D and AR composables you declare inside `SceneView { … }` or `ARScen
 
 <a class="sv-gallery-card" href="#viewnode">
   <span class="sv-gallery-card__thumb">
-    <img class="sv-theme-light" src="../assets/images/nodes/view-node-light.webp" width="520" height="475" alt="Interactive Compose card in 3D via ViewNode in light theme" loading="lazy" decoding="async">
-    <img class="sv-theme-dark" src="../assets/images/nodes/view-node-dark.webp" width="520" height="475" alt="Interactive Compose card in 3D via ViewNode in dark theme" loading="lazy" decoding="async">
+    <img class="sv-theme-light" src="/docs/assets/images/nodes/view-node-light.webp" width="560" height="420" alt="Interactive Compose card in 3D via ViewNode in light theme" loading="lazy" decoding="async">
+    <img class="sv-theme-dark" src="/docs/assets/images/nodes/view-node-dark.webp" width="560" height="420" alt="Interactive Compose card in 3D via ViewNode in dark theme" loading="lazy" decoding="async">
   </span>
   <span class="sv-gallery-card__intent">Interactive Compose UI card in 3D</span>
   <span class="sv-gallery-card__node">ViewNode</span>
@@ -226,7 +234,7 @@ The main 3D and AR composables you declare inside `SceneView { … }` or `ARScen
 
 <a class="sv-gallery-card" href="#anchornode">
   <span class="sv-gallery-card__thumb">
-    <img src="../assets/images/guides/chair-ar-floor.webp" width="600" height="800" alt="Armchair anchored to a tiled floor in Android AR via AnchorNode" loading="lazy" decoding="async">
+    <img src="/docs/assets/images/guides/chair-ar-floor.webp" width="600" height="820" alt="Armchair anchored to a tiled floor in Android AR via AnchorNode" loading="lazy" decoding="async">
   </span>
   <span class="sv-gallery-card__intent">Pin content to a real floor spot</span>
   <span class="sv-gallery-card__node">AnchorNode</span>
@@ -234,7 +242,7 @@ The main 3D and AR composables you declare inside `SceneView { … }` or `ARScen
 
 <a class="sv-gallery-card" href="#ar-planenode">
   <span class="sv-gallery-card__thumb">
-    <img src="../assets/images/nodes/ar-plane-node.webp" width="540" height="450" alt="Blue cubes riding detected floor and desk planes via AR PlaneNode" loading="lazy" decoding="async">
+    <img src="/docs/assets/images/nodes/ar-plane-node.webp" width="540" height="450" alt="Blue cubes riding detected floor and desk planes via AR PlaneNode" loading="lazy" decoding="async">
   </span>
   <span class="sv-gallery-card__intent">Attach markers to detected planes</span>
   <span class="sv-gallery-card__node">PlaneNode (AR)</span>
@@ -288,7 +296,9 @@ The main 3D and AR composables you declare inside `SceneView { … }` or `ARScen
 
 ## Index
 
-All examples assume you are inside `SceneView { … }` or `ARSceneView { … }` (`io.github.sceneview:sceneview:{{ sceneview_version }}` / `io.github.sceneview:arsceneview:{{ sceneview_version }}`), so node calls need no import; helper package names are listed in [`llms-full.txt`](https://sceneview.dev/llms-full.txt) under “Imports”.
+Paste examples containing `SceneView` or `ARSceneView` inside an `@Composable` function. Paste the remaining node examples inside the corresponding scene (`io.github.sceneview:sceneview:{{ sceneview_version }}` / `io.github.sceneview:arsceneview:{{ sceneview_version }}`).
+
+Screenshots show full demo scenes; the adjacent snippets isolate the featured node composable. Supply referenced asset files (`models/…`, `images/…`, `videos/…`, `splats/…`, `environments/…`) under `app/src/main/assets/`.
 
 **Scene composables**
 
@@ -355,6 +365,34 @@ All examples assume you are inside `SceneView { … }` or `ARSceneView { … }` 
 - [Destroying nodes — it is automatic](#auto-destroy)
 - [Editing imperatively with `apply { … }`](#imperative-apply)
 - [Common mistakes](#common-mistakes)
+
+### Shared imports {#shared-imports}
+
+<!-- notest shared import reference for standalone files instead of repeating in each snippet -->
+```kotlin
+import android.graphics.Bitmap
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import com.google.android.filament.Engine
+import com.google.android.filament.LightManager
+import com.google.android.filament.MaterialInstance
+import com.google.android.filament.RenderableManager
+import com.google.ar.core.*
+import io.github.sceneview.*
+import io.github.sceneview.ar.arcore.rememberDetectedPlanes
+import io.github.sceneview.geometries.Geometry
+import io.github.sceneview.math.*
+import io.github.sceneview.node.*
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+```
+
+Helper package names for every API also appear in [`llms-full.txt`](https://sceneview.dev/llms-full.txt) under “Imports”.
 
 ---
 
@@ -515,7 +553,7 @@ NodeLifecycle(node, content) // attaches to scene + disposes on leave
 Because the effect body runs only when a declared component changes, a **bare** recomposition
 (one where `rotation` never changed) never re-applies the declared value — so a rotation a
 gesture (`NodeGestureDelegate`) or a frame-loop driver (physics, animation, camera-follow) wrote
-directly on the runtime node **survives** the recomposition. Every node composable in `SceneScope` (`Node`, `ModelNode`, `ViewNode`, `CubeNode`, `SphereNode`, `CylinderNode`, `ConeNode`, `TorusNode`, `CapsuleNode`, `PlaneNode`, `ContactShadow`, `ImageNode`, `BillboardNode`, `TextNode`, `VideoNode`, `LineNode`, `PathNode`, `TubeNode`, `MeshNode`, `SplatNode`, `ShapeNode`) and `LightNode`'s `position` use the same keyed effects. The keys are the
+directly on the runtime node **survives** the recomposition. Every transformable node composable in `SceneScope` (`Node`, `ModelNode`, `ViewNode`, `CubeNode`, `SphereNode`, `CylinderNode`, `ConeNode`, `TorusNode`, `CapsuleNode`, `PlaneNode`, `ContactShadow`, `ImageNode`, `BillboardNode`, `TextNode`, `VideoNode`, `LineNode`, `PathNode`, `TubeNode`, `SplatNode`, `ShapeNode`) and `LightNode`'s `position` use the same keyed effects. (`MeshNode` has no transform parameters — wrap it in a parent `Node` to translate, rotate, or scale it.) The keys are the
 individual scalar components, not the `Float3` wrapper.
 
 **Most non-transform parameters** flow through an unkeyed `SideEffect` (a few are
@@ -572,7 +610,7 @@ Node(
 }
 ```
 
-### Signature
+### Signature {#node-signature}
 
 ```kotlin
 fun Node(
@@ -616,13 +654,15 @@ fun ModelNode(
 
 Read once by `ModelNode`: `autoAnimate`, `animationLoop`, `animationSpeed`, `scaleToUnits`, `centerOrigin`.
 
+`autoAnimate`, `scaleToUnits`, and `centerOrigin` are construction settings; `animationLoop` and `animationSpeed` are sampled when `animationName` starts a named animation.
+
 ### Example
 
 <div class="sv-node-demo" markdown="1">
 <div class="sv-node-demo__media" markdown="1">
 
-![Gothic statue GLB model rendered on Android in light studio](assets/images/nodes/model-node-light.webp){ .sv-theme-light width="560" height="525" loading="lazy" decoding="async" }
-![Gothic statue GLB model rendered on Android in dark studio](assets/images/nodes/model-node-dark.webp){ .sv-theme-dark width="560" height="525" loading="lazy" decoding="async" }
+![Gothic statue GLB model rendered on Android in light studio](assets/images/nodes/model-node-light.webp){ .sv-theme-light width="630" height="490" loading="lazy" decoding="async" }
+![Gothic statue GLB model rendered on Android in dark studio](assets/images/nodes/model-node-dark.webp){ .sv-theme-dark width="630" height="490" loading="lazy" decoding="async" }
 
 <p class="sv-shot-cap">Bottom-aligned GLB statue scaled to 1.7 m on the Studio grid.</p>
 
@@ -705,7 +745,7 @@ cloud?.let {
 </div>
 </div>
 
-### Signature
+### Signature {#splatnode-signature}
 
 ```kotlin
 fun SplatNode(
@@ -746,14 +786,14 @@ fun LightNode(
 
 ### Examples
 
-**Studio directional key light (matches the Lighting demo's Studio mode):**
+**Single directional key light (Studio uses three lights):**
 
 <div class="sv-node-demo" markdown="1">
 <div class="sv-node-demo__media" markdown="1">
 
-![Chronograph watch lit by a 90,000 lux key LightNode rig on Android](assets/images/nodes/light-node.webp){ width="560" height="456" loading="lazy" decoding="async" }
+![Chronograph watch lit by Studio lighting rig on Android](assets/images/nodes/light-node.webp){ width="560" height="456" loading="lazy" decoding="async" }
 
-<p class="sv-shot-cap">Directional key light casting a soft shadow across the watch.</p>
+<p class="sv-shot-cap">Lighting demo's Studio mode uses a key spot, point fill, and rim spot. This snippet sets up a single directional key light on the centered watch.</p>
 
 </div>
 <div class="sv-node-demo__code" markdown="1">
@@ -763,7 +803,13 @@ val watch = rememberModelInstance(
     modelLoader,
     "models/khronos_chronograph_watch.glb"
 )
-watch?.let { ModelNode(modelInstance = it, scaleToUnits = 0.05f) }
+watch?.let {
+    ModelNode(
+        modelInstance = it,
+        scaleToUnits = 1f,
+        centerOrigin = Position()
+    )
+}
 
 LightNode(
     type = LightManager.Type.DIRECTIONAL,
@@ -885,6 +931,7 @@ return — yaw and pitch, never roll — and follows an orbiting camera, a movin
 parent by itself.
 
 ```kotlin
+val engine = rememberEngine()
 val windowManager = rememberViewNodeManager()
 val cameraNode = rememberCameraNode(engine)
 
@@ -915,16 +962,17 @@ card the way the camera is offset from its orbit target:
 <div class="sv-node-demo" markdown="1">
 <div class="sv-node-demo__media" markdown="1">
 
-![Interactive Live Compose in 3D card rendered with ViewNode in light theme](assets/images/nodes/view-node-light.webp){ .sv-theme-light width="520" height="475" loading="lazy" decoding="async" }
-![Interactive Live Compose in 3D card rendered with ViewNode in dark theme](assets/images/nodes/view-node-dark.webp){ .sv-theme-dark width="520" height="475" loading="lazy" decoding="async" }
+![Interactive Live Compose in 3D card rendered with ViewNode in light theme](assets/images/nodes/view-node-light.webp){ .sv-theme-light width="560" height="420" loading="lazy" decoding="async" }
+![Interactive Live Compose in 3D card rendered with ViewNode in dark theme](assets/images/nodes/view-node-dark.webp){ .sv-theme-dark width="560" height="420" loading="lazy" decoding="async" }
 
-<p class="sv-shot-cap">Compose <code>Card</code> and clickable <code>Button</code> floating over pickable shapes.</p>
+<p class="sv-shot-cap">Live Compose <code>Card</code> in 3D. The screenshot shows the Picking &amp; Collision demo over pickable shapes.</p>
 
 </div>
 <div class="sv-node-demo__code" markdown="1">
 
 ```kotlin
 val windowManager = rememberViewNodeManager()
+var tapCount by remember { mutableIntStateOf(0) }
 
 SceneView(
     modifier = Modifier.fillMaxSize(),
@@ -937,8 +985,10 @@ SceneView(
     ) {
         Card {
             Column(Modifier.padding(12.dp)) {
-                Text("Live Compose in 3D")
-                Button(onClick = {}) { Text("Tap me") }
+                Text("Tapped $tapCount times")
+                Button(onClick = { tapCount++ }) {
+                    Text("Tap me")
+                }
             }
         }
     }
@@ -986,9 +1036,10 @@ fun CubeNode(
 <div class="sv-node-demo" markdown="1">
 <div class="sv-node-demo__media" markdown="1">
 
-![Blue metallic box rendered on Android with CubeNode](assets/images/nodes/cube-node.webp){ width="340" height="300" loading="lazy" decoding="async" }
+![Blue metallic box rendered on Android with CubeNode in light studio](assets/images/nodes/cube-node-light.webp){ .sv-theme-light width="360" height="270" loading="lazy" decoding="async" }
+![Blue metallic box rendered on Android with CubeNode in dark studio](assets/images/nodes/cube-node-dark.webp){ .sv-theme-dark width="360" height="270" loading="lazy" decoding="async" }
 
-<p class="sv-shot-cap">Blue box rendered with <code>CubeNode</code>.</p>
+<p class="sv-shot-cap">Blue metallic box rendered with <code>CubeNode</code> in the Built-in shapes studio.</p>
 
 </div>
 <div class="sv-node-demo__code" markdown="1">
@@ -1002,7 +1053,7 @@ val blue = remember(materialLoader) {
 CubeNode(
     size = Size(x = 0.55f, y = height, z = 0.55f),
     materialInstance = blue,
-    rotation = Rotation(x = 18f, y = 30f)
+    rotation = Rotation(x = 20f, y = 30f)
 )
 ```
 
@@ -1026,9 +1077,10 @@ A smooth UV sphere centered on `center`.
 <div class="sv-node-demo" markdown="1">
 <div class="sv-node-demo__media" markdown="1">
 
-![Chrome sphere rendered on Android with SphereNode](assets/images/nodes/sphere-node.webp){ width="340" height="300" loading="lazy" decoding="async" }
+![Chrome sphere rendered on Android with SphereNode in light studio](assets/images/nodes/sphere-node-light.webp){ .sv-theme-light width="360" height="270" loading="lazy" decoding="async" }
+![Chrome sphere rendered on Android with SphereNode in dark studio](assets/images/nodes/sphere-node-dark.webp){ .sv-theme-dark width="360" height="270" loading="lazy" decoding="async" }
 
-<p class="sv-shot-cap">Metallic sphere reflecting the studio environment.</p>
+<p class="sv-shot-cap">Chrome sphere reflecting the studio environment.</p>
 
 </div>
 <div class="sv-node-demo__code" markdown="1">
@@ -1053,7 +1105,7 @@ SphereNode(
 </div>
 </div>
 
-### Signature
+### Signature {#spherenode-signature}
 
 ```kotlin
 fun SphereNode(
@@ -1077,7 +1129,8 @@ A cylinder along the Y axis with top and bottom caps.
 <div class="sv-node-demo" markdown="1">
 <div class="sv-node-demo__media" markdown="1">
 
-![Brushed steel cylinder rendered on Android with CylinderNode](assets/images/nodes/cylinder-node.webp){ width="320" height="300" loading="lazy" decoding="async" }
+![Brushed steel cylinder rendered on Android with CylinderNode in light studio](assets/images/nodes/cylinder-node-light.webp){ .sv-theme-light width="360" height="270" loading="lazy" decoding="async" }
+![Brushed steel cylinder rendered on Android with CylinderNode in dark studio](assets/images/nodes/cylinder-node-dark.webp){ .sv-theme-dark width="360" height="270" loading="lazy" decoding="async" }
 
 <p class="sv-shot-cap">Cylinder tilted so its top cap catches the light.</p>
 
@@ -1097,7 +1150,7 @@ CylinderNode(
     radius = 0.25f,
     height = 0.65f,
     sideCount = 24,
-    rotation = Rotation(x = 18f),
+    rotation = Rotation(x = 20f, y = 30f),
     materialInstance = steel
 )
 ```
@@ -1105,7 +1158,7 @@ CylinderNode(
 </div>
 </div>
 
-### Signature
+### Signature {#cylindernode-signature}
 
 ```kotlin
 fun CylinderNode(
@@ -1127,9 +1180,10 @@ A cone pointing upward along the Y axis with a circular base cap. Useful for arr
 <div class="sv-node-demo" markdown="1">
 <div class="sv-node-demo__media" markdown="1">
 
-![Smooth white cone rendered on Android with ConeNode](assets/images/nodes/cone-node.webp){ width="300" height="300" loading="lazy" decoding="async" }
+![Smooth metallic cone rendered on Android with ConeNode in light studio](assets/images/nodes/cone-node-light.webp){ .sv-theme-light width="360" height="270" loading="lazy" decoding="async" }
+![Smooth metallic cone rendered on Android with ConeNode in dark studio](assets/images/nodes/cone-node-dark.webp){ .sv-theme-dark width="360" height="270" loading="lazy" decoding="async" }
 
-<p class="sv-shot-cap">Smooth cone rendered with <code>ConeNode</code>.</p>
+<p class="sv-shot-cap">Smooth cone tilted forward with <code>ConeNode</code>.</p>
 
 </div>
 <div class="sv-node-demo__code" markdown="1">
@@ -1146,7 +1200,7 @@ ConeNode(
     radius = 0.35f,
     height = 0.7f,
     sideCount = 24,
-    rotation = Rotation(x = 18f),
+    rotation = Rotation(x = 20f, y = 30f),
     materialInstance = matteWhite
 )
 ```
@@ -1154,7 +1208,7 @@ ConeNode(
 </div>
 </div>
 
-### Signature
+### Signature {#conenode-signature}
 
 ```kotlin
 fun ConeNode(
@@ -1171,14 +1225,15 @@ fun ConeNode(
 
 ## TorusNode
 
-A ring (donut) lying in the XZ plane around `center`. Tilt `rotation = Rotation(x = 70f)` to face the viewer like a hoop.
+A ring (donut) lying in the XZ plane around `center`. Tilt `rotation = Rotation(x = 65f, y = 30f)` to stand it up so the hole faces the viewer.
 
 <div class="sv-node-demo" markdown="1">
 <div class="sv-node-demo__media" markdown="1">
 
-![Gold ring rendered on Android with TorusNode](assets/images/nodes/torus-node.webp){ width="320" height="300" loading="lazy" decoding="async" }
+![Gold ring rendered on Android with TorusNode in light studio](assets/images/nodes/torus-node-light.webp){ .sv-theme-light width="360" height="270" loading="lazy" decoding="async" }
+![Gold ring rendered on Android with TorusNode in dark studio](assets/images/nodes/torus-node-dark.webp){ .sv-theme-dark width="360" height="270" loading="lazy" decoding="async" }
 
-<p class="sv-shot-cap">Gold ring stood up with <code>Rotation(x = 70f)</code>.</p>
+<p class="sv-shot-cap">Gold ring tilted with <code>Rotation(x = 65f, y = 30f)</code>.</p>
 
 </div>
 <div class="sv-node-demo__code" markdown="1">
@@ -1195,7 +1250,7 @@ val gold = remember(materialLoader) {
 TorusNode(
     majorRadius = 0.3f,
     minorRadius = 0.1f,
-    rotation = Rotation(x = 70f),
+    rotation = Rotation(x = 65f, y = 30f),
     materialInstance = gold
 )
 ```
@@ -1203,7 +1258,7 @@ TorusNode(
 </div>
 </div>
 
-### Signature
+### Signature {#torusnode-signature}
 
 ```kotlin
 fun TorusNode(
@@ -1226,7 +1281,8 @@ A cylinder with hemispherical caps — the canonical physics collision shape. To
 <div class="sv-node-demo" markdown="1">
 <div class="sv-node-demo__media" markdown="1">
 
-![Copper pill capsule rendered on Android with CapsuleNode](assets/images/nodes/capsule-node.webp){ width="300" height="280" loading="lazy" decoding="async" }
+![Copper pill capsule rendered on Android with CapsuleNode in light studio](assets/images/nodes/capsule-node-light.webp){ .sv-theme-light width="360" height="270" loading="lazy" decoding="async" }
+![Copper pill capsule rendered on Android with CapsuleNode in dark studio](assets/images/nodes/capsule-node-dark.webp){ .sv-theme-dark width="360" height="270" loading="lazy" decoding="async" }
 
 <p class="sv-shot-cap">Copper pill built with <code>CapsuleNode</code>.</p>
 
@@ -1245,7 +1301,7 @@ val copper = remember(materialLoader) {
 CapsuleNode(
     radius = 0.18f,
     height = 0.35f,
-    rotation = Rotation(x = 18f),
+    rotation = Rotation(x = 20f, y = 30f),
     materialInstance = copper
 )
 ```
@@ -1253,7 +1309,7 @@ CapsuleNode(
 </div>
 </div>
 
-### Signature
+### Signature {#capsulenode-signature}
 
 ```kotlin
 fun CapsuleNode(
@@ -1276,7 +1332,8 @@ A flat quad. Useful as a floor, wall, backdrop, or surface panel.
 <div class="sv-node-demo" markdown="1">
 <div class="sv-node-demo__media" markdown="1">
 
-![Violet tilted quad rendered on Android with PlaneNode](assets/images/nodes/plane-node.webp){ width="300" height="260" loading="lazy" decoding="async" }
+![Violet tilted quad rendered on Android with PlaneNode in light studio](assets/images/nodes/plane-node-light.webp){ .sv-theme-light width="360" height="270" loading="lazy" decoding="async" }
+![Violet tilted quad rendered on Android with PlaneNode in dark studio](assets/images/nodes/plane-node-dark.webp){ .sv-theme-dark width="360" height="270" loading="lazy" decoding="async" }
 
 <p class="sv-shot-cap">Flat XY quad facing +Z with <code>size.z = 0f</code>.</p>
 
@@ -1291,7 +1348,7 @@ val violet = remember(materialLoader) {
 PlaneNode(
     size = Size(x = 0.6f, y = 0.6f, z = 0f),
     normal = Direction(z = 1f),
-    rotation = Rotation(x = 18f, z = 25f),
+    rotation = Rotation(x = 20f, y = 30f),
     materialInstance = violet
 )
 ```
@@ -1299,7 +1356,7 @@ PlaneNode(
 </div>
 </div>
 
-### Signature
+### Signature {#planenode-signature}
 
 ```kotlin
 fun PlaneNode(
@@ -1338,11 +1395,10 @@ directional-light shadow. Place it at the model's floor height. It does not inte
 <div class="sv-node-demo__code" markdown="1">
 
 ```kotlin
-val white = remember(materialLoader) {
-    materialLoader.createColorInstance(Color.White)
-}
-
 SceneView {
+    val white = remember(materialLoader) {
+        materialLoader.createColorInstance(Color.White)
+    }
     SphereNode(radius = 0.5f, materialInstance = white)
     LightNode(
         type = LightManager.Type.DIRECTIONAL,
@@ -1379,10 +1435,10 @@ Procedural soft contact shadow under floor, table, or wall-mounted objects. Unli
 <div class="sv-node-demo" markdown="1">
 <div class="sv-node-demo__media" markdown="1">
 
-![Ceramic vase with floor ContactShadow next to unshadowed twin in light mode](assets/images/nodes/contact-shadow-floor-light.webp){ .sv-theme-light width="480" height="391" loading="lazy" decoding="async" }
-![Ceramic vase with floor ContactShadow next to unshadowed twin in dark mode](assets/images/nodes/contact-shadow-floor-dark.webp){ .sv-theme-dark width="480" height="391" loading="lazy" decoding="async" }
+![Ceramic vase with floor ContactShadow next to unshadowed twin in light mode](assets/images/nodes/contact-shadow-floor-light.webp){ .sv-theme-light width="540" height="480" loading="lazy" decoding="async" }
+![Ceramic vase with floor ContactShadow next to unshadowed twin in dark mode](assets/images/nodes/contact-shadow-floor-dark.webp){ .sv-theme-dark width="540" height="480" loading="lazy" decoding="async" }
 
-<p class="sv-shot-cap">Left: <code>ContactShadow(Floor)</code>. Right: identical vase with no shadow.</p>
+<p class="sv-shot-cap">Left vase uses <code>ContactShadow(context = ContactShadowContext.Floor)</code>; the demo places an unshadowed twin on the right for comparison.</p>
 
 </div>
 <div class="sv-node-demo__code" markdown="1">
@@ -1417,7 +1473,7 @@ For a **wall-mounted** object (such as a clock or TV), set `context = ContactSha
 ![Wall clock with soft wall ContactShadow next to unshadowed clock in light mode](assets/images/nodes/contact-shadow-wall-light.webp){ .sv-theme-light width="600" height="433" loading="lazy" decoding="async" }
 ![Wall clock with soft wall ContactShadow next to unshadowed clock in dark mode](assets/images/nodes/contact-shadow-wall-dark.webp){ .sv-theme-dark width="600" height="433" loading="lazy" decoding="async" }
 
-<p class="sv-shot-cap"><code>ContactShadowContext.Wall</code> drops a soft shadow below wall props.</p>
+<p class="sv-shot-cap">Left clock uses <code>ContactShadow(context = ContactShadowContext.Wall)</code>; the demo adds an unshadowed clock on the right.</p>
 
 </div>
 <div class="sv-node-demo__code" markdown="1">
@@ -1433,7 +1489,7 @@ ContactShadow(
 </div>
 </div>
 
-### Signature
+### Signature {#contactshadow-signature}
 
 ```kotlin
 fun ContactShadow(
@@ -1450,8 +1506,8 @@ fun ContactShadow(
 )
 ```
 
-- Pass `footprint = ContactShadowFootprint(halfU = 1.1f, halfV = 0.47f, fade = 0.12f)` for rectangular furniture instead of the default ellipse.
-- **Note:** `size` and `normal` are baked into the mesh at creation (`remember`). Keep them constant across state changes and animate `intensity` or `footprint` instead.
+- Pass `size = Size(2.44f, 0f, 1.18f)` and `footprint = ContactShadowFootprint(halfU = 1.1f, halfV = 0.47f, fade = 0.12f)` for rectangular furniture instead of the default ellipse — make `size` at least `2 × (halfExtent + fade)` on each axis so the fade is not clipped at the quad border.
+- **Note:** `size` and `normal` are baked into the mesh (`remember(engine, materialLoader, size, normal)`): changing them recreates the node. Animate `intensity` or `footprint` instead.
 
 ## TubeNode
 
@@ -1460,9 +1516,10 @@ A visible laser beam, glowing ray, route, or drawing with a real 3D width: a tub
 <div class="sv-node-demo" markdown="1">
 <div class="sv-node-demo__media" markdown="1">
 
-![Closed glowing 3D spline drawn with TubeNode on Android](assets/images/nodes/tube-node.webp){ width="560" height="498" loading="lazy" decoding="async" }
+![Closed 3D spline and dashed track drawn with TubeNode in light studio](assets/images/nodes/tube-node-light.webp){ .sv-theme-light width="640" height="480" loading="lazy" decoding="async" }
+![Closed 3D spline and dashed track drawn with TubeNode in dark studio](assets/images/nodes/tube-node-dark.webp){ .sv-theme-dark width="640" height="480" loading="lazy" decoding="async" }
 
-<p class="sv-shot-cap">Closed 3D spline and dashed track rendered with <code>TubeNode</code>.</p>
+<p class="sv-shot-cap">The Lines &amp; curves demo draws a sampled spline, dashed ground track, moving marker, and control spheres. This snippet draws a closed triangular <code>TubeNode</code>.</p>
 
 </div>
 <div class="sv-node-demo__code" markdown="1">
@@ -1470,7 +1527,7 @@ A visible laser beam, glowing ray, route, or drawing with a real 3D width: a tub
 ```kotlin
 val beam = remember(materialLoader) {
     materialLoader.createUnlitColorInstance(
-        Color(0xFF79A6FF)
+        Color(0xFF1E5AE8)
     )
 }
 
@@ -1489,7 +1546,7 @@ TubeNode(
 </div>
 </div>
 
-For a growing stroke or live trail, pass `capacity` so `TubeNode` reuses one allocated buffer.
+`closed = true` joins the last point back to the first. `capacity` reserves vertex and index buffers (`0`, the default, allocates to fit `points`; any positive value reserves at least that many points and doubles when exceeded without shrinking).
 
 ---
 
@@ -1544,7 +1601,7 @@ Arbitrary mesh from Filament vertex / index buffers. Use this when none of the p
 
 ![Cobalt procedural torus knot rendered with MeshNode on Android](assets/images/nodes/mesh-node.webp){ width="540" height="490" loading="lazy" decoding="async" }
 
-<p class="sv-shot-cap"><code>custom-geometry</code> builds this 2,197-vertex torus knot with the same <code>Geometry.Builder</code> pipeline shown right.</p>
+<p class="sv-shot-cap">One triangle using the same <code>Geometry.Builder</code> pipeline as the pictured 2,197-vertex torus knot.</p>
 
 </div>
 <div class="sv-node-demo__code" markdown="1">
@@ -1557,9 +1614,11 @@ val geometry = remember(engine) {
             Geometry.Vertex(Position(x = 0.5f), Direction(z = 1f)),
             Geometry.Vertex(Position(y = 1f), Direction(z = 1f))
         ))
-        .indices(listOf(0, 1, 2))
+        .indices(listOf(0, 1, 2)) // 3 counterclockwise indices per triangle
         .build(engine)
 }
+// MeshNode borrows these buffers: declare disposal BEFORE MeshNode
+// so Compose detaches the node before freeing GPU buffers.
 DisposableEffect(geometry) {
     onDispose { engine.safeDestroyGeometry(geometry) }
 }
@@ -1571,7 +1630,7 @@ MeshNode(
     primitiveType = RenderableManager.PrimitiveType.TRIANGLES,
     vertexBuffer = geometry.vertexBuffer,
     indexBuffer = geometry.indexBuffer,
-    boundingBox = geometry.boundingBox,
+    boundingBox = geometry.boundingBox, // without it: culling and shadows disabled
     materialInstance = mat
 )
 ```
@@ -1579,7 +1638,9 @@ MeshNode(
 </div>
 </div>
 
-`MeshNode` keeps the buffers it was given. When the vertex count changes at runtime there is no `GeometryNode` composable: use the imperative class `io.github.sceneview.node.GeometryNode(engine, geometry, materialInstances)`, which owns the `Geometry` and follows `updateGeometry(vertices, indices)` rebuilds. Attach it under a composable parent with `Node(apply = { addChildNode(geometryNode) })` and destroy it yourself (`geometryNode.destroy()` in a `DisposableEffect`).
+`MeshNode` does not own the buffers it is handed: declare `DisposableEffect(geometry)` **before** `MeshNode` so detachment runs before disposal. Supply three counterclockwise indices per triangle, and always set `boundingBox` when bounds are known — when `null`, Filament disables culling as well as shadow casting and shadow receiving.
+
+When the vertex count changes at runtime there is no `GeometryNode` composable: use the imperative class `io.github.sceneview.node.GeometryNode(engine, geometry, materialInstances)`, which owns the `Geometry` and follows `updateGeometry(vertices, indices)` rebuilds. Attach it under a composable parent with `Node(apply = { addChildNode(geometryNode) })` and destroy it yourself (`geometryNode.destroy()` in a `DisposableEffect`).
 
 **When to use MeshNode vs CubeNode / SphereNode:**
 
@@ -1598,24 +1659,20 @@ Triangulated 2D polygon (`polygonPath`) in 3D space — stars, shields, floor ou
 
 ![Five-point yellow star filled by ShapeNode in Android SceneView](assets/images/nodes/shape-node.webp){ width="256" height="256" loading="lazy" decoding="async" }
 
-<p class="sv-shot-cap">5-point star extruded from <code>polygonPath</code> with <code>ShapeNode</code>.</p>
+<p class="sv-shot-cap">5-point star triangulated in the local XY plane, facing +Z, from <code>polygonPath</code> with <code>ShapeNode</code>.</p>
 
 </div>
 <div class="sv-node-demo__code" markdown="1">
 
 ```kotlin
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
-
 val yellow = remember(materialLoader) {
     materialLoader.createColorInstance(Color.Yellow)
 }
 val points = remember {
     List(10) { i ->
-        val angle = (i * 36f - 90f) * (PI.toFloat() / 180f)
+        val angle = (i * 36f - 90f) * (kotlin.math.PI.toFloat() / 180f)
         val r = if (i % 2 == 0) 0.5f else 0.2f
-        Position2(cos(angle) * r, sin(angle) * r)
+        Position2(kotlin.math.cos(angle) * r, kotlin.math.sin(angle) * r)
     }
 }
 
@@ -1628,7 +1685,7 @@ ShapeNode(
 </div>
 </div>
 
-### Signature
+### Signature {#shapenode-signature}
 
 ```kotlin
 fun ShapeNode(
@@ -1637,7 +1694,7 @@ fun ShapeNode(
     delaunayPoints: List<Position2> = listOf(),
     normal: Direction = io.github.sceneview.geometries.Shape.DEFAULT_NORMAL,
     uvScale: UvScale = UvScale(1.0f),
-    color: Color? = null,
+    color: io.github.sceneview.math.Color? = null,
     materialInstance: MaterialInstance? = null,
     position: Position = Position(x = 0f),
     rotation: Rotation = Rotation(x = 0f),
@@ -1688,6 +1745,7 @@ Read once by `TextNode`: `widthMeters`, `heightMeters`.
 <div class="sv-node-demo__code" markdown="1">
 
 ```kotlin
+val engine = rememberEngine()
 val cameraNode = rememberCameraNode(engine)
 
 SceneView(engine = engine, cameraNode = cameraNode) {
@@ -1695,7 +1753,7 @@ SceneView(engine = engine, cameraNode = cameraNode) {
         text = "Hello 3D",
         fontSize = 64f,
         widthMeters = 1.5f,
-        heightMeters = 0.5f,
+        heightMeters = 0.375f,
         position = Position(0f, 1.5f, -2f),
         cameraPositionProvider = {
             cameraNode.worldPosition
@@ -1728,7 +1786,7 @@ A textured quad. Three overloads exist — `bitmap: Bitmap`, `imageFileLocation:
 ![Framed ImageNode displaying built-in shapes preview in light theme](assets/images/nodes/image-panel-light.webp){ .sv-theme-light width="400" height="370" loading="lazy" decoding="async" }
 ![Framed ImageNode displaying built-in shapes preview in dark theme](assets/images/nodes/image-panel-dark.webp){ .sv-theme-dark width="400" height="370" loading="lazy" decoding="async" }
 
-<p class="sv-shot-cap">Image textured onto a flat 3D quad with <code>ImageNode</code>.</p>
+<p class="sv-shot-cap">Flat photo quad via <code>ImageNode</code> (shown inside a <code>CubeNode</code> frame and captioned in the 2D-in-3D demo).</p>
 
 </div>
 <div class="sv-node-demo__code" markdown="1">
@@ -1756,7 +1814,7 @@ Plays a video onto a 3D quad. Supports optional chroma keying (green-screen remo
 ![VideoNode playing video onto a framed 3D panel in light theme](assets/images/nodes/video-node-light.webp){ .sv-theme-light width="420" height="370" loading="lazy" decoding="async" }
 ![VideoNode playing video onto a framed 3D panel in dark theme](assets/images/nodes/video-node-dark.webp){ .sv-theme-dark width="420" height="370" loading="lazy" decoding="async" }
 
-<p class="sv-shot-cap">Video streamed onto a 3D quad with <code>VideoNode</code>.</p>
+<p class="sv-shot-cap">Streamed video via <code>VideoNode</code> (framed in the 2D-in-3D demo).</p>
 
 </div>
 <div class="sv-node-demo__code" markdown="1">
@@ -1777,6 +1835,8 @@ VideoNode(
 
 </div>
 </div>
+
+`videoPath` accepts an asset-relative path (`"videos/promo.mp4"`) or a URI with a scheme (`https://…`, `file://…`, `content://…`, `android.resource://…`). `autoPlay` reacts to state once ready (`true` starts or resumes playback, `false` pauses it). `onError` runs once with the opening exception or a `MediaPlayerException` if playback fails.
 
 The video is prepared off the main thread: the node appears once it is ready, and until then, or
 if it fails, it emits nothing. To show a placeholder and a fallback, hold the player yourself —
@@ -1812,24 +1872,28 @@ re-orients itself every frame. It faces the camera only when given a `cameraPosi
 ![Floating blue and gold diamond BillboardNode badge in light theme](assets/images/nodes/billboard-node-light.webp){ .sv-theme-light width="320" height="240" loading="lazy" decoding="async" }
 ![Floating blue and gold diamond BillboardNode badge in dark theme](assets/images/nodes/billboard-node-dark.webp){ .sv-theme-dark width="320" height="240" loading="lazy" decoding="async" }
 
-<p class="sv-shot-cap">Floating sprite badge kept facing the viewer with <code>BillboardNode</code>.</p>
+<p class="sv-shot-cap">Camera-facing sprite via <code>BillboardNode</code> (2D-in-3D demo).</p>
 
 </div>
 <div class="sv-node-demo__code" markdown="1">
 
 ```kotlin
-val cameraNode = rememberCameraNode(engine)
+@Composable
+fun CameraFacingBadge(bitmap: android.graphics.Bitmap) {
+    val engine = rememberEngine()
+    val cameraNode = rememberCameraNode(engine)
 
-SceneView(engine = engine, cameraNode = cameraNode) {
-    BillboardNode(
-        bitmap = bitmap,
-        widthMeters = 0.4f,
-        heightMeters = 0.4f,
-        position = Position(0f, 2f, 0f),
-        cameraPositionProvider = {
-            cameraNode.worldPosition
-        }
-    )
+    SceneView(engine = engine, cameraNode = cameraNode) {
+        BillboardNode(
+            bitmap = bitmap,
+            widthMeters = 0.4f,
+            heightMeters = 0.4f,
+            position = Position(0f, 2f, 0f),
+            cameraPositionProvider = {
+                cameraNode.worldPosition
+            }
+        )
+    }
 }
 ```
 
@@ -1872,7 +1936,9 @@ When several zones hold the camera, the highest `priority` wins (on a tie, the p
 In `ARSceneView`, a probe overrides the entire estimated IBL without blending. Estimates keep updating the fallback: leaving the zone restores the latest estimate, or the base environment before the first estimate (reset on environment change). Directional-light estimation continues independently. A light the app writes directly to `scene.indirectLight` is restored after a probe cycle, until a new environment or AR estimate supersedes it.
 
 ```kotlin
+val engine = rememberEngine()
 val scene = rememberScene(engine)
+val environmentLoader = rememberEnvironmentLoader(engine)
 val probeEnv = rememberHDREnvironment(environmentLoader, "environments/office.hdr")
     ?: rememberEnvironment(environmentLoader) // while the file loads, or if it is missing
 val cameraNode = rememberCameraNode(engine)
@@ -1881,6 +1947,7 @@ var cameraPos by remember { mutableStateOf(Position()) }
 SceneView(
     engine = engine,
     scene = scene,
+    environmentLoader = environmentLoader,
     cameraNode = cameraNode,
     onFrame = { cameraPos = cameraNode.worldPosition }
 ) {
@@ -1917,7 +1984,7 @@ sphereNode?.let { target ->
 }
 ```
 
-### Signature
+### Signature {#physicsnode-signature}
 
 ```kotlin
 fun PhysicsNode(
@@ -1944,9 +2011,9 @@ Follows a fixed ARCore `Anchor`. Once placed, the node stays pinned to that real
 <div class="sv-node-demo" markdown="1">
 <div class="sv-node-demo__media" markdown="1">
 
-![Brown leather armchair anchored to a tiled floor in Android AR](assets/images/guides/chair-ar-floor.webp){ width="600" height="800" loading="lazy" decoding="async" }
+![Brown leather armchair anchored to a tiled floor in Android AR](assets/images/guides/chair-ar-floor.webp){ width="600" height="820" loading="lazy" decoding="async" }
 
-<p class="sv-shot-cap">A placed model pinned to a real floor spot with <code>AnchorNode</code>.</p>
+<p class="sv-shot-cap">Real-scale armchair pinned to a floor spot with <code>AnchorNode</code>.</p>
 
 </div>
 <div class="sv-node-demo__code" markdown="1">
@@ -1979,8 +2046,11 @@ ARSceneView(
     anchors.forEach { anchor ->
         AnchorNode(anchor = anchor) {
             // One ModelInstance per node: two nodes on the same one draw a ghost.
-            rememberModelInstance(modelLoader, "models/drone.glb")?.let {
-                ModelNode(modelInstance = it, scaleToUnits = 0.3f)
+            rememberModelInstance(modelLoader, "models/chair.glb")?.let {
+                ModelNode(
+                    modelInstance = it,
+                    centerOrigin = Position(y = -1f)
+                )
             }
         }
     }
@@ -2027,11 +2097,11 @@ Attaches child nodes at the center of each detected ARCore `Plane` (floors, tabl
 
 ```kotlin
 var arSession by remember { mutableStateOf<Session?>(null) }
-val marker = remember(materialLoader) {
-    materialLoader.createColorInstance(Color(0xFF1565C0))
-}
 
 ARSceneView(onSessionCreated = { arSession = it }) {
+    val marker = remember(materialLoader) {
+        materialLoader.createColorInstance(Color(0xFF1565C0))
+    }
     val planes by rememberDetectedPlanes(session = arSession)
     planes.forEach { plane ->
         PlaneNode(plane = plane) {
@@ -2047,7 +2117,7 @@ ARSceneView(onSessionCreated = { arSession = it }) {
 </div>
 </div>
 
-### Signature
+### Signature {#ar-planenode-signature}
 
 ```kotlin
 fun PlaneNode(

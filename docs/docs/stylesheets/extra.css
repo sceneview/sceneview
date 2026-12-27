@@ -440,7 +440,8 @@ body .masthead { position:sticky; top:0; z-index:30; flex-shrink:0; }
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
+  object-position: center;
   border-radius: 0;
 }
 .md-typeset .sv-gallery-card__intent {
