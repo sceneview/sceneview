@@ -108,8 +108,8 @@
 }
 </script>
 <script src="/assets/theme.js"></script>
-<link rel="preload" href="/assets/home/hero-toy-car-dark.webp" as="image" fetchpriority="high" media="(prefers-color-scheme: dark)">
-<link rel="preload" href="/assets/home/hero-toy-car-light.webp" as="image" fetchpriority="high" media="(prefers-color-scheme: light)">
+<link rel="preload" href="/assets/home/hero-sheen-chair-dark.webp" as="image" fetchpriority="high" media="(prefers-color-scheme: dark)">
+<link rel="preload" href="/assets/home/hero-sheen-chair-light.webp" as="image" fetchpriority="high" media="(prefers-color-scheme: light)">
 <link rel="preload" href="/assets/fonts/inter/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1ZL7.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/v2.css?v=5.14">
 
@@ -145,16 +145,13 @@
 </svg>
 
 <main id="main">
-<!-- 1 · HERO — 3D SceneView cube backdrop + real ToyCar Android output + 3-platform quick install -->
+<!-- 1 · HERO — real SheenChair Android output + 10-line Compose snippet + 4-platform quick install -->
 <section class="hero-v5" aria-labelledby="hero-title">
-<div class="hero-cube-stage" aria-hidden="true">
-<img class="hero-cube-art" src="/assets/demos-v4/hero-cube-3d.webp" width="1920" height="1080" fetchpriority="high" alt="">
-</div>
 <div class="hero-v5-grid">
 <div class="hero-v5-copy">
-<div class="hero-eyebrow"><span class="hero-eyebrow-dot" aria-hidden="true"></span><span>Open-Source Android 3D &amp; AR SDK · Jetpack Compose + Filament</span></div>
+<div class="hero-eyebrow"><span class="hero-eyebrow-dot" aria-hidden="true"></span><span>Open-Source 3D &amp; AR · Compose + Filament</span></div>
 <h1 id="hero-title">Declarative 3D &amp; AR,<br>written like UI.</h1>
-<p class="hero-v5-lead">An open-source Kotlin &amp; Filament SDK for Android: embed interactive <code>glTF</code>/<code>GLB</code> models in Jetpack Compose and place them at 1:1 scale in ARCore with real shadows &amp; depth occlusion — zero game engine required.</p>
+<p class="hero-v5-lead">Open-source 3D &amp; AR for Android: embed interactive <code>glTF</code>/<code>GLB</code> models in Jetpack Compose and place them at 1:1 scale in ARCore with real shadows &amp; depth occlusion.</p>
 <div class="actions hero-v5-actions">
 <a class="btn btn--primary" href="/docs/quickstart/">Get started</a>
 <a class="btn btn--secondary" href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo">Try Android Demo</a>
@@ -187,34 +184,37 @@
 <p class="hero-proof-line">Android <b>Stable</b> · Android TV, web and desktop <b>Alpha</b> · Apache 2.0 · <a href="/web.html">SceneView Web (Alpha)&nbsp;→</a></p>
 </div>
 
-<div class="hero-stage-shell" id="hero-stage-shell" data-stage-mode="android">
+<div class="hero-stage-shell hero-stage-shell--synced" id="hero-stage-shell" data-stage-mode="android">
+<div id="hero-panel-android" class="hero-stage-viewport">
+<div class="hero-stage-hud hero-stage-hud--bar"><span class="hero-mode-dot" aria-hidden="true"></span><span>SheenChair.glb · Real Android output</span></div>
+<picture class="hero-stage-picture" data-theme-picture>
+<source srcset="/assets/home/hero-sheen-chair-light.webp" media="(prefers-color-scheme: light)" data-theme="light">
+<img class="hero-stage-cube-img" src="/assets/home/hero-sheen-chair-dark.webp" width="1080" height="607" fetchpriority="high" alt="Burnt-orange tufted velvet mid-century chair with walnut wood legs and a soft shadow under it, rendered on an Android studio screen by SceneStage.Studio">
+</picture>
+</div>
 <div class="hero-relight-code">
-<div class="hero-relight-code-bar"><span>Jetpack Compose · SceneView {{SCENEVIEW_VERSION}}</span><button class="hero-copy-btn" type="button" data-copy-text="import androidx.compose.runtime.Composable&#10;import io.github.sceneview.SceneStage&#10;import io.github.sceneview.SceneView&#10;import io.github.sceneview.rememberModelInstance&#10;&#10;@Composable&#10;fun ModelScreen() {&#10;    SceneView(stage = SceneStage.Studio) {&#10;        rememberModelInstance(&#10;            modelLoader,&#10;            &quot;https://sceneview.dev/models/platforms/ToyCar.glb&quot;&#10;        )?.let { ModelNode(it, scaleToUnits = 1f) }&#10;    }&#10;}">Copy</button></div>
+<div class="hero-relight-code-bar"><span>Jetpack Compose</span><button class="hero-copy-btn" type="button" data-copy-text="import androidx.compose.runtime.Composable&#10;import io.github.sceneview.SceneStage&#10;import io.github.sceneview.SceneView&#10;import io.github.sceneview.rememberModelInstance&#10;&#10;private const val CHAIR =&#10;    &quot;https://sceneview.dev/models/platforms/SheenChair.glb&quot;&#10;&#10;@Composable&#10;fun ModelScreen() {&#10;    SceneView(stage = SceneStage.Studio) {&#10;        rememberModelInstance(modelLoader, CHAIR)&#10;            ?.let { ModelNode(it, scaleToUnits = 1f) }&#10;    }&#10;}">Copy</button></div>
 <pre tabindex="0"><code><span class="k">import</span> androidx.compose.runtime.Composable
 <span class="k">import</span> io.github.sceneview.SceneStage
 <span class="k">import</span> io.github.sceneview.SceneView
 <span class="k">import</span> io.github.sceneview.rememberModelInstance
 
+<span class="k">private const val</span> CHAIR =
+    <span class="s">"https://sceneview.dev/models/platforms/SheenChair.glb"</span>
+
 <span class="k">@Composable</span>
 <span class="k">fun</span> <span class="f">ModelScreen</span>() {
     <span class="f">SceneView</span>(stage = SceneStage.Studio) {
-        <span class="f">rememberModelInstance</span>(
-            modelLoader,
-            <span class="s">"https://sceneview.dev/models/platforms/ToyCar.glb"</span>
-        )?.let { <span class="f">ModelNode</span>(it, scaleToUnits = 1f) }
+        <span class="f">rememberModelInstance</span>(modelLoader, CHAIR)
+            ?.let { <span class="f">ModelNode</span>(it, scaleToUnits = 1f) }
     }
 }</code></pre>
 </div>
-<div id="hero-panel-android" class="hero-stage-viewport">
-<img class="hero-stage-cube-img theme-dark-only" src="/assets/home/hero-toy-car-dark.webp" width="640" height="400" fetchpriority="high" alt="Toy Car 3D model on a red cloth, seen from three-quarters above on a dark screen with a soft shadow under it, rendered on Android by the SceneView Compose snippet">
-<img class="hero-stage-cube-img theme-light-only" src="/assets/home/hero-toy-car-light.webp" width="640" height="400" loading="lazy" alt="Toy Car 3D model on a red cloth, seen from three-quarters above on a light screen with a soft shadow under it, rendered on Android by the SceneView Compose snippet">
-<div class="hero-stage-hud"><span class="hero-mode-dot" aria-hidden="true"></span><span>ToyCar.glb · Real Android output</span></div>
 </div>
 </div>
-</div>
-<ul class="hero-clarity-strip" aria-label="What SceneView does">
-<li><strong>One composable</strong><span>Put an interactive model in an existing Android screen: <code>SceneStage.Studio</code> lets your background show behind it and lays a soft shadow under it. Drag, pinch and light work by default.</span></li>
-<li><strong>Grounded ARCore rendering</strong><span>Soft DPCF shadows by default, and models that hide behind real furniture on phones with depth: <code>depthMode</code> plus <code>sceneUnderstanding</code>.</span></li>
+<ul class="hero-clarity-strip hero-clarity-strip--hero" aria-label="Beyond a single model">
+<li><strong>ARCore at real 1:1 scale</strong><span>Place products on floors &amp; walls with <code>ARSceneView</code> and depth occlusion behind furniture.</span></li>
+<li><strong>Tap parts &amp; any 3D format</strong><span>Recolor fabrics via <code>onPartTap</code>, animate clips, or load <code>.3mf</code>, <code>.stl</code> and <code>.splat</code> files.</span></li>
 <li><strong>Apache 2.0 · Proven in prod</strong><span>Ships in Volkswagen, Philips Hue, IKEA, and Medal (<a href="/production.html">Google Play evidence&nbsp;→</a>).</span></li>
 </ul>
 </section>
