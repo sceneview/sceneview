@@ -46,7 +46,7 @@ object FingerDrawingFragment : DemoFragment {
 
     @Composable
     override fun Screen(onBack: () -> Unit) {
-        // Above the mode switch: the colour and thickness in hand survive 3D <-> AR.
+        // Above the mode switch: the color in hand, and the thickness of each mode, survive 3D <-> AR.
         val brush = rememberFingerBrush()
         DemoModeHost(
             modes = modes,
