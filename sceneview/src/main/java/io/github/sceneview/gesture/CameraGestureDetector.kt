@@ -325,7 +325,7 @@ open class CameraGestureDetector(
             }
 
         /** Clock the release velocity is measured against, in nanoseconds. Injectable for tests. */
-        internal var nanoTime: () -> Long = System::nanoTime
+        internal var nanoTime: () -> Long = CameraTouchClock::nanoTime
 
         /** Orbit / pan pointer velocity, in pixels. */
         private val grabInertia = InertiaTracker(
@@ -1134,7 +1134,9 @@ open class CameraGestureDetector(
     private var twoFingerTapDown: TouchPair? = null
     private var twoFingerTapDownTimeMs = 0L
 
-    fun onTouchEvent(event: MotionEvent) {
+    fun onTouchEvent(event: MotionEvent) = CameraTouchClock.during(event) { handleTouchEvent(event) }
+
+    private fun handleTouchEvent(event: MotionEvent) {
         val touch = touchPair(event)
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
@@ -1425,7 +1427,7 @@ class FovZoomCameraManipulator @JvmOverloads constructor(
     )
 
     /** Clock the release velocity is measured against, in nanoseconds. Injectable for tests. */
-    internal var nanoTime: () -> Long = System::nanoTime
+    internal var nanoTime: () -> Long = CameraTouchClock::nanoTime
 
     private fun nowSeconds(): Double = nanoTime() / 1_000_000_000.0
 
