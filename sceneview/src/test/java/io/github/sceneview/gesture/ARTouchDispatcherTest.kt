@@ -1,13 +1,10 @@
-package io.github.sceneview.ar
+package io.github.sceneview.gesture
 
 import android.os.Looper
 import android.os.SystemClock
 import android.view.MotionEvent
 import com.google.android.filament.Engine
 import io.github.sceneview.collision.HitResult
-import io.github.sceneview.gesture.GestureDetector
-import io.github.sceneview.gesture.MoveGestureDetector
-import io.github.sceneview.gesture.RotateGestureDetector
 import io.github.sceneview.node.Node
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -52,7 +49,7 @@ class ARTouchDispatcherTest {
             }
         },
     )
-    private val dispatch = ARTouchDispatcher.create(
+    private val dispatch = arTouchDispatcher(
         gestures,
         { event ->
             when (event.x) {

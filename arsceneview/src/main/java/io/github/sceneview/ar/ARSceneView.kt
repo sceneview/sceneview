@@ -118,6 +118,7 @@ import io.github.sceneview.collision.CollisionSystem
 import io.github.sceneview.collision.HitResult
 import io.github.sceneview.environment.Environment
 import io.github.sceneview.gesture.GestureDetector
+import io.github.sceneview.gesture.arTouchDispatcher
 import io.github.sceneview.loaders.EnvironmentLoader
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.loaders.ModelLoader
@@ -1267,7 +1268,7 @@ fun ARSceneView(
     val currentCollisionSystem = rememberUpdatedState(collisionSystem)
     val currentOnTouchEvent = rememberUpdatedState(onTouchEvent)
     val touchDispatcher = remember(gestureDetector) {
-        ARTouchDispatcher.create(
+        arTouchDispatcher(
             gestureDetector,
             { event -> currentCollisionSystem.value.hitTest(event).firstOrNull { it.node.isTouchable } },
             { event, hitResult -> currentOnTouchEvent.value?.invoke(event, hitResult) == true },

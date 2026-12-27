@@ -1,6 +1,7 @@
 package io.github.sceneview.gesture
 
 import android.view.MotionEvent
+import androidx.annotation.RestrictTo
 import io.github.sceneview.collision.HitResult
 import io.github.sceneview.node.Node
 
@@ -71,3 +72,15 @@ internal class SceneTouchDispatcher(
         if (!absorbed || event.actionMasked == MotionEvent.ACTION_DOWN) detector?.onTouchEvent(event)
     }
 }
+
+/**
+ * The touch listener of `ARSceneView`: the dispatch of `SceneView`, without an orbit camera.
+ *
+ * Shared by `SceneView` and `ARSceneView`; not part of the public API.
+ */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX)
+fun arTouchDispatcher(
+    gestures: GestureDetector,
+    hitTest: (MotionEvent) -> HitResult?,
+    onTouchEvent: (MotionEvent, HitResult?) -> Boolean,
+): (MotionEvent) -> Unit = SceneTouchDispatcher(gestures, hitTest, onTouchEvent, camera = null)
