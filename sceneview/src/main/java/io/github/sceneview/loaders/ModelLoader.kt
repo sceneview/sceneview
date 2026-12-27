@@ -268,7 +268,7 @@ class ModelLoader(
     private val settlingDestroys = SettlingDestroys(engine)
 
     // Builds a model's shader programs before a suspending load hands it out.
-    private val shaders = ModelShaders(engine)
+    private val shaders = ModelShaders(engine, this)
 
     // Asked before every call into gltfio that a destroyed loader or engine would turn into a
     // native abort (see LoaderLifecycle).

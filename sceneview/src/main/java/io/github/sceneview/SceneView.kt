@@ -573,8 +573,8 @@ fun SceneView(
     // back-reference threaded down the tree, because glTF sub-nodes are created by the loader and
     // never see the composable — `Node.attachedScene` is the one handle they all have.
     val sceneInvalidator = remember(engine, view, renderer) { RenderInvalidator() }
-    DisposableEffect(frameRateGate, sceneInvalidator, scene) {
-        sceneInvalidator.attach(frameRateGate, view)
+    DisposableEffect(frameRateGate, sceneInvalidator, scene, modelLoader) {
+        sceneInvalidator.attach(frameRateGate, view, modelLoader)
         SceneRenderInvalidators.register(scene, sceneInvalidator)
         // And by engine, for the one change no node announces: a geometry upload that had to
         // wait for the previous one and left from a Filament callback (#4365).
@@ -901,6 +901,8 @@ fun SceneView(
             }
             override fun onPause(owner: LifecycleOwner) {
                 isResumed.value = false
+                // A paused scene is not on screen: no model waits for its shader programs (#3717).
+                frameRateGate.restartPresenting()
                 viewNodeWindowManager?.pause()
             }
         }

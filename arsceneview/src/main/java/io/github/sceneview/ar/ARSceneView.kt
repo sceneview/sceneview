@@ -1363,9 +1363,21 @@ fun ARSceneView(
     // frame, never remove one.
     val frameRateGate = remember { FrameRateGate() }
     val sceneInvalidator = remember { RenderInvalidator() }
-    DisposableEffect(frameRateGate, sceneInvalidator, view) {
-        sceneInvalidator.attach(frameRateGate, view)
-        onDispose { sceneInvalidator.detach(frameRateGate) }
+    DisposableEffect(frameRateGate, sceneInvalidator, view, modelLoader, lifecycle) {
+        sceneInvalidator.attach(frameRateGate, view, modelLoader)
+        // A paused view is not on screen: attached anew, it has to draw again before a model
+        // waits for its shader programs (#3717).
+        val observer = object : DefaultLifecycleObserver {
+            override fun onPause(owner: LifecycleOwner) {
+                sceneInvalidator.detach(frameRateGate)
+                sceneInvalidator.attach(frameRateGate, view, modelLoader)
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            sceneInvalidator.detach(frameRateGate)
+        }
     }
     DisposableEffect(scene, sceneInvalidator) {
         // The one link every managed node has back to its view: `Node.requestRender()` resolves

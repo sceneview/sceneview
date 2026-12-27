@@ -12,6 +12,7 @@ import com.google.android.filament.gltfio.isReleased
 import io.github.sceneview.EngineRenderInvalidators
 import io.github.sceneview.isValid
 import io.github.sceneview.material.materialOrNull
+import io.github.sceneview.onScreenFor
 import io.github.sceneview.model.Model
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.coroutineScope
@@ -38,7 +39,9 @@ import kotlin.coroutines.resume
  * one that is drawn.
  *
  * Only a picture that was on screen when the model was asked for is protected: the scene somebody
- * is looking at when they pick another model. A model asked for with its screen, before a frame
+ * is looking at when they pick another model. It is the scene of the `SceneView` or `ARSceneView`
+ * given this loader: an engine is shared by every screen, and the frames of another screen, or of
+ * a paused one, say nothing of the one the model is for. A model asked for with its screen, before a frame
  * of it shows, is handed out as soon as it is loaded and its programs are built at its first
  * draw: there the wait only showed the first model later, by 0.3 to 0.6 s on the emulator trials
  * of #3717, the scene's own programs having held the picture just before anyway. Filament also
@@ -48,7 +51,7 @@ import kotlin.coroutines.resume
  * answers at once and compiles at the first draw, as before). The wait is bounded, and a program
  * that is not ready when the model is handed out is built at its first draw, as before.
  */
-internal class ModelShaders(private val engine: Engine) {
+internal class ModelShaders(private val engine: Engine, private val modelLoader: ModelLoader) {
 
     /** `false` hands every model out as soon as it is loaded: [ModelLoader.compileShadersAhead]. */
     var enabled = true
@@ -61,10 +64,13 @@ internal class ModelShaders(private val engine: Engine) {
     // The waits of the loads that are preparing now. Main thread.
     private val inFlight = ArrayList<CompletableDeferred<Unit>>()
 
-    /** The views of the engine that have a frame on screen. Taken when a load starts, for [prepare]. */
+    /**
+     * The views that have a frame on screen, among those of the composables given this loader:
+     * another screen of the same engine does not count. Taken when a load starts, for [prepare].
+     */
     fun viewsOnScreen(): List<View> =
         if (!enabled || silent) emptyList()
-        else EngineRenderInvalidators.views(engine).filter { it.hasPresented }.mapNotNull { it.view }
+        else EngineRenderInvalidators.views(engine).onScreenFor(modelLoader).mapNotNull { it.view }
 
     /**
      * Suspends until the programs [model] is drawn with by the views of [onScreenAtRequest] that

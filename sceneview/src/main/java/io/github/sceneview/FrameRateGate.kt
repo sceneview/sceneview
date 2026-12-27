@@ -7,6 +7,7 @@ import androidx.compose.runtime.remember
 import com.google.android.filament.Engine
 import com.google.android.filament.Scene
 import com.google.android.filament.View
+import io.github.sceneview.loaders.ModelLoader
 import io.github.sceneview.material.ShownMaterials
 import io.github.sceneview.material.materials
 import java.util.WeakHashMap
@@ -109,6 +110,11 @@ class FrameRateGate @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) construct
     internal fun presentsWith(view: Any) {
         if (presentedWith === view) return
         presentedWith = view
+        presentedFrames = 0
+    }
+
+    /** The view left the screen (paused, detached): back on it, it has to draw again to count. */
+    internal fun restartPresenting() {
         presentedFrames = 0
     }
 
@@ -274,13 +280,27 @@ class RenderInvalidator {
     internal var view: View? = null
         private set
 
+    /**
+     * The [ModelLoader] of the composable drawing with [view]: the loader whose models this view
+     * shows, and so the only one that prepares shader programs for it. An engine is shared by
+     * every screen by default, a loader is not.
+     */
+    @Volatile
+    internal var modelLoader: ModelLoader? = null
+        private set
+
     /** Whether a frame of [view] is on screen, see [FrameRateGate.hasPresented]. */
     internal val hasPresented: Boolean get() = gate?.hasPresented == true
 
-    /** [attach], naming the [view] the gate's frames are drawn with. */
+    /**
+     * [attach], naming the [view] the gate's frames are drawn with and the [modelLoader] of its
+     * composable. A view that was detached has to draw again before it counts as on screen:
+     * `ARSceneView` detaches and attaches its own when its host pauses.
+     */
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX)
-    fun attach(gate: FrameRateGate, view: View) {
+    fun attach(gate: FrameRateGate, view: View, modelLoader: ModelLoader) {
         this.view = view
+        this.modelLoader = modelLoader
         gate.presentsWith(view)
         attach(gate)
     }
@@ -300,6 +320,8 @@ class RenderInvalidator {
         if (this.gate === gate) {
             this.gate = null
             view = null
+            modelLoader = null
+            gate.restartPresenting()
         }
     }
 }
@@ -401,6 +423,16 @@ object EngineRenderInvalidators {
     /** The views rendering with [engine]. */
     internal fun views(engine: Engine): List<RenderInvalidator> = registry.registered(engine)
 }
+
+/**
+ * Among the views of an engine, those of the composables given [modelLoader] that have a frame on
+ * screen: what a model [modelLoader] loads now would join. The other screens of the engine are
+ * not its business: their lights select other programs, and their frames say nothing of the
+ * screen the model is for.
+ */
+internal fun List<RenderInvalidator>.onScreenFor(modelLoader: ModelLoader): List<RenderInvalidator> =
+    filter { it.modelLoader === modelLoader && it.hasPresented }
+
 
 /**
  * The storage behind [SceneRenderInvalidators], generic over the key so it can be tested on the
