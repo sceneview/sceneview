@@ -1,6 +1,8 @@
 package io.github.sceneview.gesture
 
 import android.content.Context
+import android.os.Build
+import android.util.TypedValue
 import android.view.MotionEvent
 import android.view.ViewConfiguration
 import androidx.annotation.RestrictTo
@@ -405,20 +407,23 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
     )
 
     /**
-     * Begins a pinch on the edge of the span slop. Android begins it where the fingers are when it
-     * recognizes it: on a busy screen most of the pinch is behind them.
+     * Begins a pinch where the fingers pass Android's thresholds. Android begins it where they are
+     * when it recognizes it: on a busy screen most of the pinch is behind them.
      */
     private class PinchDetector(context: Context, listener: OnScaleListener) :
         ScaleGestureDetector(context, listener) {
-        /** What Android's own detector waits for. */
+        /** What Android's own detector waits for: a change of the span, and fingers far enough apart. */
         private val spanSlop = 2f * ViewConfiguration.get(context).scaledTouchSlop
+        private val minSpan = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ViewConfiguration.get(context).scaledMinimumScalingSpan.toFloat()
+        } else {
+            TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_MM, 27f, context.resources.displayMetrics)
+        }
         private var landingSpan = 0f
-        private var previousSpan = 0f
         private var isFirstStep = false
 
         override fun onTouchEvent(event: MotionEvent): Boolean {
             val wasInProgress = isInProgress
-            previousSpan = currentSpan
             isFirstStep = !wasInProgress && event.pointerCount > 1
             return super.onTouchEvent(event).also {
                 isFirstStep = false
@@ -429,10 +434,10 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
         }
 
         override fun getScaleFactor(): Float {
-            if (!isFirstStep || !isInProgress) return super.getScaleFactor()
-            val edge = landingSpan + if (currentSpan > landingSpan) spanSlop else -spanSlop
-            // Fingers closer than Android's minimum span cross the edge before the pinch may begin.
-            return currentSpan / edge.coerceIn(minOf(previousSpan, currentSpan), maxOf(previousSpan, currentSpan))
+            // Without a landing, the app kept the event of the second finger: no way to catch up.
+            if (!isFirstStep || !isInProgress || landingSpan == 0f) return super.getScaleFactor()
+            val isSpreading = currentSpan > landingSpan
+            return currentSpan / if (isSpreading) maxOf(landingSpan + spanSlop, minSpan) else landingSpan - spanSlop
         }
     }
 

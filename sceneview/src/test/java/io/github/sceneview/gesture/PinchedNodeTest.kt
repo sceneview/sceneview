@@ -86,6 +86,31 @@ class PinchedNodeTest {
     }
 
     @Test
+    fun `fingers that land closer than a pinch may be give the same size at any rate`() {
+        val minSpan = ViewConfiguration.get(RuntimeEnvironment.getApplication()).scaledMinimumScalingSpan
+        for (rate in RATES) {
+            val node = node()
+            pinch(node, minSpan / 2f, minSpan * 1.5f, rate = rate, lift = false)
+
+            assertEquals("$rate moves a second", 1.5f, node.scale.x, 0.002f)
+        }
+    }
+
+    @Test
+    fun `a second finger whose landing the app kept does not resize the node`() {
+        // Small, so that a jump stays within `editableScaleRange` instead of being refused.
+        val node = node().apply { scale = Scale(0.25f) }
+        send(node, MotionEvent.ACTION_DOWN, 600f, fingers = 1)
+        repeat(3) {
+            clock += 16L
+            send(node, MotionEvent.ACTION_MOVE, 600f)
+        }
+
+        assertEquals(0.25f, node.scale.x, 0f)
+        assertEquals("an app that multiplies the steps", 1f, appScale, 0f)
+    }
+
+    @Test
     fun `fingers that come back bring the size back`() {
         for (rate in RATES) {
             val node = node()
