@@ -64,10 +64,10 @@ import io.github.sceneview.releaseOnExit
  * @param pitch      Playback pitch and speed multiplier, clamped to `[0.5f, 2f]`. Defaults to `1f`.
  * @param handleAudioFocus Whether the sound takes over from the user's music, for a soundtrack or a voice.
  *                   By default it plays over the music, like the sound of a game. With `true`,
- *                   it asks for Android's audio focus, shared by every node that does: the music
- *                   stops, a call pauses the sound until it ends, and unplugging the headphones
- *                   or starting music elsewhere pauses it until [AudioController.play]. Like
- *                   [source], a new value restarts the sound.
+ *                   it asks for Android's audio focus, shared by every node that does. The music
+ *                   stops. A call pauses the sound, which plays again after it unless you pause
+ *                   it meanwhile. Unplugged headphones, or music started elsewhere, pause it
+ *                   until [AudioController.play]. Like [source], a new value restarts the sound.
  * @param apply      Imperative configuration on the underlying [AudioController]. Use it
  *                   to capture a reference for play / pause from outside the tree.
  * @param content    Optional child nodes — declared in a [NodeScope] like any other node.
