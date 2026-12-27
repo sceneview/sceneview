@@ -42,7 +42,7 @@ class NodeEditingFeedbackMathTest {
 
     @Test
     fun `a pinch never turns a node inside out`() {
-        // A sensitivity of 2 makes -0.2 of a factor of 0.4, and 0 of 0.5.
+        // No pinch gives such a factor, a call of `Node.onScale` may.
         for (scale in listOf(Float3(1f), Float3(-1f, 1f, 1f))) for (factor in listOf(-0.2f, 0f)) {
             val edit = evaluateScaleEdit(scale, factor, defaultRange)
 

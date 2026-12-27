@@ -74,22 +74,20 @@ class NodeEditingFeedbackStateTest {
     }
 
     @Test
-    fun `a hard pinch with a high sensitivity leaves the node as it is`() {
+    fun `a hard pinch with a high sensitivity shrinks the node, and does not turn it inside out`() {
         node.isEditable = true
         node.scaleGestureSensitivity = 2f
         node.addEditingListener(feedback)
 
         pinch(factor = 240f / 600f)
 
-        assertEquals("not turned inside out", Scale(1f), node.scale)
-        assertEquals(NodeScaleLimit.Min, feedback.scaleLimit)
-        assertEquals(100f, feedback.scalePercent, 0f)
+        assertEquals("0.4 to the power of 2", 0.16f, node.scale.x, 1e-4f)
+        assertEquals(16f, feedback.scalePercent, 0.01f)
     }
 
     @Test
     fun `the badge follows the size of a mirrored node`() {
         node.isEditable = true
-        node.scaleGestureSensitivity = 1f
         node.scale = Scale(-1f, 1f, 1f)
         val mirrored = NodeEditingFeedbackState(node)
         node.addEditingListener(mirrored)

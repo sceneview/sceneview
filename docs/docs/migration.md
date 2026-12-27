@@ -29,6 +29,25 @@ support the project on [Open Collective](https://opencollective.com/sceneview).
 
 ---
 
+## SceneView 4.85 → 4.86 (Android)
+
+### A pinched node keeps its size between the fingers
+
+**Breaking change in behavior.** Pinch an editable node and it follows the fingers: twice as far
+apart, twice as large. Until 4.85 every touch event applied the whole pinch again, so a slow pinch
+ran to `editableScaleRange` within a few frames. If you only set `isEditable = true`, you change
+nothing.
+
+- **You set `scaleGestureSensitivity`:** remove it. The old default, `0.5`, and lower values were a
+  brake on that runaway. The default is now `1`, which follows the fingers; a value you keep is a
+  power of their ratio (`0.5`: fingers twice as far apart make the node 1.4 times larger).
+- **You compute the size in `onScale` as `startScale * detector.scaleFactor`:** write
+  `node.scale *= detector.scaleFactor`. The factor is now the step since the previous call, no longer
+  the whole pinch. This goes for `Node.onScale` and for `rememberOnGestureListener`. Code that reads
+  `detector.currentSpan` does not change.
+
+---
+
 ## SceneView 4.84.x → 4.85 (Android and Web)
 
 ### The pinch follows the fingers

@@ -28,7 +28,8 @@ enum class NodeScaleLimit { Min, Max }
  * [limit] names the bound that was hit, so feedback UIs can show *why* the node stopped
  * responding instead of appearing frozen.
  *
- * @param factor The damped scale factor that was applied (or attempted) this update.
+ * @param factor The scale factor that was applied, or attempted: while the updates are rejected, all
+ *               that the fingers did past the bound.
  * @param scale  The resulting local scale when [applied], otherwise the rejected scale.
  * @param applied Whether the node's scale was actually changed.
  * @param limit  The [Node.editableScaleRange] bound that rejected the update, or `null`
@@ -95,33 +96,32 @@ interface NodeEditingListener {
 
 /**
  * Evaluates one pinch update against [range] the exact way the gesture handler does:
- * all three axes of `currentScale * dampedFactor` must keep their sign and stay inside the
+ * all three axes of `currentScale * factor` must keep their sign and stay inside the
  * **absolute** range or the whole update is rejected.
  */
 internal fun evaluateScaleEdit(
     currentScale: Float3,
-    dampedFactor: Float,
+    factor: Float,
     range: ClosedFloatingPointRange<Float>
 ): NodeScaleEdit {
-    val newScale = currentScale * dampedFactor
+    val newScale = currentScale * factor
     // The window bounds a size: a mirrored node has a negative scale on one axis. The factor stays
-    // positive, or it would turn the node inside out: `scaleGestureSensitivity` above 1 takes a
-    // hard pinch below 0.
+    // positive, or it would turn the node inside out: an app may call `Node.onScale` with its own.
     val sizes = abs(newScale)
-    val applied = dampedFactor > 0f && sizes.x in range && sizes.y in range && sizes.z in range
+    val applied = factor > 0f && sizes.x in range && sizes.y in range && sizes.z in range
     // Read the bound off the rejected scale, not off the pinch direction: a node whose
     // scale already sits outside the window (`scaleToUnits` on a model authored in
     // hundreds of units lands far under the 0.1f default floor) is pinned against the
     // SAME bound whichever way the user pinches, and the direction would name the
     // opposite one.
-    val belowFloor = dampedFactor <= 0f ||
+    val belowFloor = factor <= 0f ||
         sizes.x < range.start || sizes.y < range.start || sizes.z < range.start
     val limit = when {
         applied -> null
         belowFloor -> NodeScaleLimit.Min
         else -> NodeScaleLimit.Max
     }
-    return NodeScaleEdit(factor = dampedFactor, scale = newScale, applied = applied, limit = limit)
+    return NodeScaleEdit(factor = factor, scale = newScale, applied = applied, limit = limit)
 }
 
 /**

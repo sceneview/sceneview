@@ -2290,7 +2290,8 @@ fun rememberCollisionSystem(
  * - [onDoubleTap] — double-tap on a node or empty space
  * - [onMove] / [onMoveBegin] / [onMoveEnd] — drag gesture on a node
  * - [onRotate] / [onRotateBegin] / [onRotateEnd] — two-finger rotate gesture
- * - [onScale] / [onScaleBegin] / [onScaleEnd] — pinch-to-scale gesture
+ * - [onScale] / [onScaleBegin] / [onScaleEnd] — pinch-to-scale gesture; `detector.scaleFactor` is
+ *   the step since the previous call: multiply the current size by it, not the size at the start
  *
  * ```kotlin
  * onGestureListener = rememberOnGestureListener(
