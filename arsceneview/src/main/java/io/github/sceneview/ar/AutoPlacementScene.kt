@@ -739,6 +739,8 @@ fun rememberAutoPlacementState(): AutoPlacementState = remember { AutoPlacementS
  *   or MP4 video. Capture includes the camera feed and any nodes [ARSceneView] renders, even
  *   before placement. Compose draws [ARCoachingOverlay] above the scene, so it never appears
  *   in the capture. The default `null` disables mirroring.
+ * @param objectExposure exposure of all lit objects in stops, as in [ARSceneView]. `1f` doubles
+ *   exposure, `-1f` halves it and `0f` leaves it unchanged. The camera image stays the same.
  */
 @Suppress("LongParameterList")
 @Composable
@@ -771,6 +773,7 @@ fun AutoPlacementScene(
     lifecycle: Lifecycle = LocalLifecycleOwner.current.lifecycle,
     sceneContent: (@Composable ARSceneScope.() -> Unit)? = null,
     surfaceMirrorer: SurfaceMirrorer? = null,
+    objectExposure: Float = 0f,
     content: @Composable ARSceneScope.(AutoPlacementResult) -> Unit,
 ) {
     var viewport by remember { mutableStateOf(IntSize.Zero) }
@@ -842,6 +845,7 @@ fun AutoPlacementScene(
                 isOpaque = isOpaque,
                 sessionConfiguration = sessionConfiguration,
                 surfaceMirrorer = surfaceMirrorer,
+                objectExposure = objectExposure,
                 // Keep ARCore depth stable across discovery, placement and adjustment (#5773).
                 planeRenderer = state.showsPlaneGuide,
                 planeFindingMode = autoPlacementPlaneFindingMode(surface),
@@ -1094,6 +1098,72 @@ fun AutoPlacementScene(
     onPlaced = onPlaced,
     // Only the main overload has it: without it this call resolves to this overload again.
     sceneContent = null,
+    content = content,
+)
+
+/** Keeps the 4.85 JVM signature and calls with positional [surfaceMirrorer] and [content]. */
+@Suppress("LongParameterList")
+@Composable
+fun AutoPlacementScene(
+    assetReady: Boolean,
+    modifier: Modifier = Modifier,
+    state: AutoPlacementState = rememberAutoPlacementState(),
+    surface: PlacementSurface = PlacementSurface.SURFACE,
+    engine: Engine = rememberEngine(),
+    modelLoader: ModelLoader = rememberModelLoader(engine),
+    materialLoader: MaterialLoader = rememberMaterialLoader(engine),
+    groundShadows: Boolean = false,
+    coaching: Boolean = true,
+    coachingContentPadding: PaddingValues = PaddingValues(0.dp),
+    playbackDataset: File? = null,
+    onARCoreAvailability: ((availability: ARCoreAvailability?) -> Unit)? = null,
+    onTrackingFailureChanged: ((TrackingFailureReason?) -> Unit)? = null,
+    onSessionFailed: ((Exception) -> Unit)? = null,
+    onPlaced: ((AutoPlacementResult) -> Unit)? = null,
+    onCameraPermissionStateChanged: ((ARCameraPermissionState?) -> Unit)? = null,
+    cameraStream: ARCameraStream? = rememberARCameraStream(materialLoader),
+    surfaceType: SurfaceType = SurfaceType.Surface,
+    isOpaque: Boolean = true,
+    sessionConfiguration: ((session: Session, Config) -> Unit)? = null,
+    onSessionCreated: ((session: Session) -> Unit)? = null,
+    onSessionResumed: ((session: Session) -> Unit)? = null,
+    onSessionPaused: ((session: Session) -> Unit)? = null,
+    onSessionUpdated: ((session: Session, frame: Frame) -> Unit)? = null,
+    onSessionFailure: ((failure: ARSessionFailure) -> Unit)? = null,
+    lifecycle: Lifecycle = LocalLifecycleOwner.current.lifecycle,
+    sceneContent: (@Composable ARSceneScope.() -> Unit)? = null,
+    surfaceMirrorer: SurfaceMirrorer?,
+    content: @Composable ARSceneScope.(AutoPlacementResult) -> Unit,
+): Unit = AutoPlacementScene(
+    assetReady = assetReady,
+    modifier = modifier,
+    state = state,
+    surface = surface,
+    engine = engine,
+    modelLoader = modelLoader,
+    materialLoader = materialLoader,
+    groundShadows = groundShadows,
+    coaching = coaching,
+    coachingContentPadding = coachingContentPadding,
+    playbackDataset = playbackDataset,
+    onARCoreAvailability = onARCoreAvailability,
+    onTrackingFailureChanged = onTrackingFailureChanged,
+    onSessionFailed = onSessionFailed,
+    onPlaced = onPlaced,
+    onCameraPermissionStateChanged = onCameraPermissionStateChanged,
+    cameraStream = cameraStream,
+    surfaceType = surfaceType,
+    isOpaque = isOpaque,
+    sessionConfiguration = sessionConfiguration,
+    onSessionCreated = onSessionCreated,
+    onSessionResumed = onSessionResumed,
+    onSessionPaused = onSessionPaused,
+    onSessionUpdated = onSessionUpdated,
+    onSessionFailure = onSessionFailure,
+    lifecycle = lifecycle,
+    sceneContent = sceneContent,
+    surfaceMirrorer = surfaceMirrorer,
+    objectExposure = 0f,
     content = content,
 )
 

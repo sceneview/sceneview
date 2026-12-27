@@ -142,7 +142,9 @@ class PlaneRendererDepthOcclusionTest {
                     listOf(
                         "cameraStream: ARCameraStream? = rememberARCameraStream(materialLoader),",
                         "cameraStream = cameraStream,",
-                        // The binary-compatibility overload also forwards the stream unchanged.
+                        // The 4.85 and earlier overloads also forward the stream unchanged.
+                        "cameraStream: ARCameraStream? = rememberARCameraStream(materialLoader),",
+                        "cameraStream = cameraStream,",
                         "cameraStream: ARCameraStream? = rememberARCameraStream(materialLoader),",
                         "cameraStream = cameraStream,",
                     ),

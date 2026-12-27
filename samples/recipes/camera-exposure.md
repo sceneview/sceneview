@@ -6,15 +6,13 @@
 
 **Demo:** `none`
 
-Exposure makes the 3D objects brighter or darker. It never changes the camera image, which
-SceneView draws as ARCore delivers it. Pick the line that matches what you see:
+From 4.86, pass `objectExposure = 1f` to `ARSceneView` or `AutoPlacementScene` to brighten
+all lit objects by one stop. This doubles their exposure before tone mapping. Try `-1f` for
+half the exposure or `0f` to reset. The camera image, unlit materials and contact shadows
+stay the same.
 
-| What you see | What to change |
-|---|---|
-| The object is too dark or too bright next to the real things around it | The exposure of your own `cameraNode`, in stops: the code below |
-| The object gets dark when the room is dark, and must stay well lit | [Keep the light constant](#keep-the-light-constant) |
-| The camera image itself is too dark | [Brighten the camera image](#brighten-the-camera-image) |
-| The objects are entirely white, and the code sets `cameraExposure` | [Remove it](#leave-cameraexposure-alone) |
+If the object should look the same in every room, [keep the light constant](#keep-the-light-constant).
+If the room itself looks dark, [brighten the camera image](#brighten-the-camera-image).
 
 ## Android (Kotlin + Jetpack Compose)
 
@@ -28,7 +26,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -38,43 +35,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.google.ar.core.Anchor
 import com.google.ar.core.Frame
-import io.github.sceneview.ar.ARDefaultCameraNode
 import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.ar.arcore.createAnchorOrNull
 import io.github.sceneview.ar.placementHit
-import io.github.sceneview.ar.rememberARCameraNode
-import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberModelInstance
-import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberOnGestureListener
-import kotlin.math.pow
 
 @Composable
 fun ARObjectExposure(modelUrl: String = MODEL_URL) {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-    val cameraNode = rememberARCameraNode(engine)
-    val model = rememberModelInstance(modelLoader, modelUrl)
     var frame by remember { mutableStateOf<Frame?>(null) }
     var anchor by remember { mutableStateOf<Anchor?>(null) }
     var stops by remember { mutableFloatStateOf(0f) }
-
-    // One stop up doubles the ISO: objects twice as bright. One stop down halves it.
-    LaunchedEffect(cameraNode, stops) {
-        cameraNode.setExposure(
-            ARDefaultCameraNode.DEFAULT_APERTURE,
-            ARDefaultCameraNode.DEFAULT_SHUTTER_SPEED,
-            ARDefaultCameraNode.DEFAULT_ISO * 2f.pow(stops),
-        )
-    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         // Tap a detected surface to place the object.
         ARSceneView(
             modifier = Modifier.weight(1f),
-            engine = engine,
-            modelLoader = modelLoader,
-            cameraNode = cameraNode,
+            objectExposure = stops,
             planeRenderer = anchor == null,
             onSessionUpdated = { _, updatedFrame -> frame = updatedFrame },
             onSessionPaused = { frame = null },
@@ -92,6 +69,7 @@ fun ARObjectExposure(modelUrl: String = MODEL_URL) {
                 },
             ),
         ) {
+            val model = rememberModelInstance(modelLoader, modelUrl)
             anchor?.let { placed ->
                 AnchorNode(anchor = placed) {
                     model?.let { ModelNode(modelInstance = it) }
@@ -116,8 +94,18 @@ fun ARObjectExposure(modelUrl: String = MODEL_URL) {
 private const val MODEL_URL = "https://sceneview.dev/models/platforms/SheenChair.glb"
 ```
 
-For a fixed correction, drop the slider and start `stops` at the value you chose.
-`AutoPlacementScene` has no `cameraNode` parameter: place the object in `ARSceneView`, as here.
+For automatic placement, pass the same `objectExposure = stops` to `AutoPlacementScene`.
+The slider works before and after placement. For a fixed correction, pass a number directly.
+
+## Migrating from `cameraExposure`
+
+If the object is white, remove `cameraExposure` and start at `objectExposure = 0f`.
+The deprecated overload still sends its value to Filament on the old absolute scale.
+There is no direct substitution. If you used the 4.85 recipe, remove the custom camera
+and its `LaunchedEffect` and pass the slider's stops directly.
+
+With your own `cameraNode`, the stops scale its original ISO within Filament's range of
+10 to 204,800. Returning to zero or removing the scene restores the original settings.
 
 ## Keep the light constant
 
@@ -193,21 +181,7 @@ fun ARBrighterPicture(torch: Boolean = false, stops: Float = 1f) {
 Keep `ToneMapper.Filmic()` and `luminanceScaling(true)`: the camera image is prepared for this pair,
 and its colors drift with another one.
 
-## Leave `cameraExposure` alone
-
-Keep `ARSceneView(cameraExposure = …)` at `null`. It is an absolute exposure, neither stops nor a
-multiplier: `0.5f` and `2f`, which this page advised up to 4.84, both draw the chair above entirely
-white. No value comes closer than 1,700 times too bright, and none changes the camera image.
-
 ## iOS (Swift + SwiftUI)
 
-`ARSceneView(cameraExposure:)` is a different mechanism: stops, applied to the final picture, camera
-image included. Never copy a value across platforms.
-
-## Key concepts
-
-| Concept | Detail |
-|---|---|
-| One stop up, one stop down | Twice the ISO, half the ISO |
-| Default exposure | `ARDefaultCameraNode`: f/12, 1/200 s, ISO 200 |
-| What it changes | Lit 3D objects. Not the camera image, nor objects with an unlit material |
+In the retired Swift package, `ARSceneView(cameraExposure:)` changes the entire rendered
+picture, including the camera image. Android's `objectExposure` only affects lit objects.

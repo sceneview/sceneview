@@ -551,6 +551,29 @@ describe("ar/anchor-detached-on-dispose", () => {
 describe("ar/camera-exposure-scale", () => {
   const RULE = "ar/camera-exposure-scale";
 
+  it("accepts stops on both AR scenes and in the slider recipe", () => {
+    expect(validateCode("ARSceneView(objectExposure = -0.5f) { }")).toEqual([]);
+    expect(
+      validateCode("AutoPlacementScene(assetReady = true, objectExposure = stops) { }")
+    ).toEqual([]);
+    const { code } = SAMPLES["camera-exposure"];
+    expect(code).toContain("objectExposure = stops");
+    expect(code).not.toContain("setExposure(");
+    expect(validateCode(code)).toEqual([]);
+  });
+
+  it("points old calls to stops without suggesting the same number on the new scale", () => {
+    const issues = validateCode("ARSceneView(cameraExposure = 0.00006f) { }");
+    expect(issues.map(({ rule }) => rule)).toEqual([RULE]);
+    expect(issues[0].message).toContain("objectExposure");
+    expect(issues[0].message).toContain("stops");
+  });
+
+  it("rejects mixing the two overloads even when the old argument is null", () => {
+    const issues = validateCode("ARSceneView(cameraExposure = null, objectExposure = 1f) { }");
+    expect(issues.some((issue) => issue.rule === RULE && issue.severity === "error")).toBe(true);
+  });
+
   it("flags every value, the ones our docs advised first", () => {
     for (const value of ["0.5f", "2.0f", "-1f", "exposure", "if (dark) 2f else null"]) {
       const code = `ARSceneView(cameraExposure = ${value}) { }`;
@@ -1099,8 +1122,8 @@ describe("symbols/unknown-parameter", () => {
         .map((overload) => overload.map(({ name }) => name))
         .filter((names) => names.includes(parameter))
         .map((names) => names.slice(names.indexOf(parameter) - 1, names.indexOf(parameter) + 2));
-    expect(around("AutoPlacementScene", "surfaceMirrorer")).toEqual([
-      ["sceneContent", "surfaceMirrorer", "content"],
+    expect(around("AutoPlacementScene", "objectExposure")).toEqual([
+      ["surfaceMirrorer", "objectExposure", "content"],
     ]);
     expect(around("SplatNode", "scaleToUnits")).toEqual([
       ["shownSplats", "scaleToUnits", "centerOrigin"],

@@ -388,29 +388,13 @@ rememberModelInstance(modelLoader, "models/helmet.glb")?.let { instance ->
 
 ### AR object too dark, too bright, or all white
 
-**All white:** remove `cameraExposure` from `ARSceneView`. This page advised `0.5f` or `2f` up to
-4.84, but every value draws the objects at least 1,700 times too bright. Only `null` is right.
+If lit objects turn white, remove `cameraExposure`. Its deprecated overload still uses
+Filament's absolute scale. Start at `objectExposure = 0f` and adjust in stops.
 
-**Too dark or too bright in the room:** set the exposure of your own `cameraNode`, in stops. It
-changes the objects and leaves the camera image as it is:
-
-```kotlin
-import kotlin.math.pow
-
-var stops by remember { mutableFloatStateOf(0f) } // 1f: twice as bright, -1f: half as bright
-val cameraNode = rememberARCameraNode(engine)
-LaunchedEffect(cameraNode, stops) {
-    cameraNode.setExposure(
-        ARDefaultCameraNode.DEFAULT_APERTURE,
-        ARDefaultCameraNode.DEFAULT_SHUTTER_SPEED,
-        ARDefaultCameraNode.DEFAULT_ISO * 2f.pow(stops),
-    )
-}
-ARSceneView(engine = engine, cameraNode = cameraNode) { }
-```
-
-The [recipe](recipes/camera-exposure.md) has the whole screen, with a slider, and shows how to keep the
-light constant when the room is dark.
+From 4.86, use `objectExposure = 1f` on `ARSceneView` or `AutoPlacementScene` to double
+exposure, or `-1f` to halve it. The camera image and unlit materials stay the same.
+The [slider recipe](recipes/camera-exposure.md) also shows how to keep lighting constant
+as the room gets darker.
 
 ### AR camera image too dark
 

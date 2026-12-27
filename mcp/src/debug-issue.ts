@@ -374,25 +374,11 @@ SceneView(
 
 - A directional \`LightNode\` stronger than the default key light takes its place: 100,000 lux is ten times brighter. Set \`mainLightNode\` instead.
 - In AR, \`ENVIRONMENTAL_HDR\` drives the main light and the environment from the camera: do not add your own directional light on top.
-- In AR, remove \`cameraExposure\`: every value but \`null\` draws the objects at least 1,700 times too bright.
+- All white in AR? Remove \`cameraExposure\`. The deprecated overload uses Filament's absolute scale.
 
 ### In AR: Object Too Dark in the Room, or Camera Image Too Dark
 
-- **The object** — set the exposure of your own camera node, in stops. One stop up is twice the ISO. \`get_sample("camera-exposure")\` has the screen, with a slider:
-  \`\`\`kotlin
-  import kotlin.math.pow
-
-  var stops by remember { mutableFloatStateOf(0f) } // 1f: twice as bright, -1f: half as bright
-  val cameraNode = rememberARCameraNode(engine)
-  LaunchedEffect(cameraNode, stops) {
-      cameraNode.setExposure(
-          ARDefaultCameraNode.DEFAULT_APERTURE,
-          ARDefaultCameraNode.DEFAULT_SHUTTER_SPEED,
-          ARDefaultCameraNode.DEFAULT_ISO * 2f.pow(stops),
-      )
-  }
-  ARSceneView(engine = engine, cameraNode = cameraNode) { }
-  \`\`\`
+- **The object** — in 4.86+, try \`objectExposure = 1f\` on \`ARSceneView\` or \`AutoPlacementScene\`. One stop doubles exposure, \`-1f\` halves it and \`0f\` resets it. Only lit objects change. See the slider in \`get_sample("camera-exposure")\`.
 - **The object, only in dark rooms** — the light follows the room. Keep it constant with \`sessionConfiguration = { _, config -> config.lightEstimationMode = Config.LightEstimationMode.DISABLED }\`.
 - **The camera image** — exposure does not change it: ARCore sets the phone's camera by itself. Turn on the torch with \`flashMode = Config.FlashMode.TORCH\`, or brighten the final picture with a \`ColorGrading\`: https://sceneview.dev/docs/recipes/camera-exposure/#brighten-the-camera-image
 

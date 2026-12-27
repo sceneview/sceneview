@@ -289,8 +289,7 @@ ${ANDROID_TOOLCHAIN}
 
 ### AR Objects Too Bright, All White, or Too Dark in the Room
 - \`ENVIRONMENTAL_HDR\` drives the main light and the environment from the camera: do not add your own directional light on top
-- Leave \`cameraExposure\` at \`null\`: every other value draws the objects at least 1,700 times too bright
-- To brighten or darken the objects, set the exposure of your own \`cameraNode\` in stops: \`get_sample("camera-exposure")\`
+- Remove \`cameraExposure\` if objects turn white. In 4.86+, use \`objectExposure\` in stops on \`ARSceneView\` or \`AutoPlacementScene\`. Try \`1f\` for twice the exposure, \`-1f\` for half. See \`get_sample("camera-exposure")\`.
 
 ### AR Camera Image Too Dark
 - No exposure setting changes it: ARCore sets the phone's camera by itself. Turn on the torch with \`flashMode = Config.FlashMode.TORCH\`, or brighten the final picture with a \`ColorGrading\`: https://sceneview.dev/docs/recipes/camera-exposure/#brighten-the-camera-image

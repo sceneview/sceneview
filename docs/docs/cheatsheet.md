@@ -166,6 +166,7 @@ fun ARPlacementScreen() {
         state = state,
         engine = engine,
         modelLoader = modelLoader,
+        objectExposure = 1f,  // Optional from 4.86. One stop brighter in a dim room.
     ) { placement ->
         instance?.let { AutoPlacementModel(placement, state, it) }
     }
@@ -328,7 +329,7 @@ ARSceneView(
         // Override only to opt back into AMBIENT_INTENSITY for the cost profile.
     },
     sessionFeatures = setOf(),  // e.g., Session.Feature.FRONT_CAMERA
-    cameraExposure = null,      // leave it; see "Object exposure in AR" below
+    objectExposure = 0f,        // 4.86+ · stops for lit objects, also on AutoPlacementScene
     flashMode = Config.FlashMode.OFF,  // v4.11+: Config.FlashMode.TORCH for low-light tracking
     // playbackDataset = file,      // v4.0.8+: replay a recorded MP4 (File)
     // playbackDatasetUri = uri,    // v4.11+ scoped-storage equivalent (mutually exclusive)
@@ -424,27 +425,11 @@ Lower level: `rememberSurfaceMirrorer()` + `startMirroring(surface, width = …,
 
 ### Object exposure in AR
 
-Exposure brightens or darkens the 3D objects, never the camera image. Set it in stops on your own
-`cameraNode`:
+From 4.86, `ARSceneView` and `AutoPlacementScene` take `objectExposure` in stops.
+Use `1f` to double exposure, `-1f` to halve it and `0f` to reset it.
 
-```kotlin
-import kotlin.math.pow
-
-var stops by remember { mutableFloatStateOf(0f) } // 1f: twice as bright, -1f: half as bright
-val cameraNode = rememberARCameraNode(engine)
-LaunchedEffect(cameraNode, stops) {
-    cameraNode.setExposure(
-        ARDefaultCameraNode.DEFAULT_APERTURE,
-        ARDefaultCameraNode.DEFAULT_SHUTTER_SPEED,
-        ARDefaultCameraNode.DEFAULT_ISO * 2f.pow(stops),
-    )
-}
-ARSceneView(engine = engine, cameraNode = cameraNode) { }
-```
-
-Leave `cameraExposure` at `null`: every other value draws the objects at least 1,700 times too
-bright. For a camera image that is too dark, see the
-[full recipe](recipes/camera-exposure.md#brighten-the-camera-image).
+Only lit objects change. Remove the deprecated `cameraExposure` before using stops.
+The [recipe](recipes/camera-exposure.md) shows a slider and what helps a dark camera image.
 
 ---
 

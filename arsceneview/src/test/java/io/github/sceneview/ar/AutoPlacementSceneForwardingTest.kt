@@ -16,18 +16,21 @@ class AutoPlacementSceneForwardingTest {
     private val source = File("src/main/java/io/github/sceneview/ar/AutoPlacementScene.kt").readText()
 
     @Test
-    fun `the recorder reaches ARSceneView without waiting for placement`() {
+    fun `the recorder and exposure reach ARSceneView without waiting for placement`() {
         val scene = source.substringAfter("ARSceneView(", "").substringBefore("sceneContent?.invoke")
         assertTrue(scene.contains("surfaceMirrorer = surfaceMirrorer,"))
+        assertTrue(scene.contains("objectExposure = objectExposure,"))
     }
 
     @Test
-    fun `the signature without a mirrorer remains available to compiled callers`() {
+    fun `compiled callers keep the signatures before object exposure and before recording`() {
         val overloads = Class.forName("io.github.sceneview.ar.AutoPlacementSceneKt").declaredMethods
             .filter { it.name == "AutoPlacementScene" }
         val mirrorer = SurfaceMirrorer::class.java
-        val current = overloads.single { !it.isSynthetic && mirrorer in it.parameterTypes }
-        val previous = current.parameterTypes.filterNot { it == mirrorer }
+        val current = overloads.single { java.lang.Float.TYPE in it.parameterTypes }
+        val recorded = current.parameterTypes.filterNot { it == java.lang.Float.TYPE }
+        assertTrue(overloads.any { !it.isSynthetic && it.parameterTypes.toList() == recorded })
+        val previous = recorded.filterNot { it == mirrorer }
         assertTrue(overloads.any { it.isSynthetic && it.parameterTypes.toList() == previous })
     }
 
