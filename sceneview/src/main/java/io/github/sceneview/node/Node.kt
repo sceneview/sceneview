@@ -388,18 +388,6 @@ open class Node protected constructor(
         decomposeWorld(transformManager.getWorldTransform(transformInstance)).also { _world = it }
 
     /**
-     * Pushes the pristine [_position] / [_quaternion] / [_scale] caches to Filament without
-     * re-decomposing them.
-     *
-     * A per-frame component setter ([position] / [quaternion] / [scale] / [rotation]) must NOT
-     * route through the [transform] setter: that setter re-decomposes the composed matrix back into
-     * TRS, and the column-length / polar decomposition drifts off the pristine values a little every
-     * frame (local scale 1.0 → 1.000354 over 10 000 frames). The #2187/#2217 fix corrected the
-     * getters, but the setter path still round-tripped through decomposition — this completes the
-     * fix (#2335) by composing the matrix from the caches and pushing it straight to Filament, never
-     * reading it back.
-     */
-    /**
      * Where the content of this node is moved inside it, in the content's own units, or `null`
      * when it is not: `ModelNode.centerOrigin` sets it, so that a point of the model is the origin
      * of the node.
@@ -417,7 +405,10 @@ open class Node protected constructor(
         if (shift == originShift) return
         val own = transform // read with the move it was written with
         originShift = shift
-        transform = own
+        // Not through the setter: it takes position, rotation and scale from the matrix again, and
+        // a mirrored scale would be lost.
+        transformManager.setTransform(transformInstance, withOriginShift(own))
+        onTransformChanged()
     }
 
     /** What Filament has for this node: [transform], then [originShift]. */
@@ -429,6 +420,18 @@ open class Node protected constructor(
     private fun withoutOriginShift(content: Transform): Transform =
         originShift?.let { content * translation(-it) } ?: content
 
+    /**
+     * Pushes the pristine [_position] / [_quaternion] / [_scale] caches to Filament without
+     * re-decomposing them.
+     *
+     * A per-frame component setter ([position] / [quaternion] / [scale] / [rotation]) must NOT
+     * route through the [transform] setter: that setter re-decomposes the composed matrix back into
+     * TRS, and the column-length / polar decomposition drifts off the pristine values a little every
+     * frame (local scale 1.0 → 1.000354 over 10 000 frames). The #2187/#2217 fix corrected the
+     * getters, but the setter path still round-tripped through decomposition — this completes the
+     * fix (#2335) by composing the matrix from the caches and pushing it straight to Filament, never
+     * reading it back.
+     */
     private fun applyCachedTransform() {
         val composed = Transform(_position, _quaternion, _scale)
         // Only write what changed (#3718). A per-frame producer keeps writing once its motion has

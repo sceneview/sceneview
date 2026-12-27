@@ -52,7 +52,8 @@ rotation. What reads differently:
   your own, saved from a centered model in 4.84 and restored in 4.85 on the same centered model
   moves it by the offset once more. Subtract the old offset from what you saved,
   `-(center + origin * halfExtent) * scale` with the scale the model had when it was centered,
-  or save the scene again.
+  or save the scene again. The origin itself is not saved: give the model the same
+  `centerOrigin` before you restore its state.
 - **`node.centerOrigin(…)` called twice no longer adds up**: each call says where the origin is.
 - **A model turned, or scaled after it was centered, is drawn elsewhere**: about the chosen
   point, which is the fix. In 4.84 a `scale` set after `centerOrigin` grew the model from the

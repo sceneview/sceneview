@@ -235,6 +235,16 @@ class ModelNodeCenterOriginTest {
     }
 
     @Test
+    fun aMirroredModelStaysMirroredOnceCentred() = onMain {
+        val node = ModelNode(instance()).apply { scale = Scale(-1f, 1f, 1f) }
+        node.centerOrigin()
+        node.position = Position(2f, 0f, 0f)
+        assertAt("scale", Scale(-1f, 1f, 1f), node.scale)
+        assertEquals("X still points the other way", -1f, node.worldTransform.x.x, 1e-4f)
+        assertAt("centre", Position(2f, 0f, 0f), drawnCentre(node))
+    }
+
+    @Test
     fun theSameInstanceHeldByAnotherObjectIsNotCentredTwice() = onMain {
         // gltfio gives two Java objects for the first instance of an asset.
         val first = loader.createInstancedModel(assetFileLocation = "unit_cube_1m.glb", unit = null, count = 2).first()
