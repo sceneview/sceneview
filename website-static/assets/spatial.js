@@ -30,9 +30,10 @@
   let viewer, bounds, currentURL = defaultURL, clip = 0, paused = reduced.matches, objectURL, disposed = false, generation = 0;
   let resizeObserver, preparedURL, environmentGeneration = 0, pendingURL, sceneLoaded = false, fittedOrbit, fittedLimits, hasFittedOnce = false, userHasInteracted = false, lastBaseRadius = 0;
   const sceneCode = document.getElementById('playground-code');
-  // The snippet in playground.html is the template: CI compiles it as a reader pastes it.
+  // The snippets in playground.html are the templates: CI compiles them as a reader pastes them.
   const kotlinCode = document.getElementById('playground-kotlin');
   const kotlinTemplate = kotlinCode?.textContent;
+  const kotlinLitTemplate = document.getElementById('playground-kotlin-lit')?.textContent;
   function updateSceneCode() {
     if (!sceneCode || !sceneLoaded) return;
     const preset = presets.find(button => button.dataset.environment === stage.dataset.environment);
@@ -40,7 +41,7 @@
     const wall = preset.dataset.backdrop || (stage.dataset.environment === 'circuit' && '#060A16');
     const source = currentURL.startsWith('blob:') ? 'URL.createObjectURL(file)' : JSON.stringify(currentURL);
     const converted = /\.(?:3mf|gltf)(?:[?#]|$)/i.test(currentURL) || currentURL.startsWith('blob:');
-    if (kotlinCode) kotlinCode.textContent = kotlinTemplate
+    if (kotlinCode) kotlinCode.textContent = (preset.dataset.environment === 'neutral' ? kotlinTemplate : kotlinLitTemplate)
       .replace('https://sceneview.dev/environments/neutral_ibl.ktx', ibl)
       .replace('Color.Transparent', wall ? `Color(0xFF${wall.slice(1)})` : 'Color.Transparent')
       .replace('autoAnimate = true', `autoAnimate = ${!paused}`)
