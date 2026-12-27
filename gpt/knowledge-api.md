@@ -1129,8 +1129,8 @@ ModelNode class properties (available via `apply` block):
 - `centerOrigin(origin: Position = Position(0f, 0f, 0f))` — makes that point of the bounding
   box the origin of the node (v4.85+: the model is moved inside the node by
   `-(center + origin * halfExtent)`, `node.position` is not changed, a second call replaces the
-  first). Same point as iOS `ModelNode.centerOrigin(normalized:)` and Web
-  `NodeHandle.centerOrigin(x, y, z)` (#2763), which move the node by that offset times its scale.
+  first). Web `NodeHandle.centerOrigin(x, y, z)` works the same way from 4.85. On iOS,
+  `ModelNode.centerOrigin(normalized:)` selects the same point but moves the entity.
 - `onFrameError: ((Exception) -> Unit)?` — callback for frame errors (default: logs via Log.e)
 - `isModelDestroyed: Boolean` — `true` once the model was destroyed (`ModelLoader.destroyModel`,
   `clear`, or a `rememberModelInstance` that left the composition first). Also on the model and the
@@ -7326,9 +7326,12 @@ handle.getWorldPosition()          // → [x, y, z] composed through the parent 
 handle.destroy()                   // remove + free entity (idempotent)
 ```
 
-`handle.centerOrigin(x, y, z)` aligns a point of a loaded model's bounding box with the node origin, like Android's
-`ModelNode.centerOrigin`: `0` is the center and `±1` a face on each axis, so `(0, -1, 0)` stands the model on the
-origin. It adds to the current position: call it once, after `addModelNode` resolves.
+From 4.85, `handle.centerOrigin(x, y, z)` makes a point of the model's bounding box the node's origin.
+On each axis `0` selects the center and `±1` a face. After `const handle = await sv.addModelNode(url)`,
+call `handle.centerOrigin(0, -1, 0)` to turn and scale the model about its bottom center.
+`setPosition` places that point and `getWorldPosition()` reports where it is. Each call to
+`centerOrigin` replaces the previous choice without changing the node's position. In Kotlin/JS,
+you can call `ModelNode.centerOrigin` while loading. The last choice takes effect before `onLoaded`.
 
 ---
 
@@ -7796,7 +7799,7 @@ Key behaviors:
   parent scales count and rotation does not; a 1 m USDZ loaded as is reports `(1, 1, 1)`.
   `worldBoundingBox` is the world AABB after rotation and translation (`min.y` is where the
   model touches the floor, X/Z the footprint). Both are `@MainActor`.
-- `centerOrigin(normalized:)` — **apply before positioning.** Unlike Android's `centerOrigin` (which composes additively — `position += translation`, independent of the current position), this reads the entity's **world** visual-bounds, so it does not compose with a previously-set position: call it on an unpositioned, unparented entity (load → scaleToUnits → centerOrigin, before `.position(_:)` or anchoring), and a later `.position(_:)` replaces the grounding offset.
+- `centerOrigin(normalized:)` — **apply before positioning.** This iOS overload reads the entity's visual bounds in world space. Call it after `scaleToUnits` on an unpositioned, unparented entity. A later `.position(_:)` replaces the grounding offset.
 
 #### Model formats and units (`ModelFormat`, `ModelUnit`, `MeshAsset`)
 

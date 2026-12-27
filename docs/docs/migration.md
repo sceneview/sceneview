@@ -29,7 +29,7 @@ support the project on [Open Collective](https://opencollective.com/sceneview).
 
 ---
 
-## SceneView 4.84.x → 4.85 (Android)
+## SceneView 4.84.x → 4.85 (Android and Web)
 
 ### `centerOrigin` makes the point the origin of the node
 
@@ -60,10 +60,17 @@ rotation. What reads differently:
   pivot of its file. If you compensated with a parent `Node` that carried the rotation, it
   still works; you can also turn the `ModelNode` itself.
 
-What does not change: `node.worldTransform` is still the matrix that takes the coordinates of the
+On Android, `node.worldTransform` is still the matrix that takes the coordinates of the
 file to the world, so `boundingBox`, `center`, `worldBoundingBox`, the collision box, and the
 child nodes you place in the model's coordinates stay where they are. For a centered model it is
 no longer `parent.worldTransform * node.transform`: the move comes after.
+
+**On the web**, call `handle.centerOrigin(0, -1, 0)` after `await sv.addModelNode(url)` to put
+the bottom center at the node's position. Remove any offset you added to `setPosition` to keep
+the model grounded. `getWorldPosition()` now reports the chosen point. The asset root moves
+inside the node, so picking follows the model while `node.worldTransform` and child nodes
+stay relative to the pivot. In Kotlin/JS, `node.centerOrigin(…)` also works while the model
+loads. The last choice takes effect before `onLoaded`.
 
 ---
 
