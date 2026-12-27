@@ -624,7 +624,7 @@ class SceneCameraStateTest {
     }
 
     /** An engine that hands out cameras. */
-    @Suppress("UnusedParameter") // Robolectric matches the native signatures.
+    @Suppress("UnusedParameter", "FunctionOnlyReturningConstant") // Robolectric matches the native signatures.
     @Implements(Engine::class)
     class CameraEngine : ShadowFilamentEngine() {
         companion object {
