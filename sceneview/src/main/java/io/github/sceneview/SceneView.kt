@@ -2291,12 +2291,15 @@ fun rememberCollisionSystem(
  * - [onMove] / [onMoveBegin] / [onMoveEnd] — drag gesture on a node
  * - [onRotate] / [onRotateBegin] / [onRotateEnd] — two-finger rotate gesture
  * - [onScale] / [onScaleBegin] / [onScaleEnd] — pinch-to-scale gesture; `detector.scaleFactor` is
- *   the step since the previous call: multiply the current size by it, not the size at the start
+ *   the step since the previous call: multiply the current size by it, not the size at the start.
+ *   An editable node is already resized: written here too, every step would count twice
  *
  * ```kotlin
  * onGestureListener = rememberOnGestureListener(
  *     onDoubleTap  = { _, node -> node?.apply { scale *= 2.0f } },
- *     onScale      = { detector, _, node -> node?.apply { scale *= detector.scaleFactor } },
+ *     onScale      = { detector, _, node ->
+ *         node?.takeUnless { it.isEditable }?.apply { scale *= detector.scaleFactor }
+ *     },
  *     onMove       = { _, e, node -> node?.apply { position += ... } }
  * )
  * ```

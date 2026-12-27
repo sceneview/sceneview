@@ -50,14 +50,15 @@ change nothing.
   `.apply { pinchZoomSensitivity = 2f }`.
 - **Three calls no longer compile:** a constructor given `pinchZoomSpeed` without both
   `eyePosition` and `targetPosition` (or `orbitRadius` without `targetPosition`), a constructor
-  given `pinchZoomDamping` without `pinchZoomSpeed`, such as
+  given `pinchZoomDamping` or `manipulatorZoomSpeed` without `pinchZoomSpeed`, such as
   `DefaultCameraManipulator(pinchZoomDamping = 1f)`, and `zoomedDistanceForPinch(…, damping = 1f)`
   without `speed`. Remove the argument.
 - **A zoom button** that calls `scrollUpdate` passes a ratio, not a number of pixels: write
   `scrollUpdate(0, 0, prevSeparation = 100f, currSeparation = 150f)` to come 1.5 times closer.
   A call with a separation of `0`, such as
   `scrollUpdate(0, 0, prevSeparation = 0f, currSeparation = 100f)`, has no ratio: it keeps the
-  pixel step it had in 4.84 and logs a warning that gives the new form.
+  pixel step of the default `pinchZoomSpeed` of 4.84, whatever yours was, and logs a warning that
+  gives the new form.
 - **Your own `CameraManipulator`**: the first `scrollUpdate` of a pinch now starts from where the
   second finger landed, the separation `scrollBegin` receives. To follow the fingers, multiply your
   distance by `prevSeparation / currSeparation`, or call `zoomedDistanceForPinch`.
@@ -75,17 +76,22 @@ instead of the third.
 ### A pinched node keeps its size between the fingers
 
 **Breaking change in behavior.** Pinch an editable node and it follows the fingers: twice as far
-apart, twice as large. Until 4.84 every touch event applied the whole pinch again, so a slow pinch
+apart, twice as large, counted from where Android recognizes the pinch: a few millimeters after the
+fingers start, once they are far enough apart. Until 4.84 every touch event applied the whole pinch again, so a slow pinch
 ran to `editableScaleRange` within a few frames. If you only set `isEditable = true`, you change
 nothing.
 
-- **You set `scaleGestureSensitivity`:** remove it. The old default, `0.5`, and lower values were a
+- **You set `scaleGestureSensitivity`:** remove it, except `0f`, which still turns the pinch off.
+  The old default, `0.5`, and lower values were a
   brake on that runaway. The default is now `1`, which follows the fingers; a value you keep is a
   power of their ratio (`0.5`: fingers twice as far apart make the node 1.4 times larger).
-- **You compute the size in `onScale` as `startScale * detector.scaleFactor`:** write
-  `node.scale *= detector.scaleFactor`. The factor is now the step since the previous call, no longer
-  the whole pinch. This goes for `Node.onScale` and for `rememberOnGestureListener`. Code that reads
-  `detector.currentSpan` does not change.
+- **You compute the size as `startScale * detector.scaleFactor`:** the factor is now the step since
+  the previous call, no longer the whole pinch. SceneView resizes an editable node itself: in
+  `rememberOnGestureListener`, leave its scale alone, or every step counts twice. To size it yourself,
+  answer `false`: `node.onScale = { _, _, factor -> node.scale *= factor; false }`. On a node that is
+  not editable, nobody else writes the scale: `node.scale *= detector.scaleFactor`.
+- **You read `detector.currentSpan`:** nothing changes. In `Node.onScale` it is `0` while a released
+  pinch glides on, as in 4.84: check `detector.isInProgress` first.
 
 ### A touch-down ends the gesture before it ([#6177](https://github.com/sceneview/sceneview/pull/6177))
 
