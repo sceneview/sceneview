@@ -162,7 +162,7 @@ class StageCostQaActivity : ComponentActivity() {
             measured.cpuMillis = Process.getElapsedCpuTime() - cpu
             val line = measured.line()
             Log.i("StageCost", line)
-            report += line + "\n"
+            report += line.replace("  scene GPU", "\n  scene GPU").replace("  UI frames", "\n  UI frames") + "\n\n"
             step++
         }
     }
