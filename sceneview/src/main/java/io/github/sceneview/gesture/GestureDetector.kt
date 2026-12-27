@@ -2,6 +2,7 @@ package io.github.sceneview.gesture
 
 import android.content.Context
 import android.view.MotionEvent
+import android.view.ViewConfiguration
 import androidx.annotation.RestrictTo
 import dev.romainguy.kotlin.math.Float2
 import io.github.sceneview.collision.CollisionSystem
@@ -358,7 +359,7 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
             }
         })
 
-    private val scaleGestureDetector = ScaleGestureDetector(context,
+    private val scaleGestureDetector = PinchDetector(context,
         object : ScaleGestureDetector.SimpleOnScaleListener {
             // Same live-event contract as the move listener above (#2629).
             var scaleBeginNode: Node? = null
@@ -370,7 +371,7 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
                     scaleBeginNode = target
                     scaleInProgress = true
                     // Finish any coast first: its deferred `…End` must not close the new edit.
-                    editingInertia.onScaleBegin(e)
+                    editingInertia.onScaleBegin()
                     val accepted = target?.onScaleBegin(detector, e) == true
                     // An overridden begin handler accepts without its delegate: own it then.
                     editingInertia.scaleOwner = (
@@ -379,14 +380,16 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
                     listener?.onScaleBegin(detector, e, target)
                 }
 
-            override fun onScale(detector: ScaleGestureDetector, e: MotionEvent) =
-                super.onScale(detector, e).also {
-                    if (scaleInProgress && scaleBeginNode?.isDestroyed != true) {
-                        editingInertia.onScaleSample(detector, e)
-                        scaleBeginNode?.onScale(detector, e)
-                        listener?.onScale(detector, e, scaleBeginNode)
-                    }
+            // `true`: the step is taken, the next one starts from here. `false` would hand over the
+            // whole pinch again at every event, multiplied into what the last one did.
+            override fun onScale(detector: ScaleGestureDetector, e: MotionEvent): Boolean {
+                if (scaleInProgress && scaleBeginNode?.isDestroyed != true) {
+                    editingInertia.onScaleSample(detector, e)
+                    scaleBeginNode?.onScale(detector, e)
+                    listener?.onScale(detector, e, scaleBeginNode)
                 }
+                return true
+            }
 
             override fun onScaleEnd(detector: ScaleGestureDetector, e: MotionEvent) {
                 if (scaleInProgress &&
@@ -400,6 +403,38 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
             }
         }
     )
+
+    /**
+     * Begins a pinch on the edge of the span slop. Android begins it where the fingers are when it
+     * recognizes it: on a busy screen most of the pinch is behind them.
+     */
+    private class PinchDetector(context: Context, listener: OnScaleListener) :
+        ScaleGestureDetector(context, listener) {
+        /** What Android's own detector waits for. */
+        private val spanSlop = 2f * ViewConfiguration.get(context).scaledTouchSlop
+        private var landingSpan = 0f
+        private var previousSpan = 0f
+        private var isFirstStep = false
+
+        override fun onTouchEvent(event: MotionEvent): Boolean {
+            val wasInProgress = isInProgress
+            previousSpan = currentSpan
+            isFirstStep = !wasInProgress && event.pointerCount > 1
+            return super.onTouchEvent(event).also {
+                isFirstStep = false
+                if (event.actionMasked != MotionEvent.ACTION_MOVE || wasInProgress && !isInProgress) {
+                    landingSpan = currentSpan
+                }
+            }
+        }
+
+        override fun getScaleFactor(): Float {
+            if (!isFirstStep || !isInProgress) return super.getScaleFactor()
+            val edge = landingSpan + if (currentSpan > landingSpan) spanSlop else -spanSlop
+            // Fingers closer than Android's minimum span cross the edge before the pinch may begin.
+            return currentSpan / edge.coerceIn(minOf(previousSpan, currentSpan), maxOf(previousSpan, currentSpan))
+        }
+    }
 
     /**
      * The editable node currently held down, so its press can be released on UP/CANCEL

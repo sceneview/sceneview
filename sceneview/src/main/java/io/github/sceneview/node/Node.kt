@@ -251,13 +251,11 @@ open class Node protected constructor(
     var editableScaleRange = 0.1f..10.0f
 
     /**
-     * Sensitivity multiplier applied to pinch-to-scale gestures.
-     *
-     * `1.0` passes the raw detector factor directly; values below `1.0` make scaling more
-     * progressive by reducing the delta on each event. `0.5` (default) halves the per-frame
-     * delta, giving a noticeably smoother and more controlled feel.
+     * How far a pinch resizes the node for the way the fingers went. `1` (default): the node keeps
+     * its size between the fingers, twice as large when they are twice as far apart. `0.5`: 1.4 times
+     * as large, `2`: four times (the ratio of the fingers to this power). `0`: not at all.
      */
-    var scaleGestureSensitivity: Float = 0.5f
+    var scaleGestureSensitivity: Float = 1f
 
     /**
      * How a drag, twist or pinch editing this node coasts once the finger lifts.
