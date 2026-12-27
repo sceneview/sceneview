@@ -8,7 +8,6 @@ import io.github.sceneview.animation.SmoothTransformTRSTarget
 import io.github.sceneview.animation.updateSmoothTransform
 import io.github.sceneview.frameDeltaSeconds
 import io.github.sceneview.math.Transform
-import io.github.sceneview.math.quaternion
 
 /** Rounding of a matrix rebuilt from the position, rotation and scale of the node. */
 private const val REACHED_DELTA = 1e-5f
@@ -108,7 +107,7 @@ class NodeAnimationDelegate(
             return
         }
         // Use the cached components on both sides, as on web. Only the final write
-        // needs the original target matrix (a mirror can lose its sign in TRS).
+        // needs the original target matrix (TRS cannot represent shear).
         val (next, arrived) = updateSmoothTransform(
             SmoothTransformTRSState(
                 node.position, node.quaternion, node.scale,
@@ -164,7 +163,7 @@ internal class SmoothTargetTRSCache {
             // independent snapshot, so the structural compare above detects any in-place
             // mutation and recomputes exactly once.
             source = Transform(target)
-            trs = SmoothTransformTRSTarget(target.position, target.quaternion, target.scale)
+            trs = target.decomposeLocal(::SmoothTransformTRSTarget)
         }
         return trs
     }

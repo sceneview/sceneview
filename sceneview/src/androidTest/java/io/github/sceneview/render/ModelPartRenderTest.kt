@@ -19,9 +19,11 @@ import io.github.sceneview.collision.CollisionSystem
 import io.github.sceneview.gesture.GestureDetector
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.loaders.ModelLoader
+import io.github.sceneview.managers.getTransform
 import io.github.sceneview.material.setRoughnessFactor
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
+import io.github.sceneview.math.Transform
 import io.github.sceneview.model.PickGeometries
 import io.github.sceneview.node.LightNode
 import io.github.sceneview.node.ModelNode
@@ -114,6 +116,39 @@ class ModelPartRenderTest {
             harness.engine.entityManager.destroy(camera)
         }
         harness.destroy()
+    }
+
+    @Test
+    fun turningOneArmKeepsItsPivotAndSize() {
+        lateinit var arm: ModelNode.RenderableNode
+        lateinit var rest: Transform
+        harness.runOnMain {
+            for (model in listOf(robot, neighbor)) {
+                model.parts.single { it.name == "Arm.R" }.setColor(MARK)
+            }
+            arm = robot.renderableNodes.single { it.name == "Arm.R" }
+            // Ask Filament directly. Setting rotation must work even before the first node read.
+            rest = arm.transformManager.getTransform(arm.transformInstance)
+            assertEquals(0.003349f, rest.position.y, 1e-6f)
+            assertEquals(0.22704f, rest.scale.x, 1e-5f)
+        }
+        val before = capture()
+        val turn = Rotation(y = 90f)
+        harness.runOnMain { arm.rotation = turn }
+        val turned = capture()
+        save(turned, "model-part-arm-turned-and-at-rest")
+        val changed = changes(before, turned)
+        assertTrue("The left robot's arm must turn", changed.any { it.x < WIDTH / 2 })
+        assertTrue("The other robot must stay put", changed.none { it.x >= WIDTH / 2 })
+
+        // The same turn with all three components specified must draw the same pixels.
+        harness.runOnMain {
+            val actual = arm.transformManager.getTransform(arm.transformInstance)
+            assertEquals("Arm.R pivot", rest.position, actual.position)
+            assertEquals("Arm.R scale", rest.scale.x, actual.scale.x, 1e-5f)
+            arm.transform = Transform(rest.position, turn, rest.scale)
+        }
+        assertEquals("The arm moved or changed size", 0, changes(turned, capture()).size)
     }
 
     @Test

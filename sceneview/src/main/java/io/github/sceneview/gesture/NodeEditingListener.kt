@@ -2,6 +2,7 @@ package io.github.sceneview.gesture
 
 import dev.romainguy.kotlin.math.Float3
 import dev.romainguy.kotlin.math.Quaternion
+import dev.romainguy.kotlin.math.abs
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Scale
 import io.github.sceneview.node.Node
@@ -94,8 +95,8 @@ interface NodeEditingListener {
 
 /**
  * Evaluates one pinch update against [range] the exact way the gesture handler does:
- * all three axes of `currentScale * dampedFactor` must stay inside the **absolute**
- * range or the whole update is rejected.
+ * all three axes of `currentScale * dampedFactor` must keep their sign and stay inside the
+ * **absolute** range or the whole update is rejected.
  */
 internal fun evaluateScaleEdit(
     currentScale: Float3,
@@ -103,14 +104,18 @@ internal fun evaluateScaleEdit(
     range: ClosedFloatingPointRange<Float>
 ): NodeScaleEdit {
     val newScale = currentScale * dampedFactor
-    val applied = newScale.x in range && newScale.y in range && newScale.z in range
+    // The window bounds a size: a mirrored node has a negative scale on one axis. The factor stays
+    // positive, or it would turn the node inside out: `scaleGestureSensitivity` above 1 takes a
+    // hard pinch below 0.
+    val sizes = abs(newScale)
+    val applied = dampedFactor > 0f && sizes.x in range && sizes.y in range && sizes.z in range
     // Read the bound off the rejected scale, not off the pinch direction: a node whose
     // scale already sits outside the window (`scaleToUnits` on a model authored in
     // hundreds of units lands far under the 0.1f default floor) is pinned against the
     // SAME bound whichever way the user pinches, and the direction would name the
     // opposite one.
-    val belowFloor = newScale.x < range.start || newScale.y < range.start ||
-        newScale.z < range.start
+    val belowFloor = dampedFactor <= 0f ||
+        sizes.x < range.start || sizes.y < range.start || sizes.z < range.start
     val limit = when {
         applied -> null
         belowFloor -> NodeScaleLimit.Min
