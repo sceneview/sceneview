@@ -9,18 +9,23 @@ description: "Show AR on a phone with ARCore and the same model in 3D on a phone
 
 <div class="sv-recipe-lead" markdown="1">
 <div class="sv-recipe-lead__meta" markdown="1">
+
 Show AR on a phone with ARCore and the same model in 3D on a phone without it, with no crash.
 
 Add `implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")` to your app, then paste the Kotlin file below.
 
 !!! example "Prompt for a coding agent"
     Build an Android screen in Jetpack Compose that shows a product in AR with ARCore, offers to install Google Play Services for AR when it is missing, and shows the same 3D model without the camera on a phone that does not support AR.
+
 </div>
-<figure class="sv-recipe-lead__media">
-    <img class="sv-theme-light" src="/docs/assets/images/recipes/ar-fallback-3d-light.webp" width="500" height="1111" decoding="async" alt="Android screen falling back to interactive 3D Lantern preview with AR unsupported notice">
-    <img class="sv-theme-dark" src="/docs/assets/images/recipes/ar-fallback-3d-dark.webp" width="500" height="1111" loading="lazy" decoding="async" alt="Android screen falling back to interactive 3D Lantern preview with AR unsupported notice">
-<figcaption class="sv-shot-cap">Graceful non-AR fallback: interactive 3D preview stays live while "Place in AR" disables with an availability note.</figcaption>
-</figure>
+<div class="sv-recipe-lead__media" markdown="1">
+
+![An orange chair in 3D on a plain studio background](../assets/images/recipes/ar-without-arcore-light.webp){ .sv-theme-light width=640 height=480 }![An orange chair in 3D on a plain studio background](../assets/images/recipes/ar-without-arcore-dark.webp){ .sv-theme-dark width=640 height=480 }
+
+What a phone without ARCore shows.
+{ .sv-shot-cap }
+
+</div>
 </div>
 
 ## Android (Kotlin + Jetpack Compose)

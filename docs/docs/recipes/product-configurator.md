@@ -9,18 +9,23 @@ description: "Build a 3D product configurator in Jetpack Compose: tap a part to 
 
 <div class="sv-recipe-lead" markdown="1">
 <div class="sv-recipe-lead__meta" markdown="1">
+
 Build a 3D product configurator in Jetpack Compose: tap a part to change its color or finish, and switch the glTF variants.
 
 Add `implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")` to your app, then paste the Kotlin file below. To see it running, open [Configurator](https://sceneview.dev/open/?demo=product-configurator) in the Android demo app.
 
 !!! example "Prompt for a coding agent"
     Build a 3D product configurator in Jetpack Compose with SceneView: load a hosted GLB model, let the user tap a part via ModelNode.onPartTap, customize its color, metallic roughness finish, or custom MaterialInstance, switch KHR_materials_variants editions, and reset parts safely.
+
 </div>
-<figure class="sv-recipe-lead__media">
-    <img class="sv-theme-light" src="/docs/assets/images/recipes/product-configurator-android-light.webp" width="540" height="1200" decoding="async" alt="ChronographWatch.glb inside the Android Product Configurator demo with Case and Brushed Titanium material swatches">
-    <img class="sv-theme-dark" src="/docs/assets/images/recipes/product-configurator-android-dark.webp" width="540" height="1200" loading="lazy" decoding="async" alt="ChronographWatch.glb inside the Android Product Configurator demo with Case and Brushed Titanium material swatches">
-<figcaption class="sv-shot-cap">ChronographWatch.glb configured in real time via per-part material swatches, metallic finishes, and glTF editions.</figcaption>
-</figure>
+<div class="sv-recipe-lead__media" markdown="1">
+
+![A gold and black watch whose face is now blue, above buttons that change its colors](../assets/images/recipes/product-configurator.webp){ width=640 height=885 }
+
+After a tap on the watch face, then on Cobalt.
+{ .sv-shot-cap }
+
+</div>
 </div>
 
 ## Android (Kotlin + Jetpack Compose)

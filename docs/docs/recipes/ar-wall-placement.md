@@ -14,10 +14,8 @@ Add `implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")` 
 !!! example "Prompt for a coding agent"
     Build an Android AR screen in Jetpack Compose that hangs a framed picture on a wall automatically and lets the user drag it along the wall.
 
-<figure class="sv-recipe-lead__media sv-recipe-lead__media--wide">
-    <img src="/docs/assets/images/recipes/ar-planes-room.webp" width="800" height="640" decoding="async" alt="Room scan showing both floor dots and vertical wall plane contours">
-<figcaption class="sv-shot-cap">ARCore plane classification detecting horizontal floor surfaces (dots) and vertical walls (dashed contours).</figcaption>
-</figure>
+![Front view of the framed picture: 0.5 m wide with a 2 cm border, its origin at the bottom center of the back, +Y up and +Z toward the room](../assets/images/recipes/diagram-ar-wall-placement-light.svg){ .sv-theme-light width=460 height=296 }![Front view of the framed picture: 0.5 m wide with a 2 cm border, its origin at the bottom center of the back, +Y up and +Z toward the room](../assets/images/recipes/diagram-ar-wall-placement-dark.svg){ .sv-theme-dark width=460 height=296 }
+{ .sv-diagram }
 
 ## Android (Kotlin + Jetpack Compose)
 

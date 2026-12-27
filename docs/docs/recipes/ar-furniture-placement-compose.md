@@ -17,18 +17,18 @@ Google's Scene Viewer needs no AR code, but it has been [closing as soon as it o
 
 ## Place a chair at real size
 
-<div class="sv-split">
-<figure class="sv-shot-box">
-<img src="/docs/assets/images/guides/chair-ar-floor.webp" width="600" height="800" loading="lazy" decoding="async" alt="SheenChair anchored at real-world scale on a tiled indoor floor">
-<figcaption class="sv-shot-cap">Catalog-scale placement on a tiled floor using <code>PlacementSize.RealWorld</code>.</figcaption>
-</figure>
-<figure class="sv-shot-box">
-<img src="/docs/assets/images/recipes/ar-furniture-resize.webp" width="520" height="409" loading="lazy" decoding="async" alt="SheenChair in AR showing selection ring and live 96 percent to 132 percent pinch scale indicator">
-<figcaption class="sv-shot-cap">Optional drag, twist, and pinch handles with live percentage scaling (<code>allowsScaling = true</code>).</figcaption>
-</figure>
-</div>
-
 Point the phone toward the floor. Once the chair is loaded and the camera is tracking, `AutoPlacementScene` places it on a usable surface or starts with an estimated floor after 600 ms. `AutoPlacementModel` aligns the bottom of the chair with the surface. Disable resizing to keep the chair at catalog size while users drag or rotate it.
+
+<div class="sv-node-demo" markdown="1">
+<div class="sv-node-demo__media" markdown="1">
+
+![An orange chair on the wood floor of a real room, near a plant, seen through an AR camera](../assets/images/recipes/ar-furniture.webp){ width=640 height=640 loading=lazy }
+
+This code in a room: the chair stands on the floor at its real size.
+{ .sv-shot-cap }
+
+</div>
+<div class="sv-node-demo__code" markdown="1">
 
 ```kotlin
 package com.example.furniture
@@ -63,6 +63,9 @@ fun PlaceChair() {
     }
 }
 ```
+
+</div>
+</div>
 
 ### Check the model against the catalog dimensions
 

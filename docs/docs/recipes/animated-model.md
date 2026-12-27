@@ -9,18 +9,23 @@ description: "Load an animated model and control its animation playback. Jetpack
 
 <div class="sv-recipe-lead" markdown="1">
 <div class="sv-recipe-lead__meta" markdown="1">
+
 Load an animated model and control its animation playback.
 
 Add `implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")` to your app, then paste the Kotlin file below. To see it running, open [Animation](https://sceneview.dev/open/?demo=animation-physics) in the Android demo app.
 
 !!! example "Prompt for a coding agent"
     Display an animated 3D GLB model in Jetpack Compose with a button to pause and resume one animation.
+
 </div>
-<figure class="sv-recipe-lead__media">
-    <img class="sv-theme-light" src="/docs/assets/images/recipes/animated-fox-light.webp" width="320" height="714" decoding="async" alt="Khronos Fox glTF skeletal animation with Run timeline slider on Android">
-    <img class="sv-theme-dark" src="/docs/assets/images/recipes/animated-fox-dark.webp" width="320" height="714" loading="lazy" decoding="async" alt="Khronos Fox glTF skeletal animation with Run timeline slider on Android">
-<figcaption class="sv-shot-cap">Skeletal glTF animation playback with live clip selection and timeline scrubbing in light and dark themes.</figcaption>
-</figure>
+<div class="sv-recipe-lead__media" markdown="1">
+
+![A low-poly fox seen from the front while it walks, above a Pause button](../assets/images/recipes/animated-model.webp){ width=640 height=825 }
+
+The fox plays its walk clip until you tap Pause.
+{ .sv-shot-cap }
+
+</div>
 </div>
 
 ## Android (Kotlin + Jetpack Compose)

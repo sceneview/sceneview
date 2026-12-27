@@ -7,6 +7,9 @@ description: "Show a soft contact shadow under a model in a non-AR SceneView, wi
 
 # Ground Shadow Catcher (3D scene)
 
+<div class="sv-recipe-lead" markdown="1">
+<div class="sv-recipe-lead__meta" markdown="1">
+
 Show a soft contact shadow under a model in a non-AR `SceneView`, without a visible floor.
 
 Add `implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")` to your app, then paste the Kotlin file below.
@@ -14,11 +17,16 @@ Add `implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")` 
 !!! example "Prompt for a coding agent"
     Display a 3D GLB model in Jetpack Compose on a transparent background with a soft real cast shadow underneath it and no visible floor.
 
-<figure class="sv-recipe-lead__media sv-recipe-lead__media--wide">
-    <img class="sv-theme-light" src="/docs/assets/images/guides/chair-studio-light.webp" width="800" height="450" decoding="async" alt="Armchair casting directional shadow onto a transparent studio ground catcher">
-    <img class="sv-theme-dark" src="/docs/assets/images/guides/chair-studio-dark.webp" width="800" height="450" loading="lazy" decoding="async" alt="Armchair casting directional shadow onto a transparent studio ground catcher">
-<figcaption class="sv-shot-cap">Soft directional light casting onto an invisible shadow-catcher floor plane (demonstrated with SheenChair).</figcaption>
-</figure>
+</div>
+<div class="sv-recipe-lead__media" markdown="1">
+
+![A brown motorcycle helmet on a white page, with only its shadow under it](../assets/images/recipes/ground-shadow-catcher.webp){ width=640 height=480 }
+
+Compose draws the white page. The floor shows nothing but the shadow.
+{ .sv-shot-cap }
+
+</div>
+</div>
 
 > **For one model in a screen, start with `SceneView(stage = SceneStage.Studio)`** (4.84): your background, a
 > soft shadow and the framing, in one argument. Use this recipe to keep your own light or camera, or for a

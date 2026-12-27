@@ -7,6 +7,9 @@ description: "Ground an object against a surface — including a wall — with a
 
 # Contact Shadow (procedural, works on walls)
 
+<div class="sv-recipe-lead" markdown="1">
+<div class="sv-recipe-lead__meta" markdown="1">
+
 Ground an object against a surface — including a wall — with a soft contact shadow, without a shadow-casting light aimed at that surface.
 
 Add `implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")` to your app, then paste the Kotlin file below. To see it running, open [Contact shadows](https://sceneview.dev/open/?demo=contact-shadow-preview) in the Android demo app.
@@ -14,11 +17,16 @@ Add `implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")` to
 !!! example "Prompt for a coding agent"
     Display a wall-mounted 3D TV model in Jetpack Compose with a soft procedural contact shadow behind it on the wall.
 
-<figure class="sv-recipe-lead__media sv-recipe-lead__media--wide">
-    <img class="sv-theme-light" src="/docs/assets/images/nodes/contact-shadow-wall-light.webp" width="688" height="520" decoding="async" alt="Wall clock with procedural ContactShadow enabled vs disabled">
-    <img class="sv-theme-dark" src="/docs/assets/images/nodes/contact-shadow-wall-dark.webp" width="688" height="520" loading="lazy" decoding="async" alt="Wall clock with procedural ContactShadow enabled vs disabled">
-<figcaption class="sv-shot-cap">Procedural ContactShadow on a vertical wall (left) vs no shadow (right) — works without custom shaders or directional lights.</figcaption>
-</figure>
+</div>
+<div class="sv-recipe-lead__media" markdown="1">
+
+![Two wall clocks: the left one has a soft shadow on the wall, the right one has none](../assets/images/nodes/contact-shadow-wall-light.webp){ .sv-theme-light width=600 height=433 }![Two wall clocks: the left one has a soft shadow on the wall, the right one has none](../assets/images/nodes/contact-shadow-wall-dark.webp){ .sv-theme-dark width=600 height=433 }
+
+From the Contact Shadow demo of the Android app: with `ContactShadow` on the left, without it on the right.
+{ .sv-shot-cap }
+
+</div>
+</div>
 
 A model without a shadow reads as floating. On a **floor**, `ShadowReceiverPlane` catches a
 *real* cast shadow — but it needs a light pointing at the floor. Indoors that light comes from

@@ -1,331 +1,221 @@
 /**
- * Crisp theme-adaptive explanatory SVG diagrams and card thumbnails for
- * recipes without a photo capture (architecture bridges, coordinate pipelines,
- * exposure math, funnels, and Asset -> Filament flows).
+ * The drawings of sceneview.dev/docs/recipes/: SVG files written next to the photos by
+ * `tools/generate-recipes-index.mjs`, which also fails on drift with `--check`.
  *
- * Uses CSS custom properties from `docs/docs/stylesheets/extra.css` and
- * `design-tokens.css` so every diagram adapts seamlessly to light and dark modes.
- * Never emit blank lines inside returned SVG strings so Python-Markdown keeps
- * the raw HTML block intact.
+ *   diagram-<id>-light.svg, diagram-<id>-dark.svg   the diagram of a page, one file per theme
+ *   icon-<id>.svg                                   the wordless thumbnail of a page without a photo
+ *
+ * An image cannot read the theme of the page around it, hence the two files. It cannot load the
+ * fonts of the site either: the text uses system fonts, and `fit` refuses a line that a wider font
+ * would push out of its box.
+ *
+ * Every name and number in a diagram comes from the page it illustrates. Change both together.
+ *
+ * Pure Node, zero dependencies.
  */
 
-function wrapDetailSvg(ariaLabel, width, height, body) {
-  return `<svg class="sv-diagram" viewBox="0 0 ${width} ${height}" role="img" aria-label="${ariaLabel}" xmlns="http://www.w3.org/2000/svg">${body}</svg>`;
-}
+export const IMAGES_DIR = 'docs/docs/assets/images/recipes';
 
-function wrapThumbSvg(ariaLabel, body) {
-  return `<svg class="sv-diagram sv-diagram--thumb" viewBox="0 0 320 240" role="img" aria-label="${ariaLabel}" xmlns="http://www.w3.org/2000/svg">${body}</svg>`;
-}
+/** Values of website-static/assets/design-tokens.css. */
+const THEMES = {
+  light: { page: '#FFFFFF', surface: '#F1F3F5', line: '#D6DAE0', text: '#1A1A2E', dim: '#3D4654', accent: '#1346D1', warning: '#805400' },
+  dark: { page: '#0D1117', surface: '#1B212D', line: '#46516A', text: '#F3F4F6', dim: '#A4ABB7', accent: '#7D9BFF', warning: '#F59E0B' },
+};
+const SANS = 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
+const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
 
-function arrowPath(dAttr, x2, y2, dx = 1, dy = 0) {
-  const a = Math.atan2(dy, dx), l = 7, s = 0.48;
-  return `<path d="${dAttr}" stroke="var(--brand-sceneview-text)" stroke-width="1.6" fill="none"/><polygon points="${x2},${y2} ${(x2 - l * Math.cos(a - s)).toFixed(1)},${(y2 - l * Math.sin(a - s)).toFixed(1)} ${(x2 - l * Math.cos(a + s)).toFixed(1)},${(y2 - l * Math.sin(a + s)).toFixed(1)}" fill="var(--brand-sceneview-text)"/>`;
-}
-function arrowLine(x1, y1, x2, y2) {
-  const angle = Math.atan2(y2 - y1, x2 - x1);
-  const len = 7;
-  const spread = 0.48;
-  const p1x = (x2 - len * Math.cos(angle - spread)).toFixed(1);
-  const p1y = (y2 - len * Math.sin(angle - spread)).toFixed(1);
-  const p2x = (x2 - len * Math.cos(angle + spread)).toFixed(1);
-  const p2y = (y2 - len * Math.sin(angle + spread)).toFixed(1);
-  return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--brand-sceneview-text)" stroke-width="1.6"/><polygon points="${x2},${y2} ${p1x},${p1y} ${p2x},${p2y}" fill="var(--brand-sceneview-text)"/>`;
-}
+/** Narrow on purpose: a phone shows the whole width with the text still readable. */
+const WIDTH = 460;
+const PAD = 16;
 
-const BOX = `rx="10" fill="var(--surface)" stroke="var(--hairline)" stroke-width="1.2"`;
-const ACCENT_BOX = `rx="10" fill="var(--surface-raised)" stroke="var(--brand-sceneview-text)" stroke-width="1.4"`;
-const MUTED = `fill="var(--text-dim)" font-size="11.5"`;
-const TITLE = `fill="var(--text)" font-size="13" font-weight="600"`;
-const KICKER = `fill="var(--brand-sceneview-text)" font-size="10.5" font-weight="700" letter-spacing="0.06em"`;
-const MONO = `class="sv-svg-mono" fill="var(--text-dim)" font-size="10.5"`;
+const escape = (text) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 
-export const DETAIL_DIAGRAMS = {
-  'ar-face': wrapDetailSvg(
-    'Front camera feed mapped to a 468-vertex AugmentedFace mesh and region anchors',
-    720,
-    250,
-    [
-      `<rect x="20" y="34" width="176" height="182" ${BOX}/>`,
-      `<text x="108" y="60" text-anchor="middle" ${KICKER}>FRONT CAMERA</text>`,
-      `<ellipse cx="108" cy="122" rx="44" ry="56" fill="var(--page)" stroke="var(--hairline)" stroke-width="1.3"/>`,
-      `<path d="M84 114c4-5 12-5 16 0M116 114c4-5 12-5 16 0M94 148c8 7 20 7 28 0" stroke="var(--text-dim)" stroke-width="1.4" fill="none"/>`,
-      `<text x="108" y="198" text-anchor="middle" ${MUTED}>FacingDirection.FRONT</text>`,
-      arrowLine(196, 125, 246, 125),
-      `<rect x="252" y="34" width="212" height="182" ${ACCENT_BOX}/>`,
-      `<text x="358" y="60" text-anchor="middle" ${KICKER}>ARCORE FACE MESH</text>`,
-      `<ellipse cx="358" cy="122" rx="44" ry="56" fill="none" stroke="var(--brand-sceneview-text)" stroke-width="1.3" stroke-dasharray="4 3"/>`,
-      `<path d="M358 66v112M314 122h88M326 86l64 72M390 86l-64 72" stroke="var(--hairline)" stroke-width="1"/>`,
-      `<circle cx="332" cy="92" r="3.5" fill="var(--brand-sceneview-text)"/>`,
-      `<circle cx="384" cy="92" r="3.5" fill="var(--brand-sceneview-text)"/>`,
-      `<circle cx="358" cy="130" r="4" fill="#f59e0b"/>`,
-      `<text x="358" y="198" text-anchor="middle" ${MONO}>468 vertices · RegionType</text>`,
-      arrowLine(464, 125, 514, 125),
-      `<rect x="520" y="34" width="180" height="182" ${BOX}/>`,
-      `<text x="610" y="60" text-anchor="middle" ${KICKER}>COMPOSED NODES</text>`,
-      `<rect x="540" y="78" width="140" height="36" rx="7" fill="var(--page)" stroke="var(--hairline)"/>`,
-      `<text x="610" y="100" text-anchor="middle" ${MONO}>NOSE_TIP -> glasses</text>`,
-      `<rect x="540" y="124" width="140" height="36" rx="7" fill="var(--page)" stroke="var(--hairline)"/>`,
-      `<text x="610" y="146" text-anchor="middle" ${MONO}>FOREHEAD -> hat/crown</text>`,
-      `<text x="610" y="198" text-anchor="middle" ${MUTED}>Auto-tracked per frame</text>`,
-    ].join(''),
-  ),
-
-  'camera-exposure': wrapDetailSvg(
-    'Filament camera exposure controls: aperture, shutter speed, and ISO sensitivity feed tone mapping',
-    720,
-    240,
-    [
-      `<rect x="20" y="28" width="210" height="184" ${BOX}/>`,
-      `<text x="125" y="54" text-anchor="middle" ${KICKER}>OPTICAL INPUTS</text>`,
-      `<text x="38" y="88" ${TITLE}>Aperture</text><text x="212" y="88" text-anchor="end" ${MONO}>f/1.8 – f/16</text>`,
-      `<text x="38" y="126" ${TITLE}>Shutter</text><text x="212" y="126" text-anchor="end" ${MONO}>1/1000 – 1/15 s</text>`,
-      `<text x="38" y="164" ${TITLE}>Sensitivity</text><text x="212" y="164" text-anchor="end" ${MONO}>ISO 100 – 1600</text>`,
-      `<text x="125" y="196" text-anchor="middle" ${MUTED}>Match AR camera feed EV</text>`,
-      arrowLine(230, 120, 274, 120),
-      `<rect x="280" y="42" width="208" height="156" ${ACCENT_BOX}/>`,
-      `<text x="384" y="68" text-anchor="middle" ${KICKER}>FILAMENT CAMERA</text>`,
-      `<text x="384" y="102" text-anchor="middle" ${MONO}>camera.setExposure(</text>`,
-      `<text x="384" y="120" text-anchor="middle" ${MONO}>  aperture, shutter, iso</text>`,
-      `<text x="384" y="138" text-anchor="middle" ${MONO}>)</text>`,
-      `<text x="384" y="176" text-anchor="middle" ${MUTED}>ACES tone curve scales IBL + lights</text>`,
-      arrowLine(488, 120, 532, 120),
-      `<rect x="538" y="28" width="162" height="184" ${BOX}/>`,
-      `<text x="619" y="54" text-anchor="middle" ${KICKER}>FRAME RESULT</text>`,
-      `<rect x="558" y="74" width="122" height="28" rx="6" fill="var(--page)" stroke="var(--hairline)"/>`,
-      `<text x="619" y="92" text-anchor="middle" ${MUTED}>Bright sun · EV 15</text>`,
-      `<rect x="558" y="112" width="122" height="28" rx="6" fill="var(--page)" stroke="var(--hairline)"/>`,
-      `<text x="619" y="130" text-anchor="middle" ${MUTED}>Indoor room · EV 7</text>`,
-      `<rect x="558" y="150" width="122" height="28" rx="6" fill="var(--page)" stroke="var(--hairline)"/>`,
-      `<text x="619" y="168" text-anchor="middle" ${MUTED}>Zero clipped whites</text>`,
-    ].join(''),
-  ),
-
-  'arcore-geospatial-compose': wrapDetailSvg(
-    'Geospatial API coordinates localized through VPS into meter-scale ARCore world anchors',
-    720,
-    240,
-    [
-      `<rect x="18" y="34" width="166" height="172" ${BOX}/>`,
-      `<text x="101" y="60" text-anchor="middle" ${KICKER}>WGS84 COORDS</text>`,
-      `<text x="101" y="96" text-anchor="middle" ${MONO}>lat: 37.4220</text>`,
-      `<text x="101" y="118" text-anchor="middle" ${MONO}>lon: -122.0841</text>`,
-      `<text x="101" y="140" text-anchor="middle" ${MONO}>alt: 18.4 m</text>`,
-      `<text x="101" y="182" text-anchor="middle" ${MUTED}>Terrain or rooftop</text>`,
-      arrowLine(184, 120, 220, 120),
-      `<rect x="226" y="34" width="184" height="172" ${ACCENT_BOX}/>`,
-      `<text x="318" y="60" text-anchor="middle" ${KICKER}>EARTH + VPS GATE</text>`,
-      `<text x="318" y="96" text-anchor="middle" ${TITLE}>Wait for accuracy</text>`,
-      `<text x="318" y="122" text-anchor="middle" ${MONO}>TrackingState.TRACKING</text>`,
-      `<text x="318" y="144" text-anchor="middle" ${MONO}>horizontalAcc &lt;= 5.0 m</text>`,
-      `<text x="318" y="182" text-anchor="middle" ${MUTED}>Requires Street View VPS coverage</text>`,
-      arrowLine(410, 120, 446, 120),
-      `<rect x="452" y="34" width="250" height="172" ${BOX}/>`,
-      `<text x="577" y="60" text-anchor="middle" ${KICKER}>WORLD ANCHOR</text>`,
-      `<text x="577" y="96" text-anchor="middle" ${MONO}>earth.createAnchor(lat, lon, alt, q)</text>`,
-      `<text x="577" y="126" text-anchor="middle" ${TITLE}>AnchorNode -&gt; ModelNode</text>`,
-      `<text x="577" y="152" text-anchor="middle" ${MUTED}>Locks outdoor 3D signage to buildings</text>`,
-      `<text x="577" y="182" text-anchor="middle" ${MUTED}>1 unit in SceneView = 1 meter</text>`,
-    ].join(''),
-  ),
-
-  'measure-ar-funnel': wrapDetailSvg(
-    'Five AR funnel events wired from public ARSceneView callbacks with zero SDK telemetry',
-    720,
-    240,
-    [
-      `<rect x="16" y="38" width="122" height="164" ${BOX}/>`,
-      `<text x="77" y="64" text-anchor="middle" ${KICKER}>STEP 1</text>`,
-      `<text x="77" y="94" text-anchor="middle" ${TITLE}>Session created</text>`,
-      `<rect x="34" y="114" width="86" height="8" rx="4" fill="var(--brand-sceneview-text)"/>`,
-      `<text x="77" y="146" text-anchor="middle" ${MONO}>onSessionCreated</text>`,
-      `<text x="77" y="180" text-anchor="middle" ${MUTED}>ARCore + camera ok</text>`,
-      arrowLine(138, 120, 156, 120),
-      `<rect x="160" y="38" width="122" height="164" ${BOX}/>`,
-      `<text x="221" y="64" text-anchor="middle" ${KICKER}>STEP 2</text>`,
-      `<text x="221" y="94" text-anchor="middle" ${TITLE}>Tracking ready</text>`,
-      `<rect x="178" y="114" width="66" height="8" rx="4" fill="var(--brand-sceneview-text)"/>`,
-      `<text x="221" y="146" text-anchor="middle" ${MONO}>TRACKING frame</text>`,
-      `<text x="221" y="180" text-anchor="middle" ${MUTED}>World mapped</text>`,
-      arrowLine(282, 120, 300, 120),
-      `<rect x="304" y="38" width="122" height="164" ${ACCENT_BOX}/>`,
-      `<text x="365" y="64" text-anchor="middle" ${KICKER}>STEP 3</text>`,
-      `<text x="365" y="94" text-anchor="middle" ${TITLE}>First placement</text>`,
-      `<rect x="322" y="114" width="48" height="8" rx="4" fill="#16a34a"/>`,
-      `<text x="365" y="146" text-anchor="middle" ${MONO}>Anchor created</text>`,
-      `<text x="365" y="180" text-anchor="middle" ${MUTED}>Core activation</text>`,
-      arrowLine(426, 120, 444, 120),
-      `<rect x="448" y="38" width="122" height="164" ${BOX}/>`,
-      `<text x="509" y="64" text-anchor="middle" ${KICKER}>GUARD A</text>`,
-      `<text x="509" y="94" text-anchor="middle" ${TITLE}>Tracking lost</text>`,
-      `<rect x="466" y="114" width="38" height="8" rx="4" fill="#f59e0b"/>`,
-      `<text x="509" y="146" text-anchor="middle" ${MONO}>FailureChanged</text>`,
-      `<text x="509" y="180" text-anchor="middle" ${MUTED}>Light / fast motion</text>`,
-      arrowLine(570, 120, 588, 120),
-      `<rect x="592" y="38" width="112" height="164" ${BOX}/>`,
-      `<text x="648" y="64" text-anchor="middle" ${KICKER}>GUARD B</text>`,
-      `<text x="648" y="94" text-anchor="middle" ${TITLE}>Session failed</text>`,
-      `<rect x="610" y="114" width="24" height="8" rx="4" fill="#dc2626"/>`,
-      `<text x="648" y="146" text-anchor="middle" ${MONO}>onSessionFailure</text>`,
-      `<text x="648" y="180" text-anchor="middle" ${MUTED}>Typed reason</text>`,
-    ].join(''),
-  ),
-
-  'android-mobile-jetpack-xr-bridge': wrapDetailSvg(
-    'Shared SceneScope composable rendered inside mobile SceneView, PlacementScene, and experimental Jetpack XR preview',
-    720,
-    250,
-    [
-      `<rect x="20" y="52" width="212" height="146" ${ACCENT_BOX}/>`,
-      `<text x="126" y="78" text-anchor="middle" ${KICKER}>SHARED SCENESCOPE</text>`,
-      `<text x="126" y="108" text-anchor="middle" ${MONO}>InspectionContent()</text>`,
-      `<text x="126" y="132" text-anchor="middle" ${MUTED}>ModelNode + scaleToUnits</text>`,
-      `<text x="126" y="152" text-anchor="middle" ${MUTED}>reused across runtimes</text>`,
-      `<text x="126" y="178" text-anchor="middle" ${MUTED}>Single Kotlin UI tree</text>`,
-      arrowPath("M232 100C270 100 282 72 322 72", 322, 72, 1, 0),
-      arrowPath("M232 150C270 150 282 178 322 178", 322, 178, 1, 0),
-      `<rect x="328" y="24" width="372" height="90" ${BOX}/>`,
-      `<text x="348" y="50" ${KICKER}>MOBILE 3D &amp; ARCORE</text>`,
-      `<text x="348" y="74" ${TITLE}>SceneView / PlacementScene</text>`,
-      `<text x="348" y="96" ${MONO}>SceneView { InspectionContent(modelPath) }</text>`,
-      `<rect x="328" y="134" width="372" height="90" ${BOX}/>`,
-      `<text x="348" y="160" ${KICKER}>JETPACK XR PREVIEW</text>`,
-      `<text x="348" y="184" ${TITLE}>Experimental viewport mapped to XR hand</text>`,
-      `<text x="348" y="206" ${MONO}>SceneView { Anchor + InspectionContent }</text>`,
-    ].join(''),
-  ),
-
-  'blender-pipeline': wrapDetailSvg(
-    'Blender to SceneView GLB export pipeline: apply transforms, bake Principled BSDF, export binary glTF 2.0',
-    720,
-    240,
-    [
-      `<rect x="18" y="34" width="204" height="172" ${BOX}/>`,
-      `<text x="120" y="60" text-anchor="middle" ${KICKER}>1. BLENDER PREP</text>`,
-      `<text x="120" y="92" text-anchor="middle" ${TITLE}>1 unit = 1 meter</text>`,
-      `<text x="120" y="118" text-anchor="middle" ${MUTED}>Ctrl+A Apply Scale/Rot</text>`,
-      `<text x="120" y="140" text-anchor="middle" ${MUTED}>Principled BSDF materials</text>`,
-      `<text x="120" y="162" text-anchor="middle" ${MUTED}>Pivot at bottom center (y=0)</text>`,
-      arrowLine(222, 120, 258, 120),
-      `<rect x="264" y="34" width="204" height="172" ${ACCENT_BOX}/>`,
-      `<text x="366" y="60" text-anchor="middle" ${KICKER}>2. EXPORT .GLB</text>`,
-      `<text x="366" y="92" text-anchor="middle" ${MONO}>glTF 2.0 Binary (.glb)</text>`,
-      `<text x="366" y="118" text-anchor="middle" ${MUTED}>+Y Up enabled</text>`,
-      `<text x="366" y="140" text-anchor="middle" ${MUTED}>Embedded PBR textures</text>`,
-      `<text x="366" y="162" text-anchor="middle" ${MUTED}>Optional Draco compression</text>`,
-      arrowLine(468, 120, 504, 120),
-      `<rect x="510" y="34" width="192" height="172" ${BOX}/>`,
-      `<text x="606" y="60" text-anchor="middle" ${KICKER}>3. SCENEVIEW</text>`,
-      `<text x="606" y="92" text-anchor="middle" ${TITLE}>Same asset across</text>`,
-      `<text x="606" y="118" text-anchor="middle" ${MONO}>assets/models/item.glb</text>`,
-      `<text x="606" y="142" text-anchor="middle" ${MUTED}>Renders identically in</text>`,
-      `<text x="606" y="162" text-anchor="middle" ${MUTED}>Android, Compose &amp; Web</text>`,
-    ].join(''),
-  ),
-
-  'ar-product-viewer-unity-or-native': wrapDetailSvg(
-    'Architecture comparison: native Compose SceneView runs in-process while Unity AR Foundation embeds a separate runtime',
-    720,
-    240,
-    [
-      `<rect x="18" y="24" width="330" height="192" ${ACCENT_BOX}/>`,
-      `<text x="38" y="50" ${KICKER}>NATIVE COMPOSE + SCENEVIEW</text>`,
-      `<text x="38" y="76" ${TITLE}>Single Kotlin UI tree &amp; lifecycle</text>`,
-      `<rect x="38" y="94" width="290" height="36" rx="7" fill="var(--page)" stroke="var(--hairline)"/>`,
-      `<text x="183" y="116" text-anchor="middle" ${MONO}>AutoPlacementScene { AutoPlacementModel() }</text>`,
-      `<text x="38" y="156" ${MUTED}>• Direct Compose state, sheets &amp; nav</text>`,
-      `<text x="38" y="178" ${MUTED}>• Zero C# bridge · instant Compose mount</text>`,
-      `<text x="38" y="200" ${MUTED}>• Fits cleanly inside an existing Android app</text>`,
-      `<rect x="372" y="24" width="330" height="192" ${BOX}/>`,
-      `<text x="392" y="50" ${KICKER}>EMBEDDED UNITY AS A LIBRARY</text>`,
-      `<text x="392" y="76" ${TITLE}>Two runtimes bridged across JNI</text>`,
-      `<rect x="392" y="94" width="290" height="36" rx="7" fill="var(--page)" stroke="var(--hairline)"/>`,
-      `<text x="537" y="116" text-anchor="middle" ${MONO}>UnityPlayer -&gt; UnitySendMessage()</text>`,
-      `<text x="392" y="156" ${MUTED}>• Separate Activity/runtime initialization</text>`,
-      `<text x="392" y="178" ${MUTED}>• Full game engine overhead for 1 model</text>`,
-      `<text x="392" y="200" ${MUTED}>• Best only for shared multi-scene games</text>`,
-    ].join(''),
-  ),
+/** Styles of a line of text: size, line height, and the widest average character of the font. */
+const STYLES = {
+  title: { size: 15, height: 21, em: 0.6, weight: 600, family: SANS, color: 'text' },
+  code: { size: 12.5, height: 19, em: 0.62, weight: 400, family: MONO, color: 'accent' },
+  note: { size: 13, height: 19, em: 0.54, weight: 400, family: SANS, color: 'dim' },
+  alert: { size: 13, height: 19, em: 0.54, weight: 600, family: SANS, color: 'warning' },
 };
 
-export const THUMB_DIAGRAMS = {
-  'ar-face': wrapThumbSvg(
-    '468-point face mesh tracking diagram',
-    [
-      `<rect x="16" y="16" width="288" height="208" rx="12" fill="var(--page)" stroke="var(--hairline)"/>`,
-      `<ellipse cx="160" cy="116" rx="52" ry="66" fill="var(--surface)" stroke="var(--brand-sceneview-text)" stroke-width="1.6" stroke-dasharray="5 3"/>`,
-      `<path d="M160 50v132M108 116h104M124 76l72 80M196 76l-72 80" stroke="var(--hairline)" stroke-width="1.1"/>`,
-      `<circle cx="132" cy="84" r="4" fill="var(--brand-sceneview-text)"/>`,
-      `<circle cx="188" cy="84" r="4" fill="var(--brand-sceneview-text)"/>`,
-      `<circle cx="160" cy="124" r="4.5" fill="#f59e0b"/>`,
-      `<text x="160" y="205" text-anchor="middle" ${MONO}>468-vertex AugmentedFaceNode</text>`,
+function fit(text, style, room) {
+  const width = text.length * STYLES[style].size * STYLES[style].em;
+  if (width > room) throw new Error(`recipe-diagrams: "${text}" needs ${Math.ceil(width)} px, the box has ${room}`);
+}
+
+function text(value, style, x, y, theme, { anchor = 'start', color } = {}) {
+  const { size, weight, family, color: usual } = STYLES[style];
+  return `<text x="${x}" y="${y}" font-family="${family}" font-size="${size}" font-weight="${weight}" fill="${theme[color ?? usual]}" text-anchor="${anchor}">${escape(value)}</text>`;
+}
+
+const arrowHead = (x, y, theme) => `<path d="M${x - 5} ${y - 7}L${x} ${y}L${x + 5} ${y - 7}" fill="none" stroke="${theme.dim}" stroke-width="1.6"/>`;
+
+/** `lines` is a list of [style, text]. Returns the drawing and its height. */
+function box(lines, x, y, width, theme, { strong = false } = {}) {
+  const height = lines.reduce((sum, [style]) => sum + STYLES[style].height, 0) + 20;
+  const out = [`<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="10" fill="${theme.surface}" stroke="${strong ? theme.accent : theme.line}" stroke-width="${strong ? 1.6 : 1.2}"/>`];
+  let baseline = y + 10;
+  for (const [style, value] of lines) {
+    fit(value, style, width - 2 * PAD);
+    baseline += STYLES[style].height;
+    out.push(text(value, style, x + PAD, baseline - 6, theme));
+  }
+  return { svg: out.join(''), height };
+}
+
+/** Boxes from top to bottom, with an arrow between two steps. */
+function flow(steps, y, theme) {
+  const out = [];
+  steps.forEach((lines, i) => {
+    if (i > 0) {
+      out.push(`<path d="M${WIDTH / 2} ${y + 3}V${y + 19}" stroke="${theme.dim}" stroke-width="1.6"/>`, arrowHead(WIDTH / 2, y + 20, theme));
+      y += 24;
+    }
+    const step = box(lines, PAD, y, WIDTH - 2 * PAD, theme, { strong: i === steps.length - 1 });
+    out.push(step.svg);
+    y += step.height;
+  });
+  return { svg: out.join(''), y };
+}
+
+/** One box, then the boxes it leads to: any of them, in no order. */
+function tree(root, branches, y, theme) {
+  const top = box(root, PAD, y, WIDTH - 2 * PAD, theme, { strong: true });
+  const out = [top.svg];
+  const trunk = PAD + 14;
+  const start = y + top.height;
+  y = start;
+  let last = y;
+  for (const lines of branches) {
+    y += 12;
+    const branch = box(lines, trunk + 26, y, WIDTH - PAD - trunk - 26, theme);
+    last = y + branch.height / 2;
+    out.push(`<path d="M${trunk} ${last}H${trunk + 24}" stroke="${theme.dim}" stroke-width="1.6"/>`, branch.svg);
+    y += branch.height;
+  }
+  out.push(`<path d="M${trunk} ${start}V${last + 0.8}" stroke="${theme.dim}" stroke-width="1.6"/>`);
+  return { svg: out.join(''), y };
+}
+
+/** A framed picture on a wall, seen from the front, with the origin of the recipe. */
+function wall(theme) {
+  const [left, top, right, bottom] = [100, 58, 320, 214];
+  const middle = (left + right) / 2;
+  const line = (d, color = theme.dim, width = 1.6) => `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}"/>`;
+  return {
+    svg: [
+      `<rect x="${PAD}" y="${PAD}" width="${WIDTH - 2 * PAD}" height="264" rx="10" fill="${theme.surface}" stroke="${theme.line}" stroke-width="1.2"/>`,
+      `<rect x="${left}" y="${top}" width="${right - left}" height="${bottom - top}" fill="#3B2A1E" stroke="${theme.text}"/>`,
+      `<rect x="${left + 10}" y="${top + 10}" width="${right - left - 20}" height="${bottom - top - 20}" fill="${theme.page}"/>`,
+      text('picture', 'title', middle, 116, theme, { anchor: 'middle' }),
+      // Width of the frame.
+      line(`M${left} 46V36M${right} 46V36M${left} 41H${right}`),
+      text('width: 0.5 m', 'note', middle, 34, theme, { anchor: 'middle' }),
+      // Border.
+      line(`M${right - 5} ${top + 40}L${right + 24} ${top + 28}`),
+      text('2 cm border', 'note', right + 28, top + 30, theme),
+      // Origin and axes: +Z leaves the wall, toward the reader.
+      line(`M${middle} ${bottom}V${bottom - 58}`, theme.accent, 2.4),
+      `<path d="M${middle - 6} ${bottom - 52}L${middle} ${bottom - 62}L${middle + 6} ${bottom - 52}Z" fill="${theme.accent}"/>`,
+      text('+Y up', 'title', middle + 12, bottom - 44, theme, { color: 'accent' }),
+      `<circle cx="${middle}" cy="${bottom}" r="8" fill="${theme.surface}" stroke="${theme.accent}" stroke-width="2.4"/><circle cx="${middle}" cy="${bottom}" r="2.8" fill="${theme.accent}"/>`,
+      text('Origin: bottom center of the back, on the wall', 'note', middle, bottom + 32, theme, { anchor: 'middle' }),
+      text('+Z faces the room, toward you', 'title', middle, bottom + 54, theme, { anchor: 'middle', color: 'accent' }),
     ].join(''),
-  ),
-  'camera-exposure': wrapThumbSvg(
-    'Aperture, shutter speed, and ISO exposure diagram',
-    [
-      `<rect x="16" y="16" width="288" height="208" rx="12" fill="var(--page)" stroke="var(--hairline)"/>`,
-      `<rect x="34" y="42" width="108" height="44" ${BOX}/><text x="88" y="69" text-anchor="middle" ${MONO}>f/2.0</text>`,
-      `<rect x="34" y="98" width="108" height="44" ${BOX}/><text x="88" y="125" text-anchor="middle" ${MONO}>1/125 s</text>`,
-      `<rect x="34" y="154" width="108" height="44" ${BOX}/><text x="88" y="181" text-anchor="middle" ${MONO}>ISO 200</text>`,
-      arrowLine(144, 120, 178, 120),
-      `<rect x="184" y="64" width="102" height="112" ${ACCENT_BOX}/>`,
-      `<text x="235" y="112" text-anchor="middle" ${KICKER}>FILAMENT</text>`,
-      `<text x="235" y="132" text-anchor="middle" ${MONO}>setExposure</text>`,
-    ].join(''),
-  ),
-  'arcore-geospatial-compose': wrapThumbSvg(
-    'Lat/Lon to VPS geospatial anchor diagram',
-    [
-      `<rect x="16" y="16" width="288" height="208" rx="12" fill="var(--page)" stroke="var(--hairline)"/>`,
-      `<rect x="34" y="36" width="252" height="44" ${BOX}/><text x="160" y="63" text-anchor="middle" ${MONO}>lat · lon · alt (WGS84)</text>`,
-      arrowLine(160, 80, 160, 104),
-      `<rect x="34" y="108" width="252" height="44" ${ACCENT_BOX}/><text x="160" y="135" text-anchor="middle" ${MONO}>Earth + accuracy &lt;= 5 m</text>`,
-      arrowLine(160, 152, 160, 176),
-      `<text x="160" y="198" text-anchor="middle" ${TITLE}>AnchorNode in meter space</text>`,
-    ].join(''),
-  ),
-  'measure-ar-funnel': wrapThumbSvg(
-    'Five-step AR funnel telemetry flow',
-    [
-      `<rect x="16" y="16" width="288" height="208" rx="12" fill="var(--page)" stroke="var(--hairline)"/>`,
-      `<rect x="44" y="42" width="232" height="20" rx="5" fill="var(--brand-sceneview-text)" opacity="0.9"/>`,
-      `<rect x="44" y="72" width="186" height="20" rx="5" fill="var(--brand-sceneview-text)" opacity="0.72"/>`,
-      `<rect x="44" y="102" width="136" height="20" rx="5" fill="#16a34a" opacity="0.85"/>`,
-      `<rect x="44" y="132" width="96" height="20" rx="5" fill="#f59e0b" opacity="0.85"/>`,
-      `<rect x="44" y="162" width="58" height="20" rx="5" fill="#dc2626" opacity="0.8"/>`,
-      `<text x="160" y="206" text-anchor="middle" ${MONO}>Created -&gt; Track -&gt; Placed · Guards</text>`,
-    ].join(''),
-  ),
-  'android-mobile-jetpack-xr-bridge': wrapThumbSvg(
-    'Shared SceneScope composable across mobile SceneView and Jetpack XR',
-    [
-      `<rect x="16" y="16" width="288" height="208" rx="12" fill="var(--page)" stroke="var(--hairline)"/>`,
-      `<rect x="70" y="34" width="180" height="44" ${ACCENT_BOX}/><text x="160" y="61" text-anchor="middle" ${MONO}>InspectionContent()</text>`,
-      arrowLine(126, 78, 88, 122),
-      arrowLine(194, 78, 232, 122),
-      `<rect x="30" y="128" width="118" height="68" ${BOX}/><text x="89" y="166" text-anchor="middle" ${TITLE}>Mobile Scene</text>`,
-      `<rect x="172" y="128" width="118" height="68" ${BOX}/><text x="231" y="166" text-anchor="middle" ${TITLE}>XR Preview</text>`,
-    ].join(''),
-  ),
-  'blender-pipeline': wrapThumbSvg(
-    'Blender to binary glTF GLB to SceneView pipeline',
-    [
-      `<rect x="16" y="16" width="288" height="208" rx="12" fill="var(--page)" stroke="var(--hairline)"/>`,
-      `<rect x="30" y="76" width="72" height="72" ${BOX}/><text x="66" y="116" text-anchor="middle" ${TITLE}>Blender</text>`,
-      arrowLine(102, 112, 122, 112),
-      `<rect x="126" y="76" width="68" height="72" ${ACCENT_BOX}/><text x="160" y="116" text-anchor="middle" ${MONO}>.glb</text>`,
-      arrowLine(194, 112, 214, 112),
-      `<rect x="218" y="76" width="72" height="72" ${BOX}/><text x="254" y="116" text-anchor="middle" ${TITLE}>Scene</text>`,
-      `<text x="160" y="188" text-anchor="middle" ${MONO}>Meters · +Y up · Baked PBR</text>`,
-    ].join(''),
-  ),
-  'ar-product-viewer-unity-or-native': wrapThumbSvg(
-    'Native Compose SceneView vs embedded Unity runtime diagram',
-    [
-      `<rect x="16" y="16" width="288" height="208" rx="12" fill="var(--page)" stroke="var(--hairline)"/>`,
-      `<rect x="32" y="38" width="120" height="140" ${ACCENT_BOX}/><text x="92" y="64" text-anchor="middle" ${KICKER}>NATIVE</text><text x="92" y="112" text-anchor="middle" ${MONO}>AutoPlacement</text><text x="92" y="152" text-anchor="middle" ${MUTED}>1 runtime</text>`,
-      `<rect x="168" y="38" width="120" height="140" ${BOX}/><text x="228" y="64" text-anchor="middle" ${KICKER}>UNITY</text><text x="228" y="112" text-anchor="middle" ${MONO}>JNI bridge</text><text x="228" y="152" text-anchor="middle" ${MUTED}>2 runtimes</text>`,
-      `<text x="160" y="204" text-anchor="middle" ${MONO}>Kotlin state vs engine IPC</text>`,
-    ].join(''),
-  ),
+    y: 280,
+  };
+}
+
+/** Each entry draws from `y = 16` and returns where it ends. */
+const DIAGRAMS = {
+  'ar-face': (theme) => flow([
+    [['title', 'Open the front camera'], ['code', 'Session.Feature.FRONT_CAMERA'], ['code', 'sessionCameraConfig = ::frontCameraConfig']],
+    [['title', 'Track each face'], ['code', 'Config.AugmentedFaceMode.MESH3D'], ['note', 'ARCore gives a 468-point mesh, a center pose and three'], ['note', 'regions: NOSE_TIP, FOREHEAD_LEFT, FOREHEAD_RIGHT']],
+    [['title', 'Draw the mask'], ['code', 'AugmentedFaceNode(face, meshMaterialInstance)'], ['note', 'The mesh wears your material and follows the face']],
+  ], PAD, theme),
+  'ar-wall-placement': wall,
+  'point-and-ask': (theme) => flow([
+    [['title', 'The user taps'], ['note', 'The next tracked frame is captured']],
+    [['title', 'Camera frame to bitmap'], ['code', 'frame.cameraImage()'], ['code', 'image.toArgbBitmap(rotationDegrees = 90)']],
+    [['title', 'Ask Gemini Nano, on the device'], ['code', 'generateContentRequest(ImagePart, TextPart)'], ['note', 'No cloud: the frame never leaves the phone']],
+    [['title', 'Show the answer'], ['note', 'A Compose card at the bottom of the screen']],
+  ], PAD, theme),
+  'arcore-geospatial-compose': (theme) => {
+    const wait = flow([
+      [['title', 'Turn the Geospatial API on'], ['code', 'Config.GeospatialMode.ENABLED']],
+      [['title', 'Wait until ARCore knows where the phone is'], ['code', 'earth.trackingState == TrackingState.TRACKING'], ['code', 'cameraGeospatialPose.horizontalAccuracy <= 5.0'], ['note', 'In meters. Loosen or tighten it for your object']],
+    ], PAD, theme);
+    const anchors = tree([['title', 'Create one anchor, by the height you know']], [
+      [['title', 'WGS84: height above the ellipsoid'], ['code', 'earth.createAnchor(…)']],
+      [['title', 'Terrain: height above the ground'], ['code', 'TerrainAnchorNode.resolve(…)'], ['note', 'Billed Google Cloud request']],
+      [['title', 'Rooftop: height above the building'], ['code', 'RooftopAnchorNode.resolve(…)'], ['note', 'Billed Google Cloud request']],
+    ], wait.y + 24, theme);
+    const x = WIDTH / 2;
+    return { svg: `${wait.svg}<path d="M${x} ${wait.y + 3}V${wait.y + 19}" stroke="${theme.dim}" stroke-width="1.6"/>${arrowHead(x, wait.y + 20, theme)}${anchors.svg}`, y: anchors.y };
+  },
+  'measure-ar-funnel': (theme) => {
+    const steps = flow([
+      [['title', 'ar_session_created'], ['code', 'onSessionCreated']],
+      [['title', 'ar_tracking_ready'], ['code', 'first onSessionUpdated with TRACKING']],
+      [['title', 'ar_first_placement'], ['note', 'Your tap handler creates the first Anchor']],
+    ], PAD, theme);
+    const label = steps.y + 34;
+    let y = label + 12;
+    const out = [steps.svg, text('Outside the sequence, at any moment', 'title', PAD, label, theme)];
+    for (const lines of [
+      [['title', 'ar_tracking_lost'], ['code', 'onTrackingFailureChanged, with a reason']],
+      [['title', 'ar_session_failed'], ['code', 'onSessionFailure']],
+    ]) {
+      const event = box(lines, PAD, y, WIDTH - 2 * PAD, theme);
+      out.push(event.svg);
+      y += event.height + 12;
+    }
+    return { svg: out.join(''), y: y - 12 };
+  },
+  'android-mobile-jetpack-xr-bridge': (theme) => tree([['title', 'One shared composable'], ['code', 'SceneScope.InspectionContent(modelPath)']], [
+    [['title', 'Phone, 3D'], ['code', 'SceneView { … }'], ['note', 'Orbit camera']],
+    [['title', 'Phone, AR'], ['code', 'PlacementScene { AnchorNode { … } }'], ['note', 'Phone ARCore session']],
+    [['title', 'Jetpack XR, experimental preview'], ['code', 'SceneView { … at = toScenePosition(palm) }'], ['note', 'The app owns the XR session'], ['alert', 'Not tested on a headset']],
+  ], PAD, theme),
+  'blender-pipeline': (theme) => tree([['title', 'Blender'], ['note', 'File → Export → glTF 2.0, format: glTF Binary (.glb)'], ['note', 'One file, with its textures inside']], [
+    [['title', 'Android'], ['note', 'Stable']],
+    [['title', 'Android TV, web, desktop'], ['note', 'Alpha. Desktop is Compose Multiplatform']],
+  ], PAD, theme),
+  'ar-product-viewer-unity-or-native': (theme) => tree([['title', 'What do you need?']], [
+    [['title', 'A product viewer in your Compose app'], ['code', 'SceneView: AutoPlacementScene']],
+    [['title', 'Only a “View in your space” button'], ['code', 'SceneView: AutoPlacementScene'], ['alert', 'Scene Viewer closes on open since October 2026']],
+    [['title', 'The same project on Android and iOS'], ['note', 'Or game mechanics'], ['code', 'Unity + AR Foundation']],
+  ], PAD, theme),
 };
+
+/** Thumbnails without a word, legible on a light and on a dark card alike. */
+const INK = '#4F74F0';
+const icon = (body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" width="320" height="240"><g fill="none" stroke="${INK}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">${body}</g></svg>\n`;
+const ICONS = {
+  'ar-face': '<path d="M160 42c-40 0-58 30-58 68 0 46 28 88 58 88s58-42 58-88c0-38-18-68-58-68Z"/><path d="M160 42V198M102 104H218M112 150H208M124 62L160 104L196 62M102 104L160 134L218 104M124 168L160 134L196 168" stroke-width="3"/>',
+  'ar-wall-placement': '<path d="M50 200H270M50 200V44M270 200V44" stroke-width="3"/><rect x="100" y="56" width="120" height="96"/><path d="M116 136L146 98L166 122L180 108L204 136"/>',
+  'point-and-ask': '<rect x="86" y="44" width="148" height="152" rx="18"/><path d="M112 164H208M112 142H176"/><circle cx="160" cy="92" r="13"/><circle cx="160" cy="92" r="28" stroke-width="3"/>',
+  'camera-exposure': '<circle cx="160" cy="120" r="34"/><path d="M160 86A34 34 0 0 1 160 154Z" fill="#4F74F0"/><path d="M160 46V62M160 178V194M86 120H102M218 120H234M108 68L119 79M201 161L212 172M108 172L119 161M201 79L212 68"/>',
+  'arcore-geospatial-compose': '<circle cx="148" cy="132" r="68"/><path d="M80 132H216M148 64C112 100 112 164 148 200C184 164 184 100 148 64" stroke-width="3"/><path d="M216 92C198 70 192 60 192 48A24 24 0 0 1 240 48C240 60 234 70 216 92Z" fill="#4F74F0"/>',
+  'ar-product-viewer-unity-or-native': '<path d="M160 44V92M160 92C160 124 92 112 92 150M160 92C160 124 228 112 228 150"/><rect x="64" y="150" width="56" height="50" rx="8"/><rect x="200" y="150" width="56" height="50" rx="8"/>',
+  'android-mobile-jetpack-xr-bridge': '<rect x="58" y="60" width="66" height="120" rx="12"/><path d="M176 96H262A12 12 0 0 1 274 108V138A12 12 0 0 1 262 150H240L228 136H210L198 150H176A12 12 0 0 1 164 138V108A12 12 0 0 1 176 96Z"/><path d="M80 164H102" stroke-width="3"/>',
+  'blender-pipeline': '<path d="M96 82L136 104V150L96 172L56 150V104ZM56 104L96 126L136 104M96 126V172"/><path d="M160 126H204M190 110L206 126L190 142"/><rect x="226" y="72" width="46" height="106" rx="9"/>',
+  'measure-ar-funnel': '<path d="M76 52H244L186 122V188L134 162V122Z"/><path d="M98 86H222" stroke-width="3"/>',
+};
+
+function render(id, name) {
+  const theme = THEMES[name];
+  const { svg, y } = DIAGRAMS[id](theme);
+  const height = Math.ceil(y + PAD);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WIDTH} ${height}" width="${WIDTH}" height="${height}"><rect width="${WIDTH}" height="${height}" fill="${theme.page}"/>${svg}</svg>\n`;
+}
+
+/** File name to content, for every drawing. */
+export function renderDiagrams() {
+  const files = new Map();
+  for (const id of Object.keys(DIAGRAMS)) {
+    for (const name of Object.keys(THEMES)) files.set(`diagram-${id}-${name}.svg`, render(id, name));
+  }
+  for (const [id, body] of Object.entries(ICONS)) files.set(`icon-${id}.svg`, icon(body));
+  return files;
+}

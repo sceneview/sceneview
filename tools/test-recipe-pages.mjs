@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -194,22 +194,45 @@ test('sidebar labels leave out what follows a dash or sits in parentheses', () =
   assert.equal(navLabel('Point & Ask — explain what the camera sees (on-device AI)'), 'Point & Ask');
 });
 
-test('every illustrated recipe page references existing local media and keeps raw HTML free of blank lines', () => {
-  for (const { id } of recipes.filter((r) => !HANDWRITTEN[r.id])) {
-    const page = readFileSync(join(repoRoot, `docs/docs/recipes/${id}.md`), 'utf8');
-    const urls = [...page.matchAll(/src="(\/docs\/assets\/images\/[^"]+)"/g)].map((m) => m[1]);
-    for (const url of urls) {
-      const diskPath = join(repoRoot, 'docs/docs', url.replace(/^\/docs\//, ''));
-      assert.ok(existsSync(diskPath), `${id}: missing image asset ${diskPath}`);
-    }
-    for (const box of page.matchAll(/<(?:div|figure) class="sv-(?:recipe-lead__media|diagram-box)"[\s\S]*?<\/(?:figure|div)>/g)) {
-      assert.doesNotMatch(box[0], /\n\s*\n/, `${id}: blank line inside raw HTML media block breaks Python-Markdown`);
+/** Width and height of an SVG or WebP file. */
+function imageSize(file) {
+  const bytes = readFileSync(file);
+  if (file.endsWith('.svg')) {
+    const [, w, h] = bytes.toString('utf8').match(/^<svg [^>]*\bwidth="(\d+)" height="(\d+)"/);
+    return [Number(w), Number(h)];
+  }
+  const kind = bytes.toString('latin1', 12, 16);
+  if (kind === 'VP8 ') return [bytes.readUInt16LE(26) & 0x3fff, bytes.readUInt16LE(28) & 0x3fff];
+  if (kind === 'VP8L') {
+    const bits = bytes.readUInt32LE(21);
+    return [(bits & 0x3fff) + 1, ((bits >> 14) & 0x3fff) + 1];
+  }
+  assert.equal(kind, 'VP8X', `${file} is not a WebP file`);
+  return [bytes.readUIntLE(24, 3) + 1, bytes.readUIntLE(27, 3) + 1];
+}
+
+const docs = join(repoRoot, 'docs/docs');
+const recipePages = ['recipes.md', ...readdirSync(join(docs, 'recipes')).filter((name) => name.endsWith('.md')).map((name) => `recipes/${name}`)];
+
+test('each picture of the recipe pages exists, says what it shows and declares its real size', () => {
+  for (const page of recipePages) {
+    const markdown = readFileSync(join(docs, page), 'utf8').replace(/^```[\s\S]*?^```/gm, '');
+    assert.doesNotMatch(markdown, /<img\b|<svg\b/, `${page}: write pictures in Markdown, so that mkdocs checks them`);
+    for (const [, alt, target, attributes = ''] of markdown.matchAll(/!\[([^\]]*)\]\((?!https?:)([^)]+)\)(\{[^}]*\})?/g)) {
+      const file = join(docs, dirname(page), target);
+      assert.ok(existsSync(file), `${page}: ${target} does not exist`);
+      assert.ok(alt.trim().length > 10, `${page}: ${target} needs a text that says what it shows`);
+      const declared = ['width', 'height'].map((key) => Number(attributes.match(new RegExp(`\\b${key}=(\\d+)`))?.[1]));
+      assert.deepEqual(declared, imageSize(file), `${page}: size of ${target}`);
     }
   }
-  const indexPage = readFileSync(join(repoRoot, 'docs/docs/recipes.md'), 'utf8');
-  for (const match of indexPage.matchAll(/src="(\/(?:docs\/)?assets\/[^"]+)"/g)) {
-    const url = match[1];
-    const rel = url.startsWith('/docs/') ? join('docs/docs', url.replace(/^\/docs\//, '')) : join('website-static', url.slice(1));
-    assert.ok(existsSync(join(repoRoot, rel)), `recipes.md: missing asset ${rel}`);
+});
+
+test('the folder of the recipe pictures holds nothing that no page shows, and no heavy file', () => {
+  const folder = join(docs, 'assets/images/recipes');
+  const all = recipePages.map((page) => readFileSync(join(docs, page), 'utf8')).join('\n');
+  for (const name of readdirSync(folder)) {
+    assert.ok(all.includes(`recipes/${name}`), `${name} is not used`);
+    assert.ok(statSync(join(folder, name)).size <= 80_000, `${name} is over 80 kB`);
   }
 });
