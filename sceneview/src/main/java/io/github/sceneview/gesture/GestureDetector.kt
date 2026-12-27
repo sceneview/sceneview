@@ -101,23 +101,17 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
     @set:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX)
     var collisionSystem: CollisionSystem? = null
 
-    /**
-     * The editable node that has taken the stream, still the one to edit when the finger leaves it
-     * before the edit begins. `SceneView` sets it before each event.
-     */
-    internal var editOwner: Node? = null
+    /** Who the live touch stream belongs to. `SceneView` sets it; `null` leaves every node its touches. */
+    internal var streamOwner: TouchStreamOwner? = null
 
     /**
-     * Whether the finger is only crossing [touchedNode], on its way to move the camera: the node is
-     * not edited then. `SceneView` sets it before each event.
+     * The node an edit gesture begins on: the one that owns the stream, else the touched one, else
+     * [emptySpaceEditTarget]. An editable node that the camera's gesture only crosses is not edited.
      */
-    internal var isCrossedByCamera = false
-
-    /** The node an edit gesture begins on: its owner, else the touched one, else [emptySpaceEditTarget]. */
-    private fun editTarget(): Node? = if (isCrossedByCamera) {
+    private fun editTarget(): Node? = if (streamOwner?.isCamera == true && touchedNode?.isEditable == true) {
         null
     } else {
-        editOwner?.takeUnless { it.isDestroyed } ?: touchedNode ?: emptySpaceEditTarget?.invoke()
+        streamOwner?.node?.takeUnless { it.isDestroyed } ?: touchedNode ?: emptySpaceEditTarget?.invoke()
     }
 
     /** Drag / twist / pinch coasting after release — see [NodeEditingInertia]. */
@@ -300,7 +294,7 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
 
             override fun onMove(detector: MoveGestureDetector, e: MotionEvent) =
                 super.onMove(detector, e).also {
-                    if (moveInProgress) {
+                    if (moveInProgress && moveBeginNode?.isDestroyed != true) {
                         editingInertia.onMoveSample(e)
                         moveBeginNode?.onMove(detector, e)
                         listener?.onMove(detector, e, moveBeginNode)
@@ -345,7 +339,7 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
 
             override fun onRotate(detector: RotateGestureDetector, e: MotionEvent) =
                 super.onRotate(detector, e).also {
-                    if (rotateInProgress) {
+                    if (rotateInProgress && rotateBeginNode?.isDestroyed != true) {
                         editingInertia.onRotateSample(detector, e)
                         rotateBeginNode?.onRotate(detector, e)
                         listener?.onRotate(detector, e, rotateBeginNode)
@@ -387,7 +381,7 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
 
             override fun onScale(detector: ScaleGestureDetector, e: MotionEvent) =
                 super.onScale(detector, e).also {
-                    if (scaleInProgress) {
+                    if (scaleInProgress && scaleBeginNode?.isDestroyed != true) {
                         editingInertia.onScaleSample(detector, e)
                         scaleBeginNode?.onScale(detector, e)
                         listener?.onScale(detector, e, scaleBeginNode)
