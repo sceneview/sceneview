@@ -47,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
@@ -113,14 +114,17 @@ import io.github.sceneview.demo.demos.internal.formatMeasureLength
 /**
  * **Lighting**: one subject on one stage, lit three ways.
  *
- * - [LightingRig.Image]: an HDR environment and nothing else. Pick one of seven, show or hide its
- *   sky, turn its light around the subject.
+ * Looking for how to light a scene with SceneView? Jump straight to the `SceneView { ... }` block
+ * in [LightingDemo] (reflection probe, volumetric fog, floor shadows, three-point `LightNode`
+ * studio rig and `DynamicSkyNode` sun); the Settings sheet controls live below it in
+ * [LightingSettingsControls].
+ *
+ * - [LightingRig.Image]: an HDR environment and nothing else.
  * - [LightingRig.Studio]: three analytic lights — a shadow-casting directional key, a cool point
  *   fill opposite, and a cold spot rim behind.
  * - [LightingRig.Sun]: `DynamicSkyNode` opening on Golden Hour (`16:30`) with a matching sky HDR
  *   and cast shadow. Drag **Time of day** in Settings to scrub from starry night to midday.
  *
- * Every rig also exposes exposure, `ReflectionProbeNode`, `FogNode`, and post-processing toggles.
  * Every Filament call runs on the main thread; [rememberCommittedLightingStage] keeps the previous
  * stage intact until the next HDR is ready.
  */
@@ -382,183 +386,53 @@ fun LightingDemo(onBack: () -> Unit) {
             recenterDockItem(recenter),
         ),
         controls = {
-            RigSelector(rig, selectRig)
-            Text(
-                text = stringResource(rig.explainerRes),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(modifier = Modifier.height(SceneViewTokens.Space.md))
-
-            when (rig) {
-                LightingRig.Image -> {
-                    Text(
-                        stringResource(R.string.demo_lighting_environment),
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                    Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
-                    EnvironmentSwatches(
-                        selected = environmentOption,
-                        onSelect = { environmentOption = it },
-                    )
-                    Spacer(modifier = Modifier.height(SceneViewTokens.Space.md))
-                    LabeledSlider(
-                        label = stringResource(R.string.demo_lighting_ibl_intensity),
-                        value = imageIblIntensity,
-                        onValueChange = { imageIblIntensity = it },
-                        valueRange = LightingStage.IBL_INTENSITY_MIN..LightingStage.IBL_INTENSITY_MAX,
-                        decimals = 0,
-                        unit = "lux",
-                    )
-                    Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
-                    LabeledSlider(
-                        label = stringResource(R.string.demo_lighting_rotation),
-                        value = environmentRotation,
-                        onValueChange = { environmentRotation = it },
-                        valueRange = 0f..360f,
-                        decimals = 0,
-                        unit = "°",
-                        enabled = !showSky,
-                    )
-                    HintText(stringResource(R.string.demo_lighting_rotation_hint))
-                    SwitchRow(
-                        label = stringResource(R.string.demo_lighting_sky),
-                        checked = showSky,
-                        onCheckedChange = { showSky = it },
-                    )
-                }
-
-                LightingRig.Studio -> {
-                    LabeledSlider(
-                        label = stringResource(R.string.demo_lighting_key_angle),
-                        value = keyAzimuth,
-                        onValueChange = { keyAzimuth = it },
-                        valueRange = 0f..360f,
-                        decimals = 0,
-                        unit = "°",
-                    )
-                    Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
-                    LabeledSlider(
-                        label = stringResource(R.string.demo_lighting_key_intensity),
-                        value = keyIntensity,
-                        onValueChange = { keyIntensity = it },
-                        valueRange = LightingStage.KEY_INTENSITY_MIN..LightingStage.KEY_INTENSITY_MAX,
-                        decimals = 0,
-                        unit = "cd",
-                    )
-                    Spacer(modifier = Modifier.height(SceneViewTokens.Space.md))
-                    Text(
-                        stringResource(R.string.demo_lighting_key_color),
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                    Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
-                    KeyColorSwatches(selected = keyColor, onSelect = { keyColor = it })
-                    Spacer(modifier = Modifier.height(SceneViewTokens.Space.md))
-                    SwitchRow(
-                        label = stringResource(R.string.demo_lighting_fill),
-                        checked = fillEnabled,
-                        onCheckedChange = { fillEnabled = it },
-                    )
-                    SwitchRow(
-                        label = stringResource(R.string.demo_lighting_rim),
-                        checked = rimEnabled,
-                        onCheckedChange = { rimEnabled = it },
-                    )
-
-                }
-
-                LightingRig.Sun -> {
-                    LabeledSlider(
-                        label = stringResource(R.string.demo_lighting_time_of_day),
-                        value = hour,
-                        onValueChange = { hour = it },
-                        valueRange = 0f..24f,
-                        valueText = "${formatSolarTime(hour, timeFormat)} · ${LightingStage.periodLabel(hour, lightingStrings)}",
-                    )
-                    Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
-                    LabeledSlider(
-                        label = stringResource(R.string.demo_lighting_haze),
-                        value = haze,
-                        onValueChange = { haze = it },
-                        valueRange = 1f..10f,
-                        decimals = 1,
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(SceneViewTokens.Space.md))
-            LabeledSlider(
-                label = stringResource(R.string.demo_lighting_exposure),
-                value = exposure,
-                onValueChange = { exposure = it },
-                valueRange = LightingStage.EXPOSURE_MIN..LightingStage.EXPOSURE_MAX,
-                decimals = 2,
-            )
-
-            Spacer(modifier = Modifier.height(SceneViewTokens.Space.md))
-            SectionHeader(stringResource(R.string.demo_lighting_section_reflections))
-            HintText(stringResource(R.string.demo_lighting_probe_hint))
-            SwitchRow(
-                label = stringResource(R.string.demo_lighting_probe),
-                checked = probeEnabled,
-                onCheckedChange = setProbeEnabled,
-            )
-            LabeledSlider(
-                label = stringResource(R.string.demo_lighting_probe_zone),
-                value = probeZone,
-                onValueChange = { probeZone = it },
-                valueRange = LightingStage.PROBE_ZONE_MIN..LightingStage.PROBE_ZONE_MAX,
-                valueText = formatMeasureLength(probeZone, LocalLocale.current.platformLocale),
-                enabled = probeEnabled,
-            )
-
-            Spacer(modifier = Modifier.height(SceneViewTokens.Space.md))
-            SectionHeader(stringResource(R.string.demo_lighting_section_frame))
-            HintText(stringResource(R.string.demo_lighting_ssao_hint))
-            SwitchRow(
-                label = stringResource(R.string.demo_lighting_ssao),
-                checked = ssaoEnabled,
-                onCheckedChange = { ssaoEnabled = it },
-            )
-            SwitchRow(
-                label = stringResource(R.string.demo_lighting_fog),
-                checked = fogEnabled,
-                onCheckedChange = { fogEnabled = it },
-            )
-            LabeledSlider(
-                label = stringResource(R.string.demo_lighting_fog_density),
-                value = fogDensity,
-                onValueChange = { fogDensity = it },
-                valueRange = 0f..FOG_DENSITY_MAX,
-                decimals = 2,
-                enabled = fogEnabled,
-            )
-            Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
-            Row(horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm)) {
-                LightingStage.fogColors.forEach { option ->
-                    FilterChip(
-                        selected = fogColor == option,
-                        onClick = { fogColor = option },
-                        label = { Text(stringResource(option.label)) },
-                        enabled = fogEnabled,
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
-            SwitchRow(
-                label = stringResource(R.string.demo_lighting_msaa),
-                checked = msaaEnabled,
-                onCheckedChange = { msaaEnabled = it },
-            )
-            SwitchRow(
-                label = stringResource(R.string.demo_lighting_fxaa),
-                checked = fxaaEnabled,
-                onCheckedChange = { fxaaEnabled = it },
-            )
-            SwitchRow(
-                label = stringResource(R.string.demo_lighting_dithering),
-                checked = ditheringEnabled,
-                onCheckedChange = { ditheringEnabled = it },
+            LightingSettingsControls(
+                rig = rig,
+                onSelectRig = selectRig,
+                environmentOption = environmentOption,
+                onEnvironmentOptionChange = { environmentOption = it },
+                imageIblIntensity = imageIblIntensity,
+                onImageIblIntensityChange = { imageIblIntensity = it },
+                environmentRotation = environmentRotation,
+                onEnvironmentRotationChange = { environmentRotation = it },
+                showSky = showSky,
+                onShowSkyChange = { showSky = it },
+                keyAzimuth = keyAzimuth,
+                onKeyAzimuthChange = { keyAzimuth = it },
+                keyIntensity = keyIntensity,
+                onKeyIntensityChange = { keyIntensity = it },
+                keyColor = keyColor,
+                onKeyColorChange = { keyColor = it },
+                fillEnabled = fillEnabled,
+                onFillEnabledChange = { fillEnabled = it },
+                rimEnabled = rimEnabled,
+                onRimEnabledChange = { rimEnabled = it },
+                hour = hour,
+                onHourChange = { hour = it },
+                haze = haze,
+                onHazeChange = { haze = it },
+                timeFormat = timeFormat,
+                lightingStrings = lightingStrings,
+                exposure = exposure,
+                onExposureChange = { exposure = it },
+                probeEnabled = probeEnabled,
+                onProbeEnabledChange = setProbeEnabled,
+                probeZone = probeZone,
+                onProbeZoneChange = { probeZone = it },
+                ssaoEnabled = ssaoEnabled,
+                onSsaoEnabledChange = { ssaoEnabled = it },
+                fogEnabled = fogEnabled,
+                onFogEnabledChange = { fogEnabled = it },
+                fogDensity = fogDensity,
+                onFogDensityChange = { fogDensity = it },
+                fogColor = fogColor,
+                onFogColorChange = { fogColor = it },
+                msaaEnabled = msaaEnabled,
+                onMsaaEnabledChange = { msaaEnabled = it },
+                fxaaEnabled = fxaaEnabled,
+                onFxaaEnabledChange = { fxaaEnabled = it },
+                ditheringEnabled = ditheringEnabled,
+                onDitheringEnabledChange = { ditheringEnabled = it },
             )
         },
     ) {
@@ -570,13 +444,13 @@ fun LightingDemo(onBack: () -> Unit) {
         val stageBackdropBrush = remember(activeStage.rig, isDark, ground) {
             when (activeStage.rig) {
                 LightingRig.Studio -> if (isDark) {
-                    Brush.radialGradient(listOf(androidx.compose.ui.graphics.Color(0xFF222938), androidx.compose.ui.graphics.Color(0xFF0A0D14)))
+                    Brush.radialGradient(listOf(Color(0xFF222938), Color(0xFF0A0D14)))
                 } else {
-                    Brush.radialGradient(listOf(androidx.compose.ui.graphics.Color(0xFFFDFBF6), androidx.compose.ui.graphics.Color(0xFFD9DFEB)))
+                    Brush.radialGradient(listOf(Color(0xFFFDFBF6), Color(0xFFD9DFEB)))
                 }
                 else -> Brush.radialGradient(
                     listOf(
-                        if (isDark) Atelier.InkSurfaceHigh else androidx.compose.ui.graphics.Color.White,
+                        if (isDark) Atelier.InkSurfaceHigh else Color.White,
                         ground,
                     ),
                 )
@@ -592,7 +466,7 @@ fun LightingDemo(onBack: () -> Unit) {
                     aspect = frame.restingAspect,
                     elevationDegrees = LIGHTING_ORBIT_ELEVATION_DEGREES,
                     fill = LIGHTING_FRAME_FILL,
-                    azimuthInvariant = false,
+                    azimuthInvariant = true,
                 )
             }
             SceneView(
@@ -750,6 +624,238 @@ fun LightingDemo(onBack: () -> Unit) {
             )
         }
     }
+}
+
+/**
+ * Settings sheet controls for [LightingDemo], kept below the `SceneView` lighting block so readers
+ * opening the file to learn SceneView lighting reach the stage and rigs first.
+ */
+@Composable
+private fun LightingSettingsControls(
+    rig: LightingRig,
+    onSelectRig: (LightingRig) -> Unit,
+    environmentOption: LightingStage.EnvironmentOption,
+    onEnvironmentOptionChange: (LightingStage.EnvironmentOption) -> Unit,
+    imageIblIntensity: Float,
+    onImageIblIntensityChange: (Float) -> Unit,
+    environmentRotation: Float,
+    onEnvironmentRotationChange: (Float) -> Unit,
+    showSky: Boolean,
+    onShowSkyChange: (Boolean) -> Unit,
+    keyAzimuth: Float,
+    onKeyAzimuthChange: (Float) -> Unit,
+    keyIntensity: Float,
+    onKeyIntensityChange: (Float) -> Unit,
+    keyColor: LightingStage.LightColor,
+    onKeyColorChange: (LightingStage.LightColor) -> Unit,
+    fillEnabled: Boolean,
+    onFillEnabledChange: (Boolean) -> Unit,
+    rimEnabled: Boolean,
+    onRimEnabledChange: (Boolean) -> Unit,
+    hour: Float,
+    onHourChange: (Float) -> Unit,
+    haze: Float,
+    onHazeChange: (Float) -> Unit,
+    timeFormat: java.text.DateFormat,
+    lightingStrings: io.github.sceneview.demo.common.DemoStrings,
+    exposure: Float,
+    onExposureChange: (Float) -> Unit,
+    probeEnabled: Boolean,
+    onProbeEnabledChange: (Boolean) -> Unit,
+    probeZone: Float,
+    onProbeZoneChange: (Float) -> Unit,
+    ssaoEnabled: Boolean,
+    onSsaoEnabledChange: (Boolean) -> Unit,
+    fogEnabled: Boolean,
+    onFogEnabledChange: (Boolean) -> Unit,
+    fogDensity: Float,
+    onFogDensityChange: (Float) -> Unit,
+    fogColor: LightingStage.FogColor,
+    onFogColorChange: (LightingStage.FogColor) -> Unit,
+    msaaEnabled: Boolean,
+    onMsaaEnabledChange: (Boolean) -> Unit,
+    fxaaEnabled: Boolean,
+    onFxaaEnabledChange: (Boolean) -> Unit,
+    ditheringEnabled: Boolean,
+    onDitheringEnabledChange: (Boolean) -> Unit,
+) {
+    RigSelector(rig, onSelectRig)
+    Text(
+        text = stringResource(rig.explainerRes),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Spacer(modifier = Modifier.height(SceneViewTokens.Space.md))
+
+    when (rig) {
+        LightingRig.Image -> {
+            Text(
+                stringResource(R.string.demo_lighting_environment),
+                style = MaterialTheme.typography.labelLarge,
+            )
+            Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
+            EnvironmentSwatches(
+                selected = environmentOption,
+                onSelect = onEnvironmentOptionChange,
+            )
+            Spacer(modifier = Modifier.height(SceneViewTokens.Space.md))
+            LabeledSlider(
+                label = stringResource(R.string.demo_lighting_ibl_intensity),
+                value = imageIblIntensity,
+                onValueChange = onImageIblIntensityChange,
+                valueRange = LightingStage.IBL_INTENSITY_MIN..LightingStage.IBL_INTENSITY_MAX,
+                decimals = 0,
+                unit = "lux",
+            )
+            Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
+            LabeledSlider(
+                label = stringResource(R.string.demo_lighting_rotation),
+                value = environmentRotation,
+                onValueChange = onEnvironmentRotationChange,
+                valueRange = 0f..360f,
+                decimals = 0,
+                unit = "°",
+                enabled = !showSky,
+            )
+            HintText(stringResource(R.string.demo_lighting_rotation_hint))
+            SwitchRow(
+                label = stringResource(R.string.demo_lighting_sky),
+                checked = showSky,
+                onCheckedChange = onShowSkyChange,
+            )
+        }
+
+        LightingRig.Studio -> {
+            LabeledSlider(
+                label = stringResource(R.string.demo_lighting_key_angle),
+                value = keyAzimuth,
+                onValueChange = onKeyAzimuthChange,
+                valueRange = 0f..360f,
+                decimals = 0,
+                unit = "°",
+            )
+            Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
+            LabeledSlider(
+                label = stringResource(R.string.demo_lighting_key_intensity),
+                value = keyIntensity,
+                onValueChange = onKeyIntensityChange,
+                valueRange = LightingStage.KEY_INTENSITY_MIN..LightingStage.KEY_INTENSITY_MAX,
+                decimals = 0,
+                unit = "cd",
+            )
+            Spacer(modifier = Modifier.height(SceneViewTokens.Space.md))
+            Text(
+                stringResource(R.string.demo_lighting_key_color),
+                style = MaterialTheme.typography.labelLarge,
+            )
+            Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
+            KeyColorSwatches(selected = keyColor, onSelect = onKeyColorChange)
+            Spacer(modifier = Modifier.height(SceneViewTokens.Space.md))
+            SwitchRow(
+                label = stringResource(R.string.demo_lighting_fill),
+                checked = fillEnabled,
+                onCheckedChange = onFillEnabledChange,
+            )
+            SwitchRow(
+                label = stringResource(R.string.demo_lighting_rim),
+                checked = rimEnabled,
+                onCheckedChange = onRimEnabledChange,
+            )
+        }
+
+        LightingRig.Sun -> {
+            LabeledSlider(
+                label = stringResource(R.string.demo_lighting_time_of_day),
+                value = hour,
+                onValueChange = onHourChange,
+                valueRange = 0f..24f,
+                valueText = "${formatSolarTime(hour, timeFormat)} · ${LightingStage.periodLabel(hour, lightingStrings)}",
+            )
+            Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
+            LabeledSlider(
+                label = stringResource(R.string.demo_lighting_haze),
+                value = haze,
+                onValueChange = onHazeChange,
+                valueRange = 1f..10f,
+                decimals = 1,
+            )
+        }
+    }
+
+    Spacer(modifier = Modifier.height(SceneViewTokens.Space.md))
+    LabeledSlider(
+        label = stringResource(R.string.demo_lighting_exposure),
+        value = exposure,
+        onValueChange = onExposureChange,
+        valueRange = LightingStage.EXPOSURE_MIN..LightingStage.EXPOSURE_MAX,
+        decimals = 2,
+    )
+
+    Spacer(modifier = Modifier.height(SceneViewTokens.Space.md))
+    SectionHeader(stringResource(R.string.demo_lighting_section_reflections))
+    HintText(stringResource(R.string.demo_lighting_probe_hint))
+    SwitchRow(
+        label = stringResource(R.string.demo_lighting_probe),
+        checked = probeEnabled,
+        onCheckedChange = onProbeEnabledChange,
+    )
+    LabeledSlider(
+        label = stringResource(R.string.demo_lighting_probe_zone),
+        value = probeZone,
+        onValueChange = onProbeZoneChange,
+        valueRange = LightingStage.PROBE_ZONE_MIN..LightingStage.PROBE_ZONE_MAX,
+        valueText = formatMeasureLength(probeZone, LocalLocale.current.platformLocale),
+        enabled = probeEnabled,
+    )
+
+    Spacer(modifier = Modifier.height(SceneViewTokens.Space.md))
+    SectionHeader(stringResource(R.string.demo_lighting_section_frame))
+    HintText(stringResource(R.string.demo_lighting_ssao_hint))
+    SwitchRow(
+        label = stringResource(R.string.demo_lighting_ssao),
+        checked = ssaoEnabled,
+        onCheckedChange = onSsaoEnabledChange,
+    )
+    SwitchRow(
+        label = stringResource(R.string.demo_lighting_fog),
+        checked = fogEnabled,
+        onCheckedChange = onFogEnabledChange,
+    )
+    LabeledSlider(
+        label = stringResource(R.string.demo_lighting_fog_density),
+        value = fogDensity,
+        onValueChange = onFogDensityChange,
+        valueRange = 0f..FOG_DENSITY_MAX,
+        decimals = 2,
+        enabled = fogEnabled,
+    )
+    Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
+    Row(horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm)) {
+        LightingStage.fogColors.forEach { option ->
+            FilterChip(
+                selected = fogColor == option,
+                onClick = { onFogColorChange(option) },
+                label = { Text(stringResource(option.label)) },
+                enabled = fogEnabled,
+            )
+        }
+    }
+    Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
+    SwitchRow(
+        label = stringResource(R.string.demo_lighting_msaa),
+        checked = msaaEnabled,
+        onCheckedChange = onMsaaEnabledChange,
+    )
+    SwitchRow(
+        label = stringResource(R.string.demo_lighting_fxaa),
+        checked = fxaaEnabled,
+        onCheckedChange = onFxaaEnabledChange,
+    )
+    SwitchRow(
+        label = stringResource(R.string.demo_lighting_dithering),
+        checked = ditheringEnabled,
+        onCheckedChange = onDitheringEnabledChange,
+    )
 }
 
 /**
