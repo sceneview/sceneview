@@ -387,7 +387,7 @@ fun liveCaptureStats(strings: DemoStrings,
     LiveStat(formatMeasureLength(metersMoved, locale), strings.get(R.string.ui_moved)),
     LiveStat(
         ArDebugFormat.count(surfaces, locale),
-        strings.get(if (surfaces == 1) R.string.ui_surface else R.string.ar_surfaces_dock_surfaces_caption),
+        strings.get(if (surfaces == 1) R.string.ui_surface else R.string.ui_surfaces),
     ),
     LiveStat(ArDebugFormat.count(placements, locale), placementsLabel),
 )

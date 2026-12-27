@@ -41,18 +41,13 @@ internal class PortraitSessionState<F> : DemoSessionState() {
     override fun clear() { latestFrame = null }
 }
 
-internal class SurfaceSessionState<F, N, A> : DemoSessionState() {
+internal class PlaneNodeSessionState<S, F> : DemoSessionState() {
+    var arSession by mutableStateOf<S?>(null)
     var latestFrame: F? = null
-    var anchorNode: N? = null
-    var placedAnchor by mutableStateOf<A?>(null)
-    fun resetPlacement() {
-        anchorNode = null
-        placedAnchor = null
-    }
 
     override fun clear() {
+        arSession = null
         latestFrame = null
-        resetPlacement()
     }
 }
 

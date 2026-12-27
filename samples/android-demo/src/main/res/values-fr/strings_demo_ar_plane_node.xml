@@ -1,13 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Traduction française de la démo `ar-plane-node` (`ArPlaneNodeFragment.kt`). -->
 <resources>
-    <string name="demo_ar_plane_node_title">Cycle de vie des surfaces</string>
-    <string name="demo_ar_plane_node_subtitle">Les surfaces de surveillance apparaissent et se mettent à jour</string>
-    <plurals name="demo_ar_plane_node_tracked">
-        <item quantity="one">%d plan suivi</item>
-        <item quantity="other">%d plans suivis</item>
+    <string name="demo_ar_plane_node_title">Surfaces de la pièce</string>
+    <string name="demo_ar_plane_node_subtitle">Voyez sols, tables et murs se tracer en direct avec une lanterne ancrée dessus</string>
+    <string name="demo_ar_plane_node_scanning_title">Recherche de surfaces…</string>
+    <string name="demo_ar_plane_node_scan_prompt">Déplacez lentement le téléphone vers un sol, une table ou un mur.</string>
+    <string name="demo_ar_plane_node_tap_hint">Touchez un sol, une table ou un mur pour y déplacer la lanterne.</string>
+    <string name="demo_ar_plane_node_reset_feedback">Lanterne replacée sur la surface principale.</string>
+    <string name="demo_ar_plane_node_role_floor">Sol</string>
+    <string name="demo_ar_plane_node_role_table">Table</string>
+    <string name="demo_ar_plane_node_role_wall">Mur</string>
+    <string name="demo_ar_plane_node_role_ceiling">Plafond</string>
+    <string name="demo_ar_plane_node_area_mapped_inline">· %1$s m²</string>
+    <string name="demo_ar_plane_node_dock_surfaces_label">Afficher ou masquer les repères et contours</string>
+    <string name="demo_ar_plane_node_dock_surfaces_caption">Surfaces</string>
+    <plurals name="demo_ar_plane_node_count_floor">
+        <item quantity="one">%d sol</item>
+        <item quantity="other">%d sols</item>
     </plurals>
-    <plurals name="demo_ar_plane_node_detected">
-        <item quantity="one">%d détecté depuis le démarrage</item>
-        <item quantity="other">%d détecté depuis le démarrage</item>
+    <plurals name="demo_ar_plane_node_count_table">
+        <item quantity="one">%d table</item>
+        <item quantity="other">%d tables</item>
+    </plurals>
+    <plurals name="demo_ar_plane_node_count_wall">
+        <item quantity="one">%d mur</item>
+        <item quantity="other">%d murs</item>
+    </plurals>
+    <plurals name="demo_ar_plane_node_count_ceiling">
+        <item quantity="one">%d plafond</item>
+        <item quantity="other">%d plafonds</item>
     </plurals>
 </resources>
