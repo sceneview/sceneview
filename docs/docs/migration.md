@@ -31,7 +31,7 @@ support the project on [Open Collective](https://opencollective.com/sceneview).
 
 ## SceneView 4.87.x → 4.88 (Android)
 
-### `SceneStage.Studio` stays when you pass a camera or a light ([#PRNUM](https://github.com/sceneview/sceneview/pull/PRNUM))
+### `SceneStage.Studio` stays when you pass a camera or a light ([#6261](https://github.com/sceneview/sceneview/pull/6261))
 
 In a call with a `stage`, your `environment`, lights, `cameraNode`, `cameraManipulator` or `isOpaque`
 now replace their own part and leave the rest. Before, any of them turned the whole stage off, and
@@ -51,7 +51,7 @@ Remove what you had added to get the background back. If you prefer the 4.87 ren
 - **If you leave the camera where `rememberCameraNode(engine)` puts it,** the stage frames the scene
   with it. Pass `SceneStage(framing = false)` to keep it there.
 
-### `isOpaque = false` alone shows what is behind the scene ([#PRNUM](https://github.com/sceneview/sceneview/pull/PRNUM))
+### `isOpaque = false` alone shows what is behind the scene ([#6261](https://github.com/sceneview/sceneview/pull/6261))
 
 With no `surfaceType`, a see-through scene is now a `TextureView`. It was a `SurfaceView`, which shows
 black there. Remove `surfaceType = SurfaceType.TextureSurface` beside `isOpaque = false` if you like: both
