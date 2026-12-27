@@ -111,7 +111,7 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
      * The node an edit gesture begins on: the one that owns the stream, else the touched one, else
      * [emptySpaceEditTarget]. An editable node that the camera's gesture only crosses is not edited.
      */
-    private fun editTarget(): Node? = if (streamOwner?.isCamera == true && touchedNode?.isEditable == true) {
+    private fun editTarget(): Node? = if (streamOwner?.isCamera == true && touchedNode?.editedNode != null) {
         null
     } else {
         streamOwner?.node?.takeUnless { it.isDestroyed } ?: touchedNode ?: emptySpaceEditTarget?.invoke()
@@ -467,8 +467,7 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
             MotionEvent.ACTION_DOWN -> {
                 // Editing gestures bubble to the first editable ancestor (see
                 // NodeGestureDelegate's parent delegation), so the press does too.
-                val node = generateSequence(hitResult?.node) { it.parent }
-                    .firstOrNull { it.isEditable }
+                val node = hitResult?.node?.editedNode
                 if (node !== pressedNode) {
                     pressedNode?.gestureDelegate?.notifyEditingReleased()
                     pressedNode = node

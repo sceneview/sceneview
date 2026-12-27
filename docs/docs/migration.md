@@ -99,7 +99,7 @@ A camera gesture also ends when its fingers change, and the next one starts from
 are. Lift a finger during a pinch, put it back elsewhere: the camera no longer jumps.
 
 A touch has one owner until the last finger lifts. An editable node owns it when the finger lands on
-the node, or drifts onto it while the touch is still a tap (8 dp). Otherwise the camera owns it: an
+the node or on a node inside it, or drifts onto it while the touch is still a tap (8 dp). Otherwise the camera owns it: an
 orbit goes on when it crosses an editable node. A gesture that starts on an editable node no longer
 moves the camera once it leaves it.
 

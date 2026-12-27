@@ -387,6 +387,21 @@ class SceneTakenTouchStreamTest {
         assertEquals(listOf("move"), edits)
     }
 
+    @Test
+    fun `a node in an editable group leaves the pinch to the group, not to the camera`() {
+        setScene { Node(isEditable = true) { Node(apply = { standAt(100f) }) } }
+
+        touch {
+            down(0, center)
+            down(1, Offset(100f, 160f))
+            pinchTo(Offset(20f, 100f), Offset(180f, 100f))
+            liftBoth()
+        }
+
+        assertEquals(listOf("stopInertia"), manipulator.calls)
+        assertEquals(listOf("rotate"), edits)
+    }
+
     // ── One owner for the whole stream ──────────────────────────────────────────────────────────
 
     /** The middle of the scene, outside of a [touch]. */
