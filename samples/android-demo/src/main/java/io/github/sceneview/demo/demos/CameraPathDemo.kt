@@ -382,7 +382,7 @@ private fun CanyonPixels.toTexture(engine: Engine): Texture =
         .bitmap(Bitmap.createBitmap(argb, width, height, Bitmap.Config.ARGB_8888))
         .build(engine)
 
-/** The spline ahead of the drone, and one gate per keyframe that flares as it is flown through. */
+/** The spline ahead of the drone. Each keyframe gate flares and fades before the camera reaches it. */
 private class CanyonRoute(private val flight: CanyonFlight, createMaterial: () -> MaterialInstance) {
     private val sections = List(SECTION_COUNT) { index ->
         val start = flight.durationSeconds * index / SECTION_COUNT

@@ -210,10 +210,11 @@ fun CustomGeometryDemo(onBack: () -> Unit) {
             )
         },
     ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize().demoStudioBackdrop()) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val frame = demoSceneFrame()
             SceneView(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = demoSceneFrame().contentPadding,
+                modifier = Modifier.fillMaxSize().demoStudioBackdrop(frame.contentPadding),
+                contentPadding = frame.contentPadding,
                 onFrame = firstFrame.onFrame,
                 engine = engine,
                 view = view,

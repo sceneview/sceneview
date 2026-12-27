@@ -1,5 +1,4 @@
 @file:OptIn(
-    androidx.compose.foundation.layout.ExperimentalLayoutApi::class,
     ExperimentalMaterial3Api::class,
     ExperimentalMaterial3ExpressiveApi::class,
     io.github.sceneview.ExperimentalSceneViewApi::class,
@@ -32,7 +31,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -200,6 +198,7 @@ import io.github.sceneview.demo.theme.themedStageChrome
 import io.github.sceneview.demo.ui.DemoCodeSheet
 import io.github.sceneview.demo.ui.DemoRecipes
 import io.github.sceneview.demo.ui.GlassActionPill
+import io.github.sceneview.demo.ui.GlassChipBar
 import io.github.sceneview.demo.ui.GlassIconButton
 import io.github.sceneview.demo.ui.GlassPill
 import io.github.sceneview.demo.ui.LocalGlassGround
@@ -892,11 +891,12 @@ fun DemoScaffold(
         RequestLightStatusBarIcons(active = !focused && stage.lightStatusIcons)
     }
 
-    val bottomStackShown = motionSensorSilent || bottomOverlay != null || peekHeader != null ||
-        modeSwitch != null || recordPillShown
+    val hasOverlaySlot = bottomOverlay != null || modeSwitch != null
+    val bottomStackShown = hasOverlaySlot || peekHeader != null || motionSensorSilent || recordPillShown
     val noDock = actionsMenu && dock.isEmpty() && dockAccent == null
-    // Home has its own rail, tabs and poster. A demo without controls needs no column.
-    val sideWidth = if (onSamples == null && (!noDock || bottomStackShown)) demoSideWidth() else 0.dp
+    // Home has its own rail. A transient recording or sensor pill must never move the camera
+    // or switch sheet hosts on a screen without a dock or an overlay slot.
+    val sideWidth = if (onSamples == null && (!noDock || hasOverlaySlot)) demoSideWidth() else 0.dp
     val side = sideWidth > 0.dp
 
     // Height of the identity row (glass buttons + gutter, excluding the status-bar
@@ -2462,8 +2462,6 @@ private fun BoxScope.DemoDock(
                     colors = IconButtonDefaults.filledIconButtonColors(
                         containerColor = chrome.accent,
                         contentColor = chrome.onAccent,
-                        disabledContainerColor = chrome.onGlass.copy(alpha = 0.12f),
-                        disabledContentColor = chrome.onGlass.copy(alpha = DOCK_DISABLED_ALPHA),
                     ),
                 ) {
                     Icon(
@@ -2476,15 +2474,10 @@ private fun BoxScope.DemoDock(
         } else null
         if (side) {
             // A second row keeps every label and 48 dp target intact at large text sizes.
-            val shape = RoundedCornerShape(SceneViewTokens.Radius.xl)
-            FlowRow(
-                modifier = Modifier
-                    .overMediaEdge(shape, chrome.edgeRing, chrome.edgeHalo)
-                    .background(LocalGlassGround.current, shape)
-                    .background(chrome.glass, shape)
-                    .testTag(DemoScaffoldTestTags.DOCK)
-                    .padding(SceneViewTokens.Space.sm),
-                horizontalArrangement = Arrangement.Center,
+            GlassChipBar(
+                modifier = Modifier.testTag(DemoScaffoldTestTags.DOCK),
+                contentPadding = PaddingValues(SceneViewTokens.Space.sm),
+                spacing = 0.dp,
             ) {
                 buttons()
                 accentButton?.invoke()

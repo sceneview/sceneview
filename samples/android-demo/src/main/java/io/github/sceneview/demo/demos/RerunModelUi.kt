@@ -18,12 +18,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -155,6 +158,7 @@ import io.github.sceneview.demo.demos.internal.model.RawSurface
 import io.github.sceneview.demo.demos.internal.model.SplatFaces
 import io.github.sceneview.demo.demos.internal.model.TextureBudget
 import io.github.sceneview.demo.demos.internal.model.TexturedSyntheticRoom
+import io.github.sceneview.demo.isDemoShortAndNarrow
 import io.github.sceneview.demo.recording.VIDEO_MIME
 import io.github.sceneview.demo.recording.rememberDemoSceneRecorder
 import io.github.sceneview.demo.recording.shareCapture
@@ -1219,7 +1223,12 @@ internal fun RerunModelScreen(
         }
         BoxWithConstraints(Modifier.fillMaxSize().background(chrome.ground)) {
             val direction = LocalLayoutDirection.current
-            val cover = demoSceneFrame(LocalDemoSceneRestingCover.current).contentPadding
+            val cover = if (isDemoShortAndNarrow()) {
+                // There is no usable band above this dock. Let the glass float over the model.
+                WindowInsets.safeDrawing.asPaddingValues()
+            } else {
+                demoSceneFrame(LocalDemoSceneRestingCover.current).contentPadding
+            }
             val gutter = Space.md
             val insets = FramingInsets(
                 left = (cover.calculateLeftPadding(direction) + gutter) / maxWidth,

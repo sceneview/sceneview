@@ -17,6 +17,7 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
@@ -39,6 +40,20 @@ class ContactShadowLabelsVisibleTest {
 
     @get:Rule
     val composeRule = createComposeRule()
+
+    @Test
+    @Config(qualifiers = "en-rUS-w412dp-h430dp-port-xhdpi")
+    fun shortSplitWindowKeepsLiftAndSurfaceChoicesOnOneLine() {
+        composeRule.setContent {
+            SceneViewDemoTheme(darkTheme = false) {
+                ContactShadowControls({ 0.07f }, {}, ContactShadowSurfaceMode.Floor, {})
+            }
+        }
+        val lift = composeRule.onNodeWithContentDescription("Lift").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val first = composeRule.onNodeWithText("Floor").assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue(lift.right <= first.left)
+        assertTrue(lift.top < first.bottom && lift.bottom > first.top)
+    }
 
     @Test
     fun liftScrubberExposesLabelAndFormattedValueToTalkBack() {

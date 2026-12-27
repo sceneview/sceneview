@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.Aabb
@@ -60,19 +61,29 @@ internal fun isDemoCompactHeight(): Boolean =
 internal fun isDemoSideLayout(): Boolean =
     isDemoCompactHeight() && LocalConfiguration.current.screenWidthDp >= DEMO_COMPACT_WIDTH_DP
 
+/** A short split window still has to fit its controls below the scene. */
+@Composable
+@ReadOnlyComposable
+internal fun isDemoShortAndNarrow(): Boolean = isDemoCompactHeight() && !isDemoSideLayout()
+
 /**
  * One phone-width column for the controls and their sheets. Leave at least half the safe
  * width for the scene. A narrow split window needs the single-column layout even when short.
  */
 @Composable
-internal fun demoSideWidth(): Dp {
-    if (!isDemoSideLayout()) return 0.dp
+internal fun demoSideWidth(): Dp = if (isDemoSideLayout()) sideWidthFor(demoSafeSize().width) else 0.dp
+
+private fun sideWidthFor(safeWidth: Dp): Dp = minOf(360.dp, safeWidth / 2)
+
+@Composable
+private fun demoSafeSize(): DpSize {
     val density = LocalDensity.current
     val direction = LocalLayoutDirection.current
     val safe = WindowInsets.safeDrawing
-    val available = LocalWindowInfo.current.containerSize.width -
-        safe.getLeft(density, direction) - safe.getRight(density, direction)
-    return minOf(360.dp, with(density) { available.coerceAtLeast(0).toDp() } / 2)
+    val size = LocalWindowInfo.current.containerSize
+    val width = size.width - safe.getLeft(density, direction) - safe.getRight(density, direction)
+    val height = size.height - safe.getTop(density) - safe.getBottom(density)
+    return with(density) { DpSize(width.coerceAtLeast(0).toDp(), height.coerceAtLeast(0).toDp()) }
 }
 
 /**
@@ -84,7 +95,26 @@ internal fun demoSideWidth(): Dp {
 @Composable
 internal fun BoxWithConstraintsScope.demoSceneFrame(
     cover: PaddingValues = LocalDemoSceneCover.current,
+    floatTitle: Boolean = isDemoCompactHeight(),
 ): DemoSceneFrame {
+    val resting = demoScenePadding(LocalDemoSceneRestingCover.current, maxHeight, floatTitle)
+    return DemoSceneFrame(
+        contentPadding = demoScenePadding(cover, maxHeight, floatTitle),
+        restingAspect = demoFreeAspect(maxWidth, maxHeight, resting),
+        compactHeight = isDemoCompactHeight(),
+    )
+}
+
+/** Some cameras already compose the shot for the bottom dock. Only shift them for a side column. */
+@Composable
+internal fun demoSideScenePadding(): PaddingValues {
+    if (!isDemoSideLayout()) return PaddingValues(0.dp)
+    val height = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+    return demoScenePadding(LocalDemoSceneCover.current, height, floatTitle = true)
+}
+
+@Composable
+private fun demoScenePadding(cover: PaddingValues, height: Dp, floatTitle: Boolean): PaddingValues {
     val direction = LocalLayoutDirection.current
     val safe = WindowInsets.safeDrawing.asPaddingValues()
     val left = safe.calculateLeftPadding(direction)
@@ -94,15 +124,7 @@ internal fun BoxWithConstraintsScope.demoSceneFrame(
     } else {
         WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     }
-    val compactHeight = isDemoCompactHeight()
-    val resting = demoContentPadding(
-        LocalDemoSceneRestingCover.current, maxHeight, left, right, statusBar, compactHeight, direction,
-    )
-    return DemoSceneFrame(
-        contentPadding = demoContentPadding(cover, maxHeight, left, right, statusBar, compactHeight, direction),
-        restingAspect = demoFreeAspect(maxWidth, maxHeight, resting),
-        compactHeight = compactHeight,
-    )
+    return demoContentPadding(cover, height, left, right, statusBar, floatTitle, direction)
 }
 
 /**
@@ -112,9 +134,7 @@ internal fun BoxWithConstraintsScope.demoSceneFrame(
  * not be. Add the controls on the logical end to the physical insets. A cutout stays on the
  * same side of the glass when the controls move to the left in RTL.
  *
- * The top is a row of glass chips over a live stage, and it gives way in two cases. One rule for
- * every demo whose scene runs under the glass: Rolling Balls (#4310), Geometry (#4335) and the
- * three of #4326 all call this.
+ * The top is a row of glass chips over a live stage. It gives way in two cases.
  *
  * - In a short window ([compactHeight]) the title floats over a corner. Keep only the
  *   [statusBar] clear unless the scaffold has already inset the scene.
@@ -165,7 +185,7 @@ internal fun demoFreeAspect(sceneWidth: Dp, sceneHeight: Dp, padding: PaddingVal
 /** The floor the SDK applies to `contentPadding`: a tenth of the view stays visible on each axis. */
 internal const val DEMO_MIN_VISIBLE_FRACTION = 0.1f
 
-/** Center and radius in pixels of the studio backdrop spotlight inside the free scene area. */
+/** The light follows the subject while its radius stays fixed to the window's short edge. */
 internal data class DemoStudioBackdropLayout(
     val center: Offset,
     val radius: Float,
@@ -188,11 +208,9 @@ internal fun demoStudioBackdropLayout(
     }
     val (left, right) = fitOppositeBackdropPadding(leftPx, rightPx, widthPx)
     val (top, bottom) = fitOppositeBackdropPadding(topPx, bottomPx, heightPx)
-    val visibleWidth = (widthPx - left - right).coerceAtLeast(1f)
-    val visibleHeight = (heightPx - top - bottom).coerceAtLeast(1f)
     return DemoStudioBackdropLayout(
-        center = Offset(left + visibleWidth / 2f, top + visibleHeight / 2f),
-        radius = (minOf(visibleWidth, visibleHeight) / 2f).coerceAtLeast(1f),
+        center = Offset((widthPx + left - right) / 2f, (heightPx + top - bottom) / 2f),
+        radius = minOf(widthPx, heightPx) / 2f,
     )
 }
 
@@ -207,38 +225,20 @@ private fun fitOppositeBackdropPadding(near: Float, far: Float, size: Float): Pa
 }
 
 /**
- * Draws the seamless radial studio backdrop behind a transparent `SceneView`, centered on the
- * free area from [LocalDemoSceneCover] and safe insets so the light sits behind the 3D subject.
+ * Draws behind a transparent `SceneView` using the camera's exact [padding], including any
+ * demo-specific choice about how much space to leave for the title.
  */
 @Composable
 internal fun Modifier.demoStudioBackdrop(
+    padding: PaddingValues,
     centerColor: Color? = null,
     edgeColor: Color? = null,
 ): Modifier {
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val resolvedCenter = centerColor ?: if (isDark) Atelier.InkSurfaceHigh else Color.White
     val resolvedEdge = edgeColor ?: LocalStageChrome.current.ground
-    val cover = LocalDemoSceneCover.current
     val direction = LocalLayoutDirection.current
-    val safe = WindowInsets.safeDrawing.asPaddingValues()
-    val leftInset = safe.calculateLeftPadding(direction)
-    val rightInset = safe.calculateRightPadding(direction)
-    val statusBar = if (demoChromeEndInset() > 0.dp) {
-        safe.calculateTopPadding()
-    } else {
-        WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    }
-    val compactHeight = isDemoCompactHeight()
     return drawWithCache {
-        val padding = demoContentPadding(
-            cover = cover,
-            sceneHeight = size.height.toDp(),
-            left = leftInset,
-            right = rightInset,
-            statusBar = statusBar,
-            compactHeight = compactHeight,
-            direction = direction,
-        )
         val layout = demoStudioBackdropLayout(
             widthPx = size.width,
             heightPx = size.height,
@@ -282,8 +282,8 @@ const val DEMO_FRAMING_FILL: Float = 0.92f
 
 /**
  * How far the camera has to stand to frame a subject of these world-space extents (full sizes) on
- * this window. The aspect comes from the device configuration: the scenes that use it are edge to
- * edge, and most are not in a `BoxWithConstraints`.
+ * this window. Camera & gestures builds its rig before the scaffold, so use the same safe width
+ * as the column to fit the shot before the first frame.
  *
  * @param elevationDegrees Camera elevation above the content centre; projected height shrinks as
  *   it rises.
@@ -298,9 +298,14 @@ fun rememberFitOrbitRadius(
     fill: Float = DEMO_FRAMING_FILL,
 ): Float {
     val configuration = LocalConfiguration.current
-    val width = configuration.screenWidthDp.toFloat()
-    val height = configuration.screenHeightDp.toFloat()
-    val aspect = if (width > 0f && height > 0f) width / height else 0.47f
+    val aspect = if (isDemoSideLayout()) {
+        val safe = demoSafeSize()
+        if (safe.height > 0.dp) (safe.width - sideWidthFor(safe.width)) / safe.height else 1f
+    } else {
+        val width = configuration.screenWidthDp.toFloat()
+        val height = configuration.screenHeightDp.toFloat()
+        if (width > 0f && height > 0f) width / height else 0.47f
+    }
     return remember(extentX, extentY, extentZ, elevationDegrees, fill, aspect) {
         fitOrbitRadius(extentX, extentY, extentZ, aspect, elevationDegrees, fill)
     }

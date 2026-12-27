@@ -589,7 +589,7 @@ fun RollingBallsDemo(onBack: () -> Unit) {
             HintText(stringResource(R.string.demo_rolling_balls_tilt_explainer))
         }
     ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize().demoStudioBackdrop()) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val cover = demoSceneFrame().contentPadding
             val aspect = demoFreeAspect(maxWidth, maxHeight, cover)
             val framing = remember(aspect) { trayFraming(aspect) }
@@ -607,7 +607,7 @@ fun RollingBallsDemo(onBack: () -> Unit) {
                 renderInvalidator.requestRender()
             }
             SceneView(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().demoStudioBackdrop(cover),
                 contentPadding = cover,
                 engine = engine,
                 view = view,

@@ -145,6 +145,26 @@ class DemoScaffoldBottomBandTest {
     }
 
     @Test
+    @Config(qualifiers = "w800dp-h360dp-land-xhdpi")
+    fun transientStatusKeepsTheFullSceneWidthOnADocklessScreen() {
+        val status = mutableStateOf<String?>(null)
+        var end = 0.dp
+        composeRule.setContent {
+            SceneViewDemoTheme(darkTheme = false) {
+                DemoScaffold(title = "Status", onBack = {}, actionsMenu = true, peekHeader = status.value) {
+                    end = demoChromeEndInset()
+                }
+            }
+        }
+        composeRule.runOnIdle {
+            assertEquals(0.dp, end)
+            status.value = "Recording"
+        }
+        composeRule.onNodeWithTag(DemoScaffoldTestTags.STATUS_PILL).assertIsDisplayed()
+        assertEquals(0.dp, end)
+    }
+
+    @Test
     fun bareDemo_stillGetsTheDock_andTheOverlayClearsIt() {
         // Before #3328 a demo with no `controls`, no `dock` and no accent composed
         // no dock at all, and the overlay ran to the bottom of the scene. The

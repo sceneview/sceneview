@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.demoSideScenePadding
 import io.github.sceneview.demo.demos.internal.MeasureUnitSystem
 import io.github.sceneview.demo.demos.internal.formatMeasureLength
 import androidx.compose.ui.platform.LocalLocale
@@ -423,6 +424,7 @@ fun CameraAndGesturesDemo(onBack: () -> Unit) {
         Box(modifier = Modifier.fillMaxSize()) {
             SceneView(
                 modifier = Modifier.fillMaxSize(),
+                contentPadding = demoSideScenePadding(),
                 onFrame = firstFrame.onFrame,
                 engine = engine,
                 view = view,

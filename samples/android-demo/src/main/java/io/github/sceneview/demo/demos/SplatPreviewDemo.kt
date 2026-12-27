@@ -2,6 +2,7 @@ package io.github.sceneview.demo.demos
 
 import io.github.sceneview.demo.common.demoStrings
 import io.github.sceneview.demo.common.DemoStrings
+import io.github.sceneview.demo.demoSideScenePadding
 import io.github.sceneview.demo.demos.internal.ArDebugFormat
 import android.util.Log
 import androidx.compose.foundation.layout.Spacer
@@ -218,6 +219,7 @@ fun SplatPreviewDemo(onBack: () -> Unit) {
         if (scan != null || failure != null) {
             SceneView(
                 modifier = Modifier.fillMaxSize(),
+                contentPadding = demoSideScenePadding(),
                 engine = engine,
                 materialLoader = materialLoader,
                 cameraNode = cameraNode,

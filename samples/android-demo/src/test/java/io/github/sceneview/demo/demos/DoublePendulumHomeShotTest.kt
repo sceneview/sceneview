@@ -85,22 +85,22 @@ class DoublePendulumHomeShotTest {
             listOf(Position(x, y, -TIP_BOB_RADIUS), Position(x, y, TIP_BOB_RADIUS))
         }
 
-    /** The eight corners of the stand's base plate, as the demo places it. */
-    private fun basePlate(): List<Position> =
-        listOf(-STAND_BASE_WIDTH / 2f, STAND_BASE_WIDTH / 2f).flatMap { x ->
-            listOf(0f, STAND_BASE_HEIGHT).flatMap { y ->
-                listOf(STAND_POST_Z - STAND_BASE_DEPTH / 2f, STAND_POST_Z + STAND_BASE_DEPTH / 2f).map { z ->
-                    Position(x, y, z)
-                }
-            }
-        }
+    /** Both rims of the cylindrical base, starting at the point nearest the lens. */
+    private val base = (0 until 360 step 15).flatMap { degrees ->
+        val angle = Math.toRadians(degrees.toDouble())
+        val x = STAND_BASE_RADIUS * sin(angle).toFloat()
+        val z = STAND_POST_Z + STAND_BASE_RADIUS * cos(angle).toFloat()
+        listOf(Position(x, 0f, z), Position(x, STAND_BASE_HEIGHT, z))
+    }
 
     @Test
     fun `beside the controls the stand's foot and the full reachable swing disc are drawn inside the band`() {
         for (l1 in lengths1) for (l2 in lengths2) for (resting in restingAspects) {
             val shot = pendulumHomeShot(l1, l2, freeAspect = resting, includeStand = true)
             val reach = pendulumSwingExtent(l1, l2, TIP_BOB_RADIUS) / 2f
-            val points = outline(reach, top = PIVOT_HEIGHT + reach) + basePlate()
+            val points = outline(reach, top = PIVOT_HEIGHT + reach) + base
+            val lens = BandLens(shot.eye, shot.target, focalLengthMm = 28.0, aspect = resting)
+            assertTrue("leave 5% below the foot for the soft shadow", lens.project(base.first()).second > -0.9)
             // The fit is made once, for the band at rest; a sheet coming up only widens it.
             listOf(resting, resting * 1.5f, resting * 3f).forEach { aspect ->
                 assertHeld(shot, points, aspect, "arms $l1 + $l2 m fitted for $resting")

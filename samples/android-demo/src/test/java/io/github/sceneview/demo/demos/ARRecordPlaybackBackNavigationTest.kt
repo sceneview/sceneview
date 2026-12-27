@@ -25,6 +25,7 @@ import io.github.sceneview.demo.demos.internal.recordingContentsOf
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -78,6 +79,16 @@ class ARRecordPlaybackBackNavigationTest {
         DemoSettings.qaMode = false
         DemoSettings.qaDemoState = null
         DemoSettings.arPendingPlaybackFile = null
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-land-xhdpi")
+    fun recordingsStayBesideTheLandscapeDock() {
+        setContentAndOpenDemo()
+        openGallery()
+        val dock = composeRule.onNodeWithTag(DemoScaffoldTestTags.DOCK).fetchSemanticsNode().boundsInRoot
+        val first = composeRule.onAllNodesWithTag(AR_REC_ROW_TAG)[0].assertIsDisplayed().fetchSemanticsNode()
+        assertTrue(first.boundsInRoot.right <= dock.left)
     }
 
     @Test
@@ -215,12 +226,16 @@ class ARRecordPlaybackBackNavigationTest {
         composeRule.waitForIdle()
     }
 
-    private fun openFirstRecordingFromGallery() {
+    private fun openGallery() {
         val recordingsLabel: String = RuntimeEnvironment.getApplication().getString(R.string.ar_rec_step_recordings)
         composeRule.onNodeWithText(recordingsLabel).performClick()
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag(AR_REC_GALLERY_TAG).assertIsDisplayed()
+    }
+
+    private fun openFirstRecordingFromGallery() {
+        openGallery()
         composeRule.onAllNodesWithTag(AR_REC_ROW_TAG).assertCountEquals(2)
         composeRule.onAllNodesWithTag(AR_REC_ROW_TAG)[0].performClick()
         composeRule.waitForIdle()

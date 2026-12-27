@@ -242,6 +242,19 @@ class DemoSubjectFramingTest {
     }
 
     @Test
+    fun `opening settings moves the light without shrinking it on a phone or tablet`() {
+        for ((width, height) in listOf(412f to 915f, 1280f to 800f)) {
+            fun light(bottom: Float) = demoStudioBackdropLayout(width, height, 0f, 80f, 0f, bottom)
+            val closed = light(180f)
+            val open = light(height - 200f)
+            assertEquals(minOf(width, height) / 2f, closed.radius, 0.001f)
+            assertEquals(closed.radius, open.radius, 0.001f)
+            assertEquals(140f, open.center.y, 0.001f)
+            assertTrue(open.center.y < closed.center.y)
+        }
+    }
+
+    @Test
     fun `landscape studio backdrop centers behind the scene pane when a column covers the right`() {
         val layout = demoStudioBackdropLayout(
             widthPx = 2400f,
@@ -253,7 +266,7 @@ class DemoSubjectFramingTest {
         )
         assertEquals(810f, layout.center.x, 0.001f)
         assertEquals(580f, layout.center.y, 0.001f)
-        assertEquals(500f, layout.radius, 0.001f)
+        assertEquals(540f, layout.radius, 0.001f)
     }
 
     @Test
@@ -268,7 +281,7 @@ class DemoSubjectFramingTest {
         )
         assertEquals(1590f, layout.center.x, 0.001f)
         assertEquals(580f, layout.center.y, 0.001f)
-        assertEquals(500f, layout.radius, 0.001f)
+        assertEquals(540f, layout.radius, 0.001f)
     }
 
     @Test
@@ -284,7 +297,7 @@ class DemoSubjectFramingTest {
         val expectedVisibleWidth = 1000f * DEMO_MIN_VISIBLE_FRACTION
         assertEquals(expectedVisibleWidth / 2f, clamped.center.x, 0.001f)
         assertEquals(250f, clamped.center.y, 0.001f)
-        assertEquals(expectedVisibleWidth / 2f, clamped.radius, 0.001f)
+        assertEquals(250f, clamped.radius, 0.001f)
         assertEquals(DemoStudioBackdropLayout(Offset.Zero, 1f), demoStudioBackdropLayout(0f, 500f, 0f, 0f, 0f, 0f))
     }
 }

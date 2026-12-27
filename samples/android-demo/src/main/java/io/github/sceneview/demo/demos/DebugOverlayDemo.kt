@@ -73,7 +73,7 @@ import io.github.sceneview.demo.demoStudioBackdrop
 import io.github.sceneview.demo.demos.internal.ArDebugFormat
 import io.github.sceneview.demo.demos.internal.DebugOverlayLattice
 import io.github.sceneview.demo.isDemoCompactHeight
-import io.github.sceneview.demo.isDemoSideLayout
+import io.github.sceneview.demo.isDemoShortAndNarrow
 import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.demo.rememberFirstFrameState
@@ -161,7 +161,6 @@ fun DebugOverlayDemo(onBack: () -> Unit) {
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val accentColor = MaterialTheme.demoAccent
     val compactHeight = isDemoCompactHeight()
-    val hideCompactOverlay = compactHeight && !isDemoSideLayout()
     val primaryMaterial = rememberMaterialInstance(
         materialLoader, accentColor, metallic = 0.25f, roughness = 0.22f,
     )
@@ -244,7 +243,7 @@ fun DebugOverlayDemo(onBack: () -> Unit) {
             ),
             recenterDockItem(recenter),
         ),
-        bottomOverlay = if (hideCompactOverlay) null else {
+        bottomOverlay = if (isDemoShortAndNarrow()) null else {
             {
                 // The count changes ten times a second while the test looks for a dip: only a
                 // result is worth interrupting a screen reader for.
@@ -344,7 +343,7 @@ fun DebugOverlayDemo(onBack: () -> Unit) {
             }
         }
 
-        BoxWithConstraints(modifier = Modifier.fillMaxSize().demoStudioBackdrop()) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val frame = demoSceneFrame()
             val home = remember(lattice, frame.restingAspect) {
                 fitCameraToBounds(
@@ -357,7 +356,7 @@ fun DebugOverlayDemo(onBack: () -> Unit) {
                 )
             }
             SceneView(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().demoStudioBackdrop(frame.contentPadding),
                 surfaceType = SurfaceType.TextureSurface,
                 isOpaque = false,
                 engine = engine,

@@ -40,9 +40,11 @@ import io.github.sceneview.demo.DemoSceneFrame
 import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.LocalDemoSceneCover
 import io.github.sceneview.demo.LocalDemoSceneRestingCover
-import io.github.sceneview.demo.demoSceneFrame
+import io.github.sceneview.demo.demoSideScenePadding
 import io.github.sceneview.demo.demos.internal.GeometryFinish
 import io.github.sceneview.demo.demos.internal.GeometryShape
+import io.github.sceneview.demo.fitOrbitRadius
+import io.github.sceneview.demo.rememberFitOrbitRadius
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
@@ -64,12 +66,15 @@ class GeometryContentPaddingTest {
     private lateinit var live: PaddingValues
     private lateinit var resting: PaddingValues
     private lateinit var frame: DemoSceneFrame
+    private lateinit var sidePadding: PaddingValues
+    private var orbitRadius = 0f
     private lateinit var sceneIdentity: Any
     private val windowHeight = mutableStateOf<Int?>(null)
 
     private fun show(
         direction: LayoutDirection = LayoutDirection.Ltr,
         font: Float = 1f,
+        actionsMenu: Boolean = false,
         bottomOverlayContent: @Composable () -> Unit = {
             GeometryShapeChips(GeometryShape.entries.toSet(), GeometryFinish.Studio, false, {})
         },
@@ -83,9 +88,12 @@ class GeometryContentPaddingTest {
                     LocalLayoutDirection provides direction,
                     LocalDensity provides Density(LocalDensity.current.density, font),
                 ) {
+                    // Camera & gestures builds its orbit before the scaffold reports its cover.
+                    orbitRadius = rememberFitOrbitRadius(3f, 1f, 1f, elevationDegrees = 0f)
                     DemoScaffold(
                         title = "Geometry",
                         onBack = {},
+                        actionsMenu = actionsMenu,
                         dock = listOf("Animate", "Recenter").map { DockItem(Icons.Filled.Refresh, it, {}) },
                         bottomOverlay = { bottomOverlayContent() },
                         controls = { Box(Modifier.fillMaxWidth().heightIn(min = 480.dp)) },
@@ -94,7 +102,8 @@ class GeometryContentPaddingTest {
                             sceneIdentity = remember { Any() }
                             live = LocalDemoSceneCover.current
                             resting = LocalDemoSceneRestingCover.current
-                            frame = demoSceneFrame()
+                            frame = geometrySceneFrame()
+                            sidePadding = demoSideScenePadding()
                         }
                     }
                 }
@@ -116,10 +125,14 @@ class GeometryContentPaddingTest {
         assertTrue(bounds(DemoScaffoldTestTags.DOCK).left >= edge)
         assertTrue(scene.height - live.calculateTopPadding() - live.calculateBottomPadding() >= 238.dp)
         assertEquals(end, frame.contentPadding.calculateRightPadding(LayoutDirection.Ltr))
+        assertEquals(frame.contentPadding, sidePadding)
         val aspect = frame.restingAspect
+        assertEquals(fitOrbitRadius(3f, 1f, 1f, aspect), orbitRadius, 0.001f)
 
         rule.onNodeWithTag(DemoScaffoldTestTags.SETTINGS_FAB).performClick()
-        assertTrue(bounds(DemoScaffoldTestTags.SETTINGS_SHEET).left >= edge)
+        val sheet = bounds(DemoScaffoldTestTags.SETTINGS_SHEET)
+        assertTrue(sheet.left >= edge)
+        assertTrue(sheet.top >= bounds(DemoScaffoldTestTags.IDENTITY_ROW).bottom)
         rule.onNodeWithTag(DemoScaffoldTestTags.QA_MODE_ACTION).performScrollTo().assertIsDisplayed()
         assertEquals(scene, bounds("stage"))
         assertEquals(resting, live)
@@ -128,6 +141,7 @@ class GeometryContentPaddingTest {
         rule.onNodeWithTag(DemoScaffoldTestTags.FULL_SCREEN).performClick()
         rule.waitForIdle()
         assertEquals(0.dp, live.calculateRightPadding(LayoutDirection.Ltr))
+        assertEquals(0.dp, sidePadding.calculateRightPadding(LayoutDirection.Ltr))
         assertEquals(resting, live)
     }
 
@@ -153,6 +167,7 @@ class GeometryContentPaddingTest {
         show(LayoutDirection.Rtl, font = 2f)
         val edge = resting.calculateLeftPadding(LayoutDirection.Rtl)
         assertTrue(edge > 0.dp && edge <= bounds("stage").width / 2)
+        assertEquals(frame.contentPadding, sidePadding)
         assertTrue(bounds(DemoScaffoldTestTags.BOTTOM_OVERLAY).right <= edge)
         assertTrue(bounds(DemoScaffoldTestTags.DOCK).right <= edge)
         rule.onNodeWithTag(DemoScaffoldTestTags.SETTINGS_FAB).performClick()
@@ -165,7 +180,23 @@ class GeometryContentPaddingTest {
         show()
         assertEquals(bounds("stage").width, bounds(DemoScaffoldTestTags.BOTTOM_OVERLAY).width)
         assertEquals(0.dp, resting.calculateRightPadding(LayoutDirection.Ltr))
+        assertEquals(PaddingValues(0.dp), sidePadding)
         assertTrue(resting.calculateBottomPadding() >= bounds(DemoScaffoldTestTags.DOCK).height)
+    }
+
+    @Test
+    @Config(qualifiers = "w412dp-h430dp-port-xhdpi")
+    fun narrowSplitWindowKeepsTheShapesBetweenTitleAndControls() {
+        show()
+        val scene = bounds("stage")
+        val title = bounds(DemoScaffoldTestTags.IDENTITY_ROW)
+        val top = resting.calculateTopPadding()
+        val bottom = resting.calculateBottomPadding()
+        assertTrue(top >= title.bottom)
+        assertEquals(top, frame.contentPadding.calculateTopPadding())
+        assertEquals(bottom, frame.contentPadding.calculateBottomPadding())
+        assertEquals(scene.width / (scene.height - top - bottom), frame.restingAspect, 0.001f)
+        assertEquals(PaddingValues(0.dp), sidePadding)
     }
 
     @Test
@@ -183,7 +214,7 @@ class GeometryContentPaddingTest {
 
     @Test
     fun topEndButtonsAnchorToWindowRightAndSideColumnClearsThem() {
-        show()
+        show(actionsMenu = true)
         val scene = bounds("stage")
         val edge = scene.right - resting.calculateRightPadding(LayoutDirection.Ltr)
         val identity = bounds(DemoScaffoldTestTags.IDENTITY_ROW)
@@ -191,13 +222,12 @@ class GeometryContentPaddingTest {
         val menu = bounds(DemoScaffoldTestTags.ACTIONS_MENU)
         assertTrue(fullScreen.left >= edge)
         assertTrue(menu.left >= fullScreen.right)
+        assertEquals(identity.right, menu.right)
         assertTrue(bounds(DemoScaffoldTestTags.BOTTOM_OVERLAY).top >= identity.bottom)
-
-        rule.onNodeWithTag(DemoScaffoldTestTags.SETTINGS_FAB).performClick()
-        assertTrue(bounds(DemoScaffoldTestTags.SETTINGS_SHEET).top >= identity.bottom)
     }
 
     @Test
+    @Config(qualifiers = "w640dp-h320dp-land-xhdpi")
     fun tallSideOverlayStartsAtTheTopBelowIdentityRow() {
         show {
             Column(Modifier.fillMaxWidth()) {
@@ -209,5 +239,7 @@ class GeometryContentPaddingTest {
         val identity = bounds(DemoScaffoldTestTags.IDENTITY_ROW)
         val header = rule.onNodeWithText("Top configurator header").assertIsDisplayed().getUnclippedBoundsInRoot()
         assertTrue(header.top >= identity.bottom)
+        rule.onNodeWithText("Bottom configurator credit").performScrollTo().assertIsDisplayed()
+        bounds(DemoScaffoldTestTags.SETTINGS_FAB)
     }
 }

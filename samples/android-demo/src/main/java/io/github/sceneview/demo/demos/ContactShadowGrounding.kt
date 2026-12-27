@@ -303,6 +303,13 @@ internal fun contactCoreFactor(
     return (1f - normalized).pow(2.2f)
 }
 
+/** In a short split window, aim low enough to clear the single row above the dock. */
+internal fun contactShadowSplitPose(mode: ContactShadowSurfaceMode): OrbitPose = when (mode) {
+    ContactShadowSurfaceMode.Floor -> OrbitPose(Position(y = -0.04f), 0f, 20f, 1.88f)
+    ContactShadowSurfaceMode.Table -> OrbitPose(Position(y = -0.04f), 0f, 22f, 1.82f)
+    ContactShadowSurfaceMode.Wall -> OrbitPose(Position(y = 0.02f), -6f, 4f, 1.92f)
+}
+
 /**
  * With the dock below, the aim leaves room for the controls. When the scaffold frames the
  * scene beside them, fit the pair between the front of the shadow and the fully lifted rims.

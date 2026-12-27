@@ -131,6 +131,27 @@ class ContactShadowHomeShotTest {
     }
 
     @Test
+    fun narrowSplitWindowKeepsFeetAndShadowsAboveTheSingleRow() {
+        val aspect = 412f / 430f
+        for (mode in ContactShadowSurfaceMode.entries) {
+            val pose = contactShadowSplitPose(mode)
+            val shadow = contactShadowPlacement(mode, 0f)
+            val wall = mode == ContactShadowSurfaceMode.Wall
+            val bottom = if (wall) {
+                Position(shadow.centerX, shadow.centerY - shadow.worldFadeRadius, shadow.centerZ)
+            } else {
+                Position(shadow.centerX, shadow.centerY, shadow.centerZ + shadow.worldFadeRadius)
+            }
+            val (_, y) = projectScreen(pose, aspect, bottom)
+            assertTrue("$mode shadow at $y must clear the controls", y <= 0.60)
+            if (!wall) {
+                val foot = Position(-CONTACT_PAIR_HALF_X_METERS, CONTACT_SURFACE_REST_CLEARANCE_METERS, vesselFootRadius)
+                assertTrue(projectScreen(pose, aspect, foot).second <= 0.54)
+            }
+        }
+    }
+
+    @Test
     fun besideTheControlsTheLiftAndShadowFitTheFrame() {
         for (aspect in listOf(592f / 378f, 440f / 312f, 0.75f)) {
             for (mode in listOf(ContactShadowSurfaceMode.Floor, ContactShadowSurfaceMode.Table)) {

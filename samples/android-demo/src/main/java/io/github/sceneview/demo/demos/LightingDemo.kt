@@ -83,7 +83,7 @@ import io.github.sceneview.demo.demos.internal.rememberCommittedLightingStage
 import io.github.sceneview.demo.fitOrbitRadius
 import io.github.sceneview.demo.initialDemoMode
 import io.github.sceneview.demo.isDemoCompactHeight
-import io.github.sceneview.demo.isDemoSideLayout
+import io.github.sceneview.demo.isDemoShortAndNarrow
 import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.demo.rememberFirstFrameState
@@ -215,7 +215,6 @@ fun LightingDemo(onBack: () -> Unit) {
     val orbitTarget = Position(y = heroBaseY + stageHeight * 0.46f)
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val compactHeight = isDemoCompactHeight()
-    val hideCompactOverlay = compactHeight && !isDemoSideLayout()
     val context = LocalContext.current
     val locale = LocalLocale.current.platformLocale
     val timeFormat = remember(context, locale) { DateFormat.getTimeFormat(context) }
@@ -343,7 +342,7 @@ fun LightingDemo(onBack: () -> Unit) {
                 LightingStage.periodLabel(activeStage.hour, lightingStrings),
             )
         },
-        bottomOverlay = if (hideCompactOverlay) null else {
+        bottomOverlay = if (isDemoShortAndNarrow()) null else {
             {
                 OnStageRigPill(current = rig, loading = lightingPending, onSelect = selectRig)
             }
@@ -459,14 +458,7 @@ fun LightingDemo(onBack: () -> Unit) {
             }
             else -> null
         }
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxSize()
-                .demoStudioBackdrop(
-                    centerColor = studioBackdropColors?.first,
-                    edgeColor = studioBackdropColors?.second,
-                ),
-        ) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val frame = demoSceneFrame()
             val orbitRadius = remember(heroFootprint, stageHeight, frame.restingAspect) {
                 fitOrbitRadius(
@@ -480,7 +472,11 @@ fun LightingDemo(onBack: () -> Unit) {
                 )
             }
             SceneView(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().demoStudioBackdrop(
+                    padding = frame.contentPadding,
+                    centerColor = studioBackdropColors?.first,
+                    edgeColor = studioBackdropColors?.second,
+                ),
                 contentPadding = frame.contentPadding,
                 surfaceType = SurfaceType.TextureSurface,
                 isOpaque = false,
@@ -947,7 +943,7 @@ private fun OnStageRigPill(current: LightingRig, loading: Boolean, onSelect: (Li
                 ) else Text(
                     text = stringResource(option.labelRes),
                     style = MaterialTheme.typography.labelLarge,
-                    color = if (selected) chrome.onAccent else chrome.onGlass,
+                    color = if (selected) MaterialTheme.colorScheme.onPrimary else chrome.onGlass,
                     maxLines = 1,
                 )
             }

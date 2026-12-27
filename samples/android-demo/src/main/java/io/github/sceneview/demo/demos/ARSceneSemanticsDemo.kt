@@ -65,6 +65,7 @@ import io.github.sceneview.demo.common.ForcedTrackingFailure
 import io.github.sceneview.demo.common.onBlockingArFailure
 import io.github.sceneview.demo.demos.internal.SemanticsOverlay
 import io.github.sceneview.demo.isDemoCompactHeight
+import io.github.sceneview.demo.isDemoShortAndNarrow
 import io.github.sceneview.demo.isDemoSideLayout
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.rememberEngine
@@ -388,10 +389,6 @@ internal const val OUTDOOR_NOTICE_TAG = "scene-semantics-outdoor-notice"
 /** The scrolling HUD and warning, with the legend below them in split screen. */
 internal const val SEMANTIC_STACKED_BAND_TAG = "scene-semantics-stacked-band"
 
-/** Only a short split window needs the legend under the warning to clear the dock (#4036). */
-@Composable
-private fun stackLegendUnderWarning() = isDemoCompactHeight() && !isDemoSideLayout()
-
 /**
  * In short windows keep the warning reachable even at large font sizes.
  * In landscape the scaffold already gives the legend a column beside the HUD (#4361).
@@ -418,7 +415,7 @@ internal fun DemoTopOverlayScope.SceneSemanticsTopBand(
             verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
         ) {
             content()
-            if (legendShown && stackLegendUnderWarning()) {
+            if (legendShown && isDemoShortAndNarrow()) {
                 // The bottom band's own inset: a start gutter only, so the legend keeps the width
                 // that holds its eleven classes on two rows at the default text size.
                 SemanticLegend(
@@ -434,7 +431,7 @@ internal fun DemoTopOverlayScope.SceneSemanticsTopBand(
 /** Above the dock in both layouts, including the scrollable side column. */
 @Composable
 internal fun DemoBottomOverlayScope.SceneSemanticsBottomLegend(legendShown: Boolean) {
-    if (legendShown && !stackLegendUnderWarning()) {
+    if (legendShown && !isDemoShortAndNarrow()) {
         SemanticLegend(
             modifier = Modifier
                 .align(Alignment.Start)

@@ -715,11 +715,11 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
             )
         }
     ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize().demoStudioBackdrop()) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val frame = demoSceneFrame()
             SideEffect { freeAspect = frame.restingAspect }
             SceneView(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().demoStudioBackdrop(frame.contentPadding),
                 contentPadding = frame.contentPadding,
                 // The subject stands at the origin and the camera aims at its middle: auto-centring
                 // would move it out of that frame (#3820).

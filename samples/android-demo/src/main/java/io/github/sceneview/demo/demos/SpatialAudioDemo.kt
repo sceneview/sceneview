@@ -321,7 +321,7 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
         val studioEnvironment = rememberEnvironment(environmentLoader, isOpaque = false)
         val cameraNode = rememberCameraNode(engine) { focalLength = SpatialAudioStage.FOCAL_LENGTH_MM }
 
-        BoxWithConstraints(modifier = Modifier.fillMaxSize().demoStudioBackdrop()) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val frame = demoSceneFrame()
             val orbitHome = remember(frame.restingAspect) {
                 SpatialAudioStage.cameraHome(SpatialAudioStage.cameraDistance(frame.restingAspect))
@@ -339,7 +339,7 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
                 }
 
             SceneView(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().demoStudioBackdrop(frame.contentPadding),
                 contentPadding = frame.contentPadding,
                 engine = engine,
                 view = view,

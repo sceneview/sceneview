@@ -1,6 +1,5 @@
 package io.github.sceneview.demo.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,10 +15,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import io.github.sceneview.demo.isDemoSideLayout
-import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
 
 /**
@@ -72,29 +70,27 @@ internal fun GlassChipBar(
     scrollable: Boolean = true,
     content: @Composable RowScope.() -> Unit,
 ) {
-    val chrome = LocalStageChrome.current
     val side = isDemoSideLayout()
-    val shape = RoundedCornerShape(if (side) SceneViewTokens.Radius.xl else SceneViewTokens.Radius.full)
-    val barModifier = modifier
-        .overMediaEdge(shape, ring = chrome.edgeRing, halo = chrome.edgeHalo)
-        .clip(shape)
-        .background(LocalGlassGround.current)
-        .background(chrome.glass)
-    if (side) {
-        FlowRow(
-            modifier = barModifier.padding(contentPadding),
-            horizontalArrangement = Arrangement.spacedBy(spacing, Alignment.CenterHorizontally),
-            verticalArrangement = Arrangement.spacedBy(sideVerticalSpacing),
-            content = content,
-        )
-    } else {
-        Row(
-            modifier = barModifier
-                .then(if (scrollable) Modifier.horizontalScroll(rememberScrollState()) else Modifier)
-                .padding(contentPadding),
-            horizontalArrangement = Arrangement.spacedBy(spacing),
-            verticalAlignment = Alignment.CenterVertically,
-            content = content,
-        )
+    GlassSurface(
+        modifier = modifier,
+        shape = RoundedCornerShape(if (side) SceneViewTokens.Radius.xl else SceneViewTokens.Radius.full),
+        ground = if (side) LocalGlassGround.current else Color.Transparent,
+    ) {
+        if (side) {
+            FlowRow(
+                modifier = Modifier.padding(contentPadding),
+                horizontalArrangement = Arrangement.spacedBy(spacing, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(sideVerticalSpacing),
+                content = content,
+            )
+        } else {
+            Row(
+                modifier = (if (scrollable) Modifier.horizontalScroll(rememberScrollState()) else Modifier)
+                    .padding(contentPadding),
+                horizontalArrangement = Arrangement.spacedBy(spacing),
+                verticalAlignment = Alignment.CenterVertically,
+                content = content,
+            )
+        }
     }
 }

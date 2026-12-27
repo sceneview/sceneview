@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -52,6 +53,7 @@ import io.github.sceneview.demo.demos.internal.GeometryShape
 import io.github.sceneview.demo.demos.internal.StudioMaterial
 import io.github.sceneview.demo.demos.internal.studioFinish
 import io.github.sceneview.demo.driving
+import io.github.sceneview.demo.isDemoSideLayout
 import io.github.sceneview.demo.rememberContinuousCameraManipulator
 import io.github.sceneview.demo.rememberFirstFrameState
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
@@ -181,9 +183,9 @@ fun GeometryDemo(onBack: () -> Unit) {
             )
         },
     ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize().demoStudioBackdrop()) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             // Fit once at rest. The live padding follows Settings without rebuilding the orbit.
-            val frame = demoSceneFrame()
+            val frame = geometrySceneFrame()
             val restAspect = frame.restingAspect
             val arrangement = GeometryLayout.arrangementFor(restAspect)
             val qaDistance = DemoSettings.cameraDistance
@@ -214,7 +216,7 @@ fun GeometryDemo(onBack: () -> Unit) {
             }
 
             SceneView(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().demoStudioBackdrop(frame.contentPadding),
                 contentPadding = frame.contentPadding,
                 cameraNode = cameraNode,
                 onFrame = firstFrame.onFrame,
@@ -240,6 +242,10 @@ fun GeometryDemo(onBack: () -> Unit) {
         }
     }
 }
+
+/** In a narrow split window the shape grid still starts below the title (#4335). */
+@Composable
+internal fun BoxWithConstraintsScope.geometrySceneFrame() = demoSceneFrame(floatTitle = isDemoSideLayout())
 
 /**
  * The two brand blues and purples of [GeometryFinish.Uniform], in turn, so no two neighbors in a

@@ -36,7 +36,7 @@ on:
         options: [default, landscape, portrait]
         default: default
       before:
-        description: "Android: use the parent commit's demo sources with the same preview tools"
+        description: "Android: use demo sources from the previous commit on this branch (HEAD^) with the same preview tools"
         type: boolean
         default: false
 

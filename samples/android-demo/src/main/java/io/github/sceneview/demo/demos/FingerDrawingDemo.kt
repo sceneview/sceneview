@@ -76,7 +76,7 @@ import io.github.sceneview.demo.demos.internal.SteadyPen
 import io.github.sceneview.demo.demos.internal.Stroke
 import io.github.sceneview.demo.demos.internal.TrayStage
 import io.github.sceneview.demo.isDemoCompactHeight
-import io.github.sceneview.demo.isDemoSideLayout
+import io.github.sceneview.demo.isDemoShortAndNarrow
 import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.demo.rememberFirstFrameState
@@ -368,7 +368,6 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
     // Nobody has drawn yet: the pill says how to, rather than count the strokes of the sample.
     val onlySample = drawing.active == null && drawing.strokes === sample.strokes
     val compactHeight = isDemoCompactHeight()
-    val hideCompactOverlay = compactHeight && !isDemoSideLayout()
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
 
     DemoScaffold(
@@ -387,7 +386,7 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
             !orbiting && (strokeCount == 0 || onlySample) -> stringResource(R.string.demo_finger_drawing_draw_hint)
             else -> pluralStringResource(R.plurals.demo_finger_drawing_strokes, strokeCount, strokeCount)
         },
-        bottomOverlay = if (hideCompactOverlay) null else {
+        bottomOverlay = if (isDemoShortAndNarrow()) null else {
             {
                 QuickInkBar(
                     selectedColorIndex = brush.colorIndex,
@@ -446,7 +445,7 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
         val studioEnvironment = rememberEnvironment(environmentLoader, isOpaque = false)
         val cameraNode = rememberCameraNode(engine) { focalLength = STUDIO_FOCAL_LENGTH_MM }
 
-        BoxWithConstraints(modifier = Modifier.fillMaxSize().demoStudioBackdrop()) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val frame = demoSceneFrame()
             val orbitDistance = remember(frame.restingAspect) {
                 fitOrbitRadius(
@@ -484,7 +483,7 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
             }
 
             SceneView(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().demoStudioBackdrop(frame.contentPadding),
                 // What the chrome and the settings sheet cover: the camera centers the drawing in what
                 // they leave free, and `screenToRay` follows, so the paint stays under the finger.
                 contentPadding = frame.contentPadding,

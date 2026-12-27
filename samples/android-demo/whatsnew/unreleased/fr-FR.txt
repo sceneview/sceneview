@@ -5,3 +5,4 @@ Dessiner en 3D : deux doigts pour zoomer et tourner.
 Audio spatial : déplacez l’enceinte, le son change d’oreille.
 Éclairage : Image, Studio ou Soleil en un geste.
 Aussi : Animation, Billes, Pendule, Lignes et courbes, Formes, Géométrie, Performance.
+En mode paysage, les commandes passent à côté du modèle pour mieux le voir.

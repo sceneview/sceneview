@@ -71,7 +71,7 @@ import io.github.sceneview.demo.demos.internal.DemoSubjects
 import io.github.sceneview.demo.demos.internal.OrbitPose
 import io.github.sceneview.demo.demos.internal.StudioCameraManipulator
 import io.github.sceneview.demo.demos.internal.formatMeasureLength
-import io.github.sceneview.demo.isDemoCompactHeight
+import io.github.sceneview.demo.isDemoShortAndNarrow
 import io.github.sceneview.demo.isDemoSideLayout
 import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.rememberFirstFrameState
@@ -135,7 +135,7 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
 
     val qaPreset = if (qaStateOverridesAllowed()) contactShadowQaPreset(DemoSettings.qaDemoState) else null
     val demoState = remember { ContactShadowDemoState() }
-    val compactHeight = isDemoCompactHeight()
+    val singleRow = isDemoShortAndNarrow()
     val isDark = showroomIsDark()
     val motionAllowed = LocalMotionEnabled.current
     val animateTransitions = motionAllowed && !DemoSettings.qaMode && ValueAnimator.areAnimatorsEnabled()
@@ -424,26 +424,15 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
             recenterDockItem(demoState::recenter),
         ),
         bottomOverlay = {
-            val horizontalPadding = if (isDemoSideLayout()) 0.dp else SceneViewTokens.Space.lg
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = horizontalPadding)
-                    .absorbRemainingPointerEvents(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
-            ) {
-                LiftScrubberBar(readEffectiveGap, onLiftScrub)
-                ConnectedChoiceRow(
-                    options = ContactShadowSurfaceMode.entries,
-                    selected = demoState.surfaceMode,
-                    onSelect = { nextMode ->
-                        if (nextMode != demoState.surfaceMode) {
-                            haptic.selection()
-                            demoState.surfaceMode = nextMode
-                        }
-                    },
-                    label = { stringResource(it.labelRes) },
-                )
-            }
+            ContactShadowControls(
+                gapMeters = readEffectiveGap,
+                onLift = onLiftScrub,
+                mode = demoState.surfaceMode,
+                onSelect = { mode ->
+                    haptic.selection()
+                    demoState.surfaceMode = mode
+                },
+            )
         },
         controls = {
             val locale = LocalLocale.current.platformLocale
@@ -472,11 +461,15 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             // The upright showroom already accounts for the dock in its aim. Beside the controls,
             // fit the clear area once and let the projection place the pair in it.
-            val frame = if (compactHeight) demoSceneFrame() else null
+            val frame = if (isDemoSideLayout()) demoSceneFrame() else null
             // Preserve the portrait camera's initial aspect and its tolerance for small changes.
             val viewport = if (maxHeight > 0.dp) maxWidth / maxHeight else 0.45f
             val aspect = frame?.restingAspect ?: if (abs(viewport - 0.45f) <= 0.01f) 0.45f else viewport
-            val home = contactShadowHomePose(demoState.surfaceMode, aspect, framed = frame != null)
+            val home = if (singleRow) {
+                contactShadowSplitPose(demoState.surfaceMode)
+            } else {
+                contactShadowHomePose(demoState.surfaceMode, aspect, framed = frame != null)
+            }
             val cameraRig = remember {
                 StudioCameraManipulator(
                     initialPose = home,
@@ -606,6 +599,39 @@ internal fun ContactShadowCameraSyncEffect(
     LaunchedEffect(home, cameraHomeGeneration) {
         rig.flyTo(home, durationMillis = durationMillis)
         requestRender()
+    }
+}
+
+@Composable
+internal fun ContactShadowControls(
+    gapMeters: () -> Float,
+    onLift: (Float) -> Unit,
+    mode: ContactShadowSurfaceMode,
+    onSelect: (ContactShadowSurfaceMode) -> Unit,
+) {
+    val controls = Modifier.fillMaxWidth()
+        .padding(horizontal = if (isDemoSideLayout()) 0.dp else SceneViewTokens.Space.lg)
+        .absorbRemainingPointerEvents()
+    val selector: @Composable (Modifier) -> Unit = { modifier ->
+        ConnectedChoiceRow(
+            options = ContactShadowSurfaceMode.entries,
+            selected = mode,
+            onSelect = onSelect,
+            label = { stringResource(it.labelRes) },
+            modifier = modifier,
+        )
+    }
+    val spacing = Arrangement.spacedBy(SceneViewTokens.Space.sm)
+    if (isDemoShortAndNarrow()) {
+        Row(controls, horizontalArrangement = spacing, verticalAlignment = Alignment.CenterVertically) {
+            LiftScrubberBar(gapMeters, onLift, Modifier.weight(1.15f))
+            selector(Modifier.weight(1f))
+        }
+    } else {
+        Column(controls, verticalArrangement = spacing, horizontalAlignment = Alignment.CenterHorizontally) {
+            LiftScrubberBar(gapMeters, onLift)
+            selector(Modifier)
+        }
     }
 }
 

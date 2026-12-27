@@ -55,6 +55,7 @@ import io.github.sceneview.demo.demoSceneFrame
 import io.github.sceneview.demo.demoStudioBackdrop
 import io.github.sceneview.demo.demos.internal.formatMeasureLength
 import io.github.sceneview.demo.fitOrbitRadius
+import io.github.sceneview.demo.isDemoShortAndNarrow
 import io.github.sceneview.demo.pendulumSubject
 import io.github.sceneview.demo.pendulumSwingExtent
 import io.github.sceneview.demo.recenterDockItem
@@ -284,11 +285,13 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
             HintText(stringResource(R.string.demo_double_pendulum_explainer))
         },
     ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize().demoStudioBackdrop()) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val frame = demoSceneFrame()
             // Fit once at rest so opening Settings preserves the orbit.
-            val shot = remember(length1, length2, frame.restingAspect, frame.compactHeight) {
-                pendulumHomeShot(length1, length2, frame.restingAspect, includeStand = frame.compactHeight)
+            // In a short split window the foot and shadow still need space above the dock.
+            val fill = if (isDemoShortAndNarrow()) 0.88f else PENDULUM_FRAME_FILL
+            val shot = remember(length1, length2, frame.restingAspect, frame.compactHeight, fill) {
+                pendulumHomeShot(length1, length2, frame.restingAspect, includeStand = frame.compactHeight, fill = fill)
             }
             // And on Recenter, which `SceneView` glides back from the user's orbit.
             val cameraManipulator = remember(shot, recenter.generation) {
@@ -322,7 +325,7 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
             }
 
             SceneView(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().demoStudioBackdrop(frame.contentPadding),
                 contentPadding = frame.contentPadding,
                 onFrame = firstFrame.onFrame,
                 engine = engine,
@@ -506,7 +509,7 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
                     shadowIntensity = if (isDark) SHADOW_INTENSITY_DARK else SHADOW_INTENSITY_LIGHT,
                 )
                 CylinderNode(
-                    radius = STAND_BASE_WIDTH * 0.56f,
+                    radius = STAND_BASE_RADIUS,
                     height = STAND_BASE_HEIGHT,
                     position = Position(y = STAND_BASE_HEIGHT / 2f, z = STAND_POST_Z),
                     materialInstance = hingeMaterial,
@@ -751,6 +754,7 @@ internal fun pendulumHomeShot(
     length2: Float,
     freeAspect: Float,
     includeStand: Boolean,
+    fill: Float = PENDULUM_FRAME_FILL,
 ): PendulumHomeShot {
     val swingExtent = pendulumSwingExtent(length1, length2, TIP_BOB_RADIUS)
     val subject = pendulumSubject(PIVOT_HEIGHT, swingExtent, ceiling = swingExtent / 2f, includeStand = includeStand)
@@ -760,7 +764,7 @@ internal fun pendulumHomeShot(
         extentZ = TIP_BOB_RADIUS * 2f,
         aspect = freeAspect,
         elevationDegrees = PENDULUM_ELEVATION_DEGREES,
-        fill = PENDULUM_FRAME_FILL,
+        fill = fill,
         azimuthInvariant = false,
     )
     val pitch = Math.toRadians(PENDULUM_ELEVATION_DEGREES.toDouble())
@@ -856,8 +860,7 @@ internal const val PIVOT_HEIGHT = 1.4f
 internal const val STAND_POST_Z = -0.18f
 internal const val STAND_POST_SIZE = 0.05f
 internal const val STAND_AXLE_SIZE = 0.03f
-internal const val STAND_BASE_WIDTH = 0.42f
-internal const val STAND_BASE_DEPTH = 0.3f
+internal const val STAND_BASE_RADIUS = 0.42f * 0.56f
 internal const val STAND_BASE_HEIGHT = 0.03f
 
 /** Which pendulum mass the user is currently holding with their finger. */

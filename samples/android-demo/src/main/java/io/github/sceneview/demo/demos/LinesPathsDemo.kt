@@ -51,7 +51,7 @@ import io.github.sceneview.demo.demos.internal.LinesPathsScene
 import io.github.sceneview.demo.demos.internal.MeasureUnitSystem
 import io.github.sceneview.demo.demos.internal.formatMeasureLength
 import io.github.sceneview.demo.isDemoCompactHeight
-import io.github.sceneview.demo.isDemoSideLayout
+import io.github.sceneview.demo.isDemoShortAndNarrow
 import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.demo.rememberFirstFrameState
@@ -191,7 +191,6 @@ fun LinesPathsDemo(onBack: () -> Unit) {
 
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val compactHeight = isDemoCompactHeight()
-    val hideCompactOverlay = compactHeight && !isDemoSideLayout()
     val routeColor = if (isDark) ROUTE_DARK else ROUTE_LIGHT
 
     DemoScaffold(
@@ -210,7 +209,7 @@ fun LinesPathsDemo(onBack: () -> Unit) {
             animating = true
             recenter.recenter()
         },
-        bottomOverlay = if (hideCompactOverlay) null else {
+        bottomOverlay = if (isDemoShortAndNarrow()) null else {
             {
                 CurveModeBar(curve = curve, onSelect = { curve = it })
             }
@@ -298,7 +297,7 @@ fun LinesPathsDemo(onBack: () -> Unit) {
             materialLoader, if (isDark) STEM_DARK else STEM_LIGHT,
         )
 
-        BoxWithConstraints(modifier = Modifier.fillMaxSize().demoStudioBackdrop()) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val frame = demoSceneFrame()
             val orbitHome = remember(frame.restingAspect) {
                 LinesPathsScene.cameraHome(LinesPathsScene.cameraDistance(frame.restingAspect))
@@ -310,7 +309,7 @@ fun LinesPathsDemo(onBack: () -> Unit) {
             )
 
             SceneView(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().demoStudioBackdrop(frame.contentPadding),
                 contentPadding = frame.contentPadding,
                 onFrame = firstFrame.onFrame,
                 engine = engine,
