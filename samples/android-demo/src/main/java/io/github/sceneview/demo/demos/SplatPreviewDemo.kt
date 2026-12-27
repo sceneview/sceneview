@@ -17,14 +17,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import io.github.sceneview.SceneStage
+import io.github.sceneview.Aabb
+import io.github.sceneview.CameraFit
 import io.github.sceneview.SceneView
+import io.github.sceneview.SurfaceType
 import io.github.sceneview.core.model.ModelFormat
 import io.github.sceneview.core.splat.SplatCloud
 import io.github.sceneview.core.splat.SplatParseException
@@ -42,16 +43,20 @@ import io.github.sceneview.demo.demos.internal.ArDebugFormat
 import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.rememberFirstFrameState
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
+import io.github.sceneview.fitCameraToBounds
 import io.github.sceneview.loadSplatCloud
+import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
+import io.github.sceneview.math.Size
 import io.github.sceneview.node.SplatNode
 import io.github.sceneview.rememberCameraManipulator
+import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberSceneCameraState
-import io.github.sceneview.rememberView
 import io.github.sceneview.sample.ui.LabeledSlider
+import io.github.sceneview.verticalFovDegreesForFocalLength
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -72,8 +77,20 @@ private const val SPLAT_ASSET = "splats/raccoon_family.spz"
 /** Radius of the widest point kept, in the scan's meters: 99.4 % of its points are smaller. */
 private const val MAX_POINT_RADIUS = 0.01f
 
-/** The stage looks from 28° on the right. This turns the three faces halfway back to the camera. */
-private const val SCAN_TURN_DEGREES = 15f
+/** Turns the three faces to the camera. */
+private const val SCAN_TURN_DEGREES = -13f
+
+/** The bundled scan stands on the ground, 1 m wide, round, and this high. */
+private const val SCAN_HEIGHT = 0.78f
+
+/**
+ * Half the side of the box the camera frames, for a scan 0.5 m in radius. A round scan does not reach
+ * the corners of its own box: framed on it, the scan is left with 60 % of the width of a phone.
+ */
+private const val SCAN_FRAME_RADIUS = 0.43f
+
+/** A little longer than the default 28 mm, which stretches the near side of the scan. */
+private const val SCAN_FOCAL_LENGTH_MM = 37.0
 
 private const val TAG = "SplatPreviewDemo"
 
@@ -90,8 +107,8 @@ private const val TAG = "SplatPreviewDemo"
  * gaussian ellipses, re-sorted back-to-front for the scene camera on a background thread whenever
  * it moves, so the translucent points composite correctly from every angle.
  *
- * The bundled scan is cut out by [withoutHaze] and stands in the app, on [SceneStage.Studio]: the
- * theme shows behind it and it has a shadow. A scan the user opens can be a whole room or fade out
+ * The bundled scan is cut out by [withoutHaze] and stands in the app: the theme shows behind it and
+ * it has a shadow. A scan the user opens can be a whole room or fade out
  * into anything, so it keeps every point and the black view.
  */
 @Composable
@@ -111,7 +128,6 @@ fun SplatPreviewDemo(onBack: () -> Unit) {
     val materialLoader = rememberMaterialLoader(engine)
     val camera = rememberSceneCameraState()
     val firstFrame = rememberFirstFrameState(engine)
-    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
 
     val opened by rememberSaveable(stateSaver = OpenedModelSaver) {
         val pending = DemoSettings.openedModel?.takeIf { it.isSplat }
@@ -234,33 +250,35 @@ fun SplatPreviewDemo(onBack: () -> Unit) {
         }
         if (opened == null) {
             BoxWithConstraints(Modifier.fillMaxSize()) {
-                val padding = demoSceneFrame().contentPadding
-                val view = rememberView(engine)
+                val frame = demoSceneFrame()
+                val fit = remember(frame.restingAspect) { bundledScanFit(frame.restingAspect) }
                 SceneView(
-                    modifier = Modifier.fillMaxSize().demoStudioBackdrop(padding),
-                    contentPadding = padding,
+                    modifier = Modifier.fillMaxSize().demoStudioBackdrop(frame.contentPadding),
+                    contentPadding = frame.contentPadding,
+                    surfaceType = SurfaceType.TextureSurface,
+                    isOpaque = false,
                     engine = engine,
-                    view = view,
                     materialLoader = materialLoader,
-                    stage = SceneStage(darkBackground = isDark),
-                    // The box of a round scan has empty corners: they are margin enough.
-                    framingPadding = 0f,
+                    cameraNode = rememberCameraNode(engine) { focalLength = SCAN_FOCAL_LENGTH_MM },
                     cameraState = camera,
+                    cameraManipulator = rememberCameraManipulator(
+                        orbitHomePosition = fit.eye,
+                        targetPosition = fit.target,
+                    ),
+                    autoCenterContent = false,
                     onFrame = onFrame,
                 ) {
-                    if (loaded != null) SplatNode(
-                        splatCloud = loaded.cloud,
-                        splatCount = drawnPoints,
-                        // With a size, the scan is framed and gets its shadow like any model.
-                        scaleToUnits = 1f,
-                        rotation = Rotation(y = SCAN_TURN_DEGREES),
-                        apply = showNode,
-                    )
-                }
-                // A point has no edge to smooth: the stage's multisampling would only cost frames.
-                LaunchedEffect(view) {
-                    view.multiSampleAntiAliasingOptions =
-                        view.multiSampleAntiAliasingOptions.apply { enabled = false }
+                    if (loaded != null) {
+                        ContactShadow(size = Size(1.6f, 0f, 1.6f), intensity = 0.34f)
+                        SplatNode(
+                            splatCloud = loaded.cloud,
+                            splatCount = drawnPoints,
+                            scaleToUnits = 1f,
+                            centerOrigin = Position(y = -1f), // stands on the ground
+                            rotation = Rotation(y = SCAN_TURN_DEGREES),
+                            apply = showNode,
+                        )
+                    }
                 }
             }
         } else {
@@ -384,6 +402,24 @@ private fun formatMegabytes(bytes: Int, strings: DemoStrings): String =
 
 /** Orbit home and target for a capture, derived from the cloud itself — no hand-picked numbers. */
 internal data class ScanFraming(val target: Position, val cameraPosition: Position, val rotation: Rotation)
+
+/**
+ * Frames the bundled scan, seen from a little above, in a free area of [aspect] (width / height): it
+ * spans nearly the whole width of a phone held upright, and four fifths of the height of a wide one.
+ */
+internal fun bundledScanFit(aspect: Float): CameraFit = checkNotNull(
+    fitCameraToBounds(
+        bounds = Aabb(
+            center = Position(y = SCAN_HEIGHT / 2f),
+            halfExtent = Position(SCAN_FRAME_RADIUS, SCAN_HEIGHT / 2f, SCAN_FRAME_RADIUS),
+        ),
+        direction = Direction(y = -0.31f, z = -0.95f),
+        verticalFovDegrees = verticalFovDegreesForFocalLength(SCAN_FOCAL_LENGTH_MM),
+        aspect = aspect.toDouble(),
+        widthFill = 1f,
+        heightFill = 0.8f,
+    )
+) { "the scan has a volume to frame" }
 
 /** Fallback for the empty scene behind the error card when the file could not be opened. */
 private val DEFAULT_CAMERA_POSITION = Position(z = 2f)

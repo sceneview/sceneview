@@ -1,10 +1,15 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.CameraFit
 import io.github.sceneview.core.model.ModelFormat
 import io.github.sceneview.core.splat.SplatCloud
+import io.github.sceneview.math.Position
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
@@ -149,6 +154,38 @@ class SplatFramingTest {
         val near = scanFraming(shellCloud(radius = 0.3f)).cameraPosition.z
         val far = scanFraming(shellCloud(radius = 0.9f)).cameraPosition.z
         assertTrue("0.9 m capture ($far) must be framed further than a 0.3 m one ($near)", far > near)
+    }
+
+    @Test
+    fun `the bundled scan spans nearly the whole width of a phone held upright, at every angle`() {
+        for (aspect in listOf(0.5f, 0.6f, 0.7f)) {
+            val fit = bundledScanFit(aspect)
+            assertTrue("aspect $aspect", rim().maxOf { abs(onScreen(it, fit, aspect).first) } in 0.85f..1f)
+        }
+    }
+
+    @Test
+    fun `the bundled scan stays inside the free area whatever its shape`() {
+        for (aspect in listOf(0.4f, 0.6f, 1f, 1.5f, 2.2f)) {
+            val fit = bundledScanFit(aspect)
+            val top = onScreen(Position(y = 0.78f), fit, aspect)
+            assertTrue("aspect $aspect", (rim().map { onScreen(it, fit, aspect) } + top).all { (x, y) ->
+                abs(x) <= 1f && abs(y) <= 1f
+            })
+        }
+    }
+
+    /** The edge of the ground of the bundled scan: a circle, 0.5 m in radius. */
+    private fun rim() = (0 until 360 step 5).map { Math.toRadians(it.toDouble()) }
+        .map { Position(x = 0.5f * cos(it).toFloat(), z = 0.5f * sin(it).toFloat()) }
+
+    /** Where [point] lands in the free area, `-1..1` on both axes, for a camera facing `-Z` at 37 mm. */
+    private fun onScreen(point: Position, fit: CameraFit, aspect: Float): Pair<Float, Float> {
+        val back = (fit.eye - fit.target) / fit.distance
+        val p = point - fit.eye
+        val depth = -(p.y * back.y + p.z * back.z)
+        val slope = 12f / 37f
+        return p.x / depth / (slope * aspect) to (p.y * back.z - p.z * back.y) / depth / slope
     }
 
     companion object {
