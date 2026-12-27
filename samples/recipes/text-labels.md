@@ -4,7 +4,7 @@
 
 **Prompt:** "Place floating 3D text labels in a Jetpack Compose 3D scene that always turn to face the camera as the user orbits."
 
-**Demo:** `two-d-in-three-d`
+**Demo:** `none`
 
 ## Android (Kotlin + Jetpack Compose)
 
