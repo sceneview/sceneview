@@ -19,8 +19,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.OpenWith
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -38,7 +36,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import io.github.sceneview.SceneView
 import io.github.sceneview.demo.DemoPreviewPlaceholder
 import io.github.sceneview.demo.DemoScaffold
@@ -48,13 +45,14 @@ import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.StageSkyFog
 import io.github.sceneview.demo.common.rememberModelDemoEnvironment
+import io.github.sceneview.demo.ui.GlassChip
+import io.github.sceneview.demo.ui.GlassSurface
 import io.github.sceneview.demo.ui.ScrollingChipRow
 import io.github.sceneview.demo.ui.viewer.showroomIsDark
 import io.github.sceneview.demo.common.rememberStageSkybox
 import io.github.sceneview.demo.common.themedStageSky
 import io.github.sceneview.demo.demos.internal.CameraRig
 import io.github.sceneview.demo.demos.internal.CameraView
-import io.github.sceneview.demo.demos.internal.OrbitPose
 import io.github.sceneview.demo.demos.internal.RigGesture
 import io.github.sceneview.demo.demos.internal.RigSubject
 import io.github.sceneview.demo.demos.internal.StudioCameraManipulator
@@ -63,8 +61,6 @@ import io.github.sceneview.demo.rememberFitOrbitRadius
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.theme.withAtelierMono
-import io.github.sceneview.demo.ui.overMediaEdge
-import io.github.sceneview.demo.ui.GlassSurface
 import io.github.sceneview.gesture.NodeEditingKind
 import io.github.sceneview.gesture.NodeEditingListener
 import io.github.sceneview.gesture.NodeEditingOverlay
@@ -667,27 +663,13 @@ private fun CameraViewChips(
     selected: CameraView,
     onSelect: (CameraView) -> Unit,
 ) {
-    val chrome = LocalStageChrome.current
-    ScrollingChipRow(spacing = SceneViewTokens.Space.xs, verticalSpacing = 0.dp) {
+    ScrollingChipRow(spacing = SceneViewTokens.Space.xs) {
         CameraView.entries.forEach { view ->
-            val chipShape = FilterChipDefaults.shape
-            FilterChip(
+            GlassChip(
+                label = view.label,
                 selected = view == selected,
+                toggle = false,
                 onClick = { onSelect(view) },
-                label = { Text(view.label, style = SceneViewTokens.Type.caption, maxLines = 1, softWrap = false) },
-                // `over-media-edge` instead of Material's own border: `filterChipBorder`
-                // strokes *inside* the chip, over its own 14 % white fill, where a white
-                // line is 1.03:1 — invisible whatever its opacity. The edge belongs
-                // outside, on the scene (WCAG 1.4.11, 3:1).
-                modifier = Modifier.overMediaEdge(chipShape, chrome.edgeRing, chrome.edgeHalo),
-                shape = chipShape,
-                colors = FilterChipDefaults.filterChipColors(
-                    containerColor = chrome.glass,
-                    labelColor = chrome.onGlass,
-                    selectedContainerColor = chrome.onGlass,
-                    selectedLabelColor = chrome.ground,
-                ),
-                border = null,
             )
         }
     }
