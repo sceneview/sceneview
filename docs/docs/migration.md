@@ -29,6 +29,27 @@ support the project on [Open Collective](https://opencollective.com/sceneview).
 
 ---
 
+## SceneView 4.85.x → 4.86 (Android)
+
+### `cameraExposure` is deprecated, `objectExposure` is in stops ([#792](https://github.com/sceneview/sceneview/issues/792))
+
+`ARSceneView(cameraExposure = …)` still compiles, with a warning, and still sends its value to
+Filament on an absolute scale that draws lit objects white. Remove it, then add `objectExposure`
+only if the objects are too dark or too bright. The old number has no meaning in stops: do not
+copy it.
+
+```kotlin
+// 4.86: 0f changes nothing, 1f doubles the exposure of the lit objects, -1f halves it
+ARSceneView(objectExposure = -1f) { }
+```
+
+- **Never pass both:** no overload takes the two, so the call does not compile.
+- **If you followed the 4.85 recipe,** remove your own `cameraNode` and its `setExposure` effect, and
+  pass the slider's value: `objectExposure = stops`.
+- **`AutoPlacementScene`** takes `objectExposure` too.
+
+---
+
 ## SceneView 4.84.x → 4.85 (Android and Web)
 
 ### The pinch follows the fingers

@@ -81,7 +81,7 @@ fun ARFaceFilter() {
 - Enable face tracking with `augmentedFaceMode = Config.AugmentedFaceMode.MESH3D` and disable planes (`planeFindingMode = Config.PlaneFindingMode.DISABLED`, `planeRenderer = false`)
 - ARCore disables light estimation on front-camera sessions, so aim `mainLightNode` along `-Z` instead of relying on the default overhead light
 - Keep `computeTangents = true` for lit PBR materials (`createColorInstance`); set `computeTangents = false` when using an unlit material (`createUnlitColorInstance`) to skip per-frame tangent computation
-- If the face model is too dark or too bright, change the exposure of your own `cameraNode` in stops, never `cameraExposure`: see [Object Exposure in AR](https://sceneview.dev/docs/recipes/camera-exposure/). Neither changes the camera image
+- From 4.86, try `objectExposure = 1f` to brighten a lit mask or `-1f` to darken it. The camera image stays the same. See [Object Exposure in AR](https://sceneview.dev/docs/recipes/camera-exposure/).
 - Reference demo: [`ARFaceDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/ARFaceDemo.kt) (demo id `ar-face`)
 
 ---

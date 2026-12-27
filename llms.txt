@@ -1206,7 +1206,7 @@ Ported from arcore-android-sdk's `common/helpers/TrackingStateHelper.java`.
 
 From 4.86, use `objectExposure` on `ARSceneView` or `AutoPlacementScene`. It follows Compose state.
 One stop (`1f`) doubles exposure before tone mapping, `-1f` halves it and `0f` restores the camera node's original ISO.
-The camera image, unlit materials and contact shadows stay the same.
+The camera image, unlit materials, the glow of emissive ones and contact shadows stay the same.
 
 ```kotlin
 ARSceneView(objectExposure = 1f) { /* nodes */ }

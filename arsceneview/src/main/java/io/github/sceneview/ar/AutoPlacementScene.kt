@@ -739,8 +739,9 @@ fun rememberAutoPlacementState(): AutoPlacementState = remember { AutoPlacementS
  *   or MP4 video. Capture includes the camera feed and any nodes [ARSceneView] renders, even
  *   before placement. Compose draws [ARCoachingOverlay] above the scene, so it never appears
  *   in the capture. The default `null` disables mirroring.
- * @param objectExposure exposure of all lit objects in stops, as in [ARSceneView]. `1f` doubles
- *   exposure, `-1f` halves it and `0f` leaves it unchanged. The camera image stays the same.
+ * @param objectExposure makes the lit objects brighter or darker, in stops, as in [ARSceneView]:
+ *   `0f` changes nothing, `1f` doubles their exposure, `-1f` halves it. The camera image stays the
+ *   same.
  */
 @Suppress("LongParameterList")
 @Composable
@@ -1101,8 +1102,11 @@ fun AutoPlacementScene(
     content = content,
 )
 
-/** Keeps the 4.85 JVM signature and calls with positional [surfaceMirrorer] and [content]. */
-@Suppress("LongParameterList")
+/** Keep the JVM signature used by apps compiled against 4.85. */
+@Deprecated(
+    "Binary-compatibility overload. Use the overload that takes `objectExposure`.",
+    level = DeprecationLevel.HIDDEN,
+)
 @Composable
 fun AutoPlacementScene(
     assetReady: Boolean,
@@ -1132,7 +1136,7 @@ fun AutoPlacementScene(
     onSessionFailure: ((failure: ARSessionFailure) -> Unit)? = null,
     lifecycle: Lifecycle = LocalLifecycleOwner.current.lifecycle,
     sceneContent: (@Composable ARSceneScope.() -> Unit)? = null,
-    surfaceMirrorer: SurfaceMirrorer?,
+    surfaceMirrorer: SurfaceMirrorer? = null,
     content: @Composable ARSceneScope.(AutoPlacementResult) -> Unit,
 ): Unit = AutoPlacementScene(
     assetReady = assetReady,

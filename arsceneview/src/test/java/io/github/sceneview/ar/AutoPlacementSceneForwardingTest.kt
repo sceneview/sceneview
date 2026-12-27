@@ -29,7 +29,7 @@ class AutoPlacementSceneForwardingTest {
         val mirrorer = SurfaceMirrorer::class.java
         val current = overloads.single { java.lang.Float.TYPE in it.parameterTypes }
         val recorded = current.parameterTypes.filterNot { it == java.lang.Float.TYPE }
-        assertTrue(overloads.any { !it.isSynthetic && it.parameterTypes.toList() == recorded })
+        assertTrue(overloads.any { it.isSynthetic && it.parameterTypes.toList() == recorded })
         val previous = recorded.filterNot { it == mirrorer }
         assertTrue(overloads.any { it.isSynthetic && it.parameterTypes.toList() == previous })
     }

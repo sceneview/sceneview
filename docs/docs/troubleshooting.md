@@ -392,7 +392,7 @@ If lit objects turn white, remove `cameraExposure`. Its deprecated overload stil
 Filament's absolute scale. Start at `objectExposure = 0f` and adjust in stops.
 
 From 4.86, use `objectExposure = 1f` on `ARSceneView` or `AutoPlacementScene` to double
-exposure, or `-1f` to halve it. The camera image and unlit materials stay the same.
+exposure, or `-1f` to halve it. The camera image, unlit materials and emissive glow stay the same.
 The [slider recipe](recipes/camera-exposure.md) also shows how to keep lighting constant
 as the room gets darker.
 

@@ -529,7 +529,6 @@ fun ARSceneView(
     mainLightNode: LightNode? = rememberMainLightNode(engine),
     fillLightNode: LightNode? = rememberFillLightNode(engine),  // directional: no effect beside mainLightNode, see LightNode
     cameraNode: ARCameraNode = rememberARCameraNode(engine),
-    cameraExposure: Float? = null,  // Leave null. Filament absolute exposure (ISO = 100 / value, f/1.0, 1.2 s): any value draws lit objects at least 1,700x too bright, and never changes the camera image. Brighter or darker objects, in stops: setExposure on your own cameraNode, see "Object exposure in AR".
     emissiveFollowsLightEstimate: Boolean = true,  // ENVIRONMENTAL_HDR: glTF emissive glow follows the room (x0.2..1 of the authored KHR_materials_emissive_strength, #4950). false if you set emissiveStrength yourself.
     collisionSystem: CollisionSystem = rememberCollisionSystem(view),
     viewNodeWindowManager: ViewNode.WindowManager? = null,  // Not read: in AR, rememberViewNodeManager() alone is enough.
@@ -552,6 +551,7 @@ fun ARSceneView(
     onARCoreAvailability: ((availability: ARCoreAvailability?) -> Unit)? = null,   // Non-null = ARCore cannot serve the session; null = it can again.
     onCameraPermissionStateChanged: ((state: ARCameraPermissionState?) -> Unit)? = null,  // Non-null = session held back until the camera is granted (same instance the overlay gets: recovery, permanentlyDenied, request(), openSettings()); null = granted, AR starting. Hide your own loading chrome while non-null, or it covers the card (#4452). Not called once the scene leaves composition.
     planeDepthOcclusion: Boolean = true,  // Hide marks behind real objects. false from the start also keeps implicit depth off.
+    objectExposure: Float = 0f,  // 4.86+ · stops for lit objects only. 1f doubles exposure, -1f halves it.
     content: (@Composable ARSceneScope.() -> Unit)? = null
 )
 ```
@@ -793,25 +793,15 @@ Ported from arcore-android-sdk's `common/helpers/TrackingStateHelper.java`.
 
 ### Object exposure in AR — brighter or darker objects
 
-Exposure changes the lit objects, never the camera image, which is drawn as ARCore delivers it. For "my object is too dark in the room", set it in stops on your own camera node:
+From 4.86, use `objectExposure` on `ARSceneView` or `AutoPlacementScene`. It follows Compose state.
+One stop (`1f`) doubles exposure before tone mapping, `-1f` halves it and `0f` restores the camera node's original ISO.
+The camera image, unlit materials, the glow of emissive ones and contact shadows stay the same.
 
 ```kotlin
-import kotlin.math.pow
-
-var stops by remember { mutableFloatStateOf(0f) } // 1f: twice as bright, -1f: half as bright
-val cameraNode = rememberARCameraNode(engine)
-LaunchedEffect(cameraNode, stops) {
-    cameraNode.setExposure(
-        ARDefaultCameraNode.DEFAULT_APERTURE,
-        ARDefaultCameraNode.DEFAULT_SHUTTER_SPEED,
-        ARDefaultCameraNode.DEFAULT_ISO * 2f.pow(stops),
-    )
-}
-ARSceneView(engine = engine, cameraNode = cameraNode) { }
+ARSceneView(objectExposure = 1f) { /* nodes */ }
 ```
 
-Never pass `cameraExposure` for this: every value, 0.5f and 2f included, draws lit objects entirely white. `AutoPlacementScene` has no `cameraNode` parameter: use `ARSceneView`.
-
+- **All white:** remove `cameraExposure`. The deprecated overload still uses Filament's absolute scale. Start at zero stops. If you used the 4.85 slider recipe, replace its camera node and effect with `objectExposure = stops`.
 - **The object is dark because the room is dark:** the light follows ARCore's estimate. Keep it constant with `sessionConfiguration = { _, config -> config.lightEstimationMode = Config.LightEstimationMode.DISABLED }`, also on `AutoPlacementScene`.
 - **The camera image itself is too dark:** ARCore sets the phone's camera by itself and has no exposure setting. Turn on the torch with `flashMode = Config.FlashMode.TORCH`, or give the view a `ColorGrading` with `.toneMapper(ToneMapper.Filmic()).luminanceScaling(true).exposure(1f)`, which brightens the camera image and the objects together. Complete code: https://sceneview.dev/docs/recipes/camera-exposure/#brighten-the-camera-image
 
@@ -2460,6 +2450,7 @@ fun CloudPlacementScreen(resolvedAnchor: Anchor?, onFrame: (Frame) -> Unit) {
     lifecycle: Lifecycle = LocalLifecycleOwner.current.lifecycle,
     sceneContent: (@Composable ARSceneScope.() -> Unit)? = null,   // nodes that do not wait for the placement
     surfaceMirrorer: SurfaceMirrorer? = null,   // pass recorder.surfaceMirrorer for photos and MP4 video (4.85+)
+    objectExposure: Float = 0f,  // 4.86+ · same stops as ARSceneView
     content: @Composable ARSceneScope.(AutoPlacementResult) -> Unit,   // the placed object
 )
 ```
@@ -7935,7 +7926,7 @@ View modifiers (chainable):
 `PlaneDetectionMode` values: `.none`, `.horizontal`, `.vertical`, `.both`
 
 `cameraExposure` notes:
-- Same name as Android's `ARSceneView(cameraExposure: Float?)`, another meaning: stops here, an absolute scale to leave at `null` there. Never copy a value across.
+- On Android from 4.86, `objectExposure` changes only lit objects. The old Android `cameraExposure` uses Filament's absolute scale.
 - Positive values brighten; negative values darken. One stop = ±0.5 brightness unit.
 - Implemented via `ARView.renderCallbacks.postProcess`.
 - It is **rendered-frame brightness**, applied to the composited camera feed AND virtual content after ARKit metered the capture — it cannot recover blown highlights. True capture exposure needs `ARConfiguration.configurableCaptureDeviceForPrimaryCamera`.

@@ -690,11 +690,14 @@ internal fun planeDepthConfigurationKey(
  *                                 first visible marks turn depth on for the rest of the session.
  *                                 Turning it off leaves explicit depth and model occlusion alone.
  *                                 Without a depth image, marks draw normally.
- * @param objectExposure           Exposure of all lit objects in stops, relative to [cameraNode].
- *                                 `1f` doubles exposure before tone mapping, `-1f` halves it.
- *                                 The ISO stays within 10 to 204,800. Zero and nonfinite values
- *                                 restore the original ISO. The camera image, unlit materials
- *                                 and contact shadows stay the same.
+ * @param objectExposure           Makes the lit objects brighter or darker, in stops: `0f` changes
+ *                                 nothing, `1f` doubles their exposure, `-1f` halves it. Pass a
+ *                                 Compose state to change it live. The camera image, unlit
+ *                                 materials, the glow of emissive ones and contact shadows stay the
+ *                                 same. It starts from the exposure [cameraNode] has when this
+ *                                 value is applied and gives it back at `0f`: set your own exposure
+ *                                 when you create the node. With the default camera, the range is
+ *                                 about -4 to +10 stops.
  * @param content                  Declare AR scene content using the [ARSceneScope] composable DSL.
  */
 // `planeRendererVersion` is deprecated and ignored; it only keeps old calls compiling.

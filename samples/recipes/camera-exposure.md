@@ -8,8 +8,8 @@
 
 From 4.86, pass `objectExposure = 1f` to `ARSceneView` or `AutoPlacementScene` to brighten
 all lit objects by one stop. This doubles their exposure before tone mapping. Try `-1f` for
-half the exposure or `0f` to reset. The camera image, unlit materials and contact shadows
-stay the same.
+half the exposure or `0f` to reset. The camera image, unlit materials, the glow of emissive
+ones and contact shadows stay the same.
 
 If the object should look the same in every room, [keep the light constant](#keep-the-light-constant).
 If the room itself looks dark, [brighten the camera image](#brighten-the-camera-image).
@@ -104,8 +104,9 @@ The deprecated overload still sends its value to Filament on the old absolute sc
 There is no direct substitution. If you used the 4.85 recipe, remove the custom camera
 and its `LaunchedEffect` and pass the slider's stops directly.
 
-With your own `cameraNode`, the stops scale its original ISO within Filament's range of
-10 to 204,800. Returning to zero or removing the scene restores the original settings.
+With your own `cameraNode`, the stops start from the exposure it has when the scene appears, so
+set yours when you create the node. Returning to zero or removing the scene gives it back. With
+the default camera, the range is about -4 to +10 stops.
 
 ## Keep the light constant
 
