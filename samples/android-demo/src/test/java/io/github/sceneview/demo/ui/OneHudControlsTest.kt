@@ -606,17 +606,19 @@ class OneHudControlsTest {
                 }
             }
         }
-        rule.onNodeWithText("Reflection area").assertDoesNotExist()
-        rule.onNodeWithText("Fog density").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Reflection area").assertDoesNotExist()
+        rule.onNodeWithText("Reflection area", useUnmergedTree = true).assertDoesNotExist()
+        rule.onNodeWithContentDescription("Fog density").assertDoesNotExist()
+        rule.onNodeWithText("Fog density", useUnmergedTree = true).assertDoesNotExist()
         rule.runOnIdle {
             probeEnabled = true
             fogEnabled = true
         }
         rule.mainClock.advanceTimeBy(500)
         rule.waitForIdle()
-        rule.onNodeWithText("Reflection area").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Reflection area", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
         rule.onNodeWithContentDescription("Reflection area").performScrollTo().assertIsDisplayed()
-        rule.onNodeWithText("Fog density").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Fog density", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
         rule.onNodeWithContentDescription("Fog density").performScrollTo().assertIsDisplayed()
     }
 }
