@@ -367,6 +367,11 @@ internal class StageGround(
         patch.capturable = supported
         fun mix(hash: Int, value: Float) = hash * 31 + value.toRawBits()
         fun mix(hash: Int, node: Node): Int {
+            // A glTF animation invalidates every part on every frame. Track edits without
+            // fetching and decomposing thousands of local matrices just to hash them.
+            if (node is ModelNode.ChildNode) {
+                return (hash * 31 + node.entity) * 31 + node.localTransformRevision
+            }
             var h = hash
             val p = node.position
             val q = node.quaternion
