@@ -367,6 +367,24 @@ class SceneTakenTouchStreamTest {
         assertEquals(listOf("move"), edits)
     }
 
+    @Test
+    fun `a single batch reaches a node within slop and leaves it before the drag starts`() {
+        setScene(editable = true)
+        send(MotionEvent.ACTION_DOWN, Offset(67f, 100f))
+        composeRule.runOnIdle {
+            eventTime += 16L
+            val move = MotionEvent.obtain(0L, eventTime, MotionEvent.ACTION_MOVE, 73f, 100f, 0)
+            eventTime += 16L
+            move.addBatch(eventTime, 160f, 100f, 1f, 1f, 0)
+            checkNotNull(findTextureView(root)).dispatchTouchEvent(move)
+            move.recycle()
+        }
+        send(MotionEvent.ACTION_UP, Offset(160f, 100f))
+
+        assertEquals(listOf("move"), edits)
+        assertEquals(listOf("stopInertia"), manipulator.calls)
+    }
+
     // ── One owner for the whole stream ──────────────────────────────────────────────────────────
 
     /** The middle of the scene, outside of a [touch]. */

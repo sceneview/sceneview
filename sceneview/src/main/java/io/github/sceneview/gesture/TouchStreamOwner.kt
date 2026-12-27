@@ -5,38 +5,31 @@ import io.github.sceneview.node.Node
 import kotlin.math.hypot
 
 /**
- * Who a touch stream belongs to: an editable node, or the camera. Decided once, while the finger
- * is still where it landed, and kept until the last finger lifts.
+ * AR keeps the first hit, even a child that delegates to an editable anchor. A miss belongs
+ * to empty space or the object AutoPlacementScene lets the user edit from anywhere.
  *
- * The hit test runs on every event and a finger crosses nodes on its way, so the node under the
- * finger is not an answer: decided event by event, an orbit froze over a node then jumped, and a
- * sweep fast enough to reach the node before the camera had recognized it moved nothing at all.
- *
- * - A finger that lands on an editable node gives it the stream, even when a long press is what
- *   makes the node editable. So does one that lands just beside and drifts onto it within the
- *   touch slop, while the touch is still a tap.
- * - Past the slop, or once the camera has a gesture under way, the stream is the camera's,
- *   whatever it crosses and whichever fingers go on with it.
- *
- * Without a manipulator there is no camera to give the stream to: the first editable node the
- * finger meets takes it.
+ * In 3D, a finger can drift onto an editable node within touch slop or make its landing node
+ * editable with a long press. Once the camera owns the stream it keeps it across other nodes
+ * and changes of fingers. With no manipulator, the first editable node encountered wins.
  */
-internal class TouchStreamOwner {
-
-    /** The editable node that took the stream, `null` while undecided or when it is the camera's. */
+internal class TouchStreamOwner(private val isAr: Boolean) {
     var node: Node? = null
         private set
 
-    /** Whether the stream is the camera's. */
-    var isCamera = false
-        private set
-
+    private var isCamera = false
     private var isLanded = false
     private var landingX = 0f
     private var landingY = 0f
     private var landingNode: Node? = null
 
-    /** A new stream, on `ACTION_DOWN`. */
+    /** In AR a missed or destroyed target must never fall through to a node the finger crossed. */
+    fun editTarget(touched: Node?): Node? {
+        val held = node?.takeUnless { it.isDestroyed }
+        if (isAr) return held
+        if (isCamera && touched?.isEditable == true) return null
+        return held ?: touched
+    }
+
     fun reset() {
         node = null
         isCamera = false
@@ -49,16 +42,23 @@ internal class TouchStreamOwner {
      * The finger lands with the first of them: a [io.github.sceneview.node.ViewNode] may have
      * kept those before it (#4033).
      *
-     * [touched] is checked for its master `isEditable` and not for the flag of each axis: a node
-     * with every axis locked still absorbs the touch. Locking an axis freezes the node, it does
-     * not send the gesture to the camera.
+     * In 3D even an editable node with every axis locked keeps the touch from the camera.
      */
-    fun onTouchEvent(event: MotionEvent, touched: Node?, camera: CameraGestureDetector?) {
-        if (node != null || isCamera) return
+    fun onTouchEvent(
+        event: MotionEvent,
+        touched: Node?,
+        camera: CameraGestureDetector?,
+        emptySpaceEditTarget: (() -> Node?)?,
+    ) {
+        if (node != null || isCamera || (isAr && isLanded)) return
         if (!isLanded) {
             // The camera has not seen this stream yet: a gesture it has under way is what is left
             // of the one before, when that one never got its end.
             isLanded = true
+            if (isAr) {
+                node = touched ?: emptySpaceEditTarget?.invoke()
+                return
+            }
             landingX = event.x
             landingY = event.y
             landingNode = touched
@@ -67,6 +67,6 @@ internal class TouchStreamOwner {
             isCamera = camera.isGestureUnderWay ||
                 travel > camera.orbitTouchSlop && landingNode?.isEditable != true
         }
-        if (!isCamera) node = listOfNotNull(landingNode, touched).firstOrNull { it.isEditable }
+        if (!isCamera) node = landingNode?.takeIf { it.isEditable } ?: touched?.takeIf { it.isEditable }
     }
 }

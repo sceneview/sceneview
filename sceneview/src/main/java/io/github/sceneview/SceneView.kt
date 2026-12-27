@@ -67,8 +67,7 @@ import io.github.sceneview.gesture.Inertia
 import io.github.sceneview.gesture.MoveGestureDetector
 import io.github.sceneview.gesture.RotateGestureDetector
 import io.github.sceneview.gesture.ScaleGestureDetector
-import io.github.sceneview.gesture.TouchStreamOwner
-import io.github.sceneview.gesture.replayHandedBackDown
+import io.github.sceneview.gesture.SceneTouchDispatcher
 import io.github.sceneview.gesture.wakeOnMoves
 import io.github.sceneview.loaders.EnvironmentLoader
 import io.github.sceneview.loaders.MaterialLoader
@@ -980,10 +979,6 @@ fun SceneView(
     val gestureDetector = remember(context) { GestureDetector(context = context, listener = null) }
     val cameraGestureDetectorRef = remember { AtomicReference<CameraGestureDetector?>(null) }
 
-    // Node that consumed the current gesture's ACTION_DOWN, and therefore owns the whole stream
-    // until it ends (#2845). See `touchDispatcher` below.
-    val capturedTouchNodeRef = remember { AtomicReference<Node?>(null) }
-
     // Last surface size pushed to the manipulator, packed as (width.toLong() shl 32) or height.
     // `0L` means "not sized yet". A manipulator's pan math is only correct once it has the real
     // viewport (Filament's ORBIT pan divides screen pixels by the viewport: a stale 1×1 viewport
@@ -999,15 +994,6 @@ fun SceneView(
     // redundant JNI setViewport call every frame.
     val seededManipulatorRef = remember { AtomicReference<CameraGestureDetector.CameraManipulator?>(null) }
 
-    // Who has the live touch stream, an editable node or the camera, until the next ACTION_DOWN.
-    // Double-tap recognition happens inside `gestureDetector`, which — unlike the camera detector —
-    // is fed even for editable nodes, so the built-in zoom reads this to honour the same gesture
-    // isolation the rest of the camera gestures get below (#3608).
-    val touchStreamOwner = remember { TouchStreamOwner() }
-
-    // True while the scene's detectors hold a stream whose end they have not seen.
-    val detectorsMidStreamRef = remember { AtomicBoolean(false) }
-
     // True between ACTION_DOWN and ACTION_UP/ACTION_CANCEL. A *pull* source for the frame gate
     // (see [isSceneFrameActive]): a finger held still on the screen sends no MotionEvent at all,
     // so the per-event `requestRender()` below would let the scene settle under a motionless
@@ -1017,12 +1003,6 @@ fun SceneView(
     SideEffect {
         gestureDetector.listener = onGestureListener
         gestureDetector.collisionSystem = collisionSystem
-        gestureDetector.streamOwner = touchStreamOwner
-        gestureDetector.onDoubleTapCamera = { event ->
-            if (touchStreamOwner.node == null) {
-                cameraGestureDetectorRef.get()?.onDoubleTap(event)
-            }
-        }
         cameraGestureDetectorRef.get()?.cameraManipulator = cameraManipulator
         cameraGestureDetectorRef.get()?.viewportCoordinates = { ClippedViewports.get(view) }
         val vp = view.viewport
@@ -1069,85 +1049,22 @@ fun SceneView(
         frameRateGate.requestRender()
     }
 
-    // Common touch dispatcher — wired to both SurfaceView and TextureView via SceneRenderer.
-    //
-    // Gesture isolation: when the touch lands on an editable node, the camera gesture
-    // detector is skipped so the gesture is fully absorbed by the node. Without this,
-    // dragging/twisting/pinching an editable helmet would also orbit/pan/zoom the camera
-    // simultaneously (because both detectors received every event), making per-node
-    // editing feel "leaky" and unresponsive. `TouchStreamOwner` says which of the two has the
-    // stream, once for all of it.
     // Both surface listeners outlive changes to the collision system and the app's callback.
     val currentCollisionSystem = rememberUpdatedState(collisionSystem)
     val currentOnTouchEvent = rememberUpdatedState(onTouchEvent)
+    val dispatchTouch = remember(gestureDetector) {
+        SceneTouchDispatcher(
+            gestureDetector,
+            hitTest = { event -> currentCollisionSystem.value.hitTest(event).firstOrNull { it.node.isTouchable } },
+            onTouchEvent = { event, hit -> currentOnTouchEvent.value?.invoke(event, hit) == true },
+            camera = cameraGestureDetectorRef::get,
+        )
+    }
     val touchDispatcher: (MotionEvent) -> Unit = { event ->
-        val hitResult = currentCollisionSystem.value.hitTest(event).firstOrNull { it.node.isTouchable }
-        val hitNode = hitResult?.node
-        // Touch-target capture (#2845): the node that consumed the ACTION_DOWN keeps the rest of
-        // the stream, even the events whose ray misses it. Without this, a press dragged off an
-        // interactive ViewNode would never receive its UP and would stay stuck pressed. Delivery
-        // only — `Node.onCapturedTouchEvent` defaults to `false`, so a node that does not opt in
-        // falls through to the untouched path below.
-        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-            // A new gesture supersedes a stream still held by an earlier one (it ended off-node,
-            // so no UP ever reached its owner). Let the old owner release its press, but never
-            // let it consume this DOWN: the new gesture belongs to whatever it hits now.
-            capturedTouchNodeRef.getAndSet(null)?.takeIf { it !== hitNode }?.onCapturedTouchEvent(event)
-            touchStreamOwner.reset()
-        }
-        val capturedNode = capturedTouchNodeRef.get()?.takeIf { it !== hitNode }
-        var consumedByNode = false
-        var reachedDetectors = false
-        // The raw callback keeps its absolute priority, capture or not.
-        if (currentOnTouchEvent.value?.invoke(event, hitResult) != true) {
-            consumedByNode = capturedNode?.onCapturedTouchEvent(event) == true ||
-                    (hitResult != null && hitNode?.onTouchEvent(event, hitResult) == true)
-            if (!consumedByNode) {
-                reachedDetectors = true
-                val cameraGestureDetector = cameraGestureDetectorRef.get()
-                // Before `gestureDetector` runs: its double-tap callback fires from inside that
-                // call and asks for the owner to apply the same isolation (#3608).
-                touchStreamOwner.onTouchEvent(event, hitNode, cameraGestureDetector)
-                val absorbedByEditableNode = touchStreamOwner.node != null
-                // A drag that started on an interactive ViewNode may just have been handed back
-                // (#4033): replay the DOWN the detectors never saw.
-                replayHandedBackDown(
-                    event, capturedTouchNodeRef.get(), hitResult, gestureDetector,
-                    cameraGestureDetector, absorbedByEditableNode,
-                )
-                gestureDetector.onTouchEvent(event, hitResult)
-                // The DOWN of an absorbed touch goes to the camera all the same: it closes what an
-                // earlier stream left open, and a finger on the screen stops a camera that is
-                // coasting from the previous flick.
-                if (!absorbedByEditableNode || event.actionMasked == MotionEvent.ACTION_DOWN) {
-                    cameraGestureDetector?.onTouchEvent(event)
-                }
-            }
-        }
-        val streamEnds = event.actionMasked == MotionEvent.ACTION_UP ||
-                event.actionMasked == MotionEvent.ACTION_CANCEL
-        if (reachedDetectors) {
-            detectorsMidStreamRef.set(!streamEnds)
-        } else if ((streamEnds || event.actionMasked == MotionEvent.ACTION_DOWN) &&
-            detectorsMidStreamRef.getAndSet(false)
-        ) {
-            // The app's callback or a node took the end of a stream the detectors had begun.
-            // They would wait for it for ever: a long press fires with no finger down, an
-            // editable node stays pressed. Tell them it is over.
-            val cancel = MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL }
-            gestureDetector.onTouchEvent(cancel, hitResult)
-            cameraGestureDetectorRef.get()?.onTouchEvent(cancel)
-            cancel.recycle()
-        }
+        dispatchTouch(event)
         when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                capturedTouchNodeRef.set(hitNode.takeIf { consumedByNode })
-                gestureInFlightRef.set(true)
-            }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                capturedTouchNodeRef.set(null)
-                gestureInFlightRef.set(false)
-            }
+            MotionEvent.ACTION_DOWN -> gestureInFlightRef.set(true)
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> gestureInFlightRef.set(false)
         }
         // Every touch event invalidates, whatever it turned out to hit: the camera detector may
         // have started a fling, a node may have moved, a listener may have changed a material.
