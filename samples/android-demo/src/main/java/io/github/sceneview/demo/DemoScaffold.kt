@@ -174,10 +174,12 @@ import io.github.sceneview.demo.recording.VIDEO_MIME
 import io.github.sceneview.demo.recording.formatElapsed
 import io.github.sceneview.demo.recording.openCapture
 import io.github.sceneview.demo.recording.shareCapture
+import io.github.sceneview.demo.demos.homeLockupFits
 import io.github.sceneview.demo.telemetry.LocalSampleId
 import io.github.sceneview.demo.telemetry.logSampleInteraction
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.ui.home.HomeChromeOverlayTheme
+import io.github.sceneview.demo.ui.home.HomeRailLap
 import io.github.sceneview.demo.ui.home.HomeViewerDock
 import io.github.sceneview.demo.ui.openAboutLink
 import io.github.sceneview.demo.ui.home.LocalHomeChromeState
@@ -2309,7 +2311,8 @@ private fun BoxScope.DemoDock(
                 onHeightChanged(it.height)
                 onWidthChanged(it.width)
             }
-            .padding(bottom = SceneViewTokens.Space.md),
+            // On Home the samples rail laps over the bottom of the scene.
+            .padding(bottom = SceneViewTokens.Space.md + if (accent?.inlineLabel == true && homeLockupFits()) HomeRailLap else 0.dp),
     ) {
         if (accent?.inlineLabel == true) {
             HomeViewerDock(items, accent)
