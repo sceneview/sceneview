@@ -2477,7 +2477,7 @@ private fun BoxScope.DemoDock(
             GlassChipBar(
                 modifier = Modifier.testTag(DemoScaffoldTestTags.DOCK),
                 contentPadding = PaddingValues(SceneViewTokens.Space.sm),
-                spacing = 0.dp,
+                spacing = DOCK_ITEM_GAP,
             ) {
                 buttons()
                 accentButton?.invoke()
@@ -2500,7 +2500,14 @@ private fun BoxScope.DemoDock(
             ),
             shape = dockShape,
             trailingContent = if (accentButton != null) { { accentButton() } } else null,
-        ) { buttons() }
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(DOCK_ITEM_GAP),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                buttons()
+            }
+        }
     }
 }
 
@@ -2605,6 +2612,7 @@ private const val DOCK_DISABLED_ALPHA = 0.38f
 
 /** Gap between a dock icon and its caption. */
 private val DOCK_CAPTION_GAP = 2.dp
+private val DOCK_ITEM_GAP = 6.dp
 
 /**
  * Covers the 3D viewport until the SceneView presents its first Filament frame

@@ -79,10 +79,16 @@ class RecenterCoverageTest {
 
     @Test
     fun `Recenter wears one glyph - pills that restart something else use another`() {
-        // Rolling Balls' Reset and the pendulum's Release wore `RestartAlt` too, beside a dock
-        // item with the same glyph and another meaning.
-        listOf("RollingBallsDemo.kt", "DoublePendulumDemo.kt").forEach { file ->
-            assertEquals("$file still uses RestartAlt", false, source(file).contains("Icons.Outlined.RestartAlt"))
+        // Reset / Release beside Recenter must use Undo instead of circular RestartAlt / Refresh.
+        listOf(
+            "RollingBallsDemo.kt",
+            "TwoDInThreeDDemo.kt",
+            "DebugOverlayDemo.kt",
+            "DoublePendulumDemo.kt",
+        ).forEach { file ->
+            val src = source(file)
+            assertEquals("$file still uses RestartAlt", false, src.contains("Icons.Outlined.RestartAlt"))
+            assertEquals("$file still uses Refresh", false, src.contains(".Refresh"))
         }
     }
 

@@ -27,7 +27,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BlurOn
-import androidx.compose.material.icons.filled.Lens
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.HorizontalDivider
@@ -92,6 +91,7 @@ import io.github.sceneview.demo.ui.ConnectedChoiceRow
 import io.github.sceneview.demo.ui.DemoChoiceChip
 import io.github.sceneview.demo.ui.GlassChip
 import io.github.sceneview.demo.ui.GlassChipBar
+import io.github.sceneview.demo.ui.SceneViewIcons
 import io.github.sceneview.environment.Environment
 import io.github.sceneview.environment.rememberHDREnvironment
 import io.github.sceneview.math.Position
@@ -386,7 +386,7 @@ fun LightingDemo(onBack: () -> Unit) {
                 onClick = { fogEnabled = !fogEnabled },
             ),
             DockItem(
-                icon = Icons.Filled.Lens,
+                icon = SceneViewIcons.Reflections,
                 label = stringResource(R.string.demo_lighting_section_reflections),
                 selected = probeEnabled,
                 onClick = { setProbeEnabled(!probeEnabled) },

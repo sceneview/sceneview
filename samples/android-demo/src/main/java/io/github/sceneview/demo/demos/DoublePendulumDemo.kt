@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.rounded.Gesture
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -222,7 +222,7 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
         // stage without stacking another pill row above the Rolling Balls mode switcher.
         dock = listOf(
             DockItem(
-                icon = Icons.Filled.Refresh,
+                icon = Icons.AutoMirrored.Outlined.Undo,
                 label = stringResource(R.string.demo_double_pendulum_release),
                 onClick = {
                     grabHintDismissed = true

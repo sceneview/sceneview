@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.rounded.ScreenRotationAlt
@@ -515,7 +515,7 @@ fun RollingBallsDemo(onBack: () -> Unit) {
                 onClick = { boardFinish = boardFinish.next },
             ),
             DockItem(
-                icon = Icons.Filled.Refresh,
+                icon = Icons.AutoMirrored.Outlined.Undo,
                 label = stringResource(R.string.demo_rolling_balls_reset),
                 onClick = reset,
             ),
