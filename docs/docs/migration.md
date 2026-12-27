@@ -48,6 +48,49 @@ ARSceneView(objectExposure = -1f) { }
   pass the slider's value: `objectExposure = stops`.
 - **`AutoPlacementScene`** takes `objectExposure` too.
 
+### A `CameraManipulator` of your own that declares `recenter()` ([#6248](https://github.com/sceneview/sceneview/issues/6248))
+
+`CameraManipulator` now has a `recenter()`, which `rememberSceneCameraState()` calls. If your own
+class already declares one, it stops compiling. Add `override`, and return `true` once it handled
+the call:
+
+```kotlin
+override fun recenter(): Boolean {
+    // your existing code
+    return true
+}
+```
+
+### `apply` and `content` passed by position
+
+`SpatialAudioNode` takes `handleAudioFocus` before `apply`, `SceneView` takes `cameraState` before
+`content`, and `AutoPlacementScene` takes `objectExposure` before `content`. A lambda passed there by
+position no longer compiles: name it. A trailing lambda is still `content`.
+
+```kotlin
+// 4.85
+SpatialAudioNode(source, position, falloff, true, false, 1f, 1f, { controller = this })
+// 4.86
+SpatialAudioNode(source, position, falloff, true, false, 1f, 1f, apply = { controller = this })
+```
+
+### A model that fails to load leaves the previous one on screen ([#3717](https://github.com/sceneview/sceneview/issues/3717))
+
+**Breaking change in behavior.** Give `rememberModelInstance` another file: it now returns the
+previous model until the new one loads, and keeps it if that load fails. Until 4.85 it went back to
+`null` after a failure, and during a switch between an asset and a URL. If you read that `null`, ask
+for the state of the file instead:
+
+```kotlin
+// 4.85
+val model = rememberModelInstance(modelLoader, path)
+if (model == null) Text("Loading, or failed")
+// 4.86
+val state = rememberModelLoadState(modelLoader, path)
+val model = (state as? ModelLoadState.Ready)?.instance
+if (state is ModelLoadState.Failed) Text("Could not load the model")
+```
+
 ### On a wall, a twist shows its angle and a pinch its size ([#3740](https://github.com/sceneview/sceneview/issues/3740))
 
 On a wall, `AutoPlacementModel` in `AutoPlacementScene` now shows the angle during a twist and

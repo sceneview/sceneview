@@ -13,6 +13,7 @@ object DebugOverlayFragment : DemoFragment {
     override val entry: DemoEntry = DemoEntry(
         id = "debug-overlay",
         sourcePath = "src/main/java/io/github/sceneview/demo/demos/DebugOverlayDemo.kt",
+        recipe = "debug-overlay",
         titleRes = R.string.demo_debug_overlay_title,
         subtitleRes = R.string.demo_debug_overlay_subtitle,
         category = DemoCategory.DEV_TOOLS,

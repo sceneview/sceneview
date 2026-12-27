@@ -75,7 +75,6 @@ import io.github.sceneview.demo.demos.internal.DebugOverlayLattice
 import io.github.sceneview.demo.isDemoCompactHeight
 import io.github.sceneview.demo.isDemoShortAndNarrow
 import io.github.sceneview.demo.recenterDockItem
-import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.demo.rememberFirstFrameState
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
@@ -91,6 +90,7 @@ import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberRenderInvalidator
+import io.github.sceneview.rememberSceneCameraState
 import io.github.sceneview.rememberView
 import io.github.sceneview.sample.LifecycleAwareLaunchedEffect
 import io.github.sceneview.sample.rememberMaterialInstance
@@ -111,8 +111,8 @@ import kotlinx.coroutines.isActive
  * - **A scene at rest renders nothing.** The reading then says "idle". The card that says it keeps
  *   its height, because the scene is framed in the room the card leaves: see [DebugOverlayHud].
  * - **A see-through scene framed by hand**: `isOpaque = false` over a Compose background,
- *   [fitCameraToBounds] on the box of the block, a `ContactShadow` on its floor. On a screen that
- *   needs no Recenter button, `SceneView(stage = SceneStage.Studio)` does all three.
+ *   [fitCameraToBounds] on the completed block, a `ContactShadow` on its floor. Recenter restores
+ *   that same view even when only the first few spheres have appeared.
  */
 @Composable
 fun DebugOverlayDemo(onBack: () -> Unit) {
@@ -134,7 +134,7 @@ fun DebugOverlayDemo(onBack: () -> Unit) {
     val renderInvalidator = rememberRenderInvalidator()
     val firstFrame = rememberFirstFrameState(engine)
     val stats = rememberDebugStats()
-    val recenter = rememberCameraRecenter()
+    val camera = rememberSceneCameraState()
 
     var firstSlowCount by remember { mutableIntStateOf(0) }
     var stressTested by remember { mutableStateOf(false) }
@@ -241,7 +241,7 @@ fun DebugOverlayDemo(onBack: () -> Unit) {
                 label = stringResource(R.string.demo_debug_overlay_reset),
                 onClick = resetPreset,
             ),
-            recenterDockItem(recenter),
+            recenterDockItem(camera::recenter),
         ),
         bottomOverlay = if (isDemoShortAndNarrow()) null else {
             {
@@ -364,11 +364,10 @@ fun DebugOverlayDemo(onBack: () -> Unit) {
                 materialLoader = materialLoader,
                 renderInvalidator = renderInvalidator,
                 cameraNode = rememberCameraNode(engine) { focalLength = FOCAL_LENGTH_MM },
-                // A new key is a new orbit at the same start: the camera glides back, the scene stays.
+                cameraState = camera,
                 cameraManipulator = rememberCameraManipulator(
                     orbitHomePosition = home?.eye,
                     targetPosition = home?.target,
-                    key = recenter.generation,
                 ),
                 contentPadding = frame.contentPadding,
                 autoCenterContent = false,

@@ -48,11 +48,16 @@ const RECIPE_TAGS: Record<string, string[]> = {
   "ar-without-arcore": ["model", "placement"],
   "blender-to-sceneview": ["model", "pipeline"],
   "camera-exposure": ["camera", "exposure"],
+  "camera-path": ["camera", "animation", "keyframes"],
   "contact-shadow": ["model", "shadow"],
+  "custom-geometry": ["geometry", "mesh", "vertices"],
+  "debug-overlay": ["performance", "fps", "debug"],
   "editable-model": ["model", "gestures", "environment"],
   "environment-lighting": ["environment", "lighting", "model"],
+  "finger-drawing": ["drawing", "gestures", "geometry", "tube"],
   "ground-shadow-catcher": ["model", "shadow"],
   "model-parts": ["model", "gestures"],
+  "model-thumbnails": ["model", "thumbnail", "snapshot", "grid"],
   "model-viewer": ["model", "environment", "camera", "animation"],
   "multi-model": ["model", "multi-model", "environment"],
   physics: ["physics", "geometry", "animation"],
@@ -60,7 +65,10 @@ const RECIPE_TAGS: Record<string, string[]> = {
   "procedural-geometry": ["geometry", "model"],
   "product-configurator": ["model", "gestures", "environment"],
   "product-page": ["model", "placement", "camera"],
+  "spatial-audio": ["audio", "spatial-audio", "animation"],
+  "splat-preview": ["splat", "gaussian", "photographic", "ply", "spz"],
   "text-labels": ["text", "geometry"],
+  "two-d-in-three-d": ["compose", "ui", "view-node", "panels", "material"],
 };
 
 type HandwrittenSample = Pick<

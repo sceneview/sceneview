@@ -40,14 +40,14 @@ import io.github.sceneview.node.CameraNode
  *
  * ### Going back to the start
  *
- * Change [key] to rebuild the manipulator at its starting framing; the camera glides back. A
- * "double-tap to reset the view", with no `key { }` block around the call:
+ * Use [SceneCameraState.recenter] to restore the orbit without rebuilding it.
  *
  * ```kotlin
- * var resets by remember { mutableIntStateOf(0) }
+ * val camera = rememberSceneCameraState()
  * SceneView(
- *     cameraManipulator = rememberCameraManipulator(orbitRadius = 3f, key = resets),
- *     onGestureListener = rememberOnGestureListener(onDoubleTap = { _, _ -> resets++ }),
+ *     cameraState = camera,
+ *     cameraManipulator = rememberCameraManipulator(orbitRadius = 3f),
+ *     onGestureListener = rememberOnGestureListener(onDoubleTap = { _, _ -> camera.recenter() }),
  * )
  * ```
  *

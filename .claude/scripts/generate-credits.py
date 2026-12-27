@@ -697,6 +697,16 @@ def license_url(lic: str) -> str:
     return table.get(lic, "")
 
 
+def credit_note(entry: dict, rel: str) -> str:
+    """What to say about the bundled file `rel`: the entry's `note`, then the `changes` made to its format.
+
+    A model can ship as a modified GLB and as an untouched USDZ, and CC-BY asks to name the modified one:
+    `formats.<fmt>.changes` is shown with the files of that format only.
+    """
+    fmt = (entry.get("formats") or {}).get(Path(rel).suffix.lower().lstrip(".")) or {}
+    return " ".join(text.strip() for text in (entry.get("note"), fmt.get("changes")) if text)
+
+
 def group_by_source(entries: list[dict]) -> dict[str, list[dict]]:
     groups = defaultdict(list)
     for e in entries:
@@ -1045,7 +1055,7 @@ def render_bundled_credits(scope: dict, index: dict[str, dict]) -> tuple[str, li
             lic_md = f"[{lic}]({lic_link})" if lic_link else lic
             title = f"[{name}]({src})" if src else name
             line = f"- `{rel}` — **{title}** by {author} — {lic_md} ({human_size(size)})"
-            note = (entry.get("note") or "").strip()
+            note = credit_note(entry, rel)
             if note:
                 line += f"  \n  {note}"
             lines.append(line)
@@ -1072,7 +1082,7 @@ def render_bundled_credits(scope: dict, index: dict[str, dict]) -> tuple[str, li
 
     hd = scope.get("hd_manifest")
     if hd:
-        lines.extend(render_hd_pack_section(hd, to_root))
+        lines.extend(render_hd_pack_section(hd, to_root, index))
     lines.extend(render_streamed_section(scope.get("streamed", [])))
     lines.extend(render_downloaded_section(scope.get("downloaded", [])))
 
@@ -1124,7 +1134,18 @@ def credit_line(m: dict) -> str:
     )
 
 
-def render_hd_pack_section(manifest_rel: str, to_root: str) -> list[str]:
+def note_by_sha256(index: dict[str, dict]) -> dict[str, str]:
+    """sha256 -> note of every file of assets/manifest.json that has one.
+
+    The HD pack has file names of its own, so its models find their note by content.
+    """
+    with open(MANIFEST) as f:
+        files = json.load(f)["files"]
+    notes = {e["sha256"]: credit_note(index.get(Path(e["path"]).name, {}), e["path"]) for e in files}
+    return {sha: note for sha, note in notes.items() if note}
+
+
+def render_hd_pack_section(manifest_rel: str, to_root: str, index: dict[str, dict]) -> list[str]:
     """Credits of the HD pack: downloaded after install, credited from its manifest."""
     manifest = json.loads((ROOT / manifest_rel).read_text(encoding="utf-8"))
     assets = sorted(manifest.get("assets", []), key=lambda a: a["id"])
@@ -1137,6 +1158,7 @@ def render_hd_pack_section(manifest_rel: str, to_root: str) -> list[str]:
     )
     lines.append(f"Listed from [`{manifest_rel}`]({to_root}{manifest_rel}).")
     lines.append("")
+    notes = note_by_sha256(index)
     for a in assets:
         lic = a["license"].strip()
         lic_link = license_url(lic)
@@ -1145,6 +1167,8 @@ def render_hd_pack_section(manifest_rel: str, to_root: str) -> list[str]:
             f"- `{a['id']}` — **[{a['title']}]({a['source']})** by {a['author']} — "
             f"{lic_md} ({human_size(int(a['bytes']))})"
         )
+        if a["sha256"] in notes:
+            lines[-1] += f"  \n  {notes[a['sha256']]}"
     lines.append("")
     return lines
 
@@ -1172,7 +1196,7 @@ def render_bundled_credits_json(scope: dict, index: dict[str, dict]) -> tuple[st
             "licenseUrl": (entry.get("licenseUrl") or "").strip() or license_url(lic),
             "sourceUrl": (entry.get("sourceUrl") or "").strip(),
             "size": size,
-            "note": (entry.get("note") or "").strip(),
+            "note": credit_note(entry, rel),
         })
     for rel, entry, size in blanket:
         meta = SOURCE_BLANKET_LICENSE[(entry.get("source") or "").lower()]
@@ -1269,6 +1293,9 @@ def render_bundled_credits_html(scope: dict, index: dict[str, dict]) -> tuple[st
         files = ", ".join(f"<code>{escape(Path(rel).name)}</code> ({human_size(size).replace(' ', '&nbsp;')})" for rel, size in sorted(c["files"]))
         out.append(f'{ind}      <p class="credits-card__files">{files}</p>')
         out.append(f'{ind}    </div>')
+        for note in dict.fromkeys(credit_note(e, rel) for rel, _ in sorted(c["files"])):
+            if note:
+                out.append(f'{ind}    <p class="credits-card__note">{escape(note)}</p>')
         out.append(f'{ind}  </li>')
     out.append(f'{ind}</ul>')
     out.append(f'{ind}{WEBSITE_CREDITS_END}')

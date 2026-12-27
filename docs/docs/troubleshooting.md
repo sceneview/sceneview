@@ -162,6 +162,42 @@ SceneView removes the colors that do not fit instead of refusing the file: a lit
 skin keeps the first two, without a skin the first four. The materials that SceneView ships read
 the first color only, so only a custom material can show the difference.
 
+### A model shows its inside through its front
+
+The far side of the model, or parts hidden inside it, show through its front surface, and what you
+see changes as you turn around it. The file declares a solid surface as transparent: its material
+has `"alphaMode": "BLEND"`. Blended triangles are drawn over each other in file order and do not
+hide what is behind them. Exporters often write `BLEND` for a whole object because of one window.
+
+**Check:** list the materials of the file. A body, a skin or a case should say `OPAQUE` in the
+`alphaMode` column:
+
+```bash
+npx @gltf-transform/cli inspect model.glb
+```
+
+**Fix in Blender 4.2 and later:** the glTF exporter picks the alpha mode from what is connected to the **Alpha**
+socket of the Principled BSDF node. The **Render Method** of the material changes nothing in the file.
+
+- **Nothing should be transparent:** disconnect **Alpha** and leave it at 1. The export is opaque.
+- **Only a part is transparent, such as a window:** in Edit Mode, select its faces and **Assign** them to
+  a second material. Keep **Alpha** connected in that one only.
+- **Holes with sharp edges, such as leaves or a grille:** put a **Math** node set to **Round** between the
+  texture and **Alpha**. The export uses `MASK`, which hides what is behind it like an opaque surface.
+
+See [Alpha Modes](https://docs.blender.org/manual/en/latest/addons/scene_gltf2.html#alpha-modes) in the
+Blender manual.
+
+**Without the source file:** [`tools/split-blend-glb.py`](https://github.com/sceneview/sceneview/blob/main/tools/split-blend-glb.py)
+reads the texture under each triangle and gives the solid ones an opaque material of their own.
+
+```bash
+python3 split-blend-glb.py model.glb -o fixed.glb
+```
+
+It takes a GLB with embedded PNG or JPEG textures and without Draco or Meshopt compression, and says why when
+it refuses a file.
+
 ### Black screen / no rendering
 
 A completely black or empty viewport usually means the scene is set up but nothing is visible to

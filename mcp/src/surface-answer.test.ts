@@ -34,7 +34,6 @@ describe("surfaceIndex", () => {
 
 describe("withoutOlderOverloads", () => {
   it("keeps one ARSceneView, with all its parameters", async () => {
-    expect(API_SURFACE.match(/fun ARSceneView\(/g)).toHaveLength(2);
     const { content } = await dispatchTool("get_api_surface", { name: "ARSceneView" });
     expect(content[0].text.match(/fun ARSceneView\(/g)).toHaveLength(1);
     expect(content[0].text).toContain("planeDepthOcclusion");

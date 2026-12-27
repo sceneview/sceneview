@@ -798,9 +798,12 @@ class SceneAutoFitState {
             val diagonal = framedBounds.diagonal
             val framed = gate.shouldFrame(diagonal)
             if (framed) {
-                cameraNode.frame(fit)
                 fitDistance = fit.distance
-                if (direction != null) {
+                if (direction == null) {
+                    cameraNode.frame(fit)
+                } else {
+                    // The stage owns the final pose (including orbit clearance and target lift).
+                    // Writing the tight fit here would cut to it before the return glide starts.
                     lastFit = fit
                     lastFitBounds = framedBounds
                 }

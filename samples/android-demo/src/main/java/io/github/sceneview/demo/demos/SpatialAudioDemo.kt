@@ -82,7 +82,6 @@ import io.github.sceneview.demo.demos.internal.formatMeasureLength
 import io.github.sceneview.demo.isDemoShortAndNarrow
 import io.github.sceneview.demo.isDemoSideLayout
 import io.github.sceneview.demo.recenterDockItem
-import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.demo.rememberFirstFrameState
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
@@ -105,6 +104,7 @@ import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberEnvironment
 import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberMaterialLoader
+import io.github.sceneview.rememberSceneCameraState
 import io.github.sceneview.rememberView
 import io.github.sceneview.sample.LifecycleAwareLaunchedEffect
 import io.github.sceneview.sample.rememberMaterialInstance
@@ -169,7 +169,7 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
     val firstFrame = rememberFirstFrameState(engine)
     val materialLoader = rememberMaterialLoader(engine)
     val environmentLoader = rememberEnvironmentLoader(engine)
-    val recenter = rememberCameraRecenter()
+    val camera = rememberSceneCameraState()
     val audioSource = rememberAudioSource("audio/bell.wav")
     var audioController by remember { mutableStateOf<AudioController?>(null) }
 
@@ -275,7 +275,7 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
             dragTarget = null
             pathAngleRad = SpatialAudioStage.START_ANGLE_RAD
             pathReach = 1f
-            recenter.recenter()
+            camera.recenter()
         },
         dock = listOf(
             DockItem(
@@ -297,7 +297,7 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
                 onClick = { autoOrbit = !autoOrbit },
                 selected = autoOrbit,
             ),
-            recenterDockItem(recenter),
+            recenterDockItem(camera::recenter),
         ),
         bottomOverlay = {
             SpatialAudioHudPill(
@@ -327,11 +327,6 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
             val orbitHome = remember(frame.restingAspect) {
                 SpatialAudioStage.cameraHome(SpatialAudioStage.cameraDistance(frame.restingAspect))
             }
-            val cameraManipulator = rememberCameraManipulator(
-                orbitHomePosition = orbitHome,
-                targetPosition = SpatialAudioStage.CAMERA_TARGET,
-                key = recenter.generation,
-            )
 
             /** The point under the finger, on the plane the speaker slides on. */
             fun stagePointUnder(event: MotionEvent): Position? =
@@ -349,7 +344,11 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
                 environmentLoader = environmentLoader,
                 environment = studioEnvironment,
                 cameraNode = cameraNode,
-                cameraManipulator = cameraManipulator,
+                cameraState = camera,
+                cameraManipulator = rememberCameraManipulator(
+                    orbitHomePosition = orbitHome,
+                    targetPosition = SpatialAudioStage.CAMERA_TARGET,
+                ),
                 surfaceType = SurfaceType.TextureSurface,
                 isOpaque = false,
                 autoCenterContent = false,

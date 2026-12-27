@@ -59,7 +59,6 @@ import io.github.sceneview.demo.demos.internal.TotemTouchState
 import io.github.sceneview.demo.demos.internal.applyPartGlow
 import io.github.sceneview.demo.demos.internal.handleTotemTouch
 import io.github.sceneview.demo.recenterDockItem
-import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.demo.rememberFirstFrameState
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
@@ -90,6 +89,7 @@ import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberRenderInvalidator
+import io.github.sceneview.rememberSceneCameraState
 import io.github.sceneview.rememberView
 import kotlin.math.atan2
 
@@ -119,7 +119,7 @@ fun PickingAndCollisionDemo(onBack: () -> Unit) {
     val renderInvalidator = rememberRenderInvalidator()
     val showroomDark = showroomIsDark()
     val showroom = rememberShowroomStage(engine, view, materialLoader)
-    val recenter = rememberCameraRecenter()
+    val camera = rememberSceneCameraState()
     val qaMode = DemoSettings.qaMode
     val qaState = remember(DemoSettings.qaDemoState) {
         DemoSettings.qaDemoState?.takeIf { qaStateOverridesAllowed() }
@@ -258,7 +258,7 @@ fun PickingAndCollisionDemo(onBack: () -> Unit) {
         spokenStatusOverride = null
         lastFrameNanos = 0L
         simulation.reset(qaMode = qaMode, qaState = qaState)
-        recenter.recenter()
+        camera.recenter()
         resetCounter++
         renderInvalidator.requestRender()
     }
@@ -275,7 +275,7 @@ fun PickingAndCollisionDemo(onBack: () -> Unit) {
         themedStage = true,
         actionsMenu = true,
         onReset = resetDemo,
-        dock = listOf(recenterDockItem(recenter)),
+        dock = listOf(recenterDockItem(camera::recenter)),
         bottomOverlay = { PickingSingleLineStatusPill(statusText, spokenStatusOverride ?: statusText) },
     ) {
         val showroomPalette = if (showroomDark) SceneViewTokens.Showroom.Dark else SceneViewTokens.Showroom.Light
@@ -319,11 +319,6 @@ fun PickingAndCollisionDemo(onBack: () -> Unit) {
                 if (showroom.dress(look, cameraNode.worldPosition)) renderInvalidator.requestRender()
             }
 
-            val cameraManipulator = rememberCameraManipulator(
-                orbitHomePosition = homeEye,
-                targetPosition = PickingStageMath.TOTEM_TARGET,
-                key = recenter.generation,
-            )
             val currentOnFrame = rememberUpdatedState { nanos: Long ->
                 firstFrame.onFrame(nanos)
                 if (showroom.onFrame(cameraNode.worldPosition)) renderInvalidator.requestRender()
@@ -355,7 +350,11 @@ fun PickingAndCollisionDemo(onBack: () -> Unit) {
                 autoCenterContent = false,
                 contentPadding = frame.contentPadding,
                 cameraNode = cameraNode,
-                cameraManipulator = cameraManipulator,
+                cameraState = camera,
+                cameraManipulator = rememberCameraManipulator(
+                    orbitHomePosition = homeEye,
+                    targetPosition = PickingStageMath.TOTEM_TARGET,
+                ),
                 onTouchEvent = { event, _ ->
                     val eye = cameraNode.worldPosition
                     val cameraYaw = atan2(eye.x - PickingStageMath.TOTEM_TARGET.x, eye.z - PickingStageMath.TOTEM_TARGET.z)

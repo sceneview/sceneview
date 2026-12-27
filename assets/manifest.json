@@ -189,8 +189,8 @@
     {
       "path": "samples/android-demo/src/main/assets/models/canon_at1.glb",
       "scope": "android",
-      "sha256": "634d1f5184dbc8d9b1537351a2546cedd55e2c5235145c359323337bd07aa95b",
-      "size": 3117736,
+      "sha256": "8712dbfd06e8a3fa237b884f016b7b25efb1cde3c5ffab5766f92682b42bb1a4",
+      "size": 3118108,
       "source": "https://sketchfab.com/3d-models/canon-at-1-retro-camera-9de66868d0f240e985da00c9480bfc82",
       "license": "CC-BY-4.0",
       "author": "AleixoAlonso"
@@ -396,8 +396,8 @@
     {
       "path": "samples/android-demo/src/main/assets/models/vespa_et3.glb",
       "scope": "android",
-      "sha256": "f2b879519ef823449cd982b06b95d30e7fed4a08a3b60ba46c088da76415746c",
-      "size": 2611440,
+      "sha256": "4b81fd1ae230d0e71173901a1e5e5e11979350dcf2236ce346bb8dbed07db28e",
+      "size": 2611848,
       "source": "https://sketchfab.com/3d-models/old-scooter-5e9b5072b2224ba982366490ad5f31d9",
       "license": "CC-BY-4.0",
       "author": "Nadia Ribitis"
@@ -810,8 +810,8 @@
     {
       "path": "samples/web-demo/site/models/sony_mdr_7506.glb",
       "scope": "web-demo",
-      "sha256": "ee80c833c6604c73b398c9d3f552342bc0339a1c1ad47da6e639d996c9030be7",
-      "size": 1153892,
+      "sha256": "7263741d983c792aa1d56ec3f29b69339364cd8f4db3705bac499a761426cc41",
+      "size": 1154064,
       "source": "https://sketchfab.com/3d-models/sony-mdr-7506-headphones-05735b74d3524f00b648231138122a28",
       "license": "CC-BY-4.0",
       "author": "AndreiVNK"
@@ -828,8 +828,8 @@
     {
       "path": "samples/web-demo/site/models/vespa_et3.glb",
       "scope": "web-demo",
-      "sha256": "f2b879519ef823449cd982b06b95d30e7fed4a08a3b60ba46c088da76415746c",
-      "size": 2611440,
+      "sha256": "4b81fd1ae230d0e71173901a1e5e5e11979350dcf2236ce346bb8dbed07db28e",
+      "size": 2611848,
       "source": "https://sketchfab.com/3d-models/old-scooter-5e9b5072b2224ba982366490ad5f31d9",
       "license": "CC-BY-4.0",
       "author": "Nadia Ribitis"
@@ -855,11 +855,11 @@
     {
       "path": "website-static/models/platforms/AnimatedElephant.glb",
       "scope": "web",
-      "sha256": "b5717fcb42225138c3831e2e97d7c1d0a5e6edae2b235d5f6c902659ea0398f6",
-      "size": 3994644,
+      "sha256": "b069958c254c21b5b133f24249f751cb92235e13fb3a781cf6406ea41000161b",
+      "size": 3995088,
       "source": "https://sketchfab.com/3d-models/elephant-animation-idle-a8e7e10f005f4baab0a2f5079d759fcd",
       "license": "CC-BY-4.0",
-      "author": ""
+      "author": "GremorySaiyan"
     },
     {
       "path": "website-static/models/platforms/AnimatedTrex.glb",
@@ -918,11 +918,11 @@
     {
       "path": "website-static/models/platforms/CoffeeCart.glb",
       "scope": "web",
-      "sha256": "ab393bbbc0288adeed0063ea08002d4ad41114566b238d048e55843d3c27f658",
-      "size": 15946512,
+      "sha256": "5063bc3f421e0bb43e62df8d6871c899dedc1b4fce00fef957a60c1aab289af6",
+      "size": 15947520,
       "source": "https://sketchfab.com/3d-models/coffee-cart-1a97f872c1ac4a83a0132cd749d0b2a8",
       "license": "CC-BY-4.0",
-      "author": ""
+      "author": "Outlier Spa"
     },
     {
       "path": "website-static/models/platforms/Duck.glb",
@@ -945,8 +945,8 @@
     {
       "path": "website-static/models/platforms/GameBoyClassic.glb",
       "scope": "web",
-      "sha256": "7ee2518797d7cdc5b89c636214ebab476e7e541ec06499971816b8624e8373c3",
-      "size": 2866976,
+      "sha256": "c39bbcb76c041813fca45df9de1cca2f91e6bf0c67ce5ee8eba172c1eae5ddf3",
+      "size": 2867348,
       "source": "https://sketchfab.com/3d-models/game-boy-classic-0ae80019e6f046168923286d7e628f6f",
       "license": "CC-BY-4.0",
       "author": "Georg Klein (kleingeo)"
@@ -1143,8 +1143,8 @@
     {
       "path": "website-static/models/platforms/canon_at1.glb",
       "scope": "web",
-      "sha256": "634d1f5184dbc8d9b1537351a2546cedd55e2c5235145c359323337bd07aa95b",
-      "size": 3117736,
+      "sha256": "8712dbfd06e8a3fa237b884f016b7b25efb1cde3c5ffab5766f92682b42bb1a4",
+      "size": 3118108,
       "source": "https://sketchfab.com/3d-models/canon-at-1-retro-camera-9de66868d0f240e985da00c9480bfc82",
       "license": "CC-BY-4.0",
       "author": "AleixoAlonso"
@@ -1278,8 +1278,8 @@
     {
       "path": "website-static/models/platforms/glass_kettle.glb",
       "scope": "web",
-      "sha256": "512b170f6ca6273b4b1f986610fd4162df53210781fa29852e7a6ed8eac9a5ef",
-      "size": 2184200,
+      "sha256": "71cdc16a0a26d2e2bfa6e9f7fa276c85749c0792b9af853ed84b0c358a8f44eb",
+      "size": 2184680,
       "source": "https://sketchfab.com/3d-models/glass-kettle-3f646a36c0a142cfa451af70357f4235",
       "license": "CC-BY-4.0",
       "author": "Halil Kantarci"
@@ -1422,8 +1422,8 @@
     {
       "path": "website-static/models/platforms/mini_cooper_s.glb",
       "scope": "web",
-      "sha256": "497215ed37844240c11fe5fd30a84417c2d703cafb299d7d9ac94d7becadc841",
-      "size": 4524592,
+      "sha256": "3e0dc6fcaf458798396b27a23869e981a6cc9c7865bed9346a7c8f6f7142d3cc",
+      "size": 4526408,
       "source": "https://sketchfab.com/3d-models/mini-cooper-s-b262744901a04cda823f17289d1a4847",
       "license": "CC-BY-4.0",
       "author": "cenobyte"
@@ -1647,8 +1647,8 @@
     {
       "path": "website-static/models/platforms/sony_mdr_7506.glb",
       "scope": "web",
-      "sha256": "ee80c833c6604c73b398c9d3f552342bc0339a1c1ad47da6e639d996c9030be7",
-      "size": 1153892,
+      "sha256": "7263741d983c792aa1d56ec3f29b69339364cd8f4db3705bac499a761426cc41",
+      "size": 1154064,
       "source": "https://sketchfab.com/3d-models/sony-mdr-7506-headphones-05735b74d3524f00b648231138122a28",
       "license": "CC-BY-4.0",
       "author": "AndreiVNK"
@@ -1728,8 +1728,8 @@
     {
       "path": "website-static/models/platforms/vespa_et3.glb",
       "scope": "web",
-      "sha256": "f2b879519ef823449cd982b06b95d30e7fed4a08a3b60ba46c088da76415746c",
-      "size": 2611440,
+      "sha256": "4b81fd1ae230d0e71173901a1e5e5e11979350dcf2236ce346bb8dbed07db28e",
+      "size": 2611848,
       "source": "https://sketchfab.com/3d-models/old-scooter-5e9b5072b2224ba982366490ad5f31d9",
       "license": "CC-BY-4.0",
       "author": "Nadia Ribitis"

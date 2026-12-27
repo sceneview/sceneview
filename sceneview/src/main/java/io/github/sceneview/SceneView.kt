@@ -266,6 +266,9 @@ import io.github.sceneview.node.setEnvironmentLight
  *                              [mainLightNode], [fillLightNode], [cameraNode] or
  *                              [cameraManipulator], `null` included, switches the stage off for
  *                              that call.
+ * @param cameraState           Use one [rememberSceneCameraState] per view to call
+ *                              [SceneCameraState.recenter] from a button or double tap.
+ *                              This leaves stage framing enabled.
  * @param content               Declare 3D scene content using the [SceneScope] composable DSL.
  */
 @Composable
@@ -545,6 +548,8 @@ fun SceneView(
      * three-quarter framing — see [SceneStage].
      */
     stage: SceneStage = SceneStage.None,
+    /** Use [rememberSceneCameraState] to return to the starting view without rebuilding the scene. */
+    cameraState: SceneCameraState? = null,
     /**
      * Declare scene nodes using the [SceneScope] DSL.
      */
@@ -617,6 +622,7 @@ fun SceneView(
     val isOpaque = stageState.plan.isOpaque
     @Suppress("NAME_SHADOWING")
     val cameraManipulator = stageState.manipulatorOr(cameraManipulator)
+    BindSceneCameraState(cameraState, stageState, cameraManipulator, frameRateGate)
 
     // Publish the gate to every [Node] in this scene. Nodes reach it through a registry keyed on
     // the Filament [Scene] they are attached to (see [SceneRenderInvalidators]) rather than a
@@ -1060,6 +1066,9 @@ fun SceneView(
         )
     }
     val touchDispatcher: (MotionEvent) -> Unit = { event ->
+        if (event.actionMasked == MotionEvent.ACTION_DOWN && stageState.plan.framing) {
+            stageState.onTouch()
+        }
         dispatchTouch(event)
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> gestureInFlightRef.set(true)
@@ -1336,9 +1345,8 @@ fun SceneView(
                         val centreGliding =
                             currentAutoCenterContent.value && autoCenterState.isGliding
                         if (stageState.plan.framing) {
-                            // The staged orbit is the user's once a finger is on it.
-                            if (gestureInFlightRef.get()) stageState.onTouch()
-                            if (!centreGliding && !gestureInFlightRef.get()) {
+                            // An explicit return can come from the second DOWN of a double tap.
+                            if (!centreGliding && (!gestureInFlightRef.get() || stageState.recenterPending)) {
                                 val viewport = view.viewport
                                 stageState.frame(
                                     fitState = autoFitState,
@@ -2318,20 +2326,14 @@ fun rememberOnGestureListener(
  *
  * ### Going back to the start
  *
- * Change [key] to rebuild the manipulator at its starting pose: `SceneView` glides the camera
- * back over ~0.6 s. The classic "double-tap to reset the view", with no `key { }` block around
- * the call — the built-in double-tap zoom is turned off so it does not start before the glide:
+ * Use [SceneCameraState.recenter] from a button or a double tap to keep the same orbit.
  *
  * ```kotlin
- * var resets by remember { mutableIntStateOf(0) }
+ * val camera = rememberSceneCameraState()
  * SceneView(
- *     cameraManipulator = rememberCameraManipulator(
- *         orbitHomePosition = Position(x = 0f, y = 0.5f, z = 2.45f),
- *         key = resets,
- *     ).apply {
- *         (this as? CameraGestureDetector.DefaultCameraManipulator)?.isDoubleTapZoomEnabled = false
- *     },
- *     onGestureListener = rememberOnGestureListener(onDoubleTap = { _, _ -> resets++ }),
+ *     cameraState = camera,
+ *     cameraManipulator = rememberCameraManipulator(orbitHomePosition = Position(y = 0.5f, z = 2.45f)),
+ *     onGestureListener = rememberOnGestureListener(onDoubleTap = { _, _ -> camera.recenter() }),
  * )
  * ```
  *
@@ -2341,7 +2343,7 @@ fun rememberOnGestureListener(
  *                          you Filament's `(0, 0, 1)`: `SceneView`'s own default manipulator
  *                          passes `cameraNode.worldPosition`, i.e. `(0, 0.4, 2.75)` ≈ 2.78 m for
  *                          the default [CameraNode]. The built-in double tap toggles between a
- *                          close-up and this position; change [key] to go back to it from code.
+ *                          close-up and this position. Use [SceneCameraState.recenter] from code.
  *                          A new value rebuilds the manipulator (compared by value).
  * @param targetPosition    Point in world space the camera orbits around and initially looks at
  *                          (optional; defaults to the origin). Does not affect the distance.
@@ -2353,8 +2355,8 @@ fun rememberOnGestureListener(
  *                          [CameraGestureDetector.DefaultCameraManipulator]. Never rebuilds it.
  * @param key               Any value, like the key of `remember(key) { }`: when it changes, the
  *                          manipulator is rebuilt by [creator] at its starting pose and the camera
- *                          glides back there. Use it to reset the view, or to make a new [creator]
- *                          take effect. `null` (the default) never triggers a rebuild on its own.
+ *                          glides back there. Use it to make a new [creator] take effect.
+ *                          `null` (the default) never triggers a rebuild on its own.
  * @param creator           Factory for the manipulator. Override to set a custom orbit speed, etc.
  *                          Called again whenever [orbitHomePosition], [targetPosition] or [key]
  *                          changes — not when only the lambda instance changes.
@@ -2529,6 +2531,93 @@ private fun ScenePreview(modifier: Modifier) {
         }
     }
 }
+
+/** Keep calls compiled before [SceneCameraState] linking with their original defaults. */
+@Deprecated(
+    "Binary-compatibility overload. Use the SceneView overload that takes `cameraState`.",
+    level = DeprecationLevel.HIDDEN,
+)
+@Suppress("LongParameterList")
+@Composable
+fun SceneView(
+    modifier: Modifier = Modifier,
+    surfaceType: SurfaceType? = null,
+    engine: Engine = rememberEngine(),
+    modelLoader: ModelLoader = rememberModelLoader(engine),
+    materialLoader: MaterialLoader = rememberMaterialLoader(engine),
+    environmentLoader: EnvironmentLoader = rememberEnvironmentLoader(engine),
+    view: View = rememberView(engine),
+    isOpaque: Boolean? = null,
+    frameRatePolicy: FrameRatePolicy = FrameRatePolicy.OnDemand(),
+    renderInvalidator: RenderInvalidator? = null,
+    renderQuality: RenderQuality = RenderQuality.Default,
+    autoCenterContent: Boolean = true,
+    autoFitContent: Boolean = false,
+    framingPadding: Float = DEFAULT_FRAMING_PADDING,
+    fitMode: FitMode? = null,
+    animationEnvelope: AnimationEnvelope? = null,
+    contentPadding: PaddingValues = PaddingValues(0.dp),
+    clipToContentPadding: Boolean = false,
+    renderer: Renderer = rememberRenderer(engine),
+    scene: Scene = rememberScene(engine),
+    environment: Environment = rememberStageEnvironment(environmentLoader, isOpaque),
+    mainLightNode: LightNode? = rememberStageMainLight(engine, environment),
+    fillLightNode: LightNode? = rememberStageFillLight(engine, environment),
+    cameraNode: CameraNode = rememberStageCameraNode(engine),
+    collisionSystem: CollisionSystem = rememberCollisionSystem(view),
+    cameraManipulator: CameraGestureDetector.CameraManipulator? =
+        rememberStageCameraManipulator(cameraNode),
+    viewNodeWindowManager: ViewNode.WindowManager? = null,
+    surfaceMirrorer: SurfaceMirrorer? = null,
+    onGestureListener: GestureDetector.OnGestureListener? = rememberOnGestureListener(),
+    onTouchEvent: ((e: MotionEvent, hitResult: HitResult?) -> Boolean)? = null,
+    activity: ComponentActivity? = LocalContext.current as? ComponentActivity,
+    lifecycle: Lifecycle = LocalLifecycleOwner.current.lifecycle,
+    onFrame: ((frameTimeNanos: Long) -> Unit)? = null,
+    onAnimationFrame: ((frameTimeNanos: Long) -> Unit)? = null,
+    disallowParentIntercept: Boolean = false,
+    stage: SceneStage = SceneStage.None,
+    content: (@Composable SceneScope.() -> Unit)? = null
+) = SceneView(
+    modifier = modifier,
+    surfaceType = surfaceType,
+    engine = engine,
+    modelLoader = modelLoader,
+    materialLoader = materialLoader,
+    environmentLoader = environmentLoader,
+    view = view,
+    isOpaque = isOpaque,
+    frameRatePolicy = frameRatePolicy,
+    renderInvalidator = renderInvalidator,
+    renderQuality = renderQuality,
+    autoCenterContent = autoCenterContent,
+    autoFitContent = autoFitContent,
+    framingPadding = framingPadding,
+    fitMode = fitMode,
+    animationEnvelope = animationEnvelope,
+    contentPadding = contentPadding,
+    clipToContentPadding = clipToContentPadding,
+    renderer = renderer,
+    scene = scene,
+    environment = environment,
+    mainLightNode = mainLightNode,
+    fillLightNode = fillLightNode,
+    cameraNode = cameraNode,
+    collisionSystem = collisionSystem,
+    cameraManipulator = cameraManipulator,
+    viewNodeWindowManager = viewNodeWindowManager,
+    surfaceMirrorer = surfaceMirrorer,
+    onGestureListener = onGestureListener,
+    onTouchEvent = onTouchEvent,
+    activity = activity,
+    lifecycle = lifecycle,
+    onFrame = onFrame,
+    onAnimationFrame = onAnimationFrame,
+    disallowParentIntercept = disallowParentIntercept,
+    stage = stage,
+    cameraState = null,
+    content = content,
+)
 
 /**
  * The `SceneView` of the versions before [SceneStage]. A caller compiled against it keeps the
