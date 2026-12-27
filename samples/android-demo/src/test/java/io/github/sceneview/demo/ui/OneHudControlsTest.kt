@@ -16,6 +16,8 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -34,6 +36,7 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -69,6 +72,7 @@ import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.theme.StageChrome
 import io.github.sceneview.sample.ui.LabeledSlider
 import io.github.sceneview.sample.ui.StudioSlider
+import io.github.sceneview.sample.ui.StudioSliderDefaults
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -77,6 +81,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "en-w411dp-h891dp-notnight-440dpi")
@@ -168,6 +173,30 @@ class OneHudControlsTest {
         slider.performTouchInput { cancel() }
         rule.waitForIdle()
         assertEquals(1, finishes)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h800dp-mdpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `the 12 dp thumb is centered on the 4 dp track`() {
+        rule.setContent {
+            Box(Modifier.width(300.dp)) {
+                StudioSlider(
+                    value = 0.5f,
+                    onValueChange = {},
+                    modifier = Modifier.testTag("slider"),
+                    colors = StudioSliderDefaults.colors(thumbColor = Color.Red, activeTrackColor = Color.Blue),
+                )
+            }
+        }
+        val pixels = rule.onNodeWithTag("slider").captureToImage().toPixelMap()
+        val middle = pixels.height / 2
+        val rows = 0 until pixels.height
+        // At mdpi each row is one dp. Sample the solid center of each shape.
+        val track = rows.filter { with(pixels[pixels.width / 4, it]) { blue - red > 0.5f } }
+        val thumb = rows.filter { with(pixels[pixels.width / 2, it]) { red - blue > 0.5f } }
+        assertEquals((middle - 2 until middle + 2).toList(), track)
+        assertEquals((middle - 6 until middle + 6).toList(), thumb)
     }
 
     @Test

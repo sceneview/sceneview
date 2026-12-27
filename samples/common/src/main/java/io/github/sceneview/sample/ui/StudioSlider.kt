@@ -124,8 +124,9 @@ fun StudioSlider(
                 label = "studio-slider-thumb",
             )
             val color = if (enabled) colors.thumbColor else colors.disabledThumbColor
-            // Keep the measured diameter fixed so the ends of the track never move.
-            Canvas(Modifier.size(THUMB_RADIUS * 2)) {
+            // Material top-aligns a small thumb inside its minimum slot. Give both canvases
+            // the same height and keep the thumb width fixed as its drawn radius animates.
+            Canvas(Modifier.size(width = THUMB_RADIUS * 2, height = TOUCH_TARGET_HEIGHT)) {
                 if (active) drawCircle(color.copy(alpha = 0.16f), THUMB_HALO_RADIUS.toPx())
                 if (enabled && focused) {
                     drawCircle(color, THUMB_HALO_RADIUS.toPx(), style = Stroke(2.dp.toPx()))
