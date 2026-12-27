@@ -5322,11 +5322,12 @@ Key facts an AI codegen pass must get right:
   rate (since 4.85), counted from where Android recognizes the pinch. Leave `scaleGestureSensitivity`
   at `1`; it is a power of the fingers' ratio, and `0f` turns the pinch off. Past `editableScaleRange`
   the node waits until the fingers are back.
-- SceneView writes the scale of an editable node. Do not write it again in the `onScale` of
-  `rememberOnGestureListener`: every step would count twice. To size it yourself, answer `false`:
-  `node.onScale = { _, _, factor -> node.scale *= factor; false }`. On a node that is not editable,
-  write `node.scale *= detector.scaleFactor`: since 4.85 the factor is the step since the previous call,
-  so never `startScale * detector.scaleFactor`.
+- SceneView writes the scale of an editable node, also when the finger is on a node inside it. Write no
+  scale then in the `onScale` of `rememberOnGestureListener`: every step would count twice. To size it
+  yourself, answer `false` on the editable node:
+  `node.onScale = { _, _, factor -> node.scale *= factor; false }`. Only when neither the touched node
+  nor any node above it is editable, write `node.scale *= detector.scaleFactor`: since 4.85 the factor
+  is the step since the previous call, so never `startScale * detector.scaleFactor`.
 - When a touch lands on an editable node, or on a node inside it, the camera orbit/pan/zoom manipulator is
   skipped for the duration of that touch — otherwise the same drag would move the node
   AND orbit the camera.
