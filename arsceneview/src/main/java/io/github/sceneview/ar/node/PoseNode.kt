@@ -24,7 +24,9 @@ import io.github.sceneview.node.Node
  * default, on the nearest plane ARCore has detected under the finger, within its edges: the floor, a
  * table, a wall. Where the session has depth, something in front of that plane comes first. Past the
  * edges, the floor or the wall the node is on goes on, and a table as far as ARCore sees it. A node on
- * no detected plane follows the feature points and the depth.
+ * no detected plane follows the feature points and the depth. After release on a detected
+ * plane, a flick stays within its polygon without another [moveHitTest]. The node's `onMove`
+ * callback can still reject each step.
  */
 open class PoseNode(
     engine: Engine,
@@ -138,6 +140,12 @@ open class PoseNode(
      */
     internal var lastMoveTrackable: com.google.ar.core.Trackable? = null
 
+    internal open val movePlane: Plane? get() = lastMoveTrackable as? Plane
+
+    /** A single projected move from ARMoveCoastSpace, consumed by the next synthetic event. */
+    internal class CoastStep(val pose: Pose, val atEdge: Boolean)
+    internal var coastStep: CoastStep? = null
+
     // Rotation edition is disabled by default because retrieved from the pose.
     // The custom getter keeps [Node]'s `isEditable &&` gate, which a plain field
     // override would silently drop.
@@ -199,6 +207,16 @@ open class PoseNode(
     }
 
     override fun onMove(detector: MoveGestureDetector, e: MotionEvent): Boolean {
+        val step = coastStep
+        coastStep = null
+        // A live finger always picks its own hit, even if an override skipped the previous step.
+        if (step != null && detector.currentMotionEvent == null) {
+            return isPositionEditable && onMove(detector, e, step.pose) && !step.atEdge
+        }
+        return moveToHit(detector, e)
+    }
+
+    internal open fun moveToHit(detector: MoveGestureDetector, e: MotionEvent): Boolean {
         return if (isPositionEditable) {
             frame?.let { frame ->
                 // The frame is the last one ARCore delivered: a drag that outlives a session pause

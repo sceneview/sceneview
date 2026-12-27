@@ -195,6 +195,11 @@ past the edge at the same height up to 5 m away on the lowest tracked upward-fac
 plane at least 1 m below the camera. A low table can qualify before the floor is visible.
 An estimated floor has no polygon and allows dragging up to 5 m either way.
 
+**After release (4.86).** Drag from the floor onto a table and lift your finger while
+the object is moving. It keeps sliding at table height and stops if its base reaches
+the detected edge. You can still drag between planes. Even with
+`allowsOffPolygonFloorDrag`, a flick stops at a detected floor's edge.
+
 **Shadows and depth.** A soft contact shadow grounds floor and tabletop models, including beyond
 the polygon. It is on by default from 4.83.0; on 4.81 and 4.82, set `state.showsContactShadow = true`. Pass
 `groundShadows = true` to add the light-driven shadow: one `ShadowReceiverPlane` per tracked

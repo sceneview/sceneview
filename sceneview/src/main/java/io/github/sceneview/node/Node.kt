@@ -260,9 +260,9 @@ open class Node protected constructor(
     /**
      * How a drag, twist or pinch editing this node coasts once the finger lifts.
      *
-     * [Inertia.Default] (the default): a flick keeps the node sliding, turning or growing at the
-     * finger's speed and slows down to a stop — a drag keeps following the surface under its
-     * coasting point, so an AR object stays on its plane and stops where the plane ends.
+     * With [Inertia.Default], a flick keeps the node sliding, turning or growing at the
+     * finger's speed and slows down to a stop. In AR a drag can cross between planes while
+     * the finger is down. After release it stays on the last detected plane up to its edge.
      * [Inertia.None]: the node stops dead on release. A new touch always stops a coast.
      *
      * The node's `onMoveEnd` / `onRotateEnd` / `onScaleEnd` (and the editing listeners'

@@ -2093,6 +2093,9 @@ internal class AutomaticAnchorNode(
 ) : AnchorNode(engine, placement.anchor) {
     private var offset: FloatArray? = null
     private var pending: AutoPlacementCandidate? = null
+    // The finger may already have moved the object from the floor to a table.
+    internal override val movePlane: Plane?
+        get() = if (pending == null) placement.planeOrNull else pending?.planeOrNull
     var interruptedMove = false
         private set
     private val moveRetry = AnchorRetryPolicy(AnchorRetryPolicy.RELOCATION_ATTEMPTS)
@@ -2179,7 +2182,16 @@ internal class AutomaticAnchorNode(
         return true
     }
 
-    override fun onMove(detector: MoveGestureDetector, e: MotionEvent): Boolean {
+    override fun onMove(detector: MoveGestureDetector, e: MotionEvent, pose: Pose): Boolean {
+        val frame = frame ?: return false
+        val plane = movePlane ?: return false
+        if (!state.isAdjusting || !visiblePlacementPoint(frame, pose, dragDistanceLimit(pose))) return false
+        if (!super.onMove(detector, e, pose)) return false
+        pending = AutoPlacementCandidate(plane, pose)
+        return true
+    }
+
+    internal override fun moveToHit(detector: MoveGestureDetector, e: MotionEvent): Boolean {
         if (!state.isAdjusting) return false
         val frame = frame ?: return false
         // Same stale-frame case as PoseNode.onMove: a paused session throws from hitTest.
