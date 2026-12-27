@@ -600,8 +600,7 @@ fun SceneView(
         fillLightNode = fillLightNode,
         cameraNode = cameraNode,
         cameraManipulator = cameraManipulator,
-        addNode = nodeManager::addNode,
-        removeNode = nodeManager::removeNode,
+        nodeManager = nodeManager,
         requestRender = frameRateGate::requestRender,
     )
     val stagedSeeThrough = isOpaque == null && !stageState.plan.isOpaque
@@ -1325,11 +1324,11 @@ fun SceneView(
                                 framingPending = isFramingPending(
                                     autoCenterContent = currentAutoCenterContent.value,
                                     autoCenterPending = autoCenterState.isFramingPending,
-                                    autoFitContent = currentAutoFitContent.value ||
-                                        stageState.wantsFraming,
-                                    hasCameraManipulator = !stageState.plan.framing &&
-                                        currentCameraManipulator.value != null,
-                                    autoFitPending = autoFitState.isFramingPending
+                                    autoFitContent = currentAutoFitContent.value,
+                                    hasCameraManipulator = currentCameraManipulator.value != null,
+                                    autoFitPending = autoFitState.isFramingPending,
+                                    stageWantsFraming = stageState.wantsFraming
+                                        .takeIf { stageState.plan.framing }
                                 )
                             )
                             // The vote is a hint to the display, not a gate on this frame: it asks

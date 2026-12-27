@@ -76,6 +76,20 @@ internal class StageScreen(dark: Boolean) : AutoCloseable {
         )
     }
 
+    /** A finger drawn across the middle of the content, half its width to the right. */
+    fun swipe() {
+        val location = IntArray(2)
+        var width = 0
+        var height = 0
+        instrumentation.runOnMainSync {
+            composeView.getLocationOnScreen(location)
+            width = composeView.width
+            height = composeView.height
+        }
+        val y = location[1] + height / 2
+        shell("input swipe ${location[0] + width / 4} $y ${location[0] + width * 3 / 4} $y 600")
+    }
+
     /**
      * Waits for [ready], then for two captures in a row to show the same picture: the models are
      * decoded, framed, and the on-demand loop has parked.

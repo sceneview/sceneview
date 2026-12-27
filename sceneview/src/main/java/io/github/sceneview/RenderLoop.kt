@@ -146,15 +146,20 @@ internal fun isSceneFrameActive(
  *   and `autoCenterContent` is on by default. Hence the states report
  *   [SceneAutoCenterState.isFramingPending] rather than `!didCenter`; see [FramingGate.isPending].
  *   Content arriving is a push invalidation, so nothing is lost by resting.
+ *
+ * @param stageWantsFraming [StageState.wantsFraming] when a [SceneStage] frames the content, `null`
+ *   otherwise. The stage's framing then runs in place of the auto-fit pass, with or without a
+ *   manipulator, and stops once the person has moved the camera: `autoFitContent` has no say in it.
  */
 internal fun isFramingPending(
     autoCenterContent: Boolean,
     autoCenterPending: Boolean,
     autoFitContent: Boolean,
     hasCameraManipulator: Boolean,
-    autoFitPending: Boolean
+    autoFitPending: Boolean,
+    stageWantsFraming: Boolean? = null
 ): Boolean = (autoCenterContent && autoCenterPending) ||
-        (autoFitContent && !hasCameraManipulator && autoFitPending)
+        ((stageWantsFraming ?: (autoFitContent && !hasCameraManipulator)) && autoFitPending)
 
 /**
  * The `isLoading` argument of [isSceneFrameActive]: whether an asynchronous resource load still

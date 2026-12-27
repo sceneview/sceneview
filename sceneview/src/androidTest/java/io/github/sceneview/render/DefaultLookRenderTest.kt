@@ -7,20 +7,27 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import io.github.sceneview.SceneStage
+import androidx.test.platform.app.InstrumentationRegistry
+import com.google.android.filament.Scene
 import com.google.android.filament.View
+import io.github.sceneview.SceneStage
 import io.github.sceneview.RenderQuality
 import io.github.sceneview.SceneView
 import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberScene
 import io.github.sceneview.rememberView
+import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.render.StageScreen.Companion.distance
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -230,6 +237,79 @@ class DefaultLookRenderTest {
                 "$smoothEdge pixels of partial coverage multisampled, $stairsEdge with FXAA",
                 smoothEdge >= stairsEdge * 2
             )
+        }
+    }
+
+    /** A framing nobody does any more must not keep the scene drawing. */
+    @Test
+    fun a_scene_the_person_moved_rests_when_a_model_joins_it() {
+        StageScreen(dark = false).use { screen ->
+            val frames = AtomicInteger()
+            val second = mutableStateOf(false)
+            val framed = screen.shoot("default_look_rest_framed") { loaded ->
+                val count = shown(loaded)
+                SceneView(
+                    Modifier.fillMaxSize(),
+                    autoFitContent = true,
+                    onFrame = { frames.incrementAndGet(); count(it) },
+                    stage = SceneStage.Studio,
+                ) {
+                    Cube(loaded)
+                    if (second.value) {
+                        val material = remember(materialLoader) {
+                            materialLoader.createColorInstance(Color(0xFF050505))
+                        }
+                        CubeNode(materialInstance = material, position = Position(x = 1.2f))
+                    }
+                }
+            }
+            screen.swipe()
+            val moved = screen.captureWhenStill { true }
+                .also { comparator.saveToDisk(it, "default_look_rest_moved") }
+            assertFalse("the swipe did not turn the scene", StageScreen.same(framed, moved))
+            assertTrue("the scene draws on after the swipe", rests(frames))
+
+            second.value = true
+            val joined = screen.captureWhenStill { true }
+                .also { comparator.saveToDisk(it, "default_look_rest_joined") }
+            assertFalse("the second model is not there", StageScreen.same(moved, joined))
+            assertTrue("the scene draws on after a second model", rests(frames))
+        }
+    }
+
+    /** Whether [frames] stops growing: two seconds with no frame, within half a minute. */
+    private fun rests(frames: AtomicInteger): Boolean = (0 until 15).any {
+        val before = frames.get()
+        Thread.sleep(2_000)
+        frames.get() == before
+    }
+
+    @Test
+    fun the_shadow_goes_with_the_model_to_another_scene() {
+        StageScreen(dark = false).use { screen ->
+            val swapped = mutableStateOf(false)
+            lateinit var first: Scene
+            val before = screen.shoot("default_look_scene_first") { loaded ->
+                val engine = rememberEngine()
+                first = rememberScene(engine)
+                val other = rememberScene(engine)
+                SceneView(
+                    Modifier.fillMaxSize(),
+                    engine = engine,
+                    scene = if (swapped.value) other else first,
+                    onFrame = shown(loaded),
+                    stage = SceneStage.Studio,
+                ) { Cube(loaded) }
+            }
+            swapped.value = true
+            Thread.sleep(1_000)
+            val after = screen.captureWhenStill { true }
+                .also { comparator.saveToDisk(it, "default_look_scene_other") }
+
+            var left = 0
+            InstrumentationRegistry.getInstrumentation().runOnMainSync { left = first.renderableCount }
+            assertEquals("still in the first scene", 0, left)
+            assertTrue("the picture changed with the scene", StageScreen.same(before, after))
         }
     }
 

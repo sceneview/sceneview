@@ -554,8 +554,7 @@ internal fun rememberStageState(
     fillLightNode: LightNode?,
     cameraNode: CameraNode,
     cameraManipulator: CameraGestureDetector.CameraManipulator?,
-    addNode: (Node) -> Unit,
-    removeNode: (Node) -> Unit,
+    nodeManager: SceneNodeManager,
     requestRender: () -> Unit,
 ): StageState {
     val state = remember { StageState() }
@@ -595,7 +594,9 @@ internal fun rememberStageState(
 
     if (plan.groundShadow) {
         val dark = state.isDark
-        LaunchedEffect(state, engine, materialLoader, dark) {
+        // Keyed on the node manager too: another `scene` gets a ground of its own, and the previous
+        // one gives its ground back.
+        LaunchedEffect(state, engine, materialLoader, nodeManager, dark) {
             withFrameNanos { }
             withFrameNanos { }
             val bitmap = Bitmap.createBitmap(
@@ -619,15 +620,15 @@ internal fun rememberStageState(
             )
             ground.isTouchable = false
             ground.isVisible = false
-            addNode(ground)
+            nodeManager.addNode(ground)
             state.ground = ground
             requestRender()
         }
-        DisposableEffect(state, engine, materialLoader, dark) {
+        DisposableEffect(state, engine, materialLoader, nodeManager, dark) {
             onDispose {
                 state.ground?.let { ground ->
                     state.ground = null
-                    removeNode(ground)
+                    nodeManager.removeNode(ground)
                     ground.destroy()
                 }
                 requestRender()
