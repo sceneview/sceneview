@@ -8,7 +8,8 @@ It opens **GLB and glTF**: `sceneview-web/react` and `sceneview-web/viewer`. The
 **STL, OBJ and PLY meshes** (from 4.86) and **Gaussian splats** (`.ply`, `.spz`, `.splat`).
 [Show a part on your page](https://sceneview.dev/docs/quickstart-web/#show-a-part-on-your-page)
 with just an HTML file and `piece.stl`. The main entry downloads the mesh readers on first use.
-When hosting the scripts yourself, serve `sceneview-mesh.mjs` as JavaScript next to `sceneview-web.js`.
+When self-hosting, put `sceneview-web.js` and `sceneview-mesh.mjs` from the same release in one
+folder. Serve the `.mjs` file as JavaScript. If the page is on another origin, allow it via CORS.
 
 ```bash
 npm install sceneview-web

@@ -1,9 +1,9 @@
-// Kotlin emits a UMD namespace. Export just the reader as a native module so the
-// browser, Node and the app's bundler can all resolve the same relative import.
+// Kotlin emits a UMD namespace. Expose the reader and its release as a native module.
 delete config.output.libraryTarget;
 config.output.library = { type: "var", name: "sceneviewMesh" };
 config.plugins.push(new (require("webpack").BannerPlugin)({
     raw: true,
     footer: true,
-    banner: "export const convertMesh = sceneviewMesh.convertMesh;"
+    banner: `export const version = ${JSON.stringify(require("./package.json").version)};
+export const convertMesh = sceneviewMesh.convertMesh;`
 }));

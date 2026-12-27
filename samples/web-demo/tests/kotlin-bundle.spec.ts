@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { test, expect, sampleCanvas, assertCanvasContextAlive } from './helpers';
+import { openModelWidget, serveSceneViewCdn } from './sceneview-cdn';
 
 /**
  * SceneView Web — COMPILED Kotlin/JS bundle in-browser smoke test (#2410).
@@ -209,23 +210,52 @@ test.describe('SceneView Kotlin/JS bundle — browser init', () => {
   test('the first quickstart example draws piece.stl beside the page', async ({ page }) => {
     const guide = readFileSync(join(__dirname, '../../../docs/docs/quickstart-web.md'), 'utf8');
     const html = guide.split('```html\n')[1].split('```')[0];
-    const assets: Record<string, string> = {
-      '/js/filament-web/filament.js': 'filament.js',
-      '/js/filament-web/filament.wasm': 'filament.wasm',
-      '/js/sceneview-web.js': 'sceneview-web.js',
-      '/js/sceneview-mesh.mjs': 'sceneview-mesh.mjs',
-      '/assets/environments/neutral_ibl.ktx': '../../../../website-static/environments/neutral_ibl.ktx',
-    };
-    await page.route('https://sceneview.dev/**', route => {
-      const file = assets[new URL(route.request().url()).pathname];
-      return file ? route.fulfill({ path: join(__dirname, '../site/kotlin-bundle', file),
-        headers: { 'Access-Control-Allow-Origin': '*' } }) : route.abort();
-    });
-    await page.route('**/parts/index.html', route => route.fulfill({ contentType: 'text/html', body: html }));
-    await page.route('**/parts/piece.stl', route => route.fulfill({ body: cubeFiles().STL }));
-    await page.goto('/parts/index.html');
+    const requests = await serveSceneViewCdn(page);
+    await page.route('https://shop.test/parts/index.html', route => route.fulfill({ contentType: 'text/html', body: html }));
+    await page.route('https://shop.test/parts/piece.stl', route => route.fulfill({ body: cubeFiles().STL }));
+    await page.goto('https://shop.test/parts/index.html');
     await expect.poll(async () => (await drawnBox(page)).count).toBeGreaterThan(20_000);
+    const version = await page.evaluate(() => (window as any).sceneview.version);
+    expect(requests).toEqual([
+      'https://sceneview.dev/js/sceneview-web.js',
+      `https://sceneview.dev/js/sceneview-mesh.mjs?v=${version}`,
+    ]);
   });
+
+  for (const response of ['available', 'unavailable', 'out of date'] as const) {
+    test(`the README jsDelivr tag requests one matching reader when it is ${response}`, async ({ page }) => {
+      const readme = readFileSync(join(__dirname, '../../../sceneview-web/README.md'), 'utf8');
+      const [tag, src, version] = readme.match(
+        /<script src="(https:\/\/cdn\.jsdelivr\.net\/npm\/sceneview-web@([^/]+)\/sceneview-web\.js)"><\/script>/,
+      )!;
+      const reader = new URL(`sceneview-mesh.mjs?v=${version}`, src).href;
+      const requests: string[] = [];
+      await page.route('https://shop.test/parts/', route => route.fulfill({ contentType: 'text/html', body: tag }));
+      await page.route('**/sceneview-mesh.mjs*', route => {
+        requests.push(route.request().url());
+        const headers = { 'Access-Control-Allow-Origin': '*' };
+        if (response === 'unavailable') return route.fulfill({ status: 503, headers });
+        if (response === 'out of date') return route.fulfill({
+          contentType: 'text/javascript', headers, body: 'export const version = "0.0.1";',
+        });
+        return route.fulfill({
+          path: join(__dirname, '../site/kotlin-bundle/sceneview-mesh.mjs'), contentType: 'text/javascript', headers,
+        });
+      });
+      await page.route(src, route => route.fulfill({ path: BUNDLE_PATH }));
+      await page.goto('https://shop.test/parts/');
+      expect(requests).toEqual([]);
+      const result = await page.evaluate(async () => {
+        const obj = new TextEncoder().encode('v 0 0 0\nv 100 0 0\nv 0 100 0\nf 1 2 3');
+        try { return (await (window as any).sceneview.convertMesh(obj)).format; }
+        catch (error: any) { return error.message; }
+      });
+      expect(requests).toEqual([reader]);
+      if (response === 'unavailable') expect(result).toContain(reader);
+      else if (response === 'out of date') expect(result).toContain(`SceneView ${version}`);
+      else expect(result).toBe('OBJ');
+    });
+  }
 
   test('loadModel draws the same 0.1 m cube from GLB, STL, OBJ and PLY (#3491)', async ({ page }) => {
     const files = cubeFiles();
@@ -321,35 +351,12 @@ test.describe('SceneView Kotlin/JS bundle — browser init', () => {
   });
 
   test('view_3d_model opens nameless meshes in the WASM-free widget (#3491)', async ({ page }) => {
-    const { WIDGET_3D_VIEWER_HTML } = await import('../../../mcp/src/widgets');
     const files = cubeFiles(true); // Explicit OBJ normals here, generated normals in the Filament test.
     let body = files.GLB;
-    let converterRequests = 0;
-    let converterVersion: string | null = null;
-    let readerVersion: string | null = null;
-    // Serve the actual widget, converter and fallback locally under the widget's normal origin.
-    await page.route('https://sceneview.dev/**', route => {
-      const url = new URL(route.request().url());
-      switch (url.pathname) {
-        case '/widget':
-          return route.fulfill({ contentType: 'text/html', body: WIDGET_3D_VIEWER_HTML,
-            headers: { 'Content-Security-Policy': "script-src 'self' 'unsafe-inline'" } });
-        case '/download':
-          return route.fulfill({ contentType: 'application/octet-stream', body });
-        case '/js/sceneview-web.js':
-          converterRequests++;
-          converterVersion = url.searchParams.get('v');
-          return route.fulfill({ path: BUNDLE_PATH });
-        case '/js/sceneview-mesh.mjs':
-          readerVersion = url.searchParams.get('v');
-          return route.fulfill({ path: join(__dirname, '../site/kotlin-bundle/sceneview-mesh.mjs'),
-            contentType: 'text/javascript' });
-        case '/js/widget-fallback.js':
-          return route.fulfill({ path: join(__dirname, '../../../website-static/js/widget-fallback.js') });
-        default: return route.abort();
-      }
-    });
-    await page.goto('https://sceneview.dev/widget');
+    const requests = await openModelWidget(page);
+    await page.route('https://sceneview.dev/download?*', route => route.fulfill({
+      contentType: 'application/octet-stream', body, headers: { 'Access-Control-Allow-Origin': '*' },
+    }));
     for (const [format, bytes] of Object.entries(files)) {
       body = bytes;
       await page.evaluate(modelUrl => window.postMessage({
@@ -359,10 +366,13 @@ test.describe('SceneView Kotlin/JS bundle — browser init', () => {
       await expect(page.locator('#format')).toHaveText(format === 'GLB' ? format : format + ' · assumed mm');
       await expect(page.locator('#canvas')).toHaveCSS('opacity', '1');
       await expect(page.locator('#real-size')).toHaveText('≈ 10 cm tall');
-      expect(converterRequests).toBe(format === 'GLB' ? 0 : 1);
+      expect(requests).toHaveLength(format === 'GLB' ? 0 : 2);
     }
-    expect(converterVersion).toBeTruthy();
-    expect(readerVersion).toBe(converterVersion);
+    const version = await page.evaluate(() => (window as any).sceneview.version);
+    expect(requests).toEqual([
+      `https://sceneview.dev/js/sceneview-web.js?v=${version}`,
+      `https://sceneview.dev/js/sceneview-mesh.mjs?v=${version}`,
+    ]);
     await expect(page.locator('html')).toHaveAttribute('data-renderer', 'fallback');
   });
 

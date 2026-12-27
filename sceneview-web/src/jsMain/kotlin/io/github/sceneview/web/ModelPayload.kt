@@ -12,7 +12,7 @@ import org.w3c.fetch.Response
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.js.Promise
 
-// The published script retains a relative import(), cached by the browser or bundler.
+// Webpack resolves the reader beside the script or lets the app's bundler split it out.
 @JsModule("sceneview-mesh-loader")
 @JsNonModule
 private external fun loadMeshReader(): Promise<MeshReader>
