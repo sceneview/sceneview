@@ -208,7 +208,7 @@ class OneHudControlsTest {
         rule.setContent {
             SceneViewDemoTheme(darkTheme = dark) {
                 CompositionLocalProvider(
-                    LocalStageChrome provides if (dark) StageChrome.Dark else StageChrome.Light,
+                    LocalStageChrome provides if (dark) StageChrome.Media else StageChrome.Light,
                 ) {
                     StageModePill(
                         options = listOf("Balls", "Pendulum", "Table"),
@@ -283,7 +283,7 @@ class OneHudControlsTest {
                             variantNames = emptyList(),
                             selectedVariantIndex = -1,
                             onSelectEdition = {},
-                            activeLighting = ConfiguratorLighting.Studio,
+                            activeLighting = ConfiguratorLighting.Showroom,
                             onSelectLighting = {},
                             onSelectRole = {},
                             onSelectFinish = {},
