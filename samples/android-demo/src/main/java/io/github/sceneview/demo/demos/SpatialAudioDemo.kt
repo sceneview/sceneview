@@ -24,6 +24,8 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -43,7 +45,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -53,10 +57,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import dev.romainguy.kotlin.math.cross
 import dev.romainguy.kotlin.math.distance
-import androidx.lifecycle.compose.LifecycleStartEffect
 import io.github.sceneview.SceneScope
 import io.github.sceneview.SceneView
 import io.github.sceneview.SurfaceType
@@ -103,9 +108,7 @@ import io.github.sceneview.rememberView
 import io.github.sceneview.sample.LifecycleAwareLaunchedEffect
 import io.github.sceneview.sample.rememberMaterialInstance
 import io.github.sceneview.sample.rememberUnlitMaterialInstance
-import io.github.sceneview.utils.forwardDirection
 import io.github.sceneview.utils.screenToRay
-import io.github.sceneview.utils.upDirection
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -169,13 +172,16 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
     val audioSource = rememberAudioSource("audio/bell.wav")
     var audioController by remember { mutableStateOf<AudioController?>(null) }
 
-    // Where the speaker stands, around the listener. A drag writes both; the orbit turns the angle and
+    // Where the speaker stands, around the listener. A drag moves both; the orbit turns the angle and
     // brings the reach back to 1, the path itself.
-    var pathAngleRad by remember { mutableFloatStateOf(SpatialAudioStage.START_ANGLE_RAD) }
-    var pathReach by remember { mutableFloatStateOf(1f) }
+    var pathAngleRad by rememberSaveable { mutableFloatStateOf(SpatialAudioStage.START_ANGLE_RAD) }
+    var pathReach by rememberSaveable { mutableFloatStateOf(1f) }
     // Which way the listener faces: the way the camera looks. `onFrame` keeps it up to date.
     var listenerHeading by remember { mutableFloatStateOf(SpatialAudioStage.CAMERA_AZIMUTH_DEGREES) }
     var waveProgress by remember { mutableFloatStateOf(QA_WAVE_PROGRESS) }
+    val dragSession = remember { SpatialAudioDragSession() }
+    // Where the finger wants the speaker, until the speaker is there.
+    var dragTarget by remember { mutableStateOf<Position?>(null) }
 
     // A `MediaPlayer` knows nothing of the screen: left alone, the loop rings on after Home or the
     // lock button. It plays only while the sound is on **and** the app is in front.
@@ -192,7 +198,8 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
             withFrameNanos { nowNanos ->
                 val dtSec = (nowNanos - lastNanos).coerceAtLeast(0L) / NANOS_PER_SECOND
                 lastNanos = nowNanos
-                if (autoOrbit) {
+                // A finger on the speaker holds it still, before it moves it.
+                if (autoOrbit && !dragSession.holding) {
                     pathAngleRad = (pathAngleRad + dtSec * SpatialAudioStage.TAU * ORBIT_REV_PER_SEC) %
                         SpatialAudioStage.TAU
                     pathReach = SpatialAudioStage.easeToPath(pathReach, dtSec)
@@ -200,6 +207,29 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
                 if (audioEnabled) {
                     waveProgress = (waveProgress + dtSec / WAVE_PERIOD_SEC) % 1f
                 }
+            }
+        }
+    }
+
+    // A finger that crosses the listener is on the other side at once. The speaker goes round them, so
+    // the bell is heard on its way from one ear to the other.
+    LaunchedEffect(dragTarget != null) {
+        if (dragTarget == null) return@LaunchedEffect
+        var lastNanos = withFrameNanos { it }
+        while (true) {
+            withFrameNanos { nowNanos ->
+                val target = dragTarget ?: return@withFrameNanos
+                val dtSec = (nowNanos - lastNanos).coerceAtLeast(0L) / NANOS_PER_SECOND
+                lastNanos = nowNanos
+                val next = SpatialAudioStage.goRound(
+                    from = SpatialAudioStage.pathPosition(pathAngleRad, pathReach),
+                    to = target,
+                    maxTurn = dtSec * SpatialAudioStage.TAU * DRAG_REV_PER_SEC,
+                )
+                val (angle, reach) = SpatialAudioStage.pathOf(next)
+                pathAngleRad = angle
+                pathReach = reach
+                if (next == target && !dragSession.holding) dragTarget = null
             }
         }
     }
@@ -219,14 +249,15 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
     val accentColor = MaterialTheme.demoAccent
     val compactHeight = isDemoCompactHeight()
     val beaconNodes = remember { mutableSetOf<Node>() }
-    val dragSession = remember { SpatialAudioDragSession() }
+    val touchSlop = LocalViewConfiguration.current.touchSlop
 
     val locale = LocalLocale.current.platformLocale
-    val readoutText = stringResource(
-        R.string.demo_spatial_audio_readout,
-        formatMeasureLength(listenerDistance, locale),
-        (gain * 100f).roundToInt(),
-    )
+    val distanceText = formatMeasureLength(listenerDistance, locale)
+    val readoutText = if (audioEnabled) {
+        stringResource(R.string.demo_spatial_audio_readout, distanceText, (gain * 100f).roundToInt())
+    } else {
+        stringResource(R.string.demo_spatial_audio_readout_off, distanceText)
+    }
 
     DemoScaffold(
         title = stringResource(R.string.demo_spatial_audio_title),
@@ -240,6 +271,7 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
             falloffMode = FalloffMode.Inverse
             audioEnabled = true
             autoOrbit = true
+            dragTarget = null
             pathAngleRad = SpatialAudioStage.START_ANGLE_RAD
             pathReach = 1f
             recenter.recenter()
@@ -247,13 +279,20 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
         dock = listOf(
             DockItem(
                 icon = if (audioEnabled) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff,
-                label = stringResource(R.string.demo_spatial_audio_play),
+                // The label is what a screen reader says: what a tap does, hence what is on.
+                label = stringResource(
+                    if (audioEnabled) R.string.demo_spatial_audio_turn_off else R.string.demo_spatial_audio_turn_on
+                ),
+                caption = stringResource(R.string.demo_spatial_audio_play),
                 onClick = { audioEnabled = !audioEnabled },
                 selected = audioEnabled,
             ),
             DockItem(
                 icon = if (autoOrbit) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                label = stringResource(R.string.demo_spatial_audio_orbit),
+                label = stringResource(
+                    if (autoOrbit) R.string.demo_spatial_audio_orbit_stop else R.string.demo_spatial_audio_orbit_start
+                ),
+                caption = stringResource(R.string.demo_spatial_audio_orbit),
                 onClick = { autoOrbit = !autoOrbit },
                 selected = autoOrbit,
             ),
@@ -321,32 +360,27 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
                     when (event.actionMasked) {
                         MotionEvent.ACTION_DOWN -> {
                             val hitBeacon = collisionSystem.hitTest(event).any { it.node in beaconNodes }
-                            if (hitBeacon) {
-                                autoOrbit = false
-                                dragSession.onStartDrag(latestSourcePosition, stagePointUnder(event))
-                            } else {
-                                false
-                            }
+                            hitBeacon && dragSession.onDown(event.x, event.y)
                         }
                         MotionEvent.ACTION_MOVE -> {
-                            if (!dragSession.canMove(event.pointerCount)) return@SceneView false
-                            dragSession.follow(stagePointUnder(event))?.let { (angle, reach) ->
-                                pathAngleRad = angle
-                                pathReach = reach
+                            if (!dragSession.holding) return@SceneView false
+                            val under = stagePointUnder(event)
+                            if (!dragSession.dragging && dragSession.isBeyondTap(event.x, event.y, touchSlop)) {
+                                autoOrbit = false
+                                dragSession.onStartDrag(latestSourcePosition, under)
                             }
+                            if (dragSession.dragging) dragSession.follow(under)?.let { dragTarget = it }
                             true
                         }
-                        MotionEvent.ACTION_UP -> dragSession.onPrimaryUp()
-                        MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_CANCEL ->
-                            dragSession.onSecondaryOrCancel()
+                        MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_CANCEL ->
+                            dragSession.letGo()
                         else -> false
                     }
                 },
                 onFrame = { nanos ->
                     firstFrame.onFrame(nanos)
-                    val camera = view.camera ?: return@SceneView
-                    val forward = camera.forwardDirection
-                    val up = camera.upDirection
+                    val forward = cameraNode.forwardDirection
+                    val up = cameraNode.upDirection
                     setSpatialAudioListenerPose(position = SpatialAudioStage.EARS, forward = forward, up = up)
                     // Read from the camera's right, which stays level however far down it looks.
                     val right = cross(forward, up)
@@ -673,16 +707,19 @@ private fun SpatialAudioHudPill(
                 overflow = TextOverflow.Ellipsis,
             )
             // One bar per ear, filling from the middle outward: the side that hears the bell is the side
-            // that grows. A screen reader has the distance and the volume in words.
-            Row(
-                modifier = Modifier.fillMaxWidth().clearAndSetSemantics { },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
-            ) {
-                EarLabel(stringResource(R.string.demo_spatial_audio_left))
-                EarMeter(level = left, modifier = Modifier.weight(1f).graphicsLayer { scaleX = -1f })
-                EarMeter(level = right, modifier = Modifier.weight(1f))
-                EarLabel(stringResource(R.string.demo_spatial_audio_right))
+            // that grows. A screen reader has the distance and the volume in words. Left stays on the left
+            // in every language: these are the sides of the scene.
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().clearAndSetSemantics { },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
+                ) {
+                    EarLabel(stringResource(R.string.demo_spatial_audio_left))
+                    EarMeter(level = left, modifier = Modifier.weight(1f).graphicsLayer { scaleX = -1f })
+                    EarMeter(level = right, modifier = Modifier.weight(1f))
+                    EarLabel(stringResource(R.string.demo_spatial_audio_right))
+                }
             }
         }
         Spacer(modifier = Modifier.width(SceneViewTokens.Space.xs))
@@ -742,6 +779,9 @@ private fun FalloffSelector(falloffMode: FalloffMode, onSelect: (FalloffMode) ->
 
 private const val NANOS_PER_SECOND = 1_000_000_000f
 private const val ORBIT_REV_PER_SEC = 0.16f
+
+/** Half a turn around the listener in a third of a second: a drag never waits, a crossing is heard. */
+private const val DRAG_REV_PER_SEC = 1.5f
 private const val WAVE_PERIOD_SEC = 1.8f
 private const val WAVE_BASE_RADIUS = 0.17f
 private const val WAVE_MIN_SCALE = 1.0f

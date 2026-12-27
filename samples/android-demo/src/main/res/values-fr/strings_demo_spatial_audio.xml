@@ -8,7 +8,12 @@
     <string name="demo_spatial_audio_right">D</string>
     <string name="demo_spatial_audio_play">Son</string>
     <string name="demo_spatial_audio_orbit">Orbite</string>
+    <string name="demo_spatial_audio_turn_on">Activer le son</string>
+    <string name="demo_spatial_audio_turn_off">Couper le son</string>
+    <string name="demo_spatial_audio_orbit_start">Lancer l\'orbite</string>
+    <string name="demo_spatial_audio_orbit_stop">Arrêter l\'orbite</string>
     <string name="demo_spatial_audio_readout">À %1$s · Volume %2$d%%</string>
+    <string name="demo_spatial_audio_readout_off">À %1$s · Son coupé</string>
     <string name="demo_spatial_audio_falloff_label">Atténuation</string>
     <string name="demo_spatial_audio_inverse">Inverse</string>
     <string name="demo_spatial_audio_linear">Linéaire</string>

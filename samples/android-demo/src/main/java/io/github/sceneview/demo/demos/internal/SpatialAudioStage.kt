@@ -8,12 +8,14 @@ import io.github.sceneview.demo.R
 import io.github.sceneview.demo.fitOrbitRadius
 import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Position
+import kotlin.math.IEEErem
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.hypot
+import kotlin.math.sign
 import kotlin.math.sin
 
 /**
@@ -66,6 +68,9 @@ internal object SpatialAudioStage {
     /** How close to the listener, and how far, the speaker can be dragged. */
     const val MIN_DRAG_RADIUS: Float = 0.25f
     const val MAX_DRAG_RADIUS: Float = 0.46f
+
+    /** Closer than this to the center, a finger is over the listener: it points to no side of them. */
+    const val LISTENER_RADIUS: Float = 0.06f
 
     /** Where the path starts, and stands still in QA mode: at the listener's left. */
     const val START_ANGLE_RAD: Float = 2.66f
@@ -122,6 +127,28 @@ internal object SpatialAudioStage {
             z = sin(angleRad) * PATH_HALF_Z * reach,
         )
 
+    /** Angle and reach of a bell at [position]: the inverse of [pathPosition]. */
+    fun pathOf(position: Position): Pair<Float, Float> {
+        val x = position.x / PATH_HALF_X
+        val z = position.z / PATH_HALF_Z
+        return atan2(z, x) to hypot(x, z)
+    }
+
+    /**
+     * Where a speaker at [from] is next, on its way to [to]: it turns around the listener by [maxTurn]
+     * radians at most, the short way.
+     */
+    fun goRound(from: Position, to: Position, maxTurn: Float): Position {
+        val start = atan2(from.z, from.x)
+        val turn = (atan2(to.z, to.x) - start).IEEErem(TAU)
+        if (abs(turn) <= maxTurn) return to
+        return around(start + maxTurn * sign(turn), hypot(to.x, to.z))
+    }
+
+    /** The place of the bell at [radius] meters from the listener, in the [direction] given in radians. */
+    fun around(direction: Float, radius: Float): Position =
+        Position(x = cos(direction) * radius, y = EMITTER_Y, z = sin(direction) * radius)
+
     /**
      * The part of the bell that reaches the left ear, then the right one, for a listener turned by
      * [headingDegrees] around the vertical axis (0 faces -Z, as a camera does).
@@ -155,55 +182,67 @@ internal object SpatialAudioStage {
 }
 
 /**
- * Multi-touch guard for dragging the spatial audio beacon directly in 3D: a second finger
- * (`ACTION_POINTER_DOWN`) or `ACTION_CANCEL` ends the drag cleanly until every finger lifts.
+ * One finger on the speaker. It holds the speaker still, then drags it once it has traveled farther than
+ * a tap does: a tap, or a pinch that starts there, moves nothing. A second finger lets go of the speaker
+ * until the next touch.
  */
 internal class SpatialAudioDragSession {
+    /** A finger is down on the speaker, which stands still under it or follows it. */
+    var holding: Boolean = false
+        private set
+
+    /** That finger has traveled farther than a tap: the speaker follows it. */
     var dragging: Boolean = false
         private set
-    private var waitForAllPointersUp: Boolean = false
+
+    private var downX = 0f
+    private var downY = 0f
     private var grip: Position = Position()
+    private var direction = 0f
+
+    /** A finger lands on the speaker, at ([x], [y]) on the screen. */
+    fun onDown(x: Float, y: Float): Boolean {
+        holding = true
+        dragging = false
+        downX = x
+        downY = y
+        return true
+    }
+
+    /** Whether the finger, now at ([x], [y]), is more than [slop] pixels away from where it landed. */
+    fun isBeyondTap(x: Float, y: Float, slop: Float): Boolean = hypot(x - downX, y - downY) > slop
 
     /**
      * Takes hold of a speaker standing at [source], by the point [under] the finger. The gap between
      * the two is kept for the whole drag: grabbed by its dome, whose ray lands well behind it, the
      * speaker does not jump back to that point.
      */
-    fun onStartDrag(source: Position, under: Position?): Boolean {
-        waitForAllPointersUp = false
+    fun onStartDrag(source: Position, under: Position?) {
         dragging = true
         grip = if (under != null) source - under else Position()
-        return true
+        direction = atan2(source.z, source.x)
     }
 
     /**
-     * Angle and reach, for [SpatialAudioStage.pathPosition], of a speaker whose finger is over [under].
-     * It stops at [SpatialAudioStage.MAX_DRAG_RADIUS], and goes round the listener rather than through.
+     * Where the finger over [under] wants the speaker: between [SpatialAudioStage.MIN_DRAG_RADIUS] and
+     * [SpatialAudioStage.MAX_DRAG_RADIUS], and on the side it was on for as long as the finger is over
+     * the listener, where the smallest move would send it to any other.
      */
-    fun follow(under: Position?): Pair<Float, Float>? {
+    fun follow(under: Position?): Position? {
         val held = under?.plus(grip) ?: return null
-        val direction = atan2(held.z, held.x)
         val radius = hypot(held.x, held.z)
-            .coerceIn(SpatialAudioStage.MIN_DRAG_RADIUS, SpatialAudioStage.MAX_DRAG_RADIUS)
-        val x = cos(direction) * radius / SpatialAudioStage.PATH_HALF_X
-        val z = sin(direction) * radius / SpatialAudioStage.PATH_HALF_Z
-        return atan2(z, x) to hypot(x, z)
+        if (radius >= SpatialAudioStage.LISTENER_RADIUS) direction = atan2(held.z, held.x)
+        return SpatialAudioStage.around(
+            direction,
+            radius.coerceIn(SpatialAudioStage.MIN_DRAG_RADIUS, SpatialAudioStage.MAX_DRAG_RADIUS),
+        )
     }
 
-    fun canMove(pointerCount: Int): Boolean =
-        dragging && !waitForAllPointersUp && pointerCount == 1
-
-    fun onSecondaryOrCancel(): Boolean {
-        val wasDragging = dragging
+    /** The finger lifts, or a second one lands. Returns whether the speaker was held. */
+    fun letGo(): Boolean {
+        val wasHolding = holding
+        holding = false
         dragging = false
-        waitForAllPointersUp = true
-        return wasDragging
-    }
-
-    fun onPrimaryUp(): Boolean {
-        val wasDragging = dragging && !waitForAllPointersUp
-        dragging = false
-        waitForAllPointersUp = false
-        return wasDragging
+        return wasHolding
     }
 }

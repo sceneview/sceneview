@@ -11,8 +11,14 @@
     <string name="demo_spatial_audio_right">R</string>
     <string name="demo_spatial_audio_play">Sound</string>
     <string name="demo_spatial_audio_orbit">Orbit</string>
+    <!-- What a screen reader says for the two buttons above. -->
+    <string name="demo_spatial_audio_turn_on">Turn the sound on</string>
+    <string name="demo_spatial_audio_turn_off">Turn the sound off</string>
+    <string name="demo_spatial_audio_orbit_start">Start the orbit</string>
+    <string name="demo_spatial_audio_orbit_stop">Stop the orbit</string>
     <!-- %1$s = distance in meters, already formatted; %2$d = volume percent. -->
     <string name="demo_spatial_audio_readout">%1$s away · %2$d%% volume</string>
+    <string name="demo_spatial_audio_readout_off">%1$s away · Sound off</string>
     <string name="demo_spatial_audio_falloff_label">Distance falloff</string>
     <string name="demo_spatial_audio_inverse">Inverse</string>
     <string name="demo_spatial_audio_linear">Linear</string>

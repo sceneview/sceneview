@@ -13,6 +13,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -47,10 +48,7 @@ class SpatialAudioStageTest {
         val azimuth = heading / 360f * SpatialAudioStage.TAU
         val right = Position(x = cos(azimuth), z = -sin(azimuth))
         val session = SpatialAudioDragSession().apply { onStartDrag(Position(), Position()) }
-        val bells = (-20..20).map { step ->
-            val (angle, reach) = session.follow(right * (step / 20f))!!
-            SpatialAudioStage.pathPosition(angle, reach)
-        }
+        val bells = (-20..20).map { step -> session.follow(right * (step / 20f))!! }
 
         assertTrue(rightOverLeft(bells.first(), heading) < -CLEAR_DECIBELS)
         assertTrue(rightOverLeft(bells.last(), heading) > CLEAR_DECIBELS)
@@ -62,6 +60,39 @@ class SpatialAudioStageTest {
             val near = decibels(gain(mode, Position(SpatialAudioStage.MIN_DRAG_RADIUS, SpatialAudioStage.EMITTER_Y, 0f)))
             val far = decibels(gain(mode, bells.last()))
             assertTrue("$mode: ${near - far} dB", near - far > 5f)
+        }
+    }
+
+    @Test
+    fun `a finger across the listener takes the bell round them, without a jump`() {
+        val start = SpatialAudioStage.around(PI.toFloat(), SpatialAudioStage.PATH_HALF_X)
+        val session = SpatialAudioDragSession().apply { onStartDrag(start, start) }
+        val frame = 1f / 60f
+        val maxTurn = frame * 1.5f * SpatialAudioStage.TAU
+        // Half a second from side to side, two centimeters off the center, then a second of rest.
+        var bell = start
+        val bells = (0..90).map { step ->
+            val x = -SpatialAudioStage.PATH_HALF_X + 2f * SpatialAudioStage.PATH_HALF_X * minOf(step / 30f, 1f)
+            bell = SpatialAudioStage.goRound(bell, session.follow(Position(x, SpatialAudioStage.EMITTER_Y, 0.02f))!!, maxTurn)
+            bell
+        }
+
+        assertTrue(rightOverLeft(bells.first(), 0f) < -CLEAR_DECIBELS)
+        assertTrue(rightOverLeft(bells.last(), 0f) > CLEAR_DECIBELS)
+        for ((before, after) in bells.zipWithNext()) {
+            val step = distance(before, after)
+            assertTrue("a step of $step m", step <= maxTurn * SpatialAudioStage.PATH_HALF_X + 0.02f)
+            assertTrue(hypot(after.x, after.z) >= SpatialAudioStage.MIN_DRAG_RADIUS - 1e-4f)
+        }
+    }
+
+    @Test
+    fun `a finger resting on the listener leaves the bell where it is`() {
+        val start = SpatialAudioStage.around(1f, SpatialAudioStage.MIN_DRAG_RADIUS)
+        val session = SpatialAudioDragSession().apply { onStartDrag(start, start) }
+        for (step in 0 until 12) {
+            val trembling = SpatialAudioStage.around(step / 12f * SpatialAudioStage.TAU, 0.03f)
+            assertEquals(0f, distance(start, session.follow(trembling)!!), 1e-4f)
         }
     }
 
@@ -131,11 +162,11 @@ class SpatialAudioStageTest {
         val under = speaker + Position(-0.1f, 0f, -0.25f)
         session.onStartDrag(speaker, under)
 
-        val (angle, reach) = session.follow(under)!!
+        assertEquals(0f, distance(speaker, session.follow(under)!!), 1e-4f)
+        val (angle, reach) = SpatialAudioStage.pathOf(speaker)
         assertEquals(0f, distance(speaker, SpatialAudioStage.pathPosition(angle, reach)), 1e-4f)
 
-        val (farAngle, farReach) = session.follow(under + Position(5f, 0f, 0f))!!
-        val far = SpatialAudioStage.pathPosition(farAngle, farReach)
+        val far = session.follow(under + Position(5f, 0f, 0f))!!
         assertEquals(SpatialAudioStage.MAX_DRAG_RADIUS, hypot(far.x, far.z), 1e-4f)
         assertNull("a finger above the horizon moves nothing", session.follow(null))
     }
@@ -149,20 +180,30 @@ class SpatialAudioStageTest {
     }
 
     @Test
-    fun `multi-touch drag session cancels cleanly on second finger and recovers on next drag`() {
+    fun `a tap holds the speaker without dragging it`() {
         val session = SpatialAudioDragSession()
-        assertTrue(session.onStartDrag(Position(), Position()))
-        assertTrue(session.canMove(pointerCount = 1))
+        assertTrue(session.onDown(100f, 100f))
+        assertTrue(session.holding)
+        assertFalse(session.isBeyondTap(105f, 104f, slop = 16f))
+        assertTrue(session.isBeyondTap(112f, 116f, slop = 16f))
+        assertFalse(session.dragging)
+        assertTrue(session.letGo())
+        assertFalse(session.holding)
+    }
 
-        assertTrue(session.onSecondaryOrCancel())
-        assertFalse(session.canMove(pointerCount = 2))
-        assertFalse(session.canMove(pointerCount = 1))
-        assertFalse(session.onPrimaryUp())
+    @Test
+    fun `a second finger lets go of the speaker until the next touch`() {
+        val session = SpatialAudioDragSession()
+        session.onDown(0f, 0f)
+        session.onStartDrag(Position(), Position())
+        assertTrue(session.dragging)
 
-        // Second consecutive drag works normally.
-        assertTrue(session.onStartDrag(Position(), Position()))
-        assertTrue(session.canMove(pointerCount = 1))
-        assertTrue(session.onPrimaryUp())
+        assertTrue(session.letGo())
+        assertFalse(session.holding || session.dragging)
+        assertFalse("the last finger up is not the speaker's", session.letGo())
+
+        assertTrue(session.onDown(0f, 0f))
+        assertTrue(session.holding)
         assertFalse(session.dragging)
     }
 
