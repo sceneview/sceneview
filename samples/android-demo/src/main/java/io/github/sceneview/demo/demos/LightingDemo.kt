@@ -618,7 +618,7 @@ fun LightingDemo(onBack: () -> Unit) {
  * opening the file to learn SceneView lighting reach the stage and rigs first.
  */
 @Composable
-private fun LightingSettingsControls(
+internal fun LightingSettingsControls(
     rig: LightingRig,
     onSelectRig: (LightingRig) -> Unit,
     environmentOption: LightingStage.EnvironmentOption,
