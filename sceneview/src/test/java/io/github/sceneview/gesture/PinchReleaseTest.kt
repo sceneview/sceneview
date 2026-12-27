@@ -100,6 +100,25 @@ class PinchReleaseTest {
     }
 
     @Test
+    fun `a pinch released in motion does not glide under the finger left`() {
+        val detector = CameraGestureDetector({ 1920 }, manipulator)
+        detector.send(MotionEvent.ACTION_DOWN, 0L, 400f)
+        detector.send(MotionEvent.ACTION_POINTER_DOWN, 5L, 400f, 700f, index = 1)
+        for (step in 1..12) {
+            detector.send(MotionEvent.ACTION_MOVE, 5L + step * 16L, 400f - step * 10f, 700f + step * 10f)
+        }
+        detector.send(MotionEvent.ACTION_POINTER_UP, 200L, 280f, 820f, index = 1)
+
+        val released = distance
+        coast()
+        assertEquals("one finger still holds the camera", released, distance, 1e-4f)
+
+        detector.send(MotionEvent.ACTION_UP, 1200L, 280f)
+        coast()
+        assertEquals("it rested before it lifted", released, distance, 1e-4f)
+    }
+
+    @Test
     fun `a zoom button written in pixels keeps the step it had`() {
         // The "Zoom in" button of the 4.83 migration notes: no ratio in a separation of 0.
         manipulator.scrollUpdate(0, 0, prevSeparation = 0f, currSeparation = 100f)

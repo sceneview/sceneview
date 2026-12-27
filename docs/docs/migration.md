@@ -70,9 +70,8 @@ touch, the camera ends it at the next touch-down, instead of jumping to the new 
 `CameraManipulator` then receives `scrollEnd()` for a pinch, `grabEnd()` and `stopInertia()`: let each
 of them do nothing when there is nothing to end.
 
-A camera gesture also ends as soon as one of its fingers lifts or another one lands, and the next one
-starts from where the fingers are. Lift a finger during a pinch, put it back elsewhere: the camera no
-longer jumps.
+A camera gesture also ends when its fingers change, and the next one starts from where the fingers
+are. Lift a finger during a pinch, put it back elsewhere: the camera no longer jumps.
 
 A touch has one owner until the last finger lifts. An editable node owns it when the finger lands on
 the node, or drifts onto it while the touch is still a tap (8 dp). Otherwise the camera owns it: an
