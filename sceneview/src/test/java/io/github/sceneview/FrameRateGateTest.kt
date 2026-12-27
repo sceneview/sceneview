@@ -271,6 +271,54 @@ class FrameRateGateTest {
         assertFalse("a disposed scene must not be kept awake by a surviving caller", gate.isDirty)
     }
 
+    // ── A frame on screen (#3717) ────────────────────────────────────────────────────────────────
+
+    @Test
+    fun aViewIsOnScreenAtItsSecondFrame() {
+        val gate = FrameRateGate()
+        val invalidator = RenderInvalidator().apply { attach(gate) }
+        assertFalse(invalidator.hasPresented)
+
+        gate.didRender(frameTimeNanos = 1_000_000_000L)
+        assertFalse(
+            "the first frame is only handed to Filament: the scene's own programs can keep it " +
+                "off the screen for a second, and a model loaded meanwhile must not wait",
+            invalidator.hasPresented
+        )
+
+        gate.didRender(frameTimeNanos = 1_016_000_000L)
+        assertTrue(invalidator.hasPresented)
+    }
+
+    @Test
+    fun anotherViewOnTheSameGateHasDrawnNothing() {
+        val gate = FrameRateGate()
+        val first = Any()
+        gate.presentsWith(first)
+        repeat(2) { gate.didRender(frameTimeNanos = 1_000_000_000L + it) }
+        assertTrue(gate.hasPresented)
+
+        gate.presentsWith(first)
+        assertTrue("the same view attached again keeps its frames", gate.hasPresented)
+
+        // ARSceneView keeps its gate when its view is replaced.
+        gate.presentsWith(Any())
+        assertFalse(gate.hasPresented)
+    }
+
+    @Test
+    fun aDetachedInvalidatorHasNothingOnScreen() {
+        val gate = FrameRateGate()
+        val invalidator = RenderInvalidator().apply { attach(gate) }
+        repeat(2) { gate.didRender(frameTimeNanos = 1_000_000_000L + it) }
+        assertTrue(invalidator.hasPresented)
+
+        invalidator.detach(gate)
+
+        assertFalse(invalidator.hasPresented)
+        assertNull("a disposed view must not be compiled for", invalidator.view)
+    }
+
     // ── Scene → invalidator registry (#3723) ─────────────────────────────────────────────────────
 
     /** A view as the registry sees it: its invalidator wired to its own gate, parked. */

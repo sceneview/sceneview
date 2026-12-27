@@ -1363,8 +1363,8 @@ fun ARSceneView(
     // frame, never remove one.
     val frameRateGate = remember { FrameRateGate() }
     val sceneInvalidator = remember { RenderInvalidator() }
-    DisposableEffect(frameRateGate, sceneInvalidator) {
-        sceneInvalidator.attach(frameRateGate)
+    DisposableEffect(frameRateGate, sceneInvalidator, view) {
+        sceneInvalidator.attach(frameRateGate, view)
         onDispose { sceneInvalidator.detach(frameRateGate) }
     }
     DisposableEffect(scene, sceneInvalidator) {

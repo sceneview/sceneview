@@ -369,3 +369,6 @@ __pycache__/
 /qa-captures/
 /website-static/web-demo
 /.sceneview-icon.svg
+
+# Models staged for tools/first-frame/trials.sh
+sceneview/src/androidTest/assets/first-frame/

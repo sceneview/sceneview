@@ -267,6 +267,9 @@ class ModelLoader(
     // Model destroys waiting for their load to settle (#3981): the loader's own natives outlive them.
     private val settlingDestroys = SettlingDestroys(engine)
 
+    // Builds a model's shader programs before a suspending load hands it out.
+    internal val shaders = ModelShaders(engine)
+
     // Asked before every call into gltfio that a destroyed loader or engine would turn into a
     // native abort (see LoaderLifecycle).
     private val lifecycle = LoaderLifecycle(isEngineAlive = { engine.isValid })
@@ -623,6 +626,8 @@ class ModelLoader(
         unit: ModelUnit?,
         onLoadBegun: (Model) -> R,
     ): R? {
+        // What is on screen now is what building the model's programs at its first draw would hold.
+        val onScreen = shaders.viewsOnScreen()
         val logPath = fileLocation.withoutQueryOrFragment()
         // As it is set when the load starts, not once the file is there.
         val keepsTriangles = keepPartTriangles
@@ -787,7 +792,15 @@ class ModelLoader(
                     EmissiveScale.record(model, emissiveStrengths)
                     recordFraming(model, restPose, hasSkins, animationData)
                     if (keepsTriangles) PickGeometries.read(model) { pickGeometry } else PickGeometries.record(model, pickFile)
-                    onLoadBegun(model)
+                    val loaded = onLoadBegun(model)
+                    // The textures decode meanwhile. The first frame that draws the model then
+                    // finds its programs built, rather than holding the picture to build them.
+                    shaders.prepare(model, onScreen)
+                    if (model !in models) {
+                        onDestroyedMeanwhile()
+                        return@withContext null
+                    }
+                    loaded
                 }
             }
         } catch (failure: UnloadableModelException) {

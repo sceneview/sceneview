@@ -574,7 +574,7 @@ fun SceneView(
     // never see the composable — `Node.attachedScene` is the one handle they all have.
     val sceneInvalidator = remember(engine, view, renderer) { RenderInvalidator() }
     DisposableEffect(frameRateGate, sceneInvalidator, scene) {
-        sceneInvalidator.attach(frameRateGate)
+        sceneInvalidator.attach(frameRateGate, view)
         SceneRenderInvalidators.register(scene, sceneInvalidator)
         // And by engine, for the one change no node announces: a geometry upload that had to
         // wait for the previous one and left from a Filament callback (#4365).
