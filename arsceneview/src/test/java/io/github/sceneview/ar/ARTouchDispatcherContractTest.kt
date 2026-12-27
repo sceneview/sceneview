@@ -16,7 +16,7 @@ import java.io.File
 class ARTouchDispatcherContractTest {
     // Composing ARSceneView itself needs Filament JNI and an ARCore session.
     private val dispatcher = File("src/main/java/io/github/sceneview/ar/ARSceneView.kt").readText()
-        .substringAfter("val touchDispatcher: (MotionEvent) -> Unit = { event ->")
+        .substringAfter("val touchDispatcher = remember(gestureDetector) {")
         .substringBefore("// ── SceneRenderer")
 
     @Test

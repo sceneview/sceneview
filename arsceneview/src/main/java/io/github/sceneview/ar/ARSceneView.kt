@@ -117,9 +117,8 @@ import io.github.sceneview.ar.scene.resolvePlaneVisibility
 import io.github.sceneview.collision.CollisionSystem
 import io.github.sceneview.collision.HitResult
 import io.github.sceneview.environment.Environment
-import io.github.sceneview.gesture.CameraGestureDetector
 import io.github.sceneview.gesture.GestureDetector
-import io.github.sceneview.gesture.replayHandedBackDown
+import io.github.sceneview.gesture.arTouchDispatcher
 import io.github.sceneview.loaders.EnvironmentLoader
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.loaders.ModelLoader
@@ -648,8 +647,10 @@ internal fun planeDepthConfigurationKey(
  *                                 and pass it unconditionally: it costs nothing outside
  *                                 [startMirroring][SurfaceMirrorer.startMirroring] /
  *                                 [stopMirroring][SurfaceMirrorer.stopMirroring].
- * @param onGestureListener        Gesture callbacks — tap, double-tap, drag, pinch, etc.
- * @param onTouchEvent             Raw touch event callback with optional hit result.
+ * @param onGestureListener        The first finger picks the node for a drag, twist or pinch.
+ *                                 An empty-space tap still reports a null node.
+ * @param onTouchEvent             The original event and the hit at its current position. Return
+ *                                 true to consume the event before it reaches nodes and gestures.
  * @param permissionHandler        [ARPermissionHandler] for camera permission and ARCore install
  *                                 checks. Auto-created from the host [ComponentActivity][androidx.activity.ComponentActivity]
  *                                 when available, registered under a key of its own
@@ -1250,12 +1251,6 @@ fun ARSceneView(
     // ── Gesture detection ────────────────────────────────────────────────────────────────────────
 
     val gestureDetector = remember(context) { GestureDetector(context = context, listener = null) }
-    val cameraGestureDetectorRef = remember { AtomicReference<CameraGestureDetector?>(null) }
-
-    // Node that consumed the current gesture's ACTION_DOWN, and therefore owns the whole stream
-    // until it ends (#2845). Mirrors `SceneView.touchDispatcher` — an AR scene renders the same
-    // interactive `ViewNode`s (the Point & Ask demo pins Compose answer panels in the room).
-    val capturedTouchNodeRef = remember { AtomicReference<Node?>(null) }
 
     // A tap is confirmed from a Handler after the double-tap timeout, so the app's callback can run
     // once the session has paused; `createAnchor()` then throws SessionPausedException from the
@@ -1276,58 +1271,12 @@ fun ARSceneView(
     // Both surface listeners outlive changes to the collision system and the app's callback.
     val currentCollisionSystem = rememberUpdatedState(collisionSystem)
     val currentOnTouchEvent = rememberUpdatedState(onTouchEvent)
-    // True while the scene's detectors hold a stream they have not seen the end of.
-    val detectorsMidStreamRef = remember { AtomicBoolean(false) }
-    val touchDispatcher: (MotionEvent) -> Unit = { event ->
-        val hitResult = currentCollisionSystem.value.hitTest(event).firstOrNull { it.node.isTouchable }
-        val hitNode = hitResult?.node
-        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-            // A new gesture supersedes a stream still held by an earlier one (it ended off-node,
-            // so no UP ever reached its owner). Let the old owner release its press, but never
-            // let it consume this DOWN: the new gesture belongs to whatever it hits now.
-            capturedTouchNodeRef.getAndSet(null)?.takeIf { it !== hitNode }?.onCapturedTouchEvent(event)
-        }
-        // Touch-target capture (#2845): the node that consumed the ACTION_DOWN also gets the
-        // events whose ray misses it, so it can end its own gesture. `onCapturedTouchEvent`
-        // defaults to `false`, leaving every other node on the untouched path below.
-        val capturedNode = capturedTouchNodeRef.get()?.takeIf { it !== hitNode }
-        var consumedByNode = false
-        var reachedDetectors = false
-        // The raw callback keeps its absolute priority, capture or not.
-        if (currentOnTouchEvent.value?.invoke(event, hitResult) != true) {
-            consumedByNode = capturedNode?.onCapturedTouchEvent(event) == true ||
-                    (hitResult != null && hitNode?.onTouchEvent(event, hitResult) == true)
-            if (!consumedByNode) {
-                reachedDetectors = true
-                // A drag that started on an interactive ViewNode may just have been handed back
-                // (#4033): replay the DOWN the detectors never saw. Mirrors SceneView.
-                replayHandedBackDown(
-                    event, capturedTouchNodeRef.get(), hitResult, gestureDetector,
-                    cameraGestureDetectorRef.get(),
-                )
-                gestureDetector.onTouchEvent(event, hitResult)
-                cameraGestureDetectorRef.get()?.onTouchEvent(event)
-            }
-        }
-        val streamEnds = event.actionMasked == MotionEvent.ACTION_UP ||
-                event.actionMasked == MotionEvent.ACTION_CANCEL
-        if (reachedDetectors) {
-            detectorsMidStreamRef.set(!streamEnds)
-        } else if ((streamEnds || event.actionMasked == MotionEvent.ACTION_DOWN) &&
-            detectorsMidStreamRef.getAndSet(false)
-        ) {
-            // The app's callback or a node took the end of a stream the detectors had begun.
-            // They would wait for it for ever: a long press fires with no finger down, an
-            // editable node stays pressed. Tell them it is over. Mirrors SceneView.
-            val cancel = MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL }
-            gestureDetector.onTouchEvent(cancel, hitResult)
-            cameraGestureDetectorRef.get()?.onTouchEvent(cancel)
-            cancel.recycle()
-        }
-        when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> capturedTouchNodeRef.set(hitNode.takeIf { consumedByNode })
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> capturedTouchNodeRef.set(null)
-        }
+    val touchDispatcher = remember(gestureDetector) {
+        arTouchDispatcher(
+            gestureDetector,
+            { event -> currentCollisionSystem.value.hitTest(event).firstOrNull { it.node.isTouchable } },
+            { event, hitResult -> currentOnTouchEvent.value?.invoke(event, hitResult) == true },
+        )
     }
 
     // ── SceneRenderer — encapsulates surface lifecycle + swap chain + frame pipeline ─────────────
@@ -1430,18 +1379,7 @@ fun ARSceneView(
             framePresentGate.onSurfaceResized(width, height)
             arFramesOwed.set(1)
         }
-        sceneRenderer.onSurfaceReady = { viewHeight ->
-            if (cameraGestureDetectorRef.get() == null) {
-                cameraGestureDetectorRef.set(
-                    CameraGestureDetector(
-                        viewHeight = viewHeight,
-                        cameraManipulator = null  // AR mode — no orbit camera
-                    )
-                )
-            }
-        }
         sceneRenderer.onSurfaceDestroyed = {
-            cameraGestureDetectorRef.set(null)
             // No presented buffer remains to protect. The startup cover handles the next surface.
             framePresentGate.onSurfaceDestroyed()
             // Main thread (UiHelper callback). See `coverStaleImageTimestamp` above.

@@ -38,6 +38,19 @@ the percentage during a pinch. If your app already shows the percentage, hide yo
 `state.phase == PlacementPhase.ADJUSTING` to keep the ring and avoid a duplicate.
 `state.showsSelectionRing = false` hides the ring and both badges.
 
+### The first finger picks the object in AR ([#6102](https://github.com/sceneview/sceneview/issues/6102))
+
+In `ARSceneView`, touch a small object and drag straight off it. The object keeps the drag, twist or
+pinch until the last finger lifts. In 4.85, leaving the object before the drag started could lose it.
+The anchor still follows the surface under the moving finger.
+
+A drag that starts on empty floor stays there even if it crosses a model. With `AutoPlacementModel`
+or `AutoPlacementNode`, it still edits the placed object. A tap on empty space still delivers
+`node == null` to `onSingleTapConfirmed`, so you can place or deselect an object.
+
+Both scenes process batched moves in time order. For the current hit, use `onTouchEvent`, which
+receives the original Android event once, including its history.
+
 ### When ARCore stops sending depth ([#5992](https://github.com/sceneview/sceneview/issues/5992))
 
 SceneView clears the depth mask for models after more than 300 ms of camera time without
@@ -127,10 +140,11 @@ of them do nothing when there is nothing to end.
 A camera gesture also ends when its fingers change, and the next one starts from where the fingers
 are. Lift a finger during a pinch, put it back elsewhere: the camera no longer jumps.
 
-A touch has one owner until the last finger lifts. An editable node owns it when the finger lands on
-the node or on a node inside it, or drifts onto it while the touch is still a tap (8 dp). Otherwise the camera owns it: an
-orbit goes on when it crosses an editable node. A gesture that starts on an editable node no longer
-moves the camera once it leaves it.
+In `SceneView` with a camera manipulator, a touch has one owner until the last finger lifts. An
+editable node owns it when the finger lands on the node or on a node inside it, or drifts onto it
+while the touch is still a tap (8 dp). Otherwise the camera keeps the gesture, even when an orbit
+crosses an editable node. A gesture that starts on an editable node no longer moves the camera once it
+leaves it.
 
 ### `onSmoothEnd` waits for the node to arrive ([#6206](https://github.com/sceneview/sceneview/pull/6206))
 
