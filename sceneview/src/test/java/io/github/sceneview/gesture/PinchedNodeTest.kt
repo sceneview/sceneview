@@ -111,6 +111,33 @@ class PinchedNodeTest {
     }
 
     @Test
+    fun `spreading after a double tap does not shrink the node`() {
+        val node = node()
+        fun send(action: Int, vararg ys: Float) {
+            clock += 50L
+            val event = MotionEvent.obtain(
+                0L, clock, action, ys.size,
+                Array(ys.size) { MotionEvent.PointerProperties().apply { id = it } },
+                Array(ys.size) { MotionEvent.PointerCoords().apply { x = 500f; y = ys[it]; pressure = 1f } },
+                0, 0, 1f, 1f, 0, 0, 0, 0,
+            )
+            detector.onTouchEvent(event, HitResult(node))
+            event.recycle()
+        }
+        send(MotionEvent.ACTION_DOWN, 500f)
+        send(MotionEvent.ACTION_UP, 500f)
+        send(MotionEvent.ACTION_DOWN, 500f)
+        send(MotionEvent.ACTION_POINTER_DOWN or SECOND, 500f, 540f)
+        var size = 1f
+        for (y in 560..700 step 20) {
+            send(MotionEvent.ACTION_MOVE, 500f, y.toFloat())
+            assertTrue("the second finger at $y: ${node.scale.x} after $size", node.scale.x >= size)
+            size = node.scale.x
+        }
+        assertTrue("$size", size > 1f)
+    }
+
+    @Test
     fun `fingers that come back bring the size back`() {
         for (rate in RATES) {
             val node = node()
