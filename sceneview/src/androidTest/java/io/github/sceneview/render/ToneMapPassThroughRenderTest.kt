@@ -1,6 +1,5 @@
 package io.github.sceneview.render
 
-import android.graphics.SurfaceTexture
 import android.util.Log
 import android.view.Surface
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -22,6 +21,7 @@ import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Size
 import io.github.sceneview.node.PlaneNode
+import io.github.sceneview.utils.detachedSurfaceTexture
 import org.junit.AfterClass
 import org.junit.Assert.assertTrue
 import org.junit.BeforeClass
@@ -121,10 +121,8 @@ class ToneMapPassThroughRenderTest {
 
     /** An external stream fed through a [Surface], as `VideoNode` and `ViewNode` build theirs. */
     private class StreamSource(private val harness: RenderTestHarness) {
-        val surfaceTexture = SurfaceTexture(0).apply {
-            detachFromGLContext()
-            setDefaultBufferSize(16, 16)
-        }
+        // The library's own factory: the pixels read below prove its texture carries a frame.
+        val surfaceTexture = detachedSurfaceTexture().apply { setDefaultBufferSize(16, 16) }
         val surface = Surface(surfaceTexture)
         val stream: Stream = StreamHelper.setStreamSource(Stream.Builder(), surfaceTexture)
             .build(harness.engine)
