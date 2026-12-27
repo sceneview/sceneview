@@ -380,12 +380,15 @@ SceneView(
 
 - **The object** — set the exposure of your own camera node, in stops. One stop up is twice the ISO. \`get_sample("camera-exposure")\` has the screen, with a slider:
   \`\`\`kotlin
+  import kotlin.math.pow
+
+  var stops by remember { mutableFloatStateOf(0f) } // 1f: twice as bright, -1f: half as bright
   val cameraNode = rememberARCameraNode(engine)
   LaunchedEffect(cameraNode, stops) {
       cameraNode.setExposure(
           ARDefaultCameraNode.DEFAULT_APERTURE,
           ARDefaultCameraNode.DEFAULT_SHUTTER_SPEED,
-          ARDefaultCameraNode.DEFAULT_ISO * 2f.pow(stops), // import kotlin.math.pow
+          ARDefaultCameraNode.DEFAULT_ISO * 2f.pow(stops),
       )
   }
   ARSceneView(engine = engine, cameraNode = cameraNode) { }

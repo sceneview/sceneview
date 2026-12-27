@@ -395,13 +395,15 @@ rememberModelInstance(modelLoader, "models/helmet.glb")?.let { instance ->
 changes the objects and leaves the camera image as it is:
 
 ```kotlin
+import kotlin.math.pow
+
 var stops by remember { mutableFloatStateOf(0f) } // 1f: twice as bright, -1f: half as bright
 val cameraNode = rememberARCameraNode(engine)
 LaunchedEffect(cameraNode, stops) {
     cameraNode.setExposure(
         ARDefaultCameraNode.DEFAULT_APERTURE,
         ARDefaultCameraNode.DEFAULT_SHUTTER_SPEED,
-        ARDefaultCameraNode.DEFAULT_ISO * 2f.pow(stops), // import kotlin.math.pow
+        ARDefaultCameraNode.DEFAULT_ISO * 2f.pow(stops),
     )
 }
 ARSceneView(engine = engine, cameraNode = cameraNode) { }
