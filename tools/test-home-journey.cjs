@@ -334,7 +334,7 @@ test('home media and main-page static content satisfy the visitor contract', () 
   assert.doesNotMatch(home,/data-universe|Move the car|Walk round it|Each set downloads|Will it fit on the|Sceneform stopped|CarConcept/i);
   assert.match(home,/href="\/view.html"/);assert.match(home,/href="\/docs\/comparison\/"/);
   assert.match(home, /play\.google\.com\/store\/apps\/details\?id=io\.github\.sceneview\.demo/);
-  assert.doesNotMatch(home, /Niantic Spatial/i);
+  assert.match(home, /Niantic Spatial builds its official Android SDK samples on SceneView/);
   for (const video of home.matchAll(/<video([^>]*)>/g)) {
     for (const attr of ['muted', 'playsinline', 'poster=']) assert.ok(video[1].includes(attr), attr);
   }
