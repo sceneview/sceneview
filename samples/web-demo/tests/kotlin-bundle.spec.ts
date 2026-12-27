@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import type { Page } from '@playwright/test';
 import { test, expect, sampleCanvas, assertCanvasContextAlive } from './helpers';
 
 /**
@@ -110,6 +111,57 @@ function sphereGlb(center: number[], radius: number, seg = 24, rings = 16): Buff
   return Buffer.concat([header, chunk(jsonBuf.length, 0x4e4f534a), jsonBuf, chunk(bin.length, 0x004e4942), bin]);
 }
 
+/**
+ * The box around the pixels that differ from the top-left background pixel. Edges are fractions of
+ * the canvas from its centre: -0.5 is the left or top edge.
+ */
+async function drawnBox(page: Page) {
+  const clip = await page.locator('#scene-canvas').boundingBox();
+  expect(clip, 'canvas has no layout box').not.toBeNull();
+  const png = await page.screenshot({ type: 'png', clip: clip! });
+  const uri = 'data:image/png;base64,' + png.toString('base64');
+  return page.evaluate(async (u: string) => {
+    const img = new Image();
+    await new Promise<void>((resolve, reject) => {
+      img.onload = () => resolve();
+      img.onerror = () => reject(new Error('decode failed'));
+      img.src = u;
+    });
+    const c = document.createElement('canvas');
+    c.width = img.width;
+    c.height = img.height;
+    const ctx = c.getContext('2d')!;
+    ctx.drawImage(img, 0, 0);
+    const { data, width: W, height: H } = ctx.getImageData(0, 0, c.width, c.height);
+    const bg = [data[0], data[1], data[2]];
+    let minX = W;
+    let minY = H;
+    let maxX = -1;
+    let maxY = -1;
+    let count = 0;
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const i = (y * W + x) * 4;
+        const d = Math.max(
+          Math.abs(data[i] - bg[0]),
+          Math.abs(data[i + 1] - bg[1]),
+          Math.abs(data[i + 2] - bg[2]),
+        );
+        if (d > 16) {
+          count++;
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    const [left, right] = [minX / W - 0.5, (maxX + 1) / W - 0.5];
+    const [top, bottom] = [minY / H - 0.5, (maxY + 1) / H - 0.5];
+    return { count, left, right, top, bottom, dx: (left + right) / 2, dy: (top + bottom) / 2, height: bottom - top };
+  }, uri);
+}
+
 test.describe('SceneView Kotlin/JS bundle — browser init', () => {
   test.skip(
     !BUNDLE_STAGED,
@@ -213,77 +265,81 @@ test.describe('SceneView Kotlin/JS bundle — browser init', () => {
       .poll(() => page.evaluate(() => (window as any).__smoke?.modelLoaded), { timeout: 30_000 })
       .toBe(true);
 
-    const box = await page.locator('#scene-canvas').boundingBox();
-    expect(box, 'canvas has no layout box').not.toBeNull();
-    const clip = { x: box!.x, y: box!.y, width: box!.width, height: box!.height };
-
-    // Bounding box of the pixels that differ from the top-left background pixel.
-    const measure = async () => {
-      const png = await page.screenshot({ type: 'png', clip });
-      const uri = 'data:image/png;base64,' + png.toString('base64');
-      return page.evaluate(async (u: string) => {
-        const img = new Image();
-        await new Promise<void>((resolve, reject) => {
-          img.onload = () => resolve();
-          img.onerror = () => reject(new Error('decode failed'));
-          img.src = u;
-        });
-        const c = document.createElement('canvas');
-        c.width = img.width;
-        c.height = img.height;
-        const ctx = c.getContext('2d')!;
-        ctx.drawImage(img, 0, 0);
-        const { data, width: W, height: H } = ctx.getImageData(0, 0, c.width, c.height);
-        const bg = [data[0], data[1], data[2]];
-        let minX = W;
-        let minY = H;
-        let maxX = -1;
-        let maxY = -1;
-        let count = 0;
-        for (let y = 0; y < H; y++) {
-          for (let x = 0; x < W; x++) {
-            const i = (y * W + x) * 4;
-            const d = Math.max(
-              Math.abs(data[i] - bg[0]),
-              Math.abs(data[i + 1] - bg[1]),
-              Math.abs(data[i + 2] - bg[2]),
-            );
-            if (d > 16) {
-              count++;
-              if (x < minX) minX = x;
-              if (x > maxX) maxX = x;
-              if (y < minY) minY = y;
-              if (y > maxY) maxY = y;
-            }
-          }
-        }
-        return {
-          count,
-          dx: ((minX + maxX) / 2 - W / 2) / W,
-          dy: ((minY + maxY) / 2 - H / 2) / H,
-          height: (maxY - minY + 1) / H,
-        };
-      }, uri);
-    };
-
     // The consumer pattern from the report: frame with a margin as soon as the load resolves.
     // The auto-centre pass keeps re-framing for a few frames after that; the margin must stick.
     await page.evaluate(() => (window as any).__sv.fitToModels(1.3));
     await page.waitForTimeout(1500);
-    const loose = await measure();
+    const loose = await drawnBox(page);
     expect(loose.count, 'the 2 cm model rendered no pixels (near-plane clipping)').toBeGreaterThan(1000);
     expect(Math.abs(loose.dx), `off-centre horizontally by ${loose.dx}`).toBeLessThan(0.03);
     expect(Math.abs(loose.dy), `off-centre vertically by ${loose.dy}`).toBeLessThan(0.03);
 
     await page.evaluate(() => (window as any).__sv.fitToModels(1.0));
     await page.waitForTimeout(500);
-    const tight = await measure();
+    const tight = await drawnBox(page);
     expect(Math.abs(tight.dx), `off-centre horizontally by ${tight.dx}`).toBeLessThan(0.03);
     expect(Math.abs(tight.dy), `off-centre vertically by ${tight.dy}`).toBeLessThan(0.03);
     // Distance scales with the margin, so on-screen size scales with its inverse.
     const ratio = tight.height / loose.height;
     expect(ratio, `margin 1.0 vs 1.3 size ratio ${ratio}`).toBeGreaterThan(1.2);
     expect(ratio).toBeLessThan(1.4);
+  });
+
+  /**
+   * The camera looks straight at the node. A sphere whose bottom is the origin of the node touches
+   * the centre of the canvas, and still touches it once turned, scaled or asked again.
+   */
+  test('centerOrigin makes the bottom of a model the point it turns and scales around (#6208)', async ({ page }) => {
+    // The model of the page never arrives: only the node is on screen.
+    await page.route('**/models/phoenix_bird.glb', () => {});
+    await page.route('**/models/off_origin.glb', (route) =>
+      route.fulfill({ status: 200, contentType: 'model/gltf-binary', body: sphereGlb([0.4, 0.3, 0.2], 0.25) }),
+    );
+    await page.goto('/kotlin-bundle/index.html');
+    await expect
+      .poll(() => page.evaluate(() => (window as any).__smoke?.status), { timeout: 30_000 })
+      .toBe('resolved');
+    await page.evaluate(async () => {
+      const sv = (window as any).__sv;
+      sv.setAutoRotate(false);
+      sv.setCameraTarget(0, 0, 0);
+      sv.setCameraOrbit(0, Math.PI / 2, 3);
+      const node = await sv.addModelNode('../models/off_origin.glb');
+      node.centerOrigin(0, -1, 0);
+      (window as any).__node = node;
+    });
+
+    const shown = async (change: (node: any) => void) => {
+      await page.evaluate(`(${change})(window.__node)`);
+      await page.waitForTimeout(500);
+      const box = await drawnBox(page);
+      expect(box.count, 'the model rendered no pixels').toBeGreaterThan(1000);
+      return box;
+    };
+    const touches = (edge: number, what: string) =>
+      expect(Math.abs(edge), `${what} is ${edge} of the canvas away from the node`).toBeLessThan(0.01);
+
+    const upright = await shown(() => {});
+    touches(upright.bottom, 'the bottom of the model');
+    touches(upright.dx, 'the middle of the model');
+
+    const upsideDown = await shown((node) => node.setRotation(0, 0, 180));
+    touches(upsideDown.top, 'the bottom of the model, upside down');
+    touches(upsideDown.dx, 'the middle of the model, upside down');
+
+    const onItsSide = await shown((node) => node.setRotation(0, 0, 90));
+    touches(onItsSide.right, 'the bottom of the model, on its side');
+    touches(onItsSide.dy, 'the middle of the model, on its side');
+
+    const larger = await shown((node) => {
+      node.setRotation(0, 0, 0);
+      node.setScaleUniform(2);
+    });
+    touches(larger.bottom, 'the bottom of the model, twice as large');
+    expect(larger.height / upright.height).toBeGreaterThan(1.9);
+
+    const askedAgain = await shown((node) => node.centerOrigin(0, -1, 0));
+    touches(askedAgain.bottom, 'the bottom of the model, asked again');
   });
 
   /**
