@@ -1104,7 +1104,7 @@ by `samples/android-demo/scripts/collate-demos.sh` — never edit between the ma
 - `contact-shadow-preview` — Contact shadows. Ground objects with soft contact shadows.
 - `custom-geometry` — Custom geometry. A knot generated vertex by vertex.
 - `geometry` — Built-in shapes. Show, hide and restyle the seven built-in shapes.
-- `lines-paths` — Lines & curves. Follow animated curves and paths.
+- `lines-paths` — Lines & curves. Curves, arc-length paths and 3D labels.
 - `spatial-audio` — Spatial audio. Positional sound that pans as you orbit.
 - `two-d-in-three-d` — Panels & media. Live UI, text, images and video in a 3D scene.
 

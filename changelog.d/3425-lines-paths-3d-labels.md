@@ -1,0 +1,2 @@
+<!-- category: Changed -->
+- **Demo app: Unified 3D text labels and dimensions into Lines & curves.** Added a camera-facing curve length pill, an elevation dimension bracket, a memoized `BillboardNode` waypoint callout pin, and a flat floor-plane caption anchored in world space to contrast with camera-facing labels; linked the `3D Text Labels` recipe and `text` / `billboard` deep links to `lines-paths`.
