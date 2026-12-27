@@ -297,7 +297,14 @@ internal class StageGround(
         var bakedLift = 0f
     }
 
-    private class Patch(val anchor: Node?, val node: StageGroundNode) {
+    private class Patch(val node: StageGroundNode) {
+        /**
+         * The node the silhouette is carried by: the object itself, under the nodes that only
+         * hold it. Null for the one picture of a crowded scene.
+         */
+        var anchor: Node? = null
+        /** The nodes that only hold the object, from the content down to [anchor] excluded. */
+        val holders = ArrayList<Node>()
         var roots: List<Node> = emptyList()
         var bounds: Aabb? = null
         val entities = ArrayList<Int>()
@@ -336,9 +343,11 @@ internal class StageGround(
                 node.isTouchable = false
                 node.isVisible = false
                 addNode(node)
-                Patch(anchor = if (whole) null else key as Node, node = node).also { it.shown = pool }
+                Patch(node).also { it.shown = pool }
             }
             patch.roots = if (whole) content else listOf(key as Node)
+            patch.holders.clear()
+            patch.anchor = if (whole) null else carrier(key as Node, patch.holders)
             measure(patch, now)
             patch.bounds?.let { all.add(it, IDENTITY) }
         }
@@ -352,6 +361,28 @@ internal class StageGround(
         if (!node.isVisible || node is StageGroundNode || node is ViewNode) return false
         if (node.countedBox() != null) return true
         return node.childNodes.any { casts(it) }
+    }
+
+    /**
+     * The object under [root]: a node that only holds one thing is passed through and listed in
+     * [holders], so that an object moved inside its group is an object that moves, not a group
+     * that changes shape. A node with a box of its own, a model with its parts, or a group of
+     * several things is one object.
+     */
+    private fun carrier(root: Node, holders: MutableList<Node>): Node {
+        var node = root
+        while (node !is ModelNode && node.countedBox() == null) {
+            var only: Node? = null
+            var count = 0
+            for (child in node.childNodes) if (casts(child)) {
+                only = child
+                if (++count > 1) break
+            }
+            if (count != 1) break
+            holders.add(node)
+            node = only!!
+        }
+        return node
     }
 
     fun hide() {
@@ -380,9 +411,15 @@ internal class StageGround(
             h = mix(mix(mix(mix(h, q.x), q.y), q.z), q.w)
             return mix(mix(mix(h, s.x), s.y), s.z)
         }
-        fun visit(node: Node, anchor: Boolean) {
+        val anchor = patch.anchor
+        // Another node carrying the object is another shape to take.
+        if (anchor != null) signature = signature * 31 + System.identityHashCode(anchor)
+        fun visit(node: Node) {
             if (!node.isVisible || node is StageGroundNode || node is ViewNode) return
-            if (anchor) pose = mix(pose, node) else signature = mix(signature, node)
+            // Where the object is, said by itself and by the nodes that hold it, is its pose;
+            // everything under it is its shape.
+            if (node === anchor || patch.holders.any { it === node }) pose = mix(pose, node)
+            else signature = mix(signature, node)
             // `centerOrigin` moves the content inside the node, which stays where it is.
             node.originShift?.let { signature = mix(mix(mix(signature, it.x), it.y), it.z) }
             if (node is ModelNode) {
@@ -397,10 +434,10 @@ internal class StageGround(
                 // Splats are transparent and draw no depth to take a silhouette from.
                 if (node is RenderableNode) patch.entities.add(node.entity) else patch.capturable = false
             }
-            node.childNodes.forEach { visit(it, false) }
+            node.childNodes.forEach { visit(it) }
         }
-        patch.roots.forEach { visit(it, it === patch.anchor) }
-        patch.anchor?.let { anchor ->
+        patch.roots.forEach { visit(it) }
+        if (anchor != null) {
             // What a turn about the vertical, a move or a uniform scale leave as it was: which way
             // is up for the object, and its proportions. Rounded, so that a turning object's
             // arithmetic does not read as a lean.

@@ -282,6 +282,52 @@ class DefaultLookRenderTest {
         }
     }
 
+    @Test
+    fun an_object_moved_inside_its_group_keeps_the_shadow_of_its_shape() {
+        StageScreen(dark = false).use { screen ->
+            val moving = mutableStateOf(true)
+            screen.show {
+                Box(Modifier.fillMaxSize().background(APP)) {
+                    var depth by remember { mutableFloatStateOf(0f) }
+                    if (moving.value) LaunchedEffect(Unit) {
+                        val start = withFrameNanos { it }
+                        // Dragged to and fro along the depth, a new place on every frame.
+                        while (true) {
+                            depth = 0.3f * kotlin.math.sin((withFrameNanos { it } - start) / 1e9f)
+                        }
+                    }
+                    SceneView(Modifier.fillMaxSize(), stage = SceneStage.Studio) {
+                        // The object is put away in a node that stays where it is, as an app
+                        // groups what it places: `Node { ModelNode(isEditable = true) }`.
+                        Node {
+                            Node(position = Position(z = depth)) {
+                                val t = 0.03f
+                                for (a in listOf(-0.5f, 0.5f)) for (b in listOf(-0.5f, 0.5f)) {
+                                    CubeNode(size = Size(1f, t, t), position = Position(0f, a + 0.5f, b))
+                                    CubeNode(size = Size(t, 1f, t), position = Position(a, 0.5f, b))
+                                    CubeNode(size = Size(t, t, 1f), position = Position(a, b + 0.5f, 0f))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Thread.sleep(20_000)
+            val moved = screen.capture().also { comparator.saveToDisk(it, "default_look_group_moving") }
+            moving.value = false
+            Thread.sleep(2_000)
+            val still = screen.captureWhenStill { true }
+                .also { comparator.saveToDisk(it, "default_look_group_still") }
+            val onTheWay = floorMiddle(moved)
+            val atRest = floorMiddle(still)
+            assertTrue(
+                "the middle of the floor keeps $onTheWay of its light under the object while it " +
+                    "moves and $atRest once it stands: it had the ellipse, not its shadow",
+                kotlin.math.abs(onTheWay - atRest) < 0.06f
+            )
+        }
+    }
+
     /**
      * How much of the app's light is left in the middle of the shadow, about the screen's middle
      * column: the object turns about it. The upper quartile of a small window, so that the line

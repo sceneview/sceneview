@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- **An object moved inside its group keeps the shadow of its shape ([#6239](https://github.com/sceneview/sceneview/pull/6239)).** With `SceneStage.Studio`, an object put away in a node, `Node { ModelNode(isEditable = true) }`, lost its silhouette for a soft ellipse each time it was dragged, and got it back once it stood still. Its shadow now goes with it, as it does for an object declared at the top of the content.
