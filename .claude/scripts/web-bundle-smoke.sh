@@ -90,12 +90,13 @@ log "ensuring Playwright + chromium ($WEBDIR)"
 )
 
 # 4. Run the bundle specs. playwright.config.ts auto-starts http-server on :8080
-#    (override with WEB_DEMO_URL). Its own reporters drive the output. Both specs
+#    (override with WEB_DEMO_URL). Its own reporters drive the output. The specs
 #    self-skip when the bundle is not staged, so this is the single place the
 #    staged bundle is exercised: the init-hang guard (kotlin-bundle), the
+#    exported nodes against the real TransformManager (node-handle), the
 #    SplatNode #2646 gate (splat-bundle, which also needs the staged bundle +
 #    the version-matched filament runtime), and the 3MF gate (threemf-bundle,
 #    #3482 — `loadModel` taking a `.3mf` URL and rendering it).
-log "running tests/kotlin-bundle.spec.ts + tests/splat-bundle.spec.ts + tests/threemf-bundle.spec.ts"
+log "running the kotlin-bundle, node-handle, splat-bundle and threemf-bundle specs"
 ( cd "$WEBDIR" && npx playwright test \
-    tests/kotlin-bundle.spec.ts tests/splat-bundle.spec.ts tests/threemf-bundle.spec.ts )
+    tests/kotlin-bundle.spec.ts tests/node-handle.spec.ts tests/splat-bundle.spec.ts tests/threemf-bundle.spec.ts )

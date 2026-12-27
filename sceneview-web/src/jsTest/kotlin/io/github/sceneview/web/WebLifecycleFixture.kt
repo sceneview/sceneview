@@ -21,9 +21,13 @@ internal class WebLifecycleFixture {
             var transforms = new Set();
             var tm = {
                 hasComponent: function(e) { return transforms.has(e); },
-                create: function(e) { transforms.add(e); },
-                getInstance: function(e) { return e; },
-                setTransform: function(e, matrix) { e.translationX = matrix[12]; },
+                create: function(e) {
+                    transforms.add(e);
+                    e.matrix = new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]);
+                },
+                getInstance: function(e) { return transforms.has(e) ? e : null; },
+                getTransform: function(e) { return e.matrix.slice(); },
+                setTransform: function(e, matrix) { e.matrix = matrix.slice(); e.translationX = matrix[12]; },
                 setParent: function(e, parent) { e.parent = parent; },
                 destroy: function(e) { transforms.delete(e); }
             };
@@ -38,7 +42,7 @@ internal class WebLifecycleFixture {
                         getEntities: function() { if (!alive) throw Error('dead entities'); return [mesh]; },
                         getResourceUris: function() { return []; },
                         getInstance: function() { throw Error('no animation'); },
-                        bounds: {min: [-1,-1,-1], max: [1,1,1]}, boundsReads: 0,
+                        bounds: f.bounds || {min: [-1,-1,-1], max: [1,1,1]}, boundsReads: 0,
                         getBoundingBox: function() { this.boundsReads++; return this.bounds; },
                         releaseSourceData: function() { if (!alive) throw Error('dead source'); },
                         free: function() { if (!alive) throw Error('double free'); alive = false; }
