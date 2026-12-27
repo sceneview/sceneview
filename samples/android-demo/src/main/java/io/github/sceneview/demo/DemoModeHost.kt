@@ -137,7 +137,11 @@ internal fun initialHostMode(
  * with modes rather than a stack of screens.
  */
 @Composable
-fun DemoModePill(switch: DemoModeSwitch, modifier: Modifier = Modifier) {
+fun DemoModePill(
+    switch: DemoModeSwitch,
+    modifier: Modifier = Modifier,
+    themedStage: Boolean = false,
+) {
     StageModePill(
         options = switch.modes.indices.toList(),
         selected = switch.selected,
@@ -145,6 +149,7 @@ fun DemoModePill(switch: DemoModeSwitch, modifier: Modifier = Modifier) {
         label = { stringResource(switch.modes[it].labelRes) },
         modifier = modifier.testTag(DEMO_MODE_PILL_TAG),
         optionTestTag = { "demo_mode_${switch.modes[it].key}" },
+        adaptive = themedStage,
     )
 }
 

@@ -8,6 +8,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -63,7 +64,6 @@ import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.demo.rememberFirstFrameState
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
-import io.github.sceneview.demo.ui.GlassPill
 import io.github.sceneview.environment.rememberHDREnvironment
 import io.github.sceneview.gesture.CameraGestureDetector
 import io.github.sceneview.loaders.MaterialLoader
@@ -688,20 +688,23 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
             // Opening hint drawn over the scene (never in a band that resizes it), dismissed on
             // the first touch and hidden under TalkBack (where dragging a moving bob is not
             // available and Restart in the dock is the accessible action).
-            AnimatedVisibility(
-                visible = !grabHintDismissed && !frame.compactHeight && !touchExplorationEnabled,
+            Box(
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(horizontal = SceneViewTokens.Space.md)
-                    .padding(bottom = frame.contentPadding.calculateBottomPadding() + SceneViewTokens.Space.sm),
-                enter = fadeIn(SceneViewTokens.Motion.fade()),
-                exit = fadeOut(SceneViewTokens.Motion.fade()),
+                    .fillMaxSize()
+                    .padding(frame.contentPadding),
             ) {
-                GlassPill {
+                AnimatedVisibility(
+                    visible = !grabHintDismissed && !isDemoShortAndNarrow() && !touchExplorationEnabled,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(horizontal = SceneViewTokens.Space.md, vertical = SceneViewTokens.Space.sm),
+                    enter = fadeIn(SceneViewTokens.Motion.fade()),
+                    exit = fadeOut(SceneViewTokens.Motion.fade()),
+                ) {
                     Text(
                         text = stringResource(R.string.demo_double_pendulum_grab_hint),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = LocalStageChrome.current.onGlass,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = LocalStageChrome.current.onGlassMuted,
                         textAlign = TextAlign.Center,
                     )
                 }

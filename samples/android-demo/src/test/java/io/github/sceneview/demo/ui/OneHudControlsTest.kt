@@ -1,9 +1,12 @@
 package io.github.sceneview.demo.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.WbSunny
@@ -22,6 +25,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -37,9 +41,20 @@ import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.demo.DemoScaffold
+import io.github.sceneview.demo.DemoScaffoldTestTags
 import io.github.sceneview.demo.DockItem
+import io.github.sceneview.demo.LocalDemoSceneCover
+import io.github.sceneview.demo.LocalDemoSceneRestingCover
+import io.github.sceneview.demo.demoSceneFrame
+import io.github.sceneview.demo.demos.ConfiguratorBottomPanel
+import io.github.sceneview.demo.demos.ConfiguratorTrayTab
+import io.github.sceneview.demo.demos.internal.ConfiguratorLighting
+import io.github.sceneview.demo.demos.internal.PartStyleOverride
+import io.github.sceneview.demo.demos.internal.configuratorBundledCredit
+import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.theme.SceneViewTokens
+import io.github.sceneview.demo.theme.StageChrome
 import io.github.sceneview.sample.ui.StudioSlider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -184,5 +199,128 @@ class OneHudControlsTest {
             "Adjacent dock items need ~6 dp separation, measured ${second.left - first.right}",
             second.left - first.right >= 5.5.dp,
         )
+    }
+
+    @Test
+    fun `adaptive StageModePill works in light and dark studio themes`() {
+        var mode by mutableStateOf("Balls")
+        var dark by mutableStateOf(false)
+        rule.setContent {
+            SceneViewDemoTheme(darkTheme = dark) {
+                CompositionLocalProvider(
+                    LocalStageChrome provides if (dark) StageChrome.Dark else StageChrome.Light,
+                ) {
+                    StageModePill(
+                        options = listOf("Balls", "Pendulum", "Table"),
+                        selected = mode,
+                        onSelect = { mode = it },
+                        label = { it },
+                        optionTestTag = { "mode-$it" },
+                        adaptive = true,
+                    )
+                }
+            }
+        }
+        rule.onNodeWithTag("mode-Balls").assertIsSelected().assertIsDisplayed()
+        rule.onNodeWithTag("mode-Pendulum").performClick()
+        rule.waitForIdle()
+        assertEquals("Pendulum", mode)
+        dark = true
+        rule.waitForIdle()
+        rule.onNodeWithTag("mode-Pendulum").assertIsSelected().assertIsDisplayed()
+    }
+
+    @Test
+    fun `ScrollingChipRow keeps chips laid out in overflowing Ltr and Rtl containers`() {
+        var rtl by mutableStateOf(false)
+        rule.setContent {
+            SceneViewDemoTheme(darkTheme = false) {
+                CompositionLocalProvider(
+                    LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
+                ) {
+                    Box(Modifier.width(180.dp)) {
+                        ScrollingChipRow {
+                            listOf("Original", "Brushed", "Polished", "Matte").forEachIndexed { i, label ->
+                                DemoChoiceChip(
+                                    label = label,
+                                    selected = i == 0,
+                                    onClick = {},
+                                    modifier = Modifier.testTag("overflow-chip-$label"),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        rule.onNodeWithTag("overflow-chip-Original").assertIsDisplayed()
+        rtl = true
+        rule.waitForIdle()
+        rule.onNodeWithTag("overflow-chip-Original").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "en-w952dp-h426dp-land-notnight-440dpi")
+    fun `ProductConfigurator panel and credit fit above dock in landscape`() {
+        rule.setContent {
+            SceneViewDemoTheme(darkTheme = false) {
+                DemoScaffold(
+                    title = "Product configurator",
+                    onBack = {},
+                    hasScene = false,
+                    themedStage = true,
+                    dock = listOf(
+                        DockItem(Icons.Outlined.WbSunny, "Rotate", {}),
+                        DockItem(Icons.Outlined.WbSunny, "Recenter", {}),
+                    ),
+                    bottomOverlay = {
+                        ConfiguratorBottomPanel(
+                            selectedPartLabel = null,
+                            selectedOverride = PartStyleOverride(),
+                            activeRole = null,
+                            activeTab = ConfiguratorTrayTab.Parts,
+                            onSelectTab = {},
+                            variantNames = emptyList(),
+                            selectedVariantIndex = -1,
+                            onSelectEdition = {},
+                            activeLighting = ConfiguratorLighting.Studio,
+                            onSelectLighting = {},
+                            onSelectRole = {},
+                            onSelectFinish = {},
+                            onSelectSwatch = {},
+                            canResetSelected = false,
+                            onResetSelected = {},
+                            credit = configuratorBundledCredit(null),
+                        )
+                    },
+                ) { Box(Modifier.fillMaxSize()) }
+            }
+        }
+        val panel = rule.onNodeWithTag("configurator-panel").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val dock = rule.onNodeWithTag(DemoScaffoldTestTags.DOCK).assertIsDisplayed().getUnclippedBoundsInRoot()
+        val credit = rule.onNodeWithTag("configurator-credit").assertIsDisplayed().getUnclippedBoundsInRoot()
+        rule.onNodeWithTag("configurator-part-case").assertIsDisplayed()
+        rule.onNodeWithTag("configurator-finish-original").assertIsDisplayed()
+        rule.onNodeWithTag("configurator-swatch-original").assertIsDisplayed()
+        assertTrue("Credit $credit must stay inside panel $panel without being cut off", credit.bottom <= panel.bottom)
+        assertTrue("Panel $panel must clear dock $dock", panel.bottom <= dock.top)
+    }
+
+    @Test
+    @Config(qualifiers = "en-w952dp-h426dp-land-notnight-440dpi")
+    fun `landscape Home preserves top floating tab inset when floatTitle is false`() {
+        var topPadding = 0.dp
+        rule.setContent {
+            CompositionLocalProvider(
+                LocalDemoSceneCover provides PaddingValues(top = 80.dp, bottom = 24.dp),
+                LocalDemoSceneRestingCover provides PaddingValues(top = 80.dp, bottom = 24.dp),
+            ) {
+                BoxWithConstraints(Modifier.requiredSize(952.dp, 426.dp)) {
+                    topPadding = demoSceneFrame(floatTitle = false).contentPadding.calculateTopPadding()
+                }
+            }
+        }
+        rule.waitForIdle()
+        assertEquals(80.dp, topPadding)
     }
 }

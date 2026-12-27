@@ -1540,7 +1540,7 @@ private fun SingleModelSection(
             val sceneFrame = if (compactHeight || (homeState != null && isLandscapeHome())) {
                 demoSceneFrame(
                     cover = viewerSceneCover(LocalDemoSceneCover.current, lightingCover.value),
-                    floatTitle = true,
+                    floatTitle = !(homeState != null && isLandscapeHome()),
                 )
             } else {
                 null

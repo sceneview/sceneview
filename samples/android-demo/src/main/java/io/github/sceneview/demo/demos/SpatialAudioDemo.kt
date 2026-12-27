@@ -79,7 +79,7 @@ import io.github.sceneview.demo.demos.internal.FalloffMode
 import io.github.sceneview.demo.demos.internal.SpatialAudioDragSession
 import io.github.sceneview.demo.demos.internal.SpatialAudioStage
 import io.github.sceneview.demo.demos.internal.formatMeasureLength
-import io.github.sceneview.demo.isDemoCompactHeight
+import io.github.sceneview.demo.isDemoShortAndNarrow
 import io.github.sceneview.demo.isDemoSideLayout
 import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.rememberCameraRecenter
@@ -248,7 +248,7 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
     }
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val accentColor = MaterialTheme.demoAccent
-    val compactHeight = isDemoCompactHeight()
+    val shortAndNarrow = isDemoShortAndNarrow()
     val beaconNodes = remember { mutableSetOf<Node>() }
     val touchSlop = LocalViewConfiguration.current.touchSlop
 
@@ -267,7 +267,7 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
         sceneReady = firstFrame.sceneReady,
         contentIssue = firstFrame.contentIssue,
         themedStage = true,
-        peekHeader = if (compactHeight) null else readoutText,
+        peekHeader = if (shortAndNarrow) null else readoutText,
         onResetSettings = {
             falloffMode = FalloffMode.Inverse
             audioEnabled = true
@@ -301,9 +301,9 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
         ),
         bottomOverlay = {
             SpatialAudioHudPill(
-                // On a phone held sideways there is one row to spare, not two: the advice gives way to
-                // the distance and the volume.
-                label = if (compactHeight) readoutText else stringResource(R.string.demo_spatial_audio_hud_headphones),
+                // On short narrow split windows there is only one row to spare: the advice gives
+                // way to the distance and the volume readout.
+                label = if (shortAndNarrow) readoutText else stringResource(R.string.demo_spatial_audio_hud_headphones),
                 left = gain * leftShare,
                 right = gain * rightShare,
                 falloffMode = falloffMode,

@@ -56,7 +56,6 @@ import io.github.sceneview.demo.demos.internal.LinesPathsScene
 import io.github.sceneview.demo.demos.internal.METERS_PER_FOOT
 import io.github.sceneview.demo.demos.internal.MeasureUnitSystem
 import io.github.sceneview.demo.demos.internal.formatMeasureLength
-import io.github.sceneview.demo.isDemoCompactHeight
 import io.github.sceneview.demo.isDemoShortAndNarrow
 import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.rememberCameraRecenter
@@ -205,7 +204,6 @@ fun LinesPathsDemo(onBack: () -> Unit) {
     }
 
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val compactHeight = isDemoCompactHeight()
     val routeColor = if (isDark) ROUTE_DARK else ROUTE_LIGHT
 
     DemoScaffold(
@@ -216,7 +214,7 @@ fun LinesPathsDemo(onBack: () -> Unit) {
         contentIssue = firstFrame.contentIssue,
         themedStage = true,
         loadingLabel = stringResource(R.string.demo_lines_paths_loading),
-        peekHeader = if (compactHeight) null else stringResource(R.string.demo_lines_paths_peek),
+        peekHeader = if (isDemoShortAndNarrow()) null else stringResource(R.string.demo_lines_paths_peek),
         onResetSettings = {
             curve = CurveKind.Smooth
             strokeMillimetres = LinesPathsScene.DEFAULT_STROKE_MM

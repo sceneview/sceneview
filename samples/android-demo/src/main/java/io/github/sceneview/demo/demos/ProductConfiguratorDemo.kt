@@ -142,7 +142,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private enum class ConfiguratorTrayTab { Parts, Editions }
+internal enum class ConfiguratorTrayTab { Parts, Editions }
 
 private const val HERO_SPIN_MILLIS: Int = 36_000
 private const val PART_PULSE_DURATION_MS: Int = 420
@@ -558,7 +558,7 @@ fun ProductConfiguratorDemo(onBack: () -> Unit) {
 }
 
 @Composable
-private fun ConfiguratorBottomPanel(
+internal fun ConfiguratorBottomPanel(
     selectedPartLabel: String?,
     selectedOverride: PartStyleOverride,
     activeRole: ConfiguratorPartRole?,
@@ -601,7 +601,10 @@ private fun ConfiguratorBottomPanel(
             color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
             border = BorderStroke(SceneViewTokens.Glass.borderWidth, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
         ) {
-            Column(Modifier.padding(vertical = SceneViewTokens.Space.sm), verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs)) {
+            Column(
+                Modifier.padding(vertical = if (side) SceneViewTokens.Space.xs else SceneViewTokens.Space.sm),
+                verticalArrangement = Arrangement.spacedBy(if (side) 0.dp else SceneViewTokens.Space.xs),
+            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = SceneViewTokens.Space.md),
                     verticalAlignment = Alignment.CenterVertically,
@@ -616,7 +619,7 @@ private fun ConfiguratorBottomPanel(
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 2,
+                        maxLines = if (side) 1 else 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }.testTag("configurator-selected-label"),
                     )
@@ -652,6 +655,7 @@ private fun ConfiguratorBottomPanel(
                             Modifier.selectableGroup(),
                             spacing = SceneViewTokens.Space.xs,
                             verticalSpacing = 0.dp,
+                            wrapInSideLayout = false,
                         ) {
                             ConfiguratorPartRole.entries.forEach { role ->
                                 DemoChoiceChip(
@@ -666,6 +670,7 @@ private fun ConfiguratorBottomPanel(
                             Modifier.selectableGroup(),
                             spacing = SceneViewTokens.Space.xs,
                             verticalSpacing = 0.dp,
+                            wrapInSideLayout = false,
                         ) {
                             ConfiguratorFinish.entries.forEach { finish ->
                                 DemoChoiceChip(
@@ -680,6 +685,7 @@ private fun ConfiguratorBottomPanel(
                             Modifier.selectableGroup(),
                             spacing = 0.dp,
                             verticalSpacing = 0.dp,
+                            wrapInSideLayout = false,
                         ) {
                             val activeSwatchKey = selectedOverride.swatchKey ?: "original"
                             CONFIGURATOR_SWATCHES.forEach { swatch ->
@@ -688,7 +694,7 @@ private fun ConfiguratorBottomPanel(
                         }
                     }
 
-                    ConfiguratorTrayTab.Editions -> Column(verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs)) {
+                    ConfiguratorTrayTab.Editions -> Column(verticalArrangement = Arrangement.spacedBy(if (side) 0.dp else SceneViewTokens.Space.xs)) {
                         if (variantNames.isNotEmpty()) {
                             Text(
                                 text = stringResource(R.string.product_configurator_editions_heading),
@@ -700,6 +706,7 @@ private fun ConfiguratorBottomPanel(
                                 Modifier.selectableGroup(),
                                 spacing = SceneViewTokens.Space.xs,
                                 verticalSpacing = 0.dp,
+                                wrapInSideLayout = false,
                             ) {
                                 variantNames.forEachIndexed { index, name ->
                                     DemoChoiceChip(
@@ -721,6 +728,7 @@ private fun ConfiguratorBottomPanel(
                             Modifier.selectableGroup(),
                             spacing = SceneViewTokens.Space.xs,
                             verticalSpacing = 0.dp,
+                            wrapInSideLayout = false,
                         ) {
                             ConfiguratorLighting.entries.forEach { env ->
                                 DemoChoiceChip(

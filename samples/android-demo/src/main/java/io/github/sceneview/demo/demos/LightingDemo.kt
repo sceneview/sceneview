@@ -78,7 +78,6 @@ import io.github.sceneview.demo.demos.internal.formatSolarTime
 import io.github.sceneview.demo.demos.internal.rememberCommittedLightingStage
 import io.github.sceneview.demo.fitOrbitRadius
 import io.github.sceneview.demo.initialDemoMode
-import io.github.sceneview.demo.isDemoCompactHeight
 import io.github.sceneview.demo.isDemoShortAndNarrow
 import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.rememberCameraRecenter
@@ -212,7 +211,6 @@ fun LightingDemo(onBack: () -> Unit) {
     val stageHeight = maxOf(heroExtent.y, LightingStage.PROBE_RADIUS * 2f)
     val orbitTarget = Position(y = heroBaseY + stageHeight * 0.46f)
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val compactHeight = isDemoCompactHeight()
     val context = LocalContext.current
     val locale = LocalLocale.current.platformLocale
     val timeFormat = remember(context, locale) { DateFormat.getTimeFormat(context) }
@@ -322,7 +320,7 @@ fun LightingDemo(onBack: () -> Unit) {
         sceneReady = firstFrame.sceneReady,
         contentIssue = firstFrame.contentIssue,
         loadingLabel = stringResource(R.string.demo_lighting_loading),
-        peekHeader = if (compactHeight) null else when (activeStage.rig) {
+        peekHeader = if (isDemoShortAndNarrow()) null else when (activeStage.rig) {
             LightingRig.Image -> stringResource(
                 R.string.demo_lighting_status_image,
                 stringResource(activeStage.environmentOption.label),

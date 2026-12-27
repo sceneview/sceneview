@@ -22,6 +22,7 @@ import androidx.compose.material3.ToggleButtonColors
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -30,6 +31,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
 
 /**
@@ -123,8 +125,13 @@ fun <T> ConnectedChoiceRow(
 }
 
 /**
- * Over-media floating mode pill (`SceneViewTokens.ModePill`): monochrome high-contrast container
- * shared by Consolidated Mode hosts, Depth Source switcher, Result Layers, Cosmos, and Meshy.
+ * Over-media floating mode pill: monochrome high-contrast container shared by Consolidated Mode
+ * hosts, Depth Source switcher, Result Layers, Cosmos, and Meshy.
+ *
+ * When [adaptive] is `true` (themed studio stages), it adopts the shared [GlassSurface] and
+ * [LocalStageChrome] monochrome palette so it matches `Home | Samples | About` and the on-stage
+ * mode capsules (`Image | Studio | Sun`, `Polyline | Rounded | Spline`). Over live camera or space
+ * media ([adaptive] = `false`), it retains the opaque dark [SceneViewTokens.ModePill] chrome.
  */
 @Composable
 fun <T> StageModePill(
@@ -136,15 +143,26 @@ fun <T> StageModePill(
     optionTestTag: ((T) -> String)? = null,
     optionModifier: (@Composable (T) -> Modifier)? = null,
     enabled: Boolean = true,
+    adaptive: Boolean = false,
 ) {
-    val pill = SceneViewTokens.ModePill
-    Surface(
-        modifier = modifier,
-        shape = CircleShape,
-        color = pill.container,
-        contentColor = pill.onContainer,
-        border = BorderStroke(pill.outlineWidth, pill.outline),
-    ) {
+    val content: @Composable () -> Unit = {
+        val colors = if (adaptive) {
+            val chrome = LocalStageChrome.current
+            ToggleButtonDefaults.colors(
+                containerColor = Color.Transparent,
+                contentColor = chrome.onGlass,
+                checkedContainerColor = chrome.onGlass,
+                checkedContentColor = chrome.ground,
+            )
+        } else {
+            val pill = SceneViewTokens.ModePill
+            ToggleButtonDefaults.colors(
+                containerColor = pill.container,
+                contentColor = pill.onContainer,
+                checkedContainerColor = pill.selectedContainer,
+                checkedContentColor = pill.onSelected,
+            )
+        }
         ConnectedChoiceRow(
             options = options,
             selected = selected,
@@ -153,14 +171,22 @@ fun <T> StageModePill(
             modifier = Modifier.padding(horizontal = SceneViewTokens.Space.xs),
             optionTestTag = optionTestTag,
             optionModifier = optionModifier,
-            colors = ToggleButtonDefaults.colors(
-                containerColor = pill.container,
-                contentColor = pill.onContainer,
-                checkedContainerColor = pill.selectedContainer,
-                checkedContentColor = pill.onSelected,
-            ),
+            colors = colors,
             fillWidth = false,
             enabled = enabled,
+        )
+    }
+    if (adaptive) {
+        GlassSurface(modifier = modifier, shape = CircleShape, content = content)
+    } else {
+        val pill = SceneViewTokens.ModePill
+        Surface(
+            modifier = modifier,
+            shape = CircleShape,
+            color = pill.container,
+            contentColor = pill.onContainer,
+            border = BorderStroke(pill.outlineWidth, pill.outline),
+            content = content,
         )
     }
 }

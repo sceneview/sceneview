@@ -75,7 +75,6 @@ import io.github.sceneview.demo.demos.internal.FingerTouchSession
 import io.github.sceneview.demo.demos.internal.SteadyPen
 import io.github.sceneview.demo.demos.internal.Stroke
 import io.github.sceneview.demo.demos.internal.TrayStage
-import io.github.sceneview.demo.isDemoCompactHeight
 import io.github.sceneview.demo.isDemoShortAndNarrow
 import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.rememberCameraRecenter
@@ -367,7 +366,6 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
     val strokeCount = drawing.strokeCount
     // Nobody has drawn yet: the pill says how to, rather than count the strokes of the sample.
     val onlySample = drawing.active == null && drawing.strokes === sample.strokes
-    val compactHeight = isDemoCompactHeight()
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
 
     DemoScaffold(
@@ -381,7 +379,7 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
         // would grow the chrome, the stage would center itself above it, and the paint would slide
         // out from under the finger.
         peekHeader = when {
-            compactHeight -> null
+            isDemoShortAndNarrow() -> null
             orbiting && !orbitHintSeen -> stringResource(R.string.demo_finger_drawing_orbit_hint)
             !orbiting && (strokeCount == 0 || onlySample) -> stringResource(R.string.demo_finger_drawing_draw_hint)
             else -> pluralStringResource(R.plurals.demo_finger_drawing_strokes, strokeCount, strokeCount)

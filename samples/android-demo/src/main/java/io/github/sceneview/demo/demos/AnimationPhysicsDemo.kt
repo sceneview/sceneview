@@ -67,7 +67,7 @@ import io.github.sceneview.demo.demoStudioBackdrop
 import io.github.sceneview.demo.demos.internal.AnimationStage
 import io.github.sceneview.demo.demos.internal.DemoMath
 import io.github.sceneview.demo.driving
-import io.github.sceneview.demo.isDemoCompactHeight
+import io.github.sceneview.demo.isDemoShortAndNarrow
 import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.demo.rememberContinuousCameraManipulator
@@ -177,7 +177,6 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
     val materialLoader = rememberMaterialLoader(engine)
     val recenter = rememberCameraRecenter()
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val compactHeight = isDemoCompactHeight()
     val activeEnvironment = hdrEnvironment ?: fallbackEnvironment
 
     LaunchedEffect(view) {
@@ -527,7 +526,7 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
         onBack = onBack,
         firstFrameRendered = firstFrame.rendered,
         sceneReady = firstFrame.sceneReady,
-        peekHeader = if (compactHeight) null else clipName,
+        peekHeader = if (isDemoShortAndNarrow()) null else clipName,
         dock = listOf(
             DockItem(
                 icon = Icons.Rounded.SwapHoriz,

@@ -8,6 +8,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -61,14 +62,13 @@ import io.github.sceneview.demo.demos.internal.TrayBallDrag
 import io.github.sceneview.demo.demos.internal.TrayMotion
 import io.github.sceneview.demo.demos.internal.TrayMotion.Tilt
 import io.github.sceneview.demo.demos.internal.TrayStage
-import io.github.sceneview.demo.isDemoCompactHeight
+import io.github.sceneview.demo.isDemoShortAndNarrow
 import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.demo.rememberFirstFrameState
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.GlassChip
-import io.github.sceneview.demo.ui.GlassPill
 import io.github.sceneview.demo.ui.ScrollingChipRow
 import io.github.sceneview.environment.rememberHDREnvironment
 import io.github.sceneview.fitCameraToBounds
@@ -458,8 +458,6 @@ fun RollingBallsDemo(onBack: () -> Unit) {
         }
     }
 
-    val compactHeight = isDemoCompactHeight()
-
     DemoScaffold(
         title = stringResource(R.string.demo_rolling_balls_title),
         onBack = onBack,
@@ -731,23 +729,26 @@ fun RollingBallsDemo(onBack: () -> Unit) {
             // sizes the area the board is framed in, so a hint leaving it on the first drag would
             // shift the board under the finger. It names what a drag does in the current mode and
             // leaves once the user has done it; flipping Tilt brings it back for the new mode.
-            AnimatedVisibility(
-                visible = !hintDismissed && !compactHeight,
+            Box(
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(horizontal = SceneViewTokens.Space.md)
-                    .padding(bottom = cover.calculateBottomPadding() + SceneViewTokens.Space.sm),
-                enter = fadeIn(SceneViewTokens.Motion.fade()),
-                exit = fadeOut(SceneViewTokens.Motion.fade()),
+                    .fillMaxSize()
+                    .padding(cover),
             ) {
-                GlassPill {
+                AnimatedVisibility(
+                    visible = !hintDismissed && !isDemoShortAndNarrow(),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(horizontal = SceneViewTokens.Space.md, vertical = SceneViewTokens.Space.sm),
+                    enter = fadeIn(SceneViewTokens.Motion.fade()),
+                    exit = fadeOut(SceneViewTokens.Motion.fade()),
+                ) {
                     Text(
                         text = stringResource(
                             if (tiltEnabled) R.string.demo_rolling_balls_tilt_hint
                             else R.string.demo_rolling_balls_orbit_hint,
                         ),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = LocalStageChrome.current.onGlass,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = LocalStageChrome.current.onGlassMuted,
                         textAlign = TextAlign.Center,
                     )
                 }

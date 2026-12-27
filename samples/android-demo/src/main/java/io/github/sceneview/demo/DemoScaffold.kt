@@ -1481,10 +1481,15 @@ fun DemoScaffold(
                         // The record pill and the consolidated card's mode pill close the stack,
                         // in that order, so the mode pill always sits just above the dock.
                         val modePill: @Composable () -> Unit = {
-                            if (modeSwitch != null) DemoModePill(
-                                modeSwitch,
-                                if (side) Modifier.horizontalScroll(rememberScrollState()) else Modifier,
-                            )
+                            if (modeSwitch != null) {
+                                if (side) {
+                                    Box(Modifier.horizontalScroll(rememberScrollState())) {
+                                        DemoModePill(modeSwitch, themedStage = themedStage)
+                                    }
+                                } else {
+                                    DemoModePill(modeSwitch, themedStage = themedStage)
+                                }
+                            }
                         }
                         val hasOverlay = pinnedMotionSensorCard ||
                             (!arSessionFailed && arOverlaysEnabled && bottomStackShown) ||
@@ -1924,7 +1929,7 @@ private fun BoxScope.DemoChrome(
                 .width(sideWidth)
                 .padding(horizontal = SceneViewTokens.Space.sm)
                 .padding(
-                    top = identityRowHeight,
+                    top = (identityRowHeight - SceneViewTokens.Space.sm).coerceAtLeast(0.dp),
                     bottom = if (hasDock) 0.dp else SceneViewTokens.Space.md,
                 )
                 .semantics {
@@ -1932,7 +1937,10 @@ private fun BoxScope.DemoChrome(
                     traversalIndex = 1f
                 },
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.md, Alignment.Bottom),
+            verticalArrangement = Arrangement.spacedBy(
+                if (side) SceneViewTokens.Space.sm else SceneViewTokens.Space.md,
+                Alignment.Bottom,
+            ),
         ) {
             if (overlay != null) {
                 Box(
@@ -2501,7 +2509,10 @@ private fun BoxScope.DemoDock(
                 onWidthChanged(it.width)
             }
             // On Home the samples rail laps over the bottom of the scene.
-            .padding(bottom = SceneViewTokens.Space.md + if (accent?.inlineLabel == true && homeLockupFits()) HomeRailLap else 0.dp),
+            .padding(
+                bottom = (if (side) SceneViewTokens.Space.sm else SceneViewTokens.Space.md) +
+                    if (accent?.inlineLabel == true && homeLockupFits()) HomeRailLap else 0.dp,
+            ),
     ) {
         if (accent?.inlineLabel == true) {
             HomeViewerDock(items, accent)
