@@ -845,7 +845,7 @@ fun SplatNode(
 
 Read once by `SplatNode`: `scaleToUnits`, `centerOrigin`.
 
-- **Trim GPU work dynamically** with `splatCount` or toggle individual splats with `shownSplats`; see [Render 3D Gaussian splats](gaussian-splats.md) for format details and adaptive detail.
+- **Draw fewer splats** with `splatCount`: neighbors are merged, so the scan gets softer and stays whole. Hide some of them with `shownSplats`; see [Render 3D Gaussian splats](gaussian-splats.md) for format details and adaptive detail.
 
 ---
 

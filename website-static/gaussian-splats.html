@@ -170,7 +170,7 @@ fun ARSplatScreen() {
 <article class="card">
 <span class="bento-tag">Adaptive detail</span>
 <h2 id="splats-adaptive-title">Built to stay smooth on modest GPUs</h2>
-<p>A 233,808-splat phone scan can stall a budget GPU driver if drawn all at once on frame one. <code>SplatNode</code> adapts automatically on both Android and Web: it starts with 8,192 splats, measures backend latency, and grows toward the full cloud as long as frames stay responsive. Read <code>drawnSplatCount</code> to display the live count, or set <code>adaptiveDetail = false</code> for fixed-budget tests.</p>
+<p>A 233,808-splat phone scan can stall a budget GPU driver if drawn all at once on frame one. <code>SplatNode</code> adapts automatically on both Android and Web: it starts with 8,192 splats, measures backend latency, and grows toward the full cloud as long as frames stay responsive. On Android, neighboring splats are merged to fit the count, so the scan is softer on a modest phone and never full of holes. Read <code>drawnSplatCount</code> to display the live count, or set <code>adaptiveDetail = false</code> for fixed-budget tests.</p>
 <p>Pair with <code>RenderQuality</code> presets (<code>Performance</code>, <code>Default</code>, <code>Cinematic</code>) when you also render heavy PBR meshes alongside a capture.</p>
 <div class="actions">
 <a class="btn btn--secondary" href="/docs/gaussian-splats/#adaptive-detail">Adaptive detail snippet</a>
