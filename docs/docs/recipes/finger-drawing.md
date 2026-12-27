@@ -19,10 +19,15 @@ Add `implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")` to
 Draw a circle. Tap Orbit, drag until the circle looks like a line, then tap Draw and add a second circle. Orbit again to see the two rings cross in space.
 
 ```kotlin
-import android.view.MotionEvent
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -30,88 +35,80 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import dev.romainguy.kotlin.math.distance
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.dp
 import dev.romainguy.kotlin.math.dot
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
 import io.github.sceneview.geometries.Tube
-import io.github.sceneview.gesture.Inertia
 import io.github.sceneview.math.Position
-import io.github.sceneview.rememberCameraManipulator
-import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberView
-import io.github.sceneview.utils.motionEventToRay
-import kotlin.math.abs
+import io.github.sceneview.utils.forwardDirection
+import io.github.sceneview.utils.screenToRay
 
 @Composable
 fun Sketchpad() {
     val engine = rememberEngine()
     val view = rememberView(engine)
-    val camera = rememberCameraNode(engine)
     val strokes = remember { mutableStateListOf<List<Position>>() }
-    val pen = remember { mutableStateListOf<Position>() }
     var drawing by remember { mutableStateOf(true) }
 
-    // Intersect the touch ray with the plane through the origin facing the camera.
-    fun point(event: MotionEvent): Position? {
-        val ray = view.motionEventToRay(event) ?: return null
-        val normal = camera.forwardDirection
-        val d = dot(ray.direction, normal)
-        if (abs(d) < 0.00001f) return null
-        val t = -dot(ray.origin, normal) / d
-        return if (t > 0f) ray.origin + ray.direction * t else null
+    // Where the finger meets the plane that faces the camera, through the center of the sketch.
+    fun inSpace(finger: Offset): Position? {
+        val ray = view.screenToRay(finger.x, finger.y) ?: return null
+        val forward = view.camera?.forwardDirection ?: return null
+        return ray.origin - ray.direction * (dot(ray.origin, forward) / dot(ray.direction, forward))
     }
 
     Column(Modifier.fillMaxSize()) {
-        SceneView(
-            modifier = Modifier.weight(1f),
-            engine = engine,
-            view = view,
-            cameraNode = camera,
-            cameraManipulator = rememberCameraManipulator(orbitRadius = 2f, inertia = Inertia.None),
-            autoCenterContent = false,
-            onTouchEvent = { event, _ ->
-                if (drawing) {
-                    when (event.actionMasked) {
-                        MotionEvent.ACTION_DOWN -> {
-                            pen.clear()
-                            point(event)?.let { pen.add(it) }
-                        }
-                        MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP -> {
-                            if (pen.isNotEmpty()) point(event)?.let {
-                                if (distance(pen.last(), it) > 0.004f) pen.add(it)
-                            }
-                            if (event.actionMasked == MotionEvent.ACTION_UP) {
-                                if (pen.size >= 2) strokes.add(pen.toList())
-                                pen.clear()
-                            }
-                        }
-                        MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> pen.clear()
-                    }
+        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+            SceneView(
+                modifier = Modifier.fillMaxSize(),
+                engine = engine,
+                view = view,
+                autoCenterContent = false,
+                stage = SceneStage(framing = false, groundShadow = false),
+            ) {
+                val ink = remember(materialLoader) { materialLoader.createColorInstance(Color(0xFF1346D1)) }
+                for (points in strokes) {
+                    if (points.size >= 2) TubeNode(
+                        points = points, radius = 0.012f, capStyle = Tube.CapStyle.Round,
+                        capacity = 256, materialInstance = ink,
+                    )
                 }
-                drawing
-            },
-        ) {
-            val ink = remember(materialLoader) { materialLoader.createColorInstance(Color(0xFF7D9BFF)) }
-            for (line in strokes + listOf(pen.toList())) {
-                if (line.size >= 2) TubeNode(
-                    points = line, radius = 0.012f, capStyle = Tube.CapStyle.Round,
-                    capacity = 256, materialInstance = ink,
-                )
             }
+            if (strokes.isEmpty()) Text("Draw a circle")
+            // While it is there, this layer takes the drags instead of the camera.
+            if (drawing) Box(Modifier.fillMaxSize().pointerInput(Unit) {
+                detectDragGestures(
+                    onDragStart = { strokes.add(listOfNotNull(inSpace(it))) },
+                    onDrag = { finger, _ ->
+                        // Another finger may have tapped Clear.
+                        if (strokes.isNotEmpty()) {
+                            strokes[strokes.lastIndex] += listOfNotNull(inSpace(finger.position))
+                        }
+                    },
+                )
+            })
         }
-        Button(onClick = { drawing = !drawing }) { Text(if (drawing) "Orbit" else "Draw") }
+        Row(Modifier.padding(16.dp), Arrangement.spacedBy(16.dp)) {
+            Button(onClick = { drawing = !drawing }) { Text(if (drawing) "Orbit" else "Draw") }
+            OutlinedButton(onClick = strokes::clear) { Text("Clear") }
+        }
     }
 }
 ```
 
 ## Keeping the ink under your finger
 
-- Returning `true` from `onTouchEvent` consumes the drag. In Orbit mode the camera gets the gesture. Turning off inertia stops the camera when you lift your finger.
-- `autoCenterContent = false` keeps the first mark where you put it. Each new viewing angle gives you a different drawing plane through the same origin.
-- A tube needs two points. `pen.toList()` gives it a new snapshot as the stroke grows. `capacity` reserves space for the first 256 points so each move can reuse the buffers.
+- `screenToRay` gives the line of sight under the finger. Each new viewing angle gives you a different drawing plane through the same center.
+- `autoCenterContent = false` and `framing = false` leave the sketch and the camera where they are as strokes are added. The stage still lets your screen show behind the ink.
+- A tube needs two points. Each move replaces the stroke with a longer list, which is how `TubeNode` sees the change. `capacity` reserves space for the first 256 points so those moves reuse the buffers.
 
 ---
 

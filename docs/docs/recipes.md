@@ -70,9 +70,9 @@ More recipes
 - [**Custom Geometry**](recipes/custom-geometry.md) Build a knotted ribbon from vertices and triangles and change its width as you drag.
 - [**Frame Rate and Node Count**](recipes/debug-overlay.md) Watch the frame rate as you add 3D objects and see when rendering goes idle.
 - [**Finger Drawing in 3D**](recipes/finger-drawing.md) Draw a stroke with one finger, orbit it, then draw from another angle.
-- [**Model Thumbnails**](recipes/model-thumbnails.md) Render two views of each GLB as transparent images in a Compose grid.
+- [**Model Thumbnails**](recipes/model-thumbnails.md) Show each GLB of a library as a transparent image in a Compose grid.
 - [**Spatial Audio**](recipes/spatial-audio.md) Hear a sound move from ear to ear as its source circles you in 3D.
-- [**Gaussian Splat Viewer**](recipes/splat-preview.md) Orbit a Gaussian splat capture and adjust how many points the phone draws.
+- [**Gaussian Splat Viewer**](recipes/splat-preview.md) Orbit a Gaussian splat capture and adjust how many splats the phone draws.
 - [**Interactive Compose UI in 3D**](recipes/two-d-in-three-d.md) Switch a sphere's material by tapping a Compose button in the 3D scene.
 
 </div>

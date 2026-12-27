@@ -16,7 +16,7 @@ Add `implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")` to
 
 ## Android (Kotlin + Jetpack Compose)
 
-Save [this mono bell sound](https://raw.githubusercontent.com/sceneview/sceneview/main/assets/audio/bell.wav) as `app/src/main/assets/audio/bell.wav`. With headphones on, follow the ball across the screen. Drag to turn the camera and listen for the change in stereo balance.
+Save [this mono bell sound](https://raw.githubusercontent.com/sceneview/sceneview/main/assets/audio/bell.wav) as `app/src/main/assets/audio/bell.wav`. With headphones on, you sit at the small ball in the center and the bell circles you. Drag to turn the camera and listen for the change in stereo balance.
 
 ```kotlin
 import androidx.compose.animation.core.LinearEasing
@@ -24,62 +24,69 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.compose.LifecycleStartEffect
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
 import io.github.sceneview.audio.AudioController
 import io.github.sceneview.audio.SpatialAudioNode
 import io.github.sceneview.audio.rememberAudioSource
 import io.github.sceneview.audio.setSpatialAudioListenerPose
 import io.github.sceneview.math.Position
-import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberView
+import io.github.sceneview.utils.forwardDirection
+import io.github.sceneview.utils.upDirection
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
 @Composable
 fun OrbitingSound() {
-    // Save a mono clip as app/src/main/assets/audio/bell.wav.
-    // https://raw.githubusercontent.com/sceneview/sceneview/main/assets/audio/bell.wav
-    val bell = rememberAudioSource("audio/bell.wav")
     val engine = rememberEngine()
-    val camera = rememberCameraNode(engine)
-    var controller by remember { mutableStateOf<AudioController?>(null) }
-    controller?.let { player ->
-        LifecycleStartEffect(player) {
-            player.play()
-            onStopOrDispose { player.pause() }
-        }
+    val view = rememberView(engine)
+    val bell = rememberAudioSource("audio/bell.wav")
+    var player by remember { mutableStateOf<AudioController?>(null) }
+    // Without this, the loop rings on after the app leaves the screen.
+    LifecycleStartEffect(player) {
+        player?.play()
+        onStopOrDispose { player?.pause() }
     }
 
     SceneView(
+        modifier = Modifier.fillMaxSize(),
         engine = engine,
-        cameraNode = camera,
+        view = view,
+        stage = SceneStage.Studio,
         autoCenterContent = false,
         onFrame = {
-            setSpatialAudioListenerPose(Position(), camera.forwardDirection, camera.upDirection)
+            // Your ears stay in the center and turn with the camera.
+            view.camera?.let { setSpatialAudioListenerPose(Position(), it.forwardDirection, it.upDirection) }
         },
     ) {
-        val angle by rememberInfiniteTransition(label = "Orbit").animateFloat(
+        val blue = remember(materialLoader) { materialLoader.createColorInstance(Color(0xFF1346D1)) }
+        val gold = remember(materialLoader) { materialLoader.createColorInstance(Color(0xFFFFB443)) }
+        val angle by rememberInfiniteTransition().animateFloat(
             initialValue = 0f, targetValue = 2f * PI.toFloat(),
             animationSpec = infiniteRepeatable(tween(8000, easing = LinearEasing)),
-            label = "Angle",
         )
         val position = Position(0.4f * cos(angle), 0f, 0.4f * sin(angle))
-        val paint = remember(materialLoader) { materialLoader.createColorInstance(Color(0xFFFFB443)) }
-        TorusNode(majorRadius = 0.4f, minorRadius = 0.005f, materialInstance = paint)
-        SphereNode(radius = 0.06f, position = position, materialInstance = paint)
+
+        CylinderNode(
+            radius = 0.5f, height = 0.02f, sideCount = 96,
+            materialInstance = blue, position = Position(y = -0.1f),
+        )
+        SphereNode(radius = 0.05f, materialInstance = gold)
+        SphereNode(radius = 0.09f, materialInstance = gold, position = position)
         bell?.let {
-            SpatialAudioNode(
-                source = it, position = position, loop = true, autoPlay = false,
-                apply = { controller = this },
-            )
+            SpatialAudioNode(source = it, position = position, loop = true, apply = { player = this })
         }
     }
 }
@@ -87,9 +94,9 @@ fun OrbitingSound() {
 
 ## What moves the sound
 
-- The listener sits at the center of the ring and turns with the camera. To listen from the camera itself, replace `Position()` with `camera.worldPosition`.
-- Give the sphere and the sound the same position in world space. Moving a parent node alone leaves the sound behind.
-- `apply` runs on every recomposition. Capture the controller there and let `LifecycleStartEffect` start and pause the player.
+- The listener sits in the center of the disc and turns with the camera. A camera that looks at the whole scene stands too far away for the sound to change ears. In a first-person view, listen from the camera: replace `Position()` with its position.
+- Give the sphere and the sound the same `position`, in world space. Moving a parent node alone leaves the sound behind.
+- `apply` hands you the `AudioController`: `play`, `pause`, `stop` and `seekTo`.
 
 ---
 

@@ -1,14 +1,14 @@
 # Recipe: Model Thumbnails
 
-**Intent:** "Render two views of each GLB as transparent images in a Compose grid"
+**Intent:** "Show each GLB of a library as a transparent image in a Compose grid"
 
-**Prompt:** "Build a Jetpack Compose gallery of GLB thumbnails with SceneView. Share one offscreen renderer across the grid, show each model from two angles, and handle loading and failed previews in each cell."
+**Prompt:** "Build a Jetpack Compose gallery of GLB thumbnails with SceneView. Share one offscreen renderer across the grid and handle loading and failed previews in each cell."
 
 **Demo:** `model-thumbnails`
 
 ## Android (Kotlin + Jetpack Compose)
 
-The second row shows the same models from the other side. All four cells share one `ModelSnapshot` and its memory cache.
+Four models, no 3D view on screen. All the cells share one `ModelSnapshot` and its memory cache.
 
 ```kotlin
 import androidx.compose.foundation.Image
@@ -24,7 +24,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import io.github.sceneview.ExperimentalSceneViewApi
 import io.github.sceneview.rememberEngine
-import io.github.sceneview.snapshot.ModelSnapshotOptions
 import io.github.sceneview.snapshot.ModelThumbnailState
 import io.github.sceneview.snapshot.rememberModelSnapshot
 import io.github.sceneview.snapshot.rememberModelThumbnail
@@ -32,23 +31,17 @@ import io.github.sceneview.snapshot.rememberModelThumbnail
 @OptIn(ExperimentalSceneViewApi::class)
 @Composable
 fun ModelGallery() {
-    val engine = rememberEngine()
-    val snapshot = rememberModelSnapshot(engine)
-    val base = "https://sceneview.dev/models/platforms"
+    val models = listOf("SheenChair", "ToyCar", "threejs_robot_expressive", "triceratops_skeleton")
+    val snapshot = rememberModelSnapshot(rememberEngine())
 
     LazyVerticalGrid(columns = GridCells.Fixed(2)) {
-        for (yaw in listOf(30f, 210f)) {
-            items(listOf("ToyCar", "SheenChair")) { name ->
-                BoxWithConstraints(Modifier.aspectRatio(1f), contentAlignment = Alignment.Center) {
-                    val thumbnail = rememberModelThumbnail(
-                        snapshot, "$base/$name.glb", size = maxWidth,
-                        options = ModelSnapshotOptions(yawDegrees = yaw),
-                    )
-                    when (thumbnail) {
-                        ModelThumbnailState.Loading -> CircularProgressIndicator()
-                        is ModelThumbnailState.Ready -> Image(thumbnail.bitmap, "$name at $yaw degrees")
-                        is ModelThumbnailState.Failed -> Text("No preview for $name")
-                    }
+        items(models) { name ->
+            BoxWithConstraints(Modifier.aspectRatio(1f), contentAlignment = Alignment.Center) {
+                val url = "https://sceneview.dev/models/platforms/$name.glb"
+                when (val thumbnail = rememberModelThumbnail(snapshot, url, size = maxWidth)) {
+                    ModelThumbnailState.Loading -> CircularProgressIndicator()
+                    is ModelThumbnailState.Ready -> Image(thumbnail.bitmap, contentDescription = name)
+                    is ModelThumbnailState.Failed -> Text("No preview for $name")
                 }
             }
         }
@@ -60,4 +53,5 @@ fun ModelGallery() {
 
 - Create the engine and snapshot once above the grid. The snapshot queues requests and renders one model at a time. Each cell displays an ordinary Compose image.
 - `maxWidth` requests a square bitmap at the cell's display size. Changing the angle, size or file gives a different cache entry.
-- The hosted [Toy Car](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/ToyCar) and [Sheen Chair](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/SheenChair) are CC0. To load your own files, use an asset path such as `"models/chair.glb"`.
+- To see the back of a model, pass `options = ModelSnapshotOptions(yawDegrees = 210f)`. The default, 30, is a three-quarter view of its front.
+- The four hosted models are CC0. To load your own files, use an asset path such as `"models/chair.glb"`.

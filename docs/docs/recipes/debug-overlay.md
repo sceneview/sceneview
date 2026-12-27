@@ -69,7 +69,7 @@ fun SphereBenchmark() {
         DebugOverlay(stats, Modifier.padding(16.dp))
         Button(
             onClick = { side = if (side == 3) 5 else 3 },
-            modifier = Modifier.align(Alignment.BottomCenter),
+            modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp),
         ) { Text(if (side == 3) "Show 125 spheres" else "Show 27 spheres") }
     }
 }

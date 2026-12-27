@@ -15,6 +15,7 @@ Imagine wrapping a ribbon around a donut. It travels around the hole twice while
 ```kotlin
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Slider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -23,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
 import io.github.sceneview.geometries.Geometry
@@ -57,13 +59,14 @@ fun TrefoilRibbon() {
     Column(Modifier.fillMaxSize()) {
         SceneView(modifier = Modifier.weight(1f), stage = SceneStage.Studio) {
             val paint = remember(materialLoader) {
-                materialLoader.createColorInstance(Color(0xFF1346D1), metallic = 0.5f).apply {
-                    setDoubleSided(true)
-                }
+                materialLoader.createColorInstance(Color(0xFF1346D1)).apply { setDoubleSided(true) }
             }
             GeometryNode(geometry = rememberGeometry(vertices, indices), materialInstance = paint)
         }
-        Slider(value = halfWidth, onValueChange = { halfWidth = it }, valueRange = 0.1f..1.2f)
+        Slider(
+            value = halfWidth, onValueChange = { halfWidth = it },
+            valueRange = 0.1f..1.2f, modifier = Modifier.padding(16.dp),
+        )
     }
 }
 ```
@@ -72,4 +75,5 @@ fun TrefoilRibbon() {
 
 - Each step gives two vertices, one on each edge. Two triangles connect them to the next pair. The last pair wraps back to the first.
 - The slider changes the angle from the center of the ribbon to each edge, in radians. A new vertex list with the same size and attributes lets `rememberGeometry` reuse its buffers. The indices stay fixed.
-- Both sides of the ribbon are visible as you orbit. For a cube, sphere or cylinder, start with [built-in shapes](procedural-geometry.md).
+- `setDoubleSided(true)` shows the inside of the ribbon too. Without it, the side that turns away from the camera is not drawn.
+- For a cube, sphere or cylinder, start with [built-in shapes](procedural-geometry.md).
