@@ -97,6 +97,7 @@ class SceneTakenTouchStreamTest {
     private var takeUp = false
     private var takePointerUp = false
     private var takePairs = false
+    private var takeSingles = false
 
     /** The names of the nodes that began a twist, and how many times one was turned. */
     private val edited = mutableSetOf<String?>()
@@ -157,7 +158,8 @@ class SceneTakenTouchStreamTest {
                 onTouchEvent = { event, _ ->
                     takeUp && event.actionMasked == MotionEvent.ACTION_UP ||
                         takePointerUp && event.actionMasked == MotionEvent.ACTION_POINTER_UP ||
-                        takePairs && event.pointerCount > 1
+                        takePairs && event.pointerCount > 1 ||
+                        takeSingles && event.pointerCount == 1
                 },
                 content = content,
             )
@@ -270,6 +272,24 @@ class SceneTakenTouchStreamTest {
 
         assertEquals(listOf("doubleTap"), gestures)
         assertEquals(1, manipulator.calls.count { it == "doubleTapZoom" })
+    }
+
+    @Test
+    fun `a touch the app gives up at the second finger is a pinch from there`() {
+        setScene()
+        takeSingles = true
+
+        touch {
+            down(0, Offset(20f, 100f))
+            repeat(4) { moveBy(0, Offset(10f, 0f)) }
+            down(1, Offset(160f, 100f))
+            pinchTo(Offset(60f, 100f), Offset(260f, 100f))
+            liftBoth()
+        }
+
+        assertEquals("from where the second finger landed", 100f, manipulator.pinches.first().first, 0.5f)
+        assertEquals(200f, manipulator.pinches.last().second, 0.5f)
+        assertEquals("the way of the first finger alone is not the camera's", emptyList<Int>(), manipulator.grabs)
     }
 
     // ── An editable node in the way ──────────────────────────────────────────────────────────────
