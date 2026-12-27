@@ -318,7 +318,7 @@ class ArDebugOrbitCamera(
      * returns to the room's good side by the shortest way round: wherever a finger left the
      * camera, one tap brings the room back.
      */
-    fun recenter() {
+    override fun recenter(): Boolean {
         glide = null
         following = true
         followSeconds = 0f
@@ -330,6 +330,7 @@ class ArDebugOrbitCamera(
             pose.azimuthDegrees + CameraRig.shortestDelta(pose.azimuthDegrees, frontAzimuth)
         }
         home = home.copy(azimuthDegrees = heading)
+        return true
     }
 
     /**

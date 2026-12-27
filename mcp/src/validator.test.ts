@@ -1117,6 +1117,9 @@ describe("symbols/unknown-parameter", () => {
     const sized = "SplatNode(cloud, scaleToUnits = 1f, centerOrigin = Position(0f, -1f, 0f))";
     expect(hasRule(sized, RULE)).toBe(false);
 
+    const recentered = "SceneView(stage = SceneStage.Studio, cameraState = camera) { }";
+    expect(validateCode(recentered)).toEqual([]);
+
     const around = (name: string, parameter: string) =>
       (composableOverloads(name) ?? [])
         .map((overload) => overload.map(({ name }) => name))
@@ -1125,6 +1128,7 @@ describe("symbols/unknown-parameter", () => {
     expect(around("AutoPlacementScene", "objectExposure")).toEqual([
       ["surfaceMirrorer", "objectExposure", "content"],
     ]);
+    expect(around("SceneView", "cameraState")).toEqual([["stage", "cameraState", "content"]]);
     expect(around("SplatNode", "scaleToUnits")).toEqual([
       ["shownSplats", "scaleToUnits", "centerOrigin"],
     ]);

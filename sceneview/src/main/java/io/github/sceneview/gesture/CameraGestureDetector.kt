@@ -1,5 +1,6 @@
 package io.github.sceneview.gesture
 
+import io.github.sceneview.CameraFit
 import io.github.sceneview.RenderInvalidator
 import io.github.sceneview.ViewportCoordinates
 import io.github.sceneview.camera.CinematicCameraManipulator
@@ -127,6 +128,16 @@ open class CameraGestureDetector(
          *               policy determines whether to approach, return home, move away or ignore it.
          */
         fun doubleTapZoom(x: Int, y: Int, zoomIn: Boolean) {}
+
+        /**
+         * Return to this camera's home when [io.github.sceneview.SceneCameraState.recenter]
+         * is called on the main thread. Return `true` if handled, even when already home.
+         * The default does nothing and returns `false`.
+         *
+         * For a glide, start it here, advance it in [update] and keep [isFrameActive] true
+         * until it ends. A drag or pinch already in progress should be able to interrupt it.
+         */
+        fun recenter(): Boolean = false
 
         /**
          * A finger touched the scene: stop any movement still coasting from the previous gesture
@@ -274,11 +285,11 @@ open class CameraGestureDetector(
                     homePose?.pitch ?: it.pitch)) }
             }
 
-        /** Whether double taps affect this camera. Disabling cancels an animation in flight. */
+        /** Whether double taps affect this camera. Disabling cancels a tap animation in flight. */
         var isDoubleTapZoomEnabled: Boolean = true
             set(value) {
                 field = value
-                if (!value) cancelDoubleTapZoom()
+                if (!value && !isRecentering) cancelAnimation()
             }
 
         /** Distance ratio per tap under [DoubleTapPolicy.ZoomByFactor]; must be greater than 1. */
@@ -374,13 +385,14 @@ open class CameraGestureDetector(
         }
 
         override fun stopInertia() {
-            cancelDoubleTapZoom()
+            cancelAnimation()
             if (grabCoasting) {
                 grabCoasting = false
                 manipulator.grabEnd()
             }
-            grabInertia.stop()
-            zoomInertia.stop()
+            // A finger can still be down. Its release must not revive the previous fling.
+            grabInertia.reset()
+            zoomInertia.reset()
         }
 
         /**
@@ -411,14 +423,16 @@ open class CameraGestureDetector(
         private var grabStrafe = false
 
         /**
-         * In-flight double-tap zoom: where it started, where it lands, and how far along it is.
+         * In-flight tap or recenter move, its destination and progress.
          * Advanced from [update] (the render loop already ticks that every frame), so the SDK
          * needs neither a coroutine nor a second frame callback for it. `animationDuration <= 0`
          * means "no animation running".
          */
         private var animationStartPose: CameraOrbitPose? = null
         private var animationTargetPose: CameraOrbitPose? = null
-        private var animationPolicy = DoubleTapPolicy.CloseUpAndHome
+        // An explicit return has no tap policy. Toggling tap zoom must leave it alone.
+        private var animationPolicy: DoubleTapPolicy? = null
+        internal val isRecentering: Boolean get() = animationPolicy == null && animationDuration > 0f
         private var animationElapsed: Float = 0f
         private var animationDuration: Float = 0f
         private var renderedPose: CameraOrbitPose? = null
@@ -527,7 +541,6 @@ open class CameraGestureDetector(
             if (!cachedNativeLookAt.hasSample) return
             manipulator.getLookAt(inputEye, inputTarget, inputUp)
             if (!cachedNativeLookAt.update(inputEye, inputTarget, inputUp)) return
-            cancelDoubleTapZoom()
             stopInertia()
             val pose = measuredPose() ?: return
             doubleTapState.reset()
@@ -540,11 +553,37 @@ open class CameraGestureDetector(
          * bounds are measured from it. The camera does not move.
          */
         fun resetHome() {
-            cancelDoubleTapZoom()
             stopInertia()
             val pose = currentPose() ?: return
             doubleTapState.reset()
             homePose = pose
+        }
+
+        /** Return the whole orbit, even with tap zoom disabled or set to zoom by a factor. */
+        override fun recenter(): Boolean {
+            val pose = currentPose() ?: return false
+            val home = homePose ?: return false
+            if (isRecentering && animationTargetPose == home) return true
+            announcing {
+                stopInertia()
+                doubleTapState.reset()
+                if (pose != home) animateTo(pose, home, DEFAULT_CLOSE_UP_HOME_DURATION_SECONDS)
+            }
+            return true
+        }
+
+        /** Only the stage changes home. Native bookmarks still measure relative pointer input. */
+        internal fun recenter(fit: CameraFit) {
+            homePose = orbitPoseFromLookAt(fit.eye, fit.target, fit.distance)
+            recenter()
+        }
+
+        /** A staged orbit reports input even between a return request and its first frame. */
+        internal var onGestureMove: (() -> Unit)? = null
+
+        private fun gestureMoved() {
+            if (isRecentering) cancelAnimation()
+            onGestureMove?.invoke()
         }
 
         /**
@@ -656,7 +695,6 @@ open class CameraGestureDetector(
 
         override fun grabBegin(x: Int, y: Int, strafe: Boolean) {
             // The user's own gesture always wins over an animation still playing.
-            cancelDoubleTapZoom()
             stopInertia()
             // Last moment the pose is still readable — `grabUpdate` is what re-plants the target.
             val pose = currentPose()
@@ -669,10 +707,10 @@ open class CameraGestureDetector(
             coastY = y.toFloat()
             // No sample here: the first grabUpdate catches up from the edge of the touch slop in the
             // same instant, a position and not a speed (as for a pinch).
-            grabInertia.reset()
         }
 
         override fun grabUpdate(x: Int, y: Int) = announcing {
+            if (x != grabX || y != grabY) gestureMoved()
             applyGrab(x, y)
             if (grabbing) {
                 coastX = x.toFloat()
@@ -748,9 +786,7 @@ open class CameraGestureDetector(
 
         override fun scrollBegin(x: Int, y: Int, separation: Float) {
             // A pinch takes over from a double-tap zoom still in flight.
-            cancelDoubleTapZoom()
             stopInertia()
-            zoomInertia.reset()
             zoomCumulative = 0f
             zoomX = x
             zoomY = y
@@ -782,6 +818,7 @@ open class CameraGestureDetector(
                 )
                 pixelPinchZoomDelta(prevSeparation, currSeparation)
             }
+            if (zoomDelta != 0f) gestureMoved()
             zoomCumulative += zoomDelta
             zoomInertia.addSample(nowSeconds(), zoomCumulative)
             zoomX = x
@@ -840,48 +877,53 @@ open class CameraGestureDetector(
             ) { doubleTapHitTest?.invoke(x, y) }
             if (targetPose == pose) return
             stopInertia()
-            animationPolicy = doubleTapPolicy
+            animateTo(pose, targetPose, doubleTapZoomDurationSeconds, doubleTapPolicy)
+        }
+
+        private fun animateTo(
+            pose: CameraOrbitPose,
+            targetPose: CameraOrbitPose,
+            duration: Float,
+            policy: DoubleTapPolicy? = null,
+        ) {
+            animationPolicy = policy
             animationStartPose = pose
             animationTargetPose = targetPose
             animationElapsed = 0f
-            animationDuration = doubleTapZoomDurationSeconds.takeIf { it.isFinite() && it > 0f }
-                ?: 0f
-            if (!cameraAnimationsEnabled()) {
-                animationDuration = 0f
-            }
+            animationDuration = duration.takeIf { it.isFinite() && it > 0f && cameraAnimationsEnabled() } ?: 0f
             if (animationDuration <= 0f) orbitPose = targetPose
         }
 
-        /** Drops any double-tap zoom in flight, leaving the camera exactly where it is. */
-        private fun cancelDoubleTapZoom() {
+        /** Stops the current move at the pose on screen. */
+        private fun cancelAnimation() {
             animationDuration = 0f
         }
 
         override fun update(deltaTime: Float) {
-            advanceDoubleTapZoom(deltaTime)
+            advanceAnimation(deltaTime)
             advanceGrabCoast(deltaTime)
             advanceZoomCoast(deltaTime)
             manipulator.update(deltaTime)
         }
 
         /**
-         * Advances an in-flight double-tap zoom by one frame. No-op — and no allocation, no JNI
+         * Advances a tap or recenter move by one frame. No-op — and no allocation, no JNI
          * call — when nothing is animating, which is every frame outside a tap transition.
          */
-        private fun advanceDoubleTapZoom(deltaTime: Float) {
+        private fun advanceAnimation(deltaTime: Float) {
             if (animationDuration <= 0f) return
             if (!deltaTime.isFinite() || deltaTime < 0f) return
             animationElapsed += deltaTime
             val progress = (animationElapsed / animationDuration).coerceIn(0f, 1f)
             val start = animationStartPose ?: return
             val target = animationTargetPose ?: return
-            orbitPose = if (animationPolicy == DoubleTapPolicy.CloseUpAndHome) {
+            orbitPose = if (animationPolicy != DoubleTapPolicy.ZoomByFactor) {
                 interpolateCameraPose(start, target, progress)
             } else {
                 orbitPose?.copy(distance = if (progress >= 1f) target.distance
                     else animatedZoomDistance(start.distance, target.distance, progress))
             }
-            if (progress >= 1f) cancelDoubleTapZoom()
+            if (progress >= 1f) cancelAnimation()
         }
 
         companion object {
@@ -1366,6 +1408,7 @@ class FovZoomCameraManipulator @JvmOverloads constructor(
 ) : CameraGestureDetector.CameraManipulator {
     private var currentFov: Double = 60.0
     private var fovCumulative = 0f
+    private var stopReturnOnPinch = false
     private val coastStep = FloatArray(1)
     private val fovInertia = InertiaTracker(
         dimensions = 1,
@@ -1407,6 +1450,8 @@ class FovZoomCameraManipulator @JvmOverloads constructor(
     }
 
     override fun scrollUpdate(x: Int, y: Int, prevSeparation: Float, currSeparation: Float) {
+        // The inner camera never sees this pinch. A button can start a return mid-gesture.
+        if (stopReturnOnPinch && currSeparation != prevSeparation) stopInertia()
         // Pinch out (curr > prev) ⇒ user wants to zoom IN ⇒ smaller FOV.
         // Pure math is in [nextFov] for unit testability without a Filament Camera.
         val nextFov = nextFov(
@@ -1442,7 +1487,17 @@ class FovZoomCameraManipulator @JvmOverloads constructor(
     // *pinch* to a FOV change, and a double-tap that narrowed the lens instead of approaching the
     // subject would contradict the dolly the orbit/pan half of the camera still does.
     override fun doubleTapZoom(x: Int, y: Int, zoomIn: Boolean) = inner.doubleTapZoom(x, y, zoomIn)
+
+    /** Return the orbit while keeping the selected lens. Stop any ongoing lens coast. */
+    override fun recenter(): Boolean {
+        if (!inner.recenter()) return false
+        fovInertia.reset()
+        stopReturnOnPinch = true
+        return true
+    }
+
     override fun stopInertia() {
+        stopReturnOnPinch = false
         fovInertia.stop()
         // Same tolerance as [CameraGestureDetector.stopInertia]: a Java manipulator compiled
         // before the default method existed throws `AbstractMethodError` on it — and

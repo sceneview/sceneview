@@ -374,11 +374,12 @@ fun SceneView(
     onAnimationFrame: ((frameTimeNanos: Long) -> Unit)? = null, // drives animation; keeps OnDemand awake until null
     disallowParentIntercept: Boolean = false, // true keeps drags from a scrolling/draggable Compose parent (Android)
     stage: SceneStage = SceneStage.None,   // SceneStage.Studio: see-through, grounded, framed — see "Stage"
+    cameraState: SceneCameraState? = null, // from 4.86, rememberSceneCameraState() for camera.recenter()
     content: (@Composable SceneScope.() -> Unit)? = null
 )
 ```
 
-**Stage (`SceneStage.Studio`), from 4.84:** `SceneView(stage = SceneStage.Studio) { ModelNode(…) }` places the model in the app instead of on an opaque black rectangle. The view is **see-through** (a `TextureView`, so the color, gradient or card behind it shows and rounded corners clip it). A **soft contact shadow** lies under the content and follows it when it turns, moves or is scaled; a `ViewNode` casts none. The camera stands **three-quarters above** the content (28° to the right, 18° up, 37 mm) and frames all of it with margins: the content fills 72 % of a full screen or a card, 78 % of a thumbnail under 160 dp. Orbit, pan, pinch and double-tap start from that pose, and once the person has moved the camera it is theirs: a rotation of the device or one more node does not frame the scene again, only entirely new content does. Nothing rotates on its own and nothing is drawn at rest.
+**Stage (`SceneStage.Studio`), from 4.84:** `SceneView(stage = SceneStage.Studio) { ModelNode(…) }` places the model in the app instead of on an opaque black rectangle. The view is **see-through** (a `TextureView`, so the color, gradient or card behind it shows and rounded corners clip it). A **soft contact shadow** lies under the content and follows it when it turns, moves or is scaled; a `ViewNode` casts none. The camera stands **three-quarters above** the content (28° to the right, 18° up, 37 mm) and frames all of it with margins: the content fills 72 % of a full screen or a card, 78 % of a thumbnail under 160 dp. Orbit, pan, pinch and double-tap start from that pose, and once the person has moved the camera it is theirs: a rotation of the device or one more node does not frame the scene again, only entirely new content does. To return to the starting view, pass `cameraState = camera` and call `camera.recenter()` (see "Recenter the camera" below). Nothing rotates on its own and nothing is drawn at rest.
 
 The default is `SceneStage.None`: a scene that does not ask for the stage renders as in every earlier version. Write `stage = SceneStage.Studio` in new code that shows a model in a screen, a card or a list.
 
@@ -408,7 +409,7 @@ Three policies:
 
 **Read this before generating any code that changes a scene at runtime — it is the one way `OnDemand` goes wrong, and it fails silently.** Nothing crashes, logs or throws: the screen keeps showing the previous frame, and the user reads it as a dead control.
 
-- **Every public mutator of a SceneView type asks for its own frame.** `lightNode.intensity`, `.color`, `.lightDirection`, `.falloff`, `.isShadowCaster`, `setIntensityCandela`, `setSpotLightCone`; `cameraNode.setExposure(…)`, `setProjection`, `setLensProjection`, `focusDistance`, `lookAt`, `projectionTransform`; a node's `transform` / `position` / `quaternion` / `scale`, `isVisible`, `materialInstance`, `setMaterialInstanceAt`, `setGeometry`, `setPriority`, `setCulling`, `setLayerMask`, `setMorphWeights`, `setBonesAsMatrices`, `axisAlignedBoundingBox`, shadow and blend-order flags; `playAnimation` and a write to `playingAnimations`; a node's `onFrame`; the material setters of `io.github.sceneview.material` (`setColor`, `setBaseColorFactor`, `setRoughnessFactor`…). Do **not** generate a `requestRender()` after these, and do not reach for `Continuous()` to make them show — they invalidate on their own (`Component.onComponentChanged()`). So does a move of the library's camera manipulators from your own code (`scrollUpdate`, `grabUpdate`, `doubleTapZoom` from a button); before 4.83.1 it needed a `requestRender()`, and a `CameraManipulator` class you write yourself still does. A material value that is already on screen draws nothing, so a `SideEffect` may repeat it. Write only the final value: a default color then the real one on every recomposition are two changes, and keep the scene awake. A texture (`setBaseColorMap`, `setTexture`) always draws, so set it from `LaunchedEffect(texture)`, not on every recomposition.
+- **Every public mutator of a SceneView type asks for its own frame.** `lightNode.intensity`, `.color`, `.lightDirection`, `.falloff`, `.isShadowCaster`, `setIntensityCandela`, `setSpotLightCone`; `cameraNode.setExposure(…)`, `setProjection`, `setLensProjection`, `focusDistance`, `lookAt`, `projectionTransform`; a node's `transform` / `position` / `quaternion` / `scale`, `isVisible`, `materialInstance`, `setMaterialInstanceAt`, `setGeometry`, `setPriority`, `setCulling`, `setLayerMask`, `setMorphWeights`, `setBonesAsMatrices`, `axisAlignedBoundingBox`, shadow and blend-order flags; `playAnimation` and a write to `playingAnimations`; a node's `onFrame`; the material setters of `io.github.sceneview.material` (`setColor`, `setBaseColorFactor`, `setRoughnessFactor`…). Do **not** generate a `requestRender()` after these, and do not reach for `Continuous()` to make them show — they invalidate on their own (`Component.onComponentChanged()`). Since 4.83.1 the built-in camera manipulators also request a frame for programmatic moves (`scrollUpdate`, `grabUpdate`, `doubleTapZoom` and, from 4.86, `recenter`). When you call your own manipulator directly, request a frame yourself. `SceneCameraState.recenter()` requests one for you when the camera handles the call. A material value that is already on screen draws nothing, so a `SideEffect` may repeat it. Write only the final value: a default color then the real one on every recomposition are two changes, and keep the scene awake. A texture (`setBaseColorMap`, `setTexture`) always draws, so set it from `LaunchedEffect(texture)`, not on every recomposition.
 - **Nothing written on a raw Filament object does.** The library hands the object out and never sees it again, so no bookkeeping is left to observe the write. Exhaustively: a `MaterialInstance` parameter written with Filament's own `setParameter`; a pose written through `node.animator`; a light property written through `LightManager`; a `Skybox` or `IndirectLight` assigned or mutated (`intensity`, `setRotation`) straight on the Filament `Scene`; morph-target weights and bone transforms written through `RenderableManager`; an external `Stream` (camera, video) pushing content; runtime `View` options (bloom, AO, dynamic resolution, blend mode) on a `View` you own. **If the type you are writing to is in `com.google.android.filament`, emit a `requestRender()`.**
 
 Both escape hatches are main-thread and fire-and-forget, so before a `PixelCopy` or screenshot you request the frame and then wait for your next `onFrame`:
@@ -5951,8 +5952,9 @@ from automatic framing. In ARSceneView use `ShadowReceiverPlane(plane = plane)` 
 | `rememberCameraNode(engine) { ... }` | `CameraNode` | Custom camera; the block runs once, when the node is created |
 | `rememberMainLightNode(engine) { ... }` | `LightNode` | Primary directional light (key) with apply block — shadows ON by default; apply block is reactive (re-runs on recomposition, so Compose-state-driven intensity/direction/color update live) |
 | `rememberFillLightNode(engine) { ... }` | `LightNode` | Directional light opposite the main light, 3,000 lux; no effect while a stronger directional light is in the scene (see LightNode); apply block is reactive (same as `rememberMainLightNode`) |
-| `rememberCameraManipulator(orbitRadius, targetPosition?, inertia?, key?)` | `CameraManipulator?` | Orbit/pan/zoom camera controller, distance-first (recommended): the camera starts `orbitRadius` meters from the target along the default 3/4 viewing angle — `orbitRadius = 2.78f` is the stock framing. Keyed on `orbitRadius`, `targetPosition` and `key`: a new value rebuilds the manipulator and `SceneView` glides the camera there (~0.6 s) instead of cutting — derive the radius once, don't animate it. Change `key` to reset the view (rebuild at the starting framing, camera glides back). Optional `inertia` (default `Inertia.Default`; `Inertia.None` = no coast). See "Camera" |
-| `rememberCameraManipulator(orbitHomePosition?, targetPosition?, inertia?, key?)` | `CameraManipulator?` | Same, with an explicit eye position. `orbitHomePosition` is the camera's **absolute** eye position, never an offset from `targetPosition`; under the default `autoCenterContent = true` the subject is framed from `\|orbitHomePosition\|` — see "Camera". Keyed on `orbitHomePosition`, `targetPosition` (by value) and `key`, like the `orbitRadius` overload; never pass a live value such as `cameraNode.worldPosition`. `creator` is not a key — change `key` to apply a new one. Name kept as-is (not `eyePosition`) to stay binary-compatible on major version 4 |
+| `rememberSceneCameraState()` | `SceneCameraState` | Android 4.86+. Pass as `cameraState` to `SceneView`. Call `recenter()` to glide home with the current content and viewport on a stage or to the configured orbit without one. |
+| `rememberCameraManipulator(orbitRadius, targetPosition?, inertia?, key?)` | `CameraGestureDetector.CameraManipulator` | Orbit/pan/zoom camera controller, distance-first (recommended): the camera starts `orbitRadius` meters from the target along the default 3/4 viewing angle — `orbitRadius = 2.78f` is the stock framing. Keyed on `orbitRadius`, `targetPosition` and `key`: a new value rebuilds the manipulator and `SceneView` glides the camera there (~0.6 s) instead of cutting — derive the radius once, don't animate it. From 4.86, use `cameraState.recenter()` to return without rebuilding the manipulator. Before 4.86, change `key` to rebuild it. Optional `inertia` (default `Inertia.Default`; `Inertia.None` = no coast). See "Camera" |
+| `rememberCameraManipulator(orbitHomePosition?, targetPosition?, inertia?, key?)` | `CameraGestureDetector.CameraManipulator` | Same, with an explicit eye position. `orbitHomePosition` is the camera's **absolute** eye position, never an offset from `targetPosition`; under the default `autoCenterContent = true` the subject is framed from `\|orbitHomePosition\|` — see "Camera". Keyed on `orbitHomePosition`, `targetPosition` (by value) and `key`, like the `orbitRadius` overload; never pass a live value such as `cameraNode.worldPosition`. `creator` is not a key — change `key` to apply a new one. Name kept as-is (not `eyePosition`) to stay binary-compatible on major version 4 |
 | `rememberOnGestureListener(...)` | `OnGestureListener` | Gesture callbacks for tap/drag/pinch |
 | `rememberViewNodeManager()` | `ViewNode.WindowManager` | Required for ViewNode composables |
 | `rememberSceneRecorder()` | `SceneRecorder` | Photo (PixelCopy, JPEG/PNG) and MP4 video (1080p30, optional mic, time limit, watermark) of the rendered scene — pass `recorder.surfaceMirrorer` to the scene (see "Capture the scene") |
@@ -6006,17 +6008,8 @@ SceneView(cameraManipulator = rememberCameraManipulator(
     targetPosition = Position(x = 0f, y = 0f, z = 0f)
 ))
 
-// Both overloads are keyed on their inputs: a new radius, eye or target rebuilds the
-// manipulator and SceneView glides the camera there (~0.6 s). `key` rebuilds it on demand —
-// "double-tap to reset the view", no `key { }` block needed. Double-tap also toggles close-up/home
-// by default: turn that off on the manipulator before wiring a custom reset glide.
-var resets by remember { mutableIntStateOf(0) }
-SceneView(
-    cameraManipulator = rememberCameraManipulator(orbitRadius = 4.5f, key = resets).apply {
-        (this as? CameraGestureDetector.DefaultCameraManipulator)?.isDoubleTapZoomEnabled = false
-    },
-    onGestureListener = rememberOnGestureListener(onDoubleTap = { _, _ -> resets++ }),
-)
+// A new radius, eye, target or key rebuilds the manipulator. SceneView glides to its pose.
+// To return to the same orbit without rebuilding it, see "Recenter the camera" below.
 
 // Custom camera position
 SceneView(cameraNode = rememberCameraNode(engine) {
@@ -6037,6 +6030,73 @@ SceneView(mainLightNode = rememberMainLightNode(engine) { intensity = 30_000f })
     )
 }
 ```
+
+### Recenter the camera (Android, from 4.86)
+
+Use `camera.recenter()` after an orbit, pan or pinch. The button and double tap below do the
+same thing. Omit `onGestureListener` to keep the default double-tap toggle between close-up and home.
+
+```kotlin
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import io.github.sceneview.SceneStage
+import io.github.sceneview.SceneView
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberOnGestureListener
+import io.github.sceneview.rememberSceneCameraState
+
+@Composable
+fun RecenterableModel() {
+    val camera = rememberSceneCameraState()
+    Box(Modifier.fillMaxSize()) {
+        SceneView(
+            modifier = Modifier.fillMaxSize(),
+            stage = SceneStage.Studio,
+            cameraState = camera,
+            onGestureListener = rememberOnGestureListener(onDoubleTap = { _, _ -> camera.recenter() }),
+        ) {
+            rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let {
+                ModelNode(modelInstance = it, scaleToUnits = 1f)
+            }
+        }
+        Button(onClick = camera::recenter, modifier = Modifier.align(Alignment.BottomCenter)) {
+            Text("Recenter")
+        }
+    }
+}
+```
+
+- **Studio** measures the current content and visible viewport again, including padding. The
+  camera glides to the same three-quarter angle. The nodes, animations and orbit stay alive.
+  If there is nothing to measure yet, the first content appears in its initial framing
+  without a glide.
+- **Without stage framing**, the default orbit and `cameraManipulator = rememberCameraManipulator(orbitRadius = 4.5f)`
+  return to their configured eye and target. `DefaultCameraManipulator.resetHome()` makes the
+  current pose the new home. It leaves the camera where it is.
+- Call `camera.recenter()` on the main thread. The default orbit honors disabled system
+  animations. Repeating the request leaves a glide to the same destination on course.
+  A drag or pinch interrupts it, even if the finger was already down when the return started.
+- Use one `rememberSceneCameraState()` per `SceneView`. Sharing logs a warning. The last view
+  attached receives requests while both are present. Either view can leave and the other keeps
+  working. A detached state, `cameraManipulator = null` or a camera that cannot handle the
+  request logs a hint once under the `SceneView` tag.
+- **Custom cameras** can override `fun recenter(): Boolean` on
+  `io.github.sceneview.gesture.CameraGestureDetector.CameraManipulator`. The default returns
+  `false`. Return `true` when handled, including when already home. The state wakes on-demand
+  rendering for a handled request. For a glide, advance it in `update(deltaTime)` and keep
+  `isFrameActive` true until it ends. `CinematicCameraManipulator` interrupts playback and
+  delegates to its inner camera. `FovZoomCameraManipulator` stops lens inertia and delegates
+  the orbit return, keeping the selected field of view.
+
+When upgrading to 4.86, if your manipulator already defines `fun recenter()`, make it an
+`override` returning `Boolean` or rename your helper. If you passed every `SceneView` argument
+by position, pass the final lambda as `content = …` or as a trailing lambda. The optional
+`cameraState` parameter now sits just before `content`.
 
 ### Camera gestures
 
@@ -6207,12 +6267,9 @@ SceneView(autoCenterContent = false, cameraManipulator = rememberCameraManipulat
 ))
 ```
 
-The built-in double-tap toggles close-up/home and returns an altered camera to its initial
-framing (see "Camera gestures" above). To wire a custom reset instead, use `key`:
-`rememberCameraManipulator(orbitHomePosition = …, key = resets)` and `resets++` in `onDoubleTap`
-(or a button) rebuild the manipulator at that eye, and the camera glides back (#4838). On a
-double-tap, set `isDoubleTapZoomEnabled = false` on the `DefaultCameraManipulator` first, as in
-the example above, so the zoom and the reset do not fight.
+To return to the starting view from a button or double tap, see "Recenter the camera" above.
+Before 4.86, change the `key` of `rememberCameraManipulator` to rebuild the orbit at its starting
+pose. If a double tap changes that key, disable the manipulator's own double-tap zoom first.
 
 ### Auto-fit camera framing
 

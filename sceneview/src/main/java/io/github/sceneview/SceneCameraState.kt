@@ -1,0 +1,98 @@
+package io.github.sceneview
+
+import android.util.Log
+import androidx.annotation.MainThread
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import io.github.sceneview.gesture.CameraGestureDetector
+
+/**
+ * Control the camera of one [SceneView] from a button or gesture. Create it with
+ * [rememberSceneCameraState] and pass it as `cameraState`. This keeps [SceneStage.Studio] active.
+ * Use a separate state for each view. If two views share one, the last attached view receives
+ * requests until it leaves composition, then the remaining view takes over.
+ *
+ * ```kotlin
+ * val camera = rememberSceneCameraState()
+ * SceneView(stage = SceneStage.Studio, cameraState = camera) { ModelNode(instance) }
+ * Button(onClick = camera::recenter) { Text("Recenter") }
+ * ```
+ */
+@Stable
+class SceneCameraState internal constructor() {
+    private val bindings = mutableListOf<() -> Boolean>()
+    private var warnedShared = false
+    private var warnedUnavailable = false
+
+    internal fun attach(recenter: () -> Boolean): () -> Unit {
+        if (bindings.isNotEmpty() && !warnedShared) {
+            warnedShared = true
+            Log.w(
+                "SceneView",
+                "Multiple SceneViews share a SceneCameraState. Only the last attached view " +
+                    "receives recenter(). Call rememberSceneCameraState() once per SceneView.",
+            )
+        }
+        bindings.add(recenter)
+        return { bindings.remove(recenter) }
+    }
+
+    /**
+     * Glide back to the starting view after an orbit, pan or zoom. A framing [SceneStage]
+     * measures the current content and viewport again. Without stage framing, the default orbit
+     * (including [rememberCameraManipulator]) returns to its configured home.
+     *
+     * Call on the main thread. Repeated calls to the same destination keep the glide in
+     * progress. Dragging or pinching interrupts it, even if the gesture had already begun.
+     * Custom cameras opt in through [CameraGestureDetector.CameraManipulator.recenter].
+     * An unbound state, a null manipulator or an unsupported camera logs a warning once.
+     */
+    @MainThread
+    fun recenter() {
+        val recenter = bindings.lastOrNull()
+        if (recenter?.invoke() == true || warnedUnavailable) return
+        warnedUnavailable = true
+        Log.w(
+            "SceneView",
+            if (recenter == null) {
+                "SceneCameraState.recenter() has no attached view. Pass cameraState to " +
+                    "SceneView and call recenter() while it is in composition."
+            } else {
+                "No camera handled SceneCameraState.recenter(). Omit cameraManipulator to " +
+                    "use the default orbit, or override CameraManipulator.recenter() and return true."
+            },
+        )
+    }
+}
+
+/** Remember a [SceneCameraState] for the `cameraState` parameter of [SceneView]. */
+@Composable
+fun rememberSceneCameraState(): SceneCameraState = remember { SceneCameraState() }
+
+@Composable
+internal fun BindSceneCameraState(
+    state: SceneCameraState?,
+    stage: StageState,
+    manipulator: CameraGestureDetector.CameraManipulator?,
+    gate: FrameRateGate,
+) {
+    if (state == null) return
+    // Replacing an orbit in one of two views must not change their attachment order.
+    val current = rememberUpdatedState(manipulator)
+    DisposableEffect(state, stage, gate) {
+        val detach = state.attach {
+            val handled = if (stage.plan.framing) {
+                stage.requestRecenter()
+                true
+            } else {
+                current.value?.recenter() == true
+            }
+            if (handled) gate.requestRender()
+            handled
+        }
+        onDispose(detach)
+    }
+}

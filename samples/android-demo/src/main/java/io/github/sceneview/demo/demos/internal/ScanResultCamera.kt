@@ -205,9 +205,10 @@ internal class ScanResultCamera(
     }
 
     /** Flies back to the start in [FLY_SECONDS]: seen from above while [plan] is on. The centre stays. */
-    fun recenter() {
-        val from = start ?: return
+    override fun recenter(): Boolean {
+        val from = start ?: return false
         flyTo(if (plan) from.plan else from.pose)
+        return true
     }
 
     /**
