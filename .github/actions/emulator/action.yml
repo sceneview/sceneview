@@ -28,4 +28,7 @@ runs:
         emulator-boot-timeout: 900
         disable-animations: true
         emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -no-metrics ${{ inputs.options }}
-        script: ${{ inputs.script }}
+        # A slow runner starves the launcher, and Android writes "isn't responding" over the pictures.
+        script: |
+          adb shell settings put global hide_error_dialogs 1
+          ${{ inputs.script }}
