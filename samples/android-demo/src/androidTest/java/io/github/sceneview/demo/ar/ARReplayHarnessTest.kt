@@ -508,20 +508,24 @@ class ARReplayHarnessTest {
                 }
                 SystemClock.sleep(POLL_MILLIS)
             }
-            val sight = probe.modelSight
-            val model = sight?.model ?: return ReplayModelDrawn.ungraded("no tracked model") to null
+            val model = probe.modelSight?.model ?: return ReplayModelDrawn.ungraded("no tracked model") to null
             val heldFrames = probe.freshFrames
             val without = pictureOnceDrawn(model, visible = false)
             val with = pictureOnceDrawn(model, visible = true)
+            // The bounds of the picture just taken: `ar-plane-node` moves its lantern back into view.
+            var sight: ReplayModelSight? = null
+            onMain { sight = probe.readHeldSight() }
             if (with == null || without == null) return ReplayModelDrawn.ungraded("no screenshot", sight) to null
+            val seen = sight?.takeIf { it.rect != null }
+                ?: return ReplayModelDrawn.ungraded("the model moved out of sight", sight) to null
             val drawn = if (probe.freshFrames != heldFrames) null else {
-                ReplayModelDrawn.grade(sight, with.pixels, without.pixels, with.width, with.height)
+                ReplayModelDrawn.grade(seen, with.pixels, without.pixels, with.width, with.height)
             }
             saveScreenshot("${item.captureKey}-with-model", with.bitmap)
             saveScreenshot("${item.captureKey}-without-model", without.bitmap)
-            val result = drawn ?: ReplayModelDrawn.ungraded("the camera image moved between the pictures", sight)
-            val tapGrade = if (item.demoId in SURFACE_TAP_DEMOS && result.graded && !result.failed && sight.rect != null) {
-                proveSurfaceTapMovesModel(item, model, sight)
+            val result = drawn ?: ReplayModelDrawn.ungraded("the camera image moved between the pictures", seen)
+            val tapGrade = if (item.demoId in SURFACE_TAP_DEMOS && result.graded && !result.failed) {
+                proveSurfaceTapMovesModel(item, model, seen)
             } else {
                 null
             }
