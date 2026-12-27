@@ -27,7 +27,7 @@
     <string name="ui_snap_any_picture">Photographiez une image</string>
     <string name="ui_reference_image_to_scan">Image de référence à photographier</string>
     <string name="ui_snap_this_picture">Photographier</string>
-    <string name="ui_forget_my_pictures">Oublier mes images</string>
+    <string name="ui_forget_my_pictures">Effacer mes images</string>
     <string name="ui_visibility">Visibilité</string>
     <string name="ui_standing_now">Enregistrement affiché</string>
     <string name="ui_all_samples">Tous les points</string>
