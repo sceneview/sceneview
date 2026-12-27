@@ -7,12 +7,20 @@ description: "Add floating text labels in a 3D scene. Jetpack Compose code for S
 
 # 3D Text Labels
 
+<div class="sv-recipe-lead" markdown="1">
+<div class="sv-recipe-lead__meta" markdown="1">
 Add floating text labels in a 3D scene.
 
 Add `implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")` to your app, then paste the Kotlin file below. To see it running, open [Panels & media](https://sceneview.dev/open/?demo=two-d-in-three-d) in the Android demo app.
 
 !!! example "Prompt for a coding agent"
     Place floating 3D text labels in a Jetpack Compose 3D scene that always turn to face the camera as the user orbits.
+</div>
+<figure class="sv-recipe-lead__media">
+    <img src="/docs/assets/images/recipes/twod-in-3d-light.webp" width="540" height="1152" decoding="async" alt="2D in 3D demo screen combining 2D Compose surfaces, cards, and interactive rocket model">
+<figcaption class="sv-shot-cap">Billboarded Compose cards and 2D surfaces projected in 3D space above an interactive model.</figcaption>
+</figure>
+</div>
 
 ## Android (Kotlin + Jetpack Compose)
 

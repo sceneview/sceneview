@@ -14,6 +14,12 @@ Add `implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")` to
 !!! example "Prompt for a coding agent"
     Build a 3D product configurator in Jetpack Compose with SceneView: load a hosted GLB model, let the user tap a part via ModelNode.onPartTap, customize its color, metallic roughness finish, or custom MaterialInstance, switch KHR_materials_variants editions, and reset parts safely.
 
+<figure class="sv-recipe-lead__media sv-recipe-lead__media--wide">
+    <img class="sv-theme-light" src="/docs/assets/images/recipes/product-configurator-watch-light.webp" width="800" height="640" decoding="async" alt="ChronographWatch.glb configured in light and dark studio presets">
+    <img class="sv-theme-dark" src="/docs/assets/images/recipes/product-configurator-watch-dark.webp" width="800" height="640" loading="lazy" decoding="async" alt="ChronographWatch.glb configured in light and dark studio presets">
+<figcaption class="sv-shot-cap">ChronographWatch.glb with real-time per-material parameter updates matching the Android recipe code.</figcaption>
+</figure>
+
 ## Android (Kotlin + Jetpack Compose)
 
 Needs SceneView 4.84 or later: `onPartTap`, `ModelPart`, and `ModelPartHit` do not exist before it.

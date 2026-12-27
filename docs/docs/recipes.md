@@ -5,24 +5,25 @@ description: "Copy-paste code patterns for SceneView: model loading, animations,
 
 # Recipes / Cookbook
 
-Copy-paste patterns for common SceneView tasks, using **SceneView {{ sceneview_version }}** and Jetpack Compose.
-A block that shows no import takes its names from the packages listed in [`llms-full.txt`](https://sceneview.dev/llms-full.txt), under “Imports”.
+Visual copy-paste patterns for **SceneView {{ sceneview_version }}** and Jetpack Compose — see what each recipe renders before copying the code. Blocks without explicit imports use packages listed in [`llms-full.txt`](https://sceneview.dev/llms-full.txt).
 
-![SceneView Android demo home screen with the demo catalog](/assets/demos/android-demo-2.jpg)
-{ .guide-portrait }
+<div class="sv-chip-row">
+  <span class="sv-chip">Android {{ sceneview_version }}</span>
+  <span class="sv-chip">Jetpack Compose &amp; ARCore</span>
+</div>
 
-## Standalone recipes
-
-| Recipe | What it covers |
-|---|---|
-| [Tap to place a 3D model with ARCore in Jetpack Compose](recipes/tap-to-place-ar-compose.md) | Anchor a GLB on a detected plane with legacy `PlacementScene` ([migration guide](migration.md#from-placementscene-to-autoplacementscene)) or multi-anchor `ARSceneView`. |
-| [Detect and visualize ARCore planes in Jetpack Compose](recipes/ar-plane-detection-compose.md) | Track horizontal/vertical surfaces and attach custom `PlaneNode` markers. |
-| [Use the ARCore Geospatial API in Jetpack Compose (anchors by latitude and longitude)](recipes/arcore-geospatial-compose.md) | Wait for `Earth` tracking and place WGS84, Terrain, or Rooftop anchors. |
-| [Build an AR furniture placement app on Android with Jetpack Compose](recipes/ar-furniture-placement-compose.md) | Real-size GLB furniture, a Compose catalog, floor dragging, vertical-axis rotation, contact shadows and removable pieces. |
-| [Unity or a native Android library for a simple AR product viewer?](recipes/ar-product-viewer-unity-or-native.md) | Place a product with SceneView or open Google's Scene Viewer, and compare both with Unity and raw ARCore. |
-| [Share scene content between Android mobile and Jetpack XR](recipes/android-mobile-jetpack-xr-bridge.md) | Reuse `SceneScope` models across mobile `SceneView`, legacy `PlacementScene`, and XR. |
-| [Blender asset pipeline](recipes/blender-pipeline.md) | Export scale-accurate, lightweight PBR GLB assets from Blender. |
-| [Measure your AR funnel](recipes/measure-ar-funnel.md) | Instrument plane detection, model placement, and AR conversion events. |
+<div class="sv-jump-pills">
+  <a class="sv-pill-link" href="#complete-samples">Complete samples</a>
+  <a class="sv-pill-link" href="#standalone-recipes">AR &amp; pipeline guides</a>
+  <a class="sv-pill-link" href="#loading--display">Loading</a>
+  <a class="sv-pill-link" href="#animation">Animation</a>
+  <a class="sv-pill-link" href="#camera">Camera</a>
+  <a class="sv-pill-link" href="#interaction">Interaction</a>
+  <a class="sv-pill-link" href="#lighting--environment">Lighting</a>
+  <a class="sv-pill-link" href="#ar-patterns">AR patterns</a>
+  <a class="sv-pill-link" href="#layout--composition">Layout &amp; ViewNode</a>
+  <a class="sv-pill-link" href="#materials">Materials</a>
+</div>
 
 ## Complete samples
 
@@ -30,29 +31,238 @@ One Kotlin file each, imports included, compiled against the current SDK. Shorte
 
 <!-- recipe-pages:start -->
 
-| Recipe | What it does |
-|---|---|
-| [Animated Model with Controls](recipes/animated-model.md) | Load an animated model and control its animation playback. |
-| [AR Face Filter](recipes/ar-face.md) | Apply a 3D AR face filter overlay using the front camera. |
-| [AR Placement (automatic)](recipes/ar-tap-to-place.md) | Place a 3D model on a real surface at its real size, without a tap. |
-| [AR Wall Placement](recipes/ar-wall-placement.md) | Hang a framed picture, TV, clock or shelf on a real wall and drag it along the wall. |
-| [AR When ARCore Is Missing (3D fallback)](recipes/ar-without-arcore.md) | Show AR on a phone with ARCore and the same model in 3D on a phone without it, with no crash. |
-| [AR Camera Exposure](recipes/camera-exposure.md) | Fix a washed-out or too-dark AR camera preview. |
-| [Contact Shadow (procedural, works on walls)](recipes/contact-shadow.md) | Ground an object against a surface — including a wall — with a soft contact shadow, without a shadow-casting light aimed at that surface. |
-| [Editable Model (Drag, Rotate, Scale)](recipes/editable-model.md) | Let the user drag, rotate, and scale a 3D model with gestures. |
-| [Environment Lighting (360° photo or HDR)](recipes/environment-lighting.md) | Light a scene with a 360° photo or an HDR file: sky, reflections and sun. |
-| [Ground Shadow Catcher (3D scene)](recipes/ground-shadow-catcher.md) | Show a soft contact shadow under a model in a non-AR `SceneView`, without a visible floor. |
-| [Tap a Part of a Model (Color Configurator)](recipes/model-parts.md) | Tell which part of a 3D model was tapped, change its color or material, and undo. |
-| [Display a 3D GLB model in Jetpack Compose (Model Viewer)](recipes/model-viewer.md) | Show a 3D GLB or glTF model in Jetpack Compose that the user can orbit, zoom and pan, rendered by Google Filament. |
-| [Multi-Model Scene](recipes/multi-model.md) | Display multiple 3D models in a single scene with different positions. |
-| [Physics Simulation](recipes/physics.md) | Add gravity and bounce physics to objects in a scene. |
-| [Point & Ask — explain what the camera sees (on-device AI)](recipes/point-and-ask.md) | Build an AR app where the user taps and AI explains what the camera sees. |
-| [Procedural Geometry](recipes/procedural-geometry.md) | Create 3D shapes without any model files. |
-| [3D Product Configurator](recipes/product-configurator.md) | Build a 3D product configurator in Jetpack Compose: tap a part to change its color or finish, and switch the glTF variants. |
-| [Product Page (3D Hero + View in Your Space AR)](recipes/product-page.md) | Build a product page with a 3D hero that rotates as the page scrolls and a View in your space AR button. |
-| [3D Text Labels](recipes/text-labels.md) | Add floating text labels in a 3D scene. |
+<p class="sv-gallery-heading">3D Models & Stage</p>
+
+<div class="sv-gallery-grid">
+
+<a class="sv-gallery-card" href="/docs/recipes/model-viewer/">
+  <span class="sv-gallery-card__thumb">
+    <img class="sv-theme-light" src="/docs/assets/images/nodes/model-node-light.webp" width="480" height="384" decoding="async" alt="3D statue model centered in studio lighting with SceneView ModelNode">
+    <img class="sv-theme-dark" src="/docs/assets/images/nodes/model-node-dark.webp" width="480" height="384" loading="lazy" decoding="async" alt="3D statue model centered in studio lighting with SceneView ModelNode">
+  </span>
+  <span class="sv-gallery-card__intent">Orbit & auto-fit a GLB model</span>
+  <span class="sv-gallery-card__node">Model Viewer</span>
+</a>
+
+<a class="sv-gallery-card" href="/docs/recipes/animated-model/">
+  <span class="sv-gallery-card__thumb sv-gallery-card__thumb--cover">
+    <img class="sv-theme-light" src="/docs/assets/images/recipes/animated-fox-card-light.webp" width="480" height="360" decoding="async" alt="Khronos Fox running mid-stride on a studio grid">
+    <img class="sv-theme-dark" src="/docs/assets/images/recipes/animated-fox-card-dark.webp" width="480" height="360" loading="lazy" decoding="async" alt="Khronos Fox running mid-stride on a studio grid">
+  </span>
+  <span class="sv-gallery-card__intent">Play, loop, and scrub glTF clips</span>
+  <span class="sv-gallery-card__node">Animated Model</span>
+</a>
+
+<a class="sv-gallery-card" href="/docs/recipes/multi-model/">
+  <span class="sv-gallery-card__thumb sv-gallery-card__thumb--cover">
+    <img class="sv-theme-light" src="/docs/assets/images/recipes/multi-model-studio-light.webp" width="1200" height="900" decoding="async" alt="Four independent GLB products arranged together in one SceneView stage">
+    <img class="sv-theme-dark" src="/docs/assets/images/recipes/multi-model-studio-dark.webp" width="1200" height="900" loading="lazy" decoding="async" alt="Four independent GLB products arranged together in one SceneView stage">
+  </span>
+  <span class="sv-gallery-card__intent">Place several GLBs on one stage</span>
+  <span class="sv-gallery-card__node">Multi-Model Scene</span>
+</a>
+
+<a class="sv-gallery-card" href="/docs/recipes/procedural-geometry/">
+  <span class="sv-gallery-card__thumb">
+    <img class="sv-theme-light" src="/docs/assets/images/recipes/geometry-primitives-light.webp" width="800" height="640" loading="lazy" decoding="async" alt="Seven built-in SceneView geometry primitives on a studio backdrop">
+    <img class="sv-theme-dark" src="/docs/assets/images/recipes/geometry-primitives-dark.webp" width="800" height="640" loading="lazy" decoding="async" alt="Seven built-in SceneView geometry primitives on a studio backdrop">
+  </span>
+  <span class="sv-gallery-card__intent">Cube, sphere, cone, cylinder & torus</span>
+  <span class="sv-gallery-card__node">Procedural Geometry</span>
+</a>
+
+<a class="sv-gallery-card sv-gallery-card--text" href="/docs/recipes/physics/">
+  <span class="sv-gallery-card__intent">Gravity, collisions & frame updates</span>
+  <span class="sv-gallery-card__node">Physics Simulation</span>
+  <span class="sv-gallery-card__note">Kotlin sample · Ready to copy</span>
+</a>
+
+</div>
+
+<p class="sv-gallery-heading">Interaction, Lighting & Commerce</p>
+
+<div class="sv-gallery-grid">
+
+<a class="sv-gallery-card" href="/docs/recipes/product-configurator/">
+  <span class="sv-gallery-card__thumb">
+    <img class="sv-theme-light" src="/docs/assets/images/recipes/product-configurator-watch-card-light.webp" width="480" height="384" loading="lazy" decoding="async" alt="Chronograph Watch configured with blue anodized accents in studio lighting">
+    <img class="sv-theme-dark" src="/docs/assets/images/recipes/product-configurator-watch-card-dark.webp" width="480" height="384" loading="lazy" decoding="async" alt="Chronograph Watch configured with blue anodized accents in studio lighting">
+  </span>
+  <span class="sv-gallery-card__intent">Live color, metalness & roughness swatches</span>
+  <span class="sv-gallery-card__node">Product Configurator</span>
+</a>
+
+<a class="sv-gallery-card" href="/docs/recipes/product-page/">
+  <span class="sv-gallery-card__thumb">
+    <img class="sv-theme-light" src="/docs/assets/images/recipes/product-page-card-light.webp" width="480" height="360" loading="lazy" decoding="async" alt="3D sneaker product hero rendered with studio shadow in light and dark theme">
+    <img class="sv-theme-dark" src="/docs/assets/images/recipes/product-page-card-dark.webp" width="480" height="360" loading="lazy" decoding="async" alt="3D sneaker product hero rendered with studio shadow in light and dark theme">
+  </span>
+  <span class="sv-gallery-card__intent">E-commerce 3D hero + AR CTA + variants</span>
+  <span class="sv-gallery-card__node">Product Page</span>
+</a>
+
+<a class="sv-gallery-card" href="/docs/recipes/model-parts/">
+  <span class="sv-gallery-card__thumb">
+    <img class="sv-theme-light" src="/docs/assets/images/recipes/picking-totem-light.webp" width="800" height="640" loading="lazy" decoding="async" alt="Sculptural Atelier Totem with individually pickable cobalt arch and terracotta parts">
+    <img class="sv-theme-dark" src="/docs/assets/images/recipes/picking-totem-dark.webp" width="800" height="640" loading="lazy" decoding="async" alt="Sculptural Atelier Totem with individually pickable cobalt arch and terracotta parts">
+  </span>
+  <span class="sv-gallery-card__intent">Tap individual sub-meshes with onPartTap</span>
+  <span class="sv-gallery-card__node">Tap a Part of a Model</span>
+</a>
+
+<a class="sv-gallery-card" href="/docs/recipes/editable-model/">
+  <span class="sv-gallery-card__thumb sv-gallery-card__thumb--cover">
+    <img class="sv-theme-light" src="/docs/assets/images/recipes/camera-gestures-card-light.webp" width="480" height="360" loading="lazy" decoding="async" alt="Living-room furniture set under interactive camera and object gesture controls">
+    <img class="sv-theme-dark" src="/docs/assets/images/recipes/camera-gestures-card-dark.webp" width="480" height="360" loading="lazy" decoding="async" alt="Living-room furniture set under interactive camera and object gesture controls">
+  </span>
+  <span class="sv-gallery-card__intent">Drag, pinch to scale & two-finger twist</span>
+  <span class="sv-gallery-card__node">Editable Model</span>
+</a>
+
+<a class="sv-gallery-card" href="/docs/recipes/text-labels/">
+  <span class="sv-gallery-card__thumb sv-gallery-card__thumb--cover">
+    <img src="/docs/assets/images/recipes/twod-in-3d-card-light.webp" width="480" height="360" loading="lazy" decoding="async" alt="Floating ImageNode, VideoNode, and interactive labels in a 3D Compose scene">
+  </span>
+  <span class="sv-gallery-card__intent">Floating ViewNode cards & billboards</span>
+  <span class="sv-gallery-card__node">3D Text Labels</span>
+</a>
+
+<a class="sv-gallery-card" href="/docs/recipes/environment-lighting/">
+  <span class="sv-gallery-card__thumb sv-gallery-card__thumb--cover">
+    <img src="/docs/assets/images/recipes/lighting-panorama-card.webp" width="480" height="360" loading="lazy" decoding="async" alt="Lantern model illuminated by a 360-degree outdoor panorama HDR environment">
+  </span>
+  <span class="sv-gallery-card__intent">360° HDR skybox + image-based reflections</span>
+  <span class="sv-gallery-card__node">Environment Lighting</span>
+</a>
+
+<a class="sv-gallery-card" href="/docs/recipes/contact-shadow/">
+  <span class="sv-gallery-card__thumb sv-gallery-card__thumb--cover">
+    <img class="sv-theme-light" src="/docs/assets/images/nodes/contact-shadow-wall-light.webp" width="688" height="520" loading="lazy" decoding="async" alt="Wall clock with procedural ContactShadow on the left compared with an unshadowed clock on the right">
+    <img class="sv-theme-dark" src="/docs/assets/images/nodes/contact-shadow-wall-dark.webp" width="688" height="520" loading="lazy" decoding="async" alt="Wall clock with procedural ContactShadow on the left compared with an unshadowed clock on the right">
+  </span>
+  <span class="sv-gallery-card__intent">Procedural soft AO on floors & walls</span>
+  <span class="sv-gallery-card__node">Contact Shadow</span>
+</a>
+
+<a class="sv-gallery-card" href="/docs/recipes/ground-shadow-catcher/">
+  <span class="sv-gallery-card__thumb">
+    <img class="sv-theme-light" src="/docs/assets/images/guides/chair-studio-light.webp" width="800" height="450" loading="lazy" decoding="async" alt="Armchair casting a soft directional ground shadow onto an invisible shadow catcher">
+    <img class="sv-theme-dark" src="/docs/assets/images/guides/chair-studio-dark.webp" width="800" height="450" loading="lazy" decoding="async" alt="Armchair casting a soft directional ground shadow onto an invisible shadow catcher">
+  </span>
+  <span class="sv-gallery-card__intent">Invisible floor receiving directional sun shadow</span>
+  <span class="sv-gallery-card__node">Ground Shadow Catcher</span>
+</a>
+
+</div>
+
+<p class="sv-gallery-heading">AR, Camera & Device Support</p>
+
+<div class="sv-gallery-grid">
+
+<a class="sv-gallery-card" href="/docs/recipes/ar-tap-to-place/">
+  <span class="sv-gallery-card__thumb sv-gallery-card__thumb--cover">
+    <img src="/docs/assets/images/recipes/ar-tap-to-place-card.webp" width="480" height="360" loading="lazy" decoding="async" alt="True-size Air Jordan sneaker placed on an indoor wood floor via AR hit-testing">
+  </span>
+  <span class="sv-gallery-card__intent">Automatic plane reticle & tap-to-anchor</span>
+  <span class="sv-gallery-card__node">AR Placement</span>
+</a>
+
+<a class="sv-gallery-card" href="/docs/recipes/ar-wall-placement/">
+  <span class="sv-gallery-card__thumb sv-gallery-card__thumb--cover">
+    <img src="/docs/assets/images/recipes/ar-planes-room-card.webp" width="480" height="384" loading="lazy" decoding="async" alt="ARCore plane detection showing horizontal floor dots and dashed vertical wall contours">
+  </span>
+  <span class="sv-gallery-card__intent">Detect vertical walls & hang framed art</span>
+  <span class="sv-gallery-card__node">AR Wall Placement</span>
+</a>
+
+<a class="sv-gallery-card" href="/docs/recipes/ar-without-arcore/">
+  <span class="sv-gallery-card__thumb sv-gallery-card__thumb--cover">
+    <img class="sv-theme-light" src="/docs/assets/images/recipes/ar-fallback-3d-card-light.webp" width="480" height="360" loading="lazy" decoding="async" alt="Model chooser showing 3D Lantern stage when ARCore is unavailable">
+    <img class="sv-theme-dark" src="/docs/assets/images/recipes/ar-fallback-3d-card-dark.webp" width="480" height="360" loading="lazy" decoding="async" alt="Model chooser showing 3D Lantern stage when ARCore is unavailable">
+  </span>
+  <span class="sv-gallery-card__intent">Check ARCore availability & fall back to 3D</span>
+  <span class="sv-gallery-card__node">AR Without ARCore</span>
+</a>
+
+<a class="sv-gallery-card" href="/docs/recipes/point-and-ask/">
+  <span class="sv-gallery-card__thumb sv-gallery-card__thumb--cover">
+    <img src="/docs/assets/images/recipes/point-and-ask-card.webp" width="480" height="360" loading="lazy" decoding="async" alt="Point and Ask AR spatial answer callout hovering beside furniture in a room">
+  </span>
+  <span class="sv-gallery-card__intent">On-device AI explanation anchored in AR</span>
+  <span class="sv-gallery-card__node">Point & Ask</span>
+</a>
+
+<a class="sv-gallery-card" href="/docs/recipes/ar-face/">
+  <span class="sv-gallery-card__thumb">
+    <svg class="sv-diagram sv-diagram--thumb" viewBox="0 0 320 240" role="img" aria-label="468-point face mesh tracking diagram" xmlns="http://www.w3.org/2000/svg"><rect x="16" y="16" width="288" height="208" rx="12" fill="var(--page)" stroke="var(--hairline)"/><ellipse cx="160" cy="116" rx="52" ry="66" fill="var(--surface)" stroke="var(--brand-sceneview-text)" stroke-width="1.6" stroke-dasharray="5 3"/><path d="M160 50v132M108 116h104M124 76l72 80M196 76l-72 80" stroke="var(--hairline)" stroke-width="1.1"/><circle cx="132" cy="84" r="4" fill="var(--brand-sceneview-text)"/><circle cx="188" cy="84" r="4" fill="var(--brand-sceneview-text)"/><circle cx="160" cy="124" r="4.5" fill="#f59e0b"/><text x="160" y="205" text-anchor="middle" class="sv-svg-mono" fill="var(--text-dim)" font-size="10.5">468-vertex AugmentedFaceNode</text></svg>
+  </span>
+  <span class="sv-gallery-card__intent">Front-camera 468-point mesh & nose anchors</span>
+  <span class="sv-gallery-card__node">AR Face Filter</span>
+</a>
+
+<a class="sv-gallery-card" href="/docs/recipes/camera-exposure/">
+  <span class="sv-gallery-card__thumb">
+    <svg class="sv-diagram sv-diagram--thumb" viewBox="0 0 320 240" role="img" aria-label="Aperture, shutter speed, and ISO exposure diagram" xmlns="http://www.w3.org/2000/svg"><rect x="16" y="16" width="288" height="208" rx="12" fill="var(--page)" stroke="var(--hairline)"/><rect x="34" y="42" width="108" height="44" rx="10" fill="var(--surface)" stroke="var(--hairline)" stroke-width="1.2"/><text x="88" y="69" text-anchor="middle" class="sv-svg-mono" fill="var(--text-dim)" font-size="10.5">f/2.0</text><rect x="34" y="98" width="108" height="44" rx="10" fill="var(--surface)" stroke="var(--hairline)" stroke-width="1.2"/><text x="88" y="125" text-anchor="middle" class="sv-svg-mono" fill="var(--text-dim)" font-size="10.5">1/125 s</text><rect x="34" y="154" width="108" height="44" rx="10" fill="var(--surface)" stroke="var(--hairline)" stroke-width="1.2"/><text x="88" y="181" text-anchor="middle" class="sv-svg-mono" fill="var(--text-dim)" font-size="10.5">ISO 200</text><line x1="144" y1="120" x2="178" y2="120" stroke="var(--brand-sceneview-text)" stroke-width="1.6"/><polygon points="178,120 171.8,123.2 171.8,116.8" fill="var(--brand-sceneview-text)"/><rect x="184" y="64" width="102" height="112" rx="10" fill="var(--surface-raised)" stroke="var(--brand-sceneview-text)" stroke-width="1.4"/><text x="235" y="112" text-anchor="middle" fill="var(--brand-sceneview-text)" font-size="10.5" font-weight="700" letter-spacing="0.06em">FILAMENT</text><text x="235" y="132" text-anchor="middle" class="sv-svg-mono" fill="var(--text-dim)" font-size="10.5">setExposure</text></svg>
+  </span>
+  <span class="sv-gallery-card__intent">Tune aperture, shutter speed & ISO to match EV</span>
+  <span class="sv-gallery-card__node">AR Camera Exposure</span>
+</a>
+
+</div>
 
 <!-- recipe-pages:end -->
+
+## Standalone recipes
+
+<div class="sv-gallery-grid">
+<a class="sv-gallery-card" href="/docs/recipes/tap-to-place-ar-compose/">
+  <span class="sv-gallery-card__thumb sv-gallery-card__thumb--cover">
+    <img src="/docs/assets/images/recipes/ar-tap-to-place-card.webp" width="480" height="360" loading="lazy" decoding="async" alt="True-size sneaker anchored on a wood floor with ARCore">
+  </span>
+  <span class="sv-gallery-card__intent">Manual reticle tap-to-place with PlacementScene</span>
+  <span class="sv-gallery-card__node">Tap to place in AR</span>
+</a>
+<a class="sv-gallery-card" href="/docs/recipes/ar-plane-detection-compose/">
+  <span class="sv-gallery-card__thumb sv-gallery-card__thumb--cover">
+    <img src="/docs/assets/images/recipes/ar-surfaces-grid.webp" width="800" height="640" loading="lazy" decoding="async" alt="Detected wood floor dot grid and hit-test ring in AR">
+  </span>
+  <span class="sv-gallery-card__intent">Track floor &amp; wall planes and custom markers</span>
+  <span class="sv-gallery-card__node">ARCore Plane Detection</span>
+</a>
+<a class="sv-gallery-card" href="/docs/recipes/ar-furniture-placement-compose/">
+  <span class="sv-gallery-card__thumb sv-gallery-card__thumb--cover">
+    <img src="/docs/assets/images/recipes/ar-furniture-resize.webp" width="520" height="409" loading="lazy" decoding="async" alt="SheenChair placed on a room floor with ring scale overlay">
+  </span>
+  <span class="sv-gallery-card__intent">Real-size furniture catalog, drag &amp; shadows</span>
+  <span class="sv-gallery-card__node">AR Furniture Placement</span>
+</a>
+<a class="sv-gallery-card" href="/docs/recipes/arcore-geospatial-compose/">
+  <span class="sv-gallery-card__thumb"><svg class="sv-diagram sv-diagram--thumb" viewBox="0 0 320 240" role="img" aria-label="Lat/Lon to VPS geospatial anchor diagram" xmlns="http://www.w3.org/2000/svg"><rect x="16" y="16" width="288" height="208" rx="12" fill="var(--page)" stroke="var(--hairline)"/><rect x="34" y="36" width="252" height="44" rx="10" fill="var(--surface)" stroke="var(--hairline)" stroke-width="1.2"/><text x="160" y="63" text-anchor="middle" class="sv-svg-mono" fill="var(--text-dim)" font-size="10.5">lat · lon · alt (WGS84)</text><line x1="160" y1="80" x2="160" y2="104" stroke="var(--brand-sceneview-text)" stroke-width="1.6"/><polygon points="160,104 156.8,97.8 163.2,97.8" fill="var(--brand-sceneview-text)"/><rect x="34" y="108" width="252" height="44" rx="10" fill="var(--surface-raised)" stroke="var(--brand-sceneview-text)" stroke-width="1.4"/><text x="160" y="135" text-anchor="middle" class="sv-svg-mono" fill="var(--text-dim)" font-size="10.5">Earth + accuracy &lt;= 5 m</text><line x1="160" y1="152" x2="160" y2="176" stroke="var(--brand-sceneview-text)" stroke-width="1.6"/><polygon points="160,176 156.8,169.8 163.2,169.8" fill="var(--brand-sceneview-text)"/><text x="160" y="198" text-anchor="middle" fill="var(--text)" font-size="13" font-weight="600">AnchorNode in meter space</text></svg></span>
+  <span class="sv-gallery-card__intent">WGS84 latitude, longitude &amp; Terrain anchors</span>
+  <span class="sv-gallery-card__node">ARCore Geospatial API</span>
+</a>
+<a class="sv-gallery-card" href="/docs/recipes/ar-product-viewer-unity-or-native/">
+  <span class="sv-gallery-card__thumb"><svg class="sv-diagram sv-diagram--thumb" viewBox="0 0 320 240" role="img" aria-label="Native Compose SceneView vs embedded Unity runtime diagram" xmlns="http://www.w3.org/2000/svg"><rect x="16" y="16" width="288" height="208" rx="12" fill="var(--page)" stroke="var(--hairline)"/><rect x="32" y="38" width="120" height="140" rx="10" fill="var(--surface-raised)" stroke="var(--brand-sceneview-text)" stroke-width="1.4"/><text x="92" y="64" text-anchor="middle" fill="var(--brand-sceneview-text)" font-size="10.5" font-weight="700" letter-spacing="0.06em">NATIVE</text><text x="92" y="112" text-anchor="middle" class="sv-svg-mono" fill="var(--text-dim)" font-size="10.5">AutoPlacement</text><text x="92" y="152" text-anchor="middle" fill="var(--text-dim)" font-size="11.5">1 runtime</text><rect x="168" y="38" width="120" height="140" rx="10" fill="var(--surface)" stroke="var(--hairline)" stroke-width="1.2"/><text x="228" y="64" text-anchor="middle" fill="var(--brand-sceneview-text)" font-size="10.5" font-weight="700" letter-spacing="0.06em">UNITY</text><text x="228" y="112" text-anchor="middle" class="sv-svg-mono" fill="var(--text-dim)" font-size="10.5">JNI bridge</text><text x="228" y="152" text-anchor="middle" fill="var(--text-dim)" font-size="11.5">2 runtimes</text><text x="160" y="204" text-anchor="middle" class="sv-svg-mono" fill="var(--text-dim)" font-size="10.5">Kotlin state vs engine IPC</text></svg></span>
+  <span class="sv-gallery-card__intent">Compare native Compose vs Unity AR Foundation</span>
+  <span class="sv-gallery-card__node">Unity vs. Native AR</span>
+</a>
+<a class="sv-gallery-card" href="/docs/recipes/android-mobile-jetpack-xr-bridge/">
+  <span class="sv-gallery-card__thumb"><svg class="sv-diagram sv-diagram--thumb" viewBox="0 0 320 240" role="img" aria-label="Shared SceneScope composable across mobile SceneView and Jetpack XR" xmlns="http://www.w3.org/2000/svg"><rect x="16" y="16" width="288" height="208" rx="12" fill="var(--page)" stroke="var(--hairline)"/><rect x="70" y="34" width="180" height="44" rx="10" fill="var(--surface-raised)" stroke="var(--brand-sceneview-text)" stroke-width="1.4"/><text x="160" y="61" text-anchor="middle" class="sv-svg-mono" fill="var(--text-dim)" font-size="10.5">InspectionContent()</text><line x1="126" y1="78" x2="88" y2="122" stroke="var(--brand-sceneview-text)" stroke-width="1.6"/><polygon points="88,122 89.6,115.2 94.5,119.4" fill="var(--brand-sceneview-text)"/><line x1="194" y1="78" x2="232" y2="122" stroke="var(--brand-sceneview-text)" stroke-width="1.6"/><polygon points="232,122 225.5,119.4 230.4,115.2" fill="var(--brand-sceneview-text)"/><rect x="30" y="128" width="118" height="68" rx="10" fill="var(--surface)" stroke="var(--hairline)" stroke-width="1.2"/><text x="89" y="166" text-anchor="middle" fill="var(--text)" font-size="13" font-weight="600">Mobile Scene</text><rect x="172" y="128" width="118" height="68" rx="10" fill="var(--surface)" stroke="var(--hairline)" stroke-width="1.2"/><text x="231" y="166" text-anchor="middle" fill="var(--text)" font-size="13" font-weight="600">XR Preview</text></svg></span>
+  <span class="sv-gallery-card__intent">Reuse SceneScope content across mobile &amp; XR</span>
+  <span class="sv-gallery-card__node">Mobile + Jetpack XR</span>
+</a>
+<a class="sv-gallery-card" href="/docs/recipes/blender-pipeline/">
+  <span class="sv-gallery-card__thumb"><svg class="sv-diagram sv-diagram--thumb" viewBox="0 0 320 240" role="img" aria-label="Blender to binary glTF GLB to SceneView pipeline" xmlns="http://www.w3.org/2000/svg"><rect x="16" y="16" width="288" height="208" rx="12" fill="var(--page)" stroke="var(--hairline)"/><rect x="30" y="76" width="72" height="72" rx="10" fill="var(--surface)" stroke="var(--hairline)" stroke-width="1.2"/><text x="66" y="116" text-anchor="middle" fill="var(--text)" font-size="13" font-weight="600">Blender</text><line x1="102" y1="112" x2="122" y2="112" stroke="var(--brand-sceneview-text)" stroke-width="1.6"/><polygon points="122,112 115.8,115.2 115.8,108.8" fill="var(--brand-sceneview-text)"/><rect x="126" y="76" width="68" height="72" rx="10" fill="var(--surface-raised)" stroke="var(--brand-sceneview-text)" stroke-width="1.4"/><text x="160" y="116" text-anchor="middle" class="sv-svg-mono" fill="var(--text-dim)" font-size="10.5">.glb</text><line x1="194" y1="112" x2="214" y2="112" stroke="var(--brand-sceneview-text)" stroke-width="1.6"/><polygon points="214,112 207.8,115.2 207.8,108.8" fill="var(--brand-sceneview-text)"/><rect x="218" y="76" width="72" height="72" rx="10" fill="var(--surface)" stroke="var(--hairline)" stroke-width="1.2"/><text x="254" y="116" text-anchor="middle" fill="var(--text)" font-size="13" font-weight="600">Scene</text><text x="160" y="188" text-anchor="middle" class="sv-svg-mono" fill="var(--text-dim)" font-size="10.5">Meters · +Y up · Baked PBR</text></svg></span>
+  <span class="sv-gallery-card__intent">Export scale-accurate PBR GLBs from Blender</span>
+  <span class="sv-gallery-card__node">Blender Asset Pipeline</span>
+</a>
+<a class="sv-gallery-card" href="/docs/recipes/measure-ar-funnel/">
+  <span class="sv-gallery-card__thumb"><svg class="sv-diagram sv-diagram--thumb" viewBox="0 0 320 240" role="img" aria-label="Five-step AR funnel telemetry flow" xmlns="http://www.w3.org/2000/svg"><rect x="16" y="16" width="288" height="208" rx="12" fill="var(--page)" stroke="var(--hairline)"/><rect x="44" y="42" width="232" height="20" rx="5" fill="var(--brand-sceneview-text)" opacity="0.9"/><rect x="44" y="72" width="186" height="20" rx="5" fill="var(--brand-sceneview-text)" opacity="0.72"/><rect x="44" y="102" width="136" height="20" rx="5" fill="#16a34a" opacity="0.85"/><rect x="44" y="132" width="96" height="20" rx="5" fill="#f59e0b" opacity="0.85"/><rect x="44" y="162" width="58" height="20" rx="5" fill="#dc2626" opacity="0.8"/><text x="160" y="206" text-anchor="middle" class="sv-svg-mono" fill="var(--text-dim)" font-size="10.5">Created -&gt; Track -&gt; Placed · Guards</text></svg></span>
+  <span class="sv-gallery-card__intent">Track session, plane &amp; placement drop-off</span>
+  <span class="sv-gallery-card__node">Measure Your AR Funnel</span>
+</a>
+</div>
+
 
 ---
 
@@ -64,6 +274,14 @@ Use the HTTPS link to a downloadable model file from your asset provider.
 
 `rememberModelInstance` accepts both **asset paths** and **https URLs**.
 It returns `null` while the file downloads and if the load fails.
+
+<div class="sv-node-demo" markdown="1">
+<div class="sv-node-demo__media" markdown="1">
+<img class="sv-theme-light" src="/docs/assets/images/nodes/model-node-light.webp" width="480" height="384" loading="lazy" decoding="async" alt="3D statue GLB rendered in studio stage lighting">
+<img class="sv-theme-dark" src="/docs/assets/images/nodes/model-node-dark.webp" width="480" height="384" loading="lazy" decoding="async" alt="3D statue GLB rendered in studio stage lighting">
+<p class="sv-shot-cap">Studio backdrop and soft ground shadow (<code>SceneStage.Studio</code>).</p>
+</div>
+<div class="sv-node-demo__code" markdown="1">
 
 ```kotlin
 @Composable
@@ -88,10 +306,20 @@ fun RemoteModelScreen() {
 }
 ```
 
+</div>
+</div>
+
 ### Load multiple models
 
 Call `rememberModelInstance` once per model. Each loads independently and appears
 when ready.
+
+<div class="sv-node-demo" markdown="1">
+<div class="sv-node-demo__media" markdown="1">
+<img src="/docs/assets/images/recipes/multi-model-android-dark.webp" width="480" height="360" loading="lazy" decoding="async" alt="Multiple GLB models positioned side by side on a dark studio stage">
+<p class="sv-shot-cap">Multiple <code>ModelNode</code> assets arranged on a single stage.</p>
+</div>
+<div class="sv-node-demo__code" markdown="1">
 
 ```kotlin
 @Composable
@@ -125,6 +353,9 @@ fun MultiModelScreen() {
     }
 }
 ```
+
+</div>
+</div>
 
 ### Show a loading indicator while model loads
 
@@ -258,6 +489,14 @@ fun ModelSwitcherScreen() {
 
 Set `autoAnimate = true` on `ModelNode`. All glTF animations play simultaneously.
 
+<div class="sv-node-demo" markdown="1">
+<div class="sv-node-demo__media" markdown="1">
+<img class="sv-theme-light" src="/docs/assets/images/recipes/animated-fox-light.webp" width="320" height="714" loading="lazy" decoding="async" alt="Khronos Fox running animation with Run clip scrubber">
+<img class="sv-theme-dark" src="/docs/assets/images/recipes/animated-fox-dark.webp" width="320" height="714" loading="lazy" decoding="async" alt="Khronos Fox running animation with Run clip scrubber">
+<p class="sv-shot-cap">Continuous glTF skeletal playback on <code>Fox.glb</code>.</p>
+</div>
+<div class="sv-node-demo__code" markdown="1">
+
 ```kotlin
 SceneView(engine = engine, modelLoader = modelLoader) {
     rememberModelInstance(modelLoader, "models/Fox.glb")?.let { instance ->
@@ -269,6 +508,9 @@ SceneView(engine = engine, modelLoader = modelLoader) {
     }
 }
 ```
+
+</div>
+</div>
 
 ### Play a specific animation by name
 
@@ -501,6 +743,14 @@ Use `node.transform()` with `smooth = true` to animate the camera to a new
 position. Disable the default manipulator (`cameraManipulator = null`) and tick
 `cameraNode.onFrame(it)` in `onAnimationFrame` so the smooth interpolation runs:
 
+<div class="sv-node-demo" markdown="1">
+<div class="sv-node-demo__media" markdown="1">
+<img class="sv-theme-light" src="/docs/assets/images/recipes/camera-gestures-light.webp" width="540" height="1170" loading="lazy" decoding="async" alt="Android Camera and object controls screen showing Hero, Front, Side, Top, and Close-up camera presets">
+<img class="sv-theme-dark" src="/docs/assets/images/recipes/camera-gestures-dark.webp" width="540" height="1170" loading="lazy" decoding="async" alt="Android Camera and object controls screen showing Hero, Front, Side, Top, and Close-up camera presets">
+<p class="sv-shot-cap">Smooth camera viewpoints in the Camera &amp; Gestures demo.</p>
+</div>
+<div class="sv-node-demo__code" markdown="1">
+
 ```kotlin
 val cameraNode = rememberCameraNode(engine) {
     position = Position(0f, 2f, 5f)
@@ -527,6 +777,9 @@ SceneView(
     // ...
 }
 ```
+
+</div>
+</div>
 
 ### Limit zoom range
 
@@ -575,6 +828,14 @@ SceneView(
 Use `onGestureListener` with `onSingleTapConfirmed`. The `node` parameter is
 the tapped node (or `null` if the user tapped empty space).
 
+<div class="sv-node-demo" markdown="1">
+<div class="sv-node-demo__media" markdown="1">
+<img class="sv-theme-light" src="/docs/assets/images/recipes/picking-totem-light.webp" width="800" height="640" loading="lazy" decoding="async" alt="Atelier Totem 3D model with distinct pickable geometric parts in light studio">
+<img class="sv-theme-dark" src="/docs/assets/images/recipes/picking-totem-dark.webp" width="800" height="640" loading="lazy" decoding="async" alt="Atelier Totem 3D model with distinct pickable geometric parts in dark studio">
+<p class="sv-shot-cap">Hit-testing individual scene nodes on tap (Studio Totem fixture).</p>
+</div>
+<div class="sv-node-demo__code" markdown="1">
+
 ```kotlin
 var selectedNode by remember { mutableStateOf<String?>(null) }
 
@@ -597,6 +858,9 @@ SceneView(
     }
 }
 ```
+
+</div>
+</div>
 
 ### Drag to move a node
 
@@ -716,6 +980,13 @@ Box(modifier = Modifier.fillMaxSize()) {
 
 Place your `.hdr` file in the `assets/environments/` folder.
 
+<div class="sv-node-demo" markdown="1">
+<div class="sv-node-demo__media" markdown="1">
+<img src="/docs/assets/images/recipes/lighting-panorama-card.webp" width="480" height="360" loading="lazy" decoding="async" alt="Outdoor 360-degree HDR panorama lighting with cast sun shadow">
+<p class="sv-shot-cap">360° HDR environment supplying image-based reflections and background sky.</p>
+</div>
+<div class="sv-node-demo__code" markdown="1">
+
 ```kotlin
 val engine = rememberEngine()
 val modelLoader = rememberModelLoader(engine)
@@ -735,6 +1006,9 @@ SceneView(
     // nodes here
 }
 ```
+
+</div>
+</div>
 
 ### Dynamic time-of-day lighting
 
@@ -769,6 +1043,13 @@ SceneView(
 
 Use `FogNode` with a `rememberView` reference.
 
+<div class="sv-node-demo" markdown="1">
+<div class="sv-node-demo__media" markdown="1">
+<img src="/docs/assets/images/recipes/lighting-fog-dark.webp" width="426" height="923" loading="lazy" decoding="async" alt="Damaged Helmet in dark studio stage with Fog enabled">
+<p class="sv-shot-cap">Depth-based atmospheric haze with <code>FogNode</code> toggled in the Lighting demo.</p>
+</div>
+<div class="sv-node-demo__code" markdown="1">
+
 ```kotlin
 val engine = rememberEngine()
 val modelLoader = rememberModelLoader(engine)
@@ -794,10 +1075,20 @@ SceneView(
 }
 ```
 
+</div>
+</div>
+
 ### Multiple lights in a scene
 
 Combine the main directional light with additional point or spot lights using
 `LightNode`. Remember: `apply` is a **named parameter**, not a trailing lambda.
+
+<div class="sv-node-demo" markdown="1">
+<div class="sv-node-demo__media" markdown="1">
+<img src="/docs/assets/images/nodes/light-node.webp" width="560" height="456" loading="lazy" decoding="async" alt="Chronograph watch lit by key and accent LightNode beams">
+<p class="sv-shot-cap">Directional key plus accent lighting rig rendered on Android.</p>
+</div>
+<div class="sv-node-demo__code" markdown="1">
 
 ```kotlin
 SceneView(
@@ -845,6 +1136,9 @@ SceneView(
 }
 ```
 
+</div>
+</div>
+
 ---
 
 ## AR Patterns
@@ -853,6 +1147,13 @@ SceneView(
 
 Tap the screen to place a model on a detected AR plane.
 For real-size product placement with a furniture catalog, see [AR furniture placement in Compose](recipes/ar-furniture-placement-compose.md).
+
+<div class="sv-node-demo" markdown="1">
+<div class="sv-node-demo__media" markdown="1">
+<img src="/docs/assets/images/recipes/ar-tap-to-place-placed.webp" width="500" height="1111" loading="lazy" decoding="async" alt="Sneaker anchored onto a wood floor with ARCore hit-testing and active Recenter control">
+<p class="sv-shot-cap">Model anchored to an ARCore plane via <code>hitTest</code> and <code>AnchorNode</code>.</p>
+</div>
+<div class="sv-node-demo__code" markdown="1">
 
 ```kotlin
 @Composable
@@ -903,6 +1204,9 @@ fun TapToPlaceScreen() {
     }
 }
 ```
+
+</div>
+</div>
 
 ### Place multiple objects
 
@@ -1201,6 +1505,14 @@ fun SplitScreen() {
 
 Use a `Box` to layer Compose widgets on top of the `SceneView`.
 
+<div class="sv-node-demo" markdown="1">
+<div class="sv-node-demo__media" markdown="1">
+<img class="sv-theme-light" src="/docs/assets/images/recipes/select-objects-light.webp" width="550" height="1213" loading="lazy" decoding="async" alt="Compose top toolbar and bottom Reset Colors button overlaid over interactive 3D SceneView">
+<img class="sv-theme-dark" src="/docs/assets/images/recipes/select-objects-dark.webp" width="550" height="1213" loading="lazy" decoding="async" alt="Compose top toolbar and bottom Reset Colors button overlaid over interactive 3D SceneView">
+<p class="sv-shot-cap">Overlaying Compose pills and action buttons above a live <code>SceneView</code>.</p>
+</div>
+<div class="sv-node-demo__code" markdown="1">
+
 ```kotlin
 import androidx.compose.foundation.shape.RoundedCornerShape
 
@@ -1248,10 +1560,21 @@ fun OverlayScreen() {
 }
 ```
 
+</div>
+</div>
+
 ### ViewNode: Compose inside 3D space
 
 Use `ViewNode` to render Compose UI as a texture mapped onto a plane in the 3D
 scene.
+
+<div class="sv-node-demo" markdown="1">
+<div class="sv-node-demo__media" markdown="1">
+<img class="sv-theme-light" src="/docs/assets/images/nodes/view-node-light.webp" width="540" height="440" loading="lazy" decoding="async" alt="Live Compose Card floating inside a 3D scene above colored primitives">
+<img class="sv-theme-dark" src="/docs/assets/images/nodes/view-node-dark.webp" width="540" height="440" loading="lazy" decoding="async" alt="Live Compose Card floating inside a 3D scene above colored primitives">
+<p class="sv-shot-cap">Live Compose UI textured onto a quad inside the 3D scene.</p>
+</div>
+<div class="sv-node-demo__code" markdown="1">
 
 ```kotlin
 @Composable
@@ -1291,6 +1614,9 @@ fun ViewNodeScreen() {
 }
 ```
 
+</div>
+</div>
+
 ---
 
 ## Materials
@@ -1319,6 +1645,13 @@ val customMaterial = remember(materialLoader) {
 
 Pass the `materialInstance` to any geometry node: `CubeNode`, `SphereNode`,
 `CylinderNode`, `PlaneNode`, `LineNode`, or `PathNode`.
+
+<div class="sv-node-demo" markdown="1">
+<div class="sv-node-demo__media" markdown="1">
+<img src="/docs/assets/images/recipes/materials-swatch-panel.webp" width="800" height="450" loading="lazy" decoding="async" alt="Live Compose Material color swatch picker recoloring a 3D rocket model">
+<p class="sv-shot-cap">Live PBR color swatch updates applied cleanly on Filament materials.</p>
+</div>
+<div class="sv-node-demo__code" markdown="1">
 
 ```kotlin
 @Composable
@@ -1369,3 +1702,6 @@ fun MaterialDemoScreen() {
     }
 }
 ```
+
+</div>
+</div>

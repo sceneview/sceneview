@@ -14,6 +14,12 @@ Add `implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")` 
 !!! example "Prompt for a coding agent"
     Display a 3D GLB model in Jetpack Compose on a transparent background with a soft real cast shadow underneath it and no visible floor.
 
+<figure class="sv-recipe-lead__media sv-recipe-lead__media--wide">
+    <img class="sv-theme-light" src="/docs/assets/images/guides/chair-studio-light.webp" width="800" height="450" decoding="async" alt="Armchair casting directional shadow onto a transparent studio ground catcher">
+    <img class="sv-theme-dark" src="/docs/assets/images/guides/chair-studio-dark.webp" width="800" height="450" loading="lazy" decoding="async" alt="Armchair casting directional shadow onto a transparent studio ground catcher">
+<figcaption class="sv-shot-cap">Soft directional light casting onto an invisible shadow-catcher floor plane (demonstrated with SheenChair).</figcaption>
+</figure>
+
 > **For one model in a screen, start with `SceneView(stage = SceneStage.Studio)`** (4.84): your background, a
 > soft shadow and the framing, in one argument. Use this recipe to keep your own light or camera, or for a
 > shadow with a direction.

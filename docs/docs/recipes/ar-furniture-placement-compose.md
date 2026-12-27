@@ -17,6 +17,17 @@ Google's Scene Viewer needs no AR code, but it has been [closing as soon as it o
 
 ## Place a chair at real size
 
+<div class="sv-split">
+<figure class="sv-shot-box">
+<img src="/docs/assets/images/guides/chair-ar-floor.webp" width="600" height="800" loading="lazy" decoding="async" alt="SheenChair anchored at real-world scale on a tiled indoor floor">
+<figcaption class="sv-shot-cap">Catalog-scale placement on a tiled floor using <code>PlacementSize.RealWorld</code>.</figcaption>
+</figure>
+<figure class="sv-shot-box">
+<img src="/docs/assets/images/recipes/ar-furniture-resize.webp" width="520" height="409" loading="lazy" decoding="async" alt="SheenChair in AR showing selection ring and live 96 percent to 132 percent pinch scale indicator">
+<figcaption class="sv-shot-cap">Optional drag, twist, and pinch handles with live percentage scaling (<code>allowsScaling = true</code>).</figcaption>
+</figure>
+</div>
+
 Point the phone toward the floor. Once the chair is loaded and the camera is tracking, `AutoPlacementScene` places it on a usable surface or starts with an estimated floor after 600 ms. `AutoPlacementModel` aligns the bottom of the chair with the surface. Disable resizing to keep the chair at catalog size while users drag or rotate it.
 
 ```kotlin

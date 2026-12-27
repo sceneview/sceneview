@@ -193,3 +193,23 @@ test('sidebar labels leave out what follows a dash or sits in parentheses', () =
   assert.equal(navLabel('Contact Shadow (procedural, works on walls)'), 'Contact Shadow');
   assert.equal(navLabel('Point & Ask — explain what the camera sees (on-device AI)'), 'Point & Ask');
 });
+
+test('every illustrated recipe page references existing local media and keeps raw HTML free of blank lines', () => {
+  for (const { id } of recipes.filter((r) => !HANDWRITTEN[r.id])) {
+    const page = readFileSync(join(repoRoot, `docs/docs/recipes/${id}.md`), 'utf8');
+    const urls = [...page.matchAll(/src="(\/docs\/assets\/images\/[^"]+)"/g)].map((m) => m[1]);
+    for (const url of urls) {
+      const diskPath = join(repoRoot, 'docs/docs', url.replace(/^\/docs\//, ''));
+      assert.ok(existsSync(diskPath), `${id}: missing image asset ${diskPath}`);
+    }
+    for (const box of page.matchAll(/<(?:div|figure) class="sv-(?:recipe-lead__media|diagram-box)"[\s\S]*?<\/(?:figure|div)>/g)) {
+      assert.doesNotMatch(box[0], /\n\s*\n/, `${id}: blank line inside raw HTML media block breaks Python-Markdown`);
+    }
+  }
+  const indexPage = readFileSync(join(repoRoot, 'docs/docs/recipes.md'), 'utf8');
+  for (const match of indexPage.matchAll(/src="(\/(?:docs\/)?assets\/[^"]+)"/g)) {
+    const url = match[1];
+    const rel = url.startsWith('/docs/') ? join('docs/docs', url.replace(/^\/docs\//, '')) : join('website-static', url.slice(1));
+    assert.ok(existsSync(join(repoRoot, rel)), `recipes.md: missing asset ${rel}`);
+  }
+});

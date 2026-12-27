@@ -17,6 +17,11 @@ SceneView 2.x called the underlying composable `ARScene`. In 4.x it is `ARSceneV
 
 ## Minimal tap-to-place with `PlacementScene`
 
+<figure class="sv-shot-box">
+<img src="/docs/assets/images/recipes/ar-tap-to-place-ready-placed.webp" width="1000" height="1111" loading="lazy" decoding="async" alt="AR placement flow from Getting ready floor scan on the left to anchored sneaker on the right">
+<figcaption class="sv-shot-cap">Waiting for plane tracking on the left; anchored true-scale model with Recenter active after placement on the right.</figcaption>
+</figure>
+
 Move the phone until the reticle finds a surface, then tap it. Each successful tap gets its own anchor and model instance. Leaving `instantPlacement` at its default of `true` also allows approximate placement before ARCore finds a plane.
 
 ```kotlin

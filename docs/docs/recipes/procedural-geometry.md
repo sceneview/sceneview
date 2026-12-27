@@ -7,12 +7,20 @@ description: "Create 3D shapes without any model files. Jetpack Compose code for
 
 # Procedural Geometry
 
+<div class="sv-recipe-lead" markdown="1">
+<div class="sv-recipe-lead__meta" markdown="1">
 Create 3D shapes without any model files.
 
 Add `implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")` to your app, then paste the Kotlin file below. To see it running, open [Built-in shapes](https://sceneview.dev/open/?demo=geometry) in the Android demo app.
 
 !!! example "Prompt for a coding agent"
     Render a 3D cube, sphere, cylinder, and floor plane in a Jetpack Compose screen using procedural geometry and colored materials.
+</div>
+<figure class="sv-recipe-lead__media">
+    <img src="/docs/assets/images/recipes/geometry-android-dark.webp" width="540" height="1152" decoding="async" alt="All seven Geometry Primitives rendered live on Android with shape filter pills">
+<figcaption class="sv-shot-cap">All seven built-in primitives (Cube, Sphere, Cylinder, Cone, Torus, Capsule, Plane) sharing PBR materials.</figcaption>
+</figure>
+</div>
 
 ## Android (Kotlin + Jetpack Compose)
 

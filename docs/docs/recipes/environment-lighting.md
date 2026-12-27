@@ -14,6 +14,11 @@ Add `implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")` to
 !!! example "Prompt for a coding agent"
     Render a 3D GLB model in Jetpack Compose lit by a 360° panorama photo or an HDR file, with its reflections on the model, the panorama in the background and the shadow of the model on the ground.
 
+<figure class="sv-recipe-lead__media sv-recipe-lead__media--wide">
+    <img src="/docs/assets/images/recipes/lighting-panorama.webp" width="960" height="540" decoding="async" alt="3D Lantern standing inside an outdoor 360-degree HDR environment with cast sun shadow">
+<figcaption class="sv-shot-cap">360° environment lighting and aligned directional sunlight grounding the model in outdoor reflections.</figcaption>
+</figure>
+
 ## Android (Kotlin + Jetpack Compose)
 
 Needs SceneView 4.84 or later: `rememberEnvironment(environmentLoader, url)` does not exist before it.

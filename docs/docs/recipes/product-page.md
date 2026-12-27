@@ -7,12 +7,21 @@ description: "Build a product page with a 3D hero that rotates as the page scrol
 
 # Product Page (3D Hero + View in Your Space AR)
 
+<div class="sv-recipe-lead" markdown="1">
+<div class="sv-recipe-lead__meta" markdown="1">
 Build a product page with a 3D hero that rotates as the page scrolls and a View in your space AR button.
 
 Add `implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")` to your app, then paste the Kotlin file below. To see it running, open [Product page](https://sceneview.dev/open/?demo=product-page) in the Android demo app.
 
 !!! example "Prompt for a coding agent"
     Build an e-commerce product page in Jetpack Compose with a 3D GLB hero that orbits as the user scrolls, product details below it, and a View in your space button that switches to AR placement.
+</div>
+<figure class="sv-recipe-lead__media">
+    <img class="sv-theme-light" src="/docs/assets/images/recipes/product-page-light.webp" width="420" height="933" decoding="async" alt="Android Product page demo showing Materials Variants Shoe with color swatches and dimensions toggle">
+    <img class="sv-theme-dark" src="/docs/assets/images/recipes/product-page-dark.webp" width="420" height="933" loading="lazy" decoding="async" alt="Android Product page demo showing Materials Variants Shoe with color swatches and dimensions toggle">
+<figcaption class="sv-shot-cap">E-commerce product detail layout pairing an interactive 360° viewer with glTF variant chips and real dimensions.</figcaption>
+</figure>
+</div>
 
 ## Android (Kotlin + Jetpack Compose)
 

@@ -14,6 +14,12 @@ Add `implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")` to
 !!! example "Prompt for a coding agent"
     Display a wall-mounted 3D TV model in Jetpack Compose with a soft procedural contact shadow behind it on the wall.
 
+<figure class="sv-recipe-lead__media sv-recipe-lead__media--wide">
+    <img class="sv-theme-light" src="/docs/assets/images/nodes/contact-shadow-wall-light.webp" width="688" height="520" decoding="async" alt="Wall clock with procedural ContactShadow enabled vs disabled">
+    <img class="sv-theme-dark" src="/docs/assets/images/nodes/contact-shadow-wall-dark.webp" width="688" height="520" loading="lazy" decoding="async" alt="Wall clock with procedural ContactShadow enabled vs disabled">
+<figcaption class="sv-shot-cap">Procedural ContactShadow on a vertical wall (left) vs no shadow (right) — works without custom shaders or directional lights.</figcaption>
+</figure>
+
 A model without a shadow reads as floating. On a **floor**, `ShadowReceiverPlane` catches a
 *real* cast shadow — but it needs a light pointing at the floor. Indoors that light comes from
 the ceiling: it faces the floor and merely *grazes* a wall, so a TV mounted flat against a wall

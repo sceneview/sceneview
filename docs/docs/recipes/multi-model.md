@@ -14,6 +14,12 @@ Add `implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")` to
 !!! example "Prompt for a coding agent"
     Create a Jetpack Compose 3D scene that loads three GLB models and arranges them at different positions and scales under studio lighting.
 
+<figure class="sv-recipe-lead__media sv-recipe-lead__media--wide">
+    <img class="sv-theme-light" src="/docs/assets/images/recipes/multi-model-studio-light.webp" width="1200" height="900" decoding="async" alt="Multiple GLB products rendered on a shared light and dark studio stage">
+    <img class="sv-theme-dark" src="/docs/assets/images/recipes/multi-model-studio-dark.webp" width="1200" height="900" loading="lazy" decoding="async" alt="Multiple GLB products rendered on a shared light and dark studio stage">
+<figcaption class="sv-shot-cap">Independent ModelNode instances sharing one Filament lighting environment and camera rig.</figcaption>
+</figure>
+
 ## Android (Kotlin + Jetpack Compose)
 
 Sheen Chair by Wayfair, LLC (Eric Chadwick), CC0 1.0, is loaded from the SceneView model library, along with Rivet Anne desk and Rivet arc floor lamp (Amazon.com, CC BY 4.0).

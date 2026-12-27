@@ -7,12 +7,20 @@ description: "Build an AR app where the user taps and AI explains what the camer
 
 # Point & Ask — explain what the camera sees (on-device AI)
 
+<div class="sv-recipe-lead" markdown="1">
+<div class="sv-recipe-lead__meta" markdown="1">
 Build an AR app where the user taps and AI explains what the camera sees.
 
 Add `implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")` to your app, then paste the Kotlin file below. To see it running, open [Point & Ask](https://sceneview.dev/open/?demo=point-and-ask) in the Android demo app.
 
 !!! example "Prompt for a coding agent"
     Build an offline Android AR screen in Jetpack Compose where tapping captures the camera frame and asks on-device Gemini Nano to describe what the camera sees.
+</div>
+<figure class="sv-recipe-lead__media">
+    <img src="/docs/assets/images/recipes/point-and-ask-ar.webp" width="540" height="1200" decoding="async" alt="Ask in AR demo answering "How far is that wall?" with spatial arrow and 2.5 m distance bubble">
+<figcaption class="sv-shot-cap">AR spatial question-and-answer overlay pairing camera distance estimation with an anchored room callout.</figcaption>
+</figure>
+</div>
 
 Fully offline: the AR camera frame goes to **Gemini Nano on-device** (ML Kit GenAI
 Prompt API via AICore) — no cloud, frames never leave the device.

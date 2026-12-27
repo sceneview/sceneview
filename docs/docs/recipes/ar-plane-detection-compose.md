@@ -13,6 +13,17 @@ In SceneView 4.x, `ARSceneView` replaces the 2.x `ARScene` composable.
 
 ## Show detected surfaces
 
+<div class="sv-split">
+<figure class="sv-shot-box">
+<img src="/docs/assets/images/recipes/ar-planes-room.webp" width="800" height="640" loading="lazy" decoding="async" alt="ARCore room scan showing floor plane dots and dashed wall contours">
+<figcaption class="sv-shot-cap"><code>HORIZONTAL_AND_VERTICAL</code> marks both floor surfaces (dots) and walls (dashed contours).</figcaption>
+</figure>
+<figure class="sv-shot-box">
+<img src="/docs/assets/images/recipes/ar-surfaces-grid.webp" width="800" height="640" loading="lazy" decoding="async" alt="Detected wood floor dot grid with center hit-test ring in AR">
+<figcaption class="sv-shot-cap">Default ARCore dot pattern tracking a horizontal wood floor with center hit ring.</figcaption>
+</figure>
+</div>
+
 ```kotlin
 package com.example.planes
 

@@ -19,6 +19,7 @@
 
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { posix, resolve } from 'node:path';
+import { DETAIL_DIAGRAMS, THUMB_DIAGRAMS } from './recipe-diagrams.mjs';
 
 export const PAGES_DIR = 'docs/docs/recipes';
 export const APP_RECIPES = 'samples/android-demo/src/main/resources/demo_recipes.json';
@@ -183,6 +184,267 @@ function renderAppRecipes(repoRoot, recipes, readRecipe) {
   return `${JSON.stringify(entries, null, 2)}\n`;
 }
 
+const IMG_BASE = '/docs/assets/images';
+
+/**
+ * Curated visual preview metadata per generated recipe id.
+ * Every photo asset is a verified Android / Studio WebP capture; diagram entries
+ * use crisp theme-adaptive SVGs from tools/recipe-diagrams.mjs instead of fake screenshots.
+ */
+const RECIPE_MEDIA = {
+  'model-viewer': {
+    group: '3D Models & Stage',
+    cardTitle: 'Model Viewer',
+    cardIntent: 'Orbit & auto-fit a GLB model',
+    card: { light: `${IMG_BASE}/nodes/model-node-light.webp`, dark: `${IMG_BASE}/nodes/model-node-dark.webp`, w: 480, h: 384, alt: '3D statue model centered in studio lighting with SceneView ModelNode' },
+    hero: { layout: 'split', light: `${IMG_BASE}/recipes/model-viewer-android-dark.webp`, w: 540, h: 1152, alt: 'Damaged Helmet glTF model rendered in the Android Model Viewer demo', caption: 'DamagedHelmet.glb rendered on Android with studio HDR lighting, orbit gestures, and bottom action controls.' },
+  },
+  'animated-model': {
+    group: '3D Models & Stage',
+    cardTitle: 'Animated Model',
+    cardIntent: 'Play, loop, and scrub glTF clips',
+    card: { cover: true, light: `${IMG_BASE}/recipes/animated-fox-card-light.webp`, dark: `${IMG_BASE}/recipes/animated-fox-card-dark.webp`, w: 480, h: 360, alt: 'Khronos Fox running mid-stride on a studio grid' },
+    hero: { layout: 'split', light: `${IMG_BASE}/recipes/animated-fox-light.webp`, dark: `${IMG_BASE}/recipes/animated-fox-dark.webp`, w: 320, h: 714, alt: 'Khronos Fox glTF skeletal animation with Run timeline slider on Android', caption: 'Skeletal glTF animation playback with live clip selection and timeline scrubbing in light and dark themes.' },
+  },
+  'multi-model': {
+    group: '3D Models & Stage',
+    cardTitle: 'Multi-Model Scene',
+    cardIntent: 'Place several GLBs on one stage',
+    card: { cover: true, light: `${IMG_BASE}/recipes/multi-model-studio-light.webp`, dark: `${IMG_BASE}/recipes/multi-model-studio-dark.webp`, w: 1200, h: 900, alt: 'Four independent GLB products arranged together in one SceneView stage' },
+    hero: { layout: 'wide', light: `${IMG_BASE}/recipes/multi-model-studio-light.webp`, dark: `${IMG_BASE}/recipes/multi-model-studio-dark.webp`, w: 1200, h: 900, alt: 'Multiple GLB products rendered on a shared light and dark studio stage', caption: 'Independent ModelNode instances sharing one Filament lighting environment and camera rig.' },
+  },
+  'procedural-geometry': {
+    group: '3D Models & Stage',
+    cardTitle: 'Procedural Geometry',
+    cardIntent: 'Cube, sphere, cone, cylinder & torus',
+    card: { light: `${IMG_BASE}/recipes/geometry-primitives-light.webp`, dark: `${IMG_BASE}/recipes/geometry-primitives-dark.webp`, w: 800, h: 640, alt: 'Seven built-in SceneView geometry primitives on a studio backdrop' },
+    hero: { layout: 'split', light: `${IMG_BASE}/recipes/geometry-android-dark.webp`, w: 540, h: 1152, alt: 'All seven Geometry Primitives rendered live on Android with shape filter pills', caption: 'All seven built-in primitives (Cube, Sphere, Cylinder, Cone, Torus, Capsule, Plane) sharing PBR materials.' },
+  },
+  'physics': {
+    group: '3D Models & Stage',
+    cardTitle: 'Physics Simulation',
+    cardIntent: 'Gravity, collisions & frame updates',
+    hero: null,
+  },
+  'product-configurator': {
+    group: 'Interaction, Lighting & Commerce',
+    cardTitle: 'Product Configurator',
+    cardIntent: 'Live color, metalness & roughness swatches',
+    card: { light: `${IMG_BASE}/recipes/product-configurator-watch-card-light.webp`, dark: `${IMG_BASE}/recipes/product-configurator-watch-card-dark.webp`, w: 480, h: 384, alt: 'Chronograph Watch configured with blue anodized accents in studio lighting' },
+    hero: { layout: 'wide', light: `${IMG_BASE}/recipes/product-configurator-watch-light.webp`, dark: `${IMG_BASE}/recipes/product-configurator-watch-dark.webp`, w: 800, h: 640, alt: 'ChronographWatch.glb configured in light and dark studio presets', caption: 'ChronographWatch.glb with real-time per-material parameter updates matching the Android recipe code.' },
+  },
+  'product-page': {
+    group: 'Interaction, Lighting & Commerce',
+    cardTitle: 'Product Page',
+    cardIntent: 'E-commerce 3D hero + AR CTA + variants',
+    card: { light: `${IMG_BASE}/recipes/product-page-card-light.webp`, dark: `${IMG_BASE}/recipes/product-page-card-dark.webp`, w: 480, h: 360, alt: '3D sneaker product hero rendered with studio shadow in light and dark theme' },
+    hero: { layout: 'split', light: `${IMG_BASE}/recipes/product-page-light.webp`, dark: `${IMG_BASE}/recipes/product-page-dark.webp`, w: 420, h: 933, alt: 'Android Product page demo showing Materials Variants Shoe with color swatches and dimensions toggle', caption: 'E-commerce product detail layout pairing an interactive 360° viewer with glTF variant chips and real dimensions.' },
+  },
+  'model-parts': {
+    group: 'Interaction, Lighting & Commerce',
+    cardTitle: 'Tap a Part of a Model',
+    cardIntent: 'Tap individual sub-meshes with onPartTap',
+    card: { light: `${IMG_BASE}/recipes/picking-totem-light.webp`, dark: `${IMG_BASE}/recipes/picking-totem-dark.webp`, w: 800, h: 640, alt: 'Sculptural Atelier Totem with individually pickable cobalt arch and terracotta parts' },
+    hero: { layout: 'split', light: `${IMG_BASE}/recipes/picking-totem-phone-light.webp`, w: 540, h: 1152, alt: 'Select objects Android demo highlighting tapped Atelier Totem Cobalt arch part', caption: 'Sub-mesh part picking on Android (Atelier Totem demo); the Kotlin sample below applies onPartTap to SheenChair.glb.' },
+  },
+  'editable-model': {
+    group: 'Interaction, Lighting & Commerce',
+    cardTitle: 'Editable Model',
+    cardIntent: 'Drag, pinch to scale & two-finger twist',
+    card: { cover: true, light: `${IMG_BASE}/recipes/camera-gestures-card-light.webp`, dark: `${IMG_BASE}/recipes/camera-gestures-card-dark.webp`, w: 480, h: 360, alt: 'Living-room furniture set under interactive camera and object gesture controls' },
+    hero: { layout: 'split', light: `${IMG_BASE}/recipes/camera-gestures-light.webp`, dark: `${IMG_BASE}/recipes/camera-gestures-dark.webp`, w: 540, h: 1170, alt: 'Camera and object controls screen on Android showing Sofa with Move mode and preset viewpoints', caption: 'Object transform gestures and camera preset framing captured from the Camera & Gestures demo.' },
+  },
+  'text-labels': {
+    group: 'Interaction, Lighting & Commerce',
+    cardTitle: '3D Text Labels',
+    cardIntent: 'Floating ViewNode cards & billboards',
+    card: { cover: true, light: `${IMG_BASE}/recipes/twod-in-3d-card-light.webp`, w: 480, h: 360, alt: 'Floating ImageNode, VideoNode, and interactive labels in a 3D Compose scene' },
+    hero: { layout: 'split', light: `${IMG_BASE}/recipes/twod-in-3d-light.webp`, w: 540, h: 1152, alt: '2D in 3D demo screen combining 2D Compose surfaces, cards, and interactive rocket model', caption: 'Billboarded Compose cards and 2D surfaces projected in 3D space above an interactive model.' },
+  },
+  'environment-lighting': {
+    group: 'Interaction, Lighting & Commerce',
+    cardTitle: 'Environment Lighting',
+    cardIntent: '360° HDR skybox + image-based reflections',
+    card: { cover: true, light: `${IMG_BASE}/recipes/lighting-panorama-card.webp`, w: 480, h: 360, alt: 'Lantern model illuminated by a 360-degree outdoor panorama HDR environment' },
+    hero: { layout: 'wide', light: `${IMG_BASE}/recipes/lighting-panorama.webp`, w: 960, h: 540, alt: '3D Lantern standing inside an outdoor 360-degree HDR environment with cast sun shadow', caption: '360° environment lighting and aligned directional sunlight grounding the model in outdoor reflections.' },
+  },
+  'contact-shadow': {
+    group: 'Interaction, Lighting & Commerce',
+    cardTitle: 'Contact Shadow',
+    cardIntent: 'Procedural soft AO on floors & walls',
+    card: { cover: true, light: `${IMG_BASE}/nodes/contact-shadow-wall-light.webp`, dark: `${IMG_BASE}/nodes/contact-shadow-wall-dark.webp`, w: 688, h: 520, alt: 'Wall clock with procedural ContactShadow on the left compared with an unshadowed clock on the right' },
+    hero: { layout: 'wide', light: `${IMG_BASE}/nodes/contact-shadow-wall-light.webp`, dark: `${IMG_BASE}/nodes/contact-shadow-wall-dark.webp`, w: 688, h: 520, alt: 'Wall clock with procedural ContactShadow enabled vs disabled', caption: 'Procedural ContactShadow on a vertical wall (left) vs no shadow (right) — works without custom shaders or directional lights.' },
+  },
+  'ground-shadow-catcher': {
+    group: 'Interaction, Lighting & Commerce',
+    cardTitle: 'Ground Shadow Catcher',
+    cardIntent: 'Invisible floor receiving directional sun shadow',
+    card: { light: `${IMG_BASE}/guides/chair-studio-light.webp`, dark: `${IMG_BASE}/guides/chair-studio-dark.webp`, w: 800, h: 450, alt: 'Armchair casting a soft directional ground shadow onto an invisible shadow catcher' },
+    hero: { layout: 'wide', light: `${IMG_BASE}/guides/chair-studio-light.webp`, dark: `${IMG_BASE}/guides/chair-studio-dark.webp`, w: 800, h: 450, alt: 'Armchair casting directional shadow onto a transparent studio ground catcher', caption: 'Soft directional light casting onto an invisible shadow-catcher floor plane (demonstrated with SheenChair).' },
+  },
+  'ar-tap-to-place': {
+    group: 'AR, Camera & Device Support',
+    cardTitle: 'AR Placement',
+    cardIntent: 'Automatic plane reticle & tap-to-anchor',
+    card: { cover: true, light: `${IMG_BASE}/recipes/ar-tap-to-place-card.webp`, w: 480, h: 360, alt: 'True-size Air Jordan sneaker placed on an indoor wood floor via AR hit-testing' },
+    hero: { layout: 'wide', light: `${IMG_BASE}/recipes/ar-tap-to-place-ready-placed.webp`, w: 1000, h: 1111, alt: 'AR Placement flow from Getting ready floor scan on the left to anchored sneaker on the right', caption: 'AR plane coaching ("Getting ready") transitioning to an anchored true-scale model with Recenter active.' },
+  },
+  'ar-wall-placement': {
+    group: 'AR, Camera & Device Support',
+    cardTitle: 'AR Wall Placement',
+    cardIntent: 'Detect vertical walls & hang framed art',
+    card: { cover: true, light: `${IMG_BASE}/recipes/ar-planes-room-card.webp`, w: 480, h: 384, alt: 'ARCore plane detection showing horizontal floor dots and dashed vertical wall contours' },
+    hero: { layout: 'wide', light: `${IMG_BASE}/recipes/ar-planes-room.webp`, w: 800, h: 640, alt: 'Room scan showing both floor dots and vertical wall plane contours', caption: 'ARCore plane classification detecting horizontal floor surfaces (dots) and vertical walls (dashed contours).' },
+  },
+  'ar-without-arcore': {
+    group: 'AR, Camera & Device Support',
+    cardTitle: 'AR Without ARCore',
+    cardIntent: 'Check ARCore availability & fall back to 3D',
+    card: { cover: true, light: `${IMG_BASE}/recipes/ar-fallback-3d-card-light.webp`, dark: `${IMG_BASE}/recipes/ar-fallback-3d-card-dark.webp`, w: 480, h: 360, alt: 'Model chooser showing 3D Lantern stage when ARCore is unavailable' },
+    hero: { layout: 'split', light: `${IMG_BASE}/recipes/ar-fallback-3d-light.webp`, dark: `${IMG_BASE}/recipes/ar-fallback-3d-dark.webp`, w: 500, h: 1111, alt: 'Android screen falling back to interactive 3D Lantern preview with AR unsupported notice', caption: 'Graceful non-AR fallback: interactive 3D preview stays live while "Place in AR" disables with an availability note.' },
+  },
+  'point-and-ask': {
+    group: 'AR, Camera & Device Support',
+    cardTitle: 'Point & Ask',
+    cardIntent: 'On-device AI explanation anchored in AR',
+    card: { cover: true, light: `${IMG_BASE}/recipes/point-and-ask-card.webp`, w: 480, h: 360, alt: 'Point and Ask AR spatial answer callout hovering beside furniture in a room' },
+    hero: { layout: 'split', light: `${IMG_BASE}/recipes/point-and-ask-ar.webp`, w: 540, h: 1200, alt: 'Ask in AR demo answering "How far is that wall?" with spatial arrow and 2.5 m distance bubble', caption: 'AR spatial question-and-answer overlay pairing camera distance estimation with an anchored room callout.' },
+  },
+  'ar-face': {
+    group: 'AR, Camera & Device Support',
+    cardTitle: 'AR Face Filter',
+    cardIntent: 'Front-camera 468-point mesh & nose anchors',
+    card: { diagram: 'ar-face' },
+    hero: { diagram: 'ar-face', caption: 'ARCore front-camera face tracking attaches nodes directly to nose tip, forehead, and 468 mesh vertices.' },
+  },
+  'camera-exposure': {
+    group: 'AR, Camera & Device Support',
+    cardTitle: 'AR Camera Exposure',
+    cardIntent: 'Tune aperture, shutter speed & ISO to match EV',
+    card: { diagram: 'camera-exposure' },
+    hero: { diagram: 'camera-exposure', caption: 'Filament physical exposure matches CG model luminance to bright outdoor or dim indoor AR camera feeds.' },
+  },
+};
+
+function renderImgTag(media, eager = false) {
+  const eagerAttr = eager ? '' : ' loading="lazy"';
+  const attrs = `width="${media.w}" height="${media.h}"`;
+  if (media.dark) {
+    // Hidden theme twins stay lazy so inactive CSS `display: none` assets do not fetch on initial paint.
+    return [
+      `    <img class="sv-theme-light" src="${media.light}" ${attrs}${eagerAttr} decoding="async" alt="${media.alt}">`,
+      `    <img class="sv-theme-dark" src="${media.dark}" ${attrs} loading="lazy" decoding="async" alt="${media.alt}">`,
+    ].join('\n');
+  }
+  return `    <img src="${media.light}" ${attrs}${eagerAttr} decoding="async" alt="${media.alt}">`;
+}
+
+function renderRecipeCard(recipe, idx) {
+  const meta = RECIPE_MEDIA[recipe.id];
+  const eager = idx < 3;
+  const href = `/docs/recipes/${recipe.id}/`;
+  const title = meta?.cardTitle ?? navLabel(recipe.title);
+  const intent = meta?.cardIntent ?? sentence(recipe.intent).replace(/\.$/, '');
+  if (!meta?.card) {
+    return [
+      `<a class="sv-gallery-card sv-gallery-card--text" href="${href}">`,
+      `  <span class="sv-gallery-card__intent">${intent}</span>`,
+      `  <span class="sv-gallery-card__node">${title}</span>`,
+      `  <span class="sv-gallery-card__note">Kotlin sample · Ready to copy</span>`,
+      `</a>`,
+    ].join('\n');
+  }
+  const c = meta.card;
+  const thumbClass = c.cover ? 'sv-gallery-card__thumb sv-gallery-card__thumb--cover' : 'sv-gallery-card__thumb';
+  const inner = c.diagram ? `    ${THUMB_DIAGRAMS[c.diagram]}` : renderImgTag(c, eager);
+  return [
+    `<a class="sv-gallery-card" href="${href}">`,
+    `  <span class="${thumbClass}">`,
+    inner,
+    `  </span>`,
+    `  <span class="sv-gallery-card__intent">${intent}</span>`,
+    `  <span class="sv-gallery-card__node">${title}</span>`,
+    `</a>`,
+  ].join('\n');
+}
+
+function renderRecipesGallery(generated) {
+  const groups = ['3D Models & Stage', 'Interaction, Lighting & Commerce', 'AR, Camera & Device Support'];
+  const byId = new Map(generated.map((r) => [r.id, r]));
+  const rendered = new Set();
+  const lines = [''];
+  let idx = 0;
+
+  for (const group of groups) {
+    const items = Object.entries(RECIPE_MEDIA)
+      .filter(([, meta]) => meta.group === group)
+      .map(([id]) => byId.get(id))
+      .filter(Boolean);
+    if (!items.length) continue;
+    lines.push(`<p class="sv-gallery-heading">${group}</p>`, '', '<div class="sv-gallery-grid">', '');
+    for (const r of items) {
+      rendered.add(r.id);
+      lines.push(renderRecipeCard(r, idx++), '');
+    }
+    lines.push('</div>', '');
+  }
+
+  const remaining = generated.filter((r) => !rendered.has(r.id));
+  if (remaining.length) {
+    lines.push('<p class="sv-gallery-heading">More recipes</p>', '', '<div class="sv-gallery-grid">', '');
+    for (const r of remaining) lines.push(renderRecipeCard(r, idx++), '');
+    lines.push('</div>', '');
+  }
+  return lines;
+}
+
+function renderRecipeLead(recipe, artifact, demo) {
+  const media = RECIPE_MEDIA[recipe.id]?.hero;
+  const intro = [
+    sentence(recipe.intent),
+    '',
+    `Add \`implementation("io.github.sceneview:${artifact}:{{ sceneview_version }}")\` to your app, then paste the Kotlin file below.${demo}`,
+    '',
+    '!!! example "Prompt for a coding agent"',
+    `    ${recipe.prompt}`,
+  ];
+  if (!media) return intro.join('\n');
+
+  if (media.diagram) {
+    return [
+      ...intro,
+      '',
+      '<div class="sv-diagram-box">',
+      DETAIL_DIAGRAMS[media.diagram],
+      `<p class="sv-shot-cap">${media.caption}</p>`,
+      '</div>',
+    ].join('\n');
+  }
+
+  if (media.layout === 'wide') {
+    return [
+      ...intro,
+      '',
+      '<figure class="sv-recipe-lead__media sv-recipe-lead__media--wide">',
+      renderImgTag(media, true),
+      `<figcaption class="sv-shot-cap">${media.caption}</figcaption>`,
+      '</figure>',
+    ].join('\n');
+  }
+
+  return [
+    '<div class="sv-recipe-lead" markdown="1">',
+    '<div class="sv-recipe-lead__meta" markdown="1">',
+    ...intro,
+    '</div>',
+    '<figure class="sv-recipe-lead__media">',
+    renderImgTag(media, true),
+    `<figcaption class="sv-shot-cap">${media.caption}</figcaption>`,
+    '</figure>',
+    '</div>',
+  ].join('\n');
+}
+
 export function renderRecipePage(recipe, markdown, { ids, versions, demoTitles }) {
   const source = markdown.replace(/\r\n/g, '\n');
   const start = source.match(/^\*\*Demo:\*\*.*$/m);
@@ -220,12 +482,7 @@ description: ${JSON.stringify(metaDescription(recipe.intent))}
 
 # ${recipe.title}
 
-${sentence(recipe.intent)}
-
-Add \`implementation("io.github.sceneview:${artifact}:{{ sceneview_version }}")\` to your app, then paste the Kotlin file below.${demo}
-
-!!! example "Prompt for a coding agent"
-    ${recipe.prompt}
+${renderRecipeLead(recipe, artifact, demo)}
 
 ${body}
 
@@ -278,13 +535,13 @@ export function syncRecipePages({ repoRoot, recipes, check = false }) {
   wanted.set(APP_RECIPES, renderAppRecipes(repoRoot, recipes, (id) => read(`samples/recipes/${id}.md`)));
   wanted.set(
     'docs/docs/recipes.md',
-    replaceBlock(read('docs/docs/recipes.md'), 'recipe-pages', ['<!-- ', ' -->'], [
-      '',
-      '| Recipe | What it does |',
-      '|---|---|',
-      ...generated.map((r) => `| [${r.title}](recipes/${r.id}.md) | ${sentence(r.intent)} |`),
-      '',
-    ], 'docs/docs/recipes.md'),
+    replaceBlock(
+      read('docs/docs/recipes.md'),
+      'recipe-pages',
+      ['<!-- ', ' -->'],
+      renderRecipesGallery(generated),
+      'docs/docs/recipes.md',
+    ),
   );
   wanted.set(
     'docs/mkdocs.yml',

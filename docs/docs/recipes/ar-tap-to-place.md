@@ -14,6 +14,11 @@ Add `implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")` 
 !!! example "Prompt for a coding agent"
     Build an Android AR screen in Jetpack Compose that detects a real surface and places a 3D GLB model at real size so the user can move and rotate it.
 
+<figure class="sv-recipe-lead__media sv-recipe-lead__media--wide">
+    <img src="/docs/assets/images/recipes/ar-tap-to-place-ready-placed.webp" width="1000" height="1111" decoding="async" alt="AR Placement flow from Getting ready floor scan on the left to anchored sneaker on the right">
+<figcaption class="sv-shot-cap">AR plane coaching ("Getting ready") transitioning to an anchored true-scale model with Recenter active.</figcaption>
+</figure>
+
 ## Android (Kotlin + Jetpack Compose)
 
 Sheen Chair by Wayfair, LLC (Eric Chadwick), CC0 1.0, is loaded from the SceneView model library.
