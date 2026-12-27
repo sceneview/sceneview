@@ -1,0 +1,2 @@
+<!-- category: Changed -->
+- **Demo app: Draw in 3D opens with a sculpted 3D studio piece, live ink bar, and direct two-finger zoom/orbit ([#6178](https://github.com/sceneview/sceneview/pull/6178)).** Stages interwoven 3D enamel strokes on a transparent `SurfaceType.TextureSurface` (`isOpaque = false`) with a directional `ShadowGround` shadow catcher, one-tap ink swatches, sculpted 3D stroke relief, and direct two-finger pinch-zoom and 3D orbit without switching modes.
