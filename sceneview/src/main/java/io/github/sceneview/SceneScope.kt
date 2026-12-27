@@ -7,17 +7,22 @@ package io.github.sceneview
 
 import android.graphics.Bitmap
 import android.media.MediaPlayer
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.FrameLayout
 import androidx.annotation.DrawableRes
 import androidx.annotation.RestrictTo
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.runtime.NonSkippableComposable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCompositionContext
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.ui.platform.LocalDensity
 import com.google.android.filament.Box
 import com.google.android.filament.Engine
 import com.google.android.filament.IndexBuffer
@@ -81,7 +86,9 @@ import io.github.sceneview.node.TextNode as TextNodeImpl
 import io.github.sceneview.node.TorusNode as TorusNodeImpl
 import io.github.sceneview.node.TubeNode as TubeNodeImpl
 import io.github.sceneview.node.VideoNode as VideoNodeImpl
+import io.github.sceneview.node.VIEW_PIXELS_PER_UNIT
 import io.github.sceneview.node.ViewNode as ViewNodeImpl
+import io.github.sceneview.node.ownedComposeView
 
 /**
  * DSL marker annotation that prevents implicit access to outer [SceneScope] from inside a
@@ -1398,79 +1405,59 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
     // ── ViewNode ──────────────────────────────────────────────────────────────────────────────────
 
     /**
-     * A node that renders Jetpack Compose UI content onto a flat plane in 3D space.
+     * Renders interactive Compose UI on a plane in [SceneView] or ARSceneView.
      *
-     * The Compose [viewContent] is rendered to an OpenGL texture and displayed on a plane node,
-     * enabling rich UI overlays in the 3D scene (labels, info cards, HUDs, etc.).
-     *
-     * **Requires a [ViewNodeImpl.WindowManager]** — obtain one with [rememberViewNodeManager]:
      * ```kotlin
-     * val windowManager = rememberViewNodeManager()
      * SceneView {
-     *     ViewNode(windowManager = windowManager) {
-     *         Text("Hello from 3D!")
-     *     }
+     *     ViewNode { Button(onClick = onClick) { Text("Use gold") } }
      * }
      * ```
      *
-     * **The content is interactive** (#2845): the scene's picking hit is converted to a view pixel
-     * and the whole touch stream is dispatched into it, so `Button.onClick`, press states, ripples
-     * and inner scrolling work. As on screen, a gesture the content consumes never reaches
-     * `onGestureListener` or the camera manipulator — a Material `Surface`/`Card` consumes touches
-     * even with nothing clickable inside. Pass `apply = { isTouchForwardingEnabled = false }` for a
-     * decorative overlay that must never steal a gesture.
+     * Since 4.87 the scene supplies a shared off-screen window on demand. The panel inherits
+     * the caller's theme and custom composition locals. It faces the camera, ignores scene
+     * lighting and measures 250 dp per meter at scale 1. A 160 dp button is 0.64 m wide.
+     * Content wraps independently. Give expanding layouts a width, e.g. `Modifier.width(160.dp)`,
+     * since `fillMaxWidth()` can take the entire display width.
      *
-     * Two consequences of [viewContent] living in its own off-screen window:
-     * - **It inherits none of the caller's `CompositionLocal`s** — `MaterialTheme`,
-     *   `LocalContentColor`, your own locals. A themed card therefore falls back to Material 3
-     *   defaults unless the theme is re-applied inside: `ViewNode(windowManager) { MyAppTheme
-     *   { Card { … } } }`.
-     * - **Its window is `WRAP_CONTENT`**, so the content is measured `AT_MOST(display)` and
-     *   `fillMaxWidth()` resolves to the whole display width — a metres-wide quad in the
-     *   scene, not a zero-width one. Give the content an explicit size
-     *   (`Modifier.width(320.dp)`).
-     * - **One `WindowManager` sizes itself to its largest child.** When several `ViewNode`s
-     *   share one, every node's quad is re-measured to the biggest content, so a node whose
-     *   content grows silently resizes and shifts all the others. Give every node that shares
-     *   a manager the same explicit size, or give each its own manager.
+     * The node forwards touches to the UI (#2845). A consumed tap never reaches the scene.
+     * A drag orbits the camera unless the UI claims it, for example to scroll a list.
+     * For a decorative panel use `apply = { isTouchForwardingEnabled = false }`.
      *
-     * @param windowManager         The [ViewNodeImpl.WindowManager] to attach the view to.
-     * @param unlit                 If `true`, ignores scene lighting (always fully bright).
-     * @param invertFrontFaceWinding Inverts face winding — useful for front-facing AR cameras.
-     * @param position              World-space position.
-     * @param rotation              World-space rotation (Euler angles in degrees). Ignored while
-     *                              [cameraPositionProvider] is set, and applied again when it
-     *                              goes back to `null`.
-     * @param scale                 Uniform or non-uniform scale.
-     * @param isVisible             Whether the node renders this frame.
-     * @param cameraPositionProvider The camera world position to face, read every frame; `null`
-     *                              (default) leaves the orientation to [rotation]. The same
-     *                              parameter, with the same meaning, as on [BillboardNode] and
-     *                              [TextNode] (#4387): a full look-at — front toward the camera
-     *                              position, top toward world `+Y`, so the card yaws and pitches
-     *                              and never rolls. Follows recomposition. Typical value:
-     *                              `{ cameraNode.worldPosition }`.
-     * @param apply                 Additional configuration on the [ViewNodeImpl] instance,
-     *                              applied once at construction time. For reactive props,
-     *                              prefer the top-level [position]/[rotation]/[scale]/[isVisible]
-     *                              parameters above, which propagate changes on recomposition.
-     * @param content               Optional 3D child nodes in a [NodeScope].
-     * @param viewContent           The Compose UI to render inside the 3D node.
+     * @param windowManager Pass a manager directly to retain the pre-4.87 behavior (isolated
+     *   composition, 250 pixels per meter, lit and fixed by default). For the new defaults with
+     *   your own manager, set `viewNodeWindowManager` only on the scene.
+     * @param unlit Ignore scene lighting. Read once at construction.
+     * @param invertFrontFaceWinding Invert face winding for a mirrored view. Read once.
+     * @param position Local position in meters. Defaults to the origin, except for an automatic
+     *   panel at the AR scene root, which starts at `Position(z = -1f)`.
+     * @param rotation Local Euler angles in degrees. Applied while [cameraPositionProvider] is null.
+     * @param scale Multiplier of the measured size, uniform or per axis.
+     * @param isVisible Whether the node renders this frame.
+     * @param cameraPositionProvider World position to face (yaw and pitch, no roll). Defaults to
+     *   the scene camera for an automatic panel. Pass `null` to use [rotation], or supply a
+     *   custom target as on [BillboardNode] and [TextNode]. Changes follow recomposition.
+     * @param apply Additional configuration applied once at construction.
+     * @param content Optional 3D children in a [NodeScope].
+     * @param viewContent The Compose UI on the plane.
      */
     @Composable
     fun ViewNode(
-        windowManager: ViewNodeImpl.WindowManager,
-        unlit: Boolean = false,
+        windowManager: ViewNodeImpl.WindowManager? = null,
+        unlit: Boolean = windowManager == null,
         invertFrontFaceWinding: Boolean = false,
-        position: Position = Position(x = 0f),
+        position: Position = defaultViewNodePosition(windowManager),
         rotation: Rotation = Rotation(x = 0f),
         scale: Scale = Scale(1f),
         isVisible: Boolean = true,
-        cameraPositionProvider: (() -> Position)? = null,
+        cameraPositionProvider: (() -> Position)? = defaultViewNodeCamera(windowManager),
         apply: ViewNodeImpl.() -> Unit = {},
         content: (@Composable NodeScope.() -> Unit)? = null,
         viewContent: @Composable () -> Unit
     ) {
+        val automatic = windowManager == null
+        val manager = windowManager ?: LocalViewNodeHost.current.window.manager()
+        val parent = if (automatic) rememberCompositionContext() else null
+        val density = if (automatic) rememberUpdatedState(LocalDensity.current) else null
         // The node is remembered, so the `viewContent` lambda handed to its constructor is the one
         // from the FIRST composition — and a composable lambda captures the state it reads. A card
         // whose label comes from `if (spinning) "Pause spin" else "Resume spin"` therefore kept
@@ -1479,16 +1466,37 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         // the node call through the state, so each draw runs the current lambda. This is the same
         // treatment `SceneView` already gives `onFrame` and the gesture callbacks.
         val currentViewContent = rememberUpdatedState(viewContent)
-        val node = remember(engine, windowManager) {
+        val node = remember(engine, manager, parent) {
+            val view = ownedComposeView(materialLoader.context, parent) {
+                // Android supplies a fresh LocalDensity in each window. Measure with the same
+                // density as the caller, including a locally overridden font scale.
+                if (density != null) {
+                    CompositionLocalProvider(LocalDensity provides density.value) { currentViewContent.value() }
+                } else {
+                    currentViewContent.value()
+                }
+            }
             ViewNodeImpl(
                 engine = engine,
-                windowManager = windowManager,
+                windowManager = manager,
                 materialLoader = materialLoader,
+                view = view,
                 unlit = unlit,
                 invertFrontFaceWinding = invertFrontFaceWinding,
                 cameraPositionProvider = cameraPositionProvider,
-                content = { currentViewContent.value() }
-            ).apply(apply)
+            ).apply {
+                // FrameLayout defaults to MATCH_PARENT. A growing sibling would resize this
+                // quad and move its touch targets (#2918).
+                if (automatic) layout.layoutParams = FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT)
+                apply()
+            }
+        }
+        if (density != null) {
+            val pixelsPerUnit = VIEW_PIXELS_PER_UNIT * density.value.density
+            DisposableEffect(node, pixelsPerUnit) {
+                node.pxPerUnits = pixelsPerUnit
+                onDispose {}
+            }
         }
         // Every recomposition — see BillboardNode above (#4387).
         SideEffect { node.cameraPositionProvider = cameraPositionProvider }
@@ -1505,6 +1513,15 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         DisposableEffect(node, isVisible) { node.isVisible = isVisible; onDispose {} }
         NodeLifecycle(node, content)
     }
+
+    @Composable
+    private fun defaultViewNodePosition(windowManager: ViewNodeImpl.WindowManager?): Position =
+        if (windowManager == null && this !is NodeScope) Position(z = LocalViewNodeHost.current.rootZ)
+        else Position(x = 0f)
+
+    @Composable
+    private fun defaultViewNodeCamera(windowManager: ViewNodeImpl.WindowManager?): (() -> Position)? =
+        if (windowManager == null) LocalViewNodeHost.current.cameraPosition else null
 
     // ── LineNode ──────────────────────────────────────────────────────────────────────────────────
 

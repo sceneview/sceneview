@@ -39,7 +39,6 @@ val env = rememberHDREnvironment(environmentLoader, "environments/sky.hdr")  // 
 val cameraManipulator = rememberCameraManipulator()  // optional: SceneView orbits by default; pass one to tune it (inertia = Inertia.None stops dead)
 val mainLight = rememberMainLightNode(engine) { intensity = 20_000f }  // lux, 10,000 by default
 val cameraNode = rememberCameraNode(engine) { position = Position(0f, 2f, 5f) }
-val viewNodeManager = rememberViewNodeManager()
 ```
 
 ---
@@ -52,12 +51,12 @@ until the finger lifts or the stream is canceled. The default (`false`) lets the
 intercept drags. Changes apply to the next touch stream. This option is specific to Android
 `SceneView` and works with both surface types.
 
+From 4.87, add `ViewNode { Text("Hello") }` inside either scene to put Compose UI in 3D.
+
 An `isEditable = true` node absorbs touches, on it or on a node inside it, instead of moving the camera,
 including the close-up/home double-tap. Keep a display-only subject non-editable if dragging it should orbit the camera.
 
 ```kotlin
-val viewNodeManager = rememberViewNodeManager()
-
 SceneView(
     modifier = Modifier.fillMaxSize(),
     engine = engine,
@@ -68,7 +67,6 @@ SceneView(
     mainLightNode = rememberMainLightNode(engine) { intensity = 20_000f },
     surfaceType = SurfaceType.Surface,        // or TextureSurface
     isOpaque = true,
-    viewNodeWindowManager = viewNodeManager,  // for ViewNode
     onGestureListener = rememberOnGestureListener(
         onSingleTapConfirmed = { event, node -> },
         onDoubleTap = { event, node -> },

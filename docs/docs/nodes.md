@@ -431,7 +431,7 @@ SceneView(
 - All heavy resources (`Engine`, `ModelLoader`, `MaterialLoader`) are **expensive** and must be `remember`'d across recompositions. Always use the `rememberXxx` helpers.
 - `cameraNode` defaults to `rememberCameraNode(engine)`, positioned at `Position(0f, 0.4f, 2.75f)` looking at the origin. Pass your own `rememberCameraNode(engine) { position = … }` only when you want a different start viewpoint.
 - `mainLightNode` defaults to a shadow-casting directional light, and `environment` to a neutral IBL. The default `fillLightNode` is directional too: it counts only when `mainLightNode = null` ([one directional light at a time](#lightnode)). PBR materials only render black if all lights (`mainLightNode = null`, `fillLightNode = null`) and indirect lighting (`environment`) are removed.
-- Pass `viewNodeWindowManager` only if you use [`ViewNode`](#viewnode).
+- From 4.87, [`ViewNode`](#viewnode) shares a window automatically. Use `viewNodeWindowManager` only to supply your own.
 
 ---
 
@@ -913,39 +913,49 @@ SecondaryCamera(
 
 ## ViewNode
 
-Renders a Jetpack Compose UI onto a flat plane in 3D space. Great for in-world labels, info cards, and HUDs.
+From 4.87, a Compose button works directly in `SceneView` or `ARSceneView`. It inherits
+the surrounding Material theme and custom composition locals, including changes. It faces
+the camera and ignores scene lighting.
 
-!!! tip "The rendered UI is interactive"
+```kotlin
+var golden by remember { mutableStateOf(false) }
+SceneView {
+    ViewNode {
+        Button(onClick = { golden = !golden }) { Text(if (golden) "Use blue" else "Use gold") }
+    }
+}
+```
 
-    A `ViewNode` draws its Compose content into a texture, so Android never dispatches
-    touches to it. The node forwards them itself: the scene's picking hit is converted to a
-    view pixel and the whole `DOWN → MOVE → UP` stream is dispatched into the embedded
-    hierarchy, so `Button.onClick`, press states, ripples and inner scrolling work.
+[Use the button to change a sphere's finish](recipes/two-d-in-three-d.md).
 
-    As on screen, a gesture the content **consumes** never reaches the scene gesture
-    listener or the camera manipulator — and a Material `Surface`/`Card` consumes touches
-    even with nothing clickable inside. Anything it does not consume still falls through to
-    picking: `onSingleTapUp = { _, node -> if (node is ViewNode) … }`. Pass
-    `apply = { isTouchForwardingEnabled = false }` for a decorative overlay that must never
-    steal a gesture.
+In AR a root panel starts at `Position(z = -1f)` in world space. A nested panel starts at its
+parent's origin. Put it under a tracked anchor to keep the button in the room.
 
-    One limitation: the quad is double-sided and the material un-mirrors its UVs on the back
-    face, so a `ViewNode` orbited from behind reads correctly on screen while a touch picked
-    there lands on the horizontally mirrored pixel. Detecting the facing needs the camera,
-    which the touch callback does not receive — do not rely on back-face interaction.
+```kotlin
+@Composable
+fun SelectInAR(anchor: com.google.ar.core.Anchor, onSelect: () -> Unit) {
+    ARSceneView {
+        AnchorNode(anchor = anchor) {
+            ViewNode(position = Position(y = 0.12f)) {
+                Button(onClick = onSelect) { Text("Select") }
+            }
+        }
+    }
+}
+```
 
 ### Signature
 
 ```kotlin
 fun ViewNode(
-    windowManager: ViewNode.WindowManager,
-    unlit: Boolean = false,
+    windowManager: ViewNode.WindowManager? = null,
+    unlit: Boolean = windowManager == null,
     invertFrontFaceWinding: Boolean = false,
-    position: Position = Position(x = 0f),
+    position: Position = Position(x = 0f), // z = -1f for an automatic AR root panel
     rotation: Rotation = Rotation(x = 0f),
     scale: Scale = Scale(1f),
     isVisible: Boolean = true,
-    cameraPositionProvider: (() -> Position)? = null,
+    cameraPositionProvider: (() -> Position)? = { … }, // scene camera, null with an explicit node manager
     apply: ViewNode.() -> Unit = {},
     content: (@Composable NodeScope.() -> Unit)? = null,
     viewContent: @Composable () -> Unit
@@ -954,42 +964,37 @@ fun ViewNode(
 
 Read once by `ViewNode`: `unlit`, `invertFrontFaceWinding`.
 
-The other parameters follow recomposition. At `scale = Scale(1f)` the quad measures 1 m per 250 px
-of content, so a card usually wants a `scale` well under 1.
+The trailing lambda is the UI. Use `content = { … }` for optional 3D children.
+A panel measures **250 dp per meter** at scale 1. A 160 dp button is 0.64 m wide at any
+display density, or 0.32 m at `Scale(0.5f)`. Each panel wraps its own content. Give
+expanding layouts a width such as `Modifier.width(160.dp)` because `fillMaxWidth()`
+can take the entire display width. Set `unlit = false` for a surface that reacts to lights.
 
 ### Facing the camera
 
-Pass `cameraPositionProvider`, the parameter [BillboardNode](#billboardnode) and
-[TextNode](#textnode) take, with the same meaning: the card turns to face the position you
-return — yaw and pitch, never roll — and follows an orbiting camera, a moving card and a rotating
-parent by itself.
+By default the front faces the active camera and the top stays toward world +Y.
+Pass `cameraPositionProvider = null` for a fixed orientation. The node applies
+`rotation` again as soon as the provider becomes null. A custom provider works just as on
+[BillboardNode](#billboardnode) and [TextNode](#textnode).
+
+For an upright sign that only turns around the vertical axis, report the camera at the
+height of the card.
 
 ```kotlin
 val engine = rememberEngine()
-val windowManager = rememberViewNodeManager()
 val cameraNode = rememberCameraNode(engine)
-
-SceneView(engine = engine, cameraNode = cameraNode, viewNodeWindowManager = windowManager) {
+SceneView(engine = engine, cameraNode = cameraNode) {
     ViewNode(
-        windowManager = windowManager,
-        position = Position(0f, 0.4f, 0f),
-        scale = Scale(0.12f),
-        cameraPositionProvider = { cameraNode.worldPosition }
-    ) {
-        Card(Modifier.size(300.dp, 156.dp)) { Text("Visor") }
-    }
+        position = Position(y = 0.4f),
+        scale = Scale(0.35f),
+        cameraPositionProvider = { cameraNode.worldPosition.copy(y = 0.4f) },
+    ) { Card(Modifier.size(300.dp, 156.dp)) { Text("Visor") } }
 }
 ```
 
-`rotation` is ignored while a provider is set and applies again when it goes back to `null`. For
-an upright card that only turns about the vertical axis, report the camera leveled with it:
-`{ cameraNode.worldPosition.copy(y = 0.4f) }`.
-
-A card beside the model, off the view axis, faces the eye at an angle to the screen and reads as
-a parallelogram. To keep it parallel to the screen — a rectangle — report a point straight behind
-the camera, far away next to the size of the scene:
-`{ cameraNode.worldPosition + cameraNode.worldQuaternion * Position(z = 100f) }`. The labels of the
-Lines & curves demo do this.
+A card beside the model faces the eye at an angle to the screen. To keep it rectangular,
+report a point far behind the camera with
+`{ cameraNode.worldPosition + cameraNode.worldQuaternion * Position(z = 100f) }`.
 
 ### Example
 
@@ -999,24 +1004,16 @@ Lines & curves demo do this.
 ![Interactive Live Compose in 3D card rendered with ViewNode in light theme](assets/images/nodes/view-node-light.webp){ .sv-theme-light width="560" height="420" loading="lazy" decoding="async" }
 ![Interactive Live Compose in 3D card rendered with ViewNode in dark theme](assets/images/nodes/view-node-dark.webp){ .sv-theme-dark width="560" height="420" loading="lazy" decoding="async" }
 
-<p class="sv-shot-cap">Live Compose <code>Card</code> in 3D. The screenshot shows the Picking &amp; Collision demo over pickable shapes.</p>
+<p class="sv-shot-cap">The button and tap count are Compose content on a 3D plane.</p>
 
 </div>
 <div class="sv-node-demo__code" markdown="1">
 
 ```kotlin
-val windowManager = rememberViewNodeManager()
-var tapCount by remember { mutableIntStateOf(0) }
+var tapCount by remember { mutableStateOf(0) }
 
-SceneView(
-    modifier = Modifier.fillMaxSize(),
-    viewNodeWindowManager = windowManager
-) {
-    ViewNode(
-        windowManager = windowManager,
-        unlit = true,
-        position = Position(0f, 0.8f, -1.5f)
-    ) {
+SceneView {
+    ViewNode {
         Card {
             Column(Modifier.padding(12.dp)) {
                 Text("Tapped $tapCount times")
@@ -1034,9 +1031,17 @@ SceneView(
 
 ### Gotchas
 
-- **`ViewNode` takes a `windowManager`, and it must come from `rememberViewNodeManager()`.** That helper attaches the off-screen window that lays out your Compose UI. With a manager that nothing attaches, the content stays at 0×0 and the node is a black rectangle. Pass the same manager to `SceneView(viewNodeWindowManager = …)`, so the window follows the lifecycle of the scene. `ARSceneView` does not read that parameter.
-- **Use `unlit = true` for readable text.** Under PBR lighting, Compose UI gets shaded by scene lights and may look dim or color-shifted.
-- **ViewNode is relatively expensive.** Each instance allocates a `SurfaceTexture`, a `FrameLayout`, and a ComposeView. Reuse or pool them if you need many.
+- **The first panel opens a shared window.** It detaches on pause or when the last panel leaves.
+  Each panel still owns a `SurfaceTexture`, a `FrameLayout` and a `ComposeView`. To supply a manager
+  with the new defaults, pass `viewNodeWindowManager = manager` once to either scene.
+- **Passing a manager directly to a node preserves the earlier behavior.** It takes precedence over
+  the scene manager. The node uses a separate composition, 250 pixels per meter, lighting and a
+  fixed rotation by default. Give siblings sharing a legacy manager equal sizes. Before 4.87 use
+  `val manager = rememberViewNodeManager()` and `ViewNode(windowManager = manager)`.
+- **The UI receives touches.** The node maps the picking ray to a pixel on either face.
+  A tap consumed by the UI stays there. A drag orbits the scene unless a widget claims it,
+  for example to scroll a list. A Material `Surface` or `Card` consumes taps even with no
+  clickable children. Pass `apply = { isTouchForwardingEnabled = false }` for scene-level picking.
 - **One contact point is forwarded, not several.** The off-screen window keeps
   `FLAG_NOT_TOUCHABLE`, so Android never dispatches to it and the node forwards touches
   itself — from the scene's picking hit, which is a single ray per event. Taps, presses and
@@ -1938,8 +1943,8 @@ fun CameraFacingBadge(bitmap: android.graphics.Bitmap) {
 
 ### What "facing the camera" means
 
-The same on `BillboardNode`, `TextNode` and [ViewNode](#viewnode), which all take
-`cameraPositionProvider: (() -> Position)? = null`:
+`BillboardNode`, `TextNode` and [ViewNode](#viewnode) take `cameraPositionProvider: (() -> Position)?`.
+The default is `null` except on `ViewNode` without a manager argument, which uses the active camera.
 
 - **A full look-at.** The front of the quad points at the position you return and its top edge
   stays toward world `+Y`: it yaws and pitches, and never rolls.
@@ -1951,9 +1956,8 @@ The same on `BillboardNode`, `TextNode` and [ViewNode](#viewnode), which all tak
   `{ cameraNode.worldPosition + cameraNode.worldQuaternion * Position(z = 100f) }`. Facing the eye suits a label near the view center that should turn
   toward the viewer.
 - **It follows the camera, the node and its parent.** A label on a turntable keeps facing you.
-- **It follows recomposition.** Swap the provider, or pass `null` to stop turning: the node stays
-  as it was last turned. The node class exposes the same thing as a `cameraPositionProvider`
-  property.
+- **It follows recomposition.** Swap the provider or pass `null` to reapply `rotation`.
+  Clearing the node's `cameraPositionProvider` property directly leaves it as last turned.
 - **While it is set, the node owns its orientation.** A `rotation` or `quaternion` written by
   hand is overwritten. Set the provider through the parameter, not inside `apply`.
 - **It costs nothing while nothing moves**: a `FrameRatePolicy.OnDemand` scene still parks.
@@ -2575,7 +2579,7 @@ LightNode(
 | Mistake | Symptom | Fix |
 |---|---|---|
 | `LightNode { intensity(…) }` using trailing lambda | Won't compile | Use `apply = { intensity(…) }` |
-| `ViewNode { … }` without a window manager | Won't compile | `val windowManager = rememberViewNodeManager()`, then `ViewNode(windowManager) { … }` |
+| `ViewNode { … }` before 4.87 | Missing `windowManager` | Use 4.87 or pass `ViewNode(windowManager = rememberViewNodeManager()) { … }` on older versions |
 | No light and no environment + PBR material | Everything renders black | Add a `LightNode`, or an `Environment`, or switch to `createUnlitColorInstance(...)` |
 | Creating material instances inline | Leaks, slow recomposition | `remember(materialLoader) { materialLoader.create*(…) }` |
 | Calling `modelLoader.createModel*` from `Dispatchers.IO` | Native crash | Use `rememberModelInstance(...)` or `withContext(Dispatchers.Main)` |

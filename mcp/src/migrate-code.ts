@@ -155,7 +155,7 @@ const MIGRATION_RULES: MigrationRule[] = [
     pattern: /ViewRenderable\.builder\(\)/g,
     replacement: "/* ViewRenderable removed — use ViewNode with @Composable lambda */",
     explanation:
-      "`ViewRenderable` removed. Use `ViewNode(windowManager = windowManager) { /* Compose content */ }`, with `val windowManager = rememberViewNodeManager()` also passed to `SceneView(viewNodeWindowManager = windowManager)`.",
+      "`ViewRenderable` removed. From 4.87, use `ViewNode { /* Compose UI */ }` in `SceneView` or `ARSceneView`.",
   },
 
   // ── Engine lifecycle ──────────────────────────────────────────────────

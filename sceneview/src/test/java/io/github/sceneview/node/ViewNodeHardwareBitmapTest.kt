@@ -22,7 +22,16 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class ViewNodeHardwareBitmapTest {
 
-    private fun surface() = Surface(SurfaceTexture(0).also { it.detachFromGLContext() })
+    private fun withSurface(test: (Surface) -> Unit) {
+        val texture = SurfaceTexture(0).also { it.detachFromGLContext() }
+        val surface = Surface(texture)
+        try {
+            test(surface)
+        } finally {
+            surface.release()
+            texture.release()
+        }
+    }
 
     @Test
     fun `the refusal of a hardware bitmap is not thrown and the canvas is posted`() {
@@ -32,9 +41,7 @@ class ViewNodeHardwareBitmapTest {
             IllegalStateException("Software rendering doesn't support hardware bitmaps"),
             IllegalArgumentException("Software rendering doesn't support hardware bitmaps"),
         )
-        for (refusal in refusals) {
-            val surface = surface()
-
+        for (refusal in refusals) withSurface { surface ->
             val drawn = surface.drawSoftware { throw refusal }
 
             assertFalse(refusal.toString(), drawn)
@@ -46,9 +53,7 @@ class ViewNodeHardwareBitmapTest {
     }
 
     @Test
-    fun `any other failure of the content still comes out and the canvas is posted`() {
-        val surface = surface()
-
+    fun `any other failure of the content still comes out and the canvas is posted`() = withSurface { surface ->
         assertThrows(IllegalArgumentException::class.java) {
             surface.drawSoftware { throw IllegalArgumentException("radius must be > 0") }
         }

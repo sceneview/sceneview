@@ -1961,19 +1961,19 @@ SceneView(surfaceType = SurfaceType.Surface)    // SurfaceView, opaque, best per
 
 ### 7. `ViewNode` — Compose UI as a 3D surface
 
-`ViewNode` is now a first-class composable in `SceneScope`. It requires a `WindowManager`
-obtained with `rememberViewNodeManager()`.
+From 4.87, use `ViewNode { … }` inside `SceneView` or `ARSceneView`.
 
 ```kotlin
-// After
-val windowManager = rememberViewNodeManager()
-
 SceneView {
-    ViewNode(windowManager = windowManager) {
-        Card { Text("Hello from 3D!") }
-    }
+    ViewNode { Card { Text("Hello from 3D!") } }
 }
 ```
+
+Existing `ViewNode(windowManager = manager)` calls keep their behavior. To opt in,
+remove the manager arguments, the inner theme wrapper and any `1f / density` factor
+from `scale`. The panel now inherits the theme, measures 250 dp per meter, faces
+the camera and ignores scene lights. Use `cameraPositionProvider = null` for fixed
+rotation or `unlit = false` for scene lighting. See [ViewNode](nodes.md#viewnode).
 
 ---
 

@@ -51,6 +51,7 @@ Every page below is also served as Markdown: replace the trailing `/` with `.md`
   - [3D Product Configurator](https://github.com/sceneview/sceneview/blob/main/samples/recipes/product-configurator.md): Build a 3D product configurator in Jetpack Compose with SceneView: load a hosted GLB model, let the user tap a part via ModelNode.onPartTap, customize its color, metallic roughness finish, or custom MaterialInstance, switch KHR_materials_variants editions, and reset parts safely. (demo: `product-configurator`)
   - [Product Page (3D Hero + View in Your Space AR)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/product-page.md): Build an e-commerce product page in Jetpack Compose with a 3D GLB hero that orbits as the user scrolls, product details below it, and a View in your space button that switches to AR placement. (demo: `product-page`)
   - [3D Text Labels](https://github.com/sceneview/sceneview/blob/main/samples/recipes/text-labels.md): Place camera-facing 3D text pills, custom bitmap billboards, and scene-anchored floor text in a Jetpack Compose 3D scene. (demo: `lines-paths`)
+  - [Interactive Compose UI in 3D](https://github.com/sceneview/sceneview/blob/main/samples/recipes/two-d-in-three-d.md): Use SceneView and Jetpack Compose to place a camera-facing button above a 3D sphere. Tap the button to switch the sphere between blue and gold and drag to orbit. (demo: `two-d-in-three-d`)
   <!-- recipes-index:end -->
 - [“View in your space” does not open AR on Android](https://sceneview.dev/docs/web-ar-android/): Google's Scene Viewer closes on open since late October 2026 (model-viewer issue 5210), including Shopify's built-in AR button; WebXR in Chrome still works; `ar-modes="webxr quick-look"` and in-app placement as fixes
 - [3D in Kotlin and Compose Multiplatform](https://sceneview.dev/docs/compose-multiplatform/): `SceneViewer` in `commonMain`, Filament on Android and desktop (Alpha), what iOS gets, and filament-kmp, Kool, KorGE, Korender or Filament compared
@@ -532,7 +533,7 @@ fun ARSceneView(
     cameraNode: ARCameraNode = rememberARCameraNode(engine),
     emissiveFollowsLightEstimate: Boolean = true,  // ENVIRONMENTAL_HDR: glTF emissive glow follows the room (x0.2..1 of the authored KHR_materials_emissive_strength, #4950). false if you set emissiveStrength yourself.
     collisionSystem: CollisionSystem = rememberCollisionSystem(view),
-    viewNodeWindowManager: ViewNode.WindowManager? = null,  // Not read: in AR, rememberViewNodeManager() alone is enough.
+    viewNodeWindowManager: ViewNode.WindowManager? = null,  // optional shared window override from 4.87
     onSessionCreated: ((session: Session) -> Unit)? = null,
     onSessionResumed: ((session: Session) -> Unit)? = null,
     onSessionPaused: ((session: Session) -> Unit)? = null,
@@ -1627,8 +1628,9 @@ derives the height, and `heightMeters` alone derives the width. Supplying both u
 dimensions; supplying neither keeps the `ImageNode` default (the width/height vector normalized to unit length).
 
 #### Facing the camera — `cameraPositionProvider` on `BillboardNode`, `TextNode` and `ViewNode`
-One parameter, one meaning on the three: `cameraPositionProvider: (() -> Position)? = null`.
-- `null` (default): the node does not turn. Nothing faces the camera unless you ask.
+All three take `cameraPositionProvider: (() -> Position)?`. From 4.87, `ViewNode { … }` uses the
+active scene camera by default. `BillboardNode`, `TextNode` and `ViewNode(windowManager = …)` default to `null`.
+- `null` lets the composable apply `rotation`.
 - Set: a **full look-at**. The front of the quad points at the position you return and its top
   edge stays toward world `+Y` — yaw and pitch, never roll. Pass
   `{ cameraNode.worldPosition }` with the `cameraNode` you gave `SceneView`.
@@ -1639,7 +1641,7 @@ One parameter, one meaning on the three: `cameraPositionProvider: (() -> Positio
   of the scene, `{ cameraNode.worldPosition + cameraNode.worldQuaternion * Position(z = 100f) }`.
 - It follows the camera, the node **and its parent**: a label on a turntable keeps facing you.
 - Reactive: swap it or set it to `null` on recomposition, or through the node's
-  `cameraPositionProvider` property. `null` stops the turning and leaves the node as last turned.
+  `cameraPositionProvider` property. Clearing the property directly leaves the node as last turned.
 - While it is set the node owns its orientation: a `rotation` or `quaternion` written by hand is
   overwritten. Set the provider through the parameter, not inside `apply`.
 - Free while nothing moves: it does not keep a `FrameRatePolicy.OnDemand` scene awake.
@@ -1871,86 +1873,53 @@ both parse the file on the main thread, during composition. A streamed URL uses 
 permission `sceneview` declares.
 
 ### ViewNode — Compose UI in 3D
-**Needs a window manager.** Give the one from `rememberViewNodeManager()` to the node and, in 3D, to `SceneView(viewNodeWindowManager = …)`.
+From **4.87**, use the same call in `SceneView` and `ARSceneView`. No node import or manager setup.
+```kotlin
+var golden by remember { mutableStateOf(false) }
+SceneView {
+    ViewNode {
+        Button(onClick = { golden = !golden }) { Text(if (golden) "Use blue" else "Use gold") }
+    }
+}
+```
+
 ```kotlin
 @Composable fun ViewNode(
-    windowManager: ViewNode.WindowManager,
-    unlit: Boolean = false,
+    windowManager: ViewNode.WindowManager? = null,
+    unlit: Boolean = windowManager == null,
     invertFrontFaceWinding: Boolean = false,
-    position: Position = Position(x = 0f),
+    position: Position = Position(x = 0f), // AR root without a manager argument uses z = -1f
     rotation: Rotation = Rotation(x = 0f),
-    scale: Scale = Scale(1f),              // the quad is 1 m per 250 px of content at scale 1
+    scale: Scale = Scale(1f),
     isVisible: Boolean = true,
-    cameraPositionProvider: (() -> Position)? = null,  // set = the quad faces this position
+    cameraPositionProvider: (() -> Position)? = { … }, // scene camera, null with an explicit node manager
     apply: ViewNode.() -> Unit = {},
     content: (@Composable NodeScope.() -> Unit)? = null,
-    viewContent: @Composable () -> Unit    // the Compose UI to render
+    viewContent: @Composable () -> Unit
 )
 ```
 Read once by `ViewNode`: `unlit`, `invertFrontFaceWinding`.
-`rotation` is ignored while `cameraPositionProvider` is set and applies again when it goes back to
-`null` — same semantics as `BillboardNode` and `TextNode`, see "Facing the camera" above.
 
-Usage:
-```kotlin
-val windowManager = rememberViewNodeManager()
-SceneView(viewNodeWindowManager = windowManager) {
-    ViewNode(windowManager = windowManager) {
-        Card { Text("Hello 3D World!") }
-    }
-}
-```
-
-Three gotchas that bite every `ViewNode`:
-
-- **`viewContent` composes in its own off-screen window, so it inherits NONE of
-  your `CompositionLocal`s** — `MaterialTheme`, `LocalContentColor`, your own
-  locals. Without re-applying them inside, a themed card silently falls back to
-  Material 3 defaults and stops matching the rest of your UI. Wrap the content:
-  `ViewNode(windowManager) { MyAppTheme { Card { … } } }`.
-- **The window is `WRAP_CONTENT`**, so the content is measured `AT_MOST(display)`:
-  `fillMaxWidth()` resolves to the whole display width and puts a meters-wide quad
-  in the scene — it does not collapse to zero. Give the content an explicit size
-  (`Modifier.width(320.dp)`).
-- **One `WindowManager` sizes itself to its LARGEST child.** When several
-  `ViewNode`s share one manager, every quad is re-measured to the biggest content,
-  so a node whose content grows silently resizes and shifts all the others (a
-  streaming text panel drags its neighbors around while it types). Give every node
-  sharing a manager the same explicit size — width *and* height — or give each node
-  its own manager, at the cost of one system window per node.
-- **The rendered UI IS interactive**: a tap the content consumes never reaches the scene, a
-  drag started on the card still orbits the camera — see immediately below.
-
-**The rendered UI IS interactive** (since #2845). A `ViewNode` draws its Compose content into a
-texture, so Android never dispatches touches to it; instead the node converts the scene's picking
-hit into a view pixel and forwards the whole `DOWN → MOVE → UP` stream into the embedded
-hierarchy. `Button.onClick`, press states, ripples and inner scrolling all work:
-```kotlin
-val windowManager = rememberViewNodeManager()
-var tapCount by remember { mutableStateOf(0) }
-SceneView(viewNodeWindowManager = windowManager) {
-    ViewNode(windowManager = windowManager) {
-        Button(onClick = { tapCount++ }) { Text("Tapped $tapCount times") }
-    }
-}
-```
-
-Two consequences to keep in mind:
-
-- **A consumed tap never reaches the scene; a drag does.** Like a view on screen, a tap the
-  embedded hierarchy consumes is invisible to `onGestureListener` and to the camera manipulator —
-  and a Material `Surface`/`Card` consumes touches even when nothing inside is clickable. Once the
-  pointer passes the touch slop (or a second finger lands) the card gets `ACTION_CANCEL` and the
-  scene takes the gesture, so a drag that starts on a card orbits the camera (#4033). Content
-  that wants the drag — a scrolling list, a slider — keeps it: Compose claims it through
-  `requestDisallowInterceptTouchEvent`. An event the content does **not** consume falls through
-  untouched, so picking still works: `onSingleTapUp = { _, node -> if (node is ViewNode) … }`.
-- **Opt out with `apply = { isTouchForwardingEnabled = false }`** for a purely decorative overlay
-  whose quad must never steal a gesture.
-- **The quad is double-sided, the touch mapping is not.** The material un-mirrors its UVs on the
-  back face, so a `ViewNode` orbited from behind still reads correctly on screen while a touch
-  picked there lands on the horizontally mirrored pixel. Detecting the facing needs the camera,
-  which the touch callback does not receive. Do not rely on back-face interaction.
+- The trailing lambda is **Compose UI**. Use `content = { … }` for optional 3D children.
+  The UI inherits the surrounding Material theme and custom composition locals, including changes.
+  The unlit material keeps the scene lights from tinting it. Use `unlit = false` for a lit surface.
+- **250 dp per meter** at scale 1. A 160 dp button is 0.64 m wide, or 0.32 m at `Scale(0.5f)`.
+  Each panel wraps its content independently. Give expanding layouts a width, e.g.
+  `Modifier.width(160.dp)`. `fillMaxWidth()` can take the entire display width.
+- The panel faces the camera. Set `cameraPositionProvider = null` for a fixed `rotation`,
+  or supply a custom target (see "Facing the camera"). In AR a root panel starts at
+  `Position(z = -1f)` in world space. A child starts at the parent's origin, so use
+  `AnchorNode(anchor) { ViewNode { Text("Here") } }` for a tracked point.
+- The first panel opens a shared window. The last one leaving detaches it. To supply your own,
+  pass `viewNodeWindowManager = manager` once to the scene. A node's own manager takes precedence.
+- **Before 4.87 or to keep the previous behavior**, use `val manager = rememberViewNodeManager()`
+  and `ViewNode(windowManager = manager)`. Pass the same manager to `SceneView` for its lifecycle.
+  That node keeps its own composition (reapply the theme), 250 **pixels** per meter, lighting
+  and a fixed rotation by default. Give siblings sharing a legacy manager equal sizes.
+- **Touch** works through the picking ray (#2845). A tap consumed by the UI stays there.
+  A drag orbits the scene unless the UI claims it, for example to scroll a list. A Material
+  `Surface` or `Card` consumes taps even with no clickable children. For scene-level picking
+  pass `apply = { isTouchForwardingEnabled = false }`. The node maps back-face touches too.
 
 ### LineNode — single line segment
 
@@ -5956,7 +5925,7 @@ from automatic framing. In ARSceneView use `ShadowReceiverPlane(plane = plane)` 
 | `rememberCameraManipulator(orbitRadius, targetPosition?, inertia?, key?)` | `CameraGestureDetector.CameraManipulator` | Orbit/pan/zoom camera controller, distance-first (recommended): the camera starts `orbitRadius` meters from the target along the default 3/4 viewing angle — `orbitRadius = 2.78f` is the stock framing. Keyed on `orbitRadius`, `targetPosition` and `key`: a new value rebuilds the manipulator and `SceneView` glides the camera there (~0.6 s) instead of cutting — derive the radius once, don't animate it. From 4.86, use `cameraState.recenter()` to return without rebuilding the manipulator. Before 4.86, change `key` to rebuild it. Optional `inertia` (default `Inertia.Default`; `Inertia.None` = no coast). See "Camera" |
 | `rememberCameraManipulator(orbitHomePosition?, targetPosition?, inertia?, key?)` | `CameraGestureDetector.CameraManipulator` | Same, with an explicit eye position. `orbitHomePosition` is the camera's **absolute** eye position, never an offset from `targetPosition`; under the default `autoCenterContent = true` the subject is framed from `\|orbitHomePosition\|` — see "Camera". Keyed on `orbitHomePosition`, `targetPosition` (by value) and `key`, like the `orbitRadius` overload; never pass a live value such as `cameraNode.worldPosition`. `creator` is not a key — change `key` to apply a new one. Name kept as-is (not `eyePosition`) to stay binary-compatible on major version 4 |
 | `rememberOnGestureListener(...)` | `OnGestureListener` | Gesture callbacks for tap/drag/pinch |
-| `rememberViewNodeManager()` | `ViewNode.WindowManager` | Required for ViewNode composables |
+| `rememberViewNodeManager()` | `ViewNode.WindowManager` | Optional window override for ViewNode from 4.87 |
 | `rememberSceneRecorder()` | `SceneRecorder` | Photo (PixelCopy, JPEG/PNG) and MP4 video (1080p30, optional mic, time limit, watermark) of the rendered scene — pass `recorder.surfaceMirrorer` to the scene (see "Capture the scene") |
 | `rememberDebugStats()` | `DebugStats` | `@ExperimentalSceneViewApi`. Frame rate counter: call `stats.onFrame(it)` from the scene's `onFrame` and show `DebugOverlay(stats)` next to the scene, in the same `Box` |
 | `rememberInfiniteTransition().animatePosition(initialValue, targetValue, animationSpec)` | `State<Position>` | Compose animation of a vector, `import io.github.sceneview.animation.Transition.animatePosition`; also `animateRotation`, `animateScale`, `animateQuaternion`, `animateFloat3`, and all five on `updateTransition(…)` |

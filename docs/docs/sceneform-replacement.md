@@ -236,7 +236,7 @@ Set `state.estimatedFallbackMillis = null` to wait for a detected surface. Call
     </tr>
     <tr>
       <td data-label="Sceneform"><code>ViewRenderable</code> (Android UI card in 3D/AR)</td>
-      <td data-label="SceneView"><code>ViewNode(windowManager = rememberViewNodeManager())</code> with <code>viewNodeWindowManager</code> (<a href="../nodes/#viewnode">Nodes reference</a>), or flat Compose overlay</td>
+      <td data-label="SceneView"><code>ViewNode { … }</code> from 4.87 (<a href="../nodes/#viewnode">Nodes reference</a>), or flat Compose overlay</td>
     </tr>
     <tr>
       <td data-label="Sceneform"><code>.sfb</code> / <code>.sfa</code> assets</td>

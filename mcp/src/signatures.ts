@@ -13,7 +13,11 @@ export interface Parameter {
  * the last one. The parameters come right after the one named by `after`, in the overloads that have
  * it. An entry the surface holds does nothing, and can go.
  */
-const NEXT_RELEASE: Record<string, { after: string; parameters: Parameter[] }> = {
+const NEXT_RELEASE: Record<
+  string,
+  { after: string; parameters: Parameter[] } | { makeOptional: string }
+> = {
+  ViewNode: { makeOptional: "windowManager" },
   ARSceneView: {
     after: "planeDepthOcclusion",
     parameters: [{ name: "objectExposure", type: "Float", optional: true }],
@@ -50,6 +54,11 @@ export function composableOverloads(name: string): Parameter[][] | undefined {
   const next = NEXT_RELEASE[name];
   if (next) {
     const overloads = composables.get(name);
+    if ("makeOptional" in next) {
+      return overloads?.map((args) =>
+        args.map((p) => (p.name === next.makeOptional ? { ...p, optional: true } : p))
+      );
+    }
     // Leave compatibility overloads alone once the new signature ships.
     if (
       overloads?.some((args) => next.parameters.every((p) => args.some((a) => a.name === p.name)))

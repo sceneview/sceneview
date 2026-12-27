@@ -169,7 +169,7 @@ const ARGUMENT_SOURCE: Record<string, string> = {
   materialLoader: "Pass `rememberMaterialLoader(engine)`.",
   modelInstance: "Load it with `rememberModelInstance(modelLoader, …)?.let { … }`.",
   modelLoader: "Pass `rememberModelLoader(engine)`.",
-  windowManager: "Pass `rememberViewNodeManager()`, kept in a `val` outside the scene.",
+  viewContent: 'Use a trailing lambda, e.g. `ViewNode { Text("Hello") }`.',
 };
 
 /** The nodes that ARCore poses. They have no collision shape of their own. */
@@ -1770,7 +1770,7 @@ const RULES: Rule[] = [
   },
 
   {
-    // `ViewNode { … }`, `rememberModelLoader()`: an argument without a default is left out, and no
+    // `ViewNode()`, `rememberModelLoader()`: an argument without a default is left out, and no
     // overload takes the call.
     id: "symbols/missing-argument",
     severity: "error",

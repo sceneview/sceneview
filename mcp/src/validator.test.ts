@@ -1477,10 +1477,17 @@ describe("symbols/missing-argument", () => {
     expect(messages("AutoPlacementNode(placement, state)")[0]).toContain("content");
   });
 
+  it("accepts a ViewNode with just UI in 3D and AR, but still requires the UI", () => {
+    expect(
+      messages('SceneView { ViewNode { Button(onClick = {}) { Text("Use gold") } } }')
+    ).toEqual([]);
+    expect(messages('ARSceneView { AnchorNode(anchor) { ViewNode { Text("Here") } } }')).toEqual(
+      []
+    );
+    expect(messages("SceneView { ViewNode() }")[0]).toContain("viewContent");
+  });
+
   it("names the argument and where it comes from", () => {
-    const [message] = messages("SceneView { ViewNode { Text(label) } }");
-    expect(message).toContain("`ViewNode` needs `windowManager: ViewNode.WindowManager`");
-    expect(message).toContain("rememberViewNodeManager()");
     expect(messages("val modelLoader = rememberModelLoader()")).toHaveLength(1);
     expect(messages("SceneView { ModelNode(scaleToUnits = 1f) }")[0]).toContain("`modelInstance:");
   });

@@ -9,7 +9,7 @@ const IOS_IDS = SAMPLE_IDS.filter((id) => SAMPLES[id].language === "swift");
 const RECIPE_SAMPLE_IDS = SAMPLE_IDS.filter((id) => SAMPLES[id].compiledInCi);
 
 describe("SAMPLE_IDS", () => {
-  it("preserves all 28 original Android sample IDs and adds the 8 new recipe samples", () => {
+  it("preserves the original Android sample IDs and the added recipe samples", () => {
     const originalAndroidIds = [
       "model-viewer",
       "ar-model-viewer",
@@ -57,6 +57,7 @@ describe("SAMPLE_IDS", () => {
       "point-and-ask",
       "product-configurator",
       "product-page",
+      "two-d-in-three-d",
     ];
     for (const id of addedRecipeIds) {
       expect(ANDROID_IDS).toContain(id);
@@ -250,7 +251,7 @@ describe("3D samples", () => {
 
   it("all Android 3D samples contain SceneView in code", () => {
     for (const id of android3dIds) {
-      expect(SAMPLES[id].code).toContain("SceneView(");
+      expect(SAMPLES[id].code, id).toMatch(/\bSceneView\s*[({]/);
     }
   });
 
@@ -260,8 +261,8 @@ describe("3D samples", () => {
     }
   });
 
-  it("has 29 Android pure-3D samples", () => {
-    expect(android3dIds).toHaveLength(29);
+  it("tags every Android sample without AR as 3D", () => {
+    expect(android3dIds).toEqual(ANDROID_IDS.filter((id) => !SAMPLES[id].tags.includes("ar")));
   });
 
   it("has 6 iOS 3D samples", () => {

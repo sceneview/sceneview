@@ -104,6 +104,7 @@ nav:
         - "3D Product Configurator": recipes/product-configurator.md
         - "Product Page": recipes/product-page.md
         - "3D Text Labels": recipes/text-labels.md
+        - "Interactive Compose UI in 3D": recipes/two-d-in-three-d.md
         # recipe-pages:end
     - FAQ: faq.md
     - Troubleshooting: troubleshooting.md

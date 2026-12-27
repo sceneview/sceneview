@@ -87,7 +87,6 @@ import com.google.ar.core.TrackingState
 import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.demo.demos.internal.AskSessionState
 import io.github.sceneview.demo.demos.internal.onFailure
-import io.github.sceneview.ar.arcore.position
 import io.github.sceneview.ar.rememberARCameraStream
 import io.github.sceneview.ar.rememberHostLifecycle
 import io.github.sceneview.demo.BuildConfig
@@ -135,7 +134,6 @@ import io.github.sceneview.demo.demos.internal.ScreenProjection
 import io.github.sceneview.demo.demos.internal.layoutAnswerCards
 import io.github.sceneview.demo.demos.internal.rememberTexturesSettled
 import io.github.sceneview.demo.telemetry.logOutboundLink
-import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Scale
@@ -144,7 +142,6 @@ import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberOnGestureListener
-import io.github.sceneview.rememberViewNodeManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -357,11 +354,6 @@ fun PointAndAskDemo(onBack: () -> Unit) {
     var cameraReady by remember { mutableStateOf(false) }
     val cameraStream = rememberARCameraStream(materialLoader)
     val qaBackdrop = rememberQaCameraBackdropActive(cameraReady)
-    // Camera world position, refreshed every AR frame — read by each anchored answer
-    // card's per-frame billboard (#3276). A plain holder, not Compose state: it is only
-    // read inside an `onFrame` node callback, never inside a composable body, so there is
-    // nothing here for Compose to observe.
-    val cameraPosition = remember { floatArrayOf(0f, 0f, 0f) }
 
     // Long-press placements — each drops the picker's currently selected model on the hit
     // surface. Drop-3D mode (#3083): which model is a `controls`-sheet picker, not a fixed
@@ -389,7 +381,6 @@ fun PointAndAskDemo(onBack: () -> Unit) {
                 panels.any { it.streaming }
         }
     }
-    val viewNodeManager = rememberViewNodeManager()
 
     // Keeps the anchored cards on screen and apart (#4071). The frame callback lays them out,
     // each card's node reads its slot; see `AnswerCardLayoutState`.
@@ -405,8 +396,6 @@ fun PointAndAskDemo(onBack: () -> Unit) {
             cardLayout.insetTop = safeDrawing.getTop(density) + CARD_TOP_CHROME.toPx() + margin
             cardLayout.insetBottom = safeDrawing.getBottom(density) + CARD_BOTTOM_CHROME.toPx() + margin
             cardLayout.gapPx = CARD_GAP.toPx()
-            cardLayout.cardWidthPx = ANCHORED_CARD_WIDTH.toPx()
-            cardLayout.cardHeightPx = ANCHORED_CARD_HEIGHT.toPx()
         }
     }
 
@@ -908,7 +897,6 @@ fun PointAndAskDemo(onBack: () -> Unit) {
                 cameraStream = if (qaBackdrop) null else cameraStream,
                 // The grid shows where a tap can pin its answer, but must not be in the captured frame.
                 planeRenderer = !hideOverlaysForCapture,
-                viewNodeWindowManager = viewNodeManager,
                 onSessionFailure = { failure ->
                     arSessionFailed = true
                     if (sessionState.onFailure(failure)) {
@@ -927,10 +915,6 @@ fun PointAndAskDemo(onBack: () -> Unit) {
                     latestFrame = frame
                     cameraReady = true
                     isTracking = frame.camera.trackingState == TrackingState.TRACKING
-                    val camPose = frame.camera.pose.position
-                    cameraPosition[0] = camPose.x
-                    cameraPosition[1] = camPose.y
-                    cameraPosition[2] = camPose.z
                     cardLayout.update(frame, panels)
                 },
                 onGestureListener = rememberOnGestureListener(
@@ -1026,40 +1010,23 @@ fun PointAndAskDemo(onBack: () -> Unit) {
                             visibleTrackingStates = ArPlacement.ANCHORED_VISIBLE_STATES,
                         ) {
                             ViewNode(
-                                windowManager = viewNodeManager,
-                                unlit = true,
                                 position = Position(y = PANEL_LIFT_METERS),
                                 // Until the first `onFrame` below.
                                 scale = Scale(PANEL_SCALE),
                                 // Out of the capture, or the model would read its own earlier answers.
                                 isVisible = !hideOverlaysForCapture,
                                 apply = {
-                                    // Every frame: where the layout puts the card, turned to the camera
-                                    // and scaled so that its text stays readable (#3276).
+                                    // The layout keeps the answers apart and readable at a distance.
                                     onFrame = { _ ->
                                         // No slot: the anchor is not tracked, the card waits where it was pinned.
                                         val slot = cardLayout.slots[panel.id]
                                         if (slot != null) {
                                             worldPosition = Position(slot.x, slot.y, slot.z)
+                                            scale = Scale(slot.scale)
                                         } else {
                                             position = Position(y = PANEL_LIFT_METERS)
                                         }
                                         isVisible = !hideOverlaysForCapture && slot?.visible != false
-                                        val pos = worldPosition
-                                        val dx = pos.x - cameraPosition[0]
-                                        val dy = pos.y - cameraPosition[1]
-                                        val dz = pos.z - cameraPosition[2]
-                                        val distanceSq = dx * dx + dy * dy + dz * dz
-                                        // False for a zero vector and for a NaN, as in `BillboardNode`.
-                                        if (distanceSq > 1e-12f) {
-                                            lookTowards(lookDirection = Position(dx, dy, dz))
-                                            // The layout sized the card at this scale,
-                                            // from the anchored point's distance.
-                                            scale = Scale(
-                                                slot?.scale
-                                                    ?: clampedPanelScale(kotlin.math.sqrt(distanceSq))
-                                            )
-                                        }
                                     }
                                 },
                             ) {
@@ -1179,19 +1146,14 @@ private const val PING_MS = 500
 /** An anchored answer card floats this high above its hit pose (meters). */
 private const val PANEL_LIFT_METERS = 0.12f
 
-/**
- * World scale of an anchored card's `ViewNode`, AT [PANEL_REFERENCE_DISTANCE] — the node
- * renders at `ViewNode.pxPerUnits` (250 px/m), so a ~650 px card would span ~2.6 m at
- * scale 1; 0.15 brings it to ~0.4 m, readable at arm's length. [clampedPanelScale] scales
- * this up/down from the live camera distance so the card stays legible across a room
- * (#3276) — see its Kdoc.
- */
-private const val PANEL_SCALE = 0.15f
+private const val VIEW_NODE_DP_PER_METER = 250f
+private val ANCHORED_CARD_WIDTH = 320.dp
+private val ANCHORED_CARD_HEIGHT = 200.dp
 
-/**
- * Distance (metres) at which [PANEL_SCALE] was tuned to look right — "arm's length" per
- * its own Kdoc. [clampedPanelScale] uses this as the 1:1 point of its scale ramp.
- */
+/** At one meter from the camera, the 320 dp panel should span 40 cm. */
+private val PANEL_SCALE = 0.4f * VIEW_NODE_DP_PER_METER / ANCHORED_CARD_WIDTH.value
+
+/** Distance in meters at which [clampedPanelScale] returns [PANEL_SCALE]. */
 private const val PANEL_REFERENCE_DISTANCE = 1.0f
 
 /**
@@ -1202,9 +1164,7 @@ private const val PANEL_REFERENCE_DISTANCE = 1.0f
 private const val PANEL_MIN_READABLE_DISTANCE = 0.6f
 
 /**
- * Beyond this distance the card is scaled as if it were still this close: past a few
- * metres, a card sized to stay pixel-legible would loom absurdly large in the room, and
- * the answer is better re-read by walking closer (#3276).
+ * Limit the card's physical size when viewed from across the room (#3276).
  */
 private const val PANEL_MAX_READABLE_DISTANCE = 3.5f
 
@@ -1212,7 +1172,7 @@ private const val PANEL_MAX_READABLE_DISTANCE = 3.5f
  * World scale for an anchored answer card at [distanceMeters] from the camera,
  * compensating for perspective so the text stays legible whether the user is standing
  * close or across the room (#3276) — a card sized only for [PANEL_REFERENCE_DISTANCE]
- * shrinks to unreadable pixels a few metres out, which is exactly what the bug report
+ * shrinks to unreadable pixels a few meters out, which is exactly what the bug report
  * described ("the text is not visible in AR").
  *
  * [distanceMeters] is clamped to [PANEL_MIN_READABLE_DISTANCE]..[PANEL_MAX_READABLE_DISTANCE]
@@ -1236,8 +1196,7 @@ internal fun clampedPanelScale(distanceMeters: Float): Float {
  * projects each tracked card to the screen and lays the cards out with [layoutAnswerCards]
  * inside the safe area (system bars, cutouts and the demo's own chrome), newest first, so the
  * answer being read stays over what it describes. Each card's node then reads its [slots]
- * entry. A plain holder, not Compose state, for the same reason as `cameraPosition`: it is
- * only read from node `onFrame` callbacks. Both run on the main thread.
+ * entry. The layout and the node callbacks both run on the main thread.
  */
 private class AnswerCardLayoutState {
     /** A card's world centre, its world scale, and whether it has room to be shown. */
@@ -1255,8 +1214,6 @@ private class AnswerCardLayoutState {
     var insetRight = 0f
     var insetBottom = 0f
     var gapPx = 0f
-    var cardWidthPx = 0f
-    var cardHeightPx = 0f
 
     private val view = FloatArray(16)
     private val projection = FloatArray(16)
@@ -1299,9 +1256,9 @@ private class AnswerCardLayoutState {
                     id = panel.id,
                     centerX = onScreen.x,
                     centerY = onScreen.y,
-                    width = cardWidthPx / VIEW_NODE_PX_PER_METER * scale *
+                    width = ANCHORED_CARD_WIDTH.value / VIEW_NODE_DP_PER_METER * scale *
                         screen.pixelsPerMeterX(onScreen.depth),
-                    height = cardHeightPx / VIEW_NODE_PX_PER_METER * scale *
+                    height = ANCHORED_CARD_HEIGHT.value / VIEW_NODE_DP_PER_METER * scale *
                         screen.pixelsPerMeterY(onScreen.depth),
                 )
                 anchored[panel.id] = Anchored(center, onScreen, scale)
@@ -1326,9 +1283,6 @@ private class AnswerCardLayoutState {
         eased.keys.retainAll(anchored.keys)
     }
 }
-
-/** `ViewNode`'s default `pxPerUnits`: how many px of card make one metre of quad. */
-private const val VIEW_NODE_PX_PER_METER = 250f
 
 /** Clip planes for the layout's projection. Only x and y are read, so any sane pair works. */
 private const val PROJECTION_NEAR = 0.1f
@@ -1503,94 +1457,57 @@ private fun framePreviewOf(frame: AskFrame): AskFramePreview? = runCatching {
 }.getOrNull()
 
 /**
- * The in-scene answer card rendered by an anchored `ViewNode` (P2). Mirrors the states of
+ * The in-scene answer card rendered by an anchored `ViewNode`. Mirrors the states of
  * the screen-space card — spinner until the first delta, live text with a typing cursor
  * while streaming, question label above — at a width that stays legible once the node is
  * scaled down to [PANEL_SCALE].
  *
- * Uses `DESIGN.md`'s Spatial Gallery **scrim** treatment (`stage-scrim-end` /
- * [SceneViewTokens.SpatialGalleryColor.stageScrimEnd]) instead of the M3 `surface` role
- * (#3276): the card floats over a live camera feed of unpredictable brightness and colour,
- * not over the app's own background, so a theme-relative surface can land near-white-on
- * -white or low-contrast depending on the room and the user's light/dark setting. A ~90%
- * opaque near-black scrim with plain white "on-scrim" text guarantees contrast regardless
- * of what is behind it — the same reasoning the Spatial Gallery already applies to text
- * over photo/video content. Text sizes are bumped a step up from the screen-space card's
- * (`titleMedium`/`bodyMedium` instead of `bodyLarge`/`labelMedium`) because this card is
- * additionally viewed through [clampedPanelScale] perspective scaling — legible-sized type
- * at the outset means the perspective compensation has less shrinking to fight.
+ * The Spatial Gallery scrim keeps the white text legible against a live camera feed.
+ * Larger type compensates for perspective as the user moves away (#3276).
  */
 @Composable
 private fun AnchoredAnswerCard(question: String, text: String, streaming: Boolean) {
-    // A ViewNode composes in its own off-screen ComposeView, which inherits none of this
-    // demo's CompositionLocals — without re-applying the theme here, `MaterialTheme` would
-    // resolve to M3 defaults and the in-scene card would not match the card it mirrors.
-    SceneViewDemoTheme {
-        val onScrim = Color.White
-        M3Surface(
-            // Fixed height as well as width, and NOT for looks: every panel shares one
-            // ViewNode WindowManager, whose single wrap-content FrameLayout sizes itself
-            // to its LARGEST child and then re-measures every match-parent sibling at
-            // that size. A taller card therefore resizes every other card's quad, and
-            // because Plane.DEFAULT_CENTER centres the quad on the node origin while the
-            // content draws top-left, the shorter cards visibly drift and keep moving
-            // while a sibling streams. Identical measurements keep the shared window
-            // constant, so each card stays where it was pinned (#2918).
-            modifier = Modifier.width(ANCHORED_CARD_WIDTH).height(ANCHORED_CARD_HEIGHT),
-            color = SceneViewTokens.SpatialGalleryColor.stageScrimEnd,
-            contentColor = onScrim,
-            tonalElevation = 6.dp,
-            shape = MaterialTheme.shapes.large,
-        ) {
-            if (text.isEmpty() && streaming) {
-                Row(
-                    modifier = Modifier.fillMaxSize().padding(16.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    CircularProgressIndicator(modifier = Modifier.size(18.dp), color = onScrim)
-                    Text(
-                        text = stringResource(R.string.demo_point_and_ask_status_thinking),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = onScrim,
-                        modifier = Modifier.padding(start = 12.dp),
-                    )
-                }
-                return@M3Surface
-            }
-            Column(modifier = Modifier.padding(16.dp)) {
+    val onScrim = Color.White
+    M3Surface(
+        // Reserve a stable rectangle in the layout while the answer streams.
+        modifier = Modifier.width(ANCHORED_CARD_WIDTH).height(ANCHORED_CARD_HEIGHT),
+        color = SceneViewTokens.SpatialGalleryColor.stageScrimEnd,
+        contentColor = onScrim,
+        tonalElevation = 6.dp,
+        shape = MaterialTheme.shapes.large,
+    ) {
+        if (text.isEmpty() && streaming) {
+            Row(
+                modifier = Modifier.fillMaxSize().padding(16.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CircularProgressIndicator(modifier = Modifier.size(18.dp), color = onScrim)
                 Text(
-                    text = question,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = onScrim.copy(alpha = 0.80f),
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    // A long answer scrolls inside the fixed box instead of growing it.
-                    // Nothing drives this scroll by touch — the rendered UI is a texture,
-                    // not an interactive view — so it also clips gracefully.
-                    text = renderMarkdownLite(if (streaming) "$text▌" else text),
-                    style = MaterialTheme.typography.titleMedium,
+                    text = stringResource(R.string.demo_point_and_ask_status_thinking),
+                    style = MaterialTheme.typography.bodyMedium,
                     color = onScrim,
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    modifier = Modifier.padding(start = 12.dp),
                 )
             }
+            return@M3Surface
+        }
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = question,
+                style = MaterialTheme.typography.titleMedium,
+                color = onScrim.copy(alpha = 0.80f),
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = renderMarkdownLite(if (streaming) "$text▌" else text),
+                style = MaterialTheme.typography.titleMedium,
+                color = onScrim,
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+            )
         }
     }
 }
-
-/**
- * Layout size of an anchored card. A `ViewNode`'s window is `WRAP_CONTENT`, so its content is
- * measured `AT_MOST(display)` — `fillMaxWidth()` would resolve to the full display width and
- * put a metres-wide card in the room. Hence an explicit width: 320 dp at [PANEL_SCALE] lands
- * around 0.4 m.
- *
- * The height is explicit for a second, sharper reason: all panels share one window, which
- * sizes to its largest child. Without a fixed height the tallest answer would resize every
- * other card. See the comment in `AnchoredAnswerCard` (#2918).
- */
-private val ANCHORED_CARD_WIDTH = 320.dp
-private val ANCHORED_CARD_HEIGHT = 200.dp
 
 /**
  * The failure card (#3343, reworked by #3407). One shape, one component:

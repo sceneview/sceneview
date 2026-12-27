@@ -328,9 +328,9 @@ fun SceneScope.BasicNodes(logo: Bitmap, cameraNode: CameraNode) {
 
 ### Compose UI in the scene
 ```kotlin
-val windowManager = rememberViewNodeManager()
-SceneView(viewNodeWindowManager = windowManager) {
-    ViewNode(windowManager = windowManager) { Card { Text("Hello 3D!") } }
+// From 4.87, also under AnchorNode in ARSceneView
+SceneView {
+    ViewNode { Card { Text("Hello 3D!") } }
 }
 ```
 

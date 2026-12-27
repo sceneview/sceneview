@@ -61,7 +61,6 @@ internal object PanelsStageLayout {
     const val STAGE_AZIMUTH_DEGREES = 28f
     const val FRAMING_PADDING = 0.01f
 
-    const val VIEW_PIXELS_PER_UNIT = 250f
     const val PULSE_SCALE = 1.07f
     const val HERO_SCALE_TO_UNITS = 0.67f
 
@@ -182,12 +181,8 @@ internal object PanelsStageLayout {
     fun frameSize(size: Size): Size =
         Size(size.x + FRAME_BORDER * 2f, size.y + FRAME_BORDER * 2f, FRAME_DEPTH)
 
-    /** World scale applied to [io.github.sceneview.node.ViewNode] for density-independent sizing. */
-    fun cardScale(cardWidthMeters: Float, cardWidthDp: Float, density: Float): Float {
-        if (cardWidthDp <= 0f || density <= 0f) return 1f
-        val unscaledMeters = cardWidthDp * density / VIEW_PIXELS_PER_UNIT
-        return cardWidthMeters / unscaledMeters
-    }
+    /** A ViewNode measures 250 dp per meter at scale 1. */
+    val cardScale = VIEW_CARD_METERS.x * 250f / CARD_WIDTH_DP
 
     /**
      * Writes into [out] a virtual target offset identically from [cardWorld] as [cameraWorld] is

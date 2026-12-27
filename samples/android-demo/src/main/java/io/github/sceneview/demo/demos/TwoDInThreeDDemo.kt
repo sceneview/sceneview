@@ -82,7 +82,6 @@ import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.demo.rememberFirstFrameState
 import io.github.sceneview.demo.theme.Atelier
-import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.material.setColor
@@ -102,7 +101,6 @@ import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberOnGestureListener
 import io.github.sceneview.rememberRenderInvalidator
 import io.github.sceneview.rememberView
-import io.github.sceneview.rememberViewNodeManager
 import io.github.sceneview.sample.LifecycleAwareLaunchedEffect
 
 /**
@@ -171,7 +169,6 @@ fun TwoDInThreeDDemo(onBack: () -> Unit) {
     val modelLoader = rememberModelLoader(engine)
     val environments = rememberEnvironmentLoader(engine)
     val collisions = rememberCollisionSystem(view)
-    val manager = rememberViewNodeManager()
     val invalidator = rememberRenderInvalidator()
     val recenter = rememberCameraRecenter()
     val firstFrame = rememberFirstFrameState(engine)
@@ -256,15 +253,13 @@ fun TwoDInThreeDDemo(onBack: () -> Unit) {
         }
     }
 
-    val density = LocalDensity.current
     val cardPadding = SceneViewTokens.Space.md - SceneViewTokens.Space.xs
     val swatchSize = SceneViewTokens.Layout.touchTarget + SceneViewTokens.Space.xs
     val cardWidth = layout.CARD_WIDTH_DP.dp
-    val cardHeight = with(density) {
+    val cardHeight = with(LocalDensity.current) {
         MaterialTheme.typography.labelMedium.lineHeight.toDp() +
             MaterialTheme.typography.labelLarge.lineHeight.toDp()
     } + swatchSize * 2 + SceneViewTokens.Space.xs * 2 + SceneViewTokens.Space.sm * 3 + cardPadding * 2
-    val cardScale = layout.cardScale(layout.VIEW_CARD_METERS.x, cardWidth.value, density.density)
 
     DemoScaffold(
         title = title,
@@ -339,7 +334,6 @@ fun TwoDInThreeDDemo(onBack: () -> Unit) {
                 materialLoader = materials,
                 environmentLoader = environments,
                 collisionSystem = collisions,
-                viewNodeWindowManager = manager,
                 renderInvalidator = invalidator,
                 autoCenterContent = false,
                 stage = SceneStage.Studio,
@@ -457,38 +451,29 @@ fun TwoDInThreeDDemo(onBack: () -> Unit) {
                         }
                     }
 
-                    // A ViewNode reads its cameraPositionProvider once: keyed on faceCamera, it is built again
-                    // with or without one. Without, the card goes back to its resting angle.
-                    key(faceCamera) {
-                        ViewNode(
-                            windowManager = manager,
-                            // Keep unlit so Compose surfaces hold exact Material contrast under IBL.
-                            unlit = true,
-                            position = layout.cardAnchor(strip),
-                            rotation = layout.cardRestingRotation(),
-                            scale = Scale(cardScale),
-                            cameraPositionProvider = if (faceCamera) cardCameraPosition else null,
-                            apply = { cardNode = this },
-                        ) {
-                            SceneViewDemoTheme(darkTheme = isDark) {
-                                FinishCard(
-                                    selectedPart = selectedPart,
-                                    currentChoice = choices[selectedPart],
-                                    swatchColors = swatchColors,
-                                    isDark = isDark,
-                                    modifier = Modifier.size(cardWidth, cardHeight),
-                                    onCyclePart = {
-                                        val entries = MixerPart.entries
-                                        selectedPart = entries[(selectedPart.ordinal + 1) % entries.size]
-                                        pulseRequest++
-                                    },
-                                    onSelectFinish = { index ->
-                                        choices = choices + (selectedPart to index)
-                                        pulseRequest++
-                                    },
-                                )
-                            }
-                        }
+                    ViewNode(
+                        position = layout.cardAnchor(strip),
+                        rotation = layout.cardRestingRotation(),
+                        scale = Scale(layout.cardScale),
+                        cameraPositionProvider = if (faceCamera) cardCameraPosition else null,
+                        apply = { cardNode = this },
+                    ) {
+                        FinishCard(
+                            selectedPart = selectedPart,
+                            currentChoice = choices[selectedPart],
+                            swatchColors = swatchColors,
+                            isDark = isDark,
+                            modifier = Modifier.size(cardWidth, cardHeight),
+                            onCyclePart = {
+                                val entries = MixerPart.entries
+                                selectedPart = entries[(selectedPart.ordinal + 1) % entries.size]
+                                pulseRequest++
+                            },
+                            onSelectFinish = { index ->
+                                choices = choices + (selectedPart to index)
+                                pulseRequest++
+                            },
+                        )
                     }
                 }
             }
