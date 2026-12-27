@@ -980,7 +980,11 @@ fun ARSceneView(
             },
             // The session keeps its config across a pause: applying the typed parameters again here
             // would undo what `sessionConfiguration` chose.
-            onSessionResumed = { session -> onSessionResumedRef.get()?.invoke(session) },
+            onSessionResumed = { session ->
+                // Playback time can stand still across a pause. Start the next view without history.
+                cameraStreamRef.get()?.depthFilter?.discardHistory()
+                onSessionResumedRef.get()?.invoke(session)
+            },
             onSessionPaused = { session -> onSessionPausedRef.get()?.invoke(session) },
             onArSessionFailed = dispatchSessionFailure,
             onSessionConfigChanged = { session, _ ->
