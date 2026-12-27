@@ -435,7 +435,10 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
 
         override fun getScaleFactor(): Float {
             // Without a landing, the app kept the event of the second finger: no way to catch up.
-            if (!isFirstStep || !isInProgress || landingSpan == 0f) return super.getScaleFactor()
+            // Under the minimum, it began with a double tap, which Android measures in another way.
+            if (!isFirstStep || !isInProgress || landingSpan == 0f || currentSpan < minSpan) {
+                return super.getScaleFactor()
+            }
             val isSpreading = currentSpan > landingSpan
             return currentSpan / if (isSpreading) maxOf(landingSpan + spanSlop, minSpan) else landingSpan - spanSlop
         }

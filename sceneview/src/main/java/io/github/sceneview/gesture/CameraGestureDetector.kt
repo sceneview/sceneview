@@ -973,6 +973,7 @@ open class CameraGestureDetector(
     /** The first two pointers of a [MotionEvent]; a single pointer counts as both. */
     private class TouchPair(private val pt0: Float2, private val pt1: Float2) {
         val separation get() = distance(pt0, pt1)
+        val spread get() = Float2(pt1.x - pt0.x, pt1.y - pt0.y)
         val midpoint get() = mix(pt0, pt1, 0.5f)
         val x: Int get() = midpoint.x.toInt()
         val y: Int get() = midpoint.y.toInt()
@@ -1000,6 +1001,7 @@ open class CameraGestureDetector(
     private var landing: TouchPair? = null
     private var landingFingers = 0
     private var landingTimeMs = 0L
+    private var pinchTimeMs = 0L
 
     /**
      * How far, in pixels, the two-finger midpoint or the inter-finger separation may drift and
@@ -1125,6 +1127,14 @@ open class CameraGestureDetector(
 
                 // UPDATE THE GESTURE UNDER WAY, OR END IT WHEN ITS FINGERS ARE NO LONGER THE SAME
 
+                if (isPanAfterAll(event, touch)) {
+                    // As if it had never been a pinch: its zoom is undone, and leaves no coast.
+                    cameraManipulator?.scrollUpdate(
+                        touch.x, touch.y, previousSeparation, checkNotNull(landing).separation,
+                    )
+                    abandonGesture()
+                    stopInertia()
+                }
                 if (currentGesture != Gesture.NONE) {
                     when {
                         fingersOf(event) != gestureFingers -> endGesture()
@@ -1157,17 +1167,37 @@ open class CameraGestureDetector(
                 twoFingerTapDown = null
                 endGesture()
                 gestureFingers = 0
-                landingFingers = 0
+                forgetLanding()
                 // A cancelled stream (a parent intercepted it) is not a release: nothing coasts.
                 if (event.actionMasked == MotionEvent.ACTION_CANCEL) stopInertia()
             }
         }
     }
 
+    /** The app or a node kept a `DOWN`: the next move is not measured from the touch before it. */
+    internal fun forgetLanding() {
+        landingFingers = 0
+    }
+
     private fun land(event: MotionEvent, touch: TouchPair) {
         landing = touch
         landingFingers = fingersOf(event)
         landingTimeMs = event.eventTime
+    }
+
+    /**
+     * Whether the pinch under way is a pan whose second finger set off late. Until that finger moves,
+     * nothing tells one from a pinch around a resting thumb. Around a thumb, the fingers part twice as
+     * fast as their midpoint travels; in a pan they go on together, and it soon travels further. Asked
+     * only while the pinch is young: later, the camera would jump by all the fingers did since.
+     */
+    private fun isPanAfterAll(event: MotionEvent, touch: TouchPair): Boolean {
+        if (currentGesture != Gesture.ZOOM || !isPanEnabled || fingersOf(event) != gestureFingers ||
+            event.eventTime - pinchTimeMs > YOUNG_PINCH_MS
+        ) return false
+        val from = checkNotNull(landing)
+        val travel = distance(from.midpoint, touch.midpoint)
+        return travel > kTwoFingerSlop && travel > 1.5f * distance(from.spread, touch.spread)
     }
 
     private fun detectGesture(event: MotionEvent, from: TouchPair, touch: TouchPair) {
@@ -1183,6 +1213,7 @@ open class CameraGestureDetector(
             cameraManipulator?.scrollUpdate(touch.x, touch.y, from.separation, touch.separation)
             previousSeparation = touch.separation
             currentGesture = Gesture.ZOOM
+            pinchTimeMs = event.eventTime
         } else if (travel > slop && (fingers == 1 || isPanEnabled)) {
             // From the edge of the slop: from the landing the camera would jump by the slop, from
             // the finger it would lose the way already done.
@@ -1271,6 +1302,9 @@ open class CameraGestureDetector(
 
         /** How long two fingers are watched before they are a pan or a pinch: 3 moves at 120 Hz. */
         private const val PAIR_CONFIDENCE_MS = 24L
+
+        /** How long a pinch may still turn out to be a pan: enough for a finger 60 ms late. */
+        private const val YOUNG_PINCH_MS = 300L
 
         /**
          * The platform touch slop in pixels, without a `Context` — this class is built from a

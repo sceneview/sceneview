@@ -73,6 +73,10 @@ If you wrote your own `CameraManipulator`, `grabUpdate` now comes in the same to
 build a `CameraGestureDetector` yourself, `orbitTouchSlop = 0f` now orbits from the first move
 instead of the third.
 
+A two-finger pan whose second finger sets off late looks like a pinch at first. Within 0.3 s the camera
+corrects itself: your manipulator receives a `scrollUpdate` back to the first separation, `scrollEnd()`,
+`grabEnd()` and `stopInertia()`, then `grabBegin(…, strafe = true)` in the same touch.
+
 ### A pinched node keeps its size between the fingers
 
 **Breaking change in behavior.** Pinch an editable node and it follows the fingers: twice as far
@@ -86,10 +90,11 @@ nothing.
   brake on that runaway. The default is now `1`, which follows the fingers; a value you keep is a
   power of their ratio (`0.5`: fingers twice as far apart make the node 1.4 times larger).
 - **You compute the size as `startScale * detector.scaleFactor`:** the factor is now the step since
-  the previous call, no longer the whole pinch. SceneView resizes an editable node itself: in
-  `rememberOnGestureListener`, leave its scale alone, or every step counts twice. To size it yourself,
-  answer `false`: `node.onScale = { _, _, factor -> node.scale *= factor; false }`. On a node that is
-  not editable, nobody else writes the scale: `node.scale *= detector.scaleFactor`.
+  the previous call, no longer the whole pinch. SceneView resizes an editable node itself, also when
+  the finger is on a node inside it: in `rememberOnGestureListener`, write no scale then, or every step
+  counts twice. To size it yourself, answer `false` on the editable node:
+  `node.onScale = { _, _, factor -> node.scale *= factor; false }`. When neither the touched node nor
+  any node above it is editable, nobody else writes the scale: `node.scale *= detector.scaleFactor`.
 - **You read `detector.currentSpan`:** nothing changes. In `Node.onScale` it is `0` while a released
   pinch glides on, as in 4.84: check `detector.isInProgress` first.
 
