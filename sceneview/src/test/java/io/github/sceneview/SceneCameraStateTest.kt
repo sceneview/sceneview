@@ -14,9 +14,11 @@ import io.github.sceneview.gesture.DoubleTapPolicy
 import io.github.sceneview.math.Position
 import io.github.sceneview.node.CameraNode
 import io.github.sceneview.node.FilamentWithoutJni
+import io.github.sceneview.node.LightNode
 import io.github.sceneview.node.Node
 import io.github.sceneview.node.RenderableNode
 import io.github.sceneview.testing.HeadlessComposition
+import kotlin.math.abs
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -182,6 +184,89 @@ class SceneCameraStateTest {
         assertTrue(frame())
         assertEquals(camera.worldPosition, landed)
         assertEquals(camera.far, settledFar, 0f)
+    }
+
+    @Test
+    fun anotherSubjectArrivingMidReturnIsFramedAtOnceSoATouchCannotLoseIt() = runTest {
+        studio()
+        val composition = bind()
+        val home = camera.worldPosition
+        stage.onTouch()
+        orbit.scrollUpdate(0, 0, 100f, 200f)
+        repeat(2) { frame() }
+        state.recenter()
+        repeat(3) { frame() }
+        assertTrue(orbit.isRecentering)
+
+        val next = listOf(object : RenderableNode(engine, 6) {
+            override var axisAlignedBoundingBox = Box(50f, 0f, 0f, 1f, 1f, 1f)
+        })
+        fit.reset()
+        assertTrue(frame(next))
+        stage.onTouch()
+        orbit.stopInertia()
+        repeat(30) { frame(next) }
+        val off = camera.worldPosition - home - Position(x = 50f)
+        assertTrue("the same view, 50 m to the right: $off", maxOf(abs(off.x), abs(off.y), abs(off.z)) < 1e-4f)
+        composition.dispose()
+    }
+
+    @Test
+    fun anotherSubjectOfAnySizeArrivingMidReturnGetsItsOwnFramingAndPlanes() = runTest {
+        val light = LightNode(engine, 7)
+        val wrong = mutableListOf<String>()
+        for ((from, to) in listOf(0.05f to 1f, 1f to 0.05f)) for (kept in listOf(emptyList(), listOf(light))) {
+            val case = "$from to $to, ${kept.size} light"
+            stage.clear()
+            fit.reset()
+            subject.axisAlignedBoundingBox = Box(0f, 0f, 0f, from, from, from)
+            stage.plan = resolveStage(SceneStage.Studio, null, null, true, true, true)
+            assertTrue(frame(listOf(subject) + kept))
+            val composition = bind()
+            stage.onTouch()
+            orbit.scrollUpdate(0, 0, 100f, 200f)
+            repeat(2) { frame(listOf(subject) + kept) }
+            state.recenter()
+            repeat(3) { frame(listOf(subject) + kept) }
+            assertTrue(case, orbit.isRecentering)
+
+            val next = listOf(object : RenderableNode(engine, 6) {
+                override var axisAlignedBoundingBox = Box(0f, 0f, 0f, to, to, to)
+            }) + kept
+            fit.reset()
+            assertTrue(case, frame(next))
+            if (orbit.isRecentering) wrong += "$case: glides"
+            repeat(60) { frame(next) }
+            val settled = Triple(camera.worldPosition, camera.near, camera.far)
+            composition.dispose()
+
+            // Nobody touched the screen: the same as a scene that starts with this subject.
+            stage.clear()
+            fit.reset()
+            assertTrue(case, frame(next))
+            val fresh = Triple(camera.worldPosition, camera.near, camera.far)
+            if (settled != fresh) wrong += "$case: $settled instead of $fresh"
+        }
+        assertEquals(emptyList<String>(), wrong)
+    }
+
+    @Test
+    fun aLightThatStaysDoesNotKeepTheCameraFromTheNextSubject() = runTest {
+        val light = LightNode(engine, 7)
+        stage.plan = resolveStage(SceneStage.Studio, null, null, true, true, true)
+        assertTrue(frame(listOf(subject, light)))
+        stage.onTouch()
+        orbit.scrollUpdate(0, 0, 100f, 200f)
+        repeat(2) { frame(listOf(subject, light)) }
+        assertTrue(stage.cameraTaken)
+        fit.reset()
+        assertFalse("the same subject stays where the person put it", frame(listOf(subject, light)))
+
+        val next = object : RenderableNode(engine, 6) {
+            override var axisAlignedBoundingBox = Box(50f, 0f, 0f, 1f, 1f, 1f)
+        }
+        assertTrue(frame(listOf(next, light)))
+        assertFalse(stage.cameraTaken)
     }
 
     @Test
