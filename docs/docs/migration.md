@@ -29,6 +29,20 @@ support the project on [Open Collective](https://opencollective.com/sceneview).
 
 ---
 
+## SceneView 4.85 → 4.86 (Android)
+
+### The camera follows a swipe from its first move
+
+With `rememberCameraManipulator` you change nothing. The camera now follows a finger as soon as it
+is past the touch slop, in however few events Android delivers the swipe.
+
+If you wrote your own `CameraManipulator`, `grabUpdate` now comes in the same touch event as
+`grabBegin`: `grabBegin` is on the edge of the touch slop, `grabUpdate` where the finger is. If you
+build a `CameraGestureDetector` yourself, `orbitTouchSlop = 0f` now orbits from the first move
+instead of the third.
+
+---
+
 ## SceneView 4.84.x → 4.85 (Android and Web)
 
 ### The pinch follows the fingers

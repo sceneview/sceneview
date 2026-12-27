@@ -6444,13 +6444,14 @@ Set `doubleTapPolicy = DoubleTapPolicy.ZoomByFactor` to keep the previous double
 and two-finger-tap zoom-out behavior, including the 300 ms animation and the return home at the
 minimum distance. `doubleTapZoomFactor` applies only to this policy.
 
-A tap is not an orbit (#3641): one finger only starts orbiting once it has traveled
-`CameraGestureDetector.orbitTouchSlop` pixels — the platform touch slop, which `SceneView` sets
-from `ViewConfiguration.scaledTouchSlop`. A fingertip reports a few sub-pixel moves during any
+A tap is not an orbit (#3641): one finger only starts orbiting once it is more than
+`CameraGestureDetector.orbitTouchSlop` pixels from where it landed — the platform touch slop, which
+`SceneView` sets from `ViewConfiguration.scaledTouchSlop`. The camera then follows all the way
+past it, even when a swipe comes in a single `ACTION_MOVE`. A fingertip reports a few sub-pixel moves during any
 tap; without the slop each of them called `grabBegin`, which canceled the double-tap zoom it had
 just started and handed any idle camera animation over to the user on a mere touch. A custom
 manipulator can therefore treat `grabBegin` as "the user is really dragging". Set the property
-to `0f` on a hand-built detector to get the old third-move behavior back.
+to `0f` on a hand-built detector to orbit from the first move.
 
 ```kotlin
 // Opt out, or choose the legacy tap policy, on the default manipulator:
