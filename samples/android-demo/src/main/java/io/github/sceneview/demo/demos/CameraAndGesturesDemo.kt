@@ -76,6 +76,7 @@ import io.github.sceneview.rememberOnGestureListener
 import io.github.sceneview.rememberRenderInvalidator
 import io.github.sceneview.rememberView
 import io.github.sceneview.sample.ui.LabeledSlider
+import java.text.NumberFormat
 import kotlin.math.roundToInt
 
 /**
@@ -378,7 +379,7 @@ fun CameraAndGesturesDemo(onBack: () -> Unit) {
                 value = sensitivity,
                 onValueChange = { sensitivity = it },
                 valueRange = CameraRig.MIN_SENSITIVITY..CameraRig.MAX_SENSITIVITY,
-                valueText = "${(sensitivity * 100f).roundToInt()}%",
+                valueText = NumberFormat.getPercentInstance(LocalLocale.current.platformLocale).format(sensitivity),
             )
 
             Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
