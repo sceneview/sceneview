@@ -29,6 +29,36 @@ support the project on [Open Collective](https://opencollective.com/sceneview).
 
 ---
 
+## SceneView 4.86.x → 4.87 (Android)
+
+### `ViewNode` no longer needs a window manager ([#6254](https://github.com/sceneview/sceneview/pull/6254))
+
+`ViewNode(windowManager = manager)` keeps its behavior and compiles with a deprecation warning. If
+warnings fail your build, add `@Suppress("DEPRECATION")` at those calls while you migrate.
+
+```kotlin
+SceneView {
+    ViewNode { Button(onClick = { useGold() }) { Text("Use gold") } }
+}
+```
+
+Remove the manager and the theme you repeated inside the panel. Three things differ from the old form:
+
+- **Size** depends on the scene. At scale 1, `SceneView` uses 250 dp per meter and `ARSceneView`
+  uses 600 dp per meter at the root and under anchors. To keep the size you had at 250 pixels
+  per meter, remove the `1f / density` factor from `scale` or multiply a fixed scale by the
+  test phone's density. In AR, multiply the result by 2.4.
+  For example, `Scale(0.2f)` at density 3 becomes `Scale(0.6f)` in 3D or `Scale(1.44f)` in AR.
+  An explicit `apply = { pxPerUnits = 500f }` still fixes the number of pixels per meter.
+- **Direction:** the panel faces the camera. For a fixed sign, pass `rotation = Rotation(x = 0f)` or your
+  own angles. If you passed both a rotation and a camera target, omit the rotation to keep following the
+  target.
+- **Light:** the panel keeps its UI colors. For scene lighting, set `unlit = false`.
+
+If you have a custom window, pass `viewNodeWindowManager` only to the scene.
+
+---
+
 ## SceneView 4.85.x → 4.86 (Android)
 
 ### `cameraExposure` is deprecated, `objectExposure` is in stops ([#792](https://github.com/sceneview/sceneview/issues/792))
@@ -1991,19 +2021,17 @@ SceneView(surfaceType = SurfaceType.Surface)    // SurfaceView, opaque, best per
 
 ### 7. `ViewNode` — Compose UI as a 3D surface
 
-`ViewNode` is now a first-class composable in `SceneScope`. It requires a `WindowManager`
-obtained with `rememberViewNodeManager()`.
+From 4.87, use `ViewNode { … }` inside `SceneView` or `ARSceneView`.
 
 ```kotlin
-// After
-val windowManager = rememberViewNodeManager()
-
 SceneView {
-    ViewNode(windowManager = windowManager) {
-        Card { Text("Hello from 3D!") }
-    }
+    ViewNode { Card { Text("Hello from 3D!") } }
 }
 ```
+
+Coming from `ViewNode(windowManager = manager)`: [what changes in 4.87](#viewnode-no-longer-needs-a-window-manager-6254).
+
+See [ViewNode](nodes.md#viewnode) for AR positioning and window limitations.
 
 ---
 

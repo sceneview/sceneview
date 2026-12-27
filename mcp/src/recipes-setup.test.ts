@@ -17,6 +17,7 @@ describe("served recipes carry their setup", () => {
   it.each([
     ["custom-geometry", "4.86"],
     ["splat-preview", "4.85"],
+    ["two-d-in-three-d", "4.87"],
   ])("%s states the SceneView version its node requires", async (scenario, version) => {
     const out = text(await dispatchTool("get_sample", { scenario }));
     expect(out).toContain(`SceneView ${version} or later`);

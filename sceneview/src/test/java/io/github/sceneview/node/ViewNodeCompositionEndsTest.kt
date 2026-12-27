@@ -26,6 +26,25 @@ import org.robolectric.shadows.ShadowLooper
 class ViewNodeCompositionEndsTest {
 
     @Test
+    fun `a pause cancels a resume already posted to the owner`() {
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        val owner = activity.window.decorView
+        val manager = ViewNode.WindowManager(activity)
+        try {
+            manager.resume(owner)
+            manager.pause()
+            ShadowLooper.idleMainLooper()
+            assertFalse(manager.layout.isAttachedToWindow)
+
+            manager.resume(owner)
+            ShadowLooper.idleMainLooper()
+            assertTrue(manager.layout.isAttachedToWindow)
+        } finally {
+            manager.destroy()
+        }
+    }
+
+    @Test
     fun `removing the view leaves the composition running and releasing it ends it`() {
         val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         val host = FrameLayout(activity).also(activity::setContentView)

@@ -186,78 +186,59 @@ stacking them in a screen overlay. Hit-test the tap against the latest frame,
 anchor the hit, and render the card on a `ViewNode` under an `AnchorNode`:
 
 ```kotlin
-val viewNodeManager = rememberViewNodeManager()
+class AnswerPanel(val id: Int, val anchor: Anchor) {
+    var text by mutableStateOf("")
+}
 
-// One card per tap: the anchor ARCore refines each frame, plus the streamed text.
-class AnswerPanel(val id: Int, val anchor: Anchor) { var text by mutableStateOf("") }
+@Composable
+fun AnchoredAnswers(onAsk: (AnswerPanel?) -> Unit) {
+    val panels = remember { mutableStateListOf<AnswerPanel>() }
+    var latestFrame by remember { mutableStateOf<Frame?>(null) }
+    var nextId by remember { mutableIntStateOf(0) }
 
-val panels = remember { mutableStateListOf<AnswerPanel>() }
-var latestFrame by remember { mutableStateOf<Frame?>(null) }
-var isTracking by remember { mutableStateOf(false) }
-var nextId by remember { mutableIntStateOf(0) }
-
-ARSceneView(
-    planeRenderer = true,  // show where a tap will pin
-    onSessionUpdated = { _, frame ->
-        latestFrame = frame
-        // Feed the gate below — without this, isTracking stays false and
-        // every tap silently hit-tests nothing.
-        isTracking = frame.camera.trackingState == TrackingState.TRACKING
-    },
-    onGestureListener = rememberOnGestureListener(
-        onSingleTapConfirmed = { e, _ ->
-            // Gate on camera tracking, not just the trackable's own state.
-            // HORIZONTAL_UPWARD_FACING only: on a horizontal plane (and on a
-            // Point) the hit pose's Z+ really does point back toward the
-            // device, which is what lets the card below skip any rotation. A
-            // VERTICAL plane's Z+ lies IN the wall, so the same code would pin
-            // the card edge-on — handle walls with `wallFacingRotation(...)`
-            // instead, or let them fall through to the screen-space card.
-            val hit = latestFrame?.takeIf { isTracking }?.hitTest(e)?.firstOrNull { result ->
-                val t = result.trackable
-                t.trackingState == TrackingState.TRACKING &&
-                    (t is Point || (t is Plane &&
-                        t.type == Plane.Type.HORIZONTAL_UPWARD_FACING &&
-                        t.isPoseInPolygon(result.hitPose)))
+    ARSceneView(
+        planeRenderer = true,
+        onSessionUpdated = { _, frame ->
+            latestFrame = frame.takeIf { it.camera.trackingState == TrackingState.TRACKING }
+        },
+        onGestureListener = rememberOnGestureListener(
+            onSingleTapConfirmed = { event, _ ->
+                // On a horizontal plane, local +Y lifts the card above the hit.
+                val hit = latestFrame?.hitTest(event)?.firstOrNull { result ->
+                    val t = result.trackable
+                    t.trackingState == TrackingState.TRACKING &&
+                        (t is Point || (t is Plane &&
+                            t.type == Plane.Type.HORIZONTAL_UPWARD_FACING &&
+                            t.isPoseInPolygon(result.hitPose)))
+                }
+                val panel = hit?.createAnchorOrNull()?.let { AnswerPanel(nextId++, it) }
+                if (panel != null) {
+                    if (panels.size == 4) panels.removeAt(0)
+                    panels += panel
+                }
+                // Stream the answer into panel.text, or show it on screen if panel is null.
+                onAsk(panel)
             }
-            val panel = hit?.createAnchorOrNull()?.let { AnswerPanel(nextId++, it) }
-            if (panel != null) panels += panel
-            // …then run the ask, streaming its deltas into `panel` when non-null,
-            // and into the screen-space card when the tap hit nothing trackable.
-        }
-    ),
-) {
-    panels.forEach { panel ->
-        key(panel.id) {
-            AnchorNode(anchor = panel.anchor) {          // follows ARCore's refined pose, and detaches it on leaving
-                ViewNode(
-                    windowManager = viewNodeManager,
-                    unlit = true,                        // UI card: ignore scene lighting
-                    position = Position(y = 0.12f),      // float above the surface
-                    // No rotation — valid because the hit is horizontal/Point.
-                    scale = Scale(0.15f),                // ViewNode renders at 250 px/m
-                    // No parent to measure against — size the content explicitly.
-                ) { Card(Modifier.width(320.dp)) { Text(panel.text) } }
+        ),
+    ) {
+        panels.forEach { panel ->
+            key(panel.id) {
+                AnchorNode(anchor = panel.anchor) {
+                    ViewNode(
+                        position = Position(y = 0.12f),
+                        scale = Scale(0.75f), // Scale the 320 dp card to 40 cm in AR.
+                    ) { Card(Modifier.width(320.dp)) { Text(panel.text) } }
+                }
             }
         }
     }
 }
 ```
 
-Gotchas: give the `ViewNode`'s content an explicit width (it has no parent to
-measure against); **do not add a facing rotation for horizontal-plane or Point
-hits** — there the ARCore hit pose is already oriented "Z+ … roughly toward the
-user's device" and a `ViewNode`'s quad faces its own +Z, so identity faces the
-user and any extra yaw turns the card away. **This does not hold on a VERTICAL
-plane**: its Y+ is the wall normal and its Z+ lies in the wall surface, so
-reusing the hit pose pins the card edge-on. Either filter the hit to
-`Plane.Type.HORIZONTAL_UPWARD_FACING` (above) and let wall taps fall through to
-the screen-space card, or orient walls explicitly with `wallFacingRotation()`
-from `arsceneview`. Also: `createAnchorOrNull()` returns `null` once too many anchors
-exist, so cap the panels; a tap that hits nothing trackable must fall back
-to the screen-space card; and with the composited capture above, hide the
-anchored cards during the capture (`isVisible = false`) or the model reads
-its own earlier answers back as part of the next question.
+From 4.87 the card turns to face the camera as you walk around it. Cap the panels because
+`createAnchorOrNull()` can return `null` when too many anchors exist. Use the screen-space
+card when the tap hits nothing trackable. Hide anchored cards during the composited capture
+(`isVisible = false`) so the model cannot read its own earlier answers.
 
 Working demo: `point-and-ask` (`PointAndAskDemo.kt` + `AskEngine.kt`). Full
 recipe (one-shot + composited + streamed + world-anchored variants):
@@ -287,53 +268,32 @@ fun ProceduralScene() {
 ```kotlin
 @Composable
 fun ComposeIn3D() {
-    val engine = rememberEngine()
-    val windowManager = rememberViewNodeManager()
-
-    SceneView(
-        modifier = Modifier.fillMaxSize(),
-        engine = engine,
-        viewNodeWindowManager = windowManager
-    ) {
-        ViewNode(windowManager = windowManager) {
-            Card { Text("Hello from 3D!") }
-        }
+    SceneView {
+        ViewNode { Card { Text("Hello from 3D!") } }
     }
 }
 ```
 
-### Billboard a `ViewNode` card at the camera
+### Face a `ViewNode` card toward the camera
 
-Pass `cameraPositionProvider`, the same parameter `BillboardNode` and `TextNode` take. The card
-then faces the camera — yaw and pitch, no roll — and follows an orbiting camera, a moving card
-and a rotating parent by itself. No `onFrame`, no state, no trigonometry.
+From 4.87 the card faces the active camera automatically. For a card that turns only
+about the vertical axis, report the camera at the same height as the card.
 
 ```kotlin
-val windowManager = rememberViewNodeManager()
+val engine = rememberEngine()
 val cameraNode = rememberCameraNode(engine)
-
-SceneView(
-    engine = engine,
-    cameraNode = cameraNode,
-    viewNodeWindowManager = windowManager,
-) {
+SceneView(engine = engine, cameraNode = cameraNode) {
     ViewNode(
-        windowManager = windowManager,
-        position = Position(0f, 0.4f, 0f),
-        scale = Scale(0.12f),
-        cameraPositionProvider = { cameraNode.worldPosition },
+        position = Position(y = 0.4f),
+        scale = Scale(0.35f),
+        cameraPositionProvider = { cameraNode.worldPosition.copy(y = 0.4f) },
     ) { Card(Modifier.size(300.dp, 156.dp)) { Text("Visor") } }
 }
 ```
 
-Yaw only — an upright card that never leans back under a camera looking down: report the camera
-leveled with the card, `cameraPositionProvider = { cameraNode.worldPosition.copy(y = 0.4f) }`.
-To stop facing, pass `null`: `rotation` applies again.
-
-Parallel to the screen — a card beside the model, off the view axis, faces the eye at an angle to
-the screen and reads as a parallelogram. To keep it a rectangle, report a point straight behind the
-camera, far away next to the size of the scene:
+For a screen-parallel card beside the model, use
 `cameraPositionProvider = { cameraNode.worldPosition + cameraNode.worldQuaternion * Position(z = 100f) }`.
+To stop turning, set `rotation`, for example `rotation = Rotation(y = 30f)`.
 
 ### Draw a `ViewNode` on top of everything
 
@@ -351,7 +311,6 @@ keyed on both. It costs two JNI calls per *change* and no per-frame hook: a node
 import io.github.sceneview.components.PRIORITY_DEFAULT
 import io.github.sceneview.components.PRIORITY_LAST
 
-val windowManager = rememberViewNodeManager()
 var alwaysOnTop by remember { mutableStateOf(true) }
 var card by remember { mutableStateOf<ViewNode?>(null) }
 
@@ -363,10 +322,7 @@ LaunchedEffect(card, alwaysOnTop) {
     }
 }
 
-ViewNode(
-    windowManager = windowManager,
-    apply = { card = this },
-) { Card { Text("Always readable") } }
+ViewNode(apply = { card = this }) { Card { Text("Always readable") } }
 ```
 
 Drawing last is visual only: picking still returns the nearest collider, so an interactive
