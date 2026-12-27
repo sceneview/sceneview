@@ -454,6 +454,21 @@ jobs:
           SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_STORE_SERVICE_ACCOUNT_JSON }}
           PACKAGE_NAME: io.github.sceneview.demo
           LISTING_DIR: samples/android-demo/distribution/play-store
+      # Which commit this file comes from, for the tool that manages the rollout. Nothing waits for it.
+      - if: inputs.publish
+        continue-on-error: true
+        timeout-minutes: 2
+        run: |
+          printf '{"produit":"demo-android","commit":"%s","code":%s,"sha256":"%s","run":%s}\n' \
+            ${{ needs.prepare.outputs.sha }} ${{ needs.prepare.outputs.code }} "$(sha256sum app/sceneview-android-demo.aab | cut -d' ' -f1)" "$GITHUB_RUN_ID" | tee fabrication.json
+      - if: inputs.publish
+        continue-on-error: true
+        timeout-minutes: 2
+        uses: actions/upload-artifact@v7
+        with:
+          name: fabrication-demo-android-${{ needs.prepare.outputs.code }}
+          path: fabrication.json
+          overwrite: true
 
   publish-api-docs:
     needs: [prepare, api-docs, tag]
