@@ -1296,15 +1296,15 @@ const RULES: Rule[] = [
       const blanked = blankCommentsAndStrings(code);
       return findCalls(blanked, "Scene(?:View)?").flatMap((call): ValidationIssue[] => {
         if (argumentOf(blanked, call, "isOpaque")?.trim() !== "false") return [];
+        // With no surfaceType, a see-through scene has been a TextureView since 4.88.
         const surface = argumentOf(blanked, call, "surfaceType")?.trim();
-        const positional = /\bTextureSurface\b/.test(blanked.slice(call.open, call.close));
-        if (positional || (surface && surface !== "SurfaceType.Surface")) return [];
+        if (surface !== "SurfaceType.Surface") return [];
         return [
           {
             severity: "warning",
             rule: "api/transparent-scene-surface",
             message:
-              "`isOpaque = false` alone shows black: the default `SurfaceType.Surface` hides what Compose draws behind the scene. Add `surfaceType = SurfaceType.TextureSurface` (`import io.github.sceneview.SurfaceType`).",
+              "`isOpaque = false` shows black on `SurfaceType.Surface`, which hides what Compose draws behind the scene. Remove `surfaceType`, or before 4.88 pass `SurfaceType.TextureSurface`.",
             line: lineOf(code, call.start),
           },
         ];

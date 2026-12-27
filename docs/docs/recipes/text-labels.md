@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
@@ -52,6 +53,7 @@ fun TextLabels(markerBitmap: Bitmap) {
         modifier = Modifier.fillMaxSize(),
         engine = engine,
         cameraNode = cameraNode,
+        stage = SceneStage.Studio,
     ) {
         // 1. Camera-facing TextNode pill (keep widthMeters / heightMeters at 4:1)
         TextNode(

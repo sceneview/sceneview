@@ -51,8 +51,8 @@ patterns name the demo to read before you write code.
 
 `rememberModelInstance` is `null` while the model loads and also when it fails.
 `rememberModelLoadState` tells them apart. The scene is black by default: `stage = SceneStage.Studio` (4.84) shows
-your background. With your own `environment`, lights or camera, pass `surfaceType = SurfaceType.TextureSurface` and
-`isOpaque = false` instead.
+your background. From 4.88 it still does with your own lights or camera. Before, pass
+`surfaceType = SurfaceType.TextureSurface` and `isOpaque = false` there.
 
 ```kotlin
 import androidx.compose.foundation.background

@@ -31,7 +31,6 @@ import androidx.compose.ui.graphics.Color
 import com.google.android.filament.Box as FilamentBox
 import com.google.android.filament.LightManager
 import io.github.sceneview.SceneView
-import io.github.sceneview.SurfaceType
 import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Size
@@ -54,10 +53,8 @@ fun GroundShadowViewer() {
     }
 
     SceneView(
-        // Compose draws the background, and the shadow darkens it. That takes both settings below:
-        // the default surface hides what is behind it, and an opaque scene is black.
+        // Compose draws the background, and the shadow darkens it.
         modifier = Modifier.fillMaxSize().background(Color.White),
-        surfaceType = SurfaceType.TextureSurface,
         isOpaque = false,
         engine = engine, modelLoader = modelLoader, materialLoader = materialLoader,
     ) {
@@ -120,7 +117,7 @@ struct GroundShadowViewer: View {
 | Shadow surface | Invisible `PlaneNode` + shadow-only material | Automatic `GroundingShadowComponent` |
 | Casting light | `LightNode(type = LightManager.Type.DIRECTIONAL, apply = { castShadows(true) })` | Scene environment light |
 | Catcher settings | `isShadowCaster=false` · `isShadowReceiver=true` · `setCulling(false)` · a box up to the model's top | N/A (no catcher geometry) |
-| Visible-through backdrop | `surfaceType = SurfaceType.TextureSurface` and `isOpaque = false` | Native compositing |
+| Visible-through backdrop | `isOpaque = false` (before 4.88, with `surfaceType = SurfaceType.TextureSurface`) | Native compositing |
 
 > **Why the box matters.** Filament fits the shadow map to the bounds of what receives and casts
 > shadows. The box of a flat quad has no height; a box from the floor to the model's top keeps the

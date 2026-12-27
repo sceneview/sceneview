@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.google.android.filament.MaterialInstance
 import io.github.sceneview.ExperimentalSceneViewApi
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
 import io.github.sceneview.material.setMetallicFactor
 import io.github.sceneview.material.setRoughnessFactor
@@ -99,6 +100,7 @@ fun ProductConfigurator() {
             materialLoader = materialLoader,
             environmentLoader = environmentLoader,
             environment = environment,
+            stage = SceneStage.Studio,
         ) {
             model?.let { instance ->
                 ModelNode(

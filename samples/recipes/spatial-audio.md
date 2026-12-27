@@ -32,10 +32,8 @@ import io.github.sceneview.audio.SpatialAudioNode
 import io.github.sceneview.audio.rememberAudioSource
 import io.github.sceneview.audio.setSpatialAudioListenerPose
 import io.github.sceneview.math.Position
+import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberView
-import io.github.sceneview.utils.forwardDirection
-import io.github.sceneview.utils.upDirection
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -43,7 +41,7 @@ import kotlin.math.sin
 @Composable
 fun OrbitingSound() {
     val engine = rememberEngine()
-    val view = rememberView(engine)
+    val camera = rememberCameraNode(engine)
     val bell = rememberAudioSource("audio/bell.wav")
     var player by remember { mutableStateOf<AudioController?>(null) }
     // Without this, the loop rings on after the app leaves the screen.
@@ -55,12 +53,12 @@ fun OrbitingSound() {
     SceneView(
         modifier = Modifier.fillMaxSize(),
         engine = engine,
-        view = view,
+        cameraNode = camera,
         stage = SceneStage.Studio,
         autoCenterContent = false,
         onFrame = {
             // Your ears stay in the center and turn with the camera.
-            view.camera?.let { setSpatialAudioListenerPose(Position(), it.forwardDirection, it.upDirection) }
+            setSpatialAudioListenerPose(Position(), camera.forwardDirection, camera.upDirection)
         },
     ) {
         val blue = remember(materialLoader) { materialLoader.createColorInstance(Color(0xFF1346D1)) }
@@ -86,6 +84,7 @@ fun OrbitingSound() {
 
 ## What moves the sound
 
-- The listener sits in the center of the disc and turns with the camera. A camera that looks at the whole scene stands too far away for the sound to change ears. In a first-person view, listen from the camera: replace `Position()` with its position.
+- The stage frames the scene with your camera: from 4.88, you can pass one just to read where it looks.
+- The listener sits in the center of the disc and turns with the camera. A camera that looks at the whole scene stands too far away for the sound to change ears. In a first-person view, listen from the camera: replace `Position()` with `camera.worldPosition`.
 - Give the sphere and the sound the same `position`, in world space. Moving a parent node alone leaves the sound behind.
 - `apply` hands you the `AudioController`: `play`, `pause`, `stop` and `seekTo`.

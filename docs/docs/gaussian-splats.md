@@ -17,7 +17,7 @@ SceneView decodes the file off the main thread, renders oriented 2D covariance e
     - **`.splat`** stores 32 bytes per point without a file header. Keep the `.splat` extension in the file name or URL path. Android also checks the display name of a `content://` document.
     - **Niantic `.spz`** (gzip v2 and v3, ZSTD `NGSP` v4) and **INRIA `.ply`** (`binary_little_endian 1.0`) are recognized by their headers. Convert ASCII and big-endian PLY captures to binary little-endian first.
     - **Rendering limits:** spherical harmonics degree 0 (view-independent color), premultiplied alpha blending, half-float centers (~1 cm precision at 16 m — best for object and room-scale scans).
-    - **`SceneStage.Studio` does not frame a scan in 4.84:** the camera stays in front of the origin, and a scan centered somewhere else is out of view. Set `position` and `scale` on the `SplatNode`, or pass your own `cameraNode`, which turns the stage off.
+    - **`SceneStage.Studio` does not frame a scan in 4.84:** the camera stays in front of the origin, and a scan centered somewhere else is out of view. Set `position` and `scale` on the `SplatNode`, or place your own `cameraNode`, which frames the scene instead of the stage.
 
 ## 3D viewer in Jetpack Compose
 

@@ -92,9 +92,9 @@ SceneView(modifier = Modifier.fillMaxSize(), stage = SceneStage.Studio) {
 Your background shows behind the model, a soft shadow lies under it, and the camera starts
 three-quarters above it. Without `stage`, the scene is opaque black, front-on.
 
-The stage steps aside, without a message, when the call passes `environment`, `isOpaque`,
-`mainLightNode`, `fillLightNode`, `cameraNode` or `cameraManipulator`. Then use the parts:
-`surfaceType = SurfaceType.TextureSurface` with `isOpaque = false`, and `ShadowGround()` in the scene.
+From 4.88, a light, an environment or a camera of your own replaces that part and keeps the rest.
+Before, any of them turned the stage off. If the scene has its own floor, write
+`SceneStage(groundShadow = false)`.
 If your app forces a dark or a light theme, say it: `SceneStage(darkBackground = true)`.
 
 ### Change the visible area without resizing

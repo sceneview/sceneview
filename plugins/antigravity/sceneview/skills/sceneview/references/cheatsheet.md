@@ -41,8 +41,8 @@ SceneView(
 ```
 
 For a model in a screen, a card or a list, write `SceneView(stage = SceneStage.Studio) { … }` (4.84): see-through
-background, soft shadow, three-quarter framing. It does nothing in a call that passes `environment`, `isOpaque`,
-`mainLightNode`, `fillLightNode`, `cameraNode` or `cameraManipulator`, as the one above does.
+background, soft shadow, three-quarter framing. From 4.88, each argument above replaces its own part of the stage
+and keeps the rest; before, `environment`, `isOpaque`, a light or a camera turned it off.
 
 Full signature is in `llms.txt § Core Composables`.
 
