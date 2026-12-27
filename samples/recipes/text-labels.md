@@ -31,7 +31,8 @@ fun TextLabels(markerBitmap: Bitmap) {
         modifier = Modifier.fillMaxSize(),
         engine = engine,
         cameraNode = cameraNode,
-        stage = SceneStage.Studio,
+        // Your screen shows behind the labels, and they cast no shadow.
+        stage = SceneStage(groundShadow = false),
     ) {
         // 1. Camera-facing TextNode pill (keep widthMeters / heightMeters at 4:1)
         TextNode(
@@ -53,7 +54,7 @@ fun TextLabels(markerBitmap: Bitmap) {
             TextNode(
                 text = "Ground track · 3.80 m",
                 fontSize = 48f,
-                textColor = 0xDD2C3950.toInt(),
+                textColor = 0xFF6477A0.toInt(), // readable on a light and on a dark screen
                 backgroundColor = android.graphics.Color.TRANSPARENT,
                 typeface = Typeface.DEFAULT_BOLD,
                 widthMeters = 0.80f,
