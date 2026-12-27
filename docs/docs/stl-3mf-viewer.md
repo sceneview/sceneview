@@ -171,7 +171,7 @@ import io.github.sceneview.core.model.ModelUnit
 fun convertCadBytesToGlb(fileName: String, rawBytes: ByteArray): ByteArray {
     // Throws UnsupportedModelFormat for a format it does not know.
     val format = ModelFormat.sniff(fileName, rawBytes)
-    // Throws it too for a Gaussian splat (.spz, splat .ply): that loads with SplatNode.
+    // Gaussian splats (.splat, .spz, splat .ply) also throw. Load them with SplatNode.
     return ModelConverter.toGlb(rawBytes, format, ModelUnit.Millimeters)
 }
 

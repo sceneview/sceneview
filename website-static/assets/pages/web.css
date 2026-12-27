@@ -21,6 +21,8 @@
 /* The poster stays visible while the model loads: the status sits on it, at the foot of the frame. */
 .web-demo__loading{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center;padding:var(--space-16);background:none;pointer-events:none;z-index:10;transition:opacity 0.5s;}
 .web-demo__loading>p{margin:0;padding:var(--space-8) var(--space-16);border:1px solid var(--outline);border-radius:var(--radius-full);background:var(--surface);color:var(--text-dim);font:var(--web-small);}
+.web-demo__loading progress{width:5em;vertical-align:middle;accent-color:var(--accent);}
+@media(prefers-reduced-motion:reduce){.web-demo__loading progress{display:none;}}
 .web-demo__loading.hidden{opacity:0;pointer-events:none;}
 /* On a phone the status wraps to two lines: at the top it leaves the model and the engine badge in view. */
 @media(max-width:700px){.web-demo__loading{align-items:flex-start;}}

@@ -1653,45 +1653,10 @@
   },
   {
     "file": "docs/docs/comparison.md",
-    "line": 25,
-    "version": "4.79.0",
-    "reason": "Fixed SceneView release measured for the December 2026 AAR size snapshot.",
-    "context": "| **SceneView 4.79.0 AAR downloads** | [`sceneview`, 4,341,689 bytes][sceneview-aar] and [`arsceneview`, 1,851,561 bytes][arsceneview-aar]. Sizes are Maven Central’s `Content-Length` for each AAR, excluding transitive dependencies. |"
-  },
-  {
-    "file": "docs/docs/comparison.md",
     "line": 32,
     "version": "1.2.1970",
     "reason": "Rajawali release in the dated upstream comparison.",
     "context": "[rajawali-release]: https://github.com/Rajawali/Rajawali/releases/tag/1.2.1970"
-  },
-  {
-    "file": "docs/docs/comparison.md",
-    "line": 33,
-    "version": "4.79.0",
-    "reason": "Fixed SceneView release measured for the December 2026 AAR size snapshot.",
-    "context": "[sceneview-aar]: https://repo.maven.apache.org/maven2/io/github/sceneview/sceneview/4.79.0/sceneview-4.79.0.aar"
-  },
-  {
-    "file": "docs/docs/comparison.md",
-    "line": 33,
-    "version": "4.79.0",
-    "reason": "Fixed SceneView release measured for the December 2026 AAR size snapshot.",
-    "context": "[sceneview-aar]: https://repo.maven.apache.org/maven2/io/github/sceneview/sceneview/4.79.0/sceneview-4.79.0.aar"
-  },
-  {
-    "file": "docs/docs/comparison.md",
-    "line": 34,
-    "version": "4.79.0",
-    "reason": "Fixed SceneView release measured for the December 2026 AAR size snapshot.",
-    "context": "[arsceneview-aar]: https://repo.maven.apache.org/maven2/io/github/sceneview/arsceneview/4.79.0/arsceneview-4.79.0.aar"
-  },
-  {
-    "file": "docs/docs/comparison.md",
-    "line": 34,
-    "version": "4.79.0",
-    "reason": "Fixed SceneView release measured for the December 2026 AAR size snapshot.",
-    "context": "[arsceneview-aar]: https://repo.maven.apache.org/maven2/io/github/sceneview/arsceneview/4.79.0/arsceneview-4.79.0.aar"
   },
   {
     "file": "docs/docs/comparison.md",
@@ -2140,13 +2105,6 @@
     "version": "4.83.1",
     "reason": "SceneView release in which the documented behavior changed; historical.",
     "context": "A node, a light or, from 4.83.1, a material that `onFrame` changes does ask for one more frame, so"
-  },
-  {
-    "file": "docs/docs/native-crash-symbols.md",
-    "line": 16,
-    "version": "4.82.1",
-    "reason": "Version of the artifact that was inspected: its size, build IDs and missing symbols are facts about that file only.",
-    "context": "## What SceneView 4.82.1 ships"
   },
   {
     "file": "docs/docs/native-crash-symbols.md",

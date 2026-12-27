@@ -92,7 +92,7 @@
 <section class="playground-code-panel" aria-labelledby="playground-code-title">
 <div class="playground-code-head">
 <h2 id="playground-code-title">Code for this scene</h2>
-<p class="note">Kotlin runs natively on Android (Stable); JavaScript runs in the browser (Alpha). <a href="/view.html">Browse 63 models in 3D</a> · <a href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo">Android demo</a> · <a href="/docs/quickstart/">Android quickstart</a> · <a href="/docs/quickstart-web/">Web quickstart</a></p>
+<p class="note">Both examples use the selected lighting on Android (Stable) and the web (Alpha). <a href="/view.html">Browse 63 models in 3D</a> · <a href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo">Android demo</a> · <a href="/docs/quickstart/">Android quickstart</a> · <a href="/docs/quickstart-web/">Web quickstart</a></p>
 </div>
 <div data-code-tabs class="playground-code">
 <div class="code-tabs-inline" role="tablist" aria-label="Code language">
@@ -100,15 +100,37 @@
 <button type="button" class="code-tab-btn" id="playground-js-tab" role="tab" aria-selected="false" aria-controls="playground-js" tabindex="-1">JavaScript</button></div>
 <div class="code-block" id="playground-kt" role="tabpanel" aria-labelledby="playground-kt-tab">
 <div class="code-bar"><span>Kotlin · Android Compose</span><button type="button" data-copy>Copy code</button></div>
-<pre tabindex="0" class="code"><code id="playground-kotlin">import androidx.compose.runtime.Composable
-import io.github.sceneview.SceneStage
+<pre tabindex="0" class="code"><code id="playground-kotlin">import androidx.compose.foundation.background
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import io.github.sceneview.ExperimentalSceneViewApi
 import io.github.sceneview.SceneView
+import io.github.sceneview.SurfaceType
+import io.github.sceneview.environment.rememberKTXEnvironment
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberEnvironment
+import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberModelInstance
 
+@OptIn(ExperimentalSceneViewApi::class)
 @Composable
 fun ModelScreen() {
-    SceneView(stage = SceneStage.Studio) {
-        rememberModelInstance(modelLoader, "https://sceneview.dev/web-demo/models/phoenix_bird.glb")?.let {
+    val engine = rememberEngine()
+    val loader = rememberEnvironmentLoader(engine)
+    val light = rememberKTXEnvironment(
+        loader, "https://sceneview.dev/environments/neutral_ibl.ktx"
+    )
+    SceneView(
+        modifier = Modifier.background(Color.Transparent),
+        engine = engine,
+        environmentLoader = loader,
+        environment = light ?: rememberEnvironment(loader, isOpaque = false),
+        surfaceType = SurfaceType.TextureSurface,
+        isOpaque = false,
+    ) {
+        val url = "https://sceneview.dev/web-demo/models/phoenix_bird.glb"
+        rememberModelInstance(modelLoader, url)?.let {
             ModelNode(modelInstance = it, scaleToUnits = 1f, autoAnimate = true)
         }
     }
@@ -116,7 +138,11 @@ fun ModelScreen() {
 <div class="code-block" id="playground-js" role="tabpanel" aria-labelledby="playground-js-tab" hidden>
 <div class="code-bar"><span>JavaScript · current scene</span><button type="button" data-copy>Copy code</button></div>
 <pre tabindex="0" class="code"><code id="playground-code">// The two scripts to load first: sceneview.dev/docs/quickstart-web
-const viewer = await SceneView.create("canvas", { autoRotate: true });
+const viewer = await SceneView.create("canvas", {
+  autoRotate: true, transparent: true, fov: 32,
+  iblUrl: "https://sceneview.dev/environments/neutral_ibl.ktx",
+  iblIntensity: 46000, lightIntensity: 90000
+});
 await viewer.loadModel("https://sceneview.dev/web-demo/models/phoenix_bird.glb");</code></pre></div></div></section>
 </div>
 <aside class="inspector card">
@@ -142,7 +168,7 @@ await viewer.loadModel("https://sceneview.dev/web-demo/models/phoenix_bird.glb")
 <form id="model-form">
 <label for="model-url">Model URL</label>
 <input id="model-url" disabled name="url" type="url" placeholder="https://…/model.glb" required class="field">
-<p class="note">GLB, glTF or 3MF. The host must allow CORS requests.</p>
+<p class="note">GLB, glTF or 3MF. A .splat link opens in the <a href="/view.html">3D viewer</a>. The host must allow CORS requests.</p>
 <button class="button primary btn btn--primary" type="submit" id="load-model" disabled aria-describedby="model-activation-note">Load model</button>
 <p id="model-activation-note" class="note">Tap <strong>View in 3D</strong> on the scene above first: loading your own model, from a link or a file, needs the 3D view.</p></form>
 <div class="upload">

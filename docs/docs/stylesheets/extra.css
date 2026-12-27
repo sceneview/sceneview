@@ -145,7 +145,13 @@ body .masthead { position:sticky; top:0; z-index:30; flex-shrink:0; }
 
 /* Reserve a toolbar row; the copy control never covers source text. */
 .md-typeset .highlight { position:relative; }
-.md-typeset .highlight pre { padding-top:var(--space-32); background:var(--md-code-bg-color); border:1px solid var(--hairline); border-radius:var(--radius-media); }
+.md-typeset .highlight pre { position:relative; padding-top:var(--space-32); background:var(--md-code-bg-color); border:1px solid var(--hairline); border-radius:var(--radius-media); }
+.md-typeset .highlight pre[data-language]::before {
+  content:attr(data-language);
+  position:absolute; top:var(--space-8); left:var(--space-12);
+  color:var(--text-dim); font:var(--web-small); text-transform:capitalize;
+}
+.md-typeset .highlight pre[data-wide]::before { content:attr(data-language) "  ·  Scroll ↔"; }
 .md-typeset .highlight .md-clipboard { top:var(--space-4); right:var(--space-8); }
 /* Copy is readable, and wide lines show a subtle scrollbar without muddy edge shadows. */
 .md-typeset :is(.md-clipboard,.md-code__button) { color:var(--text-dim); }
