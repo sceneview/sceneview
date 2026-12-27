@@ -305,7 +305,7 @@ const FILE_SUPPRESS =
 // statements compile there too, and most fragments use remember*/Composable
 // APIs that REQUIRE it).
 const TOP_LEVEL_RE =
-  /^(@\w[\w.]*(\(.*\))?\s*$|(private\s+|internal\s+|public\s+|abstract\s+|sealed\s+|open\s+)*(fun|class|interface|object|enum\s+class|data\s+class|annotation\s+class|typealias)\b|@Composable\b)/;
+  /^(@\w[\w.]*(\(.*\))?\s*$|(private\s+|internal\s+|public\s+|abstract\s+|sealed\s+|open\s+)*(fun|class|interface|object|enum\s+class|data\s+class|annotation\s+class|typealias|const\s+val)\b|@Composable\b)/;
 
 // Heuristic for Gradle DSL blocks mistagged ```kotlin.
 const GRADLE_RE =
