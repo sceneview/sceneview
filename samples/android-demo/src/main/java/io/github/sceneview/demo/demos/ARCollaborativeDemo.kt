@@ -79,6 +79,7 @@ import io.github.sceneview.demo.common.rememberStageSkybox
 import io.github.sceneview.demo.common.themedStageSky
 import io.github.sceneview.demo.isDemoCompactHeight
 import io.github.sceneview.demo.rememberFirstFrameState
+import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.theme.StageChrome
 import io.github.sceneview.demo.theme.themedStageChrome
@@ -328,9 +329,9 @@ private fun SharedSpacePane(
     val skybox = rememberStageSkybox(engine, sky, invalidator::requestRender)
     StageSkyFog(view, sky, invalidator::requestRender)
     val environment = remember(baseEnvironment, skybox) { baseEnvironment.copy(skybox = skybox) }
-    val dark = themedStageChrome() !== StageChrome.Light
-    // On the dark stage the `surface-dim` floor is the sky's own tone: one container step up.
-    val floorColor = if (dark) MaterialTheme.colorScheme.surfaceContainerHighest else sky.floor
+    val dark = themedStageChrome() === StageChrome.Media
+    // `sky.floor` is made to melt into the sky. This floor is a disc: one container step up.
+    val floorColor = MaterialTheme.colorScheme.surfaceContainerHighest
     val floor = rememberMaterialInstance(materials, floorColor, metallic = 0f, roughness = 0.7f)
     val aliceMaterial = rememberMaterialInstance(materials, peerColor(0, dark))
     val bobMaterial = rememberMaterialInstance(materials, peerColor(1, dark))
@@ -524,12 +525,12 @@ private fun PeerTag(
                 pulse.animateTo(0f, SceneViewTokens.Motion.fade())
             }
     }
+    val edge = LocalStageChrome.current.edgeRing
     GlassPill(
         modifier
-            .background(Color(0xCC121419), RoundedCornerShape(SceneViewTokens.Radius.full))
             .border(
                 width = if (pulse.value > 0.05f) SceneViewTokens.Layout.selectedOutlineWidth else 1.dp,
-                color = if (pulse.value > 0.05f) color.copy(alpha = pulse.value.coerceAtLeast(0.45f)) else Color(0x5CFFFFFF),
+                color = if (pulse.value > 0.05f) color.copy(alpha = pulse.value.coerceAtLeast(0.45f)) else edge,
                 shape = RoundedCornerShape(SceneViewTokens.Radius.full),
             ),
     ) {
@@ -538,14 +539,14 @@ private fun PeerTag(
         Text(
             name,
             style = SceneViewTokens.Type.label,
-            color = Color.White,
+            color = LocalStageChrome.current.onGlass,
         )
     }
 }
 
 /**
  * Distinct, purple-free studio colours for Designer (Cobalt) and Client (Warm Copper), legible
- * in both light and dark modes on the floor ring, camera cone and smoked-glass peer tag.
+ * in both light and dark modes on the floor ring, camera cone and glass peer tag.
  */
 private fun peerColor(index: Int, dark: Boolean): Color = when (index) {
     0 -> if (dark) Color(0xFF6EA8FF) else Color(0xFF005BC1)

@@ -35,6 +35,9 @@ class TypographyCoherenceTest {
         "${packagePath}demos/ARPlaneNodeDemo.kt" to mapOf(
             "fontSize = badgeFontSize" to "World-space surface badge texture sized in bitmap pixels.",
         ),
+        "${packagePath}demos/ContactShadowPreviewDemo.kt" to mapOf(
+            "fontSize = CONTACT_LABEL_FONT_PX" to "Names painted on the floor, in TextNode's bitmap pixels.",
+        ),
         "${packagePath}demos/SpatialAnswerDemo.kt" to mapOf(
             "fontSize = labelFontSize" to "World-space dimension label texture sized to fit longer readings.",
         ),

@@ -558,6 +558,12 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
                         shadowIntensity = demoState.intensity,
                     )
                 }
+
+                ComparisonLabels(
+                    onWall = demoState.surfaceMode == ContactShadowSurfaceMode.Wall,
+                    shadowsEnabled = demoState.shadowsEnabled,
+                    isDark = isDark,
+                )
             }
 
             // Compose AFTER SceneView inside BoxWithConstraints so this runs after SceneView's
@@ -999,16 +1005,62 @@ private fun SceneScope.WallComparisonPair(
     }
 }
 
+/**
+ * Says which of the twins has the shadow, in letters painted on the surface: under each clock on
+ * the wall, in front of each vase on the floor and the table. There they are stretched like road
+ * markings, to look right from the low angle they are read from.
+ */
+@Composable
+private fun SceneScope.ComparisonLabels(onWall: Boolean, shadowsEnabled: Boolean, isDark: Boolean) {
+    val without = stringResource(R.string.contact_shadow_label_without)
+    val with = if (shadowsEnabled) stringResource(R.string.contact_shadow_label_with) else without
+    // On the floor, a phone in portrait crops anything wider.
+    val width = if (onWall) 0.33f else 0.28f
+    val halfX = if (onWall) CONTACT_CLOCK_PAIR_HALF_X_METERS else CONTACT_PAIR_HALF_X_METERS
+    Node(
+        position = if (onWall) CONTACT_WALL_LABEL_POSITION else CONTACT_FLOOR_LABEL_POSITION,
+        rotation = Rotation(x = if (onWall) 0f else -90f),
+        scale = Scale(1f, if (onWall) 1f else CONTACT_FLOOR_LABEL_STRETCH, 1f),
+    ) {
+        for ((text, x) in listOf(with to -halfX, without to halfX)) key(x < 0f) {
+            TextNode(
+                text = text,
+                fontSize = CONTACT_LABEL_FONT_PX,
+                textColor = if (isDark) CONTACT_LABEL_DARK else CONTACT_LABEL_LIGHT,
+                backgroundColor = android.graphics.Color.TRANSPARENT,
+                widthMeters = width,
+                heightMeters = width / 4f, // the text's picture is 4:1
+                position = Position(x = x),
+                apply = {
+                    isShadowCaster = false
+                    isShadowReceiver = false
+                    isHittable = false
+                },
+            )
+        }
+    }
+}
+
+/**
+ * Mid tones, where a shadow has room to darken. The viewers' white studio is so bright that the
+ * tone mapper hides the start of the fade and draws the rest as a ring, and on their charcoal the
+ * shadow is black on black.
+ */
 private fun contactShowroomPalette(isDark: Boolean): ShowroomPalette =
     if (isDark) {
         ShowroomPalette(
-            top = Color(0xFF090C11),
-            horizon = Color(0xFF171D26),
-            floor = Color(0xFF1F2631),
-            pool = Color(0xFF5A667A),
+            top = Color(0xFF0C1016),
+            horizon = Color(0xFF242C38),
+            floor = Color(0xFF364152),
+            pool = Color(0xFF7D8BA3),
         )
     } else {
-        SceneViewTokens.Showroom.Light
+        ShowroomPalette(
+            top = Color(0xFFCAD2DF),
+            horizon = Color(0xFFD9DFE9),
+            floor = Color(0xFFD5DCE8),
+            pool = Color(0xFFE2E7F1),
+        )
     }
 
 private data class StageSurfaceColors(
@@ -1121,3 +1173,10 @@ private const val SPOT_FALLOFF_METERS: Float = 5.0f
 private const val MANUAL_GAP_EPSILON: Float = 0.0001f
 private const val TOUCHDOWN_SNAP_METERS: Float = 0.004f
 private const val LARGE_FONT_STACK_THRESHOLD: Float = 1.3f
+
+private const val CONTACT_LABEL_FONT_PX: Float = 52f
+private const val CONTACT_LABEL_LIGHT: Int = 0xFF2C3950.toInt()
+private const val CONTACT_LABEL_DARK: Int = 0xFFE6EEFC.toInt()
+private const val CONTACT_FLOOR_LABEL_STRETCH: Float = 1.9f
+private val CONTACT_FLOOR_LABEL_POSITION = Position(y = 0.006f, z = 0.25f)
+private val CONTACT_WALL_LABEL_POSITION = Position(y = -0.07f, z = 0.006f)
