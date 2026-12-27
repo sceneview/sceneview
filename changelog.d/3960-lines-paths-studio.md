@@ -1,0 +1,2 @@
+<!-- category: Changed -->
+- **Demo app: Lines & curves restaged in a light/dark studio with quick curve switching ([#3960](https://github.com/sceneview/sceneview/issues/3960)).** The loop now stands on a transparent scene over a light/dark backdrop, with a real shadow under it (`isOpaque = false` + `ShadowGround`), drop stems from each control point to its ground track, and Polyline/Rounded/Spline chips over the scene.
