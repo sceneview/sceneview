@@ -760,8 +760,8 @@ internal class ContentBoundsScratch {
             if (child.isDestroyed || (child is ModelNode && child.isModelDestroyed)) continue
             if (skipHidden && !child.isVisible) continue
             // `child.transform` is the node's cached matrix: read it, never write it.
-            val childToPivot = toPivot?.let { multiplyInto(slot(depth), it, child.transform) }
-                ?: child.transform
+            val childToPivot = toPivot?.let { multiplyInto(slot(depth), it, child.contentTransform) }
+                ?: child.contentTransform
             val box = if (model != null && child.isGltfNodeOf(model)) null else child.ownBoundingBox()
             if (box != null && box.isNonEmpty()) {
                 // A node's own bounds take precedence over its children's.

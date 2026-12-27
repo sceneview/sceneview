@@ -245,20 +245,19 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      *                       state, change the scale of a parent [Node].
      *                       **Note:** when set, the [scale] parameter is ignored — the model's scale
      *                       is computed from its bounding box. Use `null` to control scale manually.
-     * @param centerOrigin   Origin alignment relative to the model's bounding box, applied once on
-     *                       creation: the bounding-box point selected by the normalized origin
-     *                       (`-1..1` per axis, `0` = AABB center) lands on the node origin. The
-     *                       resulting translation (`-(center + origin * halfExtent) * scale`) is
-     *                       composed **additively** with [position] — so a non-zero `centerOrigin`
-     *                       is honoured even when [position] keeps its default, and the two can be
-     *                       combined (e.g. bottom-align a model *and* place it at a point).
+     * @param centerOrigin   The point of the model's bounding box that becomes the origin of
+     *                       the node, in normalized coordinates (`-1..1` per axis, `0` = AABB
+     *                       center), read once on creation. The model turns ([rotation], a
+     *                       two-finger twist) and is scaled about it, and [position] says where
+     *                       it goes, whatever the pivot of the file:
+     *                       `centerOrigin = Position(0f, 0f, 0f)` with
+     *                       `rotation = Rotation(y = angle)` is a turntable.
      *                       - `null` keeps the model's authored pivot
      *                       - `Position(0,0,0)` centers the bounding box on the node origin
      *                       - `Position(0,-1,0)` = centered horizontally, bottom-aligned (the
      *                         model sits on the node origin)
-     * @param position       Local position, added on top of the [centerOrigin] offset. Defaults to
-     *                       the origin, so by default the node sits exactly where [centerOrigin]
-     *                       placed it.
+     * @param position       Local position: where the node's origin is, the point [centerOrigin]
+     *                       chose when there is one.
      * @param rotation       Local rotation in Euler angles (degrees).
      * @param scale          Local scale.
      * @param isVisible      Whether to render the node.
@@ -296,14 +295,10 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         // `rememberModelInstance` that left first) has nothing left to show, and building or
         // re-keying a node over it would throw: the node leaves the scene instead.
         if (modelInstance.isDestroyed) return
-        // `centerOriginOffset` is the translation ModelNodeImpl's constructor bakes into the node
-        // for `centerOrigin` (`-(center + origin * halfExtent) * scale`). Capture it BEFORE applying the
-        // declarative props (and before the user `apply` lambda) so the `position` param can be
-        // composed additively on top of it. Previously the composable assigned
-        // `node.position = position` here and again in the position DisposableEffect below, which overwrote — and
-        // so silently discarded — any non-zero `centerOrigin` (e.g. `Position(0,-1,0)` to
-        // bottom-align). Discovered while fixing the Materials → Occlusion demo (#2304).
-        val (node, centerOriginOffset) = remember(engine, modelInstance) {
+        // `loadedPosition` is where the file's root stands in a freshly built node: the origin for
+        // nearly every model. `centerOrigin` does not add to it: it moves the model inside the
+        // node, so `position` is simply added on top and a rotation turns about the chosen point.
+        val (node, loadedPosition) = remember(engine, modelInstance) {
             val modelNode = ModelNodeImpl(
                 modelInstance = modelInstance,
                 autoAnimate = autoAnimate && animationName == null,
@@ -313,10 +308,9 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
             val offset = modelNode.position
             modelNode.apply {
                 this.rotation = rotation
-                // Don't reset position/scale here — the constructor already baked `centerOrigin`
-                // into position and `scaleToUnits` into scale. `position` is applied additively in
-                // the position DisposableEffect below; if scaleToUnits is null, scale stays at its default
-                // (Scale(1f)) and apply() can override either way.
+                // Don't reset the scale here: the constructor already baked `scaleToUnits` into
+                // it. `position` is applied in the position DisposableEffect below; if scaleToUnits
+                // is null, scale stays at its default (Scale(1f)) and apply() can override either way.
                 if (scaleToUnits == null) this.scale = scale
                 this.isVisible = isVisible
                 this.isEditable = isEditable
@@ -337,8 +331,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         // fresh structurally-equal `Rotation` per recomposition keeps the effect idle, leaving any
         // gesture-mutated rotation untouched.
         DisposableEffect(node, position.x, position.y, position.z) {
-            // On top of the offset, or any non-zero `centerOrigin` would be lost (#2304).
-            node.position = centerOriginOffset + position; onDispose {}
+            node.position = loadedPosition + position; onDispose {}
         }
         RotationEffect(node, rotation)
         DisposableEffect(node, scale.x, scale.y, scale.z) {

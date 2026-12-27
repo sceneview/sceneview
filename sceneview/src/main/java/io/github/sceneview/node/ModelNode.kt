@@ -65,7 +65,8 @@ open class ModelNode(
      */
     scaleToUnits: Float? = null,
     /**
-     * Center the model origin to this unit cube position.
+     * Makes this point of the model's bounding box the origin of the node: the model turns and
+     * is scaled about it, and [position] says where it goes. See [centerOrigin].
      *
      * - `null` = Keep the original model center point
      * - `Position(x = 0.0f, y = 0.0f, z = 0.0f)` = Center the model horizontally and vertically
@@ -598,7 +599,10 @@ open class ModelNode(
     init {
         // A replacement wrapper starts from the loaded root, not the last placement's
         // scale/origin correction. Weak keys leave the instance's lifetime with its owner.
-        transform = initialModelTransforms.getOrPut(modelInstance) { Transform(transform) }
+        // By asset and root, not by instance: gltfio hands out more than one Java object for
+        // the same native instance (`asset.instance` and the first of `createInstancedModel`).
+        transform = initialModelTransforms.getOrPut(modelInstance.asset) { HashMap() }
+            .getOrPut(modelInstance.root) { Transform(transform) }
         warnIfInstanceShared()
         attachToParents(this, nodes)
         // Sanitize renderable entities with empty AABBs to prevent Filament crash.
@@ -630,14 +634,25 @@ open class ModelNode(
     }
 
     /**
-     * Sets up a root transform on the current model to align its bounding box with the node
-     * origin.
+     * Makes a point of the model's bounding box the origin of this node, whatever the pivot the
+     * file was authored with.
      *
-     * Translates the node by `-(center + origin * halfExtent) * scale` so the point of the
-     * model's bounding box selected by [origin] lands exactly on the node's local origin,
-     * whatever the authored pivot of the asset. Composes additively with the current [position]
-     * (apply it once, after [scaleToUnitCube] — the constructor's `centerOrigin` parameter
-     * already does both in the right order).
+     * The model is moved inside the node, by `-(center + origin * halfExtent)`, and the node
+     * stays where it is. From then on:
+     * - the model turns ([rotation], a two-finger twist) and is scaled ([scale], a pinch,
+     *   [scaleToUnitCube]) about that point;
+     * - [position] and [worldPosition] say where that point is;
+     * - [transform] is the node's too: `Transform(position, quaternion, scale)`;
+     * - [worldTransform] still takes the coordinates of the file to the world, so [boundingBox],
+     *   [worldBoundingBox], the collision box and the child nodes you add keep their place on
+     *   the model. For such a model it is the parent's `worldTransform`, this node's
+     *   [transform], then the move.
+     *
+     * It can be called again, before or after a rotation or a scale: each call says where the
+     * origin is, it does not add to the call before.
+     *
+     * Until 4.84 it moved the node instead, once, for the rotation and the scale of that moment:
+     * a model whose pivot was elsewhere wandered about it when turned.
      *
      * @param origin Point of the model's bounding box to align with the node origin, in
      * normalized AABB coordinates (`0` = bounding-box center, `±1` = bounding-box faces):
@@ -647,7 +662,11 @@ open class ModelNode(
      * - left | top aligned: [-1, 1, 0]
      */
     fun centerOrigin(origin: Position = Position(x = 0.0f, y = 0.0f, z = 0.0f)) {
-        position += centerOriginTranslation(center, halfExtent, scale, origin)
+        val shift = centerOriginTranslation(center, halfExtent, Scale(1f), origin)
+        // A model already on the chosen point is left exactly as it was.
+        val moves = (shift.x != 0f || shift.y != 0f || shift.z != 0f) &&
+            shift.x.isFinite() && shift.y.isFinite() && shift.z.isFinite()
+        shiftOrigin(shift.takeIf { moves })
     }
 
     /**
@@ -1133,7 +1152,7 @@ internal fun attachToParents(
     childrenOf.forEach { (parent, children) -> parent.childNodes = parent.childNodes + children }
 }
 
-private val initialModelTransforms = WeakHashMap<ModelInstance, Transform>()
+private val initialModelTransforms = WeakHashMap<FilamentAsset, HashMap<Int, Transform>>()
 
 /**
  * Animation history per instance, outliving the nodes that wrap it (#5318). Weak keys, like

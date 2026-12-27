@@ -102,9 +102,11 @@ internal object ContactShadowCapture {
         val frame = parent.worldTransform
         val scale = length(frame.y.xyz)
         if (!scale.isFinite() || scale < 0.001f) return unavailable("scale $scale")
+        // Where `centerOrigin` moved the model inside its node: `position` places the node's origin.
+        val boxCenter = model.originShift?.let { model.center + it } ?: model.center
         val corners = buildList {
             for (x in listOf(-1f, 1f)) for (y in listOf(-1f, 1f)) for (z in listOf(-1f, 1f)) {
-                val corner = model.center + Position(x * model.halfExtent.x, y * model.halfExtent.y, z * model.halfExtent.z)
+                val corner = boxCenter + Position(x * model.halfExtent.x, y * model.halfExtent.y, z * model.halfExtent.z)
                 add(model.quaternion * (corner * model.scale) + model.position)
             }
         }

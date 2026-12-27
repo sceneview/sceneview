@@ -11,10 +11,13 @@ import com.google.android.filament.Engine
 import com.google.android.filament.EntityManager
 import com.google.android.filament.Scene
 import com.google.android.filament.TransformManager
+import dev.romainguy.kotlin.math.Float3
+import dev.romainguy.kotlin.math.Float4
 import dev.romainguy.kotlin.math.Quaternion
 import dev.romainguy.kotlin.math.inverse
 import dev.romainguy.kotlin.math.lookAt
 import dev.romainguy.kotlin.math.lookTowards
+import dev.romainguy.kotlin.math.translation
 import io.github.sceneview.Entity
 import io.github.sceneview.EntityInstance
 import io.github.sceneview.FilamentEntity
@@ -385,6 +388,39 @@ open class Node protected constructor(
         decomposeWorld(transformManager.getWorldTransform(transformInstance)).also { _world = it }
 
     /**
+     * Where the content of this node is moved inside it, in the content's own units, or `null`
+     * when it is not: `ModelNode.centerOrigin` sets it, so that a point of the model is the origin
+     * of the node.
+     *
+     * [position], [quaternion], [scale] and [transform] are the node's: they place and turn that
+     * origin. The matrix given to Filament is [transform] followed by this move, so
+     * [worldTransform] still takes the coordinates of the content, and of child nodes, to the
+     * world. With no move the two are the same, and nothing here costs more than a check.
+     */
+    internal var originShift: Float3? = null
+        private set
+
+    /** Sets [originShift] and moves the content accordingly: the node itself stays as it is. */
+    internal fun shiftOrigin(shift: Float3?) {
+        if (shift == originShift) return
+        val own = transform // read with the move it was written with
+        originShift = shift
+        // Not through the setter: it takes position, rotation and scale from the matrix again, and
+        // a mirrored scale would be lost.
+        transformManager.setTransform(transformInstance, withOriginShift(own))
+        onTransformChanged()
+    }
+
+    /** What Filament has for this node: [transform], then [originShift]. */
+    internal val contentTransform: Transform get() = withOriginShift(transform)
+
+    private fun withOriginShift(own: Transform): Transform =
+        originShift?.let { own * translation(it) } ?: own
+
+    private fun withoutOriginShift(content: Transform): Transform =
+        originShift?.let { content * translation(-it) } ?: content
+
+    /**
      * Pushes the pristine [_position] / [_quaternion] / [_scale] caches to Filament without
      * re-decomposing them.
      *
@@ -412,7 +448,7 @@ open class Node protected constructor(
         // pose for good. Hence [invalidateTransformCache], which every such writer calls: a null
         // cache means "unknown" and falls through to the write.
         if (_transform == composed) return
-        transformManager.setTransform(transformInstance, composed)
+        transformManager.setTransform(transformInstance, withOriginShift(composed))
         // Populate the local-matrix cache with the exact matrix just pushed to Filament, so a
         // subsequent `transform` read is served without a `getTransform()` JNI round-trip (#2405).
         _transform = composed
@@ -472,7 +508,7 @@ open class Node protected constructor(
      * @see worldTransform
      */
     open var worldPosition: Position
-        get() = world.position
+        get() = originShift?.let { (world.transform * Float4(-it, 1f)).xyz } ?: world.position
         set(value) {
             position = parent?.getLocalPosition(value) ?: value
         }
@@ -635,9 +671,9 @@ open class Node protected constructor(
      * @see TransformManager.setTransform
      */
     open var transform: Transform
-        get() = _transform ?: transformManager.getTransform(transformInstance).also { _transform = it }
+        get() = _transform ?: withoutOriginShift(transformManager.getTransform(transformInstance)).also { _transform = it }
         set(value) {
-            transformManager.setTransform(transformInstance, value)
+            transformManager.setTransform(transformInstance, withOriginShift(value))
             // Populate the local-matrix cache (#2405): Filament round-trips the matrix unchanged, so
             // the cached matrix is byte-identical to a subsequent `getTransform()` read. This keeps
             // the per-frame `node.transform` read free even while a smooth animation writes every tick.
@@ -663,7 +699,7 @@ open class Node protected constructor(
     var worldTransform: Transform
         get() = world.transform
         set(value) {
-            transform = parent?.getLocalTransform(value) ?: value
+            transform = withoutOriginShift(parent?.getLocalTransform(value) ?: value)
         }
 
     // ---- Parent / children ----
@@ -1317,7 +1353,7 @@ open class Node protected constructor(
 
     fun getLocalTransform(node: Node) = getLocalTransform(node.worldTransform)
     fun getLocalTransform(worldTransform: Transform) = freshWorldToLocal * worldTransform
-    fun getWorldTransform(node: Node) = getWorldTransform(node.transform)
+    fun getWorldTransform(node: Node) = getWorldTransform(node.contentTransform)
     fun getWorldTransform(localTransform: Transform) = refreshWorldCache().transform * localTransform
 
     // ---- Transform mutation ----
@@ -1387,7 +1423,7 @@ open class Node protected constructor(
         worldTransform: Transform,
         smooth: Boolean = isSmoothTransformEnabled,
         smoothSpeed: Float = smoothTransformSpeed
-    ) = transform(parent?.getLocalTransform(worldTransform) ?: worldTransform, smooth, smoothSpeed)
+    ) = transform(withoutOriginShift(parent?.getLocalTransform(worldTransform) ?: worldTransform), smooth, smoothSpeed)
 
     /**
      * Change the node world transform.
@@ -1402,7 +1438,7 @@ open class Node protected constructor(
         scale: Scale = this.worldScale,
         smooth: Boolean = isSmoothTransformEnabled,
         smoothSpeed: Float = smoothTransformSpeed
-    ) = worldTransform(Transform(position, quaternion, scale), smooth, smoothSpeed)
+    ) = worldTransform(withOriginShift(Transform(position, quaternion, scale)), smooth, smoothSpeed)
 
     /**
      * Change the node world transform.
@@ -1417,7 +1453,7 @@ open class Node protected constructor(
         scale: Scale = this.worldScale,
         smooth: Boolean = isSmoothTransformEnabled,
         smoothSpeed: Float = smoothTransformSpeed
-    ) = worldTransform(Transform(position, rotation.toQuaternion(), scale), smooth, smoothSpeed)
+    ) = worldTransform(withOriginShift(Transform(position, rotation.toQuaternion(), scale)), smooth, smoothSpeed)
 
     /**
      * Rotates the node to face another node.
