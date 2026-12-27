@@ -1,5 +1,6 @@
 package io.github.sceneview
 
+import android.graphics.Canvas
 import android.os.Looper
 import android.os.SystemClock
 import android.view.MotionEvent
@@ -20,6 +21,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCompositionContext
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalDensity
@@ -250,18 +252,68 @@ class ViewNodeHostTest {
         assertTrue(panel.isVisible)
         assertEquals(Position(0f), panel.position)
         assertEquals(camera.worldPosition, panel.cameraPositionProvider?.invoke())
-        val hit = HitResult(panel) // Center of the quad, looking down -Z.
         val downTime = SystemClock.uptimeMillis()
         for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
-            val event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, 0f, 0f, 0)
-            try {
-                assertTrue(panel.onTouchEvent(event, hit))
-            } finally {
-                event.recycle()
-            }
+            assertTrue(panel.sendTouch(action, downTime))
             frame()
         }
         assertEquals(1, clicks)
+    }
+
+    private fun ViewNode.sendTouch(action: Int, downTime: Long, outside: Boolean = false): Boolean {
+        val event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, 0f, 0f, 0)
+        return try {
+            // Hit the center of the quad looking down -Z, or move off it after a press.
+            if (outside) onCapturedTouchEvent(event) else onTouchEvent(event, HitResult(this))
+        } finally {
+            event.recycle()
+        }
+    }
+
+    @Test
+    fun `a press and its release refresh the panel without child invalidations then stop`() = runTest {
+        var copies = 0
+        panels {
+            ViewNode { Box(Modifier.size(48.dp).drawBehind { copies++ }) }
+        }
+        val panel = scope._nodes.single() as ViewNode
+        // Consume touches without scheduling any redraws, as with a render-thread animation.
+        panel.layout.setOnTouchListener { _, _ -> true }
+        panel.onAddedToScene(scene)
+        frame()
+
+        // Robolectric measures the off-screen window but skips its draw traversals.
+        // Draw only when the panel actually asks for another copy.
+        val looper = shadowOf(Looper.getMainLooper())
+        val layout = shadowOf(panel.layout)
+        layout.clearWasInvalidated()
+        val canvas = Canvas()
+        fun copiedAfter(ms: Long): Boolean {
+            val before = copies
+            looper.idleFor(Duration.ofMillis(ms))
+            if (layout.wasInvalidated()) {
+                layout.clearWasInvalidated()
+                panel.layout.draw(canvas)
+            }
+            return copies > before
+        }
+
+        var downTime = 0L
+        fun expectFeedback(action: Int, outside: Boolean = false) {
+            if (action == MotionEvent.ACTION_DOWN) downTime = SystemClock.uptimeMillis()
+            assertTrue(panel.sendTouch(action, downTime, outside))
+            assertTrue("Start copying within two frames", copiedAfter(32))
+            assertTrue("Follow the animation without child invalidations", copiedAfter(500))
+            assertTrue("Copy the settled state even on a slow frame", copiedAfter(200))
+            assertFalse("Stop drawing at rest", copiedAfter(300))
+        }
+
+        expectFeedback(MotionEvent.ACTION_DOWN)
+        assertTrue(panel.sendTouch(MotionEvent.ACTION_MOVE, downTime))
+        assertFalse("A move alone does not restart the ripple", copiedAfter(32))
+        expectFeedback(MotionEvent.ACTION_UP)
+        expectFeedback(MotionEvent.ACTION_DOWN)
+        expectFeedback(MotionEvent.ACTION_MOVE, outside = true) // The forwarder sends ACTION_CANCEL.
     }
 
     @Test
@@ -334,6 +386,42 @@ class ViewNodeHostTest {
         density = 3f
         frame()
         assertEquals(listOf(500f, 250f), cards.map { it.pxPerUnits })
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h800dp-xxhdpi")
+    fun `AR measures root and child panels at 600 dp per meter even before tracking`() = runTest {
+        var density by mutableStateOf(2f)
+        lateinit var rootPanel: ViewNode
+        lateinit var child: ViewNode
+        lateinit var custom: ViewNode
+        var initialPixelsPerMeter = 0f
+        panels(ar = true) {
+            CompositionLocalProvider(LocalDensity provides Density(density)) {
+                ViewNode(apply = {
+                    rootPanel = this
+                    initialPixelsPerMeter = pxPerUnits
+                }) { Box(Modifier.size(300.dp, 48.dp)) }
+                Node {
+                    ViewNode(apply = { child = this }) { Box(Modifier.size(48.dp)) }
+                    ViewNode(apply = {
+                        custom = this
+                        pxPerUnits = 1200f
+                    }) {}
+                }
+            }
+        }
+        rootPanel.onAddedToScene(scene)
+        child.onAddedToScene(scene)
+        frame()
+        assertEquals(0.5f, rootPanel.geometry.size.x, 0.001f)
+        assertEquals(0.08f, child.geometry.size.x, 0.001f)
+        assertEquals(1200f, initialPixelsPerMeter, 0f)
+        density = 3f
+        frame()
+        assertEquals(0.5f, rootPanel.geometry.size.x, 0.001f)
+        assertEquals(0.08f, child.geometry.size.x, 0.001f)
+        assertEquals(1200f, custom.pxPerUnits, 0f)
     }
 
     @Test
@@ -494,7 +582,7 @@ class ViewNodeHostTest {
             assertSame(separate, manual.windowManager)
             assertTrue(shared.layout.isAttachedToWindow)
             assertFalse(separate.layout.isAttachedToWindow)
-            assertEquals(750f, automatic.pxPerUnits, 0f)
+            assertEquals(1800f, automatic.pxPerUnits, 0f)
             assertEquals(250f, manual.pxPerUnits, 0f)
             assertEquals(0f, manual.position.z, 0f)
             assertNull(manual.cameraPositionProvider)

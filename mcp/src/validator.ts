@@ -1015,7 +1015,7 @@ const RULES: Rule[] = [
           severity: "warning",
           rule: "api/view-node-window-manager",
           message:
-            "From 4.87, use `ViewNode { … }` without `windowManager`. It inherits the theme, ignores scene lighting, measures 250 dp per meter instead of pixels, and faces the camera unless you set `rotation`. Remove any `1f / density` scale correction. The deprecated overload keeps the old defaults.",
+            "From 4.87, use `ViewNode { … }` without `windowManager`. It inherits the theme, ignores scene lighting and faces the camera unless you set `rotation`. At scale 1, `SceneView` uses 250 dp per meter and `ARSceneView` uses 600 dp per meter, including under anchors. To match the old 250 pixels per meter, remove the `1f / density` factor or multiply a fixed scale by the test phone's density. In AR, multiply the result by 2.4.",
           line: call.line,
         });
       }

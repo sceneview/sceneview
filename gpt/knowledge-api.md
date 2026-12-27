@@ -1925,7 +1925,8 @@ Read once by `ViewNode`: `unlit`, `invertFrontFaceWinding`.
   The UI follows changes to the surrounding Material theme, custom composition locals, density
   and layout direction.
   The unlit material keeps the scene lights from tinting it. Use `unlit = false` for a lit surface.
-- **250 dp per meter** at scale 1. A 160 dp button is 0.64 m wide, or 0.32 m at `Scale(0.5f)`.
+- At scale 1, **`SceneView` uses 250 dp per meter** and **`ARSceneView` uses 600 dp per meter**
+  at the root and under anchors. In AR, a 300 dp card is 50 cm wide and 48 dp spans 8 cm.
   Each panel wraps its content independently. Give expanding layouts a width, e.g.
   `Modifier.width(160.dp)`. `fillMaxWidth()` can take the entire display width.
   Set `apply = { pxPerUnits = 500f }` to use a fixed number of pixels per meter.

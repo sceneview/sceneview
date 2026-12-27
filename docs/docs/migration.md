@@ -44,9 +44,12 @@ SceneView {
 
 Remove the manager and the theme you repeated inside the panel. Three things differ from the old form:
 
-- **Size:** the panel measures 250 dp per meter on every phone. Remove any `1f / density` factor from
-  `scale`. If you tuned a fixed scale by eye, multiply it by the density of the phone you used:
-  `Scale(0.2f)` at density 3 becomes `Scale(0.6f)` on all devices.
+- **Size** depends on the scene. At scale 1, `SceneView` uses 250 dp per meter and `ARSceneView`
+  uses 600 dp per meter at the root and under anchors. To keep the size you had at 250 pixels
+  per meter, remove the `1f / density` factor from `scale` or multiply a fixed scale by the
+  test phone's density. In AR, multiply the result by 2.4.
+  For example, `Scale(0.2f)` at density 3 becomes `Scale(0.6f)` in 3D or `Scale(1.44f)` in AR.
+  An explicit `apply = { pxPerUnits = 500f }` still fixes the number of pixels per meter.
 - **Direction:** the panel faces the camera. For a fixed sign, pass `rotation = Rotation(x = 0f)` or your
   own angles. If you passed both a rotation and a camera target, omit the rotation to keep following the
   target.

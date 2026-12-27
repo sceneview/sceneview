@@ -14,7 +14,7 @@ class PanelScaleTest {
 
     @Test
     fun `at one meter the answer card is forty centimeters wide`() {
-        assertEquals(0.4f, 320f / 250f * clampedPanelScale(1.0f), 1e-4f)
+        assertEquals(0.4f, 320f / 600f * clampedPanelScale(1.0f), 1e-4f)
     }
 
     @Test

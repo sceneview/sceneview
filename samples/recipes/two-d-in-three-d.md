@@ -57,5 +57,5 @@ fun FinishPicker() {
 - `ViewNode` forwards taps to the button. You can still drag across it to orbit.
 - The button inherits your theme and keeps its colors under the studio lights.
 - To fix the button's angle in the scene, pass `rotation = Rotation(y = 30f)` to `ViewNode`.
-- At scale 1, 250 dp span one meter. This 160 dp button is 0.64 meters wide at any display density.
+- At scale 1, `SceneView` uses 250 dp per meter. This 160 dp button is 64 cm wide at any display density.
 - In `ARSceneView`, put the same `ViewNode` inside `AnchorNode(anchor)` to keep it at a tracked point. See [Point and ask](point-and-ask.md).

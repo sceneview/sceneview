@@ -25,6 +25,8 @@ internal class ViewNodeHost(
     val isCameraTracking: (() -> Boolean)?,
 ) {
     val cameraPosition: () -> Position = { camera.worldPosition }
+    // Only AR supplies a tracking callback. Panel size stays the same while tracking is paused.
+    val dpPerMeter = if (isCameraTracking == null) 250f else 600f
 }
 
 internal val LocalViewNodeHost = compositionLocalOf<ViewNodeHost> {

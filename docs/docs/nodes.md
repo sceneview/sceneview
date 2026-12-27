@@ -969,8 +969,9 @@ fun ViewNode(
 Read once by `ViewNode`: `unlit`, `invertFrontFaceWinding`.
 
 The trailing lambda is the UI. Use `content = { … }` for optional 3D children.
-A panel measures **250 dp per meter** at scale 1. A 160 dp button is 0.64 m wide at any
-display density, or 0.32 m at `Scale(0.5f)`. Each panel wraps its own content. Give
+At scale 1, `SceneView` uses **250 dp per meter**. In `ARSceneView`, both root and anchored
+panels use **600 dp per meter**. A 300 dp card in AR is 50 cm wide at any display density,
+or 25 cm at `Scale(0.5f)`. Each panel wraps its own content. Give
 expanding layouts a width such as `Modifier.width(160.dp)` because `fillMaxWidth()`
 can take the entire display width. Set `unlit = false` for a surface that reacts to lights.
 To use a fixed number of pixels per meter across density changes, set `apply = { pxPerUnits = 500f }`.

@@ -1415,7 +1415,8 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      *
      * Since 4.87 the scene supplies a shared off-screen window on demand. The panel inherits
      * the caller's theme and custom composition locals. It faces the camera, ignores scene
-     * lighting and measures 250 dp per meter at scale 1. A 160 dp button is 0.64 m wide.
+     * lighting and measures 250 dp per meter in [SceneView] at scale 1. In ARSceneView it
+     * measures 600 dp per meter at the root and under anchors, so 48 dp spans 8 cm.
      * Content wraps independently. Give expanding layouts a width, e.g. `Modifier.width(160.dp)`,
      * since `fillMaxWidth()` can take the entire display width.
      *
@@ -1456,11 +1457,13 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         content: (@Composable NodeScope.() -> Unit)? = null,
         viewContent: @Composable () -> Unit
     ) {
-        val manager = LocalViewNodeHost.current.window.manager()
+        val host = LocalViewNodeHost.current
+        val manager = host.window.manager()
         val parent = rememberCompositionContext()
         // Android supplies these locals anew in each window. Keep the caller's overrides live,
         // along with the latest content lambda, even though the node is created only once (#3718).
         val density = LocalDensity.current
+        val pixelsPerMeter = host.dpPerMeter * density.density
         val direction = LocalLayoutDirection.current
         val currentViewContent = rememberUpdatedState<@Composable () -> Unit> {
             CompositionLocalProvider(
@@ -1482,11 +1485,11 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
             ).apply {
                 // With MATCH_PARENT a growing sibling resizes this quad and moves its targets (#2918).
                 layout.layoutParams = FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT)
-                updateDensity(density.density)
+                updateDefaultPixelsPerUnit(pixelsPerMeter)
                 apply()
             }
         }
-        SideEffect { node.updateDensity(density.density) }
+        SideEffect { node.updateDefaultPixelsPerUnit(pixelsPerMeter) }
         ViewNodeEffects(node, position, rotation, scale, isVisible, target, content)
     }
 
@@ -1504,7 +1507,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      */
     @Deprecated(
         "Use ViewNode { … } without windowManager. It inherits the theme, ignores scene lighting, " +
-            "measures 250 dp per meter instead of pixels, and faces the camera unless you set rotation."
+            "measures 250 dp per meter in 3D or 600 in AR, and faces the camera unless you set rotation."
     )
     @Composable
     fun ViewNode(
@@ -1678,7 +1681,9 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      *
      * ```kotlin
      * SceneView {
-     *     val mat = rememberMaterialInstance(materialLoader, Color(0.16f, 0.44f, 0.96f))
+     *     val mat = remember(materialLoader) {
+     *         materialLoader.createColorInstance(Color(0.16f, 0.44f, 0.96f))
+     *     }
      *     TubeNode(
      *         points = catmullRomSpline(controlPoints, segments = 24),
      *         radius = 0.015f,

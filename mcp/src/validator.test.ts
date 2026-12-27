@@ -650,7 +650,7 @@ describe("ViewNode panels", () => {
         severity: "warning",
         line: 2,
       });
-      for (const term of ["ViewNode {", "theme", "lighting", "250 dp", "rotation"]) {
+      for (const term of ["ViewNode {", "theme", "lighting", "250 dp", "600 dp", "rotation"]) {
         expect(issues[0].message).toContain(term);
       }
     }

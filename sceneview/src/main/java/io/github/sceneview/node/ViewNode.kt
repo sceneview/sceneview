@@ -10,6 +10,7 @@ import android.graphics.SurfaceTexture
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.AttributeSet
 import android.util.Log
 import android.view.LayoutInflater
@@ -136,8 +137,7 @@ class ViewNode(
             updateGeometrySize()
         }
 
-    internal fun updateDensity(density: Float) {
-        val pixelsPerUnit = VIEW_PIXELS_PER_UNIT * density
+    internal fun updateDefaultPixelsPerUnit(pixelsPerUnit: Float) {
         if (customPixelsPerUnit != null || defaultPixelsPerUnit == pixelsPerUnit) return
         defaultPixelsPerUnit = pixelsPerUnit
         updateGeometrySize()
@@ -194,7 +194,7 @@ class ViewNode(
             cameraFacing.cameraPositionProvider = value
         }
 
-    private val touchForwarder = ViewTouchForwarder(layout)
+    private val touchForwarder = ViewTouchForwarder(layout, onPressChanged = layout::refreshPress)
 
     // internal, not private: read by ViewNodeTest to assert the release ordering fixed by #3734.
     internal val surfaceTexture = detachedSurfaceTexture()
@@ -427,6 +427,8 @@ class ViewNode(
      *  display list and never re-runs this layout's `dispatchDraw`, so the copy is driven by
      *  [Layout.onDescendantInvalidated] (API 26+) / [Layout.invalidateChildInParent] (24–25), which
      *  mark this layout dirty for the next traversal (#3718).
+     *  - A ripple can animate without invalidating the child. [Layout.refreshPress] keeps the
+     *  copy running briefly after each press, release or cancellation.
      *
      * Redrawing on change, not per frame, is what lets the scene park under
      * [io.github.sceneview.FrameRatePolicy.OnDemand] while still showing a current picture of the
@@ -494,6 +496,13 @@ class ViewNode(
             touchForwarder.onContentClaimedGesture(disallowIntercept)
         }
 
+        private var copyPressUntilMs = 0L
+
+        internal fun refreshPress() {
+            copyPressUntilMs = SystemClock.uptimeMillis() + PRESS_FEEDBACK_MS
+            invalidate()
+        }
+
         override fun dispatchDraw(canvas: Canvas) {
             if (!isAttachedToWindow) return
 
@@ -503,6 +512,9 @@ class ViewNode(
                 surfaceCanvas.drawColor(android.graphics.Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
                 super.dispatchDraw(surfaceCanvas)
             }
+            // Ask for another copy only after drawing this one. The last copy includes the
+            // settled state, even if a slow frame takes us past the deadline.
+            if (SystemClock.uptimeMillis() < copyPressUntilMs) postInvalidateOnAnimation()
         }
     }
 
@@ -662,6 +674,7 @@ class ViewNode(
 
 
 internal const val VIEW_PIXELS_PER_UNIT = 250f
+private const val PRESS_FEEDBACK_MS = 700L
 
 internal fun Context.findActivity(): ComponentActivity? {
     return generateSequence(this) { (it as? ContextWrapper)?.baseContext }.filterIsInstance<ComponentActivity>()

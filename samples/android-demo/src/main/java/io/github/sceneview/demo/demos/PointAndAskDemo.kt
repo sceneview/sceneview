@@ -1146,7 +1146,7 @@ private const val PING_MS = 500
 /** An anchored answer card floats this high above its hit pose (meters). */
 private const val PANEL_LIFT_METERS = 0.12f
 
-private const val VIEW_NODE_DP_PER_METER = 250f
+private const val VIEW_NODE_DP_PER_METER = 600f
 private val ANCHORED_CARD_WIDTH = 320.dp
 private val ANCHORED_CARD_HEIGHT = 200.dp
 

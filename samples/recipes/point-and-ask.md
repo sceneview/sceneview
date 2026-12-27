@@ -175,7 +175,7 @@ fun AnchoredAnswers(onAsk: (AnswerPanel?) -> Unit) {
                 AnchorNode(anchor = panel.anchor) {
                     ViewNode(
                         position = Position(y = 0.12f),
-                        scale = Scale(0.3125f), // 320 dp at 250 dp per meter, scaled to 40 cm
+                        scale = Scale(0.75f), // Scale the 320 dp card to 40 cm in AR.
                     ) { Card(Modifier.width(320.dp)) { Text(panel.text) } }
                 }
             }
