@@ -966,8 +966,8 @@ open class CameraGestureDetector(
         }
     }
 
-    /** The camera gesture under way, and how many fingers it takes. */
-    private enum class Gesture(val fingers: Int) { NONE(0), ORBIT(1), PAN(2), ZOOM(2) }
+    /** The camera gesture under way: an orbit takes one finger, a pan or a zoom two. */
+    private enum class Gesture { NONE, ORBIT, PAN, ZOOM }
 
     /** The first two pointers of a [MotionEvent]; a single pointer counts as both. */
     private class TouchPair(private val pt0: Float2, private val pt1: Float2) {
@@ -978,6 +978,13 @@ open class CameraGestureDetector(
     }
 
     private var currentGesture = Gesture.NONE
+
+    /**
+     * The fingers of the last gesture of this stream, one bit per pointer id; `0` when it has had
+     * none. Counting them is not enough: the app may have kept the events in which one took the
+     * place of another.
+     */
+    private var gestureFingers = 0
 
     /** Whether the fingers are orbiting, panning or zooming the camera now. */
     internal val isGestureUnderWay: Boolean
@@ -1102,14 +1109,15 @@ open class CameraGestureDetector(
                 // CANCEL. Updating that old grab from this finger would throw the camera by the
                 // distance between the two touches.
                 val abandoned = abandonGesture()
+                gestureFingers = 0
                 // GestureDetector reports a double tap before this detector sees its second
                 // DOWN. Stop the previous move, without cancelling the move just requested by
                 // that same DOWN. The double-tap path already stopped the previous animation.
                 if (tapDownState.onDown(event.downTime) || abandoned) stopInertia()
             }
 
-            // A gesture ends with the fingers it began with. Carried on by others, or by a finger put
-            // back elsewhere, it would throw the camera by the distance between the two places.
+            // A gesture is made by the fingers it began with. Carried on by others, or by one put back
+            // elsewhere, it would throw the camera by the distance between the two places.
             MotionEvent.ACTION_POINTER_DOWN -> {
                 beginTwoFingerTap(event, touch)
                 abandonGesture()
@@ -1123,11 +1131,11 @@ open class CameraGestureDetector(
                 // stream promoted to PAN/ZOOM on this very event is already disqualified.
                 invalidateTwoFingerTapIfMoved(touch)
 
-                // UPDATE THE GESTURE UNDER WAY, OR END IT ON AN UNEXPECTED POINTER COUNT
+                // UPDATE THE GESTURE UNDER WAY, OR END IT WHEN ITS FINGERS ARE NO LONGER THE SAME
 
                 if (currentGesture != Gesture.NONE) {
                     when {
-                        event.pointerCount != currentGesture.fingers -> endGesture()
+                        fingersOf(event) != gestureFingers -> endGesture()
                         currentGesture == Gesture.ZOOM -> {
                             cameraManipulator?.scrollUpdate(
                                 touch.x, touch.y, previousSeparation, touch.separation,
@@ -1164,32 +1172,40 @@ open class CameraGestureDetector(
                         currentGesture = Gesture.PAN
                     }
                 }
+                if (currentGesture != Gesture.NONE) gestureFingers = fingersOf(event)
             }
 
+            // The gesture under way ends with the next move or the last finger, not here: a camera
+            // that coasts would slide under the finger still resting on the screen.
             MotionEvent.ACTION_POINTER_UP -> {
+                // The two fingers left are not the two the moves so far were measured between.
+                tentativePairEvents.clear()
                 endTwoFingerTap(event)
-                abandonGesture()
             }
 
             MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_UP -> {
                 twoFingerTapDown = null
                 endGesture()
+                gestureFingers = 0
                 // A cancelled stream (a parent intercepted it) is not a release: nothing coasts.
                 if (event.actionMasked == MotionEvent.ACTION_CANCEL) stopInertia()
             }
         }
     }
 
+    private fun fingersOf(event: MotionEvent) =
+        (0 until event.pointerCount).fold(0) { fingers, index -> fingers or (1 shl event.getPointerId(index)) }
+
     /**
      * Arms the two-finger tap on the second finger going down: exactly two fingers, nothing else
-     * in flight. A third pointer, or a pointer arriving mid-orbit, disqualifies the whole stream.
+     * in flight. A third pointer, or a gesture before it, disqualifies the whole stream.
      */
     private fun beginTwoFingerTap(event: MotionEvent, touch: TouchPair) {
         val candidate = isDoubleTapZoomEnabled &&
                 (cameraManipulator as? DefaultCameraManipulator)?.doubleTapPolicy !=
                     DoubleTapPolicy.CloseUpAndHome &&
                 event.pointerCount == 2 &&
-                currentGesture == Gesture.NONE
+                gestureFingers == 0
         twoFingerTapDown = if (candidate) touch else null
         twoFingerTapDownTimeMs = event.eventTime
     }

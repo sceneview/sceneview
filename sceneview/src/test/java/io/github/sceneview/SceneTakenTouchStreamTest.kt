@@ -96,11 +96,13 @@ class SceneTakenTouchStreamTest {
     private val manipulator = RecordingManipulator()
     private var takeUp = false
     private var takePointerUp = false
+    private var takePairs = false
 
     /** The names of the nodes that began a twist, and how many times one was turned. */
     private val edited = mutableSetOf<String?>()
     private var turns = 0
     private var shown by mutableStateOf(true)
+    private var heldLong by mutableStateOf(false)
 
     /**
      * @param editable whether a node to edit stands in the middle, 60 px wide.
@@ -120,7 +122,10 @@ class SceneTakenTouchStreamTest {
             override val lifecycle = LifecycleRegistry(this)
         }
         val listener = object : GestureDetector.SimpleOnGestureListener() {
-            override fun onLongPress(e: MotionEvent, node: Node?) { gestures += "longPress" }
+            override fun onLongPress(e: MotionEvent, node: Node?) {
+                gestures += "longPress"
+                heldLong = true
+            }
             override fun onSingleTapConfirmed(e: MotionEvent, node: Node?) { gestures += "tap" }
             override fun onDoubleTap(e: MotionEvent, node: Node?) { gestures += "doubleTap" }
             override fun onMoveBegin(detector: MoveGestureDetector, e: MotionEvent, node: Node?) {
@@ -151,7 +156,8 @@ class SceneTakenTouchStreamTest {
                 onGestureListener = listener,
                 onTouchEvent = { event, _ ->
                     takeUp && event.actionMasked == MotionEvent.ACTION_UP ||
-                        takePointerUp && event.actionMasked == MotionEvent.ACTION_POINTER_UP
+                        takePointerUp && event.actionMasked == MotionEvent.ACTION_POINTER_UP ||
+                        takePairs && event.pointerCount > 1
                 },
                 content = content,
             )
@@ -490,6 +496,111 @@ class SceneTakenTouchStreamTest {
     }
 
     @Test
+    fun `an orbit that never got its end leaves the next touch to the node it lands on`() {
+        setScene(editable = true)
+        // Sent by hand: Compose does not inject a touch that is never over.
+        send(MotionEvent.ACTION_DOWN, Offset(20f, 180f))
+        for (x in listOf(40f, 60f, 80f, 100f)) send(MotionEvent.ACTION_MOVE, Offset(x, 180f))
+        assertTrue("the orbit is under way", "grabUpdate" in manipulator.calls)
+        forget()
+
+        send(MotionEvent.ACTION_DOWN, middle)
+        send(secondDown, middle, Offset(100f, 160f))
+        for (x in listOf(120f, 140f, 160f)) send(MotionEvent.ACTION_MOVE, middle, Offset(x, 160f))
+        send(MotionEvent.ACTION_CANCEL, middle, Offset(160f, 160f))
+
+        assertEquals("the node is what the fingers turn", listOf("rotate"), edits)
+        assertEquals("the camera ends its orbit", listOf("grabEnd", "stopInertia"), manipulator.calls)
+    }
+
+    @Test
+    fun `a finger that takes over while the app keeps the pairs does not throw the camera`() {
+        setScene(editable = true)
+        takePairs = true
+
+        for (step in listOf(2, 10, 20)) {
+            forget()
+            touch {
+                down(0, Offset(20f, 180f))
+                sweepTo(80f, step)
+                // The app keeps all of it: a second finger lands on the node, the first one lifts.
+                down(1, center)
+                up(0)
+                sweepTo(300f, step, pointer = 1)
+                up(1)
+            }
+
+            assertEquals("$step px per event", 300, manipulator.grabs.last())
+            assertEquals("$step px per event", step, manipulator.longestGrabStep)
+            assertEquals("$step px per event", emptyList<String>(), edits)
+        }
+    }
+
+    @Test
+    fun `a pan or a pinch ends once, with its last finger`() {
+        setScene()
+
+        for (pinch in listOf(false, true)) {
+            forget()
+            touch {
+                down(0, Offset(20f, 60f))
+                down(1, Offset(80f, 60f))
+                pinchTo(Offset(if (pinch) 20f else 80f, 60f), Offset(140f, 60f))
+                up(1)
+            }
+            // One that ends here coasts, and the camera slides under the finger left.
+            assertEquals(0, manipulator.calls.count { it == "grabEnd" || it == "scrollEnd" })
+
+            touch { up(0) }
+            assertEquals(if (pinch) 1 else 0, manipulator.calls.count { it == "scrollEnd" })
+            assertEquals(1, manipulator.calls.count { it == "grabEnd" })
+        }
+    }
+
+    @Test
+    fun `a finger put back for a moment after a pinch is no two-finger tap`() {
+        setScene()
+
+        for (still in listOf(true, false)) touch {
+            down(0, Offset(20f, 100f))
+            down(1, Offset(100f, 100f))
+            pinchTo(Offset(20f, 100f), Offset(180f, 100f))
+            up(1)
+            if (!still) moveBy(0, Offset(1f, 0f))
+            down(1, Offset(180f, 100f))
+            liftBoth()
+        }
+        assertEquals(0, manipulator.calls.count { it == "doubleTapZoom" })
+
+        touch {
+            down(0, Offset(20f, 100f))
+            down(1, Offset(100f, 100f))
+            liftBoth()
+        }
+        assertEquals("a real one still is", 1, manipulator.calls.count { it == "doubleTapZoom" })
+    }
+
+    @Test
+    fun `a node that a long press makes editable is dragged at any speed`() {
+        setScene { Node(isEditable = heldLong, apply = { standAt(100f) }) }
+
+        for (step in listOf(5, 20, 40, 100)) {
+            forget()
+            touch { down(center) }
+            letTimersRun(3_000L)
+            assertTrue("$step px per event: held long enough", heldLong)
+            touch {
+                sweepTo(300f, step)
+                up()
+            }
+
+            assertEquals("$step px per event", listOf("move"), edits)
+            assertEquals("$step px per event", listOf("stopInertia"), manipulator.calls)
+            composeRule.runOnIdle { heldLong = false }
+        }
+    }
+
+    @Test
     fun `the first finger says which of two editable nodes is edited`() {
         setScene { EditableNode(x = 50f, name = "A"); EditableNode(x = 150f, name = "B") }
 
@@ -583,9 +694,8 @@ class SceneTakenTouchStreamTest {
     fun `a node that leaves the scene during a twist is turned no more`() {
         setScene(editable = true)
         // Compose injects touches without pressure, which a twist waits for: sent by hand.
-        val second = MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
         send(MotionEvent.ACTION_DOWN, middle)
-        send(second, middle, Offset(100f, 160f))
+        send(secondDown, middle, Offset(100f, 160f))
         for (x in listOf(105f, 110f, 115f, 120f)) send(MotionEvent.ACTION_MOVE, middle, Offset(x, 160f))
         assertEquals(listOf("rotate"), edits)
         assertTrue("the twist turns the node", turns > 0)
@@ -616,6 +726,8 @@ class SceneTakenTouchStreamTest {
     }
 
     private var eventTime = 0L
+    private val secondDown =
+        MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
 
     /** Keeps the first two moves of a touch, then hands the rest back, as an interactive ViewNode. */
     private class KeepingNode(engine: Engine) : Node(engine) {
