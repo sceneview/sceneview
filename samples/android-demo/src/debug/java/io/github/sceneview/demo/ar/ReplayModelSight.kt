@@ -82,6 +82,9 @@ internal class ReplayModelSight(
         private const val MODEL_MIN_VISIBLE_SHARE = 0.5f
         private const val MIN_CLEAR_SHARE = 0.6f
 
+        /** Shares of the way from the plane's center to its corners. A small floor needs the far ones. */
+        private val TAP_REACHES = floatArrayOf(0.35f, 0.5f, 0.65f, 0.75f, 0.85f)
+
         /** The depth `camera_stream_depth.mat` writes for a real surface at [meters] (rules 1 and 2). */
         fun occluderMeters(meters: Float): Float =
             if (meters >= 8f) Float.MAX_VALUE else meters + 0.03f + meters * (0.02f + 0.01f * meters)
@@ -164,10 +167,13 @@ internal class ReplayModelSight(
             }
             cx /= count
             cz /= count
-            val localSamples = ArrayList<Pair<Float, Float>>(count + 1)
+            // ARCore's polygons are convex: every point between the center and a corner is inside.
+            val localSamples = ArrayList<Pair<Float, Float>>(1 + count * TAP_REACHES.size)
             localSamples += cx to cz
-            for (i in 0 until count) {
-                localSamples += (cx + (vx[i] - cx) * 0.65f) to (cz + (vz[i] - cz) * 0.65f)
+            for (reach in TAP_REACHES) {
+                for (i in 0 until count) {
+                    localSamples += (cx + (vx[i] - cx) * reach) to (cz + (vz[i] - cz) * reach)
+                }
             }
             val avoidLeft = modelRect.left - 0.06f
             val avoidRight = modelRect.right + 0.06f
