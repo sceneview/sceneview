@@ -490,15 +490,17 @@ internal class StageState {
         val target = tight.target + Position(y = bounds.extents.y * StageLook.targetLift)
         val fit = CameraFit(eye = target - direction * distance, target = target)
 
-        // A resize or another model arriving during the return can still change its destination.
+        // A resize during the return can still change its destination. Another subject is framed at
+        // once: a touch would stop the glide on its way there.
         val current = manipulator
-        val glide = recenter || current?.isRecentering == true
+        val glide = (recenter || current?.isRecentering == true) && nodes.any { it in framedNodes }
         val diagonal = bounds.diagonal
         val near = max(distance * 0.01f, 1e-4f)
         val far = distance * 8f + diagonal * 4f
         settled = true
         framedNodes.clear()
-        framedNodes.addAll(nodes)
+        // What the camera framed, not a light or an empty group: they often outlive the subject.
+        nodes.filterTo(framedNodes) { !computeContentBounds(listOf(it)).isEmpty }
 
         if (glide && current != null) {
             // Keep the orbit under the finger. A transform blend between opposite viewpoints
@@ -513,6 +515,7 @@ internal class StageState {
             cameraNode.far = max(cameraNode.far, far)
         } else {
             // Initial and automatic fits still cut while the content is arriving.
+            returnClip = null // The planes of a return this cuts short are for another subject.
             cameraNode.near = near
             cameraNode.far = far
             cameraNode.frame(fit)
