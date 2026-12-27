@@ -268,7 +268,7 @@ class ModelLoader(
     private val settlingDestroys = SettlingDestroys(engine)
 
     // Builds a model's shader programs before a suspending load hands it out.
-    internal val shaders = ModelShaders(engine)
+    private val shaders = ModelShaders(engine)
 
     // Asked before every call into gltfio that a destroyed loader or engine would turn into a
     // native abort (see LoaderLifecycle).
@@ -311,6 +311,25 @@ class ModelLoader(
      * [createModel], [createModelInstance] and [createInstancedModel], off the main thread in the others.
      */
     var keepPartTriangles: Boolean = false
+
+    /**
+     * Whether a model asked for while its scene is on screen is handed out once its shader programs
+     * are built, so that its first frame does not hold the picture to build them.
+     *
+     * `true` by default. Set it to `false` where the driver is not to be trusted to build programs
+     * beside the frames, on a GPU your crash reports name for instance: they are then built at the
+     * first draw of the model, which holds the picture for as long as that takes. It is read by each
+     * load as it begins:
+     *
+     * ```kotlin
+     * val modelLoader = rememberModelLoader(engine).apply { compileShadersAhead = false }
+     * ```
+     */
+    var compileShadersAhead: Boolean
+        get() = shaders.enabled
+        set(value) {
+            shaders.enabled = value
+        }
 
     /**
      * Creates a [Model] from the contents of a GLB or GLTF [Buffer].

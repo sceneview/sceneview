@@ -3029,6 +3029,7 @@ public final class io/github/sceneview/loaders/ModelLoader {
 	public final fun destroy ()V
 	public final fun destroyModel (Lcom/google/android/filament/gltfio/FilamentAsset;)V
 	public final fun getAssetLoader ()Lcom/google/android/filament/gltfio/AssetLoader;
+	public final fun getCompileShadersAhead ()Z
 	public final fun getEngine ()Lcom/google/android/filament/Engine;
 	public final fun getKeepPartTriangles ()Z
 	public final fun getMaterialProvider ()Lcom/google/android/filament/gltfio/UbershaderProvider;
@@ -3060,6 +3061,7 @@ public final class io/github/sceneview/loaders/ModelLoader {
 	public final fun loadModelInstanceAsync (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)Lkotlinx/coroutines/Job;
 	public static synthetic fun loadModelInstanceAsync$default (Lio/github/sceneview/loaders/ModelLoader;Ljava/lang/String;Lio/github/sceneview/core/model/ModelUnit;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lkotlinx/coroutines/Job;
 	public static synthetic fun loadModelInstanceAsync$default (Lio/github/sceneview/loaders/ModelLoader;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lkotlinx/coroutines/Job;
+	public final fun setCompileShadersAhead (Z)V
 	public final fun setKeepPartTriangles (Z)V
 	public final fun setResourceLoader (Lcom/google/android/filament/gltfio/ResourceLoader;)V
 	public final fun updateLoad ()V
