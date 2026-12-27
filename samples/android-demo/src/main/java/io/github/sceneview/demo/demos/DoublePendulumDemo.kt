@@ -7,22 +7,16 @@ import android.view.accessibility.AccessibilityManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.rounded.Gesture
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -218,6 +212,15 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
         firstFrameRendered = firstFrame.rendered,
         sceneReady = firstFrame.sceneReady,
         themedStage = true,
+        onResetSettings = {
+            length1 = PENDULUM_DEFAULT_LENGTH_1
+            length2 = PENDULUM_DEFAULT_LENGTH_2
+            gravity = PENDULUM_DEFAULT_GRAVITY
+            showTrail = true
+            grabHintDismissed = true
+            generation++
+            camera.recenter()
+        },
         // Restart and Trail live cleanly in the dock so the pendulum sculpture claims the full
         // stage without stacking another pill row above the Rolling Balls mode switcher.
         dock = listOf(
@@ -262,26 +265,14 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
                 valueText = "${"%.1f".format(LocalLocale.current.platformLocale, gravity)} m/s²",
             )
 
-            // Toggleable on the whole row so the label is part of the target — the same
-            // contract every other demo switch uses.
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .toggleable(value = showTrail, onValueChange = { showTrail = it }),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        stringResource(R.string.demo_double_pendulum_trail),
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                    HintText(stringResource(R.string.demo_double_pendulum_trail_hint))
-                }
-                Switch(checked = showTrail, onCheckedChange = null)
-            }
+            SwitchRow(
+                label = stringResource(R.string.demo_double_pendulum_trail),
+                checked = showTrail,
+                hint = stringResource(R.string.demo_double_pendulum_trail_hint),
+                onCheckedChange = { showTrail = it },
+            )
 
-            Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
+            Spacer(modifier = Modifier.height(SceneViewTokens.Space.xs))
             HintText(stringResource(R.string.demo_double_pendulum_explainer))
         },
     ) {

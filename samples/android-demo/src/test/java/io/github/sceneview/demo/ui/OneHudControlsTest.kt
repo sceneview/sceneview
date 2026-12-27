@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
@@ -41,6 +42,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
@@ -60,7 +62,10 @@ import io.github.sceneview.demo.demoSceneFrame
 import io.github.sceneview.demo.demos.ConfiguratorBottomPanel
 import io.github.sceneview.demo.demos.ConfiguratorTrayTab
 import io.github.sceneview.demo.demos.EnvironmentSwatches
+import io.github.sceneview.demo.demos.LightingRig
+import io.github.sceneview.demo.demos.LightingSettingsControls
 import io.github.sceneview.demo.demos.SpatialAudioHudPill
+import io.github.sceneview.demo.demos.SwitchRow
 import io.github.sceneview.demo.demos.internal.ConfiguratorLighting
 import io.github.sceneview.demo.demos.internal.FalloffMode
 import io.github.sceneview.demo.demos.internal.LightingStage
@@ -489,5 +494,121 @@ class OneHudControlsTest {
         }
         rule.waitForIdle()
         assertEquals(80.dp, topPadding)
+    }
+
+    @Test
+    fun `SwitchRow meets 48 dp target and exposes Role Switch semantics`() {
+        var checked by mutableStateOf(false)
+        rule.setContent {
+            SceneViewDemoTheme(darkTheme = false) {
+                SwitchRow(
+                    label = "Contact shading",
+                    checked = checked,
+                    hint = "Darkens creases",
+                    onCheckedChange = { checked = it },
+                    modifier = Modifier.testTag("switch-row"),
+                )
+            }
+        }
+        val row = rule.onNodeWithTag("switch-row")
+        row.assertHeightIsAtLeast(SceneViewTokens.Layout.touchTarget)
+        row.assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))
+        row.assertIsOff().performClick().assertIsOn()
+        assertTrue(checked)
+    }
+
+    @Test
+    fun `portrait settings sheet caps height to keep upper stage visible and exposes header Reset`() {
+        var resetTapped by mutableStateOf(false)
+        rule.setContent {
+            SceneViewDemoTheme(darkTheme = false) {
+                DemoScaffold(
+                    title = "Lighting",
+                    onBack = {},
+                    hasScene = false,
+                    onResetSettings = { resetTapped = true },
+                    controls = { Box(Modifier.fillMaxWidth().height(900.dp)) },
+                ) { Box(Modifier.fillMaxSize()) }
+            }
+        }
+        rule.onNodeWithTag(DemoScaffoldTestTags.SETTINGS_FAB).performClick()
+        rule.waitForIdle()
+        val sheet = rule.onNodeWithTag(DemoScaffoldTestTags.SETTINGS_SHEET).assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue("Tall sheet $sheet must leave >= 300 dp above for the 3D scene", sheet.top >= 300.dp)
+        rule.onNodeWithTag(DemoScaffoldTestTags.SETTINGS_RESET).assertIsDisplayed().performClick()
+        assertTrue(resetTapped)
+    }
+
+    @Test
+    fun `LightingSettingsControls hides disabled reflection and fog sub-controls until enabled`() {
+        var probeEnabled by mutableStateOf(false)
+        var fogEnabled by mutableStateOf(false)
+        rule.setContent {
+            val lightingStrings = io.github.sceneview.demo.common.demoStrings()
+            val timeFormat = android.text.format.DateFormat.getTimeFormat(
+                androidx.compose.ui.platform.LocalContext.current,
+            )
+            SceneViewDemoTheme(darkTheme = false) {
+                Column {
+                    LightingSettingsControls(
+                        rig = LightingRig.Sun,
+                        onSelectRig = {},
+                        environmentOption = LightingStage.defaultEnvironment,
+                        lightingPending = false,
+                        lightingFailed = false,
+                        onEnvironmentOptionChange = {},
+                        imageIblIntensity = LightingStage.IBL_INTENSITY_DEFAULT,
+                        onImageIblIntensityChange = {},
+                        environmentRotation = 0f,
+                        onEnvironmentRotationChange = {},
+                        showSky = false,
+                        onShowSkyChange = {},
+                        keyAzimuth = 0f,
+                        onKeyAzimuthChange = {},
+                        keyIntensity = LightingStage.KEY_INTENSITY_DEFAULT,
+                        onKeyIntensityChange = {},
+                        keyColor = LightingStage.keyColors.first(),
+                        onKeyColorChange = {},
+                        fillEnabled = true,
+                        onFillEnabledChange = {},
+                        rimEnabled = true,
+                        onRimEnabledChange = {},
+                        hour = 16.5f,
+                        onHourChange = {},
+                        haze = 2.5f,
+                        onHazeChange = {},
+                        timeFormat = timeFormat,
+                        lightingStrings = lightingStrings,
+                        exposure = LightingStage.EXPOSURE_DEFAULT,
+                        onExposureChange = {},
+                        probeEnabled = probeEnabled,
+                        onProbeEnabledChange = { probeEnabled = it },
+                        probeZone = LightingStage.PROBE_ZONE_DEFAULT,
+                        onProbeZoneChange = {},
+                        ssaoEnabled = true,
+                        onSsaoEnabledChange = {},
+                        fogEnabled = fogEnabled,
+                        onFogEnabledChange = { fogEnabled = it },
+                        fogDensity = 0.12f,
+                        onFogDensityChange = {},
+                        fogColor = LightingStage.fogColors.first(),
+                        onFogColorChange = {},
+                        msaaEnabled = true,
+                        onMsaaEnabledChange = {},
+                        fxaaEnabled = true,
+                        onFxaaEnabledChange = {},
+                        ditheringEnabled = true,
+                        onDitheringEnabledChange = {},
+                    )
+                }
+            }
+        }
+        rule.onNodeWithText("Reflection area").assertDoesNotExist()
+        rule.onNodeWithText("Fog density").assertDoesNotExist()
+        probeEnabled = true
+        fogEnabled = true
+        rule.waitForIdle()
+        rule.onNodeWithText("Reflection area").assertIsDisplayed()
+        rule.onNodeWithText("Fog density").assertIsDisplayed()
     }
 }

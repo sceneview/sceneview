@@ -21,7 +21,6 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.ScatterPlot
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -253,8 +252,7 @@ fun LinesPathsDemo(onBack: () -> Unit) {
             recenterDockItem(recenter),
         ),
         controls = {
-            Text(stringResource(R.string.ui_curve), style = MaterialTheme.typography.labelLarge)
-            Spacer(modifier = Modifier.height(SceneViewTokens.Space.xs))
+            SettingsSection(stringResource(R.string.ui_curve), first = true)
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
@@ -283,17 +281,14 @@ fun LinesPathsDemo(onBack: () -> Unit) {
                 },
             )
 
-            Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
+            Spacer(modifier = Modifier.height(SceneViewTokens.Space.xs))
             SwitchRow(stringResource(R.string.ui_control_points), showPoints) { showPoints = it }
-            Spacer(modifier = Modifier.height(SceneViewTokens.Space.xs))
             SwitchRow(stringResource(R.string.demo_lines_paths_labels), showLabels) { showLabels = it }
-            Spacer(modifier = Modifier.height(SceneViewTokens.Space.xs))
             SwitchRow(
                 stringResource(R.string.demo_lines_paths_face_camera),
                 faceCamera,
                 enabled = showLabels,
             ) { faceCamera = it }
-            Spacer(modifier = Modifier.height(SceneViewTokens.Space.xs))
             SwitchRow(stringResource(R.string.demo_geometry_animate), animating) { animating = it }
         },
     ) {

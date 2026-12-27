@@ -10,12 +10,16 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.outlined.AutoAwesome
@@ -42,6 +46,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import com.google.android.filament.Colors
 import com.google.android.filament.LightManager
 import com.google.android.filament.MaterialInstance
@@ -54,20 +59,24 @@ import io.github.sceneview.SceneView
 import io.github.sceneview.SurfaceType
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DockItem
+import io.github.sceneview.demo.LocalDemoChromeTopInset
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.demoFreeAspect
 import io.github.sceneview.demo.demoSceneFrame
+import io.github.sceneview.demo.demoSideWidth
 import io.github.sceneview.demo.demoStudioBackdrop
 import io.github.sceneview.demo.demos.internal.TrayBallDrag
 import io.github.sceneview.demo.demos.internal.TrayMotion
 import io.github.sceneview.demo.demos.internal.TrayMotion.Tilt
 import io.github.sceneview.demo.demos.internal.TrayStage
 import io.github.sceneview.demo.isDemoShortAndNarrow
+import io.github.sceneview.demo.isDemoSideLayout
 import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.demo.rememberFirstFrameState
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
+import io.github.sceneview.demo.ui.DemoChoiceChip
 import io.github.sceneview.demo.ui.GlassChip
 import io.github.sceneview.demo.ui.ScrollingChipRow
 import io.github.sceneview.environment.rememberHDREnvironment
@@ -463,6 +472,7 @@ fun RollingBallsDemo(onBack: () -> Unit) {
         onBack = onBack,
         firstFrameRendered = firstFrame.rendered,
         themedStage = true,
+        onResetSettings = reset,
         // Single scrollable row of ball finishes + burst cascade; Tilt, Wood and Reset live in
         // the dock so portrait screens keep generous vertical breathing room around the tray.
         bottomOverlay = {
@@ -520,52 +530,60 @@ fun RollingBallsDemo(onBack: () -> Unit) {
             recenterDockItem(recenter),
         ),
         controls = {
+            @OptIn(ExperimentalLayoutApi::class)
             Text(
                 stringResource(R.string.demo_rolling_balls_counts, liveBodyCount, collisions),
                 style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurface,
             )
-            Spacer(modifier = Modifier.height(SceneViewTokens.Space.xs))
-            Row(
+            HintText(
+                text = stringResource(R.string.demo_rolling_balls_explainer),
+                modifier = Modifier.padding(top = SceneViewTokens.Space.xs),
+            )
+            Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
+                verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
             ) {
-                OutlinedButton(onClick = { drop(selectedKind, 10, null) }) {
-                    Text(stringResource(R.string.demo_rolling_balls_drop_ten))
+                OutlinedButton(
+                    onClick = { drop(selectedKind, 10, null) },
+                    shape = CircleShape,
+                ) {
+                    Text(
+                        stringResource(R.string.demo_rolling_balls_drop_ten),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
                 OutlinedButton(
                     enabled = !tiltTarget.isLevel,
                     onClick = { setTilt(Tilt.LEVEL, TrayMotion.LEVEL_SECONDS) },
-                ) { Text(stringResource(R.string.demo_rolling_balls_tilt_level)) }
+                    shape = CircleShape,
+                ) {
+                    Text(
+                        stringResource(R.string.demo_rolling_balls_tilt_level),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
-            Spacer(modifier = Modifier.height(SceneViewTokens.Space.xs))
-            HintText(stringResource(R.string.demo_rolling_balls_explainer))
-            Spacer(modifier = Modifier.height(SceneViewTokens.Space.md))
-            Text(
-                text = stringResource(R.string.demo_rolling_balls_board_label),
-                style = MaterialTheme.typography.labelLarge,
-            )
-            Spacer(modifier = Modifier.height(SceneViewTokens.Space.xs))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
-            ) {
+            SettingsSection(stringResource(R.string.demo_rolling_balls_board_label))
+            ScrollingRow(Modifier.selectableGroup()) {
                 TrayStage.BoardFinish.entries.forEach { finish ->
                     val labelRes = when (finish) {
                         TrayStage.BoardFinish.MapleWalnut -> R.string.demo_rolling_balls_board_maple
                         TrayStage.BoardFinish.SmokedOak -> R.string.demo_rolling_balls_board_smoked
                         TrayStage.BoardFinish.HinokiEbony -> R.string.demo_rolling_balls_board_hinoki
                     }
-                    OutlinedButton(
+                    DemoChoiceChip(
+                        label = stringResource(labelRes),
+                        selected = boardFinish == finish,
                         onClick = { boardFinish = finish },
-                        enabled = boardFinish != finish,
-                    ) { Text(stringResource(labelRes)) }
+                    )
                 }
             }
-            Spacer(modifier = Modifier.height(SceneViewTokens.Space.md))
-            Text(
-                text = stringResource(R.string.demo_rolling_balls_tilt_label),
-                style = MaterialTheme.typography.labelLarge,
-            )
+            SettingsSection(stringResource(R.string.demo_rolling_balls_tilt_label))
             // The sliders mirror the drag rather than replacing it: they are what a screen reader
             // can operate, and they give the exact angle the drag can only approximate.
             LabeledSlider(
@@ -584,7 +602,6 @@ fun RollingBallsDemo(onBack: () -> Unit) {
                 decimals = 0,
                 unit = "°",
             )
-            HintText(stringResource(R.string.demo_rolling_balls_tilt_explainer))
         }
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -729,16 +746,28 @@ fun RollingBallsDemo(onBack: () -> Unit) {
             // sizes the area the board is framed in, so a hint leaving it on the first drag would
             // shift the board under the finger. It names what a drag does in the current mode and
             // leaves once the user has done it; flipping Tilt brings it back for the new mode.
+            val side = isDemoSideLayout()
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(cover),
+                    .then(if (side) Modifier else Modifier.padding(cover)),
             ) {
                 AnimatedVisibility(
                     visible = !hintDismissed && !isDemoShortAndNarrow(),
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(horizontal = SceneViewTokens.Space.md, vertical = SceneViewTokens.Space.sm),
+                    modifier = if (side) {
+                        Modifier
+                            .align(Alignment.TopEnd)
+                            .width(demoSideWidth())
+                            .padding(
+                                top = LocalDemoChromeTopInset.current + SceneViewTokens.Space.xs,
+                                start = SceneViewTokens.Space.md,
+                                end = SceneViewTokens.Space.md,
+                            )
+                    } else {
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(horizontal = SceneViewTokens.Space.md, vertical = SceneViewTokens.Space.sm)
+                    },
                     enter = fadeIn(SceneViewTokens.Motion.fade()),
                     exit = fadeOut(SceneViewTokens.Motion.fade()),
                 ) {

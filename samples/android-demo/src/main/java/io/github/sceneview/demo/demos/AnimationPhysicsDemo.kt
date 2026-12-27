@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -527,6 +526,18 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
         firstFrameRendered = firstFrame.rendered,
         sceneReady = firstFrame.sceneReady,
         peekHeader = if (isDemoShortAndNarrow()) null else clipName,
+        onResetSettings = {
+            selectedModelIndex = 0
+            selectedAnim = 0
+            isPlaying = true
+            speed = 1f
+            loop = true
+            cameraMode = CameraMode.HERO
+            iblIntensity = 10_000f
+            blendWeight = 0f
+            roundTripCamera.resumeScriptedSource()
+            recenter.recenter()
+        },
         dock = listOf(
             DockItem(
                 icon = Icons.Rounded.SwapHoriz,
@@ -561,11 +572,7 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
             // from its track for a frame (#3810).
             AnimatedVisibility(visible = animationNames.isNotEmpty(), enter = fadeIn(), exit = fadeOut()) {
                 Column {
-                    Text(
-                        stringResource(R.string.demo_animation_physics_clip),
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                    Spacer(modifier = Modifier.height(SceneViewTokens.Space.xs))
+                    SettingsSection(stringResource(R.string.demo_animation_physics_clip), first = true)
                     ScrollingRow {
                         animationNames.forEachIndexed { index, name ->
                             DemoChoiceChip(
@@ -575,7 +582,7 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
+                    Spacer(modifier = Modifier.height(SceneViewTokens.Space.xs))
                 }
             }
 
@@ -590,10 +597,7 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
             }
             AnimatedVisibility(visible = animationNames.size > 1, enter = fadeIn(), exit = fadeOut()) {
                 Column {
-                    Text(
-                        stringResource(R.string.demo_animation_physics_blend_to),
-                        style = MaterialTheme.typography.labelLarge,
-                    )
+                    SettingsSection(stringResource(R.string.demo_animation_physics_blend_to))
                     ScrollingRow {
                         animationNames.forEachIndexed { index, name ->
                             if (index != selectedAnim) {
@@ -617,33 +621,26 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
                     )
                 }
             }
-            HintText(stringResource(R.string.demo_animation_physics_animation_explainer))
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    stringResource(R.string.demo_animation_physics_playback),
-                    style = MaterialTheme.typography.labelLarge,
-                )
-                IconButton(onClick = {
-                    if (!isPlaying && clipTime >= duration) clipTime = 0f
-                    isPlaying = !isPlaying
-                }) {
-                    Icon(
-                        if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                        contentDescription = if (isPlaying) {
-                            stringResource(R.string.demo_animation_physics_pause)
-                        } else {
-                            stringResource(R.string.demo_animation_physics_play)
-                        },
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
+            SettingsSection(
+                title = stringResource(R.string.demo_animation_physics_playback),
+                first = animationNames.isEmpty() && duration <= 0f,
+                trailing = {
+                    IconButton(onClick = {
+                        if (!isPlaying && clipTime >= duration) clipTime = 0f
+                        isPlaying = !isPlaying
+                    }) {
+                        Icon(
+                            if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                            contentDescription = if (isPlaying) {
+                                stringResource(R.string.demo_animation_physics_pause)
+                            } else {
+                                stringResource(R.string.demo_animation_physics_play)
+                            },
+                        )
+                    }
+                },
+            )
 
             LabeledSlider(
                 label = stringResource(R.string.demo_animation_physics_speed),
@@ -654,7 +651,7 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
                 steps = 10,
             )
 
-            Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
+            Spacer(modifier = Modifier.height(SceneViewTokens.Space.xs))
 
             ConnectedChoiceRow(
                 options = listOf(true, false),
@@ -667,11 +664,8 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
                 },
             )
 
-            Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
-
             // Each product is available offline, with two motions to compare and blend.
-            Text(stringResource(R.string.demo_animation_physics_subject), style = MaterialTheme.typography.labelLarge)
-            Spacer(modifier = Modifier.height(SceneViewTokens.Space.xs))
+            SettingsSection(stringResource(R.string.demo_animation_physics_subject))
             ScrollingRow {
                 ANIMATION_MODELS.forEachIndexed { index, model ->
                     DemoChoiceChip(
@@ -682,10 +676,8 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
                     )
                 }
             }
-            Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
 
-            Text(stringResource(R.string.demo_animation_physics_camera), style = MaterialTheme.typography.labelLarge)
-            Spacer(modifier = Modifier.height(SceneViewTokens.Space.xs))
+            SettingsSection(stringResource(R.string.demo_animation_physics_camera))
             ScrollingRow {
                 CameraMode.entries.forEach { camMode ->
                     DemoChoiceChip(
@@ -698,7 +690,7 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
                     )
                 }
             }
-            Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
+            Spacer(modifier = Modifier.height(SceneViewTokens.Space.xs))
 
             // IBL intensity of the studio HDR.
             LabeledSlider(

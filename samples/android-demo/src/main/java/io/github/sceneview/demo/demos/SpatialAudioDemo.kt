@@ -312,7 +312,6 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
         },
         controls = {
             HintText(stringResource(R.string.demo_spatial_audio_hint))
-            Spacer(modifier = Modifier.height(SceneViewTokens.Space.md))
             FalloffSelector(
                 falloffMode = falloffMode,
                 onSelect = { falloffMode = it },
@@ -758,10 +757,7 @@ private fun EarMeter(level: Float, modifier: Modifier) {
 
 @Composable
 private fun FalloffSelector(falloffMode: FalloffMode, onSelect: (FalloffMode) -> Unit) {
-    Text(
-        stringResource(R.string.demo_spatial_audio_falloff_label),
-        style = MaterialTheme.typography.labelLarge,
-    )
+    SettingsSection(stringResource(R.string.demo_spatial_audio_falloff_label))
     FlowRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),

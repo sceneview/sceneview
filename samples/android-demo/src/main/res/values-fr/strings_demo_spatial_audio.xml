@@ -2,7 +2,7 @@
 <resources>
     <string name="demo_spatial_audio_title">Audio spatial</string>
     <string name="demo_spatial_audio_subtitle">Son positionnel qui s\'oriente quand vous tournez</string>
-    <string name="demo_spatial_audio_hint">La figurine au casque, c\'est vous, tournée dans le même sens que la caméra. L\'enceinte diffuse la cloche avec SpatialAudioNode : tournez la scène ou déplacez l\'enceinte, et le son passe d\'une oreille à l\'autre, plus fort quand il s\'approche.</string>
+    <string name="demo_spatial_audio_hint">Tournez autour de la figurine ou déplacez l’enceinte pour sentir la spatialisation.</string>
     <string name="demo_spatial_audio_hud_headphones">Mieux au casque</string>
     <string name="demo_spatial_audio_left">G</string>
     <string name="demo_spatial_audio_right">D</string>

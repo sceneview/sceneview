@@ -149,7 +149,7 @@ fun GeometryDemo(onBack: () -> Unit) {
         sceneReady = firstFrame.sceneReady,
         contentIssue = firstFrame.contentIssue,
         themedStage = true,
-        onReset = state::reset,
+        onResetSettings = state::reset,
         dock = listOf(
             DockItem(
                 icon = if (state.spinning) Icons.Filled.Pause else Icons.Filled.PlayArrow,
