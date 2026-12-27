@@ -175,6 +175,18 @@ class SleepingSceneWakesTest {
     }
 
     @Test
+    fun `half a percent more of a model shown small is a change like another`() {
+        val node = Node(engine).apply { scale = Scale(0.001f) }
+        val scene = asleep(node)
+
+        node.transform(scale = Scale(0.001005f), smooth = true)
+        scene.draw(ticks = 180)
+
+        assertEquals(0.001005f, node.scale.x, 1e-8f)
+        assertEquals(0, scene.draw(ticks = 180))
+    }
+
+    @Test
     fun `a component that starts driving a sleeping node gets its frames`() {
         // What `PhysicsNode` does to the node it is given.
         val node = Node(engine)

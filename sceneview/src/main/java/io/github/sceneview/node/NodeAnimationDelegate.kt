@@ -1,16 +1,28 @@
 package io.github.sceneview.node
 
+import dev.romainguy.kotlin.math.Float4
+import dev.romainguy.kotlin.math.length
 import io.github.sceneview.FrameDispatchEpoch
 import io.github.sceneview.animation.SmoothTransformTRSState
 import io.github.sceneview.animation.SmoothTransformTRSTarget
 import io.github.sceneview.animation.updateSmoothTransform
 import io.github.sceneview.frameDeltaSeconds
 import io.github.sceneview.math.Transform
-import io.github.sceneview.math.equals
 import io.github.sceneview.math.quaternion
 
 /** Rounding of a matrix rebuilt from the position, rotation and scale of the node. */
 private const val REACHED_DELTA = 1e-5f
+
+/**
+ * Whether this is [other] but for that rounding, which follows the scale: 1% of a model shown at
+ * `0.001` is a change of `1e-5`.
+ */
+private fun Transform.isRoundingOf(other: Transform): Boolean {
+    fun same(column: Float4, otherColumn: Float4, size: Float) =
+        length(column.xyz - otherColumn.xyz) <= REACHED_DELTA * size
+    return same(w, other.w, 1f) && same(x, other.x, length(other.x.xyz)) &&
+        same(y, other.y, length(other.y.xyz)) && same(z, other.z, length(other.z.xyz))
+}
 
 /**
  * Handles smooth (interpolated) transform animation for a [Node].
@@ -45,7 +57,7 @@ class NodeAnimationDelegate(
             // A SideEffect can repeat the target after arrival. Leave an idle node idle,
             // but let an active glide make its exact final write and fire onSmoothEnd.
             val wake = value != null && node.attachedScene != null
-            if (wake && field == null && value.equals(node.transform, delta = REACHED_DELTA)) return
+            if (wake && field == null && value.isRoundingOf(node.transform)) return
 
             val changed = (field == null) != (value == null)
             field = value
