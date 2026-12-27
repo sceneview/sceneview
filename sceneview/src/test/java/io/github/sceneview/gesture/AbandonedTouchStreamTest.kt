@@ -50,7 +50,11 @@ class AbandonedTouchStreamTest {
     private fun orbitWithoutUp() {
         camera(MotionEvent.ACTION_DOWN, 100f)
         for (x in 110..160 step 10) camera(MotionEvent.ACTION_MOVE, x.toFloat())
-        assertEquals(listOf("stopInertia", "grabBegin(140)", "grabUpdate(150)", "grabUpdate(160)"), manipulator.calls)
+        assertEquals(
+            listOf("stopInertia", "grabBegin(124)", "grabUpdate(130)", "grabUpdate(140)",
+                "grabUpdate(150)", "grabUpdate(160)"),
+            manipulator.calls,
+        )
         manipulator.calls.clear()
     }
 
@@ -75,7 +79,8 @@ class AbandonedTouchStreamTest {
         camera(MotionEvent.ACTION_UP, 750f)
 
         assertEquals(
-            listOf("grabEnd", "stopInertia", "grabBegin(740)", "grabUpdate(750)", "grabEnd"),
+            listOf("grabEnd", "stopInertia", "grabBegin(724)", "grabUpdate(730)",
+                "grabUpdate(740)", "grabUpdate(750)", "grabEnd"),
             manipulator.calls,
         )
     }

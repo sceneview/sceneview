@@ -52,7 +52,7 @@ class CameraGestureViewportTest {
         send(MotionEvent.ACTION_MOVE, 452f)
         send(MotionEvent.ACTION_MOVE, 454f)
         send(MotionEvent.ACTION_MOVE, 456f)
-        assertEquals(356 to 300, manipulator.begin)
+        assertEquals(351 to 300, manipulator.begin)
         send(MotionEvent.ACTION_MOVE, 460f)
         assertEquals(360 to 300, manipulator.update)
         send(MotionEvent.ACTION_CANCEL, 460f)

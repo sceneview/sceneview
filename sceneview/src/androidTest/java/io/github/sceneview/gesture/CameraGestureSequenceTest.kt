@@ -1,6 +1,7 @@
 package io.github.sceneview.gesture
 
 import android.util.Log
+import android.view.MotionEvent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.android.filament.utils.Manipulator
@@ -77,6 +78,42 @@ class CameraGestureSequenceTest {
     private fun onMain(block: () -> Unit) = InstrumentationRegistry.getInstrumentation().runOnMainSync(block)
 
     private fun log(step: String, eye: Position) = Log.i("CameraSequence", "$step eye=$eye")
+
+    @Test
+    fun orbitAndCoastEndAtTheSamePoseForEveryBatchSize() = onMain {
+        fun orbit(rate: Int): Pair<Position, Position> {
+            val camera = camera()
+            val detector = CameraGestureDetector({ HEIGHT }, camera).apply { orbitTouchSlop = 20f }
+            fun time(i: Int) = 1_000L + i * 1_000L / 120
+            fun x(i: Int) = 200f + 3f * i
+            fun send(action: Int, first: Int, last: Int = first) {
+                val event = MotionEvent.obtain(time(0), time(first), action, x(first), 900f, 0)
+                try {
+                    for (i in first + 1..last) event.addBatch(time(i), x(i), 900f, 1f, 1f, 0)
+                    clockNanos = time(last) * 1_000_000L
+                    detector.onTouchEvent(event)
+                } finally {
+                    event.recycle()
+                }
+            }
+            send(MotionEvent.ACTION_DOWN, 0)
+            val batch = 120 / rate
+            for (i in 1..120 step batch) send(MotionEvent.ACTION_MOVE, i, i + batch - 1)
+            send(MotionEvent.ACTION_UP, 120)
+            val released = camera.eye()
+            camera.settle()
+            return released to camera.eye()
+        }
+
+        val (released, settled) = orbit(120)
+        assertTrue("the drag turns the eye", distance(home, released) > 0.5f)
+        assertTrue("a moving finger coasts", distance(released, settled) > 0.1f)
+        for (rate in listOf(60, 20, 8, 2, 1)) {
+            val (up, rest) = orbit(rate)
+            assertEquals("at release at $rate Hz", 0f, distance(released, up), 1e-4f)
+            assertEquals("at rest at $rate Hz", 0f, distance(settled, rest), 1e-4f)
+        }
+    }
 
     @Test
     fun orbitKeepsTheRadiusMovesSmoothlyAndStaysAboveTheFloor() = onMain {

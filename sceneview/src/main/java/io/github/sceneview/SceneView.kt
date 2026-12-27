@@ -67,6 +67,7 @@ import io.github.sceneview.gesture.Inertia
 import io.github.sceneview.gesture.MoveGestureDetector
 import io.github.sceneview.gesture.RotateGestureDetector
 import io.github.sceneview.gesture.ScaleGestureDetector
+import io.github.sceneview.gesture.forEachTouchSample
 import io.github.sceneview.gesture.replayHandedBackDown
 import io.github.sceneview.gesture.wakeOnMoves
 import io.github.sceneview.loaders.EnvironmentLoader
@@ -1082,8 +1083,42 @@ fun SceneView(
     // Both surface listeners outlive changes to the collision system and the app's callback.
     val currentCollisionSystem = rememberUpdatedState(collisionSystem)
     val currentOnTouchEvent = rememberUpdatedState(onTouchEvent)
+    fun touchHit(event: MotionEvent) =
+        currentCollisionSystem.value.hitTest(event).firstOrNull { it.node.isTouchable }
+
+    fun dispatchSample(event: MotionEvent, hitResult: HitResult?) {
+        val hitNode = hitResult?.node
+        val cameraGestureDetector = cameraGestureDetectorRef.get()
+        val isDown = event.actionMasked == MotionEvent.ACTION_DOWN
+        // The node owns the stream that finds it before the camera has begun a gesture. We
+        // check the hit node's master `isEditable` (and not the per-axis flags) so a node
+        // that's "editable but with all axes locked" still absorbs the touch — locking an
+        // axis should freeze the node, not divert the gesture to the camera (that would
+        // surprise the user).
+        val onEditableNode = hitNode?.isEditable == true
+        val crossedByCamera = onEditableNode && !isDown &&
+            cameraGestureDetector?.isGestureUnderWay == true
+        // Published before `gestureDetector` runs: its double-tap callback fires from
+        // inside that call and reads this to apply the same isolation (#3608).
+        if (onEditableNode && !crossedByCamera) editOwnerRef.compareAndSet(null, hitNode)
+        val absorbedByEditableNode = editOwnerRef.get() != null
+        gestureDetector.editOwner = editOwnerRef.get()
+        gestureDetector.isCrossedByCamera = crossedByCamera
+        // A drag that started on an interactive ViewNode may just have been handed back
+        // (#4033): replay the DOWN the detectors never saw.
+        replayHandedBackDown(
+            event, capturedTouchNodeRef.get(), hitResult, gestureDetector,
+            cameraGestureDetector, absorbedByEditableNode,
+        )
+        gestureDetector.onTouchEvent(event, hitResult)
+        // The DOWN of an absorbed touch goes to the camera all the same: it closes what an
+        // earlier stream left open, and a finger on the screen stops a camera that is
+        // coasting from the previous flick.
+        if (isDown || !absorbedByEditableNode) cameraGestureDetector?.onTouchEvent(event)
+    }
+
     val touchDispatcher: (MotionEvent) -> Unit = { event ->
-        val hitResult = currentCollisionSystem.value.hitTest(event).firstOrNull { it.node.isTouchable }
+        val hitResult = touchHit(event)
         val hitNode = hitResult?.node
         // Touch-target capture (#2845): the node that consumed the ACTION_DOWN keeps the rest of
         // the stream, even the events whose ray misses it. Without this, a press dragged off an
@@ -1106,33 +1141,12 @@ fun SceneView(
                     (hitResult != null && hitNode?.onTouchEvent(event, hitResult) == true)
             if (!consumedByNode) {
                 reachedDetectors = true
-                val cameraGestureDetector = cameraGestureDetectorRef.get()
-                val isDown = event.actionMasked == MotionEvent.ACTION_DOWN
-                // The node owns the stream that finds it before the camera has begun a gesture. We
-                // check the hit node's master `isEditable` (and not the per-axis flags) so a node
-                // that's "editable but with all axes locked" still absorbs the touch — locking an
-                // axis should freeze the node, not divert the gesture to the camera (that would
-                // surprise the user).
-                val onEditableNode = hitNode?.isEditable == true
-                val crossedByCamera = onEditableNode && !isDown &&
-                    cameraGestureDetector?.isGestureUnderWay == true
-                // Published before `gestureDetector` runs: its double-tap callback fires from
-                // inside that call and reads this to apply the same isolation (#3608).
-                if (onEditableNode && !crossedByCamera) editOwnerRef.compareAndSet(null, hitNode)
-                val absorbedByEditableNode = editOwnerRef.get() != null
-                gestureDetector.editOwner = editOwnerRef.get()
-                gestureDetector.isCrossedByCamera = crossedByCamera
-                // A drag that started on an interactive ViewNode may just have been handed back
-                // (#4033): replay the DOWN the detectors never saw.
-                replayHandedBackDown(
-                    event, capturedTouchNodeRef.get(), hitResult, gestureDetector,
-                    cameraGestureDetector, absorbedByEditableNode,
-                )
-                gestureDetector.onTouchEvent(event, hitResult)
-                // The DOWN of an absorbed touch goes to the camera all the same: it closes what an
-                // earlier stream left open, and a finger on the screen stops a camera that is
-                // coasting from the previous flick.
-                if (isDown || !absorbedByEditableNode) cameraGestureDetector?.onTouchEvent(event)
+                // Resolve ownership in sample order. A batch can cross an entire editable
+                // node, or end on one after the camera has already taken the gesture.
+                // On hand-back the scene starts here, at the replayed DOWN (#4033).
+                event.forEachTouchSample(includeHistory = detectorsMidStreamRef.get()) { sample, current ->
+                    dispatchSample(sample, if (current) hitResult else touchHit(sample))
+                }
             }
         }
         val streamEnds = event.actionMasked == MotionEvent.ACTION_UP ||

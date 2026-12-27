@@ -65,7 +65,7 @@ class PinchReleaseTest {
     @Test
     fun `two fingers that barely spread and lift at once leave no glide`() {
         val detector = CameraGestureDetector({ 1920 }, manipulator)
-        // Down, 16 px wider in 24 ms (recognised on the third move), up 8 ms later.
+        // Down, 16 px wider in 24 ms, up 8 ms later.
         detector.send(MotionEvent.ACTION_DOWN, 0L, 400f)
         detector.send(MotionEvent.ACTION_POINTER_DOWN, 5L, 400f, 700f, index = 1)
         detector.send(MotionEvent.ACTION_MOVE, 13L, 398f, 702f)
@@ -78,6 +78,26 @@ class PinchReleaseTest {
         assertEquals("the pinch itself follows the fingers", HOME * 300f / 316f, released, 1e-3f)
         coast()
         assertEquals("nothing glides after 16 px in 24 ms", released, distance, 1e-4f)
+        assertTrue(!manipulator.isCoasting)
+    }
+
+    @Test
+    fun `the first finger can drift before a one move pinch`() {
+        val calls = mutableListOf<String>()
+        val recorder = object : CameraGestureDetector.CameraManipulator by manipulator {
+            override fun grabBegin(x: Int, y: Int, strafe: Boolean) { calls += "grab" }
+            override fun doubleTapZoom(x: Int, y: Int, zoomIn: Boolean) { calls += "tap" }
+        }
+        val detector = CameraGestureDetector({ 1920 }, recorder).apply { orbitTouchSlop = 20f }
+        detector.send(MotionEvent.ACTION_DOWN, 0L, 400f)
+        detector.send(MotionEvent.ACTION_MOVE, 8L, 406f)
+        detector.send(MotionEvent.ACTION_MOVE, 16L, 418f)
+        detector.send(MotionEvent.ACTION_POINTER_DOWN, 24L, 420f, 720f, index = 1)
+        detector.send(MotionEvent.ACTION_MOVE, 70L, 390f, 750f)
+        detector.send(MotionEvent.ACTION_POINTER_UP, 80L, 390f, 750f, index = 1)
+        detector.send(MotionEvent.ACTION_UP, 88L, 390f)
+        assertEquals(emptyList<String>(), calls)
+        assertEquals(HOME * 300f / 360f, distance, 1e-3f)
         assertTrue(!manipulator.isCoasting)
     }
 

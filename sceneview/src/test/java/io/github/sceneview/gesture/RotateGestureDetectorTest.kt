@@ -10,21 +10,34 @@ import kotlin.math.atan2
 
 @RunWith(RobolectricTestRunner::class)
 class RotateGestureDetectorTest {
+    private val turns = mutableListOf<Float>()
     private val detector = RotateGestureDetector(
-        RuntimeEnvironment.getApplication(), object : RotateGestureDetector.SimpleOnRotateListener {}
+        RuntimeEnvironment.getApplication(), object : RotateGestureDetector.SimpleOnRotateListener {
+            override fun onRotate(detector: RotateGestureDetector, e: MotionEvent): Boolean {
+                turns += detector.currentAngle - detector.lastAngle
+                return true
+            }
+        }
     )
 
-    private fun move(x: Float, y: Float) {
+    private fun move(x: Float, y: Float, action: Int = MotionEvent.ACTION_MOVE) {
         val pointers = Array(2) { MotionEvent.PointerProperties().apply { id = it } }
         val coords = arrayOf(MotionEvent.PointerCoords(), MotionEvent.PointerCoords().also {
             it.x = x
             it.y = y
         })
         val event = MotionEvent.obtain(
-            0, 1, MotionEvent.ACTION_MOVE, 2, pointers, coords, 0, 0, 1f, 1f, 0, 0, 0, 0
+            0, 1, action, 2, pointers, coords.onEach { it.pressure = 1f }, 0, 0, 1f, 1f, 0, 0, 0, 0
         )
         detector.onTouchEvent(event)
         event.recycle()
+    }
+
+    @Test
+    fun `a single move turns from the angle where the second finger landed`() {
+        move(100f, 100f, MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT))
+        move(0f, 141f)
+        assertEquals(Math.PI.toFloat() / 4f, turns.single(), 0.001f)
     }
 
     @Test

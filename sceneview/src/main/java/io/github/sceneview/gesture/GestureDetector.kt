@@ -334,7 +334,7 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
                     rotateBeginNode = target
                     rotateInProgress = true
                     // Finish any coast first: its deferred `…End` must not close the new edit.
-                    editingInertia.onRotateBegin(e)
+                    editingInertia.onRotateBegin()
                     val accepted = target?.onRotateBegin(detector, e) == true
                     // An overridden begin handler accepts without its delegate: own it then.
                     editingInertia.rotateOwner = (
@@ -343,14 +343,14 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
                     listener?.onRotateBegin(detector, e, target)
                 }
 
-            override fun onRotate(detector: RotateGestureDetector, e: MotionEvent) =
-                super.onRotate(detector, e).also {
-                    if (rotateInProgress) {
-                        editingInertia.onRotateSample(detector, e)
-                        rotateBeginNode?.onRotate(detector, e)
-                        listener?.onRotate(detector, e, rotateBeginNode)
-                    }
+            override fun onRotate(detector: RotateGestureDetector, e: MotionEvent): Boolean {
+                if (rotateInProgress) {
+                    editingInertia.onRotateSample(detector, e)
+                    rotateBeginNode?.onRotate(detector, e)
+                    listener?.onRotate(detector, e, rotateBeginNode)
                 }
+                return true
+            }
 
             override fun onRotateEnd(detector: RotateGestureDetector, e: MotionEvent) {
                 if (rotateInProgress &&
@@ -364,7 +364,7 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
             }
         })
 
-    private val scaleGestureDetector = ScaleGestureDetector(context,
+    private val scaleGestureDetector = EditingScaleDetector(context,
         object : ScaleGestureDetector.SimpleOnScaleListener {
             // Same live-event contract as the move listener above (#2629).
             var scaleBeginNode: Node? = null
@@ -376,7 +376,7 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
                     scaleBeginNode = target
                     scaleInProgress = true
                     // Finish any coast first: its deferred `…End` must not close the new edit.
-                    editingInertia.onScaleBegin(e)
+                    editingInertia.onScaleBegin()
                     val accepted = target?.onScaleBegin(detector, e) == true
                     // An overridden begin handler accepts without its delegate: own it then.
                     editingInertia.scaleOwner = (
@@ -385,14 +385,16 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
                     listener?.onScaleBegin(detector, e, target)
                 }
 
-            override fun onScale(detector: ScaleGestureDetector, e: MotionEvent) =
-                super.onScale(detector, e).also {
-                    if (scaleInProgress) {
-                        editingInertia.onScaleSample(detector, e)
-                        scaleBeginNode?.onScale(detector, e)
-                        listener?.onScale(detector, e, scaleBeginNode)
-                    }
+            override fun onScale(detector: ScaleGestureDetector, e: MotionEvent): Boolean {
+                if (scaleInProgress) {
+                    editingInertia.onScaleSample(detector, e)
+                    scaleBeginNode?.onScale(detector, e)
+                    listener?.onScale(detector, e, scaleBeginNode)
                 }
+                // Each step has been applied. Returning false multiplies the node by the
+                // whole pinch again on every sample.
+                return true
+            }
 
             override fun onScaleEnd(detector: ScaleGestureDetector, e: MotionEvent) {
                 if (scaleInProgress &&
@@ -406,6 +408,29 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
             }
         }
     )
+
+    /**
+     * Android sets both spans to the current one when it recognizes a pinch. Keep the
+     * original span for that first update, which may be the only one. Leave one-finger
+     * quick scale and stylus gestures to Android.
+     */
+    private class EditingScaleDetector(context: Context, listener: ScaleGestureDetector.OnScaleListener) :
+        ScaleGestureDetector(context, listener) {
+        private var downSpan = 0f
+
+        override fun onTouchEvent(event: MotionEvent): Boolean {
+            val handled = super.onTouchEvent(event)
+            if (event.actionMasked == MotionEvent.ACTION_POINTER_DOWN && event.pointerCount == 2) {
+                downSpan = currentSpan
+            } else if (isInProgress || event.actionMasked != MotionEvent.ACTION_MOVE) {
+                downSpan = 0f
+            }
+            return handled
+        }
+
+        override fun getScaleFactor(): Float =
+            if (downSpan > 0f && isInProgress) currentSpan / downSpan else super.getScaleFactor()
+    }
 
     /**
      * The editable node currently held down, so its press can be released on UP/CANCEL

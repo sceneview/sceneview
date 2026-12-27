@@ -21,6 +21,10 @@ import io.github.sceneview.math.Position
 import io.github.sceneview.math.Transform
 import io.github.sceneview.node.CameraNode
 
+// All samples in one Android batch arrive together. Their event times still measure the
+// finger's speed, including a pause before release, through any CameraManipulator wrapper.
+private val touchTimeMs = ThreadLocal<Long?>()
+
 /** The default manipulator's response to a double tap. */
 enum class DoubleTapPolicy {
     /** Toggle between a close-up and the initial camera pose. */
@@ -53,16 +57,18 @@ open class CameraGestureDetector(
     /** SceneView supplies this only when it clips; AR and standalone detectors keep their inputs. */
     internal var viewportCoordinates: () -> ViewportCoordinates? = { null }
 
-    private fun touchPair(event: MotionEvent): TouchPair {
-        if (event.pointerCount == 0) return TouchPair(Float2(0f), Float2(0f))
+    private fun touchPair(event: MotionEvent, skip: Int = -1): TouchPair {
+        if (event.pointerCount == 0) return TouchPair(Float2(0f))
         val coordinates = viewportCoordinates()
         val height = coordinates?.surfaceHeight ?: viewHeight()
         val left = coordinates?.left ?: 0
         val bottom = coordinates?.bottom ?: 0
         fun point(index: Int) =
             Float2(event.getX(index) - left, height - event.getY(index) - bottom)
-        val first = point(0)
-        return TouchPair(first, if (event.pointerCount >= 2) point(1) else first)
+        // POINTER_UP still includes the departing finger. Rebase on the ones left.
+        val first = point(if (skip == 0) 1 else 0)
+        val second = if (skip in 0..1) 2 else 1
+        return TouchPair(first, if (second < event.pointerCount) point(second) else null)
     }
 
     /**
@@ -345,7 +351,7 @@ open class CameraGestureDetector(
         private var zoomY = 0
         private val coastStep = FloatArray(2)
 
-        private fun nowSeconds(): Double = nanoTime() / 1_000_000_000.0
+        private fun nowSeconds(): Double = touchTimeMs.get()?.div(1_000.0) ?: nanoTime() / 1_000_000_000.0
 
         /** `true` while an orbit, pan or zoom is still coasting after release. */
         val isCoasting: Boolean get() = grabCoasting || zoomInertia.isCoasting
@@ -668,7 +674,9 @@ open class CameraGestureDetector(
             coastX = x.toFloat()
             coastY = y.toFloat()
             grabInertia.reset()
-            grabInertia.addSample(nowSeconds(), coastX, coastY)
+            // The detector sends the distance past slop at this same instant. Like a pinch,
+            // that first update is a position, not a velocity.
+            if (touchTimeMs.get() == null) grabInertia.addSample(nowSeconds(), coastX, coastY)
         }
 
         override fun grabUpdate(x: Int, y: Int) = announcing {
@@ -969,34 +977,26 @@ open class CameraGestureDetector(
     /** The camera gesture under way, and how many fingers it takes. */
     private enum class Gesture(val fingers: Int) { NONE(0), ORBIT(1), PAN(2), ZOOM(2) }
 
-    /** The first two pointers of a [MotionEvent]; a single pointer counts as both. */
-    private class TouchPair(private val pt0: Float2, private val pt1: Float2) {
-        val separation get() = distance(pt0, pt1)
-        val midpoint get() = mix(pt0, pt1, 0.5f)
+    /** The one or two pointers controlling the camera. */
+    private class TouchPair(pt0: Float2, pt1: Float2? = null) {
+        val fingers = if (pt1 == null) 1 else 2
+        val separation = if (pt1 == null) 0f else distance(pt0, pt1)
+        val midpoint = if (pt1 == null) pt0 else mix(pt0, pt1, 0.5f)
         val x: Int get() = midpoint.x.toInt()
         val y: Int get() = midpoint.y.toInt()
     }
 
     private var currentGesture = Gesture.NONE
 
-    /** Whether the fingers are orbiting, panning or zooming the camera now. */
-    internal val isGestureUnderWay: Boolean
-        get() = currentGesture != Gesture.NONE && cameraManipulator != null
+    // Keep ownership across the change from an orbit to a pinch (or back) over an editable node.
+    internal var isGestureUnderWay = false
+        private set
 
     private var previousSeparation = 0f
 
-    /**
-     * How far apart the fingers were when the second one landed, `0` when unknown. A pinch is
-     * measured from there, not from where it was recognised a few events later: what the fingers
-     * did meanwhile depends on the screen's pixels and event rate, and would be lost.
-     */
-    private var pairDownSeparation = 0f
-    private val tentativeOrbitEvents = ArrayList<TouchPair>()
-
-    /** Two-finger moves that may still become a pan or a zoom. */
-    private val tentativePairEvents = ArrayList<TouchPair>()
-
-    private val kGestureConfidenceCount = 2
+    /** Where this set of fingers landed. A MOVE may already span the entire drag. */
+    private var down: TouchPair? = null
+    private var legacyOrbitMoves = 0
 
     /**
      * How far, in pixels, the two-finger midpoint or the inter-finger separation may drift and
@@ -1017,18 +1017,10 @@ open class CameraGestureDetector(
     /**
      * How far, in pixels, one finger must travel before its stream becomes an orbit (#3641).
      *
-     * Before this guard an orbit began on the third `ACTION_MOVE`, whatever the distance. A real
-     * fingertip reports several sub-slop moves during a plain tap, so every tap — including each
-     * half of a double-tap — started an orbit: `grabBegin` cancelled the double-tap zoom a few
-     * milliseconds after it started (the gesture looked dead on a device while
-     * `adb shell input tap`, which emits no move, passed), and any manipulator that hands an idle
-     * animation over to the user on `grabBegin` froze on a mere touch. Pan and zoom already
-     * required a confidence distance; this is the same guard for the one-finger gesture.
-     *
-     * Defaults to the platform's 8 dp touch slop — the very distance under which
-     * [android.view.GestureDetector] still calls a touch a tap, so a tap and an orbit can never
-     * both claim the same finger. `SceneView` overrides it with the device's own
-     * [ViewConfiguration.getScaledTouchSlop]. `0f` restores the previous behaviour.
+     * A tap can produce many moves. Grabbing on those would cancel a double tap's own zoom.
+     * The default is 8 dp, replaced by [ViewConfiguration.getScaledTouchSlop] in SceneView.
+     * A drag moves the camera only by the distance past the slop, even in a single sample.
+     * Setting this to `0f` explicitly requests the legacy orbit on the third move.
      */
     var orbitTouchSlop: Float = defaultOrbitTouchSlop()
 
@@ -1092,16 +1084,29 @@ open class CameraGestureDetector(
     private var twoFingerTapDownTimeMs = 0L
 
     fun onTouchEvent(event: MotionEvent) {
-        val touch = touchPair(event)
+        event.forEachTouchSample { sample, _ ->
+            // The manipulator can sit behind a wrapper. Keep its clock on the sample through
+            // synchronous delegation, then restore it for direct (e.g. button) input.
+            val previousTime = touchTimeMs.get()
+            try {
+                touchTimeMs.set(sample.eventTime)
+                onSample(sample)
+            } finally {
+                touchTimeMs.set(previousTime)
+            }
+        }
+    }
+
+    private fun onSample(event: MotionEvent) {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                pairDownSeparation = 0f
                 twoFingerTapDown = null
                 // A DOWN always starts a new gesture. The previous stream may never have ended
                 // here: the app consumed its UP, a node took it, a parent stole it without a
                 // CANCEL. Updating that old grab from this finger would throw the camera by the
                 // distance between the two touches.
                 val abandoned = abandonGesture()
+                down = touchPair(event)
                 // GestureDetector reports a double tap before this detector sees its second
                 // DOWN. Stop the previous move, without cancelling the move just requested by
                 // that same DOWN. The double-tap path already stopped the previous animation.
@@ -1109,74 +1114,84 @@ open class CameraGestureDetector(
             }
 
             MotionEvent.ACTION_POINTER_DOWN -> {
-                stopInertia()
-                // Moves seen so far were measured between other fingers.
-                tentativePairEvents.clear()
-                pairDownSeparation = if (event.pointerCount == 2) touch.separation else 0f
+                val touch = touchPair(event)
                 beginTwoFingerTap(event, touch)
+                if (currentGesture != Gesture.NONE) endGesture()
+                stopInertia()
+                down = touch.takeIf { event.pointerCount == 2 }
             }
 
             MotionEvent.ACTION_MOVE -> {
-
-                // A tap that travels is not a tap. Checked before the gesture logic below so a
-                // stream promoted to PAN/ZOOM on this very event is already disqualified.
-                invalidateTwoFingerTapIfMoved(touch)
-
-                // UPDATE THE GESTURE UNDER WAY, OR END IT ON AN UNEXPECTED POINTER COUNT
-
-                if (currentGesture != Gesture.NONE) {
-                    when {
-                        event.pointerCount != currentGesture.fingers -> endGesture()
-                        currentGesture == Gesture.ZOOM -> {
-                            cameraManipulator?.scrollUpdate(
-                                touch.x, touch.y, previousSeparation, touch.separation,
-                            )
-                            previousSeparation = touch.separation
-                        }
-                        else -> cameraManipulator?.grabUpdate(touch.x, touch.y)
-                    }
-                    return
+                if (currentGesture != Gesture.NONE && event.pointerCount != currentGesture.fingers) {
+                    endGesture()
                 }
-
-                // DETECT NEW GESTURE
-
-                when (event.pointerCount) {
-                    1 -> tentativeOrbitEvents.add(touch)
-                    2 -> tentativePairEvents.add(touch)
-                }
-
-                when {
-                    isOrbitGesture() -> {
-                        cameraManipulator?.grabBegin(touch.x, touch.y, false)
-                        currentGesture = Gesture.ORBIT
-                    }
-                    isZoomGesture() -> {
-                        val from = pairDownSeparation.takeIf { it > 0f }
-                            ?: tentativePairEvents.first().separation
-                        cameraManipulator?.scrollBegin(touch.x, touch.y, from)
-                        currentGesture = Gesture.ZOOM
-                        cameraManipulator?.scrollUpdate(touch.x, touch.y, from, touch.separation)
-                        previousSeparation = touch.separation
-                    }
-                    isPanGesture() -> {
-                        cameraManipulator?.grabBegin(touch.x, touch.y, true)
-                        currentGesture = Gesture.PAN
-                    }
-                }
+                if (event.pointerCount in 1..2) move(touchPair(event))
+                if (currentGesture != Gesture.NONE && cameraManipulator != null) isGestureUnderWay = true
             }
 
             MotionEvent.ACTION_POINTER_UP -> {
-                // The two fingers left are not the two the moves so far were measured between.
-                tentativePairEvents.clear()
                 endTwoFingerTap(event)
+                legacyOrbitMoves = 0
+                down = if (event.pointerCount in 2..3) touchPair(event, event.actionIndex) else null
             }
 
             MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_UP -> {
+                down = null
                 twoFingerTapDown = null
-                endGesture()
+                // Changing fingers may already have closed the last grab.
+                if (!isGestureUnderWay || currentGesture != Gesture.NONE) endGesture()
+                isGestureUnderWay = false
                 // A cancelled stream (a parent intercepted it) is not a release: nothing coasts.
                 if (event.actionMasked == MotionEvent.ACTION_CANCEL) stopInertia()
             }
+        }
+    }
+
+    private fun move(touch: TouchPair) {
+        if (currentGesture == Gesture.NONE) {
+            val fingers = touch.fingers
+            val start = down
+            // A filtered pointer change can leave us with a baseline for different fingers.
+            // Coincident pointers have no zoom ratio either.
+            if (start == null || start.fingers != fingers || (fingers == 2 && start.separation == 0f)) {
+                down = touch
+                twoFingerTapDown = null
+                return
+            }
+            val travel = distance(start.midpoint, touch.midpoint)
+            val slop = if (fingers == 1) orbitTouchSlop.coerceAtLeast(0f) else kTwoFingerSlop
+            val pinch = fingers == 2 && abs(touch.separation - start.separation) > slop
+            if (pinch || travel > slop) twoFingerTapDown = null
+            when {
+                pinch -> {
+                    previousSeparation = start.separation
+                    cameraManipulator?.scrollBegin(touch.x, touch.y, previousSeparation)
+                    currentGesture = Gesture.ZOOM
+                }
+                fingers == 1 && slop == 0f -> {
+                    legacyOrbitMoves++
+                    if (legacyOrbitMoves < 3) return
+                    cameraManipulator?.grabBegin(touch.x, touch.y, false)
+                    currentGesture = Gesture.ORBIT
+                    return
+                }
+                travel > slop && (fingers == 1 || isPanEnabled) -> {
+                    // Start on the edge of the tap circle. Starting at DOWN jumps by the slop,
+                    // starting at the current sample throws away the rest of the first swipe.
+                    val edge = mix(start.midpoint, touch.midpoint, slop / travel)
+                    cameraManipulator?.grabBegin(edge.x.toInt(), edge.y.toInt(), fingers == 2)
+                    currentGesture = if (fingers == 1) Gesture.ORBIT else Gesture.PAN
+                }
+                else -> return
+            }
+        }
+        if (currentGesture == Gesture.ZOOM) {
+            if (touch.separation > 0f) {
+                cameraManipulator?.scrollUpdate(touch.x, touch.y, previousSeparation, touch.separation)
+                previousSeparation = touch.separation
+            }
+        } else {
+            cameraManipulator?.grabUpdate(touch.x, touch.y)
         }
     }
 
@@ -1189,17 +1204,9 @@ open class CameraGestureDetector(
                 (cameraManipulator as? DefaultCameraManipulator)?.doubleTapPolicy !=
                     DoubleTapPolicy.CloseUpAndHome &&
                 event.pointerCount == 2 &&
-                currentGesture == Gesture.NONE
+                !isGestureUnderWay
         twoFingerTapDown = if (candidate) touch else null
         twoFingerTapDownTimeMs = event.eventTime
-    }
-
-    /** Disarms the two-finger tap once either finger has travelled past the tap slop. */
-    private fun invalidateTwoFingerTapIfMoved(touch: TouchPair) {
-        val down = twoFingerTapDown ?: return
-        val drifted = distance(touch.midpoint, down.midpoint) > kTwoFingerSlop
-        val pinched = abs(touch.separation - down.separation) > kTwoFingerSlop
-        if (drifted || pinched) twoFingerTapDown = null
     }
 
     /**
@@ -1234,55 +1241,21 @@ open class CameraGestureDetector(
      * Without a gesture the manipulator is told nothing: a plain `DOWN` stays silent.
      */
     private fun abandonGesture(): Boolean {
-        if (currentGesture == Gesture.NONE) {
-            tentativeOrbitEvents.clear()
-            tentativePairEvents.clear()
-            return false
-        }
+        down = null
+        legacyOrbitMoves = 0
+        isGestureUnderWay = false
+        if (currentGesture == Gesture.NONE) return false
         endGesture()
         return true
     }
 
     private fun endGesture() {
-        tentativeOrbitEvents.clear()
-        tentativePairEvents.clear()
-        pairDownSeparation = 0f
         val ended = currentGesture
         currentGesture = Gesture.NONE
         // A pinch ends with scrollEnd — which is what starts its coast — then the grabEnd every
         // gesture has always received.
         if (ended == Gesture.ZOOM) cameraManipulator?.scrollEnd()
         cameraManipulator?.grabEnd()
-    }
-
-    private fun isOrbitGesture(): Boolean {
-        if (tentativeOrbitEvents.isEmpty()) return false
-        return isOrbitDrag(
-            moveCount = tentativeOrbitEvents.size,
-            travel = distance(
-                tentativeOrbitEvents.first().midpoint,
-                tentativeOrbitEvents.last().midpoint,
-            ),
-            touchSlop = orbitTouchSlop,
-        )
-    }
-
-    private fun isPanGesture(): Boolean {
-        if (!isPanEnabled || tentativePairEvents.size <= kGestureConfidenceCount) {
-            return false
-        }
-        val oldest = tentativePairEvents.first().midpoint
-        val newest = tentativePairEvents.last().midpoint
-        return distance(oldest, newest) > kTwoFingerSlop
-    }
-
-    private fun isZoomGesture(): Boolean {
-        if (tentativePairEvents.size <= kGestureConfidenceCount) {
-            return false
-        }
-        val oldest = tentativePairEvents.first().separation
-        val newest = tentativePairEvents.last().separation
-        return abs(newest - oldest) > kTwoFingerSlop
     }
 
     companion object {
@@ -1367,7 +1340,7 @@ class FovZoomCameraManipulator @JvmOverloads constructor(
     /** Clock the release velocity is measured against, in nanoseconds. Injectable for tests. */
     internal var nanoTime: () -> Long = System::nanoTime
 
-    private fun nowSeconds(): Double = nanoTime() / 1_000_000_000.0
+    private fun nowSeconds(): Double = touchTimeMs.get()?.div(1_000.0) ?: nanoTime() / 1_000_000_000.0
 
     private fun scaledZoomThreshold(threshold: Float): Float {
         val fovSpeed = pinchFovSpeed.takeIf { it.isFinite() && it > 0f } ?: DEFAULT_PINCH_FOV_SPEED

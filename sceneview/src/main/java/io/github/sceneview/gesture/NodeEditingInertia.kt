@@ -185,12 +185,13 @@ internal class NodeEditingInertia(
 
     // ── Rotate ──────────────────────────────────────────────────────────────────────────────────
 
-    fun onRotateBegin(e: MotionEvent) {
+    // Both twist and pinch deliver the first delta with Begin. Only the updates have
+    // positions to sample, or the initial catch-up would inflate the release speed.
+    fun onRotateBegin() {
         finishRotate()
         rotateOwner = null
         rotate.reset()
         rotateAngle = 0f
-        rotate.addSample(e.eventTime.seconds, rotateAngle)
     }
 
     fun onRotateSample(detector: RotateGestureDetector, e: MotionEvent) {
@@ -235,12 +236,11 @@ internal class NodeEditingInertia(
 
     // ── Scale ───────────────────────────────────────────────────────────────────────────────────
 
-    fun onScaleBegin(e: MotionEvent) {
+    fun onScaleBegin() {
         finishScale()
         scaleOwner = null
         scale.reset()
         scaleLog = 0f
-        scale.addSample(e.eventTime.seconds, scaleLog)
     }
 
     fun onScaleSample(detector: ScaleGestureDetector, e: MotionEvent) {

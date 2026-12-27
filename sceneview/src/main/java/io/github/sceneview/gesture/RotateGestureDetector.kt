@@ -39,7 +39,6 @@ open class RotateGestureDetector(
 ) {
 
     private var previousEvent: MotionEvent? = null
-    private var currentEvent: MotionEvent? = null
 
     private var previousPressure = 0f
     private var currentPressure = 0f
@@ -150,6 +149,11 @@ open class RotateGestureDetector(
         }
         if (!isGestureInProgress) {
             when (actionCode) {
+                MotionEvent.ACTION_POINTER_DOWN -> {
+                    reset()
+                    if (event.pointerCount == 2) previousEvent = MotionEvent.obtain(event)
+                }
+
                 MotionEvent.ACTION_MOVE -> {
                     if (event.pointerCount != 2) return false
                     if (previousEvent == null) {
@@ -157,16 +161,16 @@ open class RotateGestureDetector(
                         return false
                     }
                     update(event)
-                    if (rotation.absoluteValue > rotationThreshold &&
-                        listener.onRotateBegin(this, event)
-                    ) {
-                        isGestureInProgress = true
-                    } else {
-                        return false
-                    }
+                    if (rotation.absoluteValue <= rotationThreshold) return false
+                    // This may be the only MOVE. Apply the turn since the second finger
+                    // landed, including when the fingers started at a nonzero angle.
+                    lastAngle = previousAngle
+                    if (!listener.onRotateBegin(this, event)) return false
+                    isGestureInProgress = true
+                    dispatchRotation(event)
                 }
 
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> reset()
+                MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> reset()
             }
         } else {
             when (actionCode) {
@@ -190,7 +194,7 @@ open class RotateGestureDetector(
                 }
 
                 MotionEvent.ACTION_MOVE -> {
-                    if (event.pointerCount > 2) {
+                    if (event.pointerCount != 2) {
                         lastAngle = 0f
                         listener.onRotateEnd(this, event)
                         reset()
@@ -198,28 +202,24 @@ open class RotateGestureDetector(
                     }
 
                     update(event)
-                    // Only accept the event if our relative pressure is within
-                    // a certain limit. This can help filter shaky data as a
-                    // finger is lifted.
-                    if (currentPressure / previousPressure > kPressureThreshold) {
-                        val updatePrevious = listener.onRotate(this, event)
-                        if (updatePrevious) {
-                            previousEvent?.recycle()
-                            previousEvent = MotionEvent.obtain(event)
-                        }
-                    }
+                    dispatchRotation(event)
                 }
             }
         }
         return true
     }
 
+    private fun dispatchRotation(event: MotionEvent) {
+        // Ignore shaky data as a finger lifts.
+        val steady = previousPressure == 0f || currentPressure / previousPressure > kPressureThreshold
+        if (steady && listener.onRotate(this, event)) {
+            previousEvent?.recycle()
+            previousEvent = MotionEvent.obtain(event)
+        }
+    }
+
     private fun update(event: MotionEvent) {
         val previousEvent = previousEvent ?: return
-
-        // Reset mCurrEvent
-        currentEvent?.recycle()
-        currentEvent = MotionEvent.obtain(event)
 
         // Previous
         val previousFingerDiffX = previousEvent.getX(1) - previousEvent.getX(0)
@@ -242,8 +242,8 @@ open class RotateGestureDetector(
         rotation = degrees(NodeEditingInertia.wrapRadians(currentAngle - previousAngle))
 
         // Pressure
-        currentPressure = event.getPressure(event.actionIndex)
-        previousPressure = previousEvent.getPressure(previousEvent.actionIndex)
+        currentPressure = event.pressure
+        previousPressure = previousEvent.pressure
         // Delta time
         timeDelta = event.eventTime - previousEvent.eventTime
     }
@@ -251,8 +251,6 @@ open class RotateGestureDetector(
     fun reset() {
         previousEvent?.recycle()
         previousEvent = null
-        currentEvent?.recycle()
-        currentEvent = null
         isGestureInProgress = false
     }
 

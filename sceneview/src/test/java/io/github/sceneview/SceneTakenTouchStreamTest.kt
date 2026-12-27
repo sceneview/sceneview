@@ -5,6 +5,7 @@ import android.graphics.SurfaceTexture
 import android.os.Looper
 import android.view.MotionEvent
 import android.view.TextureView
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.size
@@ -85,6 +86,9 @@ class SceneTakenTouchStreamTest {
     private val edits = mutableListOf<String>()
     private val manipulator = RecordingManipulator()
     private var takeUp = false
+    private var rawMoves = 0
+    private var scale = 1f
+    private var downTime = 0L
 
     /** @param editable whether a node to edit stands in the middle, 60 px wide. */
     private fun setScene(editable: Boolean = false) {
@@ -106,6 +110,9 @@ class SceneTakenTouchStreamTest {
             override fun onScaleBegin(detector: ScaleGestureDetector, e: MotionEvent, node: Node?) {
                 if (node != null) edits += "scale"
             }
+            override fun onScale(detector: ScaleGestureDetector, e: MotionEvent, node: Node?) {
+                if (node != null) scale *= detector.scaleFactor
+            }
             override fun onRotateBegin(detector: RotateGestureDetector, e: MotionEvent, node: Node?) {
                 if (node != null) edits += "rotate"
             }
@@ -119,7 +126,10 @@ class SceneTakenTouchStreamTest {
                 fillLightNode = null, cameraNode = cameraNode, cameraManipulator = manipulator,
                 collisionSystem = CollisionSystem(view), lifecycle = paused.lifecycle,
                 onGestureListener = listener,
-                onTouchEvent = { event, _ -> takeUp && event.actionMasked == MotionEvent.ACTION_UP },
+                onTouchEvent = { event, _ ->
+                    if (event.actionMasked == MotionEvent.ACTION_MOVE) rawMoves++
+                    takeUp && event.actionMasked == MotionEvent.ACTION_UP
+                },
             ) {
                 // The camera of the test looks along -Z without perspective: 1 is 100 px.
                 if (editable) Node(isEditable = true, apply = { collisionShape = Sphere(0.3f) })
@@ -158,6 +168,113 @@ class SceneTakenTouchStreamTest {
     private fun TouchInjectionScope.dragFrom(from: Offset) {
         down(from)
         repeat(8) { moveBy(Offset(10f, 0f)) }
+    }
+
+    /** One second at 120 samples/s, delivered in [rate] MOVE events. */
+    private fun swipe(rate: Int, xs: (Int) -> List<Float>, dispatch: (MotionEvent) -> Unit) {
+        downTime += 2_000L
+        val fingers = xs(0).size
+        val properties = Array(fingers) { index ->
+            MotionEvent.PointerProperties().apply {
+                id = index
+                toolType = MotionEvent.TOOL_TYPE_FINGER
+            }
+        }
+        fun coords(step: Int) = xs(step).map {
+            MotionEvent.PointerCoords().apply { x = it; y = 100f; pressure = 1f }
+        }.toTypedArray()
+        fun time(step: Int) = downTime + step * 1_000L / 120
+        fun send(action: Int, step: Int, count: Int, last: Int = step) {
+            val event = MotionEvent.obtain(
+                downTime, time(step), action, count, properties, coords(step),
+                0, 0, 1f, 1f, 0, 0, 0, 0,
+            )
+            try {
+                for (i in step + 1..last) event.addBatch(time(i), coords(i), 0)
+                assertEquals(last - step, event.historySize)
+                dispatch(event)
+            } finally {
+                event.recycle()
+            }
+        }
+        val second = 1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT
+        send(MotionEvent.ACTION_DOWN, 0, 1)
+        if (fingers == 2) send(MotionEvent.ACTION_POINTER_DOWN or second, 0, 2)
+        val batch = 120 / rate
+        for (i in 1..120 step batch) send(MotionEvent.ACTION_MOVE, i, fingers, i + batch - 1)
+        if (fingers == 2) send(MotionEvent.ACTION_POINTER_UP or second, 120, 2)
+        send(MotionEvent.ACTION_UP, 120, 1)
+    }
+
+    @Test
+    fun `one unbatched two finger move pans by the distance past slop`() {
+        setScene()
+        touch {
+            down(0, Offset(20f, 100f))
+            down(1, Offset(60f, 100f))
+            pinchTo(Offset(140f, 100f), Offset(180f, 100f), steps = 1)
+            liftBoth()
+        }
+        manipulator.assertDrag(1, true, 110)
+    }
+
+    @Test
+    fun `a pinch on an editable node counts each change of span once`() {
+        setScene(editable = true)
+        composeRule.runOnIdle {
+            val surface = checkNotNull(findTextureView(root))
+            // Start above Android's minimum scaling span.
+            for (rate in listOf(120, 2, 1)) {
+                scale = 1f
+                swipe(rate, { listOf(100f, 460f + it) }) { surface.dispatchTouchEvent(it) }
+                assertEquals("node pinch at $rate Hz", 480f / 360f, scale, 0.001f)
+            }
+        }
+        assertEquals(List(3) { "stopInertia" }, manipulator.calls)
+    }
+
+    @Test
+    fun `the camera travels as far in two batches as in 120 through the detector and the scene`() {
+        setScene(editable = true)
+        composeRule.runOnIdle {
+            val surface = checkNotNull(findTextureView(root))
+            val slop = ViewConfiguration.get(surface.context).scaledTouchSlop
+            val direct = RecordingManipulator()
+            val detector = CameraGestureDetector({ 200 }, direct).apply { orbitTouchSlop = slop.toFloat() }
+            for (rate in listOf(120, 60, 20, 8, 2, 1)) {
+                fun play(path: (Int) -> List<Float>) {
+                    rawMoves = 0
+                    swipe(rate, path) {
+                        detector.onTouchEvent(it)
+                        surface.dispatchTouchEvent(it)
+                    }
+                    assertEquals("raw events at $rate Hz", rate, rawMoves)
+                }
+                // At 2 Hz the first batch ends ON the editable node, well into the drag.
+                play { listOf(20f + it) }
+                for (camera in listOf(direct, manipulator)) camera.assertDrag(rate, false, 120 - slop)
+                play { listOf(20f + it, 60f + it) }
+                for (camera in listOf(direct, manipulator)) camera.assertDrag(rate, true, 110)
+                play { listOf(20f, 60f + it) }
+                for (camera in listOf(direct, manipulator)) {
+                    val zoom = camera.pinches.fold(1f) { ratio, (from, to) -> ratio * to / from }
+                    assertEquals("pinch at $rate Hz", 4f, zoom, 0.001f)
+                    camera.pinches.clear()
+                }
+            }
+            assertEquals("the camera crossed the node without editing it", emptyList<String>(), edits)
+        }
+    }
+
+    @Test
+    fun `a node reached inside the slop keeps a drag that ends outside in the same batch`() {
+        setScene(editable = true)
+        composeRule.runOnIdle {
+            val surface = checkNotNull(findTextureView(root))
+            swipe(1, { listOf(67f + it) }) { surface.dispatchTouchEvent(it) }
+        }
+        assertEquals(listOf("stopInertia"), manipulator.calls)
+        assertEquals(listOf("move"), edits)
     }
 
     @Test
@@ -274,6 +391,19 @@ class SceneTakenTouchStreamTest {
     }
 
     @Test
+    fun `a second finger can turn an orbit into a pinch over an editable node`() {
+        setScene(editable = true)
+        touch {
+            dragFrom(Offset(20f, 100f))
+            down(1, Offset(160f, 100f))
+            pinchTo(Offset(100f, 100f), Offset(100f, 180f), steps = 1)
+            liftBoth()
+        }
+        assertEquals(listOf(60f to 80f), manipulator.pinches)
+        assertEquals(emptyList<String>(), edits)
+    }
+
+    @Test
     fun `an orbit goes on across an editable node`() {
         setScene(editable = true)
 
@@ -324,10 +454,22 @@ class SceneTakenTouchStreamTest {
         /** Where each orbit or pan update was, and the two separations of each pinch update. */
         val grabs = mutableListOf<Int>()
         val pinches = mutableListOf<Pair<Float, Float>>()
+        private var start = 0
+        private var pan = false
+
+        fun assertDrag(rate: Int, strafe: Boolean, pixels: Int) {
+            assertEquals("pan at $rate Hz", strafe, pan)
+            assertEquals("travel at $rate Hz", pixels, (grabs.lastOrNull() ?: start) - start)
+            grabs.clear()
+        }
 
         override fun setViewport(width: Int, height: Int) = Unit
         override fun getTransform(): Transform = Transform()
-        override fun grabBegin(x: Int, y: Int, strafe: Boolean) { calls += "grabBegin" }
+        override fun grabBegin(x: Int, y: Int, strafe: Boolean) {
+            calls += "grabBegin"
+            start = x
+            pan = strafe
+        }
         override fun grabUpdate(x: Int, y: Int) {
             calls += "grabUpdate"
             grabs += x

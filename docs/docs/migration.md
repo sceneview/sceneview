@@ -29,6 +29,20 @@ support the project on [Open Collective](https://opencollective.com/sceneview).
 
 ---
 
+## SceneView 4.85 → 4.86 (Android)
+
+Android can deliver a whole swipe in one `ACTION_MOVE`. The camera now follows the samples
+inside each event in order. With the default controls, no code changes are needed.
+
+If you supply a `CameraManipulator`, expect `grabBegin` and the first `grabUpdate` in the same
+event. For a 120 px drag with 8 px of touch slop, the manipulator receives 112 px. A pinch uses the
+full change in finger separation. On a standalone detector, `orbitTouchSlop = 0f` keeps the
+legacy behavior of starting an orbit on the third sample.
+
+`SceneView(onTouchEvent = …)` still gets the original event once. Gesture listeners can get
+several updates from it. When editing a node, apply each scale factor once. The first update
+includes the turn or change in size since the second finger landed.
+
 ## SceneView 4.84.x → 4.85 (Android and Web)
 
 ### The pinch follows the fingers
