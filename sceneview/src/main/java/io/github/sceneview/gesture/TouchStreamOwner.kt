@@ -12,8 +12,9 @@ import kotlin.math.hypot
  * finger is not an answer: decided event by event, an orbit froze over a node then jumped, and a
  * sweep fast enough to reach the node before the camera had recognized it moved nothing at all.
  *
- * - A finger that lands on an editable node gives it the stream. So does one that lands just
- *   beside and drifts onto it within the touch slop, while the touch is still a tap.
+ * - A finger that lands on an editable node gives it the stream, even when a long press is what
+ *   makes the node editable. So does one that lands just beside and drifts onto it within the
+ *   touch slop, while the touch is still a tap.
  * - Past the slop, or once the camera has a gesture under way, the stream is the camera's,
  *   whatever it crosses and whichever fingers go on with it.
  *
@@ -33,12 +34,14 @@ internal class TouchStreamOwner {
     private var isLanded = false
     private var landingX = 0f
     private var landingY = 0f
+    private var landingNode: Node? = null
 
     /** A new stream, on `ACTION_DOWN`. */
     fun reset() {
         node = null
         isCamera = false
         isLanded = false
+        landingNode = null
     }
 
     /**
@@ -51,16 +54,19 @@ internal class TouchStreamOwner {
      * not send the gesture to the camera.
      */
     fun onTouchEvent(event: MotionEvent, touched: Node?, camera: CameraGestureDetector?) {
+        if (node != null || isCamera) return
         if (!isLanded) {
+            // The camera has not seen this stream yet: a gesture it has under way is what is left
+            // of the one before, when that one never got its end.
             isLanded = true
             landingX = event.x
             landingY = event.y
-        }
-        if (node != null || isCamera) return
-        if (camera?.cameraManipulator != null) {
+            landingNode = touched
+        } else if (camera?.cameraManipulator != null) {
             val travel = hypot(event.x - landingX, event.y - landingY)
-            isCamera = camera.isGestureUnderWay || travel > camera.orbitTouchSlop
+            isCamera = camera.isGestureUnderWay ||
+                travel > camera.orbitTouchSlop && landingNode?.isEditable != true
         }
-        if (!isCamera && touched?.isEditable == true) node = touched
+        if (!isCamera) node = listOfNotNull(landingNode, touched).firstOrNull { it.isEditable }
     }
 }
