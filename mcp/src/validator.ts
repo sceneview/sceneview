@@ -54,6 +54,8 @@ function findLines(lines: string[], pattern: RegExp): number[] {
 interface ComposableCall {
   name: string;
   overloads: Parameter[][];
+  /** Arguments with comments and string contents blanked, excluding the trailing lambda. */
+  args: string[];
   /** How many arguments come without a name, then the names of the others. */
   positional: number;
   names: string[];
@@ -122,6 +124,7 @@ function composableCalls(code: string): ComposableCall[] {
     calls.push({
       name: call.name,
       overloads,
+      args,
       positional: args.length - names.length,
       names,
       lambda: call.lambda && blanked.slice(call.lambda.open, call.lambda.close + 1),
@@ -132,6 +135,24 @@ function composableCalls(code: string): ComposableCall[] {
     });
   }
   return calls;
+}
+
+/** A positional first argument is either a position (4.87) or the legacy manager. */
+function viewNodeCalls(code: string, blanked: string) {
+  const managers = new Set(["windowManager", "manager"]);
+  for (const [, name] of blanked.matchAll(/\bval\s+(\w+)\s*=\s*rememberViewNodeManager\s*\(/g)) {
+    managers.add(name);
+  }
+  return composableCalls(code)
+    .filter((call) => call.name === "ViewNode" && !call.passesEngine)
+    .map((call) => {
+      const first = call.args[0] ?? "";
+      const legacy =
+        call.names.includes("windowManager") ||
+        managers.has(first) ||
+        /^(?:rememberViewNodeManager|ViewNode\.WindowManager)\s*\(/.test(first);
+      return { call, legacy };
+    });
 }
 
 /** What the closest overload still requires, `undefined` when one takes the call as it is. */
@@ -955,6 +976,67 @@ const RULES: Rule[] = [
     },
   },
 
+  {
+    id: "api/view-node-window-manager",
+    severity: "warning",
+    check(code) {
+      if (!code.includes("ViewNode")) return [];
+      const blanked = blankCommentsAndStrings(code);
+      const issues: ValidationIssue[] = [];
+      for (const { call, legacy } of viewNodeCalls(code, blanked)) {
+        if (!legacy) continue;
+        issues.push({
+          severity: "warning",
+          rule: "api/view-node-window-manager",
+          message:
+            "From 4.87, use `ViewNode { … }` without `windowManager`. It inherits the theme, ignores scene lighting, measures 250 dp per meter instead of pixels, and faces the camera unless you set `rotation`. Remove any `1f / density` scale correction. The deprecated overload keeps the old defaults.",
+          line: call.line,
+        });
+      }
+      return issues;
+    },
+  },
+
+  {
+    id: "api/view-node-ar-depth",
+    severity: "warning",
+    check(code) {
+      if (!code.includes("ARSceneView") || !code.includes("ViewNode")) return [];
+      const blanked = blankCommentsAndStrings(code);
+      const issues: ValidationIssue[] = [];
+      for (const { call, legacy } of viewNodeCalls(code, blanked)) {
+        if (legacy) continue;
+        const parent = headersAround(blanked, call.start).find((header) =>
+          /\b(?:\w*Node|(?:AR)?SceneView)\s*(?:\([\s\S]*\))?\s*$/.test(header)
+        );
+        if (!parent || !/\bARSceneView\b/.test(parent)) continue;
+        const position =
+          call.args.find((arg) => /^position\s*=/.test(arg))?.replace(/^position\s*=\s*/, "") ??
+          call.args[0];
+        if (!position) continue;
+        const [point] = findCalls(position, "Position");
+        if (
+          point?.start !== 0 ||
+          point.close !== position.length - 1 ||
+          argumentOf(position, point, "z")
+        )
+          continue;
+        const coords = splitArguments(position, point.open, point.close);
+        if (!coords.length || coords.length > 2) continue;
+        // Position(value) fills all three axes. Position(y = value) leaves z at zero.
+        if (coords.length === 1 && !/^\s*[xy]\s*=/.test(position.slice(point.open + 1))) continue;
+        issues.push({
+          severity: "warning",
+          rule: "api/view-node-ar-depth",
+          message:
+            "At the `ARSceneView` root, `position` replaces all three coordinates. Omitting `z` puts the panel at the phone's starting depth. Use `Position(y = 0.2f, z = -1f)` to raise it while keeping it a meter ahead.",
+          line: call.line,
+        });
+      }
+      return issues;
+    },
+  },
+
   // ─── BillboardNode that never turns ──────────────────────────────────────
   {
     id: "api/billboard-missing-camera",
@@ -1759,7 +1841,8 @@ const RULES: Rule[] = [
         }
         for (const name of call.names) {
           if (parameters.has(name) || (isNode && name === "engine")) continue;
-          // Deprecated overloads disappear from the surface. The exposure rule handles them.
+          // Deprecated overloads disappear from the surface. Their own rules explain the migration.
+          if (name === "windowManager" && call.name === "ViewNode") continue;
           if (name === "cameraExposure" && /^(ARScene|ARSceneView)$/.test(call.name)) continue;
           const hint = name === "childNodes" ? ` ${DECLARE_NODES}` : didYouMean(name, parameters);
           report(`\`${call.name}\` has no parameter \`${name}\`.${hint}`);

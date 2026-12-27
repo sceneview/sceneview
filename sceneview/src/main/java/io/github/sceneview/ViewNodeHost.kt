@@ -53,6 +53,9 @@ fun ProvideViewNodeHost(
     val window = remember(manager, lifecycle, owner) {
         ViewNodeWindow(manager, lifecycle, owner, supplied = windowManager != null)
     }
+    DisposableEffect(window) {
+        onDispose { window.dispose() }
+    }
     // A caller can also attach imperative nodes to an explicitly supplied scene manager.
     if (windowManager != null) window.Attach()
     val host = remember(window, cameraNode, rootZ) {
@@ -81,16 +84,22 @@ internal class ViewNodeWindow(
     @Composable
     fun Attach() {
         DisposableEffect(this) {
+            // The outgoing panel leaves before its replacement enters. Keep the window and
+            // observer across that gap. Lifecycle ignores a second add of the same observer.
             if (users++ == 0) lifecycle.addObserver(this@ViewNodeWindow)
-            onDispose {
-                if (--users == 0) {
-                    lifecycle.removeObserver(this@ViewNodeWindow)
-                    manager.value.pause()
-                }
-            }
+            onDispose { users-- }
         }
     }
 
-    override fun onResume(owner: LifecycleOwner) = manager.value.resume(view)
+    fun dispose() {
+        lifecycle.removeObserver(this)
+        if (manager.isInitialized()) manager.value.pause()
+    }
+
+    override fun onResume(owner: LifecycleOwner) {
+        // After a pause, an empty scene can wait for its next panel.
+        if (users == 0) lifecycle.removeObserver(this) else manager.value.resume(view)
+    }
+
     override fun onPause(owner: LifecycleOwner) = manager.value.pause()
 }

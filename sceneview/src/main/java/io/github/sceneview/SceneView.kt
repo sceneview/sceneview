@@ -2416,7 +2416,7 @@ fun rememberCameraManipulator(
  * `ViewNode { Button(onClick = onClick) { Text("Use gold") } }`. To share a custom manager,
  * pass it once to `SceneView(viewNodeWindowManager = manager)` or to `ARSceneView`.
  *
- * Passing it directly to `ViewNode(windowManager = manager)` keeps the pre-4.87 defaults.
+ * The deprecated `ViewNode(windowManager = manager)` overload keeps the pre-4.87 defaults.
  * This helper attaches the window to the activity and destroys it on disposal.
  *
  * @param context Android context used to attach the off-screen window. Defaults to [LocalContext].

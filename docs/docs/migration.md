@@ -1969,11 +1969,19 @@ SceneView {
 }
 ```
 
-Existing `ViewNode(windowManager = manager)` calls keep their behavior. To opt in,
-remove the manager arguments, the inner theme wrapper and any `1f / density` factor
-from `scale`. The panel now inherits the theme, measures 250 dp per meter, faces
-the camera and ignores scene lights. Use `cameraPositionProvider = null` for fixed
-rotation or `unlit = false` for scene lighting. See [ViewNode](nodes.md#viewnode).
+The deprecated `ViewNode(windowManager = manager)` overload keeps its behavior.
+To migrate, remove the manager arguments and the inner theme wrapper. If you have a
+custom window, pass `viewNodeWindowManager` only to the scene.
+
+- The panel now measures 250 dp per meter. Remove any `1f / density` factor from `scale`.
+  If you tuned a fixed scale by eye, multiply it by the density of the phone you used.
+  For example, `Scale(0.2f)` at density 3 becomes `Scale(0.6f)` on all devices.
+- The panel faces the camera. For a fixed sign, pass `rotation = Rotation(x = 0f)` or your
+  own angles. If you passed both a rotation and a camera target, omit the rotation to
+  keep following the target.
+- For scene lighting, set `unlit = false`. By default the panel keeps its UI colors.
+
+See [ViewNode](nodes.md#viewnode) for AR positioning and window limitations.
 
 ---
 

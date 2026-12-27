@@ -293,7 +293,7 @@ SceneView(engine = engine, cameraNode = cameraNode) {
 
 For a screen-parallel card beside the model, use
 `cameraPositionProvider = { cameraNode.worldPosition + cameraNode.worldQuaternion * Position(z = 100f) }`.
-To stop turning, pass `cameraPositionProvider = null` and set `rotation`.
+To stop turning, set `rotation`, for example `rotation = Rotation(y = 30f)`.
 
 ### Draw a `ViewNode` on top of everything
 

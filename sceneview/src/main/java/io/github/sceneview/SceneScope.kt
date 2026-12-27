@@ -23,6 +23,7 @@ import androidx.compose.runtime.rememberCompositionContext
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import com.google.android.filament.Box
 import com.google.android.filament.Engine
 import com.google.android.filament.IndexBuffer
@@ -86,7 +87,6 @@ import io.github.sceneview.node.TextNode as TextNodeImpl
 import io.github.sceneview.node.TorusNode as TorusNodeImpl
 import io.github.sceneview.node.TubeNode as TubeNodeImpl
 import io.github.sceneview.node.VideoNode as VideoNodeImpl
-import io.github.sceneview.node.VIEW_PIXELS_PER_UNIT
 import io.github.sceneview.node.ViewNode as ViewNodeImpl
 import io.github.sceneview.node.ownedComposeView
 
@@ -1423,105 +1423,142 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * A drag orbits the camera unless the UI claims it, for example to scroll a list.
      * For a decorative panel use `apply = { isTouchForwardingEnabled = false }`.
      *
-     * @param windowManager Pass a manager directly to retain the pre-4.87 behavior (isolated
-     *   composition, 250 pixels per meter, lit and fixed by default). For the new defaults with
-     *   your own manager, set `viewNodeWindowManager` only on the scene.
-     * @param unlit Ignore scene lighting. Read once at construction.
-     * @param invertFrontFaceWinding Invert face winding for a mirrored view. Read once.
-     * @param position Local position in meters. Defaults to the origin, except for an automatic
-     *   panel at the AR scene root, which starts at `Position(z = -1f)`.
-     * @param rotation Local Euler angles in degrees. Applied while [cameraPositionProvider] is null.
+     * A `Popup` or `DropdownMenu` opens a separate Android window outside the panel.
+     * A `TextField` cannot open the soft keyboard.
+     * `LocalView` belongs to the hidden window. Capture the scene's view outside the panel if needed.
+     *
+     * @param position Local position in meters. Defaults to the origin, except at the AR scene
+     *   root where it starts at `Position(z = -1f)`. A supplied position replaces all three
+     *   coordinates. To raise an AR root panel, use `Position(y = 0.2f, z = -1f)`. With only
+     *   `y`, the panel sits at the phone's starting depth. Children use their parent's origin.
+     * @param rotation Fixed local Euler angles in degrees. Omit or pass `null` to face the camera.
+     *   An explicit rotation takes precedence over [cameraPositionProvider].
      * @param scale Multiplier of the measured size, uniform or per axis.
      * @param isVisible Whether the node renders this frame.
-     * @param cameraPositionProvider World position to face (yaw and pitch, no roll). Defaults to
-     *   the scene camera for an automatic panel. Pass `null` to use [rotation], or supply a
-     *   custom target as on [BillboardNode] and [TextNode]. Changes follow recomposition.
-     * @param apply Additional configuration applied once at construction.
+     * @param unlit Ignore scene lighting. Read once at construction.
+     * @param invertFrontFaceWinding Invert face winding for a mirrored view. Read once.
+     * @param cameraPositionProvider World position to face when [rotation] is null. Defaults to
+     *   the scene camera. For an upright sign, return the camera position at the sign's height.
+     * @param apply Additional configuration applied once. Setting `pxPerUnits` here fixes the
+     *   number of pixels per meter even when the display density changes.
      * @param content Optional 3D children in a [NodeScope].
      * @param viewContent The Compose UI on the plane.
      */
     @Composable
     fun ViewNode(
-        windowManager: ViewNodeImpl.WindowManager? = null,
-        unlit: Boolean = windowManager == null,
-        invertFrontFaceWinding: Boolean = false,
-        position: Position = defaultViewNodePosition(windowManager),
-        rotation: Rotation = Rotation(x = 0f),
+        position: Position = defaultViewNodePosition(),
+        rotation: Rotation? = null,
         scale: Scale = Scale(1f),
         isVisible: Boolean = true,
-        cameraPositionProvider: (() -> Position)? = defaultViewNodeCamera(windowManager),
+        unlit: Boolean = true,
+        invertFrontFaceWinding: Boolean = false,
+        cameraPositionProvider: () -> Position = defaultViewNodeCamera(),
         apply: ViewNodeImpl.() -> Unit = {},
         content: (@Composable NodeScope.() -> Unit)? = null,
         viewContent: @Composable () -> Unit
     ) {
-        val automatic = windowManager == null
-        val manager = windowManager ?: LocalViewNodeHost.current.window.manager()
-        val parent = if (automatic) rememberCompositionContext() else null
-        val density = if (automatic) rememberUpdatedState(LocalDensity.current) else null
-        // The node is remembered, so the `viewContent` lambda handed to its constructor is the one
-        // from the FIRST composition — and a composable lambda captures the state it reads. A card
-        // whose label comes from `if (spinning) "Pause spin" else "Resume spin"` therefore kept
-        // saying "Resume spin" while the model span: the hosted view re-drew faithfully, from a
-        // closure frozen at construction (#3718). Route it through `rememberUpdatedState` and let
-        // the node call through the state, so each draw runs the current lambda. This is the same
-        // treatment `SceneView` already gives `onFrame` and the gesture callbacks.
-        val currentViewContent = rememberUpdatedState(viewContent)
+        val manager = LocalViewNodeHost.current.window.manager()
+        val parent = rememberCompositionContext()
+        // Android supplies these locals anew in each window. Keep the caller's overrides live,
+        // along with the latest content lambda, even though the node is created only once (#3718).
+        val density = LocalDensity.current
+        val direction = LocalLayoutDirection.current
+        val currentViewContent = rememberUpdatedState<@Composable () -> Unit> {
+            CompositionLocalProvider(
+                LocalDensity provides density,
+                LocalLayoutDirection provides direction,
+                content = viewContent,
+            )
+        }
+        val target = if (rotation == null) cameraPositionProvider else null
         val node = remember(engine, manager, parent) {
-            val view = ownedComposeView(materialLoader.context, parent) {
-                // Android supplies a fresh LocalDensity in each window. Measure with the same
-                // density as the caller, including a locally overridden font scale.
-                if (density != null) {
-                    CompositionLocalProvider(LocalDensity provides density.value) { currentViewContent.value() }
-                } else {
-                    currentViewContent.value()
-                }
-            }
             ViewNodeImpl(
                 engine = engine,
                 windowManager = manager,
                 materialLoader = materialLoader,
-                view = view,
+                view = ownedComposeView(materialLoader.context, parent) { currentViewContent.value() },
                 unlit = unlit,
                 invertFrontFaceWinding = invertFrontFaceWinding,
-                cameraPositionProvider = cameraPositionProvider,
+                cameraPositionProvider = target,
             ).apply {
-                // FrameLayout defaults to MATCH_PARENT. A growing sibling would resize this
-                // quad and move its touch targets (#2918).
-                if (automatic) layout.layoutParams = FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT)
+                // With MATCH_PARENT a growing sibling resizes this quad and moves its targets (#2918).
+                layout.layoutParams = FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT)
+                updateDensity(density.density)
                 apply()
             }
         }
-        if (density != null) {
-            val pixelsPerUnit = VIEW_PIXELS_PER_UNIT * density.value.density
-            DisposableEffect(node, pixelsPerUnit) {
-                node.pxPerUnits = pixelsPerUnit
-                onDispose {}
-            }
+        SideEffect { node.updateDensity(density.density) }
+        ViewNodeEffects(node, position, rotation, scale, isVisible, target, content)
+    }
+
+    @Composable
+    private fun defaultViewNodePosition(): Position =
+        if (this is NodeScope) Position(x = 0f) else Position(z = LocalViewNodeHost.current.rootZ)
+
+    @Composable
+    private fun defaultViewNodeCamera(): () -> Position = LocalViewNodeHost.current.cameraPosition
+
+    /**
+     * Hosts Compose UI with the pre-4.87 defaults. The separate composition needs its own
+     * theme. The panel is lit, measures 250 pixels per meter and stays fixed unless given a
+     * [cameraPositionProvider]. While that provider is set it takes precedence over [rotation].
+     *
+     * @param windowManager The node's own manager. Panels sharing it take the largest panel's
+     *   size. Give them equal sizes or separate managers. For automatic sizing and theme
+     *   inheritance with your own manager, pass `viewNodeWindowManager` only to the scene.
+     */
+    @Deprecated(
+        "Use ViewNode { … } without windowManager. It inherits the theme, ignores scene lighting, " +
+            "measures 250 dp per meter instead of pixels, and faces the camera unless you set rotation."
+    )
+    @Composable
+    fun ViewNode(
+        windowManager: ViewNodeImpl.WindowManager,
+        unlit: Boolean = false,
+        invertFrontFaceWinding: Boolean = false,
+        position: Position = Position(x = 0f),
+        rotation: Rotation = Rotation(x = 0f),
+        scale: Scale = Scale(1f),
+        isVisible: Boolean = true,
+        cameraPositionProvider: (() -> Position)? = null,
+        apply: ViewNodeImpl.() -> Unit = {},
+        content: (@Composable NodeScope.() -> Unit)? = null,
+        viewContent: @Composable () -> Unit
+    ) {
+        val currentViewContent = rememberUpdatedState(viewContent)
+        val node = remember(engine, windowManager) {
+            ViewNodeImpl(
+                engine = engine,
+                windowManager = windowManager,
+                materialLoader = materialLoader,
+                unlit = unlit,
+                invertFrontFaceWinding = invertFrontFaceWinding,
+                cameraPositionProvider = cameraPositionProvider,
+                content = { currentViewContent.value() },
+            ).apply(apply)
         }
-        // Every recomposition — see BillboardNode above (#4387).
-        SideEffect { node.cameraPositionProvider = cameraPositionProvider }
-        val facesCamera = cameraPositionProvider != null
+        val fixedRotation = if (cameraPositionProvider == null) rotation else null
+        ViewNodeEffects(node, position, fixedRotation, scale, isVisible, cameraPositionProvider, content)
+    }
+
+    @Composable
+    @NonRestartableComposable
+    private fun ViewNodeEffects(
+        node: ViewNodeImpl,
+        position: Position,
+        rotation: Rotation?,
+        scale: Scale,
+        isVisible: Boolean,
+        target: (() -> Position)?,
+        content: (@Composable NodeScope.() -> Unit)?,
+    ) {
+        SideEffect { node.cameraPositionProvider = target }
         PositionEffect(node, position)
-        // While the node faces the camera it owns its orientation, so `rotation` is not pushed —
-        // it would be undone at the next camera move, after showing for however long the camera
-        // held still. `facesCamera` is a key so that dropping the provider puts `rotation` back.
-        DisposableEffect(node, facesCamera, rotation.x, rotation.y, rotation.z) {
-            if (!facesCamera) node.rotation = rotation
-            onDispose {}
-        }
+        if (rotation != null) RotationEffect(node, rotation)
         ScaleEffect(node, scale)
         DisposableEffect(node, isVisible) { node.isVisible = isVisible; onDispose {} }
         NodeLifecycle(node, content)
     }
-
-    @Composable
-    private fun defaultViewNodePosition(windowManager: ViewNodeImpl.WindowManager?): Position =
-        if (windowManager == null && this !is NodeScope) Position(z = LocalViewNodeHost.current.rootZ)
-        else Position(x = 0f)
-
-    @Composable
-    private fun defaultViewNodeCamera(windowManager: ViewNodeImpl.WindowManager?): (() -> Position)? =
-        if (windowManager == null) LocalViewNodeHost.current.cameraPosition else null
 
     // ── LineNode ──────────────────────────────────────────────────────────────────────────────────
 

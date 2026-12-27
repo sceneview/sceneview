@@ -13,11 +13,7 @@ export interface Parameter {
  * the last one. The parameters come right after the one named by `after`, in the overloads that have
  * it. An entry the surface holds does nothing, and can go.
  */
-const NEXT_RELEASE: Record<
-  string,
-  { after: string; parameters: Parameter[] } | { makeOptional: string }
-> = {
-  ViewNode: { makeOptional: "windowManager" },
+const NEXT_RELEASE: Record<string, { after: string; parameters: Parameter[] }> = {
   ARSceneView: {
     after: "planeDepthOcclusion",
     parameters: [{ name: "objectExposure", type: "Float", optional: true }],
@@ -51,14 +47,30 @@ let composables: Map<string, Parameter[][]> | undefined;
  */
 export function composableOverloads(name: string): Parameter[][] | undefined {
   composables ??= readComposables(API_SURFACE);
+  // Until the 4.87 snapshot, the surface has only the overload that takes a manager.
+  // Keep that signature intact, including its required first argument.
+  if (name === "ViewNode") {
+    const [legacy] = composables.get(name) ?? [];
+    if (legacy?.[0]?.name === "windowManager") {
+      const [, unlit, winding, position, rotation, scale, visible, provider, ...rest] = legacy;
+      return [
+        [
+          position,
+          { ...rotation, type: "Rotation?" },
+          scale,
+          visible,
+          unlit,
+          winding,
+          { ...provider, type: "()->Position" },
+          ...rest,
+        ],
+        legacy,
+      ];
+    }
+  }
   const next = NEXT_RELEASE[name];
   if (next) {
     const overloads = composables.get(name);
-    if ("makeOptional" in next) {
-      return overloads?.map((args) =>
-        args.map((p) => (p.name === next.makeOptional ? { ...p, optional: true } : p))
-      );
-    }
     // Leave compatibility overloads alone once the new signature ships.
     if (
       overloads?.some((args) => next.parameters.every((p) => args.some((a) => a.name === p.name)))

@@ -57,7 +57,6 @@ describe("SAMPLE_IDS", () => {
       "point-and-ask",
       "product-configurator",
       "product-page",
-      "two-d-in-three-d",
     ];
     for (const id of addedRecipeIds) {
       expect(ANDROID_IDS).toContain(id);
@@ -241,6 +240,13 @@ describe("3D samples", () => {
   const android3dIds = ANDROID_IDS.filter((id) => SAMPLES[id].tags.includes("3d"));
   const ios3dIds = IOS_IDS.filter((id) => SAMPLES[id].tags.includes("3d"));
 
+  it("shows a hosted ViewNode in both the panel recipe and the original Compose sample", () => {
+    for (const id of ["two-d-in-three-d", "compose-ui-3d"]) {
+      expect(SAMPLES[id].code).toContain("ViewNode");
+      expect(SAMPLES[id].code).not.toContain("rememberViewNodeManager");
+    }
+  });
+
   it("all Android 3D samples use sceneview dependency", () => {
     for (const id of android3dIds) {
       expect(SAMPLES[id].dependency).toBe(
@@ -251,7 +257,7 @@ describe("3D samples", () => {
 
   it("all Android 3D samples contain SceneView in code", () => {
     for (const id of android3dIds) {
-      expect(SAMPLES[id].code, id).toMatch(/\bSceneView\s*[({]/);
+      expect(SAMPLES[id].code).toContain("SceneView(");
     }
   });
 

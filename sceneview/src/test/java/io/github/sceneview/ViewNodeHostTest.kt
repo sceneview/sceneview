@@ -23,13 +23,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.core.view.doOnDetach
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
+import com.google.android.filament.Camera
+import com.google.android.filament.Renderer
 import com.google.android.filament.Scene
+import com.google.android.filament.View
+import com.google.android.filament.Viewport
+import io.github.sceneview.collision.CollisionSystem
 import io.github.sceneview.collision.HitResult
+import io.github.sceneview.environment.Environment
 import io.github.sceneview.loaders.EnvironmentLoader
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.loaders.ModelLoader
@@ -90,6 +99,7 @@ class ViewNodeHostTest {
         allocateWithoutJni(EnvironmentLoader::class.java), mutableStateListOf(),
     )
     private val camera = object : CameraNode(engine, 1) {
+        override val camera = Camera.wrap(1L)
         override var worldPosition = Position(z = 2f)
     }
     private val owner = object : LifecycleOwner {
@@ -114,23 +124,25 @@ class ViewNodeHostTest {
         controller.pause().stop().destroy()
     }
 
-    private fun TestScope.panels(
-        manager: ViewNode.WindowManager? = null,
-        rootZ: Float = 0f,
-        content: @Composable SceneScope.() -> Unit,
-    ) {
+    private fun TestScope.compose(content: @Composable () -> Unit) {
         // Keep real Android UI and windows, but give each test its own Compose frame clock.
         clock = HeadlessComposition(this) {
             root.setParentCompositionContext(rememberCompositionContext())
         }
-        root.setContent {
-            ProvideViewNodeHost(manager, lifecycle, camera, rootZ) { scope.content() }
-        }
+        root.setContent(content)
         frame()
     }
 
+    private fun TestScope.panels(
+        manager: ViewNode.WindowManager? = null,
+        rootZ: Float = 0f,
+        content: @Composable SceneScope.() -> Unit,
+    ) = compose {
+        ProvideViewNodeHost(manager, lifecycle, camera, rootZ) { scope.content() }
+    }
+
     @Test
-    fun `a late first panel starts one window and the last panel releases it`() = runTest {
+    fun `a late first panel opens a window that stays until pause even when empty`() = runTest {
         var count by mutableStateOf(0)
         lateinit var first: ViewNode
         lateinit var second: ViewNode
@@ -164,24 +176,74 @@ class ViewNodeHostTest {
         count = 0
         frame()
         assertTrue(first.isDestroyed)
-        assertFalse(manager.layout.isAttachedToWindow)
-        assertEquals(0, lifecycle.observerCount)
+        assertTrue(manager.layout.isAttachedToWindow)
         // The stream can still be sampling these surfaces until the engine queue drains (#3734).
         assertTrue(first.surface.isValid)
         EngineDestroyQueue.of(engine).drainAll()
         assertFalse(first.surface.isValid)
         assertFalse(second.surface.isValid)
+
+        lifecycle.currentState = Lifecycle.State.STARTED
+        frame()
+        assertFalse(manager.layout.isAttachedToWindow)
+        lifecycle.currentState = Lifecycle.State.RESUMED
+        frame()
+        assertFalse(manager.layout.isAttachedToWindow)
+        count = 1
+        frame()
+        assertTrue(manager.layout.isAttachedToWindow)
+
+        // Navigate away. Disposing an attached ComposeView alone lets it recompose on measure.
+        root.setContent {}
+        frame()
+        assertTrue(first.isDestroyed)
+        assertFalse(manager.layout.isAttachedToWindow)
+        assertEquals(0, lifecycle.observerCount)
     }
 
     @Test
-    fun `a picked tap on the panel reaches the Compose button`() = runTest {
-        var clicks = 0
+    fun `replacing the only panel keeps the same attached window`() = runTest {
+        var showFirst by mutableStateOf(true)
         panels {
-            ViewNode { Button(onClick = { clicks++ }) { Text("Use gold") } }
+            if (showFirst) ViewNode { Text("First") } else ViewNode { Text("Second") }
         }
-        val panel = scope._nodes.single() as ViewNode
-        panel.onAddedToScene(scene)
+        val first = scope._nodes.single() as ViewNode
+        val window = first.windowManager.layout
+        assertTrue(window.isAttachedToWindow)
+        var detached = false
+        window.doOnDetach { detached = true }
+        showFirst = false
         frame()
+        assertTrue(first.isDestroyed)
+        assertSame(window, (scope._nodes.single() as ViewNode).windowManager.layout)
+        assertTrue(window.isAttachedToWindow)
+        assertFalse(detached)
+    }
+
+    @Test
+    fun `SceneView attaches its panel and a picked tap reaches the Compose button`() = runTest {
+        val view = View.wrap(1L).apply { viewport = Viewport(0, 0, 200, 200) }
+        val renderer = Renderer.wrap(1L, engine)
+        val collisions = CollisionSystem(view)
+        var clicks = 0
+        lateinit var panel: ViewNode
+        compose {
+            SceneView(
+                modifier = Modifier.size(200.dp),
+                surfaceType = SurfaceType.TextureSurface,
+                engine = engine, view = view, renderer = renderer,
+                scene = scene, environment = Environment(), materialLoader = loader,
+                mainLightNode = null, fillLightNode = null,
+                cameraNode = camera, cameraManipulator = null, collisionSystem = collisions,
+                lifecycle = lifecycle,
+            ) {
+                ViewNode(apply = { panel = this }) {
+                    Button(onClick = { clicks++ }) { Text("Use gold") }
+                }
+            }
+        }
+        assertTrue(panel.layout.isAttachedToWindow)
+        assertEquals(camera.worldPosition, panel.cameraPositionProvider?.invoke())
         val hit = HitResult(panel) // Center of the quad, looking down -Z.
         val downTime = SystemClock.uptimeMillis()
         for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
@@ -201,6 +263,8 @@ class ViewNodeHostTest {
         val label = compositionLocalOf { "fallback" }
         var color by mutableStateOf(Color.Red)
         var density by mutableStateOf(2f)
+        var direction by mutableStateOf(LayoutDirection.Rtl)
+        var observedDirection: LayoutDirection? = null
         var title by mutableStateOf("Gold")
         var observed = ""
         var disposed = 0
@@ -208,9 +272,14 @@ class ViewNodeHostTest {
         lateinit var sibling: ViewNode
         panels {
             MaterialTheme(colorScheme = lightColorScheme(primary = color)) {
-                CompositionLocalProvider(label provides title, LocalDensity provides Density(density)) {
+                CompositionLocalProvider(
+                    label provides title,
+                    LocalDensity provides Density(density),
+                    LocalLayoutDirection provides direction,
+                ) {
                     val text = title
                     ViewNode(scale = Scale(0.5f), apply = { card = this }) {
+                        observedDirection = LocalLayoutDirection.current
                         observed = "$text ${label.current} ${MaterialTheme.colorScheme.primary}"
                         DisposableEffect(Unit) { onDispose { disposed++ } }
                         Box(Modifier.size(80.dp, 40.dp))
@@ -224,6 +293,7 @@ class ViewNodeHostTest {
         sibling.onAddedToScene(scene)
         frame()
         assertEquals("Gold Gold ${Color.Red}", observed)
+        assertEquals(LayoutDirection.Rtl, observedDirection)
         assertEquals(160, card.layout.width)
         assertEquals(200, sibling.layout.width)
         assertEquals(0.32f, card.geometry.size.x, 0.001f)
@@ -231,10 +301,12 @@ class ViewNodeHostTest {
 
         color = Color.Blue
         title = "Blue"
+        direction = LayoutDirection.Ltr
         density = 3f
         frame()
         assertSame(original, card)
         assertEquals("Blue Blue ${Color.Blue}", observed)
+        assertEquals(LayoutDirection.Ltr, observedDirection)
         assertEquals(240, card.layout.width)
         assertEquals(0.32f, card.geometry.size.x, 0.001f)
         assertEquals(0, disposed)
@@ -243,6 +315,66 @@ class ViewNodeHostTest {
     }
 
     @Test
+    fun `a pixel scale set in apply survives density changes`() = runTest {
+        var density by mutableStateOf(2f)
+        panels {
+            CompositionLocalProvider(LocalDensity provides Density(density)) {
+                ViewNode(apply = { pxPerUnits = 500f }) {}
+                ViewNode(apply = { pxPerUnits = 250f }) {}
+            }
+        }
+        val cards = scope._nodes.map { it as ViewNode }
+        assertEquals(listOf(500f, 250f), cards.map { it.pxPerUnits })
+        density = 3f
+        frame()
+        assertEquals(listOf(500f, 250f), cards.map { it.pxPerUnits })
+    }
+
+    @Test
+    fun `rotation alone fixes the panel even as the camera moves`() = runTest {
+        panels { ViewNode(rotation = Rotation(y = 30f)) {} }
+        val panel = scope._nodes.single() as ViewNode
+        assertNull(panel.cameraPositionProvider)
+        camera.worldPosition = Position(x = 3f)
+        panel.onFrame(1L)
+        assertEquals(30f, panel.rotation.y, 0.001f)
+    }
+
+    @Test
+    fun `clearing a fixed rotation lets the same panel follow its custom target again`() = runTest {
+        val target = Position(x = 3f)
+        var fixed by mutableStateOf<Rotation?>(null)
+        panels { ViewNode(rotation = fixed, cameraPositionProvider = { target }) {} }
+        val panel = scope._nodes.single() as ViewNode
+        assertSame(target, panel.cameraPositionProvider?.invoke())
+        fixed = Rotation(y = 30f)
+        frame()
+        assertNull(panel.cameraPositionProvider)
+        assertEquals(30f, panel.rotation.y, 0.001f)
+        fixed = Rotation(x = 0f)
+        frame()
+        assertNull(panel.cameraPositionProvider)
+        assertEquals(0f, panel.rotation.y, 0.001f)
+        fixed = null
+        frame()
+        assertSame(panel, scope._nodes.single())
+        assertSame(target, panel.cameraPositionProvider?.invoke())
+    }
+
+    @Test
+    fun `a supplied AR position is absolute at the root and local under a node`() = runTest {
+        panels(rootZ = -1f) {
+            ViewNode(position = Position(y = 0.2f, z = -1f)) {}
+            ViewNode(position = Position(y = 0.2f, z = 0f)) {}
+            Node { ViewNode(position = Position(y = 0.2f)) {} }
+        }
+        assertEquals(Position(y = 0.2f, z = -1f), scope._nodes[0].position)
+        assertEquals(Position(y = 0.2f), scope._nodes[1].position)
+        assertEquals(Position(y = 0.2f), scope._nodes[2].childNodes.single().position)
+    }
+
+    @Test
+    @Suppress("DEPRECATION")
     fun `the scene lends a manager and an explicit node keeps its own defaults`() = runTest {
         val shared = ViewNode.WindowManager(activity)
         val separate = ViewNode.WindowManager(activity)
@@ -255,6 +387,7 @@ class ViewNodeHostTest {
                     ViewNode(apply = { automatic = this }) {}
                     ViewNode(separate, apply = { manual = this }) {}
                     ViewNode(
+                        windowManager = separate,
                         rotation = Rotation(y = 30f),
                         cameraPositionProvider = if (facing) ({ camera.worldPosition }) else null,
                     ) {}

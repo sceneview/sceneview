@@ -805,7 +805,7 @@ fun ComposeUI3DScreen() {
     var clickCount by remember { mutableIntStateOf(0) }
 
     // SceneView 4.87
-    SceneView {
+    SceneView(modifier = Modifier.fillMaxSize()) {
         ViewNode {
             Card {
                 Column(Modifier.padding(16.dp)) {

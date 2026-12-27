@@ -453,9 +453,9 @@ fun TwoDInThreeDDemo(onBack: () -> Unit) {
 
                     ViewNode(
                         position = layout.cardAnchor(strip),
-                        rotation = layout.cardRestingRotation(),
+                        rotation = if (faceCamera) null else layout.cardRestingRotation(),
                         scale = Scale(layout.cardScale),
-                        cameraPositionProvider = if (faceCamera) cardCameraPosition else null,
+                        cameraPositionProvider = cardCameraPosition,
                         apply = { cardNode = this },
                     ) {
                         FinishCard(

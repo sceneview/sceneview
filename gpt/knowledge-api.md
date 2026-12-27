@@ -51,7 +51,7 @@ Every page below is also served as Markdown: replace the trailing `/` with `.md`
   - [3D Product Configurator](https://github.com/sceneview/sceneview/blob/main/samples/recipes/product-configurator.md): Build a 3D product configurator in Jetpack Compose with SceneView: load a hosted GLB model, let the user tap a part via ModelNode.onPartTap, customize its color, metallic roughness finish, or custom MaterialInstance, switch KHR_materials_variants editions, and reset parts safely. (demo: `product-configurator`)
   - [Product Page (3D Hero + View in Your Space AR)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/product-page.md): Build an e-commerce product page in Jetpack Compose with a 3D GLB hero that orbits as the user scrolls, product details below it, and a View in your space button that switches to AR placement. (demo: `product-page`)
   - [3D Text Labels](https://github.com/sceneview/sceneview/blob/main/samples/recipes/text-labels.md): Place camera-facing 3D text pills, custom bitmap billboards, and scene-anchored floor text in a Jetpack Compose 3D scene. (demo: `lines-paths`)
-  - [Interactive Compose UI in 3D](https://github.com/sceneview/sceneview/blob/main/samples/recipes/two-d-in-three-d.md): Use SceneView and Jetpack Compose to place a camera-facing button above a 3D sphere. Tap the button to switch the sphere between blue and gold and drag to orbit. (demo: `two-d-in-three-d`)
+  - [Interactive Compose UI in 3D](https://github.com/sceneview/sceneview/blob/main/samples/recipes/two-d-in-three-d.md): Use SceneView and Jetpack Compose to place a button above a 3D sphere, inside the scene. Tap the button to switch the sphere between blue and gold and drag to orbit. (demo: `two-d-in-three-d`)
   <!-- recipes-index:end -->
 - [“View in your space” does not open AR on Android](https://sceneview.dev/docs/web-ar-android/): Google's Scene Viewer closes on open since late October 2026 (model-viewer issue 5210), including Shopify's built-in AR button; WebXR in Chrome still works; `ar-modes="webxr quick-look"` and in-app placement as fixes
 - [3D in Kotlin and Compose Multiplatform](https://sceneview.dev/docs/compose-multiplatform/): `SceneViewer` in `commonMain`, Filament on Android and desktop (Alpha), what iOS gets, and filament-kmp, Kool, KorGE, Korender or Filament compared
@@ -1628,9 +1628,11 @@ derives the height, and `heightMeters` alone derives the width. Supplying both u
 dimensions; supplying neither keeps the `ImageNode` default (the width/height vector normalized to unit length).
 
 #### Facing the camera — `cameraPositionProvider` on `BillboardNode`, `TextNode` and `ViewNode`
-All three take `cameraPositionProvider: (() -> Position)?`. From 4.87, `ViewNode { … }` uses the
-active scene camera by default. `BillboardNode`, `TextNode` and `ViewNode(windowManager = …)` default to `null`.
-- `null` lets the composable apply `rotation`.
+From 4.87, `ViewNode { … }` faces the active scene camera. Pass `rotation = Rotation(y = 30f)`
+to fix the orientation. With `rotation = null`, the panel follows the scene camera or your
+custom `cameraPositionProvider: () -> Position`.
+`BillboardNode`, `TextNode` and the deprecated `ViewNode(windowManager = …)` take a nullable
+provider. It defaults to `null` and a non-null provider overrides their rotation.
 - Set: a **full look-at**. The front of the quad points at the position you return and its top
   edge stays toward world `+Y` — yaw and pitch, never roll. Pass
   `{ cameraNode.worldPosition }` with the `cameraNode` you gave `SceneView`.
@@ -1640,8 +1642,8 @@ active scene camera by default. `BillboardNode`, `TextNode` and `ViewNode(window
   eye shows a parallelogram): report a point straight behind the camera, far away next to the size
   of the scene, `{ cameraNode.worldPosition + cameraNode.worldQuaternion * Position(z = 100f) }`.
 - It follows the camera, the node **and its parent**: a label on a turntable keeps facing you.
-- Reactive: swap it or set it to `null` on recomposition, or through the node's
-  `cameraPositionProvider` property. Clearing the property directly leaves the node as last turned.
+- Change the target on recomposition. Clearing the node's `cameraPositionProvider` property
+  directly leaves it as last turned.
 - While it is set the node owns its orientation: a `rotation` or `quaternion` written by hand is
   overwritten. Set the provider through the parameter, not inside `apply`.
 - Free while nothing moves: it does not keep a `FrameRatePolicy.OnDemand` scene awake.
@@ -1885,14 +1887,13 @@ SceneView {
 
 ```kotlin
 @Composable fun ViewNode(
-    windowManager: ViewNode.WindowManager? = null,
-    unlit: Boolean = windowManager == null,
-    invertFrontFaceWinding: Boolean = false,
-    position: Position = Position(x = 0f), // AR root without a manager argument uses z = -1f
-    rotation: Rotation = Rotation(x = 0f),
+    position: Position = Position(x = 0f), // Position(z = -1f) at the AR scene root
+    rotation: Rotation? = null,
     scale: Scale = Scale(1f),
     isVisible: Boolean = true,
-    cameraPositionProvider: (() -> Position)? = { … }, // scene camera, null with an explicit node manager
+    unlit: Boolean = true,
+    invertFrontFaceWinding: Boolean = false,
+    cameraPositionProvider: () -> Position = { … }, // scene camera
     apply: ViewNode.() -> Unit = {},
     content: (@Composable NodeScope.() -> Unit)? = null,
     viewContent: @Composable () -> Unit
@@ -1901,21 +1902,29 @@ SceneView {
 Read once by `ViewNode`: `unlit`, `invertFrontFaceWinding`.
 
 - The trailing lambda is **Compose UI**. Use `content = { … }` for optional 3D children.
-  The UI inherits the surrounding Material theme and custom composition locals, including changes.
+  The UI follows changes to the surrounding Material theme, custom composition locals, density
+  and layout direction.
   The unlit material keeps the scene lights from tinting it. Use `unlit = false` for a lit surface.
 - **250 dp per meter** at scale 1. A 160 dp button is 0.64 m wide, or 0.32 m at `Scale(0.5f)`.
   Each panel wraps its content independently. Give expanding layouts a width, e.g.
   `Modifier.width(160.dp)`. `fillMaxWidth()` can take the entire display width.
-- The panel faces the camera. Set `cameraPositionProvider = null` for a fixed `rotation`,
-  or supply a custom target (see "Facing the camera"). In AR a root panel starts at
-  `Position(z = -1f)` in world space. A child starts at the parent's origin, so use
-  `AnchorNode(anchor) { ViewNode { Text("Here") } }` for a tracked point.
-- The first panel opens a shared window. The last one leaving detaches it. To supply your own,
-  pass `viewNodeWindowManager = manager` once to the scene. A node's own manager takes precedence.
-- **Before 4.87 or to keep the previous behavior**, use `val manager = rememberViewNodeManager()`
-  and `ViewNode(windowManager = manager)`. Pass the same manager to `SceneView` for its lifecycle.
-  That node keeps its own composition (reapply the theme), 250 **pixels** per meter, lighting
-  and a fixed rotation by default. Give siblings sharing a legacy manager equal sizes.
+  Set `apply = { pxPerUnits = 500f }` to use a fixed number of pixels per meter.
+- **Facing** defaults to the scene camera. Pass `rotation = Rotation(y = 30f)` to hold a fixed
+  angle, even with a custom camera target. Pass `rotation = null` to resume facing the camera.
+- **AR root** panels start at `Position(z = -1f)` in world space. A position replaces all three
+  coordinates. To raise the panel 20 cm, use `ViewNode(position = Position(y = 0.2f, z = -1f))`.
+  With only `Position(y = 0.2f)`, z is zero at the phone's starting depth.
+  Children start at the parent's origin. Use `AnchorNode(anchor) { ViewNode { Text("Here") } }`
+  for a tracked point.
+- The first panel opens a shared window. It stays attached until the scene pauses or leaves,
+  even as panels come and go. To supply your own, pass `viewNodeWindowManager = manager` to the scene.
+- **Before 4.87**, use `val manager = rememberViewNodeManager()` and `ViewNode(windowManager = manager)`.
+  Pass the same manager to `SceneView` for its lifecycle. This overload is deprecated in 4.87.
+  It keeps its isolated composition (reapply the theme), 250 **pixels** per meter, lighting
+  and fixed rotation by default. Panels sharing a legacy manager take the largest panel's size.
+- A `Popup` or `DropdownMenu` opens a separate Android window outside the panel.
+- A `TextField` cannot open the soft keyboard.
+- `LocalView` belongs to the hidden window. Capture the scene's view outside the panel if needed.
 - **Touch** works through the picking ray (#2845). A tap consumed by the UI stays there.
   A drag orbits the scene unless the UI claims it, for example to scroll a list. A Material
   `Surface` or `Card` consumes taps even with no clickable children. For scene-level picking

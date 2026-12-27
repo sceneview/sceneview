@@ -914,8 +914,8 @@ SecondaryCamera(
 ## ViewNode
 
 From 4.87, a Compose button works directly in `SceneView` or `ARSceneView`. It inherits
-the surrounding Material theme and custom composition locals, including changes. It faces
-the camera and ignores scene lighting.
+the surrounding Material theme, custom composition locals, density and layout direction,
+including changes. It faces the camera and ignores scene lighting.
 
 ```kotlin
 var golden by remember { mutableStateOf(false) }
@@ -928,8 +928,12 @@ SceneView {
 
 [Use the button to change a sphere's finish](recipes/two-d-in-three-d.md).
 
-In AR a root panel starts at `Position(z = -1f)` in world space. A nested panel starts at its
-parent's origin. Put it under a tracked anchor to keep the button in the room.
+An AR root panel starts at `Position(z = -1f)` in world space. Supplying a position replaces
+all three coordinates. To raise it 20 cm, write `ViewNode(position = Position(y = 0.2f, z = -1f))`.
+With just `Position(y = 0.2f)`, the panel sits at the phone's starting depth.
+
+A nested panel starts at its parent's origin. Put it under a tracked anchor to keep the button
+in the room.
 
 ```kotlin
 @Composable
@@ -948,14 +952,13 @@ fun SelectInAR(anchor: com.google.ar.core.Anchor, onSelect: () -> Unit) {
 
 ```kotlin
 fun ViewNode(
-    windowManager: ViewNode.WindowManager? = null,
-    unlit: Boolean = windowManager == null,
-    invertFrontFaceWinding: Boolean = false,
-    position: Position = Position(x = 0f), // z = -1f for an automatic AR root panel
-    rotation: Rotation = Rotation(x = 0f),
+    position: Position = Position(x = 0f), // Position(z = -1f) at the AR scene root
+    rotation: Rotation? = null,
     scale: Scale = Scale(1f),
     isVisible: Boolean = true,
-    cameraPositionProvider: (() -> Position)? = { … }, // scene camera, null with an explicit node manager
+    unlit: Boolean = true,
+    invertFrontFaceWinding: Boolean = false,
+    cameraPositionProvider: () -> Position = { … }, // scene camera
     apply: ViewNode.() -> Unit = {},
     content: (@Composable NodeScope.() -> Unit)? = null,
     viewContent: @Composable () -> Unit
@@ -969,13 +972,14 @@ A panel measures **250 dp per meter** at scale 1. A 160 dp button is 0.64 m wide
 display density, or 0.32 m at `Scale(0.5f)`. Each panel wraps its own content. Give
 expanding layouts a width such as `Modifier.width(160.dp)` because `fillMaxWidth()`
 can take the entire display width. Set `unlit = false` for a surface that reacts to lights.
+To use a fixed number of pixels per meter across density changes, set `apply = { pxPerUnits = 500f }`.
 
 ### Facing the camera
 
 By default the front faces the active camera and the top stays toward world +Y.
-Pass `cameraPositionProvider = null` for a fixed orientation. The node applies
-`rotation` again as soon as the provider becomes null. A custom provider works just as on
-[BillboardNode](#billboardnode) and [TextNode](#textnode).
+Pass `rotation = Rotation(y = 30f)` for a fixed orientation, or `Rotation(x = 0f)`
+to face straight down the local +Z axis. A fixed rotation takes precedence over any
+`cameraPositionProvider`. Set `rotation = null` to follow the camera or your custom target again.
 
 For an upright sign that only turns around the vertical axis, report the camera at the
 height of the card.
@@ -1031,13 +1035,17 @@ SceneView {
 
 ### Gotchas
 
-- **The first panel opens a shared window.** It detaches on pause or when the last panel leaves.
+- **The first panel opens a shared window.** It stays attached until the scene pauses or leaves,
+  even when you replace the only panel.
   Each panel still owns a `SurfaceTexture`, a `FrameLayout` and a `ComposeView`. To supply a manager
   with the new defaults, pass `viewNodeWindowManager = manager` once to either scene.
-- **Passing a manager directly to a node preserves the earlier behavior.** It takes precedence over
+- **Passing a manager directly to a node is deprecated in 4.87.** It takes precedence over
   the scene manager. The node uses a separate composition, 250 pixels per meter, lighting and a
-  fixed rotation by default. Give siblings sharing a legacy manager equal sizes. Before 4.87 use
-  `val manager = rememberViewNodeManager()` and `ViewNode(windowManager = manager)`.
+  fixed rotation by default. Panels sharing a legacy manager take the largest panel's size.
+  Before 4.87 use `val manager = rememberViewNodeManager()` and `ViewNode(windowManager = manager)`.
+- A `Popup` or `DropdownMenu` opens a separate Android window outside the panel.
+- A `TextField` cannot open the soft keyboard.
+- `LocalView` belongs to the hidden window. Capture the scene's view outside the panel if needed.
 - **The UI receives touches.** The node maps the picking ray to a pixel on either face.
   A tap consumed by the UI stays there. A drag orbits the scene unless a widget claims it,
   for example to scroll a list. A Material `Surface` or `Card` consumes taps even with no
@@ -1943,8 +1951,10 @@ fun CameraFacingBadge(bitmap: android.graphics.Bitmap) {
 
 ### What "facing the camera" means
 
-`BillboardNode`, `TextNode` and [ViewNode](#viewnode) take `cameraPositionProvider: (() -> Position)?`.
-The default is `null` except on `ViewNode` without a manager argument, which uses the active camera.
+[ViewNode](#viewnode) uses the active camera or your `cameraPositionProvider` when `rotation` is null.
+An explicit rotation fixes the panel. On `BillboardNode`, `TextNode` and the deprecated
+`ViewNode(windowManager = …)`, the provider defaults to `null` and takes precedence over rotation
+when set.
 
 - **A full look-at.** The front of the quad points at the position you return and its top edge
   stays toward world `+Y`: it yaws and pitches, and never rolls.
@@ -1956,7 +1966,7 @@ The default is `null` except on `ViewNode` without a manager argument, which use
   `{ cameraNode.worldPosition + cameraNode.worldQuaternion * Position(z = 100f) }`. Facing the eye suits a label near the view center that should turn
   toward the viewer.
 - **It follows the camera, the node and its parent.** A label on a turntable keeps facing you.
-- **It follows recomposition.** Swap the provider or pass `null` to reapply `rotation`.
+- **It follows recomposition.** You can change the target as the scene changes.
   Clearing the node's `cameraPositionProvider` property directly leaves it as last turned.
 - **While it is set, the node owns its orientation.** A `rotation` or `quaternion` written by
   hand is overwritten. Set the provider through the parameter, not inside `apply`.

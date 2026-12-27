@@ -100,7 +100,7 @@ import io.github.sceneview.utils.detachedSurfaceTexture
  * pixel, because the mapping above works from the quad's own transform.
  *
  * ```kotlin
- * // The Compose DSL supplies the scene camera when you omit the window manager.
+ * // The Compose DSL supplies the scene camera when you omit rotation and windowManager.
  * SceneView {
  *     ViewNode { Card { Text("Always readable") } }
  * }
@@ -125,12 +125,23 @@ class ViewNode(
     cameraPositionProvider: (() -> Position)? = null,
 ) : PlaneNode(engine = engine) {
 
-    // Updated when the view is added to the view manager
-    var pxPerUnits = VIEW_PIXELS_PER_UNIT
+    private var defaultPixelsPerUnit = VIEW_PIXELS_PER_UNIT
+    private var customPixelsPerUnit: Float? = null
+
+    /** An explicit number of pixels per meter overrides the Compose density, even if equal today. */
+    var pxPerUnits: Float
+        get() = customPixelsPerUnit ?: defaultPixelsPerUnit
         set(value) {
-            field = value
+            customPixelsPerUnit = value
             updateGeometrySize()
         }
+
+    internal fun updateDensity(density: Float) {
+        val pixelsPerUnit = VIEW_PIXELS_PER_UNIT * density
+        if (customPixelsPerUnit != null || defaultPixelsPerUnit == pixelsPerUnit) return
+        defaultPixelsPerUnit = pixelsPerUnit
+        updateGeometrySize()
+    }
 
     var viewSize = Size(0.0f)
         set(value) {
@@ -552,7 +563,7 @@ class ViewNode(
                 // Owner already attached. The window can only be added to the system WindowManager
                 // after the activity has finished resuming, so defer the attach via post().
                 ownerView.post {
-                    // A pause, a new owner or the last panel leaving can beat this post.
+                    // A pause, a new owner or the scene leaving can beat this post.
                     if (destroyed || generation != resumeGeneration) return@post
                     if (ownerView.isAttachedToWindow) {
                         clearPendingAttach()
