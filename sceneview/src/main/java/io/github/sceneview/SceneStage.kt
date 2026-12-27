@@ -1,5 +1,8 @@
 package io.github.sceneview
 
+import android.content.Context
+import android.graphics.Color
+import android.util.TypedValue
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -10,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import com.google.android.filament.Engine
 import io.github.sceneview.environment.Environment
@@ -111,15 +115,21 @@ class SceneStage(
     val groundShadow: Boolean = true,
     val framing: Boolean = true,
     val darkBackground: Boolean? = null,
+    /**
+     * Experiment, never released: an ordinary opaque surface in the background color of the window
+     * (`android:colorBackground`) instead of the black one. It does nothing on a see-through stage.
+     */
+    val windowBackground: Boolean = false,
 ) {
     override fun equals(other: Any?): Boolean = other is SceneStage &&
         transparentBackground == other.transparentBackground &&
         groundShadow == other.groundShadow && framing == other.framing &&
-        darkBackground == other.darkBackground
+        darkBackground == other.darkBackground &&
+        windowBackground == other.windowBackground
 
     override fun hashCode(): Int =
         (if (transparentBackground) 1 else 0) + (if (groundShadow) 2 else 0) +
-            (if (framing) 4 else 0) + 8 * (darkBackground?.let { if (it) 2 else 1 } ?: 0)
+            (if (windowBackground) 32 else 0) + (if (framing) 4 else 0) + 8 * (darkBackground?.let { if (it) 2 else 1 } ?: 0)
 
     override fun toString(): String = "SceneStage(transparentBackground=$transparentBackground, " +
         "groundShadow=$groundShadow, framing=$framing, darkBackground=$darkBackground)"
@@ -127,6 +137,9 @@ class SceneStage(
     companion object {
         /** See-through background, ground shadow, three-quarter framing. */
         val Studio = SceneStage()
+
+        /** Experiment: [Studio] on an opaque surface that has the background color of the window. */
+        val Window = SceneStage(transparentBackground = false, windowBackground = true)
 
         /** Nothing: an opaque black background and the camera where it is put. */
         val None = SceneStage(
@@ -261,7 +274,17 @@ internal data class StagePlan(
     val framing: Boolean,
     /** The person can turn the framed scene: `cameraManipulator` was not `null`. */
     val orbit: Boolean = true,
+    /** The opaque surface is cleared to the background color of the window, not to black. */
+    val windowBackground: Boolean = false,
 )
+
+/** The background color of the window's theme, or `null` when the theme has none. */
+internal fun Context.windowBackgroundColor(): Int? {
+    val value = TypedValue()
+    val found = theme.resolveAttribute(android.R.attr.colorBackground, value, true) &&
+        value.type in TypedValue.TYPE_FIRST_COLOR_INT..TypedValue.TYPE_LAST_COLOR_INT
+    return if (found) value.data else null
+}
 
 /**
  * Each argument of the caller's replaces its part of the stage and nothing else. `null` is "not
@@ -286,6 +309,7 @@ internal fun resolveStage(
         groundShadow = stage.groundShadow,
         framing = stage.framing && leavesCamera,
         orbit = orbit,
+        windowBackground = stage.windowBackground && opaque && isOpaque == null,
     )
 }
 
@@ -662,6 +686,8 @@ internal fun rememberStageState(
     state.isDark = stage.darkBackground ?: when {
         // What lies behind the ground is the sky, a black view or the app's screen.
         environment.hasSky -> false
+        plan.windowBackground -> LocalContext.current.windowBackgroundColor()
+            ?.let { Color.luminance(it) < 0.5f } ?: isSystemInDarkTheme()
         plan.isOpaque -> true
         else -> isSystemInDarkTheme()
     }

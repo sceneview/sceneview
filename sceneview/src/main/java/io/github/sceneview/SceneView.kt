@@ -10,6 +10,7 @@ import io.github.sceneview.core.model.ModelUnit
 
 import android.content.Context
 import android.content.Context.WINDOW_SERVICE
+import android.graphics.Color as AndroidColor
 import android.opengl.EGLContext
 import android.view.MotionEvent
 import android.view.SurfaceView
@@ -606,8 +607,13 @@ fun SceneView(
         requestRender = frameRateGate::requestRender,
     )
     val stagedSeeThrough = stageState.plan.seeThrough
+    // The window's color is written by the clear, under a view that blends: a sky or an opaque view
+    // would be tone mapped, and white would not stay white.
+    val windowBackground = stageState.plan.windowBackground
+    val windowColor =
+        if (windowBackground) LocalContext.current.windowBackgroundColor() ?: 0xFF000000.toInt() else null
     @Suppress("NAME_SHADOWING")
-    val environment = if (stagedSeeThrough && !environment.hasSky) {
+    val environment = if ((stagedSeeThrough || windowBackground) && !environment.hasSky) {
         // See-through: nothing is drawn behind the content, not even a transparent skybox.
         remember(environment) { environment.copy(skybox = null) }
     } else {
@@ -726,12 +732,13 @@ fun SceneView(
     DisposableEffect(contentPaddingBinding) {
         onDispose { contentPaddingBinding.release() }
     }
-    LaunchedEffect(view, isOpaque) {
+    LaunchedEffect(view, isOpaque, windowBackground) {
         // Pair with `uiHelper.isOpaque` set in SceneRenderer.attachToSurfaceView/
         // TextureView (#1077). Without this, the fragment pipeline blends opaque
         // even when the swap chain is CONFIG_TRANSPARENT — nothing under the
         // SceneView shows through.
-        view.blendMode = if (isOpaque) BlendMode.OPAQUE else BlendMode.TRANSLUCENT
+        view.blendMode =
+            if (isOpaque && !windowBackground) BlendMode.OPAQUE else BlendMode.TRANSLUCENT
         frameRateGate.requestRender()
     }
     // Keyed `LaunchedEffect` so the preset is reapplied ONLY when `renderQuality`
@@ -740,10 +747,13 @@ fun SceneView(
     // `view.bloomOptions.strength`, etc. tweaks — breaking the contract documented
     // at `RenderQuality.kt`'s "Apply additional View tweaks AFTER calling this —
     // they will not be undone".
-    LaunchedEffect(view, renderQuality, stagedSeeThrough) {
+    LaunchedEffect(view, renderQuality, stagedSeeThrough, windowBackground) {
         // A scene its stage made see-through takes its silhouettes from multisampling: FXAA
         // reads the transparent black around the content, not the screen behind it.
-        view.applyStagedRenderQuality(renderQuality, stagedSeeThrough = stagedSeeThrough)
+        view.applyStagedRenderQuality(
+            renderQuality,
+            stagedSeeThrough = stagedSeeThrough || windowBackground,
+        )
         // MSAA, FXAA, bloom, dynamic resolution: the same scene renders differently from now on.
         frameRateGate.requestRender()
     }
@@ -767,11 +777,22 @@ fun SceneView(
     // applies once per change instead of allocating a `ClearOptions` + issuing a JNI
     // `setClearOptions` on every recomposition (mirrors the `renderQuality` effect
     // above rather than the per-recomposition `view.*` SideEffect).
-    LaunchedEffect(renderer, isOpaque) {
+    LaunchedEffect(renderer, isOpaque, windowColor) {
         renderer.clearOptions = Renderer.ClearOptions().apply {
             clear = true
-            clearColor = doubleArrayOf(0.0, 0.0, 0.0, if (isOpaque) 1.0 else 0.0)
+            clearColor = if (windowColor == null) {
+                doubleArrayOf(0.0, 0.0, 0.0, if (isOpaque) 1.0 else 0.0)
+            } else {
+                // Written as it is to the swap chain: sRGB, not linear.
+                doubleArrayOf(
+                    AndroidColor.red(windowColor) / 255.0,
+                    AndroidColor.green(windowColor) / 255.0,
+                    AndroidColor.blue(windowColor) / 255.0,
+                    1.0,
+                )
+            }
         }
+        frameRateGate.requestRender()
     }
 
     // ── Camera node — registered so children (HUD nodes) are tracked by the scene manager ─────────

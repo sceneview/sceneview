@@ -74,6 +74,12 @@
             android:name=".RenderPresetQaActivity"
             android:exported="true"
             android:theme="@style/Theme.SceneViewDemo" />
+        <!-- What the stage of a SceneView costs. See StageCostQaActivity.kt. -->
+        <activity
+            android:name=".StageCostQaActivity"
+            android:exported="true"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.SceneViewDemo" />
         <!-- Default camera auto-fit on animated and static content (#5032). -->
         <activity
             android:name=".AutoFitQaActivity"
