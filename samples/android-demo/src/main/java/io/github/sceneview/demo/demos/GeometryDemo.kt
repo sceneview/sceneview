@@ -265,7 +265,8 @@ fun GeometryDemo(onBack: () -> Unit) {
                     GeometryShapes(visibleShapes = state.visibleShapes, materials = materials)
                 }
                 ShadowGround(
-                    size = Size(6f, 0f, 6f),
+                    // Just past the shadows: the shadow map is spread over all of it.
+                    size = Size(2f, 0f, 2f),
                     position = Position(y = -GeometryLayout.STAND_THICKNESS),
                     shadowIntensity = if (isDark) SHADOW_INTENSITY_DARK else SHADOW_INTENSITY_LIGHT,
                 )

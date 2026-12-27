@@ -74,6 +74,7 @@ import io.github.sceneview.node.ModelNode
 import io.github.sceneview.node.Node
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberEnvironmentLoader
+import io.github.sceneview.rememberMainLightNode
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
@@ -187,6 +188,15 @@ fun CameraAndGesturesDemo(onBack: () -> Unit) {
         requestRender = renderInvalidator::requestRender,
     )
     val environment = remember(baseEnvironment, skybox) { baseEnvironment.copy(skybox = skybox) }
+
+    // From the left, so that the shadow lies beside the subject in the opening shot.
+    val keyLight = rememberMainLightNode(engine) { lightDirection = KEY_LIGHT_DIRECTION }
+    LaunchedEffect(keyLight) {
+        // The shadow map covers the floor in view: over all of it, the subject gets a few blurred
+        // texels. This reaches the subject from the farthest the camera goes.
+        keyLight.updateShadowOptions { shadowFar = SHADOW_FAR }
+        renderInvalidator.requestRender()
+    }
 
     // The floor is what makes a camera move legible: orbit swings its perspective lines, pan
     // slides them, and a dolly changes how much of it is in frame. A subject alone on an empty
@@ -428,6 +438,7 @@ fun CameraAndGesturesDemo(onBack: () -> Unit) {
                 materialLoader = materialLoader,
                 environmentLoader = environmentLoader,
                 environment = environment,
+                mainLightNode = keyLight,
                 renderInvalidator = renderInvalidator,
                 // The three subjects are placed *as a composition*: re-centring their union on the
                 // origin would move the stage every time an async model finished loading, and the
@@ -469,9 +480,6 @@ fun CameraAndGesturesDemo(onBack: () -> Unit) {
                     size = Size(x = FLOOR_SIZE, y = 0f, z = FLOOR_SIZE),
                     normal = Direction(y = 1f),
                     materialInstance = floorMaterial,
-                    // It takes shadows and casts none: 90 m of floor would spread the shadow map
-                    // too thin for the camera that stands on it, and streak the floor.
-                    apply = { isShadowCaster = false },
                 ) {
                     // Children of the floor: a drag slides a node over its parent's surface, and
                     // does nothing without one.
@@ -549,6 +557,11 @@ private class FloorDrag : NodeEditingListener {
  * floor ends in the horizon glow, never on an edge.
  */
 private const val FLOOR_SIZE: Float = 90f
+
+private val KEY_LIGHT_DIRECTION = Direction(0.7f, -1f, -0.1f)
+
+/** Distance from the camera, in meters, up to which the floor shows shadows. */
+private const val SHADOW_FAR: Float = 15f
 
 /**
  * What the HUD prints, sampled from the rig at most once per displayed frame.
