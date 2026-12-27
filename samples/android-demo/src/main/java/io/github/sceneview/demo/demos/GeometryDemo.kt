@@ -32,6 +32,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.google.android.filament.MaterialInstance
+import com.google.android.filament.View
 import io.github.sceneview.ExperimentalSceneViewApi
 import io.github.sceneview.SceneScope
 import io.github.sceneview.SceneView
@@ -76,6 +77,7 @@ import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberMainLightNode
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberRenderInvalidator
+import io.github.sceneview.rememberView
 import io.github.sceneview.sample.LifecycleAwareLaunchedEffect
 import io.github.sceneview.sample.rememberMaterialInstance
 import io.github.sceneview.sample.ui.LabeledSlider
@@ -235,6 +237,7 @@ fun GeometryDemo(onBack: () -> Unit) {
 
             val cameraNode = rememberCameraNode(engine) { focalLength = GeometryLayout.FOCAL_LENGTH_MM }
 
+            val view = rememberView(engine)
             SceneView(
                 modifier = Modifier.fillMaxSize().demoStudioBackdrop(frame.contentPadding),
                 contentPadding = frame.contentPadding,
@@ -242,6 +245,7 @@ fun GeometryDemo(onBack: () -> Unit) {
                 mainLightNode = keyLight,
                 onFrame = firstFrame.onFrame,
                 engine = engine,
+                view = view,
                 materialLoader = materialLoader,
                 environmentLoader = environmentLoader,
                 environment = environment,
@@ -270,6 +274,15 @@ fun GeometryDemo(onBack: () -> Unit) {
                     position = Position(y = -GeometryLayout.STAND_THICKNESS),
                     shadowIntensity = if (isDark) SHADOW_INTENSITY_DARK else SHADOW_INTENSITY_LIGHT,
                 )
+            }
+            // FXAA cannot smooth an outline against a see-through background: multisampling does.
+            // Under `SceneView`, whose render quality writes these two settings first.
+            LaunchedEffect(view) {
+                view.multiSampleAntiAliasingOptions = view.multiSampleAntiAliasingOptions.apply {
+                    enabled = true
+                    sampleCount = 4
+                }
+                view.antiAliasing = View.AntiAliasing.NONE
             }
         }
     }
