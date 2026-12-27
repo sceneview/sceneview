@@ -23,6 +23,7 @@ import com.google.android.filament.View
 import io.github.sceneview.SceneStage
 import io.github.sceneview.RenderQuality
 import io.github.sceneview.SceneView
+import io.github.sceneview.core.splat.SplatCloud
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberScene
 import io.github.sceneview.rememberView
@@ -345,6 +346,60 @@ class DefaultLookRenderTest {
                 widest > shot.width / 10
             )
         }
+    }
+
+    @Test
+    fun a_scan_given_a_size_stands_on_the_ground_with_the_rest() {
+        StageScreen(dark = false).use { screen ->
+            val shot = screen.shoot("default_look_scan") { loaded ->
+                SceneView(
+                    Modifier.fillMaxSize(),
+                    onFrame = shown(loaded),
+                    stage = SceneStage.Studio
+                ) {
+                    LaunchedEffect(Unit) { loaded.incrementAndGet() }
+                    // Held in the air on the left: the ground is under the foot of the scan.
+                    CubeNode(size = Size(0.4f), position = Position(x = -0.9f, y = 0.7f))
+                    SplatNode(
+                        splatCloud = remember { vase() },
+                        scaleToUnits = 1f,
+                        centerOrigin = Position(0f, -1f, 0f),
+                        position = Position(x = 0.5f),
+                        apply = { adaptiveDetail = false },
+                    )
+                }
+            }
+            val shaded = shadowColumns(shot)
+            val underTheScan = (shot.width / 2 until shot.width).count { shaded[it] }
+            assertTrue(
+                "the scan, on the right, has a shadow on $underTheScan columns of ${shot.width}",
+                underTheScan > shot.width / 10
+            )
+        }
+    }
+
+    /** The scan of an orange vase, narrow at its foot, 2 m high in its file. */
+    private fun vase(): SplatCloud {
+        val around = 40
+        val rows = 60
+        val count = around * rows
+        val positions = FloatArray(count * 3)
+        for (i in 0 until count) {
+            val angle = 2 * Math.PI * (i % around) / around
+            val height = i / around / (rows - 1f)
+            val radius = 0.15 + 0.35 * height
+            positions[3 * i] = (radius * kotlin.math.cos(angle)).toFloat()
+            positions[3 * i + 1] = 2f * height
+            positions[3 * i + 2] = (radius * kotlin.math.sin(angle)).toFloat()
+        }
+        return SplatCloud(
+            count = count,
+            positions = positions,
+            scales = FloatArray(count * 3) { 0.03f },
+            rotations = FloatArray(count * 4) { if (it % 4 == 3) 1f else 0f },
+            colors = FloatArray(count * 3) { floatArrayOf(1f, 0.35f, 0.05f)[it % 3] },
+            opacities = FloatArray(count) { 0.95f },
+        )
     }
 
     @Test
