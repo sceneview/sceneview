@@ -68,11 +68,14 @@ internal class SceneTouchDispatcher(
         // Decide before recognition, including the synchronous double-tap callback (#3608).
         owner.onTouchEvent(event, hit?.node, detector, gestures.emptySpaceEditTarget)
         val absorbed = owner.node != null
+        // A touch stops a coasting camera, even on an editable node, and before the callback of a
+        // double tap, which may set the camera going again.
+        val down = event.actionMasked == MotionEvent.ACTION_DOWN
+        if (down) detector?.onTouchEvent(event)
         // A ViewNode may have handed back a drag. Start here, after the samples it kept (#4033).
         replayHandedBackDown(event, captured, hit, gestures, detector, absorbed)
         gestures.onTouchEvent(event, hit)
-        // Even a touch on an editable node stops a coasting camera.
-        if (!absorbed || event.actionMasked == MotionEvent.ACTION_DOWN) detector?.onTouchEvent(event)
+        if (!down && !absorbed) detector?.onTouchEvent(event)
     }
 }
 

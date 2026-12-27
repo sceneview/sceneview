@@ -1,6 +1,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { SYMBOLS } from "./generated/symbols.js";
 import { LATEST_SCENEVIEW_RELEASE } from "./generated/version.js";
+import { closingBracket, splitArguments } from "./kotlin-scan.js";
 import { SAMPLES } from "./samples.js";
 import { formatValidationReport, validateCode } from "./validator.js";
 
@@ -1157,6 +1159,90 @@ describe("api/dynamic-sky-outside-scene", () => {
 });
 
 // ─── symbols/unknown-parameter ──────────────────────────────────────────────
+
+describe("symbols/deprecated-parameter", () => {
+  const RULE = "symbols/deprecated-parameter";
+
+  /** Every composable overload of the index: its name, its parameters and those it requires. */
+  const overloads = Object.values(SYMBOLS.signatures)
+    .flatMap((declared) => Object.values(declared).flat())
+    .flatMap((signature) => {
+      const [head, name] =
+        /@Composable .*?\bfun (?:<[^>]+> )?(?:[\w.<>]+\.)?(\w+)\(/.exec(signature) ?? [];
+      if (!head) return [];
+      const open = signature.indexOf(head) + head.length - 1;
+      const parameters = splitArguments(signature, open, closingBracket(signature, open)).flatMap(
+        ({ start, end }) => {
+          const text = signature.slice(start, end).replace(/@\w+(?:\([^)]*\))?\s*/g, "");
+          const parameter = /^\s*(?:vararg )?(\w+)\s*:/.exec(text)?.[1];
+          return parameter ? [{ parameter, required: !/[^=]=[^=]|^vararg/.test(text) }] : [];
+        }
+      );
+      return [{ name, parameters, deprecated: signature.startsWith("@Deprecated") }];
+    });
+
+  it("lets through every call that a deprecated overload takes, and says so", () => {
+    const deprecated = overloads.filter((each) => each.deprecated);
+    expect(deprecated.length).toBeGreaterThan(5);
+    for (const { name, parameters } of deprecated) {
+      const current = overloads.filter((each) => each.name === name && !each.deprecated);
+      const kept = current.flatMap((each) => each.parameters.map(({ parameter }) => parameter));
+      const dropped = parameters
+        .map(({ parameter }) => parameter)
+        .filter((parameter) => current.length && !kept.includes(parameter));
+      const everything = parameters.map(({ parameter }) => parameter);
+      const least = parameters
+        .filter(({ parameter, required }) => required || dropped.includes(parameter))
+        .map(({ parameter }) => parameter);
+      for (const names of [everything, least]) {
+        const call = `${name}(${names.map((each) => `${each} = given`).join(", ")})`;
+        const issues = validateCode(/^(?:AR)?Scene/.test(name) ? call : `SceneView { ${call} }`);
+        expect(
+          issues.filter(
+            ({ rule, severity }) => rule.startsWith("symbols/") && severity === "error"
+          ),
+          call
+        ).toEqual([]);
+        for (const parameter of dropped) {
+          const said = issues.filter(({ message }) => message.includes(`\`${parameter}\``));
+          expect(said, `${call}: ${parameter}`).toHaveLength(1);
+          expect(said[0].severity).toBe("warning");
+        }
+      }
+    }
+  });
+
+  it("shows the current form", () => {
+    const [caps, ...others] = validateCode("SceneView {\n  TubeNode(caps = true)\n}");
+    expect(others).toEqual([]);
+    expect(caps).toMatchObject({ rule: RULE, severity: "warning", line: 2 });
+    expect(caps.message).toContain("`caps`");
+    expect(caps.message).toContain("capStyle: Tube.CapStyle");
+
+    const issues = validateCode("PhysicsNode(node = ball, mass = 1f, radius = 0.15f)");
+    expect(issues).toMatchObject([{ rule: RULE, severity: "warning" }]);
+    expect(issues[0].message).toContain("PhysicsNode(node: Node, restitution: Float");
+  });
+
+  it("leaves `cameraExposure` to its own rule", () => {
+    expect(ruleIds("ARSceneView(cameraExposure = 0.5f) { }")).toEqual(["ar/camera-exposure-scale"]);
+    expect(validateCode("ARSceneView(cameraExposure = null) { }")).toEqual([]);
+  });
+
+  it("still refuses what no overload takes", () => {
+    const errors = (code: string) =>
+      validateCode(code).flatMap(({ severity, message }) =>
+        severity === "error" ? [message] : []
+      );
+    const [mixed, ...others] = errors(
+      "SceneView { TubeNode(caps = true, capStyle = Tube.CapStyle.Round) }"
+    );
+    expect(others).toEqual([]);
+    expect(mixed).toContain("`caps`");
+    expect(errors("SceneView { TubeNode(caps = true, bogus = 1f) }").join()).toContain("`bogus`");
+    expect(errors("PhysicsNode(mass = 1f, radius = 0.15f)").join()).toContain("`node: Node`");
+  });
+});
 
 describe("symbols/unknown-parameter", () => {
   const RULE = "symbols/unknown-parameter";

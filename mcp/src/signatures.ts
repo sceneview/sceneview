@@ -10,6 +10,7 @@ export interface Parameter {
 }
 
 let composables: Map<string, Parameter[][]> | undefined;
+let deprecated: Map<string, Parameter[][]> | undefined;
 
 /**
  * The parameters of the composable `name`, one list for each overload, or `undefined` when SceneView
@@ -17,15 +18,19 @@ let composables: Map<string, Parameter[][]> | undefined;
  * `get_api_surface` starts from is that of the last release, without the less common composables.
  */
 export function composableOverloads(name: string): Parameter[][] | undefined {
-  composables ??= readComposables(
-    Object.values(SYMBOLS.signatures).flatMap((declared) =>
-      Object.values(declared).flatMap((signatures) => {
-        const current = signatures.filter(isCurrent);
-        return current.length ? current : signatures;
-      })
-    )
-  );
+  composables ??= readComposables((signatures) => {
+    const current = signatures.filter(isCurrent);
+    return current.length ? current : signatures;
+  });
   return composables.get(name);
+}
+
+/** The deprecated overloads of a composable that has current ones: they compile, with a warning. */
+export function deprecatedOverloads(name: string): Parameter[][] {
+  deprecated ??= readComposables((signatures) =>
+    signatures.some(isCurrent) ? signatures.filter((each) => each.startsWith("@Deprecated")) : []
+  );
+  return deprecated.get(name) ?? [];
 }
 
 /** The 2.x names, and their replacement. */
@@ -34,9 +39,11 @@ export const DEPRECATED_SCENES: Record<string, string> = {
   ARScene: "ARSceneView",
 };
 
-function readComposables(signatures: string[]): Map<string, Parameter[][]> {
+/** Name → the parameters of the overloads that `pick` keeps, among those of one package or class. */
+function readComposables(pick: (signatures: string[]) => string[]): Map<string, Parameter[][]> {
   const result = new Map<string, Parameter[][]>();
-  for (const line of signatures) {
+  const declared = Object.values(SYMBOLS.signatures).flatMap((each) => Object.values(each));
+  for (const line of declared.flatMap(pick)) {
     const match =
       /@Composable\s+(?:@\w+\s+)*(?:inline\s+)?fun\s+(?:<[^>]+>\s+)?(?:[\w.<>]+\.)?(\w+)\(/.exec(
         line

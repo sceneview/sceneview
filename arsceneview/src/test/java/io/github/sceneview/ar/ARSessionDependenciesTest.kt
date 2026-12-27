@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -53,6 +54,7 @@ import io.github.sceneview.ar.physics.DepthColliderWiringTest
 import io.github.sceneview.collision.CollisionSystem
 import io.github.sceneview.gesture.GestureDetector
 import io.github.sceneview.gesture.MoveGestureDetector
+import io.github.sceneview.gesture.arTouchDispatcher
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.math.Position
 import io.github.sceneview.ar.scene.OwnedVisualizers
@@ -84,6 +86,8 @@ import org.robolectric.util.ReflectionHelpers
 import java.util.IdentityHashMap
 import java.nio.FloatBuffer
 import java.nio.ShortBuffer
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
@@ -986,6 +990,156 @@ class ARSessionDependenciesTest {
             assertEquals(1, ends)
             assertSame(anchor, node.anchor)
         }
+    }
+
+    @Test
+    fun `a model that leaves with its anchor node during a drag makes no new anchor`() {
+        arCore.resume(context, null)
+        val session = arCore.session!!
+        val node = anchorNode(session).apply { isEditable = true }
+        node.update(session, frame(session, 0L))
+        val model = Node(engine).apply {
+            isEditable = true
+            isPositionEditable = false
+            parent = node
+        }
+        val unused = nativeObject(Anchor::class.java, session)
+        worldAnchors.addLast(unused)
+        val detector = MoveGestureDetector(context, object : MoveGestureDetector.SimpleOnMoveListener {})
+        val event = MotionEvent.obtain(0L, 0L, MotionEvent.ACTION_MOVE, 0f, 0f, 0)
+
+        assertTrue(model.onMoveBegin(detector, event))
+        node.destroy()
+        model.onMoveEnd(detector, event)
+        event.recycle()
+
+        assertSame("still to be made", unused, worldAnchors.singleOrNull())
+    }
+
+    @Test
+    @Config(shadows = [DragCamera::class])
+    fun `an object whose model is replaced during a gesture or its glide is placed again`() {
+        // Where the fingers are, every 16 ms, in pixels around the object.
+        val drag = List(6) { listOf(20f * it - 40f to 0f) }
+        val pinch = List(8) { listOf(100f + 30f * it to 0f, -100f - 30f * it to 0f) }
+        val twist = List(8) {
+            val angle = 0.15f * it
+            listOf(200f * cos(angle) to 200f * sin(angle), -200f * cos(angle) to -200f * sin(angle))
+        }
+        arCore.resume(context, null)
+        val stuck = mutableListOf<String>()
+        for ((name, path) in listOf("drag" to drag, "pinch" to pinch, "twist" to twist)) {
+            if (!isPlacedAfter(path, replacedInGlide = false)) stuck += "$name, under the fingers"
+            if (!isPlacedAfter(path, replacedInGlide = true)) stuck += "$name, in its glide"
+        }
+        assertEquals("still being adjusted", emptyList<String>(), stuck)
+    }
+
+    /** The real pivot of [AutoPlacementNode] on its anchor; another model takes the place of the one touched. */
+    private fun isPlacedAfter(path: List<List<Pair<Float, Float>>>, replacedInGlide: Boolean): Boolean {
+        val session = arCore.session!!
+        val arFrame = frame(session, 0L)
+        val floor = nativeObject(Plane::class.java, session)
+        reportedPlanes[session] = listOf(floor)
+        val state = AutoPlacementState()
+        val placed = state.placeOn(session, arFrame, floor)
+        trackableAnchors[floor] = nativeObject(Anchor::class.java, session)
+        Shadow.extract<NativeFrame>(arFrame).dragHits = { x -> listOf(floorHit(floor, -1f, (x - 1000f) / 1000f)) }
+        val view = View.wrap(1L).apply {
+            viewport = Viewport(0, 0, 2000, 2000)
+            camera = com.google.android.filament.Camera.wrap(1L)
+        }
+        val scope = ARSceneScope(
+            engine = engine,
+            modelLoader = allocateWithoutJni(io.github.sceneview.loaders.ModelLoader::class.java),
+            materialLoader = allocateWithoutJni(MaterialLoader::class.java),
+            environmentLoader = allocateWithoutJni(io.github.sceneview.loaders.EnvironmentLoader::class.java),
+            _nodes = mutableStateListOf(),
+        )
+        var isPlaced = false
+        var model by mutableStateOf(0)
+        lateinit var shown: Node
+        val gestures = GestureDetector(context, null)
+        val dispatch = arTouchDispatcher(gestures, { io.github.sceneview.collision.HitResult(shown) }, { _, _ -> false })
+        var now = 1_000L
+        fun send(action: Int, fingers: List<Pair<Float, Float>>) {
+            val event = MotionEvent.obtain(
+                1_000L, now, action, fingers.size,
+                Array(fingers.size) { MotionEvent.PointerProperties().apply { id = it } },
+                Array(fingers.size) {
+                    MotionEvent.PointerCoords().apply {
+                        x = 1000f + fingers[it].first
+                        y = 1000f + fingers[it].second
+                        pressure = 1f
+                    }
+                },
+                0, 0, 1f, 1f, 0, 0, 0, 0,
+            )
+            dispatch(event)
+            event.recycle()
+        }
+
+        withComposition({
+            scope.AutoPlacementNode(placed, state) {
+                key(model) {
+                    Node(apply = {
+                        isEditable = true
+                        isPositionEditable = false
+                        isRotationEditable = false
+                        isScaleEditable = false
+                        shown = this
+                    })
+                }
+            }
+        }) { rule ->
+            val root = checkNotNull(placed.anchorNode)
+            root.update(session, arFrame)
+            root.collisionSystem = CollisionSystem(view)
+            fun replaceModel() {
+                val previous = shown
+                model++
+                rule.waitForIdle()
+                assertTrue(previous.isDestroyed)
+                assertNotSame(previous, shown)
+            }
+            val second = 1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT
+            send(MotionEvent.ACTION_DOWN, path[0].take(1))
+            if (path[0].size > 1) send(MotionEvent.ACTION_POINTER_DOWN or second, path[0])
+            for (fingers in path.drop(1)) {
+                now += 16L
+                send(MotionEvent.ACTION_MOVE, fingers)
+            }
+            assertEquals(PlacementPhase.ADJUSTING, state.phase)
+            if (!replacedInGlide) replaceModel()
+            now += 1L
+            if (path[0].size > 1) send(MotionEvent.ACTION_POINTER_UP or second, path.last())
+            send(MotionEvent.ACTION_UP, path.last().take(1))
+            if (replacedInGlide) {
+                assertTrue(gestures.isCoasting)
+                replaceModel()
+            }
+            repeat(300) { gestures.advanceInertia(1f / 60f) }
+            assertFalse(gestures.isCoasting)
+            // On its anchor again, too: a drag holds the object away from it.
+            isPlaced = state.phase == PlacementPhase.PLACED && root.updateAnchorPose
+        }
+        return isPlaced
+    }
+
+    private fun withComposition(content: @Composable () -> Unit, block: (ComposeContentTestRule) -> Unit) {
+        val app = RuntimeEnvironment.getApplication()
+        shadowOf(app.packageManager).addActivityIfNotPresent(
+            ComponentName(app.packageName, ComponentActivity::class.java.name)
+        )
+        val rule = createComposeRule()
+        val body = object : Statement() {
+            override fun evaluate() {
+                rule.setContent(content)
+                rule.waitForIdle()
+                block(rule)
+            }
+        }
+        rule.apply(body, Description.createTestDescription(javaClass, "composition")).evaluate()
     }
 
     /** One millimeter per pixel, looking down at the floor or straight at the wall. */

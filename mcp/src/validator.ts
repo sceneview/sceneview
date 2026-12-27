@@ -16,7 +16,12 @@ import {
 } from "./kotlin-scan.js";
 import { anchorsReplaced, changesAsleep } from "./lost-changes.js";
 import { readOnceParameters } from "./read-once.js";
-import { composableOverloads, DEPRECATED_SCENES, type Parameter } from "./signatures.js";
+import {
+  composableOverloads,
+  DEPRECATED_SCENES,
+  deprecatedOverloads,
+  type Parameter,
+} from "./signatures.js";
 import {
   choiceForms,
   choiceParameters,
@@ -157,25 +162,44 @@ function viewNodeCalls(code: string, blanked: string) {
     });
 }
 
+/** What each overload that has room for the arguments of the call still requires. */
+function missingFrom(call: ComposableCall, overloads: Parameter[][]): Parameter[][] {
+  return overloads
+    .filter(
+      (parameters) =>
+        call.positional <= parameters.length &&
+        call.names.every((name) => parameters.some((parameter) => parameter.name === name))
+    )
+    .map((parameters) =>
+      parameters.filter(
+        ({ name, optional }, i) =>
+          !optional &&
+          i >= call.positional &&
+          !call.names.includes(name) &&
+          !(call.lambda !== undefined && i === parameters.length - 1)
+      )
+    );
+}
+
 /** What the closest overload still requires, `undefined` when one takes the call as it is. */
 function missingArguments(call: ComposableCall): Parameter[] | undefined {
-  let fewest: Parameter[] | undefined;
-  for (const parameters of call.overloads) {
-    if (call.positional > parameters.length) continue;
-    if (call.names.some((name) => !parameters.some((parameter) => parameter.name === name))) {
-      continue;
-    }
-    const missing = parameters.filter(
-      ({ name, optional }, i) =>
-        !optional &&
-        i >= call.positional &&
-        !call.names.includes(name) &&
-        !(call.lambda !== undefined && i === parameters.length - 1)
-    );
-    if (!missing.length) return undefined;
-    if (!fewest || missing.length < fewest.length) fewest = missing;
-  }
-  return fewest;
+  const current = missingFrom(call, call.overloads);
+  const deprecated = missingFrom(call, deprecatedOverloads(call.name));
+  if ([...current, ...deprecated].some((missing) => !missing.length)) return undefined;
+  return (current.length ? current : deprecated).sort((a, b) => a.length - b.length)[0];
+}
+
+/** `node: Node`. The sources import some types under another name, `NodeImpl`. */
+const declared = ({ name, type }: Parameter) => `${name}: ${type.replace(/Impl\b/g, "")}`;
+
+/** `TubeNode(points: List<Position>, …)`, the current overload that takes the rest of the call. */
+function currentForm(call: ComposableCall, dropped: string): string {
+  const others = call.names.filter((name) => name !== dropped);
+  const form =
+    call.overloads.find((overload) =>
+      others.every((name) => overload.some((parameter) => parameter.name === name))
+    ) ?? call.overloads[0];
+  return `\`${call.name}(${form.map(declared).join(", ")})\``;
 }
 
 const DECLARE_NODES =
@@ -1818,7 +1842,8 @@ const RULES: Rule[] = [
   },
 
   {
-    // `ModelNode(onTap = …)`: a named argument that no overload of a SceneView composable has.
+    // `ModelNode(onTap = …)`: a named argument that no overload of a SceneView composable has, or
+    // that only a deprecated one has.
     id: "symbols/unknown-parameter",
     severity: "error",
     check(code) {
@@ -1844,6 +1869,17 @@ const RULES: Rule[] = [
           // Only deprecated overloads take these arguments. Their own rules explain the migration.
           if (name === "windowManager" && call.name === "ViewNode") continue;
           if (name === "cameraExposure" && /^(ARScene|ARSceneView)$/.test(call.name)) continue;
+          const deprecated = deprecatedOverloads(call.name);
+          if (deprecated.flat().some((parameter) => parameter.name === name)) {
+            const compiles = missingFrom(call, deprecated).length > 0;
+            issues.push({
+              severity: compiles ? "warning" : "error",
+              rule: "symbols/deprecated-parameter",
+              message: `Only a deprecated overload of \`${call.name}\` has \`${name}\`${compiles ? ": it compiles with a warning" : ", and it does not take the rest of this call"}. The current form is ${currentForm(call, name)}.`,
+              line: call.line,
+            });
+            continue;
+          }
           const hint = name === "childNodes" ? ` ${DECLARE_NODES}` : didYouMean(name, parameters);
           report(`\`${call.name}\` has no parameter \`${name}\`.${hint}`);
         }
@@ -1865,7 +1901,7 @@ const RULES: Rule[] = [
         if (/\.\.\.|…/.test(source.slice(call.start, call.end))) continue;
         const missing = missingArguments(call);
         if (!missing?.length) continue;
-        const list = missing.map(({ name, type }) => `\`${name}: ${type.replace("Impl.", ".")}\``);
+        const list = missing.map((parameter) => `\`${declared(parameter)}\``);
         const hint = missing.map(({ name }) => ARGUMENT_SOURCE[name]).find(Boolean);
         issues.push({
           severity: "error",

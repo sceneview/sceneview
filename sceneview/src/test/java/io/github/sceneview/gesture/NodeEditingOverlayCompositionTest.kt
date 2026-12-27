@@ -2,11 +2,17 @@ package io.github.sceneview.gesture
 
 import android.content.ComponentName
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Recomposer
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.google.android.filament.Camera
 import com.google.android.filament.View
@@ -96,6 +102,36 @@ class NodeEditingOverlayCompositionTest {
         compose.mainClock.advanceTimeBy(64)
         angle.assertDoesNotExist()
         scale.assertDoesNotExist()
+    }
+
+    @Test
+    fun `the badges stay on the object in a right-to-left language`() {
+        val node = Node(FilamentWithoutJni.engine())
+        val feedback = NodeEditingFeedbackState(node)
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            Column {
+                for (direction in LayoutDirection.entries) CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                    // One camera each: it pans by the same step every frame.
+                    val view = remember {
+                        View.wrap(1L).apply { camera = Camera.wrap(1L); viewport = Viewport(0, 0, 200, 200) }
+                    }
+                    NodeEditingOverlay(feedback, view, Modifier.size(200.dp))
+                }
+            }
+        }
+        compose.runOnIdle {
+            feedback.onEditingBegin(node, NodeEditingKind.Rotate)
+            feedback.onEditingBegin(node, NodeEditingKind.Scale)
+        }
+        compose.mainClock.advanceTimeBy(200)
+
+        for (badge in listOf("Rotation 0 degrees", "Scale 100 percent")) {
+            val (ltr, rtl) = compose.onAllNodesWithContentDescription(badge).fetchSemanticsNodes()
+                .map { it.boundsInRoot.center.x }
+            assertTrue("$badge is right of the middle", ltr > 105f)
+            assertEquals(badge, ltr, rtl, 0.5f)
+        }
     }
 
     @Implements(Camera::class)
