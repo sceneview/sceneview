@@ -7,12 +7,26 @@ description: "Detect floors, tables, and walls with live growing outlines and a 
 
 # AR Plane Node & Room Surfaces
 
+<div class="sv-recipe-lead" markdown="1">
+<div class="sv-recipe-lead__meta" markdown="1">
+
 Detect floors, tables, and walls with live growing outlines and a 3D model anchored onto them.
 
 Add `implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")` to your app, then paste the Kotlin file below. To see it running, open [Room surfaces](https://sceneview.dev/open/?demo=ar-plane-node) in the Android demo app.
 
 !!! example "Prompt for a coding agent"
     Build an Android AR screen in Jetpack Compose with ARSceneView and PlaneNode that detects horizontal and vertical surfaces, traces each plane's growing polygon perimeter with distinct floor vs wall colors without blocking taps, and anchors a 3D model with a size label onto the detected floor.
+
+</div>
+<div class="sv-recipe-lead__media" markdown="1">
+
+![A street lamp on the wood floor of a real room, with a blue outline around the floor and a label that gives its size](../assets/images/recipes/ar-plane-node.webp){ width=640 height=604 }
+
+From the Room surfaces screen of the Android app: the outline grows as ARCore sees more of the floor.
+{ .sv-shot-cap }
+
+</div>
+</div>
 
 ## Android (Kotlin + Jetpack Compose)
 

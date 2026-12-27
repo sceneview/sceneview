@@ -53,19 +53,11 @@ AR
 
 - [![An orange chair on the wood floor of a real room, seen through an AR camera](assets/images/recipes/ar-tap-to-place.webp){ width=640 height=640 loading=lazy } **AR Placement**](recipes/ar-tap-to-place.md) Place a 3D model on a real surface at its real size, without a tap.
 - [![An orange chair in 3D on a plain studio background](assets/images/recipes/ar-without-arcore-light.webp){ .sv-theme-light width=640 height=480 loading=lazy }![An orange chair in 3D on a plain studio background](assets/images/recipes/ar-without-arcore-dark.webp){ .sv-theme-dark width=640 height=480 loading=lazy } **AR When ARCore Is Missing**](recipes/ar-without-arcore.md) Show AR on a phone with ARCore and the same model in 3D on a phone without it, with no crash.
+- [![A street lamp on the wood floor of a real room, with a blue outline around the floor and a label that gives its size](assets/images/recipes/ar-plane-node.webp){ width=640 height=604 loading=lazy } **AR Plane Node & Room Surfaces**](recipes/ar-plane-node.md) Detect floors, tables, and walls with live growing outlines and a 3D model anchored onto them.
 - [![Drawing of a framed picture on a wall](assets/images/recipes/icon-ar-wall-placement.svg){ width=320 height=240 loading=lazy } **AR Wall Placement**](recipes/ar-wall-placement.md) Hang a framed picture, TV, clock or shelf on a real wall and drag it along the wall.
 - [![Drawing of a camera view with an answer under it](assets/images/recipes/icon-point-and-ask.svg){ width=320 height=240 loading=lazy } **Point & Ask**](recipes/point-and-ask.md) Build an AR app where the user taps and AI explains what the camera sees.
 - [![Drawing of a face covered by a mesh](assets/images/recipes/icon-ar-face.svg){ width=320 height=240 loading=lazy } **AR Face Filter**](recipes/ar-face.md) Apply a 3D AR face filter overlay using the front camera.
 - [![The same orange chair in the same room three times: darker, as placed, then brighter, while the room looks the same](assets/images/recipes/camera-exposure.webp){ width=1280 height=477 loading=lazy } **Object Exposure in AR**](recipes/camera-exposure.md) My AR object is too dark or too bright in the room, or the camera image itself is too dark.
-
-</div>
-
-More recipes
-{ .sv-gallery-heading }
-
-<div class="sv-recipe-cards" markdown="1">
-
-- [**AR Plane Node & Room Surfaces**](recipes/ar-plane-node.md) Detect floors, tables, and walls with live growing outlines and a 3D model anchored onto them.
 
 </div>
 

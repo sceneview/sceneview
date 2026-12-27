@@ -68,7 +68,8 @@ fun TapModelPart() {
 
     Box(Modifier.fillMaxSize()) {
         SceneView(Modifier.fillMaxSize(), engine = engine, materialLoader = materialLoader,
-            modelLoader = modelLoader, renderInvalidator = renderInvalidator, stage = SceneStage.Studio) {
+            modelLoader = modelLoader, renderInvalidator = renderInvalidator, stage = SceneStage.Studio,
+            autoCenterContent = false) { // the marker goes where the finger met the model
             chair?.let {
                 ModelNode(
                     modelInstance = it,
@@ -126,6 +127,10 @@ fun TapModelPart() {
 - `onPartTap = { hit -> }` gives the part drawn under the finger, `hit.part`, found on the triangles of
   the model where its node and its animation have them, and the point touched, `hit.worldPosition`.
   A tap beside the model, or on another node in front, calls nothing
+- `hit.worldPosition` is in the world, `position` in the parent of the node. By default `SceneView`
+  moves its content to center it, and the marker would move with it, 41 cm under the finger for this
+  chair. With `autoCenterContent = false` the two are the same, and `SceneStage.Studio` frames the
+  model where it stands
 - A part is one glTF mesh primitive: a piece of mesh with one material. `part.name` is the name of
   its glTF node, `part.materialName` the name of its material
 - A change stays on that part: the parts that share its material and the other instances of the model
