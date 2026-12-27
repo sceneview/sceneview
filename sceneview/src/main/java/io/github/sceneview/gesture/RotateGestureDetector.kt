@@ -190,7 +190,8 @@ open class RotateGestureDetector(
                 }
 
                 MotionEvent.ACTION_MOVE -> {
-                    if (event.pointerCount > 2) {
+                    // One finger too when the app consumed the POINTER_UP: no second one to read.
+                    if (event.pointerCount != 2) {
                         lastAngle = 0f
                         listener.onRotateEnd(this, event)
                         reset()

@@ -1108,12 +1108,13 @@ open class CameraGestureDetector(
                 if (tapDownState.onDown(event.downTime) || abandoned) stopInertia()
             }
 
+            // A gesture ends with the fingers it began with. Carried on by others, or by a finger put
+            // back elsewhere, it would throw the camera by the distance between the two places.
             MotionEvent.ACTION_POINTER_DOWN -> {
-                stopInertia()
-                // Moves seen so far were measured between other fingers.
-                tentativePairEvents.clear()
-                pairDownSeparation = if (event.pointerCount == 2) touch.separation else 0f
                 beginTwoFingerTap(event, touch)
+                abandonGesture()
+                stopInertia()
+                pairDownSeparation = if (event.pointerCount == 2) touch.separation else 0f
             }
 
             MotionEvent.ACTION_MOVE -> {
@@ -1166,9 +1167,8 @@ open class CameraGestureDetector(
             }
 
             MotionEvent.ACTION_POINTER_UP -> {
-                // The two fingers left are not the two the moves so far were measured between.
-                tentativePairEvents.clear()
                 endTwoFingerTap(event)
+                abandonGesture()
             }
 
             MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_UP -> {
@@ -1228,10 +1228,11 @@ open class CameraGestureDetector(
     }
 
     /**
-     * Closes the gesture of a stream that never delivered its `UP` or `CANCEL`, and forgets the
-     * moves it was still weighing. Returns whether the manipulator was holding a gesture: like a
-     * cancelled one it is not a release, so the caller stops the coast its end may have started.
-     * Without a gesture the manipulator is told nothing: a plain `DOWN` stays silent.
+     * Closes the gesture under way before its stream ends, because its fingers changed or because
+     * the stream never delivered its `UP` or `CANCEL`, and forgets the moves still being weighed.
+     * Returns whether the manipulator was holding a gesture: on a touch-down its end is not a
+     * release, so the caller stops the coast it may have started. Without a gesture the
+     * manipulator is told nothing: a plain `DOWN` stays silent.
      */
     private fun abandonGesture(): Boolean {
         if (currentGesture == Gesture.NONE) {
