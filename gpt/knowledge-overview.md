@@ -309,7 +309,6 @@ import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberOnGestureListener   // not .gesture or .ar
 import io.github.sceneview.rememberSplatCloud   // not .splat
 import io.github.sceneview.ar.ARSceneView
-import io.github.sceneview.ar.ARDefaultCameraNode
 import io.github.sceneview.ar.rememberARCameraNode
 import io.github.sceneview.ar.arcore.createAnchorOrNull   // Trackable / HitResult extensions
 import io.github.sceneview.ar.arcore.getUpdatedPlanes

@@ -14,9 +14,16 @@ export interface Parameter {
  * it. An entry the surface holds does nothing, and can go.
  */
 const NEXT_RELEASE: Record<string, { after: string; parameters: Parameter[] }> = {
+  ARSceneView: {
+    after: "planeDepthOcclusion",
+    parameters: [{ name: "objectExposure", type: "Float", optional: true }],
+  },
   AutoPlacementScene: {
     after: "sceneContent",
-    parameters: [{ name: "surfaceMirrorer", type: "SurfaceMirrorer?", optional: true }],
+    parameters: [
+      { name: "surfaceMirrorer", type: "SurfaceMirrorer?", optional: true },
+      { name: "objectExposure", type: "Float", optional: true },
+    ],
   },
   SplatNode: {
     after: "shownSplats",
@@ -38,13 +45,20 @@ export function composableOverloads(name: string): Parameter[][] | undefined {
   composables ??= readComposables(API_SURFACE);
   const next = NEXT_RELEASE[name];
   if (next) {
-    return composables.get(name)?.map((overload) => {
+    const overloads = composables.get(name);
+    // Leave compatibility overloads alone once the new signature ships.
+    if (
+      overloads?.some((args) => next.parameters.every((p) => args.some((a) => a.name === p.name)))
+    )
+      return overloads;
+    return overloads?.map((overload) => {
       const at = overload.findIndex(({ name }) => name === next.after) + 1;
       if (!at) return overload;
-      const missing = next.parameters.filter(
-        ({ name }) => !overload.some((known) => known.name === name)
-      );
-      return [...overload.slice(0, at), ...missing, ...overload.slice(at)];
+      const args = [...overload];
+      next.parameters.forEach((p, index) => {
+        if (!args.some((a) => a.name === p.name)) args.splice(at + index, 0, p);
+      });
+      return args;
     });
   }
   if (!DEPRECATED_SCENES[name]) return composables.get(name);

@@ -81,10 +81,9 @@ fun createAREnvironment(
  * (10k + 3k lux + 10k IBL after #1075).
  *
  * Mirrors the 3D `DefaultCameraNode` exposure at `f/12, 1/200 s, ISO 200` (≈ EV100 13.8).
- * The previous `f/16, 1/125 s, ISO 100` ("sunny-16", ≈ EV 15) assumed the pre-v4.1.0
- * 100k lux main light. After the v4.1.0 rebalance the AR camera was 10× too dim,
- * which is why every AR demo had to override `cameraExposure = -1.0f` as a workaround.
- * With #1067 those workarounds become removable (track via the AR demo audit).
+ * The previous `f/16, 1/125 s, ISO 100` assumed a 100k lux main light (#1067).
+ * To adjust lit objects from this baseline, pass `objectExposure` in stops to [ARSceneView]
+ * or [AutoPlacementScene].
  */
 class ARDefaultCameraNode(engine: Engine) : ARCameraNode(engine) {
     init {

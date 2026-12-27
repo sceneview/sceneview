@@ -1135,14 +1135,17 @@ const RULES: Rule[] = [
       const blanked = blankCommentsAndStrings(code);
       return findCalls(blanked, "AR(?:Scene|SceneView)").flatMap((call): ValidationIssue[] => {
         const value = argumentOf(blanked, call, "cameraExposure")?.trim();
+        const mixed =
+          value !== undefined && argumentOf(blanked, call, "objectExposure") !== undefined;
         // A wrapper that passes its own parameter on decides nothing.
-        if (!value || value === "null" || value === "cameraExposure") return [];
+        if (!mixed && (!value || value === "null" || value === "cameraExposure")) return [];
         return [
           {
-            severity: "warning",
+            severity: mixed ? "error" : "warning",
             rule: "ar/camera-exposure-scale",
-            message:
-              "Remove `cameraExposure`: every value draws lit objects at least 1,700 times too bright, and none changes the camera image. It is an absolute exposure, neither stops nor a multiplier. For brighter or darker objects, set the exposure of your own `cameraNode` in stops, as in `get_sample` `camera-exposure`.",
+            message: mixed
+              ? "Remove `cameraExposure`. Only the overload with `objectExposure` takes stops."
+              : "`cameraExposure` uses Filament's absolute scale and can turn lit objects white. In 4.86+, start with `ARSceneView(objectExposure = 0f)` in stops. Try `1f` for twice the exposure or `-1f` for half. The camera image stays the same.",
             line: lineOf(code, call.start),
           },
         ];
@@ -1756,6 +1759,8 @@ const RULES: Rule[] = [
         }
         for (const name of call.names) {
           if (parameters.has(name) || (isNode && name === "engine")) continue;
+          // Deprecated overloads disappear from the surface. The exposure rule handles them.
+          if (name === "cameraExposure" && /^(ARScene|ARSceneView)$/.test(call.name)) continue;
           const hint = name === "childNodes" ? ` ${DECLARE_NODES}` : didYouMean(name, parameters);
           report(`\`${call.name}\` has no parameter \`${name}\`.${hint}`);
         }

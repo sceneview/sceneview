@@ -376,7 +376,9 @@ describe("the way developers say it", () => {
 
   it("tells a dark object from a dark camera image, in AR", () => {
     const guide = getDebugGuide("lighting");
-    expect(guide).toContain("ARDefaultCameraNode.DEFAULT_ISO * 2f.pow(stops)");
+    expect(guide).toContain("objectExposure = 1f");
+    expect(guide).toContain("AutoPlacementScene");
+    expect(guide).not.toContain("setExposure(");
     expect(guide).toContain("Config.FlashMode.TORCH");
     expect(guide).not.toMatch(/cameraExposure = [\d.]/);
   });

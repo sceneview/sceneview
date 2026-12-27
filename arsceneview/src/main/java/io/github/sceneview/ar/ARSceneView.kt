@@ -587,15 +587,6 @@ internal fun planeDepthConfigurationKey(
  *                                 single-light setup. ARCore's light estimate leaves its color and
  *                                 intensity untouched.
  * @param cameraNode               AR camera node. Use [rememberARCameraNode].
- * @param cameraExposure           Leave `null`. Any value draws lit objects at least 1,700 times too
- *                                 bright, and none changes the camera image. This is Filament's
- *                                 absolute exposure, neither stops nor a multiplier: it sets f/1.0,
- *                                 1.2 s and ISO 100 / value, held between 10 and 204,800, so that a
- *                                 larger value is *less* bright. The default is the exposure of
- *                                 [ARDefaultCameraNode]: f/12, 1/200 s, ISO 200. To brighten or darken
- *                                 the objects, call `setExposure(aperture, shutterSpeed, sensitivity)`
- *                                 on your own [cameraNode]: twice the ISO is one stop brighter. A value
- *                                 here overrides that call at each recomposition.
  * @param emissiveFollowsLightEstimate Whether the glow of glTF emissive materials follows the room's
  *                                 brightness under `ENVIRONMENTAL_HDR` light estimation (default
  *                                 `true`): proportional to it, never above the authored
@@ -700,6 +691,14 @@ internal fun planeDepthConfigurationKey(
  *                                 first visible marks turn depth on for the rest of the session.
  *                                 Turning it off leaves explicit depth and model occlusion alone.
  *                                 Without a depth image, marks draw normally.
+ * @param objectExposure           Makes the lit objects brighter or darker, in stops: `0f` changes
+ *                                 nothing, `1f` doubles their exposure, `-1f` halves it. Pass a
+ *                                 Compose state to change it live. The camera image, unlit
+ *                                 materials, the glow of emissive ones and contact shadows stay the
+ *                                 same. It starts from the exposure [cameraNode] has when this
+ *                                 value is applied and gives it back at `0f`: set your own exposure
+ *                                 when you create the node. With the default camera, the range is
+ *                                 about -4 to +10 stops.
  * @param content                  Declare AR scene content using the [ARSceneScope] composable DSL.
  */
 // `planeRendererVersion` is deprecated and ignored; it only keeps old calls compiling.
@@ -742,7 +741,6 @@ fun ARSceneView(
     mainLightNode: LightNode? = rememberMainLightNode(engine),
     fillLightNode: LightNode? = rememberFillLightNode(engine),
     cameraNode: ARCameraNode = rememberARCameraNode(engine),
-    cameraExposure: Float? = null,
     emissiveFollowsLightEstimate: Boolean = true,
     collisionSystem: CollisionSystem = rememberCollisionSystem(view),
     viewNodeWindowManager: WindowManager? = null,
@@ -769,6 +767,7 @@ fun ARSceneView(
     onARCoreAvailability: ((availability: ARCoreAvailability?) -> Unit)? = null,
     onCameraPermissionStateChanged: ((state: ARCameraPermissionState?) -> Unit)? = null,
     planeDepthOcclusion: Boolean = true,
+    objectExposure: Float = 0f,
     content: (@Composable ARSceneScope.() -> Unit)? = null
 ) {
     if (LocalInspectionMode.current) {
@@ -1126,8 +1125,8 @@ fun ARSceneView(
         view.camera = cameraNode.camera
         cameraNode.collisionSystem = collisionSystem
         cameraNode.setView(view)
-        cameraExposure?.let { cameraNode.setExposure(it) }
     }
+    ARObjectExposure(cameraNode, objectExposure)
 
     // ── Main light node ───────────────────────────────────────────────────────────────────────────
 
@@ -1421,9 +1420,9 @@ fun ARSceneView(
         }
     }
 
-    // The loop below outlives a change of environment or main light. It reads the current ones:
-    // the environment it started with may be destroyed by the next frame, and a new light is
-    // scaled from its own color and intensity.
+    // The loop outlives a change of camera, environment or main light. Update the camera the
+    // view actually uses. The old camera or environment may already be destroyed.
+    val currentCameraNode by rememberUpdatedState(cameraNode)
     val currentEnvironment by rememberUpdatedState(environment)
     val currentMainLightNode by rememberUpdatedState(mainLightNode)
     val currentBaselineColorRef by rememberUpdatedState(baselineMainLightColorRef)
@@ -1481,7 +1480,7 @@ fun ARSceneView(
                                     engine = engine,
                                     scene = scene,
                                     view = view,
-                                    cameraNode = cameraNode,
+                                    cameraNode = currentCameraNode,
                                     cameraStream = cameraStreamRef.get(),
                                     lightEstimator = lightEstimator,
                                     mainLightNode = currentMainLightNode,
@@ -2093,9 +2092,8 @@ private inline fun largestCameraConfig(
  * Creates and remembers an [ARCameraNode] configured for AR rendering.
  *
  * Unlike the standard [rememberCameraNode], the AR camera node's transform and projection are
- * updated every frame by ARCore to match the physical device camera. Its exposure is set to
- * match ARCore's light estimation output so that virtual objects blend naturally with the
- * real world.
+ * updated every frame by ARCore to match the physical device camera. ARCore's light estimate
+ * drives the lights. Use `objectExposure` on [ARSceneView] to adjust the lit objects in stops.
  *
  * Pass this to `ARSceneView(cameraNode = ...)` — it should not be used with a plain `SceneView`.
  *
@@ -2462,10 +2460,16 @@ internal val LocalPlaneShadowReceiver = staticCompositionLocalOf { PlaneVisualDe
 /** Temporary visibility of placement marks. The host's planeRenderer flag requests implicit depth, once. */
 internal val LocalPlacementGuideVisible = compositionLocalOf { true }
 
+private const val LEGACY_EXPOSURE =
+    "cameraExposure uses Filament's absolute scale. Remove it and start with objectExposure = 0f " +
+        "in stops (1f doubles exposure, -1f halves it)."
+
 /**
- * Keeps positional [content] calls and the 4.80 JVM descriptor. Without an explicit
- * planeDepthOcclusion argument, Kotlin prefers this overload because it uses one fewer default.
+ * Keeps the 4.85 JVM signature. Only explicit [cameraExposure] calls select this overload.
+ * The new overload takes a Boolean in the old slot, so even a positional Float
+ * still gets Filament's one-argument setter. The two scales cannot be passed together.
  */
+@Deprecated(LEGACY_EXPOSURE)
 @Suppress("LongParameterList", "DEPRECATION")
 @Composable
 fun ARSceneView(
@@ -2505,7 +2509,144 @@ fun ARSceneView(
     mainLightNode: LightNode? = rememberMainLightNode(engine),
     fillLightNode: LightNode? = rememberFillLightNode(engine),
     cameraNode: ARCameraNode = rememberARCameraNode(engine),
-    cameraExposure: Float? = null,
+    cameraExposure: Float?,
+    emissiveFollowsLightEstimate: Boolean = true,
+    collisionSystem: CollisionSystem = rememberCollisionSystem(view),
+    viewNodeWindowManager: WindowManager? = null,
+    onSessionCreated: ((session: Session) -> Unit)? = null,
+    onSessionResumed: ((session: Session) -> Unit)? = null,
+    onSessionPaused: ((session: Session) -> Unit)? = null,
+    onSessionFailed: ((exception: Exception) -> Unit)? = null,
+    onSessionFailure: ((failure: ARSessionFailure) -> Unit)? = null,
+    onPlaybackFailed: ((exception: Exception) -> Unit)? = null,
+    onConfigDowngraded: ((downgrade: ARConfigDowngrade) -> Unit)? = null,
+    onSessionUpdated: ((session: Session, frame: Frame) -> Unit)? = null,
+    onTrackingFailureChanged: ((trackingFailureReason: TrackingFailureReason?) -> Unit)? = null,
+    surfaceMirrorer: SurfaceMirrorer? = null,
+    onGestureListener: GestureDetector.OnGestureListener? = rememberOnGestureListener(),
+    onTouchEvent: ((e: MotionEvent, hitResult: HitResult?) -> Boolean)? = null,
+    permissionHandler: ARPermissionHandler? = rememberActivityARPermissionHandler(),
+    lifecycle: Lifecycle = LocalLifecycleOwner.current.lifecycle,
+    cameraPermissionOverlay: (@Composable BoxScope.(ARCameraPermissionState) -> Unit)? = {
+        ARCameraPermissionOverlay(it)
+    },
+    arCoreAvailabilityOverlay: (@Composable BoxScope.(ARCoreAvailabilityState) -> Unit)? = {
+        ARCoreAvailabilityOverlay(it)
+    },
+    onARCoreAvailability: ((availability: ARCoreAvailability?) -> Unit)? = null,
+    onCameraPermissionStateChanged: ((state: ARCameraPermissionState?) -> Unit)? = null,
+    planeDepthOcclusion: Boolean = true,
+    content: (@Composable ARSceneScope.() -> Unit)? = null
+) {
+    if (cameraExposure != null && !LocalInspectionMode.current) {
+        SideEffect { cameraNode.setExposure(cameraExposure) }
+    }
+    ARSceneView(
+        modifier = modifier,
+        surfaceType = surfaceType,
+        engine = engine,
+        modelLoader = modelLoader,
+        materialLoader = materialLoader,
+        environmentLoader = environmentLoader,
+        sessionFeatures = sessionFeatures,
+        playbackDataset = playbackDataset,
+        playbackDatasetUri = playbackDatasetUri,
+        sessionCameraConfig = sessionCameraConfig,
+        flashMode = flashMode,
+        planeFindingMode = planeFindingMode,
+        depthMode = depthMode,
+        instantPlacementMode = instantPlacementMode,
+        geospatialMode = geospatialMode,
+        streetscapeGeometryMode = streetscapeGeometryMode,
+        cloudAnchorMode = cloudAnchorMode,
+        augmentedFaceMode = augmentedFaceMode,
+        imageStabilizationMode = imageStabilizationMode,
+        semanticMode = semanticMode,
+        updateMode = updateMode,
+        focusMode = focusMode,
+        sessionConfiguration = sessionConfiguration,
+        planeRenderer = planeRenderer,
+        planeRendererVersion = planeRendererVersion,
+        sceneUnderstanding = sceneUnderstanding,
+        cameraStream = cameraStream,
+        view = view,
+        renderQuality = renderQuality,
+        isOpaque = isOpaque,
+        renderer = renderer,
+        scene = scene,
+        environment = environment,
+        mainLightNode = mainLightNode,
+        fillLightNode = fillLightNode,
+        cameraNode = cameraNode,
+        emissiveFollowsLightEstimate = emissiveFollowsLightEstimate,
+        collisionSystem = collisionSystem,
+        viewNodeWindowManager = viewNodeWindowManager,
+        onSessionCreated = onSessionCreated,
+        onSessionResumed = onSessionResumed,
+        onSessionPaused = onSessionPaused,
+        onSessionFailed = onSessionFailed,
+        onSessionFailure = onSessionFailure,
+        onPlaybackFailed = onPlaybackFailed,
+        onConfigDowngraded = onConfigDowngraded,
+        onSessionUpdated = onSessionUpdated,
+        onTrackingFailureChanged = onTrackingFailureChanged,
+        surfaceMirrorer = surfaceMirrorer,
+        onGestureListener = onGestureListener,
+        onTouchEvent = onTouchEvent,
+        permissionHandler = permissionHandler,
+        lifecycle = lifecycle,
+        cameraPermissionOverlay = cameraPermissionOverlay,
+        arCoreAvailabilityOverlay = arCoreAvailabilityOverlay,
+        onARCoreAvailability = onARCoreAvailability,
+        onCameraPermissionStateChanged = onCameraPermissionStateChanged,
+        planeDepthOcclusion = planeDepthOcclusion,
+        objectExposure = 0f,
+        content = content,
+    )
+}
+
+/** Keeps positional [content] calls and the 4.80 JVM signature. */
+@Deprecated(LEGACY_EXPOSURE)
+@Suppress("LongParameterList", "DEPRECATION")
+@Composable
+fun ARSceneView(
+    modifier: Modifier = Modifier,
+    surfaceType: SurfaceType = SurfaceType.Surface,
+    engine: Engine = rememberEngine(),
+    modelLoader: ModelLoader = rememberModelLoader(engine),
+    materialLoader: MaterialLoader = rememberMaterialLoader(engine),
+    environmentLoader: EnvironmentLoader = rememberEnvironmentLoader(engine),
+    sessionFeatures: Set<Session.Feature> = setOf(),
+    playbackDataset: File? = null,
+    playbackDatasetUri: android.net.Uri? = null,
+    sessionCameraConfig: ((Session) -> CameraConfig)? = ::highestResolutionCameraConfig,
+    flashMode: Config.FlashMode = Config.FlashMode.OFF,
+    planeFindingMode: Config.PlaneFindingMode = Config.PlaneFindingMode.HORIZONTAL_AND_VERTICAL,
+    depthMode: Config.DepthMode? = null,
+    instantPlacementMode: Config.InstantPlacementMode = Config.InstantPlacementMode.DISABLED,
+    geospatialMode: Config.GeospatialMode = Config.GeospatialMode.DISABLED,
+    streetscapeGeometryMode: Config.StreetscapeGeometryMode = Config.StreetscapeGeometryMode.DISABLED,
+    cloudAnchorMode: Config.CloudAnchorMode = Config.CloudAnchorMode.DISABLED,
+    augmentedFaceMode: Config.AugmentedFaceMode = Config.AugmentedFaceMode.DISABLED,
+    imageStabilizationMode: Config.ImageStabilizationMode = Config.ImageStabilizationMode.OFF,
+    semanticMode: Config.SemanticMode = Config.SemanticMode.DISABLED,
+    updateMode: Config.UpdateMode = Config.UpdateMode.LATEST_CAMERA_IMAGE,
+    focusMode: Config.FocusMode = Config.FocusMode.AUTO,
+    sessionConfiguration: ((session: Session, Config) -> Unit)? = null,
+    planeRenderer: Boolean = true,
+    planeRendererVersion: PlaneRendererBase.Version = PlaneRendererBase.Version.V2,
+    sceneUnderstanding: SceneUnderstanding? = null,
+    cameraStream: ARCameraStream? = rememberARCameraStream(materialLoader),
+    view: View = rememberARView(engine),
+    renderQuality: RenderQuality? = null,
+    isOpaque: Boolean = true,
+    renderer: Renderer = rememberRenderer(engine),
+    scene: Scene = rememberScene(engine),
+    environment: Environment = rememberAREnvironment(engine),
+    mainLightNode: LightNode? = rememberMainLightNode(engine),
+    fillLightNode: LightNode? = rememberFillLightNode(engine),
+    cameraNode: ARCameraNode = rememberARCameraNode(engine),
+    cameraExposure: Float?,
     emissiveFollowsLightEstimate: Boolean = true,
     collisionSystem: CollisionSystem = rememberCollisionSystem(view),
     viewNodeWindowManager: WindowManager? = null,
