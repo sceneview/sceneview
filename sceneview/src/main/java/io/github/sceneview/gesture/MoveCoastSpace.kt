@@ -14,8 +14,8 @@ import io.github.sceneview.node.Node
  * it. That holds while the camera stands still, and fails in AR, where the phone keeps moving:
  * turned mid-coast, the same pixel hit-tests another spot of the floor and the object follows the
  * camera. With one, the coast slides a point along the surface the node was dragged on, in world
- * space. The pointer handed to the node is that point as the camera sees it now. In AR a
- * detected plane bounds the motion even when another surface is visible beyond its edge.
+ * space, and the pointer handed to the node is that point as the camera sees it now — the node's
+ * own hit test still runs, so it still stops where the surface ends.
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX)
 interface MoveCoastSpace {
@@ -26,7 +26,7 @@ interface MoveCoastSpace {
      */
     fun release(owner: Node, x: Float, y: Float): Surface?
 
-    /** Project the step to pixels, or return `null` when the drag can no longer continue. */
+    /** Where [position] is on screen now, in px, or `null` once it is out of view. */
     fun toScreen(position: Position): Float2?
 
     /**

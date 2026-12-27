@@ -17,10 +17,13 @@ import kotlin.math.ln
  *
  * A coast **replays the gesture** rather than integrating the node on its own:
  *
- * - a drag hands a synthetic pointer to the node that accepted `onMoveBegin`. With a [space],
- *   the pointer follows a world point as the camera sees it now. On a detected AR plane the
- *   space clips the step to the edge and supplies the pose to the node. The app's `onMove`
- *   can still veto the step.
+ * - a drag moves a synthetic pointer along the release velocity, in screen space, and hands it to
+ *   the node that accepted `onMoveBegin` — the hit test, an AR `PoseNode`'s
+ *   plane hit and the app's `onMove` veto all run as for the finger. The node therefore stays on
+ *   the surface it was dragged on, and the coast stops the first time that surface is missed.
+ *   With a [space] (an AR scene), the coast slides a point along that surface in world space and
+ *   the pointer is that point as the camera sees it now, so turning the phone mid-coast does not
+ *   carry the node along;
  * - a twist / pinch feeds the editing node's `onRotate` / `onScale` the step the release velocity
  *   asks for, so the scale range and the app's callbacks still apply.
  *
@@ -157,13 +160,13 @@ internal class NodeEditingInertia(
             moveY += step[1]
         } else {
             coast.position += surface.perPixelX * step[0] + surface.perPixelY * step[1]
-            // Out of view or no longer tracked. Rest at the last accepted position.
+            // Out of view: nothing left to hit-test, the node rests where it was last seen.
             val screen = coast.space?.toScreen(coast.position) ?: return finishMove()
             moveX = screen.x
             moveY = screen.y
         }
         coast.event.setLocation(moveX, moveY)
-        // The owner can reject the move or apply one final step at the edge.
+        // The owner's drag path: a surface missed under the coasting point ends the coast.
         val moved = runCatching { coast.owner.onMove(coast.detector, coast.event) }.getOrDefault(false)
         if (!going || !moved) finishMove()
     }

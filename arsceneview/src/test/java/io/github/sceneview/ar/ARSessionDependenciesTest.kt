@@ -27,6 +27,7 @@ import com.google.ar.core.Anchor
 import com.google.ar.core.AugmentedFace
 import com.google.ar.core.Camera
 import com.google.ar.core.Config.InstantPlacementMode
+import com.google.ar.core.DepthPoint
 import com.google.ar.core.Earth
 import com.google.ar.core.Frame
 import com.google.ar.core.GeospatialPose
@@ -36,6 +37,7 @@ import com.google.ar.core.Plane
 import com.google.ar.core.Pose
 import com.google.ar.core.RecordingStatus
 import com.google.ar.core.Session
+import com.google.ar.core.Trackable
 import com.google.ar.core.TrackingState
 import com.google.ar.core.exceptions.FatalException
 import io.github.sceneview.NodeScope
@@ -82,6 +84,7 @@ import org.robolectric.util.ReflectionHelpers
 import java.util.IdentityHashMap
 import java.nio.FloatBuffer
 import java.nio.ShortBuffer
+import kotlin.math.sqrt
 
 /**
  * Runs the real ARCore failure/retry path, AnchorNode lifecycle and PlaneRenderer frame-cache
@@ -700,11 +703,14 @@ class ARSessionDependenciesTest {
         assertEquals(listOf(held, moved), detached)
     }
 
-    private fun floorHit(support: com.google.ar.core.Trackable, height: Float, x: Float = 0f): HitResult = object : HitResult() {
+    private fun hit(support: Trackable, pose: Pose, meters: Float = 1.8f): HitResult = object : HitResult() {
         override fun getTrackable() = support
-        override fun getHitPose(): Pose = Pose.makeTranslation(x, height, -1.5f)
-        override fun getDistance() = 1.8f
+        override fun getHitPose() = pose
+        override fun getDistance() = meters
     }
+
+    private fun floorHit(support: Trackable, height: Float, x: Float = 0f) =
+        hit(support, Pose.makeTranslation(x, height, -1.5f))
 
     private val viewport = IntSize(640, 480)
 
@@ -727,107 +733,280 @@ class ARSessionDependenciesTest {
     }
 
     @Test
-    @Config(shadows = [OverheadCamera::class])
-    fun `a flick in AutoPlacementScene stops the object at the table edge even with an offset grip`() =
+    @Config(shadows = [DragCamera::class])
+    fun `a flick in AutoPlacementScene stops at the table edge even with an offset grip`() =
         flickAcrossTable(automatic = true)
 
     @Test
-    @Config(shadows = [OverheadCamera::class])
+    @Config(shadows = [DragCamera::class])
     fun `a flick never offers the floor behind the table to the app's onMove`() =
         flickAcrossTable(automatic = false)
 
-    @Test
-    @Config(shadows = [OverheadCamera::class])
-    fun `the app can veto the last step and anchor at the previous one`() =
-        flickAcrossTable(automatic = false, vetoEdge = true)
-
-    private fun flickAcrossTable(automatic: Boolean, vetoEdge: Boolean = false) {
-        arCore.resume(context, null)
-        val session = arCore.session!!
-        val frame = frame(session, 0L)
-        val floor = nativeObject(Plane::class.java, session)
+    private fun flickAcrossTable(automatic: Boolean) = with(Flick(automatic)) {
         val table = nativeObject(Plane::class.java, session)
-        val state = AutoPlacementState()
-        val result = state.placeOn(session, frame, floor)
-        val landed = nativeObject(Anchor::class.java, session)
-        trackableAnchors[table] = landed
-        trackableAnchors[floor] = nativeObject(Anchor::class.java, session)
         planeCenters[table] = Pose.makeTranslation(0f, -0.25f, -1.5f)
         Shadow.extract<NativePlane>(table).rightEdge = 0.08f
-        Shadow.extract<NativeFrame>(frame).dragHits = { pixel ->
-            val x = (pixel - 1000f) / 1000f
+        val landed = nativeObject(Anchor::class.java, session)
+        trackableAnchors[table] = landed
+        val moves = mutableListOf<Position>()
+        node.onMove = { _, _, target -> moves.add(target) }
+
+        // With the offset grip the pointer is still over the table when the base reaches the edge.
+        release(gripMm = if (automatic) 20f else 0f) { x ->
             listOf(floorHit(table, -0.25f, x), floorHit(floor, -1f, x))
         }
-        val moves = mutableListOf<Position>()
-        val node = if (automatic) {
-            AutomaticAnchorNode(engine, result, state) {}
-        } else {
-            AnchorNode(engine, result.anchor).apply {
-                isEditable = true
-                onMove = { _, _, target ->
-                    moves += target
-                    !vetoEdge || target.x < 0.075f
-                }
+        assertEquals("The finger moved it onto the table", -0.25f, node.pose.ty(), 1e-5f)
+        moves.clear()
+        step()
+        val beforeEdge = node.pose.tx()
+        assertTrue("It slides on the table", beforeEdge in 0.07f..0.075f)
+        step()
+        assertStoppedOn(landed)
+        assertTrue(node.pose.tx() in beforeEdge..0.08f)
+        assertEquals(-0.25f, node.pose.ty(), 1e-5f)
+        assertTrue(moves.all { it.y == -0.25f && it.x <= 0.08f })
+        assertEquals(node.pose.tx(), moves.last().x, 1e-5f)
+    }
+
+    @Test
+    @Config(shadows = [DragCamera::class])
+    fun `the app can veto a step on the same surface`() = with(Flick()) {
+        release { x -> listOf(floorHit(floor, -1f, x)) }
+        var offered = 0f
+        node.onMove = { _, _, target ->
+            offered = target.x
+            false
+        }
+        step()
+        assertTrue(offered > 0.07f)
+        assertStoppedAt(0.048f, floorAnchor)
+    }
+
+    @Test
+    @Config(shadows = [DragCamera::class])
+    fun `a flick stops when the app's moveHitTest misses`() = with(Flick()) {
+        release { x -> listOf(floorHit(floor, -1f, x)) }
+        node.moveHitTest = { _, _ -> null }
+        step()
+        assertStoppedAt(0.048f, floorAnchor)
+    }
+
+    @Test
+    @Config(shadows = [DragCamera::class])
+    fun `a flick crosses the edge of a floor patch`() = with(Flick()) {
+        Shadow.extract<NativePlane>(floor).rightEdge = 0.06f
+        release { x -> listOf(floorHit(floor, -1f, x)) }
+        assertFloorSlide(worldAnchor)
+    }
+
+    @Test
+    @Config(shadows = [DragCamera::class])
+    fun `a flick released past the floor polygon keeps sliding`() = with(Flick()) {
+        Shadow.extract<NativePlane>(floor).rightEdge = 0.03f
+        release { x -> listOf(floorHit(floor, -1f, x)) }
+        assertFalse(floor.isPoseInPolygon(node.pose))
+        assertFloorSlide(worldAnchor)
+    }
+
+    @Test
+    @Config(shadows = [DragCamera::class])
+    fun `an automatic floor slide keeps the permission to leave the polygon`() = with(Flick(automatic = true)) {
+        state.allowsOffPolygonFloorDrag = true
+        Shadow.extract<NativePlane>(floor).rightEdge = 0.03f
+        release { x -> if (x <= 0.03f) listOf(floorHit(floor, -1f, x)) else emptyList() }
+        assertFloorSlide(floorAnchor)
+    }
+
+    @Test
+    @Config(shadows = [DragCamera::class])
+    fun `automatic placement respects the floor polygon by default`() = with(Flick(automatic = true)) {
+        Shadow.extract<NativePlane>(floor).rightEdge = 0.06f
+        release { x -> listOf(floorHit(floor, -1f, x)) }
+        step()
+        assertStoppedOn(floorAnchor)
+        assertTrue(node.pose.tx() <= 0.06f)
+    }
+
+    @Test
+    @Config(shadows = [DragCamera::class])
+    fun `depth alone stops a flick before it goes under a bed`() = flickTowardBed(automatic = false)
+
+    @Test
+    @Config(shadows = [DragCamera::class])
+    fun `depth stops an automatic slide at a bed even without a floor hit`() = flickTowardBed(automatic = true)
+
+    private fun flickTowardBed(automatic: Boolean) = with(Flick(automatic)) {
+        val bed = sessionObject(DepthPoint::class.java, session)
+        state.allowsOffPolygonFloorDrag = true
+        release { x ->
+            val ground = floorHit(floor, -1f, x)
+            if (x < 0.08f) {
+                listOf(ground)
+            } else {
+                val mattress = hit(bed, Pose.makeTranslation(x, -0.45f, -0.8f), 0.92f)
+                if (automatic) listOf(mattress) else listOf(mattress, ground)
             }
         }
-        nodes += node
-        node.update(session, frame)
-        val view = View.wrap(1L).apply {
+        step()
+        val beforeBed = node.pose.tx()
+        assertTrue(beforeBed in 0.07f..0.075f)
+        step()
+        assertStoppedAt(beforeBed, floorAnchor)
+        assertEquals(-1f, node.pose.ty(), 1e-5f)
+    }
+
+    @Test
+    @Config(shadows = [DragCamera::class])
+    fun `a depth release accepts the floor but small steps cannot add up to another level`() = with(Flick()) {
+        val depth = sessionObject(DepthPoint::class.java, session)
+        val higher = nativeObject(Plane::class.java, session)
+        Shadow.extract<NativePlane>(floor).rightEdge = 0.25f
+        release { x ->
+            when {
+                x < 0.05f -> listOf(floorHit(depth, -1f, x))
+                x < 0.08f -> listOf(floorHit(floor, -0.91f, x))
+                else -> listOf(floorHit(higher, -0.82f, x))
+            }
+        }
+        assertSame(depth, node.lastMoveTrackable)
+        step()
+        assertSame(floor, node.lastMoveTrackable)
+        val beforeRise = node.pose.tx()
+        assertTrue(beforeRise > 0.07f)
+        step()
+        assertStoppedAt(beforeRise, floorAnchor)
+    }
+
+    @Test
+    @Config(shadows = [DragCamera::class])
+    fun `a wall flick passes its patch but stops at a corner at the same height`() =
+        flickAlongWall(corner = true)
+
+    @Test
+    @Config(shadows = [DragCamera::class])
+    fun `a wall flick cannot jump to a parallel wall behind it`() =
+        flickAlongWall(corner = false)
+
+    private fun flickAlongWall(corner: Boolean) = with(Flick()) {
+        val half = sqrt(0.5f)
+        fun wallPose(x: Float, other: Boolean) = Pose(
+            floatArrayOf(x, 0f, if (other && !corner) -2f else -1.5f),
+            if (other && corner) floatArrayOf(0f, 0f, -half, half) else floatArrayOf(half, 0f, 0f, half),
+        )
+        fun wall(other: Boolean) = nativeObject(Plane::class.java, session).also {
+            planeCenters[it] = wallPose(0f, other)
+            Shadow.extract<NativePlane>(it).kind = Plane.Type.VERTICAL
+        }
+        val front = wall(false)
+        val next = wall(true)
+        Shadow.extract<NativePlane>(front).rightEdge = 0.06f
+        release(facingWall = true) { x ->
+            val other = x >= 0.08f
+            listOf(hit(if (other) next else front, wallPose(x, other)))
+        }
+        step()
+        val pastPatch = node.pose.tx()
+        assertTrue(pastPatch > 0.07f)
+        assertSame(front, node.lastMoveTrackable)
+        step()
+        assertStoppedAt(pastPatch, worldAnchor)
+    }
+
+    /** Real gesture delivery and inertia. At 60 Hz the base moves from 48 to 72 to 96 mm. */
+    private inner class Flick(automatic: Boolean = false) {
+        init {
+            arCore.resume(context, null)
+        }
+
+        val session = arCore.session!!
+        private val arFrame = frame(session, 0L)
+        val floor = nativeObject(Plane::class.java, session)
+        val state = AutoPlacementState()
+        val floorAnchor = nativeObject(Anchor::class.java, session)
+        val worldAnchor = nativeObject(Anchor::class.java, session)
+        val node: AnchorNode
+        private val view = View.wrap(1L).apply {
             viewport = Viewport(0, 0, 2000, 2000)
             camera = com.google.android.filament.Camera.wrap(1L)
         }
-        node.collisionSystem = CollisionSystem(view)
-        var ends = 0
-        val detector = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
+        private var ends = 0
+        private val detector = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
             override fun onMoveEnd(detector: MoveGestureDetector, e: MotionEvent, node: Node?) { ends++ }
         }).apply { moveCoastSpace = ARMoveCoastSpace(view) }
 
-        // Drag from the floor onto the table. Grab 2 cm left of the base in automatic placement.
-        fun send(ms: Long, action: Int, x: Float) {
-            val pixel = 1000f + x - (if (automatic) 20f else 0f)
-            val event = MotionEvent.obtain(1000L, 1000L + ms, action, pixel, 1000f, 0)
-            detector.onTouchEvent(event, io.github.sceneview.collision.HitResult(node))
-            event.recycle()
+        init {
+            reportedPlanes[session] = listOf(floor)
+            val result = state.placeOn(session, arFrame, floor)
+            state.onCamera(Position())
+            trackableAnchors[floor] = floorAnchor
+            worldAnchors.add(worldAnchor)
+            node = if (automatic) AutomaticAnchorNode(engine, result, state) {}
+            else AnchorNode(engine, result.anchor).apply { isEditable = true }
+            nodes += node
+            node.update(session, arFrame)
+            node.collisionSystem = CollisionSystem(view)
         }
-        send(0, MotionEvent.ACTION_DOWN, -40f)
-        send(16, MotionEvent.ACTION_MOVE, 0f)
-        send(32, MotionEvent.ACTION_MOVE, 24f)
-        send(48, MotionEvent.ACTION_MOVE, 48f)
-        send(49, MotionEvent.ACTION_UP, 48f)
-        assertTrue(detector.isCoasting)
-        assertEquals("The finger moved it onto the table", -0.25f, node.pose.ty(), 1e-5f)
-        assertEquals(0.048f, node.pose.tx(), 1e-5f)
-        moves.clear()
 
-        detector.advanceInertia(1f / 60f)
-        val beforeEdge = node.pose.tx()
-        assertTrue("It slides on the table", beforeEdge in 0.07f..0.075f)
-        // The next step reaches 96 mm. With the offset grip the pointer is still on the table.
-        detector.advanceInertia(1f / 60f)
-        assertEquals("The floor is 75 cm below the table", -0.25f, node.pose.ty(), 1e-5f)
-        assertEquals(if (vetoEdge) beforeEdge else 0.08f, node.pose.tx(), 0.0001f)
-        assertFalse(detector.isCoasting)
-        assertSame(landed, node.anchor)
-        assertEquals(1, ends)
-        if (!automatic) {
-            assertEquals(2, moves.size)
-            assertEquals(0.08f, moves.last().x, 0.0001f)
-            assertTrue(moves.all { it.y == -0.25f && it.x <= 0.08f })
+        fun release(gripMm: Float = 0f, facingWall: Boolean = false, hits: (Float) -> List<HitResult>) {
+            if (facingWall) Shadow.extract<DragCamera>(checkNotNull(view.camera)).facingWall = true
+            Shadow.extract<NativeFrame>(arFrame).dragHits = { pixel -> hits((pixel - 1000f) / 1000f) }
+            fun send(ms: Long, action: Int, x: Float) {
+                val event = MotionEvent.obtain(1000L, 1000L + ms, action, 1000f + x - gripMm, 1000f, 0)
+                detector.onTouchEvent(event, io.github.sceneview.collision.HitResult(node))
+                event.recycle()
+            }
+            send(0, MotionEvent.ACTION_DOWN, -40f)
+            send(16, MotionEvent.ACTION_MOVE, 0f)
+            send(32, MotionEvent.ACTION_MOVE, 24f)
+            send(48, MotionEvent.ACTION_MOVE, 48f)
+            send(49, MotionEvent.ACTION_UP, 48f)
+            assertTrue(detector.isCoasting)
+            assertEquals(0.048f, node.pose.tx(), 1e-5f)
+        }
+
+        fun step() = detector.advanceInertia(1f / 60f)
+
+        fun assertFloorSlide(anchor: Anchor) {
+            step()
+            assertTrue(node.pose.tx() > 0.07f)
+            assertTrue(detector.isCoasting)
+            detector.advanceInertia(2f)
+            assertTrue(node.pose.tx() > 0.5f)
+            assertEquals(-1f, node.pose.ty(), 1e-5f)
+            assertStoppedOn(anchor)
+        }
+
+        fun assertStoppedAt(x: Float, anchor: Anchor) {
+            assertEquals(x, node.pose.tx(), 1e-5f)
+            assertStoppedOn(anchor)
+        }
+
+        fun assertStoppedOn(anchor: Anchor) {
+            assertFalse(detector.isCoasting)
+            assertEquals(1, ends)
+            assertSame(anchor, node.anchor)
         }
     }
 
-    /** Looking straight down, one millimeter per pixel, centered on the placement. */
+    /** One millimeter per pixel, looking down at the floor or straight at the wall. */
     @Implements(com.google.android.filament.Camera::class)
-    class OverheadCamera {
+    class DragCamera {
+        var facingWall = false
         @Implementation fun getScaling(out: DoubleArray) = out.apply { fill(1.0) }
         @Implementation fun getCullingProjectionMatrix(out: DoubleArray) =
             out.apply { for (i in 0..15 step 5) this[i] = 1.0 }
         @Implementation fun getViewMatrix(out: DoubleArray) = out.apply {
             this[0] = 1.0
-            this[6] = -1.0
-            this[9] = 1.0
-            this[13] = 1.5
             this[15] = 1.0
+            if (facingWall) {
+                this[5] = 1.0
+                this[10] = -1.0
+                this[14] = -1.5
+            } else {
+                this[6] = -1.0
+                this[9] = 1.0
+                this[13] = 1.5
+            }
         }
     }
 
@@ -1885,11 +2064,16 @@ class ARSessionDependenciesTest {
     class NativePlane : NativeTrackable() {
         @RealObject private lateinit var real: Plane
         var rightEdge = Float.POSITIVE_INFINITY
+        var kind = Plane.Type.HORIZONTAL_UPWARD_FACING
+        @Implementation protected fun getPolygon(): FloatBuffer = open(real) {
+            val edge = if (rightEdge.isFinite()) rightEdge - real.centerPose.tx() else 1f
+            FloatBuffer.wrap(floatArrayOf(-1f, -1f, edge, -1f, edge, 1f, -1f, 1f))
+        }
         @Implementation override fun getTrackingState(): TrackingState = open(real) {
             if (real === pausedPlane) TrackingState.PAUSED else TrackingState.TRACKING
         }
         @Implementation protected fun isPoseInPolygon(pose: Pose): Boolean = open(real) { pose.tx() <= rightEdge }
-        @Implementation protected fun getType(): Plane.Type = open(real) { Plane.Type.HORIZONTAL_UPWARD_FACING }
+        @Implementation protected fun getType(): Plane.Type = open(real) { kind }
         @Implementation protected fun getCenterPose(): Pose = open(real) {
             planeCenters[real] ?: Pose.makeTranslation(0.5f, -1f, -1f)
         }
