@@ -60,6 +60,15 @@ AR
 
 </div>
 
+More recipes
+{ .sv-gallery-heading }
+
+<div class="sv-recipe-cards" markdown="1">
+
+- [**AR Plane Node & Room Surfaces**](recipes/ar-plane-node.md) Detect floors, tables, and walls with live growing outlines and a 3D model anchored onto them.
+
+</div>
+
 <!-- recipe-pages:end -->
 
 ## Standalone recipes

@@ -19,8 +19,6 @@ CALLS = {
         "if (!LocalMotionSensorSilent.current && !cameraFailed) guidance.cue else ArGuidanceCue.NONE",
     DEMO + "demos/ARPlaneNodeDemo.kt":
         "if (!LocalMotionSensorSilent.current && arCoreAvailability == null) guidance.cue else ArGuidanceCue.NONE",
-    DEMO + "demos/ARSurfacesDemo.kt":
-        "if (!LocalMotionSensorSilent.current && arCoreAvailability == null) guidance.cue else ArGuidanceCue.NONE",
     DEMO + "demos/ARMeasureDemo.kt":
         "if (!objectMode && !LocalMotionSensorSilent.current && arCoreAvailability == null && !arSessionFailed) guidance.cue else ArGuidanceCue.NONE",
     DEMO + "demos/ARPoolDemo.kt":
