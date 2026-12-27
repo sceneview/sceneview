@@ -233,6 +233,8 @@ open class AnchorNode(
 
     override fun onMoveEnd(detector: MoveGestureDetector, e: MotionEvent) {
         super.onMoveEnd(detector, e)
+        // Destroyed during the drag: nobody would release a new anchor.
+        if (isDestroyed) return
 
         if (isPositionEditable) {
             // No anchor can be made this frame? Keep the node frozen and visible where the

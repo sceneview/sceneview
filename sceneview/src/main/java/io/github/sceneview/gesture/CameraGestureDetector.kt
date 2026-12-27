@@ -325,7 +325,7 @@ open class CameraGestureDetector(
             }
 
         /** Clock the release velocity is measured against, in nanoseconds. Injectable for tests. */
-        internal var nanoTime: () -> Long = System::nanoTime
+        internal var nanoTime: () -> Long = CameraTouchClock::nanoTime
 
         /** Orbit / pan pointer velocity, in pixels. */
         private val grabInertia = InertiaTracker(
@@ -1096,7 +1096,7 @@ open class CameraGestureDetector(
     fun onDoubleTap(event: MotionEvent) {
         if (!isDoubleTapZoomEnabled) return
         twoFingerTapDown = null
-        // The tap's DOWN reaches this detector after its double tap: close what an earlier stream
+        // The tap's DOWN may reach this detector after its double tap: close what an earlier stream
         // left open now, so that DOWN finds nothing to stop and the zoom requested here survives.
         abandonGesture()
         stopInertia()
@@ -1134,7 +1134,9 @@ open class CameraGestureDetector(
     private var twoFingerTapDown: TouchPair? = null
     private var twoFingerTapDownTimeMs = 0L
 
-    fun onTouchEvent(event: MotionEvent) {
+    fun onTouchEvent(event: MotionEvent) = CameraTouchClock.during(event) { handleTouchEvent(event) }
+
+    private fun handleTouchEvent(event: MotionEvent) {
         val touch = touchPair(event)
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
@@ -1146,9 +1148,9 @@ open class CameraGestureDetector(
                 val abandoned = abandonGesture()
                 gestureFingers = 0
                 land(event, touch)
-                // GestureDetector reports a double tap before this detector sees its second
-                // DOWN. Stop the previous move, without cancelling the move just requested by
-                // that same DOWN. The double-tap path already stopped the previous animation.
+                // An app that feeds both detectors itself may report a double tap before this
+                // second DOWN. Stop the previous move, without cancelling the move just requested
+                // by that same DOWN. The double-tap path already stopped the previous animation.
                 if (tapDownState.onDown(event.downTime) || abandoned) stopInertia()
             }
 
@@ -1425,7 +1427,7 @@ class FovZoomCameraManipulator @JvmOverloads constructor(
     )
 
     /** Clock the release velocity is measured against, in nanoseconds. Injectable for tests. */
-    internal var nanoTime: () -> Long = System::nanoTime
+    internal var nanoTime: () -> Long = CameraTouchClock::nanoTime
 
     private fun nowSeconds(): Double = nanoTime() / 1_000_000_000.0
 

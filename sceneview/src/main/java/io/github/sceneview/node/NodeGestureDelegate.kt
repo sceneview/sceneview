@@ -160,8 +160,8 @@ class NodeGestureDelegate(
             editingTransforms = editingTransforms - edited
             notifyEditingListeners { onEditingEnd(node, kind) }
         } else {
-            bubbledOwners -= kind
-            node.parent?.let(bubble)
+            // The parent that took the Begin: a node replaced since then has no parent any more.
+            (bubbledOwners.remove(kind) ?: node.parent)?.let(bubble)
         }
     }
 
