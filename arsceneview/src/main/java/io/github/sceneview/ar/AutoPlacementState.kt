@@ -231,9 +231,9 @@ class AutoPlacementState {
     internal var scaleToggleAction: (() -> Unit)? = null
 
     /**
-     * Draw the selection ring — a thin white footprint ring on the surface around the placed
-     * [AutoPlacementModel] — while the object is being adjusted. On by
-     * default; set `false` to draw your own selection chrome from [isSelected].
+     * Show the footprint ring during adjustment. For a wall-mounted [AutoPlacementModel]
+     * this includes the live angle and scale badges. On by default. Set `false` to draw
+     * your own feedback from [isSelected].
      */
     var showsSelectionRing: Boolean by mutableStateOf(true)
 

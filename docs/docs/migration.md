@@ -29,7 +29,14 @@ support the project on [Open Collective](https://opencollective.com/sceneview).
 
 ---
 
-## SceneView 4.85 → 4.86 (Android)
+## SceneView 4.85.x → 4.86 (Android)
+
+### On a wall, a twist shows its angle and a pinch its size ([#3740](https://github.com/sceneview/sceneview/issues/3740))
+
+On a wall, `AutoPlacementModel` in `AutoPlacementScene` now shows the angle during a twist and
+the percentage during a pinch. If your app already shows the percentage, hide your label while
+`state.phase == PlacementPhase.ADJUSTING` to keep the ring and avoid a duplicate.
+`state.showsSelectionRing = false` hides the ring and both badges.
 
 ### When ARCore stops sending depth ([#5992](https://github.com/sceneview/sceneview/issues/5992))
 

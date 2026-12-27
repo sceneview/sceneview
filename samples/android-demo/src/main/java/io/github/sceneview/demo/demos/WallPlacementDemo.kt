@@ -154,11 +154,8 @@ private fun WallPlacementExperience(onBack: () -> Unit, model: PlacementModel, o
                     )
                     PlacementPhase.RECOVERING -> stringResource(R.string.ar_place_finding_placement)
                     PlacementPhase.PLACED -> if (showHint) stringResource(R.string.ar_place_gesture_hint) else null
-                    PlacementPhase.ADJUSTING ->
-                        stringResource(
-                            scaleLabel,
-                            (state.scaleFactor * 100).toInt(),
-                        )
+                    // AutoPlacementModel shows the angle or scale at the wall pivot.
+                    PlacementPhase.ADJUSTING -> null
                     else -> null
                 }
             }
