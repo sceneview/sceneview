@@ -32,8 +32,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.google.android.filament.MaterialInstance
-import com.google.android.filament.View
-import io.github.sceneview.ExperimentalSceneViewApi
 import io.github.sceneview.SceneScope
 import io.github.sceneview.SceneView
 import io.github.sceneview.SurfaceType
@@ -71,13 +69,13 @@ import io.github.sceneview.math.Rotation
 import io.github.sceneview.math.Size
 import io.github.sceneview.math.colorOf
 import io.github.sceneview.math.toLinearSpace
+import io.github.sceneview.node.ContactShadowFootprint
 import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberMainLightNode
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberRenderInvalidator
-import io.github.sceneview.rememberView
 import io.github.sceneview.sample.LifecycleAwareLaunchedEffect
 import io.github.sceneview.sample.rememberMaterialInstance
 import io.github.sceneview.sample.ui.LabeledSlider
@@ -100,8 +98,21 @@ private const val STAND_ROUGHNESS = 0.5f
 private val STAND_COLOR_DARK = Color(0xFF56607A)
 
 private val KEY_LIGHT_DIRECTION = Direction(0.4f, -0.7f, 0.55f)
-private const val SHADOW_INTENSITY_LIGHT = 0.34f
-private const val SHADOW_INTENSITY_DARK = 0.24f
+
+/** A disc the size of the stand, and how far its shadow fades past the rim. */
+private const val STAND_SHADOW_FADE = 0.2f
+private const val STAND_SHADOW_INTENSITY = 0.35f
+private val STAND_SHADOW = ContactShadowFootprint(
+    halfU = GeometryLayout.STAND_RADIUS,
+    halfV = GeometryLayout.STAND_RADIUS,
+    fade = STAND_SHADOW_FADE,
+    cornerRadius = GeometryLayout.STAND_RADIUS,
+)
+private val STAND_SHADOW_SIZE = Size(
+    x = 2f * (GeometryLayout.STAND_RADIUS + STAND_SHADOW_FADE),
+    y = 0f,
+    z = 2f * (GeometryLayout.STAND_RADIUS + STAND_SHADOW_FADE),
+)
 
 /** Dielectric reflectance of the shared material — `createColorInstance`'s default, 4 % F0. */
 private const val UNIFORM_REFLECTANCE = 0.5f
@@ -131,7 +142,6 @@ private val SIDE_BY_SIDE_CONTROLS_MIN_WIDTH = 560.dp
  * and frames the stand with `fitCameraToBounds`, [GeometryDemoState] holds what the user changed,
  * and this file wires them to the screen.
  */
-@OptIn(ExperimentalSceneViewApi::class)
 @Composable
 fun GeometryDemo(onBack: () -> Unit) {
     // Inspection mode (Android Studio @Preview pane, Robolectric tests): leave before any
@@ -237,7 +247,6 @@ fun GeometryDemo(onBack: () -> Unit) {
 
             val cameraNode = rememberCameraNode(engine) { focalLength = GeometryLayout.FOCAL_LENGTH_MM }
 
-            val view = rememberView(engine)
             SceneView(
                 modifier = Modifier.fillMaxSize().demoStudioBackdrop(frame.contentPadding),
                 contentPadding = frame.contentPadding,
@@ -245,7 +254,6 @@ fun GeometryDemo(onBack: () -> Unit) {
                 mainLightNode = keyLight,
                 onFrame = firstFrame.onFrame,
                 engine = engine,
-                view = view,
                 materialLoader = materialLoader,
                 environmentLoader = environmentLoader,
                 environment = environment,
@@ -268,21 +276,13 @@ fun GeometryDemo(onBack: () -> Unit) {
                     )
                     GeometryShapes(visibleShapes = state.visibleShapes, materials = materials)
                 }
-                ShadowGround(
-                    // Just past the shadows: the shadow map is spread over all of it.
-                    size = Size(2f, 0f, 2f),
+                // The soft band around the foot of the stand: there is no floor to take a real shadow.
+                ContactShadow(
+                    size = STAND_SHADOW_SIZE,
+                    footprint = STAND_SHADOW,
+                    intensity = STAND_SHADOW_INTENSITY,
                     position = Position(y = -GeometryLayout.STAND_THICKNESS),
-                    shadowIntensity = if (isDark) SHADOW_INTENSITY_DARK else SHADOW_INTENSITY_LIGHT,
                 )
-            }
-            // FXAA cannot smooth an outline against a see-through background: multisampling does.
-            // Under `SceneView`, whose render quality writes these two settings first.
-            LaunchedEffect(view) {
-                view.multiSampleAntiAliasingOptions = view.multiSampleAntiAliasingOptions.apply {
-                    enabled = true
-                    sampleCount = 4
-                }
-                view.antiAliasing = View.AntiAliasing.NONE
             }
         }
     }
