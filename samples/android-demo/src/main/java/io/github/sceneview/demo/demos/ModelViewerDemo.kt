@@ -207,6 +207,7 @@ import io.github.sceneview.demo.EntranceCameraManipulator
 import io.github.sceneview.demo.demoSceneFrame
 import io.github.sceneview.demo.driving
 import io.github.sceneview.demo.isDemoCompactHeight
+import io.github.sceneview.demo.isLandscapeHome
 import io.github.sceneview.demo.rememberContinuousCameraManipulator
 import io.github.sceneview.demo.filamentBackendDrainWait
 import io.github.sceneview.demo.rememberBackendDrainWait
@@ -1536,8 +1537,11 @@ private fun SingleModelSection(
                 animationSpec = tween(FRAMING_SETTLE_MILLIS, easing = FastOutSlowInEasing),
                 label = "lightingCover",
             )
-            val sceneFrame = if (compactHeight) {
-                demoSceneFrame(cover = viewerSceneCover(LocalDemoSceneCover.current, lightingCover.value))
+            val sceneFrame = if (compactHeight || (homeState != null && isLandscapeHome())) {
+                demoSceneFrame(
+                    cover = viewerSceneCover(LocalDemoSceneCover.current, lightingCover.value),
+                    floatTitle = true,
+                )
             } else {
                 null
             }

@@ -26,6 +26,9 @@ import androidx.compose.foundation.layout.minus
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -59,6 +62,7 @@ import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -73,6 +77,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -145,7 +150,10 @@ import io.github.sceneview.demo.telemetry.logOutboundLink
 import io.github.sceneview.demo.feedback.FeedbackOpenRequest
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.theme.LocalMotionEnabled
+import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.motionTween
+import io.github.sceneview.demo.LocalHomeFloatingTabs
+import io.github.sceneview.demo.isLandscapeHome
 import io.github.sceneview.demo.ui.explore.ExploreTabScreen
 import io.github.sceneview.demo.whatsnew.rememberReturningSheetState
 import io.github.sceneview.demo.ui.home.HomeRenderer
@@ -386,6 +394,7 @@ internal fun RootScreen(
     }
 
     val bottomChromeVisible = homeChrome.bottomChromeVisible(homeVisible)
+    val landscapeHomeTabs = isLandscapeHome() && selectedTab == RootTab.Home
     val canRender by HomeRenderer.canRender.collectAsState()
     val liveScene = sceneActive && canRender && lifecycleState == Lifecycle.State.RESUMED && !inspectionMode
     SyncHomeStudioTheme(homeSceneState.studioTheme, liveHome = homeVisible && liveScene) {
@@ -404,50 +413,53 @@ internal fun RootScreen(
             // Recompose only the rail and navigation bar when Home's studio releases a palette
             // switch (#5867), leaving HomeScene, ModelViewerDemo and the other tabs untouched.
             HomeChromeOverlayTheme {
+            // Landscape Home floats `root-tabs` into the top bar so the bottom band stays clear.
             // Fade both home discovery surfaces together, then release their layout space.
             // The rail is outside SceneView's bounds, so horizontal drags cannot orbit it.
-            AnimatedVisibility(
-                visible = bottomChromeVisible,
-                enter = fadeIn(if (motionEnabled) tween(150) else snap()),
-                exit = fadeOut(if (motionEnabled) tween(150) else snap()),
-            ) {
-                Column(Modifier.onSizeChanged { size ->
-                    if (homeVisible) homeChrome.railAndTabsPx = size.height
-                }) {
-                    if (homeVisible && homeLockupFits()) {
-                        HomeDemoRail(
-                            catalogue = homeCatalogue,
-                            onDemoClick = { id ->
-                                Telemetry.nextOpenSource = OpenSource.HomeRail
-                                onDemoClick(id)
-                            },
-                            onSamples = openSamples,
-                            modifier = Modifier.cleanHomeFrameOverlay(resolveQaCleanHomeFrame(DemoSettings.qaCleanHomeFrame)),
-                        )
-                    }
-                    NavigationBar(modifier = Modifier.testTag("root-tabs")) {
-                        RootTab.entries.forEach { tab ->
-                            NavigationBarItem(
-                                modifier = Modifier.testTag("root-tab-${tab.name}"),
-                                selected = selectedTab == tab,
-                                onClick = { selectedTab = tab },
-                                // The existing unseen rule now points to About's update entry.
-                                icon = {
-                                    if (tab == RootTab.About && whatsNewSince.hasUnseen) {
-                                        BadgedBox(badge = {
-                                            Badge(
-                                                containerColor = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.testTag("about-updates-badge"),
-                                            )
-                                        }) {
+            if (!landscapeHomeTabs) {
+                AnimatedVisibility(
+                    visible = bottomChromeVisible,
+                    enter = fadeIn(if (motionEnabled) tween(150) else snap()),
+                    exit = fadeOut(if (motionEnabled) tween(150) else snap()),
+                ) {
+                    Column(Modifier.onSizeChanged { size ->
+                        if (homeVisible) homeChrome.railAndTabsPx = size.height
+                    }) {
+                        if (homeVisible && homeLockupFits()) {
+                            HomeDemoRail(
+                                catalogue = homeCatalogue,
+                                onDemoClick = { id ->
+                                    Telemetry.nextOpenSource = OpenSource.HomeRail
+                                    onDemoClick(id)
+                                },
+                                onSamples = openSamples,
+                                modifier = Modifier.cleanHomeFrameOverlay(resolveQaCleanHomeFrame(DemoSettings.qaCleanHomeFrame)),
+                            )
+                        }
+                        NavigationBar(modifier = Modifier.testTag("root-tabs")) {
+                            RootTab.entries.forEach { tab ->
+                                NavigationBarItem(
+                                    modifier = Modifier.testTag("root-tab-${tab.name}"),
+                                    selected = selectedTab == tab,
+                                    onClick = { selectedTab = tab },
+                                    // The existing unseen rule now points to About's update entry.
+                                    icon = {
+                                        if (tab == RootTab.About && whatsNewSince.hasUnseen) {
+                                            BadgedBox(badge = {
+                                                Badge(
+                                                    containerColor = MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier.testTag("about-updates-badge"),
+                                                )
+                                            }) {
+                                                Icon(tab.icon, contentDescription = null)
+                                            }
+                                        } else {
                                             Icon(tab.icon, contentDescription = null)
                                         }
-                                    } else {
-                                        Icon(tab.icon, contentDescription = null)
-                                    }
-                                },
-                                label = { Text(stringResource(tab.labelRes)) },
-                            )
+                                    },
+                                    label = { Text(stringResource(tab.labelRes)) },
+                                )
+                            }
                         }
                     }
                 }
@@ -466,7 +478,7 @@ internal fun RootScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .onSizeChanged {
-                    homeChrome.onWindowSizeChanged(it, railVisible = homeVisible && bottomChromeVisible)
+                    homeChrome.onWindowSizeChanged(it, railVisible = homeVisible && bottomChromeVisible && !landscapeHomeTabs)
                 }
                 // Scaffold updates the rail height during measure, even on the first seek.
                 .padding(padding - PaddingValues(top = statusBand))
@@ -474,13 +486,25 @@ internal fun RootScreen(
         ) {
             // Hidden tabs keep the same scene mounted. HomeScene uses `visible` to park
             // its lifecycle at CREATED, pausing rendering without disposing the viewer.
-            HomeScene(
-                state = homeSceneState,
-                active = liveScene,
-                visible = homeVisible,
-                onSamples = openSamples,
-                chromeState = homeChrome,
-            )
+            CompositionLocalProvider(
+                LocalHomeFloatingTabs provides if (landscapeHomeTabs && bottomChromeVisible) {
+                    {
+                        RootTabPill(
+                            selectedTab = selectedTab,
+                            hasUnseenUpdates = whatsNewSince.hasUnseen,
+                            onSelect = { selectedTab = it },
+                        )
+                    }
+                } else null,
+            ) {
+                HomeScene(
+                    state = homeSceneState,
+                    active = liveScene,
+                    visible = homeVisible,
+                    onSamples = openSamples,
+                    chromeState = homeChrome,
+                )
+            }
             // Opaque backdrop between the parked Home scene and non-Home tabs (#5810):
             // Samples ↔ About (and Samples ↔ Gallery) fade-through and scale to 0.96, so
             // without this layer the frozen Home model shows through mid-transition.
@@ -1171,5 +1195,77 @@ private fun AboutAppRow(app: MoreApp, onClick: () -> Unit) {
             tint = MaterialTheme.colorScheme.outline,
             modifier = Modifier.size(SceneViewTokens.About.rowAffordance),
         )
+    }
+}
+
+private val TAB_PILL_INNER_MIN_HEIGHT = 36.dp
+private val TAB_PILL_BADGE_SIZE = 6.dp
+
+/** Floating top-center navigation capsule used on landscape Home to free bottom stage height. */
+@Composable
+private fun RootTabPill(
+    selectedTab: RootTab,
+    hasUnseenUpdates: Boolean,
+    onSelect: (RootTab) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val chrome = LocalStageChrome.current
+    GlassSurface(
+        modifier = modifier.testTag("root-tabs"),
+        shape = RoundedCornerShape(SceneViewTokens.Radius.full),
+    ) {
+        Row(
+            modifier = Modifier
+                .selectableGroup()
+                .padding(horizontal = SceneViewTokens.Space.xs),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
+        ) {
+            RootTab.entries.forEach { tab ->
+                val isSelected = selectedTab == tab
+                val label = stringResource(tab.labelRes)
+                Box(
+                    modifier = Modifier
+                        .heightIn(min = SceneViewTokens.Layout.touchTarget)
+                        .clip(CircleShape)
+                        .selectable(
+                            selected = isSelected,
+                            role = Role.Tab,
+                            onClick = { onSelect(tab) },
+                        )
+                        .testTag("root-tab-${tab.name}"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .heightIn(min = TAB_PILL_INNER_MIN_HEIGHT)
+                            .clip(CircleShape)
+                            .background(if (isSelected) chrome.onGlass else Color.Transparent)
+                            .padding(
+                                horizontal = SceneViewTokens.Glass.pillPaddingHorizontal,
+                                vertical = SceneViewTokens.Space.xs,
+                            ),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (isSelected) chrome.ground else chrome.onGlass,
+                            maxLines = 1,
+                        )
+                        if (tab == RootTab.About && hasUnseenUpdates) {
+                            Box(
+                                modifier = Modifier
+                                    .size(TAB_PILL_BADGE_SIZE)
+                                    .clip(CircleShape)
+                                    .background(if (isSelected) chrome.ground else chrome.accent)
+                                    .testTag("about-updates-badge"),
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }

@@ -108,6 +108,7 @@ import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -137,8 +138,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
@@ -1252,7 +1255,8 @@ fun DemoScaffold(
                 val navigationBarInset = with(density) {
                     WindowInsets.safeDrawing.getBottom(density).toDp()
                 }
-                val restChromeBottom = if (side) {
+                val landscapeHomeCornerDock = dockAccent?.inlineLabel == true && isLandscapeHome()
+                val restChromeBottom = if (side || landscapeHomeCornerDock) {
                     navigationBarInset
                 } else {
                     maxOf(bottomOverlayBand, dockBandClearance + navigationBarInset)
@@ -1261,7 +1265,7 @@ fun DemoScaffold(
                 // The whole bottom stack above the system inset, for a scene that scrolls under it.
                 // The measured band counts the inset (see `DemoBottomOverlay`), so it comes off here.
                 // In full screen nothing covers it.
-                val bottomChromeCover = if (focused || side) {
+                val bottomChromeCover = if (focused || side || landscapeHomeCornerDock) {
                     0.dp
                 } else {
                     maxOf(dockClearance, bottomOverlayBand - navigationBarInset)
@@ -1320,7 +1324,9 @@ fun DemoScaffold(
                                 } else {
                                     identityRow + SceneViewTokens.Space.sm
                                 },
-                                LocalDemoChromeBottomInset provides if (focused || side) 0.dp else demoChromeBottomInset(
+                                LocalDemoChromeBottomInset provides if (focused || side || landscapeHomeCornerDock) {
+                                    0.dp
+                                } else demoChromeBottomInset(
                                     dockBand = dockBandClearance,
                                     overlayBand = if (bottomBandShown) bottomOverlayBand else 0.dp,
                                     overlayContent = if (bottomBandShown) {
@@ -1987,6 +1993,9 @@ private fun BoxScope.DemoChrome(
     }
 }
 
+/** Floating root-navigation capsule provided by `RootScreen` on landscape Home. */
+internal val LocalHomeFloatingTabs = compositionLocalOf<(@Composable () -> Unit)?> { null }
+
 /** Maximum number of demo-supplied dock items before the Controls item and the accent. */
 private const val DOCK_MAX_ITEMS = 4
 
@@ -2026,21 +2035,49 @@ private fun BoxScope.DemoIdentityRow(
         horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
     ) {
         if (onSamples != null) {
-            Row(
-                modifier = Modifier.weight(1f),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                HomeLiveBadge(liveFps = homeLiveFps)
-            }
-            if (onCode != null) {
-                GlassActionPill(
-                    icon = Icons.Outlined.Code,
-                    label = stringResource(R.string.home_code_pill),
-                    onClick = onCode,
-                    contentDescription = stringResource(R.string.demo_get_code),
-                    modifier = Modifier.testTag(DemoScaffoldTestTags.CODE_BUTTON),
+            val floatingTabs = LocalHomeFloatingTabs.current
+            if (floatingTabs == null) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    HomeLiveBadge(liveFps = homeLiveFps)
+                }
+                if (onCode != null) {
+                    GlassActionPill(
+                        icon = Icons.Outlined.Code,
+                        label = stringResource(R.string.home_code_pill),
+                        onClick = onCode,
+                        contentDescription = stringResource(R.string.demo_get_code),
+                        modifier = Modifier.testTag(DemoScaffoldTestTags.CODE_BUTTON),
+                    )
+                }
+                menu?.invoke()
+            } else {
+                HomeIdentityWithTabs(
+                    badge = { HomeLiveBadge(liveFps = homeLiveFps) },
+                    tabs = floatingTabs,
+                    trailing = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
+                        ) {
+                            if (onCode != null) {
+                                GlassActionPill(
+                                    icon = Icons.Outlined.Code,
+                                    label = stringResource(R.string.home_code_pill),
+                                    onClick = onCode,
+                                    contentDescription = stringResource(R.string.demo_get_code),
+                                    modifier = Modifier.testTag(DemoScaffoldTestTags.CODE_BUTTON),
+                                )
+                            }
+                            menu?.invoke()
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
+            return@Row
         } else {
             GlassIconButton(
                 icon = Icons.AutoMirrored.Filled.ArrowBack,
@@ -2162,6 +2199,51 @@ private fun BoxScope.DemoIdentityRow(
         }
         // The ⋮ menu ends the row, where Android puts a screen's overflow (#4807).
         menu?.invoke()
+    }
+}
+
+@Composable
+private fun HomeIdentityWithTabs(
+    badge: @Composable () -> Unit,
+    tabs: @Composable () -> Unit,
+    trailing: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val gapPx = with(LocalDensity.current) { SceneViewTokens.Space.sm.roundToPx() }
+    Layout(
+        modifier = modifier,
+        content = {
+            Box(Modifier.layoutId("badge")) { badge() }
+            Box(Modifier.layoutId("tabs")) { tabs() }
+            Box(Modifier.layoutId("trailing")) { trailing() }
+        },
+    ) { measurables, constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val trailingPlaceable = measurables.first { it.layoutId == "trailing" }.measure(loose)
+        val maxTabsWidth = (constraints.maxWidth - trailingPlaceable.width - gapPx).coerceAtLeast(0)
+        val tabsPlaceable = measurables.first { it.layoutId == "tabs" }
+            .measure(loose.copy(maxWidth = maxTabsWidth))
+
+        val idealTabsLeft = ((constraints.maxWidth - tabsPlaceable.width) / 2).coerceAtLeast(0)
+        val maxTabsRight = constraints.maxWidth - trailingPlaceable.width -
+            if (trailingPlaceable.width > 0) gapPx else 0
+        val tabsLeft = minOf(idealTabsLeft, maxTabsRight - tabsPlaceable.width).coerceAtLeast(0)
+
+        val availableBadgeWidth = (tabsLeft - gapPx).coerceAtLeast(0)
+        val badgePlaceable = measurables.first { it.layoutId == "badge" }
+            .measure(loose.copy(maxWidth = availableBadgeWidth))
+
+        val height = maxOf(badgePlaceable.height, tabsPlaceable.height, trailingPlaceable.height)
+        layout(constraints.maxWidth, height) {
+            if (badgePlaceable.width > 0 && badgePlaceable.width <= availableBadgeWidth) {
+                badgePlaceable.placeRelative(0, (height - badgePlaceable.height) / 2)
+            }
+            tabsPlaceable.placeRelative(tabsLeft, (height - tabsPlaceable.height) / 2)
+            trailingPlaceable.placeRelative(
+                constraints.maxWidth - trailingPlaceable.width,
+                (height - trailingPlaceable.height) / 2,
+            )
+        }
     }
 }
 
@@ -2405,9 +2487,10 @@ private fun BoxScope.DemoDock(
     onWidthChanged: (Int) -> Unit,
     side: Boolean,
 ) {
+    val landscapeHomeCornerDock = accent?.inlineLabel == true && isLandscapeHome()
     Box(
         modifier = Modifier
-            .align(Alignment.BottomCenter)
+            .align(if (landscapeHomeCornerDock) Alignment.BottomEnd else Alignment.BottomCenter)
             .windowInsetsPadding(
                 WindowInsets.safeDrawing.only(
                     WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom

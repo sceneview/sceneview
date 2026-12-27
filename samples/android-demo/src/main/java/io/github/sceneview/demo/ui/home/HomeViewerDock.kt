@@ -31,10 +31,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.demo.DemoScaffoldTestTags
 import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.R
+import io.github.sceneview.demo.isLandscapeHome
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.GlassSurface
@@ -50,6 +52,10 @@ internal fun homeAnimateCaption(): String = stringResource(
 /** Keep the primary action inline and let the tools use two rows at large font sizes. */
 @Composable
 internal fun HomeViewerDock(items: List<DockItem>, accent: DockItem) {
+    if (isLandscapeHome()) {
+        HomeLandscapeViewerDock(items, accent)
+        return
+    }
     val chrome = LocalStageChrome.current
     BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
         val measurer = rememberTextMeasurer()
@@ -99,7 +105,7 @@ internal fun HomeViewerDock(items: List<DockItem>, accent: DockItem) {
             Row(
                 Modifier.fillMaxWidth().padding(
                     horizontal = dockPadding,
-                    vertical = if (columns == singleRow) 0.dp else SceneViewTokens.Space.sm,
+                    vertical = if (columns == singleRow) 4.dp else SceneViewTokens.Space.sm,
                 ),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -133,8 +139,86 @@ internal fun HomeViewerDock(items: List<DockItem>, accent: DockItem) {
     }
 }
 
+/**
+ * Compact landscape Home dock: places the primary CTA pill above a wrap-content glass dock in the
+ * bottom-end corner so the 3D scene keeps full vertical center stage.
+ */
 @Composable
-private fun HomeDockTool(item: DockItem, modifier: Modifier) {
+private fun HomeLandscapeViewerDock(items: List<DockItem>, accent: DockItem) {
+    val chrome = LocalStageChrome.current
+    BoxWithConstraints(
+        modifier = Modifier.padding(horizontal = 14.dp),
+        contentAlignment = Alignment.BottomEnd,
+    ) {
+        val measurer = rememberTextMeasurer()
+        val toolStyle = MaterialTheme.typography.labelSmall
+        val toolGap = 6.dp
+        val dockHorizontalPadding = 6.dp
+        val dockVerticalPadding = 4.dp
+        val toolInnerPadding = 6.dp
+        val singleRow = items.size.coerceAtLeast(1)
+        val (columns, slotWidth, minButtonWidth) = with(LocalDensity.current) {
+            val widestCaption = items.maxOfOrNull {
+                measurer.measure(it.caption, toolStyle, softWrap = false).size.width
+            } ?: 0
+            val slotPx = maxOf(52.dp.roundToPx(), widestCaption + 2 * toolInnerPadding.roundToPx())
+            val singleRowWidth =
+                singleRow * slotPx + (singleRow - 1) * toolGap.roundToPx() + 2 * dockHorizontalPadding.roundToPx()
+            val count = if (singleRowWidth <= constraints.maxWidth) singleRow else (singleRow + 1) / 2
+            Triple(count, slotPx.toDp(), maxOf(ButtonDefaults.MinWidth, slotPx.toDp()))
+        }
+        Column(
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
+        ) {
+            Button(
+                onClick = accent.onClick,
+                enabled = accent.enabled,
+                modifier = Modifier
+                    .widthIn(min = minButtonWidth)
+                    .heightIn(min = 48.dp)
+                    .semantics { contentDescription = accent.label }
+                    .testTag(DemoScaffoldTestTags.DOCK_ACCENT),
+                shape = RoundedCornerShape(50),
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = chrome.accent, contentColor = chrome.onAccent),
+            ) {
+                Icon(accent.icon, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.size(6.dp))
+                Text(accent.label, maxLines = 1, softWrap = false)
+            }
+            GlassSurface(
+                modifier = Modifier.testTag(DemoScaffoldTestTags.DOCK),
+                shape = RoundedCornerShape(
+                    if (columns == singleRow) SceneViewTokens.Radius.full else SceneViewTokens.Radius.lg,
+                ),
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = dockHorizontalPadding, vertical = dockVerticalPadding),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    items.chunked(columns).forEach { tools ->
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(toolGap),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            tools.forEach { item ->
+                                HomeDockTool(
+                                    item = item,
+                                    modifier = Modifier.widthIn(min = slotWidth),
+                                    horizontalPadding = toolInnerPadding,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeDockTool(item: DockItem, modifier: Modifier, horizontalPadding: Dp = 0.dp) {
     val chrome = LocalStageChrome.current
     val color = when {
         !item.enabled || item.dimmed -> chrome.onGlass.copy(alpha = 0.38f)
@@ -146,6 +230,7 @@ private fun HomeDockTool(item: DockItem, modifier: Modifier) {
             .clip(RoundedCornerShape(14.dp))
             .then(if (item.selected && item.enabled) Modifier.background(chrome.accent) else Modifier)
             .clickable(enabled = item.enabled, role = Role.Button, onClick = item.onClick)
+            .padding(horizontal = horizontalPadding)
             .semantics(mergeDescendants = true) { contentDescription = item.label },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
