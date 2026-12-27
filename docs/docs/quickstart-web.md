@@ -1,6 +1,6 @@
 ---
 title: Web quickstart (Alpha)
-description: Show a GLB on a web page with SceneView, from two script tags, from React, or from any bundler.
+description: Show a GLB on a page or in React, and open STL, OBJ, PLY and 3MF files with the main sceneview-web entry.
 ---
 
 # Web quickstart (Alpha)
@@ -8,6 +8,7 @@ description: Show a GLB on a web page with SceneView, from two script tags, from
 SceneView draws glTF and GLB in the browser with Filament.js, the engine of SceneView Android
 compiled to WebAssembly. It needs WebGL2. The Web target is **Alpha**: test loading, memory use
 and touch on your target browsers before adopting it.
+For [STL, OBJ, PLY and 3MF files](#open-a-print-from-your-computer), use the main npm entry.
 
 ![A KitchenAid stand mixer rendered in the SceneView browser demo](/assets/demos/web-demo-open-light.webp){ .sv-theme-light width=1270 height=794 }
 ![A KitchenAid stand mixer rendered in the SceneView browser demo](/assets/demos/web-demo-open-dark.webp){ .sv-theme-dark width=1270 height=794 }
@@ -118,17 +119,15 @@ broad browser maturity, or "view in your space" AR from a page, use Google's
 `ar ar-modes="webxr quick-look"`; see [why Scene Viewer does not open](web-ar-android.md)).
 
 Choose SceneView Web when you already ship SceneView on Android and want the same Filament PBR
-engine and lighting, when you need browser rendering of `.3mf` print projects or Gaussian splats
-(`.splat`, `.spz`, `.ply` — see [Gaussian splats](gaussian-splats.md)), or when you want direct `addModel`,
-`setMaterial`, `setStudio` and `hitTest` control.
+engine and lighting. For material and studio controls use the viewer above. For prints,
+[Gaussian splats](gaussian-splats.md) and picking use the main entry below.
 
 ## Gaussian splats, 3MF and picking
 
 Use `import { createViewer } from "sceneview-web"` for Gaussian splats
 (`addSplatNode`, `.ply`, `.spz` and `.splat`), 3MF files and picking (`hitTest`).
-From 4.86 this entry also opens [STL, OBJ and PLY meshes](formats.md) by content, even from a
-`blob:` URL. Use `await viewer.loadModel(url)` for millimeters or pass a second argument
-such as `await viewer.loadModel(url, "in")` for inches.
+From 4.86, `await viewer.loadModel(url)` also opens [STL, OBJ and PLY meshes](formats.md)
+and frames them automatically. It recognizes the file by content, even from a `blob:` URL.
 
 ```html
 <canvas id="scene-canvas" style="display:block;width:100%;height:480px"></canvas>
@@ -147,3 +146,56 @@ It has its own Filament.js ({{ filament_web_version }}): do not mix the scripts 
 viewers. Here `loadModel(url)` adds to the scene. Loading the same URL again replaces that model.
 This viewer has no color, material or animation controls. Splats render as oriented ellipses using the stored base color.
 See its [declarations](https://github.com/sceneview/sceneview/blob/main/sceneview-web/sceneview-web.d.ts).
+
+## Open a print from your computer
+
+With `sceneview-web` 4.86 or later, choose a file or drop it on the file input.
+STL, OBJ and PLY meshes default to millimeters. A 100 mm part measures 0.1 m in the scene.
+For inches, use `viewer.loadModel(url, "in")` or `viewer.addModelNode(url, "in")`.
+Both accept `"mm"`, `"cm"`, `"m"` and `"in"`. 3MF keeps its declared unit.
+
+Each selection creates a new URL. Use a node handle to replace the previous part only after
+the new one opens. If reading fails, the page displays the error and keeps the previous part.
+
+```html
+<label>Open a part <input id="part" type="file" accept=".stl,.obj,.ply,.3mf" disabled></label>
+<p id="message" role="status"></p>
+<canvas id="preview" style="display:block;width:100%;height:480px"></canvas>
+<script type="module">
+  import { createViewer } from "sceneview-web";
+
+  const input = document.getElementById("part");
+  const message = document.getElementById("message");
+  let previous;
+  try {
+    const viewer = await createViewer("preview");
+    input.disabled = false;
+    input.onchange = async () => {
+      const file = input.files[0];
+      if (!file) return;
+      input.disabled = true;
+      const url = URL.createObjectURL(file);
+      try {
+        const part = await viewer.addModelNode(url);
+        previous?.destroy();
+        previous = part;
+        viewer.fitToModels();
+        message.textContent = file.name;
+      } catch (error) {
+        message.textContent = error.message;
+      } finally {
+        URL.revokeObjectURL(url);
+        input.value = "";
+        input.disabled = false;
+      }
+    };
+  } catch (error) {
+    message.textContent = error.message;
+  }
+</script>
+```
+
+This example uses an npm bundler. For a plain HTML page, load the two scripts above
+and replace the import with `const { createViewer } = window.sceneview;`.
+If you host the files, serve `sceneview-mesh.mjs` as JavaScript beside `sceneview-web.js`.
+The browser requests it only for STL, OBJ and PLY meshes.

@@ -955,7 +955,11 @@ ${file ? FILE_PANEL_HTML : ""}    <div id="footer">
           await abortable(converterPromise, signal);
           if (signal.aborted) throw abortError();
           if (!window.sceneview || !window.sceneview.convertMesh) throw new Error("The mesh converter did not load.");
-          var mesh = window.sceneview.convertMesh(buffer, data.unit || "mm");
+          var mesh = await deadline(
+            abortable(window.sceneview.convertMesh(buffer, data.unit), signal),
+            30000, "The mesh converter took too long to load."
+          );
+          if (signal.aborted) throw abortError();
           glb = mesh.glb;
           formatEl.textContent = mesh.format === "3MF" ? "3MF" :
             mesh.format + (data.unit ? " · " + data.unit : " · assumed mm");

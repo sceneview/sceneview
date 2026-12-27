@@ -10,7 +10,8 @@
 #   version     the npm version to stamp in package.json
 #   out-dir     created if needed; receives the complete package
 #   bundle-dir  where `:sceneview-web:jsBrowserProductionWebpack` wrote
-#               sceneview-web.js (default: build/kotlin-webpack/js/productionExecutable)
+#               sceneview-web.js (default: build/kotlin-webpack/js/productionExecutable).
+#               For a pre-built pair, put sceneview-mesh.mjs in the same folder.
 # The matching Filament glue comes from the Kotlin/JS build's build/js/node_modules.
 #
 # It never publishes anything.
@@ -47,6 +48,11 @@ INSTALLED_VERSION="$(node -p 'require(process.argv[1]).version' "$FILAMENT_DIR/p
 
 mkdir -p "$OUT_DIR"
 cp "$BUNDLE_DIR/sceneview-web.js" "$OUT_DIR/sceneview-web.js"
+MESH_BUNDLE="$BUNDLE_DIR/sceneview-mesh.mjs"
+if [[ ! -f "$MESH_BUNDLE" ]]; then
+  MESH_BUNDLE="$MODULE_DIR/mesh/build/kotlin-webpack/js/productionExecutable/sceneview-mesh.mjs"
+fi
+cp "$MESH_BUNDLE" "$OUT_DIR/"
 if [[ -f "$BUNDLE_DIR/sceneview-web.js.map" ]]; then
   cp "$BUNDLE_DIR/sceneview-web.js.map" "$OUT_DIR/sceneview-web.js.map"
 fi

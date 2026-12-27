@@ -18,6 +18,9 @@ var sceneviewIsUmd =
     sceneviewOutput.libraryTarget === "umd" ||
     (sceneviewOutput.library && sceneviewOutput.library.type === "umd");
 config.externals = Object.assign(config.externals || {}, {
+    // Keep import() in the published file. Its URL is relative to the script on
+    // the CDN, or split into a lazy chunk by the app's bundler.
+    "sceneview-mesh-loader": "var (() => import('./sceneview-mesh.mjs'))",
     "filament": sceneviewIsUmd
         ? { commonjs: "filament", commonjs2: "filament", amd: "filament", root: "Filament" }
         : "Filament"

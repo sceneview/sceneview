@@ -180,7 +180,9 @@ import { ModelViewer } from "sceneview-web/react";
 <ModelViewer src="/models/chair.glb" alt="Chair" studio="light" style={{ height: 480 }} />
 ```
 
-Without React, import `sceneview-web/viewer`. See the [web guide](https://sceneview.dev/docs/quickstart-web/).
+Without React, import `sceneview-web/viewer`. For 3MF and, from 4.86, STL, OBJ and PLY meshes,
+use the [main entry](https://sceneview.dev/docs/quickstart-web/#open-a-print-from-your-computer)
+with `import { createViewer } from "sceneview-web"`.
 
 <p align="center">
   <a href="https://sceneview.dev/web-demo/">

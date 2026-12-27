@@ -66,7 +66,7 @@ class SceneViewJS {
     fun loadModel(url: String, unit: String? = null): Promise<String> {
         val sv = _sceneView ?: return Promise.reject(Throwable("SceneViewer not initialized"))
         return Promise { resolve, reject ->
-            sv.loadModelInternal(url, onLoaded = { resolve(url) }, onError = reject, unit = meshUnit(unit))
+            sv.loadModelInternal(url, onLoaded = { resolve(url) }, onError = reject, unit = unit)
         }
     }
 
@@ -251,10 +251,8 @@ class SceneViewJS {
     fun addModelNode(url: String, unit: String? = null): Promise<NodeHandle> {
         val sv = _sceneView ?: return Promise.reject(Throwable("SceneViewer not initialized"))
         return Promise { resolve, reject ->
-            // Assigned synchronously, before any load can complete: never null in `onLoaded`.
-            var pivot: io.github.sceneview.web.nodes.ModelNode? = null
-            pivot = sv.addModelNodeInternal(
-                url, onLoaded = { resolve(handleFor(pivot!!)) }, onError = reject, unit = meshUnit(unit),
+            sv.addModelNodeInternal(
+                url, onLoaded = { node, _ -> resolve(handleFor(node)) }, onError = reject, unit = unit,
             )
         }
     }

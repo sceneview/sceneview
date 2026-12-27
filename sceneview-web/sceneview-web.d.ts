@@ -185,9 +185,8 @@ export interface SceneViewer {
   addNode(): NodeHandle;
 
   /** Load a model as a node with the same formats and units as {@link loadModel}.
-   *  The Promise resolves with the handle
-   *  once the model has finished loading (its content already in the scene).
-   *  Rejects if the viewer is uninitialised. */
+   *  Resolves with a handle when loaded. Call {@link fitToModels} to frame it.
+   *  Rejects on load failure, node destruction or viewer disposal. */
   addModelNode(url: string, unit?: ModelUnit): Promise<NodeHandle>;
 
   /** Load a 3D Gaussian Splatting capture (INRIA `.ply`, Niantic `.spz` or `.splat`) as a
@@ -279,7 +278,8 @@ export function createViewerFull(
   lightIntensity: number
 ): Promise<SceneViewer>;
 
-/** Resolves after the initial model and its resources load.
+/** Opens the same formats as {@link SceneViewer.loadModel} with their default units.
+ * Resolves after the initial model and its resources load.
  * On initial model load failure the promise rejects with the same error as `viewer.loadModel(url)`.
  * Its `viewer: SceneViewer` can retry with `loadModel(url)` or be released with `dispose()`.
  * Viewer initialization errors have no `viewer` property. */
@@ -303,11 +303,13 @@ export function modelViewerAutoRotate(
 export function isThreeMf(bytes: ArrayBuffer | ArrayBufferView): boolean;
 
 /** For a glTF-only renderer. Detect a mesh by content and convert it to GLB in meters.
- *  3MF keeps its declared unit. Throws on damaged or unsupported data, including Gaussian PLY. */
-export function convertMesh(bytes: ArrayBuffer | ArrayBufferView, unit?: ModelUnit): {
+ *  STL, OBJ and PLY default to millimeters. 3MF keeps its declared unit.
+ *  The first STL, OBJ or PLY mesh loads sceneview-mesh.mjs beside the main script.
+ *  Rejects on damaged or unsupported data, including Gaussian PLY. */
+export function convertMesh(bytes: ArrayBuffer | ArrayBufferView, unit?: ModelUnit): Promise<{
   format: '3MF' | 'STL' | 'OBJ' | 'PLY';
   glb: Uint8Array;
-};
+}>;
 
 /**
  * Converts a **3MF** to a self-contained GLB: metres, Y-up, flat-shaded, one material per 3MF

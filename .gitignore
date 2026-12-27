@@ -353,6 +353,8 @@ __pycache__/
 /samples/ios-demo/SceneViewDemo/Environments/*.hdr
 /website-static/models/platforms/*.glb
 /samples/web-demo/site/kotlin-bundle/*.spz
+/samples/web-demo/site/kotlin-bundle/sceneview-mesh.mjs
+/website-static/js/sceneview-mesh.mjs*
 # The web demo's catalog models. animated_*.glb and phoenix_bird.glb predate the
 # manifest and stay committed (tracked files are not affected by this pattern).
 /samples/web-demo/site/models/*.glb

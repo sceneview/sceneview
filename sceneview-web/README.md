@@ -6,7 +6,8 @@ engine of SceneView Android.
 It opens **GLB and glTF**: `sceneview-web/react` and `sceneview-web/viewer`. The
 [main entry](#the-main-entry-splats-3mf-picking), `sceneview-web`, also opens **3MF**,
 **STL, OBJ and PLY meshes** (from 4.86) and **Gaussian splats** (`.ply`, `.spz`, `.splat`).
-For a GLB or glTF page, `/viewer` and `/react` skip the Kotlin mesh readers.
+The main entry downloads the STL, OBJ and PLY readers on first use. When you host the scripts
+yourself, serve `sceneview-mesh.mjs` as JavaScript next to `sceneview-web.js`.
 
 ```bash
 npm install sceneview-web
@@ -132,7 +133,7 @@ the promise with a message you can display.
 ```js
 const url = URL.createObjectURL(file);
 try {
-  await viewer.loadModel(url, "in"); // This part was drawn in inches.
+  await viewer.loadModel(url); // A 100 mm part measures 0.1 m in the scene.
 } catch (error) {
   document.getElementById("status").textContent = error.message;
 } finally {
@@ -140,7 +141,12 @@ try {
 }
 ```
 
-From 4.85, `sceneview-web.js` alone provides `isThreeMf` and `threeMfToGlb`. Load the matching Filament.js before creating a viewer.
+For a file picker that replaces the last part, use `addModelNode`, call `destroy()` on the
+previous handle and then `viewer.fitToModels()`. Each new blob URL counts as a different model.
+
+The byte helpers work without Filament. From 4.85, `isThreeMf` and `threeMfToGlb` run synchronously.
+From 4.86, `await sceneview.convertMesh(await file.arrayBuffer())` returns the detected format
+and a GLB. Load the matching Filament.js before creating a viewer.
 
 ```html
 <canvas id="scene-canvas" style="width:100%;height:100vh"></canvas>
@@ -164,7 +170,7 @@ The npm import registers the same functions on `globalThis.sceneview`.
 | `sceneview.modelViewerAutoRotate(canvasId, modelUrl, autoRotate)` | Like `modelViewer` with explicit auto-rotate override |
 | `sceneview.isThreeMf(bytes)` | `true` if the `ArrayBuffer` / typed array is a 3MF package |
 | `sceneview.threeMfToGlb(bytes)` | Convert 3MF bytes to GLB bytes (`Uint8Array`); `loadModel` already accepts a `.3mf` URL directly |
-| `sceneview.convertMesh(bytes, unit?)` | For a glTF-only renderer, convert STL, OBJ, a PLY mesh or 3MF to `{ format, glb }`. The GLB is a `Uint8Array` in meters. |
+| `await sceneview.convertMesh(bytes, unit?)` | Converts STL, OBJ, a PLY mesh or 3MF to `{ format, glb }`. The GLB is a `Uint8Array` in meters. |
 | `sceneview.haptic` | Cross-platform haptic facade (`sceneview.haptic.light()` etc.); no-op where the browser has no vibration API |
 | `sceneview.version` | Library version string |
 
@@ -178,6 +184,7 @@ to release it. Initialization errors have no viewer.
 | Method | Description |
 |---|---|
 | `viewer.loadModel(url, unit?)` | Add a glTF, GLB, 3MF, STL, OBJ or PLY mesh, centered and framed. Resolves with the URL. |
+| `viewer.addModelNode(url, unit?)` | Same formats and units. Resolves with a handle you can move or destroy. Call `viewer.fitToModels()` to frame the scene. |
 | `viewer.setEnvironment(iblUrl)` | Apply IBL environment lighting (KTX1) |
 | `viewer.setEnvironmentWithSkybox(iblUrl, skyboxUrl)` | Apply environment lighting AND skybox |
 | `viewer.setCameraOrbit(theta, phi, distance)` | Set camera orbit in spherical coordinates |
@@ -191,7 +198,7 @@ to release it. Initialization errors have no viewer.
 | `viewer.fitToModels(margin?)` | Frame the camera so every loaded model is visible; optional `margin` multiplies the fit distance (`1` default, `< 1` tighter, `> 1` more air, clamped `0.2…10`). The model ends up centred, the margin survives the automatic re-framing after a load, and the clip planes follow the model size (a 2 cm part renders whole) |
 | `viewer.dispose()` | Release Filament resources |
 
-The viewer also manages individual nodes (`addModelNode`, `addSplatNode`, `addCubeNode`,
+The viewer also manages individual nodes (`addSplatNode`, `addCubeNode`,
 `addSphereNode`, `addLightNode`, `removeNode`, `hitTest`, `setAutoCenterContent`) —
 see [`sceneview-web.d.ts`](sceneview-web.d.ts) for the full typed surface.
 

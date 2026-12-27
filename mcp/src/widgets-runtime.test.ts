@@ -72,7 +72,7 @@ function harness(
     height?: number;
     openai?: Record<string, unknown>;
     query?: string;
-    convertMesh?: (bytes: ArrayBuffer, unit: string) => unknown;
+    convertMesh?: (bytes: ArrayBuffer, unit?: string) => Promise<unknown>;
     fetch?: (input: string, init?: { signal?: AbortSignal }) => Promise<unknown>;
   } = {}
 ) {
@@ -392,7 +392,7 @@ describe("widget renderer selection", () => {
   it.each(["3MF", "STL", "OBJ", "PLY"])(
     "converts %s by content for either renderer",
     async (format) => {
-      const convertMesh = vi.fn(() => ({ format, glb: new TextEncoder().encode("glTF") }));
+      const convertMesh = vi.fn(async () => ({ format, glb: new TextEncoder().encode("glTF") }));
       const h = harness({
         convertMesh,
         fetch: async () => download("mesh"),
@@ -402,6 +402,7 @@ describe("widget renderer selection", () => {
         h.deliver({ ...model, unit: "in" });
         await flush();
         expect(convertMesh).toHaveBeenCalledWith(new TextEncoder().encode("mesh").buffer, "in");
+        expect(h.elements.get("ar-open").href).toContain("&unit=in");
         expect(h.elements.get("format").textContent).toBe(
           format === "3MF" ? "3MF" : `${format} · in`
         );
@@ -414,13 +415,33 @@ describe("widget renderer selection", () => {
       }
     }
   );
+  it("ignores a mesh reader that finishes after the next model opens", async () => {
+    let finish!: (mesh: unknown) => void;
+    const convertMesh = vi.fn(() => new Promise((resolve) => (finish = resolve)));
+    const h = harness({
+      convertMesh,
+      fetch: async (url) => (url === model.modelUrl ? download() : download("mesh")),
+    });
+    try {
+      h.deliver({ modelUrl: "https://sceneview.dev/part.stl" });
+      await flush();
+      expect(convertMesh).toHaveBeenCalledOnce();
+      h.deliver();
+      await flush();
+      finish({ format: "STL", glb: new Uint8Array(4) });
+      await flush();
+      expect(h.elements.get("format").textContent).toBe("GLB");
+      expect(h.primary.loadModel).toHaveBeenCalledOnce();
+      expect(h.revoked).toEqual(["blob:1"]);
+    } finally {
+      h.close();
+    }
+  });
   it("reports conversion errors and can retry a nameless mesh in millimeters", async () => {
     const convertMesh = vi
       .fn()
-      .mockImplementationOnce(() => {
-        throw new Error("PLY has no face element");
-      })
-      .mockReturnValue({ format: "STL", glb: new Uint8Array(4) });
+      .mockRejectedValueOnce(new Error("PLY has no face element"))
+      .mockResolvedValue({ format: "STL", glb: new Uint8Array(4) });
     const h = harness({
       convertMesh,
       fetch: async (url) => (url === model.modelUrl ? download() : download("mesh")),
@@ -436,7 +457,7 @@ describe("widget renderer selection", () => {
       expect(h.primary.dispose).toHaveBeenCalledOnce();
       h.deliver(data);
       await flush();
-      expect(convertMesh).toHaveBeenLastCalledWith(expect.any(ArrayBuffer), "mm");
+      expect(convertMesh).toHaveBeenLastCalledWith(expect.any(ArrayBuffer), undefined);
       expect(h.primaryFactory).toHaveBeenCalledTimes(2);
       expect(h.elements.get("format").textContent).toBe("STL · assumed mm");
       expect(h.elements.get("error").hidden).toBe(true);

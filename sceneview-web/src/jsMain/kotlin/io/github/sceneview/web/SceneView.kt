@@ -3,7 +3,6 @@ package io.github.sceneview.web
 import io.github.sceneview.collision.Ray
 import io.github.sceneview.collision.TransformProvider
 import io.github.sceneview.core.model.ModelFormat
-import io.github.sceneview.core.model.ModelUnit
 import io.github.sceneview.core.splat.SplatParser
 import io.github.sceneview.math.toMatrix
 import io.github.sceneview.math.toTransform
@@ -566,7 +565,7 @@ class SceneView internal constructor(
         scale: Float = 1f,
         modelNode: ModelNode? = null,
         onError: ((Throwable) -> Unit)? = null,
-        unit: ModelUnit? = null,
+        unit: String? = null,
     ) {
         if (destroyed) {
             onError?.invoke(CancellationException("SceneView has been destroyed"))
@@ -611,10 +610,7 @@ class SceneView internal constructor(
                 settleLoad(CancellationException("Model load cancelled: $url"))
                 return@then null
             }
-            val payload = modelPayload(buffer.unsafeCast<ArrayBuffer>(), unit)
-            // Filament.js has no `image/webp` texture provider: re-encode embedded WebP images to
-            // PNG. A model without WebP passes through as the same instance.
-            WebPTextureTranscoder.transcode(payload)
+            modelPayload(buffer.unsafeCast<ArrayBuffer>(), url, unit)
         }.then { transcoded ->
             // `null` is the destroyed-before-fetch bail-out above, already settled.
             val modelBytes = transcoded.unsafeCast<ArrayBuffer?>() ?: return@then
@@ -622,7 +618,7 @@ class SceneView internal constructor(
             if (loadSettled || destroyed || modelNode?.isDestroyed == true) {
                 console.log(
                     "SceneView: dropped stale model load for $url " +
-                        "(SceneView or ModelNode destroyed during WebP transcode)",
+                        "(SceneView or ModelNode destroyed during model conversion)",
                 )
                 settleLoad(CancellationException("Model load cancelled: $url"))
                 return@then

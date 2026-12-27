@@ -1,7 +1,5 @@
 package io.github.sceneview.web
 
-import io.github.sceneview.core.model.ModelConverter
-import io.github.sceneview.core.model.ModelFormat
 import io.github.sceneview.core.threemf.ThreeMfLoader
 import io.github.sceneview.web.nodes.defaultMainLightConfig
 import kotlinx.browser.document
@@ -130,29 +128,13 @@ fun jsThreeMfToGlb(bytes: dynamic): Uint8Array {
     return Uint8Array(ThreeMfLoader.toGlb(threeMf).toArrayBuffer())
 }
 
-/** Convert a print or mesh for a glTF-only renderer, including one running without WebAssembly. */
-internal fun jsConvertMesh(bytes: dynamic, unit: String? = null): dynamic {
-    val source = asBytes(bytes)
-        ?: throw IllegalArgumentException("convertMesh expects an ArrayBuffer or an ArrayBufferView")
-    val format = meshFormat(source)
-    val result = js("({})")
-    result.format = when (format) {
-        ModelFormat.THREE_MF -> "3MF"
-        ModelFormat.PLY_MESH -> "PLY"
-        ModelFormat.STL, ModelFormat.OBJ -> format.name
-        else -> throw IllegalArgumentException("Expected 3MF, STL, OBJ or a PLY mesh.")
-    }
-    result.glb = Uint8Array(ModelConverter.toGlb(source, format, meshUnit(unit)).toArrayBuffer())
-    return result
-}
-
 /**
  * The bytes behind a JS value, or `null` when it is neither a buffer nor a view of one.
  *
  * Nothing is copied, and a view keeps the bytes it actually spans: `new Uint8Array(buf, 8, 4)` must
  * convert those four bytes, not the whole buffer.
  */
-private fun asBytes(value: dynamic): ByteArray? = when {
+internal fun asBytes(value: dynamic): ByteArray? = when {
     value == null || value == undefined -> null
     value is ArrayBuffer -> Int8Array(value as ArrayBuffer)
     js("ArrayBuffer.isView")(value) as Boolean ->

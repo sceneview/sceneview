@@ -6,6 +6,7 @@ import org.khronos.webgl.Int8Array
 import org.khronos.webgl.Uint8Array
 import org.khronos.webgl.get
 import org.khronos.webgl.set
+import kotlin.js.Promise
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -18,14 +19,9 @@ import kotlin.test.assertTrue
 class ModelPayloadTest {
 
     @Test
-    fun convertsARealThreeMfToGlb() {
-        val glb = modelPayload(cubeThreeMf())
+    fun convertsARealThreeMfToGlb(): Promise<Unit> = modelPayload(cubeThreeMf(), "print.3mf", "in").then { glb ->
         val head = Uint8Array(glb, 0, 4)
-        assertEquals(
-            "glTF",
-            (0..3).map { head[it].toInt().toChar() }.joinToString(""),
-            "A 3MF must come out as a GLB — Filament.js reads nothing else here.",
-        )
+        assertEquals("glTF", (0..3).map { head[it].toInt().toChar() }.joinToString(""))
         assertTrue(glb.byteLength > 1000, "The converted GLB carries the cube's geometry.")
     }
 
@@ -39,7 +35,7 @@ class ModelPayloadTest {
         assertTrue(jsIsThreeMf(bytes), "the archive still contains a model part")
         val conversionError = assertFailsWith<ThreeMfParseException> { jsThreeMfToGlb(bytes) }
         assertContains(conversionError.message.orEmpty(), "134217728-byte limit")
-        val error = assertFailsWith<ThreeMfParseException> { modelPayload(bytes.buffer) }
+        val error = assertFailsWith<ThreeMfParseException> { modelPayload(bytes.buffer, "print.3mf") }
         assertContains(error.message.orEmpty(), "134217728-byte limit")
     }
 
@@ -49,51 +45,26 @@ class ModelPayloadTest {
     }
 
     @Test
-    fun aGlbIsReturnedAsTheVerySameInstance() {
-        // The cheap gate's whole point: a 100 MB GLB must not be copied just to
-        // find out it is not a 3MF. Identity, not equality, is the assertion.
+    fun gltfKeepsItsOriginalBufferEvenWithAMisleadingName(): Promise<Unit> {
         val glb = bufferOf(0x67, 0x6C, 0x54, 0x46, 0x02, 0x00, 0x00, 0x00)
-        assertSame(glb, modelPayload(glb))
-        assertFalse(jsIsThreeMf(glb))
-    }
-
-    @Test
-    fun jsonGltfKeepsItsOriginalBuffer() {
         val gltf = """{"asset":{"version":"2.0"},"buffers":[{"uri":"mesh.bin","byteLength":12}]}"""
             .encodeToByteArray().toArrayBuffer()
-        assertSame(gltf, modelPayload(gltf, meshUnit("in")))
+        return Promise.all(arrayOf(
+            modelPayload(glb, "part.stl"),
+            modelPayload(gltf, "models/part.obj", "in"),
+        )).then { results ->
+            assertSame(glb, results[0])
+            assertSame(gltf, results[1])
+        }
     }
 
     @Test
     fun rejectsUnknownAndTruncatedFilesBeforeFilament() {
         for (zip in listOf(bufferOf(0x50, 0x4B, 0x03, 0x04), bufferOf(0x50, 0x4B))) {
             assertFalse(jsIsThreeMf(zip))
-            val error = assertFailsWith<IllegalArgumentException> { modelPayload(zip) }
+            val error = assertFailsWith<IllegalArgumentException> { modelPayload(zip, "download?file=a.glb") }
             assertContains(error.message.orEmpty(), "damaged")
         }
-    }
-
-    @Test
-    fun asciiStlUsesTheSelectedUnitInMeters() {
-        val stl = """
-            solid plate
-            facet normal 0 0 1
-            outer loop
-            vertex 0 0 0
-            vertex 100 0 0
-            vertex 0 100 0
-            endloop
-            endfacet
-            endsolid plate
-        """.trimIndent().encodeToByteArray().toArrayBuffer()
-        for ((unit, width) in listOf(null to 0.1, "mm" to 0.1, "cm" to 1.0, "m" to 100.0, "in" to 2.54)) {
-            val glb = modelPayload(stl, meshUnit(unit))
-            val length = org.khronos.webgl.DataView(glb).getInt32(12, true)
-            val json = Int8Array(glb, 20, length).unsafeCast<ByteArray>().decodeToString()
-            val doc = JSON.parse<dynamic>(json)
-            assertEquals(width, doc.accessors[0].max[0] as Double, 0.00001)
-        }
-        assertFailsWith<IllegalArgumentException> { meshUnit("yards") }
     }
 
     @Test

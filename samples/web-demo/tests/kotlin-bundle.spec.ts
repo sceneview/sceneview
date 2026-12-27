@@ -208,6 +208,10 @@ test.describe('SceneView Kotlin/JS bundle — browser init', () => {
 
   test('loadModel draws the same 0.1 m cube from GLB, STL, OBJ and PLY (#3491)', async ({ page }) => {
     const files = cubeFiles();
+    let readerRequests = 0;
+    page.on('request', request => {
+      if (request.url().endsWith('/sceneview-mesh.mjs')) readerRequests++;
+    });
     // Keep the URL constant to replace the previous model. Neither extension nor MIME is reliable.
     let body = files.GLB;
     await page.route('**/cube.glb', route => route.fulfill({ contentType: 'application/octet-stream', body }));
@@ -250,6 +254,7 @@ test.describe('SceneView Kotlin/JS bundle — browser init', () => {
         await new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
         return w.size();
       });
+      expect(readerRequests).toBe(format === 'GLB' ? 0 : 1);
       for (const edge of size) expect(edge, format).toBeCloseTo(0.1, 5);
       await expect.poll(async () => (await drawnBox(page)).count).toBeGreaterThan(20_000);
       const box = await drawnBox(page);
@@ -260,6 +265,7 @@ test.describe('SceneView Kotlin/JS bundle — browser init', () => {
     }
 
     body = files.STL;
+    await page.route('**/part.STL?*', route => route.fulfill({ body: files.STL.subarray(0, -1) }));
     const result = await page.evaluate(async () => {
       const w = window as any;
       const messages = [];
@@ -268,6 +274,8 @@ test.describe('SceneView Kotlin/JS bundle — browser init', () => {
         try { await w.sv.loadModel(url); } catch (error: any) { messages.push(error.message); }
         finally { URL.revokeObjectURL(url); }
       }
+      try { await w.sv.addModelNode('part.STL?version=1#piece'); }
+      catch (error: any) { messages.push(error.message); }
       try { await w.sv.loadModel('../models/splats/rainbow_sphere.ply'); }
       catch (error: any) { messages.push(error.message); }
       const url = URL.createObjectURL(await (await fetch('cube.glb')).blob());
@@ -284,7 +292,8 @@ test.describe('SceneView Kotlin/JS bundle — browser init', () => {
     await page.locator('main').screenshot({ path: 'test-results/mesh-cubes.png' });
     expect(result.messages).toEqual([
       expect.stringMatching(/Expected STL/), expect.stringMatching(/OBJ line .*out of range/),
-      expect.stringMatching(/PLY end_header/), expect.stringMatching(/addSplatNode/),
+      expect.stringMatching(/PLY end_header/), expect.stringMatching(/STL binary size mismatch/),
+      expect.stringMatching(/addSplatNode/),
     ]);
     expect(result.width).toBeCloseTo(2.54, 5); // 100 inches
     expect(result.nodeWidth).toBeCloseTo(1, 5); // 100 cm
@@ -306,6 +315,9 @@ test.describe('SceneView Kotlin/JS bundle — browser init', () => {
         case '/js/sceneview-web.js':
           converterRequests++;
           return route.fulfill({ path: BUNDLE_PATH });
+        case '/js/sceneview-mesh.mjs':
+          return route.fulfill({ path: join(__dirname, '../site/kotlin-bundle/sceneview-mesh.mjs'),
+            contentType: 'text/javascript' });
         case '/js/widget-fallback.js':
           return route.fulfill({ path: join(__dirname, '../../../website-static/js/widget-fallback.js') });
         default: return route.abort();

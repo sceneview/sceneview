@@ -561,6 +561,7 @@ class WebLifecycleTest {
             rejection(f.viewer.addModelNode("https://example.test/node.glb")),
         )).then {
             assertEquals(0, f.visibleCount())
+            assertTrue(f.sceneView.sceneGraph.rootNodes.isEmpty())
             if (status == 404) assertEquals(0, f.native.assets.length.unsafeCast<Int>())
         })
     }

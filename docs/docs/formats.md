@@ -24,6 +24,12 @@ and PLY meshes with the same Kotlin code as Android. These files have no standar
 keeps their axes and assumes millimeters, so a cube 100 units wide measures 0.1 m.
 Use `viewer.loadModel(url, "in")` for inches. The other choices are `"mm"`, `"cm"` and `"m"`.
 The same argument works with `addModelNode`. GLB and glTF use meters and 3MF keeps its own unit.
+For a PLY with Gaussian splats, call `viewer.addSplatNode(url)`.
+
+The web loader accepts binary and ASCII STL up to 32 MiB and 250,000 triangles, and ASCII
+or binary PLY up to 32 MiB, one million vertices and one million triangles. It reports a
+read error through the rejected promise. [Open a local file](quickstart-web.md#open-a-print-from-your-computer)
+shows how to display the message. The `/viewer` and `/react` entries accept glTF and GLB.
 
 On Apple, `ModelFormat.sniff(contentsOf:)` decides the format from the bytes first and the
 extension second, and `MeshAsset.load(contentsOf:)` opens the STL / OBJ / PLY / 3MF files.
