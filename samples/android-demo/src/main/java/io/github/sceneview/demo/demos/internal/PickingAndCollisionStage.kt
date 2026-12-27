@@ -625,8 +625,8 @@ internal class TotemKineticSimulation(
 }
 
 /**
- * Tracks a single-owner piece gesture claimed on `ACTION_DOWN` (following `RollingBallsDemo`),
- * so `CameraGestureDetector` never receives a half-stream whose `UP` is later swallowed.
+ * Tracks a piece gesture claimed on `ACTION_DOWN`: one finger moves the piece. A second finger hands
+ * the rest of the stream to the camera, `UP` included: two fingers look, wherever they land.
  */
 internal class TotemTouchState {
     var ownedByPiece: Boolean = false
@@ -637,14 +637,12 @@ internal class TotemTouchState {
     var lastX: Float = 0f
     var lastY: Float = 0f
     var dragging: Boolean = false
-    var cancelledMidStream: Boolean = false
 
     fun clear() {
         ownedByPiece = false
         activePointerId = MotionEvent.INVALID_POINTER_ID
         candidatePart = null
         dragging = false
-        cancelledMidStream = false
     }
 }
 
@@ -688,14 +686,11 @@ internal fun handleTotemTouch(
                 simulation.endDrag(active, cancelled = true)
                 requestRender()
             }
-            touchState.dragging = false
-            touchState.candidatePart = null
-            touchState.cancelledMidStream = true
-            return true
+            touchState.clear()
+            return false
         }
         MotionEvent.ACTION_MOVE -> {
             if (!touchState.ownedByPiece) return false
-            if (touchState.cancelledMidStream) return true
             val partId = touchState.candidatePart ?: return true
             val idx = event.findPointerIndex(touchState.activePointerId)
             if (idx < 0) return true
@@ -724,7 +719,7 @@ internal fun handleTotemTouch(
             if (!touchState.ownedByPiece) return false
             val partId = touchState.candidatePart
             val wasDragging = touchState.dragging
-            val wasCancelled = touchState.cancelledMidStream || event.actionMasked == MotionEvent.ACTION_CANCEL
+            val wasCancelled = event.actionMasked == MotionEvent.ACTION_CANCEL
             touchState.clear()
             if (partId != null) {
                 if (wasDragging) {
