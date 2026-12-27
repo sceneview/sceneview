@@ -13,7 +13,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,6 +26,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -243,8 +244,9 @@ fun NodeEditingOverlay(
             RotationBadge(
                 state = state,
                 colors = colors,
-                modifier = Modifier.offset {
-                    val ring = anchors.baseInCanvas(overlaySize) ?: return@offset IntOffset.Zero
+                // From the left in every language: the ring is where the object is.
+                modifier = Modifier.align(AbsoluteAlignment.TopLeft).absoluteOffset {
+                    val ring = anchors.baseInCanvas(overlaySize) ?: return@absoluteOffset IntOffset.Zero
                     IntOffset(
                         ring.center.x.roundToInt(),
                         (ring.bottom + BADGE_GAP.toPx()).roundToInt(),
@@ -269,9 +271,10 @@ fun NodeEditingOverlay(
                 background = colors.badgeBackground,
                 border = if (atLimit) colors.limit else colors.badgeBorder,
                 modifier = Modifier
-                    .offset {
-                        val ring = anchors.baseInCanvas(overlaySize) ?: return@offset IntOffset.Zero
-                        val badgeTop = anchors.topInCanvas(overlaySize) ?: return@offset IntOffset.Zero
+                    .align(AbsoluteAlignment.TopLeft)
+                    .absoluteOffset {
+                        val ring = anchors.baseInCanvas(overlaySize) ?: return@absoluteOffset IntOffset.Zero
+                        val badgeTop = anchors.topInCanvas(overlaySize) ?: return@absoluteOffset IntOffset.Zero
                         IntOffset(
                             badgeTop.x.roundToInt(),
                             (minOf(badgeTop.y, ring.top) - BADGE_GAP.toPx()).roundToInt(),
