@@ -36,7 +36,7 @@ object FingerDrawingFragment : DemoFragment {
         icon = Icons.Filled.Gesture,
         order = 19,
         addedIn = "4.56.0",
-        updatedIn = "4.64.0",
+        updatedIn = "4.85.0",
         tags = setOf(
             "finger drawing",
             "drawing", "draw", "paint", "brush", "stroke", "finger", "touch", "sketch",

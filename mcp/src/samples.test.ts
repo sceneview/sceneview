@@ -46,6 +46,7 @@ describe("SAMPLE_IDS", () => {
 
     const addedRecipeIds = [
       "animated-model",
+      "ar-plane-node",
       "ar-without-arcore",
       "blender-to-sceneview",
       "camera-exposure",
@@ -61,7 +62,8 @@ describe("SAMPLE_IDS", () => {
       expect(ANDROID_IDS).toContain(id);
     }
 
-    expect(ANDROID_IDS).toHaveLength(40);
+    // 20 written by hand, and one for each file of samples/recipes.
+    expect(ANDROID_IDS).toHaveLength(20 + GENERATED_RECIPES.length);
   });
 
   it("contains all 8 iOS samples", () => {
@@ -76,9 +78,9 @@ describe("SAMPLE_IDS", () => {
     expect(IOS_IDS).toHaveLength(8);
   });
 
-  it("has 52 total samples (40 Android [20 CI recipes + 20 hand-written] + 8 iOS + 4 Web)", () => {
+  it("has one sample per recipe, 20 more for Android, 8 for iOS and 4 for the web", () => {
     expect(RECIPE_SAMPLE_IDS).toHaveLength(GENERATED_RECIPES.length);
-    expect(SAMPLE_IDS).toHaveLength(52);
+    expect(SAMPLE_IDS).toHaveLength(GENERATED_RECIPES.length + 20 + 8 + 4);
   });
 });
 
@@ -160,8 +162,9 @@ describe("AR samples", () => {
     }
   });
 
-  it("has 11 Android AR samples", () => {
-    expect(androidArIds).toHaveLength(11);
+  it("tags as AR the Android samples with an AR scene, and no other", () => {
+    const arScene = /\b(?:ARSceneView|AutoPlacementScene)\s*\(/;
+    expect(androidArIds).toEqual(ANDROID_IDS.filter((id) => arScene.test(SAMPLES[id].code)));
   });
 
   it("has 2 iOS AR samples", () => {

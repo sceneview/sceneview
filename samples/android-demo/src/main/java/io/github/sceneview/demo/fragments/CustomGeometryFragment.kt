@@ -27,6 +27,7 @@ object CustomGeometryFragment : DemoFragment {
         icon = Icons.Filled.Hexagon,
         order = 10,
         addedIn = "4.0.1",
+        updatedIn = "4.85.0",
         tags = setOf("geometry", "mesh", "procedural", "vertices", "wireframe", "knot"),
     )
 

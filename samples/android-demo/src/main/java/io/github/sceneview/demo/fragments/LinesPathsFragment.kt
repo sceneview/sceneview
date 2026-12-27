@@ -19,6 +19,7 @@ object LinesPathsFragment : DemoFragment {
         icon = Icons.Filled.Timeline,
         order = 12,
         addedIn = "4.0.1",
+        updatedIn = "4.85.0",
         tags = setOf(
             "lines & paths",
             "line", "polyline", "path", "spline", "curve", "bezier", "catmull-rom",
