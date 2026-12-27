@@ -11,7 +11,7 @@
     <string name="demo_animation_physics_weight">%1$d %%</string>
     <string name="demo_animation_physics_animation_explainer">Lancez l\'animation du phénix ou mettez-la en pause, ou parcourez-la pour examiner une pose. Choisissez une deuxième animation et réglez le mélange pour combiner les deux.</string>
     <string name="demo_animation_physics_subject">Sujet</string>
-    <string name="demo_animation_physics_camera">Caméra · cadrage secondaire</string>
+    <string name="demo_animation_physics_camera">Cadrage de la caméra</string>
     <string name="demo_animation_physics_clip">Animation</string>
     <string name="demo_animation_physics_playback">Lecture</string>
     <string name="demo_animation_physics_speed">Vitesse</string>

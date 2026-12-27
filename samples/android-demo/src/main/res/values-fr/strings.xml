@@ -78,7 +78,7 @@
     <string name="show_less">Afficher moins</string>
     <string name="show_more_state_expanded">Développé</string>
     <string name="show_more_state_collapsed">Réduit</string>
-    <string name="about_whats_new_version">Nouveautés de %1$s</string>
+    <string name="about_whats_new_version">Nouveautés de la %1$s</string>
     <string name="whats_new_title">Nouveautés</string>
     <string name="whats_new_card_subtitle_fallback">Les derniers ajouts et correctifs de SceneView</string>
     <string name="whats_new_sheet_subtitle">Touchez une carte pour l\'essayer tout de suite.</string>
@@ -288,7 +288,7 @@
     <string name="spatial_error_payload">Données spatiales invalides. Vérifiez la version, les champs et le type d\'objet.</string>
     <string name="spatial_share_link">Partager le lien</string>
     <string name="demo_model_phoenix">Phénix</string>
-    <string name="demo_model_plant">Diffuse Transmission Plant</string>
+    <string name="demo_model_plant">Plante translucide</string>
     <string name="demo_model_desc_car_concept">Vernis graphite et peinture nacrée</string>
     <string name="demo_model_desc_sunglasses">Verres irisés et monture métal</string>
     <string name="demo_model_desc_shoe">Trois variantes de matériaux sur une chaussure</string>

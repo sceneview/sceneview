@@ -2,7 +2,7 @@
 <resources>
     <string name="demo_product_page_title">Fiche produit</string>
     <string name="product_page_back">Retour</string>
-    <string name="demo_product_page_subtitle">Un produit 3D qui tourne au défilement</string>
+    <string name="demo_product_page_subtitle">Un produit 3D qui tourne quand vous faites défiler la page</string>
     <string name="product_page_name">Materials Variants Shoe</string>
     <string name="product_page_description">Une basket, trois coloris. Faites défiler pour la faire tourner.</string>
     <string name="product_page_spin_hint">Défilez pour tourner</string>
