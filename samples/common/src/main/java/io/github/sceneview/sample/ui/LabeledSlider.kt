@@ -6,17 +6,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -103,24 +96,9 @@ fun LabeledSlider(
                 ),
             )
         }
-        // Semantic haptics (M3 Expressive): one SegmentTick per stop crossed on a stepped
-        // track, and one when a continuous track hits either end — never a buzz per pixel.
-        val haptics = LocalHapticFeedback.current
-        var lastStop by remember(steps, valueRange) {
-            mutableIntStateOf(sliderHapticStop(value, valueRange, steps))
-        }
-        Slider(
+        StudioSlider(
             value = value,
-            onValueChange = { new ->
-                val stop = sliderHapticStop(new, valueRange, steps)
-                if (stop != lastStop) {
-                    if (steps > 0 || stop != 0) {
-                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                    }
-                    lastStop = stop
-                }
-                onValueChange(new)
-            },
+            onValueChange = onValueChange,
             modifier = Modifier.semantics {
                 contentDescription = label
                 stateDescription = rendered

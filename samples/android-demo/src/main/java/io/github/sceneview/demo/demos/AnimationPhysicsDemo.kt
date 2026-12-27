@@ -9,7 +9,6 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -21,7 +20,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -30,8 +28,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -47,7 +43,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -80,7 +75,9 @@ import io.github.sceneview.demo.rememberContinuousCameraManipulator
 import io.github.sceneview.demo.rememberFirstFrameState
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
-import io.github.sceneview.demo.ui.overMediaEdge
+import io.github.sceneview.demo.ui.GlassSurface
+import io.github.sceneview.demo.ui.stageSliderColors
+import io.github.sceneview.sample.ui.StudioSlider
 import io.github.sceneview.environment.rememberHDREnvironment
 import io.github.sceneview.gesture.CameraGestureDetector
 import io.github.sceneview.math.Position
@@ -809,48 +806,40 @@ private fun AnimationTimelinePill(
     onScrub: (Float) -> Unit,
 ) {
     val chrome = LocalStageChrome.current
-    val shape = RoundedCornerShape(SceneViewTokens.Radius.full)
     val scrubLabel = stringResource(R.string.demo_animation_physics_scrub)
-    Row(
-        modifier = Modifier
-            .widthIn(max = TIMELINE_MAX_WIDTH)
-            .overMediaEdge(shape, ring = chrome.edgeRing, halo = chrome.edgeHalo)
-            .clip(shape)
-            .background(chrome.glass)
-            .padding(start = SceneViewTokens.Space.xs, end = SceneViewTokens.Space.md),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
-    ) {
-        IconButton(onClick = onTogglePlay, enabled = enabled) {
-            Icon(
-                imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                contentDescription = stringResource(
-                    if (isPlaying) R.string.demo_animation_physics_pause
-                    else R.string.demo_animation_physics_play,
-                ),
-                tint = chrome.onGlass,
+    GlassSurface(modifier = modifier.widthIn(max = TIMELINE_MAX_WIDTH)) {
+        Row(
+            modifier = Modifier.padding(start = SceneViewTokens.Space.xs, end = SceneViewTokens.Space.md),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
+        ) {
+            IconButton(onClick = onTogglePlay, enabled = enabled) {
+                Icon(
+                    imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    contentDescription = stringResource(
+                        if (isPlaying) R.string.demo_animation_physics_pause
+                        else R.string.demo_animation_physics_play,
+                    ),
+                    tint = if (enabled) chrome.onGlass else chrome.onGlassMuted,
+                )
+            }
+            StudioSlider(
+                value = clipTime,
+                onValueChange = onScrub,
+                enabled = enabled,
+                valueRange = 0f..duration.coerceAtLeast(0.0001f),
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics { contentDescription = scrubLabel },
+                colors = stageSliderColors(),
+            )
+            Text(
+                text = stringResource(R.string.demo_animation_physics_time, clipTime, duration),
+                style = MaterialTheme.typography.labelSmall,
+                color = if (enabled) chrome.onGlass else chrome.onGlassMuted,
+                maxLines = 1,
             )
         }
-        Slider(
-            value = clipTime,
-            onValueChange = onScrub,
-            enabled = enabled,
-            valueRange = 0f..duration.coerceAtLeast(0.0001f),
-            modifier = Modifier
-                .weight(1f)
-                .semantics { contentDescription = scrubLabel },
-            colors = SliderDefaults.colors(
-                thumbColor = chrome.accent,
-                activeTrackColor = chrome.accent,
-                inactiveTrackColor = chrome.track,
-            ),
-        )
-        Text(
-            text = stringResource(R.string.demo_animation_physics_time, clipTime, duration),
-            style = MaterialTheme.typography.labelSmall,
-            color = chrome.onGlass,
-            maxLines = 1,
-        )
     }
 }
 

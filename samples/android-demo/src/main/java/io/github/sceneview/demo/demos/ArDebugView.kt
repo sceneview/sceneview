@@ -19,8 +19,6 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -105,9 +103,17 @@ import io.github.sceneview.demo.demos.internal.scanSummary
 import io.github.sceneview.demo.theme.DebugPalette
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
-import io.github.sceneview.demo.theme.SceneViewTokens.ArOverlay
-import io.github.sceneview.demo.theme.SceneViewTokens.DebugView
-import io.github.sceneview.demo.theme.SceneViewTokens.Space
+import io.github.sceneview.sample.ui.StudioSlider
+import io.github.sceneview.sample.ui.StudioSliderDefaults
+import io.github.sceneview.demo.theme.SceneViewTokens
+import io.github.sceneview.sample.ui.StudioSlider
+import io.github.sceneview.sample.ui.StudioSliderDefaults.ArOverlay
+import io.github.sceneview.demo.theme.SceneViewTokens
+import io.github.sceneview.sample.ui.StudioSlider
+import io.github.sceneview.sample.ui.StudioSliderDefaults.DebugView
+import io.github.sceneview.demo.theme.SceneViewTokens
+import io.github.sceneview.sample.ui.StudioSlider
+import io.github.sceneview.sample.ui.StudioSliderDefaults.Space
 import io.github.sceneview.environment.Environment
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.loaders.ModelLoader
@@ -1314,15 +1320,16 @@ internal fun ArDebugTimelineCard(session: ArDebugSession) {
                 )
             }
             Text(ArDebugFormat.clock(time), style = ClockStyle)
-            Slider(
+            StudioSlider(
                 value = if (duration > 0f) (time / duration).coerceIn(0f, 1f) else 0f,
                 onValueChange = { session.scrubTo(it * duration) },
                 enabled = duration > 0f,
-                colors = SliderDefaults.colors(
+                colors = StudioSliderDefaults.colors(
                     thumbColor = ArOverlay.onScrim,
                     activeTrackColor = ArOverlay.accentProgress,
                     inactiveTrackColor = ArOverlay.meterTrack,
                     disabledThumbColor = ArOverlay.onScrimMuted,
+                    disabledActiveTrackColor = ArOverlay.onScrimMuted,
                     disabledInactiveTrackColor = ArOverlay.meterTrack,
                 ),
                 modifier = Modifier
