@@ -368,7 +368,7 @@ class SleepingSceneWakesTest {
         )
         manipulator.setViewport(1080, 1920)
         val moves = mapOf<String, (CameraGestureDetector.CameraManipulator) -> Unit>(
-            "zoom" to { it.scrollUpdate(0, 0, prevSeparation = 0f, currSeparation = 100f) },
+            "zoom" to { it.scrollUpdate(0, 0, prevSeparation = 100f, currSeparation = 150f) },
             "double tap" to { it.doubleTapZoom(0, 0, zoomIn = true) },
         )
         val wrappers = listOf(
