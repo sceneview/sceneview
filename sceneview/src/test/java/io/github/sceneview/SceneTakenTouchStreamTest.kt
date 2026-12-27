@@ -5,9 +5,14 @@ import android.graphics.SurfaceTexture
 import android.os.Looper
 import android.view.MotionEvent
 import android.view.TextureView
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalView
@@ -22,12 +27,15 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import com.google.android.filament.Camera
+import com.google.android.filament.Engine
 import com.google.android.filament.Renderer
 import com.google.android.filament.Scene
 import com.google.android.filament.View
 import com.google.android.filament.Viewport
 import io.github.sceneview.collision.CollisionSystem
+import io.github.sceneview.collision.HitResult
 import io.github.sceneview.collision.Sphere
+import io.github.sceneview.collision.Vector3
 import io.github.sceneview.environment.Environment
 import io.github.sceneview.gesture.CameraGestureDetector
 import io.github.sceneview.gesture.GestureDetector
@@ -39,6 +47,7 @@ import io.github.sceneview.node.CameraNode
 import io.github.sceneview.node.FilamentWithoutJni
 import io.github.sceneview.node.Node
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.ExternalResource
@@ -48,13 +57,14 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.time.Duration
+import kotlin.math.abs
 
 /**
  * The touch dispatcher of a composed `SceneView`, when something takes a part of the stream the
  * scene's detectors had begun. When the app's `onTouchEvent` takes its end, they are told it is
- * over. When the finger crosses an editable node, the camera keeps the gesture it has under way
- * and gets nothing of a touch the node has taken. A stream they get whole is left exactly as it
- * was. Touches are injected through Compose.
+ * over. An editable node that a finger lands on has the whole stream; one it only crosses, at any
+ * speed, takes nothing from the camera. A stream they get whole is left exactly as it was. Touches
+ * are injected through Compose.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(
@@ -85,9 +95,22 @@ class SceneTakenTouchStreamTest {
     private val edits = mutableListOf<String>()
     private val manipulator = RecordingManipulator()
     private var takeUp = false
+    private var takePointerUp = false
 
-    /** @param editable whether a node to edit stands in the middle, 60 px wide. */
-    private fun setScene(editable: Boolean = false) {
+    /** The names of the nodes that began a twist, and how many times one was turned. */
+    private val edited = mutableSetOf<String?>()
+    private var turns = 0
+    private var shown by mutableStateOf(true)
+
+    /**
+     * @param editable whether a node to edit stands in the middle, 60 px wide.
+     * @param camera whether the scene has a camera manipulator.
+     */
+    private fun setScene(
+        editable: Boolean = false,
+        camera: Boolean = true,
+        content: @Composable SceneScope.() -> Unit = { if (editable && shown) EditableNode() },
+    ) {
         val engine = FilamentWithoutJni.engine()
         val view = View.wrap(1L).apply { viewport = Viewport(0, 0, 200, 200) }
         val cameraNode = object : CameraNode(engine, 1) {
@@ -107,7 +130,13 @@ class SceneTakenTouchStreamTest {
                 if (node != null) edits += "scale"
             }
             override fun onRotateBegin(detector: RotateGestureDetector, e: MotionEvent, node: Node?) {
-                if (node != null) edits += "rotate"
+                if (node != null) {
+                    edits += "rotate"
+                    edited += node.name
+                }
+            }
+            override fun onRotate(detector: RotateGestureDetector, e: MotionEvent, node: Node?) {
+                turns++
             }
         }
         composeRule.setContent {
@@ -116,14 +145,16 @@ class SceneTakenTouchStreamTest {
                 surfaceType = SurfaceType.TextureSurface,
                 engine = engine, view = view, renderer = Renderer.wrap(1L, engine),
                 scene = Scene.wrap(1L), environment = Environment(), mainLightNode = null,
-                fillLightNode = null, cameraNode = cameraNode, cameraManipulator = manipulator,
+                fillLightNode = null, cameraNode = cameraNode,
+                cameraManipulator = manipulator.takeIf { camera },
                 collisionSystem = CollisionSystem(view), lifecycle = paused.lifecycle,
                 onGestureListener = listener,
-                onTouchEvent = { event, _ -> takeUp && event.actionMasked == MotionEvent.ACTION_UP },
-            ) {
-                // The camera of the test looks along -Z without perspective: 1 is 100 px.
-                if (editable) Node(isEditable = true, apply = { collisionShape = Sphere(0.3f) })
-            }
+                onTouchEvent = { event, _ ->
+                    takeUp && event.actionMasked == MotionEvent.ACTION_UP ||
+                        takePointerUp && event.actionMasked == MotionEvent.ACTION_POINTER_UP
+                },
+                content = content,
+            )
             root = LocalView.current.rootView
         }
         // Robolectric never hands the TextureView a surface, and the camera detector is built
@@ -134,6 +165,18 @@ class SceneTakenTouchStreamTest {
         }
         composeRule.waitForIdle()
     }
+
+    /**
+     * A node to touch 30 px around [x]. The camera of the test looks along -Z without perspective
+     * and nodes have no transform here: the shape is what stands there, and 1 is 100 px.
+     */
+    private fun Node.standAt(x: Float) {
+        collisionShape = Sphere(0.3f, Vector3((x - 100f) / 100f, 0f, 0f))
+    }
+
+    @Composable
+    private fun SceneScope.EditableNode(x: Float = 100f, name: String? = null) =
+        Node(isEditable = true, apply = { this.name = name; standAt(x) })
 
     private lateinit var root: android.view.View
 
@@ -318,6 +361,280 @@ class SceneTakenTouchStreamTest {
         assertEquals(listOf("move"), edits)
     }
 
+    // ── One owner for the whole stream ──────────────────────────────────────────────────────────
+
+    /** The middle of the scene, outside of a [touch]. */
+    private val middle = Offset(100f, 100f)
+
+    /** Along its height to [x], one event every [step] px. */
+    private fun TouchInjectionScope.sweepTo(x: Float, step: Int, pointer: Int = 0) {
+        val from = checkNotNull(currentPosition(pointer)).x
+        val by = if (x > from) step else -step
+        repeat((abs(x - from) / step).toInt()) { moveBy(pointer, Offset(by.toFloat(), 0f)) }
+    }
+
+    /** Forgets what the camera and the nodes were told so far. */
+    private fun forget() {
+        manipulator.calls.clear()
+        manipulator.grabs.clear()
+        manipulator.pinches.clear()
+        manipulator.longestGrabStep = 0
+        edits.clear()
+    }
+
+    @Test
+    fun `a sweep across an editable node orbits at any speed`() {
+        setScene(editable = true)
+
+        // From 50 px before the node: the fast ones reach it before the camera's third move.
+        val slop = ViewConfiguration.get(RuntimeEnvironment.getApplication()).scaledTouchSlop
+        for (step in listOf(5, 10, 20, 25, 50, 60)) {
+            forget()
+            touch {
+                down(Offset(20f, 100f))
+                sweepTo(320f, step)
+                up()
+            }
+
+            // Before, from 20 px per event on: nothing at all, neither the camera nor the node.
+            val from = manipulator.grabs.firstOrNull() ?: 0
+            assertTrue("$step px per event, from $from", from in 21..slop + 20 + 4 * step)
+            assertEquals("$step px per event", (from..320 step step).toList(), manipulator.grabs)
+            assertEquals("$step px per event", emptyList<String>(), edits)
+        }
+    }
+
+    @Test
+    fun `one finger goes on from a pinch to an orbit, across an editable node or from it`() {
+        setScene(editable = true)
+
+        val left = Offset(20f, 100f)
+        val corner = Offset(180f, 180f)
+        for (step in listOf(5, 10, 20, 40)) {
+            // The finger that stays: the first, beside the node; the first, on it; the second.
+            for ((first, second, stays) in listOf(
+                Triple(left, corner, 0), Triple(middle, corner, 0), Triple(corner, left, 1),
+            )) {
+                val case = "$step px per event, finger $stays from ${if (stays == 0) first else second}"
+                forget()
+                touch {
+                    down(0, first + (second - first) * 0.45f)
+                    down(1, first + (second - first) * 0.55f)
+                    pinchTo(first, second)
+                    up(1 - stays)
+                    sweepTo(300f, step, stays)
+                    up(stays)
+                }
+
+                // Before: the node under the finger left took the stream, and nothing moved.
+                assertEquals(case, 1, manipulator.calls.count { it == "scrollEnd" })
+                assertEquals(case, 300, manipulator.grabs.lastOrNull())
+                assertEquals(case, step, manipulator.longestGrabStep)
+                assertEquals(case, emptyList<String>(), edits)
+            }
+        }
+    }
+
+    @Test
+    fun `a second finger turns an orbit into a pinch over an editable node`() {
+        setScene(editable = true)
+
+        for (steps in listOf(4, 10, 20)) {
+            forget()
+            touch {
+                down(0, Offset(20f, 100f))
+                sweepTo(100f, step = 10)
+                down(1, Offset(100f, 140f))
+                pinchTo(center, Offset(100f, 200f), steps)
+                liftBoth()
+            }
+
+            assertEquals("$steps events", 100, manipulator.grabs.last())
+            assertEquals("from where the second finger landed", 100f / 40f, manipulator.zoom, 0.01f)
+            assertEquals("$steps events", emptyList<String>(), edits)
+        }
+    }
+
+    @Test
+    fun `a finger lifted and put back elsewhere does not throw the camera`() {
+        setScene()
+
+        for (steps in listOf(5, 10, 20)) {
+            forget()
+            touch {
+                down(0, Offset(20f, 100f))
+                down(1, Offset(100f, 100f))
+                pinchTo(Offset(20f, 100f), Offset(180f, 100f), steps)
+                up(1)
+                down(1, Offset(100f, 100f))
+                pinchTo(Offset(20f, 100f), Offset(180f, 100f), steps)
+                liftBoth()
+            }
+            // Twice from 80 px to 160 px. Before: the second pinch began by undoing the first.
+            assertEquals("$steps events", 4f, manipulator.zoom, 0.01f)
+            assertTrue("the fingers only spread", manipulator.pinches.all { (from, to) -> to >= from })
+
+            forget()
+            touch {
+                down(0, Offset(20f, 60f))
+                down(1, Offset(60f, 60f))
+                pinchTo(Offset(60f, 60f), Offset(100f, 60f), steps)
+                up(1)
+                down(1, Offset(180f, 60f))
+                pinchTo(Offset(100f, 60f), Offset(220f, 60f), steps)
+                liftBoth()
+            }
+            // Before: a step of 40 px more, half the way the second finger was put back at.
+            assertEquals("$steps events", 40 / steps, manipulator.longestGrabStep)
+        }
+    }
+
+    @Test
+    fun `the first finger says which of two editable nodes is edited`() {
+        setScene { EditableNode(x = 50f, name = "A"); EditableNode(x = 150f, name = "B") }
+
+        touch {
+            down(0, Offset(50f, 100f))
+            down(1, Offset(150f, 100f))
+            pinchTo(Offset(50f, 100f), Offset(150f, 160f))
+            pinchTo(Offset(50f, 100f), Offset(150f, 100f))
+            up(0)
+            // The finger left is on B: it neither edits it nor moves the camera.
+            sweepTo(300f, step = 10, pointer = 1)
+            up(1)
+        }
+
+        assertEquals(setOf<String?>("A"), edited)
+        assertEquals(listOf("stopInertia"), manipulator.calls)
+    }
+
+    @Test
+    fun `without a camera manipulator a node the finger drifts onto is still edited`() {
+        setScene(editable = true, camera = false)
+
+        touch {
+            down(0, Offset(20f, 100f))
+            down(1, Offset(20f, 180f))
+            pinchTo(center, Offset(100f, 180f))
+            pinchTo(center, Offset(180f, 100f))
+            liftBoth()
+        }
+
+        assertEquals(listOf("rotate"), edits)
+    }
+
+    @Test
+    fun `a drag handed back by a node that had kept it begins where it is handed back`() {
+        // What a ViewNode does with a drag (#4033), on the left; a node to edit on the right.
+        setScene {
+            Node(apply = { addChildNode(KeepingNode(engine).apply { standAt(50f) }) })
+            EditableNode(x = 150f)
+        }
+
+        for (step in listOf(5, 10, 20)) {
+            forget()
+            touch {
+                down(Offset(50f, 100f))
+                sweepTo(290f, step)
+                up()
+            }
+            assertEquals("$step px per event", 290, manipulator.grabs.lastOrNull())
+            assertEquals("$step px per event", emptyList<String>(), edits)
+        }
+    }
+
+    @Test
+    fun `a drag handed back by an editable node edits it`() {
+        setScene {
+            Node(apply = {
+                addChildNode(KeepingNode(engine).apply { standAt(50f); isEditable = true })
+            })
+        }
+
+        touch {
+            down(Offset(30f, 100f))
+            sweepTo(290f, step = 10)
+            up()
+        }
+
+        assertEquals(listOf("move"), edits)
+        assertEquals("the camera saw nothing of it", emptyList<String>(), manipulator.calls)
+    }
+
+    @Test
+    fun `a twist whose POINTER_UP the app took ends with the finger left`() {
+        setScene(editable = true)
+        takePointerUp = true
+
+        touch {
+            down(0, center)
+            down(1, Offset(100f, 160f))
+            pinchTo(center, Offset(160f, 100f))
+            up(1)
+            // Before: a crash, on the second pointer this event does not have.
+            sweepTo(160f, step = 10)
+            up(0)
+        }
+
+        assertEquals(listOf("rotate"), edits)
+    }
+
+    @Test
+    fun `a node that leaves the scene during a twist is turned no more`() {
+        setScene(editable = true)
+        // Compose injects touches without pressure, which a twist waits for: sent by hand.
+        val second = MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
+        send(MotionEvent.ACTION_DOWN, middle)
+        send(second, middle, Offset(100f, 160f))
+        for (x in listOf(105f, 110f, 115f, 120f)) send(MotionEvent.ACTION_MOVE, middle, Offset(x, 160f))
+        assertEquals(listOf("rotate"), edits)
+        assertTrue("the twist turns the node", turns > 0)
+        turns = 0
+
+        composeRule.runOnIdle { shown = false }
+        composeRule.waitForIdle()
+        for (x in listOf(125f, 130f, 135f, 140f)) send(MotionEvent.ACTION_MOVE, middle, Offset(x, 160f))
+
+        assertEquals("a destroyed node", 0, turns)
+        assertEquals("nor does the camera take over", listOf("stopInertia"), manipulator.calls)
+    }
+
+    /** Hands the scene's view an event with a finger at [first] and, if any, one at [second]. */
+    private fun send(action: Int, first: Offset, second: Offset? = null) = composeRule.runOnIdle {
+        eventTime += 16L
+        val fingers = listOfNotNull(first, second)
+        val event = MotionEvent.obtain(
+            0L, eventTime, action, fingers.size,
+            Array(fingers.size) { MotionEvent.PointerProperties().apply { id = it } },
+            Array(fingers.size) {
+                MotionEvent.PointerCoords().apply { x = fingers[it].x; y = fingers[it].y; pressure = 1f }
+            },
+            0, 0, 1f, 1f, 0, 0, 0, 0,
+        )
+        checkNotNull(findTextureView(root)).dispatchTouchEvent(event)
+        event.recycle()
+    }
+
+    private var eventTime = 0L
+
+    /** Keeps the first two moves of a touch, then hands the rest back, as an interactive ViewNode. */
+    private class KeepingNode(engine: Engine) : Node(engine) {
+        private var moves = 0
+        private var handsBack = false
+
+        override fun onTouchEvent(e: MotionEvent, hitResult: HitResult) = onCapturedTouchEvent(e)
+
+        override fun onCapturedTouchEvent(e: MotionEvent): Boolean {
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> moves = 0
+                MotionEvent.ACTION_MOVE -> if (++moves == 3) handsBack = true
+            }
+            return moves < 3
+        }
+
+        override fun takeTouchStreamHandBack() = handsBack.also { handsBack = false }
+    }
+
     private class RecordingManipulator : CameraGestureDetector.CameraManipulator {
         val calls = mutableListOf<String>()
 
@@ -325,12 +642,24 @@ class SceneTakenTouchStreamTest {
         val grabs = mutableListOf<Int>()
         val pinches = mutableListOf<Pair<Float, Float>>()
 
+        /** What the pinches make together: 2 when the fingers doubled their separation. */
+        val zoom get() = pinches.fold(1f) { zoom, (from, to) -> zoom * to / from }
+
+        /** The longest way between two points of the same grab, in pixels. */
+        var longestGrabStep = 0
+        private var grabX = 0
+
         override fun setViewport(width: Int, height: Int) = Unit
         override fun getTransform(): Transform = Transform()
-        override fun grabBegin(x: Int, y: Int, strafe: Boolean) { calls += "grabBegin" }
+        override fun grabBegin(x: Int, y: Int, strafe: Boolean) {
+            calls += "grabBegin"
+            grabX = x
+        }
         override fun grabUpdate(x: Int, y: Int) {
             calls += "grabUpdate"
             grabs += x
+            longestGrabStep = maxOf(longestGrabStep, abs(x - grabX))
+            grabX = x
         }
         override fun grabEnd() { calls += "grabEnd" }
         override fun scrollBegin(x: Int, y: Int, separation: Float) { calls += "scrollBegin" }

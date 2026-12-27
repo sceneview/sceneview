@@ -67,6 +67,7 @@ import io.github.sceneview.gesture.Inertia
 import io.github.sceneview.gesture.MoveGestureDetector
 import io.github.sceneview.gesture.RotateGestureDetector
 import io.github.sceneview.gesture.ScaleGestureDetector
+import io.github.sceneview.gesture.TouchStreamOwner
 import io.github.sceneview.gesture.replayHandedBackDown
 import io.github.sceneview.gesture.wakeOnMoves
 import io.github.sceneview.loaders.EnvironmentLoader
@@ -997,11 +998,11 @@ fun SceneView(
     // redundant JNI setViewport call every frame.
     val seededManipulatorRef = remember { AtomicReference<CameraGestureDetector.CameraManipulator?>(null) }
 
-    // The editable node that has taken the live touch stream, until the next ACTION_DOWN.
+    // Who has the live touch stream, an editable node or the camera, until the next ACTION_DOWN.
     // Double-tap recognition happens inside `gestureDetector`, which — unlike the camera detector —
     // is fed even for editable nodes, so the built-in zoom reads this to honour the same gesture
     // isolation the rest of the camera gestures get below (#3608).
-    val editOwnerRef = remember { AtomicReference<Node?>(null) }
+    val touchStreamOwner = remember { TouchStreamOwner() }
 
     // True while the scene's detectors hold a stream whose end they have not seen.
     val detectorsMidStreamRef = remember { AtomicBoolean(false) }
@@ -1015,8 +1016,9 @@ fun SceneView(
     SideEffect {
         gestureDetector.listener = onGestureListener
         gestureDetector.collisionSystem = collisionSystem
+        gestureDetector.streamOwner = touchStreamOwner
         gestureDetector.onDoubleTapCamera = { event ->
-            if (editOwnerRef.get() == null) {
+            if (touchStreamOwner.node == null) {
                 cameraGestureDetectorRef.get()?.onDoubleTap(event)
             }
         }
@@ -1072,13 +1074,8 @@ fun SceneView(
     // detector is skipped so the gesture is fully absorbed by the node. Without this,
     // dragging/twisting/pinching an editable helmet would also orbit/pan/zoom the camera
     // simultaneously (because both detectors received every event), making per-node
-    // editing feel "leaky" and unresponsive.
-    //
-    // A stream has one owner. The hit test runs on every event and a finger crosses nodes on its
-    // way: the camera keeps the gesture it has under way, whatever it crosses, and a node that has
-    // taken a stream is edited by it until the end, wherever the finger goes. Cutting the camera's
-    // stream event by event froze an orbit over a node, then made it jump, and measured a pinch
-    // from the separation of the one before it.
+    // editing feel "leaky" and unresponsive. `TouchStreamOwner` says which of the two has the
+    // stream, once for all of it.
     // Both surface listeners outlive changes to the collision system and the app's callback.
     val currentCollisionSystem = rememberUpdatedState(collisionSystem)
     val currentOnTouchEvent = rememberUpdatedState(onTouchEvent)
@@ -1095,7 +1092,7 @@ fun SceneView(
             // so no UP ever reached its owner). Let the old owner release its press, but never
             // let it consume this DOWN: the new gesture belongs to whatever it hits now.
             capturedTouchNodeRef.getAndSet(null)?.takeIf { it !== hitNode }?.onCapturedTouchEvent(event)
-            editOwnerRef.set(null)
+            touchStreamOwner.reset()
         }
         val capturedNode = capturedTouchNodeRef.get()?.takeIf { it !== hitNode }
         var consumedByNode = false
@@ -1107,21 +1104,10 @@ fun SceneView(
             if (!consumedByNode) {
                 reachedDetectors = true
                 val cameraGestureDetector = cameraGestureDetectorRef.get()
-                val isDown = event.actionMasked == MotionEvent.ACTION_DOWN
-                // The node owns the stream that finds it before the camera has begun a gesture. We
-                // check the hit node's master `isEditable` (and not the per-axis flags) so a node
-                // that's "editable but with all axes locked" still absorbs the touch — locking an
-                // axis should freeze the node, not divert the gesture to the camera (that would
-                // surprise the user).
-                val onEditableNode = hitNode?.isEditable == true
-                val crossedByCamera = onEditableNode && !isDown &&
-                    cameraGestureDetector?.isGestureUnderWay == true
-                // Published before `gestureDetector` runs: its double-tap callback fires from
-                // inside that call and reads this to apply the same isolation (#3608).
-                if (onEditableNode && !crossedByCamera) editOwnerRef.compareAndSet(null, hitNode)
-                val absorbedByEditableNode = editOwnerRef.get() != null
-                gestureDetector.editOwner = editOwnerRef.get()
-                gestureDetector.isCrossedByCamera = crossedByCamera
+                // Before `gestureDetector` runs: its double-tap callback fires from inside that
+                // call and asks for the owner to apply the same isolation (#3608).
+                touchStreamOwner.onTouchEvent(event, hitNode, cameraGestureDetector)
+                val absorbedByEditableNode = touchStreamOwner.node != null
                 // A drag that started on an interactive ViewNode may just have been handed back
                 // (#4033): replay the DOWN the detectors never saw.
                 replayHandedBackDown(
@@ -1132,7 +1118,9 @@ fun SceneView(
                 // The DOWN of an absorbed touch goes to the camera all the same: it closes what an
                 // earlier stream left open, and a finger on the screen stops a camera that is
                 // coasting from the previous flick.
-                if (isDown || !absorbedByEditableNode) cameraGestureDetector?.onTouchEvent(event)
+                if (!absorbedByEditableNode || event.actionMasked == MotionEvent.ACTION_DOWN) {
+                    cameraGestureDetector?.onTouchEvent(event)
+                }
             }
         }
         val streamEnds = event.actionMasked == MotionEvent.ACTION_UP ||

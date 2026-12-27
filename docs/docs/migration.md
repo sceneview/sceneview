@@ -64,13 +64,20 @@ change nothing.
 
 ### A touch-down ends the gesture before it ([#6177](https://github.com/sceneview/sceneview/pull/6177))
 
-**Change in behavior.** Your code still compiles. If the app or a parent view took the end of a drag
-or a pinch, the camera now ends it at the next touch-down, instead of jumping to the new finger. Your
-own `CameraManipulator` then receives `scrollEnd()` for a pinch, `grabEnd()` and `stopInertia()` before
-anything of the new gesture: let each of them do nothing when there is nothing to end.
+**Change in behavior.** Your code still compiles. When your `onTouchEvent` takes the end of a drag or a
+pinch, the camera now ends it right then. When that end never comes, because a parent view took the
+touch, the camera ends it at the next touch-down, instead of jumping to the new finger. Your own
+`CameraManipulator` then receives `scrollEnd()` for a pinch, `grabEnd()` and `stopInertia()`: let each
+of them do nothing when there is nothing to end.
 
-A gesture also keeps its owner until the fingers lift. An orbit goes on when it crosses an editable
-node, and a gesture that starts on an editable node no longer moves the camera once it leaves it.
+A camera gesture also ends as soon as one of its fingers lifts or another one lands, and the next one
+starts from where the fingers are. Lift a finger during a pinch, put it back elsewhere: the camera no
+longer jumps.
+
+A touch has one owner until the last finger lifts. An editable node owns it when the finger lands on
+the node, or drifts onto it while the touch is still a tap (8 dp). Otherwise the camera owns it: an
+orbit goes on when it crosses an editable node. A gesture that starts on an editable node no longer
+moves the camera once it leaves it.
 
 ### `onSmoothEnd` waits for the node to arrive ([#6206](https://github.com/sceneview/sceneview/pull/6206))
 
