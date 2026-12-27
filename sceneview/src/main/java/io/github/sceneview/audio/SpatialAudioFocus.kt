@@ -53,12 +53,12 @@ internal object SpatialAudioFocus {
 
     /** From one request to its end. A new one each time: a late callback cannot reach the next request. */
     @Suppress("DEPRECATION") // The calls of Android 7.
-    private class Session(private val context: Context) :
+    private class Session(private val appContext: Context) :
         BroadcastReceiver(), AudioManager.OnAudioFocusChangeListener {
 
         var held = false
             private set
-        private val manager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        private val manager = appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         private val request = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
                 .setAudioAttributes(spatialAudioAttributes)
@@ -71,7 +71,7 @@ internal object SpatialAudioFocus {
         }
 
         fun open() {
-            context.registerReceiver(this, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY))
+            appContext.registerReceiver(this, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY))
             val result = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 manager.requestAudioFocus(checkNotNull(request))
             } else {
@@ -82,7 +82,7 @@ internal object SpatialAudioFocus {
         }
 
         fun close() {
-            context.unregisterReceiver(this)
+            appContext.unregisterReceiver(this)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 manager.abandonAudioFocusRequest(checkNotNull(request))
             } else {
