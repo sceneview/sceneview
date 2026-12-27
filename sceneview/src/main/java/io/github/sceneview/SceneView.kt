@@ -266,8 +266,9 @@ import io.github.sceneview.node.setEnvironmentLight
  *                              [mainLightNode], [fillLightNode], [cameraNode] or
  *                              [cameraManipulator], `null` included, switches the stage off for
  *                              that call.
- * @param cameraState           Pass [rememberSceneCameraState] to call [SceneCameraState.recenter]
- *                              from a button or double tap. This leaves stage framing enabled.
+ * @param cameraState           Use one [rememberSceneCameraState] per view to call
+ *                              [SceneCameraState.recenter] from a button or double tap.
+ *                              This leaves stage framing enabled.
  * @param content               Declare 3D scene content using the [SceneScope] composable DSL.
  */
 @Composable
@@ -2531,11 +2532,11 @@ private fun ScenePreview(modifier: Modifier) {
     }
 }
 
-/**
- * The original [SceneStage] overload. Keep it callable for apps that pass the final content
- * function positionally, as well as for already compiled calls with default arguments.
- * To control the orbit, use the overload with `cameraState`.
- */
+/** Keep calls compiled before [SceneCameraState] linking with their original defaults. */
+@Deprecated(
+    "Binary-compatibility overload. Use the SceneView overload that takes `cameraState`.",
+    level = DeprecationLevel.HIDDEN,
+)
 @Suppress("LongParameterList")
 @Composable
 fun SceneView(

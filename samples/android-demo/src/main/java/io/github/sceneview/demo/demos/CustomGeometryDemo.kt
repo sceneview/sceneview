@@ -48,7 +48,6 @@ import io.github.sceneview.demo.demos.internal.DemoMath
 import io.github.sceneview.demo.demos.internal.KnotParameters
 import io.github.sceneview.demo.demos.internal.TorusKnot
 import io.github.sceneview.demo.recenterDockItem
-import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.demo.rememberFirstFrameState
 import io.github.sceneview.demo.theme.Atelier
 import io.github.sceneview.demo.theme.LocalStageChrome
@@ -62,6 +61,7 @@ import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberRenderInvalidator
+import io.github.sceneview.rememberSceneCameraState
 import io.github.sceneview.rememberView
 import io.github.sceneview.sample.LifecycleAwareLaunchedEffect
 import io.github.sceneview.sample.rememberMaterialInstance
@@ -174,7 +174,7 @@ fun CustomGeometryDemo(onBack: () -> Unit) {
     }
 
     val firstFrame = rememberFirstFrameState(engine)
-    val recenter = rememberCameraRecenter()
+    val camera = rememberSceneCameraState()
 
     DemoScaffold(
         title = stringResource(R.string.demo_custom_geometry_title),
@@ -199,7 +199,7 @@ fun CustomGeometryDemo(onBack: () -> Unit) {
                 onClick = { wireframe = !wireframe },
                 selected = wireframe,
             ),
-            recenterDockItem(recenter),
+            recenterDockItem(camera::recenter),
         ),
         controls = {
             CustomGeometryControls(
@@ -233,6 +233,7 @@ fun CustomGeometryDemo(onBack: () -> Unit) {
                 // Photo-studio IBL, no skybox: metallic reflections stay crisp while the
                 // Atelier studio backdrop shows seamlessly behind the knot in light & dark themes.
                 environment = rememberMaterialsShowcaseEnvironment(environmentLoader, firstFrame),
+                cameraState = camera,
                 // Framing lives in TorusKnot so the fit is arithmetic a unit test checks, not a
                 // number tuned by eye. `camera_distance` (#2652) is honoured here too.
                 cameraManipulator = rememberCameraManipulator(
@@ -240,7 +241,6 @@ fun CustomGeometryDemo(onBack: () -> Unit) {
                         DemoSettings.cameraDistance ?: TorusKnot.CAMERA_DISTANCE
                     ),
                     targetPosition = Position(0f, 0f, TorusKnot.TARGET_Z),
-                    key = recenter.generation,
                 ),
             ) {
                 // Warm key accent from upper front-left; SceneView's default directional main light

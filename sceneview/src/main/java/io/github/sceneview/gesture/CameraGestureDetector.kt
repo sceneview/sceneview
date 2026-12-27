@@ -130,6 +130,16 @@ open class CameraGestureDetector(
         fun doubleTapZoom(x: Int, y: Int, zoomIn: Boolean) {}
 
         /**
+         * Return to this camera's home when [io.github.sceneview.SceneCameraState.recenter]
+         * is called on the main thread. Return `true` if handled, even when already home.
+         * The default does nothing and returns `false`.
+         *
+         * For a glide, start it here, advance it in [update] and keep [isFrameActive] true
+         * until it ends. A drag or pinch already in progress should be able to interrupt it.
+         */
+        fun recenter(): Boolean = false
+
+        /**
          * A finger touched the scene: stop any movement still coasting from the previous gesture
          * (see [io.github.sceneview.gesture.Inertia]) right where it is.
          *
@@ -380,8 +390,9 @@ open class CameraGestureDetector(
                 grabCoasting = false
                 manipulator.grabEnd()
             }
-            grabInertia.stop()
-            zoomInertia.stop()
+            // A finger can still be down. Its release must not revive the previous fling.
+            grabInertia.reset()
+            zoomInertia.reset()
         }
 
         /**
@@ -549,15 +560,30 @@ open class CameraGestureDetector(
         }
 
         /** Return the whole orbit, even with tap zoom disabled or set to zoom by a factor. */
-        internal fun recenter(fit: CameraFit? = null) {
-            val pose = currentPose() ?: return
-            stopInertia()
-            doubleTapState.reset()
-            // A stage measures a new home. Native bookmarks still measure pointer deltas
-            // relative to the original input pose, just as they do after a pan or pinch.
-            if (fit != null) homePose = orbitPoseFromLookAt(fit.eye, fit.target, fit.distance)
-            val home = homePose ?: return
-            if (pose != home) animateTo(pose, home, DEFAULT_CLOSE_UP_HOME_DURATION_SECONDS)
+        override fun recenter(): Boolean {
+            val pose = currentPose() ?: return false
+            val home = homePose ?: return false
+            if (isRecentering && animationTargetPose == home) return true
+            announcing {
+                stopInertia()
+                doubleTapState.reset()
+                if (pose != home) animateTo(pose, home, DEFAULT_CLOSE_UP_HOME_DURATION_SECONDS)
+            }
+            return true
+        }
+
+        /** Only the stage changes home. Native bookmarks still measure relative pointer input. */
+        internal fun recenter(fit: CameraFit) {
+            homePose = orbitPoseFromLookAt(fit.eye, fit.target, fit.distance)
+            recenter()
+        }
+
+        /** A staged orbit reports input even between a return request and its first frame. */
+        internal var onGestureMove: (() -> Unit)? = null
+
+        private fun gestureMoved() {
+            if (isRecentering) cancelAnimation()
+            onGestureMove?.invoke()
         }
 
         /**
@@ -681,10 +707,10 @@ open class CameraGestureDetector(
             coastY = y.toFloat()
             // No sample here: the first grabUpdate catches up from the edge of the touch slop in the
             // same instant, a position and not a speed (as for a pinch).
-            grabInertia.reset()
         }
 
         override fun grabUpdate(x: Int, y: Int) = announcing {
+            if (x != grabX || y != grabY) gestureMoved()
             applyGrab(x, y)
             if (grabbing) {
                 coastX = x.toFloat()
@@ -761,7 +787,6 @@ open class CameraGestureDetector(
         override fun scrollBegin(x: Int, y: Int, separation: Float) {
             // A pinch takes over from a double-tap zoom still in flight.
             stopInertia()
-            zoomInertia.reset()
             zoomCumulative = 0f
             zoomX = x
             zoomY = y
@@ -793,6 +818,7 @@ open class CameraGestureDetector(
                 )
                 pixelPinchZoomDelta(prevSeparation, currSeparation)
             }
+            if (zoomDelta != 0f) gestureMoved()
             zoomCumulative += zoomDelta
             zoomInertia.addSample(nowSeconds(), zoomCumulative)
             zoomX = x
@@ -1382,6 +1408,7 @@ class FovZoomCameraManipulator @JvmOverloads constructor(
 ) : CameraGestureDetector.CameraManipulator {
     private var currentFov: Double = 60.0
     private var fovCumulative = 0f
+    private var stopReturnOnPinch = false
     private val coastStep = FloatArray(1)
     private val fovInertia = InertiaTracker(
         dimensions = 1,
@@ -1423,6 +1450,8 @@ class FovZoomCameraManipulator @JvmOverloads constructor(
     }
 
     override fun scrollUpdate(x: Int, y: Int, prevSeparation: Float, currSeparation: Float) {
+        // The inner camera never sees this pinch. A button can start a return mid-gesture.
+        if (stopReturnOnPinch && currSeparation != prevSeparation) stopInertia()
         // Pinch out (curr > prev) ⇒ user wants to zoom IN ⇒ smaller FOV.
         // Pure math is in [nextFov] for unit testability without a Filament Camera.
         val nextFov = nextFov(
@@ -1458,7 +1487,17 @@ class FovZoomCameraManipulator @JvmOverloads constructor(
     // *pinch* to a FOV change, and a double-tap that narrowed the lens instead of approaching the
     // subject would contradict the dolly the orbit/pan half of the camera still does.
     override fun doubleTapZoom(x: Int, y: Int, zoomIn: Boolean) = inner.doubleTapZoom(x, y, zoomIn)
+
+    /** Return the orbit while keeping the selected lens. Stop any ongoing lens coast. */
+    override fun recenter(): Boolean {
+        if (!inner.recenter()) return false
+        fovInertia.reset()
+        stopReturnOnPinch = true
+        return true
+    }
+
     override fun stopInertia() {
+        stopReturnOnPinch = false
         fovInertia.stop()
         // Same tolerance as [CameraGestureDetector.stopInertia]: a Java manipulator compiled
         // before the default method existed throws `AbstractMethodError` on it — and

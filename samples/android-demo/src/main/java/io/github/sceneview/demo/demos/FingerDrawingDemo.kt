@@ -80,7 +80,6 @@ import io.github.sceneview.demo.demos.internal.Stroke
 import io.github.sceneview.demo.demos.internal.TrayStage
 import io.github.sceneview.demo.isDemoCompactHeight
 import io.github.sceneview.demo.recenterDockItem
-import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.demo.rememberFirstFrameState
 import io.github.sceneview.demo.theme.Atelier
 import io.github.sceneview.demo.theme.LocalStageChrome
@@ -100,6 +99,7 @@ import io.github.sceneview.rememberEnvironment
 import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberRenderInvalidator
+import io.github.sceneview.rememberSceneCameraState
 import io.github.sceneview.rememberView
 import io.github.sceneview.sample.rememberMaterialInstance
 import io.github.sceneview.sample.ui.LabeledSlider
@@ -153,7 +153,7 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
     val environmentLoader = rememberEnvironmentLoader(engine)
     val view = rememberView(engine)
     val renderInvalidator = rememberRenderInvalidator()
-    val recenter = rememberCameraRecenter()
+    val cameraState = rememberSceneCameraState()
     val firstFrame = rememberFirstFrameState(engine)
     val paints = rememberPaintMaterials(materialLoader, FingerPaint.Studio)
 
@@ -429,7 +429,7 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
                 onClick = { erase(drawing.clear()) },
                 enabled = !drawing.isEmpty,
             ),
-            recenterDockItem(recenter),
+            recenterDockItem(cameraState::recenter),
         ),
         controls = {
             FingerDrawingControls(
@@ -475,11 +475,7 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
                     z = (orbitDistance * cos(az) * cos(el)).toFloat(),
                 )
             }
-            val baseCameraManipulator = rememberCameraManipulator(
-                orbitHomePosition = orbitHome,
-                targetPosition = STAGE_CENTER,
-                key = recenter.generation,
-            )
+            val baseCameraManipulator = rememberCameraManipulator(orbitHome, STAGE_CENTER)
             // In draw mode, two-finger drag orbits around the sculpture (`strafe = false`) while
             // two-finger pinch zooms (`scrollBegin`/`scrollUpdate`), so inspecting the drawing
             // never requires toggling the Orbit button.
@@ -501,6 +497,7 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
                 environmentLoader = environmentLoader,
                 environment = studioEnvironment,
                 cameraNode = cameraNode,
+                cameraState = cameraState,
                 cameraManipulator = cameraManipulator,
                 surfaceType = SurfaceType.TextureSurface,
                 isOpaque = false,

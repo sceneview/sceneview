@@ -31,9 +31,8 @@ import org.junit.Test
 import kotlin.reflect.jvm.kotlinFunction
 
 /**
- * Pins the `SceneView` JVM entry points and source overload resolution through #6248:
- * the original stage overload stays callable with positional content, older descriptors
- * remain hidden (synthetic) compatibility shims, and `Scene` stays untouched.
+ * Pins the `SceneView` JVM entry points through #6248. Exactly one overload resolves from
+ * source. Previous descriptors stay hidden (synthetic) and `Scene` keeps its original signature.
  */
 class SceneComposableCompatibilityTest {
 
@@ -45,13 +44,11 @@ class SceneComposableCompatibilityTest {
             "SceneView", *sceneViewDescriptor(true, true, withStage = true, withCameraState = true)
         )
         assertFalse("the current overload must stay callable from source", current.isSynthetic)
-        val original = facade.getDeclaredMethod("SceneView", *sceneViewDescriptor(true, true, withStage = true))
-        assertFalse("positional content must still resolve", original.isSynthetic)
-        assertDescriptorIsCallable(original)
         for ((label, types) in listOf(
             "pre-onAnimationFrame" to sceneViewDescriptor(false, false),
             "pre-disallowParentIntercept" to sceneViewDescriptor(true, false),
             "pre-stage" to sceneViewDescriptor(true, true),
+            "pre-cameraState" to sceneViewDescriptor(true, true, withStage = true),
         )) {
             val shim = try {
                 facade.getDeclaredMethod("SceneView", *types)
@@ -73,18 +70,23 @@ class SceneComposableCompatibilityTest {
     }
 
     @Test
-    fun bothVisibleOverloadsKeepTheOptionsOptional() {
+    fun theSingleVisibleOverloadDefaultsTheOptInToOff() {
         val visible = facade.declaredMethods
             .filter { it.name == "SceneView" && !it.isSynthetic }
-        assertEquals(2, visible.size)
-        val original = listOf("onFrame", "onAnimationFrame", "disallowParentIntercept", "stage")
-        val options = visible.sortedBy { it.parameterCount }.map {
-            val parameters = it.kotlinFunction!!.parameters
-            assertTrue(parameters.all { parameter -> parameter.isOptional })
-            parameters.map { parameter -> parameter.name }.dropWhile { name -> name != "onFrame" }
-        }
-        assertEquals(original + "content", options.first())
-        assertEquals(original + listOf("cameraState", "content"), options.last())
+        assertEquals("exactly one SceneView overload resolves from source", 1, visible.size)
+        val option = visible.single().kotlinFunction!!.parameters
+            .single { it.name == "disallowParentIntercept" }
+        assertTrue("existing calls must compile without naming the option", option.isOptional)
+        val names = visible.single().kotlinFunction!!.parameters.map { it.name }
+        assertEquals(
+            "the options sit after onAnimationFrame, before the trailing content lambda",
+            listOf("onFrame", "onAnimationFrame", "disallowParentIntercept", "stage", "cameraState", "content"),
+            names.takeLast(6),
+        )
+        val stage = visible.single().kotlinFunction!!.parameters.single { it.name == "stage" }
+        assertTrue("existing calls must compile without naming the stage", stage.isOptional)
+        val state = visible.single().kotlinFunction!!.parameters.single { it.name == "cameraState" }
+        assertTrue("existing calls must compile without a camera state", state.isOptional)
     }
 
     /**
@@ -188,7 +190,10 @@ private fun sceneOverloadSourceCompatibility() {
         cameraState = camera,
         onGestureListener = rememberOnGestureListener(onDoubleTap = { _, _ -> camera.recenter() }),
     ) {}
-    SceneView(cameraManipulator = rememberCameraManipulator(orbitRadius = 3f), cameraState = camera)
+    SceneView(
+        cameraManipulator = rememberCameraManipulator(orbitRadius = 3f),
+        cameraState = rememberSceneCameraState(),
+    )
     SceneView(isOpaque = false, surfaceType = SurfaceType.TextureSurface) {}
     SceneView(Modifier, null, isOpaque = null, stage = SceneStage(groundShadow = false))
     SceneView(autoFitContent = true, frameRatePolicy = FrameRatePolicy.Continuous()) {}

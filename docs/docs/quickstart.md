@@ -219,7 +219,8 @@ Hit **Run** on a physical device or an emulator with OpenGL ES 3.0. On first lau
 
 From 4.86, call `camera.recenter()` to return to the starting angle. Studio measures the
 current content and available space again. The camera glides back while the model keeps
-playing its animation. A new gesture stops the glide.
+playing its animation. Pressing the button again leaves the glide in progress. Dragging or
+pinching takes control immediately, even with a finger that was already down.
 
 ```kotlin
 import androidx.compose.foundation.layout.Box
@@ -250,9 +251,17 @@ fun ChairWithRecenter() {
 }
 ```
 
-For a double tap, pass `onGestureListener = rememberOnGestureListener(onDoubleTap = { _, _ -> camera.recenter() })`
-to the same `SceneView`. With your own `rememberCameraManipulator(…)` instead of Studio, the
-same call returns to the orbit's configured eye and target.
+For a double tap, import `io.github.sceneview.rememberOnGestureListener` and pass
+`onGestureListener = rememberOnGestureListener(onDoubleTap = { _, _ -> camera.recenter() })`
+to the same `SceneView`. With `rememberCameraManipulator(…)`, the same call returns to the
+orbit's configured eye and target.
+
+Use one state per `SceneView`. If two views share a state, SceneView warns and the most
+recently attached view receives requests. When either view leaves, the other stays connected.
+Call `recenter()` on the main thread while the view is on screen. If the state is detached,
+`cameraManipulator = null` or the camera cannot return home, Logcat gives a hint once under
+`SceneView`. A custom `CameraGestureDetector.CameraManipulator` can override
+`fun recenter(): Boolean` and return `true` when it handles the request, even if already home.
 
 ### Use your own model
 

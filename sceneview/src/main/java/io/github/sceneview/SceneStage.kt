@@ -368,7 +368,8 @@ internal class StageState {
     fun requestRecenter() {
         // The camera handles a double tap just before the app's listener. Cancel its close-up
         // now so it cannot take a step while we wait for the new bounds.
-        manipulator?.stopInertia()
+        val orbit = manipulator
+        if (orbit != null && !orbit.isRecentering) orbit.stopInertia()
         recenterPending = true
     }
 
@@ -376,6 +377,14 @@ internal class StageState {
     fun onTouch() {
         recenterPending = false
         touched = true
+    }
+
+    // A drag can start on the second DOWN of a double tap or continue across a button press.
+    // Take ownership before the next fit, even if the finger lifts before that frame is drawn.
+    private fun onGestureMove() {
+        recenterPending = false
+        returnClip = null
+        cameraTaken = true
     }
 
     /** Whether [frame] still has a framing to do. */
@@ -510,7 +519,10 @@ internal class StageState {
             val orbit = CameraGestureDetector.DefaultCameraManipulator(
                 eyePosition = fit.eye,
                 targetPosition = fit.target,
-            ).apply { modelBoundingRadius = diagonal / 2f }
+            ).apply {
+                modelBoundingRadius = diagonal / 2f
+                onGestureMove = this@StageState::onGestureMove
+            }
             swapContinuity.cutTo(orbit)
             manipulator = orbit
             homeEye = orbit.getTransform().position

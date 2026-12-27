@@ -1,6 +1,7 @@
 package io.github.sceneview
 
 import android.animation.ValueAnimator
+import android.view.MotionEvent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -184,6 +185,134 @@ class SceneCameraStateTest {
     }
 
     @Test
+    fun draggingFromTheSecondDownKeepsTheWidePlanesAndOwnsTheCameraAfterResize() = runTest {
+        studio()
+        val composition = bind()
+        val far = camera.far
+        subject.axisAlignedBoundingBox = Box(0f, 0f, 0f, 0.01f, 0.01f, 0.01f)
+        val detector = CameraGestureDetector({ 600 }, orbit)
+        // The app receives the double tap between the detector's zoom and its second DOWN.
+        val down = MotionEvent.obtain(100L, 100L, MotionEvent.ACTION_DOWN, 0f, 0f, 0)
+        stage.onTouch()
+        detector.onDoubleTap(down)
+        state.recenter()
+        detector.onTouchEvent(down)
+        down.recycle()
+        assertTrue(frame())
+        assertTrue(orbit.isRecentering)
+        val beforeDrag = camera.worldPosition
+        for (action in listOf(MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP)) {
+            val event = MotionEvent.obtain(100L, 150L, action, 120f, 0f, 0)
+            detector.onTouchEvent(event)
+            event.recycle()
+        }
+        assertFalse(orbit.isRecentering)
+        frame()
+        assertNotEquals(beforeDrag, camera.worldPosition)
+        assertEquals("the destination's far plane would hide the subject", far, camera.far, 0f)
+        assertTrue(stage.cameraTaken)
+        val released = camera.worldPosition
+        camera.resizeViewport(300, 900)
+        fit.reset()
+        assertFalse(frame(listOf(subject, Node(engine, 3))))
+        assertEquals(released, camera.worldPosition)
+        composition.dispose()
+    }
+
+    @Test
+    fun pressingRecenterDuringAnOrbitYieldsToTheSameFinger() = runTest {
+        studio()
+        val composition = bind()
+        var clock = 0L
+        orbit.nanoTime = { clock }
+        stage.onTouch()
+        orbit.grabBegin(0, 0, false)
+        orbit.grabUpdate(80, 0)
+        frame()
+        state.recenter()
+        assertTrue(frame())
+        val returning = camera.worldPosition
+        clock += 16_000_000L
+        orbit.grabUpdate(80, 0)
+        assertTrue("a stationary sample leaves the return alone", orbit.isRecentering)
+        clock += 16_000_000L
+        orbit.grabUpdate(110, 0)
+        assertFalse("a drag does not need another DOWN", orbit.isRecentering)
+        val released = orbit.getTransform().position
+        assertNotEquals(returning, released)
+        // Hold still before lifting. A flick would rightly keep moving under its own inertia.
+        clock += 200_000_000L
+        orbit.grabEnd()
+        assertFalse(orbit.isCoasting)
+        repeat(30) { frame() }
+        assertTrue(stage.cameraTaken)
+        assertEquals(released, camera.worldPosition)
+        composition.dispose()
+    }
+
+    @Test
+    fun aPinchCanCancelAQueuedReturnBeforeTheNextFrame() = runTest {
+        studio()
+        val composition = bind()
+        stage.onTouch()
+        orbit.scrollBegin(0, 0, 100f)
+        orbit.scrollUpdate(0, 0, 100f, 110f)
+        state.recenter()
+        orbit.scrollUpdate(0, 0, 110f, 140f)
+        orbit.scrollEnd()
+        val released = orbit.getTransform().position
+        assertFalse(stage.recenterPending)
+        repeat(30) { frame() }
+        assertTrue(stage.cameraTaken)
+        assertEquals(released, camera.worldPosition)
+        composition.dispose()
+    }
+
+    @Test
+    fun aPinchCanInterruptAnOrbitReturnButLiftingAloneDoesNotRestartItsFling() {
+        val camera = createDefaultCameraManipulator(eyePosition = Position(z = 4f))
+        val home = camera.getTransform()
+        var clock = 0L
+        camera.nanoTime = { clock }
+        camera.scrollBegin(0, 0, 100f)
+        camera.scrollUpdate(0, 0, 100f, 130f)
+        clock += 16_000_000L
+        camera.scrollUpdate(0, 0, 130f, 160f)
+        assertTrue(camera.recenter())
+        camera.update(0.05f)
+        camera.scrollUpdate(0, 0, 160f, 180f)
+        assertFalse(camera.isRecentering)
+        clock += 16_000_000L
+        camera.scrollUpdate(0, 0, 180f, 210f)
+        assertTrue(camera.recenter())
+        camera.scrollEnd()
+        assertFalse(camera.isCoasting)
+        camera.update(1f)
+        assertEquals(home, camera.getTransform())
+        assertTrue("already home still counts as handled", camera.recenter())
+        assertFalse(camera.isFrameActive)
+    }
+
+    @Test
+    fun aSecondRequestDuringTheGlideKeepsTheSameTrajectory() = runTest {
+        studio()
+        val composition = bind()
+        fun trajectory(repeatRequest: Boolean) = buildList {
+            orbit.scrollUpdate(0, 0, 100f, 200f)
+            state.recenter()
+            repeat(40) {
+                if (repeatRequest && it == 8) state.recenter()
+                frame()
+                add(camera.worldPosition)
+            }
+        }
+        val once = trajectory(false)
+        val twice = trajectory(true)
+        once.indices.forEach { assertEquals("frame $it", once[it], twice[it]) }
+        composition.dispose()
+    }
+
+    @Test
     fun doubleTapRecenterCancelsTheCloseUpAndRefitsAnAutoCenteredGroup() = runTest {
         val group = Node(engine, 3).apply { childNodes = setOf(subject) }
         val roots = listOf(group)
@@ -294,6 +423,18 @@ class SceneCameraStateTest {
     @Suppress("UnusedParameter") // Robolectric matches the native signatures.
     @Implements(Manipulator::class)
     class NativeOrbit {
+        private var startX = 0
+
+        @Implementation
+        fun grabBegin(x: Int, y: Int, strafe: Boolean) {
+            startX = x
+        }
+
+        @Implementation
+        fun grabUpdate(x: Int, y: Int) {
+            eye = eye + Position(x = (x - startX) * 0.01f)
+        }
+
         companion object {
             var eye = Position(z = 1f)
             var target = Position()
