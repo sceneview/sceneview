@@ -84,14 +84,22 @@ class CameraGestureStartTest {
     }
 
     @Test
+    fun `a pinch around a finger that stays still or drifts is a pinch`() {
+        for (drift in listOf(-0.4f, 0f, 0.4f)) for (moves in listOf(5, 20)) {
+            play(moves) { time -> listOf(300f + drift * time, 600f + 1.5f * time) }
+            assertEquals("the first finger at $drift px/ms, $moves moves", listOf("pinch"), gestures)
+        }
+    }
+
+    @Test
     fun `a second finger that sets off late does not make a pinch of a pan`() {
-        for (late in listOf(4L, 8L, 12L)) for (moves in listOf(10, 20)) {
-            // At 1.5 px/ms; the late finger catches up with the first.
+        // At 1.5 px/ms. The late finger catches up with the first, or stays behind it.
+        for (catchUp in listOf(3f, 1.5f)) for (late in listOf(4L, 8L, 12L)) for (moves in listOf(5, 10, 20)) {
             play(moves) { time ->
                 val first = 1.5f * time
-                listOf(400f + first, 700f + (3f * (time - late)).coerceIn(0f, first))
+                listOf(400f + first, 700f + (catchUp * (time - late)).coerceIn(0f, first))
             }
-            assertEquals("$late ms late, $moves moves", listOf("pan"), gestures)
+            assertEquals("$late ms late, at $catchUp px/ms, $moves moves", listOf("pan"), gestures)
         }
     }
 }
