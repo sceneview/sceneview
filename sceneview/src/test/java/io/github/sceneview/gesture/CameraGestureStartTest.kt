@@ -6,6 +6,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * The camera goes as far as the fingers, however few events they come in: a busy screen gets a
@@ -36,8 +39,11 @@ class CameraGestureStartTest {
         override fun update(deltaTime: Float) = Unit
     }).apply { orbitTouchSlop = 20f }
 
-    /** The fingers where [xs] puts them at the start and after each of [moves] equal parts of [millis]. */
-    private fun play(moves: Int, millis: Long = 160L, xs: (Long) -> List<Float>) {
+    /**
+     * The fingers where [xs] puts them at the start and after each of [moves] equal parts of [millis],
+     * the second one [down] pixels lower than the first.
+     */
+    private fun play(moves: Int, millis: Long = 160L, down: (Long) -> Float = { 0f }, xs: (Long) -> List<Float>) {
         gestures.clear()
         zoom = 1f
         fun send(action: Int, time: Long, points: List<Float>) {
@@ -45,7 +51,7 @@ class CameraGestureStartTest {
                 1_000L, 1_000L + time, action, points.size,
                 Array(points.size) { MotionEvent.PointerProperties().apply { id = it } },
                 Array(points.size) {
-                    MotionEvent.PointerCoords().apply { x = points[it]; y = 500f; pressure = 1f }
+                    MotionEvent.PointerCoords().apply { x = points[it]; y = 500f + it * down(time); pressure = 1f }
                 },
                 0, 0, 1f, 1f, 0, 0, 0, 0,
             )
@@ -100,6 +106,35 @@ class CameraGestureStartTest {
                 listOf(400f + first, 700f + (catchUp * (time - late)).coerceIn(0f, first))
             }
             assertEquals("$late ms late, at $catchUp px/ms, $moves moves", listOf("pan"), gestures)
+        }
+    }
+
+    @Test
+    fun `a pan ends as a pan, all of it and no zoom, up to 60 ms between the two fingers`() {
+        for (speed in listOf(0.5f, 1.5f, 3f)) for (late in 0L..60L step 4) for (moves in listOf(10, 20, 40)) {
+            for (lateFinger in 0..1) {
+                play(moves, millis = 320L) { time ->
+                    listOf(400f, 800f).mapIndexed { finger, x ->
+                        x + speed * if (finger == lateFinger) (time - late).coerceAtLeast(0L) else time
+                    }
+                }
+                val name = "finger $lateFinger $late ms late, at $speed px/ms, $moves moves"
+                assertEquals(name, "pan", gestures.last())
+                assertEquals(name, speed * (320f - late / 2f) - 10f, (to - from).toFloat(), 2f)
+                assertEquals("$name: a pan does not zoom", 1f, zoom, 0.001f)
+            }
+        }
+    }
+
+    @Test
+    fun `a finger that spreads then swings round a resting one is a pinch`() {
+        for (moves in listOf(10, 20, 40)) {
+            fun reach(time: Long) = 300f + 0.5f * time.coerceAtMost(100L)
+            fun angle(time: Long) = PI.toFloat() / 3f * (time - 100L).coerceAtLeast(0L) / 220f
+            play(moves, millis = 320L, down = { reach(it) * sin(angle(it)) }) { time ->
+                listOf(300f, 300f + reach(time) * cos(angle(time)))
+            }
+            assertEquals("$moves moves", listOf("pinch"), gestures)
         }
     }
 }

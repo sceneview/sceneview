@@ -73,6 +73,10 @@ If you wrote your own `CameraManipulator`, `grabUpdate` now comes in the same to
 build a `CameraGestureDetector` yourself, `orbitTouchSlop = 0f` now orbits from the first move
 instead of the third.
 
+A two-finger pan whose second finger sets off late looks like a pinch at first. Within 0.3 s the camera
+corrects itself: your manipulator receives a `scrollUpdate` back to the first separation, `scrollEnd()`,
+`grabEnd()` and `stopInertia()`, then `grabBegin(…, strafe = true)` in the same touch.
+
 ### A pinched node keeps its size between the fingers
 
 **Breaking change in behavior.** Pinch an editable node and it follows the fingers: twice as far
