@@ -10,6 +10,7 @@ import android.graphics.SurfaceTexture
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.AttributeSet
 import android.util.Log
 import android.view.LayoutInflater
@@ -26,6 +27,7 @@ import androidx.annotation.LayoutRes
 import androidx.annotation.RequiresApi
 import androidx.annotation.RestrictTo
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionContext
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.lifecycle.setViewTreeLifecycleOwner
@@ -99,12 +101,9 @@ import io.github.sceneview.utils.detachedSurfaceTexture
  * pixel, because the mapping above works from the quad's own transform.
  *
  * ```kotlin
- * val cameraNode = rememberCameraNode(engine)
- * SceneView(cameraNode = cameraNode, viewNodeWindowManager = windowManager) {
- *     ViewNode(
- *         windowManager = windowManager,
- *         cameraPositionProvider = { cameraNode.worldPosition }
- *     ) { Card { Text("Always readable") } }
+ * // The Compose DSL supplies the scene camera when you omit rotation and windowManager.
+ * SceneView {
+ *     ViewNode { Card { Text("Always readable") } }
  * }
  * ```
  *
@@ -127,12 +126,22 @@ class ViewNode(
     cameraPositionProvider: (() -> Position)? = null,
 ) : PlaneNode(engine = engine) {
 
-    // Updated when the view is added to the view manager
-    var pxPerUnits = 250.0f
+    private var defaultPixelsPerUnit = VIEW_PIXELS_PER_UNIT
+    private var customPixelsPerUnit: Float? = null
+
+    /** An explicit number of pixels per meter overrides the Compose density, even if equal today. */
+    var pxPerUnits: Float
+        get() = customPixelsPerUnit ?: defaultPixelsPerUnit
         set(value) {
-            field = value
+            customPixelsPerUnit = value
             updateGeometrySize()
         }
+
+    internal fun updateDefaultPixelsPerUnit(pixelsPerUnit: Float) {
+        if (customPixelsPerUnit != null || defaultPixelsPerUnit == pixelsPerUnit) return
+        defaultPixelsPerUnit = pixelsPerUnit
+        updateGeometrySize()
+    }
 
     var viewSize = Size(0.0f)
         set(value) {
@@ -160,6 +169,8 @@ class ViewNode(
 
     private val cameraFacing = CameraFacing(NodeCameraFacingTarget(this), cameraPositionProvider)
 
+    internal var updateRootPlacement: (() -> Unit)? = null
+
     /**
      * Where the camera is, in world space. The quad turns to face it; `null` (default) leaves the
      * orientation alone.
@@ -183,7 +194,7 @@ class ViewNode(
             cameraFacing.cameraPositionProvider = value
         }
 
-    private val touchForwarder = ViewTouchForwarder(layout)
+    private val touchForwarder = ViewTouchForwarder(layout, onPressChanged = layout::refreshPress)
 
     // internal, not private: read by ViewNodeTest to assert the release ordering fixed by #3734.
     internal val surfaceTexture = detachedSurfaceTexture()
@@ -232,7 +243,10 @@ class ViewNode(
         )
         // The library's own frame hook, not the public `onFrame`: that one pins the render loop.
         // The activity provider below answers for the activity instead.
-        internalOnFrame = { _ -> cameraFacing.onFrame() }
+        internalOnFrame = {
+            updateRootPlacement?.invoke()
+            cameraFacing.onFrame()
+        }
         // The view draws and the camera moves without telling this node, so the scene asks on
         // every tick (#3724). A view that has finished drawing lets the scene park.
         addFrameActivityProvider { frameSignal.isActive() || cameraFacing.isPending }
@@ -281,7 +295,7 @@ class ViewNode(
         engine = engine,
         windowManager = windowManager,
         materialLoader = materialLoader,
-        view = ownedComposeView(materialLoader.context, content),
+        view = ownedComposeView(materialLoader.context, content = content),
         unlit = unlit,
         invertFrontFaceWinding = invertFrontFaceWinding,
         cameraPositionProvider = cameraPositionProvider
@@ -413,6 +427,8 @@ class ViewNode(
      *  display list and never re-runs this layout's `dispatchDraw`, so the copy is driven by
      *  [Layout.onDescendantInvalidated] (API 26+) / [Layout.invalidateChildInParent] (24–25), which
      *  mark this layout dirty for the next traversal (#3718).
+     *  - A ripple can animate without invalidating the child. [Layout.refreshPress] keeps the
+     *  copy running briefly after each press, release or cancellation.
      *
      * Redrawing on change, not per frame, is what lets the scene park under
      * [io.github.sceneview.FrameRatePolicy.OnDemand] while still showing a current picture of the
@@ -480,6 +496,13 @@ class ViewNode(
             touchForwarder.onContentClaimedGesture(disallowIntercept)
         }
 
+        private var copyPressUntilMs = 0L
+
+        internal fun refreshPress() {
+            copyPressUntilMs = SystemClock.uptimeMillis() + PRESS_FEEDBACK_MS
+            invalidate()
+        }
+
         override fun dispatchDraw(canvas: Canvas) {
             if (!isAttachedToWindow) return
 
@@ -489,6 +512,9 @@ class ViewNode(
                 surfaceCanvas.drawColor(android.graphics.Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
                 super.dispatchDraw(surfaceCanvas)
             }
+            // Ask for another copy only after drawing this one. The last copy includes the
+            // settled state, even if a slow frame takes us past the deadline.
+            if (SystemClock.uptimeMillis() < copyPressUntilMs) postInvalidateOnAnimation()
         }
     }
 
@@ -498,6 +524,7 @@ class ViewNode(
             context.getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager
 
         private var destroyed = false
+        private var resumeGeneration = 0
 
         // The owner View we are currently waiting on to become attached to a window so we can
         // retry the off-screen attach. Non-null only between a failed `resume()` and the moment
@@ -548,14 +575,13 @@ class ViewNode(
          */
         fun resume(ownerView: View) {
             if (destroyed) return
+            val generation = ++resumeGeneration
             if (ownerView.isAttachedToWindow) {
                 // Owner already attached. The window can only be added to the system WindowManager
                 // after the activity has finished resuming, so defer the attach via post().
                 ownerView.post {
-                    // Recheck after the post: destroy() may have run while we were queued — without
-                    // this guard the layout would be re-attached to the system WindowManager *after*
-                    // it was explicitly torn down, leaking the window for the lifetime of the process.
-                    if (destroyed) return@post
+                    // A pause, a new owner or the scene leaving can beat this post.
+                    if (destroyed || generation != resumeGeneration) return@post
                     if (ownerView.isAttachedToWindow) {
                         clearPendingAttach()
                         tryAttachingView()
@@ -574,6 +600,7 @@ class ViewNode(
          * the window will be leaked. Therefore we add/remove the ownerView in resume/pause.
          */
         fun pause() {
+            resumeGeneration++
             clearPendingAttach()
             tryDetachingView()
         }
@@ -646,6 +673,9 @@ class ViewNode(
 }
 
 
+internal const val VIEW_PIXELS_PER_UNIT = 250f
+private const val PRESS_FEEDBACK_MS = 700L
+
 internal fun Context.findActivity(): ComponentActivity? {
     return generateSequence(this) { (it as? ContextWrapper)?.baseContext }.filterIsInstance<ComponentActivity>()
         .firstOrNull()
@@ -659,14 +689,19 @@ private val ownedComposeViews: MutableSet<View> = java.util.Collections.newSetFr
 
 /** The view of a `ViewNode(content = …)`, whose composition [releaseOwnedComposeView] ends. */
 @androidx.annotation.MainThread
-internal fun ownedComposeView(context: Context, content: @Composable () -> Unit): ComposeView =
-    ComposeView(context).apply {
-        // Kept across the window detach of a paused activity, and ended with the activity at the
-        // latest; the node ends it sooner, when it is destroyed.
-        setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-        setContent(content)
-        ownedComposeViews += this
-    }
+internal fun ownedComposeView(
+    context: Context,
+    parent: CompositionContext? = null,
+    content: @Composable () -> Unit,
+): ComposeView = ComposeView(context).apply {
+    // Set the parent before attachment so the first composition already has the caller's theme.
+    if (parent != null) setParentCompositionContext(parent)
+    // Kept across the window detach of a paused activity, and ended with the activity at the
+    // latest; the node ends it sooner, when it is destroyed.
+    setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+    setContent(content)
+    ownedComposeViews += this
+}
 
 /**
  * Ends the composition of a view made by [ownedComposeView]; does nothing for any other view.
@@ -682,6 +717,7 @@ internal fun ownedComposeView(context: Context, content: @Composable () -> Unit)
 internal fun releaseOwnedComposeView(view: View): Boolean {
     if (!ownedComposeViews.remove(view)) return false
     (view as ComposeView).disposeComposition()
+    view.setParentCompositionContext(null)
     // Replacing the strategy unregisters the observer the previous one left on the activity.
     view.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
     return true

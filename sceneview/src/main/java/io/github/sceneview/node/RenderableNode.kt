@@ -240,8 +240,8 @@ open class RenderableNode(
          * tables until engine teardown — a steady-state memory leak (#1123).
          *
          * Use `false` (the default) when a `MaterialLoader` or other long-lived owner is
-         * responsible for destroying the materials externally — for example via the
-         * `rememberMaterialInstance` Compose helper or a manual `DisposableEffect`.
+         * responsible for destroying the materials externally, for example in a
+         * `DisposableEffect`.
          *
          * Note: this calls `engine.safeDestroyMaterialInstance(...)`. If the material was
          * created through a `MaterialLoader`, the loader's internal tracking set is **not**

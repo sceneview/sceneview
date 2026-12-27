@@ -803,48 +803,21 @@ fun GestureInteractionScreen() {
 
   "compose-ui-3d": {
     title: "Compose UI in 3D",
-    description:
-      "Embed interactive Jetpack Compose UI (Cards, Buttons, Text) inside 3D space using ViewNode.",
+    description: "Tap a Compose button in a ViewNode (4.87).",
     tags: ["3d", "compose-ui", "text"],
     prompt:
       "Create a 3D scene with interactive Compose UI elements (Card with text and a button) floating in 3D space using ViewNode.",
     code: `@Composable
 fun ComposeUI3DScreen() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-    val windowManager = rememberViewNodeManager()
     var clickCount by remember { mutableIntStateOf(0) }
 
-    SceneView(
-        modifier = Modifier.fillMaxSize(),
-        engine = engine,
-        modelLoader = modelLoader,
-        cameraManipulator = rememberCameraManipulator(),
-        viewNodeWindowManager = windowManager
-    ) {
-        // 3D model behind the UI
-        rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let { instance ->
-            ModelNode(modelInstance = instance, scaleToUnits = 1.0f, position = Position(z = -1f))
-        }
-
-        // Floating Compose Card in 3D space
-        ViewNode(
-            windowManager = windowManager,
-            position = Position(x = 0f, y = 1.2f, z = 0.5f)
-        ) {
-            Card(
-                modifier = Modifier.width(200.dp).padding(8.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)
-                )
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text("Hello 3D World!", style = MaterialTheme.typography.titleMedium)
-                    Text("Clicks: $clickCount", style = MaterialTheme.typography.bodySmall)
-                    Spacer(Modifier.height(8.dp))
-                    Button(onClick = { clickCount++ }) {
-                        Text("Click Me")
-                    }
+    // SceneView 4.87
+    SceneView(modifier = Modifier.fillMaxSize()) {
+        ViewNode {
+            Card {
+                Column(Modifier.padding(16.dp)) {
+                    Text("Clicks: $clickCount", style = MaterialTheme.typography.titleMedium)
+                    Button(onClick = { clickCount++ }) { Text("Tap me") }
                 }
             }
         }

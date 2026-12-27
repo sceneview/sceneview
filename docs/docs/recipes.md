@@ -39,6 +39,7 @@ Interaction and lighting
 - [![An orange lounge chair in 3D above its name, a sentence and a View in your space button](assets/images/recipes/product-page-light.webp){ .sv-theme-light width=640 height=757 loading=lazy }![An orange lounge chair in 3D above its name, a sentence and a View in your space button](assets/images/recipes/product-page-dark.webp){ .sv-theme-dark width=640 height=757 loading=lazy } **Product Page**](recipes/product-page.md) Build a product page with a 3D hero that rotates as the page scrolls and a View in your space AR button.
 - [![A gold and black watch whose face is now blue, above buttons that change its colors](assets/images/recipes/product-configurator.webp){ width=640 height=885 loading=lazy } **3D Product Configurator**](recipes/product-configurator.md) Build a 3D product configurator in Jetpack Compose: tap a part to change its color or finish, and switch the glTF variants.
 - [![A chair whose fabric has turned blue while its wood keeps its color](assets/images/recipes/model-parts-light.webp){ .sv-theme-light width=640 height=480 loading=lazy }![A chair whose fabric has turned blue while its wood keeps its color](assets/images/recipes/model-parts-dark.webp){ .sv-theme-dark width=640 height=480 loading=lazy } **Tap a Part of a Model**](recipes/model-parts.md) Tell which part of a 3D glTF model the user tapped, tint it, show its name and exact hit coordinates, and place a surface marker.
+- [![A Compose card with a Tap me button above spheres and cubes](assets/images/nodes/view-node-light.webp){ .sv-theme-light width=560 height=420 loading=lazy }![A Compose card with a Tap me button above spheres and cubes](assets/images/nodes/view-node-dark.webp){ .sv-theme-dark width=560 height=420 loading=lazy } **Interactive Compose UI in 3D**](recipes/two-d-in-three-d.md) Switch a sphere's material by tapping a Compose button in the 3D scene.
 - [![An orange chair being turned, with a ring around its legs and a badge that reads minus 29 degrees](assets/images/recipes/editable-model.webp){ width=640 height=480 loading=lazy } **Editable Model**](recipes/editable-model.md) Let the user drag, rotate, and scale a 3D model with gestures.
 - [![A toy car on a red cloth in front of a garden photo](assets/images/recipes/environment-lighting.webp){ width=640 height=480 loading=lazy } **Environment Lighting**](recipes/environment-lighting.md) Light a scene with a 360° photo or an HDR file: sky, reflections and sun.
 - [![A brown motorcycle helmet on a white page, with only its shadow under it](assets/images/recipes/ground-shadow-catcher.webp){ width=640 height=480 loading=lazy } **Ground Shadow Catcher**](recipes/ground-shadow-catcher.md) Show a soft contact shadow under a model in a non-AR `SceneView`, without a visible floor.
@@ -73,7 +74,6 @@ More recipes
 - [**Model Thumbnails**](recipes/model-thumbnails.md) Show each GLB of a library as a transparent image in a Compose grid.
 - [**Spatial Audio**](recipes/spatial-audio.md) Hear a sound move from ear to ear as its source circles you in 3D.
 - [**Gaussian Splat Viewer**](recipes/splat-preview.md) Orbit a Gaussian splat capture and adjust how many splats the phone draws.
-- [**Interactive Compose UI in 3D**](recipes/two-d-in-three-d.md) Switch a sphere's material by tapping a Compose button in the 3D scene.
 
 </div>
 
@@ -1381,48 +1381,24 @@ fun OverlayScreen() {
 </div>
 </div>
 
-### ViewNode: Compose inside 3D space
+### ViewNode in 3D and AR
 
-Use `ViewNode` to render Compose UI as a texture mapped onto a plane in the 3D
-scene.
+From 4.87 the node inherits the theme, faces the camera and forwards taps to the button.
+Use the same call under an `AnchorNode` in AR.
 
 ```kotlin
 @Composable
 fun ViewNodeScreen() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-    val windowManager = rememberViewNodeManager()
-
-    SceneView(
-        modifier = Modifier.fillMaxSize(),
-        engine = engine,
-        modelLoader = modelLoader,
-        viewNodeWindowManager = windowManager
-    ) {
-        ViewNode(windowManager = windowManager) {
-            Card(
-                modifier = Modifier.padding(8.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = Color.White.copy(alpha = 0.9f)
-                )
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text("Hello 3D World!", style = MaterialTheme.typography.titleLarge)
-                    Text("This is a Compose Card rendered in 3D space.")
-                }
-            }
-        }
-
-        rememberModelInstance(modelLoader, "models/toy_car.glb")?.let {
-            ModelNode(
-                modelInstance = it,
-                scaleToUnits = 1.0f,
-                position = Position(x = 1f)
-            )
+    var count by remember { mutableStateOf(0) }
+    SceneView {
+        ViewNode {
+            Button(onClick = { count++ }) { Text("Tapped $count times") }
         }
     }
 }
 ```
+
+[Change a sphere's finish with a Compose button](recipes/two-d-in-three-d.md).
 
 ---
 

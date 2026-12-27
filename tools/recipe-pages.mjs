@@ -242,6 +242,11 @@ export const RECIPE_MEDIA = {
     alt: 'A chair whose fabric has turned blue while its wood keeps its color',
     caption: 'The fabric after a tap, tinted blue. The wood keeps its color.',
   },
+  'two-d-in-three-d': {
+    group: 'Interaction and lighting', file: 'nodes/view-node.webp', dark: true, w: 560, h: 420,
+    alt: 'A Compose card with a Tap me button above spheres and cubes',
+    caption: 'A button on a `ViewNode` above 3D shapes. The example below changes the finish of one sphere.',
+  },
   'editable-model': {
     group: 'Interaction and lighting', file: 'recipes/editable-model.webp', dark: false, w: 640, h: 480,
     alt: 'An orange chair being turned, with a ring around its legs and a badge that reads minus 29 degrees',
