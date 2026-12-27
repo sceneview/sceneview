@@ -267,6 +267,8 @@ class DefaultLookRenderTest {
             }
             // It never stands still: a silhouette is taken on the way, if one can be.
             awaitShadows(timeoutMillis = 60_000)
+            // The frame that shows it has still to reach the screen of a software GPU.
+            Thread.sleep(1_500)
             val turned = screen.capture().also { comparator.saveToDisk(it, "default_look_wire_turning") }
             turning.value = false
             Thread.sleep(1_000)
@@ -313,6 +315,8 @@ class DefaultLookRenderTest {
                 }
             }
             awaitShadows(timeoutMillis = 60_000)
+            // The frame that shows it has still to reach the screen of a software GPU.
+            Thread.sleep(1_500)
             val moved = screen.capture().also { comparator.saveToDisk(it, "default_look_group_moving") }
             moving.value = false
             Thread.sleep(1_000)
@@ -324,6 +328,55 @@ class DefaultLookRenderTest {
                 "the middle of the floor keeps $onTheWay of its light under the object while it " +
                     "moves and $atRest once it stands: it had the ellipse, not its shadow",
                 kotlin.math.abs(onTheWay - atRest) < 0.06f
+            )
+        }
+    }
+
+    @Test
+    fun a_marker_animated_beside_an_object_leaves_it_the_shadow_of_its_shape() {
+        StageScreen(dark = false).use { screen ->
+            val moving = mutableStateOf(true)
+            screen.show {
+                Box(Modifier.fillMaxSize().background(APP)) {
+                    var along by remember { mutableFloatStateOf(0f) }
+                    if (moving.value) LaunchedEffect(Unit) {
+                        val start = withFrameNanos { it }
+                        while (true) {
+                            along = 0.3f * kotlin.math.sin((withFrameNanos { it } - start) / 1e9f)
+                        }
+                    }
+                    SceneView(Modifier.fillMaxSize(), stage = SceneStage.Studio) {
+                        Node {
+                            // The object stands still.
+                            Node {
+                                val t = 0.03f
+                                for (a in listOf(-0.5f, 0.5f)) for (b in listOf(-0.5f, 0.5f)) {
+                                    CubeNode(size = Size(1f, t, t), position = Position(0f, a + 0.5f, b))
+                                    CubeNode(size = Size(t, 1f, t), position = Position(a, 0.5f, b))
+                                    CubeNode(size = Size(t, t, 1f), position = Position(a, b + 0.5f, 0f))
+                                }
+                            }
+                            // A node with nothing to see, moved on every frame: a marker, a
+                            // pivot, the target of a camera.
+                            Node(position = Position(x = along, y = 0.5f))
+                        }
+                    }
+                }
+            }
+            awaitShadows(timeoutMillis = 60_000)
+            // The frame that shows it has still to reach the screen of a software GPU.
+            Thread.sleep(1_500)
+            val animated = screen.capture().also { comparator.saveToDisk(it, "default_look_marker_moving") }
+            moving.value = false
+            Thread.sleep(1_000)
+            val still = screen.captureSettled()
+                .also { comparator.saveToDisk(it, "default_look_marker_still") }
+            val beside = floorMiddle(animated)
+            val atRest = floorMiddle(still)
+            assertTrue(
+                "the middle of the floor keeps $beside of its light while the marker moves and " +
+                    "$atRest once it stands: the object had the ellipse, not its shadow",
+                kotlin.math.abs(beside - atRest) < 0.06f
             )
         }
     }

@@ -382,7 +382,10 @@ internal class StageGround(
                 only = child
                 if (++count > 1) break
             }
-            if (count != 1) break
+            // A turn inside a stretched holder changes the footprint: the holder is the object.
+            val scale = node.scale
+            if (count != 1 || abs(scale.x - scale.y) > 1e-4f * abs(scale.x) ||
+                abs(scale.x - scale.z) > 1e-4f * abs(scale.x)) break
             holders.add(node)
             node = only!!
         }
@@ -418,8 +421,15 @@ internal class StageGround(
         val anchor = patch.anchor
         // Another node carrying the object is another shape to take.
         if (anchor != null) signature = signature * 31 + System.identityHashCode(anchor)
-        fun visit(node: Node) {
-            if (!node.isVisible || node is StageGroundNode || node is ViewNode) return
+        /** Whether [node] or something under it has a box: only then does it count. */
+        fun visit(node: Node): Boolean {
+            if (!node.isVisible || node is StageGroundNode || node is ViewNode) return false
+            // A node that carries nothing to see, a marker or a light animated beside the
+            // object, is not part of its shape: what it mixed in is taken back.
+            val signatureBefore = signature
+            val poseBefore = pose
+            val modelsBefore = patch.models.size
+            val capturableBefore = patch.capturable
             // Where the object is, said by itself and by the nodes that hold it, is its pose;
             // everything under it is its shape.
             if (node === anchor || patch.holders.any { it === node }) pose = mix(pose, node)
@@ -430,7 +440,9 @@ internal class StageGround(
                 patch.models.add(node)
                 if (node.skinCount > 0 || node.playingAnimations.isNotEmpty()) patch.capturable = false
             }
+            var casts = false
             node.countedBox()?.let { box ->
+                casts = true
                 bounds.add(box, node.worldTransform)
                 val c = box.center
                 val h = box.halfExtent
@@ -438,7 +450,14 @@ internal class StageGround(
                 // Splats are transparent and draw no depth to take a silhouette from.
                 if (node is RenderableNode) patch.entities.add(node.entity) else patch.capturable = false
             }
-            node.childNodes.forEach { visit(it) }
+            node.childNodes.forEach { if (visit(it)) casts = true }
+            if (!casts) {
+                signature = signatureBefore
+                pose = poseBefore
+                while (patch.models.size > modelsBefore) patch.models.removeAt(patch.models.size - 1)
+                patch.capturable = capturableBefore
+            }
+            return casts
         }
         patch.roots.forEach { visit(it) }
         if (anchor != null) {
