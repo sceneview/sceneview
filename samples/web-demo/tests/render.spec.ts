@@ -150,6 +150,9 @@ test.describe('SceneView Web Demo Rendering', () => {
       await expect(page.locator(`#panel-${tab}`)).toBeVisible();
     }
 
+    // The Credits tab says which models were modified, as CC-BY asks (#6243).
+    await expect(page.locator('#credits-list .credit-card', { hasText: 'Vespa' })).toContainText('Modified derivative');
+
     await page.screenshot({
       path: 'test-results/06_tabs.png',
       fullPage: false,
