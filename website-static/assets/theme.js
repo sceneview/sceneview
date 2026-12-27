@@ -29,6 +29,9 @@ if (location.hostname === 'sceneview.github.io' && window.top === window.self) {
     document.documentElement.dataset.theme = theme;
     if (document.body?.hasAttribute('data-md-color-scheme'))
       document.body.dataset.mdColorScheme = theme === 'dark' ? 'slate' : 'default';
+    document.querySelectorAll('picture[data-theme-picture] source[data-theme="light"]').forEach(source => {
+      if (source.tagName === 'SOURCE') source.media = theme === 'light' ? 'all' : 'not all';
+    });
     document.querySelectorAll('#theme-toggle, .theme-toggle').forEach(button =>
       button.setAttribute('aria-label', theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'));
   }
