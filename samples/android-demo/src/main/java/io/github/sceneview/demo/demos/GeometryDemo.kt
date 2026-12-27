@@ -101,7 +101,9 @@ private val KEY_LIGHT_DIRECTION = Direction(0.4f, -0.7f, 0.55f)
 
 /** A disc the size of the stand, and how far its shadow fades past the rim. */
 private const val STAND_SHADOW_FADE = 0.2f
-private const val STAND_SHADOW_INTENSITY = 0.35f
+
+/** Light: any darker and the rim melts into its own shadow on the light backdrop. */
+private const val STAND_SHADOW_INTENSITY = 0.16f
 private val STAND_SHADOW = ContactShadowFootprint(
     halfU = GeometryLayout.STAND_RADIUS,
     halfV = GeometryLayout.STAND_RADIUS,
