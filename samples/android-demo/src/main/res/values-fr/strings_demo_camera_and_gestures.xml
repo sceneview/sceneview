@@ -12,4 +12,13 @@
     <string name="camera_gestures_focus_scene">Scène entière</string>
     <string name="camera_gestures_hud_moving">Déplacement de %1$s</string>
     <string name="camera_gestures_hud_pose">%1$4d° az · %2$3d° el · %3$s</string>
+    <string name="camera_gestures_gesture_orbit">Rotation</string>
+    <string name="camera_gestures_gesture_pan">Déplacement</string>
+    <string name="camera_gestures_gesture_zoom">Zoom</string>
+    <string name="camera_gestures_gesture_fly">En vol</string>
+    <string name="camera_gestures_view_hero">Trois quarts</string>
+    <string name="camera_gestures_view_front">Face</string>
+    <string name="camera_gestures_view_side">Côté</string>
+    <string name="camera_gestures_view_top">Dessus</string>
+    <string name="camera_gestures_view_close">Gros plan</string>
 </resources>

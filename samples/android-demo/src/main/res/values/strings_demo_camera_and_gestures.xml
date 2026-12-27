@@ -23,4 +23,17 @@
     <string name="camera_gestures_focus_scene">Whole stage</string>
     <string name="camera_gestures_hud_moving">Moving %1$s</string>
     <string name="camera_gestures_hud_pose">%1$4d° az · %2$3d° el · %3$s</string>
+
+    <!-- The camera gesture in progress, one word under the readout. -->
+    <string name="camera_gestures_gesture_orbit">Orbit</string>
+    <string name="camera_gestures_gesture_pan">Pan</string>
+    <string name="camera_gestures_gesture_zoom">Zoom</string>
+    <string name="camera_gestures_gesture_fly">Flying</string>
+
+    <!-- Named views: five chips in one row over the scene, so keep them short. -->
+    <string name="camera_gestures_view_hero">Hero</string>
+    <string name="camera_gestures_view_front">Front</string>
+    <string name="camera_gestures_view_side">Side</string>
+    <string name="camera_gestures_view_top">Top</string>
+    <string name="camera_gestures_view_close">Close-up</string>
 </resources>

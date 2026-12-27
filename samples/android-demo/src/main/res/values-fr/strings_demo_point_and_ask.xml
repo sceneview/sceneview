@@ -51,6 +51,7 @@
     <string name="demo_point_and_ask_status_capturing">Capture de l\'image AR…</string>
     <string name="demo_point_and_ask_engine_on_device">Sur l\'appareil · Gemini Nano · l\'image ne quitte jamais ce téléphone</string>
     <string name="demo_point_and_ask_question_label">Posez une question sur ce que vous voyez</string>
+    <string name="demo_point_and_ask_question_shown">Décrivez ce que je vise, en une phrase courte.</string>
     <string name="demo_point_and_ask_voice_cd">Poser la question à voix haute</string>
     <string name="demo_point_and_ask_voice_prompt">Poser une question</string>
     <string name="demo_point_and_ask_prop_picker_label">Modèles à placer par appui long</string>

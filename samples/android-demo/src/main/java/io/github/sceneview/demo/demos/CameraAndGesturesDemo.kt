@@ -634,7 +634,7 @@ private fun CameraHud(
             )
             readout.gesture?.let { gesture ->
                 Text(
-                    text = gesture.label,
+                    text = stringResource(gesture.label),
                     style = SceneViewTokens.Type.caption,
                     color = chrome.onGlass,
                     textAlign = TextAlign.Center,
@@ -660,7 +660,7 @@ private fun CameraViewChips(
     ScrollingChipRow(spacing = SceneViewTokens.Space.xs) {
         CameraView.entries.forEach { view ->
             GlassChip(
-                label = view.label,
+                label = stringResource(view.label),
                 selected = view == selected,
                 toggle = false,
                 onClick = { onSelect(view) },
