@@ -6,7 +6,6 @@ import android.content.res.AssetFileDescriptor
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.PlaybackParams
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.ParcelFileDescriptor
@@ -94,223 +93,137 @@ class SpatialAudioPlayerTest {
 
     @After
     fun tearDown() {
+        players.forEach { it.destroy() }
         SpatialAudioEngine.resetForTest()
         ShadowMediaPlayer.resetStaticState()
     }
 
     private val app get() = RuntimeEnvironment.getApplication()
     private val audio get() = shadowOf(app.getSystemService(Context.AUDIO_SERVICE) as AudioManager)
-    private val focus get() = checkNotNull(audio.lastAudioFocusRequest) { "Playback never requested focus" }
-    private val noisy = Intent(AudioManager.ACTION_AUDIO_BECOMING_NOISY)
-    private val receivers get() = shadowOf(app).getReceiversForIntent(noisy)
+    private val focus get() = checkNotNull(audio.lastAudioFocusRequest) { "never asked for the focus" }.listener
+    private val unplugged = Intent(AudioManager.ACTION_AUDIO_BECOMING_NOISY)
+    private fun idle() = shadowOf(Looper.getMainLooper()).idle()
+    private fun isHeard(player: SpatialAudioPlayer) = shadowOf(nativePlayer(player)).isReallyPlaying
 
-    private fun assertReleased(listener: AudioManager.OnAudioFocusChangeListener = focus.listener) {
-        assertSame(listener, audio.lastAbandonedAudioFocusListener)
-        assertTrue(receivers.isEmpty())
+    @Test
+    fun `by default a sound plays over the music and goes on without headphones`() {
+        val bell = player()
+        bell.play()
+        idle()
+        assertNull(audio.lastAudioFocusRequest)
+        app.sendBroadcast(unplugged)
+        idle()
+        assertTrue(isHeard(bell))
     }
 
     @Test
     @Config(sdk = [24, 26, 36])
-    fun `one request from the first prepared start to the last player leaving`() {
-        val first = player()
-        val second = player()
-        first.play()
-        assertNull(audio.lastAudioFocusRequest)
-        shadowOf(Looper.getMainLooper()).idle()
-
-        val request = focus
+    fun `two scenes share one request from the first sound to the last`() {
+        val music = player(handleAudioFocus = true)
+        val voice = player(handleAudioFocus = true)
+        music.play()
+        assertNull("no request before the clip can start", audio.lastAudioFocusRequest)
+        idle()
+        val request = audio.lastAudioFocusRequest
         assertEquals(AudioManager.AUDIOFOCUS_GAIN, request.durationHint)
-        assertEquals(AudioManager.STREAM_MUSIC, request.streamType)
-        if (Build.VERSION.SDK_INT >= 26) {
-            assertEquals(shadowOf(nativePlayer(first)).audioAttributes, request.audioFocusRequest.audioAttributes)
-        }
-        first.play()
-        second.play()
-        assertSame(request, focus)
-        assertEquals(1, receivers.size)
-        first.pause()
+        voice.play()
+        assertSame(request, audio.lastAudioFocusRequest)
+
+        music.destroy()
         assertNull(audio.lastAbandonedAudioFocusListener)
-        second.destroy()
-        assertReleased(request.listener)
-        if (Build.VERSION.SDK_INT >= 26) {
-            assertSame(request.audioFocusRequest, audio.lastAbandonedAudioFocusRequest)
-        }
-        first.destroy()
-    }
-
-    @Test
-    fun `denied focus prevents even the implicit start at pitch change and play can retry`() {
-        val player = player()
-        val native = shadowOf(nativePlayer(player)) as SpeedStartingPlayer
-        audio.setNextFocusRequestResponse(AudioManager.AUDIOFOCUS_REQUEST_FAILED)
-        player.play()
-        shadowOf(Looper.getMainLooper()).idle()
-        player.setPitch(1.5f)
-        assertTrue(native.speedChanges.isEmpty())
-        assertFalse(native.isReallyPlaying)
-        assertFalse(player.isPlaying.value)
-        assertReleased()
-
-        audio.setNextFocusRequestResponse(AudioManager.AUDIOFOCUS_REQUEST_GRANTED)
-        player.play()
-        assertEquals(listOf(1.5f), native.speedChanges)
-        assertTrue(native.isReallyPlaying)
-        player.destroy()
-    }
-
-    @Test
-    fun `a failed start silences the implicit start and gives back focus`() {
-        val player = player()
-        val native = shadowOf(nativePlayer(player)) as SpeedStartingPlayer
-        native.beforeNextStart = { error("start failed") }
-        player.play()
-        shadowOf(Looper.getMainLooper()).idle()
-        assertFalse(native.isReallyPlaying)
-        assertFalse(player.isPlaying.value)
-        assertReleased()
-        player.destroy()
-    }
-
-    @Test
-    fun `only interrupted sounds resume and permanent loss cancels a pending resume`() {
-        val bell = player()
-        val stopped = player()
-        val idle = player()
-        bell.play()
-        stopped.play()
-        shadowOf(Looper.getMainLooper()).idle()
-        val listener = focus.listener
-        listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
-        listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
-        bell.setPitch(0.75f)
-        idle.play()
-        assertFalse(idle.isPlaying.value)
-        assertFalse(bell.isPlaying.value)
-        assertFalse(shadowOf(nativePlayer(bell)).isReallyPlaying)
-        stopped.stop()
-        assertNull(audio.lastAbandonedAudioFocusListener)
-        listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN)
-        assertTrue(shadowOf(nativePlayer(bell)).isReallyPlaying)
-        assertFalse(stopped.isPlaying.value)
-        assertFalse(idle.isPlaying.value)
-
-        listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
-        listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS)
-        listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN)
-        assertFalse(bell.isPlaying.value)
-        assertReleased(listener)
-        bell.play()
-        listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS)
-        assertTrue("a callback from the previous request is stale", bell.isPlaying.value)
-        focus.listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS)
-        assertFalse(shadowOf(nativePlayer(bell)).isReallyPlaying)
-        assertReleased()
-        bell.destroy()
-        stopped.destroy()
-        idle.destroy()
-    }
-
-    @Test
-    fun `ducking scales both channels as the source moves and a second sound starts`() {
-        val first = player(volume = 0.8f)
-        val second = player()
-        val native = shadowOf(nativePlayer(first))
-        first.play()
-        shadowOf(Looper.getMainLooper()).idle()
-        val listener = focus.listener
-        listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK)
-        assertEquals(0.08f, native.leftVolume, 1e-4f)
-        first.sourcePosition = Position(x = 2f)
-        first.setBaseVolume(0.6f)
-        assertEquals(0f, native.leftVolume, 1e-4f)
-        assertEquals(0.06f, native.rightVolume, 1e-4f)
-        second.play()
-        val other = shadowOf(nativePlayer(second)) as SpeedStartingPlayer
-        assertEquals(0.1f, other.gainAtSpeedChange.first, 1e-4f)
-        listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN)
-        assertEquals(0.3f, native.rightVolume, 1e-4f)
-        assertEquals(0.5f, other.leftVolume, 1e-4f)
-        first.destroy()
-        second.destroy()
-    }
-
-    @Test
-    fun `unplugging during a call cancels the resume and unregisters the receiver`() {
-        val player = player()
-        player.play()
-        shadowOf(Looper.getMainLooper()).idle()
-        val listener = focus.listener
-        listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
-        app.sendBroadcast(noisy)
-        shadowOf(Looper.getMainLooper()).idle()
-        listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN)
-        assertFalse(player.isPlaying.value)
-        assertReleased(listener)
-        player.destroy()
-    }
-
-    @Test
-    fun `unplugging pauses a playing loop and cancels a second sound awaiting preparation`() {
-        val loop = player()
-        loop.setLoop(true)
-        loop.play()
-        val main = shadowOf(Looper.getMainLooper())
-        main.idle()
-        val pending = player()
-        SpatialAudioEngine.register(pending)
-        pending.play()
-        receivers.single().onReceive(app, noisy)
-        main.idle()
-        assertFalse(shadowOf(nativePlayer(loop)).isReallyPlaying)
-        assertFalse(shadowOf(nativePlayer(pending)).isReallyPlaying)
-        assertReleased()
-        loop.destroy()
-        pending.destroy()
-    }
-
-    @Test
-    fun `completion and error each give back focus without waiting for disposal`() {
-        val player = player()
-        player.play()
-        val main = shadowOf(Looper.getMainLooper())
-        main.idle()
-        val first = focus.listener
-        main.idleFor(Duration.ofMillis(MEDIA_DURATION_MS.toLong()))
-        assertReleased(first)
-        player.play()
-        val second = focus.listener
-        shadowOf(nativePlayer(player)).invokeErrorListener(MediaPlayer.MEDIA_ERROR_UNKNOWN, 0)
-        assertReleased(second)
-        player.destroy()
-    }
-
-    @Test
-    @Config(instrumentedPackages = ["com.google.android.filament"], shadows = [AudioSourceTest.AudioAssets::class])
-    fun `an ambience shares the unplug receiver but never takes or keeps focus`() = runTest {
-        val source = AudioSource(app, "test.wav", 1000)
-        val scene = sceneScope()
-        lateinit var ambience: AudioController
-        val composition = HeadlessComposition(this) {
-            scene.SpatialAudioNode(source, mixWithOthers = true, apply = { ambience = this })
-        }
-        val main = shadowOf(Looper.getMainLooper())
-        main.idle()
-        assertTrue(ambience.isPlaying.value)
-        assertNull(audio.lastAudioFocusRequest)
-        val bell = player()
-        bell.play()
-        main.idle()
-        val request = focus
-        bell.pause()
+        assertTrue(isHeard(voice))
+        voice.pause()
         assertSame(request.listener, audio.lastAbandonedAudioFocusListener)
-        assertTrue(ambience.isPlaying.value)
-        assertEquals(1, receivers.size)
-        app.sendBroadcast(noisy)
-        main.idle()
-        assertFalse(ambience.isPlaying.value)
-        assertTrue(receivers.isEmpty())
-        bell.destroy()
-        composition.dispose()
+        assertTrue(shadowOf(app).getReceiversForIntent(unplugged).isEmpty())
+    }
+
+    @Test
+    fun `a call pauses every sound and only those still wanted play after it`() {
+        val (music, stopped, left, late) = List(4) { player(handleAudioFocus = true) }
+        listOf(music, stopped, left).forEach { it.play() }
+        idle()
+        focus.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
+        assertFalse(isHeard(music))
+        assertFalse(music.isPlaying.value)
+
+        stopped.stop()
+        left.destroy() // The scene it was in closes during the call.
+        late.play()
+        assertFalse(isHeard(late))
+        assertNull(audio.lastAbandonedAudioFocusListener)
+        focus.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN)
+        assertTrue(isHeard(music))
+        assertTrue(isHeard(late))
+        assertFalse(isHeard(stopped))
+    }
+
+    @Test
+    fun `a scene opened during a call is silent until the call ends`() {
+        audio.setNextFocusRequestResponse(AudioManager.AUDIOFOCUS_REQUEST_DELAYED)
+        val voice = player(handleAudioFocus = true)
+        voice.play()
+        idle()
+        // A speed starts a prepared player, and a native pause() breaks one that never started.
+        voice.setPitch(1.5f)
+        voice.pause()
+        assertSame(focus, audio.lastAbandonedAudioFocusListener)
+        voice.play()
+        assertFalse(isHeard(voice))
+        focus.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN)
+        assertTrue(isHeard(voice))
+        assertEquals(listOf(1.5f), (shadowOf(nativePlayer(voice)) as SpeedStartingPlayer).speedChanges)
+    }
+
+    @Test
+    @Config(sdk = [24, 36])
+    fun `a refused sound stays silent and can be played again`() {
+        audio.setNextFocusRequestResponse(AudioManager.AUDIOFOCUS_REQUEST_FAILED)
+        val voice = player(handleAudioFocus = true)
+        voice.play()
+        idle()
+        assertFalse(isHeard(voice))
+        assertTrue(shadowOf(app).getReceiversForIntent(unplugged).isEmpty())
+        audio.setNextFocusRequestResponse(AudioManager.AUDIOFOCUS_REQUEST_GRANTED)
+        voice.play()
+        assertTrue(isHeard(voice))
+    }
+
+    @Test
+    fun `music started elsewhere and unplugged headphones pause until the next play`() {
+        val music = player(handleAudioFocus = true)
+        music.play()
+        idle()
+        val first = focus
+        first.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS)
+        assertFalse(isHeard(music))
+        assertSame(first, audio.lastAbandonedAudioFocusListener)
+
+        music.play()
+        first.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS)
+        assertTrue("a late callback of the first request", isHeard(music))
+        app.sendBroadcast(unplugged)
+        idle()
+        assertFalse(isHeard(music))
+
+        music.play()
+        val last = focus
+        last.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
+        app.sendBroadcast(unplugged)
+        idle()
+        last.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN)
+        assertFalse("unplugged during a call", isHeard(music))
+    }
+
+    @Test
+    fun `a clip gives the focus back when it ends and when it fails`() {
+        val voice = player(handleAudioFocus = true)
+        voice.play()
+        idle()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(MEDIA_DURATION_MS.toLong()))
+        assertSame(focus, audio.lastAbandonedAudioFocusListener)
+        voice.play()
+        shadowOf(nativePlayer(voice)).invokeErrorListener(MediaPlayer.MEDIA_ERROR_UNKNOWN, 0)
+        assertSame(focus, audio.lastAbandonedAudioFocusListener)
     }
 
     @Test
@@ -474,7 +387,6 @@ class SpatialAudioPlayerTest {
         player.setPitch(1.25f)
         assertTrue(player.isPlaying.value)
         assertEquals(1.25f, native.speedChanges.last(), 0f)
-        assertEquals(1, receivers.size)
         player.destroy()
     }
 
@@ -541,7 +453,11 @@ class SpatialAudioPlayerTest {
     @Test
     @Config(instrumentedPackages = ["com.google.android.filament"], shadows = [AudioSourceTest.AudioAssets::class])
     fun `a player is released if composition fails before effects are installed`() = runTest {
-        val scope = sceneScope()
+        val scope = SceneScope(
+            FilamentWithoutJni.engine(), allocateWithoutJni(ModelLoader::class.java),
+            allocateWithoutJni(MaterialLoader::class.java), allocateWithoutJni(EnvironmentLoader::class.java),
+            mutableStateListOf()
+        )
         val source = AudioSource(RuntimeEnvironment.getApplication(), "test.wav", 1000)
         lateinit var native: ShadowMediaPlayer
         ShadowMediaPlayer.setCreateListener { _, shadow -> native = shadow }
@@ -555,16 +471,13 @@ class SpatialAudioPlayerTest {
         assertEquals(State.END, native.state)
     }
 
-    private fun sceneScope() = SceneScope(
-        FilamentWithoutJni.engine(), allocateWithoutJni(ModelLoader::class.java),
-        allocateWithoutJni(MaterialLoader::class.java), allocateWithoutJni(EnvironmentLoader::class.java),
-        mutableStateListOf()
-    )
+    private val players = mutableListOf<SpatialAudioPlayer>()
 
     private fun player(
         falloff: AudioFalloff = AudioFalloff.Inverse(),
         volume: Float = 1f,
         durationMs: Long = MEDIA_DURATION_MS.toLong(),
+        handleAudioFocus: Boolean = false,
     ): SpatialAudioPlayer {
         val file = File.createTempFile("sceneview-spatial-audio", ".wav").apply {
             writeBytes(ByteArray(8))
@@ -576,6 +489,7 @@ class SpatialAudioPlayerTest {
             initialLoop = false,
             initialVolume = volume,
             initialPitch = 1f,
+            handleAudioFocus = handleAudioFocus,
             openFd = {
                 AssetFileDescriptor(
                     ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY),
@@ -583,7 +497,7 @@ class SpatialAudioPlayerTest {
                     file.length(),
                 )
             },
-        )
+        ).also { players += it }
     }
 
     /** The player's private `MediaPlayer`, which nothing exposes: its shadow is the witness. */

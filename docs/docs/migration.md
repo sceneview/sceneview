@@ -29,25 +29,6 @@ support the project on [Open Collective](https://opencollective.com/sceneview).
 
 ---
 
-## SceneView 4.85 → 4.86 (Android)
-
-### Spatial sounds share audio focus ([#6195](https://github.com/sceneview/sceneview/issues/6195))
-
-`SpatialAudioNode` now requests focus before playing, so it can interrupt a podcast. To keep
-an ambient sound playing alongside the user's music, pass `mixWithOthers = true`. If every
-playing node opts in, SceneView makes no focus request and receives no focus changes.
-
-All scenes in the process share one request. A navigation prompt can lower the volume.
-After a temporary loss, only sounds that were playing resume, and you can cancel that
-resume with `pause()` or `stop()`. If Android denies focus, another player takes it
-permanently, or headphones disconnect, call `play()` to start again. Unplugging pauses
-ambient sounds too.
-
-Your app still handles background playback and audio focus for video. `VideoNode` and
-`rememberMediaPlayer` expose the Android `MediaPlayer` directly.
-
----
-
 ## SceneView 4.84.x → 4.85 (Android and Web)
 
 ### The pinch follows the fingers

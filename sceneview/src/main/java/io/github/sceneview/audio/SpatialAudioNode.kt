@@ -22,12 +22,8 @@ import io.github.sceneview.releaseOnExit
  * follows the parameter, read at every recomposition, not the world transform of the node: moving the node
  * or its parent from `Node.onFrame` does **not** move the sound.
  *
- * Each node plays through its own [android.media.MediaPlayer], even with the same [AudioSource].
- * All scenes in the app share Android audio focus. A temporary loss pauses the playing sounds
- * until focus returns, unless you pause or stop them. A permanent loss or a disconnected headset
- * leaves them paused until you call [AudioController.play]. The app still handles backgrounding.
- *
- * The gain and the left / right pan follow the listener: no HRTF and no head
+ * Each node plays through its own [android.media.MediaPlayer], so two nodes never disturb each other, even
+ * with the same [AudioSource]. The gain and the left / right pan follow the listener: no HRTF and no head
  * tracking, on every supported API level. A `Spatializer` backend (API 33+) is planned in #1900.
  *
  * Move the listener with [setSpatialAudioListenerPose] from the `onFrame` of the `SceneView`:
@@ -66,9 +62,12 @@ import io.github.sceneview.releaseOnExit
  * @param volume     Base linear gain in `[0f, 1f]` multiplied with the falloff curve.
  *                   Default `1f`.
  * @param pitch      Playback pitch and speed multiplier, clamped to `[0.5f, 2f]`. Defaults to `1f`.
- * @param mixWithOthers Set to `true` for ambience that should play over the user's music without
- *                   requesting focus. Other nodes can still request focus. Changing this option
- *                   creates a new player, like changing [source].
+ * @param handleAudioFocus Whether the sound takes over from the user's music, for a soundtrack or a voice.
+ *                   By default it plays over the music, like the sound of a game. With `true`,
+ *                   it asks for Android's audio focus, shared by every node that does: the music
+ *                   stops, a call pauses the sound until it ends, and unplugging the headphones
+ *                   or starting music elsewhere pauses it until [AudioController.play]. Like
+ *                   [source], a new value restarts the sound.
  * @param apply      Imperative configuration on the underlying [AudioController]. Use it
  *                   to capture a reference for play / pause from outside the tree.
  * @param content    Optional child nodes — declared in a [NodeScope] like any other node.
@@ -82,20 +81,20 @@ fun SceneScope.SpatialAudioNode(
     autoPlay: Boolean = true,
     volume: Float = 1f,
     pitch: Float = 1f,
-    mixWithOthers: Boolean = false,
+    handleAudioFocus: Boolean = false,
     apply: AudioController.() -> Unit = {},
     content: (@Composable NodeScope.() -> Unit)? = null,
 ) {
     // Only carries the children: the sound follows the `position` parameter, not this node.
     Node(position = position) {
-        val player = remember(source, mixWithOthers) {
+        val player = remember(source, handleAudioFocus) {
             SpatialAudioPlayer(
                 source = source,
                 initialFalloff = falloff,
                 initialLoop = loop,
                 initialVolume = volume,
                 initialPitch = pitch,
-                mixWithOthers = mixWithOthers,
+                handleAudioFocus = handleAudioFocus,
             )
         }.releaseOnExit { it.destroy() }
 
@@ -119,7 +118,11 @@ fun SceneScope.SpatialAudioNode(
     }
 }
 
-/** Keeps the original JVM signature and positional calls that pass [apply] and [content]. */
+/** Binary-compatibility shim: a library compiled before `handleAudioFocus` keeps linking. */
+@Deprecated(
+    "Binary-compatibility overload. Use the SpatialAudioNode overload that takes `handleAudioFocus`.",
+    level = DeprecationLevel.HIDDEN,
+)
 @Composable
 fun SceneScope.SpatialAudioNode(
     source: AudioSource,

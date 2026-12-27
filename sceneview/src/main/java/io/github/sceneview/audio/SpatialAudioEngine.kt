@@ -1,13 +1,5 @@
 package io.github.sceneview.audio
 
-import android.content.BroadcastReceiver
-import android.content.Context
-import android.content.Intent
-import android.content.IntentFilter
-import android.media.AudioAttributes
-import android.media.AudioFocusRequest
-import android.media.AudioManager
-import android.os.Build
 import androidx.annotation.MainThread
 import dev.romainguy.kotlin.math.cross
 import dev.romainguy.kotlin.math.dot
@@ -31,7 +23,7 @@ internal interface AudioListenerTarget {
 }
 
 /**
- * All scenes in the process share a listener pose, one focus request and one headset receiver.
+ * Process-wide registry that keeps every live [SpatialAudioPlayer] in sync with the listener pose.
  *
  * Android's `MediaPlayer`s share no listener: the gain and L/R pan of each source are recomputed and pushed
  * every time the listener moves. One pose is kept for all the `SceneView`s of the process, the last one set.
@@ -76,133 +68,12 @@ internal object SpatialAudioEngine {
         player.updateFromListener(listenerPosition, listenerRight)
     }
 
-    // Only started players, including those waiting out a transient loss. A scene can have
-    // many more nodes registered for pose updates than it has sounds to resume.
-    private val active = mutableSetOf<SpatialAudioPlayer>()
-    private var focus: Focus? = null
-    private var noisyReceiver: BroadcastReceiver? = null
-    var interrupted = false
-        private set
-    var volumeMultiplier = 1f
-        private set
-
-    @MainThread
-    fun beginPlayback(player: SpatialAudioPlayer): Boolean {
-        val context = player.source.context
-        if (!player.mixWithOthers && focus == null) {
-            val request = Focus(context.getSystemService(Context.AUDIO_SERVICE) as AudioManager)
-            if (!request.acquire()) {
-                // AudioManager registers the listener before the system grants or denies focus.
-                request.abandon()
-                return false
-            }
-            focus = request
-        }
-        active.add(player)
-        if (noisyReceiver == null) {
-            val receiver = object : BroadcastReceiver() {
-                override fun onReceive(context: Context, intent: Intent) {
-                    if (this === noisyReceiver && intent.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY) {
-                        pauseAll()
-                    }
-                }
-            }
-            context.registerReceiver(receiver, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY))
-            noisyReceiver = receiver
-        }
-        return true
-    }
-
-    @MainThread
-    fun endPlayback(player: SpatialAudioPlayer) {
-        if (!active.remove(player)) return
-        val previous = focus
-        if (previous != null && active.all { it.mixWithOthers }) {
-            focus = null
-            previous.abandon()
-            // An interrupted ambience has no focus callback left to resume it.
-            if (interrupted) active.clear()
-            interrupted = false
-            setGain(1f)
-        }
-        if (active.isEmpty()) {
-            noisyReceiver?.let { player.source.context.unregisterReceiver(it) }
-            noisyReceiver = null
-        }
-    }
-
-    private fun pauseAll(temporary: Boolean = false) {
-        // Cancel autoPlay on a node still preparing. It must not start on the speaker
-        // after an unplug or join a later resume of the already playing sounds.
-        for (player in players) {
-            if (player is SpatialAudioPlayer && player !in active) player.pause()
-        }
-        if (temporary) interrupted = true
-        active.toList().forEach { it.pause(resumeOnGain = temporary) }
-    }
-
-    private fun setGain(gain: Float) {
-        if (volumeMultiplier == gain) return
-        volumeMultiplier = gain
-        active.forEach { refreshPlayer(it) }
-    }
-
-    // One listener per grant. A callback queued before abandon must not affect a later play().
-    @Suppress("DEPRECATION")
-    private class Focus(private val manager: AudioManager) : AudioManager.OnAudioFocusChangeListener {
-        private val request = if (Build.VERSION.SDK_INT >= 26) {
-            AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
-                .setAudioAttributes(spatialAudioAttributes)
-                .setOnAudioFocusChangeListener(this)
-                .build()
-        } else null
-
-        fun acquire(): Boolean {
-            val result = if (Build.VERSION.SDK_INT >= 26) {
-                manager.requestAudioFocus(checkNotNull(request))
-            } else {
-                manager.requestAudioFocus(this, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN)
-            }
-            return result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
-        }
-
-        fun abandon() {
-            if (Build.VERSION.SDK_INT >= 26) manager.abandonAudioFocusRequest(checkNotNull(request))
-            else manager.abandonAudioFocus(this)
-        }
-
-        override fun onAudioFocusChange(change: Int) {
-            if (focus !== this) return
-            when (change) {
-                AudioManager.AUDIOFOCUS_LOSS -> pauseAll()
-                AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> pauseAll(temporary = true)
-                // Android 8+ usually ducks automatically. Only scale the channels on a callback.
-                AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> setGain(0.2f)
-                AudioManager.AUDIOFOCUS_GAIN -> {
-                    setGain(1f)
-                    if (interrupted) {
-                        interrupted = false
-                        active.toList().forEach { it.play() }
-                    }
-                }
-            }
-        }
-    }
-
     /** Test hook: back to no player and the initial listener pose. */
     internal fun resetForTest() {
-        pauseAll()
         players.clear()
         listenerPosition = Position(x = 0f)
         listenerRight = Position(x = 1f)
     }
-}
-
-internal val spatialAudioAttributes: AudioAttributes by lazy {
-    AudioAttributes.Builder()
-        .setUsage(AudioAttributes.USAGE_GAME)
-        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-        .build()
 }
 
 /**
