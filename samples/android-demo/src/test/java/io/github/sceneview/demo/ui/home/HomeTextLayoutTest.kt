@@ -2,6 +2,9 @@ package io.github.sceneview.demo.ui.home
 
 import android.content.Context
 import android.content.res.Configuration
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ViewInAr
 import androidx.compose.material.icons.outlined.Category
@@ -13,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
@@ -43,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import io.github.sceneview.demo.ALL_DEMOS
 import io.github.sceneview.demo.DemoPreviews
+import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoScaffoldTestTags
 import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.R
@@ -195,6 +200,32 @@ class HomeTextLayoutTest {
         assertTrue(railLuminance() > 0.5f)
         rule.runOnIdle { presentedDark = true }
         assertTrue(railLuminance() < 0.5f)
+    }
+
+    /** The rail's rounded top is drawn over the scene, above the rail's own bounds. */
+    @Test
+    @Config(qualifiers = "en-w411dp-h891dp-notnight-440dpi")
+    fun theRailLeavesTheWholeDockVisible() {
+        val catalogue = homeDemoCatalogue(listedDemos(ALL_DEMOS, xrDevice = false))
+        rule.setContent {
+            SceneViewDemoTheme(dynamicColor = false) {
+                Column {
+                    Box(Modifier.weight(1f)) {
+                        DemoScaffold(
+                            title = "Home",
+                            onBack = {},
+                            hasScene = false,
+                            dock = listOf(DockItem(Icons.Outlined.Category, "Models", {})),
+                            dockAccent = DockItem(Icons.Filled.ViewInAr, "Surprise", {}, inlineLabel = true),
+                        ) { Box(Modifier.fillMaxSize()) }
+                    }
+                    HomeDemoRail(catalogue, onDemoClick = {}, onSamples = {})
+                }
+            }
+        }
+        val dock = rule.onNodeWithTag(DemoScaffoldTestTags.DOCK).getUnclippedBoundsInRoot()
+        val rail = rule.onNodeWithTag("home-demo-rail").getUnclippedBoundsInRoot()
+        assertTrue("The rail covers the dock: $dock, $rail", dock.bottom + 8.dp <= rail.top - 24.dp)
     }
 
     @Test fun frenchRailLabelsFitInPortrait() = checkRail()

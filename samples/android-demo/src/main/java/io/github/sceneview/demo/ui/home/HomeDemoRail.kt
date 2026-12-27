@@ -55,8 +55,10 @@ private val CardSpacing = 10.dp
 private val CardPeek = 24.dp
 private val CardHeight = 84.dp
 private val CardPadding = 8.dp
-private val RailLap = 24.dp
 private val RailTitleLift = 6.dp
+
+/** How far the rail's rounded top covers the scene. Home's dock rests above it. */
+internal val HomeRailLap = 24.dp
 
 /** From this text size a card holds two lines: the whole title is worth more than half of each label. */
 private const val TITLE_ONLY_FONT_SCALE = 1.5f
@@ -107,7 +109,7 @@ private fun railCardWidth(demos: List<DemoEntry>, moreLabel: String?, railWidthP
  * bounds, so the scene keeps its size, its framing and its launch poster.
  */
 private fun Modifier.railSheet(ground: Color, edge: Color): Modifier = drawBehind {
-    val lap = RailLap.toPx()
+    val lap = HomeRailLap.toPx()
     val line = 1.dp.toPx()
     val corner = CornerRadius(lap)
     // Taller than the rail by its radius: the bottom corners fall outside, under the clip.
