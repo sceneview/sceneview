@@ -8,6 +8,7 @@ import dev.romainguy.kotlin.math.Float4
 import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Transform
+import io.github.sceneview.node.Node
 import io.github.sceneview.utils.cullingProjectionTransform
 import io.github.sceneview.utils.forwardDirection
 import io.github.sceneview.utils.leftDirection
@@ -222,6 +223,15 @@ interface CameraComponent : Component {
      */
     fun lookAt(eye: Position, center: Position, up: Direction) {
         camera.lookAt(eye, center, up)
+        onCameraTransformChanged()
+    }
+
+    // Only the two pose writers bypass Node. Changing exposure or projection leaves its TRS intact.
+    private fun onCameraTransformChanged() {
+        if (this is Node) {
+            invalidateTransformCache()
+            onWorldTransformChanged()
+        }
         onComponentChanged()
     }
 
@@ -290,7 +300,7 @@ interface CameraComponent : Component {
         get() = camera.modelTransform
         set(value) {
             camera.modelTransform = value
-            onComponentChanged()
+            onCameraTransformChanged()
         }
 
     /**

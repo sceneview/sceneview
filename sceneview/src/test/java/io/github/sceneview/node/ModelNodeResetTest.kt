@@ -8,7 +8,13 @@ import com.google.android.filament.TransformManager
 import com.google.android.filament.gltfio.FilamentInstance
 import com.google.android.filament.gltfio.FilamentAsset
 import io.github.sceneview.math.Position
+import io.github.sceneview.math.Rotation
+import io.github.sceneview.math.Scale
+import io.github.sceneview.math.Transform
+import io.github.sceneview.math.quaternion
+import io.github.sceneview.math.toColumnsFloatArray
 import io.github.sceneview.testing.ShadowFilamentEngine
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -22,7 +28,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 
-/** Real node teardown and reconstruction over persistent, instrumented Filament components. */
+/** Real model nodes over persistent, instrumented Filament components. */
 @RunWith(RobolectricTestRunner::class)
 @Config(
     sdk = [34],
@@ -44,8 +50,70 @@ class ModelNodeResetTest {
         engine = FilamentWithoutJni.engine()
         parents.clear()
         transforms.clear()
+        reads.clear()
         parents.putAll(mapOf(7 to 9, 9 to 100, 8 to 100))
         destroyed.clear()
+    }
+
+    @Test
+    fun `a part reads its local pose once on demand and keeps it through repeated turns`() {
+        val rest = Transform(Position(1f, 2f, 3f), Rotation(y = 30f), Scale(2f, 3f, 4f))
+        transforms[7] = rest.toColumnsFloatArray()
+        val model = ModelNode(FilamentWithoutJni.modelInstance(engine))
+        val part = model.renderableNodes.single()
+        assertEquals("only the model root", listOf(100), reads)
+        assertEquals(rest, part.transform)
+        assertEquals(rest.position, part.position)
+        assertEquals(rest.quaternion, part.quaternion)
+        assertEquals(rest.quaternion.toEulerAngles(), part.rotation)
+        repeat(1_000) { part.rotation = Rotation(y = it * 0.3f) }
+        assertEquals(rest.scale, part.scale)
+        assertEquals(listOf(100, 7), reads)
+
+        // A clip that animates a sibling also invalidates this part on every frame.
+        val scale = part.scale
+        part.invalidateTransformCache()
+        assertSame(scale, part.scale)
+    }
+
+    @Test
+    fun `first write picks up the other components even after an external change`() {
+        val position = Position(1f, 2f, 3f)
+        val rotation = Rotation(z = 45f)
+        transforms[7] = Transform(position, rotation).toColumnsFloatArray()
+        val part = Node(engine, 7)
+        part.scale = Scale(3f)
+        assertArrayEquals(Transform(position, rotation, Scale(3f)).toColumnsFloatArray(), transforms[7], 1e-5f)
+
+        part.shiftOrigin(Position(x = 2f))
+        transforms[7] = Transform(Position(x = 9f), scale = Scale(4f)).toColumnsFloatArray()
+        part.invalidateTransformCache()
+        part.invalidateTransformCache()
+        assertEquals(listOf(7), reads)
+        part.rotation = rotation
+        assertEquals(Position(x = 1f), part.position)
+        assertEquals(Scale(4f), part.scale)
+        assertEquals(listOf(7, 7), reads)
+    }
+
+    @Test
+    fun `moving preserves shear and turning preserves a reflection`() {
+        val mirror = Scale(-2f, 3f, 4f)
+        val sheared = Transform(scale = mirror).apply { y.x = 1f }
+        transforms[7] = sheared.toColumnsFloatArray()
+        val part = Node(engine, 7)
+        part.position = Position(z = 5f)
+        assertArrayEquals(sheared.toColumnsFloatArray().apply { this[14] = 5f }, transforms[7], 0f)
+
+        part.transform = Transform(scale = mirror)
+        part.rotation = Rotation(y = 40f)
+        assertEquals(Transform(rotation = Rotation(y = 40f), scale = mirror), part.transform)
+
+        part.transform(position = Position(z = 1f), smooth = true)
+        part.onFrame(0L)
+        part.onFrame(16_666_667L)
+        assertTrue(part.position.z > 0f && part.position.z < 1f)
+        assertEquals(-2f, part.scale.x, 1e-5f)
     }
 
     @Test
@@ -164,6 +232,7 @@ class ModelNodeResetTest {
         @Implementation fun setParent(instance: Int, parent: Int) { parents[instance] = parent }
         @Implementation fun destroy(entity: Int) { destroyed += "transform" to entity }
         @Implementation fun getTransform(instance: Int, out: FloatArray?): FloatArray = identity(out).apply {
+            reads += instance
             transforms[instance]?.copyInto(this)
         }
         @Implementation fun setTransform(instance: Int, value: FloatArray) { transforms[instance] = value.copyOf() }
@@ -197,6 +266,7 @@ class ModelNodeResetTest {
     companion object {
         private val parents = mutableMapOf<Int, Int>()
         private val transforms = mutableMapOf<Int, FloatArray>()
+        private val reads = mutableListOf<Int>()
         private val destroyed = mutableListOf<Pair<String, Int>>()
 
         private fun identity(out: FloatArray?): FloatArray = (out ?: FloatArray(16)).apply {
