@@ -389,9 +389,11 @@ fun ARReplay(recording: Uri) {
 
 **Two different "recordings" — pick by what you capture:**
 
-- **`SceneRecorder`** (`sceneview`, works on `ARSceneView` too; `AutoPlacementScene` has no `surfaceMirrorer`) — a **photo or MP4 of the rendered
-  scene**: exactly what Filament draws (in AR, camera feed + virtual content composited), no Compose
-  UI. In-app, no MediaProjection consent dialog / foreground service. Share-ready.
+- **`SceneRecorder`** (`sceneview`) saves a **photo or MP4** of what Filament renders in
+  `SceneView`, `ARSceneView` or `PlacementScene`. From 4.85, you can also pass
+  `surfaceMirrorer = recorder.surfaceMirrorer` to `AutoPlacementScene` to record the camera feed
+  before placement and the model as it appears. Coaching and other Compose overlays stay out of
+  the capture. No MediaProjection consent dialog or foreground service is needed.
 - **`ARRecorder`** (above, `arsceneview` only) — records an **ARCore session dataset** (raw sensor
   streams) for **replay** through `playbackDataset` — a debugging tool, not a video.
 

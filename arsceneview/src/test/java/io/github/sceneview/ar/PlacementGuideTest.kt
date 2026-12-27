@@ -127,7 +127,7 @@ class PlacementGuideTest {
         assertTrue(AutoPlacementState().showsContactShadow)
         val source = java.io.File("src/main/java/io/github/sceneview/ar/AutoPlacementScene.kt").readText()
         val defaults = Regex("""groundShadows: Boolean = (\w+)""").findAll(source).map { it.groupValues[1] }.toList()
-        assertEquals(List(5) { "false" }, defaults)
+        assertEquals(List(6) { "false" }, defaults)
     }
 
     @Test

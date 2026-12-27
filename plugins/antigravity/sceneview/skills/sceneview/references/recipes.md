@@ -496,6 +496,10 @@ In a custom `ARSceneView`, add one `ShadowReceiverPlane` per tracked plane. The 
 Set `surface = PlacementSurface.WALL` for wall placement. For a host toolbar or bottom sheet,
 pass its occupied space as `coachingContentPadding` to keep built-in cards clear of it.
 
+For photos or MP4 video in 4.85 and later, create `val recorder = rememberSceneRecorder()` and
+pass `surfaceMirrorer = recorder.surfaceMirrorer` to `AutoPlacementScene`. Recording can start
+while the scene looks for a surface. It includes the camera feed and rendered nodes, never the coaching overlay.
+
 **Manual placement.** `PlacementScene` and `WallPlacementScene` are deprecated with a
 warning. For multiple objects placed by tap, see [One object per tap](#one-object-per-tap).
 See [From PlacementScene to AutoPlacementScene](https://sceneview.dev/docs/migration/#from-placementscene-to-autoplacementscene).
