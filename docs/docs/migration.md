@@ -29,6 +29,43 @@ support the project on [Open Collective](https://opencollective.com/sceneview).
 
 ---
 
+## SceneView 4.84.x → 4.85 (Android)
+
+### `centerOrigin` makes the point the origin of the node
+
+**Breaking change in behavior.** `ModelNode(…, centerOrigin = Position(0f, 0f, 0f))` now moves the
+model inside its node, so that the chosen point of its bounding box is the node's origin. The
+model turns and is scaled about that point, by `rotation`, `scale` or a gesture, and a model
+whose file has its pivot elsewhere no longer wanders when you turn it. A scene without
+`centerOrigin`, with a model whose pivot is already the chosen point, or with a model you neither
+turn nor scale after it is created, renders as before.
+
+Until 4.84, `centerOrigin` moved the node instead, once, for the scale it had then and no
+rotation. What reads differently:
+
+- **`node.position`, `node.worldPosition` and `node.transform` no longer hold the offset.** After
+  `ModelNode(instance, centerOrigin = Position(0f, -1f, 0f))`, `position` is `Position(0f)`, not
+  `-(center + origin * halfExtent) * scale`, and `node.position = point` puts the chosen point
+  there instead of discarding the alignment. The composable's `position` parameter needs no
+  change. If you subtracted the offset yourself, stop.
+- **A position saved in 4.84 has the offset in it.** A `NodeState`, or a position or transform of
+  your own, saved from a centered model in 4.84 and restored in 4.85 on the same centered model
+  moves it by the offset once more. Subtract the old offset from what you saved,
+  `-(center + origin * halfExtent) * scale` with the scale the model had when it was centered,
+  or save the scene again.
+- **`node.centerOrigin(…)` called twice no longer adds up**: each call says where the origin is.
+- **A model turned, or scaled after it was centered, is drawn elsewhere**: about the chosen
+  point, which is the fix. In 4.84 a `scale` set after `centerOrigin` grew the model from the
+  pivot of its file. If you compensated with a parent `Node` that carried the rotation, it
+  still works; you can also turn the `ModelNode` itself.
+
+What does not change: `node.worldTransform` is still the matrix that takes the coordinates of the
+file to the world, so `boundingBox`, `center`, `worldBoundingBox`, the collision box, and the
+child nodes you place in the model's coordinates stay where they are. For a centered model it is
+no longer `parent.worldTransform * node.transform`: the move comes after.
+
+---
+
 ## SceneView 4.83.x → 4.84 (Android)
 
 ### Handle a failed model read
