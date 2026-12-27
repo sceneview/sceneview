@@ -378,6 +378,8 @@ internal class StageGround(
         fun visit(node: Node, anchor: Boolean) {
             if (!node.isVisible || node is StageGroundNode || node is ViewNode) return
             if (anchor) pose = mix(pose, node) else signature = mix(signature, node)
+            // `centerOrigin` moves the content inside the node, which stays where it is.
+            node.originShift?.let { signature = mix(mix(mix(signature, it.x), it.y), it.z) }
             if (node is ModelNode) {
                 patch.models.add(node)
                 if (node.skinCount > 0 || node.playingAnimations.isNotEmpty()) patch.capturable = false
