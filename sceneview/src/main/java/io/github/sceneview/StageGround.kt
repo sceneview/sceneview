@@ -548,6 +548,10 @@ internal class StageGround(
         // as a whole keeps the silhouette it has in its own frame.
         if (now - patch.shapeChangedAt < StageShadowLook.stillMillis) return false
         if (patch.failed == patch.signature) return false
+        // Flattened to nothing along an axis, it has no silhouette to carry: taking one would
+        // start again at every check.
+        val scale = patch.anchor?.worldScale
+        if (scale != null && !(abs(scale.x * scale.y * scale.z) > 0f)) return false
         val shape = patch.shape ?: return true
         return carried(patch, shape) == null
     }
@@ -571,7 +575,9 @@ internal class StageGround(
             // before it suspends, so the box, the pose and the picture are of one instant.
             measure(patch, SystemClock.uptimeMillis())
             val bounds = patch.bounds
-            if (patch.signature != signature || bounds == null || patch.entities.isEmpty() ||
+            // An animation may have started while the shaders compiled: the pose of that instant
+            // is not the shadow of the model.
+            if (!patch.capturable || patch.signature != signature || bounds == null || patch.entities.isEmpty() ||
                 patch.models.any { it.isDestroyed || it.isModelDestroyed }) return@awake null
             val size = bounds.halfExtent * 2f
             val unit = max(max(abs(size.x), abs(size.z)), abs(size.y) * 1e-3f)
