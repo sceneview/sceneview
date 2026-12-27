@@ -9,7 +9,6 @@
     <string name="demo_animation_physics_subtitle">Play, pause, scrub and blend two clips on the Phoenix</string>
     <string name="demo_animation_physics_loading">Loading %1$s…</string>
     <string name="demo_animation_physics_no_clip">No animation clip available</string>
-    <string name="demo_animation_physics_clip_loading">Loading…</string>
     <string name="demo_animation_physics_scrub">Scrub pose · pauses playback</string>
     <string name="demo_animation_physics_time">%1$.1f / %2$.1f s</string>
     <string name="demo_animation_physics_blend_to">Blend with a second clip</string>
@@ -33,8 +32,5 @@
     <string name="demo_animation_physics_play">Play</string>
     <string name="demo_animation_physics_speed_value">%1$.1f×</string>
     <string name="demo_animation_physics_lux">%1$d lux</string>
-    <string name="demo_animation_physics_clip_status">%1$s · %2$.1f / %3$.1f s</string>
-    <string name="demo_animation_physics_playing">Playing</string>
     <string name="demo_animation_physics_paused">Paused</string>
-    <string name="demo_animation_physics_blend_status">%1$s → %2$s · blend %3$d%%</string>
 </resources>
