@@ -30,7 +30,7 @@
     <string name="camera_gestures_gesture_zoom">Zoom</string>
     <string name="camera_gestures_gesture_fly">Flying</string>
 
-    <!-- Named views: five chips in one row over the scene, so keep them short. -->
+    <!-- Named views: five chips in one row over the scene, so one word each. -->
     <string name="camera_gestures_view_hero">Hero</string>
     <string name="camera_gestures_view_front">Front</string>
     <string name="camera_gestures_view_side">Side</string>

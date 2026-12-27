@@ -51,7 +51,7 @@ enum class RigGesture(@StringRes val label: Int) {
  * same five chips work on the whole scene and on any single subject: "Top" means 78° above
  * whatever you are looking at, at a distance derived from that subject's own size.
  *
- * @property label         Chip label. One or two short words — the row has to fit five of them on a phone.
+ * @property label         Chip label. One word — the row has to fit five of them on a phone.
  * @property azimuthDegrees   Angle around world +Y for this view.
  * @property elevationDegrees Angle above the horizon for this view.
  * @property distanceScale    Multiple of the focus's auto-fit distance.

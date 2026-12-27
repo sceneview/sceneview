@@ -16,9 +16,9 @@
     <string name="camera_gestures_gesture_pan">Déplacement</string>
     <string name="camera_gestures_gesture_zoom">Zoom</string>
     <string name="camera_gestures_gesture_fly">En vol</string>
-    <string name="camera_gestures_view_hero">Trois quarts</string>
+    <string name="camera_gestures_view_hero">Ensemble</string>
     <string name="camera_gestures_view_front">Face</string>
     <string name="camera_gestures_view_side">Côté</string>
     <string name="camera_gestures_view_top">Dessus</string>
-    <string name="camera_gestures_view_close">Gros plan</string>
+    <string name="camera_gestures_view_close">Détail</string>
 </resources>
