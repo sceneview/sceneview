@@ -2,6 +2,7 @@ package io.github.sceneview.utils
 
 import android.graphics.SurfaceTexture
 import android.os.Build
+import androidx.annotation.RestrictTo
 
 /**
  * A [SurfaceTexture] attached to no GL context, left for Filament to attach on its backend thread.
@@ -12,8 +13,13 @@ import android.os.Build
  * call then runs concurrently with Filament's backend thread in the same share group. GL allows
  * it, but the Android Emulator's GL encoder keeps the share group's texture records in an
  * unlocked map, and the process dies with a SIGSEGV in `GLClientState::addTextureRec`.
+ *
+ * Every `SurfaceTexture` Filament reads is made here, in both libraries: `arsceneview`'s
+ * `SurfaceTextureCreationContractTest` fails on one that is not. Shared with `arsceneview`, not
+ * part of the public API.
  */
-internal fun detachedSurfaceTexture(): SurfaceTexture =
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX)
+fun detachedSurfaceTexture(): SurfaceTexture =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
         SurfaceTexture(false)
     } else {
