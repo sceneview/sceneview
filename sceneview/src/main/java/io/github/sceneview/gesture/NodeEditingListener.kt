@@ -82,7 +82,8 @@ interface NodeEditingListener {
     fun onPositionEdited(node: Node, worldPosition: Position) {}
 
     /**
-     * [node] was rotated around the world-up axis by [yawDeltaDegrees] (signed).
+     * [node] turned by [yawDeltaDegrees] about its local +Y axis. On a wall placement
+     * the pivot's +Y points out of the wall.
      *
      * Accumulate this delta for a live angle readout — never read `node.rotation.y`
      * per frame: the Euler decomposition saturates at ±90° on the Y axis.
@@ -125,7 +126,7 @@ internal fun evaluateScaleEdit(
 }
 
 /**
- * Heading of [quaternion] around the world-up axis, in degrees within `(-180°, 180°]`.
+ * Heading of [quaternion] about Y, in degrees within `(-180°, 180°]`.
  *
  * Computed from the rotated forward vector with `atan2`, so it covers the full turn —
  * unlike the Euler `rotation.y` decomposition, whose middle-axis `asin` saturates at

@@ -7,13 +7,13 @@ import androidx.compose.ui.graphics.Color
 /**
  * Colors used by [NodeEditingOverlay].
  *
- * Defaults follow the SceneView AR-surface rules: the ground behind the overlay is an
- * arbitrary camera frame (or 3D scene), not an app surface, so the badge scrim and
- * accents keep their dark-scheme values in both themes.
+ * The camera image can be bright or dark in either theme. The default blue contrasts
+ * with both black and white. The overlay outlines each mark in a contrasting color
+ * derived from its tint, including custom colors.
  */
 data class NodeEditingOverlayColors(
     /** Rotation ring / arc and active-gesture accents. */
-    val accent: Color = Color(0xFFA4C1FF),
+    val accent: Color = Color(0xFF6288FF),
     /** Selection ring (gesture-idle). */
     val selection: Color = Color.White,
     /** Badge pill background — near-opaque dark scrim over the camera feed. */
