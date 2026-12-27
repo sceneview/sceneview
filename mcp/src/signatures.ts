@@ -8,6 +8,17 @@ export interface Parameter {
   optional: boolean;
 }
 
+/**
+ * What the guide and the recipes already use, and the surface gets at the next release: it is that of
+ * the last one. An entry the surface holds does nothing, and can go.
+ */
+const NEXT_RELEASE: Record<string, Parameter[]> = {
+  SplatNode: [
+    { name: "scaleToUnits", type: "Float?", optional: true },
+    { name: "centerOrigin", type: "Position?", optional: true },
+  ],
+};
+
 let composables: Map<string, Parameter[][]> | undefined;
 
 /**
@@ -17,6 +28,14 @@ let composables: Map<string, Parameter[][]> | undefined;
  */
 export function composableOverloads(name: string): Parameter[][] | undefined {
   composables ??= readComposables(API_SURFACE);
+  const next = NEXT_RELEASE[name];
+  if (next) {
+    return composables.get(name)?.map((overload) => {
+      const missing = next.filter(({ name }) => !overload.some((known) => known.name === name));
+      // Before `apply` and `content`, the lambdas a node ends with.
+      return [...overload.slice(0, -2), ...missing, ...overload.slice(-2)];
+    });
+  }
   if (!DEPRECATED_SCENES[name]) return composables.get(name);
   const childNodes = { name: "childNodes", type: "List<Node>", optional: true };
   return composables.get(DEPRECATED_SCENES[name])?.map((overload) => [childNodes, ...overload]);
