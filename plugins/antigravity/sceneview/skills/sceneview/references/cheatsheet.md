@@ -85,7 +85,8 @@ Read `placement.planeOrNull`, from the `placement` its content receives. For a k
 to drag beyond the edge. A soft contact shadow is on by default from 4.83 (before, set `state.showsContactShadow = true`).
 For a model that fills its box, `state.hidesWhenTooClose = true` (4.83+) hides it while the phone is within 15 cm or inside.
 Set `state.estimatedFallbackMillis = null` to wait for a detected plane, or call
-`state.recenter()` to queue a move in front of the camera. Use
+`state.recenter()` to queue a move in front of the camera. `state.hasPlacement` is `true`
+while an object is placed (there is no `isPlaced` property). Use
 `surface = PlacementSurface.WALL` for walls.
 See "Place a model in AR" in `references/recipes.md`.
 
@@ -194,7 +195,7 @@ iOS: coaching overlay = `ARSceneView(showCoachingOverlay: true)` (native); retic
 | `rememberCameraManipulator(orbitRadius = 2.5f)` | `CameraGestureDetector.CameraManipulator` | Orbit/pan controller, camera `orbitRadius` m from the target. `SceneView(cameraManipulator = null)` locks the camera. `orbitHomePosition = Position(…)` for an explicit eye (no built-in "home" gesture: `key = resets` rebuilds it there, see llms.txt) |
 | `rememberOnGestureListener(onSingleTapConfirmed = …)` | `GestureDetector.OnGestureListener` | Wire AR taps |
 | `rememberARRecorder()` | `ARRecorder` | Record/replay AR sessions — ARCore **dataset** for deterministic replay (no args) |
-| `rememberSceneRecorder()` | `SceneRecorder` | **Photo** (`savePhoto()`, full-res JPEG/PNG) and **MP4** (`startRecording(settings = VideoSettings(…))` / `stopRecording()`, 1080p30, optional mic, time limit, `overlay` watermark) of the rendered scene, in-app (no MediaProjection). Pass `recorder.surfaceMirrorer` to `SceneView`/`ARSceneView` |
+| `rememberSceneRecorder()` | `SceneRecorder` | **Photo** (`savePhoto()`, full-res JPEG/PNG) and **MP4** (`startRecording(settings = VideoSettings(…))` / `stopRecording()`, 1080p30, optional mic, time limit, `overlay` watermark) of the rendered scene, in-app (no MediaProjection). Pass `recorder.surfaceMirrorer` to `SceneView`/`ARSceneView` (`AutoPlacementScene` has no `surfaceMirrorer`) |
 | `rememberSurfaceMirrorer()` | `SurfaceMirrorer` | Lower level: mirror the **rendered scene** to your own encoder surface (no MediaProjection). Pass to `SceneView`/`ARSceneView(surfaceMirrorer = …)`, then `startMirroring(surface)` / `stopMirroring(surface)` |
 
 ## Common 3D nodes
@@ -209,7 +210,7 @@ iOS: coaching overlay = `ARSceneView(showCoachingOverlay: true)` (native); retic
 | `BillboardNode` | `PointAndAskDemo.kt` | Always faces the camera — but ONLY when handed a `cameraPositionProvider`. Without one it never turns. Full look-at (yaw + pitch, no roll); the provider follows recomposition |
 | `ImageNode` | `ARImageDemo.kt`, `TwoDInThreeDDemo.kt` | 2D image quad. `size = null` keeps the bitmap's aspect ratio, with a diagonal of 1 unit |
 | `TextNode` | `ARMeasureDemo.kt` | 3D text. Uses `widthMeters` / `heightMeters`, NOT `scaleToUnits`. Billboards only with a `cameraPositionProvider`, same as `BillboardNode` |
-| `ViewNode` | `TwoDInThreeDDemo.kt`, `PickingAndCollisionDemo.kt` | Embeds a Compose UI inside 3D: `ViewNode(windowManager) { … }`, with `val windowManager = rememberViewNodeManager()`, also passed as `SceneView(viewNodeWindowManager = windowManager)`. Give the content an explicit size, and re-apply the theme inside (it inherits no `CompositionLocal`). Interactive since #2845: `Button.onClick` fires. A `Surface`/`Card` consumes the touch even when nothing inside is clickable, and a consumed touch never reaches `onSingleTapUp` — opt out per node with `isTouchForwardingEnabled = false`. Always-on-top = `materialInstance.setDepthCulling(false)` **and** `setPriority(PRIORITY_LAST)`. Faces the camera with `cameraPositionProvider = { cameraNode.worldPosition }`, same parameter and meaning as `BillboardNode` / `TextNode`; `rotation` is ignored while it is set |
+| `ViewNode` | `TwoDInThreeDDemo.kt`, `PickingAndCollisionDemo.kt` | Embeds a Compose UI inside 3D: `ViewNode(windowManager) { … }`, with `val windowManager = rememberViewNodeManager()`, also passed as `SceneView(viewNodeWindowManager = windowManager)`. Give the content an explicit size, and re-apply the theme inside (it inherits no `CompositionLocal`). Interactive since #2845: `Button.onClick` fires. A `Surface`/`Card` consumes the touch even when nothing inside is clickable, and a consumed touch never reaches `onSingleTapUp` — opt out per node with `isTouchForwardingEnabled = false`. Always-on-top = `materialInstance.setDepthCulling(false)` **and** `setPriority(PRIORITY_LAST)` (`io.github.sceneview.components.PRIORITY_LAST`). Faces the camera with `cameraPositionProvider = { cameraNode.worldPosition }`, same parameter and meaning as `BillboardNode` / `TextNode`; `rotation` is ignored while it is set |
 | `TubeNode(points, radius, closed, capStyle)` | `LinesPathsDemo.kt` | A polyline with a **real width** — the one to reach for. Sweeps a cross-section of `radius` metres along `points` |
 | `LineNode / PathNode` | — | `PrimitiveType.LINES`: a 1-device-pixel hairline with no width control, invisible at phone density (#3397). Debug gizmos only — use `TubeNode` for anything a user sees |
 | `PhysicsNode(node, restitution, linearVelocity, floorY, radius)` | `RollingBallsDemo.kt` | Gravity and a bouncing floor for an existing node. Bodies do not collide with each other. Set `radius`, or half of a ball sinks into the floor |
