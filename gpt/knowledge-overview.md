@@ -347,20 +347,32 @@ import io.github.sceneview.ar.xr.XrHandNode
 
 **Classes, functions and extensions, by package.** An extension needs its import like any function,
 such as `import io.github.sceneview.ar.arcore.cameraImage` for `frame.cameraImage()`.
-- `io.github.sceneview` (3D, with the imports above): `rememberARView`, `rememberCameraNode`, `rememberCollisionSystem`, `rememberEnvironment`, `rememberEnvironmentLoader`, `rememberFillLightNode`, `rememberMainLightNode`, `rememberMaterialLoader`, `rememberMediaPlayer`, `rememberRenderer`, `rememberRenderInvalidator`, `rememberScene`, `loadSplatCloud`, `rememberSplatCloud`, `rememberView`, `rememberViewNodeManager`, `Aabb`, `CameraFit`, `CinematicCameraProfile`, `CinematicHero`, `DimensionMarks`, `DimensionMarksDefaults`, `DimensionTagClearance`, `ExperimentalSceneViewApi`, `FitMode`, `FrameRatePolicy`, `MediaPlayerState`, `NodeScope`, `RenderInvalidator`, `RenderQuality`, `SceneAutoFitState`, `SceneRenderer`, `SceneScope`, `SurfaceType`, `ViewportPadding`, `applyRenderQuality`, `createDefaultCameraManipulator`, `createEnvironment`, `fitCameraToBounds`, `fitDistanceForBounds`, `fitDistanceForContent`, `fitToBounds`, `frameToBounds`, `frameToContent`, `safeDestroyGeometry`, `toAabb`, `verticalFovDegreesForFocalLength`
-- `io.github.sceneview.ar` (AR, with the imports above): `rememberARCameraStream`, `rememberAREnvironment`, `rememberArGuidanceState`, `rememberAutoPlacementState`, `rememberHostLifecycle`, `ActivityARPermissionHandler`, `ARCameraPermissionOverlay`, `ARCameraPermissionState`, `ARConfigDowngrade`, `ARCoreAvailability`, `ARCoreAvailabilityOverlay`, `ARCoreAvailabilityState`, `ARHapticFeedback`, `ARMotionSensorHealth`, `ARPermissionHandler`, `ARSceneScope`, `ARSessionFailure`, `AutoPlacementModel`, `AutoPlacementNode`, `AutoPlacementResult`, `AutoPlacementScene`, `AutoPlacementState`, `CloudAnchorEntry`, `CloudAnchorRegistry`, `FloorWallSeam`, `PlacementBoundsFit`, `PlacementController`, `PlacementReticleStyle`, `PlacementSize`, `PlacementSurface`, `PlaneDiscoveryGuide`, `SharedPreferencesCloudAnchorRegistry`, `WallPlacementPhase`, `createARCameraStream`, `frontCameraConfig`, `highestResolutionCameraConfig`, `placementBoundsFit`, `probeARMotionSensors`
-- `io.github.sceneview.math`: `Transform`, `Position2`, `colorOf`, `toQuaternion`, `toRotation`, `lookAt`, `lerp`, `slerp`, `catmullRomSpline`
+- `io.github.sceneview` (3D, with the imports above): `rememberARView`, `rememberCameraNode`, `rememberCollisionSystem`, `rememberEnvironment`, `rememberEnvironmentLoader`, `rememberFillLightNode`, `rememberMainLightNode`, `rememberMaterialLoader`, `rememberMediaPlayer`, `rememberRenderer`, `rememberRenderInvalidator`, `rememberScene`, `loadSplatCloud`, `rememberSplatCloud`, `rememberView`, `rememberViewNodeManager`, `Aabb`, `CameraFit`, `CinematicCameraProfile`, `CinematicHero`, `DEFAULT_FRAMING_ELEVATION_DEGREES`, `DEFAULT_FRAMING_FILL`, `DEFAULT_FRAMING_PADDING`, `DimensionMarks`, `DimensionMarksDefaults`, `DimensionTagClearance`, `ExperimentalSceneViewApi`, `FitMode`, `FrameRatePolicy`, `MediaPlayerState`, `NodeScope`, `RenderInvalidator`, `RenderQuality`, `SceneAutoFitState`, `SceneRenderer`, `SceneScope`, `SurfaceType`, `ViewportPadding`, `applyRenderQuality`, `createDefaultCameraManipulator`, `createEnvironment`, `fitCameraToBounds`, `fitDistanceForBounds`, `fitDistanceForContent`, `fitToBounds`, `frameToBounds`, `frameToContent`, `safeDestroyGeometry`, `toAabb`, `verticalFovDegreesForFocalLength`
+- `io.github.sceneview.ar` (AR, with the imports above): `rememberARCameraStream`, `rememberAREnvironment`, `rememberArGuidanceState`, `rememberAutoPlacementState`, `rememberHostLifecycle`, `ActivityARPermissionHandler`, `ARCameraPermissionOverlay`, `ARCameraPermissionState`, `ARCoachingOverlay`, `ARConfigDowngrade`, `ARCoreAvailability`, `ARCoreAvailabilityOverlay`, `ARCoreAvailabilityState`, `ARHapticFeedback`, `ARMotionSensorHealth`, `ARPermissionHandler`, `ARSceneScope`, `ARSessionFailure`, `ArGuidanceCue`, `ArTrackingHint`, `AutoPlacementModel`, `AutoPlacementNode`, `AutoPlacementResult`, `AutoPlacementScene`, `AutoPlacementState`, `CloudAnchorEntry`, `CloudAnchorRegistry`, `FloorWallSeam`, `PlacementBoundsFit`, `PlacementController`, `PlacementPhase`, `PlacementReticleStyle`, `PlacementSize`, `PlacementSurface`, `PlaneDiscoveryGuide`, `SharedPreferencesCloudAnchorRegistry`, `WallPlacementPhase`, `createARCameraStream`, `frontCameraConfig`, `highestResolutionCameraConfig`, `placementBoundsFit`, `probeARMotionSensors`
+- `io.github.sceneview.math`: `Transform`, `Position2`, `colorOf`, `toLinearSpace`, `toQuaternion`, `toRotation`, `lookAt`, `lerp`, `slerp`, `catmullRomSpline`
 - `io.github.sceneview.model`: `Model`, `ModelInstance`, `AnimationEnvelope`, `animationEnvelope`, `restPoseBoundingBox`
 - `io.github.sceneview.loaders`: `ModelLoader`, `MaterialLoader`, `EnvironmentLoader`, `ModelLoadProgress`, `UnsupportedGltfExtensionException`
 - `io.github.sceneview.node` (the class behind each node, to name a type): `Node`, `ModelNode`, `CameraNode`, `GeometryNode`, `ModelPart`, `ModelPartHit`, `NodeState`, `toState`, `applyState`, `PhysicsBody`, `ContactShadowContext`, `ContactShadowFootprint`
 - `io.github.sceneview.ar.node` (the same for AR): `ARCameraNode`, `AnchorNode`, `CloudAnchorNode`, `MeshClassification`, `toMeshClassification`
-- `io.github.sceneview.ar.arcore` (extensions of the ARCore types): `cameraImage`, `depthImage`, `rawDepthImage`, `rawDepthConfidenceImage`, `semanticImage`, `toArgbBitmap`, `captureCameraBitmap`, `hitTestDepth`, `hasUpdatedTrackable`, `isTracking`, `intrinsics`, `awaitAvailability`, `awaitVpsAvailability`, `AddImageResult`
-- `io.github.sceneview.material`: `setParameter`, `setColor`, `setExternalTexture`, `setSemanticsOpacity`, `setEmissiveStrength`
+- `io.github.sceneview.ar.arcore` (extensions of the ARCore types): `cameraImage`, `depthImage`, `rawDepthImage`, `rawDepthConfidenceImage`, `semanticImage`, `toArgbBitmap`, `captureCameraBitmap`, `hitTestDepth`, `hasUpdatedTrackable`, `getUpdatedTrackables`, `isTracking`, `intrinsics`, `awaitAvailability`, `awaitVpsAvailability`, `AddImageResult`
+- `io.github.sceneview.ar.scene`: `SceneUnderstanding`
+- `io.github.sceneview.ar.camera`: `DetectorImageMapping`
+- `io.github.sceneview.ar.depth`: `ArDepthFrame`, `DepthIntrinsics`, `MlDepthSession`
+- `io.github.sceneview.ar.physics`: `DepthCollider`
+- `io.github.sceneview.ar.xr`: `XrHandedness`
+- `io.github.sceneview.components`: `PRIORITY_FIRST`, `PRIORITY_DEFAULT`, `PRIORITY_LAST`
+- `io.github.sceneview.material`: `materialOrNull`, `setBaseColorFactor`, `setColor`, `setEmissiveStrength`, `setExternalTexture`, `setMetallicFactor`, `setParameter`, `setRoughnessFactor`, `setSemanticsOpacity`
+- `io.github.sceneview.capture`: `CaptureOverlay`, `PhotoFormat`, `SceneRecorder`, `SceneRecording`, `VideoSettings`, `rememberSceneRecorder`
+- `io.github.sceneview.snapshot`: `ModelSnapshot`, `ModelSnapshotOptions`, `ModelThumbnailState`, `rememberModelSnapshot`, `rememberModelThumbnail`
+- `io.github.sceneview.camera`: `CameraAnimator`, `CameraPath`, `CameraPathPlayer`, `CameraPose`, `CameraPosePath`, `CameraShot`, `applyPose`
+- `io.github.sceneview.core.model`: `ModelConverter`, `ModelFormat`, `ModelUnit`, `UnsupportedModelFormat`
+- `io.github.sceneview.core.splat`: `SplatCloud`, `SplatParseException`, `SplatParser`
+- `io.github.sceneview.core.threemf`: `ThreeMfLoader`, `ThreeMfModel`, `ThreeMfUnit`
 - `io.github.sceneview.geometries`: `Geometry`, `Cube`, `Sphere`, `Cylinder`, `Tube`, `UvScale`
 - `io.github.sceneview.gesture`: `CameraGestureDetector`, `DoubleTapPolicy` (v4.83+), `Inertia`
 - `io.github.sceneview.animation`: `Easing`, `AnimationState`, `PlaybackMode`, `animate`, `SpringAnimator`, `SpringConfig`, `LightCues`
 - `io.github.sceneview.audio`: `AudioFalloff`, `setSpatialAudioListenerPose`
-- `io.github.sceneview.utils`: `SurfaceMirrorer`
+- `io.github.sceneview.utils`: `FileLoader`, `SurfaceMirrorer`, `readBuffer`, `toByteArray`
 - `io.github.sceneview.ar.postprocessing`: `ARDepthOfFieldOptions`, `depthFocusDistance`
 - `io.github.sceneview.ar.recording`: `ARRecorder`
 - `io.github.sceneview.ar.collaborative`: `CollaborativeSession`, `LoopbackCollaborativeTransport`, `NearbyCollaborativeTransport`
@@ -1182,14 +1194,7 @@ if let image = await SceneSnapshot.capture(from: arView) {
 
 ## Why SceneView
 
-SceneView is an Apache 2.0 library for 3D and AR screens:
-
-1. **Compose-native** — `SceneView { }` is a composable, nodes are composables, state drives everything
-2. **Zero boilerplate** — no engine lifecycle, no manual cleanup, no `onResume`/`onPause`
-3. **Async-safe** — `rememberModelInstance` loads on IO, returns null while loading, auto-recomposes
-4. **Full AR** — planes, images, faces, cloud anchors, geospatial — all as composables
-5. **Cross-platform** — Android (Stable); web and Compose Multiplatform desktop (Alpha), with core math/geometry/animation shared via Kotlin Multiplatform
-6. **Engines** — Google Filament for rendering (PBR materials), ARCore for tracking
+SceneView is an Apache 2.0 SDK for 3D and AR: Compose-native (`SceneView { }` / node composables), zero engine/lifecycle boilerplate, async-safe (`rememberModelInstance` loads off Main and recomposes), full AR (planes, images, faces, cloud anchors, geospatial), cross-platform (Android Stable; web and desktop Alpha, shared KMP core), backed by Filament (PBR) and ARCore.
 
 ---
 

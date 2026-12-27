@@ -123,12 +123,20 @@ for (const file of SOURCE_DIRS.flatMap((dir) => kotlinFiles(join(root, dir)))) {
     if (shown) push(functions, item.name, item);
     else internal.add(item.name);
   }
+  const [, pkg] = /^package ([\w.]+)/m.exec(source) ?? [];
   for (const [, name, value] of source.matchAll(
     /^\s*(?:public |internal |private )?(?:const )?val (k[A-Z]\w+|[A-Z][A-Z0-9_]+)(?:\s*:\s*[\w.<>?]+)?\s*=\s*(.+?)\s*(?:\/\/.*)?$/gm
   )) {
     push(constants, name, { file: basename(file, ".kt"), value });
   }
-  const [, pkg] = /^package ([\w.]+)/m.exec(source) ?? [];
+  for (const [, name] of source.matchAll(
+    /^(?:public )?const val ([A-Z][A-Z0-9_]+)\b/gm
+  )) {
+    if (pkg) {
+      push(importable, name, pkg);
+      current.add(name);
+    }
+  }
   for (const [, name] of source.matchAll(EXTENSION_PROPERTY)) push(importable, `.${name}`, pkg);
   for (const [, name] of source.matchAll(MEMBER_PROPERTY)) properties.add(`.${name}`);
 }
