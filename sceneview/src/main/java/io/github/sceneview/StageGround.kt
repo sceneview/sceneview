@@ -254,8 +254,9 @@ internal fun stageBitmap(pixels: IntArray, side: Int): Bitmap =
  *
  * An object that stands still gets the shadow of its silhouette, taken once from below and
  * softened. The shadow then follows it for free while it is dragged, turned about the vertical
- * or scaled as a whole. Until the silhouette is there, while the object changes shape, and for a
- * character that is animated or skinned, the shadow is a soft ellipse under its box.
+ * or scaled as a whole. Until the silhouette is there, while the object changes shape, for a
+ * character that is animated or skinned and for a splat scan, the shadow is a soft ellipse under
+ * its box.
  *
  * Main thread only.
  */
@@ -349,8 +350,7 @@ internal class StageGround(
     /** Whether [node] or something under it has a box to cast a shadow from. */
     private fun casts(node: Node): Boolean {
         if (!node.isVisible || node is StageGroundNode || node is ViewNode) return false
-        if (node is RenderableNode &&
-            runCatching { node.axisAlignedBoundingBox }.getOrNull()?.toAabb()?.isEmpty == false) return true
+        if (node.countedBox() != null) return true
         return node.childNodes.any { casts(it) }
     }
 
@@ -384,15 +384,13 @@ internal class StageGround(
                 patch.models.add(node)
                 if (node.skinCount > 0 || node.playingAnimations.isNotEmpty()) patch.capturable = false
             }
-            if (node is RenderableNode) {
-                val box = runCatching { node.axisAlignedBoundingBox }.getOrNull()?.toAabb()
-                if (box != null && !box.isEmpty) {
-                    bounds.add(box, node.worldTransform)
-                    val c = box.center
-                    val h = box.halfExtent
-                    signature = mix(mix(mix(mix(mix(mix(signature, c.x), c.y), c.z), h.x), h.y), h.z)
-                    patch.entities.add(node.entity)
-                }
+            node.countedBox()?.let { box ->
+                bounds.add(box, node.worldTransform)
+                val c = box.center
+                val h = box.halfExtent
+                signature = mix(mix(mix(mix(mix(mix(signature, c.x), c.y), c.z), h.x), h.y), h.z)
+                // Splats are transparent and draw no depth to take a silhouette from.
+                if (node is RenderableNode) patch.entities.add(node.entity) else patch.capturable = false
             }
             node.childNodes.forEach { visit(it, false) }
         }
