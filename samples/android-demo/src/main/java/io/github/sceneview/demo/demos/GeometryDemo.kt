@@ -33,8 +33,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.google.android.filament.MaterialInstance
 import io.github.sceneview.SceneScope
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
-import io.github.sceneview.SurfaceType
 import io.github.sceneview.createDefaultCameraManipulator
 import io.github.sceneview.demo.DemoPreviewPlaceholder
 import io.github.sceneview.demo.DemoScaffold
@@ -69,7 +69,6 @@ import io.github.sceneview.math.Rotation
 import io.github.sceneview.math.Size
 import io.github.sceneview.math.colorOf
 import io.github.sceneview.math.toLinearSpace
-import io.github.sceneview.node.ContactShadowFootprint
 import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberEnvironmentLoader
@@ -98,23 +97,6 @@ private const val STAND_ROUGHNESS = 0.5f
 private val STAND_COLOR_DARK = Color(0xFF56607A)
 
 private val KEY_LIGHT_DIRECTION = Direction(0.4f, -0.7f, 0.55f)
-
-/** A disc the size of the stand, and how far its shadow fades past the rim. */
-private const val STAND_SHADOW_FADE = 0.2f
-
-/** Light: any darker and the rim melts into its own shadow on the light backdrop. */
-private const val STAND_SHADOW_INTENSITY = 0.16f
-private val STAND_SHADOW = ContactShadowFootprint(
-    halfU = GeometryLayout.STAND_RADIUS,
-    halfV = GeometryLayout.STAND_RADIUS,
-    fade = STAND_SHADOW_FADE,
-    cornerRadius = GeometryLayout.STAND_RADIUS,
-)
-private val STAND_SHADOW_SIZE = Size(
-    x = 2f * (GeometryLayout.STAND_RADIUS + STAND_SHADOW_FADE),
-    y = 0f,
-    z = 2f * (GeometryLayout.STAND_RADIUS + STAND_SHADOW_FADE),
-)
 
 /** Dielectric reflectance of the shared material — `createColorInstance`'s default, 4 % F0. */
 private const val UNIFORM_REFLECTANCE = 0.5f
@@ -261,8 +243,7 @@ fun GeometryDemo(onBack: () -> Unit) {
                 environment = environment,
                 cameraManipulator = cameraManipulator,
                 renderInvalidator = renderInvalidator,
-                surfaceType = SurfaceType.TextureSurface,
-                isOpaque = false,
+                stage = SceneStage.Studio,
                 // Every shape owns a place. Auto-centring would move the survivors each time one
                 // is hidden, and the camera with them.
                 autoCenterContent = false,
@@ -278,13 +259,6 @@ fun GeometryDemo(onBack: () -> Unit) {
                     )
                     GeometryShapes(visibleShapes = state.visibleShapes, materials = materials)
                 }
-                // The soft band around the foot of the stand: there is no floor to take a real shadow.
-                ContactShadow(
-                    size = STAND_SHADOW_SIZE,
-                    footprint = STAND_SHADOW,
-                    intensity = STAND_SHADOW_INTENSITY,
-                    position = Position(y = -GeometryLayout.STAND_THICKNESS),
-                )
             }
         }
     }

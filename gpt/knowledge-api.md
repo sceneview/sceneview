@@ -347,13 +347,13 @@ Full signature:
 @Composable
 fun SceneView(
     modifier: Modifier = Modifier,
-    surfaceType: SurfaceType? = null,   // null: a SurfaceView, or a TextureView when `stage` or `isOpaque = false` makes the scene see-through
+    surfaceType: SurfaceType? = null,   // null: a SurfaceView, or a TextureView when `stage` makes the scene see-through
     engine: Engine = rememberEngine(),
     modelLoader: ModelLoader = rememberModelLoader(engine),
     materialLoader: MaterialLoader = rememberMaterialLoader(engine),
     environmentLoader: EnvironmentLoader = rememberEnvironmentLoader(engine),
     view: View = rememberView(engine),
-    isOpaque: Boolean? = null,          // null: opaque, unless `stage` makes the scene see-through; from 4.88, false alone is enough to see through it
+    isOpaque: Boolean? = null,          // null: opaque, unless `stage` makes the scene see-through; false: see-through, pass TextureSurface with it if Compose draws in front of the scene
     frameRatePolicy: FrameRatePolicy = FrameRatePolicy.OnDemand(), // render-on-demand by default — see note below
     renderInvalidator: RenderInvalidator? = null,   // escape hatch for changes made below the library (direct Filament edits)
     renderQuality: RenderQuality = RenderQuality.Default,   // Cinematic / Default / Performance — see "Render Quality"
@@ -6805,9 +6805,10 @@ SceneView(
 ) { … }
 ```
 
-To see through the scene without the shadow and the framing, `isOpaque = false` is enough from 4.88.
-Before, it also takes `surfaceType = SurfaceType.TextureSurface`: the default surface hides what is
-behind it. A see-through scene is a `TextureView`, one more composition pass while it moves.
+To see through the scene without the shadow and the framing, pass `isOpaque = false`. Add
+`surfaceType = SurfaceType.TextureSurface` if the app draws a button or a label in front of the scene:
+the default `SurfaceView`, once see-through, lies over the window and the model covers them. A
+`TextureView` costs one more composition pass while the scene moves.
 
 An HDR environment draws its own image behind the model, on the stage too. `createSkybox = false` keeps its light only.
 

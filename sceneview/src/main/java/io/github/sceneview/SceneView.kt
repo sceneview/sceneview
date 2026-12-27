@@ -278,9 +278,9 @@ fun SceneView(
      * behind Compose, best performance) or TextureView-based ([SurfaceType.TextureSurface],
      * renders inline, supports alpha blending).
      *
-     * `null`, the default, is a `SurfaceView`, or a `TextureView` when [stage] or
-     * `isOpaque = false` makes the view see-through: behind a see-through `SurfaceView` there is
-     * no app to see, only black.
+     * `null`, the default, is a `SurfaceView`, or a `TextureView` when [stage] makes the view
+     * see-through. With `isOpaque = false` and no stage it stays a `SurfaceView`, which then lies
+     * over the window: the scene also covers what Compose draws in front of it.
      */
     surfaceType: SurfaceType? = null,
     /**

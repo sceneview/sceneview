@@ -275,12 +275,14 @@ internal fun resolveStage(
     leavesCamera: Boolean,
     orbit: Boolean = true,
 ): StagePlan {
-    // A see-through SurfaceView is a hole in the window, not a view the app shows through.
+    // Filament puts a see-through SurfaceView over the whole window, in front of the buttons the app
+    // draws on the scene: it is the caller's choice, never the stage's.
     val opaque = isOpaque ?: (!stage.transparentBackground || surfaceType == SurfaceType.Surface)
+    val seeThrough = stage.transparentBackground && !opaque
     return StagePlan(
-        surfaceType = surfaceType ?: if (opaque) SurfaceType.Surface else SurfaceType.TextureSurface,
+        surfaceType = surfaceType ?: if (seeThrough) SurfaceType.TextureSurface else SurfaceType.Surface,
         isOpaque = opaque,
-        seeThrough = stage.transparentBackground && !opaque,
+        seeThrough = seeThrough,
         groundShadow = stage.groundShadow,
         framing = stage.framing && leavesCamera,
         orbit = orbit,

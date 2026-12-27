@@ -625,7 +625,7 @@ describe("api/transparent-scene-surface", () => {
   it("flags a transparent scene on the surface that hides what is behind it", () => {
     const RULE = "api/transparent-scene-surface";
     const texture = "surfaceType = SurfaceType.TextureSurface";
-    expect(hasRule("SceneView(modifier = modifier, isOpaque = false) { }", RULE)).toBe(false);
+    expect(hasRule("SceneView(modifier = modifier, isOpaque = false) { }", RULE)).toBe(true);
     expect(hasRule("SceneView(surfaceType = SurfaceType.Surface, isOpaque = false)", RULE)).toBe(
       true
     );

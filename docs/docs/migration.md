@@ -35,7 +35,7 @@ support the project on [Open Collective](https://opencollective.com/sceneview).
 
 In a call with a `stage`, your `environment`, lights, `cameraNode`, `cameraManipulator` or `isOpaque`
 now replace their own part and leave the rest. Before, any of them turned the whole stage off, and
-the scene was black.
+most scenes went black.
 
 ```kotlin
 // Your light and your camera. The screen behind and the shadow stay.
@@ -50,12 +50,6 @@ Remove what you had added to get the background back. If you prefer the 4.87 ren
   then black, or the sky of your environment.
 - **If you leave the camera where `rememberCameraNode(engine)` puts it,** the stage frames the scene
   with it. Pass `SceneStage(framing = false)` to keep it there.
-
-### `isOpaque = false` alone shows what is behind the scene ([#6261](https://github.com/sceneview/sceneview/pull/6261))
-
-With no `surfaceType`, a see-through scene is now a `TextureView`. It was a `SurfaceView`, which shows
-black there. Remove `surfaceType = SurfaceType.TextureSurface` beside `isOpaque = false` if you like: both
-forms do the same. Pass `surfaceType = SurfaceType.Surface` to keep the surface.
 
 ---
 
@@ -2113,6 +2107,6 @@ under the same package path.
 | Replace `add(ModelNode(...))` | Use `ModelNode(...)` composable directly |
 | Replace `addChildNode(...)` | Use nested `NodeScope` content lambda |
 | Replace `modelLoader.createModelInstance(...)` | Use `rememberModelInstance(modelLoader, path)` |
-| Transparent background | `isOpaque = false` (before 4.88, **and** `surfaceType = SurfaceType.TextureSurface`) |
+| Transparent background | `surfaceType = SurfaceType.TextureSurface` **and** `isOpaque = false` |
 | Replace Fragment + XML layout | Use `ComponentActivity` + `setContent { }` |
 | Replace imperative `anchor` node wiring | Drive with `mutableStateOf<Anchor?>` |

@@ -24,8 +24,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.Aabb
 import io.github.sceneview.CameraFit
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
-import io.github.sceneview.SurfaceType
 import io.github.sceneview.core.model.ModelFormat
 import io.github.sceneview.core.splat.SplatCloud
 import io.github.sceneview.core.splat.SplatParseException
@@ -48,7 +48,6 @@ import io.github.sceneview.loadSplatCloud
 import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
-import io.github.sceneview.math.Size
 import io.github.sceneview.node.SplatNode
 import io.github.sceneview.rememberCameraManipulator
 import io.github.sceneview.rememberCameraNode
@@ -256,8 +255,7 @@ fun SplatPreviewDemo(onBack: () -> Unit) {
                 SceneView(
                     modifier = Modifier.fillMaxSize().demoStudioBackdrop(frame.contentPadding),
                     contentPadding = frame.contentPadding,
-                    surfaceType = SurfaceType.TextureSurface,
-                    isOpaque = false,
+                    stage = SceneStage.Studio,
                     engine = engine,
                     materialLoader = materialLoader,
                     cameraNode = rememberCameraNode(engine) { focalLength = SCAN_FOCAL_LENGTH_MM },
@@ -270,7 +268,6 @@ fun SplatPreviewDemo(onBack: () -> Unit) {
                     onFrame = onFrame,
                 ) {
                     if (loaded != null) {
-                        ContactShadow(size = Size(1.6f, 0f, 1.6f), intensity = 0.34f)
                         SplatNode(
                             splatCloud = loaded.cloud,
                             splatCount = drawnPoints,

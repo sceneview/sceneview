@@ -115,7 +115,7 @@ fun GroundShadowViewer() {
 | Shadow surface | Invisible `PlaneNode` + shadow-only material |
 | Casting light | `LightNode(type = LightManager.Type.DIRECTIONAL, apply = { castShadows(true) })` |
 | Catcher settings | `isShadowCaster=false` · `isShadowReceiver=true` · `setCulling(false)` · a box up to the model's top |
-| Visible-through backdrop | `isOpaque = false` (before 4.88, with `surfaceType = SurfaceType.TextureSurface`) |
+| Visible-through backdrop | `isOpaque = false`, with `surfaceType = SurfaceType.TextureSurface` if you draw in front of the scene |
 
 > **Why the box matters.** Filament fits the shadow map to the bounds of what receives and casts
 > shadows. The box of a flat quad has no height; a box from the floor to the model's top keeps the

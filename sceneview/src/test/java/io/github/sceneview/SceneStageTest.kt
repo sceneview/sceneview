@@ -54,13 +54,11 @@ class SceneStageTest {
     }
 
     @Test
-    fun `asking for a see-through scene is enough to see through it`() {
+    fun `asking for a see-through scene leaves the stage and the surface as they are`() {
         assertEquals(studio, plan(isOpaque = false))
-        val seen = plan(stage = SceneStage.None, isOpaque = false)
-        assertEquals(none.copy(surfaceType = SurfaceType.TextureSurface, isOpaque = false), seen)
-        // The caller's SurfaceView stays one.
-        assertEquals(SurfaceType.Surface,
-            plan(stage = SceneStage.None, surfaceType = SurfaceType.Surface, isOpaque = false).surfaceType)
+        assertEquals(none.copy(isOpaque = false), plan(stage = SceneStage.None, isOpaque = false))
+        assertEquals(studio.copy(surfaceType = SurfaceType.Surface),
+            plan(surfaceType = SurfaceType.Surface, isOpaque = false))
     }
 
     @Test

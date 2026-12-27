@@ -117,7 +117,7 @@ struct GroundShadowViewer: View {
 | Shadow surface | Invisible `PlaneNode` + shadow-only material | Automatic `GroundingShadowComponent` |
 | Casting light | `LightNode(type = LightManager.Type.DIRECTIONAL, apply = { castShadows(true) })` | Scene environment light |
 | Catcher settings | `isShadowCaster=false` · `isShadowReceiver=true` · `setCulling(false)` · a box up to the model's top | N/A (no catcher geometry) |
-| Visible-through backdrop | `isOpaque = false` (before 4.88, with `surfaceType = SurfaceType.TextureSurface`) | Native compositing |
+| Visible-through backdrop | `isOpaque = false`, with `surfaceType = SurfaceType.TextureSurface` if you draw in front of the scene | Native compositing |
 
 > **Why the box matters.** Filament fits the shadow map to the bounds of what receives and casts
 > shadows. The box of a flat quad has no height; a box from the floor to the model's top keeps the
