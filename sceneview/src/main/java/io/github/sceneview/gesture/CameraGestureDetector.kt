@@ -1167,11 +1167,16 @@ open class CameraGestureDetector(
                 twoFingerTapDown = null
                 endGesture()
                 gestureFingers = 0
-                landingFingers = 0
+                forgetLanding()
                 // A cancelled stream (a parent intercepted it) is not a release: nothing coasts.
                 if (event.actionMasked == MotionEvent.ACTION_CANCEL) stopInertia()
             }
         }
+    }
+
+    /** The app or a node kept a `DOWN`: the next move is not measured from the touch before it. */
+    internal fun forgetLanding() {
+        landingFingers = 0
     }
 
     private fun land(event: MotionEvent, touch: TouchPair) {

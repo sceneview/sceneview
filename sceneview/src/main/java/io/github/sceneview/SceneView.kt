@@ -1126,6 +1126,9 @@ fun SceneView(
         }
         val streamEnds = event.actionMasked == MotionEvent.ACTION_UP ||
                 event.actionMasked == MotionEvent.ACTION_CANCEL
+        if (!reachedDetectors && event.actionMasked == MotionEvent.ACTION_DOWN) {
+            cameraGestureDetectorRef.get()?.forgetLanding()
+        }
         if (reachedDetectors) {
             detectorsMidStreamRef.set(!streamEnds)
         } else if ((streamEnds || event.actionMasked == MotionEvent.ACTION_DOWN) &&

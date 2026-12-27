@@ -94,6 +94,7 @@ class SceneTakenTouchStreamTest {
     private val gestures = mutableListOf<String>()
     private val edits = mutableListOf<String>()
     private val manipulator = RecordingManipulator()
+    private var takeDown = false
     private var takeUp = false
     private var takePointerUp = false
     private var takePairs = false
@@ -156,7 +157,8 @@ class SceneTakenTouchStreamTest {
                 collisionSystem = CollisionSystem(view), lifecycle = paused.lifecycle,
                 onGestureListener = listener,
                 onTouchEvent = { event, _ ->
-                    takeUp && event.actionMasked == MotionEvent.ACTION_UP ||
+                    takeDown && event.actionMasked == MotionEvent.ACTION_DOWN ||
+                        takeUp && event.actionMasked == MotionEvent.ACTION_UP ||
                         takePointerUp && event.actionMasked == MotionEvent.ACTION_POINTER_UP ||
                         takePairs && event.pointerCount > 1 ||
                         takeSingles && event.pointerCount == 1
@@ -290,6 +292,21 @@ class SceneTakenTouchStreamTest {
         assertEquals("from where the second finger landed", 100f, manipulator.pinches.first().first, 0.5f)
         assertEquals(200f, manipulator.pinches.last().second, 0.5f)
         assertEquals("the way of the first finger alone is not the camera's", emptyList<Int>(), manipulator.grabs)
+    }
+
+    @Test
+    fun `a touch whose DOWN the app took does not move the camera from the node tapped before`() {
+        setScene(editable = true)
+        touch { click() }
+        manipulator.calls.clear()
+        takeDown = true
+
+        touch {
+            down(Offset(180f, 100f))
+            repeat(2) { moveBy(Offset(1f, 0f)) }
+        }
+
+        assertEquals(emptyList<String>(), manipulator.calls)
     }
 
     // ── An editable node in the way ──────────────────────────────────────────────────────────────
