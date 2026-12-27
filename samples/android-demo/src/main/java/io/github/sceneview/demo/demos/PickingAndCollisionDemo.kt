@@ -22,9 +22,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -107,7 +107,7 @@ fun PickingAndCollisionDemo(onBack: () -> Unit) {
         DemoPreviewPlaceholder(title = stringResource(R.string.demo_picking_collision_title), onBack = onBack)
         return
     }
-    val context = LocalContext.current
+    val resources = LocalResources.current
     val haptic = rememberHapticFeedback()
     val touchSlop = LocalViewConfiguration.current.touchSlop
     val engine = rememberEngine()
@@ -227,10 +227,10 @@ fun PickingAndCollisionDemo(onBack: () -> Unit) {
 
     fun announceCollision(collision: TotemCollisionEvent) {
         haptic.heavy()
-        spokenStatusOverride = context.getString(
+        spokenStatusOverride = resources.getString(
             R.string.demo_picking_collision_collision_announcement,
-            context.getString(collision.mover.labelRes),
-            context.getString(collision.neighbor.labelRes),
+            resources.getString(collision.mover.labelRes),
+            resources.getString(collision.neighbor.labelRes),
         )
     }
 
@@ -286,7 +286,7 @@ fun PickingAndCollisionDemo(onBack: () -> Unit) {
                 .totemAccessibilityActions(
                     stageDescription = stageDescription,
                     actionLabelFor = { part ->
-                        context.getString(R.string.demo_picking_action_select_part, context.getString(part.labelRes))
+                        resources.getString(R.string.demo_picking_action_select_part, resources.getString(part.labelRes))
                     },
                     onSelectPart = ::selectOrTogglePart,
                 ),
