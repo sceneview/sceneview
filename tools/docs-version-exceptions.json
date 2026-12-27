@@ -1702,10 +1702,10 @@
   },
   {
     "file": "docs/docs/comparison.md",
-    "line": 123,
+    "line": 270,
     "version": "1.17.1",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "| glTF/GLB | **Yes** | glTF in 1.16 (open source); .sfb in 1.15 and 1.17.1 | DIY | Yes |"
+    "context": "<td data-label=\"Sceneform\">glTF in 1.16 (open source); .sfb in 1.15 and 1.17.1</td>"
   },
   {
     "file": "docs/docs/comparison.md",
