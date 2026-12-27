@@ -61,6 +61,15 @@ change nothing.
   second finger landed, the separation `scrollBegin` receives. To follow the fingers, multiply your
   distance by `prevSeparation / currSeparation`, or call `zoomedDistanceForPinch`.
 
+### The shadow of `SceneStage.Studio` has the shape of each object ([#6187](https://github.com/sceneview/sceneview/pull/6187))
+
+Every picture of a staged scene changes: the shadow is no longer one ellipse under the whole
+scene but the silhouette of each object, darker where it touches the ground, and on a dark
+screen the floor around it is lit a little more. Nothing changes in your code. If you compare
+screenshots of a staged scene with reference images, record them again, and take them a second
+after the last thing moved: the silhouette is taken once the object's shape has held for a
+quarter of a second and fades in over the ellipse.
+
 ---
 
 ## SceneView 4.83.x → 4.84 (Android)
