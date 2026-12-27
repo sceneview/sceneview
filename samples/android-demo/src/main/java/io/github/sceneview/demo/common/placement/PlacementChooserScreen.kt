@@ -111,7 +111,6 @@ fun PlacementChooserScreen(
     var loading by remember(armedModel) { mutableStateOf(false) }
     val ctaState = placementCtaState(arSupported = arSupported, hasArmedModel = armedModel != null)
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
-    val accent = MaterialTheme.demoAccent
     var showInfo by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(

@@ -1562,6 +1562,7 @@ fun DemoScaffold(
                             haptic = haptic,
                             dock = dock,
                             dockAccent = dockAccent,
+                            landscapeHomeCornerDock = landscapeHomeCornerDock,
                             menu = if (actionsMenu || onSamples != null) {
                                 {
                                     DemoActionsMenu(
@@ -1905,6 +1906,7 @@ private fun BoxScope.DemoChrome(
     haptic: SceneViewHaptic,
     dock: List<DockItem>,
     dockAccent: DockItem?,
+    landscapeHomeCornerDock: Boolean,
     controlsItem: DockItem?,
     onCode: (() -> Unit)? = null,
     onFullScreen: () -> Unit,
@@ -1918,7 +1920,7 @@ private fun BoxScope.DemoChrome(
     val items = dock.take(DOCK_MAX_ITEMS) + listOfNotNull(controlsItem)
     val hasDock = items.isNotEmpty() || dockAccent != null
     val toolbar: @Composable BoxScope.() -> Unit = {
-        DemoDock(items, dockAccent, controlsItem, onDockBandHeight, onDockWidth, side)
+        DemoDock(items, dockAccent, controlsItem, onDockBandHeight, onDockWidth, side, landscapeHomeCornerDock)
     }
     if (side) {
         // Keep the dock reachable at the bottom while tall overlays scroll from their top below
@@ -2243,7 +2245,7 @@ private fun HomeIdentityWithTabs(
 
         val height = maxOf(badgePlaceable.height, tabsPlaceable.height, trailingPlaceable.height)
         layout(constraints.maxWidth, height) {
-            if (badgePlaceable.width > 0 && badgePlaceable.width <= availableBadgeWidth) {
+            if (badgePlaceable.width > 0) {
                 badgePlaceable.placeRelative(0, (height - badgePlaceable.height) / 2)
             }
             tabsPlaceable.placeRelative(tabsLeft, (height - tabsPlaceable.height) / 2)
@@ -2494,8 +2496,8 @@ private fun BoxScope.DemoDock(
     onHeightChanged: (Int) -> Unit,
     onWidthChanged: (Int) -> Unit,
     side: Boolean,
+    landscapeHomeCornerDock: Boolean,
 ) {
-    val landscapeHomeCornerDock = accent?.inlineLabel == true && isLandscapeHome()
     Box(
         modifier = Modifier
             .align(if (landscapeHomeCornerDock) Alignment.BottomEnd else Alignment.BottomCenter)
@@ -2515,7 +2517,7 @@ private fun BoxScope.DemoDock(
             ),
     ) {
         if (accent?.inlineLabel == true) {
-            HomeViewerDock(items, accent)
+            HomeViewerDock(items, accent, landscape = landscapeHomeCornerDock)
             return@Box
         }
         // The dock had no edge at all: a 14 % white fill straight onto the camera frame,
@@ -2613,11 +2615,17 @@ private fun BoxScope.DemoDock(
  * alone, which is the defect this replaced (#3402).
  */
 @Composable
-private fun DockIconButton(item: DockItem, modifier: Modifier = Modifier) {
+internal fun DockIconButton(
+    item: DockItem,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+    horizontalPadding: Dp = SceneViewTokens.Space.xs,
+) {
+    val iconSize = if (compact) 18.dp else SceneViewTokens.Layout.dockIconSize
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) SceneViewTokens.Motion.pressScale else 1f,
+        targetValue = if (pressed && !compact) SceneViewTokens.Motion.pressScale else 1f,
         animationSpec = SceneViewTokens.Motion.spring(),
         label = "dock-press",
     )
@@ -2640,7 +2648,7 @@ private fun DockIconButton(item: DockItem, modifier: Modifier = Modifier) {
         modifier = modifier
             .widthIn(min = SceneViewTokens.Layout.touchTarget)
             .heightIn(min = SceneViewTokens.Layout.touchTarget)
-            .clip(RoundedCornerShape(SceneViewTokens.Radius.md))
+            .clip(RoundedCornerShape(if (compact) 14.dp else SceneViewTokens.Radius.md))
             .background(
                 if (selectedFill) chrome.accent else Color.Transparent
             )
@@ -2659,12 +2667,13 @@ private fun DockIconButton(item: DockItem, modifier: Modifier = Modifier) {
                         interactionSource = interaction,
                         indication = ripple(),
                         enabled = item.enabled,
+                        role = Role.Button,
                         onClick = item.onClick,
                     )
                 },
             )
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .padding(horizontal = SceneViewTokens.Space.xs)
+            .padding(horizontal = horizontalPadding)
             .semantics(mergeDescendants = true) {
                 contentDescription = item.label
                 // The pill says it to the eye. Only when it is lit: "not selected" on Reset would
@@ -2675,30 +2684,24 @@ private fun DockIconButton(item: DockItem, modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.Center,
     ) {
         if (item.loading) androidx.compose.material3.CircularProgressIndicator(
-            modifier = Modifier.size(SceneViewTokens.Layout.dockIconSize),
+            modifier = Modifier.size(iconSize),
             color = contentColor,
             strokeWidth = 2.dp,
         ) else Icon(
             imageVector = item.icon,
             contentDescription = null,
             tint = contentColor,
-            modifier = Modifier.size(SceneViewTokens.Layout.dockIconSize),
+            modifier = Modifier.size(iconSize),
         )
-        DockCaption(text = item.caption, color = contentColor)
+        Text(
+            text = item.caption,
+            style = MaterialTheme.typography.labelSmall,
+            color = contentColor,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.padding(top = if (compact) 0.dp else DOCK_CAPTION_GAP),
+        )
     }
-}
-
-/** The one-word label under a dock icon — `DESIGN.md` `type-caption`, never wrapped. */
-@Composable
-private fun DockCaption(text: String, color: Color) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelSmall,
-        color = color,
-        maxLines = 1,
-        softWrap = false,
-        modifier = Modifier.padding(top = DOCK_CAPTION_GAP),
-    )
 }
 
 /** Content alpha of a disabled dock item (M3 `disabled` opacity). */
@@ -2706,7 +2709,7 @@ private const val DOCK_DISABLED_ALPHA = 0.38f
 
 /** Gap between a dock icon and its caption. */
 private val DOCK_CAPTION_GAP = 2.dp
-private val DOCK_ITEM_GAP = 6.dp
+internal val DOCK_ITEM_GAP = 6.dp
 
 /**
  * Covers the 3D viewport until the SceneView presents its first Filament frame

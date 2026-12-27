@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -89,7 +90,7 @@ fun DemoChoiceChip(
     }
     Box(
         modifier = modifier
-            .heightIn(min = SceneViewTokens.Layout.touchTarget)
+            .sizeIn(minWidth = SceneViewTokens.Layout.touchTarget, minHeight = SceneViewTokens.Layout.touchTarget)
             .clip(CircleShape)
             .then(interactionModifier),
         contentAlignment = Alignment.Center,

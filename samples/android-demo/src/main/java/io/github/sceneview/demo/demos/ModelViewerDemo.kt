@@ -1372,6 +1372,7 @@ private fun SingleModelSection(
                 label = stringResource(R.string.home_dock_spin),
                 onClick = { setSpin(!spinning); logControl("spin") },
                 selected = spinning,
+                toggle = true,
                 enabled = renderReady,
                 caption = stringResource(R.string.home_dock_spin),
             ),

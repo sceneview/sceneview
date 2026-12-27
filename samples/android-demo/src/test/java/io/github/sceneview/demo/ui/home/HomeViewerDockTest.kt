@@ -6,12 +6,19 @@ import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.WbSunny
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import io.github.sceneview.demo.DemoScaffoldTestTags
 import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
@@ -26,6 +33,26 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34], qualifiers = "w360dp-h780dp-notnight-xhdpi")
 class HomeViewerDockTest {
     @get:Rule val rule = createComposeRule()
+
+    @Test
+    @Config(qualifiers = "w851dp-h393dp-land-notnight-xhdpi")
+    fun `the Home dock exposes selected tools and switch state like the demo dock`() {
+        var spinning by mutableStateOf(true)
+        rule.setContent {
+            SceneViewDemoTheme(darkTheme = false) {
+                HomeViewerDock(
+                    items = listOf(
+                        DockItem(Icons.Outlined.Category, "Models", {}, selected = true),
+                        DockItem(Icons.Outlined.PlayCircle, "Spin", { spinning = !spinning },
+                            selected = spinning, toggle = true),
+                    ),
+                    accent = DockItem(Icons.Filled.ViewInAr, "View in AR", {}, inlineLabel = true),
+                )
+            }
+        }
+        rule.onNodeWithContentDescription("Models").assertIsSelected()
+        rule.onNodeWithContentDescription("Spin").assertIsOn().performClick().assertIsOff()
+    }
 
     private fun setDock() {
         rule.setContent {

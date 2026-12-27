@@ -51,8 +51,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.LayoutDirection
@@ -672,7 +672,7 @@ private fun SceneScope.ListenerFigure(
 }
 
 @Composable
-private fun SpatialAudioHudPill(
+internal fun SpatialAudioHudPill(
     label: String,
     left: Float,
     right: Float,
@@ -731,7 +731,10 @@ private fun SpatialAudioHudPill(
             toggle = false,
             role = Role.Button,
             onClick = { onSelectFalloff(falloffMode.other) },
-            modifier = Modifier.semantics { contentDescription = falloffLabel },
+            modifier = Modifier.semantics {
+                contentDescription = falloffLabel
+                stateDescription = modeLabel
+            },
         )
     }
 }

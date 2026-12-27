@@ -4,7 +4,6 @@ import android.text.format.DateFormat
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -933,7 +933,7 @@ private fun OnStageRigPill(current: LightingRig, loading: Boolean, onSelect: (Li
  * how the eye tells a sunset from an overcast without reading a word.
  */
 @Composable
-private fun EnvironmentSwatches(
+internal fun EnvironmentSwatches(
     selected: LightingStage.EnvironmentOption,
     loading: Boolean,
     onSelect: (LightingStage.EnvironmentOption) -> Unit,
@@ -981,7 +981,7 @@ private fun Swatch(fill: Brush, label: String, selected: Boolean, loading: Boole
             .clip(CircleShape)
             .background(fill, CircleShape)
             .then(ring)
-            .clickable(onClick = onClick)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {

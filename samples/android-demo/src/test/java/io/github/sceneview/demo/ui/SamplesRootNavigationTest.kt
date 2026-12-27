@@ -5,10 +5,14 @@ import android.content.res.Configuration as AndroidConfiguration
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
@@ -28,6 +32,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
@@ -52,6 +58,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w393dp-h851dp-night-440dpi")
@@ -258,7 +265,26 @@ class SamplesRootNavigationTest {
         }
     }
 
-    private fun showRoot(dark: Boolean, arRequested: Boolean = false, fontScale: Float = 1f) {
+    @Test
+    @Config(qualifiers = "fr-w600dp-h360dp-land-notnight-440dpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `narrow landscape Home keeps the complete French About label reachable at double text size`() {
+        // A side navigation bar reduces the space left for the tabs and code button.
+        showRoot(dark = false, fontScale = 2f, modifier = Modifier.padding(end = 48.dp))
+        val layouts = mutableListOf<TextLayoutResult>()
+        rule.onNodeWithText("À propos", useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        val layout = layouts.single()
+        assertEquals("À propos".length, layout.getLineEnd(0))
+        assertTrue(layout.getLineRight(0) <= layout.size.width + 1)
+        val about = rule.onNodeWithTag("root-tab-About").performScrollTo().assertIsDisplayed()
+        val tabs = rule.onNodeWithTag("root-tabs").getUnclippedBoundsInRoot()
+        assertTrue(about.getUnclippedBoundsInRoot().right <= tabs.right)
+        about.performClick()
+        rule.onNodeWithTag("root-tab-About").assertIsSelected()
+    }
+
+    private fun showRoot(dark: Boolean, arRequested: Boolean = false, fontScale: Float = 1f, modifier: Modifier = Modifier) {
         val feed = MutableStateFlow<SponsorsFeed>(SponsorsFeed.Loaded(emptyList()))
         rule.setContent {
             val baseDensity = androidx.compose.ui.platform.LocalDensity.current
@@ -268,8 +294,10 @@ class SamplesRootNavigationTest {
             ) {
                 SceneViewDemoTheme(darkTheme = dark, dynamicColor = false) {
                     back = requireNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
-                    RootScreen(onDemoClick = {}, onSponsorsClick = {}, sponsorsFeed = feed,
-                        sceneActive = false, arCatalogueRequested = arRequested)
+                    Box(modifier) {
+                        RootScreen(onDemoClick = {}, onSponsorsClick = {}, sponsorsFeed = feed,
+                            sceneActive = false, arCatalogueRequested = arRequested)
+                    }
                 }
             }
         }

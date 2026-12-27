@@ -337,10 +337,8 @@ internal fun stageSliderColors(
     val chrome = LocalStageChrome.current
     return StudioSliderDefaults.colors(
         thumbColor = chrome.accent,
-        activeTrackColor = chrome.accent,
         inactiveTrackColor = chrome.onGlass.copy(alpha = inactiveTrackAlpha),
         disabledThumbColor = chrome.onGlassMuted,
-        disabledActiveTrackColor = chrome.onGlassMuted,
         disabledInactiveTrackColor = chrome.track,
     )
 }

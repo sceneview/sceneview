@@ -257,8 +257,6 @@ fun SceneViewDemoTheme(
             CompositionLocalProvider(
                 LocalStudioSliderColors provides StudioSliderDefaults.colors(
                     thumbColor = colorScheme.secondary,
-                    inactiveTrackColor = colorScheme.onSurface.copy(alpha = 0.16f),
-                    disabledThumbColor = colorScheme.onSurface.copy(alpha = 0.38f),
                     disabledInactiveTrackColor = colorScheme.onSurface.copy(alpha = 0.10f),
                 ),
                 content = content,

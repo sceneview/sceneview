@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -26,17 +27,24 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -48,15 +56,21 @@ import io.github.sceneview.demo.LocalDemoSceneRestingCover
 import io.github.sceneview.demo.demoSceneFrame
 import io.github.sceneview.demo.demos.ConfiguratorBottomPanel
 import io.github.sceneview.demo.demos.ConfiguratorTrayTab
+import io.github.sceneview.demo.demos.EnvironmentSwatches
+import io.github.sceneview.demo.demos.SpatialAudioHudPill
 import io.github.sceneview.demo.demos.internal.ConfiguratorLighting
+import io.github.sceneview.demo.demos.internal.FalloffMode
+import io.github.sceneview.demo.demos.internal.LightingStage
 import io.github.sceneview.demo.demos.internal.PartStyleOverride
 import io.github.sceneview.demo.demos.internal.configuratorBundledCredit
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.theme.StageChrome
+import io.github.sceneview.sample.ui.LabeledSlider
 import io.github.sceneview.sample.ui.StudioSlider
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -70,6 +84,91 @@ class OneHudControlsTest {
 
     @get:Rule
     val rule = createComposeRule()
+
+    @Test
+    fun `Tab skips disabled sliders and keys finish each labeled adjustment on release`() {
+        var value by mutableFloatStateOf(5f)
+        val finished = mutableListOf<Float>()
+        rule.setContent {
+            Column {
+                StudioSlider(0f, {}, enabled = false)
+                LabeledSlider(
+                    label = "Speed",
+                    value = value,
+                    onValueChange = { value = it },
+                    valueRange = 1f..9f,
+                    steps = 3,
+                    decimals = 0,
+                    onValueChangeFinished = { finished += value },
+                )
+            }
+        }
+        rule.onRoot().performKeyInput { pressKey(Key.Tab) }
+        val slider = rule.onNodeWithContentDescription("Speed").assertIsFocused()
+        slider.performKeyInput { keyDown(Key.DirectionRight) }
+        slider.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "7"))
+        assertTrue(finished.isEmpty())
+        slider.performKeyInput { keyUp(Key.DirectionRight) }
+        slider.performKeyInput { pressKey(Key.MoveHome) }
+        slider.performKeyInput { pressKey(Key.MoveEnd) }
+        rule.waitForIdle()
+        assertEquals(listOf(7f, 1f, 9f), finished)
+    }
+
+    @Test
+    fun `RTL mirrors horizontal keys on a continuous StudioSlider`() {
+        var value by mutableFloatStateOf(50f)
+        rule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                StudioSlider(value, { value = it }, Modifier.testTag("slider"), valueRange = 0f..100f)
+            }
+        }
+        val slider = rule.onNodeWithTag("slider").requestFocus().assertIsFocused()
+        slider.performKeyInput { pressKey(Key.DirectionRight) }
+        rule.waitForIdle()
+        assertEquals(49f, value, 0.001f)
+        slider.performKeyInput { pressKey(Key.DirectionLeft) }
+        rule.waitForIdle()
+        assertEquals(50f, value, 0.001f)
+    }
+
+    @Test
+    fun `cancelling an active scrub finishes it once so playback can resume`() = interruptScrub(disable = false)
+
+    @Test
+    fun `disabling a slider during a scrub finishes it once`() = interruptScrub(disable = true)
+
+    private fun interruptScrub(disable: Boolean) {
+        var value by mutableFloatStateOf(0.5f)
+        var enabled by mutableStateOf(true)
+        var finishes = 0
+        rule.setContent {
+            StudioSlider(
+                value = value,
+                onValueChange = { value = it },
+                modifier = Modifier.testTag("scrub"),
+                enabled = enabled,
+                onValueChangeFinished = { finishes++ },
+            )
+        }
+        val slider = rule.onNodeWithTag("scrub")
+        slider.performTouchInput {
+            down(center)
+            moveTo(percentOffset(0.65f, 0.5f))
+            moveTo(percentOffset(0.8f, 0.5f))
+        }
+        rule.waitForIdle()
+        assertTrue(value > 0.5f)
+        assertEquals(0, finishes)
+        if (disable) {
+            enabled = false
+            slider.assertIsNotEnabled()
+            assertEquals(1, finishes)
+        }
+        slider.performTouchInput { cancel() }
+        rule.waitForIdle()
+        assertEquals(1, finishes)
+    }
 
     @Test
     fun `StudioSlider meets 48 dp touch target and exposes TalkBack progress actions`() {
@@ -126,6 +225,44 @@ class OneHudControlsTest {
         enabled = false
         rule.waitForIdle()
         node.assertIsNotEnabled()
+        val before = rtlValue
+        node.performTouchInput { swipeRight() }
+        node.performSemanticsAction(SemanticsActions.SetProgress) { assertFalse(it(1f)) }
+        rule.waitForIdle()
+        assertEquals(before, rtlValue, 0f)
+    }
+
+    @Test
+    fun `Spatial audio announces the current curve on the same button after a switch`() {
+        var mode by mutableStateOf(FalloffMode.Inverse)
+        rule.setContent {
+            SceneViewDemoTheme(darkTheme = false) {
+                SpatialAudioHudPill("Headphones", 0f, 0f, mode) { mode = it }
+            }
+        }
+        rule.onNodeWithContentDescription("Distance falloff")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Inverse"))
+            .performClick()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Linear"))
+    }
+
+    @Test
+    fun `Lighting exposes the selected environment as the swatch ring moves`() {
+        var environment by mutableStateOf(LightingStage.environments.first())
+        rule.setContent {
+            SceneViewDemoTheme(darkTheme = false) {
+                Column {
+                    EnvironmentSwatches(environment, loading = false) { environment = it }
+                }
+            }
+        }
+        val studio = rule.onNodeWithContentDescription("Studio")
+        val warm = rule.onNodeWithContentDescription("Warm studio")
+        studio.assertIsSelected()
+        warm.assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
+            .assertIsNotSelected().performClick().assertIsSelected()
+        studio.assertIsNotSelected()
     }
 
     @Test
@@ -136,7 +273,7 @@ class OneHudControlsTest {
             SceneViewDemoTheme(darkTheme = false) {
                 Column {
                     DemoChoiceChip(
-                        label = "Option A",
+                        label = "3D",
                         selected = picked == "One",
                         onClick = { picked = "One" },
                         modifier = Modifier.testTag("choice-a"),
@@ -160,6 +297,7 @@ class OneHudControlsTest {
         }
         rule.onNodeWithTag("choice-a")
             .assertHeightIsAtLeast(SceneViewTokens.Layout.touchTarget)
+            .assertWidthIsAtLeast(SceneViewTokens.Layout.touchTarget)
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
             .assertIsSelected()
 
