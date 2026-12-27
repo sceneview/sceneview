@@ -99,7 +99,7 @@ class FirstFrameBenchmark(private val model: String?, private val shaders: Strin
                         val engine = rememberEngine()
                         val modelLoader = rememberModelLoader(engine)
                         remember(modelLoader) {
-                            modelLoader.shaders.enabled = ahead
+                            modelLoader.compileShadersAhead = ahead
                             probe.attach(engine, modelLoader)
                         }
                         SceneView(

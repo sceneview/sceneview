@@ -50,7 +50,7 @@ import kotlin.coroutines.resume
  */
 internal class ModelShaders(private val engine: Engine) {
 
-    /** `false` hands every model out as soon as it is loaded. For measuring the difference. */
+    /** `false` hands every model out as soon as it is loaded: [ModelLoader.compileShadersAhead]. */
     var enabled = true
 
     // A backend that never answers would cost every load the whole wait: after one unanswered
