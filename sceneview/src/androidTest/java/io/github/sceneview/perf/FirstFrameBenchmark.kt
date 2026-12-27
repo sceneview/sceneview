@@ -78,7 +78,7 @@ import kotlin.math.roundToLong
 class FirstFrameBenchmark(private val model: String?, private val shaders: String) {
 
     private val ahead: Boolean = shaders != "atDraw"
-    private val background: Boolean = shaders == "aheadBackground"
+    private val backgroundCompiler: Boolean = shaders == "aheadBackground"
 
     @Test
     fun swap() = measure("swap", sceneFirst = true)
@@ -101,7 +101,7 @@ class FirstFrameBenchmark(private val model: String?, private val shaders: Strin
                 if (!sceneFirst) probe.request()
                 activity.setContentView(ComposeView(activity).apply {
                     setContent {
-                        val engine = if (background) {
+                        val engine = if (backgroundCompiler) {
                             rememberEngine(engineCreator = ::engineWithBackgroundCompiler)
                         } else {
                             rememberEngine()
@@ -314,7 +314,6 @@ class FirstFrameBenchmark(private val model: String?, private val shaders: Strin
                 // The thread's name, in brackets, can hold spaces: the fields are counted after it.
                 ?.let { File(it, "stat").readText().substringAfterLast(')').trim().split(' ')[16].toInt() }
         }.getOrNull() ?: "unknown"
-        }
     }
 
     companion object {
