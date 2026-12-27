@@ -2,6 +2,7 @@ package io.github.sceneview.gesture
 
 import dev.romainguy.kotlin.math.Float3
 import dev.romainguy.kotlin.math.Quaternion
+import dev.romainguy.kotlin.math.abs
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Scale
 import io.github.sceneview.node.Node
@@ -103,14 +104,15 @@ internal fun evaluateScaleEdit(
     range: ClosedFloatingPointRange<Float>
 ): NodeScaleEdit {
     val newScale = currentScale * dampedFactor
-    val applied = newScale.x in range && newScale.y in range && newScale.z in range
+    // The window bounds a size: a mirrored node has a negative scale on one axis.
+    val sizes = abs(newScale)
+    val applied = sizes.x in range && sizes.y in range && sizes.z in range
     // Read the bound off the rejected scale, not off the pinch direction: a node whose
     // scale already sits outside the window (`scaleToUnits` on a model authored in
     // hundreds of units lands far under the 0.1f default floor) is pinned against the
     // SAME bound whichever way the user pinches, and the direction would name the
     // opposite one.
-    val belowFloor = newScale.x < range.start || newScale.y < range.start ||
-        newScale.z < range.start
+    val belowFloor = sizes.x < range.start || sizes.y < range.start || sizes.z < range.start
     val limit = when {
         applied -> null
         belowFloor -> NodeScaleLimit.Min

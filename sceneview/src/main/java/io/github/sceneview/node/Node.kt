@@ -382,6 +382,7 @@ open class Node protected constructor(
      *
      * Call this right after such a write. The next local read or component edit picks up the
      * current pose. For a change in world space, call [onWorldTransformChanged] as well.
+     * Call it on the main thread, as anything that touches a node.
      */
     fun invalidateTransformCache() {
         localTransformDirty = true
