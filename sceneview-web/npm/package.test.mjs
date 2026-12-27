@@ -216,6 +216,10 @@ console.log(JSON.stringify({ kinds, version, sameAsGlobal: createViewer === glob
   assert.ok("COLOR_0" in documentOf(mesh.glb).meshes[0].primitives[0].attributes);
   const triangle = Buffer.from("solid plate\nfacet normal 0 0 1\nouter loop\n" +
     "vertex 0 0 0\nvertex 100 0 0\nvertex 0 100 0\nendloop\nendfacet\nendsolid plate");
+  const load = new AbortController();
+  const cancelled = sceneview.convertMesh(triangle, "mm", load.signal);
+  load.abort(); // The import is still pending, even when the module is cached.
+  await assert.rejects(cancelled, /cancelled/i);
   for (const [unit, width] of [[undefined, 0.1], ["mm", 0.1], ["cm", 1], ["m", 100], ["in", 2.54]]) {
     const { format, glb } = await sceneview.convertMesh(triangle, unit);
     assert.equal(format, "STL");

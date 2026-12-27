@@ -19,7 +19,7 @@ format has no header.
 | **[Gaussian splats](#gaussian-splats)** | `.splat`, `.spz`, `.ply` | Android 3D and AR · Web (Alpha) | 32-byte SPLAT, Niantic SPZ v2–4 and binary little-endian INRIA PLY. |
 | **3MF** | `.3mf` | Android · Web · Apple | Android and `sceneview-web` convert `.3mf` to GLB in memory via `ThreeMfLoader` (parser in `sceneview-core`, Kotlin Multiplatform); Apple parses it in `SceneViewSwift`. Declared units are honored. On the web, `loadModel` and `modelViewer` accept `.3mf` URLs directly, and `sceneview.isThreeMf(bytes)` / `sceneview.threeMfToGlb(bytes)` are also exported for raw bytes. |
 
-From 4.86, the [main web entry](quickstart-web.md#gaussian-splats-3mf-and-picking) reads STL, OBJ
+From 4.86, the [main web entry](quickstart-web.md#show-a-part-on-your-page) reads STL, OBJ
 and PLY meshes with the same Kotlin code as Android. These files have no standard unit. SceneView
 keeps their axes and assumes millimeters, so a cube 100 units wide measures 0.1 m.
 Use `viewer.loadModel(url, "in")` for inches. The other choices are `"mm"`, `"cm"` and `"m"`.

@@ -6,8 +6,9 @@ engine of SceneView Android.
 It opens **GLB and glTF**: `sceneview-web/react` and `sceneview-web/viewer`. The
 [main entry](#the-main-entry-splats-3mf-picking), `sceneview-web`, also opens **3MF**,
 **STL, OBJ and PLY meshes** (from 4.86) and **Gaussian splats** (`.ply`, `.spz`, `.splat`).
-The main entry downloads the STL, OBJ and PLY readers on first use. When you host the scripts
-yourself, serve `sceneview-mesh.mjs` as JavaScript next to `sceneview-web.js`.
+[Show a part on your page](https://sceneview.dev/docs/quickstart-web/#show-a-part-on-your-page)
+with just an HTML file and `piece.stl`. The main entry downloads the mesh readers on first use.
+When hosting the scripts yourself, serve `sceneview-mesh.mjs` as JavaScript next to `sceneview-web.js`.
 
 ```bash
 npm install sceneview-web
@@ -106,6 +107,7 @@ viewer.fitToModels();
 ```
 
 - `loadModel(url)` **adds** a model. Loading the same URL again replaces that model.
+  Call `viewer.dispose()` to stop pending downloads when the viewer leaves the page.
 - `loadModel`, `addModelNode` and `modelViewer` recognize files by content, even from a
   `blob:` URL. For a Gaussian PLY scan, use `addSplatNode`. A PLY mesh keeps its vertex colors.
   OBJ loads in neutral gray without fetching an external `.mtl` or textures.
@@ -146,7 +148,8 @@ previous handle and then `viewer.fitToModels()`. Each new blob URL counts as a d
 
 The byte helpers work without Filament. From 4.85, `isThreeMf` and `threeMfToGlb` run synchronously.
 From 4.86, `await sceneview.convertMesh(await file.arrayBuffer())` returns the detected format
-and a GLB. Load the matching Filament.js before creating a viewer.
+and a GLB. To cancel while the reader loads, pass an `AbortSignal` as the third argument
+to `convertMesh(bytes, unit, signal)`. Load the matching Filament.js before creating a viewer.
 
 ```html
 <canvas id="scene-canvas" style="width:100%;height:100vh"></canvas>

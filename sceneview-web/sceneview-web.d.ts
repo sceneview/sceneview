@@ -305,8 +305,9 @@ export function isThreeMf(bytes: ArrayBuffer | ArrayBufferView): boolean;
 /** For a glTF-only renderer. Detect a mesh by content and convert it to GLB in meters.
  *  STL, OBJ and PLY default to millimeters. 3MF keeps its declared unit.
  *  The first STL, OBJ or PLY mesh loads sceneview-mesh.mjs beside the main script.
+ *  Aborting the signal while the reader loads skips conversion and rejects the promise.
  *  Rejects on damaged or unsupported data, including Gaussian PLY. */
-export function convertMesh(bytes: ArrayBuffer | ArrayBufferView, unit?: ModelUnit): Promise<{
+export function convertMesh(bytes: ArrayBuffer | ArrayBufferView, unit?: ModelUnit, signal?: AbortSignal): Promise<{
   format: '3MF' | 'STL' | 'OBJ' | 'PLY';
   glb: Uint8Array;
 }>;

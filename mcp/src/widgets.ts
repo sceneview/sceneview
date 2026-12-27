@@ -924,13 +924,24 @@ ${file ? FILE_PANEL_HTML : ""}    <div id="footer">
       ${space ? SPACE_DRAWING_JS : file ? FILE_JS + FILE_LOOK_JS : ""}
 
       // The widget uses the website renderer or its WASM-free fallback. Both need glTF.
-      // Only other formats need the Kotlin bundle, even if the URL has a misleading name.
       var converterPromise = null;
       async function resolveModelUrl(data, controller) {
         if (FILE_WIDGET) return data.modelUrl; // The file viewer already owns a GLB blob.
+        // Let the renderer fetch glTF once. An explicit mesh unit can override a misleading name.
+        var path = data.modelUrl.split(/[?#]/, 1)[0].toLowerCase();
+        if (!data.unit && (path.endsWith(".glb") || path.endsWith(".gltf"))) {
+          formatEl.textContent = path.endsWith(".glb") ? "GLB" : "glTF";
+          return data.modelUrl;
+        }
         var signal = controller.signal;
         var download = fetch(data.modelUrl, { signal: signal }).then(function (response) {
           if (!response.ok) throw new Error("HTTP " + response.status + " loading the model");
+          var type = (response.headers.get("Content-Type") || "").split(";")[0].toLowerCase();
+          var format = type.startsWith("model/") ? type.slice(6) : path.split(".").pop();
+          if ((format === "stl" || format === "ply") && Number(response.headers.get("Content-Length")) > 32 * 1024 * 1024) {
+            controller.abort();
+            throw new Error("STL and PLY files must be 32 MiB or smaller.");
+          }
           return response.arrayBuffer();
         });
         var buffer = await deadline(download, 30000, "The model download timed out.", function () { controller.abort(); });
@@ -956,8 +967,8 @@ ${file ? FILE_PANEL_HTML : ""}    <div id="footer">
           if (signal.aborted) throw abortError();
           if (!window.sceneview || !window.sceneview.convertMesh) throw new Error("The mesh converter did not load.");
           var mesh = await deadline(
-            abortable(window.sceneview.convertMesh(buffer, data.unit), signal),
-            30000, "The mesh converter took too long to load."
+            abortable(window.sceneview.convertMesh(buffer, data.unit, signal), signal),
+            30000, "The mesh converter took too long to load.", function () { controller.abort(); }
           );
           if (signal.aborted) throw abortError();
           glb = mesh.glb;

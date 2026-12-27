@@ -30,6 +30,7 @@ const model = {
 };
 const download = (body = "glTF") => ({
   ok: true,
+  headers: new Headers(),
   arrayBuffer: async () => new TextEncoder().encode(body).buffer,
 });
 const flush = async () => {
@@ -72,7 +73,7 @@ function harness(
     height?: number;
     openai?: Record<string, unknown>;
     query?: string;
-    convertMesh?: (bytes: ArrayBuffer, unit?: string) => Promise<unknown>;
+    convertMesh?: (bytes: ArrayBuffer, unit?: string, signal?: AbortSignal) => Promise<unknown>;
     fetch?: (input: string, init?: { signal?: AbortSignal }) => Promise<unknown>;
   } = {}
 ) {
@@ -369,7 +370,23 @@ describe("widget renderer selection", () => {
     }
     expect(h.primary.dispose).toHaveBeenCalledOnce();
   });
-  it("downloads a GLB once without the converter and keeps a JSON glTF URL for sidecars", async () => {
+  it("passes GLB and glTF URLs straight to the renderer without downloading a copy", async () => {
+    const h = harness();
+    try {
+      for (const format of ["GLB", "glTF"]) {
+        const modelUrl = `https://sceneview.dev/part.${format}?download=.stl#view`;
+        h.deliver({ modelUrl });
+        await flush();
+        expect(h.primary.loadModel).toHaveBeenLastCalledWith(modelUrl);
+        expect(h.elements.get("format").textContent).toBe(format);
+      }
+      expect(h.fetchModel).not.toHaveBeenCalled();
+      expect(h.blobs).toHaveLength(0);
+    } finally {
+      h.close();
+    }
+  });
+  it("reuses a GLB found by content and keeps a JSON glTF URL for sidecars", async () => {
     const h = harness({
       fetch: async (url) => (url.endsWith("part.stl") ? download() : download(' {"asset":{}}')),
     });
@@ -389,6 +406,25 @@ describe("widget renderer selection", () => {
       h.close();
     }
   });
+  it("stops a known oversized mesh before reading its body", async () => {
+    const arrayBuffer = vi.fn();
+    const h = harness({
+      fetch: async () => ({
+        ok: true,
+        headers: new Headers({ "Content-Length": "33554433" }),
+        arrayBuffer,
+      }),
+    });
+    try {
+      h.deliver({ modelUrl: "https://sceneview.dev/part.STL?v=1" });
+      await flush();
+      expect(arrayBuffer).not.toHaveBeenCalled();
+      expect(h.fetchModel.mock.calls[0][1]?.signal?.aborted).toBe(true);
+      expect(h.elements.get("error-detail").textContent).toContain("32 MiB");
+    } finally {
+      h.close();
+    }
+  });
   it.each(["3MF", "STL", "OBJ", "PLY"])(
     "converts %s by content for either renderer",
     async (format) => {
@@ -401,7 +437,11 @@ describe("widget renderer selection", () => {
       try {
         h.deliver({ ...model, unit: "in" });
         await flush();
-        expect(convertMesh).toHaveBeenCalledWith(new TextEncoder().encode("mesh").buffer, "in");
+        expect(convertMesh).toHaveBeenCalledWith(
+          new TextEncoder().encode("mesh").buffer,
+          "in",
+          expect.any(AbortSignal)
+        );
         expect(h.elements.get("ar-open").href).toContain("&unit=in");
         expect(h.elements.get("format").textContent).toBe(
           format === "3MF" ? "3MF" : `${format} · in`
@@ -415,7 +455,7 @@ describe("widget renderer selection", () => {
       }
     }
   );
-  it("ignores a mesh reader that finishes after the next model opens", async () => {
+  it("cancels conversion while the mesh reader loads and ignores its late result", async () => {
     let finish!: (mesh: unknown) => void;
     const convertMesh = vi.fn(() => new Promise((resolve) => (finish = resolve)));
     const h = harness({
@@ -428,11 +468,16 @@ describe("widget renderer selection", () => {
       expect(convertMesh).toHaveBeenCalledOnce();
       h.deliver();
       await flush();
+      expect(convertMesh).toHaveBeenCalledWith(
+        expect.any(ArrayBuffer),
+        undefined,
+        expect.objectContaining({ aborted: true })
+      );
       finish({ format: "STL", glb: new Uint8Array(4) });
       await flush();
       expect(h.elements.get("format").textContent).toBe("GLB");
       expect(h.primary.loadModel).toHaveBeenCalledOnce();
-      expect(h.revoked).toEqual(["blob:1"]);
+      expect(h.blobs).toHaveLength(0);
     } finally {
       h.close();
     }
@@ -457,7 +502,11 @@ describe("widget renderer selection", () => {
       expect(h.primary.dispose).toHaveBeenCalledOnce();
       h.deliver(data);
       await flush();
-      expect(convertMesh).toHaveBeenLastCalledWith(expect.any(ArrayBuffer), undefined);
+      expect(convertMesh).toHaveBeenLastCalledWith(
+        expect.any(ArrayBuffer),
+        undefined,
+        expect.any(AbortSignal)
+      );
       expect(h.primaryFactory).toHaveBeenCalledTimes(2);
       expect(h.elements.get("format").textContent).toBe("STL · assumed mm");
       expect(h.elements.get("error").hidden).toBe(true);
@@ -615,8 +664,7 @@ describe("widget renderer selection", () => {
       h.deliver({ ...model, modelUrl: "https://sceneview.dev/new.glb", title: "New model" });
       await flush();
       expect(h.primaryFactory).toHaveBeenCalledOnce();
-      expect(h.fetchModel.mock.calls[0][0]).toBe("https://sceneview.dev/new.glb");
-      expect(h.primary.loadModel).toHaveBeenCalledWith("blob:1");
+      expect(h.primary.loadModel).toHaveBeenCalledWith("https://sceneview.dev/new.glb");
       expect(h.elements.get("title").textContent).toBe("New model");
     } finally {
       h.close();
@@ -630,7 +678,7 @@ describe("widget renderer selection", () => {
         modelUrl: "https://sceneview.github.io/models/platforms/moto_helmet_v2.glb?v=1",
       });
       await flush();
-      expect(h.fetchModel.mock.calls[0][0]).toBe(
+      expect(h.primary.loadModel).toHaveBeenCalledWith(
         "https://sceneview.dev/models/platforms/moto_helmet_v2.glb?v=1"
       );
     } finally {
@@ -645,7 +693,7 @@ describe("widget renderer selection", () => {
     });
     try {
       await flush();
-      expect(h.fetchModel.mock.calls[0][0]).toBe(
+      expect(h.primary.loadModel).toHaveBeenCalledWith(
         "https://sceneview.dev/models/platforms/moto_helmet_v2.glb"
       );
     } finally {
@@ -671,8 +719,8 @@ describe("widget renderer selection", () => {
 
       expect(staleSignal?.aborted).toBe(true);
       expect(h.primary.loadModel).toHaveBeenCalledOnce();
-      expect(h.fetchModel.mock.calls[1][0]).toBe("https://example.com/latest.glb");
-      expect(h.primary.loadModel).toHaveBeenCalledWith("blob:1");
+      expect(h.fetchModel).toHaveBeenCalledOnce();
+      expect(h.primary.loadModel).toHaveBeenCalledWith("https://example.com/latest.glb");
       expect(h.elements.get("title").textContent).toBe("Latest");
       expect(h.elements.get("html").dataset.renderer).toBe("filament");
     } finally {

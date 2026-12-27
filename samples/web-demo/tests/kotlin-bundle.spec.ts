@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { test, expect, sampleCanvas, assertCanvasContextAlive } from './helpers';
@@ -206,11 +206,32 @@ test.describe('SceneView Kotlin/JS bundle — browser init', () => {
       ':sceneview-web:jsBrowserProductionWebpack and stages the artifacts).',
   );
 
+  test('the first quickstart example draws piece.stl beside the page', async ({ page }) => {
+    const guide = readFileSync(join(__dirname, '../../../docs/docs/quickstart-web.md'), 'utf8');
+    const html = guide.split('```html\n')[1].split('```')[0];
+    const assets: Record<string, string> = {
+      '/js/filament-web/filament.js': 'filament.js',
+      '/js/filament-web/filament.wasm': 'filament.wasm',
+      '/js/sceneview-web.js': 'sceneview-web.js',
+      '/js/sceneview-mesh.mjs': 'sceneview-mesh.mjs',
+      '/assets/environments/neutral_ibl.ktx': '../../../../website-static/environments/neutral_ibl.ktx',
+    };
+    await page.route('https://sceneview.dev/**', route => {
+      const file = assets[new URL(route.request().url()).pathname];
+      return file ? route.fulfill({ path: join(__dirname, '../site/kotlin-bundle', file),
+        headers: { 'Access-Control-Allow-Origin': '*' } }) : route.abort();
+    });
+    await page.route('**/parts/index.html', route => route.fulfill({ contentType: 'text/html', body: html }));
+    await page.route('**/parts/piece.stl', route => route.fulfill({ body: cubeFiles().STL }));
+    await page.goto('/parts/index.html');
+    await expect.poll(async () => (await drawnBox(page)).count).toBeGreaterThan(20_000);
+  });
+
   test('loadModel draws the same 0.1 m cube from GLB, STL, OBJ and PLY (#3491)', async ({ page }) => {
     const files = cubeFiles();
     let readerRequests = 0;
     page.on('request', request => {
-      if (request.url().endsWith('/sceneview-mesh.mjs')) readerRequests++;
+      if (new URL(request.url()).pathname.endsWith('/sceneview-mesh.mjs')) readerRequests++;
     });
     // Keep the URL constant to replace the previous model. Neither extension nor MIME is reliable.
     let body = files.GLB;
@@ -304,9 +325,12 @@ test.describe('SceneView Kotlin/JS bundle — browser init', () => {
     const files = cubeFiles(true); // Explicit OBJ normals here, generated normals in the Filament test.
     let body = files.GLB;
     let converterRequests = 0;
+    let converterVersion: string | null = null;
+    let readerVersion: string | null = null;
     // Serve the actual widget, converter and fallback locally under the widget's normal origin.
     await page.route('https://sceneview.dev/**', route => {
-      switch (new URL(route.request().url()).pathname) {
+      const url = new URL(route.request().url());
+      switch (url.pathname) {
         case '/widget':
           return route.fulfill({ contentType: 'text/html', body: WIDGET_3D_VIEWER_HTML,
             headers: { 'Content-Security-Policy': "script-src 'self' 'unsafe-inline'" } });
@@ -314,8 +338,10 @@ test.describe('SceneView Kotlin/JS bundle — browser init', () => {
           return route.fulfill({ contentType: 'application/octet-stream', body });
         case '/js/sceneview-web.js':
           converterRequests++;
+          converterVersion = url.searchParams.get('v');
           return route.fulfill({ path: BUNDLE_PATH });
         case '/js/sceneview-mesh.mjs':
+          readerVersion = url.searchParams.get('v');
           return route.fulfill({ path: join(__dirname, '../site/kotlin-bundle/sceneview-mesh.mjs'),
             contentType: 'text/javascript' });
         case '/js/widget-fallback.js':
@@ -335,6 +361,8 @@ test.describe('SceneView Kotlin/JS bundle — browser init', () => {
       await expect(page.locator('#real-size')).toHaveText('≈ 10 cm tall');
       expect(converterRequests).toBe(format === 'GLB' ? 0 : 1);
     }
+    expect(converterVersion).toBeTruthy();
+    expect(readerVersion).toBe(converterVersion);
     await expect(page.locator('html')).toHaveAttribute('data-renderer', 'fallback');
   });
 

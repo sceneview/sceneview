@@ -592,39 +592,24 @@ class SceneView internal constructor(
             if (error != null) onError?.invoke(error)
             return true
         }
+        val controller = js("new AbortController()")
         loadCancellations[assetKey] = { error ->
+            controller.abort()
             if (loadedAssets.current(assetKey) == createdAsset) loadedAssets.release(assetKey)
             settleLoad(error)
         }
 
-        window.fetch(url).then { response ->
+        window.fetch(url, js("({signal: controller.signal})")).then { response ->
+            if (loadSettled) throw CancellationException("Model load cancelled: $url")
             if (!response.ok) error("Failed to fetch model from $url (HTTP ${response.status})")
-            response.arrayBuffer()
+            readModelBytes(response, url, controller)
         }.then { buffer ->
-            // See [destroyed]. `superseded` only covers the later loadResources step.
-            if (loadSettled || destroyed || modelNode?.isDestroyed == true) {
-                console.log(
-                    "SceneView: dropped stale model load for $url " +
-                        "(SceneView or ModelNode destroyed before fetch resolved)",
-                )
-                settleLoad(CancellationException("Model load cancelled: $url"))
-                return@then null
-            }
-            modelPayload(buffer.unsafeCast<ArrayBuffer>(), url, unit)
+            modelPayload(buffer.unsafeCast<ArrayBuffer>(), url, unit, controller.signal)
         }.then { transcoded ->
-            // `null` is the destroyed-before-fetch bail-out above, already settled.
-            val modelBytes = transcoded.unsafeCast<ArrayBuffer?>() ?: return@then
-            // The transcode is async too: same guard as above.
-            if (loadSettled || destroyed || modelNode?.isDestroyed == true) {
-                console.log(
-                    "SceneView: dropped stale model load for $url " +
-                        "(SceneView or ModelNode destroyed during model conversion)",
-                )
-                settleLoad(CancellationException("Model load cancelled: $url"))
-                return@then
-            }
+            // Disposal, node destruction and same-URL replacement all settle the load.
+            if (loadSettled) return@then
             // A Uint8Array view: embind rejects a raw ArrayBuffer.
-            val asset = loader.createAsset(Uint8Array(modelBytes))
+            val asset = loader.createAsset(Uint8Array(transcoded.unsafeCast<ArrayBuffer>()))
             if (asset != null) {
                 createdAsset = asset
                 // Before anything else can fail: the tracker hides the replaced asset now, and
@@ -681,6 +666,7 @@ class SceneView internal constructor(
                 settleLoad(error)
             }
         }.catch { error ->
+            if (loadSettled) return@catch
             if (loadedAssets.current(assetKey) == createdAsset) loadedAssets.release(assetKey)
             console.error("SceneView: Error loading model from $url", error)
             settleLoad(error)

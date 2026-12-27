@@ -14,6 +14,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlin.test.fail
 
 /** Web-specific byte views and routing. The mesh readers are tested in sceneview-core. */
 class ModelPayloadTest {
@@ -26,7 +27,7 @@ class ModelPayloadTest {
     }
 
     @Test
-    fun rejectsAnOversizedModelPartBeforePassingBytesToFilament() {
+    fun rejectsAnOversizedModelPartBeforePassingBytesToFilament(): Promise<Unit> {
         val bytes = Uint8Array(cubeThreeMf())
         // Last central directory record in the fixture, ZIP32 uncompressed size field.
         val sizeField = bytes.length - 22 - "3D/3dmodel.model".length - 46 + 24
@@ -35,8 +36,7 @@ class ModelPayloadTest {
         assertTrue(jsIsThreeMf(bytes), "the archive still contains a model part")
         val conversionError = assertFailsWith<ThreeMfParseException> { jsThreeMfToGlb(bytes) }
         assertContains(conversionError.message.orEmpty(), "134217728-byte limit")
-        val error = assertFailsWith<ThreeMfParseException> { modelPayload(bytes.buffer, "print.3mf") }
-        assertContains(error.message.orEmpty(), "134217728-byte limit")
+        return rejects(modelPayload(bytes.buffer, "print.3mf"), "134217728-byte limit")
     }
 
     @Test
@@ -59,13 +59,20 @@ class ModelPayloadTest {
     }
 
     @Test
-    fun rejectsUnknownAndTruncatedFilesBeforeFilament() {
-        for (zip in listOf(bufferOf(0x50, 0x4B, 0x03, 0x04), bufferOf(0x50, 0x4B))) {
-            assertFalse(jsIsThreeMf(zip))
-            val error = assertFailsWith<IllegalArgumentException> { modelPayload(zip, "download?file=a.glb") }
-            assertContains(error.message.orEmpty(), "damaged")
-        }
+    fun invalidPayloadsRejectTheirPromisesWithoutThrowingAtTheCallSite(): Promise<Unit> {
+        val zip = bufferOf(0x50, 0x4B, 0x03, 0x04)
+        assertFalse(jsIsThreeMf(zip))
+        return Promise.all(arrayOf(
+            rejects(modelPayload(zip, "download?file=a.glb"), "damaged"),
+            rejects(modelPayload(bufferOf(0x50, 0x4B), "download"), "damaged"),
+            rejects(modelPayload(bufferOf(0), "scan.splat"), "addSplatNode"),
+        )).then { Unit }
     }
+
+    private fun rejects(payload: Promise<ArrayBuffer>, message: String): Promise<Unit> = payload.then(
+        onFulfilled = { fail("Unexpectedly accepted a model") },
+        onRejected = { error -> assertContains(error.message.orEmpty(), message) },
+    )
 
     @Test
     fun byteArrayRoundTripsThroughArrayBufferWithoutCorruption() {

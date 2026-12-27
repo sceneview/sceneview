@@ -603,18 +603,47 @@ class WebLifecycleTest {
     @Test
     fun pendingPublicPromisesRejectImmediatelyOnViewerDisposal(): Promise<Unit> {
         val f = fixture()
-        window.asDynamic().fetch = { _: dynamic -> Promise<dynamic> { _, _ -> } }
+        val signals = mutableListOf<dynamic>()
+        window.asDynamic().fetch = { _: dynamic, init: dynamic ->
+            signals.add(init?.signal)
+            Promise<dynamic> { _, _ -> }
+        }
         val flat = rejection(f.viewer.loadModel("https://example.test/flat.glb"))
         val node = rejection(f.viewer.addModelNode("https://example.test/node.glb"))
         f.viewer.dispose()
-        return cleanup(f, Promise.all(arrayOf(flat, node)).then { Unit })
+        return cleanup(f, Promise.all(arrayOf(flat, node)).then {
+            assertEquals(2, signals.size)
+            assertTrue(signals.all { it?.aborted == true }, "Both downloads must stop on disposal")
+        })
+    }
+
+    @Test
+    fun oversizedMeshStopsBeforeBufferingTheBody(): Promise<Unit> {
+        val f = fixture()
+        var read = false
+        window.asDynamic().fetch = { _: dynamic ->
+            val response = js("new Response(null, {headers: {'Content-Length': '33554433'}})")
+            response.arrayBuffer = { ->
+                read = true
+                Promise.resolve<dynamic>(js("new ArrayBuffer(0)"))
+            }
+            Promise.resolve<dynamic>(response)
+        }
+        return cleanup(f, Promise.all(arrayOf("large.STL?rev=1", "large.ply#preview").map { url ->
+            f.viewer.loadModel(url).then(
+                onFulfilled = { fail("Oversized mesh was accepted") },
+                onRejected = { error -> assertTrue("33554432" in error.message.orEmpty(), error.message) },
+            )
+        }.toTypedArray()).then { assertTrue(!read, "The size was already known from Content-Length") })
     }
 
     @Test
     fun destroyingPendingModelNodeRejectsAndLateFetchCannotCreateAnAsset(): Promise<Unit> {
         val f = fixture()
         var deliver: (() -> Unit)? = null
-        window.asDynamic().fetch = { _: dynamic ->
+        var signal: dynamic = null
+        window.asDynamic().fetch = { _: dynamic, init: dynamic ->
+            signal = init?.signal
             Promise<dynamic> { resolve, _ ->
                 deliver = {
                     val response: dynamic = js("({ok: true})")
@@ -627,6 +656,7 @@ class WebLifecycleTest {
         val pending = f.sceneView.sceneGraph.findNode { true } as io.github.sceneview.web.nodes.Node
         pending.destroy()
         return cleanup(f, result.then {
+            assertTrue(signal?.aborted == true, "Destroying the node must stop its download")
             deliver!!()
             lifecycleTick()
         }.then {

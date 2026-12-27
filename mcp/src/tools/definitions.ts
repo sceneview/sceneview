@@ -812,7 +812,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "view_3d_model",
     description:
-      "Shows a public GLB, glTF, 3MF, STL, OBJ or PLY mesh in the conversation with orbit, zoom, auto-rotation and a phone AR link. The browser detects the format from the file contents. Gaussian splat scans need a splat viewer.",
+      "Shows a public GLB, glTF, 3MF, STL, OBJ or PLY mesh in the conversation with orbit, zoom, auto-rotation and a phone AR link. The browser detects files without an extension by content. Gaussian splat scans need a splat viewer.",
     inputSchema: {
       type: "object",
       properties: {

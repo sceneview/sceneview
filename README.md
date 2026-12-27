@@ -181,7 +181,7 @@ import { ModelViewer } from "sceneview-web/react";
 ```
 
 Without React, import `sceneview-web/viewer`. For 3MF and, from 4.86, STL, OBJ and PLY meshes,
-use the [main entry](https://sceneview.dev/docs/quickstart-web/#open-a-print-from-your-computer)
+use the [main entry](https://sceneview.dev/docs/quickstart-web/#show-a-part-on-your-page)
 with `import { createViewer } from "sceneview-web"`.
 
 <p align="center">

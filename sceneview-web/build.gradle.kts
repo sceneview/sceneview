@@ -2,6 +2,9 @@ plugins {
     alias(libs.plugins.kotlin.multiplatform)
 }
 
+// Webpack reads the generated package.json to pin the lazy reader to this release.
+version = providers.gradleProperty("VERSION_NAME").get()
+
 kotlin {
     // TypeScript declarations: `sceneview-web.d.ts` stays HAND-WRITTEN,
     // guarded by `.claude/scripts/check-web-dts.sh` (quality-gate +
