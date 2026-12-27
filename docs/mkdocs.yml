@@ -91,11 +91,16 @@ nav:
         - "AR Wall Placement": recipes/ar-wall-placement.md
         - "AR When ARCore Is Missing": recipes/ar-without-arcore.md
         - "Object Exposure in AR": recipes/camera-exposure.md
+        - "Camera Paths with Playback Controls": recipes/camera-path.md
         - "Contact Shadow": recipes/contact-shadow.md
+        - "Custom Geometry": recipes/custom-geometry.md
+        - "Frame Rate and Node Count": recipes/debug-overlay.md
         - "Editable Model": recipes/editable-model.md
         - "Environment Lighting": recipes/environment-lighting.md
+        - "Finger Drawing in 3D": recipes/finger-drawing.md
         - "Ground Shadow Catcher": recipes/ground-shadow-catcher.md
         - "Tap a Part of a Model": recipes/model-parts.md
+        - "Model Thumbnails": recipes/model-thumbnails.md
         - "Display a 3D GLB model in Jetpack Compose": recipes/model-viewer.md
         - "Multi-Model Scene": recipes/multi-model.md
         - "Physics Simulation": recipes/physics.md
@@ -103,6 +108,8 @@ nav:
         - "Procedural Geometry": recipes/procedural-geometry.md
         - "3D Product Configurator": recipes/product-configurator.md
         - "Product Page": recipes/product-page.md
+        - "Spatial Audio": recipes/spatial-audio.md
+        - "Gaussian Splat Viewer": recipes/splat-preview.md
         - "3D Text Labels": recipes/text-labels.md
         - "Interactive Compose UI in 3D": recipes/two-d-in-three-d.md
         # recipe-pages:end

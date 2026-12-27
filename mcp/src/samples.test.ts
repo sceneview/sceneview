@@ -50,13 +50,21 @@ describe("SAMPLE_IDS", () => {
       "ar-without-arcore",
       "blender-to-sceneview",
       "camera-exposure",
+      "camera-path",
       "contact-shadow",
+      "custom-geometry",
+      "debug-overlay",
       "editable-model",
+      "finger-drawing",
       "ground-shadow-catcher",
       "model-parts",
+      "model-thumbnails",
       "point-and-ask",
       "product-configurator",
       "product-page",
+      "spatial-audio",
+      "splat-preview",
+      "two-d-in-three-d",
     ];
     for (const id of addedRecipeIds) {
       expect(ANDROID_IDS).toContain(id);
@@ -255,9 +263,15 @@ describe("3D samples", () => {
     }
   });
 
-  it("all Android 3D samples contain SceneView in code", () => {
+  it("Android 3D samples render in a SceneView or offscreen for thumbnails", () => {
     for (const id of android3dIds) {
-      expect(SAMPLES[id].code).toContain("SceneView(");
+      if (id === "model-thumbnails") {
+        expect(SAMPLES[id].code).toContain("rememberModelSnapshot(");
+        expect(SAMPLES[id].code).toContain("rememberModelThumbnail(");
+        expect(SAMPLES[id].code).not.toContain("SceneView(");
+      } else {
+        expect(SAMPLES[id].code, id).toContain("SceneView(");
+      }
     }
   });
 

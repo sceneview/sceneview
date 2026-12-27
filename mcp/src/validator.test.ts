@@ -2,7 +2,6 @@ import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { LATEST_SCENEVIEW_RELEASE } from "./generated/version.js";
 import { SAMPLES } from "./samples.js";
-import { composableOverloads } from "./signatures.js";
 import { formatValidationReport, validateCode } from "./validator.js";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -1180,28 +1179,46 @@ describe("symbols/unknown-parameter", () => {
     expect(validateCode(SAMPLES["ar-wall-placement"].code)).toEqual([]);
   });
 
-  it("takes what the next release adds, in the overload that gets it", () => {
+  it("takes what the last release does not have yet", () => {
     const recorded =
       "AutoPlacementScene(assetReady = true, surfaceMirrorer = recorder.surfaceMirrorer) { }";
     expect(validateCode(recorded)).toEqual([]);
     const sized = "SplatNode(cloud, scaleToUnits = 1f, centerOrigin = Position(0f, -1f, 0f))";
     expect(hasRule(sized, RULE)).toBe(false);
-
     const recentered = "SceneView(stage = SceneStage.Studio, cameraState = camera) { }";
     expect(validateCode(recentered)).toEqual([]);
+  });
 
-    const around = (name: string, parameter: string) =>
-      (composableOverloads(name) ?? [])
-        .map((overload) => overload.map(({ name }) => name))
-        .filter((names) => names.includes(parameter))
-        .map((names) => names.slice(names.indexOf(parameter) - 1, names.indexOf(parameter) + 2));
-    expect(around("AutoPlacementScene", "objectExposure")).toEqual([
-      ["surfaceMirrorer", "objectExposure", "content"],
-    ]);
-    expect(around("SceneView", "cameraState")).toEqual([["stage", "cameraState", "content"]]);
-    expect(around("SplatNode", "scaleToUnits")).toEqual([
-      ["shownSplats", "scaleToUnits", "centerOrigin"],
-    ]);
+  it("gives the 2.x names their own parameters, not those of their replacement", () => {
+    const unknown = (code: string) =>
+      validateCode(code)
+        .filter((i) => i.rule === RULE)
+        .map((i) => /no parameter `(\w+)`/.exec(i.message)?.[1]);
+    expect(unknown("ARScene(objectExposure = 1f) { }")).toEqual(["objectExposure"]);
+    expect(unknown("Scene(cameraState = camera) { }")).toEqual(["cameraState"]);
+    expect(unknown("ARScene(planeFindingMode = mode) { }")).toEqual(["planeFindingMode"]);
+    expect(unknown("ARScene(childNodes = nodes, cameraExposure = 1f)")).toEqual([]);
+    expect(unknown("Scene(engine = engine, childNodes = nodes)")).toEqual([]);
+  });
+
+  it("checks the composables the compact surface leaves out", () => {
+    const issue = validateCode("SpatialAudioNode(source = sound, handleFocus = true)").find(
+      (i) => i.rule === RULE
+    );
+    expect(issue?.message).toContain(
+      "`SpatialAudioNode` has no parameter `handleFocus`. Did you mean `handleAudioFocus`?"
+    );
+    expect(validateCode("SpatialAudioNode(source = sound, handleAudioFocus = true)")).toEqual([]);
+    expect(hasRule("FogNode(view = view, thickness = 1f)", RULE)).toBe(true);
+  });
+
+  it.each([
+    ["ARSceneView(exposure = 1f) { }", "objectExposure", "cameraExposure"],
+    ["ViewNode(positon = point) { }", "position", "windowManager"],
+  ])("suggests only current parameters for %s", (code, current, deprecated) => {
+    const issue = validateCode(code).find((i) => i.rule === RULE);
+    expect(issue?.message).toContain(`Did you mean \`${current}\`?`);
+    expect(issue?.message).not.toContain(deprecated);
   });
 
   it("fires on an engine passed to a node composable", () => {
@@ -1549,11 +1566,11 @@ describe("symbols/missing-argument", () => {
 
   it("accepts a ViewNode with just UI in 3D and AR, but still requires the UI", () => {
     expect(
-      messages('SceneView { ViewNode { Button(onClick = {}) { Text("Use gold") } } }')
+      validateCode('SceneView { ViewNode { Button(onClick = {}) { Text("Use gold") } } }')
     ).toEqual([]);
-    expect(messages('ARSceneView { AnchorNode(anchor) { ViewNode { Text("Here") } } }')).toEqual(
-      []
-    );
+    expect(
+      validateCode('ARSceneView { AnchorNode(anchor) { ViewNode { Text("Here") } } }')
+    ).toEqual([]);
     expect(messages("SceneView { ViewNode() }")[0]).toContain("viewContent");
   });
 
@@ -1569,7 +1586,7 @@ describe("symbols/missing-argument", () => {
         SceneView {
           ImageNode("images/poster.png")
           LightNode(LightManager.Type.POINT) { CubeNode() }
-          ViewNode(windowManager = manager) { Text("Hi") }
+          ViewNode { Text("Hi") }
         }
       `)
     ).toEqual([]);
@@ -1841,6 +1858,7 @@ fun WallDemo() {
     WallPlacementScene(
         engine = engine,
         onSeamChanged = { seam -> },
+        onPlaced = { anchor -> },
     )
 }
 `;

@@ -55,7 +55,7 @@ class DemoModeCodeTest {
             "ar-rerun" to mapOf("rerun" to null, "session-mp4" to null),
             "ar-xr" to mapOf("hands" to null, "face" to null),
             "camera-gestures" to mapOf("camera" to "editable-model", "pip" to null),
-            "finger-drawing" to mapOf("3d" to null, "ar" to null),
+            "finger-drawing" to mapOf("3d" to "finger-drawing", "ar" to null),
             "lighting" to mapOf("Image" to "environment-lighting", "Studio" to null, "Sun" to null),
             "model-viewer" to mapOf("Single" to "model-viewer", "Multi" to "multi-model"),
             "rolling-balls" to mapOf("balls" to "physics", "pendulum" to null, "table" to null),

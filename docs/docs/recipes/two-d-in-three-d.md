@@ -30,8 +30,10 @@ A button on a `ViewNode` above 3D shapes. The example below changes the finish o
 
 ## Android (Kotlin + Jetpack Compose)
 
-From 4.87, put a button in a `ViewNode`. Pinch to zoom and it grows with the sphere.
-Tap it to change the finish. Drag across it to orbit.
+Needs SceneView 4.87 or later for `ViewNode { … }`.
+
+Tap **Use gold** to change the sphere's finish. Drag to orbit and the button stays
+above the sphere, facing you. Pinch to zoom and the button grows with the sphere.
 
 ```kotlin
 import androidx.compose.foundation.layout.fillMaxSize
@@ -74,9 +76,10 @@ fun FinishPicker() {
 
 ## How the button works
 
-- `ViewNode` inherits the surrounding theme and follows the camera. Scene lighting leaves the button colors alone. To fix its angle, pass `rotation = Rotation(y = 30f)`.
+- `ViewNode` forwards taps to the button. You can still drag across it to orbit.
+- The button inherits your theme and keeps its colors under the studio lights.
+- To fix the button's angle in the scene, pass `rotation = Rotation(y = 30f)` to `ViewNode`.
 - At scale 1, 250 dp span one meter. This 160 dp button is 0.64 meters wide at any display density.
-- The first panel opens a window for the scene. Each panel measures its own content and forwards taps to it.
 - In `ARSceneView`, put the same `ViewNode` inside `AnchorNode(anchor)` to keep it at a tracked point. See [Point and ask](point-and-ask.md).
 
 ---
