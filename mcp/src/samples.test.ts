@@ -9,7 +9,7 @@ const IOS_IDS = SAMPLE_IDS.filter((id) => SAMPLES[id].language === "swift");
 const RECIPE_SAMPLE_IDS = SAMPLE_IDS.filter((id) => SAMPLES[id].compiledInCi);
 
 describe("SAMPLE_IDS", () => {
-  it("preserves all 28 original Android sample IDs and adds the 8 new recipe samples", () => {
+  it("preserves the original Android sample IDs and the added recipe samples", () => {
     const originalAndroidIds = [
       "model-viewer",
       "ar-model-viewer",
@@ -50,13 +50,21 @@ describe("SAMPLE_IDS", () => {
       "ar-without-arcore",
       "blender-to-sceneview",
       "camera-exposure",
+      "camera-path",
       "contact-shadow",
+      "custom-geometry",
+      "debug-overlay",
       "editable-model",
+      "finger-drawing",
       "ground-shadow-catcher",
       "model-parts",
+      "model-thumbnails",
       "point-and-ask",
       "product-configurator",
       "product-page",
+      "spatial-audio",
+      "splat-preview",
+      "two-d-in-three-d",
     ];
     for (const id of addedRecipeIds) {
       expect(ANDROID_IDS).toContain(id);
@@ -248,9 +256,15 @@ describe("3D samples", () => {
     }
   });
 
-  it("all Android 3D samples contain SceneView in code", () => {
+  it("Android 3D samples render in a SceneView or offscreen for thumbnails", () => {
     for (const id of android3dIds) {
-      expect(SAMPLES[id].code).toContain("SceneView(");
+      if (id === "model-thumbnails") {
+        expect(SAMPLES[id].code).toContain("rememberModelSnapshot(");
+        expect(SAMPLES[id].code).toContain("rememberModelThumbnail(");
+        expect(SAMPLES[id].code).not.toContain("SceneView(");
+      } else {
+        expect(SAMPLES[id].code, id).toContain("SceneView(");
+      }
     }
   });
 
@@ -260,8 +274,8 @@ describe("3D samples", () => {
     }
   });
 
-  it("has 29 Android pure-3D samples", () => {
-    expect(android3dIds).toHaveLength(29);
+  it("tags every Android sample without AR as 3D", () => {
+    expect(android3dIds).toEqual(ANDROID_IDS.filter((id) => !SAMPLES[id].tags.includes("ar")));
   });
 
   it("has 6 iOS 3D samples", () => {

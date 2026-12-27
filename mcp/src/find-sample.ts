@@ -10,7 +10,7 @@ const NOISE = new Set(
 
 const wordsOf = (text: string): string[] =>
   text
-    .replace(/([a-z\d])([A-Z])/g, "$1 $2")
+    .replace(/([a-z])([A-Z])/g, "$1 $2") // Split ViewNode, keep 3D together.
     .toLowerCase()
     .split(/[^a-z\d]+/)
     .filter((word) => word && !NOISE.has(word));
@@ -77,7 +77,7 @@ export function sampleLines(samples: Sample[]): string {
     .map((sample) => {
       const platform = isAndroid(sample) ? "" : ` (${sample.language === "swift" ? "iOS" : "web"})`;
       const proof = sample.compiledInCi ? " (compiled in CI)" : "";
-      const text = `${sample.title}. ${sample.description}`.replace(/\.?$/, ".");
+      const text = sample.description.replace(/\.?$/, ".");
       return `- \`${sample.id}\`${platform}${proof}: ${text} Tags: ${sample.tags.join(", ")}`;
     })
     .join("\n");
