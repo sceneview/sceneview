@@ -3,6 +3,7 @@ package io.github.sceneview.demo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -309,10 +310,17 @@ class DemoRegistryIntegrityTest {
             TwoDInThreeDFragment.modes.map { it.labelRes })
         assertEquals(mapOf("inspect" to 0, "media" to 1), DeepLinkRouter.TAB_NAMES[demo.id])
         assertTrue(demo.id in DeepLinkRouter.TABBED_DEMOS)
-        for (alias in listOf("text", "image", "video", "billboard")) {
+        for (alias in listOf("image", "video")) {
             assertFalse(ALL_DEMOS.any { it.id == alias })
             assertEquals(demo.id, DeepLinkRouter.validate(alias, ALL_DEMOS))
             assertEquals(1, DeepLinkRouter.ALIAS_INITIAL_TAB[alias])
+        }
+        val linesPaths = ALL_DEMOS.single { it.id == "lines-paths" }
+        assertTrue(linesPaths.tags.containsAll(setOf("text", "billboard")))
+        for (alias in listOf("text", "billboard")) {
+            assertFalse(ALL_DEMOS.any { it.id == alias })
+            assertEquals(linesPaths.id, DeepLinkRouter.validate(alias, ALL_DEMOS))
+            assertNull(DeepLinkRouter.ALIAS_INITIAL_TAB[alias])
         }
     }
 

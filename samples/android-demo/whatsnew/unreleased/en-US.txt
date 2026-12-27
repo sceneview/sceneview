@@ -5,5 +5,6 @@ Draw in 3D: zoom and turn with two fingers.
 Spatial audio: drag the speaker, hear it change ears.
 Lighting: Image, Studio or Sun, one tap away.
 Panels & media: restyle the mixer live.
-Also: Animation, Rolling balls, Pendulum, Lines & curves, Shapes, Custom geometry, Performance.
-Turn your phone sideways to move the controls beside the scene and see more of the model.
+Lines & curves: 3D labels and dimensions.
+Also: Animation, Rolling balls, Pendulum, Shapes, Custom geometry, Performance.
+Turn your phone sideways: controls move beside the scene.

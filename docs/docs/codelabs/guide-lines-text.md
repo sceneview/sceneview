@@ -164,5 +164,5 @@ SceneView(engine = engine, modelLoader = modelLoader, cameraNode = cameraNode) {
 
 ## What's next
 
-- See the `lines-paths` demo ([`LinesPathsDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/LinesPathsDemo.kt)) in `samples/android-demo` for polyline, rounded, and spline routes rendered with `TubeNode`
-- See the [text labels recipe](https://github.com/sceneview/sceneview/blob/main/samples/recipes/text-labels.md) for camera-facing 3D text labels and billboards, and `two-d-in-three-d` ([`TwoDInThreeDDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/TwoDInThreeDDemo.kt)) for interactive Compose UI (`ViewNode`), image (`ImageNode`), and video (`VideoNode`) panels in 3D
+- See the `lines-paths` demo ([`LinesPathsDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/LinesPathsDemo.kt)) and the [text labels recipe](https://github.com/sceneview/sceneview/blob/main/samples/recipes/text-labels.md) for `TubeNode` curves alongside camera-facing and flat floor `TextNode` / `BillboardNode` labels
+- See `two-d-in-three-d` ([`TwoDInThreeDDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/TwoDInThreeDDemo.kt)) for interactive Compose UI (`ViewNode`), image (`ImageNode`), and video (`VideoNode`) panels in 3D
