@@ -273,6 +273,12 @@ export const RECIPE_MEDIA = {
     alt: 'An orange chair in 3D on a plain studio background',
     caption: 'What a phone without ARCore shows.',
   },
+  // A frame of the demo's Room surfaces screen, replayed from its bundled recording.
+  'ar-plane-node': {
+    group: 'AR', file: 'recipes/ar-plane-node.webp', dark: false, w: 640, h: 604,
+    alt: 'A street lamp on the wood floor of a real room, with a blue outline around the floor and a label that gives its size',
+    caption: 'From the Room surfaces screen of the Android app: the outline grows as ARCore sees more of the floor.',
+  },
   'ar-wall-placement': {
     group: 'AR',
     icon: 'Drawing of a framed picture on a wall',
