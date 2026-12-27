@@ -19,6 +19,7 @@ import io.github.sceneview.collision.CollisionSystem
 import io.github.sceneview.gesture.GestureDetector
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.loaders.ModelLoader
+import io.github.sceneview.material.EmissiveScale
 import io.github.sceneview.material.setRoughnessFactor
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
@@ -276,6 +277,21 @@ class ModelPartRenderTest {
         harness.runOnMain { PickGeometries.whenRead({ listOf(robot.model) }) { read.countDown() } }
         assertTrue(read.await(3, TimeUnit.SECONDS))
         harness.runOnMain { assertEquals(listOf(spots[1].first), answers) }
+    }
+
+    /** The light of a room dims the glow of the model that stands in it, not of its twin in another view. */
+    @Test
+    fun theGlowOfAPartFollowsItsOwnInstanceOnly() {
+        harness.runOnMain {
+            for (model in listOf(robot, neighbor)) for (part in model.parts) {
+                part.copyMaterialInstance().setParameter("emissiveFactor", 0f, 0.8f, 0f)
+            }
+        }
+        val glowing = capture()
+        harness.runOnMain { EmissiveScale.apply(listOf(robot), 0.01f) }
+        val dimmed = changes(glowing, capture())
+        assertTrue("the glow of the left robot did not change", dimmed.any { it.x < WIDTH / 2 })
+        assertEquals("the other robot", 0, dimmed.count { it.x >= WIDTH / 2 })
     }
 
     @Test

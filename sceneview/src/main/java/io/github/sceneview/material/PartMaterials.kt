@@ -3,6 +3,7 @@ package io.github.sceneview.material
 import com.google.android.filament.MaterialInstance
 import io.github.sceneview.Entity
 import io.github.sceneview.model.Model
+import io.github.sceneview.model.ModelInstance
 import io.github.sceneview.node.ModelNode
 import io.github.sceneview.safeDestroyMaterialInstance
 import java.util.WeakHashMap
@@ -87,8 +88,12 @@ internal object PartMaterials {
         copy = null
     }
 
-    /** The copies that draw parts of [model], in all its instances. */
-    fun copies(model: Model): List<MaterialInstance> = byModel[model]?.values?.mapNotNull { it.copy }.orEmpty()
+    /** The copies that draw parts of [instance], and of no other instance of its model. */
+    fun copies(instance: ModelInstance): List<MaterialInstance> {
+        val changes = byModel[instance.asset] ?: return emptyList()
+        val entities = instance.entities.toHashSet()
+        return changes.mapNotNull { (part, changed) -> changed.copy?.takeIf { part.first in entities } }
+    }
 
     /** Destroys every copy made for [model]. Its renderables take the model's own materials first. */
     fun destroy(model: Model) {
