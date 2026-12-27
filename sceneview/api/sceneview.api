@@ -1008,7 +1008,8 @@ public final class io/github/sceneview/audio/AudioSourceKt {
 
 public final class io/github/sceneview/audio/SpatialAudioNodeKt {
 	public static final fun AudioListener (Lio/github/sceneview/SceneScope;Lio/github/sceneview/audio/AudioListenerSource;Landroidx/compose/runtime/Composer;II)V
-	public static final fun SpatialAudioNode (Lio/github/sceneview/SceneScope;Lio/github/sceneview/audio/AudioSource;Ldev/romainguy/kotlin/math/Float3;Lio/github/sceneview/audio/AudioFalloff;ZZFFLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
+	public static final synthetic fun SpatialAudioNode (Lio/github/sceneview/SceneScope;Lio/github/sceneview/audio/AudioSource;Ldev/romainguy/kotlin/math/Float3;Lio/github/sceneview/audio/AudioFalloff;ZZFFLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
+	public static final fun SpatialAudioNode (Lio/github/sceneview/SceneScope;Lio/github/sceneview/audio/AudioSource;Ldev/romainguy/kotlin/math/Float3;Lio/github/sceneview/audio/AudioFalloff;ZZFFZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
 	public static final fun setSpatialAudioListenerPose (Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;)V
 }
 
