@@ -4,7 +4,7 @@
 <resources>
     <string name="demo_rolling_balls_title">Rolling balls</string>
     <string name="demo_rolling_balls_subtitle">Tilt a wooden board and send the balls rolling</string>
-    <string name="demo_rolling_balls_counts">Bodies: %1$d · impacts: %2$d</string>
+    <string name="demo_rolling_balls_counts">%1$d balls · %2$d bounces</string>
     <string name="demo_rolling_balls_reset">Reset</string>
     <string name="demo_rolling_balls_drop">Drop</string>
     <string name="demo_rolling_balls_burst">Burst ×5</string>

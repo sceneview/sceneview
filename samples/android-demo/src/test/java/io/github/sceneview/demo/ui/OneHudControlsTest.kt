@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.runtime.CompositionLocalProvider
@@ -46,6 +48,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
@@ -549,7 +552,7 @@ class OneHudControlsTest {
                 androidx.compose.ui.platform.LocalContext.current,
             )
             SceneViewDemoTheme(darkTheme = false) {
-                Column {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     LightingSettingsControls(
                         rig = LightingRig.Sun,
                         onSelectRig = {},
@@ -605,10 +608,15 @@ class OneHudControlsTest {
         }
         rule.onNodeWithText("Reflection area").assertDoesNotExist()
         rule.onNodeWithText("Fog density").assertDoesNotExist()
-        probeEnabled = true
-        fogEnabled = true
+        rule.runOnIdle {
+            probeEnabled = true
+            fogEnabled = true
+        }
+        rule.mainClock.advanceTimeBy(500)
         rule.waitForIdle()
-        rule.onNodeWithText("Reflection area").assertIsDisplayed()
-        rule.onNodeWithText("Fog density").assertIsDisplayed()
+        rule.onNodeWithText("Reflection area").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithContentDescription("Reflection area").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Fog density").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithContentDescription("Fog density").performScrollTo().assertIsDisplayed()
     }
 }

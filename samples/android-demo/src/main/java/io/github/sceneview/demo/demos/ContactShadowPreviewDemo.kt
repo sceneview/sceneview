@@ -404,7 +404,7 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
         sceneReady = firstFrame.sceneReady,
         contentIssue = firstFrame.contentIssue,
         themedStage = true,
-        onReset = {
+        onResetSettings = {
             motionState.clearTransientMotion()
             demoState.reset()
         },

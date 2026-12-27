@@ -672,7 +672,7 @@ fun RollingBallsDemo(onBack: () -> Unit) {
                 // wood from one in the air — and the board a soft one on the ground under it.
                 LightNode(
                     type = LightManager.Type.DIRECTIONAL,
-                    direction = io.github.sceneview.math.Direction(-0.35f, -1f, -0.45f),
+                    direction = io.github.sceneview.math.Direction(-0.18f, -1f, -0.26f),
                     apply = {
                         intensity(PHYSICS_KEY_LIGHT_LUX)
                         castShadows(true)
@@ -680,6 +680,7 @@ fun RollingBallsDemo(onBack: () -> Unit) {
                     nodeApply = {
                         updateShadowOptions {
                             mapSize = PHYSICS_SHADOW_MAP_SIZE
+                            shadowBulbRadius = PHYSICS_SHADOW_BULB_RADIUS
                             stable = true
                         }
                     },
@@ -776,7 +777,7 @@ fun RollingBallsDemo(onBack: () -> Unit) {
                             if (tiltEnabled) R.string.demo_rolling_balls_tilt_hint
                             else R.string.demo_rolling_balls_orbit_hint,
                         ),
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.bodySmall,
                         color = LocalStageChrome.current.onGlassMuted,
                         textAlign = TextAlign.Center,
                     )
@@ -1200,6 +1201,7 @@ private const val PHYSICS_TAP_MILLIS = 350L
 /** Key light, in lux: the studio HDR does the rest. */
 private const val PHYSICS_KEY_LIGHT_LUX = 6_000f
 private const val PHYSICS_SHADOW_MAP_SIZE = 2048
+private const val PHYSICS_SHADOW_BULB_RADIUS = 0.24f
 
 /** Fresnel at normal incidence of the non-metals: 4 %, Filament's default dielectric. */
 private const val PHYSICS_DIELECTRIC_REFLECTANCE = 0.5f
@@ -1214,8 +1216,8 @@ internal const val PHYSICS_STAGE_FLOOR_Y = -1.36f
 
 /** Side of that ground. It is invisible where no shadow falls: it only has to outsize the shadow. */
 private const val PHYSICS_STAGE_FLOOR_SIZE = 10f
-private const val SHADOW_INTENSITY_LIGHT = 0.24f
-private const val SHADOW_INTENSITY_DARK = 0.20f
+private const val SHADOW_INTENSITY_LIGHT = 0.15f
+private const val SHADOW_INTENSITY_DARK = 0.14f
 
 /** One fixed simulation step, in seconds. */
 private const val PHYSICS_STEP_SECONDS = PHYSICS_STEP_NANOS / 1e9f
