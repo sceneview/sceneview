@@ -26,7 +26,7 @@ implementation("io.github.sceneview:arsceneview:4.83.1")  // AR, includes the 3D
 - **GLB and glTF:** `rememberModelInstance(modelLoader, "models/chair.glb")?.let { ModelNode(modelInstance = it, scaleToUnits = 1.0f) }`.
 - **Tap one part of a model and color it, since 4.84:** `ModelNode(modelInstance = it, onPartTap = { hit -> hit.part.setColor(Color.Red) })`, and `hit.part.reset()` to undo. Before 4.84, a tap gives the whole model. [3D product configurator](https://sceneview.dev/product-configurator.html).
 - **STL, OBJ, PLY and 3MF, since 4.35.0:** the same call, `rememberModelInstance(modelLoader, "models/part.stl")`. SceneView converts the file in memory: no parser, converter or WebView to add. Units, axes, colors and limits: [STL and 3MF on Android](https://sceneview.dev/android-stl-3mf-viewer.html).
-- **Gaussian splats (`.splat`, `.spz`, `.ply`):** `rememberSplatCloud("splats/scan.splat")?.let { SplatNode(splatCloud = it) }`. `.splat` files need 4.84; `.spz` and `.ply` load from a path since 4.45.0. [Show a scan](https://sceneview.dev/docs/gaussian-splats/).
+- **Gaussian splats (`.splat`, `.spz`, `.ply`):** `rememberSplatCloud("splats/scan.splat")?.let { SplatNode(splatCloud = it) }`. Import `io.github.sceneview.rememberSplatCloud`; size the scan with `scale = Scale(0.5f)`, `SplatNode` has no `scaleToUnits`. `.splat` files need 4.84; `.spz` and `.ply` load from a path since 4.45.0. [Show a scan](https://sceneview.dev/docs/gaussian-splats/).
 - **AR with ARCore:** `AutoPlacementScene` puts any of these models on the floor or a table without a tap, since 4.39.0. `ARSceneView { }` takes the same nodes, splats included.
 - **A phone without ARCore:** no crash and nothing to catch. The AR scene offers to install or update it, and `onARCoreAvailability` gets `ARCoreAvailability.Unsupported` on a phone that cannot run it: show the model in `SceneView { }` there. [Handle every phone](https://sceneview.dev/docs/recipes/ar-without-arcore/).
 - **Jetpack Compose only:** `SceneView { }` and `ARSceneView { }` are composables, with no View to wrap, no XML layout and no game engine.
@@ -275,6 +275,18 @@ underlying classes. Do not import them for these composables: import one only to
 `var chair by remember { mutableStateOf<ModelNode?>(null) }`. There are no top-level
 `io.github.sceneview.ModelNode` or `io.github.sceneview.ar.AnchorNode` functions.
 
+**Names that assistants make up.** None of these exists in 4.x:
+
+| Not in 4.x | Write |
+|---|---|
+| `scaleToUnits`, `centerOrigin` or `engine` on `SplatNode` | `SplatNode(splatCloud = it, scale = Scale(0.5f))` |
+| `rememberSplatCloud` in `io.github.sceneview.splat`, `rememberOnGestureListener` in `io.github.sceneview.ar` | the same names in `io.github.sceneview` |
+| `SceneViewer` in `io.github.sceneview`, `ModelSource` in `io.github.sceneview.model` | both in `io.github.sceneview.compose` |
+| `onTap`, `onTapOnPlane`, `planeDetection` or `childNodes` on `ARSceneView` | `AutoPlacementScene`, which needs no tap, or `onGestureListener = rememberOnGestureListener(onSingleTapConfirmed = { event, node -> … })` with `frame.hitTest(event)` |
+| `onViewCreated` on `SceneView`, to see through it | `stage = SceneStage.Studio` from 4.84, or `surfaceType = SurfaceType.TextureSurface, isOpaque = false` |
+| `ModelNode(…).apply { isEditable = true }` | `ModelNode(…, isEditable = true)`. The call returns nothing; the other properties go in `apply = { … }` |
+| `ModelLoadState.Success`, `ModelLoadState.Error` | `ModelLoadState.Ready`, `ModelLoadState.Failed` |
+
 The entry points and the `remember…` helpers of their parameters are in `io.github.sceneview` (3D)
 or `io.github.sceneview.ar` (AR):
 ```kotlin
@@ -285,7 +297,8 @@ import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoadState
 import io.github.sceneview.rememberModelLoader
-import io.github.sceneview.rememberOnGestureListener   // not io.github.sceneview.gesture
+import io.github.sceneview.rememberOnGestureListener   // not .gesture or .ar
+import io.github.sceneview.rememberSplatCloud   // not .splat
 import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.ar.rememberARCameraNode
 import io.github.sceneview.ar.arcore.createAnchorOrNull   // Trackable / HitResult extensions

@@ -13,7 +13,7 @@ implementation("io.github.sceneview:arsceneview:4.83.1")  // AR, includes the 3D
 - **GLB and glTF:** `rememberModelInstance(modelLoader, "models/chair.glb")?.let { ModelNode(modelInstance = it, scaleToUnits = 1.0f) }`.
 - **Tap one part of a model and color it, since 4.84:** `ModelNode(modelInstance = it, onPartTap = { hit -> hit.part.setColor(Color.Red) })`, and `hit.part.reset()` to undo. Before 4.84, a tap gives the whole model. [3D product configurator](https://sceneview.dev/product-configurator.html).
 - **STL, OBJ, PLY and 3MF, since 4.35.0:** the same call, `rememberModelInstance(modelLoader, "models/part.stl")`. SceneView converts the file in memory: no parser, converter or WebView to add. Units, axes, colors and limits: [STL and 3MF on Android](https://sceneview.dev/android-stl-3mf-viewer.html).
-- **Gaussian splats (`.splat`, `.spz`, `.ply`):** `rememberSplatCloud("splats/scan.splat")?.let { SplatNode(splatCloud = it) }`. `.splat` files need 4.84; `.spz` and `.ply` load from a path since 4.45.0. [Show a scan](https://sceneview.dev/docs/gaussian-splats/).
+- **Gaussian splats (`.splat`, `.spz`, `.ply`):** `rememberSplatCloud("splats/scan.splat")?.let { SplatNode(splatCloud = it) }`. Import `io.github.sceneview.rememberSplatCloud`; size the scan with `scale = Scale(0.5f)`, `SplatNode` has no `scaleToUnits`. `.splat` files need 4.84; `.spz` and `.ply` load from a path since 4.45.0. [Show a scan](https://sceneview.dev/docs/gaussian-splats/).
 - **AR with ARCore:** `AutoPlacementScene` puts any of these models on the floor or a table without a tap, since 4.39.0. `ARSceneView { }` takes the same nodes, splats included.
 - **A phone without ARCore:** no crash and nothing to catch. The AR scene offers to install or update it, and `onARCoreAvailability` gets `ARCoreAvailability.Unsupported` on a phone that cannot run it: show the model in `SceneView { }` there. [Handle every phone](https://sceneview.dev/docs/recipes/ar-without-arcore/).
 - **Jetpack Compose only:** `SceneView { }` and `ARSceneView { }` are composables, with no View to wrap, no XML layout and no game engine.
@@ -352,6 +352,18 @@ underlying classes. Do not import them for these composables: import one only to
 `var chair by remember { mutableStateOf<ModelNode?>(null) }`. There are no top-level
 `io.github.sceneview.ModelNode` or `io.github.sceneview.ar.AnchorNode` functions.
 
+**Names that assistants make up.** None of these exists in 4.x:
+
+| Not in 4.x | Write |
+|---|---|
+| `scaleToUnits`, `centerOrigin` or `engine` on `SplatNode` | `SplatNode(splatCloud = it, scale = Scale(0.5f))` |
+| `rememberSplatCloud` in `io.github.sceneview.splat`, `rememberOnGestureListener` in `io.github.sceneview.ar` | the same names in `io.github.sceneview` |
+| `SceneViewer` in `io.github.sceneview`, `ModelSource` in `io.github.sceneview.model` | both in `io.github.sceneview.compose` |
+| `onTap`, `onTapOnPlane`, `planeDetection` or `childNodes` on `ARSceneView` | `AutoPlacementScene`, which needs no tap, or `onGestureListener = rememberOnGestureListener(onSingleTapConfirmed = { event, node -> … })` with `frame.hitTest(event)` |
+| `onViewCreated` on `SceneView`, to see through it | `stage = SceneStage.Studio` from 4.84, or `surfaceType = SurfaceType.TextureSurface, isOpaque = false` |
+| `ModelNode(…).apply { isEditable = true }` | `ModelNode(…, isEditable = true)`. The call returns nothing; the other properties go in `apply = { … }` |
+| `ModelLoadState.Success`, `ModelLoadState.Error` | `ModelLoadState.Ready`, `ModelLoadState.Failed` |
+
 The entry points and the `remember…` helpers of their parameters are in `io.github.sceneview` (3D)
 or `io.github.sceneview.ar` (AR):
 ```kotlin
@@ -362,7 +374,8 @@ import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoadState
 import io.github.sceneview.rememberModelLoader
-import io.github.sceneview.rememberOnGestureListener   // not io.github.sceneview.gesture
+import io.github.sceneview.rememberOnGestureListener   // not .gesture or .ar
+import io.github.sceneview.rememberSplatCloud   // not .splat
 import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.ar.rememberARCameraNode
 import io.github.sceneview.ar.arcore.createAnchorOrNull   // Trackable / HitResult extensions
@@ -1901,9 +1914,16 @@ suspend fun loadSplatCloud(context: Context, fileLocation: String): SplatCloud
 
 Usage:
 ```kotlin
-val cloud = rememberSplatCloud("splats/scan.spz") // SplatCloud? — null while loading; "scan.splat" needs 4.84
-SceneView {
-    cloud?.let { SplatNode(splatCloud = it) }        // re-sorts off the main thread as the camera moves
+import androidx.compose.runtime.Composable
+import io.github.sceneview.SceneView
+import io.github.sceneview.rememberSplatCloud
+
+@Composable
+fun ScanScreen() {
+    val cloud = rememberSplatCloud("splats/scan.spz") // SplatCloud? — null while loading; "scan.splat" needs 4.84
+    SceneView {
+        cloud?.let { SplatNode(splatCloud = it) }     // re-sorts off the main thread as the camera moves
+    }
 }
 ```
 
@@ -2256,7 +2276,18 @@ a path with fewer than 2 points, throws `IllegalArgumentException`.
 Read once by `MeshNode`: `primitiveType`, `boundingBox`.
 Build the buffers with `Geometry.Builder`, which takes plain `Geometry.Vertex(position, normal, uvCoordinate, color)` records — generate them however you like:
 ```kotlin
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
+import com.google.android.filament.MaterialInstance
+import com.google.android.filament.RenderableManager
 import dev.romainguy.kotlin.math.normalize
+import io.github.sceneview.SceneScope
+import io.github.sceneview.geometries.Geometry
+import io.github.sceneview.math.Direction
+import io.github.sceneview.math.Position
+import io.github.sceneview.safeDestroyGeometry
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -4394,6 +4425,9 @@ material instance — the shader maps each of the 12 label ordinals to a fixed c
 ordinal `0`, stays transparent):
 
 ```kotlin
+import com.google.android.filament.MaterialInstance
+import com.google.android.filament.Texture
+import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.material.setSemanticsOpacity
 
 // `labels` is the R8 texture that holds `semanticImage()`: upload it again each frame.
@@ -7200,15 +7234,22 @@ bridge.requestSaveAndShare { result: RerunBridge.ShareResult ->
 ### Android — `rememberRerunBridge`
 
 ```kotlin
+import android.content.pm.ApplicationInfo
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.ar.rerun.rememberRerunBridge
 
 @Composable
 fun ARDebugScreen() {
+    val debuggable = (LocalContext.current.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
     val bridge = rememberRerunBridge(
         host = "127.0.0.1",          // paired with `adb reverse tcp:9876 tcp:9876`
         port = 9876,
         rateHz = 10,                  // throttle; 0 = unlimited
-        enabled = BuildConfig.DEBUG   // no-op in release builds
+        enabled = debuggable   // no-op in release builds
     )
 
     ARSceneView(
@@ -7333,8 +7374,17 @@ The MCP exposes 5 tools: `setup_rerun_project`, `generate_ar_logger`, `generate_
 `SceneRecorder` (`io.github.sceneview.capture.SceneRecorder`) turns a `SceneView` or `ARSceneView` into a **shareable photo or video of exactly what the scene renders** — in AR, the camera feed and the virtual content composited. Never your Compose UI, no MediaProjection consent dialog, no `mediaProjection` foreground service. Built on `SurfaceMirrorer` (below), which stays available for custom encoders. `AutoPlacementScene` has no `surfaceMirrorer` parameter: use `ARSceneView(surfaceMirrorer = recorder.surfaceMirrorer)` for AR photo or video capture.
 
 ```kotlin
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
+import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.capture.VideoSettings
 import io.github.sceneview.capture.rememberSceneRecorder
+import java.io.File
+import kotlinx.coroutines.launch
 
 @Composable
 fun CapturableARScreen() {
@@ -7410,8 +7460,18 @@ ARCore captures the **entire** AR session (camera frames, IMU, planes, depth, an
 ### Record a session
 
 ```kotlin
-import io.github.sceneview.ar.recording.rememberARRecorder
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import io.github.sceneview.ar.ARSceneView
+import io.github.sceneview.ar.recording.rememberARRecorder
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -7738,6 +7798,10 @@ directly: with *Touch feedback* off, **nothing vibrates**.
 ### Android (Jetpack Compose)
 
 ```kotlin
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import io.github.sceneview.haptic.rememberHapticFeedback
 
 @Composable
@@ -8600,6 +8664,17 @@ Draw strokes with `TubeNode`, not `LineNode` / `PathNode`: those use `PrimitiveT
 every mobile backend rasterizes at one device pixel with no width control — invisible on a phone.
 
 ```kotlin
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import io.github.sceneview.SceneView
+import io.github.sceneview.math.Position
+import io.github.sceneview.math.catmullRomSpline
+import io.github.sceneview.math.colorOf
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberEnvironmentLoader
+import io.github.sceneview.rememberMaterialLoader
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -8728,9 +8803,24 @@ Glasses or a hat: a `Node` at the pose of the face. Its origin is behind the nos
 bones; +Y goes to the top of the head and +Z out of the nose, in meters.
 
 ```kotlin
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.google.ar.core.AugmentedFace
+import com.google.ar.core.Config
 import com.google.ar.core.Pose
+import com.google.ar.core.Session
+import com.google.ar.core.TrackingState
+import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.ar.arcore.position
 import io.github.sceneview.ar.arcore.rotation
+import io.github.sceneview.ar.frontCameraConfig
+import io.github.sceneview.math.Position
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
 
 @Composable
 fun ARGlasses() {
@@ -8821,6 +8911,19 @@ A tenant keeps how the room looked on the day they moved in. `ARRecorder` writes
 today or next year. The file is the record: keep it, and pass it again on any later launch.
 
 ```kotlin
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.ar.recording.rememberARRecorder
 import java.io.File
@@ -8861,6 +8964,17 @@ grows as the user walks, furniture hides floor, and two patches that overlap cou
 ARCore merges them. Never present it as a surveyed figure.
 
 ```kotlin
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import com.google.ar.core.Plane
 import com.google.ar.core.TrackingState
 import io.github.sceneview.ar.ARSceneView
@@ -8917,9 +9031,22 @@ meters: draw it, or hand the corners to whatever makes the listing. No plan file
 is exported by the SDK or the demo — the demo exports `.rrd`, `.glb` and `.ply`.
 
 ```kotlin
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.dp
 import com.google.ar.core.Plane
 import com.google.ar.core.TrackingState
 import io.github.sceneview.ar.ARSceneView
@@ -9643,6 +9770,15 @@ config changes) and `rememberUnsavedCameraState(...)`.
 
 ```kotlin
 // commonMain — compiles and runs on Android today
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import io.github.sceneview.compose.EnvironmentSource
+import io.github.sceneview.compose.Lighting
+import io.github.sceneview.compose.ModelSource
+import io.github.sceneview.compose.SceneViewer
+import io.github.sceneview.compose.rememberCameraState
+
 @Composable
 fun ModelScreen() {
     val camera = rememberCameraState(distance = 4f, elevation = 15f)
