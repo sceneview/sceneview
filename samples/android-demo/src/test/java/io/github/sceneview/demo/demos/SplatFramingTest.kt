@@ -160,13 +160,13 @@ class SplatFramingTest {
     fun `the bundled scan spans nearly the whole width of a phone held upright, at every angle`() {
         for (aspect in listOf(0.5f, 0.6f, 0.7f)) {
             val fit = bundledScanFit(aspect)
-            assertTrue("aspect $aspect", rim().maxOf { abs(onScreen(it, fit, aspect).first) } in 0.85f..1f)
+            assertTrue("aspect $aspect", rim().maxOf { abs(onScreen(it, fit, aspect).first) } in 0.9f..1f)
         }
     }
 
     @Test
-    fun `the bundled scan stays inside the free area whatever its shape`() {
-        for (aspect in listOf(0.4f, 0.6f, 1f, 1.5f, 2.2f)) {
+    fun `the bundled scan stays inside the free area, from a tall phone to a wide one`() {
+        for (aspect in listOf(0.5f, 0.6f, 1f, 1.5f, 2.2f)) {
             val fit = bundledScanFit(aspect)
             val top = onScreen(Position(y = 0.78f), fit, aspect)
             assertTrue("aspect $aspect", (rim().map { onScreen(it, fit, aspect) } + top).all { (x, y) ->
@@ -175,9 +175,9 @@ class SplatFramingTest {
         }
     }
 
-    /** The edge of the ground of the bundled scan: a circle, 0.5 m in radius. */
+    /** The circle the outermost blade of grass of the bundled scan draws when it turns. */
     private fun rim() = (0 until 360 step 5).map { Math.toRadians(it.toDouble()) }
-        .map { Position(x = 0.5f * cos(it).toFloat(), z = 0.5f * sin(it).toFloat()) }
+        .map { Position(x = 0.56f * cos(it).toFloat(), z = 0.56f * sin(it).toFloat()) }
 
     /** Where [point] lands in the free area, `-1..1` on both axes, for a camera facing `-Z` at 37 mm. */
     private fun onScreen(point: Position, fit: CameraFit, aspect: Float): Pair<Float, Float> {

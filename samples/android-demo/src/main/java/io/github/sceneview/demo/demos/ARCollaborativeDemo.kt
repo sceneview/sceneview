@@ -525,12 +525,12 @@ private fun PeerTag(
                 pulse.animateTo(0f, SceneViewTokens.Motion.fade())
             }
     }
+    val edge = LocalStageChrome.current.edgeRing
     GlassPill(
         modifier
-            .background(Color(0xCC121419), RoundedCornerShape(SceneViewTokens.Radius.full))
             .border(
                 width = if (pulse.value > 0.05f) SceneViewTokens.Layout.selectedOutlineWidth else 1.dp,
-                color = if (pulse.value > 0.05f) color.copy(alpha = pulse.value.coerceAtLeast(0.45f)) else Color(0x5CFFFFFF),
+                color = if (pulse.value > 0.05f) color.copy(alpha = pulse.value.coerceAtLeast(0.45f)) else edge,
                 shape = RoundedCornerShape(SceneViewTokens.Radius.full),
             ),
     ) {
@@ -546,7 +546,7 @@ private fun PeerTag(
 
 /**
  * Distinct, purple-free studio colours for Designer (Cobalt) and Client (Warm Copper), legible
- * in both light and dark modes on the floor ring, camera cone and smoked-glass peer tag.
+ * in both light and dark modes on the floor ring, camera cone and glass peer tag.
  */
 private fun peerColor(index: Int, dark: Boolean): Color = when (index) {
     0 -> if (dark) Color(0xFF6EA8FF) else Color(0xFF005BC1)

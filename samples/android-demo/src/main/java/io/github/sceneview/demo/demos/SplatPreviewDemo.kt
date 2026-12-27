@@ -87,7 +87,7 @@ private const val SCAN_HEIGHT = 0.78f
  * Half the side of the box the camera frames, for a scan 0.5 m in radius. A round scan does not reach
  * the corners of its own box: framed on it, the scan is left with 60 % of the width of a phone.
  */
-private const val SCAN_FRAME_RADIUS = 0.43f
+private const val SCAN_FRAME_RADIUS = 0.46f
 
 /** A little longer than the default 28 mm, which stretches the near side of the scan. */
 private const val SCAN_FOCAL_LENGTH_MM = 37.0
@@ -98,8 +98,8 @@ private const val TAG = "SplatPreviewDemo"
  * **Open a 3D scan** — the demo answers one question a developer actually has: *what does a
  * capture made with Scaniverse / Polycam / Luma look like in my app, and what does it cost?*
  *
- * Everything on screen comes from the file: the point count, its size on disk, how long it took
- * to decode. The single control is the one that matters in production — how many of those points
+ * Everything on screen comes from the capture: the points it is drawn with, its size on disk, how
+ * long it took to open. The single control is the one that matters in production — how many of those points
  * you draw ([io.github.sceneview.node.SplatNode.splatCount]), which is how a large capture stays
  * smooth on a cheaper phone without re-exporting anything.
  *
@@ -108,8 +108,8 @@ private const val TAG = "SplatPreviewDemo"
  * it moves, so the translucent points composite correctly from every angle.
  *
  * The bundled scan is cut out by [withoutHaze] and stands in the app: the theme shows behind it and
- * it has a shadow. A scan the user opens can be a whole room or fade out
- * into anything, so it keeps every point and the black view.
+ * it has a shadow. A scan the user opens can be a whole room or fade out into anything, so it keeps
+ * every point and the black view.
  */
 @Composable
 fun SplatPreviewDemo(onBack: () -> Unit) {
@@ -154,7 +154,8 @@ fun SplatPreviewDemo(onBack: () -> Unit) {
                 val startedAt = System.nanoTime()
                 val cloud = loadSplatCloud(context, source.absolutePath)
                 withContext(Dispatchers.Default) {
-                    loadedScan(cloud, size.toInt(), startedAt, requireNotNull(file.format))
+                    val framing = scanFraming(cloud, requireNotNull(file.format))
+                    loadedScan(cloud, size.toInt(), startedAt, framing)
                 }
             } else {
                 val bytes = withContext(Dispatchers.IO) {
@@ -163,7 +164,7 @@ fun SplatPreviewDemo(onBack: () -> Unit) {
                 withContext(Dispatchers.Default) {
                     val startedAt = System.nanoTime()
                     val cloud = SplatParser.parse(bytes).withoutHaze(MAX_POINT_RADIUS)
-                    loadedScan(cloud, bytes.size, startedAt, ModelFormat.SPZ)
+                    loadedScan(cloud, bytes.size, startedAt, framing = null)
                 }
             }
             drawnPoints = loaded.cloud.count
@@ -296,10 +297,10 @@ fun SplatPreviewDemo(onBack: () -> Unit) {
                 ),
                 onFrame = onFrame,
             ) {
-                if (loaded != null) SplatNode(
+                if (loaded != null && framing != null) SplatNode(
                     splatCloud = loaded.cloud,
                     splatCount = drawnPoints,
-                    rotation = loaded.framing.rotation,
+                    rotation = framing.rotation,
                     apply = showNode,
                 )
             }
@@ -313,7 +314,11 @@ fun SplatPreviewDemo(onBack: () -> Unit) {
  * for a stain on any other background.
  */
 internal fun SplatCloud.withoutHaze(maxRadius: Float): SplatCloud {
-    val kept = (0 until count).filter { i -> (0..2).all { axis -> scales[i * 3 + axis] <= maxRadius } }
+    fun isSharp(i: Int) = (0..2).all { axis -> scales[i * 3 + axis] <= maxRadius }
+    // Counted first: a list would box a quarter of a million indices while both clouds are in memory.
+    val kept = IntArray((0 until count).count(::isSharp))
+    var next = 0
+    for (i in 0 until count) if (isSharp(i)) kept[next++] = i
     fun FloatArray.pick(stride: Int) =
         FloatArray(kept.size * stride) { this[kept[it / stride] * stride + it % stride] }
     return SplatCloud(
@@ -326,13 +331,14 @@ internal fun SplatCloud.withoutHaze(maxRadius: Float): SplatCloud {
     )
 }
 
-private fun loadedScan(cloud: SplatCloud, bytes: Int, startedAt: Long, format: ModelFormat) =
-    LoadedScan(cloud, scanFraming(cloud, format), bytes, (System.nanoTime() - startedAt) / 1_000_000)
+private fun loadedScan(cloud: SplatCloud, bytes: Int, startedAt: Long, framing: ScanFraming?) =
+    LoadedScan(cloud, framing, bytes, (System.nanoTime() - startedAt) / 1_000_000)
 
 /** The decoded capture plus the facts the screen reports about the file it came from. */
 private data class LoadedScan(
     val cloud: SplatCloud,
-    val framing: ScanFraming,
+    /** Where to see an opened scan from. `null` for the bundled one, see [bundledScanFit]. */
+    val framing: ScanFraming?,
     val fileBytes: Int,
     val decodeMillis: Long,
 )
@@ -405,7 +411,7 @@ internal data class ScanFraming(val target: Position, val cameraPosition: Positi
 
 /**
  * Frames the bundled scan, seen from a little above, in a free area of [aspect] (width / height): it
- * spans nearly the whole width of a phone held upright, and four fifths of the height of a wide one.
+ * spans nearly the whole width of a phone held upright, and two thirds of the height of a wide one.
  */
 internal fun bundledScanFit(aspect: Float): CameraFit = checkNotNull(
     fitCameraToBounds(
@@ -417,7 +423,7 @@ internal fun bundledScanFit(aspect: Float): CameraFit = checkNotNull(
         verticalFovDegrees = verticalFovDegreesForFocalLength(SCAN_FOCAL_LENGTH_MM),
         aspect = aspect.toDouble(),
         widthFill = 1f,
-        heightFill = 0.8f,
+        heightFill = 0.65f,
     )
 ) { "the scan has a volume to frame" }
 

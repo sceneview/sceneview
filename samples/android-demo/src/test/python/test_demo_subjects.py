@@ -167,7 +167,7 @@ class DemoSubjectsTest(unittest.TestCase):
             "air_jordan_1",
         )}, selected_paths)
 
-    def test_grounding_and_labels_use_loaded_bounds(self):
+    def test_grounding_uses_loaded_bounds_and_names_are_no_billboards(self):
         source = (SOURCES / "demos/ContactShadowPreviewDemo.kt").read_text()
         grounding_source = (SOURCES / "demos/ContactShadowGrounding.kt").read_text()
         self.assertIn("groundedSubject?.model?.restPoseBoundingBox?.toAabb()", source)
