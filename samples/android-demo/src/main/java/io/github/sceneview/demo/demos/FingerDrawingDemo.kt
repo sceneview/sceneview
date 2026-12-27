@@ -508,7 +508,6 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
 private fun QuickInkBar(selectedColorIndex: Int, onSelectColor: (Int) -> Unit) {
     GlassChipBar(modifier = Modifier.selectableGroup()) {
         PAINT_COLORS.forEachIndexed { index, color ->
-        PAINT_COLORS.forEachIndexed { index, color ->
             ColorSwatch(
                 fill = SolidColor(color),
                 label = stringResource(PAINT_COLOR_NAMES[index]),
