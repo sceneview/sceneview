@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { LATEST_SCENEVIEW_RELEASE } from "./generated/version.js";
 import { SAMPLES } from "./samples.js";
+import { composableOverloads } from "./signatures.js";
 import { formatValidationReport, validateCode } from "./validator.js";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -1062,6 +1063,26 @@ describe("symbols/unknown-parameter", () => {
     expect(hasRule("AutoPlacementNode(placement, state, bogus = 1f)", RULE)).toBe(true);
     expect(validateCode("AutoPlacementNode(placement, state, size = frame) { }")).toEqual([]);
     expect(validateCode(SAMPLES["ar-wall-placement"].code)).toEqual([]);
+  });
+
+  it("takes what the next release adds, in the overload that gets it", () => {
+    const recorded =
+      "AutoPlacementScene(assetReady = true, surfaceMirrorer = recorder.surfaceMirrorer) { }";
+    expect(validateCode(recorded)).toEqual([]);
+    const sized = "SplatNode(cloud, scaleToUnits = 1f, centerOrigin = Position(0f, -1f, 0f))";
+    expect(hasRule(sized, RULE)).toBe(false);
+
+    const around = (name: string, parameter: string) =>
+      (composableOverloads(name) ?? [])
+        .map((overload) => overload.map(({ name }) => name))
+        .filter((names) => names.includes(parameter))
+        .map((names) => names.slice(names.indexOf(parameter) - 1, names.indexOf(parameter) + 2));
+    expect(around("AutoPlacementScene", "surfaceMirrorer")).toEqual([
+      ["sceneContent", "surfaceMirrorer", "content"],
+    ]);
+    expect(around("SplatNode", "scaleToUnits")).toEqual([
+      ["shownSplats", "scaleToUnits", "centerOrigin"],
+    ]);
   });
 
   it("fires on an engine passed to a node composable", () => {
