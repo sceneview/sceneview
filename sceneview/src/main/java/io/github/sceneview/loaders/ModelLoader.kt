@@ -2276,7 +2276,11 @@ private fun Buffer.toFilamentModelSource(
     fun prepare(buffer: Buffer, externalWebP: Set<String>): FilamentModelSource {
         beforeParse()
         // Only the loader's own reads try again, once the abandoned loads have freed their file.
-        val gltf = GltfLimits.parse(buffer, throwOutOfMemory = ownsSource && ModelLoadsInFlight.abandonedCount > 0)
+        val gltf = GltfLimits.parse(
+            buffer,
+            throwOutOfMemory = ownsSource && ModelLoadsInFlight.abandonedCount > 0,
+            expectGltf = true,
+        )
         val prepared = GltfMaterialCompatibility.prepare(buffer, ownsSource || buffer !== source, gltf)
         return FilamentModelSource(prepared, if (prepared === buffer) gltf else gltf.movedTo(prepared), externalWebP)
     }

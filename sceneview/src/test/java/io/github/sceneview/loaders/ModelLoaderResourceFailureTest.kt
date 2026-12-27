@@ -18,6 +18,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -36,6 +37,7 @@ import org.robolectric.annotation.LooperMode
 import org.robolectric.shadows.ShadowLog
 import java.io.File
 import java.nio.Buffer
+import java.nio.ByteBuffer
 import java.util.Collections
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -525,6 +527,46 @@ class ModelLoaderResourceFailureTest {
         assertTrue(warnings().none { "DEMO" in it.msg })
         assertEquals(listOf(ASSET), destroyedAssets.toList())
         assertEquals(emptyList<Long>(), begunAssets.toList())
+    }
+
+    @Test
+    fun `a number outside Double range in extras cannot bypass the glTF checks`() {
+        val json = """{"extras":{"value":1e309},"asset":{"version":"2.0"}}"""
+        for (source in listOf(glb(json), ByteBuffer.wrap(json.toByteArray()))) {
+            assertThrows(GltfLimitException::class.java) { GltfLimits.check(source, 0) }
+            val failure = assertThrows(GltfLimitException::class.java) { loader.createModel(source) }
+            assertTrue(failure.message!!, "JSON" in failure.message!!)
+        }
+        assertFalse(loader.hasGltfLoaders)
+    }
+
+    @Test
+    fun `a glTF identified only by extension must also pass the checks`() {
+        val file = gltfIn("""{"extras":{"value":1e309}}""", emptyMap())
+        assertThrows(GltfLimitException::class.java) { loader.createModel(file) }
+        assertFalse(loader.hasGltfLoaders)
+    }
+
+    @Test
+    fun `a number Android can read in an array but cannot write fails a required repair`() {
+        val source = glb("""{"asset":{"version":"2.0"},"extras":[1e309],
+            "materials":[{"extensions":{"KHR_materials_specular":{}}}]}""")
+        assertThrows(GltfLimitException::class.java) { loader.createModel(source) }
+    }
+
+    @Test
+    fun `a failed reparse of an embedded URI cannot undo a required repair`() {
+        val uri = "data:" + "x".repeat(1024) + "\\uZZZZ" // Beyond the header kept by reducedJson.
+        val source = glb("""{"extras":"$uri","materials":[{"extensions":{"KHR_materials_specular":{}}}]}""")
+        assertThrows(GltfLimitException::class.java) { loader.createModel(source) }
+        assertFalse(loader.hasGltfLoaders)
+    }
+
+    @Test
+    fun `a repeated attribute is caught before JSONObject hides it`() {
+        val source = glb("""{"meshes":[{"primitives":[{"attributes" : {"POSITION":0,"POSITION":1}}]}]}""")
+        assertThrows(GltfLimitException::class.java) { loader.createModel(source) }
+        assertFalse(loader.hasGltfLoaders)
     }
 
     @Test

@@ -16,6 +16,65 @@ import java.nio.ByteOrder
 @RunWith(RobolectricTestRunner::class)
 class GltfVertexCompatibilityTest {
     @Test
+    fun a_gap_in_the_colour_sets_still_costs_a_buffer_per_colour() {
+        val source = text("""{"asset":{"version":"2.0"},"nodes":[{"mesh":0}],"accessors":[
+            {"componentType":5126,"type":"VEC3","count":3,"min":[0,0,0],"max":[0,0,0]},
+            {"componentType":5126,"type":"VEC2","count":3},{"componentType":5121,"type":"VEC4","count":3},
+            {"componentType":5126,"type":"VEC4","count":3}],"meshes":[{"primitives":[{"attributes":{
+            "POSITION":0,"NORMAL":0,"TEXCOORD_0":1,"TEXCOORD_1":1,"JOINTS_0":2,"WEIGHTS_0":3,
+            "COLOR_3":3,"COLOR_1":3,"COLOR_0":3}}]}]}""")
+        val attributes = preparedJson(source).getJSONArray("meshes").getJSONObject(0)
+            .getJSONArray("primitives").getJSONObject(0).getJSONObject("attributes")
+        assertEquals(8, attributes.length())
+        assertTrue(attributes.has("COLOR_0"))
+        assertTrue(attributes.has("COLOR_1"))
+        assertFalse(attributes.has("COLOR_3"))
+    }
+
+    @Test
+    fun bare_texcoord_is_set_zero_and_its_packed_bytes_are_realigned() {
+        val source = glb("""{"asset":{"version":"2.0"},"nodes":[{"mesh":0}],
+            "buffers":[{"byteLength":6}],"bufferViews":[{"buffer":0,"byteLength":6}],
+            "accessors":[{"bufferView":0,"componentType":5121,"normalized":true,"type":"VEC2","count":3},
+                         {"componentType":5126,"type":"VEC3","count":3,"min":[0,0,0],"max":[0,0,0]}],
+            "meshes":[{"primitives":[{"attributes":{"POSITION":1,"TEXCOORD":0}}]}]}""", ByteArray(8))
+        val json = preparedJson(source)
+        val view = json.getJSONArray("accessors").getJSONObject(0).getInt("bufferView")
+        assertEquals(4, json.getJSONArray("bufferViews").getJSONObject(view).optInt("byteStride"))
+    }
+
+    @Test
+    fun two_names_for_one_vertex_binding_leave_a_buffer_unused() {
+        val source = text("""{"meshes":[{"primitives":[{"attributes":{"POSITION":0,"POSITION_1":1}}]}]}""")
+        assertThrows(GltfLimitException::class.java) { GltfMaterialCompatibility.prepare(source) }
+    }
+
+    @Test
+    fun a_joint_index_cannot_be_a_float() {
+        val source = text("""{"accessors":[{"componentType":5126,"type":"VEC4","count":3}],
+            "meshes":[{"primitives":[{"attributes":{"JOINTS":0}}]}]}""")
+        assertThrows(GltfLimitException::class.java) { GltfMaterialCompatibility.prepare(source) }
+    }
+
+    @Test
+    fun a_stride_that_wraps_to_zero_in_filament_is_realigned() {
+        val source = glb("""{"buffers":[{"byteLength":258}],
+            "bufferViews":[{"buffer":0,"byteLength":258,"byteStride":256}],
+            "accessors":[{"bufferView":0,"componentType":5121,"type":"VEC2","count":2}],
+            "meshes":[{"primitives":[{"attributes":{"TEXCOORD_0":0}}]}]}""", ByteArray(260))
+        assertEquals(4, preparedJson(source).getJSONArray("bufferViews").getJSONObject(1).getInt("byteStride"))
+    }
+
+    @Test
+    fun an_extra_uv_set_is_skipped_but_a_texture_cannot_index_it() {
+        val source = text("""{"accessors":[{"componentType":5121,"type":"VEC2","count":3}],
+            "meshes":[{"primitives":[{"attributes":{"TEXCOORD_8":0},"material":0}]}],
+            "nodes":[{"mesh":0}],"materials":[{"normalTexture":{"index":0,"texCoord":8}}],"textures":[{}]}""")
+        assertSame(source, GltfMaterialCompatibility.prepare(source))
+        assertThrows(GltfLimitException::class.java) { GltfLimits.check(source, 0) }
+    }
+
+    @Test
     fun only_colours_over_the_per_primitive_budget_are_removed() {
         fun source(colours: Int, unlit: Boolean, skin: Boolean = false): ByteBuffer {
             val attributes = JSONObject().put("POSITION", 0)
