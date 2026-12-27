@@ -364,6 +364,7 @@ import io.github.sceneview.rememberModelLoadState
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberOnGestureListener   // not io.github.sceneview.gesture
 import io.github.sceneview.ar.ARSceneView
+import io.github.sceneview.ar.ARDefaultCameraNode
 import io.github.sceneview.ar.rememberARCameraNode
 import io.github.sceneview.ar.arcore.createAnchorOrNull   // Trackable / HitResult extensions
 import io.github.sceneview.ar.arcore.getUpdatedPlanes
@@ -419,7 +420,7 @@ import io.github.sceneview.ar.xr.XrHandNode
 **Classes, functions and extensions, by package.** An extension needs its import like any function,
 such as `import io.github.sceneview.ar.arcore.cameraImage` for `frame.cameraImage()`.
 - `io.github.sceneview` (3D, with the imports above): `rememberARView`, `rememberCameraNode`, `rememberCollisionSystem`, `rememberEnvironment`, `rememberEnvironmentLoader`, `rememberFillLightNode`, `rememberMainLightNode`, `rememberMaterialLoader`, `rememberMediaPlayer`, `rememberRenderer`, `rememberRenderInvalidator`, `rememberScene`, `loadSplatCloud`, `rememberSplatCloud`, `rememberView`, `rememberViewNodeManager`, `Aabb`, `CameraFit`, `CinematicCameraProfile`, `CinematicHero`, `DimensionMarks`, `DimensionMarksDefaults`, `DimensionTagClearance`, `ExperimentalSceneViewApi`, `FitMode`, `FrameRatePolicy`, `MediaPlayerState`, `NodeScope`, `RenderInvalidator`, `RenderQuality`, `SceneAutoFitState`, `SceneRenderer`, `SceneScope`, `SurfaceType`, `ViewportPadding`, `applyRenderQuality`, `createDefaultCameraManipulator`, `createEnvironment`, `fitCameraToBounds`, `fitDistanceForBounds`, `fitDistanceForContent`, `fitToBounds`, `frameToBounds`, `frameToContent`, `safeDestroyGeometry`, `toAabb`, `verticalFovDegreesForFocalLength`
-- `io.github.sceneview.ar` (AR, with the imports above): `rememberARCameraStream`, `rememberAREnvironment`, `rememberArGuidanceState`, `rememberAutoPlacementState`, `rememberHostLifecycle`, `ActivityARPermissionHandler`, `ARCameraPermissionOverlay`, `ARCameraPermissionState`, `ARConfigDowngrade`, `ARCoreAvailability`, `ARCoreAvailabilityOverlay`, `ARCoreAvailabilityState`, `ARDefaultCameraNode`, `ARHapticFeedback`, `ARMotionSensorHealth`, `ARPermissionHandler`, `ARSceneScope`, `ARSessionFailure`, `AutoPlacementModel`, `AutoPlacementNode`, `AutoPlacementResult`, `AutoPlacementScene`, `AutoPlacementState`, `CloudAnchorEntry`, `CloudAnchorRegistry`, `FloorWallSeam`, `PlacementBoundsFit`, `PlacementController`, `PlacementReticleStyle`, `PlacementSize`, `PlacementSurface`, `PlaneDiscoveryGuide`, `SharedPreferencesCloudAnchorRegistry`, `WallPlacementPhase`, `createARCameraStream`, `frontCameraConfig`, `highestResolutionCameraConfig`, `placementBoundsFit`, `probeARMotionSensors`
+- `io.github.sceneview.ar` (AR, with the imports above): `rememberARCameraStream`, `rememberAREnvironment`, `rememberArGuidanceState`, `rememberAutoPlacementState`, `rememberHostLifecycle`, `ActivityARPermissionHandler`, `ARCameraPermissionOverlay`, `ARCameraPermissionState`, `ARConfigDowngrade`, `ARCoreAvailability`, `ARCoreAvailabilityOverlay`, `ARCoreAvailabilityState`, `ARHapticFeedback`, `ARMotionSensorHealth`, `ARPermissionHandler`, `ARSceneScope`, `ARSessionFailure`, `AutoPlacementModel`, `AutoPlacementNode`, `AutoPlacementResult`, `AutoPlacementScene`, `AutoPlacementState`, `CloudAnchorEntry`, `CloudAnchorRegistry`, `FloorWallSeam`, `PlacementBoundsFit`, `PlacementController`, `PlacementReticleStyle`, `PlacementSize`, `PlacementSurface`, `PlaneDiscoveryGuide`, `SharedPreferencesCloudAnchorRegistry`, `WallPlacementPhase`, `createARCameraStream`, `frontCameraConfig`, `highestResolutionCameraConfig`, `placementBoundsFit`, `probeARMotionSensors`
 - `io.github.sceneview.math`: `Transform`, `Position2`, `colorOf`, `toQuaternion`, `toRotation`, `lookAt`, `lerp`, `slerp`, `catmullRomSpline`
 - `io.github.sceneview.model`: `Model`, `ModelInstance`, `AnimationEnvelope`, `animationEnvelope`, `restPoseBoundingBox`
 - `io.github.sceneview.loaders`: `ModelLoader`, `MaterialLoader`, `EnvironmentLoader`, `ModelLoadProgress`, `UnsupportedGltfExtensionException`
@@ -994,28 +995,6 @@ fun MyARScreen() {
 }
 ```
 
-### Object exposure in AR — brighter or darker objects
-
-Exposure changes the lit objects, never the camera image, which is drawn as ARCore delivers it. For "my object is too dark in the room", set it in stops on your own camera node:
-
-```kotlin
-var stops by remember { mutableFloatStateOf(0f) } // 1f: twice as bright, -1f: half as bright
-val cameraNode = rememberARCameraNode(engine)
-LaunchedEffect(cameraNode, stops) {
-    cameraNode.setExposure(
-        ARDefaultCameraNode.DEFAULT_APERTURE,
-        ARDefaultCameraNode.DEFAULT_SHUTTER_SPEED,
-        ARDefaultCameraNode.DEFAULT_ISO * 2f.pow(stops), // import kotlin.math.pow
-    )
-}
-ARSceneView(engine = engine, cameraNode = cameraNode) { }
-```
-
-Never pass `cameraExposure` for this: every value, 0.5f and 2f included, draws lit objects entirely white. `AutoPlacementScene` has no `cameraNode` parameter: use `ARSceneView`.
-
-- **The object is dark because the room is dark:** the light follows ARCore's estimate. Keep it constant with `sessionConfiguration = { _, config -> config.lightEstimationMode = Config.LightEstimationMode.DISABLED }`, also on `AutoPlacementScene`.
-- **The camera image itself is too dark:** ARCore sets the phone's camera by itself and has no exposure setting. Turn on the torch with `flashMode = Config.FlashMode.TORCH`, or give the view a `ColorGrading` with `.toneMapper(ToneMapper.Filmic()).luminanceScaling(true).exposure(1f)`, which brightens the camera image and the objects together. Complete code: https://sceneview.dev/docs/recipes/camera-exposure/#brighten-the-camera-image
-
 ### Tracking-failure messages (user-facing strings)
 
 `TrackingFailureReason` carries the *why* of a tracking loss — surface it to the user with an actionable hint, not a silent black screen. This snippet is self-contained (the `android-demo` sample ships the same mapping, backed by string resources, as `demo/common/TrackingFailureMessages.kt` — copy that file if you want string resources):
@@ -1050,6 +1029,28 @@ Text(hint ?: "Point your camera at a flat surface")
 | `NONE` / `null`            | (helper returns `null` — caller picks the idle hint)      |
 
 Ported from arcore-android-sdk's `common/helpers/TrackingStateHelper.java`.
+
+### Object exposure in AR — brighter or darker objects
+
+Exposure changes the lit objects, never the camera image, which is drawn as ARCore delivers it. For "my object is too dark in the room", set it in stops on your own camera node:
+
+```kotlin
+var stops by remember { mutableFloatStateOf(0f) } // 1f: twice as bright, -1f: half as bright
+val cameraNode = rememberARCameraNode(engine)
+LaunchedEffect(cameraNode, stops) {
+    cameraNode.setExposure(
+        ARDefaultCameraNode.DEFAULT_APERTURE,
+        ARDefaultCameraNode.DEFAULT_SHUTTER_SPEED,
+        ARDefaultCameraNode.DEFAULT_ISO * 2f.pow(stops), // import kotlin.math.pow
+    )
+}
+ARSceneView(engine = engine, cameraNode = cameraNode) { }
+```
+
+Never pass `cameraExposure` for this: every value, 0.5f and 2f included, draws lit objects entirely white. `AutoPlacementScene` has no `cameraNode` parameter: use `ARSceneView`.
+
+- **The object is dark because the room is dark:** the light follows ARCore's estimate. Keep it constant with `sessionConfiguration = { _, config -> config.lightEstimationMode = Config.LightEstimationMode.DISABLED }`, also on `AutoPlacementScene`.
+- **The camera image itself is too dark:** ARCore sets the phone's camera by itself and has no exposure setting. Turn on the torch with `flashMode = Config.FlashMode.TORCH`, or give the view a `ColorGrading` with `.toneMapper(ToneMapper.Filmic()).luminanceScaling(true).exposure(1f)`, which brightens the camera image and the objects together. Complete code: https://sceneview.dev/docs/recipes/camera-exposure/#brighten-the-camera-image
 
 ### PlaneDiscoveryGuide — plane-discovery onboarding overlay (#2241, v4.19+)
 
