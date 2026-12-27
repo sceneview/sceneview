@@ -119,15 +119,29 @@ fun createEglContext(): EGLContext {
 internal const val DISABLE_GPU_COMPLETE_METRIC = "engine.frame_info.disable_gpu_complete_metric"
 
 /**
+ * The Filament feature flag that runs the shader compiler thread ten nice levels below the
+ * render thread (`ANDROID_PRIORITY_BACKGROUND`) and only raises it while a frame waits for it.
+ *
+ * Off, the thread runs at the render thread's priority, which `ShaderCompilerService::init`
+ * (Filament v1.77.3) calls "the safest choice that avoids priority inversions". A program asked
+ * for ahead of its first draw is the one case where no frame waits: the thread stayed in the
+ * background while a model was held back for its programs, and what the render thread builds in
+ * 0.2 s at a first draw took a second more (Galaxy A05s, #6130). PowerVR and ANGLE keep their
+ * background threads either way.
+ */
+internal const val COMPILER_PRIORITY_MITIGATION = "backend.enable_priority_override_mitigation"
+
+/**
  * Creates the Filament [Engine] SceneView renders with, sharing [eglContext].
  *
- * Built with the `engine.frame_info.disable_gpu_complete_metric` feature flag: a constant flag,
- * only settable at creation.
+ * Built with the `engine.frame_info.disable_gpu_complete_metric` feature flag, and without
+ * `backend.enable_priority_override_mitigation`: constant flags, only settable at creation.
  */
 fun createEngine(eglContext: EGLContext): Engine = try {
     Engine.Builder()
         .sharedContext(eglContext)
         .feature(DISABLE_GPU_COMPLETE_METRIC, true)
+        .feature(COMPILER_PRIORITY_MITIGATION, false)
         .build()
 } catch (e: IllegalStateException) {
     // Filament only says "Couldn't create Engine". How many contexts SceneView still holds tells

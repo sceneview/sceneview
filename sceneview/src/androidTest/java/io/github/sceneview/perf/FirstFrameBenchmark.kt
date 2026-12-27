@@ -1,6 +1,7 @@
 package io.github.sceneview.perf
 
 import android.opengl.EGL14
+import android.opengl.EGLContext
 import android.opengl.GLES20
 import android.os.Bundle
 import android.util.Log
@@ -34,6 +35,7 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
+import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlin.math.roundToLong
 
@@ -57,7 +59,9 @@ import kotlin.math.roundToLong
  * - `models`: assets of this test APK under `first-frame/`, without `.glb`, separated by `+`
  *   (`khronos_fox+khronos_toy_car`);
  * - `shaders`: `ahead` (the loader builds the programs before handing the model out), `atDraw`
- *   (the first draw builds them, as before 4.84.0), or both, the default: `atDraw+ahead`.
+ *   (the first draw builds them, as before 4.84.0), or both, the default: `atDraw+ahead`. And
+ *   `aheadBackground`: `ahead` on an engine with Filament's own default, its compiler thread in
+ *   the background, to tell what the thread's priority is worth.
  *
  * The result is one `FirstFrame` log line and the `firstFrame` instrumentation status, in JSON:
  * - `shownMs`, `completeMs`: from the request to the first frame with the model, then with its
@@ -74,6 +78,7 @@ import kotlin.math.roundToLong
 class FirstFrameBenchmark(private val model: String?, private val shaders: String) {
 
     private val ahead: Boolean = shaders != "atDraw"
+    private val background: Boolean = shaders == "aheadBackground"
 
     @Test
     fun swap() = measure("swap", sceneFirst = true)
@@ -96,7 +101,11 @@ class FirstFrameBenchmark(private val model: String?, private val shaders: Strin
                 if (!sceneFirst) probe.request()
                 activity.setContentView(ComposeView(activity).apply {
                     setContent {
-                        val engine = rememberEngine()
+                        val engine = if (background) {
+                            rememberEngine(engineCreator = ::engineWithBackgroundCompiler)
+                        } else {
+                            rememberEngine()
+                        }
                         val modelLoader = rememberModelLoader(engine)
                         remember(modelLoader) {
                             modelLoader.compileShadersAhead = ahead
@@ -135,7 +144,7 @@ class FirstFrameBenchmark(private val model: String?, private val shaders: Strin
                 instrumentation.runOnMainSync {
                     result.put("scenario", scenario)
                         .put("model", model)
-                        .put("shaders", if (ahead) "ahead" else "atDraw")
+                        .put("shaders", shaders)
                         .put("complete", complete)
                     probe.report(result)
                 }
@@ -295,6 +304,16 @@ class FirstFrameBenchmark(private val model: String?, private val shaders: Strin
                 .put("renderer", if (current) GLES20.glGetString(GLES20.GL_RENDERER) else "unknown")
                 .put("compilerThread", "EGL_KHR_surfaceless_context" in egl)
                 .put("driverParallel", "GL_KHR_parallel_shader_compile" in gl)
+                .put("compilerNice", compilerNice())
+        }
+
+        /** The nice value of Filament's compiler thread: 10 in the background, -4 beside the render thread. */
+        private fun compilerNice(): Any = runCatching {
+            File("/proc/self/task").listFiles().orEmpty()
+                .firstOrNull { File(it, "comm").readText().trim().startsWith("CompilerThread") }
+                // The thread's name, in brackets, can hold spaces: the fields are counted after it.
+                ?.let { File(it, "stat").readText().substringAfterLast(')').trim().split(' ')[16].toInt() }
+        }.getOrNull() ?: "unknown"
         }
     }
 
@@ -321,3 +340,10 @@ class FirstFrameBenchmark(private val model: String?, private val shaders: Strin
         private const val LOAD_TIMEOUT_S = 90L
     }
 }
+
+/** As [io.github.sceneview.createEngine], with the compiler thread where Filament puts it by default. */
+private fun engineWithBackgroundCompiler(eglContext: EGLContext): Engine =
+    Engine.Builder()
+        .sharedContext(eglContext)
+        .feature("engine.frame_info.disable_gpu_complete_metric", true)
+        .build()

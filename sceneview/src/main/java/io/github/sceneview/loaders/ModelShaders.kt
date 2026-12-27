@@ -7,6 +7,7 @@ import androidx.annotation.MainThread
 import com.google.android.filament.Engine
 import com.google.android.filament.Engine.FeatureState
 import com.google.android.filament.Material
+import com.google.android.filament.VertexBuffer.VertexAttribute
 import com.google.android.filament.View
 import com.google.android.filament.gltfio.isReleased
 import io.github.sceneview.EngineRenderInvalidators
@@ -33,10 +34,12 @@ import kotlin.coroutines.resume
  *
  * Only what the frames will use is asked for: for each view drawing with the engine, the one
  * program per material that this view's lights, shadows and fog select
- * ([Engine.compile] reads them from the view), plus its depth program. A model with skins or morph
- * targets asks for both the skinned and the rigid one, since nothing tells which of its meshes are
- * skinned. `Material.compile` is not used: it takes families of variants, a dozen programs for the
- * one that is drawn.
+ * ([Engine.compile] reads them from the view), plus its depth program, skinned for a material
+ * of skinned or morphed meshes, rigid for a material of rigid ones, both only for a material of
+ * both: a program nobody draws is built on the same single compiler thread, ahead of the ones the
+ * model waits for (a skinned model asked for twice its programs until 4.85, and came a second
+ * later on a Galaxy A05s). `Material.compile` is not used: it takes families of variants, a dozen
+ * programs for the one that is drawn.
  *
  * Only a picture that was on screen when the model was asked for is protected: the scene somebody
  * is looking at when they pick another model. It is the scene of the `SceneView` or `ARSceneView`
@@ -84,14 +87,8 @@ internal class ModelShaders(private val engine: Engine, private val modelLoader:
         if (views.isEmpty() || !engine.isValid || model.isReleased) return
         // An instanced model asked for with no instance has no renderable, and no instance to read.
         if (model.renderableEntities.isEmpty()) return
-        val materials = model.instance.materialInstances.mapNotNull { it.materialOrNull }.distinctBy { it.nativeObject }
+        val materials = materialUses(model)
         if (materials.isEmpty()) return
-        val renderables = engine.renderableManager
-        val animated = model.instance.skinCount > 0 || model.renderableEntities.any { entity ->
-            val renderable = renderables.getInstance(entity)
-            renderable != 0 && renderables.getMorphTargetCount(renderable) > 0
-        }
-        val skinning = if (animated) FeatureState.INDETERMINATE else FeatureState.DISABLED
         // The scene of a view can be destroyed one loop before the view leaves: that view is skipped.
         val requests = views.mapNotNull { view ->
             runCatching { view.receivesShadows() }.getOrNull()
@@ -118,14 +115,15 @@ internal class ModelShaders(private val engine: Engine, private val modelLoader:
                         // Filament answers each request for what that request added to the queue,
                         // at once when it added nothing: all of them are waited for.
                         var unanswered = requests.size * materials.size
+                        val skinningOf = materials.associateWith { it.skinning }
                         val answer = Runnable {
                             silent = false
                             if (--unanswered == 0 && continuation.isActive) continuation.resume(Unit)
                         }
                         for ((view, shadows) in requests) {
-                            for (material in materials) {
+                            for ((use, skinning) in skinningOf) {
                                 engine.compile(
-                                    Material.CompilerPriorityQueue.HIGH, material, view, shadows, skinning,
+                                    Material.CompilerPriorityQueue.HIGH, use.material, view, shadows, skinning,
                                     handler, answer,
                                 )
                             }
@@ -146,6 +144,40 @@ internal class ModelShaders(private val engine: Engine, private val modelLoader:
         }
     }
 
+    /**
+     * The materials [model] is drawn with, and whether by skinned or morphed meshes, by rigid
+     * ones, or by both: Filament draws the first with another program than the second.
+     *
+     * Filament does not say whether a renderable is skinned. gltfio skins the meshes of the nodes
+     * that have a skin, and those carry bone indices: a mesh with bone indices in a model with
+     * skins is taken as skinned. Where that is wrong, the program is built at its first draw.
+     */
+    private fun materialUses(model: Model): Collection<MaterialUse> {
+        val renderables = engine.renderableManager
+        val hasSkins = model.instance.skinCount > 0
+        val uses = LinkedHashMap<Long, MaterialUse>()
+        for (entity in model.renderableEntities) {
+            val renderable = renderables.getInstance(entity)
+            if (renderable == 0) continue
+            val morphed = renderables.getMorphTargetCount(renderable) > 0
+            for (primitive in 0 until renderables.getPrimitiveCount(renderable)) {
+                val material = renderables.getMaterialInstanceAt(renderable, primitive).materialOrNull ?: continue
+                val use = uses.getOrPut(material.nativeObject) { MaterialUse(material) }
+                val skinned = morphed ||
+                    (hasSkins && VertexAttribute.BONE_INDICES in renderables.getEnabledAttributesAt(renderable, primitive))
+                if (skinned) use.skinned = true else use.rigid = true
+            }
+        }
+        return uses.values
+    }
+
+    private class MaterialUse(val material: Material) {
+        var skinned = false
+        var rigid = false
+        val skinning: FeatureState
+            get() = skinningFor(skinned, rigid)
+    }
+
     /** Whether what [this] draws receives shadows: shadows on, and a light of its scene casts some. */
     private fun View.receivesShadows(): Boolean {
         if (!isShadowingEnabled) return false
@@ -158,15 +190,22 @@ internal class ModelShaders(private val engine: Engine, private val modelLoader:
         return casts
     }
 
-    private companion object {
-        const val TAG = "ModelShaders"
+    internal companion object {
+        /** The skinning to ask [Engine.compile] for, for a material of [skinned] and [rigid] meshes. */
+        fun skinningFor(skinned: Boolean, rigid: Boolean): FeatureState = when {
+            skinned && rigid -> FeatureState.INDETERMINATE
+            skinned -> FeatureState.ENABLED
+            else -> FeatureState.DISABLED
+        }
+
+        private const val TAG = "ModelShaders"
 
         /**
          * The longest a model is held back for its programs. Past it the model is shown and the
          * programs still missing are built at their first draw: the work done is not lost.
          */
-        const val BUDGET_MS = 3_000L
+        private const val BUDGET_MS = 3_000L
 
-        const val FRAME_MS = 16L
+        private const val FRAME_MS = 16L
     }
 }

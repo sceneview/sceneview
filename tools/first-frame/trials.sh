@@ -12,6 +12,8 @@
 #   MODELS     assets of the test APK under first-frame/, without .glb (default: the five below)
 #   SCENARIOS  default "swap firstScreen"
 #   MODES      default "atDraw ahead": the order the two modes run in for each model.
+#              `aheadBackground` is `ahead` with Filament's compiler thread in the background,
+#              its default: MODES="atDraw aheadBackground ahead" tells what the priority is worth.
 #   PASSES     default 1
 #
 # An emulator's software GPU keeps what it compiled for as long as it lives, whatever is cleared
