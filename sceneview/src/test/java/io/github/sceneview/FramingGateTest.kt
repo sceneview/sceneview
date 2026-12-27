@@ -395,6 +395,35 @@ class FramingGateTest {
         )
     }
 
+    @Test
+    fun aStageWhoseCameraThePersonTookIsNotPending() {
+        // A model added to a scene the person has moved re-arms the fit, and the stage leaves the
+        // camera alone: nobody runs the pass, whatever `autoFitContent` says.
+        fun pending(autoFitContent: Boolean, stageWantsFraming: Boolean) = isFramingPending(
+            autoCenterContent = true,
+            autoCenterPending = false,
+            autoFitContent = autoFitContent,
+            hasCameraManipulator = true,
+            autoFitPending = true,
+            stageWantsFraming = stageWantsFraming
+        )
+        for (autoFitContent in listOf(true, false)) {
+            assertFalse(pending(autoFitContent, stageWantsFraming = false))
+            assertTrue("the stage frames with a manipulator", pending(autoFitContent, stageWantsFraming = true))
+        }
+        assertFalse(
+            "without a manipulator either",
+            isFramingPending(
+                autoCenterContent = false,
+                autoCenterPending = false,
+                autoFitContent = true,
+                hasCameraManipulator = false,
+                autoFitPending = true,
+                stageWantsFraming = false
+            )
+        )
+    }
+
     /** Frames [diagonal] twice so the gate latches on a settled union. */
     private fun FramingGate.settleAt(diagonal: Float) {
         repeat(2) {

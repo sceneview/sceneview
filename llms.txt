@@ -29,12 +29,13 @@ the [source](https://github.com/sceneview/sceneview).
 
 ```kotlin
 import androidx.compose.runtime.Composable
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
 import io.github.sceneview.rememberModelInstance
 
 @Composable
 fun ModelScreen() {
-    SceneView {
+    SceneView(stage = SceneStage.Studio) {
         rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let { instance ->
             ModelNode(modelInstance = instance, scaleToUnits = 1.0f, autoAnimate = true)
         }
@@ -45,6 +46,10 @@ fun ModelScreen() {
 Inside `SceneView`, the scope provides `modelLoader` and the `ModelNode` composable.
 No node import is needed. `io.github.sceneview.node.ModelNode` is the underlying class.
 The safe call skips the node while the model loads or if loading fails.
+
+From 4.84, `stage = SceneStage.Studio` puts the model in your screen: its background shows behind
+the model, a soft shadow grounds it and the camera starts three-quarters above it. Without it, and
+in every earlier version, the scene is an opaque black view, front-on.
 
 Check for newer releases in `https://repo1.maven.org/maven2/io/github/sceneview/sceneview/maven-metadata.xml`
 or on `https://central.sonatype.com/artifact/io.github.sceneview/sceneview`.
@@ -353,6 +358,7 @@ The entry points and the `remember…` helpers of their parameters are in `io.gi
 or `io.github.sceneview.ar` (AR):
 ```kotlin
 import io.github.sceneview.ModelLoadState
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
 import io.github.sceneview.rememberCameraManipulator
 import io.github.sceneview.rememberEngine
@@ -710,13 +716,13 @@ Full signature:
 @Composable
 fun SceneView(
     modifier: Modifier = Modifier,
-    surfaceType: SurfaceType = SurfaceType.Surface,
+    surfaceType: SurfaceType? = null,   // null: a SurfaceView, or a TextureView when `stage` makes the scene see-through
     engine: Engine = rememberEngine(),
     modelLoader: ModelLoader = rememberModelLoader(engine),
     materialLoader: MaterialLoader = rememberMaterialLoader(engine),
     environmentLoader: EnvironmentLoader = rememberEnvironmentLoader(engine),
     view: View = rememberView(engine),
-    isOpaque: Boolean = true,
+    isOpaque: Boolean? = null,          // null: opaque, unless `stage` makes the scene see-through; true or false switches the stage off
     frameRatePolicy: FrameRatePolicy = FrameRatePolicy.OnDemand(), // render-on-demand by default — see note below
     renderInvalidator: RenderInvalidator? = null,   // escape hatch for changes made below the library (direct Filament edits)
     renderQuality: RenderQuality = RenderQuality.Default,   // Cinematic / Default / Performance — see "Render Quality"
@@ -729,7 +735,7 @@ fun SceneView(
     clipToContentPadding: Boolean = false,                 // opaque cover only: skip hidden pixels
     renderer: Renderer = rememberRenderer(engine),
     scene: Scene = rememberScene(engine),
-    environment: Environment = rememberEnvironment(environmentLoader, isOpaque = isOpaque),
+    environment: Environment = rememberEnvironment(environmentLoader),   // the neutral studio; pass yours and the stage steps aside
     mainLightNode: LightNode? = rememberMainLightNode(engine),  // automatically adapted for LDR panoramas
     fillLightNode: LightNode? = rememberFillLightNode(engine),  // directional: no effect beside mainLightNode, see LightNode; omitted for LDR panoramas
     cameraNode: CameraNode = rememberCameraNode(engine),
@@ -744,9 +750,28 @@ fun SceneView(
     onFrame: ((frameTimeNanos: Long) -> Unit)? = null, // observes presented frames; does not keep the loop awake
     onAnimationFrame: ((frameTimeNanos: Long) -> Unit)? = null, // drives animation; keeps OnDemand awake until null
     disallowParentIntercept: Boolean = false, // true keeps drags from a scrolling/draggable Compose parent (Android)
+    stage: SceneStage = SceneStage.None,   // SceneStage.Studio: see-through, grounded, framed — see "Stage"
     content: (@Composable SceneScope.() -> Unit)? = null
 )
 ```
+
+**Stage (`SceneStage.Studio`), from 4.84:** `SceneView(stage = SceneStage.Studio) { ModelNode(…) }` places the model in the app instead of on an opaque black rectangle. The view is **see-through** (a `TextureView`, so the color, gradient or card behind it shows and rounded corners clip it). A **soft contact shadow** lies under the content and follows it when it turns, moves or is scaled; a `ViewNode` casts none. The camera stands **three-quarters above** the content (28° to the right, 18° up, 37 mm) and frames all of it with margins: the content fills 72 % of a full screen or a card, 78 % of a thumbnail under 160 dp. Orbit, pan, pinch and double-tap start from that pose, and once the person has moved the camera it is theirs: a rotation of the device or one more node does not frame the scene again, only entirely new content does. Nothing rotates on its own and nothing is drawn at rest.
+
+The default is `SceneStage.None`: a scene that does not ask for the stage renders as in every earlier version. Write `stage = SceneStage.Studio` in new code that shows a model in a screen, a card or a list.
+
+The stage dresses a scene that sets none of `environment`, `isOpaque`, `mainLightNode`, `fillLightNode`, `cameraNode`, `cameraManipulator`. Pass any of them, `null` included, and that call renders exactly as it does without a stage. `ARSceneView` has no stage.
+
+```kotlin
+SceneView(stage = SceneStage.Studio) { ModelNode(instance) }           // staged
+SceneView { ModelNode(instance) }                                      // SceneStage.None: opaque black, front-on
+SceneView(stage = SceneStage(groundShadow = false)) { … }              // parts: transparentBackground, groundShadow, framing
+SceneView(stage = SceneStage(darkBackground = true)) { … }             // the screen behind is dark, whatever the system theme
+SceneView(stage = SceneStage.Studio, surfaceType = SurfaceType.Surface) { … } // keep the SurfaceView: staged, background opaque
+```
+
+`darkBackground` is `null` by default and follows the system theme: on a dark screen the shadow is fainter and a faint light comes with it. An app that forces its theme passes it.
+
+With your own camera or lights, the parts are still one call each: `isOpaque = false` with `SurfaceType.TextureSurface`, `ShadowGround()`, `autoFitContent = true`.
 
 **Default look (premium product shot):** soft DPCF shadows from a high key light (`DEFAULT_MAIN_LIGHT_DIRECTION`, above and slightly right-front, so the shadow pools under the model), a neutral environment, SSAO at MEDIUM quality with bilateral upsampling, bloom 0.10, FXAA — `RenderQuality.Default`; override with `renderQuality = RenderQuality.Performance` / `Cinematic`, your own `mainLightNode`, or `view.*` options. **Defaults changed in v4.0.10+:** shadows ON for the main light, SSAO + bloom enabled, neutral exposure (~1.0). Tone mapper: Khronos PBR Neutral (#4595 — identity up to 0.76, so base colors display as authored; `rememberARView` keeps Filmic). Old look: `view.colorGrading = ColorGrading.Builder().toneMapper(ToneMapper.Filmic()).build(engine)`. No more "flat-lit chrome look" — drop a model in and it renders cinematic by default.
 
@@ -6888,15 +6913,26 @@ val rotation = quaternion.toRotation(order = RotationsOrder.ZYX)
 ## Surface Types and background
 
 **The background is black by default**: the default environment lights the scene and draws no image.
-To put a color, a gradient or the app's theme behind the model, let Compose draw it. That takes both
-settings: the default surface hides what is behind it, and an opaque scene is black.
+To put a color, a gradient or the app's theme behind the model, ask for the stage: it is see-through,
+grounds the model with a soft shadow and frames it from three-quarters above.
+
+```kotlin
+SceneView(
+    modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
+    stage = SceneStage.Studio,
+) { … }
+```
+
+The stage is for a scene that sets no environment, light or camera of its own. With one of them,
+see-through takes both settings: the default surface hides what is behind it, and an opaque scene
+is black.
 
 ```kotlin
 SceneView(
     modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
     surfaceType = SurfaceType.TextureSurface, // a TextureView. SurfaceType.Surface, the default, is faster
     isOpaque = false,
-)
+) { … }
 ```
 
 An HDR environment draws its own image behind the model. `createSkybox = false` keeps its light only.
