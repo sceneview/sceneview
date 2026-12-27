@@ -113,6 +113,18 @@ internal object GltfLimits {
     /** gltfio's UvMapSize. Extra vertex sets are skipped, but texture references index the map. */
     const val MAX_UV_SETS = 8
 
+    /** AssetLoader::recursePrimitives visits all nodes, including roots outside every scene. */
+    fun referencedMeshes(json: JSONObject): Iterable<Int> {
+        val indices = mutableSetOf<Int>()
+        json.optJSONArray("nodes").forEachObject { _, node ->
+            val mesh = node.opt("mesh") ?: return@forEachObject
+            // cgltf uses atoi even for null (0) or 1e1 (1). When in doubt, keep all checks.
+            if (mesh !is Int) return 0 until (json.optJSONArray("meshes")?.length() ?: 0)
+            indices += mesh
+        }
+        return indices
+    }
+
     /**
      * Parses [source] once, for [Parsed.violations] to check as its external resources arrive.
      *
@@ -334,6 +346,7 @@ internal object GltfLimits {
         val buffers = json.optJSONArray("buffers")
         val nodes = json.optJSONArray("nodes")
         val meshes = json.optJSONArray("meshes")
+        private val builtMeshes by lazy { referencedMeshes(json) }
 
         /**
          * The buffer `uri`s whose decoded name another buffer `uri` decodes to as well, and that no
@@ -529,7 +542,8 @@ internal object GltfLimits {
 
         /** Each primitive's attributes and morph targets agree on a vertex count; its indices are indices. */
         fun checkPrimitives(violations: MutableList<String>) {
-            meshes.forEachObject { meshIndex, mesh ->
+            for (meshIndex in builtMeshes) {
+                val mesh = meshes?.optJSONObject(meshIndex) ?: continue
                 mesh.optJSONArray("primitives").forEachObject { primitiveIndex, primitive ->
                     val name = "primitive $primitiveIndex of mesh $meshIndex"
                     val counts = primitive.optJSONObject("attributes").accessorCounts()
@@ -656,8 +670,8 @@ internal object GltfLimits {
         /** Check each bound texture's UV set and collect the images gltfio decodes. */
         private fun decodedImages(violations: MutableList<String>): Set<Int> {
             val materials = sortedSetOf<Int>()
-            nodes.forEachObject { _, node ->
-                val mesh = meshes?.optJSONObject(node.optInt("mesh", -1)) ?: return@forEachObject
+            for (meshIndex in builtMeshes) {
+                val mesh = meshes?.optJSONObject(meshIndex) ?: continue
                 mesh.optJSONArray("primitives").forEachObject { _, primitive ->
                     if (primitive.has("material")) materials += primitive.optInt("material")
                     primitive.optJSONObject("extensions")?.optJSONObject("KHR_materials_variants")
@@ -875,11 +889,12 @@ internal object GltfLimits {
      * [dataUriInvalidAt]. The payload is counted as cgltf reads it, raw: cgltf never unescapes a
      * JSON string, so a backslash is a character its base64 decoder refuses. In the kept head, `\/`
      * is unescaped, for the image headers read from it, and other escapes are kept whole. A byte
-     * order mark before the JSON is dropped.
+     * order mark before the JSON is dropped. A rewrite needs the same comma handling with
+     * [keepDataUris] so it can write the original payloads in full.
      */
-    internal fun reducedJson(bytes: ByteBuffer, from: Int, length: Int): String {
+    internal fun reducedJson(bytes: ByteBuffer, from: Int, length: Int, keepDataUris: Boolean = false): String {
         val end = from + length
-        val out = Bytes(minOf(length, 1 shl 16))
+        val out = Bytes(if (keepDataUris) length else minOf(length, 1 shl 16))
         var attributesAt = -1
         var attributeNames: MutableSet<String>? = null
         var i = from
@@ -887,6 +902,15 @@ internal object GltfLimits {
         fun isDataUri(at: Int) = at + DATA.size <= end && DATA.indices.all { bytes.get(at + it) == DATA[it] }
         while (i < end) {
             val byte = bytes.get(i++)
+            // cgltf ignores a final comma. Android rejects it in objects and adds a null in arrays.
+            if (byte == COMMA) {
+                val next = bytes.skipModelSpaces(i)
+                if (next < end && bytes.get(next).toInt().toChar() in "}]") continue
+            }
+            // Android reads 010 as octal 8. cgltf reads decimal 10, which can select a different mesh.
+            if (byte == '0'.code.toByte() && i < end && bytes.get(i).toInt().toChar() in '0'..'9' &&
+                out.size > 0 && out.array[out.size - 1].toInt().toChar() in ":,[ \t\r\n"
+            ) continue
             out.add(byte)
             if (byte != QUOTE) {
                 // Vertex attributes are a flat object of name/index pairs.
@@ -895,7 +919,7 @@ internal object GltfLimits {
                 continue
             }
             val start = i - 1
-            if (isDataUri(i)) {
+            if (!keepDataUris && isDataUri(i)) {
                 i = reduceDataUri(bytes, i, end, out)
                 continue
             }
