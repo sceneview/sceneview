@@ -955,6 +955,9 @@ open class CameraGestureDetector(
     fun onDoubleTap(event: MotionEvent) {
         if (!isDoubleTapZoomEnabled) return
         twoFingerTapDown = null
+        // The tap's DOWN reaches this detector after its double tap: close what an earlier stream
+        // left open now, so that DOWN finds nothing to stop and the zoom requested here survives.
+        abandonGesture()
         stopInertia()
         tapDownState.onDoubleTap(event.downTime)
         val touch = touchPair(event)
@@ -995,10 +998,15 @@ open class CameraGestureDetector(
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 twoFingerTapDown = null
+                // A DOWN always starts a new gesture. The previous stream may never have ended
+                // here: the app consumed its UP, a node took it, a parent stole it without a
+                // CANCEL. Updating that old grab from this finger would throw the camera by the
+                // distance between the two touches.
+                val abandoned = abandonGesture()
                 // GestureDetector reports a double tap before this detector sees its second
                 // DOWN. Stop the previous move, without cancelling the move just requested by
                 // that same DOWN. The double-tap path already stopped the previous animation.
-                if (tapDownState.onDown(event.downTime)) stopInertia()
+                if (tapDownState.onDown(event.downTime) || abandoned) stopInertia()
             }
 
             MotionEvent.ACTION_POINTER_DOWN -> {
@@ -1109,6 +1117,22 @@ open class CameraGestureDetector(
         // Same tolerance as [requestZoom]: a Java manipulator compiled before the default method
         // existed must not crash on it.
         runCatching { manipulator.stopInertia() }
+    }
+
+    /**
+     * Closes the gesture of a stream that never delivered its `UP` or `CANCEL`, and forgets the
+     * moves it was still weighing. Returns whether the manipulator was holding a gesture: like a
+     * cancelled one it is not a release, so the caller stops the coast its end may have started.
+     * Without a gesture the manipulator is told nothing: a plain `DOWN` stays silent.
+     */
+    private fun abandonGesture(): Boolean {
+        if (currentGesture == Gesture.NONE) {
+            tentativeOrbitEvents.clear()
+            tentativePairEvents.clear()
+            return false
+        }
+        endGesture()
+        return true
     }
 
     private fun endGesture() {

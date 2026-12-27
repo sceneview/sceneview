@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- **A touch always starts a new gesture ([#6177](https://github.com/sceneview/sceneview/pull/6177)).** When an app consumed the end of a touch in `onTouchEvent`, the next touch threw the camera by the distance between the two fingers, kept dragging the previous editable node, or crashed after a two-finger twist. The camera, drag and twist detectors now end what was left open on `ACTION_DOWN`. A custom `cameraManipulator` may receive `scrollEnd`, `grabEnd` and `stopInertia` on that touch-down; no signature changes.
