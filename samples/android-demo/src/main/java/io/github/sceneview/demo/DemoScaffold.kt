@@ -1481,57 +1481,63 @@ fun DemoScaffold(
                                 if (side) Modifier.horizontalScroll(rememberScrollState()) else Modifier,
                             )
                         }
-                        val overlay: @Composable BoxScope.() -> Unit = {
-                            if (pinnedMotionSensorCard || (!arSessionFailed && arOverlaysEnabled && bottomStackShown)) {
-                                DemoBottomOverlay(
-                                    reservedBottom = if (side) 0.dp else dockClearance,
-                                    dockGap = if (side) 0.dp else dockClearance - dockBandClearance,
-                                    // Same rule as the dock (#3827): a floating pill seen through a glass
-                                    // sheet reads as a live button inside it (#3985).
-                                    faded = hideBottomChrome,
-                                    shown = overlaysShown,
-                                    onBandHeightChanged = { bottomOverlayBandPx = it },
-                                    status = if (motionSensorSilent) null else peekHeader,
-                                    content = if (motionSensorSilent) {
-                                        {
-                                            PlacementActionCard(
-                                                PlacementCard.MOTION_SENSOR_SILENT,
-                                                null, {}, {}, null,
-                                            )
-                                        }
-                                    } else bottomOverlay,
-                                    footer = if (modeSwitch != null || recordPillShown) {
-                                        {
-                                            if (recorder != null && recordPillShown) {
-                                                RecordPill(recorder, onClick = toggleRecording)
+                        val hasOverlay = pinnedMotionSensorCard ||
+                            (!arSessionFailed && arOverlaysEnabled && bottomStackShown) ||
+                            (modeSwitch != null && arSessionFailed)
+                        val overlay: (@Composable BoxScope.() -> Unit)? = if (!hasOverlay) null else {
+                            {
+                                if (pinnedMotionSensorCard || (!arSessionFailed && arOverlaysEnabled && bottomStackShown)) {
+                                    DemoBottomOverlay(
+                                        reservedBottom = if (side) 0.dp else dockClearance,
+                                        dockGap = if (side) 0.dp else dockClearance - dockBandClearance,
+                                        // Same rule as the dock (#3827): a floating pill seen through a glass
+                                        // sheet reads as a live button inside it (#3985).
+                                        faded = hideBottomChrome,
+                                        shown = overlaysShown,
+                                        onBandHeightChanged = { bottomOverlayBandPx = it },
+                                        status = if (motionSensorSilent) null else peekHeader,
+                                        content = if (motionSensorSilent) {
+                                            {
+                                                PlacementActionCard(
+                                                    PlacementCard.MOTION_SENSOR_SILENT,
+                                                    null, {}, {}, null,
+                                                )
                                             }
-                                            modePill()
-                                        }
-                                    } else {
-                                        null
-                                    },
-                                    onFooterWidthChanged = { bandFooterWidthPx = it },
-                                    onContentHeightChanged = { bottomOverlayContentPx = it },
-                                )
-                            } else if (modeSwitch != null && arSessionFailed) {
-                                // An AR mode whose session failed still offers the way to the other mode.
-                                DemoBottomOverlay(
-                                    reservedBottom = if (side) 0.dp else dockClearance,
-                                    dockGap = if (side) 0.dp else dockClearance - dockBandClearance,
-                                    faded = hideBottomChrome,
-                                    shown = true,
-                                    onBandHeightChanged = { bottomOverlayBandPx = it },
-                                    status = null,
-                                    content = null,
-                                    footer = { modePill() },
-                                    onFooterWidthChanged = { bandFooterWidthPx = it },
-                                    onContentHeightChanged = { bottomOverlayContentPx = it },
-                                )
+                                        } else bottomOverlay,
+                                        footer = if (modeSwitch != null || recordPillShown) {
+                                            {
+                                                if (recorder != null && recordPillShown) {
+                                                    RecordPill(recorder, onClick = toggleRecording)
+                                                }
+                                                modePill()
+                                            }
+                                        } else {
+                                            null
+                                        },
+                                        onFooterWidthChanged = { bandFooterWidthPx = it },
+                                        onContentHeightChanged = { bottomOverlayContentPx = it },
+                                    )
+                                } else if (modeSwitch != null && arSessionFailed) {
+                                    // An AR mode whose session failed still offers the way to the other mode.
+                                    DemoBottomOverlay(
+                                        reservedBottom = if (side) 0.dp else dockClearance,
+                                        dockGap = if (side) 0.dp else dockClearance - dockBandClearance,
+                                        faded = hideBottomChrome,
+                                        shown = true,
+                                        onBandHeightChanged = { bottomOverlayBandPx = it },
+                                        status = null,
+                                        content = null,
+                                        footer = { modePill() },
+                                        onFooterWidthChanged = { bandFooterWidthPx = it },
+                                        onContentHeightChanged = { bottomOverlayContentPx = it },
+                                    )
+                                }
                             }
                         }
 
                         DemoChrome(
                             sideWidth = sideWidth,
+                            identityRowHeight = identityRow,
                             overlay = overlay,
                             overlayModifier = Modifier.cleanHomeFrameOverlay(cleanHomeFrame)
                                 .hiddenInFullScreen { if (side && hideBottomChrome) 0f else focusAlpha },
@@ -1585,7 +1591,11 @@ fun DemoScaffold(
                 }
             }
             if (side && settingsExpanded) {
-                DemoSideSheet(sideWidth, sheetColor) { settings(Modifier) }
+                DemoSideSheet(
+                    width = sideWidth,
+                    color = sheetColor,
+                    topInset = (identityRow - SceneViewTokens.Space.md).coerceAtLeast(0.dp),
+                ) { settings(Modifier) }
             }
             if (codeSheetOpen && demoEntry != null) {
                 DemoCodeSheet(demoEntry, onDismiss = { codeSheetOpen = false })
@@ -1872,7 +1882,8 @@ private fun Modifier.sceneTapToggle(enabled: Boolean, onTap: () -> Unit): Modifi
 @Composable
 private fun BoxScope.DemoChrome(
     sideWidth: Dp,
-    overlay: @Composable BoxScope.() -> Unit,
+    identityRowHeight: Dp,
+    overlay: (@Composable BoxScope.() -> Unit)?,
     overlayModifier: Modifier,
     visible: Boolean,
     dockVisible: Boolean,
@@ -1900,23 +1911,33 @@ private fun BoxScope.DemoChrome(
         DemoDock(items, dockAccent, controlsItem, onDockBandHeight, onDockWidth, side)
     }
     if (side) {
-        // Lay out the two slots together. Even when labels wrap, the dock is always reachable
-        // and scrolling the controls never steals a drag from the scene beside them.
+        // Keep the dock reachable at the bottom while tall overlays scroll from their top below
+        // the top-right identity actions so titles and tabs stay visible on open.
         Column(
             modifier = overlayModifier.align(Alignment.BottomEnd)
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 .width(sideWidth)
                 .padding(horizontal = SceneViewTokens.Space.sm)
-                .padding(top = SceneViewTokens.Space.md)
+                .padding(
+                    top = identityRowHeight,
+                    bottom = if (hasDock) 0.dp else SceneViewTokens.Space.md,
+                )
                 .semantics {
                     isTraversalGroup = true
                     traversalIndex = 1f
-                }
-                .verticalScroll(rememberScrollState(), reverseScrolling = true),
+                },
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.md),
+            verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.md, Alignment.Bottom),
         ) {
-            Box(content = overlay)
+            if (overlay != null) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState()),
+                    contentAlignment = Alignment.BottomCenter,
+                    content = overlay,
+                )
+            }
             if (hasDock) {
                 AnimatedVisibility(
                     visible = visible && dockVisible,
@@ -1925,7 +1946,7 @@ private fun BoxScope.DemoChrome(
                 ) { Box(content = toolbar) }
             }
         }
-    } else {
+    } else if (overlay != null) {
         Box(overlayModifier.matchParentSize(), content = overlay)
     }
     AnimatedVisibility(
@@ -1938,7 +1959,7 @@ private fun BoxScope.DemoChrome(
             isTraversalGroup = true
             traversalIndex = -1f
         } else Modifier
-        Box(Modifier.fillMaxSize().padding(end = sideWidth).then(identity)) {
+        Box(Modifier.fillMaxSize().then(identity)) {
             DemoIdentityRow(
                 title = title,
                 assetSource = assetSource,
@@ -2442,6 +2463,8 @@ private fun BoxScope.DemoDock(
                     colors = IconButtonDefaults.filledIconButtonColors(
                         containerColor = chrome.accent,
                         contentColor = chrome.onAccent,
+                        disabledContainerColor = chrome.onGlass.copy(alpha = 0.12f),
+                        disabledContentColor = chrome.onGlass.copy(alpha = DOCK_DISABLED_ALPHA),
                     ),
                 ) {
                     Icon(
@@ -3103,10 +3126,23 @@ private fun BoxScope.DemoTopOverlay(
     }
 }
 
+private val DEMO_SIDE_SHEET_TOP_INSET = IDENTITY_ROW_MIN_HEIGHT - SceneViewTokens.Space.md
+
 /** Settings and Lighting replace the same controls. The scene beside them stays interactive. */
 @Composable
-internal fun DemoSideSheet(width: Dp, color: Color, content: @Composable () -> Unit) {
-    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), contentAlignment = Alignment.CenterEnd) {
+internal fun DemoSideSheet(
+    width: Dp,
+    color: Color,
+    topInset: Dp = DEMO_SIDE_SHEET_TOP_INSET,
+    content: @Composable () -> Unit,
+) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .padding(top = topInset),
+        contentAlignment = Alignment.CenterEnd,
+    ) {
         Surface(
             modifier = Modifier.width(width).padding(SceneViewTokens.Space.md)
                 .semantics { isTraversalGroup = true },
