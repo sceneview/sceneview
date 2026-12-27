@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -202,7 +201,7 @@ import io.github.sceneview.demo.demos.internal.WALL_MAX_HEIGHT
 import io.github.sceneview.demo.demos.internal.WALL_MIN_HEIGHT
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DockItem
-import io.github.sceneview.demo.LocalDemoChromeBottomInset
+import io.github.sceneview.demo.demoCoachingPadding
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.demos.internal.objectMeasureDepthHit
 import io.github.sceneview.demo.demos.internal.objectMeasureShareText
@@ -1200,7 +1199,7 @@ fun MeasureScreen(onBack: () -> Unit) {
                     ARCoachingOverlay(
                         guidance = guidance,
                         cue = if (!objectMode && !LocalMotionSensorSilent.current && arCoreAvailability == null && !arSessionFailed) guidance.cue else ArGuidanceCue.NONE,
-                        contentPadding = PaddingValues(bottom = LocalDemoChromeBottomInset.current),
+                        contentPadding = demoCoachingPadding(),
                     )
 
                     ARCameraInitScrim(

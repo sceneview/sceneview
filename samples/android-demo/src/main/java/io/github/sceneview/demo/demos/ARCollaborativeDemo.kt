@@ -72,6 +72,7 @@ import io.github.sceneview.demo.LocalDemoSceneCover
 import io.github.sceneview.demo.LocalDemoSceneRestingCover
 import io.github.sceneview.demo.LocalDemoSheetCover
 import io.github.sceneview.demo.R
+import io.github.sceneview.demo.demoChromeEndInset
 import io.github.sceneview.demo.common.StageSkyFog
 import io.github.sceneview.demo.common.rememberModelDemoEnvironment
 import io.github.sceneview.demo.common.rememberStageSkybox
@@ -288,7 +289,7 @@ fun ARCollaborativeDemo(onBack: () -> Unit) {
             }
             val seam = Modifier.background(MaterialTheme.colorScheme.outlineVariant)
             if (wide) {
-                Row(Modifier.fillMaxSize()) {
+                Row(Modifier.fillMaxSize().padding(end = demoChromeEndInset())) {
                     pane(0, Modifier.weight(1f).fillMaxHeight())
                     Spacer(seam.width(SceneViewTokens.Layout.hairlineWidth).fillMaxHeight())
                     pane(1, Modifier.weight(1f).fillMaxHeight())

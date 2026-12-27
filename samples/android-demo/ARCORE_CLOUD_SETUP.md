@@ -118,7 +118,7 @@ Forks and PRs from forks won't have the secret — the demo's runtime check disa
 
 ## What "no Streetscape geometry visible" means
 
-Even with everything wired correctly, nothing is drawn until a whole chain holds. The status banner at the bottom of the Streetscape screen (both colour modes) names the first link that does not, one sentence per cause:
+Even with everything wired correctly, nothing is drawn until a whole chain holds. The status banner on the Streetscape screen (both color modes) names the first link that does not, one sentence per cause:
 
 | Banner | Cause | What to do |
 |---|---|---|

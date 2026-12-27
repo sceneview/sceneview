@@ -81,6 +81,7 @@ import io.github.sceneview.demo.demos.internal.SpatialAudioDragSession
 import io.github.sceneview.demo.demos.internal.SpatialAudioStage
 import io.github.sceneview.demo.demos.internal.formatMeasureLength
 import io.github.sceneview.demo.isDemoCompactHeight
+import io.github.sceneview.demo.isDemoSideLayout
 import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.demo.rememberFirstFrameState
@@ -684,7 +685,9 @@ private fun SpatialAudioHudPill(
     onSelectFalloff: (FalloffMode) -> Unit,
 ) {
     val chrome = LocalStageChrome.current
-    val shape = RoundedCornerShape(SceneViewTokens.Radius.full)
+    // The side column scrolls. Let the volume wrap beside the curve switch without clipping it.
+    val side = isDemoSideLayout()
+    val shape = RoundedCornerShape(if (side) SceneViewTokens.Radius.lg else SceneViewTokens.Radius.full)
     Row(
         modifier = Modifier
             .widthIn(max = HUD_MAX_WIDTH)
@@ -703,7 +706,7 @@ private fun SpatialAudioHudPill(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
                 color = chrome.onGlass,
-                maxLines = 2,
+                maxLines = if (side) Int.MAX_VALUE else 2,
                 overflow = TextOverflow.Ellipsis,
             )
             // One bar per ear, filling from the middle outward: the side that hears the bell is the side

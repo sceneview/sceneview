@@ -7,12 +7,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -23,41 +20,31 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalInspectionMode
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.isSpecified
 import com.google.android.filament.MaterialInstance
 import io.github.sceneview.SceneScope
 import io.github.sceneview.SceneView
 import io.github.sceneview.SurfaceType
 import io.github.sceneview.createDefaultCameraManipulator
-import io.github.sceneview.demo.DEMO_MIN_VISIBLE_FRACTION
 import io.github.sceneview.demo.DemoPreviewPlaceholder
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.DockItem
-import io.github.sceneview.demo.LocalDemoSceneCover
-import io.github.sceneview.demo.LocalDemoSheetCover
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.SceneViewColors
 import io.github.sceneview.demo.common.rememberMaterialsShowcaseEnvironment
-import io.github.sceneview.demo.demoContentPadding
+import io.github.sceneview.demo.demoSceneFrame
 import io.github.sceneview.demo.demos.internal.DemoMath
 import io.github.sceneview.demo.demos.internal.GeometryDemoState
 import io.github.sceneview.demo.demos.internal.GeometryFinish
@@ -155,10 +142,6 @@ fun GeometryDemo(onBack: () -> Unit) {
 
     val spinDegrees = rememberSpinDegrees(spinning = state.spinning)
 
-    // Height of the chip row, measured: it grows with the text size. The framing below clears
-    // whatever it turns out to be.
-    var chipsHeightPx by remember { mutableIntStateOf(0) }
-
     DemoScaffold(
         title = stringResource(R.string.demo_geometry_title),
         onBack = onBack,
@@ -188,7 +171,6 @@ fun GeometryDemo(onBack: () -> Unit) {
                 finish = state.finish,
                 isDark = isDark,
                 onToggle = state::toggle,
-                modifier = Modifier.onSizeChanged { chipsHeightPx = it.height },
             )
         },
         controls = {
@@ -207,38 +189,9 @@ fun GeometryDemo(onBack: () -> Unit) {
             Brush.radialGradient(listOf(if (isDark) Atelier.InkSurfaceHigh else Color.White, ground))
         }
         BoxWithConstraints(modifier = Modifier.fillMaxSize().background(studioBackdrop)) {
-            // The scene fills the window and the chrome floats over it. What the chrome covers
-            // goes to the SDK as `contentPadding`: the camera projects into the band left free —
-            // below the title row, above the chips, the dock and, once it is open, the settings
-            // sheet — without the surface being resized or the camera moved.
-            val layoutDirection = LocalLayoutDirection.current
-            val safe = WindowInsets.safeDrawing.asPaddingValues()
-            val left = safe.calculateLeftPadding(layoutDirection)
-            val right = safe.calculateRightPadding(layoutDirection)
-            val chrome = LocalDemoSceneCover.current
-            // The title row counts as a band at every window height here: the block of shapes
-            // below is laid out and framed for the band under it (#4335).
-            val cover = demoContentPadding(
-                cover = chrome,
-                sceneHeight = maxHeight,
-                left = left,
-                right = right,
-            )
-
-            // The block is laid out and framed for the band **at rest** — the sheet closed. The
-            // sheet then only narrows the band the camera projects into: the same picture, a
-            // little smaller, follows it up, and the orbit the user set survives opening
-            // Settings. Fitting to the live band instead would rebuild the orbit on every frame
-            // of a drag. The band at rest is what the scaffold reported while the sheet was
-            // closed, for this window and this chip block.
-            val rest = remember(maxWidth, maxHeight, chipsHeightPx) { GeometryRestBottom() }
-            val restBottom = rest.observe(
-                live = chrome.calculateBottomPadding(),
-                sheetClosed = LocalDemoSheetCover.current == 0.dp,
-            )
-            val restHeight = (maxHeight - chrome.calculateTopPadding() - restBottom)
-                .coerceAtLeast(maxHeight * DEMO_MIN_VISIBLE_FRACTION)
-            val restAspect = (maxWidth - left - right) / restHeight
+            // Fit once at rest. The live padding follows Settings without rebuilding the orbit.
+            val frame = demoSceneFrame()
+            val restAspect = frame.restingAspect
             val arrangement = GeometryLayout.arrangementFor(restAspect)
             val qaDistance = DemoSettings.cameraDistance
             val home = remember(arrangement, restAspect, qaDistance) {
@@ -269,7 +222,7 @@ fun GeometryDemo(onBack: () -> Unit) {
 
             SceneView(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = cover,
+                contentPadding = frame.contentPadding,
                 cameraNode = cameraNode,
                 onFrame = firstFrame.onFrame,
                 engine = engine,
@@ -292,37 +245,6 @@ fun GeometryDemo(onBack: () -> Unit) {
                 )
             }
         }
-    }
-}
-
-/**
- * What the chrome covers at the bottom of the scene **with the settings sheet closed**, as the
- * scaffold reported it — not worked out again from the scaffold's parts.
- *
- * `LocalDemoSceneCover` is the chrome or the sheet, whichever reaches higher, so the value at
- * rest can only be read while the sheet is down. [observe] is fed every composition and keeps the
- * last such reading. A sheet on its way down is "closed" for the scaffold from the moment it is
- * let go, while it still covers more than the chrome: those readings are skipped until it is back
- * at the remembered one.
- */
-internal class GeometryRestBottom {
-    private var known: Dp = Dp.Unspecified
-    private var sheetSeenOpen = false
-
-    /**
-     * @param live        The bottom the scaffold reports right now.
-     * @param sheetClosed Whether the settings sheet is closed, or closing.
-     * @return the bottom at rest. Until one has been seen — Settings was already open when the
-     * window took this size — it is [live].
-     */
-    fun observe(live: Dp, sheetClosed: Boolean): Dp {
-        if (!sheetClosed) {
-            sheetSeenOpen = true
-        } else if (!sheetSeenOpen || !known.isSpecified || live <= known) {
-            known = live
-            sheetSeenOpen = false
-        }
-        return if (known.isSpecified) known else live
     }
 }
 

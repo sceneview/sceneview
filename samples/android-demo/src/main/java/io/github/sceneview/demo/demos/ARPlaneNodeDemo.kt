@@ -11,7 +11,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -71,7 +70,7 @@ import io.github.sceneview.ar.rememberHostLifecycle
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.DockItem
-import io.github.sceneview.demo.LocalDemoChromeBottomInset
+import io.github.sceneview.demo.demoCoachingPadding
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.ArAvailabilityStage
 import io.github.sceneview.demo.common.CatalogueProduct
@@ -437,7 +436,7 @@ fun ARPlaneNodeDemo(onBack: () -> Unit) {
             ARCoachingOverlay(
                 guidance = guidance,
                 cue = if (!LocalMotionSensorSilent.current && arCoreAvailability == null) guidance.cue else ArGuidanceCue.NONE,
-                contentPadding = PaddingValues(bottom = LocalDemoChromeBottomInset.current),
+                contentPadding = demoCoachingPadding(),
             )
         }
     }

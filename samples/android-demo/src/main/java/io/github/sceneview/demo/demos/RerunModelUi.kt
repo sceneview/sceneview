@@ -18,15 +18,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -158,7 +155,6 @@ import io.github.sceneview.demo.demos.internal.model.RawSurface
 import io.github.sceneview.demo.demos.internal.model.SplatFaces
 import io.github.sceneview.demo.demos.internal.model.TextureBudget
 import io.github.sceneview.demo.demos.internal.model.TexturedSyntheticRoom
-import io.github.sceneview.demo.isDemoCompactHeight
 import io.github.sceneview.demo.recording.VIDEO_MIME
 import io.github.sceneview.demo.recording.rememberDemoSceneRecorder
 import io.github.sceneview.demo.recording.shareCapture
@@ -1222,17 +1218,8 @@ internal fun RerunModelScreen(
             onDispose { }
         }
         BoxWithConstraints(Modifier.fillMaxSize().background(chrome.ground)) {
-            // What the chrome leaves of the view at rest — below the name, above the bar, between
-            // the window's safe sides — less a gutter: the model opens centred on it, and whole in
-            // it when it fits there at its size (#4492, RerunResultView.area). Held
-            // sideways there is no such band: the model takes the safe area, the glass over it.
             val direction = LocalLayoutDirection.current
-            val safe = WindowInsets.safeDrawing.asPaddingValues()
-            val cover = if (isDemoCompactHeight()) {
-                safe
-            } else {
-                demoSceneFrame(LocalDemoSceneRestingCover.current).contentPadding
-            }
+            val cover = demoSceneFrame(LocalDemoSceneRestingCover.current).contentPadding
             val gutter = Space.md
             val insets = FramingInsets(
                 left = (cover.calculateLeftPadding(direction) + gutter) / maxWidth,

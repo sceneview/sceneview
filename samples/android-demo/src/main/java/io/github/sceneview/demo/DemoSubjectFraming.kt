@@ -10,7 +10,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -29,8 +31,7 @@ import kotlin.math.cos
  * @property restingAspect Width over height of the area left free with the sheet closed — the
  *   aspect to fit the camera distance for. See [LocalDemoSceneRestingCover] for why the fit is
  *   made once, at rest, and not for the live padding.
- * @property compactHeight Whether the window is a phone held sideways ([isDemoCompactHeight]): the
- *   free area is then a strip, and a demo that composes its shot differently there asks this.
+ * @property compactHeight Whether the window is shorter than 480 dp.
  */
 internal class DemoSceneFrame(
     val contentPadding: PaddingValues,
@@ -38,22 +39,32 @@ internal class DemoSceneFrame(
     val compactHeight: Boolean,
 )
 
-/**
- * Whether the window is short enough to be a phone held sideways — Material's compact height
- * class. The one test the demos lay out and frame by: the scaffold's title stops counting as a
- * band over the scene ([demoContentPadding]), Rolling Balls puts its two rows of controls on one
- * line, and the demos whose scene is a strip there compose their shot for it.
- */
+/** Material's compact height class. */
 @Composable
 @ReadOnlyComposable
 internal fun isDemoCompactHeight(): Boolean =
     LocalConfiguration.current.screenHeightDp < DEMO_COMPACT_HEIGHT_DP
 
-/** Whether the window is narrow — Material's compact width class ([DEMO_COMPACT_WIDTH_DP]). */
+/** The scaffold can put controls beside the scene on a short, wide window. */
 @Composable
 @ReadOnlyComposable
-internal fun isDemoCompactWidth(): Boolean =
-    LocalConfiguration.current.screenWidthDp < DEMO_COMPACT_WIDTH_DP
+internal fun isDemoSideLayout(): Boolean =
+    isDemoCompactHeight() && LocalConfiguration.current.screenWidthDp >= DEMO_COMPACT_WIDTH_DP
+
+/**
+ * One phone-width column for the controls and their sheets. Leave at least half the safe
+ * width for the scene. A narrow split window needs the single-column layout even when short.
+ */
+@Composable
+internal fun demoSideWidth(): Dp {
+    if (!isDemoSideLayout()) return 0.dp
+    val density = LocalDensity.current
+    val direction = LocalLayoutDirection.current
+    val safe = WindowInsets.safeDrawing
+    val available = LocalWindowInfo.current.containerSize.width -
+        safe.getLeft(density, direction) - safe.getRight(density, direction)
+    return minOf(360.dp, with(density) { available.coerceAtLeast(0).toDp() } / 2)
+}
 
 /**
  * The [DemoSceneFrame] of a scene that fills this box, itself filling the scaffold's `scene` slot.
@@ -69,13 +80,17 @@ internal fun BoxWithConstraintsScope.demoSceneFrame(
     val safe = WindowInsets.safeDrawing.asPaddingValues()
     val left = safe.calculateLeftPadding(direction)
     val right = safe.calculateRightPadding(direction)
-    val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val statusBar = if (demoChromeEndInset() > 0.dp) {
+        safe.calculateTopPadding()
+    } else {
+        WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    }
     val compactHeight = isDemoCompactHeight()
     val resting = demoContentPadding(
-        LocalDemoSceneRestingCover.current, maxHeight, left, right, statusBar, compactHeight,
+        LocalDemoSceneRestingCover.current, maxHeight, left, right, statusBar, compactHeight, direction,
     )
     return DemoSceneFrame(
-        contentPadding = demoContentPadding(cover, maxHeight, left, right, statusBar, compactHeight),
+        contentPadding = demoContentPadding(cover, maxHeight, left, right, statusBar, compactHeight, direction),
         restingAspect = demoFreeAspect(maxWidth, maxHeight, resting),
         compactHeight = compactHeight,
     )
@@ -85,17 +100,15 @@ internal fun BoxWithConstraintsScope.demoSceneFrame(
  * What a demo hands to `contentPadding`, from what the scaffold reports as covering its scene.
  *
  * The bottom is taken as it is: the controls and the settings sheet are where the subject must
- * not be. The sides are the window's safe insets — a display cutout on a phone held sideways, a
- * navigation bar on the short edge — absolute, because a cutout does not change sides in RTL.
+ * not be. Add the controls on the logical end to the physical insets. A cutout stays on the
+ * same side of the glass when the controls move to the left in RTL.
  *
  * The top is a row of glass chips over a live stage, and it gives way in two cases. One rule for
  * every demo whose scene runs under the glass: Rolling Balls (#4310), Geometry (#4335) and the
  * three of #4326 all call this.
  *
- * - **A phone held sideways** ([compactHeight]): the title is a chip in a corner a centred subject
- *   never reaches, and counting its row as a band leaves a strip a seventh of the screen tall
- *   between it and the controls. Only the [statusBar] is kept clear — and nothing at all in a slot
- *   the scaffold has already inset, whose cover has no top.
+ * - In a short window ([compactHeight]) the title floats over a corner. Keep only the
+ *   [statusBar] clear unless the scaffold has already inset the scene.
  * - **A sheet dragged all the way up**: what is left under the title row is thinner than the tenth
  *   of the view the SDK keeps visible ([DEMO_MIN_VISIBLE_FRACTION]), and the SDK takes the
  *   difference from both edges in proportion — most of it from the sheet's side, which puts the
@@ -109,13 +122,19 @@ internal fun demoContentPadding(
     right: Dp = 0.dp,
     statusBar: Dp = 0.dp,
     compactHeight: Boolean = false,
+    direction: LayoutDirection = LayoutDirection.Ltr,
 ): PaddingValues {
     val bottom = cover.calculateBottomPadding()
     val room = sceneHeight * (1f - DEMO_MIN_VISIBLE_FRACTION) - bottom
     val chromeTop = cover.calculateTopPadding()
     val wanted = if (compactHeight) minOf(chromeTop, statusBar) else chromeTop
     val top = minOf(wanted, room.coerceAtLeast(0.dp))
-    return PaddingValues.Absolute(left = left, top = top, right = right, bottom = bottom)
+    return PaddingValues.Absolute(
+        left = left + cover.calculateLeftPadding(direction),
+        top = top,
+        right = right + cover.calculateRightPadding(direction),
+        bottom = bottom,
+    )
 }
 
 /**
@@ -147,7 +166,7 @@ internal const val DEMO_COMPACT_HEIGHT_DP = 480
  * Below this window width, in dp, a window is compact — Material's compact width class: a phone
  * in portrait, or one half of a split screen. A window both short ([DEMO_COMPACT_HEIGHT_DP]) and
  * this narrow is not a phone held sideways and has no room for two columns side by side.
- * Read through [isDemoCompactWidth].
+ * Read through [isDemoSideLayout].
  */
 internal const val DEMO_COMPACT_WIDTH_DP = 600
 
@@ -297,21 +316,17 @@ internal class PendulumSubject(val extentY: Float, val centerY: Float)
 /**
  * The upright span the pendulum's camera fits.
  *
- * In an area taller than wide the width is what limits: the swing disc is fitted around the hinge
- * and the stand's foot has room below it. In a [strip] the height limits, and every metre fitted
- * that nothing is ever drawn in is taken from the size of the subject. There the span runs from
- * the floor, so the whole stand is drawn in the free area, to the [ceiling] the bobs can reach
- * above the hinge ([pendulumCeiling]) — not to the top of the disc, which only a pendulum thrown
- * upwards would touch.
+ * [includeStand] fits the span from the floor to [ceiling] above the hinge.
+ * Otherwise the frame is centered on the hinge.
  */
 internal fun pendulumSubject(
     pivotHeight: Float,
     swingExtent: Float,
     ceiling: Float,
-    strip: Boolean,
+    includeStand: Boolean,
 ): PendulumSubject {
     val reach = swingExtent / 2f
-    if (!strip) return PendulumSubject(extentY = swingExtent, centerY = pivotHeight)
+    if (!includeStand) return PendulumSubject(extentY = swingExtent, centerY = pivotHeight)
     // Never below the hinge itself, never past what the arms can reach.
     val top = pivotHeight + ceiling.coerceIn(0f, reach)
     val foot = minOf(0f, pivotHeight - reach)

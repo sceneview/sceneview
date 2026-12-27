@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ViewInAr
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
@@ -25,10 +26,13 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -199,6 +203,33 @@ class DemoScaffoldBottomBandTest {
         composeRule.onNodeWithTag(DemoScaffoldTestTags.SETTINGS_FAB)
             .assertIsDisplayed()
             .assertContentDescriptionEquals("Demo settings")
+    }
+
+    @Test
+    fun dock_showsTheArLabelOnlyOnHome_andNamesBothButtonsForTalkBack() {
+        val home = mutableStateOf(true)
+        val ar = DockItem(Icons.Filled.ViewInAr, "View in AR", {})
+        composeRule.setContent {
+            SceneViewDemoTheme(darkTheme = false) {
+                DemoScaffold(
+                    title = "Viewer",
+                    onBack = {},
+                    dockAccent = if (home.value) ar.copy(inlineLabel = true) else ar,
+                ) {}
+            }
+        }
+        val button = composeRule.onNodeWithTag(DemoScaffoldTestTags.DOCK_ACCENT)
+        val label = composeRule.onNodeWithText(ar.label, useUnmergedTree = true)
+        label.assertIsDisplayed()
+        button.assertContentDescriptionEquals(ar.label).assertHasClickAction()
+            .assertWidthIsAtLeast(SceneViewTokens.Layout.touchTarget)
+            .assertHeightIsAtLeast(SceneViewTokens.Layout.touchTarget)
+
+        composeRule.runOnIdle { home.value = false }
+        label.assertDoesNotExist()
+        val compact = button.assertContentDescriptionEquals(ar.label).assertHasClickAction()
+            .assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue(compact.right - compact.left <= SceneViewTokens.Layout.touchTarget)
     }
 
     @Test
@@ -653,7 +684,7 @@ class DemoScaffoldBottomBandTest {
         val chrome = composeRule.onNodeWithTag(
             if (modeSwitch == null) DemoScaffoldTestTags.DOCK else DEMO_MODE_PILL_TAG,
         ).getUnclippedBoundsInRoot()
-        assertTrue("expected corner card $card beside chrome $chrome", card.left >= chrome.right)
+        assertTrue("expected corner card $card beside chrome $chrome", card.right <= chrome.left)
         // Check the actual collision before asserting the chosen deferral policy. Separating
         // the card from the mode pill says nothing about the wider snackbar (#4534 review).
         if (composeRule.onAllNodesWithTag(DemoScaffoldTestTags.SNACKBAR).fetchSemanticsNodes().isNotEmpty()) {

@@ -69,7 +69,7 @@ class ArPermissionCardLayoutTest {
         assertTrue(title.top >= window.top + 24.dp && dock.bottom <= window.bottom - 24.dp)
         val button = rule.onNodeWithText("Ouvrir les paramètres").assertIsDisplayed()
         val bounds = button.getUnclippedBoundsInRoot()
-        assertTrue("Settings $bounds between $title and $dock", bounds.top >= title.bottom && bounds.bottom <= dock.top)
+        assertTrue("Settings $bounds between $title and $dock", bounds.top >= title.bottom && bounds.right <= dock.left)
         assertTrue(bounds.bottom - bounds.top >= 48.dp)
         button.performTouchInput { click() }
         rule.onNodeWithContentDescription("Afficher en 3D").assertIsDisplayed().performTouchInput { click() }

@@ -304,52 +304,29 @@ internal fun contactCoreFactor(
 }
 
 /**
- * Framing derived from the live viewport aspect ratio and orientation.
- *
- * Non-compact viewports (phones, unfolded foldables, and tablets) take the maximum of width fit
- * and height fit for the 0.62 m lifted vessel height so neither narrow phones nor wide tablets
- * clip the rims or shadows at max Lift. Sideways compact phones (`strip = true`) use a dedicated
- * band-fitted pose above the single-row landscape controls.
+ * With the dock below, the aim leaves room for the controls. When the scaffold frames the
+ * scene beside them, fit the pair between the front of the shadow and the fully lifted rims.
  */
 internal fun contactShadowHomePose(
     mode: ContactShadowSurfaceMode,
-    strip: Boolean = false,
-    viewportAspect: Float = if (strip) 2.22f else 0.45f,
+    viewportAspect: Float = 0.45f,
+    framed: Boolean = false,
 ): OrbitPose {
     val tanHalfV = 12f / 28f
     val tanHalfH = viewportAspect.coerceIn(0.38f, 2.4f) * tanHalfV
+    fun fit(y: Float, elevation: Float, halfWidth: Float, halfHeight: Float, azimuth: Float = 0f) =
+        OrbitPose(Position(0f, y, 0f), azimuth, elevation, maxOf(halfWidth / tanHalfH, halfHeight / tanHalfV))
+
+    if (framed) {
+        return if (mode == ContactShadowSurfaceMode.Wall) {
+            fit(CONTACT_CLOCK_Y_METERS, 5f, 0.55f, 0.30f, -6f)
+        } else {
+            fit(0.26f, if (mode == ContactShadowSurfaceMode.Table) 20f else 18f, 0.45f, 0.45f)
+        }
+    }
     return when (mode) {
-        ContactShadowSurfaceMode.Floor -> if (strip) {
-            OrbitPose(Position(0f, -0.04f, 0f), azimuthDegrees = 0f, elevationDegrees = 20f, distance = 1.88f)
-        } else {
-            OrbitPose(
-                target = Position(0f, 0.130f, 0f),
-                azimuthDegrees = 0f,
-                elevationDegrees = 25f,
-                distance = maxOf(0.352f / tanHalfH, 0.69f / tanHalfV),
-            )
-        }
-
-        ContactShadowSurfaceMode.Table -> if (strip) {
-            OrbitPose(Position(0f, -0.04f, 0f), azimuthDegrees = 0f, elevationDegrees = 22f, distance = 1.82f)
-        } else {
-            OrbitPose(
-                target = Position(0f, 0.125f, 0f),
-                azimuthDegrees = 0f,
-                elevationDegrees = 26f,
-                distance = maxOf(0.340f / tanHalfH, 0.67f / tanHalfV),
-            )
-        }
-
-        ContactShadowSurfaceMode.Wall -> if (strip) {
-            OrbitPose(Position(0f, 0.02f, 0f), azimuthDegrees = -6f, elevationDegrees = 4f, distance = 1.92f)
-        } else {
-            OrbitPose(
-                target = Position(0f, 0.125f, 0f),
-                azimuthDegrees = -6f,
-                elevationDegrees = 5f,
-                distance = maxOf(0.475f / tanHalfH, 0.60f / tanHalfV),
-            )
-        }
+        ContactShadowSurfaceMode.Floor -> fit(0.130f, 25f, 0.352f, 0.69f)
+        ContactShadowSurfaceMode.Table -> fit(0.125f, 26f, 0.340f, 0.67f)
+        ContactShadowSurfaceMode.Wall -> fit(0.125f, 5f, 0.475f, 0.60f, -6f)
     }
 }

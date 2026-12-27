@@ -1,4 +1,5 @@
 @file:OptIn(
+    androidx.compose.foundation.layout.ExperimentalLayoutApi::class,
     ExperimentalMaterial3Api::class,
     ExperimentalMaterial3ExpressiveApi::class,
     io.github.sceneview.ExperimentalSceneViewApi::class,
@@ -25,16 +26,19 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -48,6 +52,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.windowInsetsTopHeight
@@ -71,8 +76,6 @@ import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.BottomSheetScaffold
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
@@ -96,6 +99,7 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -111,6 +115,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -142,15 +147,17 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -282,14 +289,15 @@ data class DockItem(
  * menu that used to end this row is gone (#3328): its actions moved into the
  * settings sheet, so there is one settings surface instead of two.
  *
- * **Dock** (bottom-centre, [HorizontalFloatingToolbar]): up to four [dock]
+ * **Dock**: up to four [dock]
  * items, the always-appended *Controls* item (it carries `SETTINGS_FAB` +
  * "Demo settings", so `DemoInteractionTest` opens the same sheet it always
  * did), and an optional [dockAccent] rendered as a filled primary button — the
  * AR action. Always present, since the Controls item is now the only way to
  * Reset, send feedback or toggle QA mode. [SETTINGS_FAB_RESERVED_SPACE] names
  * the band it occupies; the `bottomOverlay` slot stacks **above** that band,
- * measured from the real dock.
+ * measured from the real dock. In a wide, compact-height window the stack and dock
+ * share a scrollable column at the end. Settings occupies that same column (#4361).
  *
  * **Chrome toggle**: a tap on the scene — observed in the `Initial` pointer
  * pass without consuming, so the 3D view keeps every drag, tap and pinch —
@@ -311,8 +319,8 @@ data class DockItem(
  *
  * **Settings sheet** (the single settings surface, #3328): a non-modal glass sheet
  * (#3827) — `surfaceContainer` at the `glass-sheet` opacity, 28 dp top radius, no
- * scrim — resting at a third of the window so the scene stays visible and live,
- * dragged up for the rest. Opened from the
+ * scrim. Beside the scene it replaces the controls. At the bottom it rests
+ * at a third of the window and can be dragged up. Opened from the
  * dock's Controls item at the detent this demo was last left at (#2084,
  * persisted per demo via [DemoSheetDetentStore]). It stacks the demo's own
  * [controls], then — behind a divider — Reset ([onReset]), Send feedback and
@@ -360,6 +368,7 @@ val LocalDemoChromeTopInset = androidx.compose.runtime.compositionLocalOf { 0.dp
  * something at the bottom of the camera — a coaching line, a decision card, the SDK's
  * coaching card — lands above that chrome instead of behind it.
  *
+ * Zero with a side column. Use [demoCoachingPadding] for cards that need both edges.
  * The chrome is the dock band and, when there is one, everything the scaffold stacks above
  * it: the mode pill of a consolidated card, the Record pill, the demo's own `bottomOverlay`.
  * The scaffold draws all of it **after** the scene slot, so whatever the scene parks lower
@@ -376,11 +385,7 @@ val LocalDemoChromeTopInset = androidx.compose.runtime.compositionLocalOf { 0.dp
  * keep extra room. A demo that published the reserve here would put its coaching line 40 dp
  * above the dock while believing it had asked for 16.
  *
- * Zero outside a [DemoScaffold], which is the honest default rather than a real case:
- * both AR hosts in this app — `ArViewTab` and `ARPlacementDemo` — go through the
- * scaffold and both declare a dock, so in the app the value is always the measured
- * one. The zero is for previews, and for a host that one day draws no chrome: it
- * degrades to "one gutter off the safe area", which is the right answer there.
+ * Zero outside the scaffold or when the controls sit beside the scene.
  */
 val LocalDemoChromeBottomInset = androidx.compose.runtime.compositionLocalOf { 0.dp }
 
@@ -419,9 +424,8 @@ internal fun demoChromeBottomInset(
  * [DemoScaffold], or while the demo's own `bottomOverlay` or status pill is up, which may
  * span the whole width.
  *
- * On a phone held sideways the band between the identity row and that chrome is too thin for
- * a card with buttons, and the free room is on either side of the chrome instead. A demo
- * reads this to know how much of it there is.
+ * A side column has no centered bottom band. Its width is [demoChromeEndInset] and this
+ * value is [Dp.Unspecified], so cards do not also reserve room for a dock below them.
  */
 val LocalDemoChromeBottomWidth = androidx.compose.runtime.compositionLocalOf { Dp.Unspecified }
 
@@ -501,7 +505,8 @@ internal val LocalDemoDockBand = androidx.compose.runtime.compositionLocalOf { 0
 
 /**
  * What the scaffold draws **over the `scene` slot**, measured inwards from the slot's own top and
- * bottom edges: the identity row and the status bar at the top; at the bottom, whichever reaches
+ * bottom edges and the logical end. The controls occupy the end on a sideways phone,
+ * inside the safe area. Elsewhere the bottom cover is whichever reaches
  * higher of the controls band above the dock and the settings sheet (#4310).
  *
  * It is made to be handed to the SDK as is — `SceneView(contentPadding = LocalDemoSceneCover.current)`
@@ -537,6 +542,15 @@ val LocalDemoSceneCover = androidx.compose.runtime.compositionLocalOf { PaddingV
  * Zero outside a [DemoScaffold].
  */
 val LocalDemoSceneRestingCover = androidx.compose.runtime.compositionLocalOf { PaddingValues(0.dp) }
+
+/** Space beside the scene for cards that already apply their own safe drawing insets. */
+@Composable
+internal fun demoChromeEndInset(): Dp =
+    LocalDemoSceneRestingCover.current.calculateEndPadding(LocalLayoutDirection.current)
+
+@Composable
+internal fun demoCoachingPadding(top: Dp = 0.dp) =
+    PaddingValues(top = top, end = demoChromeEndInset(), bottom = LocalDemoChromeBottomInset.current)
 
 /**
  * How much of the `scene` slot the settings sheet covers right now, following every frame of a
@@ -578,7 +592,9 @@ internal fun demoSceneCover(
     sheetCover: Dp,
     slotTop: Dp,
     slotBottom: Dp,
+    chromeEnd: Dp = 0.dp,
 ): PaddingValues = PaddingValues(
+    end = chromeEnd,
     top = (chromeTop - slotTop).coerceAtLeast(0.dp),
     bottom = (maxOf(chromeBottom, sheetCover) - slotBottom).coerceAtLeast(0.dp),
 )
@@ -601,6 +617,7 @@ private fun ProvideDemoSceneCover(
     sceneHeightPx: Int,
     chromeTop: Dp,
     chromeBottom: Dp,
+    chromeEnd: Dp,
     slotTop: Dp,
     slotBottom: Dp,
     focused: Boolean,
@@ -627,20 +644,22 @@ private fun ProvideDemoSceneCover(
             if (top.isNaN() || sceneHeightPx <= 0) 0f else (sceneHeightPx - top).coerceAtLeast(0f)
         }
     }
-    val sheetCoverDp = with(density) { sheetCoverPx.toDp() }
+    val sheetCoverDp = if (chromeEnd > 0.dp) 0.dp else with(density) { sheetCoverPx.toDp() }
     val cover = demoSceneCover(
         chromeTop = easedTop,
         chromeBottom = easedBottom,
+        chromeEnd = chromeEnd * chromeShare,
         sheetCover = sheetCoverDp,
         slotTop = slotTop,
         slotBottom = slotBottom,
     )
     // The same bands with the sheet closed. Remembered, so the demos that only read this one are
     // not recomposed by a sheet on the move, nor by full screen on its way.
-    val restingCover = remember(chromeTop, chromeBottom, slotTop, slotBottom, focused) {
+    val restingCover = remember(chromeTop, chromeBottom, chromeEnd, slotTop, slotBottom, focused) {
         demoSceneCover(
             chromeTop = if (focused) 0.dp else chromeTop,
             chromeBottom = if (focused) 0.dp else chromeBottom,
+            chromeEnd = if (focused) 0.dp else chromeEnd,
             sheetCover = 0.dp,
             slotTop = slotTop,
             slotBottom = slotBottom,
@@ -873,6 +892,12 @@ fun DemoScaffold(
         RequestLightStatusBarIcons(active = !focused && stage.lightStatusIcons)
     }
 
+    val bottomStackShown = motionSensorSilent || bottomOverlay != null || peekHeader != null ||
+        modeSwitch != null || recordPillShown
+    val noDock = actionsMenu && dock.isEmpty() && dockAccent == null
+    // Home has its own rail, tabs and poster. A demo without controls needs no column.
+    val sideWidth = if (onSamples == null && (!noDock || bottomStackShown)) demoSideWidth() else 0.dp
+    val side = sideWidth > 0.dp
     var settingsExpanded by rememberSaveable { mutableStateOf(false) }
     var codeSheetOpen by rememberSaveable { mutableStateOf(false) }
     // `sample_interaction` / `settings`: every sample's settings sheet, logged in one place.
@@ -913,10 +938,10 @@ fun DemoScaffold(
     // there is no scrim, the scene above it stays live and touchable, and dragging up
     // reveals the rest. Same model as iOS `presentationDetents` with background
     // interaction enabled.
-    val settingsSheetState = rememberStandardBottomSheetState(
-        initialValue = SheetValue.Hidden,
-        skipHiddenState = false,
-    )
+    // Keep the open request across rotation, but never carry a bottom detent into a side sheet.
+    val settingsSheetState = key(side) {
+        rememberStandardBottomSheetState(initialValue = SheetValue.Hidden, skipHiddenState = false)
+    }
     var rootHeightPx by remember { mutableIntStateOf(0) }
     val homeSettingsMotion = if (onSamples != null && settingsExpanded) {
         rememberHomeSettingsMotion(settingsSheetState, rootHeightPx) { settingsExpanded = false }
@@ -933,7 +958,7 @@ fun DemoScaffold(
     val settingsSheetComposed = settingsExpanded ||
         settingsSheetState.currentValue != SheetValue.Hidden ||
         settingsSheetState.targetValue != SheetValue.Hidden
-    var settingsContentPx by remember { mutableIntStateOf(0) }
+    var settingsContentPx by remember(side) { mutableIntStateOf(0) }
     val rootDensity = LocalDensity.current
     // Peek = a third of the window, or the whole sheet when its controls are shorter
     // than that — a detent taller than the sheet would leave an empty glass band.
@@ -973,7 +998,8 @@ fun DemoScaffold(
 
     // `settingsExpanded` is the one driver: the dock and a restored instance state set
     // it, the close button, Back and a drag to the bottom clear it.
-    LaunchedEffect(settingsExpanded) {
+    LaunchedEffect(settingsExpanded, side) {
+        if (side) return@LaunchedEffect
         if (settingsExpanded) {
             // Let the controls compose and measure first, so the peek detent exists.
             snapshotFlow { settingsContentPx }.filter { it > 0 }.first()
@@ -1008,8 +1034,8 @@ fun DemoScaffold(
     }
     // The state starts `Hidden`, so this fires once before the sheet has ever shown —
     // only a `Hidden` reached after a shown detent is a dismissal (#1420).
-    var settingsHasShown by remember { mutableStateOf(false) }
-    LaunchedEffect(settingsSheetState.currentValue) {
+    var settingsHasShown by remember(side) { mutableStateOf(false) }
+    LaunchedEffect(settingsSheetState, settingsSheetState.currentValue) {
         when (val value = settingsSheetState.currentValue) {
             SheetValue.Expanded,
             SheetValue.PartiallyExpanded -> {
@@ -1047,11 +1073,7 @@ fun DemoScaffold(
         LocalDemoModeCode provides modeCode,
     ) {
         // Measured by the dock, read by the scene's bottom stack and by the snackbar.
-        var dockBandPx by remember { mutableIntStateOf(0) }
-        // Whether anything stacks above the dock: the demo's status pill and overlays, the
-        // Record pill, the mode pill.
-        val bottomStackShown = motionSensorSilent || bottomOverlay != null || peekHeader != null ||
-            modeSwitch != null || recordPillShown
+        var dockBandPx by remember(side) { mutableIntStateOf(0) }
         // Whether the bottom band is composed at all. Its measurement outlives it — the
         // Record pill comes and goes, an AR session fails — so the scene and the snackbar are
         // only told about a band that is up.
@@ -1067,10 +1089,10 @@ fun DemoScaffold(
         // overlay takes — including the dock band it stacks on, the system-bar inset,
         // and whatever the font scale does to the chip text (#2957). The snackbar reads
         // it too, to rest above the stack instead of across it (#4483).
-        var bottomOverlayBandPx by remember { mutableIntStateOf(0) }
+        var bottomOverlayBandPx by remember(side) { mutableIntStateOf(0) }
         // Height of what that band actually draws, apart from its dock reserve: zero for a
         // band that is composed but empty, which is then no stack for anyone.
-        var bottomOverlayContentPx by remember { mutableIntStateOf(0) }
+        var bottomOverlayContentPx by remember(side) { mutableIntStateOf(0) }
         // Each scene card owns its edge in window pixels. The highest one holds the resting
         // line, and disposing another card cannot clear it ([reportsDemoSceneBottomCard]).
         val sceneBottomCards = remember { mutableStateMapOf<Any, DemoSceneBottomCard>() }
@@ -1083,38 +1105,49 @@ fun DemoScaffold(
         var sdkOverlayCount by remember { mutableIntStateOf(0) }
         val reportSdkOverlay = remember { { visible: Boolean -> sdkOverlayCount += if (visible) 1 else -1 } }
         Box(Modifier.fillMaxSize()) {
+            val sheetColor = if (opaqueSheet) {
+                MaterialTheme.colorScheme.surfaceContainer
+            } else {
+                DemoSheetDefaults.glassContainerColor()
+            }
+            val settings: @Composable (Modifier) -> Unit = { modifier ->
+                DemoSettingsSheet(
+                    controlsContent = controls,
+                    haptic = haptic,
+                    recording = recorder?.isRecording == true,
+                    onRecord = if (recorder != null) {
+                        {
+                            toggleRecording()
+                            settingsExpanded = false
+                        }
+                    } else {
+                        null
+                    },
+                    // The sheet closes first so the photo shows the scene, not the sheet.
+                    onPhoto = if (recorder != null && !recorder.isRecording) {
+                        {
+                            settingsExpanded = false
+                            takePhoto()
+                        }
+                    } else {
+                        null
+                    },
+                    onReset = onResetConfirmed,
+                    onResetSettings = onResetSettings,
+                    onGetCode = onGetCode,
+                    onClose = {
+                        haptic.selection()
+                        settingsExpanded = false
+                    },
+                    modifier = modifier,
+                    side = side,
+                )
+            }
             BottomSheetScaffold(
                 sheetContent = {
-                    if (settingsSheetComposed) {
-                        DemoSettingsSheet(
-                            controlsContent = controls,
-                            haptic = haptic,
-                            recording = recorder?.isRecording == true,
-                            onRecord = if (recorder != null) {
-                                {
-                                    toggleRecording()
-                                    settingsExpanded = false
-                                }
-                            } else {
-                                null
-                            },
-                            // The sheet closes first so the photo shows the scene, not the sheet.
-                            onPhoto = if (recorder != null && !recorder.isRecording) {
-                                {
-                                    settingsExpanded = false
-                                    takePhoto()
-                                }
-                            } else {
-                                null
-                            },
-                            onReset = onResetConfirmed,
-                            onResetSettings = onResetSettings,
-                            onGetCode = onGetCode,
-                            onClose = {
-                                haptic.selection()
-                                settingsExpanded = false
-                            },
-                            modifier = (homeSettingsMotion?.modifier ?: Modifier)
+                    if (!side && settingsSheetComposed) {
+                        settings(
+                            (homeSettingsMotion?.modifier ?: Modifier)
                                 .heightIn(max = settingsMaxHeight)
                                 .onSizeChanged {
                                     settingsContentPx = it.height
@@ -1129,11 +1162,7 @@ fun DemoScaffold(
                     topStart = SceneViewTokens.Radius.xl,
                     topEnd = SceneViewTokens.Radius.xl,
                 ),
-                sheetContainerColor = if (opaqueSheet) {
-                    MaterialTheme.colorScheme.surfaceContainer
-                } else {
-                    DemoSheetDefaults.glassContainerColor()
-                },
+                sheetContainerColor = sheetColor,
                 sheetContentColor = MaterialTheme.colorScheme.onSurface,
                 // Tonal elevation would tint the glass towards primary and a shadow would draw a
                 // dark band over the scene along the sheet's edge; the glass carries the edge.
@@ -1153,9 +1182,9 @@ fun DemoScaffold(
                 val bottomOverlayBand = with(LocalDensity.current) { bottomOverlayBandPx.toDp() }
                 // Width of the dock and of the scaffold's own pills above it (mode, Record),
                 // for [LocalDemoChromeBottomWidth].
-                var dockWidthPx by remember { mutableIntStateOf(0) }
-                var bandFooterWidthPx by remember { mutableIntStateOf(0) }
-                var topOverlayBandPx by remember { mutableIntStateOf(0) }
+                var dockWidthPx by remember(side) { mutableIntStateOf(0) }
+                var bandFooterWidthPx by remember(side) { mutableIntStateOf(0) }
+                var topOverlayBandPx by remember(side) { mutableIntStateOf(0) }
                 val density = LocalDensity.current
                 val topOverlayBand = with(density) { topOverlayBandPx.toDp() }
                 val statusBarInset = with(density) { WindowInsets.safeDrawing.getTop(density).toDp() }
@@ -1173,7 +1202,7 @@ fun DemoScaffold(
                 // layout pass that produced it, one frame late. A demo whose main thread then
                 // blocks on a model load keeps that first frame on screen for seconds, and with
                 // a zero reserve its top overlay sat under the back button (#3801).
-                var identityRowPx by remember { mutableIntStateOf(0) }
+                var identityRowPx by remember(side) { mutableIntStateOf(0) }
                 val identityRow = maxOf(
                     IDENTITY_ROW_MIN_HEIGHT,
                     with(LocalDensity.current) { identityRowPx.toDp() },
@@ -1200,7 +1229,6 @@ fun DemoScaffold(
                 // first frame, before `onDockBandHeight` reports, is already the right height.
                 // No dock at all (#4807): the band rests `space-lg` off the safe area, a camera's
                 // shutter height above the gesture bar.
-                val noDock = actionsMenu && dock.isEmpty() && dockAccent == null
                 val dockClearance = if (noDock) {
                     SceneViewTokens.Space.lg
                 } else {
@@ -1225,17 +1253,21 @@ fun DemoScaffold(
                 val navigationBarInset = with(density) {
                     WindowInsets.safeDrawing.getBottom(density).toDp()
                 }
-                val restChromeBottom = maxOf(bottomOverlayBand, dockBandClearance + navigationBarInset)
+                val restChromeBottom = if (side) {
+                    navigationBarInset
+                } else {
+                    maxOf(bottomOverlayBand, dockBandClearance + navigationBarInset)
+                }
                 val chromeBottom = if (focused) 0.dp else restChromeBottom
                 // The whole bottom stack above the system inset, for a scene that scrolls under it.
                 // The measured band counts the inset (see `DemoBottomOverlay`), so it comes off here.
                 // In full screen nothing covers it.
-                val bottomChromeCover = if (focused) {
+                val bottomChromeCover = if (focused || side) {
                     0.dp
                 } else {
                     maxOf(dockClearance, bottomOverlayBand - navigationBarInset)
                 }
-                val reservesScene = !focused && bottomOverlayReservesScene && demoSceneReserveFits(
+                val reservesScene = !focused && !side && bottomOverlayReservesScene && demoSceneReserveFits(
                     windowHeight = with(density) { rootHeightPx.toDp() },
                     topBand = chromeTop,
                     bottomBand = bottomOverlayBand,
@@ -1289,7 +1321,7 @@ fun DemoScaffold(
                                 } else {
                                     identityRow + SceneViewTokens.Space.sm
                                 },
-                                LocalDemoChromeBottomInset provides if (focused) 0.dp else demoChromeBottomInset(
+                                LocalDemoChromeBottomInset provides if (focused || side) 0.dp else demoChromeBottomInset(
                                     dockBand = dockBandClearance,
                                     overlayBand = if (bottomBandShown) bottomOverlayBand else 0.dp,
                                     overlayContent = if (bottomBandShown) {
@@ -1301,7 +1333,7 @@ fun DemoScaffold(
                                     sceneReserved = reservesScene,
                                 ),
                                 LocalDemoChromeBottomWidth provides if (
-                                    bottomOverlay != null || peekHeader != null || dockWidthPx == 0
+                                    side || bottomOverlay != null || peekHeader != null || dockWidthPx == 0
                                 ) {
                                     Dp.Unspecified
                                 } else {
@@ -1323,6 +1355,7 @@ fun DemoScaffold(
                                     sceneHeightPx = sceneHeight(rootHeightPx),
                                     chromeTop = restChromeTop,
                                     chromeBottom = restChromeBottom,
+                                    chromeEnd = sideWidth,
                                     slotTop = slotTop,
                                     slotBottom = slotBottom,
                                     focused = focused,
@@ -1372,7 +1405,7 @@ fun DemoScaffold(
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(top = slotTop, bottom = slotBottom),
+                                .padding(top = slotTop, end = if (focused) 0.dp else sideWidth, bottom = slotBottom),
                             contentAlignment = Alignment.Center,
                         ) {
                             io.github.sceneview.demo.common.DemoStatusCard(
@@ -1425,12 +1458,13 @@ fun DemoScaffold(
                         if (topOverlay != null && !arSessionFailed && arOverlaysEnabled && !motionSensorSilent) {
                             Box(
                                 Modifier.matchParentSize()
+                                    .padding(end = sideWidth)
                                     .cleanHomeFrameOverlay(cleanHomeFrame)
                                     .hiddenInFullScreen { focusAlpha },
                             ) {
                                 DemoTopOverlay(
                                     reservedTop = identityRow,
-                                    reservedBottom = dockBandClearance + navigationBarInset,
+                                    reservedBottom = if (side) navigationBarInset else dockBandClearance + navigationBarInset,
                                     shown = overlaysShown,
                                     onBandHeightChanged = { topOverlayBandPx = it },
                                     content = topOverlay,
@@ -1441,15 +1475,17 @@ fun DemoScaffold(
                         // Bottom band: status pill + demo overlays stacked above the dock.
                         // The record pill and the consolidated card's mode pill close the stack,
                         // in that order, so the mode pill always sits just above the dock.
-                        Box(
-                            Modifier.matchParentSize()
-                                .cleanHomeFrameOverlay(cleanHomeFrame)
-                                .hiddenInFullScreen { focusAlpha },
-                        ) {
+                        val modePill: @Composable () -> Unit = {
+                            if (modeSwitch != null) DemoModePill(
+                                modeSwitch,
+                                if (side) Modifier.horizontalScroll(rememberScrollState()) else Modifier,
+                            )
+                        }
+                        val overlay: @Composable BoxScope.() -> Unit = {
                             if (pinnedMotionSensorCard || (!arSessionFailed && arOverlaysEnabled && bottomStackShown)) {
                                 DemoBottomOverlay(
-                                    reservedBottom = dockClearance,
-                                    dockGap = dockClearance - dockBandClearance,
+                                    reservedBottom = if (side) 0.dp else dockClearance,
+                                    dockGap = if (side) 0.dp else dockClearance - dockBandClearance,
                                     // Same rule as the dock (#3827): a floating pill seen through a glass
                                     // sheet reads as a live button inside it (#3985).
                                     faded = hideBottomChrome,
@@ -1469,7 +1505,7 @@ fun DemoScaffold(
                                             if (recorder != null && recordPillShown) {
                                                 RecordPill(recorder, onClick = toggleRecording)
                                             }
-                                            if (modeSwitch != null) DemoModePill(modeSwitch)
+                                            modePill()
                                         }
                                     } else {
                                         null
@@ -1480,14 +1516,14 @@ fun DemoScaffold(
                             } else if (modeSwitch != null && arSessionFailed) {
                                 // An AR mode whose session failed still offers the way to the other mode.
                                 DemoBottomOverlay(
-                                    reservedBottom = dockClearance,
-                                    dockGap = dockClearance - dockBandClearance,
+                                    reservedBottom = if (side) 0.dp else dockClearance,
+                                    dockGap = if (side) 0.dp else dockClearance - dockBandClearance,
                                     faded = hideBottomChrome,
                                     shown = true,
                                     onBandHeightChanged = { bottomOverlayBandPx = it },
                                     status = null,
                                     content = null,
-                                    footer = { DemoModePill(modeSwitch) },
+                                    footer = { modePill() },
                                     onFooterWidthChanged = { bandFooterWidthPx = it },
                                     onContentHeightChanged = { bottomOverlayContentPx = it },
                                 )
@@ -1495,6 +1531,10 @@ fun DemoScaffold(
                         }
 
                         DemoChrome(
+                            sideWidth = sideWidth,
+                            overlay = overlay,
+                            overlayModifier = Modifier.cleanHomeFrameOverlay(cleanHomeFrame)
+                                .hiddenInFullScreen { if (side && hideBottomChrome) 0f else focusAlpha },
                             modifier = Modifier.cleanHomeFrameOverlay(cleanHomeFrame),
                             visible = chromeVisible,
                             dockVisible = !hideBottomChrome,
@@ -1544,6 +1584,9 @@ fun DemoScaffold(
                     }
                 }
             }
+            if (side && settingsExpanded) {
+                DemoSideSheet(sideWidth, sheetColor) { settings(Modifier) }
+            }
             if (codeSheetOpen && demoEntry != null) {
                 DemoCodeSheet(demoEntry, onDismiss = { codeSheetOpen = false })
             }
@@ -1579,13 +1622,14 @@ fun DemoScaffold(
                     SheetValue.PartiallyExpanded -> settingsPeekPx
                     SheetValue.Expanded -> settingsContentPx.toFloat()
                 },
-                dockBand = maxOf(
+                sideWidth = if (focused) 0.dp else sideWidth,
+                dockBand = if (side) 0.dp else maxOf(
                     SceneViewTokens.Layout.dockHeight + SceneViewTokens.Space.md,
                     with(rootDensity) { dockBandPx.toDp() },
                 ),
                 // The very test the scene's inset makes ([demoChromeBottomInset]): a band that
                 // has left, or that draws nothing, must not lift the snackbar over nothing.
-                bottomStackBandPx = if (bottomBandShown && bottomOverlayContentPx > 0) {
+                bottomStackBandPx = if (!side && bottomBandShown && bottomOverlayContentPx > 0) {
                     bottomOverlayBandPx
                 } else {
                     0
@@ -1634,6 +1678,7 @@ private fun BoxScope.DemoSnackbarHost(
     hostState: SnackbarHostState,
     sheetState: SheetState,
     sheetRestingTopPx: Float,
+    sideWidth: Dp,
     dockBand: Dp,
     bottomStackBandPx: Int,
     sceneBottomCardTopPx: Int?,
@@ -1676,6 +1721,7 @@ private fun BoxScope.DemoSnackbarHost(
         modifier = Modifier
             .matchParentSize()
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+            .padding(end = sideWidth)
             .padding(horizontal = SceneViewTokens.Space.md)
             .layout { measurable, constraints ->
                 val snackbar = measurable.measure(constraints.copy(minHeight = 0))
@@ -1825,6 +1871,9 @@ private fun Modifier.sceneTapToggle(enabled: Boolean, onTap: () -> Unit): Modifi
  */
 @Composable
 private fun BoxScope.DemoChrome(
+    sideWidth: Dp,
+    overlay: @Composable BoxScope.() -> Unit,
+    overlayModifier: Modifier,
     visible: Boolean,
     dockVisible: Boolean,
     title: String,
@@ -1844,13 +1893,52 @@ private fun BoxScope.DemoChrome(
     onDockWidth: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val side = sideWidth > 0.dp
+    val items = dock.take(DOCK_MAX_ITEMS) + listOfNotNull(controlsItem)
+    val hasDock = items.isNotEmpty() || dockAccent != null
+    val toolbar: @Composable BoxScope.() -> Unit = {
+        DemoDock(items, dockAccent, controlsItem, onDockBandHeight, onDockWidth, side)
+    }
+    if (side) {
+        // Lay out the two slots together. Even when labels wrap, the dock is always reachable
+        // and scrolling the controls never steals a drag from the scene beside them.
+        Column(
+            modifier = overlayModifier.align(Alignment.BottomEnd)
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .width(sideWidth)
+                .padding(horizontal = SceneViewTokens.Space.sm)
+                .padding(top = SceneViewTokens.Space.md)
+                .semantics {
+                    isTraversalGroup = true
+                    traversalIndex = 1f
+                }
+                .verticalScroll(rememberScrollState(), reverseScrolling = true),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.md),
+        ) {
+            Box(content = overlay)
+            if (hasDock) {
+                AnimatedVisibility(
+                    visible = visible && dockVisible,
+                    enter = fadeIn(SceneViewTokens.Motion.fade()),
+                    exit = fadeOut(SceneViewTokens.Motion.fade()),
+                ) { Box(content = toolbar) }
+            }
+        }
+    } else {
+        Box(overlayModifier.matchParentSize(), content = overlay)
+    }
     AnimatedVisibility(
         visible = visible,
         enter = fadeIn(SceneViewTokens.Motion.fade()),
         exit = fadeOut(SceneViewTokens.Motion.fade()),
         modifier = modifier.matchParentSize(),
     ) {
-        Box(Modifier.fillMaxSize()) {
+        val identity = if (side) Modifier.semantics {
+            isTraversalGroup = true
+            traversalIndex = -1f
+        } else Modifier
+        Box(Modifier.fillMaxSize().padding(end = sideWidth).then(identity)) {
             DemoIdentityRow(
                 title = title,
                 assetSource = assetSource,
@@ -1863,8 +1951,7 @@ private fun BoxScope.DemoChrome(
                 onHeightChanged = onIdentityRowHeight,
                 menu = menu,
             )
-            val items = dock.take(DOCK_MAX_ITEMS) + listOfNotNull(controlsItem)
-            if (items.isNotEmpty() || dockAccent != null) {
+            if (!side && hasDock) {
                 // Faded out under an open sheet (#3827): a glass sheet shows what is
                 // behind it, and a dock seen through it reads as live buttons.
                 AnimatedVisibility(
@@ -1873,15 +1960,7 @@ private fun BoxScope.DemoChrome(
                     exit = fadeOut(SceneViewTokens.Motion.fade()),
                     modifier = Modifier.matchParentSize(),
                 ) {
-                Box(Modifier.fillMaxSize()) {
-                        DemoDock(
-                            items = items,
-                            accent = dockAccent,
-                            controlsItem = controlsItem,
-                            onHeightChanged = onDockBandHeight,
-                            onWidthChanged = onDockWidth,
-                        )
-                    }
+                    Box(Modifier.fillMaxSize(), content = toolbar)
                 }
             }
         }
@@ -2304,6 +2383,7 @@ private fun BoxScope.DemoDock(
     controlsItem: DockItem?,
     onHeightChanged: (Int) -> Unit,
     onWidthChanged: (Int) -> Unit,
+    side: Boolean,
 ) {
     Box(
         modifier = Modifier
@@ -2330,6 +2410,65 @@ private fun BoxScope.DemoDock(
         // every other floating element (WCAG 1.4.11, 3:1).
         val dockShape = RoundedCornerShape(SceneViewTokens.Radius.full)
         val chrome = LocalStageChrome.current
+        val buttons: @Composable () -> Unit = {
+            items.forEach { item ->
+                DockIconButton(
+                    item = item,
+                    modifier = if (item === controlsItem) {
+                        Modifier.testTag(DemoScaffoldTestTags.SETTINGS_FAB)
+                    } else Modifier,
+                )
+            }
+        }
+        val accentButton: (@Composable () -> Unit)? = if (accent != null) {
+            {
+                // A 40 dp disc in a 48 dp touch target (#3835). The toolbar's own 8 dp
+                // content padding is right for the labelled items, whose glyphs sit
+                // 4 dp inside their 48 dp column — but a 48 dp *filled* disc has no
+                // inset, so it ended 8 dp from the rounded end and read as touching
+                // it, while the leading item had 12 dp of air. At `dockAccentSize`
+                // the disc is 12 dp from the dock edge on every side, concentric
+                // with the end cap, and both ends of the dock match.
+                FilledIconButton(
+                    onClick = accent.onClick,
+                    enabled = accent.enabled,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .size(SceneViewTokens.Layout.dockAccentSize)
+                        .testTag(DemoScaffoldTestTags.DOCK_ACCENT),
+                    // Over-media palette, never `colorScheme` (#3726): the dock is
+                    // theme-independent glass, and a light-theme `primary` disc changed
+                    // tint on every theme flip while the dock around it stayed fixed.
+                    colors = IconButtonDefaults.filledIconButtonColors(
+                        containerColor = chrome.accent,
+                        contentColor = chrome.onAccent,
+                    ),
+                ) {
+                    Icon(
+                        imageVector = accent.icon,
+                        contentDescription = accent.label,
+                        modifier = Modifier.size(SceneViewTokens.Layout.dockIconSize),
+                    )
+                }
+            }
+        } else null
+        if (side) {
+            // A second row keeps every label and 48 dp target intact at large text sizes.
+            val shape = RoundedCornerShape(SceneViewTokens.Radius.xl)
+            FlowRow(
+                modifier = Modifier
+                    .overMediaEdge(shape, chrome.edgeRing, chrome.edgeHalo)
+                    .background(LocalGlassGround.current, shape)
+                    .background(chrome.glass, shape)
+                    .testTag(DemoScaffoldTestTags.DOCK)
+                    .padding(SceneViewTokens.Space.sm),
+                horizontalArrangement = Arrangement.Center,
+            ) {
+                buttons()
+                accentButton?.invoke()
+            }
+            return@Box
+        }
         HorizontalFloatingToolbar(
             expanded = true,
             modifier = Modifier
@@ -2345,72 +2484,8 @@ private fun BoxScope.DemoDock(
                 toolbarContentColor = chrome.onGlass,
             ),
             shape = dockShape,
-            // Home opts into a labelled capsule. Catalogue demos keep the compact disc.
-            trailingContent = if (accent != null) {
-                {
-                    if (accent.inlineLabel) {
-                        Button(
-                            onClick = accent.onClick,
-                            enabled = accent.enabled,
-                            modifier = Modifier
-                                .heightIn(min = SceneViewTokens.Layout.touchTarget)
-                                .widthIn(min = SceneViewTokens.Layout.touchTarget)
-                                .semantics { contentDescription = accent.label }
-                                .testTag(DemoScaffoldTestTags.DOCK_ACCENT),
-                            shape = dockShape,
-                            contentPadding = PaddingValues(horizontal = SceneViewTokens.Space.md),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = chrome.accent,
-                                contentColor = chrome.onAccent,
-                            ),
-                        ) {
-                            Icon(accent.icon, contentDescription = null,
-                                modifier = Modifier.size(SceneViewTokens.Layout.dockIconSize))
-                            Spacer(Modifier.size(SceneViewTokens.Space.sm))
-                            Text(accent.label, style = MaterialTheme.typography.labelLarge)
-                        }
-                    } else {
-                        // A 40 dp disc in a 48 dp touch target (#3835). The toolbar's own 8 dp
-                        // content padding is right for the labelled items, whose glyphs sit
-                        // 4 dp inside their 48 dp column — but a 48 dp *filled* disc has no
-                        // inset, so it ended 8 dp from the rounded end and read as touching
-                        // it, while the leading item had 12 dp of air. At `dockAccentSize`
-                        // the disc is 12 dp from the dock edge on every side, concentric
-                        // with the end cap, and both ends of the dock match.
-                        FilledIconButton(
-                            onClick = accent.onClick,
-                            enabled = accent.enabled,
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .size(SceneViewTokens.Layout.dockAccentSize)
-                                .testTag(DemoScaffoldTestTags.DOCK_ACCENT),
-                            // Over-media palette, never `colorScheme` (#3726): the dock is
-                            // theme-independent glass, and a light-theme `primary` disc changed
-                            // tint on every theme flip while the dock around it stayed fixed.
-                            colors = IconButtonDefaults.filledIconButtonColors(
-                                containerColor = chrome.accent,
-                                contentColor = chrome.onAccent,
-                            ),
-                        ) {
-                            Icon(
-                                imageVector = accent.icon,
-                                contentDescription = accent.label,
-                                modifier = Modifier.size(SceneViewTokens.Layout.dockIconSize),
-                            )
-                        }
-                    }
-                }
-            } else null,
-        ) {
-            items.forEach { item ->
-                DockIconButton(
-                    item = item,
-                    modifier = if (item === controlsItem) {
-                        Modifier.testTag(DemoScaffoldTestTags.SETTINGS_FAB)
-                    } else Modifier,
-                )
-            }
-        }
+            trailingContent = if (accentButton != null) { { accentButton() } } else null,
+        ) { buttons() }
     }
 }
 
@@ -2776,8 +2851,8 @@ class DemoBottomOverlayScope internal constructor(
     /**
      * Width of the bottom-**end** band a demo overlay must keep clear: `0.dp`.
      *
-     * This used to be the Settings FAB cluster. The dock is now bottom-centre and
-     * the whole `bottomOverlay` slot is stacked above its band by the scaffold, so
+     * This used to be the Settings FAB cluster. The scaffold now stacks the
+     * whole `bottomOverlay` slot above the dock in both layouts, so
      * there is no corner left to clear and the documented idiom
      * (`padding(end = settingsFabReservedSpace)`) is a no-op. Kept so existing
      * call sites keep compiling and laying out identically.
@@ -2794,8 +2869,8 @@ class DemoBottomOverlayScope internal constructor(
 ) : ColumnScope by columnScope
 
 /**
- * Renders the `bottomOverlay` slot: full scene width, pinned to the bottom of
- * the scene area, clear of the system bars and **above the dock band**.
+ * Stacks the `bottomOverlay` slot above the dock, at full width or inside the side column.
+ * In the column the dock follows in normal layout order, so its reserve and gap are zero.
  *
  * [onBandHeightChanged] reports the band's full height — content, the demo's
  * own gutter, the dock reserve, and the system-bar inset — which is what
@@ -3028,6 +3103,20 @@ private fun BoxScope.DemoTopOverlay(
     }
 }
 
+/** Settings and Lighting replace the same controls. The scene beside them stays interactive. */
+@Composable
+internal fun DemoSideSheet(width: Dp, color: Color, content: @Composable () -> Unit) {
+    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), contentAlignment = Alignment.CenterEnd) {
+        Surface(
+            modifier = Modifier.width(width).padding(SceneViewTokens.Space.md)
+                .semantics { isTraversalGroup = true },
+            shape = RoundedCornerShape(SceneViewTokens.Radius.xl),
+            color = color,
+            content = content,
+        )
+    }
+}
+
 /**
  * The one settings surface, opened from the dock's Controls item.
  *
@@ -3040,7 +3129,8 @@ private fun BoxScope.DemoTopOverlay(
  *
  * `glass-sheet` (#3827): the theme's `surfaceContainer` at 88 % (light) / 90 %
  * (dark), 28 dp top radius, no scrim — the scene reads through it and stays live
- * above it. It is hosted by [DemoScaffold]'s `BottomSheetScaffold`, which owns the
+ * above it. [DemoSideSheet] hosts it beside the scene on a sideways phone. Otherwise
+ * it is hosted by [DemoScaffold]'s `BottomSheetScaffold`, which owns the
  * detents (peek ≈ a third of the window, then the full content height) and the
  * per-demo last-detent memory (#2084, [DemoSheetDetentStore]). This composable is
  * only the sheet's content; its height is capped by [modifier], and the controls
@@ -3048,6 +3138,7 @@ private fun BoxScope.DemoTopOverlay(
  */
 @Composable
 private fun DemoSettingsSheet(
+    side: Boolean,
     controlsContent: (@Composable ColumnScope.() -> Unit)?,
     haptic: SceneViewHaptic,
     onReset: (() -> Unit)?,
@@ -3084,6 +3175,7 @@ private fun DemoSettingsSheet(
             },
     ) {
         DemoSettingsSheetColumn(
+            side = side,
             controlsContent = controlsContent,
             haptic = haptic,
             onReset = onReset,
@@ -3117,6 +3209,7 @@ private fun DemoSettingsSheet(
 
 @Composable
 private fun DemoSettingsSheetColumn(
+    side: Boolean,
     controlsContent: (@Composable ColumnScope.() -> Unit)?,
     haptic: SceneViewHaptic,
     onReset: (() -> Unit)?,
@@ -3133,7 +3226,8 @@ private fun DemoSettingsSheetColumn(
             .fillMaxWidth()
             .testTag(DemoScaffoldTestTags.SETTINGS_SHEET),
     ) {
-        BottomSheetDefaults.DragHandle(modifier = Modifier.align(Alignment.CenterHorizontally))
+        if (side) Spacer(Modifier.height(SceneViewTokens.Space.sm))
+        else BottomSheetDefaults.DragHandle(modifier = Modifier.align(Alignment.CenterHorizontally))
         // Header row pinned above the scrolling controls — carries the sheet
         // title, when the demo opts in a "Reset" text button (#1154 Stage 3), and a
         // close button: without a scrim there is nothing to tap outside (#3827).

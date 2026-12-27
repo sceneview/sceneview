@@ -52,7 +52,6 @@ import io.github.sceneview.SurfaceType
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.DockItem
-import io.github.sceneview.demo.LocalDemoSceneCover
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.demoSceneFrame
 import io.github.sceneview.demo.demos.internal.formatMeasureLength
@@ -292,19 +291,10 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
             Brush.radialGradient(listOf(if (isDark) Atelier.InkSurfaceHigh else Color.White, ground))
         }
         BoxWithConstraints(modifier = Modifier.fillMaxSize().background(studioBackdrop)) {
-            val cover = LocalDemoSceneCover.current
-            // The scene may run under the glass (a phone held sideways has no room to
-            // inset it, #4310): what covers it goes to the SDK as `contentPadding`, so
-            // the hinge is centred in the free area and the swing is drawn there, not
-            // behind the dock or the settings sheet (#4326).
             val frame = demoSceneFrame()
-            // Fitted for the free area at rest. The sheet then only narrows the band the
-            // lens projects into — the same picture, smaller, follows it up — so opening
-            // Settings neither rebuilds the orbit nor resets the angle the user set.
-            // Rebuilt when an arm length or the resting area changes, so a slider drag
-            // reframes live instead of leaving the swing cropped.
+            // Fit once at rest so opening Settings preserves the orbit.
             val shot = remember(length1, length2, frame.restingAspect, frame.compactHeight) {
-                pendulumHomeShot(length1, length2, frame.restingAspect, strip = frame.compactHeight)
+                pendulumHomeShot(length1, length2, frame.restingAspect, includeStand = frame.compactHeight)
             }
             // And on Recenter, which `SceneView` glides back from the user's orbit.
             val cameraManipulator = remember(shot, recenter.generation) {
@@ -706,7 +696,7 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(horizontal = SceneViewTokens.Space.md)
-                    .padding(bottom = cover.calculateBottomPadding() + SceneViewTokens.Space.sm),
+                    .padding(bottom = frame.contentPadding.calculateBottomPadding() + SceneViewTokens.Space.sm),
                 enter = fadeIn(SceneViewTokens.Motion.fade()),
                 exit = fadeOut(SceneViewTokens.Motion.fade()),
             ) {
@@ -759,30 +749,24 @@ internal class PendulumHomeShot(val eye: Position, val target: Position)
  * The home shot for arms of [length1] and [length2] in a free area of [freeAspect] (width over
  * height), a slight look-down that keeps the cast floor shadow under the stand in the lower frame.
  *
- * Upright the width limits. The tip's centre can reach anywhere within `length1 + length2` of the
- * hinge and the bob drawn around it a radius further: the camera looks at the hinge from straight
- * in front and backs off until that disc fills the free area, so the hinge sits dead centre of it
- * and no swing leaves it.
- *
- * In a [strip] — a phone held sideways, where the free area is a band above the dock — the height
- * limits, and it is fitted from the floor up to the full reachable disc (`swingExtent / 2`) so a
- * bob lifted or flung straight above the hinge never crops out the top.
+ * Upright the camera aims at the hinge. In a short window [includeStand] extends the same
+ * swing disc down to the foot of the stand so the base and a raised bob both stay in view.
  */
 internal fun pendulumHomeShot(
     length1: Float,
     length2: Float,
     freeAspect: Float,
-    strip: Boolean,
+    includeStand: Boolean,
 ): PendulumHomeShot {
     val swingExtent = pendulumSwingExtent(length1, length2, TIP_BOB_RADIUS)
-    val subject = pendulumSubject(PIVOT_HEIGHT, swingExtent, ceiling = swingExtent / 2f, strip = strip)
+    val subject = pendulumSubject(PIVOT_HEIGHT, swingExtent, ceiling = swingExtent / 2f, includeStand = includeStand)
     val distance = fitOrbitRadius(
         extentX = swingExtent,
         extentY = subject.extentY,
         extentZ = TIP_BOB_RADIUS * 2f,
         aspect = freeAspect,
         elevationDegrees = PENDULUM_ELEVATION_DEGREES,
-        fill = if (strip) PENDULUM_STRIP_FRAME_FILL else PENDULUM_FRAME_FILL,
+        fill = PENDULUM_FRAME_FILL,
         azimuthInvariant = false,
     )
     val pitch = Math.toRadians(PENDULUM_ELEVATION_DEGREES.toDouble())
@@ -864,12 +848,6 @@ internal const val TIP_BOB_RADIUS = 0.085f
 
 /** Share of the free area the swing envelope's bounding square fills. */
 private const val PENDULUM_FRAME_FILL = 0.96f
-
-/**
- * The same in a strip, where the fit runs down to the stand's foot: a square has spare corners
- * around the disc inside it, the foot and the shadow it casts forward have none.
- */
-internal const val PENDULUM_STRIP_FRAME_FILL = 0.88f
 
 /** Look-down of the home shot: enough to keep the cast floor shadow under the stand in frame. */
 internal const val PENDULUM_ELEVATION_DEGREES = 10f

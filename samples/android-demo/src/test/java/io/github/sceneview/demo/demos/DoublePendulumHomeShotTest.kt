@@ -29,8 +29,7 @@ class DoublePendulumHomeShotTest {
         PENDULUM_GRAVITY_RANGE.start, PENDULUM_DEFAULT_GRAVITY, PENDULUM_GRAVITY_RANGE.endInclusive,
     )
 
-    // The band above the Release pill on a Pixel 7a held sideways, and narrower strips.
-    private val restingAspects = listOf(7.3f, 4f, 2f)
+    private val restingAspects = listOf(592f / 378f, 440f / 312f, 0.75f, 7.3f, 4f, 2f)
 
     private fun ceiling(length1: Float, length2: Float) = pendulumCeiling(
         length1 = length1,
@@ -55,7 +54,7 @@ class DoublePendulumHomeShotTest {
     }
 
     @Test
-    fun `no pendulum the demo can release climbs past the ceiling its strip shot is fitted for`() {
+    fun `no pendulum the demo can release climbs past the ceiling its home shot is fitted for`() {
         for (l1 in lengths1) for (l2 in lengths2) for (g in gravities) for (fps in listOf(30, 60, 120)) {
             val reached = highestDrawn(pendulumReleaseState(l1, l2, g), fps)
             assertTrue(
@@ -97,9 +96,9 @@ class DoublePendulumHomeShotTest {
         }
 
     @Test
-    fun `in a strip the stand's foot and the full reachable swing disc are drawn inside the band`() {
+    fun `beside the controls the stand's foot and the full reachable swing disc are drawn inside the band`() {
         for (l1 in lengths1) for (l2 in lengths2) for (resting in restingAspects) {
-            val shot = pendulumHomeShot(l1, l2, freeAspect = resting, strip = true)
+            val shot = pendulumHomeShot(l1, l2, freeAspect = resting, includeStand = true)
             val reach = pendulumSwingExtent(l1, l2, TIP_BOB_RADIUS) / 2f
             val points = outline(reach, top = PIVOT_HEIGHT + reach) + basePlate()
             // The fit is made once, for the band at rest; a sheet coming up only widens it.
@@ -118,9 +117,9 @@ class DoublePendulumHomeShotTest {
     }
 
     @Test
-    fun `in a strip a bob lifted straight above the hinge stays inside the band`() {
+    fun `beside the controls a bob lifted straight above the hinge stays inside the band`() {
         for (l1 in lengths1) for (l2 in lengths2) for (resting in restingAspects) {
-            val shot = pendulumHomeShot(l1, l2, freeAspect = resting, strip = true)
+            val shot = pendulumHomeShot(l1, l2, freeAspect = resting, includeStand = true)
             val raisedTop = Position(0f, PIVOT_HEIGHT + l1 + l2 + TIP_BOB_RADIUS, 0f)
             assertHeld(shot, listOf(raisedTop), resting, "raised bob for arms $l1 + $l2 m")
         }
@@ -129,7 +128,7 @@ class DoublePendulumHomeShotTest {
     @Test
     fun `upright the shot aims at the hinge and holds the whole disc the arms can reach`() {
         for (l1 in lengths1) for (l2 in lengths2) for (aspect in listOf(0.45f, 0.6f, 1f, 1.6f)) {
-            val shot = pendulumHomeShot(l1, l2, freeAspect = aspect, strip = false)
+            val shot = pendulumHomeShot(l1, l2, freeAspect = aspect, includeStand = false)
             assertEquals(Position(0f, PIVOT_HEIGHT, 0f), shot.target)
             val reach = pendulumSwingExtent(l1, l2, TIP_BOB_RADIUS) / 2f
             assertHeld(shot, outline(reach, top = PIVOT_HEIGHT + reach), aspect, "arms $l1 + $l2 m upright")
@@ -138,9 +137,9 @@ class DoublePendulumHomeShotTest {
 
     @Test
     fun `the shot looks down at its target from in front of the swing plane`() {
-        for (strip in listOf(false, true)) {
+        for (includeStand in listOf(false, true)) {
             val shot = pendulumHomeShot(
-                PENDULUM_DEFAULT_LENGTH_1, PENDULUM_DEFAULT_LENGTH_2, freeAspect = 2f, strip = strip,
+                PENDULUM_DEFAULT_LENGTH_1, PENDULUM_DEFAULT_LENGTH_2, freeAspect = 2f, includeStand = includeStand,
             )
             val toEye = shot.eye - shot.target
             assertEquals(0f, toEye.x, 0f)

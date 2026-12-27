@@ -1,6 +1,9 @@
 """What preview.yml plays on a screen, and what it calls wrong."""
 
+import os
+import runpy
 import unittest
+from unittest.mock import patch
 
 import preview_gestures as gestures
 
@@ -8,6 +11,11 @@ TAP, DRAG = [("tap", 50, 43)], [("drag", 50, 43, 80, 43)]
 
 
 class ParseTest(unittest.TestCase):
+    def test_landscape_percentages_use_the_screen_being_filmed(self):
+        with patch.dict(os.environ, PREVIEW_SIZE="952x426"):
+            command = runpy.run_path(gestures.__file__)["command"]
+        self.assertEqual(command([("drag", 50, 50, 75, 50)]), "input swipe 476 213 714 213 1500")
+
     def test_a_comma_waits_and_a_plus_does_not(self):
         steps = gestures.parse("tap 50 43, drag 50 43 80 43 + drag 50 43 20.5 43,pinch 0.5")
         self.assertEqual([[name for name, *_ in step] for step in steps], [["tap"], ["drag", "drag"], ["pinch"]])

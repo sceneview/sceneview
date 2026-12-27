@@ -3,12 +3,15 @@ package io.github.sceneview.demo.demos
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpRect
 import com.google.ar.core.SemanticLabel
@@ -34,9 +37,8 @@ import org.robolectric.annotation.GraphicsMode
  * two orientations and in one half of a split screen. The warning is measured as its whole pill
  * ([OUTDOOR_NOTICE_TAG]), not only its first line of text.
  *
- * Landscape runs at font scale 1.3, not 1.0: Robolectric draws no system bars, so the scaffold's
- * bands get the status and navigation bar heights back, and at 1.0 the old layout's legend
- * cleared the warning here while it covered it on the phone. At 1.3 the old layout overlaps.
+ * In landscape the scaffold puts the dock beside the camera (#4361). Splitting the top band
+ * again for the legend squeezed "41 %" down to 9 dp at 200% text and hid the warning.
  *
  * The split-screen half (393 × 400 dp) is short but narrow: the side-by-side layout does not fit
  * there — the HUD's "41 %" wrapped one character per line and the warning went under the dock —
@@ -62,6 +64,16 @@ class SceneSemanticsLegendPlacementTest {
     @Config(qualifiers = LANDSCAPE)
     fun `landscape legend never covers the outdoor warning at font scale 2`() {
         assertLegendPlacement(fontScale = 2.0f, expected = LegendPlace.BesideHud)
+    }
+
+    @Test
+    @Config(qualifiers = "w600dp-h360dp-land-xhdpi")
+    fun `the narrowest side layout keeps a three digit percentage together`() {
+        assertLegendPlacement(
+            fontScale = 2f,
+            expected = LegendPlace.BesideHud,
+            labels = listOf(LabelFraction(SemanticLabel.STRUCTURE, 1f)),
+        )
     }
 
     @Test
@@ -106,14 +118,18 @@ class SceneSemanticsLegendPlacementTest {
         /** Tall window: start-aligned in the bottom band, above the dock. */
         BottomBand,
 
-        /** Short and wide: the end half of a Row in the top band. */
+        /** Short and wide: in the side column above the dock. */
         BesideHud,
 
         /** Short and narrow: under the warning, in the top band's one scrolling Column. */
         UnderWarning,
     }
 
-    private fun assertLegendPlacement(fontScale: Float, expected: LegendPlace) {
+    private fun assertLegendPlacement(
+        fontScale: Float,
+        expected: LegendPlace,
+        labels: List<LabelFraction> = SETTLED_LABELS,
+    ) {
         composeRule.setContent {
             ScaledDensity(fontScale) {
                 SceneViewDemoTheme(darkTheme = false) {
@@ -122,7 +138,7 @@ class SceneSemanticsLegendPlacementTest {
                         onBack = {},
                         topOverlay = {
                             SceneSemanticsTopBand(legendShown = true) {
-                                SceneSemanticsLabelHud(labels = SETTLED_LABELS)
+                                SceneSemanticsLabelHud(labels = labels)
                                 SceneSemanticsOutdoorNotice(
                                     arSessionBlocked = false,
                                     semanticsSupported = true,
@@ -146,12 +162,12 @@ class SceneSemanticsLegendPlacementTest {
             .getUnclippedBoundsInRoot()
         val dock = composeRule.onNodeWithTag(DemoScaffoldTestTags.DOCK).getUnclippedBoundsInRoot()
 
-        val percent = composeRule.onNodeWithText(TOP_PERCENT).getUnclippedBoundsInRoot()
-
-        assertTrue(
-            "at font scale $fontScale the HUD's \"$TOP_PERCENT\" $percent wraps onto several lines",
-            percent.right - percent.left > percent.bottom - percent.top,
-        )
+        for (label in labels) {
+            val percentage = "${(label.fraction * 100).toInt()} %"
+            composeRule.onNodeWithText(percentage).assertIsDisplayed()
+            assertSingleLine(percentage)
+        }
+        assertSingleLine("Structure")
         assertFalse(
             "at font scale $fontScale the legend $legend overlaps the outdoor warning $warning",
             warning.intersects(legend),
@@ -169,14 +185,33 @@ class SceneSemanticsLegendPlacementTest {
                 warning.intersects(dock),
             )
         }
-        // Side by side, the legend is the end half of a Row in the top band; in portrait it is
-        // start-aligned in the bottom band.
-        val legendInTopBand = expected == LegendPlace.BesideHud
+        val controls = composeRule.onNodeWithTag(DemoScaffoldTestTags.BOTTOM_OVERLAY)
+            .getUnclippedBoundsInRoot()
+        assertTrue("the legend $legend must sit above the dock $dock", legend.bottom <= dock.top)
+        assertTrue("the legend $legend must fit inside $controls", controls.contains(legend))
+        if (expected == LegendPlace.BesideHud) {
+            assertTrue(
+                "the controls $controls overlap the HUD $topBand",
+                controls.left >= topBand.right || controls.right <= topBand.left,
+            )
+            val notice = composeRule.onNodeWithTag(OUTDOOR_NOTICE_TAG)
+            if (!topBand.contains(warning)) notice.performScrollTo()
+            val shown = notice.assertIsDisplayed().getUnclippedBoundsInRoot()
+            assertTrue("the warning $shown must fit inside $topBand", topBand.contains(shown))
+        } else {
+            assertFalse("the portrait legend $legend should be start-aligned", besideHud)
+        }
+    }
+
+    private fun assertSingleLine(text: String) {
+        val results = mutableListOf<TextLayoutResult>()
+        composeRule.onNodeWithText(text)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
+        val layout = results.single()
         assertTrue(
-            "the legend $legend should be " +
-                (if (legendInTopBand) "beside the HUD in the top band" else "in the bottom band") +
-                " (top band: $topBand)",
-            legendInTopBand == besideHud && (!legendInTopBand || topBand.contains(legend)),
+            "\"$text\" wraps or is clipped",
+            layout.lineCount == 1 && !layout.isLineEllipsized(0) && !layout.didOverflowHeight &&
+                layout.getLineLeft(0) >= 0f && layout.getLineRight(0) <= layout.size.width,
         )
     }
 

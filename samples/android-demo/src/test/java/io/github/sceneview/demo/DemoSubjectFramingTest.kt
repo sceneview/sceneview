@@ -26,6 +26,21 @@ class DemoSubjectFramingTest {
     )
 
     @Test
+    fun `a side column adds to the physical cutouts on the correct side`() {
+        for (direction in LayoutDirection.entries) {
+            val padding = demoContentPadding(
+                cover = PaddingValues(top = chromeTop, end = 360.dp, bottom = 24.dp),
+                sceneHeight = 426.dp, left = 32.dp, right = 12.dp, statusBar = 24.dp,
+                compactHeight = true, direction = direction,
+            )
+            val rtl = direction == LayoutDirection.Rtl
+            assertEquals(if (rtl) 392.dp else 32.dp, padding.calculateLeftPadding(direction))
+            assertEquals(if (rtl) 12.dp else 372.dp, padding.calculateRightPadding(direction))
+            assertEquals(548f / 378f, demoFreeAspect(952.dp, 426.dp, padding), 0.0001f)
+        }
+    }
+
+    @Test
     fun `with room to spare the cover is handed over as it is`() {
         val padding = padding(bottom = 190f)
         assertEquals(chromeTop, padding.calculateTopPadding())
@@ -170,30 +185,30 @@ class DemoSubjectFramingTest {
 
     @Test
     fun `upright the pendulum is fitted around its hinge, whatever its ceiling`() {
-        val upright = pendulumSubject(pivotHeight = 1.4f, swingExtent = 1.9f, ceiling = 0.6f, strip = false)
+        val upright = pendulumSubject(pivotHeight = 1.4f, swingExtent = 1.9f, ceiling = 0.6f, includeStand = false)
         assertEquals(1.9f, upright.extentY, 0f)
         assertEquals(1.4f, upright.centerY, 0f)
     }
 
     @Test
     fun `in a strip the pendulum is fitted from the floor to its ceiling`() {
-        val strip = pendulumSubject(pivotHeight = 1.4f, swingExtent = 1.9f, ceiling = 0.6f, strip = true)
+        val strip = pendulumSubject(pivotHeight = 1.4f, swingExtent = 1.9f, ceiling = 0.6f, includeStand = true)
         assertEquals(2f, strip.extentY, 0.000001f)
         assertEquals(1f, strip.centerY, 0.000001f)
     }
 
     @Test
     fun `in a strip the fit never passes the disc the arms can reach, nor stops below the hinge`() {
-        val past = pendulumSubject(pivotHeight = 1.4f, swingExtent = 1.9f, ceiling = 3f, strip = true)
+        val past = pendulumSubject(pivotHeight = 1.4f, swingExtent = 1.9f, ceiling = 3f, includeStand = true)
         assertEquals(1.4f + 0.95f, past.extentY, 0.000001f)
-        val below = pendulumSubject(pivotHeight = 1.4f, swingExtent = 1.9f, ceiling = -0.4f, strip = true)
+        val below = pendulumSubject(pivotHeight = 1.4f, swingExtent = 1.9f, ceiling = -0.4f, includeStand = true)
         assertEquals(1.4f, below.extentY, 0.000001f)
     }
 
     @Test
     fun `in a strip arms that hang below the floor are fitted down to their lowest point`() {
         // A hinge lower than the arms are long: the foot of the fit is the bottom of the swing.
-        val strip = pendulumSubject(pivotHeight = 0.5f, swingExtent = 1.9f, ceiling = 0.2f, strip = true)
+        val strip = pendulumSubject(pivotHeight = 0.5f, swingExtent = 1.9f, ceiling = 0.2f, includeStand = true)
         assertEquals(0.2f + 0.95f, strip.extentY, 0.000001f)
         assertEquals(0.5f + (0.2f - 0.95f) / 2f, strip.centerY, 0.000001f)
     }

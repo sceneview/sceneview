@@ -38,7 +38,7 @@ class ContactShadowHomeShotTest {
     @Test
     fun portraitFloorKeepsVesselsAndLiftedShadowInsideOpenFrame() {
         for (aspect in listOf(0.45f, 9f / 16f)) {
-            val pose = contactShadowHomePose(ContactShadowSurfaceMode.Floor, strip = false, viewportAspect = aspect)
+            val pose = contactShadowHomePose(ContactShadowSurfaceMode.Floor, viewportAspect = aspect)
             for (gap in listOf(0f, 0.12f, CONTACT_MAX_MANUAL_GAP_METERS)) {
                 val placement = contactShadowPlacement(ContactShadowSurfaceMode.Floor, gap)
                 val (leftX, _) = projectScreen(pose, aspect, Position(-CONTACT_PAIR_HALF_X_METERS - vesselHalfRadius, gap + 0.22f, 0f))
@@ -61,7 +61,7 @@ class ContactShadowHomeShotTest {
     fun tabletAndFoldableAspectsKeepLiftedVesselsAndShadowInsideFrame() {
         for (aspect in listOf(0.75f, 0.80f, 1.0f, 1.33f, 1.60f)) {
             for (mode in listOf(ContactShadowSurfaceMode.Floor, ContactShadowSurfaceMode.Table)) {
-                val pose = contactShadowHomePose(mode, strip = false, viewportAspect = aspect)
+                val pose = contactShadowHomePose(mode, viewportAspect = aspect)
                 val placement = contactShadowPlacement(mode, CONTACT_MAX_MANUAL_GAP_METERS)
                 val (_, topLiftY) = projectScreen(pose, aspect, Position(-CONTACT_PAIR_HALF_X_METERS, CONTACT_SURFACE_REST_CLEARANCE_METERS + CONTACT_MAX_MANUAL_GAP_METERS + vesselHeight, 0f))
                 val (_, shFrontY) = projectScreen(pose, aspect, Position(placement.centerX, placement.centerY, placement.centerZ + placement.worldFadeRadius))
@@ -75,7 +75,7 @@ class ContactShadowHomeShotTest {
     @Test
     fun portraitTableKeepsShadowStrictlyOnTabletopAtEveryLiftHeight() {
         for (aspect in listOf(0.45f, 9f / 16f)) {
-            val pose = contactShadowHomePose(ContactShadowSurfaceMode.Table, strip = false, viewportAspect = aspect)
+            val pose = contactShadowHomePose(ContactShadowSurfaceMode.Table, viewportAspect = aspect)
             for (gap in listOf(0f, 0.06f, 0.10f, CONTACT_MAX_MANUAL_GAP_METERS)) {
                 val placement = contactShadowPlacement(ContactShadowSurfaceMode.Table, gap)
                 val backReachZ = placement.centerZ - placement.worldFadeRadius
@@ -108,7 +108,7 @@ class ContactShadowHomeShotTest {
         )
 
         for (aspect in listOf(0.45f, 9f / 16f)) {
-            val pose = contactShadowHomePose(ContactShadowSurfaceMode.Wall, strip = false, viewportAspect = aspect)
+            val pose = contactShadowHomePose(ContactShadowSurfaceMode.Wall, viewportAspect = aspect)
             for (gap in listOf(0f, CONTACT_MAX_MANUAL_GAP_METERS)) {
                 val placement = contactShadowPlacement(ContactShadowSurfaceMode.Wall, gap)
                 val clockZ = CONTACT_SURFACE_REST_CLEARANCE_METERS + gap * 0.65f + 0.02f
@@ -131,28 +131,29 @@ class ContactShadowHomeShotTest {
     }
 
     @Test
-    fun landscapeStripKeepsFeetAndShadowStrictlyAboveControlsForAllModes() {
-        for (aspect in listOf(915f / 412f, 800f / 360f)) {
+    fun besideTheControlsTheLiftAndShadowFitTheFrame() {
+        for (aspect in listOf(592f / 378f, 440f / 312f, 0.75f)) {
             for (mode in listOf(ContactShadowSurfaceMode.Floor, ContactShadowSurfaceMode.Table)) {
-                val pose = contactShadowHomePose(mode, strip = true, viewportAspect = aspect)
+                val pose = contactShadowHomePose(mode, viewportAspect = aspect, framed = true)
                 val placement = contactShadowPlacement(mode, 0f)
                 val (_, topRestY) = projectScreen(pose, aspect, Position(-CONTACT_PAIR_HALF_X_METERS, CONTACT_SURFACE_REST_CLEARANCE_METERS + vesselHeight, 0f))
                 val (_, topLiftY) = projectScreen(pose, aspect, Position(-CONTACT_PAIR_HALF_X_METERS, CONTACT_SURFACE_REST_CLEARANCE_METERS + CONTACT_MAX_MANUAL_GAP_METERS + vesselHeight, 0f))
                 val (_, footY) = projectScreen(pose, aspect, Position(-CONTACT_PAIR_HALF_X_METERS, CONTACT_SURFACE_REST_CLEARANCE_METERS, vesselFootRadius))
                 val (_, shadowFrontY) = projectScreen(pose, aspect, Position(placement.centerX, placement.centerY, placement.centerZ + placement.worldFadeRadius))
 
+                if (aspect >= 1f) assertTrue("The vessel fills the available height", footY - topRestY > 0.48)
                 assertTrue("Landscape $mode aspect=$aspect topRestY=$topRestY below top bar", topRestY >= 0.14)
                 assertTrue("Landscape $mode aspect=$aspect topLiftY=$topLiftY stays on screen", topLiftY >= 0.03)
-                assertTrue("Landscape $mode aspect=$aspect footY=$footY above controls", footY <= 0.54)
-                assertTrue("Landscape $mode aspect=$aspect shadowFrontY=$shadowFrontY above controls", shadowFrontY <= 0.59)
+                assertTrue("Landscape $mode aspect=$aspect footY=$footY", footY < 1.0)
+                assertTrue("Landscape $mode shadowFrontY=$shadowFrontY", shadowFrontY < 1.0)
             }
 
-            val wallPose = contactShadowHomePose(ContactShadowSurfaceMode.Wall, strip = true, viewportAspect = aspect)
+            val wallPose = contactShadowHomePose(ContactShadowSurfaceMode.Wall, viewportAspect = aspect, framed = true)
             val wallPlacement = contactShadowPlacement(ContactShadowSurfaceMode.Wall, 0f)
             val (_, clockTopY) = projectScreen(wallPose, aspect, Position(-CONTACT_CLOCK_PAIR_HALF_X_METERS, CONTACT_CLOCK_Y_METERS + clockRadius, 0.02f))
             val (_, shadowBotY) = projectScreen(wallPose, aspect, Position(wallPlacement.centerX, wallPlacement.centerY - wallPlacement.worldFadeRadius, wallPlacement.centerZ))
             assertTrue("Landscape Wall top=$clockTopY clears top bar", clockTopY >= 0.14)
-            assertTrue("Landscape Wall shadowBot=$shadowBotY clears controls", shadowBotY <= 0.60)
+            assertTrue("Landscape Wall shadowBot=$shadowBotY", shadowBotY < 1.0)
         }
     }
 }

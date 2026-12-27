@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -79,6 +80,7 @@ import io.github.sceneview.demo.DemoRecipeButton
 import io.github.sceneview.demo.LocalDemoModeCode
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.DemoModalBottomSheet
+import io.github.sceneview.demo.demoSideWidth
 import io.github.sceneview.demo.demos.internal.productPageVariantLabel
 import io.github.sceneview.demo.theme.DesignTokens
 import io.github.sceneview.demo.theme.SceneViewTokens
@@ -105,6 +107,8 @@ fun PlacementChooserScreen(
     wallMode: Boolean,
     onWallModeChange: (Boolean) -> Unit,
 ) {
+    val sideWidth = demoSideWidth()
+    val side = sideWidth > 0.dp
     val armedModel = models.armed(picker, wallMode)
     var loading by remember(armedModel) { mutableStateOf(false) }
     val ctaState = placementCtaState(arSupported = arSupported, hasArmedModel = armedModel != null)
@@ -150,7 +154,7 @@ fun PlacementChooserScreen(
             }
         },
         bottomBar = {
-            PlacementChooserCta(ctaState, armedModel?.displayName, flow::enterAr)
+            if (!side) PlacementChooserCta(ctaState, armedModel?.displayName, flow::enterAr)
         },
     ) { contentPadding ->
         BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -158,13 +162,16 @@ fun PlacementChooserScreen(
             val minStageHeight = 80.dp
             val verticalPadding = if (maxHeight <= 640.dp) SceneViewTokens.Space.sm else SceneViewTokens.Space.md
             // Wider tiles at large font scales, so the model names stay readable (#5802).
-            val tileSize = placementTileSize(maxWidth, LocalDensity.current.fontScale)
+            val tileSize = placementTileSize(if (side) sideWidth else maxWidth, LocalDensity.current.fontScale)
 
             Layout(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(contentPadding)
-                    .verticalScroll(rememberScrollState())
+                    .then(
+                        if (side) Modifier.consumeWindowInsets(contentPadding)
+                        else Modifier.verticalScroll(rememberScrollState()),
+                    )
                     .padding(vertical = verticalPadding),
                 content = {
                     if (armedModel != null) {
@@ -172,10 +179,14 @@ fun PlacementChooserScreen(
                             model = armedModel,
                             wallMode = wallMode,
                             onLoadingChange = { loading = it },
-                            modifier = Modifier.padding(horizontal = SceneViewTokens.Space.md),
+                            modifier = Modifier.padding(horizontal = SceneViewTokens.Space.md)
+                                .testTag(PlacementChooserTestTags.STAGE),
                         )
                     }
-                    Column(verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm)) {
+                    Column(
+                        modifier = if (side) Modifier.verticalScroll(rememberScrollState()) else Modifier,
+                        verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
+                    ) {
                         if (armedModel != null) {
                             ShowroomModelTitle(
                                 model = armedModel,
@@ -216,8 +227,27 @@ fun PlacementChooserScreen(
                             picker.selectedId = it
                         }
                     }
+                    if (side) PlacementChooserCta(ctaState, armedModel?.displayName, flow::enterAr)
                 },
             ) { measurables, constraints ->
+                // Keep the same live showroom mounted across rotation. Only the picker scrolls
+                // beside it, with the action pinned within reach.
+                if (side) {
+                    val width = sideWidth.roundToPx().coerceAtMost(constraints.maxWidth)
+                    val height = constraints.maxHeight
+                    val column = Constraints.fixed(width, height).copy(minHeight = 0)
+                    val action = measurables.last().measure(column)
+                    val controls = measurables[measurables.lastIndex - 1]
+                        .measure(column.copy(maxHeight = height - action.height))
+                    val stage = if (armedModel == null) null else {
+                        measurables.first().measure(Constraints.fixed(constraints.maxWidth - width, height))
+                    }
+                    return@Layout layout(constraints.maxWidth, height) {
+                        stage?.placeRelative(0, 0)
+                        controls.placeRelative(constraints.maxWidth - width, 0)
+                        action.placeRelative(constraints.maxWidth - width, height - action.height)
+                    }
+                }
                 // Measure the controls at their natural height. The stage takes the remaining
                 // space, with scrolling available when a short window or large text needs it.
                 val controls = measurables.last().measure(constraints.copy(minHeight = 0))
@@ -502,6 +532,7 @@ object PlacementChooserTestTags {
     const val TOP_BAR_EDGE = "placement-chooser-top-bar-edge"
     const val CTA_BAR_EDGE = "placement-chooser-cta-bar-edge"
     const val CATALOGUE = "placement-chooser-catalogue"
+    internal const val STAGE = "placement-chooser-stage"
     const val SURFACE_MODES = "placement-chooser-surface-modes"
     const val MODEL_TITLE = "placement-chooser-model-title"
 }

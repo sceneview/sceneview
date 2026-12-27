@@ -22,7 +22,7 @@ ARCore's `Session.startRecording(RecordingConfig)` captures the entire AR sessio
 
 ## How to use the demo
 
-The demo has two steps in the bottom dock, the way a camera app separates shooting from its gallery (#3831):
+The demo has two steps in the dock, the way a camera app separates shooting from its gallery (#3831):
 
 ### Record
 
