@@ -19,7 +19,8 @@ rememberHDREnvironment rememberKTXEnvironment rememberEquirectEnvironment rememb
 rememberModelLoader rememberEnvironment rememberMaterialLoader rememberEnvironmentLoader rememberView rememberARView
 rememberARCameraNode rememberARCameraStream rememberAREnvironment rememberCameraNode rememberMainLightNode
 rememberCameraManipulator rememberOnGestureListener rememberNode rememberRenderInvalidator
-rememberRenderer rememberScene rememberCollisionSystem rememberFillLightNode rememberViewNodeManager`.split(
+rememberRenderer rememberScene rememberCollisionSystem rememberFillLightNode rememberViewNodeManager
+rememberSplatCloud`.split(
     /\s+/
   )
 );

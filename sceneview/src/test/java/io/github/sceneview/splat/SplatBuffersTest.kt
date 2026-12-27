@@ -7,6 +7,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Random
 import kotlin.math.abs
 import kotlin.math.pow
 
@@ -400,6 +401,52 @@ class SplatBuffersTest {
         assertEquals(1.3f, box[3], 1e-6f) // x: centers ±1 grown by 0.3
         assertEquals(0.3f, box[4], 1e-6f) // y: grown only
         assertEquals(0.3f, box[5], 1e-6f)
+    }
+
+    // ── subject box (scaleToUnits, centerOrigin) ──────────────────────────────────────────────
+
+    /** Splats spread over a cube of 1 m, but for the first [lost] of every thousand, 9 m under it. */
+    private fun cubeWithLostSplats(count: Int, lost: Int): SplatCloud {
+        val random = Random(1)
+        return SplatCloud(
+            count = count,
+            positions = FloatArray(count * 3) { i ->
+                if (i % 3 == 1 && i / 3 % 1000 < lost) -9f else random.nextFloat()
+            },
+            scales = FloatArray(count * 3) { 0.01f },
+            rotations = FloatArray(count * 4) { if (it % 4 == 3) 1f else 0f },
+            colors = FloatArray(count * 3),
+            opacities = FloatArray(count) { 1f },
+        )
+    }
+
+    @Test
+    fun subjectBoxLeavesLostSplatsOutAndTheCullingBoxKeepsThem() {
+        val scan = cubeWithLostSplats(count = 200_000, lost = 4)
+        val subject = SplatBuffers.subjectBox(scan)
+        subject.forEach { assertEquals(0.5f, it, 0.01f) }
+
+        val culling = SplatBuffers.boundingBox(scan)
+        assertEquals("the lowest splat is still drawn", -9.03f, culling[1] - culling[4], 1e-3f)
+    }
+
+    @Test
+    fun subjectBoxMeasuresASampleAsItWouldEverySplat() {
+        val scan = cubeWithLostSplats(count = 200_000, lost = 2)
+        val measured = SplatBuffers.subjectBox(scan)
+        for (axis in 0 until 3) {
+            val all = FloatArray(scan.count) { scan.positions[it * 3 + axis] }.apply { sort() }
+            val lost = (scan.count * SplatBuffers.LOST_SHARE).toInt()
+            assertEquals(all[lost], measured[axis] - measured[axis + 3], 0.005f)
+            assertEquals(all[scan.count - 1 - lost], measured[axis] + measured[axis + 3], 0.005f)
+        }
+        assertArrayEquals("the same cloud, the same box", measured, SplatBuffers.subjectBox(scan), 0f)
+    }
+
+    @Test
+    fun subjectBoxOfASmallCloudIsItsWholeBox() {
+        val few = cubeWithLostSplats(count = SplatBuffers.MIN_TRIMMED_SPLATS - 1, lost = 1)
+        assertArrayEquals(SplatBuffers.boundingBox(few), SplatBuffers.subjectBox(few), 0f)
     }
 
     // ── rotation/scale texture (anisotropic projection input) ────────────────────────────────

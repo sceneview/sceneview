@@ -1635,6 +1635,8 @@ premultiplied-alpha blending. Clouds above 32767 splats (Filament's instance cap
     cameraPositionProvider: (() -> Position)? = null,  // null = sort for the scene camera (default)
     splatCount: Int = splatCloud.count,  // render only the first N texels — LOD / reveal hook
     shownSplats: BooleanArray? = null,   // false = splat hidden, without rebuilding the node; pass a new array, applied at the next sort
+    scaleToUnits: Float? = null,         // from 4.85: size of the subject's longest side, in meters; scale is then ignored
+    centerOrigin: Position? = null,      // from 4.85: point of the subject's box that becomes the origin of the node, -1..1 per axis; Position(0f, -1f, 0f) stands it there
     position: Position = Position(x = 0f),
     rotation: Rotation = Rotation(x = 0f),
     scale: Scale = Scale(1f),
@@ -1650,6 +1652,8 @@ suspend fun loadSplatCloud(context: Context, fileLocation: String): SplatCloud
 // Builds a cloud from your own arrays; creator runs again when a key changes.
 @Composable fun rememberSplatCloud(vararg keys: Any?, creator: () -> SplatCloud): SplatCloud
 ```
+
+Read once by `SplatNode`: `scaleToUnits`, `centerOrigin`.
 
 Usage:
 ```kotlin
@@ -1671,6 +1675,42 @@ screen-space 2D covariance, as in the reference 3DGS renderer. Color is SH degre
 displays as stored (the material cancels the View's tone mapping). The back-to-front sort follows
 the scene camera by itself, in `SceneView` and `ARSceneView` alike; pass `cameraPositionProvider`
 only to sort for another viewpoint.
+
+**Size and floor, from 4.85.** A scan comes at the size and place the phone gave it. `scaleToUnits`
+and `centerOrigin` work as on `ModelNode`: the chosen point becomes the origin of the node, so
+`rotation`, `scale` and the editing gestures turn and scale the scan about it, and `position` says where
+it goes.
+```kotlin
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import io.github.sceneview.SceneView
+import io.github.sceneview.math.Position
+import io.github.sceneview.rememberSplatCloud
+
+@Composable
+fun ScanOnTheFloor() {
+    val cloud = rememberSplatCloud("splats/scan.spz")
+    // SceneView centers what it shows by default, a scan with one of the two included
+    SceneView(modifier = Modifier.fillMaxSize(), autoCenterContent = false) {
+        cloud?.let {
+            // 1 m for its longest side, standing on y = 0
+            SplatNode(splatCloud = it, scaleToUnits = 1f, centerOrigin = Position(0f, -1f, 0f))
+        }
+    }
+}
+```
+The box is the subject's: the outermost 0.5 % of the splats at each end of each axis are left out,
+as a scan always holds some lost far away or under its floor. They are still drawn. A scan that kept
+its surroundings (a street, the sky) is measured with them: crop it first. For a Y-down file shown
+with `Rotation(x = 180f)`, the bottom is `centerOrigin = Position(0f, 1f, 0f)`.
+A scan given either parameter is touched, centered and fitted by that box, as a model is by its own:
+`SceneView` includes it in `autoCenterContent` and `autoFitContent`, and `apply = { isEditable = true }`
+lets two fingers turn and scale it. Without them it has no `collisionShape` and `SceneView` leaves it
+where it is, as before 4.85. `node.boundingBox` and `node.center` tell that box in the coordinates of
+the file, `node.worldBoundingBox` in the world. `worldTransform` still takes the file's coordinates to
+the world, while `transform` is the node's own `Transform(position, quaternion, scale)`.
+Before 4.85, set `scale` and `position` yourself.
 
 **Parsing bytes in Kotlin Multiplatform.** Import `io.github.sceneview.core.splat.SplatParser`.
 `SplatParser.parse(bytes)` recognizes binary little-endian INRIA PLY and Niantic SPZ v2–3
