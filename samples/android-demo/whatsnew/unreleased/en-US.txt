@@ -4,4 +4,5 @@ Select objects: tap a piece of the totem, or drag it.
 Draw in 3D: zoom and turn with two fingers.
 Spatial audio: drag the speaker, hear it change ears.
 Lighting: Image, Studio or Sun, one tap away.
+Panels & media: restyle the mixer live.
 Also: Animation, Rolling balls, Pendulum, Lines & curves, Shapes, Custom geometry, Performance.

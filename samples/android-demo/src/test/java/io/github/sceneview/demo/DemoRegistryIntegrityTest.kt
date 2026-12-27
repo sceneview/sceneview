@@ -303,7 +303,7 @@ class DemoRegistryIntegrityTest {
     @Test
     fun `2D in 3D exposes Inspect and Media on one searchable card`() {
         val demo = ALL_DEMOS.single { it.id == "two-d-in-three-d" }
-        assertTrue(demo.tags.containsAll(setOf("picking", "material", "text", "image", "video", "billboard")))
+        assertTrue(demo.tags.containsAll(setOf("picking", "material", "viewnode", "image", "video")))
         assertEquals(listOf("inspect", "media"), TwoDInThreeDFragment.modes.map { it.key })
         assertEquals(listOf(R.string.demo_mode_inspect, R.string.demo_mode_media),
             TwoDInThreeDFragment.modes.map { it.labelRes })

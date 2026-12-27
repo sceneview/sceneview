@@ -4,4 +4,5 @@ Sélectionner : touchez une pièce du totem, ou glissez-la.
 Dessiner en 3D : deux doigts pour zoomer et tourner.
 Audio spatial : déplacez l’enceinte, le son change d’oreille.
 Éclairage : Image, Studio ou Soleil en un geste.
+Panneaux et médias : finitions en direct.
 Aussi : Animation, Billes, Pendule, Lignes et courbes, Formes, Géométrie, Performance.
