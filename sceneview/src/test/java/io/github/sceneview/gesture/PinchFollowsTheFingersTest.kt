@@ -19,7 +19,7 @@ class PinchFollowsTheFingersTest {
 
     /** Screens 360, 1080 and 1440 px wide: one hand, three densities. */
     private val widths = listOf(360, 1080, 1440)
-    private val rates = listOf(30, 60, 120)
+    private val rates = listOf(2, 8, 20, 30, 60, 120)
 
     /**
      * How many times closer the camera ends after the fingers went from 35 % of [width] to

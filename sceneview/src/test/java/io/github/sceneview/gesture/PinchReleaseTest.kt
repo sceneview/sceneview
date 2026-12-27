@@ -65,7 +65,7 @@ class PinchReleaseTest {
     @Test
     fun `two fingers that barely spread and lift at once leave no glide`() {
         val detector = CameraGestureDetector({ 1920 }, manipulator)
-        // Down, 16 px wider in 24 ms (recognised on the third move), up 8 ms later.
+        // Down, 16 px wider in 24 ms (recognized then), up 8 ms later.
         detector.send(MotionEvent.ACTION_DOWN, 0L, 400f)
         detector.send(MotionEvent.ACTION_POINTER_DOWN, 5L, 400f, 700f, index = 1)
         detector.send(MotionEvent.ACTION_MOVE, 13L, 398f, 702f)
@@ -97,6 +97,29 @@ class PinchReleaseTest {
         assertEquals(HOME * 300f / 540f, released, 1e-3f)
         coast()
         assertTrue("the release speed carries on: $released then $distance", distance < released * 0.9f)
+    }
+
+    /** 160 px in 80 ms, delivered in [moves] events, then lifted. */
+    private fun swipe(moves: Int) {
+        val detector = CameraGestureDetector({ 1920 }, manipulator).apply { orbitTouchSlop = 21f }
+        detector.send(MotionEvent.ACTION_DOWN, 0L, 100f)
+        for (move in 1..moves) detector.send(MotionEvent.ACTION_MOVE, 80L * move / moves, 100f + 160f * move / moves)
+        detector.send(MotionEvent.ACTION_UP, 82L, 260f)
+    }
+
+    @Test
+    fun `a short swipe glides on, in two moves as in ten`() {
+        for (moves in listOf(2, 3, 5, 10)) {
+            swipe(moves)
+            assertTrue("$moves moves", manipulator.isCoasting)
+        }
+    }
+
+    @Test
+    fun `the way to the first position of a drag is not a speed`() {
+        swipe(moves = 1)
+
+        assertTrue("one position does not say how fast the finger was", !manipulator.isCoasting)
     }
 
     @Test

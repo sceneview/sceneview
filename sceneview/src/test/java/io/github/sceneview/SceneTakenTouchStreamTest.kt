@@ -392,9 +392,9 @@ class SceneTakenTouchStreamTest {
     fun `a sweep across an editable node orbits at any speed`() {
         setScene(editable = true)
 
-        // From 50 px before the node: the fast ones reach it before the camera's third move.
+        // From 50 px before the node: the fast ones reach it, or fly over it, with their first move.
         val slop = ViewConfiguration.get(RuntimeEnvironment.getApplication()).scaledTouchSlop
-        for (step in listOf(5, 10, 20, 25, 50, 60)) {
+        for (step in listOf(5, 10, 20, 25, 50, 60, 150, 300)) {
             forget()
             touch {
                 down(Offset(20f, 100f))
@@ -404,7 +404,7 @@ class SceneTakenTouchStreamTest {
 
             // Before, from 20 px per event on: nothing at all, neither the camera nor the node.
             val from = manipulator.grabs.firstOrNull() ?: 0
-            assertTrue("$step px per event, from $from", from in 21..slop + 20 + 4 * step)
+            assertTrue("$step px per event, from $from", from in 21 + slop..20 + slop + step)
             assertEquals("$step px per event", (from..320 step step).toList(), manipulator.grabs)
             assertEquals("$step px per event", emptyList<String>(), edits)
         }

@@ -667,8 +667,9 @@ open class CameraGestureDetector(
             grabbing = true
             coastX = x.toFloat()
             coastY = y.toFloat()
+            // No sample here: the first grabUpdate catches up from the edge of the touch slop in the
+            // same instant, a position and not a speed (as for a pinch).
             grabInertia.reset()
-            grabInertia.addSample(nowSeconds(), coastX, coastY)
         }
 
         override fun grabUpdate(x: Int, y: Int) = announcing {
@@ -993,17 +994,12 @@ open class CameraGestureDetector(
     private var previousSeparation = 0f
 
     /**
-     * How far apart the fingers were when the second one landed, `0` when unknown. A pinch is
-     * measured from there, not from where it was recognised a few events later: what the fingers
-     * did meanwhile depends on the screen's pixels and event rate, and would be lost.
+     * Where [landingFingers] came to be the ones on the screen. A gesture is measured from there,
+     * not from where it was recognized: what the fingers did meanwhile would be lost.
      */
-    private var pairDownSeparation = 0f
-    private val tentativeOrbitEvents = ArrayList<TouchPair>()
-
-    /** Two-finger moves that may still become a pan or a zoom. */
-    private val tentativePairEvents = ArrayList<TouchPair>()
-
-    private val kGestureConfidenceCount = 2
+    private var landing: TouchPair? = null
+    private var landingFingers = 0
+    private var landingTimeMs = 0L
 
     /**
      * How far, in pixels, the two-finger midpoint or the inter-finger separation may drift and
@@ -1024,18 +1020,14 @@ open class CameraGestureDetector(
     /**
      * How far, in pixels, one finger must travel before its stream becomes an orbit (#3641).
      *
-     * Before this guard an orbit began on the third `ACTION_MOVE`, whatever the distance. A real
-     * fingertip reports several sub-slop moves during a plain tap, so every tap — including each
-     * half of a double-tap — started an orbit: `grabBegin` cancelled the double-tap zoom a few
-     * milliseconds after it started (the gesture looked dead on a device while
-     * `adb shell input tap`, which emits no move, passed), and any manipulator that hands an idle
-     * animation over to the user on `grabBegin` froze on a mere touch. Pan and zoom already
-     * required a confidence distance; this is the same guard for the one-finger gesture.
+     * A real fingertip reports several moves during a plain tap: an orbit that began with them
+     * would cancel the double-tap zoom, and any idle animation that ends when the user grabs the
+     * camera. Measured from where the finger landed; the camera follows what goes past it.
      *
      * Defaults to the platform's 8 dp touch slop — the very distance under which
      * [android.view.GestureDetector] still calls a touch a tap, so a tap and an orbit can never
      * both claim the same finger. `SceneView` overrides it with the device's own
-     * [ViewConfiguration.getScaledTouchSlop]. `0f` restores the previous behaviour.
+     * [ViewConfiguration.getScaledTouchSlop]. With `0f` the first move begins an orbit.
      */
     var orbitTouchSlop: Float = defaultOrbitTouchSlop()
 
@@ -1102,7 +1094,6 @@ open class CameraGestureDetector(
         val touch = touchPair(event)
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                pairDownSeparation = 0f
                 twoFingerTapDown = null
                 // A DOWN always starts a new gesture. The previous stream may never have ended
                 // here: the app consumed its UP, a node took it, a parent stole it without a
@@ -1110,6 +1101,7 @@ open class CameraGestureDetector(
                 // distance between the two touches.
                 val abandoned = abandonGesture()
                 gestureFingers = 0
+                land(event, touch)
                 // GestureDetector reports a double tap before this detector sees its second
                 // DOWN. Stop the previous move, without cancelling the move just requested by
                 // that same DOWN. The double-tap path already stopped the previous animation.
@@ -1122,7 +1114,7 @@ open class CameraGestureDetector(
                 beginTwoFingerTap(event, touch)
                 abandonGesture()
                 stopInertia()
-                pairDownSeparation = if (event.pointerCount == 2) touch.separation else 0f
+                land(event, touch)
             }
 
             MotionEvent.ACTION_MOVE -> {
@@ -1149,37 +1141,15 @@ open class CameraGestureDetector(
 
                 // DETECT NEW GESTURE
 
-                when (event.pointerCount) {
-                    1 -> tentativeOrbitEvents.add(touch)
-                    2 -> tentativePairEvents.add(touch)
-                }
-
-                when {
-                    isOrbitGesture() -> {
-                        cameraManipulator?.grabBegin(touch.x, touch.y, false)
-                        currentGesture = Gesture.ORBIT
-                    }
-                    isZoomGesture() -> {
-                        val from = pairDownSeparation.takeIf { it > 0f }
-                            ?: tentativePairEvents.first().separation
-                        cameraManipulator?.scrollBegin(touch.x, touch.y, from)
-                        currentGesture = Gesture.ZOOM
-                        cameraManipulator?.scrollUpdate(touch.x, touch.y, from, touch.separation)
-                        previousSeparation = touch.separation
-                    }
-                    isPanGesture() -> {
-                        cameraManipulator?.grabBegin(touch.x, touch.y, true)
-                        currentGesture = Gesture.PAN
-                    }
-                }
+                // A finger lifted, or the app kept the event in which they changed.
+                if (fingersOf(event) != landingFingers) land(event, touch)
+                detectGesture(event, checkNotNull(landing), touch)
                 if (currentGesture != Gesture.NONE) gestureFingers = fingersOf(event)
             }
 
             // The gesture under way ends with the next move or the last finger, not here: a camera
             // that coasts would slide under the finger still resting on the screen.
             MotionEvent.ACTION_POINTER_UP -> {
-                // The two fingers left are not the two the moves so far were measured between.
-                tentativePairEvents.clear()
                 endTwoFingerTap(event)
             }
 
@@ -1190,6 +1160,33 @@ open class CameraGestureDetector(
                 // A cancelled stream (a parent intercepted it) is not a release: nothing coasts.
                 if (event.actionMasked == MotionEvent.ACTION_CANCEL) stopInertia()
             }
+        }
+    }
+
+    private fun land(event: MotionEvent, touch: TouchPair) {
+        landing = touch
+        landingFingers = fingersOf(event)
+        landingTimeMs = event.eventTime
+    }
+
+    private fun detectGesture(event: MotionEvent, from: TouchPair, touch: TouchPair) {
+        val fingers = event.pointerCount
+        // Two fingers never start together: too early, the late one makes a pinch of a pan.
+        if (fingers > 2 || fingers == 2 && event.eventTime - landingTimeMs < PAIR_CONFIDENCE_MS) return
+        val slop = if (fingers == 1) orbitTouchSlop else kTwoFingerSlop
+        val travel = distance(from.midpoint, touch.midpoint)
+        if (fingers == 2 && from.separation > 0f && abs(touch.separation - from.separation) > slop) {
+            cameraManipulator?.scrollBegin(touch.x, touch.y, from.separation)
+            cameraManipulator?.scrollUpdate(touch.x, touch.y, from.separation, touch.separation)
+            previousSeparation = touch.separation
+            currentGesture = Gesture.ZOOM
+        } else if (travel > slop && (fingers == 1 || isPanEnabled)) {
+            // From the edge of the slop: from the landing the camera would jump by the slop, from
+            // the finger it would lose the way already done.
+            val edge = mix(from.midpoint, touch.midpoint, slop / travel)
+            cameraManipulator?.grabBegin(edge.x.toInt(), edge.y.toInt(), fingers == 2)
+            cameraManipulator?.grabUpdate(touch.x, touch.y)
+            currentGesture = if (fingers == 1) Gesture.ORBIT else Gesture.PAN
         }
     }
 
@@ -1245,25 +1242,18 @@ open class CameraGestureDetector(
 
     /**
      * Closes the gesture under way before its stream ends, because its fingers changed or because
-     * the stream never delivered its `UP` or `CANCEL`, and forgets the moves still being weighed.
+     * the stream never delivered its `UP` or `CANCEL`.
      * Returns whether the manipulator was holding a gesture: on a touch-down its end is not a
      * release, so the caller stops the coast it may have started. Without a gesture the
      * manipulator is told nothing: a plain `DOWN` stays silent.
      */
     private fun abandonGesture(): Boolean {
-        if (currentGesture == Gesture.NONE) {
-            tentativeOrbitEvents.clear()
-            tentativePairEvents.clear()
-            return false
-        }
+        if (currentGesture == Gesture.NONE) return false
         endGesture()
         return true
     }
 
     private fun endGesture() {
-        tentativeOrbitEvents.clear()
-        tentativePairEvents.clear()
-        pairDownSeparation = 0f
         val ended = currentGesture
         currentGesture = Gesture.NONE
         // A pinch ends with scrollEnd — which is what starts its coast — then the grabEnd every
@@ -1272,39 +1262,12 @@ open class CameraGestureDetector(
         cameraManipulator?.grabEnd()
     }
 
-    private fun isOrbitGesture(): Boolean {
-        if (tentativeOrbitEvents.isEmpty()) return false
-        return isOrbitDrag(
-            moveCount = tentativeOrbitEvents.size,
-            travel = distance(
-                tentativeOrbitEvents.first().midpoint,
-                tentativeOrbitEvents.last().midpoint,
-            ),
-            touchSlop = orbitTouchSlop,
-        )
-    }
-
-    private fun isPanGesture(): Boolean {
-        if (!isPanEnabled || tentativePairEvents.size <= kGestureConfidenceCount) {
-            return false
-        }
-        val oldest = tentativePairEvents.first().midpoint
-        val newest = tentativePairEvents.last().midpoint
-        return distance(oldest, newest) > kTwoFingerSlop
-    }
-
-    private fun isZoomGesture(): Boolean {
-        if (tentativePairEvents.size <= kGestureConfidenceCount) {
-            return false
-        }
-        val oldest = tentativePairEvents.first().separation
-        val newest = tentativePairEvents.last().separation
-        return abs(newest - oldest) > kTwoFingerSlop
-    }
-
     companion object {
         /** The platform's default touch slop, in dp — `ViewConfiguration`'s own constant. */
         private const val PLATFORM_TOUCH_SLOP_DP = 8f
+
+        /** How long two fingers are watched before they are a pan or a pinch: 3 moves at 120 Hz. */
+        private const val PAIR_CONFIDENCE_MS = 24L
 
         /**
          * The platform touch slop in pixels, without a `Context` — this class is built from a

@@ -62,6 +62,16 @@ change nothing.
   second finger landed, the separation `scrollBegin` receives. To follow the fingers, multiply your
   distance by `prevSeparation / currSeparation`, or call `zoomedDistanceForPinch`.
 
+### The camera follows a swipe from its first move
+
+With `rememberCameraManipulator` you change nothing. The camera now follows a finger as soon as it
+is past the touch slop, in however few events Android delivers the swipe.
+
+If you wrote your own `CameraManipulator`, `grabUpdate` now comes in the same touch event as
+`grabBegin`: `grabBegin` is on the edge of the touch slop, `grabUpdate` where the finger is. If you
+build a `CameraGestureDetector` yourself, `orbitTouchSlop = 0f` now orbits from the first move
+instead of the third.
+
 ### A touch-down ends the gesture before it ([#6177](https://github.com/sceneview/sceneview/pull/6177))
 
 **Change in behavior.** Your code still compiles. When your `onTouchEvent` takes the end of a drag or a
