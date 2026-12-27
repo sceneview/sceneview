@@ -382,8 +382,8 @@ fun SceneView(
 
 Three policies:
 
-- **`FrameRatePolicy.OnDemand()`** (default) — draws while active (touch, camera inertia, glTF animation, smooth transform, decoding video, `ViewNode`, sorting `SplatNode`, async load, `surfaceMirrorer`, auto-center/fit, non-null `onAnimationFrame`, scene/node/material edits, resize, resume), then settles and parks without polling or holding a refresh-rate vote.
-- **`FrameRatePolicy.Continuous()`** — draws every vsync (for external simulations, custom `Renderer` hooks, or off-thread texture updates).
+- **`FrameRatePolicy.OnDemand()`** (default) — draws while active (touch, camera inertia, glTF animation, smooth transform, decoding video, `ViewNode`, sorting `SplatNode`, async load, `surfaceMirrorer`, auto-center/fit, non-null `onAnimationFrame`, scene/node/material edits, resize, resume), then settles and parks without polling or holding a refresh-rate vote; anything the library cannot see (raw Filament writes, external simulations, custom `Renderer` hooks, off-thread textures) requires calling `requestRender()` by hand or switching to `Continuous()`.
+- **`FrameRatePolicy.Continuous()`** — draws every vsync; use when the scene is driven by something the library cannot see and you do not want to invalidate by hand (external simulation writing into Filament each frame, custom `Renderer` hook, off-thread texture).
 - **`maxFps`** — optional cap (`OnDemand(maxFps = 30)` / `Continuous(maxFps = 30)`) rounded up to whole display vsyncs (e.g., `90` on a `120` Hz panel runs at `60`). Must be `null` or positive.
 
 **Read this before generating any code that changes a scene at runtime — it is the one way `OnDemand` goes wrong, and it fails silently.** Nothing crashes, logs or throws: the screen keeps showing the previous frame, and the user reads it as a dead control.

@@ -42,7 +42,8 @@ const PACKAGES: Record<string, string> = {
   "io.github.sceneview.loaders": "UnsupportedGltfExtensionException",
   "io.github.sceneview.math": "Direction Position Rotation Scale Size toLinearSpace",
   "io.github.sceneview.node": "DynamicSkyNode ModelPart",
-  "io.github.sceneview.snapshot": "ModelSnapshotOptions ModelThumbnailState rememberModelSnapshot rememberModelThumbnail",
+  "io.github.sceneview.snapshot":
+    "ModelSnapshotOptions ModelThumbnailState rememberModelSnapshot rememberModelThumbnail",
   "kotlin.math": "PI abs cos sin",
 };
 
