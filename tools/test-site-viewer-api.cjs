@@ -221,7 +221,8 @@ test('syntax tokens have AA contrast in both themes and code remains copyable', 
     }
   }
   assert.match(read('index.html'), /id="home-scene-code"/);
-  assert.match(read('index.html'), /rememberModelInstance\(\s*modelLoader,\s*"https:\/\/sceneview\.dev\/models\/platforms\/perseverance_rover\.glb"\s*\)/);
+  assert.match(read('index.html'), /private const val MODEL =\s*"https:\/\/sceneview\.dev\/models\/platforms\/perseverance_rover\.glb"/);
+  assert.match(read('index.html'), /rememberModelInstance\(modelLoader, MODEL\)/);
   assert.match(read('playground.html'), /id="playground-code"/);
   assert.match(read('assets/spatial.js'), /sceneCode.textContent =/);
   assert.match(css,/pre\{[^}]*overflow:auto/);
