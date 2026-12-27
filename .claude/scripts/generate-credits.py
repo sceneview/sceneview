@@ -1082,7 +1082,7 @@ def render_bundled_credits(scope: dict, index: dict[str, dict]) -> tuple[str, li
 
     hd = scope.get("hd_manifest")
     if hd:
-        lines.extend(render_hd_pack_section(hd, to_root))
+        lines.extend(render_hd_pack_section(hd, to_root, index))
     lines.extend(render_streamed_section(scope.get("streamed", [])))
     lines.extend(render_downloaded_section(scope.get("downloaded", [])))
 
@@ -1134,7 +1134,18 @@ def credit_line(m: dict) -> str:
     )
 
 
-def render_hd_pack_section(manifest_rel: str, to_root: str) -> list[str]:
+def note_by_sha256(index: dict[str, dict]) -> dict[str, str]:
+    """sha256 -> note of every file of assets/manifest.json that has one.
+
+    The HD pack has file names of its own, so its models find their note by content.
+    """
+    with open(MANIFEST) as f:
+        files = json.load(f)["files"]
+    notes = {e["sha256"]: credit_note(index.get(Path(e["path"]).name, {}), e["path"]) for e in files}
+    return {sha: note for sha, note in notes.items() if note}
+
+
+def render_hd_pack_section(manifest_rel: str, to_root: str, index: dict[str, dict]) -> list[str]:
     """Credits of the HD pack: downloaded after install, credited from its manifest."""
     manifest = json.loads((ROOT / manifest_rel).read_text(encoding="utf-8"))
     assets = sorted(manifest.get("assets", []), key=lambda a: a["id"])
@@ -1147,6 +1158,7 @@ def render_hd_pack_section(manifest_rel: str, to_root: str) -> list[str]:
     )
     lines.append(f"Listed from [`{manifest_rel}`]({to_root}{manifest_rel}).")
     lines.append("")
+    notes = note_by_sha256(index)
     for a in assets:
         lic = a["license"].strip()
         lic_link = license_url(lic)
@@ -1155,6 +1167,8 @@ def render_hd_pack_section(manifest_rel: str, to_root: str) -> list[str]:
             f"- `{a['id']}` — **[{a['title']}]({a['source']})** by {a['author']} — "
             f"{lic_md} ({human_size(int(a['bytes']))})"
         )
+        if a["sha256"] in notes:
+            lines[-1] += f"  \n  {notes[a['sha256']]}"
     lines.append("")
     return lines
 
