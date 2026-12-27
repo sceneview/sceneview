@@ -539,11 +539,14 @@ body .masthead { position:sticky; top:0; z-index:30; flex-shrink:0; }
 }
 .md-typeset .sv-recipe-lead--wide .sv-recipe-lead__media,
 .md-typeset .sv-recipe-lead__media--wide {
-  max-width: 720px;
+  width: 100%;
+  max-width: 100%;
   margin-bottom: var(--space-16);
 }
 .md-typeset .sv-recipe-lead__media--wide :where(img) {
-  max-height: none;
+  width: auto;
+  max-width: 100%;
+  max-height: 420px;
 }
 .md-typeset .sv-recipe-lead__meta {
   min-width: 0;

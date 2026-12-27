@@ -7,18 +7,21 @@ description: "Build a 3D product configurator in Jetpack Compose: tap a part to 
 
 # 3D Product Configurator
 
+<div class="sv-recipe-lead" markdown="1">
+<div class="sv-recipe-lead__meta" markdown="1">
 Build a 3D product configurator in Jetpack Compose: tap a part to change its color or finish, and switch the glTF variants.
 
 Add `implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")` to your app, then paste the Kotlin file below. To see it running, open [Configurator](https://sceneview.dev/open/?demo=product-configurator) in the Android demo app.
 
 !!! example "Prompt for a coding agent"
     Build a 3D product configurator in Jetpack Compose with SceneView: load a hosted GLB model, let the user tap a part via ModelNode.onPartTap, customize its color, metallic roughness finish, or custom MaterialInstance, switch KHR_materials_variants editions, and reset parts safely.
-
-<figure class="sv-recipe-lead__media sv-recipe-lead__media--wide">
-    <img class="sv-theme-light" src="/docs/assets/images/recipes/product-configurator-watch-light.webp" width="800" height="640" decoding="async" alt="ChronographWatch.glb configured in light and dark studio presets">
-    <img class="sv-theme-dark" src="/docs/assets/images/recipes/product-configurator-watch-dark.webp" width="800" height="640" loading="lazy" decoding="async" alt="ChronographWatch.glb configured in light and dark studio presets">
-<figcaption class="sv-shot-cap">ChronographWatch.glb with real-time per-material parameter updates matching the Android recipe code.</figcaption>
+</div>
+<figure class="sv-recipe-lead__media">
+    <img class="sv-theme-light" src="/docs/assets/images/recipes/product-configurator-android-light.webp" width="540" height="1200" decoding="async" alt="ChronographWatch.glb inside the Android Product Configurator demo with Case and Brushed Titanium material swatches">
+    <img class="sv-theme-dark" src="/docs/assets/images/recipes/product-configurator-android-dark.webp" width="540" height="1200" loading="lazy" decoding="async" alt="ChronographWatch.glb inside the Android Product Configurator demo with Case and Brushed Titanium material swatches">
+<figcaption class="sv-shot-cap">ChronographWatch.glb configured in real time via per-part material swatches, metallic finishes, and glTF editions.</figcaption>
 </figure>
+</div>
 
 ## Android (Kotlin + Jetpack Compose)
 

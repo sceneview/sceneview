@@ -197,7 +197,7 @@ const RECIPE_MEDIA = {
     cardTitle: 'Model Viewer',
     cardIntent: 'Orbit & auto-fit a GLB model',
     card: { light: `${IMG_BASE}/nodes/model-node-light.webp`, dark: `${IMG_BASE}/nodes/model-node-dark.webp`, w: 480, h: 384, alt: '3D statue model centered in studio lighting with SceneView ModelNode' },
-    hero: { layout: 'split', light: `${IMG_BASE}/recipes/model-viewer-android-dark.webp`, w: 540, h: 1152, alt: 'Damaged Helmet glTF model rendered in the Android Model Viewer demo', caption: 'DamagedHelmet.glb rendered on Android with studio HDR lighting, orbit gestures, and bottom action controls.' },
+    hero: { layout: 'split', light: `${IMG_BASE}/recipes/model-viewer-android-light.webp`, dark: `${IMG_BASE}/recipes/model-viewer-android-dark.webp`, w: 540, h: 1200, alt: 'Statue glTF model rendered in the Android Model Viewer demo in light and dark themes', caption: 'Live Android Model Viewer demo in light and dark studio presets (the recipe snippet below loads ToyCar.glb).' },
   },
   'animated-model': {
     group: '3D Models & Stage',
@@ -224,14 +224,15 @@ const RECIPE_MEDIA = {
     group: '3D Models & Stage',
     cardTitle: 'Physics Simulation',
     cardIntent: 'Gravity, collisions & frame updates',
-    hero: null,
+    card: { cover: true, light: `${IMG_BASE}/recipes/physics-balls-card-light.webp`, dark: `${IMG_BASE}/recipes/physics-balls-card-dark.webp`, w: 480, h: 360, alt: 'Rubber, chrome, brass, and glass spheres rolling on a tiltable wooden tray' },
+    hero: { layout: 'split', light: `${IMG_BASE}/recipes/physics-balls-light.webp`, dark: `${IMG_BASE}/recipes/physics-balls-dark.webp`, w: 540, h: 1200, alt: 'Rolling balls physics demo on Android with material pills and Burst or Tilt controls', caption: 'Real-time gravity and collisions driven inside onAnimationFrame using Rubber, Chrome, Brass, and Glass materials.' },
   },
   'product-configurator': {
     group: 'Interaction, Lighting & Commerce',
     cardTitle: 'Product Configurator',
     cardIntent: 'Live color, metalness & roughness swatches',
     card: { light: `${IMG_BASE}/recipes/product-configurator-watch-card-light.webp`, dark: `${IMG_BASE}/recipes/product-configurator-watch-card-dark.webp`, w: 480, h: 384, alt: 'Chronograph Watch configured with blue anodized accents in studio lighting' },
-    hero: { layout: 'wide', light: `${IMG_BASE}/recipes/product-configurator-watch-light.webp`, dark: `${IMG_BASE}/recipes/product-configurator-watch-dark.webp`, w: 800, h: 640, alt: 'ChronographWatch.glb configured in light and dark studio presets', caption: 'ChronographWatch.glb with real-time per-material parameter updates matching the Android recipe code.' },
+    hero: { layout: 'split', light: `${IMG_BASE}/recipes/product-configurator-android-light.webp`, dark: `${IMG_BASE}/recipes/product-configurator-android-dark.webp`, w: 540, h: 1200, alt: 'ChronographWatch.glb inside the Android Product Configurator demo with Case and Brushed Titanium material swatches', caption: 'ChronographWatch.glb configured in real time via per-part material swatches, metallic finishes, and glTF editions.' },
   },
   'product-page': {
     group: 'Interaction, Lighting & Commerce',

@@ -17,8 +17,9 @@ Add `implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")` to
     Build a Jetpack Compose screen that loads and displays a 3D GLB model the user can orbit, zoom, and pan with touch gestures.
 </div>
 <figure class="sv-recipe-lead__media">
-    <img src="/docs/assets/images/recipes/model-viewer-android-dark.webp" width="540" height="1152" decoding="async" alt="Damaged Helmet glTF model rendered in the Android Model Viewer demo">
-<figcaption class="sv-shot-cap">DamagedHelmet.glb rendered on Android with studio HDR lighting, orbit gestures, and bottom action controls.</figcaption>
+    <img class="sv-theme-light" src="/docs/assets/images/recipes/model-viewer-android-light.webp" width="540" height="1200" decoding="async" alt="Statue glTF model rendered in the Android Model Viewer demo in light and dark themes">
+    <img class="sv-theme-dark" src="/docs/assets/images/recipes/model-viewer-android-dark.webp" width="540" height="1200" loading="lazy" decoding="async" alt="Statue glTF model rendered in the Android Model Viewer demo in light and dark themes">
+<figcaption class="sv-shot-cap">Live Android Model Viewer demo in light and dark studio presets (the recipe snippet below loads ToyCar.glb).</figcaption>
 </figure>
 </div>
 

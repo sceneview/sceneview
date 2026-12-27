@@ -71,10 +71,13 @@ One Kotlin file each, imports included, compiled against the current SDK. Shorte
   <span class="sv-gallery-card__node">Procedural Geometry</span>
 </a>
 
-<a class="sv-gallery-card sv-gallery-card--text" href="/docs/recipes/physics/">
+<a class="sv-gallery-card" href="/docs/recipes/physics/">
+  <span class="sv-gallery-card__thumb sv-gallery-card__thumb--cover">
+    <img class="sv-theme-light" src="/docs/assets/images/recipes/physics-balls-card-light.webp" width="480" height="360" loading="lazy" decoding="async" alt="Rubber, chrome, brass, and glass spheres rolling on a tiltable wooden tray">
+    <img class="sv-theme-dark" src="/docs/assets/images/recipes/physics-balls-card-dark.webp" width="480" height="360" loading="lazy" decoding="async" alt="Rubber, chrome, brass, and glass spheres rolling on a tiltable wooden tray">
+  </span>
   <span class="sv-gallery-card__intent">Gravity, collisions & frame updates</span>
   <span class="sv-gallery-card__node">Physics Simulation</span>
-  <span class="sv-gallery-card__note">Kotlin sample · Ready to copy</span>
 </a>
 
 </div>
