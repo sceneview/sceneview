@@ -41,6 +41,17 @@ class NodeEditingFeedbackMathTest {
     }
 
     @Test
+    fun `a pinch never turns a node inside out`() {
+        // A sensitivity of 2 makes -0.2 of a factor of 0.4, and 0 of 0.5.
+        for (scale in listOf(Float3(1f), Float3(-1f, 1f, 1f))) for (factor in listOf(-0.2f, 0f)) {
+            val edit = evaluateScaleEdit(scale, factor, defaultRange)
+
+            assertFalse("$scale by $factor", edit.applied)
+            assertEquals(NodeScaleLimit.Min, edit.limit)
+        }
+    }
+
+    @Test
     fun `grow past the upper bound is rejected as Max`() {
         val edit = evaluateScaleEdit(Float3(9.8f), 1.05f, defaultRange)
 
