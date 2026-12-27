@@ -1,5 +1,3 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
-
 package io.github.sceneview.demo.demos
 
 import androidx.compose.foundation.BorderStroke
@@ -12,7 +10,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,7 +23,7 @@ import io.github.sceneview.demo.R
 import io.github.sceneview.demo.demos.internal.MeshyCaptureFrame
 import io.github.sceneview.demo.demos.internal.MeshyVoyage
 import io.github.sceneview.demo.theme.Atelier
-import io.github.sceneview.demo.ui.ConnectedChoiceRow
+import io.github.sceneview.demo.ui.StageModePill
 import kotlin.math.roundToInt
 
 @Composable
@@ -47,17 +44,21 @@ internal fun MeshyControls(status: String, focus: Int, canFocus: Boolean, onFocu
             Text(status, modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
                 style = MaterialTheme.typography.labelMedium, maxLines = 1)
         }
-        if (canFocus) Surface(shape = CircleShape, color = Color(0xCC121419),
-            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f))) {
-            ConnectedChoiceRow(options = listOf(0, 1, 2), selected = focus,
-                onSelect = onFocus, label = { stringResource(listOf(
-                    R.string.demo_meshy_voyage_focus_explorer,
-                    R.string.demo_meshy_voyage_focus_beacon,
-                    R.string.demo_meshy_voyage_focus_rover,
-                )[it]) },
-                fillWidth = false, colors = ToggleButtonDefaults.colors(
-                    containerColor = Color.Transparent, contentColor = Atelier.Surface,
-                    checkedContainerColor = Color(0xFF7AD7FF), checkedContentColor = Color(0xFF07090F)))
+        if (canFocus) {
+            StageModePill(
+                options = listOf(0, 1, 2),
+                selected = focus,
+                onSelect = onFocus,
+                label = {
+                    stringResource(
+                        listOf(
+                            R.string.demo_meshy_voyage_focus_explorer,
+                            R.string.demo_meshy_voyage_focus_beacon,
+                            R.string.demo_meshy_voyage_focus_rover,
+                        )[it],
+                    )
+                },
+            )
         }
     }
 }

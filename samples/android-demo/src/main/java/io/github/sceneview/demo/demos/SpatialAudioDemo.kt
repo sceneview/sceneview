@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,7 +20,6 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -88,6 +88,8 @@ import io.github.sceneview.demo.rememberFirstFrameState
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.theme.SceneViewTokens
+import io.github.sceneview.demo.ui.DemoChoiceChip
+import io.github.sceneview.demo.ui.GlassChip
 import io.github.sceneview.demo.theme.demoAccent
 import io.github.sceneview.demo.ui.overMediaEdge
 import io.github.sceneview.material.setColor
@@ -725,15 +727,13 @@ private fun SpatialAudioHudPill(
         // current value, not a box that is ticked for one curve and empty for the other.
         val falloffLabel = stringResource(R.string.demo_spatial_audio_falloff_label)
         val modeLabel = stringResource(falloffMode.label)
-        FilterChip(
+        GlassChip(
+            label = modeLabel,
             selected = true,
+            toggle = false,
+            role = Role.Button,
             onClick = { onSelectFalloff(falloffMode.other) },
-            label = { Text(text = modeLabel, modifier = Modifier.clearAndSetSemantics { }) },
-            modifier = Modifier.semantics {
-                role = Role.Button
-                contentDescription = falloffLabel
-                stateDescription = modeLabel
-            },
+            modifier = Modifier.semantics { contentDescription = falloffLabel },
         )
     }
 }
@@ -761,15 +761,15 @@ private fun FalloffSelector(falloffMode: FalloffMode, onSelect: (FalloffMode) ->
         stringResource(R.string.demo_spatial_audio_falloff_label),
         style = MaterialTheme.typography.labelLarge,
     )
-    Row(
+    FlowRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
     ) {
         FalloffMode.entries.forEach { mode ->
-            FilterChip(
+            DemoChoiceChip(
+                label = stringResource(mode.label),
                 selected = falloffMode == mode,
                 onClick = { onSelect(mode) },
-                label = { Text(stringResource(mode.label)) },
             )
         }
     }

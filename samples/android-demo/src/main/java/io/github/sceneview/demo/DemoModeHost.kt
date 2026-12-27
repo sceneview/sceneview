@@ -1,12 +1,6 @@
 package io.github.sceneview.demo
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Surface
-import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
@@ -21,8 +15,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import io.github.sceneview.demo.telemetry.LocalSampleId
 import io.github.sceneview.demo.telemetry.logSampleModeChange
-import io.github.sceneview.demo.theme.SceneViewTokens
-import io.github.sceneview.demo.ui.ConnectedChoiceRow
+import io.github.sceneview.demo.ui.StageModePill
 
 /**
  * One mode of a consolidated card (samples step 0): a demo that used to be a card of its own
@@ -143,33 +136,16 @@ internal fun initialHostMode(
  * Cosmos draws for its Starlight / Spacetime views, so a consolidated card reads as one demo
  * with modes rather than a stack of screens.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun DemoModePill(switch: DemoModeSwitch, modifier: Modifier = Modifier) {
-    val pill = SceneViewTokens.ModePill
-    Surface(
-        shape = CircleShape,
-        color = pill.container,
-        contentColor = pill.onContainer,
-        border = BorderStroke(pill.outlineWidth, pill.outline),
+    StageModePill(
+        options = switch.modes.indices.toList(),
+        selected = switch.selected,
+        onSelect = switch.onSelect,
+        label = { stringResource(switch.modes[it].labelRes) },
         modifier = modifier.testTag(DEMO_MODE_PILL_TAG),
-    ) {
-        ConnectedChoiceRow(
-            options = switch.modes.indices.toList(),
-            selected = switch.selected,
-            onSelect = switch.onSelect,
-            label = { stringResource(switch.modes[it].labelRes) },
-            modifier = Modifier.padding(horizontal = SceneViewTokens.Space.xs),
-            optionTestTag = { "demo_mode_${switch.modes[it].key}" },
-            colors = ToggleButtonDefaults.colors(
-                containerColor = pill.container,
-                contentColor = pill.onContainer,
-                checkedContainerColor = pill.selectedContainer,
-                checkedContentColor = pill.onSelected,
-            ),
-            fillWidth = false,
-        )
-    }
+        optionTestTag = { "demo_mode_${switch.modes[it].key}" },
+    )
 }
 
 /** Test tag of the shared [DemoModePill]. */

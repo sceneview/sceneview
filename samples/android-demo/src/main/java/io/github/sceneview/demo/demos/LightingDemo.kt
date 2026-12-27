@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -17,7 +18,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -25,13 +25,11 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BlurOn
 import androidx.compose.material.icons.filled.Lens
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -91,6 +89,8 @@ import io.github.sceneview.demo.rememberHeroOrbitCameraManipulator
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.ConnectedChoiceRow
+import io.github.sceneview.demo.ui.DemoChoiceChip
+import io.github.sceneview.demo.ui.GlassChip
 import io.github.sceneview.demo.ui.GlassChipBar
 import io.github.sceneview.environment.Environment
 import io.github.sceneview.environment.rememberHDREnvironment
@@ -842,13 +842,13 @@ private fun LightingSettingsControls(
         enabled = fogEnabled,
     )
     Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
-    Row(horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm)) {
         LightingStage.fogColors.forEach { option ->
-            FilterChip(
+            DemoChoiceChip(
+                label = stringResource(option.label),
                 selected = fogColor == option,
-                onClick = { onFogColorChange(option) },
-                label = { Text(stringResource(option.label)) },
                 enabled = fogEnabled,
+                onClick = { onFogColorChange(option) },
             )
         }
     }
@@ -914,39 +914,20 @@ private fun RigSelector(current: LightingRig, onRigChange: (LightingRig) -> Unit
  */
 @Composable
 private fun OnStageRigPill(current: LightingRig, loading: Boolean, onSelect: (LightingRig) -> Unit) {
-    val chrome = LocalStageChrome.current
-    val pillShape = RoundedCornerShape(SceneViewTokens.Radius.full)
     GlassChipBar(
         modifier = Modifier.selectableGroup(),
         contentPadding = PaddingValues(SceneViewTokens.Space.xs),
         scrollable = false,
     ) {
         LightingRig.entries.forEach { option ->
-            val selected = option == current
-            Box(
-                modifier = Modifier
-                    .heightIn(min = 40.dp)
-                    .clip(pillShape)
-                    .then(
-                        if (selected) Modifier.background(chrome.accent) else Modifier,
-                    )
-                    .selectable(
-                        selected = selected,
-                        role = Role.Tab,
-                        onClick = { onSelect(option) },
-                    )
-                    .padding(horizontal = SceneViewTokens.Space.md, vertical = SceneViewTokens.Space.xs),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (selected && loading) androidx.compose.material3.CircularProgressIndicator(
-                    Modifier.size(16.dp), color = chrome.onAccent, strokeWidth = 2.dp,
-                ) else Text(
-                    text = stringResource(option.labelRes),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = if (selected) MaterialTheme.colorScheme.onPrimary else chrome.onGlass,
-                    maxLines = 1,
-                )
-            }
+            GlassChip(
+                label = stringResource(option.labelRes),
+                selected = option == current,
+                toggle = false,
+                loading = loading,
+                role = Role.Tab,
+                onClick = { onSelect(option) },
+            )
         }
     }
 }

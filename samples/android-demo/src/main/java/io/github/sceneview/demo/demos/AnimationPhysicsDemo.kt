@@ -24,7 +24,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.rounded.SwapHoriz
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -75,6 +74,8 @@ import io.github.sceneview.demo.rememberContinuousCameraManipulator
 import io.github.sceneview.demo.rememberFirstFrameState
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
+import io.github.sceneview.demo.ui.ConnectedChoiceRow
+import io.github.sceneview.demo.ui.DemoChoiceChip
 import io.github.sceneview.demo.ui.GlassSurface
 import io.github.sceneview.demo.ui.stageSliderColors
 import io.github.sceneview.sample.ui.StudioSlider
@@ -568,10 +569,10 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
                     Spacer(modifier = Modifier.height(SceneViewTokens.Space.xs))
                     ScrollingRow {
                         animationNames.forEachIndexed { index, name ->
-                            FilterChip(
+                            DemoChoiceChip(
+                                label = name,
                                 selected = selectedAnim == index,
                                 onClick = { selectClip(index) },
-                                label = { Text(name) }
                             )
                         }
                     }
@@ -596,11 +597,13 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
                     )
                     ScrollingRow {
                         animationNames.forEachIndexed { index, name ->
-                            if (index != selectedAnim) FilterChip(
-                                selected = blendIndex == index,
-                                onClick = { blendIndex = index },
-                                label = { Text(name) },
-                            )
+                            if (index != selectedAnim) {
+                                DemoChoiceChip(
+                                    label = name,
+                                    selected = blendIndex == index,
+                                    onClick = { blendIndex = index },
+                                )
+                            }
                         }
                     }
                     LabeledSlider(
@@ -654,18 +657,16 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
 
             Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
 
-            Row(horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm)) {
-                FilterChip(
-                    selected = loop,
-                    onClick = { loop = true },
-                    label = { Text(stringResource(R.string.demo_animation_physics_loop)) }
-                )
-                FilterChip(
-                    selected = !loop,
-                    onClick = { loop = false },
-                    label = { Text(stringResource(R.string.demo_animation_physics_once)) }
-                )
-            }
+            ConnectedChoiceRow(
+                options = listOf(true, false),
+                selected = loop,
+                onSelect = { loop = it },
+                label = {
+                    stringResource(
+                        if (it) R.string.demo_animation_physics_loop else R.string.demo_animation_physics_once,
+                    )
+                },
+            )
 
             Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
 
@@ -674,13 +675,11 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
             Spacer(modifier = Modifier.height(SceneViewTokens.Space.xs))
             ScrollingRow {
                 ANIMATION_MODELS.forEachIndexed { index, model ->
-                    FilterChip(
+                    DemoChoiceChip(
+                        label = stringResource(model.nameRes),
                         selected = selectedModelIndex == index,
+                        loading = selection.loading,
                         onClick = { selectedModelIndex = index },
-                        leadingIcon = if (selection.loading && selectedModelIndex == index) {
-                            { androidx.compose.material3.CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp) }
-                        } else null,
-                        label = { Text(stringResource(model.nameRes)) },
                     )
                 }
             }
@@ -690,13 +689,13 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
             Spacer(modifier = Modifier.height(SceneViewTokens.Space.xs))
             ScrollingRow {
                 CameraMode.entries.forEach { camMode ->
-                    FilterChip(
+                    DemoChoiceChip(
+                        label = stringResource(camMode.labelRes),
                         selected = cameraMode == camMode,
                         onClick = {
                             if (camMode != cameraMode && camMode != CameraMode.FREE) roundTripCamera.resumeScriptedSource()
                             cameraMode = camMode
                         },
-                        label = { Text(stringResource(camMode.labelRes)) },
                     )
                 }
             }

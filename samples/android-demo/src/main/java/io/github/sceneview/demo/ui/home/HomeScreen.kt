@@ -29,7 +29,6 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -69,6 +68,7 @@ import io.github.sceneview.demo.teamcard.HomeTeamCard
 import io.github.sceneview.demo.theme.LocalMotionEnabled
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.ContainerRole
+import io.github.sceneview.demo.ui.DemoChoiceChip
 import io.github.sceneview.demo.ui.DemoContainerTransform
 import io.github.sceneview.demo.ui.SamplesArStatus
 import io.github.sceneview.demo.ui.demoContainerTransform
@@ -210,16 +210,14 @@ fun HomeScreen(
             horizontalArrangement = Arrangement.spacedBy(home.chipGap),
         ) {
             rowItems(SamplesFilter.entries, key = { it.name }) { choice ->
-                FilterChip(
+                DemoChoiceChip(
+                    label = when (choice) {
+                        SamplesFilter.All -> pluralStringResource(R.plurals.samples_filter_all, demos.size, demos.size)
+                        SamplesFilter.ThreeD -> stringResource(R.string.samples_filter_3d)
+                        SamplesFilter.Ar -> stringResource(R.string.samples_filter_ar)
+                    },
                     selected = filter == choice,
                     onClick = { onFilterChange(choice) },
-                    label = {
-                        Text(when (choice) {
-                            SamplesFilter.All -> pluralStringResource(R.plurals.samples_filter_all, demos.size, demos.size)
-                            SamplesFilter.ThreeD -> stringResource(R.string.samples_filter_3d)
-                            SamplesFilter.Ar -> stringResource(R.string.samples_filter_ar)
-                        })
-                    },
                     modifier = Modifier.testTag(HomeTestTags.filter(choice)),
                 )
             }

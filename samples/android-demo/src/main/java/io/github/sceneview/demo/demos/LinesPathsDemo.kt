@@ -10,7 +10,7 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,7 +20,6 @@ import androidx.compose.material.icons.filled.Label
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.ScatterPlot
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -64,6 +63,8 @@ import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.demo.rememberFirstFrameState
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.theme.SceneViewTokens
+import io.github.sceneview.demo.ui.DemoChoiceChip
+import io.github.sceneview.demo.ui.GlassChip
 import io.github.sceneview.demo.ui.GlassChipBar
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
@@ -256,15 +257,15 @@ fun LinesPathsDemo(onBack: () -> Unit) {
         controls = {
             Text(stringResource(R.string.ui_curve), style = MaterialTheme.typography.labelLarge)
             Spacer(modifier = Modifier.height(SceneViewTokens.Space.xs))
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
             ) {
                 CurveKind.entries.forEach { kind ->
-                    FilterChip(
+                    DemoChoiceChip(
+                        label = stringResource(kind.label),
                         selected = curve == kind,
                         onClick = { curve = kind },
-                        label = { Text(stringResource(kind.label)) },
                     )
                 }
             }
@@ -605,10 +606,11 @@ fun LinesPathsDemo(onBack: () -> Unit) {
 private fun CurveModeBar(curve: CurveKind, onSelect: (CurveKind) -> Unit) {
     GlassChipBar(sideVerticalSpacing = 0.dp) {
         CurveKind.entries.forEach { kind ->
-            FilterChip(
+            GlassChip(
+                label = stringResource(kind.label),
                 selected = curve == kind,
+                toggle = false,
                 onClick = { onSelect(kind) },
-                label = { Text(stringResource(kind.label)) },
             )
         }
     }

@@ -40,9 +40,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -78,6 +75,7 @@ import androidx.compose.ui.unit.dp
 import io.github.sceneview.demo.DemoModeCode
 import io.github.sceneview.demo.DemoRecipeButton
 import io.github.sceneview.demo.LocalDemoModeCode
+import io.github.sceneview.demo.ui.ConnectedChoiceRow
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.DemoModalBottomSheet
 import io.github.sceneview.demo.demoSideWidth
@@ -193,36 +191,27 @@ fun PlacementChooserScreen(
                                 modifier = Modifier.padding(horizontal = SceneViewTokens.Space.md),
                             )
                         }
-                        SingleChoiceSegmentedButtonRow(
+                        ConnectedChoiceRow(
+                            options = listOf(false, true),
+                            selected = wallMode,
+                            onSelect = onWallModeChange,
+                            label = {
+                                stringResource(
+                                    if (it) R.string.ar_placement_wall else R.string.ar_placement_floor,
+                                )
+                            },
                             modifier = Modifier
                                 .padding(horizontal = SceneViewTokens.Space.md)
-                                .fillMaxWidth()
                                 .testTag(PlacementChooserTestTags.SURFACE_MODES),
-                        ) {
-                            listOf(R.string.ar_placement_floor, R.string.ar_placement_wall)
-                                .forEachIndexed { index, label ->
-                                    val isWall = index == 1
-                                    val description = stringResource(
-                                        if (isWall) R.string.ar_showroom_wall_cd else R.string.ar_showroom_floor_cd,
-                                    )
-                                    SegmentedButton(
-                                        selected = wallMode == isWall,
-                                        onClick = { onWallModeChange(isWall) },
-                                        shape = SegmentedButtonDefaults.itemShape(index, 2),
-                                        modifier = Modifier
-                                            .heightIn(min = SceneViewTokens.Layout.touchTarget)
-                                            .semantics { contentDescription = description },
-                                        colors = SegmentedButtonDefaults.colors(
-                                            activeContainerColor = accent.copy(alpha = 0.12f),
-                                            activeContentColor = accent,
-                                            activeBorderColor = MaterialTheme.colorScheme.outline,
-                                            inactiveContainerColor = MaterialTheme.colorScheme.surface,
-                                            inactiveBorderColor = MaterialTheme.colorScheme.outline,
-                                        ),
-                                        label = { Text(stringResource(label)) },
-                                    )
-                                }
-                        }
+                            optionModifier = { isWall ->
+                                val description = stringResource(
+                                    if (isWall) R.string.ar_showroom_wall_cd else R.string.ar_showroom_floor_cd,
+                                )
+                                Modifier
+                                    .heightIn(min = SceneViewTokens.Layout.touchTarget)
+                                    .semantics { contentDescription = description }
+                            },
+                        )
                         PlacementCarousel(models, armedModel?.id, wallMode, tileSize, loading) {
                             picker.selectedId = it
                         }

@@ -56,12 +56,8 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -198,6 +194,8 @@ import dev.romainguy.kotlin.math.length
 import io.github.sceneview.demo.demos.internal.DemoMath
 import io.github.sceneview.demo.demos.internal.PhoenixFlight
 import io.github.sceneview.demo.demos.internal.SurpriseRolls
+import io.github.sceneview.demo.ui.ConnectedChoiceRow
+import io.github.sceneview.demo.ui.DemoChoiceChip
 import io.github.sceneview.demo.ui.GlassPill
 import io.github.sceneview.demo.demos.internal.PARK_HEIGHT
 import io.github.sceneview.demo.demos.internal.PARK_LAWN_RADIUS
@@ -674,17 +672,12 @@ private fun ModeSelector(
     current: ModelViewerMode,
     onModeChange: (ModelViewerMode) -> Unit,
 ) {
-    val modes = ModelViewerMode.available()
-    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-        modes.forEachIndexed { index, m ->
-            SegmentedButton(
-                selected = m == current,
-                onClick = { onModeChange(m) },
-                shape = SegmentedButtonDefaults.itemShape(index = index, count = modes.size),
-                label = { Text(stringResource(m.label)) },
-            )
-        }
-    }
+    ConnectedChoiceRow(
+        options = ModelViewerMode.available(),
+        selected = current,
+        onSelect = onModeChange,
+        label = { stringResource(it.label) },
+    )
     Spacer(modifier = Modifier.height(12.dp))
 }
 
@@ -2506,15 +2499,16 @@ private fun MultiModelSection(
             // the overflowing edge so the off-screen chip is discoverable (#2944).
             OverflowChipRow {
                 slugs.forEachIndexed { index, slug ->
-                    FilterChip(
-                        selected = visible[index],
-                        onClick = { visible[index] = !visible[index] },
+                    DemoChoiceChip(
                         // Positional fallback for a slot the registry has no slug for —
                         // a chip with no model behind it still needs a stable, non-lying
                         // handle. DemoMathTest asserts every PARK_SLOTS uid resolves, so
                         // this branch is unreachable from THIS repo's registry; it is
                         // there for a build that edits SampleAssets without the tests.
-                        label = { Text(slug?.displayName ?: stringResource(R.string.ui_model_1_s , index + 1)) },
+                        label = slug?.displayName ?: stringResource(R.string.ui_model_1_s, index + 1),
+                        selected = visible[index],
+                        toggle = true,
+                        onClick = { visible[index] = !visible[index] },
                     )
                 }
             }
