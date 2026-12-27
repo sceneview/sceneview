@@ -145,23 +145,23 @@
 </svg>
 
 <main id="main">
-<!-- 1 · HERO — real SheenChair Android output + 10-line Compose snippet + 4-platform quick install -->
+<!-- 1 · HERO — synced 4-platform preview + code + 3-persona clarity strip -->
 <section class="hero-v5" aria-labelledby="hero-title">
 <div class="hero-v5-grid">
 <div class="hero-v5-copy">
-<div class="hero-eyebrow"><span class="hero-eyebrow-dot" aria-hidden="true"></span><span>Open-Source 3D &amp; AR · Compose + Filament</span></div>
+<div class="hero-eyebrow"><span class="hero-eyebrow-dot" aria-hidden="true"></span><span>Open-Source 3D &amp; AR · Compose + Filament · 4.85</span></div>
 <h1 id="hero-title">Declarative 3D &amp; AR,<br>written like UI.</h1>
-<p class="hero-v5-lead">Open-source 3D &amp; AR for Android: embed interactive <code>glTF</code>/<code>GLB</code> models in Jetpack Compose and place them at 1:1 scale in ARCore with real shadows &amp; depth occlusion.</p>
+<p class="hero-v5-lead">Open-source 3D and AR for Android: embed interactive <code>glTF</code>/<code>GLB</code> models in Jetpack Compose and place them at 1:1 scale in ARCore with real shadows &amp; depth occlusion.</p>
 <div class="actions hero-v5-actions">
 <a class="btn btn--primary" href="/docs/quickstart/">Get started</a>
 <a class="btn btn--secondary" href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo">Try Android Demo</a>
 </div>
 <div class="hero-install-dock" data-hero-install>
 <div class="hero-install-tabs" role="tablist" aria-label="Install target">
-<button type="button" role="tab" id="ht-android" aria-controls="hp-android" aria-selected="true" data-label="Android" data-href="/docs/quickstart/">Android</button>
-<button type="button" role="tab" id="ht-android-ar" aria-controls="hp-android-ar" aria-selected="false" tabindex="-1" data-label="Android AR" data-href="/docs/quickstart/">Android AR</button>
-<button type="button" role="tab" id="ht-web" aria-controls="hp-web" aria-selected="false" tabindex="-1" data-label="Web" data-href="/docs/quickstart-web/">Web</button>
-<button type="button" role="tab" id="ht-desktop" aria-controls="hp-desktop" aria-selected="false" tabindex="-1" data-label="Desktop" data-href="/docs/compose-multiplatform/">Desktop</button>
+<button type="button" role="tab" id="ht-android" aria-controls="hp-android" aria-selected="true" data-stage="android" data-label="Android" data-href="/docs/quickstart/">Android</button>
+<button type="button" role="tab" id="ht-android-ar" aria-controls="hp-android-ar" aria-selected="false" tabindex="-1" data-stage="android-ar" data-label="Android AR" data-href="/docs/quickstart/#ar-chair">Android AR</button>
+<button type="button" role="tab" id="ht-web" aria-controls="hp-web" aria-selected="false" tabindex="-1" data-stage="web" data-label="Web" data-href="/docs/quickstart-web/">Web</button>
+<button type="button" role="tab" id="ht-desktop" aria-controls="hp-desktop" aria-selected="false" tabindex="-1" data-stage="desktop" data-label="Desktop" data-href="/docs/compose-multiplatform/">Desktop</button>
 <a class="hero-install-qs" href="/docs/quickstart/" data-hero-quickstart><span data-hero-quickstart-label>Android quickstart</span>&nbsp;→</a>
 </div>
 <div class="hero-install-panel" role="tabpanel" id="hp-android" aria-labelledby="ht-android">
@@ -173,7 +173,8 @@
 <button class="hero-copy-btn" type="button" data-copy-text='implementation("io.github.sceneview:arsceneview:{{SCENEVIEW_VERSION}}")'>Copy</button>
 </div>
 <div class="hero-install-panel" role="tabpanel" id="hp-web" aria-labelledby="ht-web" hidden>
-<code data-version-text>&lt;script src="https://sceneview.dev/js/filament/filament.js"&gt;&lt;/script&gt; &lt;script src="https://sceneview.dev/js/sceneview.js"&gt;&lt;/script&gt;</code>
+<code data-version-text>&lt;script src="https://sceneview.dev/js/filament/filament.js"&gt;&lt;/script&gt;
+&lt;script src="https://sceneview.dev/js/sceneview.js"&gt;&lt;/script&gt;</code>
 <button class="hero-copy-btn" type="button" data-copy-text='&lt;script src="https://sceneview.dev/js/filament/filament.js"&gt;&lt;/script&gt;&#10;&lt;script src="https://sceneview.dev/js/sceneview.js"&gt;&lt;/script&gt;'>Copy</button>
 </div>
 <div class="hero-install-panel" role="tabpanel" id="hp-desktop" aria-labelledby="ht-desktop" hidden>
@@ -181,19 +182,35 @@
 <button class="hero-copy-btn" type="button" data-copy-text='implementation("io.github.sceneview:sceneview-compose:{{SCENEVIEW_VERSION}}")'>Copy</button>
 </div>
 </div>
-<p class="hero-proof-line">Android <b>Stable</b> · Android TV, web and desktop <b>Alpha</b> · Apache 2.0 · <a href="/web.html">SceneView Web (Alpha)&nbsp;→</a></p>
+<p class="hero-proof-line">Android <b>Stable</b> · Android TV, web and desktop <b>Alpha</b> · Apache 2.0 · <a href="/docs/whats-new/">What’s new in 4.85&nbsp;→</a></p>
 </div>
 
 <div class="hero-stage-shell hero-stage-shell--synced" id="hero-stage-shell" data-stage-mode="android">
-<div id="hero-panel-android" class="hero-stage-viewport">
+<div id="hero-panel-android" class="hero-stage-viewport" data-stage-view="android">
 <div class="hero-stage-hud hero-stage-hud--bar"><span class="hero-mode-dot" aria-hidden="true"></span><span>SheenChair.glb · Real Android output</span></div>
 <picture class="hero-stage-picture" data-theme-picture>
 <source srcset="/assets/home/hero-sheen-chair-light.webp" media="(prefers-color-scheme: light)" data-theme="light">
 <img class="hero-stage-cube-img" src="/assets/home/hero-sheen-chair-dark.webp" width="1080" height="607" fetchpriority="high" alt="Burnt-orange tufted velvet mid-century chair with walnut wood legs and a soft shadow under it, rendered on an Android studio screen by SceneStage.Studio">
 </picture>
 </div>
-<div class="hero-relight-code">
-<div class="hero-relight-code-bar"><span>Jetpack Compose</span><button class="hero-copy-btn" type="button" data-copy-text="import androidx.compose.runtime.Composable&#10;import io.github.sceneview.SceneStage&#10;import io.github.sceneview.SceneView&#10;import io.github.sceneview.rememberModelInstance&#10;&#10;private const val CHAIR =&#10;    &quot;https://sceneview.dev/models/platforms/SheenChair.glb&quot;&#10;&#10;@Composable&#10;fun ModelScreen() {&#10;    SceneView(stage = SceneStage.Studio) {&#10;        rememberModelInstance(modelLoader, CHAIR)&#10;            ?.let { ModelNode(it, scaleToUnits = 1f) }&#10;    }&#10;}">Copy</button></div>
+<div id="hero-panel-android-ar" class="hero-stage-viewport hero-stage-viewport--ar" data-stage-view="android-ar" hidden>
+<div class="hero-stage-hud hero-stage-hud--bar"><span class="hero-mode-dot" aria-hidden="true"></span><span>AutoPlacementScene · Real Android AR output</span></div>
+<img class="hero-stage-cube-img hero-stage-cube-img--ar" src="/assets/home/hero-chair-ar.webp" width="600" height="520" loading="lazy" alt="Brown leather armchair placed on a tiled room floor with a soft shadow in Android AR using AutoPlacementScene">
+</div>
+<div id="hero-panel-web" class="hero-stage-viewport" data-stage-view="web" hidden>
+<div class="hero-stage-hud hero-stage-hud--bar"><span class="hero-mode-dot" aria-hidden="true"></span><span>SceneView Web (Alpha) · Filament WASM</span></div>
+<picture class="hero-stage-picture" data-theme-picture>
+<source srcset="/assets/demos/web-demo-open-light.webp" media="(prefers-color-scheme: light)" data-theme="light">
+<img class="hero-stage-cube-img" src="/assets/demos/web-demo-open-dark.webp" width="1270" height="794" loading="lazy" alt="KitchenAid stand mixer rendered in the SceneView Web Filament.js browser demo">
+</picture>
+</div>
+<div id="hero-panel-desktop" class="hero-stage-viewport hero-stage-viewport--desktop" data-stage-view="desktop" hidden>
+<div class="hero-stage-hud hero-stage-hud--bar"><span class="hero-mode-dot" aria-hidden="true"></span><span>SceneViewer · Compose Multiplatform (Alpha · JDK 21+)</span></div>
+<p class="hero-stage-note"><code>commonMain</code> viewer powered by native Filament (<code>filament-kmp</code>) on macOS, Windows, and Linux — model viewer only, no AR.</p>
+</div>
+
+<div class="hero-relight-code" data-stage-code="android">
+<div class="hero-relight-code-bar"><span>Jetpack Compose · Android</span><button class="hero-copy-btn" type="button" data-copy-text="import androidx.compose.runtime.Composable&#10;import io.github.sceneview.SceneStage&#10;import io.github.sceneview.SceneView&#10;import io.github.sceneview.rememberModelInstance&#10;&#10;private const val CHAIR =&#10;    &quot;https://sceneview.dev/models/platforms/SheenChair.glb&quot;&#10;&#10;@Composable&#10;fun ModelScreen() {&#10;    SceneView(stage = SceneStage.Studio) {&#10;        rememberModelInstance(modelLoader, CHAIR)&#10;            ?.let { ModelNode(it, scaleToUnits = 1f) }&#10;    }&#10;}">Copy</button></div>
 <pre tabindex="0"><code><span class="k">import</span> androidx.compose.runtime.Composable
 <span class="k">import</span> io.github.sceneview.SceneStage
 <span class="k">import</span> io.github.sceneview.SceneView
@@ -210,20 +227,175 @@
     }
 }</code></pre>
 </div>
+
+<div class="hero-relight-code" data-stage-code="android-ar" hidden>
+<div class="hero-relight-code-bar"><span>Jetpack Compose · ARCore</span><button class="hero-copy-btn" type="button" data-copy-text="import androidx.compose.runtime.Composable&#10;import io.github.sceneview.ar.AutoPlacementModel&#10;import io.github.sceneview.ar.AutoPlacementScene&#10;import io.github.sceneview.ar.rememberAutoPlacementState&#10;import io.github.sceneview.rememberEngine&#10;import io.github.sceneview.rememberModelInstance&#10;import io.github.sceneview.rememberModelLoader&#10;&#10;@Composable&#10;fun ARModelScreen() {&#10;    val engine = rememberEngine()&#10;    val loader = rememberModelLoader(engine)&#10;    val state = rememberAutoPlacementState()&#10;    val chair = rememberModelInstance(loader, &quot;models/chair.glb&quot;)&#10;    AutoPlacementScene(chair != null, state = state,&#10;        engine = engine, modelLoader = loader) { placement -&gt;&#10;        chair?.let { AutoPlacementModel(placement, state, it) }&#10;    }&#10;}">Copy</button></div>
+<pre tabindex="0"><code><span class="k">import</span> androidx.compose.runtime.Composable
+<span class="k">import</span> io.github.sceneview.ar.AutoPlacementModel
+<span class="k">import</span> io.github.sceneview.ar.AutoPlacementScene
+<span class="k">import</span> io.github.sceneview.ar.rememberAutoPlacementState
+<span class="k">import</span> io.github.sceneview.rememberEngine
+<span class="k">import</span> io.github.sceneview.rememberModelInstance
+<span class="k">import</span> io.github.sceneview.rememberModelLoader
+
+<span class="k">@Composable</span>
+<span class="k">fun</span> <span class="f">ARModelScreen</span>() {
+    <span class="k">val</span> engine = <span class="f">rememberEngine</span>()
+    <span class="k">val</span> loader = <span class="f">rememberModelLoader</span>(engine)
+    <span class="k">val</span> state = <span class="f">rememberAutoPlacementState</span>()
+    <span class="k">val</span> chair = <span class="f">rememberModelInstance</span>(loader, <span class="s">"models/chair.glb"</span>)
+    <span class="f">AutoPlacementScene</span>(chair != <span class="k">null</span>, state = state,
+        engine = engine, modelLoader = loader) { placement -&gt;
+        chair?.let { <span class="f">AutoPlacementModel</span>(placement, state, it) }
+    }
+}</code></pre>
+</div>
+
+<div class="hero-relight-code" data-stage-code="web" hidden>
+<div class="hero-relight-code-bar"><span>HTML · Filament.js (Alpha)</span><button class="hero-copy-btn" type="button" data-copy-text="&lt;canvas id=&quot;viewer&quot; width=&quot;800&quot; height=&quot;480&quot;&gt;&lt;/canvas&gt;&#10;&lt;script src=&quot;https://sceneview.dev/js/filament/filament.js&quot;&gt;&lt;/script&gt;&#10;&lt;script src=&quot;https://sceneview.dev/js/sceneview.js&quot;&gt;&lt;/script&gt;&#10;&lt;script&gt;&#10;  SceneView.modelViewer(&#10;    &quot;viewer&quot;,&#10;    &quot;https://sceneview.dev/models/platforms/ToyCar.glb&quot;,&#10;    { studio: &quot;light&quot; }&#10;  );&#10;&lt;/script&gt;">Copy</button></div>
+<pre tabindex="0"><code>&lt;<span class="k">canvas</span> id=<span class="s">"viewer"</span> width=<span class="s">"800"</span> height=<span class="s">"480"</span>&gt;&lt;/<span class="k">canvas</span>&gt;
+&lt;<span class="k">script</span> src=<span class="s">"https://sceneview.dev/js/filament/filament.js"</span>&gt;
+&lt;/<span class="k">script</span>&gt;
+&lt;<span class="k">script</span> src=<span class="s">"https://sceneview.dev/js/sceneview.js"</span>&gt;&lt;/<span class="k">script</span>&gt;
+&lt;<span class="k">script</span>&gt;
+  SceneView.<span class="f">modelViewer</span>(
+    <span class="s">"viewer"</span>,
+    <span class="s">"https://sceneview.dev/models/platforms/ToyCar.glb"</span>,
+    { studio: <span class="s">"light"</span> }
+  );
+&lt;/<span class="k">script</span>&gt;</code></pre>
+</div>
+
+<div class="hero-relight-code" data-stage-code="desktop" hidden>
+<div class="hero-relight-code-bar"><span>Compose Multiplatform · commonMain</span><button class="hero-copy-btn" type="button" data-copy-text="import androidx.compose.foundation.layout.fillMaxSize&#10;import androidx.compose.runtime.Composable&#10;import androidx.compose.ui.Modifier&#10;import io.github.sceneview.compose.ModelSource&#10;import io.github.sceneview.compose.SceneViewer&#10;&#10;@Composable&#10;fun ModelScreen() {&#10;    SceneViewer(&#10;        model = ModelSource.Url(&#10;            &quot;https://sceneview.dev/models/platforms/ToyCar.glb&quot;&#10;        ),&#10;        modifier = Modifier.fillMaxSize(),&#10;    )&#10;}">Copy</button></div>
+<pre tabindex="0"><code><span class="k">import</span> androidx.compose.foundation.layout.fillMaxSize
+<span class="k">import</span> androidx.compose.runtime.Composable
+<span class="k">import</span> androidx.compose.ui.Modifier
+<span class="k">import</span> io.github.sceneview.compose.ModelSource
+<span class="k">import</span> io.github.sceneview.compose.SceneViewer
+
+<span class="k">@Composable</span>
+<span class="k">fun</span> <span class="f">ModelScreen</span>() {
+    <span class="f">SceneViewer</span>(
+        model = ModelSource.<span class="f">Url</span>(
+            <span class="s">"https://sceneview.dev/models/platforms/ToyCar.glb"</span>
+        ),
+        modifier = Modifier.<span class="f">fillMaxSize</span>(),
+    )
+}</code></pre>
 </div>
 </div>
-<ul class="hero-clarity-strip hero-clarity-strip--hero" aria-label="Beyond a single model">
-<li><strong>ARCore at real 1:1 scale</strong><span>Place products on floors &amp; walls with <code>ARSceneView</code> and depth occlusion behind furniture.</span></li>
-<li><strong>Tap parts &amp; any 3D format</strong><span>Recolor fabrics via <code>onPartTap</code>, animate clips, or load <code>.3mf</code>, <code>.stl</code> and <code>.splat</code> files.</span></li>
-<li><strong>Apache 2.0 · Proven in prod</strong><span>Ships in Volkswagen, Philips Hue, IKEA, and Medal (<a href="/production.html">Google Play evidence&nbsp;→</a>).</span></li>
+</div>
+<ul class="hero-clarity-strip hero-clarity-strip--hero" aria-label="Key paths on SceneView">
+<li><strong>New in 4.85 · Compose 3D &amp; AR</strong><span>Shaped <code>SceneStage.Studio</code> shadows, <code>centerOrigin</code> pivots, <code>SplatNode</code> sizing &amp; <code>ARFallbackSceneView</code> (<a href="/docs/whats-new/">What’s new&nbsp;→</a>).</span></li>
+<li><strong>Sceneform &amp; Feb 1, 2027 16 KB rule</strong><span>Free 16 KB updates (Sceneform 1.24.1 &amp; SceneView 2.3.5), zero-upload <a href="/16kb/">16 KB checker&nbsp;→</a> &amp; <a href="/docs/sceneform-replacement/">migration guide&nbsp;→</a>.</span></li>
+<li><strong>Apache 2.0 · Proven on Google Play</strong><span>Ships in Google Play builds of Volkswagen, myAudi, My Porsche, Philips Hue, IKEA, Medal &amp; Wikiloc (<a href="/production.html">Play evidence&nbsp;→</a>).</span></li>
 </ul>
 </section>
 
-<!-- 2 · THE CODE IS THE SCENE — Interactive Filament WebGL2 showcase + Compose & Web live code -->
+<!-- 2 · IN PRODUCTION — verified adoption wall right below the hero -->
+<section class="section" id="in-production" aria-labelledby="used-title">
+<span id="metrics"></span>
+<div class="section-head">
+<h2 id="used-title">In production · Verified adoption</h2>
+<p class="lead">SceneView has <a href="https://github.com/sceneview/sceneview">more than 1,400 stars on GitHub</a>, and <a href="/companies.html#adoption">over 500 public repositories</a> declare it as a dependency. Below are Google Play builds checked for SceneView’s classes, material files, or license notice, open-source and Maven Central dependencies, and one public conference talk (these observations are not endorsements).</p>
+</div>
+<div class="production-logos"><a href="/production.html" class="prod-logo-vw" aria-label="Volkswagen Group apps on Google Play"><img src="/assets/brand/used-in/volkswagen-logo.svg" alt="Volkswagen Group apps" loading="lazy"><span aria-hidden="true">Volkswagen</span></a><a href="/production.html"><img src="/assets/brand/used-in/philips-hue-logo.svg" alt="Philips Hue" loading="lazy"></a><a href="/production.html"><img src="/assets/brand/used-in/ikea-wordmark-black.svg" alt="IKEA" loading="lazy"></a><a href="/production.html"><img src="/assets/brand/used-in/medal-logo-black.svg" alt="Medal" loading="lazy"></a></div>
+<ul class="verified-logos-wall" aria-label="Additional verified production apps and SDKs">
+<li><a href="https://play.google.com/store/apps/details?id=de.myaudi.mobile.assistant" aria-label="myAudi on Google Play"><img src="/assets/brand/used-in/audi-logo.svg" alt="Audi" loading="lazy"></a></li>
+<li><a href="https://play.google.com/store/apps/details?id=de.porsche.one" aria-label="My Porsche on Google Play"><img src="/assets/brand/used-in/porsche-logo.svg" alt="Porsche" loading="lazy"></a></li>
+<li><a href="https://play.google.com/store/apps/details?id=com.cupra.mycupra" aria-label="My CUPRA on Google Play"><img src="/assets/brand/used-in/cupra-logo.svg" alt="CUPRA" loading="lazy"></a></li>
+<li><a href="https://speakerdeck.com/jeromecha/mobile-dev-japan-number-3-safie-viewer-android-and-sceneview" aria-label="Safie Viewer conference talk"><img src="/assets/brand/used-in/safie-logo-white.svg" alt="Safie Viewer" loading="lazy"></a></li>
+<li><a href="https://github.com/proto-at-block/bitkey/blob/main/app/gradle/libs.versions.toml" aria-label="Bitkey dependency source"><img src="/assets/brand/used-in/bitkey-logo-black.svg" alt="Bitkey" loading="lazy"></a></li>
+<li><a href="https://github.com/willowtreeapps/vocable-android/blob/main/gradle/libs.versions.toml" aria-label="Vocable dependency source"><img src="/assets/brand/used-in/willowtree-logo-white.svg" alt="Vocable" loading="lazy"></a></li>
+<li><a href="https://github.com/meshtastic/Meshtastic-Android/blob/main/feature/node/build.gradle.kts" aria-label="Meshtastic dependency source"><img src="/assets/brand/used-in/meshtastic-typelogo.svg" alt="Meshtastic" loading="lazy"></a></li>
+<li><a href="https://central.sonatype.com/artifact/com.genexus.android/AugmentedReality" aria-label="GeneXus Augmented Reality dependency source"><img src="/assets/brand/used-in/genexus-logo-white.svg" alt="GeneXus Augmented Reality" loading="lazy"></a></li>
+<li><a href="https://central.sonatype.com/artifact/com.truvideo.com/sdk-camera" aria-label="TruVideo camera SDK dependency source"><img src="/assets/brand/used-in/truvideo-logo-white.svg" alt="TruVideo camera SDK" loading="lazy"></a></li>
+</ul>
+<div class="prod-teams-grid">
+<article class="card prod-team-card">
+<div class="prod-team-top"><h3><a href="https://play.google.com/store/apps/details?id=com.wikiloc.wikilocandroid">Wikiloc</a></h3><span class="plat-status plat-status--stable">Google Play build</span></div>
+<p><small class="app-check">Wikiloc 3.65.7, checked in November 2026: 924 io.github.sceneview classes in the Play build; confirmed by the Wikiloc team.</small></p>
+</article>
+<article class="card prod-team-card">
+<div class="prod-team-top"><h3><a href="https://play.google.com/store/apps/details?id=com.forty.eliran.forum">Forty</a></h3><span class="plat-status plat-status--stable">Confirmed by its developer</span></div>
+<p><small class="app-check">Forty (Pregnancy &amp; Cycle Tracker): the Forty team confirmed in November 2026 that the Android app uses SceneView for its 3D model of the baby.</small></p>
+</article>
+</div>
+<p class="note"><a href="/production.html">How each app was checked, and when&nbsp;→</a></p>
+</section>
+
+<!-- 3 · 16 KB DEADLINE, SCENEFORM & TEAM MIGRATIONS — surfaced high for Sceneform/2.x & team buyers -->
+<section class="section" id="for-teams" aria-labelledby="for-teams-title">
+<div class="section-head">
+<h2 id="for-teams-title">16 KB deadline, Sceneform &amp; team support</h2>
+<p class="lead">Starting February 1, 2027, Google Play blocks updates for apps targeting Android 15+ without 16 KB page-size support. <strong>Both Sceneform 16 KB upgrades are free:</strong> on <code>com.gorisse.thomas.sceneform</code>, change the version to 1.24.1; on Google’s <code>com.google.ar.sceneform</code> (1.15–1.17.1), use 1.24.1 and follow the <a class="text-link" href="https://github.com/sceneview/sceneform-android#upgrade-from-googles-sceneform-comgooglearsceneform-115-to-1171">upgrade list</a> (AGP 8.5.1+, convert <code>.sfb</code> to <code>.glb</code>). On SceneView 2.0.1–2.2.1, upgrade free to 2.3.5. Ready to move to Compose 4.x? Audit your build locally or pick a fixed-scope pack via Open Source Collective.</p>
+</div>
+<div class="work-list teams-grid">
+<article class="card">
+<h3>Free 16 KB readiness checker</h3>
+<p>Drop an <code>.apk</code>, <code>.aab</code>, or <code>.aar</code> — or paste Gradle dependencies — to verify 64-bit ELF alignment and ZIP offsets locally with zero upload. Or follow the incremental <code>ComposeView</code> migration path.</p>
+<div class="showcase-links">
+<a class="btn btn--primary" href="/16kb/">Check 16 KB readiness</a>
+<a class="showcase-pill" href="/docs/sceneform-replacement/">Sceneform guide</a>
+</div>
+</article>
+<article class="card">
+<h3>Migration diagnostic — $500</h3>
+<p>A written 2.x or Sceneform to 4.x migration plan for your app within 10 business days: dependencies, API mapping, risk list, and scope estimate. <a class="text-link" href="/migration-diagnostic-sample.html">Read a sample report</a>.</p>
+<a class="btn btn--secondary" href="https://opencollective.com/sceneview/contribute/migration-audit-2-x-to-4-x-108798" data-oc-checkout="migration-diagnostic">Buy diagnostic — $500</a>
+</article>
+<article class="card">
+<h3>Migration PR ($1,900) &amp; support</h3>
+<p>After the diagnostic, a pull request updating your app to SceneView 4.x, or fixed-scope Incident ($600) and 2.3 LTS ($1,800 / 90 days) maintenance agreements.</p>
+<a class="btn btn--secondary" href="/teams.html#commercial-support">See scope &amp; request support</a>
+</article>
+</div>
+</section>
+
+<!-- 4 · NEW IN SCENEVIEW 4.85 -->
+<section class="section" id="new" aria-labelledby="new-title">
+<div class="section-head">
+<h2 id="new-title">New in SceneView 4.85</h2>
+<p class="lead">One number to change in Gradle. <a href="/docs/whats-new/">Everything new&nbsp;→</a></p>
+</div>
+<div class="splats-info-grid">
+<article class="card splat-spotlight">
+<a class="splat-spotlight__link" href="/product-configurator.html">
+<img class="splat-spotlight__img theme-dark-only" src="/assets/demos/configurator-after-dark.webp" width="800" height="640" loading="lazy" decoding="async" alt="An armchair whose wood is now pale oak and whose metal is now brass, drawn by SceneView">
+<img class="splat-spotlight__img theme-light-only" src="/assets/demos/configurator-after-light.webp" width="800" height="640" loading="lazy" decoding="async" alt="An armchair whose wood is now pale oak and whose metal is now brass, drawn by SceneView">
+<div class="splat-spotlight__body">
+<span class="bento-tag">Android · Jetpack Compose</span>
+<h3>Color a model part by part &amp; shaped shadows</h3>
+<p><code>onPartTap</code> gives you the tapped piece to tint with <code>setColor</code>, and <code>SceneStage.Studio</code> casts each object’s own silhouette shadow.</p>
+<span class="splat-spotlight__cta">Build a configurator&nbsp;→</span>
+</div>
+</a>
+</article>
+<article class="card splat-spotlight">
+<a class="splat-spotlight__link" href="/gaussian-splats.html">
+<img class="splat-spotlight__img" src="/assets/demos/splat-raccoon.webp" width="800" height="640" loading="lazy" decoding="async" alt="Three raccoons on a tree stump rendered from a 233,808-point .spz Gaussian splat capture in SceneView on Android">
+<div class="splat-spotlight__body">
+<span class="bento-tag">Android · ARCore · Web (Alpha)</span>
+<h3>Size &amp; stand a <code>.splat</code> scan</h3>
+<p>Give <code>SplatNode</code> <code>scaleToUnits</code> and <code>centerOrigin</code> in 4.85 so <code>.splat</code>, <code>.spz</code>, and <code>.ply</code> captures stand on the floor and pivot on the spot.</p>
+<span class="splat-spotlight__cta">Show a scan&nbsp;→</span>
+</div>
+</a>
+</article>
+</div>
+<ul class="hero-clarity-strip" aria-label="Also in SceneView 4.85">
+<li><strong>Turn on the spot with <code>centerOrigin</code></strong><span>Rotation, twist, and pinch pivot around your chosen point; swipes turn from the first move (<a href="/docs/quickstart/#stage"><code>SceneStage.Studio</code>&nbsp;→</a>).</span></li>
+<li><strong>Record <code>AutoPlacementScene</code></strong><span>Pass <code>surfaceMirrorer = recorder.surfaceMirrorer</code> to capture photos and MP4 video with the camera feed and model.</span></li>
+<li><strong>Room view without ARCore (experimental)</strong><span>Use <code>ARFallbackSceneView</code> on unsupported devices to show the model over the camera via orientation sensors (<a href="/docs/ar-fallback/">AR fallback&nbsp;→</a>).</span></li>
+</ul>
+</section>
+
+<!-- 5 · THE CODE IS THE SCENE — Interactive Filament WebGL2 showcase + Compose & Web live code -->
 <section class="section" id="code" aria-labelledby="code-title">
 <div class="section-head">
 <h2 id="code-title">The code is the scene</h2>
-<p class="lead">Choose a sample model and adjust <code>scaleToUnits</code>. Your Android Jetpack Compose snippet updates live — click <strong>View in 3D</strong> only if you want to load the optional Filament WebGL2 preview.</p>
+<p class="lead">Choose a sample model and adjust <code>scaleToUnits</code>. Your Jetpack Compose and Web snippets update live — click <strong>View in 3D</strong> to load the optional Filament WebGL2 preview.</p>
 </div>
 <div class="sdk-demo-layout">
 <div class="code-block" data-code-tabs>
@@ -243,21 +415,23 @@ import io.github.sceneview.SceneView
 import io.github.sceneview.math.Position
 import io.github.sceneview.rememberModelInstance
 
+private const val MODEL =
+  "https://sceneview.dev/models/platforms/perseverance_rover.glb"
+
 @Composable
 fun ModelScreen() {
-    SceneView(modifier = Modifier.fillMaxSize(), stage = SceneStage.Studio) {
-        // modelLoader comes from the SceneView scope
-        rememberModelInstance(
-            modelLoader,
-            "https://sceneview.dev/models/platforms/perseverance_rover.glb"
-        )?.let { model -&gt;
-            ModelNode(
-                modelInstance = model,
-                scaleToUnits = 1.0f,
-                centerOrigin = Position(0f, 0f, 0f)
-            )
-        }
+  SceneView(
+    modifier = Modifier.fillMaxSize(),
+    stage = SceneStage.Studio,
+  ) {
+    rememberModelInstance(modelLoader, MODEL)?.let { model -&gt;
+      ModelNode(
+        modelInstance = model,
+        scaleToUnits = 1.0f,
+        centerOrigin = Position(0f, 0f, 0f),
+      )
     }
+  }
 }</code></pre>
 </div>
 <div role="tabpanel" id="cp-web" aria-labelledby="ct-web" hidden>
@@ -266,7 +440,10 @@ fun ModelScreen() {
 &lt;script src="https://sceneview.dev/js/filament/filament.js"&gt;&lt;/script&gt;
 &lt;script src="https://sceneview.dev/js/sceneview.js"&gt;&lt;/script&gt;
 &lt;script&gt;
-  SceneView.modelViewer("viewer", "https://sceneview.dev/models/platforms/perseverance_rover.glb");
+  SceneView.modelViewer(
+    "viewer",
+    "https://sceneview.dev/models/platforms/perseverance_rover.glb"
+  );
 &lt;/script&gt;</code></pre>
 </div>
 <div class="sdk-controls">
@@ -299,10 +476,9 @@ fun ModelScreen() {
 <p class="note" id="home-scene-status" role="status">The browser preview (Filament.js) loads only when you click View in 3D. Paste the file in your app: the model loads from its link.</p>
 </div>
 </div>
-<div class="actions"><a class="btn btn--secondary" href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo">Android Demo on Google Play</a><a class="btn btn--secondary" href="/docs/quickstart/">Compose quickstart</a></div>
 </section>
 
-<!-- 4 · 3D ROOM SCAN — Real Pixel 9 on-device ARCore depth scans (dark + light videos) -->
+<!-- 6 · 3D ROOM SCAN — Real Pixel 9 on-device ARCore depth scans (dark + light videos) -->
 <section class="section" id="scan" aria-labelledby="scan-title">
 <div class="scan-grid">
 <div class="scan-copy">
@@ -341,7 +517,7 @@ fun ModelScreen() {
 </div>
 </section>
 
-<!-- 5 · WHAT YOU CAN BUILD ON ANDROID — Real Android AR & Compose capabilities first -->
+<!-- 7 · WHAT YOU CAN BUILD ON ANDROID — Real Android AR & Compose capabilities first -->
 <section class="section" id="build" aria-labelledby="build-title">
 <span id="features"></span>
 <span id="explore"></span>
@@ -406,53 +582,15 @@ fun ModelScreen() {
 <div class="bento-card__body">
 <span class="bento-tag">Browser · Alpha · Filament WASM</span>
 <h3>Web demo</h3>
-<p>Optional browser sample: models, geometry, lights, animation, environments and physics powered by Filament.js.</p>
+<p>Full browser studio: models, geometry, lights, animation, environments and physics powered by Filament.js.</p>
 </div>
 </a>
 </article>
 </div>
-<div class="actions"><a class="btn btn--secondary" href="/android-stl-3mf-viewer.html">STL &amp; 3MF on Android</a><a class="btn btn--secondary" href="/product-configurator.html">3D product configurator</a><a class="btn btn--secondary" href="/3mf-viewer/">3MF viewer</a><a class="btn btn--secondary" href="/stl-viewer/">STL viewer</a><a class="btn btn--secondary" href="/convert/">3MF, STL and GLB converter</a><a class="btn btn--secondary" href="/demos/">All interactive demos</a><a class="btn btn--secondary" href="/docs/formats/">Supported 3D formats</a><a class="btn btn--secondary" href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo">Android Demo on Google Play</a></div>
+<div class="actions"><a class="btn btn--secondary" href="/android-stl-3mf-viewer.html">STL &amp; 3MF on Android</a><a class="btn btn--secondary" href="/product-configurator.html">3D product configurator</a><a class="btn btn--secondary" href="/demos/">All interactive demos</a><a class="btn btn--secondary" href="/docs/formats/">Supported 3D formats</a></div>
 </section>
 
-<!-- 5b · NEW IN THE LATEST RELEASE — one sentence per thing; the full list is /docs/whats-new/ -->
-<section class="section" id="new" aria-labelledby="new-title">
-<div class="section-head">
-<h2 id="new-title">New in SceneView 4.84</h2>
-<p class="lead">One number to change in Gradle. <a href="/docs/whats-new/">Everything new&nbsp;→</a></p>
-</div>
-<div class="splats-info-grid">
-<article class="card splat-spotlight">
-<a class="splat-spotlight__link" href="/product-configurator.html">
-<img class="splat-spotlight__img theme-dark-only" src="/assets/demos/configurator-after-dark.webp" width="800" height="640" loading="lazy" decoding="async" alt="An armchair whose wood is now pale oak and whose metal is now brass, drawn by SceneView">
-<img class="splat-spotlight__img theme-light-only" src="/assets/demos/configurator-after-light.webp" width="800" height="640" loading="lazy" decoding="async" alt="An armchair whose wood is now pale oak and whose metal is now brass, drawn by SceneView">
-<div class="splat-spotlight__body">
-<span class="bento-tag">Android · Jetpack Compose</span>
-<h3>Let people color a model, part by part</h3>
-<p>Tap the velvet, the wood or the metal: <code>onPartTap</code> gives you that part, and <code>setColor</code> changes only that one.</p>
-<span class="splat-spotlight__cta">Build a configurator&nbsp;→</span>
-</div>
-</a>
-</article>
-<article class="card splat-spotlight">
-<a class="splat-spotlight__link" href="/gaussian-splats.html">
-<img class="splat-spotlight__img" src="/assets/demos/splat-raccoon.webp" width="800" height="640" loading="lazy" decoding="async" alt="Three raccoons on a tree stump rendered from a 233,808-point .spz Gaussian splat capture in SceneView on Android">
-<div class="splat-spotlight__body">
-<span class="bento-tag">Android · ARCore · Web (Alpha)</span>
-<h3>Open a <code>.splat</code> scan</h3>
-<p>A place photographed with a phone, shown in 3D or in AR with <code>SplatNode</code>, as with <code>.spz</code> and <code>.ply</code> files.</p>
-<span class="splat-spotlight__cta">Show a scan&nbsp;→</span>
-</div>
-</a>
-</article>
-</div>
-<ul class="hero-clarity-strip" aria-label="Also new">
-<li><strong>Your screen behind the model</strong><span>No more black rectangle: one argument, <a href="/docs/quickstart/#stage"><code>stage = SceneStage.Studio</code>&nbsp;→</a></span></li>
-<li><strong>Light it with a 360° photo</strong><span>One panorama gives the background, the reflections and the sun: <a href="/docs/recipes/environment-lighting/"><code>rememberEnvironment</code>&nbsp;→</a></span></li>
-<li><strong>AR on a phone without ARCore</strong><span>The scene offers to install it, and tells your app when to show the model in 3D: <a href="/docs/recipes/ar-without-arcore/">handle every phone&nbsp;→</a></span></li>
-</ul>
-</section>
-
-<!-- 6 · BUILT WITH SCENEVIEW — Real flagship apps & products shipped with SceneView -->
+<!-- 8 · BUILT WITH SCENEVIEW — Real flagship apps & products shipped with SceneView -->
 <section class="section" id="built-with-sceneview" aria-labelledby="built-with-title">
 <div class="section-head">
 <h2 id="built-with-title">Built with SceneView</h2>
@@ -469,7 +607,6 @@ fun ModelScreen() {
 <p>Open GLB and STL files locally, place them at true 1:1 scale in AR, export or prepare models for 3D printing, or create a 3D model from text or a photo.</p>
 <div class="showcase-links">
 <a class="btn btn--primary" href="https://thomasgorisse.github.io/arcamera/">Open 3D AR Viewer</a>
-<a class="showcase-pill" href="/3mf-viewer/">3MF &amp; STL viewer</a>
 <a class="showcase-pill" href="https://play.google.com/store/apps/details?id=com.gorisse.thomas.arcamera&amp;referrer=utm_source%3Dsceneview%26utm_medium%3Dwebsite%26utm_campaign%3Dbuilt_with">Google Play</a>
 <a class="showcase-pill" href="https://apps.apple.com/app/id6790808866">App Store</a>
 </div>
@@ -486,7 +623,6 @@ fun ModelScreen() {
 <p>Check physically whether sofas, wardrobes, fridges, and TVs clear doorways, stair turns, elevators, and car trunks before moving day.</p>
 <div class="showcase-links">
 <a class="btn btn--primary" href="https://thomasgorisse.github.io/willitfit/">Check Fit</a>
-<a class="showcase-pill" href="https://thomasgorisse.github.io/willitfit/cars/">413 car trunk sizes</a>
 <a class="showcase-pill" href="https://play.google.com/store/apps/details?id=com.gorisse.thomas.willitfit&amp;referrer=utm_source%3Dsceneview%26utm_medium%3Dwebsite%26utm_campaign%3Dbuilt_with">Google Play</a>
 </div>
 </div>
@@ -510,7 +646,7 @@ fun ModelScreen() {
 <p class="note"><a href="/showcase.html">More demos and sample apps&nbsp;→</a></p>
 </section>
 
-<!-- 7 · PLATFORM SUPPORT — Clear status across maintained & legacy targets -->
+<!-- 9 · PLATFORM SUPPORT — Clear status across maintained & legacy targets -->
 <section class="section" id="platforms" aria-labelledby="platforms-title">
 <div class="section-head">
 <h2 id="platforms-title">Platform support</h2>
@@ -546,7 +682,7 @@ fun ModelScreen() {
 <p class="note plat-eol-note">Legacy bindings — <b>Apple</b> (SwiftUI / RealityKit USDZ), <b>Flutter</b>, and <b>React Native</b> — reached end of life at release <code data-eol-text>{{SCENEVIEW_EOL_VERSION}}</code> (<a href="https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md">DEPRECATION.md</a>).</p>
 </section>
 
-<!-- 8 · AI ASSISTANTS & MCP SERVER — Interactive setup selector -->
+<!-- 10 · AI ASSISTANTS & MCP SERVER — Interactive setup selector -->
 <section class="section" id="ai" aria-labelledby="ai-title">
 <span id="ai-setup"></span>
 <div class="ai-grid">
@@ -594,103 +730,6 @@ fun ModelScreen() {
 <template id="mcp-opencode"><p class="mcp-label">OpenCode (<code>opencode.json</code>)</p><div class="mcp-cmd"><code>{"mcp":{"sceneview":{"type":"local","command":["npx","-y","sceneview-mcp"],"enabled":true}}}</code><button class="hero-copy-btn" type="button" data-copy-text='{"mcp":{"sceneview":{"type":"local","command":["npx","-y","sceneview-mcp"],"enabled":true}}}'>Copy</button></div></template>
 </section>
 
-<!-- 9 · IN PRODUCTION — verified adoption wall + teams that confirmed their use -->
-<section class="section" id="in-production" aria-labelledby="used-title">
-<span id="metrics"></span>
-<div class="section-head">
-<h2 id="used-title">In production · Verified adoption</h2>
-<p class="lead">SceneView has <a href="https://github.com/sceneview/sceneview">more than 1,400 stars on GitHub</a>, and <a href="/companies.html#adoption">over 500 public repositories</a> declare it as a dependency. Below are Google Play binaries, Maven POMs and open-source apps verified to ship SceneView classes, and one public conference talk (these observations are not endorsements).</p>
-</div>
-<div class="production-logos"><a href="/production.html"><img src="/assets/brand/used-in/volkswagen-logo.svg" alt="Volkswagen Group apps" loading="lazy"></a><a href="/production.html"><img src="/assets/brand/used-in/philips-hue-logo.svg" alt="Philips Hue" loading="lazy"></a><a href="/production.html"><img src="/assets/brand/used-in/ikea-wordmark-black.svg" alt="IKEA" loading="lazy"></a><a href="/production.html"><img src="/assets/brand/used-in/medal-logo-black.svg" alt="Medal" loading="lazy"></a></div>
-<ul class="verified-logos-wall" aria-label="Additional verified production apps and SDKs">
-<li><a href="https://play.google.com/store/apps/details?id=de.myaudi.mobile.assistant" aria-label="myAudi on Google Play"><img src="/assets/brand/used-in/audi-logo.svg" alt="Audi" loading="lazy"></a></li>
-<li><a href="https://play.google.com/store/apps/details?id=de.porsche.one" aria-label="My Porsche on Google Play"><img src="/assets/brand/used-in/porsche-logo.svg" alt="Porsche" loading="lazy"></a></li>
-<li><a href="https://play.google.com/store/apps/details?id=com.cupra.mycupra" aria-label="My CUPRA on Google Play"><img src="/assets/brand/used-in/cupra-logo.svg" alt="CUPRA" loading="lazy"></a></li>
-<li><a href="https://speakerdeck.com/jeromecha/mobile-dev-japan-number-3-safie-viewer-android-and-sceneview" aria-label="Safie public talk on SceneView"><img src="/assets/brand/used-in/safie-logo-white.svg" alt="Safie" loading="lazy"></a></li>
-<li><a href="https://github.com/proto-at-block/bitkey" aria-label="Bitkey by Block on GitHub"><img src="/assets/brand/used-in/bitkey-logo-black.svg" alt="Bitkey" loading="lazy"></a></li>
-<li><a href="https://github.com/willowtreeapps/vocable-android" aria-label="Vocable by WillowTree on GitHub"><img src="/assets/brand/used-in/willowtree-logo-white.svg" alt="WillowTree" loading="lazy"></a></li>
-<li><a href="https://github.com/meshtastic/Meshtastic-Android" aria-label="Meshtastic on GitHub"><img src="/assets/brand/used-in/meshtastic-typelogo.svg" alt="Meshtastic" loading="lazy"></a></li>
-<li><a href="https://central.sonatype.com/artifact/com.genexus.android/AugmentedReality" aria-label="GeneXus on Maven Central"><img src="/assets/brand/used-in/genexus-logo-white.svg" alt="GeneXus" loading="lazy"></a></li>
-<li><a href="https://central.sonatype.com/artifact/com.truvideo.com/sdk-camera" aria-label="TruVideo on Maven Central"><img src="/assets/brand/used-in/truvideo-logo-white.svg" alt="TruVideo" loading="lazy"></a></li>
-</ul>
-<h3 class="prod-teams-title">Confirmed by their teams</h3>
-<div class="prod-teams-grid">
-<article class="card prod-team-card">
-<div class="prod-team-top"><h3><a href="https://www.wikiloc.com/">Wikiloc</a></h3><span class="plat-status plat-status--stable">Android</span></div>
-<p class="prod-team-app">Wikiloc — Trails of the World</p>
-<p>SceneView ships in the Wikiloc Android app: 924 SceneView classes in the Play build, confirmed by the Wikiloc team.</p>
-<div class="showcase-links"><a class="showcase-pill" href="https://play.google.com/store/apps/details?id=com.wikiloc.wikilocandroid">Google Play</a></div>
-</article>
-<article class="card prod-team-card">
-<div class="prod-team-top"><h3><a href="https://www.forty.co.il/">Forty</a></h3><span class="plat-status plat-status--stable">Android</span></div>
-<p class="prod-team-app">Pregnancy &amp; Cycle Tracker</p>
-<p>The Forty Android app shows a 3D model of the baby during pregnancy with SceneView, as confirmed by the Forty team.</p>
-<div class="showcase-links"><a class="showcase-pill" href="https://play.google.com/store/apps/details?id=com.forty.eliran.forum">Google Play</a></div>
-</article>
-</div>
-<p class="note">Niantic Spatial builds its official Android SDK samples on SceneView (<a href="https://github.com/nianticspatial/nsdk-samples-kotlin">nsdk-samples-kotlin</a>).</p>
-<p class="note"><a href="/production.html">How each app was checked, and when&nbsp;→</a></p>
-</section>
-
-<section class="section" id="for-teams" aria-labelledby="for-teams-title">
-<div class="section-head">
-<h2 id="for-teams-title">Paid support &amp; migrations for production teams</h2>
-<p class="lead">The SDK stays free under Apache 2.0, and <strong>both Sceneform 16 KB upgrades are free</strong>: on <code>com.gorisse.thomas.sceneform</code>, change the version to 1.24.1; on Google's <code>com.google.ar.sceneform</code>, use 1.24.1 and follow the <a class="text-link" href="https://github.com/sceneview/sceneform-android#upgrade-from-googles-sceneform-comgooglearsceneform-115-to-1171">upgrade list</a> (packages keep their names, and <code>.sfb</code> models convert to <code>.glb</code>). In both cases, use Android Gradle Plugin 8.5.1 or newer, and check your other native libraries with our <a class="text-link" href="/16kb/">free 16 KB readiness checker</a> before Google Play's February 1, 2027 deadline. When you want to move to Jetpack Compose SceneView 4.x with the maintainers, buy a fixed-scope pack online via Open Source Collective.</p>
-</div>
-<div class="work-list teams-grid">
-<article class="card">
-<h3>Migration diagnostic — $500</h3>
-<p>A written 2.x or Sceneform to 4.x migration plan for your app within 10 business days: dependencies, API mapping, risk list and scope estimate. <a class="text-link" href="/migration-diagnostic-sample.html">Read a sample report</a>.</p>
-<a class="btn btn--primary" href="https://opencollective.com/sceneview/contribute/migration-audit-2-x-to-4-x-108798" data-oc-checkout="migration-diagnostic">Buy diagnostic — $500</a>
-</article>
-<article class="card">
-<h3>Migration PR — $1,900</h3>
-<p>After the diagnostic, a pull request updating your app to SceneView 4.x, written and verified with the maintainers.</p>
-<a class="btn btn--secondary" href="https://opencollective.com/sceneview/contribute/migration-pr-after-the-diagnostic-108802" data-oc-checkout="migration-pr">Buy Migration PR — $1,900</a>
-</article>
-<article class="card">
-<h3>Incident ($600) &amp; 2.3 LTS ($1,800)</h3>
-<p>One reproducible production blocker diagnosed within 3 business days, or a 90-day 2.3 LTS maintenance agreement.</p>
-<a class="btn btn--secondary" href="/teams.html#commercial-support">See scope &amp; request support</a>
-</article>
-</div>
-</section>
-
-<!-- 10 · ANDROID DEMO & FUND SCENEVIEW -->
-<section class="section sdk-android has-mosaic" id="android-demo" aria-labelledby="android-demo-title">
-<div>
-<h2 id="android-demo-title">Try 3D and AR on Android</h2>
-<p>Explore 3D models, lighting probes, depth occlusion, and room scanning in the open source SceneView Android demo.</p>
-<p class="note sdk-android-proof">Filament PBR · glTF 2.0 · Apache 2.0</p>
-<a class="play-badge" href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo"><img src="/assets/brand/stores/google-play-badge-trimmed.png" width="180" height="54" loading="lazy" alt="Get the SceneView demo on Google Play"></a>
-</div>
-<div class="android-demo-mosaic">
-<ul class="android-demo-tiles">
-<li><a href="/open/?demo=ar-face"><img src="/assets/demos/app/ar-face.webp" width="800" height="640" loading="lazy" decoding="async" alt="A selfie wearing a cobalt and gold mask fitted to the face mesh: an illustration of the Face effects demo"><span>Face effects</span></a></li>
-<li><a href="/open/?demo=ar-rerun"><img src="/assets/demos/app/ar-rerun.webp" width="800" height="640" loading="lazy" decoding="async" alt="A living room, half photo, half the 3D mesh the scan rebuilds: an illustration of the 3D Scan demo"><span>3D Scan</span></a></li>
-<li><a href="/open/?demo=ar-depth-visualization"><img src="/assets/demos/app/ar-depth-visualization.webp" width="800" height="640" loading="lazy" decoding="async" alt="A living room tinted by distance, red near to blue far: an illustration of the Depth map demo"><span>Depth map</span></a></li>
-<li><a href="/open/?demo=ar-scene-semantics"><img src="/assets/demos/app/ar-scene-semantics.webp" width="800" height="640" loading="lazy" decoding="async" alt="A street split into sky, building, tree, road, sidewalk and person: an illustration of the Recognize outdoor surfaces demo"><span>Recognize outdoor surfaces</span></a></li>
-<li><a href="/open/?demo=camera-path"><img src="/assets/demos/app/camera-path.webp" width="800" height="640" loading="lazy" decoding="async" alt="A drone following a glowing camera path through a canyon: an illustration of the Camera paths demo"><span>Camera paths</span></a></li>
-<li><a href="/open/?demo=matter"><img src="/assets/demos/app/matter.webp" width="800" height="640" loading="lazy" decoding="async" alt="Lead shot pressed into a memory-foam block: an illustration of the Matter demo"><span>Matter</span></a></li>
-</ul>
-<p class="note">Illustrations of demos in the Android app · <a href="/demos/#android-app">Browse all demos →</a></p>
-</div>
-</section>
-
-<section class="section" id="fund" aria-labelledby="fund-title">
-<div class="card fund-card">
-<div>
-<h2 id="fund-title">Fund SceneView</h2>
-<p class="lead">SceneView is free, Apache 2.0, and maintained in the open. Contributions pay directly for Filament upgrades, bug fixes, hardware testing, and production releases.</p>
-<p class="note">Once or monthly via Open Source Collective (invoices &amp; receipts issued) or GitHub Sponsors. Need a fixed-scope migration or support contract? <a href="/teams.html">See For teams</a>.</p>
-</div>
-<div class="fund-actions">
-<a class="btn btn--primary" href="https://opencollective.com/sceneview"><svg width="18" height="18" aria-hidden="true"><use href="#i-heart"/></svg> Donate on Open Collective</a>
-<a class="btn btn--secondary" href="https://github.com/sponsors/sceneview">GitHub Sponsors</a>
-</div>
-</div>
-</section>
-
 <!-- 11 · WHERE SCENEVIEW FITS + INTERACTIVE FAQ -->
 <section class="section" id="faq" aria-labelledby="faq-title">
 <div class="section-head">
@@ -727,17 +766,19 @@ fun ModelScreen() {
 <p><a href="/docs/comparison/">Compare with Unity, Sceneform and raw ARCore&nbsp;→</a></p>
 </section>
 
-<!-- 12 · INSTALL & FINAL CTA -->
-<section class="section sdk-install" id="start" aria-labelledby="install-title">
-<h2 id="install-title">Add SceneView to your app</h2>
-<div class="code-block install-line">
-<div class="code-bar"><span>build.gradle.kts</span><button type="button" data-copy>Copy</button></div>
-<pre tabindex="0"><code data-install>implementation(
-  "io.github.sceneview:sceneview:{{SCENEVIEW_VERSION}}"
-)</code></pre>
+<!-- 12 · FUND SCENEVIEW -->
+<section class="section" id="fund" aria-labelledby="fund-title">
+<div class="card fund-card">
+<div>
+<h2 id="fund-title">Fund SceneView</h2>
+<p class="lead">SceneView is free, Apache 2.0, and maintained in the open. Contributions pay directly for Filament upgrades, bug fixes, hardware testing, and production releases.</p>
+<p class="note">Once or monthly via Open Source Collective (invoices &amp; receipts issued) or GitHub Sponsors. Need a fixed-scope migration or support contract? <a href="/teams.html">See For teams</a>.</p>
 </div>
-<p class="note">Android <b>Stable</b> · Android TV, web and desktop <b>Alpha</b> · Apache 2.0</p>
-<div class="actions"><a class="btn btn--primary" href="/docs/quickstart/">Android quickstart</a><a class="btn btn--secondary" href="/playground.html">Playground</a><a class="btn btn--secondary" href="/web-demo/">Web demo</a><a class="btn btn--secondary" href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo">Android demo</a></div>
+<div class="fund-actions">
+<a class="btn btn--primary" href="https://opencollective.com/sceneview"><svg width="18" height="18" aria-hidden="true"><use href="#i-heart"/></svg> Donate on Open Collective</a>
+<a class="btn btn--secondary" href="https://github.com/sponsors/sceneview">GitHub Sponsors</a>
+</div>
+</div>
 </section>
 </main>
 <footer class="site-footer">

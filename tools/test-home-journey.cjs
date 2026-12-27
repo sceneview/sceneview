@@ -333,19 +333,30 @@ test('home media and main-page static content satisfy the visitor contract', () 
   const home=read('index.html'); assert.equal((home.match(/<canvas\b(?![^>]*data-hero-canvas)/g)||[]).length,1);
   assert.doesNotMatch(home,/data-universe|Move the car|Walk round it|Each set downloads|Will it fit on the|Sceneform stopped|CarConcept/i);
   assert.match(home,/href="\/view.html"/);assert.match(home,/href="\/docs\/comparison\/"/);
-  assert.match(home, /google-play-badge-trimmed\.png/);
+  assert.match(home, /play\.google\.com\/store\/apps\/details\?id=io\.github\.sceneview\.demo/);
+  assert.doesNotMatch(home, /Niantic Spatial/i);
   for (const video of home.matchAll(/<video([^>]*)>/g)) {
     for (const attr of ['muted', 'playsinline', 'poster=']) assert.ok(video[1].includes(attr), attr);
   }
-  const hero=home.split('<section class="hero-v5"')[1].split('id="code"')[0];
+  const hero=home.split('<section class="hero-v5"')[1].split('</section>')[0];
   assert.match(hero, /<h1[^>]*>Declarative 3D/);
   assert.match(hero, /class="btn btn--primary" href="\/docs\/quickstart\/">Get started/);
   assert.match(hero, /data-hero-install/);
+  assert.match(hero, /href="\/16kb\/"/);
+  assert.match(hero, /href="\/production\.html"/);
   // The hero stage shows the real Android output of the SceneView Compose snippet right above it.
   assert.match(hero, /hero-sheen-chair-dark\.webp/);
   assert.match(hero, /hero-sheen-chair-light\.webp/);
   assert.match(hero, /https:\/\/sceneview\.dev\/models\/platforms\/SheenChair\.glb/);
   assert.match(hero, /Real Android output/);
+  assert.match(hero, /hero-chair-ar\.webp/);
+  assert.match(hero, /SceneView\.modelViewer\(/);
+  assert.match(hero, /SceneViewer\(/);
+  // Production adoption and Sceneform/16 KB paths sit immediately below the hero before #code.
+  assert.ok(home.indexOf('id="in-production"') > 0 && home.indexOf('id="in-production"') < home.indexOf('id="code"'));
+  assert.ok(home.indexOf('id="for-teams"') > 0 && home.indexOf('id="for-teams"') < home.indexOf('id="code"'));
+  assert.match(home.split('id="for-teams"')[1].split('</section>')[0], /href="\/16kb\/"/);
+  assert.match(home.split('id="for-teams"')[1].split('</section>')[0], /href="\/docs\/sceneform-replacement\/"/);
   // The still has no 3D link: /open/ framed NightCircuit.glb on its set, a sky dome over a grey
   // plane with the car lost at the origin, not the scene the still comes from.
   assert.doesNotMatch(hero, /NightCircuit|href="\/open\/\?url=/);
@@ -363,7 +374,8 @@ test('home media and main-page static content satisfy the visitor contract', () 
   assert.match(home, /verified-logos-wall/);
   assert.match(home, /id="fund"/);
   assert.match(home, /<details>/);
-  assert.match(home, /Filament PBR · glTF 2\.0 · Apache 2\.0/);
+  assert.match(home, /Google Filament/);
+  assert.match(home, /Apache 2\.0/);
   assert.doesNotMatch(home, /Cropped from its Google Play listing capture/);
 });
 
@@ -521,4 +533,45 @@ test('home scene: the camera cannot climb over the model, and each model opens o
   // A quick upward drag used to lift the eye several radii up; the next model inherited that pose.
   assert.match(demo, /viewer\.setOrbitLimits\(\{minHeight: -0\.25 \* radius, maxHeight: 0\.75 \* radius\}\);\n    viewer\.setCameraOrbit\(\{target: \[0, 0, 0\], radius, height: 0\.6\}\);/);
   assert.match(demo, /model\?\.remove\(\); model = undefined; baseBox = undefined;\n[^\n]*\n    fit\(\);/);
+});
+test('hero install tabs sync stage view, code panel, and quickstart link across all four targets', () => {
+  const mk = (extra = {}) => element({hidden: false, dataset: {}, listeners: {}, ...extra});
+  const specs = [
+    ['android', 'ht-android', 'hp-android', 'Android', '/docs/quickstart/'],
+    ['android-ar', 'ht-android-ar', 'hp-android-ar', 'Android AR', '/docs/quickstart/#ar-chair'],
+    ['web', 'ht-web', 'hp-web', 'Web', '/docs/quickstart-web/'],
+    ['desktop', 'ht-desktop', 'hp-desktop', 'Desktop', '/docs/compose-multiplatform/'],
+  ];
+  const tabs = specs.map(([stage, id, controls, label, href]) => mk({
+    id, 'aria-controls': controls, 'aria-selected': String(stage === 'android'),
+    dataset: {stage, label, href}, getAttribute: k => (k === 'aria-controls' ? controls : ''),
+    focus() {},
+  }));
+  const panels = Object.fromEntries(specs.map(([s, , p]) => [p, mk({id: p, hidden: s !== 'android'})]));
+  const views = specs.map(([stage]) => mk({hidden: stage !== 'android', dataset: {stageView: stage}}));
+  const codes = specs.map(([stage]) => mk({hidden: stage !== 'android', dataset: {stageCode: stage}}));
+  const stageShell = mk({
+    dataset: {stageMode: 'android'},
+    querySelectorAll: sel => sel === '[data-stage-view]' ? views : sel === '[data-stage-code]' ? codes : [],
+  });
+  const startLink = mk({href: '/docs/quickstart/'}), startLabel = mk({textContent: 'Android quickstart'});
+  const dock = mk({querySelectorAll: sel => (sel === '[role=tab]' ? tabs : [])});
+  vm.runInNewContext(read('assets/home-interactive.js'), {
+    matchMedia: () => ({matches: true}),
+    window: {addEventListener() {}, removeEventListener() {}},
+    document: {
+      querySelector: sel => sel === '[data-hero-install]' ? dock : sel === '[data-hero-quickstart]' ? startLink : sel === '[data-hero-quickstart-label]' ? startLabel : null,
+      querySelectorAll: () => [],
+      getElementById: id => id === 'hero-stage-shell' ? stageShell : panels[id] || null,
+    },
+  });
+  for (const [stage, , panelId, label, href] of specs) {
+    tabs.find(t => t.dataset.stage === stage).listeners.click();
+    assert.equal(stageShell.dataset.stageMode, stage);
+    assert.equal(startLink.href, href);
+    assert.equal(startLabel.textContent, `${label} quickstart`);
+    assert.equal(panels[panelId].hidden, false);
+    assert.deepEqual(views.filter(v => !v.hidden).map(v => v.dataset.stageView), [stage]);
+    assert.deepEqual(codes.filter(c => !c.hidden).map(c => c.dataset.stageCode), [stage]);
+  }
 });
