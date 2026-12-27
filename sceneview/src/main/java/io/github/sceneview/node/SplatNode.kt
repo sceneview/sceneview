@@ -12,7 +12,6 @@ import com.google.android.filament.MaterialInstance
 import com.google.android.filament.RenderableManager
 import com.google.android.filament.Texture
 import com.google.android.filament.VertexBuffer
-import dev.romainguy.kotlin.math.Float3
 import dev.romainguy.kotlin.math.Float4
 import dev.romainguy.kotlin.math.inverse
 import dev.romainguy.kotlin.math.max
@@ -24,6 +23,9 @@ import io.github.sceneview.isValid
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Scale
+import io.github.sceneview.math.centerPosition
+import io.github.sceneview.math.halfExtentSize
+import io.github.sceneview.math.toVector3Box
 import io.github.sceneview.safeDestroyEntity
 import io.github.sceneview.safeDestroyIndexBuffer
 import io.github.sceneview.safeDestroyRenderable
@@ -123,11 +125,16 @@ import kotlin.math.min
  *                       the capture. The size is the subject's: the outermost 0.5 % of the splats
  *                       at each end of each axis, usually lost far from it, are left out, so they
  *                       may draw outside the cube.
- * @param centerOrigin   Point of the subject's box to put on the node origin, `-1..1` per axis in
- *                       the axes of the file, as on [ModelNode]: `Position(0f, 0f, 0f)` centers the
- *                       subject, `Position(0f, -1f, 0f)` stands it on the origin. `null` (the
- *                       default) keeps the capture's own origin. Applied once, to [position], for a
- *                       node that is not rotated.
+ * @param centerOrigin   Makes this point of the subject's box the origin of the node, `-1..1` per
+ *                       axis in the axes of the file, as on [ModelNode]: the scan turns and is
+ *                       scaled about it, and [position] says where it goes.
+ *                       `Position(0f, 0f, 0f)` centers the subject,
+ *                       `Position(0f, -1f, 0f)` stands it on the origin. `null` (the default) keeps
+ *                       the capture's own origin.
+ *
+ * With either of the two, the node also has the box of its subject as [collisionShape], so a finger
+ * finds it, and `SceneView` centers and fits it with the rest of the content, as it does a model.
+ * Without them it has no collision shape and `SceneView` leaves it where it is.
  *
  * @see SplatBuffers
  * @see io.github.sceneview.loaders.MaterialLoader.createSplatInstance
@@ -189,16 +196,50 @@ open class SplatNode(
     }
 
     /**
-     * Model-space culling AABB of the whole cloud (splat centres grown by 3σ of their largest axis).
-     * Every splat counts here, unlike in [SplatBuffers.subjectBox], or some would vanish at the edges.
+     * Culling AABB of the whole cloud, in the coordinates of the file (splat centres grown by 3σ of
+     * their largest axis). Every splat counts here, unlike in [boundingBox], or some would vanish at
+     * the edges.
      */
-    private val boundingBox: Box = SplatBuffers.boundingBox(splatCloud).let {
+    private val cullingBox: Box = SplatBuffers.boundingBox(splatCloud).let {
         Box(it[0], it[1], it[2], it[3], it[4], it[5])
     }
 
     /** Rough cloud radius — scales the camera-motion threshold that gates a re-sort. */
     private val boundingRadius: Float =
-        max(boundingBox.halfExtent[0], max(boundingBox.halfExtent[1], boundingBox.halfExtent[2]))
+        max(cullingBox.halfExtent[0], max(cullingBox.halfExtent[1], cullingBox.halfExtent[2]))
+
+    /** The box of the subject in the file, measured for who asks: it reads thousands of splats. */
+    private val subjectBox: Box by lazy(LazyThreadSafetyMode.NONE) {
+        SplatBuffers.subjectBox(splatCloud).let { Box(it[0], it[1], it[2], it[3], it[4], it[5]) }
+    }
+
+    /**
+     * The bounds of the scan's subject, in the coordinates of the file, as on [ModelNode]: the box
+     * that `scaleToUnits` and `centerOrigin` measure. The outermost 0.5 % of the splats at each end
+     * of each axis, usually lost far from the subject, are left out; a cloud under 1 000 splats
+     * counts them all.
+     */
+    val boundingBox: Box get() = subjectBox
+
+    /** The center of [boundingBox]. */
+    val center: Position get() = subjectBox.centerPosition
+
+    /**
+     * Axis-aligned box enclosing [boundingBox] after the full [worldTransform] (parents, rotation,
+     * scale, translation): what a camera has to frame. Its lowest Y is where the subject stands.
+     */
+    val worldBoundingBox: Box
+        get() {
+            val (min, max) = worldAxisAlignedBounds(center, subjectBox.halfExtentSize, worldTransform)
+            return Box(((min + max) * 0.5f).toFloatArray(), ((max - min) * 0.5f).toFloatArray())
+        }
+
+    /**
+     * [boundingBox] for a scan given `scaleToUnits` or `centerOrigin`: what a finger, the editing
+     * overlay and the framing of the camera take it for. `null` for one left as the file has it.
+     */
+    internal val measuredBox: Box? get() = if (isMeasured) subjectBox else null
+    private val isMeasured = scaleToUnits != null || centerOrigin != null
 
     private val quadVertexBuffer: VertexBuffer
     private val quadIndexBuffer: IndexBuffer
@@ -481,7 +522,7 @@ open class SplatNode(
     /**
      * (Re)builds one batch renderable in place on [entity] with [instanceCount] instances.
      *
-     * All batches share the unit quad geometry, the full-cloud [boundingBox] (instances are
+     * All batches share the unit quad geometry, the full-cloud [cullingBox] (instances are
      * displaced in the vertex shader, so per-batch tight boxes would not survive re-sorts),
      * and the four textures. With several batches, a global `blendOrder` keyed on the
      * batch index keeps Filament compositing them in texel order — the painter's sort packs
@@ -489,7 +530,7 @@ open class SplatNode(
      */
     private fun buildBatchRenderable(entity: Entity, batchIndex: Int, instanceCount: Int) {
         RenderableManager.Builder(1)
-            .boundingBox(boundingBox)
+            .boundingBox(cullingBox)
             .geometry(0, RenderableManager.PrimitiveType.TRIANGLES, quadVertexBuffer, quadIndexBuffer)
             .material(0, materialInstances[batchIndex])
             .instances(instanceCount)
@@ -522,16 +563,16 @@ open class SplatNode(
     }
 
     init {
-        if (scaleToUnits != null || centerOrigin != null) {
-            val box = SplatBuffers.subjectBox(splatCloud)
-            val halfExtent = Float3(box[3], box[4], box[5])
-            val maxExtent = max(halfExtent) * 2f
+        if (scaleToUnits != null) {
+            val maxExtent = max(subjectBox.halfExtentSize) * 2f
             // As ModelNode does: nothing to scale from when every splat is at the same point.
-            if (scaleToUnits != null && maxExtent > 0f) scale = Scale(scaleToUnits / maxExtent)
-            if (centerOrigin != null) {
-                position = centerOriginTranslation(Float3(box[0], box[1], box[2]), halfExtent, scale, centerOrigin)
-            }
+            if (maxExtent > 0f) scale = Scale(scaleToUnits / maxExtent)
         }
+        if (centerOrigin != null) {
+            val shift = centerOriginTranslation(center, subjectBox.halfExtentSize, Scale(1f), centerOrigin)
+            if (shift.x.isFinite() && shift.y.isFinite() && shift.z.isFinite()) shiftOrigin(shift)
+        }
+        if (isMeasured) collisionShape = subjectBox.toVector3Box()
     }
 
     /**
@@ -613,8 +654,8 @@ open class SplatNode(
         val world = worldTransform
         val eye = camera.getPosition(cameraPositionScratch)
         val local = inverse(world) * Float4(eye[0].toFloat(), eye[1].toFloat(), eye[2].toFloat(), 1f)
-        val centre = boundingBox.center
-        val halfExtent = boundingBox.halfExtent
+        val centre = cullingBox.center
+        val halfExtent = cullingBox.halfExtent
         val inside = abs(local.x - centre[0]) <= halfExtent[0] &&
             abs(local.y - centre[1]) <= halfExtent[1] &&
             abs(local.z - centre[2]) <= halfExtent[2]

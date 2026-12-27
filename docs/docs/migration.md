@@ -65,6 +65,19 @@ file to the world, so `boundingBox`, `center`, `worldBoundingBox`, the collision
 child nodes you place in the model's coordinates stay where they are. For a centered model it is
 no longer `parent.worldTransform * node.transform`: the move comes after.
 
+### `SplatNode` takes `scaleToUnits` and `centerOrigin`
+
+They follow the rule above: the chosen point of the scan's box is the node's origin. They sit
+before `position` in the composable, as on `ModelNode`, so a call that passes `position` without
+naming it no longer compiles. Name it:
+
+```kotlin
+SplatNode(splatCloud = cloud, position = Position(z = -2f))
+```
+
+A call that names its parameters needs no change, and a scan without the two new ones renders,
+and is touched, as before.
+
 ---
 
 ## SceneView 4.83.x → 4.84 (Android)

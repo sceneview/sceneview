@@ -63,6 +63,7 @@ import io.github.sceneview.components.RenderableComponent
 import io.github.sceneview.math.Transform
 import io.github.sceneview.node.ModelNode
 import io.github.sceneview.node.Node
+import io.github.sceneview.node.SplatNode
 import io.github.sceneview.utils.worldToScreen
 import kotlinx.coroutines.delay
 import kotlin.math.PI
@@ -696,6 +697,7 @@ private fun defaultBounds() = Float3(0f) to Float3(DEFAULT_HALF_EXTENT)
 /** The node's own local-space box, read once, or `null` for a node that draws nothing itself. */
 private fun Node.ownBoundingBox(): Box? = when (this) {
     is ModelNode -> boundingBox
+    is SplatNode -> measuredBox
     is RenderableComponent -> axisAlignedBoundingBox
     else -> null
 }

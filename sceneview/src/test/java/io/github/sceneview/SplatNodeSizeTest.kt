@@ -4,14 +4,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.google.android.filament.TransformManager
 import dev.romainguy.kotlin.math.Float4
 import io.github.sceneview.core.splat.SplatCloud
 import io.github.sceneview.loaders.EnvironmentLoader
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.loaders.ModelLoader
+import io.github.sceneview.managers.getWorldTransform
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
 import io.github.sceneview.math.Scale
+import io.github.sceneview.math.Transform
+import io.github.sceneview.math.centerPosition
+import io.github.sceneview.math.copyColumnsInto
+import io.github.sceneview.math.halfExtentSize
+import io.github.sceneview.math.toTransform
 import io.github.sceneview.node.FilamentWithoutJni
 import io.github.sceneview.node.ModelNodeAfterDestroyTest.Companion.allocateWithoutJni
 import io.github.sceneview.node.Node
@@ -20,14 +27,18 @@ import io.github.sceneview.node.TextNodeTextureUpdateTest
 import io.github.sceneview.testing.HeadlessComposition
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
 import java.util.Random
 import kotlin.math.sqrt
+import io.github.sceneview.collision.Box as CollisionBox
 
 /** `scaleToUnits` and `centerOrigin` of a splat scan: the class, then the [SceneScope] composable. */
 @RunWith(RobolectricTestRunner::class)
@@ -42,7 +53,7 @@ import kotlin.math.sqrt
         TextNodeTextureUpdateTest.GpuIndexBuffers::class,
         TextNodeTextureUpdateTest.GpuRenderables::class,
         TextNodeTextureUpdateTest.GpuEntities::class,
-        SceneScopeTransformTest.IdentityTransforms::class,
+        SplatNodeSizeTest.KeptTransforms::class,
     ],
 )
 class SplatNodeSizeTest {
@@ -98,8 +109,11 @@ class SplatNodeSizeTest {
         )
     }
 
-    /** Where the node draws a [point] of the file. */
-    private fun Node.draws(point: Position): Position = (transform * Float4(point, 1f)).let { Position(it.x, it.y, it.z) }
+    /** Where a [point] of the file is drawn: asked of Filament, for the entity that draws the splats. */
+    private fun Node.draws(point: Position): Position {
+        val transforms = engine.transformManager
+        return (transforms.getWorldTransform(transforms.getInstance(sceneEntities[1])) * Float4(point, 1f)).xyz
+    }
 
     private fun assertNear(expected: Position, actual: Position) =
         assertTrue("expected $expected but was $actual", expected.equals(actual, 0.02f))
@@ -126,7 +140,70 @@ class SplatNodeSizeTest {
     fun `a scan keeps its own size and origin when nothing is asked`() {
         val node = SplatNode(materialLoader, scan)
         assertNear(Scale(1f), node.scale)
+        assertNear(FLOOR, node.draws(FLOOR))
+        // Nor does it start to catch fingers, or to be moved by a SceneView that centers its content.
+        assertNull(node.collisionShape)
+        assertTrue(computeContentBounds(listOf(node)).isEmpty)
+    }
+
+    @Test
+    fun `turned and scaled by hand, the scan stays on the chosen point`() {
+        val node = SplatNode(materialLoader, scan, scaleToUnits = 1f, centerOrigin = Position(0f, -1f, 0f))
+        for (angle in listOf(0f, 90f, 180f)) {
+            node.rotation = Rotation(z = angle)
+            assertNear(Position(0f), node.draws(FLOOR))
+        }
+        assertNear(Position(0f, -1f, 0f), node.draws(TOP))
+
+        node.scale = Scale(2f)
+        node.position = Position(5f, 1f, 0f)
+
+        assertNear(Position(5f, 1f, 0f), node.draws(FLOOR))
+        assertNear(Position(5f, -3f, 0f), node.draws(TOP))
+    }
+
+    @Test
+    fun `a mirrored scan stays mirrored about the chosen point`() {
+        val node = SplatNode(materialLoader, scan, centerOrigin = Position(0f, -1f, 0f))
+        node.scale = Scale(-1f, 1f, 1f)
+        node.position = Position(x = 2f)
+
+        assertNear(Scale(-1f, 1f, 1f), node.scale)
+        assertNear(Position(x = 2f), node.draws(FLOOR))
+        assertNear(Position(x = 1f), node.draws(FLOOR + Position(x = 1f)))
+    }
+
+    @Test
+    fun `the box of the scan is the subject's, in the file then in the world`() {
+        val node = SplatNode(materialLoader, scan, scaleToUnits = 1f, centerOrigin = Position(0f))
         assertNear(Position(0f), node.position)
+        assertNear(Position(0f), node.transform.position)
+        assertNear(Position(3f, 1f, 0f), node.center)
+        assertNear(Position(0.5f, 1f, 0.5f), node.boundingBox.halfExtentSize)
+
+        node.position = Position(x = 5f)
+        node.rotation = Rotation(z = 90f)
+
+        assertNear(Position(x = 5f), node.worldBoundingBox.centerPosition)
+        assertNear(Position(0.5f, 0.25f, 0.25f), node.worldBoundingBox.halfExtentSize)
+    }
+
+    @Test
+    fun `a finger and the camera find the subject, not what is lost around it`() {
+        val node = SplatNode(materialLoader, scan, scaleToUnits = 1f, centerOrigin = Position(0f, -1f, 0f))
+
+        val touched = node.collider?.getTransformedShape() as CollisionBox
+        assertNear(Position(0f, 0.5f, 0f), touched.getCenter().let { Position(it.x, it.y, it.z) })
+        assertNear(Position(0.5f, 1f, 0.5f), touched.getSize().let { Position(it.x, it.y, it.z) })
+
+        assertNear(Position(0f, 0.5f, 0f), computeContentBounds(listOf(node)).center)
+        assertNear(Position(0.25f, 0.5f, 0.25f), computeContentBounds(listOf(node)).halfExtent)
+
+        node.position = Position(x = 5f)
+        node.rotation = Rotation(z = 90f)
+
+        assertNear(Position(4.5f, 0f, 0f), computeContentBounds(listOf(node)).center)
+        assertNear(Position(0.5f, 0.25f, 0.25f), computeContentBounds(listOf(node)).halfExtent)
     }
 
     @Test
@@ -187,7 +264,57 @@ class SplatNodeSizeTest {
         assertNear(Position(0f), node.draws(TOP))
     }
 
+    @Test
+    fun `a twist, which recomposes nothing, turns the scan about the chosen point`() = runTest {
+        position = Position(0f, 0f, -2f)
+        HeadlessComposition(this) {
+            scope.SplatNode(scan, scaleToUnits = 1f, centerOrigin = Position(0f, -1f, 0f), position = position)
+        }
+
+        node.rotation = Rotation(y = 90f)
+
+        assertNear(position, node.position)
+        assertNear(position, node.draws(FLOOR))
+    }
+
     private val node get() = scope._nodes.single()
+
+    /** Filament's transforms, kept: an entity is its own instance, and stays put until it is moved. */
+    @Implements(TransformManager::class)
+    class KeptTransforms {
+        private val locals = HashMap<Int, Transform>()
+        private val parents = HashMap<Int, Int>()
+
+        @Implementation
+        fun getInstance(entity: Int): Int = entity
+
+        @Implementation
+        fun create(entity: Int, parent: Int) = setParent(entity, parent)
+
+        @Implementation
+        fun setParent(instance: Int, parent: Int) {
+            parents[instance] = parent
+        }
+
+        @Implementation
+        fun getParent(instance: Int): Int = parents[instance] ?: 0
+
+        @Implementation
+        fun setTransform(instance: Int, local: FloatArray) {
+            locals[instance] = local.toTransform()
+        }
+
+        @Implementation
+        fun getTransform(instance: Int, out: FloatArray): FloatArray = local(instance).copyColumnsInto(out)
+
+        @Implementation
+        fun getWorldTransform(instance: Int, out: FloatArray): FloatArray = world(instance).copyColumnsInto(out)
+
+        private fun local(instance: Int) = locals[instance] ?: Transform()
+
+        private fun world(instance: Int): Transform =
+            if (getParent(instance) == 0) local(instance) else world(getParent(instance)) * local(instance)
+    }
 
     private companion object {
         val SUBJECT_MIN = Position(2.5f, 0f, -0.5f)
