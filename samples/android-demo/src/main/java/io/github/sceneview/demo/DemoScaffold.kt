@@ -898,6 +898,18 @@ fun DemoScaffold(
     // Home has its own rail, tabs and poster. A demo without controls needs no column.
     val sideWidth = if (onSamples == null && (!noDock || bottomStackShown)) demoSideWidth() else 0.dp
     val side = sideWidth > 0.dp
+
+    // Height of the identity row (glass buttons + gutter, excluding the status-bar
+    // inset) — the top band's mirror of the dock band. Floored at the token row for
+    // the same reason `dockBandClearance` is: the measurement only lands after the
+    // layout pass that produced it, one frame late. A demo whose main thread then
+    // blocks on a model load keeps that first frame on screen for seconds, and with
+    // a zero reserve its top overlay sat under the back button (#3801).
+    var identityRowPx by remember(side) { mutableIntStateOf(0) }
+    val identityRow = maxOf(
+        IDENTITY_ROW_MIN_HEIGHT,
+        with(LocalDensity.current) { identityRowPx.toDp() },
+    )
     var settingsExpanded by rememberSaveable { mutableStateOf(false) }
     var codeSheetOpen by rememberSaveable { mutableStateOf(false) }
     // `sample_interaction` / `settings`: every sample's settings sheet, logged in one place.
@@ -1189,24 +1201,11 @@ fun DemoScaffold(
                 val topOverlayBand = with(density) { topOverlayBandPx.toDp() }
                 val statusBarInset = with(density) { WindowInsets.safeDrawing.getTop(density).toDp() }
 
-
                 // Height of the dock band (toolbar + gutter, excluding the navigation-bar
                 // inset), measured for the same reason: the toolbar height is a token, but a
                 // measurement is what keeps the reserve honest under a future redesign. Kept
                 // as a high-water mark so a chrome fade-out cannot reflow the overlay.
                 val dockBand = with(LocalDensity.current) { dockBandPx.toDp() }
-
-                // Height of the identity row (glass buttons + gutter, excluding the status-bar
-                // inset) — the top band's mirror of the dock band. Floored at the token row for
-                // the same reason `dockBandClearance` is: the measurement only lands after the
-                // layout pass that produced it, one frame late. A demo whose main thread then
-                // blocks on a model load keeps that first frame on screen for seconds, and with
-                // a zero reserve its top overlay sat under the back button (#3801).
-                var identityRowPx by remember(side) { mutableIntStateOf(0) }
-                val identityRow = maxOf(
-                    IDENTITY_ROW_MIN_HEIGHT,
-                    with(LocalDensity.current) { identityRowPx.toDp() },
-                )
 
                 // Room the dock band takes at the bottom — the same floor-or-measured
                 // value `bottomOverlay` clears, shared with the snackbar below so both

@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -540,7 +539,6 @@ private const val TABULAR_FIGURES = "tnum"
  * Play / pause, a scrubber and a clock, on one glass bar. Not [enabled] while the scene is
  * loading: the bar dims and takes no input.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CameraPathTimeline(
     player: CameraPathPlayer,
@@ -600,14 +598,6 @@ private fun CameraPathTimeline(
                 },
                 enabled = enabled && duration > 0f,
                 colors = sliderColors,
-                track = { state ->
-                    SliderDefaults.Track(
-                        sliderState = state,
-                        enabled = enabled && duration > 0f,
-                        colors = sliderColors,
-                        drawStopIndicator = {},
-                    )
-                },
                 modifier = Modifier
                     .weight(1f)
                     .padding(horizontal = SceneViewTokens.Space.xs)
