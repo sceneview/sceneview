@@ -56,10 +56,9 @@ ar.rerun.RememberRerunBridgeKt.rememberRerunBridge/4
 ar.xr.XrFaceNodeKt.XrFaceNode/6
 ar.xr.XrHandNodeKt.XrHandNode/6
 
-# Specialized geometry, splats, reflection probes and physics give way to loader calls.
+# Specialized geometry, reflection probes and physics give way to loader calls.
 SceneScope.TubeNode/13
 SceneScope.MeshNode/7
-SceneScope.SplatNode/9
 SceneScope.ReflectionProbeNode/6
 SceneScope.PhysicsNode/5
 
@@ -69,8 +68,6 @@ CinematicHeroKt.CinematicHero/8
 CinematicHeroKt.CinematicHero/8
 DimensionMarksKt.DimensionMarks/13
 MediaPlayerStateKt.rememberMediaPlayer/3
-SplatKt.rememberSplatCloud/1
-SplatKt.rememberSplatCloud/2
 SurfaceMirroringKt.rememberSurfaceMirrorer/1
 animation.AnimationStateKt.rememberModelAnimationState/1
 audio.AudioSourceKt.rememberAudioSource/1

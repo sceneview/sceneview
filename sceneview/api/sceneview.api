@@ -643,7 +643,8 @@ public class io/github/sceneview/SceneScope {
 	public final fun ShadowGround (Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;FLandroidx/compose/runtime/Composer;II)V
 	public final fun ShapeNode (Ljava/util/List;Ljava/util/List;Ljava/util/List;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float2;Ldev/romainguy/kotlin/math/Float4;Lcom/google/android/filament/MaterialInstance;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
 	public final fun SphereNode (FLdev/romainguy/kotlin/math/Float3;IILcom/google/android/filament/MaterialInstance;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
-	public final fun SplatNode (Lio/github/sceneview/core/splat/SplatCloud;Lkotlin/jvm/functions/Function0;I[ZLdev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
+	public final synthetic fun SplatNode (Lio/github/sceneview/core/splat/SplatCloud;Lkotlin/jvm/functions/Function0;I[ZLdev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
+	public final fun SplatNode (Lio/github/sceneview/core/splat/SplatCloud;Lkotlin/jvm/functions/Function0;I[ZLjava/lang/Float;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
 	public final fun TextNode (Ljava/lang/String;FIILandroid/graphics/Typeface;FFLdev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
 	public final fun TorusNode (FFLdev/romainguy/kotlin/math/Float3;IILcom/google/android/filament/MaterialInstance;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
 	public final fun TubeNode (Ljava/util/List;FIZLio/github/sceneview/geometries/Tube$CapStyle;Ljava/util/List;ILcom/google/android/filament/MaterialInstance;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
@@ -4236,8 +4237,10 @@ public class io/github/sceneview/node/SphereNode : io/github/sceneview/node/Geom
 
 public class io/github/sceneview/node/SplatNode : io/github/sceneview/node/Node {
 	public static final field $stable I
-	public fun <init> (Lio/github/sceneview/loaders/MaterialLoader;Lio/github/sceneview/core/splat/SplatCloud;Lkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Lio/github/sceneview/loaders/MaterialLoader;Lio/github/sceneview/core/splat/SplatCloud;Lkotlin/jvm/functions/Function0;)V
 	public synthetic fun <init> (Lio/github/sceneview/loaders/MaterialLoader;Lio/github/sceneview/core/splat/SplatCloud;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lio/github/sceneview/loaders/MaterialLoader;Lio/github/sceneview/core/splat/SplatCloud;Lkotlin/jvm/functions/Function0;Ljava/lang/Float;Ldev/romainguy/kotlin/math/Float3;)V
+	public synthetic fun <init> (Lio/github/sceneview/loaders/MaterialLoader;Lio/github/sceneview/core/splat/SplatCloud;Lkotlin/jvm/functions/Function0;Ljava/lang/Float;Ldev/romainguy/kotlin/math/Float3;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun destroy ()V
 	public final fun getAdaptiveDetail ()Z
 	public final fun getBatches ()Ljava/util/List;

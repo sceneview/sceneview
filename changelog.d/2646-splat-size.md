@@ -1,0 +1,2 @@
+<!-- category: Added -->
+- **Give a splat scan its size and stand it on the floor ([#2646](https://github.com/sceneview/sceneview/issues/2646)).** `SplatNode` takes `scaleToUnits` and `centerOrigin`, as `ModelNode` does: `SplatNode(splatCloud = cloud, scaleToUnits = 1f, centerOrigin = Position(0f, -1f, 0f))`. The measure leaves out the few splats a scan loses far away or under its floor. Code that passes `position` to `SplatNode` without naming it must now name it.

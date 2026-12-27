@@ -143,7 +143,8 @@ parses them, with `io.github.sceneview.core.model.UnsupportedModelFormat(extensi
 (or an empty instance list), as for a file a converter cannot parse.
 `ModelFormat.sniff(fileName: String?, head: ByteArray)` also recognises `PLY_SPLAT`, `SPZ` and
 `SPLAT`. Use `rememberSplatCloud("splats/scan.spz")` and `cloud?.let { SplatNode(splatCloud = it) }`
-in `SceneView` or `ARSceneView`. Headerless `.splat` captures need 4.84 (`ModelFormat.SPLAT`
+in `SceneView` or `ARSceneView`. From 4.85 it takes `scaleToUnits` and `centerOrigin`, as
+`ModelNode` does; before, set `scale` and `position`. Headerless `.splat` captures need 4.84 (`ModelFormat.SPLAT`
 included): keep their extension, and for bytes call `SplatParser.parse(bytes, fileName)` or
 `SplatParser.fromSplat(bytes)`. Before it, `SplatParser.parse(bytes)` reads `.ply` and `.spz`.
 These formats are excluded

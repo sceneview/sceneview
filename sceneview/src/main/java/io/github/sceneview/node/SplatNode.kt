@@ -12,8 +12,10 @@ import com.google.android.filament.MaterialInstance
 import com.google.android.filament.RenderableManager
 import com.google.android.filament.Texture
 import com.google.android.filament.VertexBuffer
+import dev.romainguy.kotlin.math.Float3
 import dev.romainguy.kotlin.math.Float4
 import dev.romainguy.kotlin.math.inverse
+import dev.romainguy.kotlin.math.max
 import io.github.sceneview.EngineDestroyQueue
 import io.github.sceneview.Entity
 import io.github.sceneview.core.splat.SplatCloud
@@ -21,6 +23,7 @@ import io.github.sceneview.destroyRenderable
 import io.github.sceneview.isValid
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.math.Position
+import io.github.sceneview.math.Scale
 import io.github.sceneview.safeDestroyEntity
 import io.github.sceneview.safeDestroyIndexBuffer
 import io.github.sceneview.safeDestroyRenderable
@@ -115,6 +118,16 @@ import kotlin.math.min
  *                       it into its own model space, so transformed/parented nodes sort
  *                       correctly). `null` (the default) sorts for the camera of the scene the
  *                       node is attached to; a detached node keeps its current order.
+ * @param scaleToUnits   Uniformly scales the scan so that its subject fits within a cube of this
+ *                       size (meters), as on [ModelNode]. `null` (the default) keeps the size of
+ *                       the capture. The size is the subject's: the outermost 0.5 % of the splats
+ *                       at each end of each axis, usually lost far from it, are left out, so they
+ *                       may draw outside the cube.
+ * @param centerOrigin   Point of the subject's box to put on the node origin, `-1..1` per axis in
+ *                       the axes of the file, as on [ModelNode]: `Position(0f, 0f, 0f)` centers the
+ *                       subject, `Position(0f, -1f, 0f)` stands it on the origin. `null` (the
+ *                       default) keeps the capture's own origin. Applied once, to [position], for a
+ *                       node that is not rotated.
  *
  * @see SplatBuffers
  * @see io.github.sceneview.loaders.MaterialLoader.createSplatInstance
@@ -122,8 +135,24 @@ import kotlin.math.min
 open class SplatNode(
     val materialLoader: MaterialLoader,
     val splatCloud: SplatCloud,
-    var cameraPositionProvider: (() -> Position)? = null
+    var cameraPositionProvider: (() -> Position)? = null,
+    scaleToUnits: Float? = null,
+    centerOrigin: Position? = null
 ) : Node(materialLoader.engine) {
+
+    /**
+     * Binary-compatibility shim for the constructor without `scaleToUnits` and `centerOrigin`: a
+     * library compiled against it keeps linking.
+     */
+    @Deprecated(
+        "Binary-compatibility overload. Use the constructor that takes `scaleToUnits`.",
+        level = DeprecationLevel.HIDDEN,
+    )
+    constructor(
+        materialLoader: MaterialLoader,
+        splatCloud: SplatCloud,
+        cameraPositionProvider: (() -> Position)? = null
+    ) : this(materialLoader, splatCloud, cameraPositionProvider, scaleToUnits = null, centerOrigin = null)
 
     init {
         require(splatCloud.count > 0) { "splatCloud must contain at least one splat" }
@@ -159,7 +188,10 @@ open class SplatNode(
         )
     }
 
-    /** Model-space culling AABB of the whole cloud (splat centres grown by 3σ of their largest axis). */
+    /**
+     * Model-space culling AABB of the whole cloud (splat centres grown by 3σ of their largest axis).
+     * Every splat counts here, unlike in [SplatBuffers.subjectBox], or some would vanish at the edges.
+     */
     private val boundingBox: Box = SplatBuffers.boundingBox(splatCloud).let {
         Box(it[0], it[1], it[2], it[3], it[4], it[5])
     }
@@ -487,6 +519,19 @@ open class SplatNode(
         // question is asked on every rendered frame for as long as the node lives: one camera read
         // and one comparison, which is what a frame with an unmoved camera costs here.
         hasOwnFrameWork = true
+    }
+
+    init {
+        if (scaleToUnits != null || centerOrigin != null) {
+            val box = SplatBuffers.subjectBox(splatCloud)
+            val halfExtent = Float3(box[3], box[4], box[5])
+            val maxExtent = max(halfExtent) * 2f
+            // As ModelNode does: nothing to scale from when every splat is at the same point.
+            if (scaleToUnits != null && maxExtent > 0f) scale = Scale(scaleToUnits / maxExtent)
+            if (centerOrigin != null) {
+                position = centerOriginTranslation(Float3(box[0], box[1], box[2]), halfExtent, scale, centerOrigin)
+            }
+        }
     }
 
     /**

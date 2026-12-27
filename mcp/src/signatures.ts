@@ -12,8 +12,12 @@ export interface Parameter {
  * What the guide and the recipes already use, and the surface gets at the next release: it is that of
  * the last one. An entry the surface holds does nothing, and can go.
  */
-const NEXT_RELEASE: Record<string, Parameter> = {
-  ModelNode: { name: "onPartTap", type: "((ModelPartHit)->Unit)?", optional: true },
+const NEXT_RELEASE: Record<string, Parameter[]> = {
+  ModelNode: [{ name: "onPartTap", type: "((ModelPartHit)->Unit)?", optional: true }],
+  SplatNode: [
+    { name: "scaleToUnits", type: "Float?", optional: true },
+    { name: "centerOrigin", type: "Position?", optional: true },
+  ],
 };
 
 let composables: Map<string, Parameter[][]> | undefined;
@@ -28,9 +32,9 @@ export function composableOverloads(name: string): Parameter[][] | undefined {
   const next = NEXT_RELEASE[name];
   if (next) {
     return composables.get(name)?.map((overload) => {
-      if (overload.some((parameter) => parameter.name === next.name)) return overload;
+      const missing = next.filter(({ name }) => !overload.some((known) => known.name === name));
       // Before `apply` and `content`, the lambdas a node ends with.
-      return [...overload.slice(0, -2), next, ...overload.slice(-2)];
+      return [...overload.slice(0, -2), ...missing, ...overload.slice(-2)];
     });
   }
   if (!DEPRECATED_SCENES[name]) return composables.get(name);
