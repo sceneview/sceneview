@@ -25,6 +25,10 @@ const NEXT_RELEASE: Record<string, { after: string; parameters: Parameter[] }> =
       { name: "objectExposure", type: "Float", optional: true },
     ],
   },
+  SceneView: {
+    after: "stage",
+    parameters: [{ name: "cameraState", type: "SceneCameraState?", optional: true }],
+  },
   SplatNode: {
     after: "shownSplats",
     parameters: [
