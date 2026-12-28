@@ -79,18 +79,16 @@ class ModelHierarchyRenderTest {
         assertArrayEquals((rig * light).toColumnsFloatArray(), file[0].light, 1e-4f)
         assertFalse("the rig does not move", StageScreen.same(file[0].picture, file[1].picture))
 
-        harness.runOnMain {
-            val model = ModelNode(instance, autoAnimate = false)
-            assertEquals(1, model.cameraNodes.size)
-            assertEquals(1, model.lightNodes.size)
-            assertEquals("Rig", model.cameraNodes.single().parent?.name)
-        }
+        lateinit var model: ModelNode
+        harness.runOnMain { model = ModelNode(instance, autoAnimate = false) }
         for ((expected, time) in file.zip(listOf(0f, 0.5f))) {
             val held = drawn(time, "rig_node_$time")
             assertArrayEquals("the camera at $time s", expected.camera, held.camera, 1e-4f)
             assertArrayEquals("the light at $time s", expected.light, held.light, 1e-4f)
             assertTrue("another picture at $time s", StageScreen.same(expected.picture, held.picture))
         }
+        assertEquals("Rig", model.cameraNodes.single().parent?.name)
+        assertEquals("Rig", model.lightNodes.single().parent?.name)
     }
 
     private class Drawn(val camera: FloatArray, val light: FloatArray, val picture: Bitmap)
