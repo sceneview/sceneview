@@ -146,9 +146,9 @@ internal class HotspotLayer(private val camera: CameraNode, private val trackedS
     /**
      * A TextureView reports its buffer timestamp. For a SurfaceView, [surfaceRenderer] gives
      * us a nonblocking estimate instead: after endFrame(N), Filament 1.77.3's hasGpuFallenBehind
-     * checks N-1. The app draws the buttons on that same GPU, behind the work already queued: when
-     * N-1 is still in flight, it reaches the screen with the buttons drawn now. N-2 trails the model
-     * by a frame, and N leads it by one.
+     * checks N-1. The app draws the buttons on that same GPU, usually behind the work already
+     * queued: with N-1 still in flight, it tends to reach the screen with the buttons drawn now. A
+     * driver can order the two differently, for an error of a frame either way. N-2 always trails.
      */
     fun submitted(view: View, time: Long, surfaceRenderer: Renderer?) {
         lastView = view
