@@ -170,7 +170,8 @@ class DefaultLookRenderTest {
             val width = (right - left) / staged.width.toFloat()
             val marginX = minOf(left, staged.width - 1 - right) / staged.width.toFloat()
             val marginY = minOf(top, staged.height - 1 - bottom) / staged.height.toFloat()
-            assertTrue("the model fills $width of the width", width in 0.35f..0.85f)
+            val fill = maxOf(width, (bottom - top) / staged.height.toFloat())
+            assertTrue("the model fills $fill of the view", fill in 0.78f..0.90f)
             assertTrue("margins $marginX × $marginY", marginX >= 0.05f && marginY >= 0.05f)
 
             // The shadow darkens the app around the model, where the shadowless view shows the app.
@@ -441,7 +442,8 @@ class DefaultLookRenderTest {
                 }
             }
             val width = (right - left) / shot.width.toFloat()
-            assertTrue("the scaled model fills $width of the width", width in 0.35f..0.85f)
+            val minimum = if (shot.width < shot.height) 0.78f else 0.35f
+            assertTrue("the scaled model fills $width of the width", width in minimum..0.90f)
         }
     }
 
