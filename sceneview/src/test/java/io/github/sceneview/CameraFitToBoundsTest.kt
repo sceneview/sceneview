@@ -167,7 +167,7 @@ class CameraFitToBoundsTest {
         )!!
         val cameras = listOf(
             fixed to fov, studio(400f, corners) to stageFov, studio(240f, corners) to stageFov,
-            studio(400f, null) to stageFov,
+            studio(400f, null) to stageFov, studio(140f, corners) to stageFov, studio(140f, null) to stageFov,
         )
         for (yaw in 0 until 360 step 5) {
             val rotation = Transform(rotation = Rotation(y = yaw.toFloat()))
@@ -182,7 +182,7 @@ class CameraFitToBoundsTest {
     }
 
     @Test
-    fun aStageThumbnailFramesOnlyTheOpeningAngleOfALongModel() {
+    fun aSmallInteractiveStageFramesOnlyTheOpeningAngleOfALongModel() {
         val beam = Aabb(halfExtent = Position(0.08f, 0.06f, 0.4f))
         val points = beam.framingProbes(FitMode.Corners)
         val fov = verticalFovDegreesForFocalLength(37.0)

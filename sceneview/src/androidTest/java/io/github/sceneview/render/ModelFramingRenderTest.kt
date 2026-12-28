@@ -1,20 +1,33 @@
 package io.github.sceneview.render
 
 import android.graphics.Color
+import android.view.MotionEvent
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import dev.romainguy.kotlin.math.length
 import io.github.sceneview.ExperimentalSceneViewApi
+import io.github.sceneview.FitMode
 import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
+import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
+import io.github.sceneview.math.Scale
+import io.github.sceneview.math.Size
+import io.github.sceneview.node.Node
+import io.github.sceneview.rememberCameraNode
+import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.snapshot.ModelThumbnail
 import org.junit.Assert.assertTrue
@@ -25,6 +38,7 @@ import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -49,6 +63,63 @@ class ModelFramingRenderTest {
                 }
             }
             assertWidth("thumbnail_ball", 0.78f..0.87f)
+        }
+    }
+
+    @Test
+    fun aNewPathUnderTheSamePivotGetsItsOwnViewAfterAnOrbit() {
+        withModel(radius = 1f, offset = 40f) { path ->
+            var selected by mutableStateOf("unit_cube_1m.glb")
+            var displayed: Node? = null
+            val eye = AtomicReference<Position>()
+            show {
+                BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val engine = rememberEngine()
+                    val camera = rememberCameraNode(engine)
+                    SceneView(
+                        Modifier.size(minOf(maxWidth, maxHeight)).onSizeChanged { width.set(it.width) },
+                        engine = engine, cameraNode = camera, stage = SceneStage.Studio,
+                        onFrame = { if (displayed?.attachedScene != null) eye.set(camera.worldPosition) },
+                    ) {
+                        Node(scale = Scale(2f)) { ModelNode(selected, apply = { displayed = this }) }
+                    }
+                }
+            }
+            captureWhenStill(90_000) { eye.get() != null }
+            val home = checkNotNull(eye.get())
+            touch(MotionEvent.ACTION_DOWN, 0.2f to 0.25f)
+            drag(listOf(0.2f to 0.25f), dx = 0.15f)
+            touch(MotionEvent.ACTION_UP, 0.35f to 0.25f)
+            captureWhenStill(90_000) { length(eye.get() - home) > 0.1f }
+            assertTrue("the finger must move the camera", length(eye.get() - home) > 0.1f)
+
+            selected = path
+            assertWidth("studio_replaced_under_pivot", 0.78f..0.92f)
+        }
+    }
+
+    @Test
+    fun aTurningBarStaysInsideASmallStudioCard() {
+        StageScreen(dark = false).use { screen ->
+            val presented = AtomicInteger(-1)
+            screen.show {
+                val angle = yaw
+                Box(Modifier.fillMaxSize()) {
+                    SceneView(
+                        Modifier.size(140.dp).onSizeChanged { width.set(it.width) },
+                        stage = SceneStage.Studio, cameraManipulator = null, fitMode = FitMode.Corners,
+                        onFrame = { presented.set(angle.toInt()) },
+                    ) {
+                        val red = remember(materialLoader) {
+                            materialLoader.createUnlitColorInstance(androidx.compose.ui.graphics.Color.Red)
+                        }
+                        CubeNode(size = Size(0.1f, 0.1f, 2f), materialInstance = red, rotation = Rotation(y = angle))
+                    }
+                }
+            }
+            screen.assertWidth("studio_card_end", 0.40f..0.60f) { presented.get() == 0 }
+            yaw = 90f
+            screen.assertWidth("studio_card_side", 0.75f..0.92f) { presented.get() == 90 }
         }
     }
 
@@ -81,10 +152,14 @@ class ModelFramingRenderTest {
         }
     }
 
-    private fun StageScreen.assertWidth(label: String, expected: ClosedFloatingPointRange<Float>) {
+    private fun StageScreen.assertWidth(
+        label: String, expected: ClosedFloatingPointRange<Float>, ready: () -> Boolean = { true },
+    ) {
         fun red(pixel: Int) = Color.red(pixel) > 60 && Color.red(pixel) > Color.green(pixel) * 2
         val shot = captureWhenStill(90_000) {
-            width.get() > 0 && capture().let { red(it.getPixel(width.get() / 2, minOf(it.width, it.height) / 2)) }
+            ready() && width.get() > 0 && capture().let { image ->
+                (0 until image.height step 3).any { red(image.getPixel(width.get() / 2, it)) }
+            }
         }
         GoldenImageComparator().saveToDisk(shot, label)
         val w = width.get()
@@ -101,13 +176,13 @@ class ModelFramingRenderTest {
     }
 
     /** Red, unlit ellipsoid with 37,632 positions, above the synchronous loader's budget. */
-    private fun withModel(radius: Float, test: StageScreen.(String) -> Unit) {
+    private fun withModel(radius: Float, offset: Float = 0f, test: StageScreen.(String) -> Unit) {
         val rings = 56
         val count = rings * rings * 12
         val bytes = count * 12
         val json = """{
           "asset":{"version":"2.0"},"extensionsUsed":["KHR_materials_unlit"],
-          "scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0}],
+          "scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0,"translation":[$offset,0,0]}],
           "meshes":[{"primitives":[{"attributes":{"POSITION":0},"material":0}]}],
           "materials":[{"doubleSided":true,"pbrMetallicRoughness":{"baseColorFactor":[1,0,0,1]},
             "extensions":{"KHR_materials_unlit":{}}}],

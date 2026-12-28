@@ -49,10 +49,13 @@ open class CameraNode(engine: Engine, entity: Entity) : Node(engine, entity), Ca
      */
     override fun onComponentChanged() = requestRender()
 
-    private var _focalLength = DEFAULT_FOCAL_LENGTH
-
-    /** [focalLength] as it was assigned, in millimetres, even before this camera has a view. */
-    internal val lensMillimeters: Double get() = _focalLength
+    // A caller can explicitly choose either default, even while the stage owns the pose.
+    private var callerFocalLength: Double? = null
+    internal var stageFocalLength: Double? = null
+        set(value) {
+            field = value
+            if (callerFocalLength == null) updateProjection()
+        }
 
     /** The stage of a `SceneView` framed this camera: where it stands is nobody's choice. */
     internal var isFramedByStage = false
@@ -75,7 +78,7 @@ open class CameraNode(engine: Engine, entity: Entity) : Node(engine, entity), Ca
     override var focalLength: Double
         get() = super.focalLength
         set(value) {
-            _focalLength = value
+            callerFocalLength = value
             updateProjection(focalLength = value)
         }
 
@@ -398,7 +401,7 @@ open class CameraNode(engine: Engine, entity: Entity) : Node(engine, entity), Ca
      * for [Projection.ORTHO].
      */
     open fun updateProjection(
-        focalLength: Double = _focalLength,
+        focalLength: Double = callerFocalLength ?: stageFocalLength ?: DEFAULT_FOCAL_LENGTH,
         near: Float = _near,
         far: Float = _far,
         aspect: Double = getViewPortAspect()

@@ -59,15 +59,16 @@ class SceneCameraStateTest {
     private val engine = FilamentWithoutJni.engine()
     private inner class FakeCamera : CameraNode(engine, 1) {
         // Assigned in millimetres, read in metres.
-        override var focalLength = 0.028
-            set(value) {
-                super.focalLength = value
-                field = value / 1000.0
-            }
+        private var projectedLens = 0.028
+        override var focalLength: Double
+            get() = projectedLens
+            set(value) { super.focalLength = value }
         override var near = 0.01f
         override var far = 1000f
         override var worldPosition = Position()
-        override fun updateProjection(focalLength: Double, near: Float, far: Float, aspect: Double) = Unit
+        override fun updateProjection(focalLength: Double, near: Float, far: Float, aspect: Double) {
+            projectedLens = focalLength / 1000.0
+        }
 
         init {
             setView(View.wrap(1L).apply { viewport = Viewport(0, 0, 800, 600) })
@@ -79,6 +80,7 @@ class SceneCameraStateTest {
     }
     private val stage = StageState()
     private val fit = SceneAutoFitState()
+    private val center = SceneAutoCenterState()
     private val swap = stage.swapContinuity
     private val gate = FrameRateGate()
     private lateinit var state: SceneCameraState
@@ -93,7 +95,7 @@ class SceneCameraStateTest {
     private fun frame(nodes: List<Node> = listOf(subject), centered: Boolean = false): Boolean {
         val viewport = checkNotNull(camera.viewport)
         val framed = stage.frame(
-            fit, camera, nodes, centered, DEFAULT_FRAMING_PADDING, FitMode.Corners, null,
+            fit, camera, nodes, center.takeIf { centered }, DEFAULT_FRAMING_PADDING, FitMode.Corners, null,
             viewport.width, viewport.height,
         )
         stage.manipulator?.let {
@@ -295,6 +297,80 @@ class SceneCameraStateTest {
         }
         assertTrue(frame(listOf(next, light)))
         assertFalse(stage.cameraTaken)
+    }
+
+    @Test
+    fun aNewOriginUnderAPivotResetsCenterAndFitEvenWhenTheSizeStaysTheSame() {
+        val pivot = Node(engine, 3).apply { childNodes = setOf(subject) }
+        val root = Node(engine, 4).apply { childNodes = setOf(pivot) }
+        val roots = listOf(root)
+        stage.plan = resolveStage(SceneStage.Studio, null, null, leavesCamera = true)
+        repeat(2) {
+            center.maybeCenter(root)
+            frame(roots, centered = true)
+        }
+        assertTrue(center.didCenter && fit.didFit)
+        val home = camera.worldPosition
+        stage.onTouch()
+        orbit.scrollUpdate(0, 0, 100f, 200f)
+        repeat(2) { frame(roots, centered = true) }
+        assertTrue(stage.cameraTaken)
+
+        pivot.childNodes = setOf(object : RenderableNode(engine, 5) {
+            override var axisAlignedBoundingBox = Box(50f, 0f, 0f, 1f, 1f, 1f)
+        })
+        assertTrue(frame(roots, centered = true))
+        assertEquals(-50f, root.position.x, 1e-4f)
+        assertEquals(0f, fit.lastFitBounds.center.x, 1e-4f)
+        assertEquals(home, camera.worldPosition)
+        assertFalse(orbit.isRecentering)
+    }
+
+    @Test
+    fun replacingEveryMeshUnderTheSamePivotReframesAfterAnOrbit() {
+        var reads = 0
+        val pivot = object : Node(engine, 3) {
+            override var isVisible: Boolean
+                get() {
+                    reads++
+                    return super.isVisible
+                }
+                set(value) { super.isVisible = value }
+        }
+        val roots = listOf(pivot)
+        val second = object : RenderableNode(engine, 4) {
+            override var axisAlignedBoundingBox = Box(2f, 0f, 0f, 1f, 1f, 1f)
+        }
+        val next = object : RenderableNode(engine, 5) {
+            override var axisAlignedBoundingBox = Box(50f, 0f, 0f, 8f, 8f, 8f)
+        }
+        pivot.childNodes = setOf(subject, second)
+        stage.plan = resolveStage(SceneStage.Studio, null, null, leavesCamera = true)
+        assertTrue(frame(roots))
+        assertFalse(frame(roots))
+        stage.onTouch()
+        orbit.scrollUpdate(0, 0, 100f, 200f)
+        repeat(2) { frame(roots) }
+        assertTrue(stage.cameraTaken)
+        val original = orbit
+        val away = camera.worldPosition
+
+        pivot.addChildNode(next)
+        assertFalse("added a mesh", frame(roots))
+        pivot.removeChildNode(subject)
+        assertFalse("one original mesh remains", frame(roots))
+        assertSame(original, orbit)
+        assertEquals(away, camera.worldPosition)
+        reads = 0
+        repeat(20) { assertFalse(frame(roots)) }
+        assertEquals("a settled pivot should cost no walks", 0, reads)
+
+        pivot.removeChildNode(second)
+        assertTrue("the pivot alone is still there", frame(roots))
+        assertFalse(stage.cameraTaken)
+        assertNotSame(original, orbit)
+        assertEquals(50f, fit.lastFitBounds.center.x, 1e-4f)
+        assertEquals(8f, fit.lastFitBounds.halfExtent.x, 1e-4f)
     }
 
     @Test
@@ -799,6 +875,25 @@ class SceneCameraStateTest {
             fit.reset()
             camera = FakeCamera()
         }
+    }
+
+    @Test
+    fun explicitlyChoosingTheDefaultLensWinsOnEveryAttachment() {
+        camera.focalLength = 28.0
+        studio()
+        assertEquals(0.028, camera.focalLength, 1e-9)
+        stage.detach(camera)
+        stage.attach(camera, camera.transform)
+        assertTrue(frame())
+        assertEquals(0.028, camera.focalLength, 1e-9)
+    }
+
+    @Test
+    fun explicitlyChoosingTheStudioLensKeepsItAfterDetach() {
+        studio()
+        camera.focalLength = 37.0
+        stage.detach(camera)
+        assertEquals(0.037, camera.focalLength, 1e-9)
     }
 
     @Test
