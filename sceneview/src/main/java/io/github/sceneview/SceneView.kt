@@ -876,7 +876,10 @@ fun SceneView(
 
     // Enabling auto-fit at runtime has to wake the loop too: the fit pass only runs from inside a
     // presented frame, so a parked scene would keep the old framing until something else woke it.
-    LaunchedEffect(autoFitContent, framingPadding, fitMode, animationEnvelope) {
+    // A stage that takes the camera, or gives it back, changes the lens: the old fit is not one.
+    LaunchedEffect(
+        autoFitContent, framingPadding, fitMode, animationEnvelope, stageState.plan.framing
+    ) {
         autoFitState.reset()
         frameRateGate.requestRender()
     }
