@@ -198,6 +198,14 @@ class SplatNodeSizeTest {
     fun `a finger and the camera find the subject, not what is lost around it`() {
         val node = SplatNode(materialLoader, scan, scaleToUnits = 1f, centerOrigin = Position(0f, -1f, 0f))
 
+        val framing = FramingPoints()
+        computeContentBounds(listOf(node), framing = framing)
+        val points = checkNotNull(framing.complete())
+        assertNear(Position(0f, 0.5f, 0f), Position(
+            (points.maxOf { it.x } + points.minOf { it.x }) / 2,
+            (points.maxOf { it.y } + points.minOf { it.y }) / 2,
+            (points.maxOf { it.z } + points.minOf { it.z }) / 2,
+        ))
         val touched = node.collider?.getTransformedShape() as CollisionBox
         assertNear(Position(0f, 0.5f, 0f), touched.getCenter().let { Position(it.x, it.y, it.z) })
         assertNear(Position(0.5f, 1f, 0.5f), touched.getSize().let { Position(it.x, it.y, it.z) })

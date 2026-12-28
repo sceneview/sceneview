@@ -781,7 +781,7 @@ fun SceneView(
     autoCenterContent: Boolean = true,   // library-level auto-center — see note below
     autoFitContent: Boolean = false,     // auto-frame camera to content — see "Auto-fit camera framing"
     framingPadding: Float = DEFAULT_FRAMING_PADDING,   // 0.15 — air around auto-fit content, additive fraction (NOT iOS's multiplier)
-    fitMode: FitMode? = null, // null = coverage-aware Silhouette + clip/composed envelope, Corners otherwise
+    fitMode: FitMode? = null, // null = static mesh shapes, sampled character poses or box fallback
     animationEnvelope: AnimationEnvelope? = null, // world-space poses overriding the automatic envelope
     contentPadding: PaddingValues = PaddingValues(0.dp),   // animate this, never resize the composable
     clipToContentPadding: Boolean = false,                 // opaque cover only: skip hidden pixels
@@ -810,7 +810,7 @@ fun SceneView(
 )
 ```
 
-**Stage (`SceneStage.Studio`), from 4.84:** `SceneView(stage = SceneStage.Studio) { ModelNode(…) }` places the model in the app instead of on an opaque black rectangle. The view is **see-through** (a `TextureView`, so the color, gradient or card behind it shows and rounded corners clip it). A **soft contact shadow** lies under the content and follows it when it turns, moves or is scaled; a `ViewNode` casts none. The camera stands **three-quarters above** the content (28° to the right, 18° up, 37 mm) and frames all of it with margins: the content fills 72 % of a full screen or a card, 78 % of a thumbnail under 160 dp. Orbit, pan, pinch and double-tap start from that pose, and once the person has moved the camera it is theirs: a rotation of the device or one more node does not frame the scene again, only entirely new content does. To return to the starting view, pass `cameraState = camera` and call `camera.recenter()` (see "Recenter the camera" below). Nothing rotates on its own and nothing is drawn at rest.
+**Stage (`SceneStage.Studio`), from 4.84:** `SceneView(stage = SceneStage.Studio) { ModelNode(…) }` places the model in the app instead of on an opaque black rectangle. The view is **see-through** (a `TextureView`, so the color, gradient or card behind it shows and rounded corners clip it). A **soft contact shadow** lies under the content and follows it when it turns, moves or is scaled; a `ViewNode` casts none. The camera stands **three-quarters above** the content (28° to the right, 18° up, 37 mm) and frames all of it with margins: from 4.88, static meshes with shape data aim for 87% fill, 92% under 160 dp. The box fallback keeps the 72% and 78% targets. Longer objects can start smaller to leave room for a turn. Orbit, pan, pinch and double-tap start from that pose, and once the person has moved the camera it is theirs: a rotation of the device or one more node does not frame the scene again, only entirely new content does. To return to the starting view, pass `cameraState = camera` and call `camera.recenter()` (see "Recenter the camera" below). Nothing rotates on its own and nothing is drawn at rest.
 
 **Studio shadows from 4.88.** A soft ellipse appears on the first visible frame and weakens with height above the shared floor. Once a rigid object's shape has held for 250 ms and its textures are ready, the stage captures its silhouette from below. The ellipse blends into the silhouette over 220 ms. A model can keep turning about the vertical during capture. Lifting it weakens its shadow immediately. A theme change in the same scene reuses the captured heights. A changing shape, a skinned or playing model, a sized splat scan or a failed capture keeps the ellipse. Up to six objects have separate shadows. More share one.
 
@@ -6875,8 +6875,19 @@ pose. If a double tap changes that key, disable the manipulator's own double-tap
 
 ### Auto-fit camera framing
 
-Library-level helper (`io.github.sceneview`, #1439) that frames a model so it fills the
-viewport regardless of its intrinsic glTF size — no per-model `scaleToUnits` tuning.
+From Android 4.88, `SceneStage.Studio`, other framing stages and `autoFitContent` use the
+projected shape of static meshes when available. The same applies to
+`CameraNode.frameToContent` and `CameraNode.fitDistanceForContent`. This works with or
+without `scaleToUnits`. All visible models share a frame. A mesh without shape data
+contributes its box. For a `SplatNode` with `scaleToUnits` or `centerOrigin`, the camera
+uses sampled centers inside the subject box from 1,000 splats up. Pass
+`fitMode = FitMode.Corners` to `SceneView` to use the scene box.
+
+`SceneView(autoFitContent = true, cameraManipulator = null)` leaves room for a full
+horizontal turn. An interactive stage keeps 85% of the padded turning distance on a
+full screen and 70% when the shorter side is 160–359 dp. With gestures disabled,
+the camera also keeps enough distance for the model to turn in place. Below 160 dp
+a stage fits just the opening angle, as `ModelThumbnail` does at every size.
 
 ```kotlin
 // Pure trigonometry — bounds + camera projection → orbit distance. Each FOV axis is
@@ -7114,8 +7125,8 @@ the playing clip (all clips sampled separately when none is playing, at most the
 24 samples each) when every
 model in the content is **fully skinned and animated** (every mesh has a skin,
 `skinCount > 0`, `animationCount > 0`) and nothing else renders. Any static model, rigid part
-or geometry in the content keeps `FitMode.Corners`; purely static content retains its historical
-swept-box framing. The explicit envelope API samples rigid renderable origins beside joints. When
+or geometry in the content rules out automatic silhouette fitting. The explicit envelope API
+samples rigid renderable origins beside joints. When
 several clips contribute channels, auto-fit samples their composed transforms; a later clip that
 writes every earlier channel replaces that retained clip. Paused entries do not replace the last
 pose actually written. Unsupported relevant channels (including animated morph weights and rigid
@@ -9039,7 +9050,7 @@ suspend fun shareImages(snapshot: ModelSnapshot): List<Bitmap?> = listOf(
 - **Experimental**: the whole API is `@ExperimentalSceneViewApi` — add `@OptIn(ExperimentalSceneViewApi::class)` where you call it.
 - **Sizing and sharing.** `ModelThumbnail` defaults to 96 dp square and uses the measured pixel dimensions, capped at 1024 px on the longest edge. Without `snapshot` it shares one renderer, queue and cache on the process engine. A cell leaving composition cancels its request. One second after the last cell leaves the renderer and cache are released. A supplied snapshot stays caller-owned.
 - **States.** Pass `onState` to observe each request. Android Studio previews show only the loading placeholder. For the image state alone, `rememberModelThumbnail(snapshot, path, size = 96.dp)` still works.
-- **Framing is automatic**: the model's bounding box is fitted whole into the picture, `padding` (default 8 %) of the frame on each side, seen from `yawDegrees`/`pitchDegrees` (default 30°/20°: three-quarter, slightly from above) through a `focalLength` lens (default 40 mm). Nothing to measure.
+- **Framing is automatic.** The thumbnail fits static mesh shapes when available and falls back to the rest box. It fits only the requested angle (`yawDegrees` and `pitchDegrees`, default 30° and 20°), with `padding` on each side (default 8%) and a 40 mm lens by default.
 - **Transparent background**: an immutable `ARGB_8888` bitmap, premultiplied alpha — composite it on any card.
 - **Explicit failures**: a model that cannot be loaded, an empty or non-finite bounding box, positions quantized with `KHR_mesh_quantization` (gltfio reports their box un-dequantized, ~32767× too large), a fully transparent image or a timeout (the GPU backend executing nothing for 30 s, or an executed frame never reaching the image — a merely slow backend only delays it) give `Failed(reason)` in Compose and `null` from `snapshot()`, logged under the `ModelSnapshot` tag and never cached. A failed cell is not retried until its file, size or options change.
 - **One at a time, at a model load's cost**: requests queue on the main thread (Filament's JNI calls stay there) and render one model at a time, so twenty requests never load together. Each still costs the main thread what loading that model into a scene costs — creating the asset (~130–150 ms) and finalizing its textures (up to ~0.5 s in one frame, measured on an arm64 emulator with 2–5 MB GLBs): a grid of textured models drops frames while it fills. Each step waits, suspended and never blocking, for the GPU backend to execute what the previous one queued, so a slow backend (shader compilation on a cold emulator) delays the thumbnails without ever stalling the main thread on a full command stream. Pass the scene's `modelLoader` to `rememberModelSnapshot` to skip building a second loader (~0.6 s, built by the first request in a main-thread turn of its own). The renderer, view, lights and environment are made once and reused.
