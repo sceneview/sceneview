@@ -585,7 +585,7 @@ open class SplatNode(
         val whole = level?.takeIf { it.isWhole } ?: levels.whole().also { level = it }
         orderUploads.submit(
             SplatOrderUpload(
-                SplatBuffers.packOrder(IntArray(splatCloud.count) { it }, textureSize),
+                SplatBuffers.packOrder(IntArray(splatCloud.count) { it }, splatCloud.count, textureSize),
                 splatCloud.count,
                 isSorted = false,
                 level = whole,
