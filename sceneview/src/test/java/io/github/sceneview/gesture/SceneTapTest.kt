@@ -3,6 +3,7 @@ package io.github.sceneview.gesture
 import android.os.Looper
 import android.os.SystemClock
 import android.view.MotionEvent
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -15,18 +16,26 @@ import com.google.android.filament.Viewport
 import com.google.android.filament.gltfio.FilamentAsset
 import com.google.android.filament.gltfio.FilamentInstance
 import io.github.sceneview.SceneComposeParentInterceptionTest
+import io.github.sceneview.SceneScope
 import io.github.sceneview.SceneScopeTransformTest
 import io.github.sceneview.SceneTapEffect
 import io.github.sceneview.collision.CollisionSystem
 import io.github.sceneview.collision.HitResult
 import io.github.sceneview.collision.Sphere
+import io.github.sceneview.loaders.EnvironmentLoader
+import io.github.sceneview.loaders.GltfPickGeometry
+import io.github.sceneview.loaders.MaterialLoader
+import io.github.sceneview.loaders.ModelLoader
 import io.github.sceneview.model.PickGeometries
 import io.github.sceneview.node.FilamentWithoutJni
 import io.github.sceneview.node.ModelNode
+import io.github.sceneview.node.ModelNodeAfterDestroyTest.Companion.allocateWithoutJni
 import io.github.sceneview.node.ModelNodeRenderableFrameWorkTest
+import io.github.sceneview.node.ModelPartHit
 import io.github.sceneview.node.Node
 import io.github.sceneview.testing.HeadlessComposition
 import kotlinx.coroutines.test.runTest
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -86,8 +95,12 @@ class SceneTapTest {
         },
     ).apply { collisionSystem = collisions }
     private val dispatch = SceneTouchDispatcher(
-        gestures, collisions::hitTest, { _, _ -> false }, { null },
+        gestures, collisions::hitTest, { event, hit ->
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) rawDown(hit)
+            false
+        }, { null },
     )
+    private var rawDown: (HitResult?) -> Unit = {}
 
     private fun tap(now: Long = SystemClock.uptimeMillis()) {
         for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
@@ -113,7 +126,7 @@ class SceneTapTest {
             }
         }
         val back = model()
-        gestures.onSceneTap = { _, hit -> scene += hit }
+        gestures.onSceneTap = { _, hit, _ -> scene += hit }
         tap()
         group.isVisible = true
         confirm()
@@ -147,6 +160,162 @@ class SceneTapTest {
         collisionSystem = collisions
         onPartTap = { partTaps++ }
     }
+
+    @Test
+    fun `raw touch cannot change the scene hit or enable a part listener for this tap`() {
+        val target = model()
+        val listener = target.onPartTap
+        target.onPartTap = null
+        gestures.onSceneTap = { _, hit, _ -> scene += hit }
+        rawDown = { hit ->
+            hit!!.setDistance(100f)
+            target.onPartTap = listener
+        }
+        tap()
+        confirm()
+        assertEquals(0, partTaps)
+        assertEquals(0.8f, scene.single()!!.getDistance(), 0.001f)
+    }
+
+    @Test
+    fun `removing and reinstalling a part listener cannot claim a pending tap`() {
+        val target = model()
+        val listener = target.onPartTap
+        tap()
+        target.onPartTap = null
+        target.onPartTap = listener
+        confirm()
+        assertEquals(0, partTaps)
+        tap()
+        confirm()
+        assertEquals(1, partTaps)
+    }
+
+    @Test
+    fun `a newly supplied parameter cannot take a tap from apply`() = runTest {
+        val scope = SceneScope(
+            engine, allocateWithoutJni(ModelLoader::class.java), allocateWithoutJni(MaterialLoader::class.java),
+            allocateWithoutJni(EnvironmentLoader::class.java), mutableStateListOf(),
+        )
+        val instance = FilamentWithoutJni.modelInstance(engine)
+        val callback = mutableStateOf<((ModelPartHit) -> Unit)?>(null)
+        val heard = mutableListOf<String>()
+        val composition = HeadlessComposition(this) {
+            scope.ModelNode(instance, onPartTap = callback.value, apply = {
+                collisionShape = Sphere(0.2f)
+                collisionSystem = collisions
+                onPartTap = { heard += "apply" }
+            })
+        }
+        try {
+            tap()
+            confirm()
+            tap()
+            callback.value = { heard += "parameter" }
+            composition.frame()
+            confirm()
+            tap()
+            callback.value = { heard += "updated" }
+            composition.frame()
+            confirm()
+            assertEquals(listOf("apply", "updated"), heard)
+        } finally {
+            composition.dispose()
+        }
+    }
+
+    @Test
+    fun `hiding the picked node cancels the scene and part taps without reporting a miss`() {
+        val target = model()
+        gestures.onSceneTap = { _, hit, _ -> scene += hit }
+        tap()
+        target.isVisible = false
+        confirm()
+        assertTrue(scene.isEmpty())
+        assertEquals(0, partTaps)
+    }
+
+    // Two overlapping triangles. The one in front only becomes available after confirmation.
+    private fun triangle(z: Float) = GltfPickGeometry.read(JSONObject("""
+        {"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0}],"accessors":[{"count":3}],
+        "meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}]}
+    """)) { floatArrayOf(-0.1f, -0.1f, z, 0.1f, -0.1f, z, 0f, 0.1f, z) }
+
+    private fun behindSlowModel(
+        listening: Boolean = true,
+        expected: Int = 0,
+        session: () -> Any? = { Unit },
+        change: (ModelNode) -> Unit,
+    ) = runTest {
+        val front = model()
+        if (!listening) front.onPartTap = null
+        val back = model()
+        val file = CountDownLatch(1)
+        Shadow.extract<Asset>(front.model).primary = front.modelInstance
+        Shadow.extract<Asset>(back.model).primary = back.modelInstance
+        PickGeometries.read(back.model) { triangle(0.05f) }
+        PickGeometries.record(front.model) {
+            file.await(5, TimeUnit.SECONDS)
+            triangle(-0.05f)
+        }
+        val composition = HeadlessComposition(this) { SceneTapEffect(gestures, host.lifecycle, session, null) }
+        try {
+            tap()
+            confirm()
+            assertTrue(PickGeometries.isReading(front.model))
+            assertEquals(0, partTaps)
+            change(front)
+            file.countDown()
+            composition.settleUntil { !PickGeometries.isReading(front.model) }
+            confirm()
+            assertTrue(checkNotNull(PickGeometries[front.model]).byteCount > 0)
+            assertEquals(expected, partTaps)
+            front.collisionSystem = null
+            tap()
+            confirm()
+            assertEquals("a fresh tap can reach the back", expected + 1, partTaps)
+        } finally {
+            file.countDown()
+            PickGeometries.forget(front.model)
+            PickGeometries.forget(back.model)
+            composition.dispose()
+        }
+    }
+
+    @Test
+    fun `a continuous registration gets the updated callback and the original triangle`() =
+        behindSlowModel(expected = 2) { front ->
+            front.onPartTap = { hit ->
+                assertSame(front, hit.part.node)
+                assertTrue(hit.isExact)
+                partTaps += 2
+            }
+        }
+
+    @Test
+    fun `losing the camera cancels a part-only tap after confirmation`() {
+        var run = Any()
+        behindSlowModel(session = { run }) { run = Any() }
+    }
+
+    @Test
+    fun `hiding a mesh while it loads cannot send its tap through to another model`() =
+        behindSlowModel { it.renderableNodes.single().isVisible = false }
+
+    @Test
+    fun `a model without a listener still blocks the original ray after it disappears`() =
+        behindSlowModel(listening = false) { it.isVisible = false }
+
+    @Test
+    fun `a new listener cannot take the tap while triangles are loading`() =
+        behindSlowModel(listening = false) { it.onPartTap = { partTaps++ } }
+
+    @Test
+    fun `destroying a possible obstruction during a read cancels the tap`() =
+        behindSlowModel(listening = false) {
+            FilamentAsset::class.java.getDeclaredMethod("clearNativeObject")
+                .apply { isAccessible = true }.invoke(it.model)
+        }
 
     @Test
     fun `a part tap cannot cross a pause even if the scene resumes before confirmation`() = runTest {

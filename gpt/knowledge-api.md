@@ -147,8 +147,8 @@ When the path changes, `onState` follows the new request. During loading and aft
 the previous model or scan keeps its own `scaleToUnits` and `centerOrigin` and still responds
 to `position`, `rotation` and `scale`. As usual, `scaleToUnits` takes precedence over `scale`.
 A model keeps its animation and `apply` settings and still responds to `isVisible` and
-`isEditable`. Children (including hotspots) leave composition
-and `onPartTap` is inactive until the new file loads. In AR, `AutoPlacementScene(path)` keeps
+`isEditable`. Children (including hotspots) leave composition. Both the `onPartTap` parameter
+and a listener set in `apply` stop until the new file loads. In AR, `AutoPlacementScene(path)` keeps
 the placed model's `size` and still accepts gestures.
 
 For texture progress and a model instance at the end, use `rememberModelLoadState`.
@@ -458,7 +458,7 @@ Button(onClick = {
 
 Measured on a parked demo screen (#3718): dragging an *Environment rotation* slider 302° → 100° and an *Exposure* slider 1.00 → 2.72 produced **0** frames and left the viewport lit the old way. Both writes went into an `IndirectLight`. This is the single most likely defect in generated `OnDemand` code.
 
-**`ARSceneView` has no `frameRatePolicy` parameter and never parks** — do not generate one. A live camera feed is never idle. Its loop skips only the GPU submit, on a vsync where ARCore returns a duplicate `Frame.timestamp` and nothing in the virtual scene changed; `session.update()` runs every vsync, so tracking, anchors and plane detection are unaffected.
+**`ARSceneView` has no `frameRatePolicy` parameter.** With a live camera and a surface, `session.update()` runs every vsync. Only the GPU submit can be skipped, when ARCore returns a duplicate `Frame.timestamp` and nothing in the virtual scene changed. Without a surface, both `SceneView` and `ARSceneView` finish pending resource destruction and wait for the next surface.
 
 **A `ViewNode` and a `VideoNode` are driven from outside the library** — an Android `View` hierarchy redrawing on its own schedule, a `MediaPlayer` decoding — so neither can be tracked through the scene graph. Both report themselves active from the one observable fact, every buffer their `SurfaceTexture` receives: an animating view or a playing video holds the full cadence, a finished view or a paused video parks with the rest of the scene (a paused player's **seek** or frame-step is one such buffer, and it is drawn). Neither is "permanently active" — do not generate a warning saying a `ViewNode` costs a screen its idle saving.
 
@@ -584,7 +584,7 @@ fun ARSceneView(
     planeDepthOcclusion: Boolean = true,  // Hide marks behind real objects. false from the start also keeps implicit depth off.
     objectExposure: Float = 0f,  // 4.86+ · stops for lit objects only. 1f doubles exposure, -1f halves it.
     onTap: ((hit: ARTap) -> Unit)? = null, // Android 4.88
-    onTapOnPlane: ((hit: ARHitResult, plane: Plane) -> Unit)? = null, // Android 4.88
+    onPlaneTap: ((hit: ARHitResult, plane: Plane) -> Unit)? = null, // Android 4.88
     content: (@Composable ARSceneScope.() -> Unit)? = null
 )
 ```
@@ -1035,7 +1035,7 @@ say. If the callback only configures unrelated features, pass `depthMode = Confi
 to keep depth available. Hiding marks leaves explicitly configured depth alone.
 
 **Hit tests share the ARCore session.** Even implicit depth can add `DepthPoint` results to
-`frame.hitTest(x, y)`. For a plane tap use `onTapOnPlane`. From 4.88 it checks tracking and
+`frame.hitTest(x, y)`. For a plane tap use `onPlaneTap`. From 4.88 it checks tracking and
 polygon bounds and skips depth points. The default drag handler skips implicit depth hits.
 Pass `depthMode = Config.DepthMode.DISABLED` to avoid depth hits.
 
@@ -1276,8 +1276,9 @@ Read once by `ModelNode`: `autoAnimate`, `animationLoop`, `animationSpeed`, `sca
 Key behaviors:
 - `scaleToUnits`: uniformly scales to fit within a cube of this size (meters). `null` = original size. **`scale` is ignored while `scaleToUnits` is set.**
 - `centerOrigin`: aligns the model's bounding box with the node origin — the AABB point selected by the normalized origin (`-1..1` per axis, `0` = AABB center) lands on the node origin, whatever the asset's authored pivot. `Position(0,0,0)` = center model. `Position(0,-1,0)` = center horizontal, bottom-aligned (model sits on the origin). `null` = keep the authored pivot. That point becomes the origin of the node (v4.85+): `rotation`, `scale` and the editing gestures turn and scale the model about it, and `position` says where it goes. A turntable is `ModelNode(modelInstance = it, scaleToUnits = 1f, centerOrigin = Position(0f, 0f, 0f), rotation = Rotation(y = angle))`. `worldTransform` still takes the file's coordinates to the world, so `boundingBox`, `worldBoundingBox` and child nodes keep their place on the model, while `transform` is the node's own `Transform(position, quaternion, scale)`. Until 4.84 the node was moved once instead, and a model whose pivot was elsewhere wandered when turned.
-- `autoAnimate = true` + `animationName = null`: plays ALL animations, looped, at normal speed: `animationLoop` and `animationSpeed` apply to `animationName` only.
-- `animationName = "Walk"`: plays only that named animation (stops previous). Follows Compose state: a new name starts with the `animationLoop` and `animationSpeed` of that moment. Before 4.83.1, going from `null` to a name did not wake a scene that sleeps: call `node.requestRender()` too.
+- Creating a node with `autoAnimate = true` and `animationName = null` loops all clips at normal speed. From 4.88, changing to `animationName = "Walk"` stops the automatic clips and plays only Walk. Other clips started explicitly with `playAnimation` keep playing.
+- A new name replaces the previous named clip and reads `animationLoop` and `animationSpeed` once for that clip. Returning to `null` stops it without restarting the others.
+- A hidden model catches up on the first visible frame. It lets `OnDemand` sleep unless it has embedded lights or an active file camera. Pause with `node.setAnimationSpeed(clip, 0f)` and wake the scene with `node.setAnimationSpeed(clip, 1f)`. Editing `PlayingAnimation.speed` directly requires `node.requestRender()`.
 - **One `ModelInstance` per `ModelNode`.** Two nodes on one instance move the same entities and draw a ghost; SceneView logs a warning when it sees it. For several copies, call `rememberModelInstance` once per node, or `modelLoader.createInstancedModel(assetFileLocation, count)` and give each node its own element of the list.
 
 **Tap a part, change it, undo.** `onPartTap` and `ModelPart` are available from 4.84. This example uses a path from 4.88.
@@ -1312,7 +1313,9 @@ Column {
   A tap, or a `nearestPart`, does the same for the other touchable models it may be on: one can hide
   another. A tap that comes first is answered once those under the finger are read, or 2 seconds later
   by their boxes. If a new tap comes meanwhile, only that one is answered. From 4.88, pausing
-  the scene cancels pending part taps, even during the read.
+  the scene or the AR session cancels pending part taps, even during the read. The visible
+  meshes and listeners at finger down determine the pick. Hiding or destroying the target
+  cancels the tap without passing it to a model behind it.
 - Picked by the box of each part instead: a Draco or meshopt model, one of more than a million
   triangles, one asked about once the others keep 24 MB of triangles, and one that cannot be read
   again: created from a `Buffer`, with buffers a `resourceResolver` of yours reads, or from a URL no
@@ -1494,7 +1497,8 @@ SceneView(stage = SceneStage.Studio) {
   and pass `part = hit.part.name`. The unique glTF node name can also identify a joint. The button
   follows that node's transform. It does not follow individual vertices during skinning or morphs.
 - TalkBack reads the text, after the number if there is one. Tap the 48 dp target to open or close
-  a note inside `contentPadding`. `onOpenChange(open)` fires both ways. With `onClick`, a tap, a
+  a note inside `contentPadding`. `onOpenChange(open)` fires both ways. Replacing a model
+  with an open note calls the old model's `onOpenChange(false)`. With `onClick`, a tap, a
   key or TalkBack runs your code, no note opens and `text` is only what TalkBack reads: to open a
   sheet, write `Hotspot(position, "Crown") { showSheet = true }`. For a price or a name in plain
   sight, declare `TextNode("$129", position = position)` beside it. The button observes
@@ -3885,7 +3889,7 @@ suspend fun ArCoreApk.awaitAvailability(context: Context): ArCoreApk.Availabilit
 // Place on a plane within 2 m only (4.88).
 var anchor by remember { mutableStateOf<Anchor?>(null) }
 ARSceneView(
-    onTapOnPlane = { hit, _ ->
+    onPlaneTap = { hit, _ ->
         if (anchor == null && hit.distance < 2f) anchor = hit.createAnchorOrNull()
     },
 ) {
@@ -6476,6 +6480,16 @@ full screen and 70% when the shorter side is 160–359 dp. Below 160 dp an inter
 stage fits just the opening angle. With gestures disabled, the stage leaves room
 for a full horizontal turn at every size. `ModelThumbnail` fits just the angle it shows.
 
+The stage updates the opening view when the card crosses a size threshold, you enable
+or disable camera gestures, or you set a new focal length. After you move the camera,
+you keep your view until you call `camera.recenter()` or replace the entire subject.
+A new subject gets its own view immediately, even during a drag. Swapping A+B for
+C+B and then C+D keeps your view because each swap leaves one mesh in place.
+
+With an orthographic projection, set the projection bounds to change the visible area.
+The stage and `autoFitContent` leave that camera in place. `frameToContent` and
+`frameToBounds` stand it in front of the content.
+
 ```kotlin
 // Pure trigonometry — bounds + camera projection → orbit distance. Each FOV axis is
 // fitted with its OWN half-angle (#3426), so a tall subject on a portrait viewport is
@@ -6944,9 +6958,14 @@ camera image. The callbacks run on the main thread.
 the AR plane. The older gesture listener and the node's `onSingleTapConfirmed` still receive
 hidden colliders. For an invisible touch area with `onTap`, leave a plain `Node` visible and
 give it a shape, e.g. `Node(apply = { collisionShape = io.github.sceneview.collision.Sphere(0.1f) })`.
-It draws nothing. Pausing the scene cancels pending `onTap`, `onTapOnPlane` and `onPartTap` callbacks.
+It draws nothing.
 
-For a chair on the floor or a table, filter the type of the plane. `onTapOnPlane` receives
+Each of `onTap`, `onPlaneTap` and `onPartTap` must stay enabled from finger down to delivery.
+Recomposition can update an active callback. Enabling one takes effect on the next tap.
+Pausing the scene or the AR session cancels pending taps, even if it resumes right away.
+Hiding or removing a tapped node before confirmation cannot turn its tap into a plane tap.
+
+For a chair on the floor or a table, filter the type of the plane. `onPlaneTap` receives
 `com.google.ar.core.HitResult` and `com.google.ar.core.Plane` only on a valid plane tap.
 The ARCore hit needs the extension import. Use one placement callback per scene.
 
@@ -6966,7 +6985,7 @@ fun PlaceChairs() {
     val anchors = remember { mutableStateListOf<Anchor>() }
     ARSceneView(
         onSessionFailure = { anchors.clear() },
-        onTapOnPlane = { hit, plane ->
+        onPlaneTap = { hit, plane ->
             if (plane.type == Plane.Type.HORIZONTAL_UPWARD_FACING) {
                 hit.createAnchorOrNull()?.let { anchors.add(it) }
             }
@@ -6984,7 +7003,7 @@ fun PlaceChairs() {
 ```
 
 A drag, long press, double tap, pinch or a touch consumed by a panel produces no tap.
-`onSingleTapConfirmed` runs first if supplied, then `onTap`, then `onTapOnPlane` with the same
+`onSingleTapConfirmed` runs first if supplied, then `onTap`, then `onPlaneTap` with the same
 plane hit. The gesture listener remains useful for other gestures, custom hit tests and earlier
 versions. A raw `ACTION_UP` also ends a drag.
 

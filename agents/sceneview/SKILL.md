@@ -366,7 +366,7 @@ Every other name: the "Imports" section of `llms.txt`.
 
 **Taps in Android 4.88.** `SceneView(onTap = { hit -> println(hit.node?.name to hit.worldPosition) })`
 reports even a miss. `ARSceneView(onTap = { hit -> hit.createAnchorOrNull()?.let { anchors.add(it) } })`
-places on a tracked plane beside a node. Use `onTapOnPlane = { hit, plane -> … }` for the ARCore
+places on a tracked plane beside a node. Use `onPlaneTap = { hit, plane -> … }` for the ARCore
 hit and plane. For automatic placement keep `AutoPlacementScene`.
 
 **Names that assistants make up.** These calls still need a different spelling.
@@ -414,7 +414,7 @@ hit and plane. For automatic placement keep `AutoPlacementScene`.
 
 4. **AR anchors come from ARCore.** Build an `AnchorNode` with a real
    `com.google.ar.core.Anchor` from `hit.createAnchorOrNull()`. This is a member of `ARTap`
-   in `onTap`. For an ARCore hit in `onTapOnPlane` add
+   in `onTap`. For an ARCore hit in `onPlaneTap` add
    `import io.github.sceneview.ar.arcore.createAnchorOrNull`. ARCore's own `createAnchor()`
    throws when the hit is stale or anchors pile up. There are NO `AnchorNode.image()` /
    `.face()` / `.plane()` factory functions on Android — use the `AugmentedImageNode` and

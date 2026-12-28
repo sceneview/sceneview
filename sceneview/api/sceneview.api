@@ -165,6 +165,12 @@ public final class io/github/sceneview/Compat2xKt {
 	public static final fun rememberNodes (Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)Landroidx/compose/runtime/snapshots/SnapshotStateList;
 }
 
+public final class io/github/sceneview/ComposableSingletons$SceneScopeKt {
+	public static final field INSTANCE Lio/github/sceneview/ComposableSingletons$SceneScopeKt;
+	public fun <init> ()V
+	public final fun getLambda$1495049582$sceneview_release ()Lkotlin/jvm/functions/Function3;
+}
+
 public final class io/github/sceneview/CompositionResourceKt {
 	public static final fun runOnMainThread (Lkotlin/jvm/functions/Function0;)V
 }
@@ -775,7 +781,8 @@ public class io/github/sceneview/SceneTap {
 }
 
 public final class io/github/sceneview/SceneTapKt {
-	public static final fun SceneTapEffect (Lio/github/sceneview/gesture/GestureDetector;Landroidx/lifecycle/Lifecycle;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;I)V
+	public static final fun SceneTapEffect (Lio/github/sceneview/gesture/GestureDetector;Landroidx/lifecycle/Lifecycle;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;I)V
+	public static final fun rememberTapAction (Ljava/lang/Object;Landroidx/compose/runtime/Composer;I)Landroidx/compose/runtime/State;
 }
 
 public final class io/github/sceneview/SplatKt {

@@ -270,8 +270,8 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      *     animationName = if (isWalking) "Walk" else "Idle"
      * )
      * ```
-     * When [animationName] changes the previous animation is stopped and the new one starts.
-     * When it becomes `null` the animation stops: [autoAnimate] does not start the others then.
+     * A name replaces the previous named clip or the clips started by [autoAnimate].
+     * When it becomes `null` the named clip stops without restarting the others.
      *
      * @param modelInstance  The loaded model instance to render.
      * @param autoAnimate    Automatically play all animations in the model when [animationName]
@@ -385,15 +385,21 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         }
         DisposableEffect(node, isVisible) { node.isVisible = isVisible; onDispose {} }
         DisposableEffect(node, isEditable) { node.isEditable = isEditable; onDispose {} }
-        // Left alone when `null`: `apply` may have set the node's own.
+        // The parameter takes over from apply when it enters. A tap already in flight belongs
+        // to the previous listener. Ordinary updates to the parameter keep its registration.
         if (onPartTap != null) {
+            DisposableEffect(node) {
+                node.onPartTap = null
+                onDispose { node.onPartTap = null }
+            }
             SideEffect { node.onPartTap = onPartTap }
-            DisposableEffect(node) { onDispose { node.onPartTap = null } }
         }
         // Switch animation reactively when animationName changes.
         if (animationName != null) {
             DisposableEffect(node, animationName) {
                 if (!node.isModelDestroyed) {
+                    // The node can have started with every clip playing, before it had a name.
+                    node.playingAnimations.entries.removeAll { it.value.startedAutomatically }
                     node.playAnimation(animationName, speed = animationSpeed, loop = animationLoop)
                 }
                 onDispose { node.stopAnimation(animationName) }
@@ -454,8 +460,8 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * [centerOrigin], animation and [apply] configuration. Changes to [position], [rotation],
      * [scale], [isVisible] and [isEditable] still reach it. If each product has its own
      * [position], the previous model moves to the next product's position while it loads.
-     * Its [content] and [onPartTap] leave until the replacement succeeds, so a tap cannot
-     * select a part of the wrong product. Leaving releases the model.
+     * Its [content] leaves and part taps stop until the replacement succeeds, including
+     * [onPartTap] set in [apply]. Leaving releases the model.
      *
      * The same options as the instance overload, including [onPartTap] and [apply].
      * [apply] runs once per node. A new [animationName] starts that clip with [animationLoop]
@@ -509,7 +515,11 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
             isEditable = isEditable,
             onPartTap = if (current) onPartTap else null,
             apply = { if (current) apply.invoke(this) },
-            content = if (current) content else null,
+            // A null parameter leaves the listener installed in apply alone. While this file
+            // is only a placeholder, remove that listener too, without rerunning apply.
+            content = if (current) content else {
+                { SideEffect { model.onPartTap = null } }
+            },
         )
     }
 
@@ -3009,7 +3019,7 @@ open class NodeScope internal constructor(
  */
 @SceneDsl
 class ModelScope internal constructor(
-    private val model: ModelNodeImpl,
+    internal val model: ModelNodeImpl,
     scope: SceneScope
 ) : NodeScope(model, scope) {
     /**

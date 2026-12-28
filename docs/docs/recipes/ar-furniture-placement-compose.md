@@ -173,7 +173,7 @@ fun FurnitureCatalog() {
             planeFindingMode = Config.PlaneFindingMode.HORIZONTAL,
             onSessionCreated = { pieces.clear() },
             onSessionFailure = { pieces.clear() },
-            onTapOnPlane = { hit, plane ->
+            onPlaneTap = { hit, plane ->
                 if (plane.type == Plane.Type.HORIZONTAL_UPWARD_FACING) {
                     hit.createAnchorOrNull()?.let { pieces.add(PlacedPiece(selected, it)) }
                 }
@@ -208,7 +208,7 @@ fun FurnitureCatalog() {
 }
 ```
 
-- **Tap a floor or table.** From 4.88, `onTapOnPlane` accepts a tracked plane within five meters and inside its polygon unless a visible, touchable node blocks it. The type check excludes ceilings.
+- **Tap a floor or table.** From 4.88, `onPlaneTap` accepts a tracked plane within five meters and inside its polygon unless a visible, touchable node blocks it. The type check excludes ceilings.
 - **Drag with one finger.** The model leaves `isPositionEditable` at its default of `false`, so the drag reaches its editable `AnchorNode`. The anchor's `moveHitTest` accepts only hits inside a tracked upward-facing plane.
 - **Flick and release.** From 4.86, SceneView calls `moveHitTest` on each step. A miss or a hit on another surface stops the slide. For example, a chair sliding across the floor stops before it can jump onto a table. Return `false` from the node's `onMove` to stop it sooner. The node re-anchors at the last accepted position, using a world anchor if the plane is unavailable.
 - **Twist with two fingers.** The model's built-in rotation gesture turns around its local Y axis. On an upward-facing plane, an upright model turns around the room's vertical axis. While you drag, the anchor takes the pose of each plane hit, so its heading can change, and the piece keeps that heading after release because the node re-anchors at its current pose. The model keeps its own twist relative to the anchor.

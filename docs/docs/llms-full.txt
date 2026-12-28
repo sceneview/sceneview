@@ -385,7 +385,7 @@ fun ARSceneScope.ArNodes(
 ```
 
 - From 4.88 use `ARSceneView(onTap = { hit -> hit.createAnchorOrNull()?.let { anchors.add(it) } })`.
-  This places on a tracked plane beside a node. Use `onTapOnPlane = { hit, plane -> … }` for the
+  This places on a tracked plane beside a node. Use `onPlaneTap = { hit, plane -> … }` for the
   ARCore hit and plane. Both scenes report `hit.node` and `hit.worldPosition` in `onTap`.
   A raw `ACTION_UP` also ends a drag.
 - `PlaneDiscoveryGuide` is a 2D overlay: place it in a `Box`, after `ARSceneView`.

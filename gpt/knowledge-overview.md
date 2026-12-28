@@ -315,7 +315,7 @@ underlying classes. Do not import them for these composables: import one only to
 
 **Taps in Android 4.88.** `SceneView(onTap = { hit -> println(hit.node?.name to hit.worldPosition) })`
 reports even a miss. `ARSceneView(onTap = { hit -> hit.createAnchorOrNull()?.let { anchors.add(it) } })`
-places on a tracked plane beside a node. Use `onTapOnPlane = { hit, plane -> … }` for the ARCore
+places on a tracked plane beside a node. Use `onPlaneTap = { hit, plane -> … }` for the ARCore
 hit and plane. For automatic placement keep `AutoPlacementScene`.
 
 **Names that assistants make up.** These calls still need a different spelling.
@@ -1104,7 +1104,7 @@ These symbols do not exist on iOS: they have no Swift declaration at all.
 | `ARSceneView(playbackDataset:)` | ARKit has no deterministic recording playback | Record-only via [#1032 ReplayKit](https://github.com/sceneview/sceneview/issues/1032); replay stays Android-only |
 | `SurfaceMirrorer` / `rememberSurfaceMirrorer()` (+ `SceneView`/`ARSceneView(surfaceMirrorer:)`) | Mirroring renders the scene a second time into an encoder surface through Filament; RealityKit has no per-frame surface-copy equivalent | `SceneRecorder` exists on iOS (section "SceneRecorder on iOS"): it taps the RealityKit post-process pass instead; `rememberSceneRecorder()` and the `surfaceMirrorer` parameter stay Android-only |
 | `ARSceneView(renderQuality:)` | The one-line `renderQuality` preset is on the AR composable on Android only; the iOS `.renderQuality(_:)` modifier is 3D-`SceneView`-only (#2524) | Tune AR on iOS via `ARSceneView(cameraExposure:)` + IBL; use `.renderQuality(_:)` on the 3D `SceneView` path |
-| `SceneView(frameRatePolicy:)` / `FrameRatePolicy` / `RenderInvalidator` | Render-on-demand is Filament-loop-specific: RealityKit owns its own render loop and exposes nothing to park or to vote a cadence with. **Android's `ARSceneView` does NOT take this parameter either** — a live camera feed is never idle, so its loop never parks; it only skips the GPU submit on a duplicate ARCore `Frame.timestamp` with no scene change | N/A — on the web, `sceneview.js` exposes the same capability as imperative `startRendering()` / `stopRendering()` |
+| `SceneView(frameRatePolicy:)` / `FrameRatePolicy` / `RenderInvalidator` | Render-on-demand is Filament-loop-specific: RealityKit owns its own render loop and exposes nothing to park or to vote a cadence with. **Android's `ARSceneView` does not take this parameter either.** With a surface, it follows the live camera and skips the GPU submit on a duplicate ARCore `Frame.timestamp` with no scene change | N/A — on the web, `sceneview.js` exposes the same capability as imperative `startRendering()` / `stopRendering()` |
 | `SurfaceType.TextureSurface` | RealityKit always renders to `MTKView` | N/A — no port needed |
 | `EngineWarmUp` / `EngineWarmUpInitializer` | Prepares Filament's native libraries, the shared EGL context and gltfio's texture-transcoder tables off the main thread; RealityKit has no EGL context and builds its renderer itself | N/A — nothing to warm up on iOS or the web |
 | `StreetscapeGeometry` | ARGeoTrackingConfiguration exists but no mesh equivalent | iOS-skip with doc warning |
@@ -1219,7 +1219,7 @@ if let image = await SceneSnapshot.capture(from: arView) {
 | Concept | Android (Compose) | Apple (SwiftUI) |
 |---|---|---|
 | 3D scene | `SceneView { }` | `SceneView { root in … }`, or `SceneView { GeometryNode.cube() }` for a fixed list of nodes |
-| AR scene | `ARSceneView(onTapOnPlane = { hit, plane -> … }) { }` | `ARSceneView(planeDetection:onTapOnPlane:)` |
+| AR scene | `ARSceneView(onPlaneTap = { hit, plane -> … }) { }` | `ARSceneView(planeDetection:onTapOnPlane:)` |
 | Load model | `rememberModelInstance(loader, "m.glb")` | `ModelNode.load("m.usdz")` |
 | Load remote model | `rememberModelInstance(loader, "https://…/m.glb")` | `ModelNode.load(from: URL(string: "https://…/m.usdz")!)` |
 | Scale to fit | `ModelNode(scaleToUnits = 1f)` | `.scaleToUnits(1.0)` |

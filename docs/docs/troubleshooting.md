@@ -355,8 +355,8 @@ If the loop still never parks on a current release, look for what keeps it awake
   non-null `node.onFrame` does: set it to `null` when the node is done.
 - An active node (a playing animation, a physics body, a video) keeps it awake on purpose.
 
-`ARSceneView` takes no `frameRatePolicy` and never parks while resumed: a live camera feed is
-never idle.
+`ARSceneView` takes no `frameRatePolicy`. It keeps up with the live camera while resumed
+with a surface.
 
 ### Crash in `DisplayHelper.updateDisplayInfo` when closing a SceneView screen
 

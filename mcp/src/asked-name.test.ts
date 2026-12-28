@@ -186,7 +186,8 @@ describe("callback and instance lookups", () => {
   it.each([
     ["onTap", "hit.node?.name to hit.worldPosition"],
     ["ARSceneView.onTap", "hit.createAnchorOrNull()"],
-    ["ARSceneView.onTapOnPlane", "Plane.Type.HORIZONTAL_UPWARD_FACING"],
+    ["ARSceneView.onPlaneTap", "Plane.Type.HORIZONTAL_UPWARD_FACING"],
+    ["ARSceneView.onTapOnPlane", "ARSceneView(onPlaneTap = { hit, plane ->"],
     ["ARSceneView.planeDetection", "planeFindingMode = Config.PlaneFindingMode.HORIZONTAL"],
     ["ModelInstance.variantCount", "instance.materialVariantNames.size"],
     ["ModelInstance.getVariantName", "instance.materialVariantNames[index]"],
