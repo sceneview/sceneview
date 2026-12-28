@@ -12,6 +12,7 @@ import dev.romainguy.kotlin.math.Ray as MathRay
 import io.github.sceneview.Entity
 import io.github.sceneview.NULL_ENTITY
 import io.github.sceneview.ViewportPadding
+import io.github.sceneview.framingVerticalFovDegrees
 import io.github.sceneview.paddedViewport
 import io.github.sceneview.utils.renderedProjectionTransform
 import io.github.sceneview.utils.scaling
@@ -49,7 +50,29 @@ open class CameraNode(engine: Engine, entity: Entity) : Node(engine, entity), Ca
      * [io.github.sceneview.FrameRatePolicy.OnDemand] — the default — nothing else would: a
      * Filament manager is write-only from here. A no-op while this node is not in a scene.
      */
-    override fun onComponentChanged() = requestRender()
+    override fun onComponentChanged() {
+        framingLensDirty = true
+        requestRender()
+    }
+
+    // Read Filament's effective lens once per change. A settled fit checks it on every tick.
+    private var framingLensDirty = true
+    internal var framingFovDegrees: Double? = null
+        private set
+        get() {
+            if (!framingLensDirty) return field
+            if (!hasCameraComponent) return null
+            val meters = focalLength
+            field = when {
+                // A file camera reports infinity. Filament can report a finite focal length
+                // for a parallel projection set directly on an app camera.
+                !meters.isFinite() || meters <= 0.0 -> null
+                rebuildCallerProjection != null && camera.getProjectionMatrix(null)[15] == 1.0 -> null
+                else -> framingVerticalFovDegrees(meters)
+            }
+            framingLensDirty = false
+            return field
+        }
 
     /**
      * In millimeters. The caller's choice, or the file's for a glTF camera: a stage that owns the
@@ -59,8 +82,15 @@ open class CameraNode(engine: Engine, entity: Entity) : Node(engine, entity), Ca
     internal var stageFocalLength: Double? = null
         set(value) {
             field = value
-            if (callerFocalLength == null) updateProjection()
+            if (callerFocalLength == null && rebuildCallerProjection == null) updateProjection()
         }
+
+    /** A projection supplied by the app includes its own planes. Rebuilding it would lose its lens. */
+    internal fun setStageClipPlanes(near: Float, far: Float) {
+        if (rebuildCallerProjection != null) return
+        this.near = near
+        this.far = far
+    }
 
     /** The stage of a `SceneView` framed this camera: where it stands is nobody's choice. */
     internal var isFramedByStage = false
@@ -420,7 +450,10 @@ open class CameraNode(engine: Engine, entity: Entity) : Node(engine, entity), Ca
     ) {
         if (modelProjection != null) {
             return setModelProjection(near, far, projection == Projection.ORTHO) { lens, _, n, f ->
-                lens.setProjection(projection, left, right, bottom, top, n, f)
+                // A perspective frustum specifies extents at the original near plane.
+                // Preserve each ray, including the offset of an asymmetric frustum.
+                val scale = if (projection == Projection.PERSPECTIVE && near > 0.0) n / near else 1.0
+                lens.setProjection(projection, left * scale, right * scale, bottom * scale, top * scale, n, f)
             }
         }
         super.setProjection(projection, left, right, bottom, top, near, far)

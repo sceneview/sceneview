@@ -117,7 +117,7 @@ class CameraFitToBoundsTest {
                 shape.appendTo(probes, world)
                 val fit = fitStage(
                     ball.transformed(world), probes, fov, aspect, DEFAULT_FRAMING_PADDING,
-                    400f, FitMode.Corners, null
+                    StageFraming(StageSize.Large, fixedCamera = false), FitMode.Corners, null
                 )!!
                 val image = picture(vertices, fit, fov, aspect)
                 assertTrue("center at $yaw° on $aspect: ${image.centreX}, ${image.centreY}",
@@ -162,8 +162,8 @@ class CameraFitToBoundsTest {
         val fixed = CameraFit(Position(z = distance), Position())
         val stageFov = verticalFovDegreesForFocalLength(37.0)
         fun studio(side: Float, points: List<Position>?) = fitStage(
-            beam, points, stageFov, 0.55, DEFAULT_FRAMING_PADDING, side, FitMode.Corners, null,
-            fixedCamera = true,
+            beam, points, stageFov, 0.55, DEFAULT_FRAMING_PADDING,
+            StageFraming(StageSize.forSide(side), fixedCamera = true), FitMode.Corners, null,
         )!!
         val cameras = listOf(
             fixed to fov, studio(400f, corners) to stageFov, studio(240f, corners) to stageFov,
@@ -187,7 +187,8 @@ class CameraFitToBoundsTest {
         val points = beam.framingProbes(FitMode.Corners)
         val fov = verticalFovDegreesForFocalLength(37.0)
         fun fit(side: Float) = fitStage(
-            beam, points, fov, 0.55, DEFAULT_FRAMING_PADDING, side, FitMode.Corners, null
+            beam, points, fov, 0.55, DEFAULT_FRAMING_PADDING,
+            StageFraming(StageSize.forSide(side), fixedCamera = false), FitMode.Corners, null
         )!!
         val small = fit(159f)
         assertEquals(0.92, picture(points, small, fov, 0.55).halfWidth, 1e-5)

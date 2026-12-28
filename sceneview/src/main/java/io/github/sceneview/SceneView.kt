@@ -849,6 +849,7 @@ fun SceneView(
         root.destroy()
     }
     val autoCenterState = remember { SceneAutoCenterState() }
+    val centeredRoots = remember(contentRoot) { listOf(contentRoot) }
 
     // ── Auto-fit camera framing (#1439 — drives the autoFitContent parameter) ────────────────────
     //
@@ -858,6 +859,8 @@ fun SceneView(
     // the single `contentRoot` subtree; when it is off the DSL nodes register directly so framing
     // unions every registered child node instead.
     val autoFitState = remember { SceneAutoFitState() }
+    val framingOptions = FramingOptions(framingPadding, fitMode, animationEnvelope)
+    val currentFramingOptions = rememberUpdatedState(framingOptions)
 
     DisposableEffect(nodeManager, autoCenterContent, contentRoot) {
         if (autoCenterContent) {
@@ -874,13 +877,9 @@ fun SceneView(
         }
     }
 
-    // Enabling auto-fit at runtime has to wake the loop too: the fit pass only runs from inside a
-    // presented frame, so a parked scene would keep the old framing until something else woke it.
-    // A stage that takes the camera, or gives it back, changes the lens: the old fit is not one.
-    LaunchedEffect(
-        autoFitContent, framingPadding, fitMode, animationEnvelope, stageState.plan.framing
-    ) {
-        autoFitState.reset()
+    // Wake a parked view. The fit itself decides whether the new inputs change the picture.
+    LaunchedEffect(autoFitContent, framingOptions, stageState.plan.framing, stageState.density) {
+        if (!autoFitContent && !stageState.plan.framing) autoFitState.reset()
         frameRateGate.requestRender()
     }
 
@@ -1182,13 +1181,6 @@ fun SceneView(
     // Same for `autoFitContent` — the auto-fit pass is read through this ref so toggling the
     // parameter at runtime is picked up by the frame loop without restarting it.
     val currentAutoFitContent = rememberUpdatedState(autoFitContent)
-    // And `framingPadding` — a per-scene change re-arms the pass so the new air is applied
-    // instead of staying latched on the previous framing.
-    val currentFramingPadding = rememberUpdatedState(framingPadding)
-    val currentFitMode = rememberUpdatedState(fitMode)
-    val currentAnimationEnvelope = rememberUpdatedState(animationEnvelope)
-    // The `reset()` and wake-up for these framing inputs live in one keyed effect next to the
-    // auto-fit state above.
 
     // Wake on a continuous policy, an invalidation, or an animation driver being installed.
     // The observer is deliberately absent: watching frames must not prevent parking.
@@ -1359,50 +1351,26 @@ fun SceneView(
                         // the canonical model-viewer one-shot framing. Runs after auto-center so it
                         // frames the already-centred content; the diagonal-stability gate re-frames
                         // when a deferred async model grows the union (#1596).
-                        // Not while a re-centre glide is moving the content: the fit gate latches
-                        // on a stable diagonal within two frames and would frame a mid-glide pose.
-                        val centreGliding =
-                            currentAutoCenterContent.value && autoCenterState.isGliding
+                        // Wait for a centering glide to finish unless a new subject replaces it.
+                        val center = autoCenterState.takeIf { currentAutoCenterContent.value }
+                        val roots = if (center != null) centeredRoots else childNodesRef.get()
                         if (stageState.plan.framing) {
-                            // An explicit return can come from the second DOWN of a double tap, and
-                            // another camera under a finger that rests on the screen.
-                            if (!centreGliding && (!gestureInFlightRef.get() ||
-                                    stageState.recenterPending || stageState.attached)
-                            ) {
-                                val viewport = view.viewport
-                                stageState.frame(
-                                    fitState = autoFitState,
-                                    cameraNode = cameraNode,
-                                    contentRoots = if (currentAutoCenterContent.value) {
-                                        listOf(contentRoot)
-                                    } else {
-                                        childNodesRef.get()
-                                    },
-                                    centerState = autoCenterState.takeIf { currentAutoCenterContent.value },
-                                    framingPadding = currentFramingPadding.value,
-                                    fitMode = currentFitMode.value,
-                                    animationEnvelope = currentAnimationEnvelope.value,
-                                    viewportWidth = viewport.width,
-                                    viewportHeight = viewport.height,
-                                )
-                            }
+                            val framed = stageState.frame(
+                                fitState = autoFitState,
+                                cameraNode = cameraNode,
+                                contentRoots = roots,
+                                centerState = center,
+                                options = currentFramingOptions.value,
+                                gestureInFlight = gestureInFlightRef.get(),
+                                gestureDetector = cameraGestureDetectorRef.get(),
+                            )
+                            if (framed && stageState.plan.orbit) sizeManipulator()
                         } else if (currentAutoFitContent.value &&
-                            currentCameraManipulator.value == null && !centreGliding
+                            currentCameraManipulator.value == null && center?.isGliding != true
                         ) {
-                            if (currentAutoCenterContent.value) {
-                                autoFitState.maybeFitAutoCentered(
-                                    cameraNode, contentRoot, padding = currentFramingPadding.value,
-                                    fitMode = currentFitMode.value,
-                                    animationEnvelope = currentAnimationEnvelope.value
-                                )
-                            } else {
-                                autoFitState.maybeFit(
-                                    cameraNode, childNodesRef.get(),
-                                    padding = currentFramingPadding.value,
-                                    fitMode = currentFitMode.value,
-                                    animationEnvelope = currentAnimationEnvelope.value
-                                )
-                            }
+                            autoFitState.maybeFit(
+                                cameraNode, roots, currentFramingOptions.value, tracksAutomaticCenter = center != null,
+                            )
                         }
 
                         // The shadow goes where the content is this frame, framed or not.
