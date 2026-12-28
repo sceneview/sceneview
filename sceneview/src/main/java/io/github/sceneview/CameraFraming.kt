@@ -615,14 +615,26 @@ internal fun fitFramingPoints(
     verticalFovDegrees: Double,
     aspect: Double,
     padding: Float,
+    orbit: Boolean = true,
+    keepInside: List<Position> = emptyList(),
+    targetLift: Float = 0f,
 ): CameraFit? {
     val margin = if (padding.isFinite()) padding else DEFAULT_FRAMING_PADDING
     val fill = framingFill(margin)
     val forward = normalizeOrDefault(direction)
-    val fit = fitCameraToPoints(bounds, points, forward, verticalFovDegrees, aspect, fill, fill)
-        ?: return null
+    val opening = fitCameraToPoints(
+        bounds, points, forward, verticalFovDegrees, aspect, fill, fill, keepInside = keepInside
+    ) ?: return null
     // At zero the requested view is tangent, below it the caller explicitly wants a crop.
-    if (margin <= 0f) return fit
+    if (margin <= 0f) return opening
+    val fit = if (targetLift == 0f) opening else {
+        val offset = Position(y = targetLift)
+        CameraFit(opening.eye + offset, opening.target + offset)
+    }
+    if (!orbit) return fit
+    // A skinned silhouette can place the eye using six probes. Every sampled corner must
+    // still clear the sides during a turn, just as every static mesh support must.
+    val turn = keepInside.ifEmpty { points }
     val s = -forward.y
     val c = sqrt(maxOf(0f, 1f - s * s))
     val reserve = 1f + minOf(margin, 0.02f)
@@ -632,7 +644,7 @@ internal fun fitFramingPoints(
     val upper = abs(c - s * invY)
     val lower = abs(c + s * invY)
     var sweep = 0f
-    for (point in points) {
+    for (point in turn) {
         val x = point.x - fit.target.x
         val y = point.y - fit.target.y
         val z = point.z - fit.target.z
@@ -656,7 +668,7 @@ internal fun fitFramingPoints(
         var bottom = Float.NEGATIVE_INFINITY
         var turnTop = Float.NEGATIVE_INFINITY
         var turnBottom = Float.NEGATIVE_INFINITY
-        for (point in points) {
+        for (point in turn) {
             val x = point.x - centre.x
             val y = point.y - centre.y
             val z = point.z - centre.z
@@ -697,9 +709,9 @@ private fun normalizeOrDefault(v: Position): Position {
  * Mutable holder for the library-level auto-fit framing pass. Lives in a Compose `remember` so the
  * gate state survives recomposition — the framing analogue of [SceneAutoCenterState].
  *
- * Drives [SceneView]'s default orbit, Studio and `autoFitContent`. Loaded subjects latch on
- * the first fit. Other scenes wait for their union diagonal to settle. The user's subsequent
- * zoom and pan survive.
+ * Drives [SceneView]'s default orbit, Studio and `autoFitContent`. A subject eligible for
+ * the default orbit latches on the first fit. Other scenes, including models scaled by the
+ * app, keep the existing wait for the union diagonal to settle.
  *
  * Backed by a [FramingGate]: the pass re-runs whenever an async model grows the content's union
  * bounds, so a model that finishes loading after a sibling already framed still triggers a
@@ -772,9 +784,10 @@ class SceneAutoFitState {
         animationEnvelope: AnimationEnvelope? = null,
         direction: Position? = null,
         shapePadding: Float = padding,
+        stage: StagePlan? = null,
     ): Boolean = maybeFit(
         cameraNode, listOf(contentRoot), padding, fitMode, animationEnvelope,
-        tracksAutomaticCenter = true, direction = direction, shapePadding = shapePadding
+        tracksAutomaticCenter = true, direction = direction, shapePadding = shapePadding, stage = stage
     )
 
     /**
@@ -790,17 +803,16 @@ class SceneAutoFitState {
         animationEnvelope: AnimationEnvelope?,
         direction: Position,
         shapePadding: Float = padding,
+        stage: StagePlan? = null,
     ): Boolean = maybeFit(
         cameraNode, contentRoots, padding, fitMode, animationEnvelope,
-        tracksAutomaticCenter = false, direction = direction, shapePadding = shapePadding
+        tracksAutomaticCenter = false, direction = direction, shapePadding = shapePadding, stage = stage
     )
 
     /** The pose and the world bounds of the last directional framing, see [maybeFitFrom]. */
     internal var lastFit: CameraFit? = null
         private set
     internal var lastFitBounds: Aabb = Aabb()
-        private set
-    internal var fittedSubject = false
         private set
 
     /**
@@ -833,6 +845,7 @@ class SceneAutoFitState {
         tracksAutomaticCenter: Boolean,
         direction: Position? = null,
         shapePadding: Float = padding,
+        stage: StagePlan? = null,
     ): Boolean {
         // No content to frame yet. See [FramingGate.isPending]: this is a wait on a push source
         // (the DSL node sync invalidates and resets the gate when content arrives), never a reason
@@ -859,7 +872,7 @@ class SceneAutoFitState {
         }
         val autoFitKey = autoFitFramingKey(
             cameraNode.contentPadding, aspect, fitMode, animationEnvelope, tracksAutomaticCenter,
-            contentRoots.first().worldPosition, playback, padding, shapePadding
+            contentRoots.first().worldPosition, playback, padding, shapePadding, stage?.orbit == true
         )
         if (gate.rearmOnChange(autoFitKey)) fitDistance = 0f
         if (!gate.shouldRun(hasContent = true)) return false
@@ -879,6 +892,7 @@ class SceneAutoFitState {
         val includeMeasuredPose = animationEnvelope == null &&
             automatic?.includeMeasuredPose == true
         val shape = if (automatic?.fitShape == true) framingPoints(contentRoots) else null
+        val roots = if (tracksAutomaticCenter) contentRoots.first().childNodes else contentRoots
         if (shape != null || padding < 0f || direction != null ||
             resolvedFitMode == FitMode.Silhouette || resolvedEnvelope != null || includeMeasuredPose
         ) {
@@ -897,23 +911,24 @@ class SceneAutoFitState {
             }
             val framedBounds = framingEnvelope?.bounds?.toAabb() ?: worldBounds
             val guardEnvelope = fitMode == null && framingEnvelope != null && padding >= 0f
-            val fill = framingFill(padding)
-            val fov = framingVerticalFovDegrees(cameraNode.focalLength)
-            val fit = if (shape != null) {
-                fitFramingPoints(
-                    worldBounds, shape, direction ?: Position(z = -1f), fov, aspect, shapePadding
-                )
-            } else null
-            val pose = fit ?: fitCameraToPoints(
+            val probes = shape ?: framingEnvelope?.poseBounds?.flatMap { it.framingProbes(resolvedFitMode) }
+                ?: worldBounds.framingProbes(resolvedFitMode)
+            // Studio places a scene of plain geometry slightly lower to leave space above it.
+            // Models and sampled poses use the same opening margins, even on a box fallback.
+            val model = automatic?.hasSubject == true
+            val pose = fitFramingPoints(
                 framedBounds,
-                framingEnvelope?.poseBounds?.flatMap { it.framingProbes(resolvedFitMode) }
-                    ?: worldBounds.framingProbes(resolvedFitMode),
-                direction ?: (cameraNode.worldQuaternion * Position(z = -1f)),
-                fov, aspect, fill, fill,
-                keepInFront = resolvedFitMode == FitMode.Silhouette || framingEnvelope != null,
+                probes,
+                direction ?: if (shape != null) Position(z = -1f) else cameraNode.worldQuaternion * Position(z = -1f),
+                framingVerticalFovDegrees(cameraNode.focalLength), aspect,
+                padding = if (model) shapePadding else padding,
+                orbit = stage?.orbit == true,
                 keepInside = if (guardEnvelope && resolvedFitMode == FitMode.Silhouette) {
                     framingEnvelope.poseBounds.flatMap { it.framingProbes(FitMode.Corners) }
                 } else emptyList(),
+                targetLift = if (stage?.front == false && !model && framingEnvelope == null) {
+                    framedBounds.extents.y * StageLook.targetLift
+                } else 0f,
             )
             if (pose == null) {
                 gate.recordNoContent()
@@ -922,19 +937,16 @@ class SceneAutoFitState {
             val diagonal = framedBounds.diagonal
             val framed = gate.shouldFrame(diagonal)
             if (framed) {
-                fittedSubject = fit != null || guardEnvelope
                 fitDistance = pose.distance
                 if (direction == null) {
                     cameraNode.frame(pose)
                 } else {
-                    // The stage owns the final pose (including orbit clearance and target lift).
-                    // Writing the tight fit here would cut to it before the return glide starts.
+                    // The stage applies the pose. Writing it here would cut before a return glide.
                     lastFit = pose
                     lastFitBounds = framedBounds
                 }
             }
-            val roots = if (tracksAutomaticCenter) contentRoots.first().childNodes else contentRoots
-            gate.recordFraming(diagonal, complete = roots.isLoadedSubject())
+            gate.recordFraming(diagonal, complete = roots.canFrameByDefault())
             return framed
         }
         val distance = fitDistanceForBounds(
@@ -956,8 +968,7 @@ class SceneAutoFitState {
             }
             fitDistance = distance
         }
-        val roots = if (tracksAutomaticCenter) contentRoots.first().childNodes else contentRoots
-        gate.recordFraming(diagonal, complete = roots.isLoadedSubject())
+        gate.recordFraming(diagonal, complete = roots.canFrameByDefault())
         return framed
     }
 
@@ -971,7 +982,6 @@ class SceneAutoFitState {
         gate.reset()
         fitDistance = 0f
         lastFit = null
-        fittedSubject = false
     }
 }
 
@@ -985,6 +995,7 @@ internal data class AutoFitFramingKey(
     val playback: List<AutoFramingPlayback>,
     val padding: Float = DEFAULT_FRAMING_PADDING,
     val shapePadding: Float = padding,
+    val orbit: Boolean = false,
 )
 
 internal fun autoFitFramingKey(
@@ -997,6 +1008,7 @@ internal fun autoFitFramingKey(
     playback: List<AutoFramingPlayback>,
     padding: Float = DEFAULT_FRAMING_PADDING,
     shapePadding: Float = padding,
+    orbit: Boolean = false,
 ) = AutoFitFramingKey(
     contentPadding = contentPadding,
     aspect = aspect,
@@ -1008,4 +1020,5 @@ internal fun autoFitFramingKey(
     playback = playback,
     padding = padding,
     shapePadding = shapePadding,
+    orbit = orbit,
 )

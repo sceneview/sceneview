@@ -166,8 +166,9 @@ import io.github.sceneview.node.setEnvironmentLight
  *                              placement — authored world positions then survive.
  * @param autoFitContent        Set to `true` with `cameraManipulator = null` for one-shot framing
  *                              of any content, including geometry. The default orbit already
- *                              frames a top-level model or sized splat with [autoCenterContent]
- *                              on and the camera left at its default pose. [SceneStage.Studio]
+ *                              frames one unscaled model or one sized splat with [autoCenterContent]
+ *                              on and the camera left at its default pose. A floor, `scaleToUnits`
+ *                              or a non-unit initial `scale` keeps the old view. [SceneStage.Studio]
  *                              frames the scene from three quarters. A custom orbit owns its pose.
  * @param animationEnvelope   Optional world-space pose boxes for [autoFitContent]. In automatic
  *                            mode this overrides the computed envelope without changing mode
@@ -183,8 +184,9 @@ import io.github.sceneview.node.setEnvironmentLight
  *                              and mixed scenes keep measured bounds with the sampled corners.
  *                              Pass [FitMode.Corners] to opt out of automatic selection.
  * @param framingPadding        Air around the opening view. The default [DEFAULT_FRAMING_PADDING]
- *                              aims for 87% fill on static models, closer in thumbnails, with
- *                              room for a horizontal turn. `0f` fits this angle edge to edge.
+ *                              aims for 87% fill on models, closer in thumbnails. An orbit leaves
+ *                              room for a horizontal turn even with sampled animation poses.
+ *                              `0f` fits the opening angle edge to edge.
  *                              Negative values allow cropping, down to `-0.5f` (2× fill).
  * @param contentPadding        The part of this view covered by a sheet, a panel or a bar. The
  *                              camera projects into what is left — optical centre and field of
@@ -398,14 +400,14 @@ fun SceneView(
     autoCenterContent: Boolean = true,
     /**
      * With `cameraManipulator = null`, opt into a one-shot fit for any content. The default
-     * orbit already homes on a top-level model or sized splat in an auto-centred scene with
+     * orbit already homes on one unscaled model or sized splat in an auto-centred scene with
      * an unplaced camera. New DSL nodes re-arm the fit. A turn leaves the camera alone.
      */
     autoFitContent: Boolean = false,
     /**
      * Air for automatic framing, including the default orbit and [SceneStage.Studio].
      * The fill target is `1 / (1 + padding)` with a container-dependent default. Positive
-     * values leave turning room on static models. Zero fits the opening angle and negative
+     * values leave turning room for an orbit. Zero fits the opening angle and negative
      * values zoom in, allowing a crop (`-0.2f` targets 125% fill, limited to 200%).
      */
     framingPadding: Float = DEFAULT_FRAMING_PADDING,
@@ -2343,8 +2345,8 @@ fun rememberOnGestureListener(
  *
  * Never pass a *live* value such as `cameraNode.worldPosition`: the camera node follows the
  * manipulator, so that value changes on every orbit and each recomposition would rebuild the
- * manipulator under the user's finger. To start from the camera node's position, leave the
- * `cameraManipulator` argument out — `SceneView`'s default does exactly that, without rebuilding.
+ * manipulator under the user's finger. When you place the camera node yourself, leaving out
+ * `cameraManipulator` starts the orbit at that position without rebuilding.
  *
  * [creator] is not a key: a lambda is a new instance whenever it captures a value that is
  * re-created on recomposition, which would rebuild the camera on every recomposition. A different
@@ -2366,10 +2368,10 @@ fun rememberOnGestureListener(
  *
  * @param orbitHomePosition Camera's initial eye position in **world space** (optional). Its
  *                          *length* is the framing distance under the default
- *                          `autoCenterContent = true` — see above. Omitting it does **not** give
- *                          you Filament's `(0, 0, 1)`: `SceneView`'s own default manipulator
- *                          passes `cameraNode.worldPosition`, i.e. `(0, 0.4, 2.75)` ≈ 2.78 m for
- *                          the default [CameraNode]. The built-in double tap toggles between a
+ *                          `autoCenterContent = true` — see above. A bare `rememberCameraManipulator()`
+ *                          leaves Filament's home unchanged. Omitting the `cameraManipulator` argument
+ *                          on `SceneView` uses automatic framing when available, otherwise the camera's
+ *                          position (`(0, 0.4, 2.75)` by default). The built-in double tap toggles between a
  *                          close-up and this position. Use [SceneCameraState.recenter] from code.
  *                          A new value rebuilds the manipulator (compared by value).
  * @param targetPosition    Point in world space the camera orbits around and initially looks at

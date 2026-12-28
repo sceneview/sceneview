@@ -49,8 +49,9 @@ import kotlin.math.sqrt
  *   closer in a thumbnail than on a full screen. Orbit, pan and pinch start from there. Once the
  *   person has moved the camera it is theirs: a new size of the view or one more node does not
  *   frame the scene again. [SceneCameraState.recenter] returns to the three-quarter view using
- *   the current content and viewport. Entirely new content frames itself. An activity that is created
- *   again (a rotation without `configChanges`) starts from the framed view, as any scene does.
+ *   the current content and viewport. Entirely new content frames itself at the angle the person
+ *   chose. An activity that is created again (a rotation without `configChanges`) starts from
+ *   the framed view, as any scene does.
  *
  * The shape is the object's silhouette seen from below, taken once when its shape has held for a
  * quarter of a second, smoothly crossfading over the initial ellipse, and then carried along for
@@ -65,7 +66,8 @@ import kotlin.math.sqrt
  * to know for a model of several hundred meshes.
  *
  * [None], the default of `SceneView`, keeps the opaque black background and front view.
- * The default orbit homes on an auto-centred model or sized splat at its first frame.
+ * The default orbit homes on one auto-centred model at its original size or one sized splat.
+ * Other scenes, including a model on a floor, keep the previous camera distance.
  * Placing the camera, supplying an orbit or disabling auto-centring keeps your composition.
  *
  * What you pass to `SceneView` replaces its own part of the stage and leaves the others:
@@ -166,9 +168,6 @@ internal object StageLook {
 
     /** How far above the middle of the content the camera looks, as a share of its height. */
     val targetLift = 0.04f
-
-    /** Margin left around the content when it is orbited to its widest side. */
-    val orbitPadding = 0.05f
 }
 
 /**
@@ -178,17 +177,6 @@ internal object StageLook {
 internal fun stageFill(smallestSideDp: Float): Float = when {
     smallestSideDp < 160f -> 0.78f
     else -> 0.72f
-}
-
-/**
- * Share of the distance that holds every side of the content which the camera keeps. Under 1, a
- * long object orbited to its widest side grazes the edge instead of standing small from the
- * front; a thumbnail, which nobody orbits, is framed for the side it shows.
- */
-internal fun stageOrbitSlack(smallestSideDp: Float): Float = when {
-    smallestSideDp < 160f -> 0f
-    smallestSideDp < 360f -> 0.7f
-    else -> 0.85f
 }
 
 /** [stageFill] as the `padding` the framing functions take (`fill = 1 / (1 + padding)`). */
@@ -341,6 +329,8 @@ internal class StageState {
     )
 
     private var hasSubject = false
+    // Keep the side the person chose across replacements and subsequent viewport changes.
+    private var replacementDirection: Direction? = null
 
     /** A single framing decision for gestures, recentering and the frame loop. */
     fun applyPlan(base: StagePlan) {
@@ -349,13 +339,16 @@ internal class StageState {
 
     /** Called with the roots actually entering Filament, before their very first frame. */
     fun contentChanged(nodes: List<Node>) {
-        val subject = nodes.any { it.isFramingSubject }
+        val subject = nodes.canFrameByDefault()
         if (subject == hasSubject) return
         hasSubject = subject
         if (!plan.front) return
         if (!subject) {
+            // A loading placeholder can leave a frame with no model between two subjects.
+            val direction = if (nodes.all { it.isFramingHelper() }) currentDirection() else null
             giveLensBack()
             clear()
+            replacementDirection = direction
         }
         applyPlan(plan)
     }
@@ -366,6 +359,9 @@ internal class StageState {
      */
     var manipulator by mutableStateOf<CameraGestureDetector.DefaultCameraManipulator?>(null)
         private set
+
+    private fun currentDirection(): Direction? =
+        if (cameraTaken) manipulator?.getTransform()?.let { -it.z.xyz } else replacementDirection
 
     var density = 1f
     var isDark = false
@@ -565,6 +561,7 @@ internal class StageState {
         val recenter = recenterPending
         if (recenter) {
             recenterPending = false
+            replacementDirection = null
             cameraTaken = false
             scripted = false
             restingPose = null
@@ -600,6 +597,7 @@ internal class StageState {
             // Content that shares nothing with what was framed is another subject: it is framed
             // anew. Anything else leaves the camera where the person put it.
             if (nodes.isEmpty() || nodes.any { it in framedNodes }) return false
+            replacementDirection = currentDirection()
             cameraTaken = false
             homeEye = null
         }
@@ -617,7 +615,7 @@ internal class StageState {
         val modelPadding = if (framingPadding == DEFAULT_FRAMING_PADDING) {
             shapePadding(smallestSideDp)
         } else framingPadding
-        val direction = if (plan.front) {
+        val direction = replacementDirection ?: if (plan.front) {
             val y = DefaultCameraNode.DEFAULT_Y
             val z = DefaultCameraNode.DEFAULT_Z
             Direction(0f, -y, -z) * (1f / sqrt(y * y + z * z))
@@ -626,36 +624,17 @@ internal class StageState {
         )
         val framed = if (autoCentered) {
             fitState.maybeFitAutoCentered(
-                cameraNode, contentRoots.first(), padding, fitMode, animationEnvelope, direction, modelPadding
+                cameraNode, contentRoots.first(), padding, fitMode, animationEnvelope, direction, modelPadding, plan
             )
         } else {
             fitState.maybeFitFrom(
-                cameraNode, contentRoots, padding, fitMode, animationEnvelope, direction, modelPadding
+                cameraNode, contentRoots, padding, fitMode, animationEnvelope, direction, modelPadding, plan
             )
         }
         if (!framed) return false
-        val tight = fitState.lastFit ?: return false
+        val fit = fitState.lastFit ?: return false
         val bounds = fitState.lastFitBounds
-
-        // The tight fit is for this side of the content. An orbit must not push a long object far
-        // out of the view, so the camera stands no closer than a share of the distance that holds
-        // every side.
-        // A mesh shape already has its own turning room. Lifting a fitted animation envelope
-        // could crop a pose. A requested close-up must also survive here.
-        val adjustBox = !fitState.fittedSubject && padding > 0f && !plan.front
-        val orbitSafe = if (adjustBox) fitDistanceForBounds(
-            bounds = bounds,
-            verticalFovDegrees = framingVerticalFovDegrees(cameraNode.focalLength),
-            aspect = cameraNode.getViewPortAspect(),
-            padding = StageLook.orbitPadding,
-            elevationDegrees = StageLook.cameraElevationDegrees.toDouble(),
-        ) else 0f
-        val distance = max(tight.distance, orbitSafe * stageOrbitSlack(smallestSideDp))
-        // Looking a little above the middle: the content sits lower, where its shadow is, and
-        // leaves the top of a card to what the app writes there.
-        val target = if (adjustBox) tight.target + Position(y = bounds.extents.y * StageLook.targetLift)
-            else tight.target
-        val fit = CameraFit(eye = target - direction * distance, target = target)
+        val distance = fit.distance
 
         // A resize during the return can still change its destination. Another subject is framed at
         // once: a touch would stop the glide on its way there.
@@ -725,6 +704,7 @@ internal class StageState {
 
     fun clear() {
         manipulator = null
+        replacementDirection = null
         recenterPending = false
         returnClip = null
         settled = false

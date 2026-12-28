@@ -76,6 +76,7 @@ internal data class AutoFraming(
     val animationEnvelope: AnimationEnvelope?,
     val includeMeasuredPose: Boolean = false,
     val fitShape: Boolean = false,
+    val hasSubject: Boolean = false,
 )
 
 internal data class AutoFramingPlayback(
@@ -245,6 +246,7 @@ internal fun resolveAutoFraming(
         return AutoFraming(
             mode, null, includeMeasuredPose,
             fitShape = computeEnvelope && hasSubject && !hasMovingMesh,
+            hasSubject = hasSubject,
         )
     }
     val envelopes = selections.mapNotNull { selection ->
@@ -263,7 +265,7 @@ internal fun resolveAutoFraming(
             envelope.transformed(selection.node.worldTransform)
         }.getOrNull()
     }
-    return AutoFraming(mode, mergeEnvelopes(envelopes), includeMeasuredPose)
+    return AutoFraming(mode, mergeEnvelopes(envelopes), includeMeasuredPose, hasSubject = hasSubject)
 }
 
 /** Same visibility and exclusions as computeContentBounds. Never substitute a partial scene. */

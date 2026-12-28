@@ -73,7 +73,7 @@ fun ScanOnTheFloor() {
 
 - `scaleToUnits` replaces `scale`, which is then ignored.
 - `centerOrigin` makes that point the origin of the node. The scan turns and is scaled about it, by `rotation`, `scale` or two fingers, and `position` says where it goes.
-- A scan given either of them uses its subject box for centering and touch. From 4.88 the default orbit, Studio and `autoFitContent` can frame the sampled shape inside that box. Small clouds keep their box. With `apply = { isEditable = true }`, two fingers turn and scale it. Without either sizing option, `SceneView` leaves the scan where it is and it has no collision shape, as before 4.85.
+- A scan given either of them uses its subject box for centering and touch. From 4.88 the default orbit frames a single such scan by the sampled shape inside that box. Studio and `autoFitContent` can frame it alongside other objects. Small clouds keep their box. With `apply = { isEditable = true }`, two fingers turn and scale it. Without either sizing option, `SceneView` leaves the scan where it is and it has no collision shape, as before 4.85.
 - The size is the subject's. A scan always holds a few splats lost far away or under its floor, so the outermost 0.5% at each end of each axis are left out of the measure. They are still drawn.
 - If more than about 0.5% of the splats are lost under the floor, or 1% all around, the box grows to them. A capture that kept its surroundings is measured with them. Crop the scan first.
 - `centerOrigin` follows the axes of the file. For a Y-down file shown with `rotation = Rotation(x = 180f)`, the bottom is `Position(0f, 1f, 0f)`.

@@ -48,8 +48,9 @@ private fun Aabb.toBox() = Box(center.x, center.y, center.z, halfExtent.x, halfE
  * thread after loading, and cached per model, clip and sample count (the most recent eight
  * requests). [samples] is clamped to 2–120;
  * samples are evenly spaced from zero through the clip's last key, endpoints included.
- * Preparation is bounded to 4 MiB of keyframe floats, 4096 source nodes and 256 clips; models
- * exceeding those limits fall back.
+ * Preparation is bounded to 4 MiB of keyframe floats, 4096 source nodes and 256 clips. Models
+ * exceeding those limits fall back. For animation without a skin, use the suspending loader
+ * (including `rememberModelInstance`). Synchronous creation keeps only the rest box in that case.
  *
  * Each pose encloses its joints and transformed rigid boxes (origins when bounds are unavailable)
  * plus the rest mesh's overhang beyond their rest extent on each face. It also follows the

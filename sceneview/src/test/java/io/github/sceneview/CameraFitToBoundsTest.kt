@@ -163,6 +163,40 @@ class CameraFitToBoundsTest {
     }
 
     @Test
+    fun aHorizontalTurnFitsTheSameLongSubjectWithOrWithoutAnAnimation() {
+        val poses = listOf(
+            Aabb(halfExtent = Position(0.20f, 0.15f, 1f)),
+            Aabb(Position(y = 0.03f), Position(0.20f, 0.12f, 1f)),
+        )
+        val corners = poses.flatMap { it.framingProbes(FitMode.Corners) }
+        val silhouette = poses.flatMap { it.framingProbes(FitMode.Silhouette) }
+        val fov = verticalFovDegreesForFocalLength(28.0)
+        val aspect = 0.55
+        val elevation = Math.toDegrees(atan2(0.4, 2.75))
+        val look = direction(0.0, elevation)
+        fun fit(points: List<Position>, orbit: Boolean = true, padding: Float = 0.15f) =
+            fitFramingPoints(
+                poses.union(), points, look, fov, aspect, padding, orbit,
+                keepInside = if (points === silhouette) corners else emptyList(),
+            )!!
+        val static = fit(poses.first().framingProbes(FitMode.Corners))
+        for (framed in listOf(static, fit(corners), fit(silhouette))) {
+            assertEquals(static.distance, framed.distance, 0.01f)
+            for (yaw in 0 until 360 step 5) {
+                val eye = framed.target - direction(yaw.toDouble(), elevation) * framed.distance
+                val image = picture(corners, CameraFit(eye, framed.target), fov, aspect)
+                assertTrue("yaw $yaw clips", abs(image.centreX) + image.halfWidth <= 1.00001)
+                assertTrue("yaw $yaw clips", abs(image.centreY) + image.halfHeight <= 1.00001)
+            }
+        }
+        val fixed = fit(corners, orbit = false)
+        val tangent = fit(corners, padding = 0f)
+        assertTrue(static.distance > fixed.distance * 2)
+        assertEquals(1.0 / 1.15, picture(corners, fixed, fov, aspect).halfWidth, 1e-5)
+        assertEquals(1.0, picture(corners, tangent, fov, aspect).halfWidth, 1e-5)
+    }
+
+    @Test
     fun anAutomaticSilhouetteKeepsEverySampledPoseCornerInside() {
         val poses = listOf(
             Aabb(Position(x = -0.5f), Position(1f, 0.3f, 1f)),

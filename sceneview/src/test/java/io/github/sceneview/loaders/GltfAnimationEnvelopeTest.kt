@@ -135,7 +135,10 @@ class GltfAnimationEnvelopeTest {
             nodes.getJSONObject(0).remove("mesh")
             nodes.getJSONObject(2).put("mesh", 0)
         })
-        val (_, data, shapes) = parsed.framingData()
+        val synchronous = parsed.framingData()
+        assertNull("no extra rigid animation tracks on the main thread", synchronous.second)
+        assertTrue(synchronous.third.isEmpty())
+        val (_, data, shapes) = parsed.framingData(offMain = true)
         assertTrue("a static shape must never replace a clip", shapes.isEmpty())
         assertFalse(data!!.isFullySkinned)
         fun pose(name: String, sample: Int) =

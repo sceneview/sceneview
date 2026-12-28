@@ -250,16 +250,19 @@ internal object GltfLimits {
         /** Collect joint tips for the envelope, or a bounded set of supports for static meshes. */
         fun framingData(
             resource: (String) -> Buffer? = { null },
-            maxRigidVertices: Long = RIGID_VERTICES_ON_MAIN,
+            offMain: Boolean = false,
         ): Triple<FloatArray?, GltfAnimationData?, Map<Aabb, FramingShape>> {
+            val maxRigidVertices = if (offMain) RIGID_VERTICES_OFF_MAIN else RIGID_VERTICES_ON_MAIN
             val animations = json?.optJSONArray("animations")?.length() ?: 0
             val nodes = json?.optJSONArray("nodes")?.length() ?: 0
-            if (!GltfAnimationData.withinLimits(nodes, animations)) {
+            // Preserve the existing skin sampler. Only the suspending loader can afford to
+            // decode and retain up to 4 MiB of additional keyframes for an unskinned file.
+            if (!GltfAnimationData.withinLimits(nodes, animations) || !offMain && !hasSkins) {
                 val rest = restPoseBounds(resource, maxRigidVertices = maxRigidVertices)
-                // A synchronous createModel may be on the UI thread. Large meshes get their
-                // shapes only in the suspending loader, before it publishes the instance.
-                val budget = if (maxRigidVertices == RIGID_VERTICES_OFF_MAIN) 500_000L else 32_000L
-                return Triple(rest, null, framingShapes(resource, minOf(budget, maxRigidVertices)))
+                val shapes = if (animations == 0 && !hasSkins) {
+                    framingShapes(resource, if (offMain) 500_000L else 32_000L)
+                } else emptyMap()
+                return Triple(rest, null, shapes)
             }
             val tips = mutableMapOf<Int, GltfRestPose.JointTip>()
             val bounds = restPoseBounds(resource, tips, maxRigidVertices)

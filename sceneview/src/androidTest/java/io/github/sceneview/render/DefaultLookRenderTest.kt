@@ -234,12 +234,23 @@ class DefaultLookRenderTest {
                     stage = SceneStage.Studio,
                 ) { Cube(loaded) }
             }
-            // The silhouette of the shadow may still be fading in: the framing is what is compared.
-            val box = modelBox(staged)
-            assertTrue("nothing was drawn", box[2] > box[0])
-            for ((name, shot) in listOf("read" to read, "without gestures" to still)) {
+            val stillRead = screen.shoot("default_look_read_camera_no_manipulator") { loaded ->
+                val engine = rememberEngine()
+                SceneView(
+                    Modifier.fillMaxSize(),
+                    engine = engine,
+                    cameraNode = rememberCameraNode(engine),
+                    cameraManipulator = null,
+                    onFrame = shown(loaded),
+                    stage = SceneStage.Studio,
+                ) { Cube(loaded) }
+            }
+            // Only the orbit needs turning room. Reading the camera must preserve each view.
+            for ((reference, shot) in listOf(staged to read, still to stillRead)) {
+                val box = modelBox(reference)
+                assertTrue("nothing was drawn", box[2] > box[0])
                 val other = modelBox(shot)
-                assertTrue("$name: $other, staged: $box", box.zip(other).all { (a, b) -> kotlin.math.abs(a - b) <= 2 })
+                assertTrue("read $other, expected $box", box.zip(other).all { (a, b) -> kotlin.math.abs(a - b) <= 2 })
             }
         }
     }

@@ -85,14 +85,13 @@ class SceneStageTest {
     }
 
     @Test
-    fun `a thumbnail is filled more than a full screen, and framed for the side it shows`() {
+    fun `a thumbnail is filled more than a full screen`() {
         assertEquals(0.78f, stageFill(72f))
         assertEquals(0.72f, stageFill(200f))
         assertEquals(0.72f, stageFill(411f))
         assertEquals(1f / 0.72f - 1f, stagePadding(411f), 1e-6f)
-        assertEquals(0f, stageOrbitSlack(72f))
-        assertTrue(stageOrbitSlack(200f) < stageOrbitSlack(411f))
-        assertTrue(stageOrbitSlack(411f) <= 1f)
+        assertEquals(0.92f, framingFill(shapePadding(72f)), 1e-6f)
+        assertEquals(1f / 1.15f, framingFill(shapePadding(411f)), 1e-6f)
     }
 
     @Test

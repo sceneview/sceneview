@@ -78,7 +78,7 @@ class GltfRestPoseTest {
         assertEquals(1f, points.maxOf { it.y }, 1e-5f)
         // The triangle has no upper corners.
         assertTrue(points.filter { it.y > 0.9f }.all { kotlin.math.abs(it.x - 4f) < 1e-5f })
-        assertTrue(turned().framingData(maxRigidVertices = 2).third.isEmpty())
+        assertTrue(GltfFraming.read(parsed.json!!, 2) { _, _ -> error("over budget") }.isEmpty())
         assertTrue(turned(primitive = """, "targets": [{"POSITION": 0}]""").framingData().third.isEmpty())
         assertTrue(turned(primitive = """, "extensions": {"KHR_draco_mesh_compression": {}}""").framingData().third.isEmpty())
         assertTrue(rig().framingData().third.isEmpty())
@@ -105,8 +105,7 @@ class GltfRestPoseTest {
         val buffer = glb(json.toString(), bin.array())
         val parsed = GltfLimits.parse(buffer)
         assertTrue(parsed.framingData().third.isEmpty())
-        val shape = parsed.framingData(maxRigidVertices = GltfLimits.RIGID_VERTICES_OFF_MAIN)
-            .third.values.single()
+        val shape = parsed.framingData(offMain = true).third.values.single()
         buffer.array().fill(0)
         val points = mutableListOf<Position>()
         shape.appendTo(points, Transform(position = Position()))

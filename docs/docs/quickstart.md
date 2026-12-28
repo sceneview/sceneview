@@ -218,13 +218,16 @@ Hit **Run** on a physical device or an emulator with OpenGL ES 3.0. On first lau
 ### Fit the model in the available space
 
 From 4.88 on Android, `SceneView { ModelNode(instance) }` starts the default orbit with the
-model in view, even when the file uses centimetres. Studio uses the same fit from three
-quarters. Leave the camera at its default pose and keep `autoCenterContent` on for the front
-view. Once you start dragging or zooming, you control the camera.
+model in view, even when the file uses centimetres. Keep the camera and `autoCenterContent`
+at their defaults. For this front view, put a single model in the scene and omit
+`scaleToUnits` and `scale`. Adding a floor or a second model keeps the old camera distance.
+Studio frames the whole scene from three quarters. Once you start dragging or zooming, you
+control the camera. Switching models keeps your viewing angle.
 
-The camera leaves room for a horizontal turn. A long object seen end-on can therefore
-start smaller. To fill a fixed view at its opening angle, use
-`SceneView(framingPadding = 0f) { ModelNode(instance) }`. Use a negative value such as
+An orbit leaves room for a horizontal turn, including sampled animation poses. A long object
+seen end-on can therefore start smaller. To fill the opening view, use
+`SceneView(framingPadding = 0f) { ModelNode(instance) }`. Turning the camera can then crop
+the object. Use a negative value such as
 `-0.1f` for an intentional close-up that can crop the edges. A panel covering the view
 belongs in `contentPadding`.
 

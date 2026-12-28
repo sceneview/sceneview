@@ -21,6 +21,8 @@ import io.github.sceneview.math.Transform
 import io.github.sceneview.node.CameraNode
 import io.github.sceneview.node.FilamentWithoutJni
 import io.github.sceneview.node.LightNode
+import io.github.sceneview.node.ModelNode
+import io.github.sceneview.node.ModelNodeRenderableFrameWorkTest
 import io.github.sceneview.node.Node
 import io.github.sceneview.node.RenderableNode
 import io.github.sceneview.testing.HeadlessComposition
@@ -273,6 +275,55 @@ class SceneCameraStateTest {
             if (settled != fresh) wrong += "$case: $settled instead of $fresh"
         }
         assertEquals(emptyList<String>(), wrong)
+    }
+
+    @Test
+    @Config(shadows = [
+        ModelNodeRenderableFrameWorkTest.OneEntityInstance::class,
+        ModelNodeRenderableFrameWorkTest.Renderables::class,
+    ])
+    fun aReplacementKeepsTheViewingDirectionUntilAnExplicitRecenter() {
+        fun model(size: Float): ModelNode {
+            ModelNodeRenderableFrameWorkTest.Renderables.halfExtent = FloatArray(3) { size }
+            return ModelNode(FilamentWithoutJni.modelInstance(engine), autoAnimate = false)
+        }
+        val light = LightNode(engine, 8)
+        val swaps = listOf(SceneStage.None to false, SceneStage.None to true, SceneStage.Studio to false)
+        for ((preset, gap) in swaps) {
+            stage.clear()
+            fit.reset()
+            camera.resizeViewport(800, 600)
+            stage.applyPlan(resolveStage(preset, null, null, true, autoCenterContent = true))
+            val initial = listOf(model(1f), light)
+            stage.contentChanged(initial)
+            assertTrue(stage.plan.framing)
+            assertTrue(frame(initial))
+            val home = orbit.getTransform().z.xyz
+            stage.onTouch()
+            orbit.grabBegin(0, 0, false)
+            orbit.grabUpdate(120, 0)
+            orbit.grabEnd()
+            orbit.stopInertia()
+            frame(initial)
+            val turned = orbit.getTransform().z.xyz
+            assertTrue(stage.cameraTaken)
+            assertTrue(length(turned - home) > 0.05f)
+            val before = fit.fitDistance
+            if (gap) stage.contentChanged(listOf(light))
+            val next = listOf(model(10f), light)
+            stage.contentChanged(next)
+            assertTrue(stage.plan.framing)
+            fit.reset()
+            assertTrue(frame(next))
+            assertTrue(fit.fitDistance > 5f * before)
+            assertEquals(0f, length(turned - orbit.getTransform().z.xyz), 1e-5f)
+            camera.resizeViewport(450, 900)
+            frame(next)
+            assertEquals(0f, length(turned - orbit.getTransform().z.xyz), 1e-5f)
+            stage.requestRecenter()
+            repeat(60) { frame(next) }
+            assertEquals(0f, length(home - orbit.getTransform().z.xyz), 1e-5f)
+        }
     }
 
     @Test

@@ -161,20 +161,32 @@ internal fun Node.countedBox(): Aabb? = when {
     else -> null
 }?.toAabb()?.takeUnless { it.isEmpty }
 
-internal val Node.isFramingSubject: Boolean
-    get() = this is ModelNode || this is SplatNode && measuredBox != null
-
-/** Once loaded, a model has all its meshes. Its next diagonal may just be a turn. */
-internal fun Collection<Node>.isLoadedSubject(): Boolean {
-    var found = false
+/**
+ * Only a viewer with one subject can infer what should fill the screen. A plane, a second model
+ * or even a group whose children have yet to arrive belongs to an app-authored composition.
+ * The file's own nodes are part of the subject. Check only on attachment and while settling.
+ */
+internal fun Collection<Node>.canFrameByDefault(): Boolean {
+    var subject: Node? = null
     for (node in this) {
-        if (node.isFramingSubject) found = true
-        else if (node !is ShadowGroundNode && node !is ContactShadowNode && node !is LightNode &&
-            node !is StageGroundNode && node.countedBox() == null
-        ) return false
+        if (node.isFramingHelper()) continue
+        if (subject != null) return false
+        when (node) {
+            is ModelNode -> if (!node.hasDefaultFramingSize) return false
+            is SplatNode -> if (node.measuredBox == null) return false
+            else -> return false
+        }
+        subject = node
     }
-    return found
+    val root = subject ?: return false
+    fun owned(node: Node): Boolean = node.isFramingHelper() ||
+        node is ModelNode.ChildNode && root is ModelNode && node.modelInstance === root.modelInstance &&
+            node.childNodes.all(::owned)
+    return root.childNodes.all(::owned)
 }
+
+internal fun Node.isFramingHelper() = childNodes.isEmpty() &&
+    (this is LightNode || this is ShadowGroundNode || this is ContactShadowNode || this is StageGroundNode)
 
 /** Transform each renderable's corners before taking extrema, boxing the scene only once. */
 internal class BoundsAccumulator {
@@ -478,7 +490,7 @@ class SceneAutoCenterState {
             }
             hasCentered = true
         }
-        gate.recordFraming(diagonal, complete = contentRoot.childNodes.isLoadedSubject())
+        gate.recordFraming(diagonal, complete = contentRoot.childNodes.canFrameByDefault())
         return framed
     }
 

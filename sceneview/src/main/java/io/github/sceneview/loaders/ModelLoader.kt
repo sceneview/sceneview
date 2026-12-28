@@ -795,7 +795,7 @@ class ModelLoader(
                 // Every vertex of a skinned mesh is moved by its joints: off the main thread.
                 val (restPose, animationData, shapes) = withContext(Dispatchers.Default) {
                     val loaded = resources.toMap()
-                    gltf.framingData(loaded::get, GltfLimits.RIGID_VERTICES_OFF_MAIN)
+                    gltf.framingData(loaded::get, offMain = true)
                 }
                 val pickGeometry =
                     if (keepsTriangles) withContext(Dispatchers.Default) { gltf.pickGeometry(resources.toMap()::get) } else null
