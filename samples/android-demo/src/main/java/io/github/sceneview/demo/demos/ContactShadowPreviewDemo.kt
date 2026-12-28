@@ -1025,15 +1025,14 @@ private fun SceneScope.ComparisonLabels(onWall: Boolean, shadowsEnabled: Boolean
         rotation = Rotation(x = if (onWall) 0f else -90f),
         scale = Scale(1f, if (onWall) 1f else CONTACT_FLOOR_LABEL_STRETCH, 1f),
     ) {
-        // Keyed on the width: a TextNode keeps the size it was made with.
-        for ((text, x) in listOf(with to -halfX, without to halfX)) key(width, x < 0f) {
+        for ((text, x) in listOf(with to -halfX, without to halfX)) key(x < 0f) {
             TextNode(
                 text = text,
-                fontSize = CONTACT_LABEL_FONT_PX,
-                textColor = if (isDark) CONTACT_LABEL_DARK else CONTACT_LABEL_LIGHT,
-                backgroundColor = android.graphics.Color.TRANSPARENT,
-                widthMeters = width,
-                heightMeters = width / 4f, // the text's picture is 4:1
+                rotation = Rotation(0f),
+                color = if (isDark) CONTACT_LABEL_DARK else CONTACT_LABEL_LIGHT,
+                backgroundColor = Color.Transparent,
+                maxWidth = width,
+                height = width / 6f,
                 position = Position(x = x),
                 apply = {
                     isShadowCaster = false
@@ -1186,9 +1185,8 @@ private const val MANUAL_GAP_EPSILON: Float = 0.0001f
 private const val TOUCHDOWN_SNAP_METERS: Float = 0.004f
 private const val LARGE_FONT_STACK_THRESHOLD: Float = 1.3f
 
-private const val CONTACT_LABEL_FONT_PX: Float = 52f
-private const val CONTACT_LABEL_LIGHT: Int = 0xFF2C3950.toInt()
-private const val CONTACT_LABEL_DARK: Int = 0xFFE6EEFC.toInt()
+private val CONTACT_LABEL_LIGHT = Color(0xFF2C3950)
+private val CONTACT_LABEL_DARK = Color(0xFFE6EEFC)
 private const val CONTACT_FLOOR_LABEL_STRETCH: Float = 1.9f
 private val CONTACT_FLOOR_LABEL_POSITION = Position(y = 0.006f, z = 0.25f)
 private val CONTACT_WALL_LABEL_POSITION = Position(y = -0.07f, z = 0.006f)

@@ -99,6 +99,22 @@ internal class NativeLookAtCache {
 
 internal fun shortestOrbitAngle(angle: Float): Float = atan2(sin(angle), cos(angle))
 
+// Match the original 0.003 radians/px on a 1080-wide phone, upright or on its side: a model is
+// framed by the shorter side of the view, so its surface follows the finger at any size. One scale
+// for both axes keeps a diagonal a diagonal. Release velocities use the same reference pixels.
+internal const val ORBIT_RADIANS_PER_PIXEL = 0.003f
+
+internal fun orbitPixelScale(width: Int, height: Int): Float =
+    minOf(width, height).let { if (it > 0) 1080f / it else 1f }
+
+/** The pointer uses Filament's bottom-left origin. A rightward drag turns the eye left. */
+internal fun orbitByDrag(
+    pose: CameraOrbitPose, dx: Float, dy: Float, limit: OrbitPitchLimit, homePitch: Float,
+): CameraOrbitPose = pose.copy(
+    yaw = pose.yaw - dx * ORBIT_RADIANS_PER_PIXEL,
+    pitch = clampOrbitPitch(pose.pitch - dy * ORBIT_RADIANS_PER_PIXEL, limit, homePitch),
+)
+
 /** Apply native pointer motion in the basis and scale of the visible camera. */
 internal fun applyOrbitInput(
     pose: CameraOrbitPose,

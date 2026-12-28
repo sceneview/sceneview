@@ -522,7 +522,8 @@ SceneView(
 
 Pass a custom `creator` to `rememberCameraManipulator`. On the default orbit manipulator,
 `minZoomDistanceFactor` and `maxZoomDistanceFactor` clamp the camera distance as multiples of
-its starting distance. The pinch follows the fingers on every screen (fingers spread by 1.4,
+its starting distance. From 4.88, a drag as long as the shorter side of the view orbits about
+half a turn at any resolution. The pinch follows the fingers on every screen (fingers spread by 1.4,
 camera 1.4 times closer); `pinchZoomSensitivity` makes it zoom further or less for the same spread. Combine with
 `editableScaleRange` on interactive nodes to limit pinch-to-scale on individual objects.
 

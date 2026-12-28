@@ -598,7 +598,7 @@ Key consequences:
 
 ## Node
 
-Invisible transform group and pivot node. Use it to position, rotate, scale, hide, or enable touch editing on several child nodes together, or to give a fixed orientation to a child that has no `rotation` parameter (such as `TextNode`).
+Invisible transform group and pivot node. Use it to position, rotate, scale, hide, or enable touch editing on several child nodes together, or to give a fixed orientation to a child that has no `rotation` parameter (such as `BillboardNode`).
 
 <p class="sv-no-preview-note">No standalone preview capture: <code>Node</code> has no mesh of its own and is only visible when it wraps child nodes.</p>
 
@@ -1214,8 +1214,6 @@ A smooth UV sphere centered on `center`.
 ```kotlin
 SphereNode(
     radius = 0.35f,
-    stacks = 24,
-    slices = 24,
     color = Color.LightGray, metallic = 1f, roughness = 0.1f
 )
 ```
@@ -1229,15 +1227,20 @@ SphereNode(
 fun SphereNode(
     radius: Float = Sphere.DEFAULT_RADIUS,
     center: Position = Sphere.DEFAULT_CENTER,
-    stacks: Int = Sphere.DEFAULT_STACKS,   // horizontal subdivisions
-    slices: Int = Sphere.DEFAULT_SLICES,   // vertical subdivisions
+    stacks: Int = 0, // automatic
+    slices: Int = 0, // automatic
     color: androidx.compose.ui.graphics.Color = Color.Unspecified,
     metallic: Float = 0f, roughness: Float = 0.4f,
     // …transform params…
 )
 ```
 
-Low-poly: `stacks = 8, slices = 8`. Smooth: `stacks = 32, slices = 32`. Changes to `stacks` / `slices` rebuild the mesh.
+From 4.88, Android Compose adjusts spheres, cylinders, cones and tori to their projected
+radius. Leave the counts at zero for 24 to 96 sides, with half as many latitude bands
+on spheres. The tube of a torus adapts separately. Mesh changes are spread across frames
+and spheres and tori share a vertex budget. Supply any count to lock the mesh, for example
+`stacks = 8, slices = 8` or `sideCount = 6`. A missing second count then uses the
+geometry builder's default. Imperative builders keep their fixed counts.
 
 ---
 
@@ -1260,7 +1263,6 @@ A cylinder along the Y axis with top and bottom caps.
 CylinderNode(
     radius = 0.25f,
     height = 0.65f,
-    sideCount = 24,
     rotation = Rotation(x = 20f, y = 30f),
     color = Color.Gray, metallic = 0.6f, roughness = 0.35f
 )
@@ -1276,7 +1278,7 @@ fun CylinderNode(
     radius: Float = Cylinder.DEFAULT_RADIUS, // 1.0f
     height: Float = Cylinder.DEFAULT_HEIGHT, // 2.0f
     center: Position = Cylinder.DEFAULT_CENTER,
-    sideCount: Int = Cylinder.DEFAULT_SIDE_COUNT, // 24
+    sideCount: Int = 0, // automatic
     color: androidx.compose.ui.graphics.Color = Color.Unspecified,
     metallic: Float = 0f, roughness: Float = 0.4f,
     // …transform params…
@@ -1304,7 +1306,6 @@ A cone pointing upward along the Y axis with a circular base cap. Useful for arr
 ConeNode(
     radius = 0.35f,
     height = 0.7f,
-    sideCount = 24,
     rotation = Rotation(x = 20f, y = 30f),
     color = Color(0xFFEAECEF), roughness = 0.45f
 )
@@ -1320,7 +1321,7 @@ fun ConeNode(
     radius: Float = 1.0f,                 // base radius
     height: Float = 2.0f,
     center: Position = Position(0f),
-    sideCount: Int = 24,                   // polygon resolution
+    sideCount: Int = 0, // automatic
     color: androidx.compose.ui.graphics.Color = Color.Unspecified,
     metallic: Float = 0f, roughness: Float = 0.4f,
     // …transform params…
@@ -1363,8 +1364,8 @@ fun TorusNode(
     majorRadius: Float = 1.0f,             // center-to-tube distance
     minorRadius: Float = 0.3f,             // tube thickness
     center: Position = Position(0f),
-    majorSegments: Int = 32,               // ring resolution
-    minorSegments: Int = 16,               // tube cross-section resolution
+    majorSegments: Int = 0, // automatic
+    minorSegments: Int = 0, // automatic
     color: androidx.compose.ui.graphics.Color = Color.Unspecified,
     metallic: Float = 0f, roughness: Float = 0.4f,
     // …transform params…
@@ -1471,7 +1472,8 @@ fun PlaneNode(
 ## ShadowGround
 
 **From SceneView 4.83.0.** Experimental, for `SceneView`; in `ARSceneView`, use `ShadowReceiverPlane(plane = plane)`. A horizontal surface that darkens the scene only where a model casts a
-directional-light shadow. Place it at the model's floor height. It does not intercept touches.
+directional-light shadow. From 4.88, it fits the visible shadow casters in its group,
+follows their lowest point and fades to transparent at its edges. It does not intercept touches.
 
 <div class="sv-node-demo" markdown="1">
 <div class="sv-node-demo__media" markdown="1">
@@ -1484,26 +1486,19 @@ directional-light shadow. Place it at the model's floor height. It does not inte
 <div class="sv-node-demo__code" markdown="1">
 
 ```kotlin
-SceneView {
+SceneView(stage = SceneStage(groundShadow = false)) {
     SphereNode(radius = 0.5f, color = Color.White)
-    LightNode(
-        type = LightManager.Type.DIRECTIONAL,
-        apply = {
-            direction(-0.5f, -1f, -0.5f)
-            intensity(100_000f)
-            castShadows(true)
-        }
-    )
-    ShadowGround(
-        size = Size(10f, 0f, 10f),
-        position = Position(0f, -0.5f, 0f),
-        shadowIntensity = 0.6f
-    )
+    ShadowGround()
 }
 ```
 
 </div>
 </div>
+
+Use `position = Position(0f)` to keep the floor still under a jumping object.
+A fixed `size = Size(10f, 0f, 10f)` skips fitting and defaults to the origin.
+Adjust `shadowIntensity` between 0 and 1 (default 0.6). For grazing light, choose a
+larger size to keep a long shadow fully visible.
 
 With a JPEG, PNG or WebP panorama loaded by
 `rememberEnvironment(environmentLoader, url)` (v4.84+; `rememberEquirectEnvironment` in 4.83), SceneView automatically
@@ -1792,21 +1787,26 @@ rounded background — and shown on a flat quad that can turn toward the camera.
 ```kotlin
 fun TextNode(
     text: String,
-    fontSize: Float = 48f,                 // pixels in the label bitmap, not meters
-    textColor: Int = android.graphics.Color.WHITE,
-    backgroundColor: Int = 0xCC000000.toInt(),
+    color: androidx.compose.ui.graphics.Color = Color.White,
+    height: Float = 0.1f,
+    maxWidth: Float? = null,
+    backgroundColor: androidx.compose.ui.graphics.Color = Color(0xCC000000),
     typeface: android.graphics.Typeface = android.graphics.Typeface.DEFAULT_BOLD,
-    widthMeters: Float = 0.6f,
-    heightMeters: Float = 0.2f,
     position: Position = Position(x = 0f),
+    rotation: Rotation? = null,
     scale: Scale = Scale(1f),
-    cameraPositionProvider: (() -> Position)? = null,
+    cameraPositionProvider: (() -> Position)? = { … }, // scene camera
     apply: TextNode.() -> Unit = {},
     content: (@Composable NodeScope.() -> Unit)? = null
 )
 ```
 
-Read once by `TextNode`: `widthMeters`, `heightMeters`.
+From Android 4.88, `TextNode("Hello")` faces the scene camera. The label is `height` meters
+tall including padding. Its width follows the measured single line, including changes to the
+text or typeface. An optional `maxWidth` shrinks both dimensions to fit. Colors use
+`androidx.compose.ui.graphics.Color`. Use `backgroundColor = Color.Transparent` for letters alone.
+A fixed local `rotation` overrides the camera. Use `Rotation(0f)` for a wall or
+`Rotation(x = -90f)` for a tabletop.
 
 ### Example
 
@@ -1821,19 +1821,14 @@ Read once by `TextNode`: `widthMeters`, `heightMeters`.
 <div class="sv-node-demo__code" markdown="1">
 
 ```kotlin
-val engine = rememberEngine()
-val cameraNode = rememberCameraNode(engine)
-
-SceneView(engine = engine, cameraNode = cameraNode) {
+SceneView {
+    TextNode("Hello")
     TextNode(
-        text = "Hello 3D",
-        fontSize = 64f,
-        widthMeters = 1.5f,
-        heightMeters = 0.375f,
-        position = Position(0f, 1.5f, -2f),
-        cameraPositionProvider = {
-            cameraNode.worldPosition
-        }
+        "Entrance",
+        color = Color.White,
+        height = 0.08f,
+        position = Position(y = -0.3f),
+        rotation = Rotation(x = -90f)
     )
 }
 ```
@@ -1843,10 +1838,10 @@ SceneView(engine = engine, cameraNode = cameraNode) {
 
 ### Gotchas
 
-- **It faces the camera only when given a `cameraPositionProvider`.** Without one the label
-  keeps its parent's orientation. There is no `rotation` parameter — wrap `TextNode` inside `Node(rotation = Rotation(y = …))` to mount text flat on a wall.
-- **The size of the label is `widthMeters` × `heightMeters`**, not `fontSize`: the bitmap is
-  512 × 128 px and is stretched over the quad, so keep the 4:1 ratio or the glyphs deform.
+- `cameraPositionProvider = null` keeps the label aligned with its parent. A custom provider can
+  keep an off-center label parallel to the screen. See [camera facing](#what-facing-the-camera-means).
+- The bitmap is measured once per string and typeface. A change of texture resolution recreates
+  the node and runs `apply` again. Moving the label or changing its height reuses the texture.
 
 For multi-line or styled text, prefer [ViewNode](#viewnode) with a `Text()` inside — it supports typography, rich formatting, layout.
 
@@ -1978,8 +1973,8 @@ fun CameraFacingBadge(bitmap: android.graphics.Bitmap) {
 
 ### What "facing the camera" means
 
-[ViewNode](#viewnode) uses the active camera or your `cameraPositionProvider` when `rotation` is null.
-An explicit rotation fixes the panel. On `BillboardNode`, `TextNode` and the deprecated
+[ViewNode](#viewnode) and [TextNode](#textnode) use the active camera or your `cameraPositionProvider` when `rotation` is null.
+An explicit rotation fixes the panel. On `BillboardNode` and the deprecated
 `ViewNode(windowManager = …)`, the provider defaults to `null` and takes precedence over rotation
 when set.
 
@@ -2467,8 +2462,7 @@ ModelNode(
     // This label follows the ship too, and turns toward the camera.
     TextNode(
         text = "SS SceneView",
-        position = Position(0f, 2.5f, 0f),
-        cameraPositionProvider = { cameraNode.worldPosition }
+        position = Position(0f, 2.5f, 0f)
     )
 }
 ```

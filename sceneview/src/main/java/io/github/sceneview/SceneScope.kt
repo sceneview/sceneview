@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.colorspace.ColorSpaces
 import androidx.compose.ui.graphics.takeOrElse
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import com.google.android.filament.Box
@@ -74,6 +75,7 @@ import io.github.sceneview.node.CubeNode as CubeNodeImpl
 import io.github.sceneview.node.CylinderNode as CylinderNodeImpl
 import io.github.sceneview.node.GeometryNode as GeometryNodeImpl
 import io.github.sceneview.node.ImageNode as ImageNodeImpl
+import io.github.sceneview.node.LABEL_EM
 import io.github.sceneview.node.LightNode as LightNodeImpl
 import io.github.sceneview.node.LineNode as LineNodeImpl
 import io.github.sceneview.node.MeshNode as MeshNodeImpl
@@ -94,6 +96,7 @@ import io.github.sceneview.node.TorusNode as TorusNodeImpl
 import io.github.sceneview.node.TubeNode as TubeNodeImpl
 import io.github.sceneview.node.VideoNode as VideoNodeImpl
 import io.github.sceneview.node.ViewNode as ViewNodeImpl
+import io.github.sceneview.node.measureLabel
 import io.github.sceneview.node.ownedComposeView
 import io.github.sceneview.utils.DebugStats
 import io.github.sceneview.utils.SceneDebugOverlay
@@ -715,8 +718,8 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      *
      * @param radius           Radius of the sphere in meters.
      * @param center           Center of the sphere in local space.
-     * @param stacks           Number of horizontal subdivisions.
-     * @param slices           Number of vertical subdivisions.
+     * @param stacks           Number of horizontal subdivisions. Leave both counts at zero for screen-size detail.
+     * @param slices           Number of vertical subdivisions. Leave both counts at zero for screen-size detail.
      * @param materialInstance The material instance to apply.
      * @param position         World-space position.
      * @param rotation         World-space rotation (Euler angles in degrees).
@@ -729,8 +732,8 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
     fun SphereNode(
         radius: Float = Sphere.DEFAULT_RADIUS,
         center: Position = Sphere.DEFAULT_CENTER,
-        stacks: Int = Sphere.DEFAULT_STACKS,
-        slices: Int = Sphere.DEFAULT_SLICES,
+        stacks: Int = 0,
+        slices: Int = 0,
         materialInstance: MaterialInstance?,
         position: Position = Position(x = 0f),
         rotation: Rotation = Rotation(x = 0f),
@@ -738,18 +741,27 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         apply: SphereNodeImpl.() -> Unit = {},
         content: (@Composable NodeScope.() -> Unit)? = null
     ) {
+        val automatic = stacks == 0 && slices == 0
+        val fixedStacks = if (stacks == 0) Sphere.DEFAULT_STACKS else stacks
+        val fixedSlices = if (slices == 0) Sphere.DEFAULT_SLICES else slices
         val node = remember(engine) {
             SphereNodeImpl(
                 engine = engine,
                 radius = radius,
                 center = center,
-                stacks = stacks,
-                slices = slices,
+                stacks = if (automatic) 12 else fixedStacks,
+                slices = if (automatic) 24 else fixedSlices,
                 materialInstance = materialInstance
-            ).apply(apply)
+            ).apply(apply).also { it.adaptiveDetail = automatic }
         }
         OnChangeEffect(radius, center, stacks, slices) {
-            node.updateGeometry(radius = radius, center = center, stacks = stacks, slices = slices)
+            val keepDetail = automatic && node.adaptiveDetail
+            node.adaptiveDetail = automatic
+            node.updateGeometry(
+                radius = radius, center = center,
+                stacks = if (keepDetail) node.geometry.stacks else if (automatic) 12 else fixedStacks,
+                slices = if (keepDetail) node.geometry.slices else if (automatic) 24 else fixedSlices,
+            )
         }
         MaterialEffect(node, materialInstance)
         TransformEffects(node, position, rotation, scale)
@@ -762,8 +774,8 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
     fun SphereNode(
         radius: Float = Sphere.DEFAULT_RADIUS,
         center: Position = Sphere.DEFAULT_CENTER,
-        stacks: Int = Sphere.DEFAULT_STACKS,
-        slices: Int = Sphere.DEFAULT_SLICES,
+        stacks: Int = 0,
+        slices: Int = 0,
         color: Color = Color.Unspecified,
         metallic: Float = kMaterialDefaultMetallic,
         roughness: Float = kMaterialDefaultRoughness,
@@ -790,7 +802,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * @param radius           Radius of the cylinder in meters.
      * @param height           Height of the cylinder in meters.
      * @param center           Center of the cylinder in local space.
-     * @param sideCount        Number of sides (polygon resolution of the cylinder).
+     * @param sideCount        Fixed side count, or zero to adapt to the projected radius.
      * @param materialInstance The material instance to apply.
      * @param position         World-space position.
      * @param rotation         World-space rotation (Euler angles in degrees).
@@ -804,7 +816,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         radius: Float = Cylinder.DEFAULT_RADIUS,
         height: Float = Cylinder.DEFAULT_HEIGHT,
         center: Position = Cylinder.DEFAULT_CENTER,
-        sideCount: Int = Cylinder.DEFAULT_SIDE_COUNT,
+        sideCount: Int = 0,
         materialInstance: MaterialInstance?,
         position: Position = Position(x = 0f),
         rotation: Rotation = Rotation(x = 0f),
@@ -812,19 +824,23 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         apply: CylinderNodeImpl.() -> Unit = {},
         content: (@Composable NodeScope.() -> Unit)? = null
     ) {
+        val automatic = sideCount == 0
         val node = remember(engine) {
             CylinderNodeImpl(
                 engine = engine,
                 radius = radius,
                 height = height,
                 center = center,
-                sideCount = sideCount,
+                sideCount = if (automatic) 24 else sideCount,
                 materialInstance = materialInstance
-            ).apply(apply)
+            ).apply(apply).also { it.adaptiveDetail = automatic }
         }
         OnChangeEffect(radius, height, center, sideCount) {
+            val keepDetail = automatic && node.adaptiveDetail
+            node.adaptiveDetail = automatic
             node.updateGeometry(
-                radius = radius, height = height, center = center, sideCount = sideCount
+                radius = radius, height = height, center = center,
+                sideCount = if (keepDetail) node.geometry.sideCount else if (automatic) 24 else sideCount
             )
         }
         MaterialEffect(node, materialInstance)
@@ -839,7 +855,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         radius: Float = Cylinder.DEFAULT_RADIUS,
         height: Float = Cylinder.DEFAULT_HEIGHT,
         center: Position = Cylinder.DEFAULT_CENTER,
-        sideCount: Int = Cylinder.DEFAULT_SIDE_COUNT,
+        sideCount: Int = 0,
         color: Color = Color.Unspecified,
         metallic: Float = kMaterialDefaultMetallic,
         roughness: Float = kMaterialDefaultRoughness,
@@ -866,7 +882,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * @param radius           Base radius in meters.
      * @param height           Height of the cone in meters.
      * @param center           Center of the cone in local space.
-     * @param sideCount        Number of sides (polygon resolution).
+     * @param sideCount        Fixed side count, or zero to adapt to the projected radius.
      * @param materialInstance The material instance to apply.
      * @param position         World-space position.
      * @param rotation         World-space rotation (Euler angles in degrees).
@@ -880,7 +896,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         radius: Float = Cone.DEFAULT_RADIUS,
         height: Float = Cone.DEFAULT_HEIGHT,
         center: Position = Cone.DEFAULT_CENTER,
-        sideCount: Int = Cone.DEFAULT_SIDE_COUNT,
+        sideCount: Int = 0,
         materialInstance: MaterialInstance?,
         position: Position = Position(x = 0f),
         rotation: Rotation = Rotation(x = 0f),
@@ -888,18 +904,24 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         apply: ConeNodeImpl.() -> Unit = {},
         content: (@Composable NodeScope.() -> Unit)? = null
     ) {
+        val automatic = sideCount == 0
         val node = remember(engine) {
             ConeNodeImpl(
                 engine = engine,
                 radius = radius,
                 height = height,
                 center = center,
-                sideCount = sideCount,
+                sideCount = if (automatic) 24 else sideCount,
                 materialInstance = materialInstance
-            ).apply(apply)
+            ).apply(apply).also { it.adaptiveDetail = automatic }
         }
         OnChangeEffect(radius, height, center, sideCount) {
-            node.updateGeometry(radius = radius, height = height, center = center, sideCount = sideCount)
+            val keepDetail = automatic && node.adaptiveDetail
+            node.adaptiveDetail = automatic
+            node.updateGeometry(
+                radius = radius, height = height, center = center,
+                sideCount = if (keepDetail) node.geometry.sideCount else if (automatic) 24 else sideCount
+            )
         }
         MaterialEffect(node, materialInstance)
         TransformEffects(node, position, rotation, scale)
@@ -913,7 +935,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         radius: Float = Cone.DEFAULT_RADIUS,
         height: Float = Cone.DEFAULT_HEIGHT,
         center: Position = Cone.DEFAULT_CENTER,
-        sideCount: Int = Cone.DEFAULT_SIDE_COUNT,
+        sideCount: Int = 0,
         color: Color = Color.Unspecified,
         metallic: Float = kMaterialDefaultMetallic,
         roughness: Float = kMaterialDefaultRoughness,
@@ -940,8 +962,8 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * @param majorRadius      Distance from centre to tube centre in meters.
      * @param minorRadius      Tube radius in meters.
      * @param center           Center of the torus in local space.
-     * @param majorSegments    Segments around the ring.
-     * @param minorSegments    Segments around the tube cross-section.
+     * @param majorSegments    Segments around the ring. Leave both counts at zero for screen-size detail.
+     * @param minorSegments    Segments around the tube cross-section. Leave both counts at zero for screen-size detail.
      * @param materialInstance The material instance to apply.
      * @param position         World-space position.
      * @param rotation         World-space rotation (Euler angles in degrees).
@@ -955,8 +977,8 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         majorRadius: Float = Torus.DEFAULT_MAJOR_RADIUS,
         minorRadius: Float = Torus.DEFAULT_MINOR_RADIUS,
         center: Position = Torus.DEFAULT_CENTER,
-        majorSegments: Int = Torus.DEFAULT_MAJOR_SEGMENTS,
-        minorSegments: Int = Torus.DEFAULT_MINOR_SEGMENTS,
+        majorSegments: Int = 0,
+        minorSegments: Int = 0,
         materialInstance: MaterialInstance?,
         position: Position = Position(x = 0f),
         rotation: Rotation = Rotation(x = 0f),
@@ -964,21 +986,27 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         apply: TorusNodeImpl.() -> Unit = {},
         content: (@Composable NodeScope.() -> Unit)? = null
     ) {
+        val automatic = majorSegments == 0 && minorSegments == 0
+        val fixedMajorSegments = if (majorSegments == 0) Torus.DEFAULT_MAJOR_SEGMENTS else majorSegments
+        val fixedMinorSegments = if (minorSegments == 0) Torus.DEFAULT_MINOR_SEGMENTS else minorSegments
         val node = remember(engine) {
             TorusNodeImpl(
                 engine = engine,
                 majorRadius = majorRadius,
                 minorRadius = minorRadius,
                 center = center,
-                majorSegments = majorSegments,
-                minorSegments = minorSegments,
+                majorSegments = if (automatic) 24 else fixedMajorSegments,
+                minorSegments = if (automatic) 12 else fixedMinorSegments,
                 materialInstance = materialInstance
-            ).apply(apply)
+            ).apply(apply).also { it.adaptiveDetail = automatic }
         }
         OnChangeEffect(majorRadius, minorRadius, center, majorSegments, minorSegments) {
+            val keepDetail = automatic && node.adaptiveDetail
+            node.adaptiveDetail = automatic
             node.updateGeometry(
-                majorRadius = majorRadius, minorRadius = minorRadius,
-                center = center, majorSegments = majorSegments, minorSegments = minorSegments
+                majorRadius = majorRadius, minorRadius = minorRadius, center = center,
+                majorSegments = if (keepDetail) node.geometry.majorSegments else if (automatic) 24 else fixedMajorSegments,
+                minorSegments = if (keepDetail) node.geometry.minorSegments else if (automatic) 12 else fixedMinorSegments,
             )
         }
         MaterialEffect(node, materialInstance)
@@ -993,8 +1021,8 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         majorRadius: Float = Torus.DEFAULT_MAJOR_RADIUS,
         minorRadius: Float = Torus.DEFAULT_MINOR_RADIUS,
         center: Position = Torus.DEFAULT_CENTER,
-        majorSegments: Int = Torus.DEFAULT_MAJOR_SEGMENTS,
-        minorSegments: Int = Torus.DEFAULT_MINOR_SEGMENTS,
+        majorSegments: Int = 0,
+        minorSegments: Int = 0,
         color: Color = Color.Unspecified,
         metallic: Float = kMaterialDefaultMetallic,
         roughness: Float = kMaterialDefaultRoughness,
@@ -1167,23 +1195,28 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
     }
 
     /**
-     * Invisible horizontal ground at [position]: only the shadow a directional light casts on it
-     * shows. It takes no touch and does not count when the camera frames the content.
+     * A horizontal surface showing only directional shadows, fading at its edges. By default
+     * it fits visible shadow casters in this group and follows their lowest point. The ground
+     * takes no touch and stays out of camera framing.
      *
-     * In AR, use one `ShadowReceiverPlane(plane)` per tracked plane instead: it follows the real floor.
+     * @param position Fixed local center in meters. Set it to keep a floor under a jumping object.
+     * @param size Fixed XZ dimensions in meters. Skips measuring and defaults [position] to the origin.
+     * @param shadowIntensity Opacity of full shadow, clamped to 0..1.
+     *
+     * In AR, use one `ShadowReceiverPlane(plane)` per tracked plane to follow the real floor.
      */
     @Composable
     @ExperimentalSceneViewApi
     fun ShadowGround(
-        size: Size = Size(10f, 0f, 10f),
-        position: Position = Position(0f),
+        size: Size? = null,
+        position: Position? = null,
         shadowIntensity: Float = 0.6f
     ) {
-        val node = remember(engine, materialLoader, size.x, size.z) {
+        val node = remember(engine, materialLoader, size?.x, size?.z) {
             io.github.sceneview.node.ShadowGroundNode(engine, materialLoader, size)
         }
-        DisposableEffect(node, position.x, position.y, position.z, shadowIntensity) {
-            node.position = position
+        DisposableEffect(node, position?.x, position?.y, position?.z, shadowIntensity) {
+            node.place(position)
             node.shadowIntensity = shadowIntensity
             onDispose {}
         }
@@ -1504,29 +1537,13 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
     // ── TextNode ──────────────────────────────────────────────────────────────────────────────────
 
     /**
-     * A 3D text label, which turns to face the camera when given a [cameraPositionProvider].
-     *
-     * Text is rendered to an Android [android.graphics.Bitmap] via [android.graphics.Canvas] and
-     * displayed on a flat quad.
-     *
-     * **Facing the camera** is opt-in and means the same thing on [BillboardNode], [TextNode] and
-     * [ViewNode]: with a [cameraPositionProvider] the quad does a full look-at — front toward the
-     * camera position, top toward world `+Y`, so it yaws and pitches and never rolls. Without one
-     * the label keeps the orientation of its parent.
-     *
-     * @param text                   The string to display.
-     * @param fontSize               Font size in pixels used when rendering the bitmap (default 48).
-     * @param textColor              ARGB text colour (default opaque white).
-     * @param backgroundColor        ARGB background fill colour (default semi-transparent black).
-     * @param widthMeters            Quad width in meters (default 0.6).
-     * @param heightMeters           Quad height in meters (default 0.2).
-     * @param position               Local position.
-     * @param cameraPositionProvider The camera world position to face, read every frame; `null`
-     *                               (default) leaves the orientation alone. Follows recomposition:
-     *                               pass `null` and back to switch the behaviour off and on.
-     * @param apply                  Additional configuration on the [TextNodeImpl].
-     * @param content                Optional child nodes.
+     * Binary-compatibility shim for the fixed panel of 4.87 and earlier: a library compiled against
+     * it keeps linking, with the same picture.
      */
+    @Deprecated(
+        "Binary-compatibility overload. Use TextNode(text, color, height).",
+        level = DeprecationLevel.HIDDEN,
+    )
     @Composable
     fun TextNode(
         text: String,
@@ -1544,15 +1561,8 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
     ) {
         val node = remember(engine, materialLoader) {
             TextNodeImpl(
-                materialLoader = materialLoader,
-                text = text,
-                fontSize = fontSize,
-                textColor = textColor,
-                backgroundColor = backgroundColor,
-                typeface = typeface,
-                widthMeters = widthMeters,
-                heightMeters = heightMeters,
-                cameraPositionProvider = cameraPositionProvider
+                materialLoader, text, fontSize, textColor, backgroundColor, typeface,
+                widthMeters, heightMeters, cameraPositionProvider
             ).apply(apply)
         }
         SideEffect {
@@ -1561,17 +1571,68 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
             node.textColor = textColor
             node.backgroundColor = backgroundColor
             node.typeface = typeface
+            node.cameraPositionProvider = cameraPositionProvider
         }
         OnChangeEffect(text, fontSize, textColor, backgroundColor, typeface, first = true) { node.requestRender() }
-        // Every recomposition — see BillboardNode above (#4387).
-        SideEffect { node.cameraPositionProvider = cameraPositionProvider }
-        // No `rotation` param: a label is given a `cameraPositionProvider` to orient it.
         PositionEffect(node, position)
         ScaleEffect(node, scale)
         NodeLifecycle(node, content)
     }
 
-        // ── VideoNode ─────────────────────────────────────────────────────────────────────────────────
+    /**
+     * A single line on a rounded background. `TextNode("Hello")` faces the scene camera.
+     * For a floor label use `TextNode("Here", rotation = Rotation(x = -90f))`.
+     *
+     * @param height Height of the whole label in meters, padding included. Width follows the
+     *   measured text and [typeface]. [maxWidth] shrinks both dimensions to fit a narrow space.
+     * @param color Compose text color. Use `backgroundColor = Color.Transparent` for letters alone.
+     * @param rotation Fixed local Euler angles in degrees. Even `Rotation(0f)` fixes the label
+     *   to its parent. Omit to face [cameraPositionProvider], the scene camera by default.
+     * @param cameraPositionProvider Custom world position to face. Pass null to keep local +Z.
+     * @param apply Runs once per texture allocation. Similar widths share a resolution.
+     *
+     * The label uses a Canvas texture. Movement and resizing do not redraw it. For multiple
+     * lines, styled spans or interaction use `ViewNode { Text(…) }`.
+     */
+    @Composable
+    @NonSkippableComposable
+    fun TextNode(
+        text: String,
+        color: Color = Color.White,
+        height: Float = 0.1f,
+        maxWidth: Float? = null,
+        backgroundColor: Color = Color(0xCC000000),
+        typeface: android.graphics.Typeface = android.graphics.Typeface.DEFAULT_BOLD,
+        position: Position = Position(x = 0f),
+        rotation: Rotation? = null,
+        scale: Scale = Scale(1f),
+        cameraPositionProvider: (() -> Position)? = defaultViewNodeCamera(),
+        apply: TextNodeImpl.() -> Unit = {},
+        content: (@Composable NodeScope.() -> Unit)? = null
+    ) {
+        val layout = remember(text, typeface) { measureLabel(text, typeface) }
+        val size = remember(layout, height, maxWidth) { layout.size(height, maxWidth) }
+        val target = if (rotation == null) cameraPositionProvider else null
+        val foreground = color.takeOrElse { Color.White }.toArgb()
+        val background = backgroundColor.takeOrElse { Color.Transparent }.toArgb()
+        val node = remember(engine, materialLoader, layout.bitmapWidth, layout.bitmapHeight) {
+            TextNodeImpl(
+                materialLoader, text, LABEL_EM, foreground, background, typeface,
+                size.x, size.y, target, layout.bitmapWidth, layout.bitmapHeight, layout
+            ).apply(apply)
+        }
+        SideEffect {
+            node.updateLabel(layout, text, typeface, foreground, background)
+            if (node.size != size) node.updateImageGeometry(size, node.geometry.center, node.geometry.normal)
+            node.cameraPositionProvider = target
+        }
+        PositionEffect(node, position)
+        if (target == null) RotationEffect(node, rotation ?: Rotation(0f))
+        ScaleEffect(node, scale)
+        NodeLifecycle(node, content)
+    }
+
+    // ── VideoNode ─────────────────────────────────────────────────────────────────────────────────
 
     /**
      * A node that renders video from an Android [android.media.MediaPlayer] onto a flat plane in
