@@ -330,9 +330,9 @@ card drawn over the model has to be looked up in `collisionSystem.hitTest(event)
 geometry behind it.
 
 Both techniques are live in `TwoDInThreeDDemo.kt` (demo id `two-d-in-three-d`), each behind a
-switch: "Always on top", and "Face camera", which passes the screen-parallel provider while on
-(the card stays beside the stand mixer) or `null`. With it off the card keeps its resting
-world orientation and turns away as you orbit.
+switch: "Always on top", and "Face camera", which passes `rotation = null` while on: the card
+follows the screen-parallel provider beside the stand mixer. With it off a fixed `rotation` keeps
+the card's resting world orientation and it turns away as you orbit.
 
 ### Animated model with pause and resume
 

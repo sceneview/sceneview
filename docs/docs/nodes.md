@@ -930,20 +930,22 @@ SceneView {
 
 At the `ARSceneView` root, a panel without `position` appears one meter in front of the camera
 on the panel's first tracked frame and stays at that world position. If tracking pauses, the panel
-hides until tracking resumes. If the panel leaves composition and returns, it uses the new
-camera pose. An explicit `position` sets all three world coordinates.
+hides until tracking resumes. If the panel leaves composition and returns, or a new AR session
+starts, it uses the new camera pose. An explicit `position` sets all three world coordinates.
+
+With the **front camera**, pass a `position`. ARCore never reports that camera as tracked, so a root
+panel without one stays hidden. The camera sits at the origin: `Position(z = -1f)` is one meter in
+front of it. The image is mirrored, so add `invertFrontFaceWinding = true` to keep text readable.
 
 A nested panel starts at its parent's origin. Put it under a tracked anchor to keep the button
-in the room.
+in the room. Call this inside the `ARSceneView` whose session created the anchor.
 
 ```kotlin
 @Composable
-fun SelectInAR(anchor: com.google.ar.core.Anchor, onSelect: () -> Unit) {
-    ARSceneView {
-        AnchorNode(anchor = anchor) {
-            ViewNode(position = Position(y = 0.12f)) {
-                Button(onClick = onSelect) { Text("Select") }
-            }
+fun ARSceneScope.SelectInAR(anchor: com.google.ar.core.Anchor, onSelect: () -> Unit) {
+    AnchorNode(anchor = anchor) {
+        ViewNode(position = Position(y = 0.12f)) {
+            Button(onClick = onSelect) { Text("Select") }
         }
     }
 }

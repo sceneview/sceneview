@@ -4,6 +4,8 @@ import android.graphics.Canvas
 import android.os.Looper
 import android.os.SystemClock
 import android.view.MotionEvent
+import android.widget.FrameLayout
+import android.widget.Space
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -106,6 +108,7 @@ class ViewNodeHostTest {
         override val camera = Camera.wrap(1L)
     }.apply { worldPosition = Position(z = 2f) }
     private var tracking = false
+    private var session = Any()
     private val owner = object : LifecycleOwner {
         override val lifecycle = LifecycleRegistry(this)
     }
@@ -142,8 +145,8 @@ class ViewNodeHostTest {
         ar: Boolean = false,
         content: @Composable SceneScope.() -> Unit,
     ) = compose {
-        val isTracking: (() -> Boolean)? = if (ar) ({ tracking }) else null
-        ProvideViewNodeHost(manager, lifecycle, camera, isTracking) { scope.content() }
+        val trackedSession: (() -> Any?)? = if (ar) ({ session.takeIf { tracking } }) else null
+        ProvideViewNodeHost(manager, lifecycle, camera, trackedSession) { scope.content() }
     }
 
     @Test
@@ -491,6 +494,35 @@ class ViewNodeHostTest {
     }
 
     @Test
+    fun `an AR root panel is placed again in the world of a new session`() = runTest {
+        panels(ar = true) {
+            ViewNode {}
+            ViewNode(position = Position(z = -2f)) {}
+        }
+        val nodes = scope._nodes.toList()
+        val dispatch = SceneFrameDispatch()
+        tracking = true
+        dispatch.dispatch(nodes, 1L)
+        assertEquals(Position(z = 1f), nodes[0].position)
+
+        // A fatal error closes the session. The retry opens one with its own world origin.
+        tracking = false
+        session = Any()
+        camera.worldPosition = Position(x = 4f)
+        dispatch.dispatch(nodes, 2L)
+        assertFalse(nodes[0].isVisible)
+        assertEquals(Position(z = 1f), nodes[0].position)
+        tracking = true
+        dispatch.dispatch(nodes, 3L)
+        assertTrue(nodes[0].isVisible)
+        assertEquals(Position(x = 4f, z = -1f), nodes[0].position)
+        camera.worldPosition = Position(x = 5f)
+        dispatch.dispatch(nodes, 4L)
+        assertEquals(Position(x = 4f, z = -1f), nodes[0].position)
+        assertEquals(Position(z = -2f), nodes[1].position)
+    }
+
+    @Test
     fun `late and returning AR panels each use their own first visible frame`() = runTest {
         var show by mutableStateOf(false)
         var visible by mutableStateOf(false)
@@ -556,6 +588,95 @@ class ViewNodeHostTest {
         assertEquals(Position(y = 0.2f, z = -1f), scope._nodes[0].position)
         assertEquals(Position(y = 0.2f), scope._nodes[1].position)
         assertEquals(Position(y = 0.2f), scope._nodes[2].childNodes.single().position)
+    }
+
+    @Test
+    fun `a window shared by two scenes stays until the last one pauses or leaves`() = runTest {
+        val shared = ViewNode.WindowManager(activity)
+        val other = object : LifecycleOwner {
+            override val lifecycle = LifecycleRegistry(this)
+        }
+        other.lifecycle.currentState = Lifecycle.State.RESUMED
+        var showFirst by mutableStateOf(true)
+        var showSecond by mutableStateOf(true)
+        try {
+            compose {
+                if (showFirst) {
+                    ProvideViewNodeHost(shared, lifecycle, camera) { scope.ViewNode {} }
+                }
+                if (showSecond) {
+                    ProvideViewNodeHost(shared, other.lifecycle, camera) { scope.ViewNode {} }
+                }
+            }
+            assertTrue(shared.layout.isAttachedToWindow)
+            var detached = false
+            shared.layout.doOnDetach { detached = true }
+
+            lifecycle.currentState = Lifecycle.State.STARTED
+            frame()
+            assertFalse("The second scene still draws its panel", detached)
+            lifecycle.currentState = Lifecycle.State.RESUMED
+            frame()
+            showSecond = false
+            frame()
+            assertFalse("The first scene still draws its panel", detached)
+            assertTrue(shared.layout.isAttachedToWindow)
+
+            showSecond = true
+            frame()
+            lifecycle.currentState = Lifecycle.State.STARTED
+            other.lifecycle.currentState = Lifecycle.State.STARTED
+            frame()
+            assertTrue("Every scene is paused", detached)
+            assertFalse(shared.layout.isAttachedToWindow)
+            other.lifecycle.currentState = Lifecycle.State.RESUMED
+            frame()
+            assertTrue(shared.layout.isAttachedToWindow)
+            // The first scene is still paused. It must not take the window with it.
+            showFirst = false
+            frame()
+            assertTrue(shared.layout.isAttachedToWindow)
+            showSecond = false
+            frame()
+            assertFalse(shared.layout.isAttachedToWindow)
+        } finally {
+            shared.destroy()
+        }
+    }
+
+    @Test
+    fun `a scene whose view attaches late does not take the shared window away when it leaves`() = runTest {
+        val shared = ViewNode.WindowManager(activity)
+        val window = FrameLayout(activity).also(activity::setContentView)
+        val first = Space(activity).also(window::addView)
+        val late = Space(activity)
+        val looper = shadowOf(Looper.getMainLooper())
+        try {
+            shared.resume(host = "first", first)
+            looper.idle()
+            assertTrue(shared.layout.isAttachedToWindow)
+            shared.resume(host = "late", late)
+            window.addView(late)
+            looper.idle()
+            window.removeView(late)
+            looper.idle()
+            assertTrue(shared.layout.isAttachedToWindow)
+            shared.pause(host = "late")
+            looper.idle()
+            assertTrue(shared.layout.isAttachedToWindow)
+            shared.pause(host = "first")
+            looper.idle()
+            assertFalse(shared.layout.isAttachedToWindow)
+
+            // The view to wait on is the one that leaves: the other scene takes over.
+            shared.resume(host = "first", first)
+            shared.resume(host = "late", late)
+            shared.pause(host = "late")
+            looper.idle()
+            assertTrue(shared.layout.isAttachedToWindow)
+        } finally {
+            shared.destroy()
+        }
     }
 
     @Test
