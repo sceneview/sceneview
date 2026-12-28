@@ -31,6 +31,8 @@ support the project on [Open Collective](https://opencollective.com/sceneview).
 
 ## SceneView 4.87.x → 4.88 (Android)
 
+If you defined `fun SceneScope.ModelNode(path: String, …)`, rename it and its calls to keep your behavior. Kotlin now picks the built-in member for matching calls such as `ModelNode("chair.glb")`.
+
 ### Tap to place, or to pick ([#6285](https://github.com/sceneview/sceneview/pull/6285))
 
 Replace the saved frame and placement listener with `ARSceneView(onTap = { hit -> hit.createAnchorOrNull()?.let { anchors.add(it) } })`.

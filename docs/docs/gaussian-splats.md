@@ -32,7 +32,9 @@ fun SplatScreen() {
 }
 ```
 
-The path overload centers the subject so Studio can frame it. Set `centerOrigin = null` to keep the original origin. The previous scan stays visible until a replacement succeeds. Use `onState` for loading and failure, as on [ModelNode](nodes.md#modelnode). Calls load independently. To share the same decoded cloud between nodes, use `rememberSplatCloud`.
+**Switching to a decoded cloud can move the scan.** `SplatNode(path)` centers the subject for Studio. `SplatNode(cloud)` keeps the original pivot. To match the path form use `SplatNode(cloud, centerOrigin = Position(0f))` with `import io.github.sceneview.math.Position`. To keep the original pivot, pass `centerOrigin = null` in both forms.
+
+The previous scan stays visible until a replacement succeeds. Use `onState` for loading and `AssetLoadState.Failed.error`, as on [ModelNode](nodes.md#modelnode). Clear a separate indicator when removing the scan, since cancellation sends no final event. Calls load independently. To share the same decoded cloud between nodes, use `rememberSplatCloud`.
 
 `rememberSplatCloud` accepts an asset path (`"splats/scan.splat"` under `src/main/assets/`), an absolute file path, or a `file://`, `content://`, or `http(s)://` URI. It returns `null` while loading or on failure and logs errors under the `SceneView` tag. To handle errors yourself, call `io.github.sceneview.loadSplatCloud(context, fileLocation)` from a coroutine.
 
@@ -70,7 +72,7 @@ fun ScanOnTheFloor() {
 
 - `scaleToUnits` replaces `scale`, which is then ignored.
 - `centerOrigin` makes that point the origin of the node. The scan turns and is scaled about it, by `rotation`, `scale` or two fingers, and `position` says where it goes.
-- A scan given either of them is touched, centered and fitted by the box of its subject, as a model is by its own: `SceneView` counts it in `autoCenterContent` and `autoFitContent`, and `apply = { isEditable = true }` lets two fingers turn and scale it. Without them, `SceneView` leaves the scan where it is and it has no collision shape, as before 4.85.
+- A scan given either of them is touched, centered and fitted by the box of its subject, as a model is by its own: `SceneView` counts it in `autoCenterContent` and `autoFitContent`, and on the cloud overload `apply = { isEditable = true }` lets two fingers turn and scale it. Without them, `SceneView` leaves the scan where it is and it has no collision shape, as before 4.85.
 - The size is the subject's. A scan always holds a few splats lost far away or under its floor, so the outermost 0.5% at each end of each axis are left out of the measure. They are still drawn.
 - If more than about 0.5% of the splats are lost under the floor, or 1% all around, the box grows to them. A capture that kept its surroundings is measured with them. Crop the scan first.
 - `centerOrigin` follows the axes of the file. For a Y-down file shown with `rotation = Rotation(x = 180f)`, the bottom is `Position(0f, 1f, 0f)`.

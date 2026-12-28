@@ -40,7 +40,9 @@ describe("getPlatformSetup", () => {
     const result = getPlatformSetup("android", "3d");
     expect(result).toContain(`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}`);
     expect(result).toContain("SceneView 4.88 or later");
-    expect(result).toContain("ModelNode(MODEL_URL");
+    expect(result).toMatch(/ModelNode\(\s*MODEL_URL/);
+    expect(result).toContain("onPartTap = { it.part.setColor(Color.Red) }");
+    expect(result).toContain("it is AssetLoadState.Failed");
     expect(result).toContain('ModelNode("https://sceneview.dev/models/platforms/SheenChair.glb"');
     expect(result).toContain("SceneView(");
   });

@@ -292,7 +292,7 @@ export function callExample({ owner, name }: AskedName): string | undefined {
     return "// On the loaded ModelInstance use instance.materialVariantNames.size, instance.materialVariantNames[index] and instance.applyMaterialVariant(index).";
   }
   if (owner === "ModelNode" && name === "apply") {
-    return "// In the scene block ModelNode returns Unit. Use ModelNode(modelInstance = model, isEditable = true, apply = { isScaleEditable = false }).";
+    return "// In the scene block ModelNode returns Unit. From 4.88 use ModelNode(path, isEditable = true, apply = { isScaleEditable = false }).";
   }
   return undefined;
 }

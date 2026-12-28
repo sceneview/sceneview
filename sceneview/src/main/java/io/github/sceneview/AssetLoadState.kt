@@ -11,17 +11,23 @@ import io.github.sceneview.model.model
 
 /**
  * The current file request in [SceneScope.ModelNode], [SceneScope.SplatNode] or automatic AR
- * placement. The observer runs on Main. A canceled request has no terminal event.
+ * placement. The observer runs on Main. A canceled request has no terminal event. Clear any
+ * indicator owned by the screen when removing the node. Include an `else` branch in a `when`
+ * expression so it can also handle future states.
  */
-enum class AssetLoadState {
+abstract class AssetLoadState private constructor() {
     /** The first file or a replacement was requested. */
-    Loading,
+    data object Loading : AssetLoadState()
 
-    /** The node can use the asset. Textures may still be decoding and AR may still be scanning. */
-    Ready,
+    /** The node can use the asset. Unlike [ModelLoadState.Ready], this does not wait for
+     * textures. AR may still be scanning. */
+    data object Available : AssetLoadState()
 
-    /** The loader logged the reason. The last successful asset, if any, stays visible. */
-    Failed,
+    /**
+     * The last successful asset, if any, stays visible. [error] is the loader's failure.
+     * Its message may include a private URL. Show a message of your own to the user.
+     */
+    class Failed(val error: Throwable) : AssetLoadState()
 }
 
 /** One ownership and loading path for [rememberModelInstance], the scene DSL and arsceneview. */
@@ -39,8 +45,8 @@ fun rememberModelForNode(
     unit,
     release = { modelLoader.destroyModel(it.model) },
     onState = onState,
-) {
-    loadOrNull("rememberModelInstance", fileLocation) {
-        modelLoader.loadModelInstance(fileLocation, unit, resourceResolver)
+) { onFailure ->
+    loadOrNull("rememberModelInstance", fileLocation, onFailure = onFailure) {
+        modelLoader.loadModelInstanceForNode(fileLocation, unit, resourceResolver, onFailure)
     }
 }

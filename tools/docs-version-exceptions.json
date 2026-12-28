@@ -2157,10 +2157,10 @@
   },
   {
     "file": "docs/docs/nodes.md",
-    "line": 332,
+    "line": 768,
     "version": "4.83.1",
     "reason": "SceneView release in which the documented behavior changed; historical.",
-    "context": "- **Switching animations:** provide `animationName` as reactive state, set `autoAnimate = false`. The previous animation is stopped automatically when `animationName` changes. Before 4.83.1, going from `null` to a name did not wake a scene that sleeps: call `node.requestRender()` too."
+    "context": "- **Switching animations** works by changing `animationName` in Compose state. SceneView stops the previous named clip automatically. Before 4.83.1, going from `null` to a name did not wake a scene that sleeps: call `node.requestRender()` too."
   },
   {
     "file": "docs/docs/recipes/ar-furniture-placement-compose.md",

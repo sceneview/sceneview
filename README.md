@@ -78,9 +78,11 @@ fun ModelScreen() {
 
 `ModelNode` belongs to the scene block. No node import is needed. Studio frames the car, adds a soft contact shadow and lets your screen show through. For a black background and a front view, omit the stage.
 
-Put a file under `app/src/main/assets/models/` and write `SceneView { ModelNode("models/toy_car.glb") }`. Absolute paths, file and content URIs and HTTPS URLs work too. Each call gets its own instance. Copies share the HTTP download. The first model appears when loaded. Change the path in place to keep the current model until the next one succeeds. Failures go to Logcat. Use [`onState` for status or `rememberModelLoadState` for progress and errors](https://sceneview.dev/docs/quickstart/#loading-state-and-errors).
+Put a file under `app/src/main/assets/models/` and write `SceneView { ModelNode("models/toy_car.glb") }`. Absolute paths, file and content URIs and HTTPS URLs work too. Each call gets its own instance. Copies share the HTTP download. The first model appears when loaded. Change the path in place to keep the current model until the next one succeeds. Failures go to Logcat. Use [`onState` for loading and errors or `rememberModelLoadState` for texture progress](https://sceneview.dev/docs/quickstart/#loading-state-and-errors).
 
-Before 4.88 or for access to parts, materials and animation controls, import `io.github.sceneview.rememberModelInstance` and use `rememberModelInstance(modelLoader, path)?.let { ModelNode(modelInstance = it, scaleToUnits = 1f) }` inside the scene.
+Keep the path when you add a named clip, part taps or a material. For example, `ModelNode("robot.glb", animationName = "Walk", onPartTap = { it.part.setColor(Color.Red) })` plays Walk and colors the part you tap. Use `apply = { … }` for one-time setup.
+
+Before 4.88 or to share an instance with the rest of the screen, import `io.github.sceneview.rememberModelInstance` and use `rememberModelInstance(modelLoader, path)?.let { ModelNode(modelInstance = it, scaleToUnits = 1f) }` inside the scene.
 
 <details>
 <summary>Android build requirements, older toolchains, and build troubleshooting</summary>
@@ -135,6 +137,8 @@ fun ARPlacementScreen() {
   <img src="docs/docs/assets/images/guides/chair-ar-floor.webp" alt="Leather armchair standing on a real tiled floor in Android AR with SceneView" width="280"><br>
   <sub>A 3D armchair on a real floor, filmed on a phone.</sub>
 </p>
+
+Add a child to the placed model with `AutoPlacementScene(path) { Hotspot(Position(y = 0.45f), "Seat") }`. Pass `onState` by name to observe loading.
 
 Models over 10 m initially fit into 1 m. Pass `size = PlacementSize.RealWorld` to keep their exact dimensions or `size = PlacementSize.FitInto(0.5f)` for a half-meter preview. Before 4.88, use `AutoPlacementScene(assetReady = …)` with `AutoPlacementModel`. The surface guide fades after placement, and gestures (including double tap) work anywhere on screen. For floor-drag bounds, contact shadows, fallback timing, and `recenter()`, see [automatic placement](docs/docs/cheatsheet.md#automatic-placement-recommended) and [the placement migration guide](https://sceneview.dev/docs/migration/#from-placementscene-to-autoplacementscene). For custom hit tests, anchors and session callbacks, use [`ARSceneView`](https://sceneview.dev/docs/quickstart/).
 
@@ -203,10 +207,10 @@ with `import { createViewer } from "sceneview-web"`.
 The calls go inside `SceneView { }`:
 
 - **GLB and glTF** from 4.88 use `ModelNode("models/chair.glb")`. Earlier versions use `rememberModelInstance(modelLoader, "models/chair.glb")?.let { ModelNode(modelInstance = it) }`.
-- **Tap one part of a model and color it, since 4.84:** `ModelNode(modelInstance = it, onPartTap = { hit -> hit.part.setColor(Color.Red) })`, and `hit.part.reset()` to undo. Before 4.84, a tap gives the whole model. [3D product configurator](https://sceneview.dev/product-configurator.html).
+- **Tap one part of a model and color it.** From 4.88 use `ModelNode(path, onPartTap = { hit -> hit.part.setColor(Color.Red) })`. From 4.84 the instance form accepts the same callback, where `hit.part` is an `io.github.sceneview.node.ModelPart` (one glTF mesh primitive). Call `hit.part.reset()` to undo. [3D product configurator](https://sceneview.dev/product-configurator.html).
 - **STL, OBJ, PLY and 3MF** use `ModelNode("models/part.stl")` from 4.88 or `rememberModelInstance(modelLoader, "models/part.stl")` since 4.35.0. SceneView converts the file in memory: no parser, converter or WebView to add. Units, axes, colors and limits: [STL and 3MF on Android](https://sceneview.dev/android-stl-3mf-viewer.html).
-- **Gaussian splats** use `SplatNode("splats/scan.splat")` from 4.88. Earlier versions use `rememberSplatCloud("splats/scan.splat")?.let { SplatNode(splatCloud = it) }`. Import `io.github.sceneview.rememberSplatCloud`; size the scan with `scaleToUnits = 0.5f` from 4.85, `scale = Scale(0.5f)` before. `.splat` files need 4.84; `.spz` and `.ply` load from a path since 4.45.0. [Show a scan](https://sceneview.dev/docs/gaussian-splats/).
-- **AR with ARCore** from 4.88 uses `AutoPlacementScene("models/chair.glb")` to place a model at real size without a tap. The `assetReady` form with `AutoPlacementModel` works from 4.39.0. `ARSceneView { }` takes the same nodes, splats included.
+- **Gaussian splats** use `SplatNode("splats/scan.splat")` from 4.88. It centers the scan. Use `SplatNode(cloud, centerOrigin = Position(0f))` for the same framing with a decoded cloud. Earlier versions use `rememberSplatCloud("splats/scan.splat")?.let { SplatNode(splatCloud = it) }`. Import `io.github.sceneview.rememberSplatCloud`; size the scan with `scaleToUnits = 0.5f` from 4.85, `scale = Scale(0.5f)` before. `.splat` files need 4.84; `.spz` and `.ply` load from a path since 4.45.0. [Show a scan](https://sceneview.dev/docs/gaussian-splats/).
+- **AR with ARCore** from 4.88 uses `AutoPlacementScene("models/chair.glb")` to place a model without a tap. It keeps authored size up to 10 m and initially fits larger models into 1 m. The `assetReady` form with `AutoPlacementModel` works from 4.39.0. `ARSceneView { }` takes the same nodes, splats included.
 - **A phone without ARCore:** no crash and nothing to catch. The AR scene offers to install or update it, and `onARCoreAvailability` gets `ARCoreAvailability.Unsupported` on a phone that cannot run it: show the model in `SceneView { }` there. [Handle every phone](https://sceneview.dev/docs/recipes/ar-without-arcore/).
 - **Jetpack Compose only:** `SceneView { }` and `ARSceneView { }` are composables, with no View to wrap, no XML layout and no game engine.
 

@@ -372,6 +372,13 @@ describe("version interpolation (#3054)", () => {
 });
 
 describe("CI-compiled recipes integration", () => {
+  it("keeps the path for clips and part taps", () => {
+    expect(SAMPLES["animation-state"].code).toContain("animationName = currentAnim");
+    for (const id of ["model-parts", "hotspots"]) expect(SAMPLES[id].code).toContain("onPartTap =");
+    for (const id of ["animation-state", "model-parts", "hotspots"])
+      expect(SAMPLES[id].code).not.toContain("rememberModelInstance");
+  });
+
   it("serves every recipe in samples/recipes/*.md with its exact compiled Kotlin", () => {
     expect(GENERATED_RECIPES.length).toBeGreaterThanOrEqual(16);
     for (const recipe of GENERATED_RECIPES) {

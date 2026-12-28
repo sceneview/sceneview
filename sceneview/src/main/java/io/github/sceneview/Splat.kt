@@ -88,8 +88,11 @@ fun rememberSplatCloud(fileLocation: String): SplatCloud? {
 internal fun rememberSplatForNode(fileLocation: String, onState: ((AssetLoadState) -> Unit)?): SplatCloud? {
     val context = LocalContext.current.applicationContext
     // The cloud is managed memory. The node owns and releases its Filament resources.
-    return rememberRetainedResource(context, fileLocation, release = {}, onState = onState) {
-        loadSplatCloudOrNull(fileLocation, load = { loadSplatCloud(context, fileLocation) })
+    return rememberRetainedResource(context, fileLocation, release = {}, onState = onState) { onFailure ->
+        loadSplatCloudOrNull(fileLocation, load = { loadSplatCloud(context, fileLocation) }) { message, cause ->
+            logSplatFailure(message, cause)
+            onFailure(cause)
+        }
     }
 }
 
@@ -155,10 +158,7 @@ internal fun decodeSplatCloud(bytes: ByteArray, name: String?, maxMemory: Long):
 internal suspend fun loadSplatCloudOrNull(
     fileLocation: String,
     load: suspend () -> SplatCloud,
-    onError: (message: String, cause: Throwable) -> Unit = { message, cause ->
-        val reason = if (cause is SplatParseException) cause.message?.redactUrlSuffixes() else cause.javaClass.simpleName
-        Log.e("SceneView", "$message: $reason")
-    },
+    onError: (message: String, cause: Throwable) -> Unit = ::logSplatFailure,
 ): SplatCloud? =
     try {
         load()
@@ -176,6 +176,11 @@ internal suspend fun loadSplatCloudOrNull(
         )
         null
     }
+
+private fun logSplatFailure(message: String, cause: Throwable) {
+    val reason = if (cause is SplatParseException) cause.message?.redactUrlSuffixes() else cause.javaClass.simpleName
+    Log.e("SceneView", "$message: $reason")
+}
 
 /** Free space within the current heap plus the space by which it can still grow. */
 internal fun splatHeapHeadroom(maxMemory: Long, totalMemory: Long, freeMemory: Long): Long =

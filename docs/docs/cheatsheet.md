@@ -95,6 +95,8 @@ SceneView(modifier = Modifier.fillMaxSize(), stage = SceneStage.Studio) {
 }
 ```
 
+The path also accepts `animationName`, `animationSpeed`, `animationLoop`, `onPartTap` and `apply`. A trailing block adds children. Pass `onState` by name for `Loading`, `Available` or `is AssetLoadState.Failed` with `error`. Clear any indicator when removing the node. Canceled loads send no final event.
+
 For earlier versions or access to the instance, use `rememberModelInstance(modelLoader, path)?.let { ModelNode(modelInstance = it, scaleToUnits = 1f) }` inside the scene.
 
 Your background shows behind the model, a soft shadow lies under it, and the camera starts
@@ -139,7 +141,7 @@ Android options.
 ## Automatic placement (recommended)
 
 From **4.88**, import `io.github.sceneview.ar.AutoPlacementScene` and call
-`AutoPlacementScene("models/chair.glb")`. Use the full form below for custom session
+`AutoPlacementScene("models/chair.glb")`. Attach a note with `AutoPlacementScene(path) { Hotspot(Position(y = 0.45f), "Seat") }`. Use the full form below for custom session
 settings, exposure, walls or earlier versions.
 
 `AutoPlacementScene` places one object per request once the asset and camera tracking
@@ -456,7 +458,8 @@ Pass `metallic` and `roughness` on lit shapes, or use `materialInstance` for cus
 
 | Node | Key Parameters |
 |---|---|
-| `ModelNode` | `modelInstance`, `scaleToUnits`, `centerOrigin`, `position`, `rotation`, `isEditable`, `autoAnimate`, `animationName`, `animationLoop`, `onPartTap` |
+| `ModelNode` | `fileLocation` (4.88) or `modelInstance`, `autoAnimate`, `animationName`, `animationLoop`, `animationSpeed`, `scaleToUnits`, `centerOrigin`, `position`, `rotation`, `scale`, `isVisible`, `isEditable`, `onPartTap`, `apply`, `onState` (path only), `content` |
+| `SplatNode` | `fileLocation` (4.88) centers the subject. For the same framing with `splatCloud` set `centerOrigin = Position(0f)`. |
 | `CubeNode` | `size: Size`, `color` |
 | `SphereNode` | `radius: Float`, `color` |
 | `CylinderNode` | `radius`, `height`, `color` |

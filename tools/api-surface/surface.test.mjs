@@ -171,11 +171,15 @@ class Recorder(private val context: Context) {
 // The snapshot stays pinned to the release on ordinary PRs. Verify SDK
 // additions immediately, even when the new signatures aren't published yet.
 test("path calls and their load events are available together in the next release", () => {
-  const { text } = generate("HEAD");
-  assert.ok(text.includes("enum class AssetLoadState { Loading, Ready, Failed }"));
+  const { text, items } = generate("HEAD");
+  assert.match(text, /abstract class AssetLoadState \{[^}]*object Loading : AssetLoadState[^}]*object Available : AssetLoadState[^}]*class Failed\(val error:Throwable\) : AssetLoadState/);
+  const models = items.filter((x) => x.name === "ModelNode" && x.kind === "fun");
+  const path = models.find((x) => x.args[0] === "fileLocation:String");
+  const instance = models.find((x) => x.args[0] === "modelInstance:ModelInstance");
+  assert.deepEqual(path.args.slice(1).filter((arg) => !arg.startsWith("onState:")), instance.args.slice(1));
   for (const name of ["ModelNode", "SplatNode", "AutoPlacementScene"]) {
     const calls = text.split("\n").filter((line) => line.includes(`fun ${name}(`));
-    assert.ok(calls.some((line) => line.includes("fileLocation:String") && line.includes("onState:")));
+    assert.match(calls.find((line) => line.includes("fileLocation:String")), /onState:.*content:.*NodeScope\.\(\)->Unit\)\?=null\)$/);
     assert.ok(calls.some((line) => !line.includes("fileLocation:")));
   }
 });

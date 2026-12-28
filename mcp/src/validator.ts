@@ -113,7 +113,7 @@ function composableCalls(code: string): ComposableCall[] {
         : [];
     const names = args.flatMap((arg) => /^(\w+)\s*=(?!=)/.exec(arg)?.[1] ?? []);
     // Narrow only when the caller identifies the overload. A variable could hold either
-    // a path or an instance. A string literal cannot take an instance-only animationName.
+    // a path or an instance. A string literal identifies the file overload.
     if (FILE_CALLS.has(call.name)) {
       const path = names.includes("fileLocation") || /^"+\s*"+$/.test(args[0] ?? "");
       const legacy =
@@ -1812,8 +1812,7 @@ const RULES: Rule[] = [
   },
 
   {
-    // `SurfaceType.TextureView`: an entry that sounds right and does not exist. Enums and sealed
-    // types are the closed lists of the API, so what follows the dot is known.
+    // `SurfaceType.TextureView`: an entry that sounds right and does not exist.
     id: "symbols/unknown-choice",
     severity: "error",
     check(code) {
@@ -1849,18 +1848,34 @@ const RULES: Rule[] = [
       const blanked = blankCommentsAndStrings(code);
       const otherNames = namesFromElsewhere(blanked);
       const value = /(?<![=!<>])=\s*(([A-Z]\w*)\.([A-Z]\w*))[^\S\n]*(?=[,)}\n]|$)/g;
-      return [...blanked.matchAll(value)].flatMap(([whole, written, type, entry], index, all) => {
-        const at = all[index]?.index ?? 0;
-        const parameters = otherNames.has(type) ? undefined : choiceParameters(type, entry);
-        const isAlias = /\btypealias\s+\w+\s*$/.test(blanked.slice(0, at));
-        if (parameters === undefined || isAlias || !choicesOf(type).includes(entry)) return [];
-        return {
-          severity: "error" as const,
-          rule: "symbols/class-as-value",
-          message: `\`${written}\` is a class, not a value: create one with \`${written}(${parameters})\`.`,
-          line: lineOf(code, at + whole.indexOf(written)),
-        };
-      });
+      const issues = [...blanked.matchAll(value)].flatMap(
+        ([whole, written, type, entry], index, all) => {
+          const at = all[index]?.index ?? 0;
+          const parameters = otherNames.has(type) ? undefined : choiceParameters(type, entry);
+          const isAlias = /\btypealias\s+\w+\s*$/.test(blanked.slice(0, at));
+          if (parameters === undefined || isAlias || !choicesOf(type).includes(entry)) return [];
+          return {
+            severity: "error" as const,
+            rule: "symbols/class-as-value",
+            message: `\`${written}\` is a class, not a value: create one with \`${written}(${parameters})\`.`,
+            line: lineOf(code, at + whole.indexOf(written)),
+          };
+        }
+      );
+      if (!otherNames.has("AssetLoadState")) {
+        const check =
+          /(?:[!=]==?\s*AssetLoadState\.Failed(?=\s*(?:[)}&|;]|$))|(?:^|[\n{;,])\s*AssetLoadState\.Failed\s*->)/g;
+        for (const match of blanked.matchAll(check)) {
+          issues.push({
+            severity: "error",
+            rule: "symbols/class-as-value",
+            message:
+              "Match failures with `is AssetLoadState.Failed` and read `state.error`. Include `else` in a `when` expression for future states.",
+            line: lineOf(code, match.index + match[0].indexOf("AssetLoadState")),
+          });
+        }
+      }
+      return issues;
     },
   },
 
@@ -2004,7 +2019,7 @@ const RULES: Rule[] = [
           severity: "error" as const,
           rule: "api/model-node-apply",
           message:
-            "The ModelNode composable returns Unit. Pass properties to the call, for example `ModelNode(modelInstance = model, isEditable = true, apply = { isScaleEditable = false })`.",
+            "The ModelNode composable returns Unit. From 4.88 use `ModelNode(path, isEditable = true, apply = { isScaleEditable = false })`. The instance form also takes `apply`.",
           line: call.line,
         }));
     },
@@ -2042,6 +2057,15 @@ const RULES: Rule[] = [
             line: call.line,
           });
         const isNode = call.name.endsWith("Node");
+        if (
+          call.name === "AutoPlacementScene" &&
+          call.overloads.every((params) => params[0]?.name === "fileLocation") &&
+          /^\{\s*\w+\s*(?::\s*[\w.]+\s*)?->/.test(call.lambda ?? "")
+        ) {
+          report(
+            'The trailing block adds children to the placed model. Observe loading with `AutoPlacementScene(path, onState = { state = it }) { Hotspot(Position(), "Seat") }`.'
+          );
+        }
         if (
           FILE_CALLS.has(call.name) &&
           call.args.some(
@@ -2090,15 +2114,17 @@ const RULES: Rule[] = [
             continue;
           }
           const hint =
-            call.name === "ModelNode" &&
-            parameters.has("fileLocation") &&
-            !parameters.has("modelInstance")
-              ? " For materials, part taps or named animations, use `rememberModelInstance(modelLoader, path)?.let { ModelNode(modelInstance = it, …) }`."
-              : name === "childNodes"
-                ? ` ${DECLARE_NODES}`
-                : name === "planeDetection" && call.name === "ARSceneView"
-                  ? " Plane detection is on by default. Use `planeFindingMode = Config.PlaneFindingMode.HORIZONTAL` for horizontal surfaces or `Config.PlaneFindingMode.DISABLED` to turn it off. `planeRenderer = false` only hides the grid."
-                  : didYouMean(name, parameters);
+            call.name === "ModelNode" && name === "onTap"
+              ? " To tap a part, use `onPartTap = { hit -> hit.part.setColor(Color.Red) }` with a path (4.88+) or an instance."
+              : call.name === "SplatNode" &&
+                  parameters.has("fileLocation") &&
+                  ["splatCount", "shownSplats", "apply", "cameraPositionProvider"].includes(name)
+                ? " Use `rememberSplatCloud(path)?.let { SplatNode(it, centerOrigin = Position(0f), …) }` to keep the path form's centering."
+                : name === "childNodes"
+                  ? ` ${DECLARE_NODES}`
+                  : name === "planeDetection" && call.name === "ARSceneView"
+                    ? " Plane detection is on by default. Use `planeFindingMode = Config.PlaneFindingMode.HORIZONTAL` for horizontal surfaces or `Config.PlaneFindingMode.DISABLED` to turn it off. `planeRenderer = false` only hides the grid."
+                    : didYouMean(name, parameters);
           report(`\`${call.name}\` has no parameter \`${name}\`.${hint}`);
         }
       }

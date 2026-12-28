@@ -25,13 +25,30 @@ public final class io/github/sceneview/Aabb$Companion {
 	public final fun fromMinMax (Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;)Lio/github/sceneview/Aabb;
 }
 
-public final class io/github/sceneview/AssetLoadState : java/lang/Enum {
-	public static final field Failed Lio/github/sceneview/AssetLoadState;
-	public static final field Loading Lio/github/sceneview/AssetLoadState;
-	public static final field Ready Lio/github/sceneview/AssetLoadState;
-	public static fun getEntries ()Lkotlin/enums/EnumEntries;
-	public static fun valueOf (Ljava/lang/String;)Lio/github/sceneview/AssetLoadState;
-	public static fun values ()[Lio/github/sceneview/AssetLoadState;
+public abstract class io/github/sceneview/AssetLoadState {
+	public static final field $stable I
+}
+
+public final class io/github/sceneview/AssetLoadState$Available : io/github/sceneview/AssetLoadState {
+	public static final field $stable I
+	public static final field INSTANCE Lio/github/sceneview/AssetLoadState$Available;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/sceneview/AssetLoadState$Failed : io/github/sceneview/AssetLoadState {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/Throwable;)V
+	public final fun getError ()Ljava/lang/Throwable;
+}
+
+public final class io/github/sceneview/AssetLoadState$Loading : io/github/sceneview/AssetLoadState {
+	public static final field $stable I
+	public static final field INSTANCE Lio/github/sceneview/AssetLoadState$Loading;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class io/github/sceneview/AssetLoadStateKt {
@@ -682,7 +699,7 @@ public class io/github/sceneview/SceneScope {
 	public final fun MeshNode (Lcom/google/android/filament/RenderableManager$PrimitiveType;Lcom/google/android/filament/VertexBuffer;Lcom/google/android/filament/IndexBuffer;Lcom/google/android/filament/Box;Lcom/google/android/filament/MaterialInstance;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
 	public final fun ModelNode (Lcom/google/android/filament/gltfio/FilamentInstance;ZLjava/lang/String;ZFLjava/lang/Float;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;ZZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
 	public final synthetic fun ModelNode (Lcom/google/android/filament/gltfio/FilamentInstance;ZLjava/lang/String;ZFLjava/lang/Float;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;ZZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
-	public final fun ModelNode (Ljava/lang/String;ZLjava/lang/Float;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;ZZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
+	public final fun ModelNode (Ljava/lang/String;ZLjava/lang/String;ZFLjava/lang/Float;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;ZZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
 	public final fun Node (Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;ZZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
 	public final fun NodeLifecycle (Lio/github/sceneview/node/Node;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;I)V
 	public final fun PathNode (Ljava/util/List;ZLcom/google/android/filament/MaterialInstance;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V

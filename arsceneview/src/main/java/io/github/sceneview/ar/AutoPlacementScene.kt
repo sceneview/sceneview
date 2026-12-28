@@ -8,6 +8,7 @@ import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -26,6 +27,7 @@ import com.google.android.filament.Engine
 import com.google.ar.core.*
 import dev.romainguy.kotlin.math.Float3
 import io.github.sceneview.AssetLoadState
+import io.github.sceneview.NodeScope
 import io.github.sceneview.SurfaceType
 import dev.romainguy.kotlin.math.Ray
 import io.github.sceneview.ar.arcore.getProjectionTransform
@@ -693,14 +695,18 @@ fun rememberAutoPlacementState(): AutoPlacementState = remember { AutoPlacementS
 
 /**
  * Put one model on a floor or table, with coaching, grounding, drag, twist and pinch.
- * `AutoPlacementScene("models/chair.glb")` uses the same default as [AutoPlacementModel].
- * Authored sizes over 10 m initially fit into 1 m. Pass [PlacementSize.RealWorld] as [size]
+ * The trailing [content] block adds children to the placed model in its own coordinates.
+ * `AutoPlacementScene("chair.glb") { Hotspot(Position(y = 0.45f), "Seat") }`
+ *
+ * Automatic sizing (the default) keeps authored sizes up to 10 m and fits larger models
+ * into 1 m. Pass [PlacementSize.RealWorld] as [size]
  * to trust even very large files, or [PlacementSize.FitInto] for a preview.
  *
  * [fileLocation] accepts the same asset paths, files, URIs and URLs as
  * [io.github.sceneview.SceneScope.ModelNode]. A different file keeps the current placement
  * and model until the new one loads. If the first load fails, a retry card replaces the camera.
- * [onState] reports file loading. Observe [state] for placement, or use the [AutoPlacementScene]
+ * [onState] reports file loading. Removing the scene cancels a load without another callback.
+ * Observe [state] for placement, or use the [AutoPlacementScene]
  * overload taking `assetReady` and [AutoPlacementModel] for custom AR sessions and wall placement.
  */
 @Composable
@@ -710,6 +716,7 @@ fun AutoPlacementScene(
     state: AutoPlacementState = rememberAutoPlacementState(),
     size: PlacementSize? = null,
     onState: ((AssetLoadState) -> Unit)? = null,
+    content: (@Composable NodeScope.() -> Unit)? = null,
 ) {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
@@ -718,12 +725,12 @@ fun AutoPlacementScene(
     // Key only an explicit retry. Keying by file would discard the placed model on every pick.
     val instance = key(retry) {
         rememberModelForNode(modelLoader, fileLocation, onState = {
-            failed = it == AssetLoadState.Failed
+            failed = it is AssetLoadState.Failed
             onState?.invoke(it)
         })
     }
     if (failed && instance == null) {
-        Box(modifier.fillMaxSize()) {
+        Box(modifier.fillMaxSize().background(CameraStartupCoverColor)) {
             AROverlayCard(
                 title = stringResource(R.string.sceneview_model_failed_title),
                 body = stringResource(R.string.sceneview_model_failed_body),
@@ -744,8 +751,10 @@ fun AutoPlacementScene(
         modelLoader = modelLoader,
     ) { placement ->
         if (instance != null) {
-            if (size == null) AutoPlacementModel(placement, state, instance)
-            else AutoPlacementModel(placement, state, instance, size = size)
+            PlacedModelContent(
+                placement, state, instance, size?.scaleToUnits, trustsAuthoredSize = size != null,
+                content = content,
+            )
         }
     }
 }
@@ -1488,9 +1497,10 @@ private fun ARSceneScope.PlacedModelContent(
     modelInstance: ModelInstance,
     scaleToUnits: Float?,
     trustsAuthoredSize: Boolean,
-    assetRotation: Rotation,
-    onInvalidMove: (Boolean) -> Unit,
-    onScaleChanged: (percent: Int, atBaseSize: Boolean, enteredBaseSize: Boolean) -> Unit,
+    assetRotation: Rotation = Rotation(0f),
+    onInvalidMove: (Boolean) -> Unit = {},
+    onScaleChanged: (percent: Int, atBaseSize: Boolean, enteredBaseSize: Boolean) -> Unit = { _, _, _ -> },
+    content: (@Composable NodeScope.() -> Unit)? = null,
 ) {
     val entrance = rememberPlacementEntrance(placement, state)
     AutomaticPlacementPivot(placement, state, onInvalidMove, onScaleChanged,
@@ -1546,7 +1556,7 @@ private fun ARSceneScope.PlacedModelContent(
             ),
             isVisible = presence.value > 0f,
         ) {
-            NodeLifecycle(model, null)
+            NodeLifecycle(model, content)
             PlacementFootprint(state, corners, placement.isWall, groundContacts, model) {
                 model.parent?.takeIf { !model.isDestroyed }
             }

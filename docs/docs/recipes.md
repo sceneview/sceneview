@@ -102,7 +102,8 @@ More recipes
 ### Load a model from a URL
 
 From **4.88**, pass an asset path, file, content URI or HTTPS link straight to the node.
-To get the instance for parts, materials or animation controls, or on earlier versions,
+Use `animationName`, `onPartTap` and `apply` directly on `ModelNode(path)`.
+For an instance the screen can also use, or on earlier versions,
 use `rememberModelInstance(modelLoader, path)?.let { ModelNode(modelInstance = it) }`.
 
 ```kotlin
@@ -133,21 +134,23 @@ fun MultiModelScreen() {
 ### Show a loading indicator while model loads
 
 From **4.88**, `onState` reports each file request on the main thread. The loader logs
-failures. To display the cause or follow texture progress, use
+failures. `AssetLoadState.Failed.error` holds the cause. `Available` can arrive while textures
+are still decoding. Removing the node cancels its request without a final callback, so clear
+an indicator that outlives it. To follow texture progress, use
 [`rememberModelLoadState`](#show-load-progress-and-errors-for-large-models).
 
 ```kotlin
 @Composable
 fun ModelWithLoadingIndicator() {
-    var status by remember { mutableStateOf(AssetLoadState.Loading) }
+    var status by remember { mutableStateOf<AssetLoadState>(AssetLoadState.Loading) }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         SceneView(stage = SceneStage.Studio) {
             ModelNode("models/large_scene.glb", scaleToUnits = 1f, onState = { status = it })
         }
         when (status) {
             AssetLoadState.Loading -> CircularProgressIndicator()
-            AssetLoadState.Failed -> Text("Could not load the model")
-            AssetLoadState.Ready -> Unit
+            is AssetLoadState.Failed -> Text("Could not load the model")
+            else -> Unit
         }
     }
 }
@@ -242,60 +245,40 @@ releases the old model once the scene applies its replacement.
 
 ### Auto-play all animations
 
-Set `autoAnimate = true` on `ModelNode`. All glTF animations play simultaneously.
+A new node starts all clips at normal speed by default. From 4.88 the path is enough.
 
 ```kotlin
-SceneView(engine = engine, modelLoader = modelLoader) {
-    rememberModelInstance(modelLoader, "models/Fox.glb")?.let { instance ->
-        ModelNode(
-            modelInstance = instance,
-            scaleToUnits = 1.0f,
-            autoAnimate = true
-        )
-    }
-}
+SceneView { ModelNode("models/Fox.glb", scaleToUnits = 1f) }
 ```
 
 ### Play a specific animation by name
 
-Set `autoAnimate = false` and pass the animation name. The name must match one
-defined in the glTF file.
+Use a name from the glTF file. A new name stops the previous clip. Set `autoAnimate = false`
+to start with no animation if the first name is `null`.
 
 ```kotlin
 var currentAnimation by remember { mutableStateOf("Walk") }
 
-SceneView(engine = engine, modelLoader = modelLoader) {
-    rememberModelInstance(modelLoader, "models/Fox.glb")?.let { instance ->
-        ModelNode(
-            modelInstance = instance,
-            scaleToUnits = 1.0f,
-            autoAnimate = false,
-            animationName = currentAnimation,
-            animationLoop = true,
-            animationSpeed = 1f
-        )
-    }
+SceneView {
+    ModelNode("models/Fox.glb", animationName = currentAnimation, scaleToUnits = 1f)
 }
-
-// Change currentAnimation to "Idle", "Run", etc. to switch animations.
+// Change currentAnimation to "Run" or "Survey" to switch clips.
 ```
 
 ### Loop an animation
 
-Set `animationLoop = true` (and `animationSpeed`) with a named animation (`animationName`). Note that `autoAnimate = true` ignores `animationLoop` and `animationSpeed` and always loops all clips at `1f` speed.
+`animationLoop` and `animationSpeed` apply when the named clip starts. Changing only those
+two values leaves playback unchanged.
 
 ```kotlin
-SceneView(engine = engine, modelLoader = modelLoader) {
-    rememberModelInstance(modelLoader, "models/Fox.glb")?.let { instance ->
-        ModelNode(
-            modelInstance = instance,
-            scaleToUnits = 1.0f,
-            autoAnimate = false,
-            animationName = "Walk",
-            animationLoop = true,
-            animationSpeed = 1.5f  // 1.5x speed
-        )
-    }
+SceneView {
+    ModelNode(
+        "models/Fox.glb",
+        animationName = "Walk",
+        animationLoop = true,
+        animationSpeed = 1.5f,
+        scaleToUnits = 1f,
+    )
 }
 ```
 

@@ -17,9 +17,16 @@ The whole app is [`MainActivity.kt`](src/main/java/io/github/sceneview/sample/st
 
 ```kotlin
 SceneView(modifier = Modifier.fillMaxSize()) {
-    ModelNode(MODEL_URL, scaleToUnits = 1f, autoAnimate = false)
+    ModelNode(
+        MODEL_URL,
+        autoAnimate = false,
+        scaleToUnits = 1f,
+        onPartTap = { it.part.setColor(Color.Red) },
+    )
 }
 ```
+
+Tap part of the car to paint it red (`androidx.compose.ui.graphics.Color`). On a model with a Walk clip, add `animationName = "Walk"`. Use `apply` for setup that runs once per node. The same call accepts `onState` for loading, availability and the cause of a failure.
 
 ## Use it in your own app
 

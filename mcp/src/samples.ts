@@ -1380,6 +1380,7 @@ fun BillboardSpriteScreen() {
   },
 
   "animation-state": {
+    requirements: MODEL_PATH,
     title: "Animation State Machine",
     description:
       "Reactive animation driven by Compose state — switch between Survey, Walk, and Run animations on a character model.",
@@ -1388,32 +1389,23 @@ fun BillboardSpriteScreen() {
       "Create a 3D scene with a character model that switches between Survey, Walk, and Run animations based on button clicks. Use animationName for state-driven animation.",
     code: `@Composable
 fun AnimationStateScreen() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
     // Fox: PixelMannen, tomkranis, AsoboStudio and scurest (CC BY 4.0).
     var currentAnim by remember { mutableStateOf("Survey") }
 
     Column {
         SceneView(
             modifier = Modifier.weight(1f).fillMaxWidth(),
-            engine = engine,
-            modelLoader = modelLoader,
             cameraManipulator = rememberCameraManipulator(
                 orbitHomePosition = Position(x = 0f, y = 1f, z = 3f),
                 targetPosition = Position(0f, 0.8f, 0f)
             )
         ) {
-            rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/Fox.glb")?.let { instance ->
-                ModelNode(
-                    modelInstance = instance,
-                    scaleToUnits = 1.5f,
-                    centerOrigin = Position(y = -1f),
-                    autoAnimate = false,
-                    animationName = currentAnim,
-                    animationLoop = true,
-                    animationSpeed = 1f
-                )
-            }
+            ModelNode(
+                "https://sceneview.dev/models/platforms/Fox.glb",
+                animationName = currentAnim,
+                scaleToUnits = 1.5f,
+                centerOrigin = Position(y = -1f),
+            )
         }
 
         // Animation controls

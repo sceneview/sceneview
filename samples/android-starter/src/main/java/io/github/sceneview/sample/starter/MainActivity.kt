@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import io.github.sceneview.SceneView
 
 // One screen, one model, with the default orbit camera and lighting.
@@ -22,7 +23,12 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun StarterViewer() {
     SceneView(modifier = Modifier.fillMaxSize()) {
-        ModelNode(MODEL_URL, scaleToUnits = 1f, autoAnimate = false)
+        ModelNode(
+            MODEL_URL,
+            autoAnimate = false,
+            scaleToUnits = 1f,
+            onPartTap = { it.part.setColor(Color.Red) },
+        )
     }
 }
 

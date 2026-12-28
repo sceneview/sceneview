@@ -27,12 +27,12 @@ Add nodes inside the `SceneView { }` content block.
 
 - **Shapes and lights from 4.88** use `SphereNode(color = Color.Red)` and `LightNode(color = Color.Red)` with `import androidx.compose.ui.graphics.Color`.
 - **GLB and glTF** from 4.88 use `ModelNode("models/chair.glb")`. Earlier versions use `rememberModelInstance(modelLoader, "models/chair.glb")?.let { ModelNode(modelInstance = it) }`.
-- **Tap one part of a model and color it, since 4.84:** `ModelNode(modelInstance = it, onPartTap = { hit -> hit.part.setColor(Color.Red) })`, where `hit.part` is an `io.github.sceneview.node.ModelPart` (one glTF mesh primitive). Call `hit.part.reset()` to undo. [3D product configurator](https://sceneview.dev/product-configurator.html).
+- **Tap one part of a model and color it.** From 4.88 use `ModelNode(path, onPartTap = { hit -> hit.part.setColor(Color.Red) })`. From 4.84 the instance form accepts the same callback, where `hit.part` is an `io.github.sceneview.node.ModelPart` (one glTF mesh primitive). Call `hit.part.reset()` to undo. [3D product configurator](https://sceneview.dev/product-configurator.html).
 - **Annotate a 3D model on Android, from 4.88.** Inside `ModelNode(…) { }`, write `Hotspot(Position(2.13f, 0f, 0.99221f), "Crown")`. A 48 dp Compose button follows the point and opens a note. [Find coordinates by tapping the model](https://sceneview.dev/docs/recipes/hotspots/).
 - **Light a model with a panorama, since 4.84:** pass `environment = rememberEnvironment(environmentLoader, url)` to `SceneView` for a 360° JPEG, PNG, WebP or Radiance HDR. Import `io.github.sceneview.rememberEnvironment` and opt in to `io.github.sceneview.ExperimentalSceneViewApi`. [Complete lighting example](https://sceneview.dev/docs/recipes/environment-lighting/).
 - **STL, OBJ, PLY and 3MF** use `ModelNode("models/part.stl")` from 4.88 or `rememberModelInstance(modelLoader, "models/part.stl")` since 4.35.0. SceneView converts the file in memory: no parser, converter or WebView to add. Units, axes, colors and limits: [STL and 3MF on Android](https://sceneview.dev/android-stl-3mf-viewer.html).
-- **Gaussian splats** use `SplatNode("splats/scan.splat")` from 4.88. Earlier versions use `rememberSplatCloud("splats/scan.splat")?.let { SplatNode(splatCloud = it) }`. Import `io.github.sceneview.rememberSplatCloud`; size the scan with `scaleToUnits = 0.5f` from 4.85, `scale = Scale(0.5f)` before. `.splat` files need 4.84; `.spz` and `.ply` load from a path since 4.45.0. [Show a scan](https://sceneview.dev/docs/gaussian-splats/).
-- **AR with ARCore** from 4.88 uses `AutoPlacementScene("models/chair.glb")` to place a model at real size without a tap. The `assetReady` form with `AutoPlacementModel` works from 4.39.0. `ARSceneView { }` takes the same nodes, splats included.
+- **Gaussian splats** use `SplatNode("splats/scan.splat")` from 4.88. It centers the scan. Use `SplatNode(cloud, centerOrigin = Position(0f))` for the same framing with a decoded cloud. Earlier versions use `rememberSplatCloud("splats/scan.splat")?.let { SplatNode(splatCloud = it) }`. Import `io.github.sceneview.rememberSplatCloud`; size the scan with `scaleToUnits = 0.5f` from 4.85, `scale = Scale(0.5f)` before. `.splat` files need 4.84; `.spz` and `.ply` load from a path since 4.45.0. [Show a scan](https://sceneview.dev/docs/gaussian-splats/).
+- **AR with ARCore** from 4.88 uses `AutoPlacementScene("models/chair.glb")` to place a model without a tap. It keeps authored size up to 10 m and initially fits larger models into 1 m. The `assetReady` form with `AutoPlacementModel` works from 4.39.0. `ARSceneView { }` takes the same nodes, splats included.
 - **A phone without ARCore:** no crash and nothing to catch. The AR scene offers to install or update it, and `onARCoreAvailability` gets `ARCoreAvailability.Unsupported` on a phone that cannot run it: show the model in `SceneView { }` there. [Handle every phone](https://sceneview.dev/docs/recipes/ar-without-arcore/).
 - **Jetpack Compose only:** `SceneView { }` and `ARSceneView { }` are composables, with no View to wrap, no XML layout and no game engine.
 
@@ -64,8 +64,8 @@ Inside `SceneView`, the scope provides `modelLoader` and the `ModelNode` composa
 No node import is needed. `io.github.sceneview.node.ModelNode` is the underlying class.
 The path overload uses the scene's loader. Each call owns its own instance, even in a loop.
 The default HTTP cache shares the download. Change the path without `key(path)` to keep the last
-model while loading and on failure. Before 4.88, or for materials, parts and animation controls,
-import `io.github.sceneview.rememberModelInstance` and use
+model while loading and on failure. Keep the path for `animationName`, `onPartTap` and `apply`.
+Before 4.88 or to share the instance with the screen, import `io.github.sceneview.rememberModelInstance` and use
 `rememberModelInstance(modelLoader, path)?.let { ModelNode(modelInstance = it) }`.
 
 From 4.84, `stage = SceneStage.Studio` puts the model in your screen: its background shows behind

@@ -450,9 +450,13 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * download. No node or [content] appears until the first success. Change [fileLocation] in
      * place to keep the last model while loading and on failure. Leaving releases the model.
      *
-     * [onState] reports each request (see [AssetLoadState]). Failures also go to Logcat. Use
-     * [rememberModelLoadState] for texture progress and typed errors, or [rememberModelInstance]
-     * with the instance overload for materials, part taps and named animations.
+     * The same options as the instance overload, including [onPartTap] and [apply].
+     * [apply] runs once per node. A new [animationName] starts that clip with [animationLoop]
+     * and [animationSpeed] as they are then. Set `autoAnimate = false` to start with no clip.
+     *
+     * [onState] reports each request (see [AssetLoadState]). A canceled load has no final
+     * callback. Clear a screen's indicator when removing the node. Use [rememberModelLoadState]
+     * for texture progress or [rememberModelInstance] to share the instance with the screen.
      *
      * [autoAnimate], [scaleToUnits] and [centerOrigin] apply on creation. By default the model
      * keeps its authored size and pivot. When [scaleToUnits] is set, [scale] is ignored.
@@ -461,13 +465,18 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
     fun ModelNode(
         fileLocation: String,
         autoAnimate: Boolean = true,
+        animationName: String? = null,
+        animationLoop: Boolean = true,
+        animationSpeed: Float = 1f,
         scaleToUnits: Float? = null,
         centerOrigin: Position? = null,
-        position: Position = Position(0f),
-        rotation: Rotation = Rotation(0f),
+        position: Position = Position(x = 0f),
+        rotation: Rotation = Rotation(x = 0f),
         scale: Scale = Scale(1f),
         isVisible: Boolean = true,
         isEditable: Boolean = false,
+        onPartTap: ((hit: ModelPartHit) -> Unit)? = null,
+        apply: ModelNodeImpl.() -> Unit = {},
         onState: ((AssetLoadState) -> Unit)? = null,
         content: (@Composable NodeScope.() -> Unit)? = null,
     ) {
@@ -475,6 +484,9 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         ModelNode(
             modelInstance = instance,
             autoAnimate = autoAnimate,
+            animationName = animationName,
+            animationLoop = animationLoop,
+            animationSpeed = animationSpeed,
             scaleToUnits = scaleToUnits,
             centerOrigin = centerOrigin,
             position = position,
@@ -482,6 +494,8 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
             scale = scale,
             isVisible = isVisible,
             isEditable = isEditable,
+            onPartTap = onPartTap,
+            apply = apply,
             content = content,
         )
     }
@@ -2413,7 +2427,9 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
 
     /**
      * Show a Gaussian scan from any location [rememberSplatCloud] accepts. The subject is
-     * centered by default so Studio can frame it. Pass `centerOrigin = null` for its own origin.
+     * centered by default so Studio can frame it. The cloud overload keeps the scan's own
+     * origin. Pass `centerOrigin = Position(0f)` there to keep this framing, or `null` here
+     * to use the file's origin.
      * [scaleToUnits] and [centerOrigin] apply on creation. [scaleToUnits] overrides [scale].
      *
      * [onState] and replacement behave as for [ModelNode]. Each scan loads separately. For a

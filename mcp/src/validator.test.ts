@@ -754,9 +754,15 @@ describe("Android file overloads from 4.88", () => {
   it.each([
     'SceneView { ModelNode("https://example.com/chair.glb") }',
     "SceneView { ModelNode(fileLocation = url, onState = { state = it }) { Node() } }",
-    'ARSceneView { AnchorNode(anchor) { ModelNode("models/chair.glb", false, 1f) } }',
+    'ARSceneView { AnchorNode(anchor) { ModelNode("models/chair.glb", false, null, true, 1f, 1f) } }',
+    'SceneView { ModelNode("robot.glb", animationName = "Walk", animationLoop = false, animationSpeed = 1.5f, onPartTap = { hit -> hit.part.setColor(Color.Red) }, apply = { setMaterialInstance(paint) }, onState = observe) { Node() } }',
+    'SceneView { ModelNode("chair.glb", onState = { if (it is AssetLoadState.Failed) showError(it.error) }) }',
+    "val error = when (state) { is AssetLoadState.Failed -> state.error; else -> null }",
+    "val failed = AssetLoadState.Failed(error)",
+    "import my.app.AssetLoadState\nif (state == AssetLoadState.Failed) retry()",
     'SceneView { SplatNode("scan.spz", scaleToUnits = 1f) }',
     'AutoPlacementScene("models/chair.glb")',
+    'AutoPlacementScene("chair.glb", onState = observe) { Hotspot(Position(y = 0.45f), "Seat") }',
     "AutoPlacementScene(fileLocation = path, size = PlacementSize.RealWorld, onState = observe)",
     "AutoPlacementScene(true) { ModelNode(modelInstance = chair) }",
   ])("accepts %s", (code) => {
@@ -766,13 +772,37 @@ describe("Android file overloads from 4.88", () => {
   it.each([
     "ModelNode(null)",
     "ModelNode(fileLocation = null)",
-    'ModelNode("chair.glb", animationName = "Walk")',
+    'ModelNode("chair.glb", modelInstance = model)',
+    'AutoPlacementScene("chair.glb") { state -> observe(state) }',
+    "val status = AssetLoadState.Ready",
+    "val status = AssetLoadState.Failed",
     "ModelNode(fileLocation = path, modelInstance = model)",
     "SplatNode(fileLocation = path, splatCount = 1)",
     "AutoPlacementScene(true)",
     "AutoPlacementScene(assetReady = true, fileLocation = path)",
   ])("rejects %s", (code) => {
     expect(validateCode(code).some((issue) => issue.severity === "error")).toBe(true);
+  });
+
+  it.each([
+    "if (state == AssetLoadState.Failed) retry()",
+    "when (state) { AssetLoadState.Failed -> retry() }",
+  ])("explains how to inspect a failure in %s", (code) => {
+    const [issue] = validateCode(code);
+    expect(issue.message).toContain("is AssetLoadState.Failed");
+    expect(issue.message).toContain("state.error");
+  });
+
+  it("explains how to keep a path while adding interaction", () => {
+    const [tap] = validateCode('SceneView { ModelNode("chair.glb", onTap = {}) }');
+    expect(tap.message).toContain("onPartTap");
+    expect(tap.message).not.toContain("rememberModelInstance");
+    const [apply] = validateCode(
+      'SceneView { ModelNode("chair.glb").apply { isEditable = true } }'
+    );
+    expect(apply.message).toContain("ModelNode(path, isEditable = true, apply =");
+    const [cloud] = validateCode('SceneView { SplatNode("scan.spz", splatCount = 10) }');
+    expect(cloud.message).toContain("centerOrigin = Position(0f)");
   });
 
   it("suggests the short form alongside the instance form", () => {

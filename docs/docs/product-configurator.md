@@ -7,7 +7,7 @@ description: "Let people tap a part of a 3D model and choose its color in Jetpac
 
 Load the product as a GLB file, give `ModelNode` an `onPartTap`, and set a color on the part it gives you. `hit.part` is the part under the finger, the seat and not the whole chair. `hit.part.setColor(color)` changes that part only, and `hit.part.reset()` gives it its own material back.
 
-Add `io.github.sceneview:sceneview:{{ sceneview_version }}`. The light, the camera gestures and the cleanup of the model when the screen closes are included.
+Add `io.github.sceneview:sceneview:{{ sceneview_version }}`. The path example uses 4.88 or later. From 4.84 to 4.87, pass a loaded instance as the first argument. The light, the camera gestures and the cleanup of the model when the screen closes are included.
 
 ## Let people tap a part and choose its color
 
@@ -34,7 +34,6 @@ import androidx.compose.ui.unit.dp
 import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
 import io.github.sceneview.node.ModelPart
-import io.github.sceneview.rememberModelInstance
 
 @Composable
 fun ProductConfigurator() {
@@ -43,9 +42,11 @@ fun ProductConfigurator() {
     Column {
         SceneView(modifier = Modifier.weight(1f), stage = SceneStage.Studio) {
             // Your own file: "models/chair.glb", in src/main/assets/models/.
-            rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")?.let {
-                ModelNode(modelInstance = it, scaleToUnits = 1f, onPartTap = { hit -> selected = hit.part })
-            }
+            ModelNode(
+                "https://sceneview.dev/models/platforms/SheenChair.glb",
+                scaleToUnits = 1f,
+                onPartTap = { hit -> selected = hit.part },
+            )
         }
         Text(selected?.name ?: "Tap a part of the chair", Modifier.padding(16.dp))
         Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

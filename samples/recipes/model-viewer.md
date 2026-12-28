@@ -27,9 +27,11 @@ fun ModelViewer() {
 
 Studio frames the car and adds a contact shadow. Drag to orbit, pinch to zoom and use two fingers to pan. Change the path without wrapping the call in `key(path)` to keep the current car until the next file loads.
 
-### Show progress and offer a retry
+### Show a loading indicator and offer a retry
 
-A node adds no placeholder. The loader logs failures. Observe the request to draw your own UI. Only a deliberate retry changes the key here. For a progress fraction and typed errors use [`rememberModelLoadState`](https://sceneview.dev/docs/quickstart/#loading-state-and-errors).
+A node adds no placeholder. `Loading` starts a request. `Available` means the model can appear while textures are still decoding. `Failed.error` carries the cause. The loader logs a summary, but the original exception can contain a private URL. Choose a message based on its type.
+
+The indicator here leaves with the node. If the screen keeps it separately, clear it when removing the node. A canceled request has no final callback. Only a deliberate retry changes the key here. For texture progress use [`rememberModelLoadState`](https://sceneview.dev/docs/quickstart/#loading-state-and-errors).
 
 ```kotlin
 import androidx.compose.foundation.layout.Box
@@ -53,15 +55,17 @@ import io.github.sceneview.SceneView
 @Composable
 fun ModelWithRetry(path: String) {
     var retry by remember { mutableIntStateOf(0) }
-    var state by remember { mutableStateOf(AssetLoadState.Loading) }
+    var state by remember { mutableStateOf<AssetLoadState>(AssetLoadState.Loading) }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         SceneView(stage = SceneStage.Studio) {
             key(retry) { ModelNode(path, onState = { state = it }) }
         }
-        when (state) {
+        when (val request = state) {
             AssetLoadState.Loading -> CircularProgressIndicator()
-            AssetLoadState.Failed -> Button(onClick = { retry++ }) { Text("Retry") }
-            AssetLoadState.Ready -> Unit
+            is AssetLoadState.Failed -> Button(onClick = { retry++ }) {
+                Text(if (request.error is java.io.IOException) "Retry loading" else "Retry")
+            }
+            else -> Unit
         }
     }
 }

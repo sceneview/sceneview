@@ -37,8 +37,11 @@ fun My3DScreen() {
 
 Each node owns one instance. Repeated URLs share the HTTP download. Keep the node in place
 and change the path to retain the previous model until the next one succeeds. Failures go to
-Logcat. Pass \`onState\` for \`io.github.sceneview.AssetLoadState\` (Loading, Ready or Failed).
-Before 4.88 or for part taps, materials and animation controls, import
+Logcat. Pass \`onState\` for \`io.github.sceneview.AssetLoadState\` (Loading, Available or Failed).
+Check \`if (it is AssetLoadState.Failed)\` for \`it.error\`. Textures may still be decoding at \`Available\`.
+Clear a loading indicator when removing the node. A canceled request has no final callback.
+Use \`rememberModelLoadState\` for texture progress. Pass \`animationName\`, \`onPartTap\` and
+\`apply\` directly to \`ModelNode(path)\`. Before 4.88 or to share an instance with the screen, import
 \`io.github.sceneview.rememberModelInstance\` and use
 \`rememberModelInstance(modelLoader, path)?.let { ModelNode(modelInstance = it) }\`.
 
@@ -89,7 +92,8 @@ The complete screen: \`get_sample("ar-without-arcore")\`.
 
 ### Place a Model Automatically
 
-From SceneView 4.88 use \`AutoPlacementScene("models/chair.glb")\` at authored size.
+From SceneView 4.88 use \`AutoPlacementScene("models/chair.glb")\`. The trailing block adds
+children to that model, e.g. \`AutoPlacementScene(path) { Hotspot(Position(y = 0.45f), "Seat") }\`.
 The camera starts while the model loads. A failed first load offers a retry. A replacement keeps
 the current model and placement until it succeeds. Pass \`onState\` for file loading and
 \`state = state\` with \`val state = rememberAutoPlacementState()\` for placement.
@@ -107,7 +111,7 @@ Use \`surface = PlacementSurface.WALL\` for walls. \`ARHapticFeedback(state)\` s
 \`ARHapticEvent.InvalidMove\` when recentering fails.
 The internal ModelNode uses the default \`autoAnimate = true\`: every embedded clip starts
 when the model node is created. For one selected clip or playback controls, use a custom
-ARSceneView with AnchorNode and ModelNode(autoAnimate = false, animationName = "Walk").`;
+ARSceneView with AnchorNode and ModelNode(path, autoAnimate = false, animationName = "Walk").`;
 
 const AR_SESSION = `### Session Configuration Options
 

@@ -229,8 +229,7 @@ function topLevelClass(name: string): string | undefined {
 }
 
 /**
- * What follows the dot of a top-level enum or sealed type: `SurfaceType` → `Surface`,
- * `TextureSurface`. Empty for any other name.
+ * The choices declared by a top-level enum, sealed type or abstract base with nested variants.
  */
 export function choicesOf(name: string): string[] {
   const fqcn = topLevelClass(name);
@@ -238,11 +237,16 @@ export function choicesOf(name: string): string[] {
   const signature = SYMBOLS.signatures[fqcn.slice(0, fqcn.lastIndexOf("."))]?.[name]?.[0] ?? "";
   const entries = /\benum class \w+(?:\([^)]*\))? ?\{ ([^}]*) \}/.exec(signature);
   if (entries) return entries[1].split(/, */);
-  if (!/\bsealed (?:interface|class) /.test(signature)) return [];
+  if (!/\b(?:sealed (?:interface|class)|abstract class) /.test(signature)) return [];
   return Object.keys(SYMBOLS.classes)
     .filter((each) => each.startsWith(`${fqcn}.`))
     .map((each) => each.slice(fqcn.length + 1))
-    .filter((each) => !each.includes(".") && each !== "Companion");
+    .filter((each) => !each.includes(".") && each !== "Companion")
+    .filter(
+      (each) =>
+        !signature.includes("abstract class") ||
+        SYMBOLS.signatures[fqcn]?.[each]?.some((nested) => nested.endsWith(` : ${name}`))
+    );
 }
 
 /** `maxFps:Int?=null` for `FrameRatePolicy.Continuous`, a class to call. Objects have none. */

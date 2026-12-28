@@ -6,7 +6,9 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -66,6 +68,49 @@ class ModelLoadStateComposeTest {
         Uri.fromFile(File(context.cacheDir, name).apply { writeBytes(glb) }).toString()
 
     @Test
+    fun a_path_plays_only_the_named_clip_and_applies_the_material_once_per_node() {
+        val assets = InstrumentationRegistry.getInstrumentation().context
+        val nodes = mutableStateListOf<Node>()
+        var clip by mutableStateOf("Walk")
+        var applications = 0
+        var paintHandle = 0L
+        compose.setContent {
+            val engine = harness.engine
+            val materials = rememberMaterialLoader(engine)
+            val paint = remember(materials) { materials.createUnlitColorInstance(Color.Red) }
+            val scope = SceneScope(
+                engine, rememberModelLoader(engine, assets), materials, rememberEnvironmentLoader(engine), nodes,
+            )
+            scope.ModelNode(
+                "khronos_fox.glb",
+                animationName = clip,
+                animationLoop = false,
+                animationSpeed = 1.5f,
+                apply = {
+                    applications++
+                    setMaterialInstance(paint)
+                    paintHandle = paint.nativeObject
+                },
+            )
+        }
+        compose.waitUntil(30_000) { nodes.isNotEmpty() }
+        fun checkClip(expected: String) {
+            val model = nodes.single() as ModelNodeImpl
+            val (index, animation) = model.playingAnimations.entries.single()
+            assertEquals(expected, model.animator.getAnimationName(index))
+            assertEquals(false, animation.loop)
+            assertEquals(1.5f, animation.speed, 0f)
+            assertEquals(1, applications)
+            assertEquals(paintHandle, model.materialInstances.first().first().nativeObject)
+        }
+        compose.runOnIdle {
+            checkClip("Walk")
+            clip = "Run"
+        }
+        compose.runOnIdle { checkClip("Run") }
+    }
+
+    @Test
     fun two_path_nodes_share_the_download_but_replace_and_release_their_own_models() {
         val url = "https://example.invalid/cube-${System.nanoTime()}.glb"
         val bytes = InstrumentationRegistry.getInstrumentation().context.assets
@@ -103,8 +148,9 @@ class ModelLoadStateComposeTest {
                 path = "$url.missing"
                 nodes.toList()
             }
-            compose.waitUntil(30_000) { states.lastOrNull() == AssetLoadState.Failed }
+            compose.waitUntil(30_000) { states.lastOrNull() is AssetLoadState.Failed }
             compose.runOnIdle {
+                assertTrue((states.last() as AssetLoadState.Failed).error is IOException)
                 assertEquals(original, nodes.toList())
                 assertEquals(2, loader.registeredModels())
                 shown = false

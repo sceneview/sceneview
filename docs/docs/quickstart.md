@@ -126,7 +126,7 @@ fun ModelScreen() {
 }
 ```
 
-Use this form for access to the model instance, part taps or named animations. The scene provides `modelLoader` and the node composables. `rememberModelInstance` returns `null` until the first success, so keep `?.let`.
+Use this form when the rest of your screen also needs the instance, for example to list its animation clips. The scene provides `modelLoader` and the node composables. `rememberModelInstance` returns `null` until the first success, so keep `?.let`.
 
 </details>
 
@@ -163,6 +163,8 @@ fun bindChairCanvas(chairCanvas: ComposeView) {
 ### Put the chair on the floor in AR (`AutoPlacementScene`) { #ar-chair }
 
 From **4.88**, use `arsceneview` and give the same URL to `AutoPlacementScene`. It handles camera permission, ARCore checks, coaching and placement at the chair's authored size. Drag to move it, twist to rotate and pinch to scale. Models over 10 m initially fit into 1 m unless you pass `size = PlacementSize.RealWorld`. A failed first load shows a retry card. A failed replacement leaves the chair where you placed it.
+
+The trailing block adds children to the placed model. For example, `AutoPlacementScene(path) { Hotspot(Position(y = 0.45f), "Seat") }` pins a note in model coordinates. Pass `onState` by name to observe loading.
 
 <div class="sv-split" markdown="1">
 <div markdown="1">
@@ -257,15 +259,42 @@ SceneView(modifier = Modifier.fillMaxSize(), stage = SceneStage.Studio) {
 }
 ```
 
-Animations play by default. Pass `autoAnimate = false` for a still model. `.gltf`, `.stl`, `.3mf`, `.obj`, and `.ply` files load too, and so does any `https://` address. You can check a file in the [browser viewer](/view.html) first.
+Animations play by default. Pass `autoAnimate = false` for a still model. From 4.88, keep the same path to play a named clip, tint the model on creation and highlight a part on tap.
+
+```kotlin
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import io.github.sceneview.SceneStage
+import io.github.sceneview.SceneView
+
+@Composable
+fun RobotScreen() {
+    SceneView(stage = SceneStage.Studio) {
+        ModelNode(
+            "models/robot.glb",
+            animationName = "Walk",
+            onPartTap = { it.part.setColor(Color.Red) },
+            apply = { parts.forEach { it.setColor(Color.LightGray, keepTexture = true) } },
+        )
+    }
+}
+```
+
+Use a clip name from your file. `apply` runs once for each new node. `.gltf`, `.stl`, `.3mf`, `.obj`, and `.ply` files load too, and so does any `https://` address. You can check a file in the [browser viewer](/view.html) first.
 
 ### Loading state and errors
 
 From 4.88, a node draws nothing until its first model loads. Change the path at the same call site to keep the current model while the next file loads, even if it fails. Removing the node cancels its request and releases its model. Absolute paths, `file://`, `content://` and HTTP(S) URLs work too. Use one `ModelNode(path)` per copy. They share the HTTP download and have independent transforms.
 
-Failures go to Logcat. For a loading indicator or a retry button, pass `onState` to `ModelNode`, `SplatNode` or `AutoPlacementScene`. Import `io.github.sceneview.AssetLoadState`. Each request reports `Loading`, then `Ready` or `Failed` unless canceled. `Ready` means the file is usable. Textures may still be decoding and AR may still be finding a surface. See the [viewer with retry](recipes/model-viewer.md).
+For a loading indicator or a retry button, pass `onState` by name to `ModelNode`, `SplatNode` or `AutoPlacementScene`. Import `io.github.sceneview.AssetLoadState`.
 
-For progress, a typed error or waiting for textures, use `rememberModelLoadState`. This form releases the previous model when the path changes. Incrementing `retry` starts a fresh load of the same path. Call `ModelScreenWithLoading()` from `setContent`.
+- `Loading` starts each request.
+- `Available` means the node can use the file. Textures can still be decoding and AR can still be looking for a surface.
+- `is AssetLoadState.Failed` gives you the cause in `error`. Use it to choose a message. The raw exception can contain a private URL. The loader also logs a summary.
+
+A canceled request sends no final event. Clear an indicator held by your screen when removing the node. Include `else` in a `when` expression for future states. See the [viewer with retry](recipes/model-viewer.md).
+
+For a progress fraction and to wait for textures, use `rememberModelLoadState`. This form releases the previous model when the path changes. Incrementing `retry` starts a fresh load of the same path. Call `ModelScreenWithLoading()` from `setContent`.
 
 ```kotlin
 import androidx.compose.foundation.layout.Box

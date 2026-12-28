@@ -50,8 +50,9 @@ patterns name the demo to read before you write code.
 
 ### Loading, error and your own background
 
-From 4.88 use `SceneView(stage = SceneStage.Studio) { ModelNode(url) }`. Use the following
-form for progress and typed errors. `rememberModelInstance` alone is `null` until the first success.
+From 4.88 use `SceneView(stage = SceneStage.Studio) { ModelNode(url) }`. For errors pass
+`onState = { if (it is AssetLoadState.Failed) showError(it.error) }`. Use the following
+form for texture progress. `rememberModelInstance` alone is `null` until the first success.
 `rememberModelLoadState` tells them apart. The scene is black by default: `stage = SceneStage.Studio` (4.84) shows
 your background. From 4.88 it still does with your own lights or camera. Before, pass
 `surfaceType = SurfaceType.TextureSurface` and `isOpaque = false` there.
@@ -300,7 +301,9 @@ fun GlassesFilter() {
 
 ### Switch animations
 
-A button for each clip, and one that pauses and resumes at the same frame.
+For a known clip, use `ModelNode("models/Fox.glb", animationName = "Walk", scaleToUnits = 1f)`
+from 4.88. The screen below keeps an instance to list its clips and build one button per clip.
+A second control pauses and resumes at the same frame.
 
 ```kotlin
 import androidx.compose.foundation.layout.Column
@@ -426,7 +429,9 @@ Apple, end of life at 4.68.0: [`cheatsheet-ios.md` at the last release](https://
 ## Place a model in AR
 
 From 4.88, `AutoPlacementScene("models/chair.glb")` handles the camera, coaching and placement
-at authored size. Import `io.github.sceneview.ar.AutoPlacementScene`.
+at authored size. Import `io.github.sceneview.ar.AutoPlacementScene`. Use
+`AutoPlacementScene(path) { Hotspot(Position(y = 0.45f), "Seat") }` to attach a note.
+The trailing block adds children in model coordinates. Pass `onState` by name to observe loading.
 
 Models over 10 m initially fit into 1 m. Pass `size = PlacementSize.RealWorld` for exact
 dimensions. For custom sessions or versions before 4.88 use the full form below.

@@ -136,12 +136,14 @@ fun ModelViewerScreen() {
 **Loading state and errors.**
 
 From 4.88, `ModelNode(path, onState = { status = it })`, `SplatNode` and `AutoPlacementScene`
-report `io.github.sceneview.AssetLoadState.Loading`, then `Ready` or `Failed` on Main.
-`Ready` means the file can be used. Textures may still be decoding and AR placement may still be
-pending. A canceled request has no final event. Nodes add no placeholder. The loader logs failures
+report `io.github.sceneview.AssetLoadState.Loading`, then `Available` or `Failed` on Main.
+`Available` means the node can use the file. Textures may still be decoding and AR placement
+may still be pending. Use `is AssetLoadState.Failed` and read `error` for the cause. Include
+`else` in a `when` expression for future states. A canceled request has no final event.
+Clear your indicator when removing the node. Nodes add no placeholder. The loader logs failures
 and automatic placement offers a retry if the first model fails.
 
-For a single file, `rememberModelLoadState` distinguishes loading from failure.
+For texture progress and a model instance at the end, use `rememberModelLoadState`.
 Keep the scene visible and overlay its status. Increment `retry` to retry that file.
 For a picker, keep one unkeyed `ModelNode(selectedPath)` or `rememberModelInstance(modelLoader, selectedPath)`
 call so the last successful model stays on screen during a switch.
@@ -1212,8 +1214,10 @@ SceneView {
 
 ### ModelNode — 3D model
 
-Use `ModelNode(fileLocation = path)` from 4.88. For a custom resource resolver, units, part taps,
-named animation or `apply`, load with `rememberModelInstance` and pass `modelInstance` instead.
+From 4.88, `ModelNode("robot.glb", animationName = "Walk", onPartTap = { it.part.setColor(Color.Red) })`
+takes the same options as the instance form, plus `onState`. Use `apply` to configure each new
+node once. Use `rememberModelInstance` to share the instance with the screen, override file units
+or resolve external resources yourself.
 A trailing lambda declares children in either form. Both first parameters are non-null.
 
 ```kotlin
@@ -1221,13 +1225,18 @@ A trailing lambda declares children in either form. Both first parameters are no
 @Composable fun ModelNode(
     fileLocation: String,
     autoAnimate: Boolean = true,
+    animationName: String? = null,
+    animationLoop: Boolean = true,
+    animationSpeed: Float = 1f,
     scaleToUnits: Float? = null,
     centerOrigin: Position? = null,
-    position: Position = Position(0f),
-    rotation: Rotation = Rotation(0f),
+    position: Position = Position(x = 0f),
+    rotation: Rotation = Rotation(x = 0f),
     scale: Scale = Scale(1f),
     isVisible: Boolean = true,
     isEditable: Boolean = false,
+    onPartTap: ((hit: ModelPartHit) -> Unit)? = null,
+    apply: ModelNode.() -> Unit = {},
     onState: ((AssetLoadState) -> Unit)? = null,
     content: (@Composable NodeScope.() -> Unit)? = null
 )
@@ -1259,7 +1268,7 @@ Key behaviors:
 - `animationName = "Walk"`: plays only that named animation (stops previous). Follows Compose state: a new name starts with the `animationLoop` and `animationSpeed` of that moment. Before 4.83.1, going from `null` to a name did not wake a scene that sleeps: call `node.requestRender()` too.
 - **One `ModelInstance` per `ModelNode`.** Two nodes on one instance move the same entities and draw a ghost; SceneView logs a warning when it sees it. For several copies, call `rememberModelInstance` once per node, or `modelLoader.createInstancedModel(assetFileLocation, count)` and give each node its own element of the list.
 
-**Tap a part, change it, undo.** From 4.84. A configurator is `onPartTap` and a `ModelPart`:
+**Tap a part, change it, undo.** `onPartTap` and `ModelPart` are available from 4.84. This example uses a path from 4.88.
 ```kotlin
 import io.github.sceneview.node.ModelPart
 
@@ -1267,9 +1276,11 @@ var selected by remember { mutableStateOf<ModelPart?>(null) }
 
 Column {
     SceneView(modifier = Modifier.weight(1f)) {
-        rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")?.let {
-            ModelNode(modelInstance = it, scaleToUnits = 1f, onPartTap = { selected = it.part })
-        }
+        ModelNode(
+            "https://sceneview.dev/models/platforms/SheenChair.glb",
+            scaleToUnits = 1f,
+            onPartTap = { selected = it.part },
+        )
     }
     Text(selected?.name ?: "Tap a part")
     Button(onClick = { selected?.setColor(Color.Red) }) { Text("Red") }
@@ -1308,20 +1319,18 @@ Column {
   return a `ModelPartHit?`, and at once: `hit.isExact` is `false` from the first ray that meets the model
   until its triangles are read, and for good where they cannot be.
 
-Reactive animation example (Fox, CC BY 4.0, by PixelMannen, tomkranis, AsoboStudio and scurest):
+Reactive animation by path from 4.88 (Fox, CC BY 4.0, by PixelMannen, tomkranis, AsoboStudio and scurest).
 ```kotlin
 var isWalking by remember { mutableStateOf(false) }
 
 SceneView {
-    rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/Fox.glb")?.let {
-        ModelNode(
-            modelInstance = it,
-            autoAnimate = false,
-            animationName = if (isWalking) "Walk" else "Survey",
-            animationLoop = true,
-            animationSpeed = 1f
-        )
-    }
+    ModelNode(
+        "https://sceneview.dev/models/platforms/Fox.glb",
+        animationName = if (isWalking) "Walk" else "Survey",
+        animationLoop = true,
+        animationSpeed = 1f,
+        scaleToUnits = 1f,
+    )
 }
 // When animationName changes, the previous animation stops and the new one starts.
 ```
@@ -1824,7 +1833,8 @@ suspend fun loadSplatCloud(context: Context, fileLocation: String): SplatCloud
 Read once by `SplatNode`: `scaleToUnits`, `centerOrigin`.
 
 The path form centers the subject so Studio can frame it. Pass `centerOrigin = null` for the
-file's origin. Each call decodes its own scan. Use the cloud overload to share decoded data.
+file's origin. Each call decodes its own scan. The cloud overload keeps the original pivot.
+Use `SplatNode(cloud, centerOrigin = Position(0f))` when switching to it to keep the same framing.
 On 4.84 to 4.87 use `rememberSplatCloud("scan.splat")?.let { SplatNode(splatCloud = it) }`.
 
 Usage:
@@ -2463,6 +2473,10 @@ Pass the same `scene` as `SceneView(scene = …)` and drive `cameraPosition` fro
 
 ### Automatic placement (recommended)
 
+From 4.88, `AutoPlacementScene(path) { Hotspot(Position(y = 0.45f), "Seat") }` attaches a
+child to the placed model. Points use the file's coordinates. Pass `onState` by name to
+observe loading. The `assetReady` form below gives its block an `AutoPlacementResult`.
+
 `AutoPlacementScene` places one object per request. With camera tracking active, it checks
 the center ray, then visible plane centers inside their polygons, at 0.25–3 m. The default
 `SURFACE` flow looks for upward-facing horizontal planes. With instant placement enabled,
@@ -2579,8 +2593,9 @@ fun CloudPlacementScreen(resolvedAnchor: Anchor?, onFrame: (Frame) -> Unit) {
     fileLocation: String,
     modifier: Modifier = Modifier,
     state: AutoPlacementState = rememberAutoPlacementState(),
-    size: PlacementSize? = null,
-    onState: ((AssetLoadState) -> Unit)? = null
+    size: PlacementSize? = null,             // Automatic sizing keeps authored size up to 10 m, then fits into 1 m
+    onState: ((AssetLoadState) -> Unit)? = null,
+    content: (@Composable NodeScope.() -> Unit)? = null
 )
 
 @Composable fun AutoPlacementScene(

@@ -26,7 +26,11 @@ This places the chair at its authored size. Drag to move it, twist to rotate and
 A model over 10 m initially fits into 1 m. Pass `size = PlacementSize.RealWorld` to keep even that size.
 Pass `size = PlacementSize.FitInto(0.5f)` for a half-meter preview. The camera can start while
 the file loads. Placement waits for a model. A failed first load offers a retry. Change the URL
-to replace a placed chair only after the new model loads. `onState` reports the file request.
+to replace a placed chair only after the new model loads. Pass `onState` by name for `Loading`, `Available` or `is AssetLoadState.Failed` with `error`.
+Removing the scene cancels the request without a final callback, so clear any separate loading indicator.
+
+Use the trailing block to add a child to the placed model. For example, `AutoPlacementScene(modelUrl) { Hotspot(Position(y = 0.45f), "Seat") }` attaches a note in the model's coordinates. Import `io.github.sceneview.math.Position`.
+
 To observe or control placement separately, keep `val state = rememberAutoPlacementState()` and pass `state = state`.
 For custom sessions or walls, use the [full placement API](https://sceneview.dev/docs/cheatsheet/#automatic-placement-recommended).
 

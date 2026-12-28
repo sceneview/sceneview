@@ -22,6 +22,7 @@ import io.github.sceneview.ar.PlacementSize
 import io.github.sceneview.core.splat.SplatCloud
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.loaders.ModelLoader
+import io.github.sceneview.math.Position
 import io.github.sceneview.model.ModelInstance
 
 // Compile-only consumer fixtures: executing these would require Filament and an ARCore session.
@@ -33,13 +34,16 @@ private fun filesAndInstances(model: ModelInstance, scan: SplatCloud, observe: (
     SceneView(autoFitContent = true) {
         ModelNode(model, false, null, true, 1f, null, null) { Node() }
         ModelNode(modelInstance = model, apply = { isEditable = true }) { Node() }
-        ModelNode("chair.glb", false, 1f, null, onState = observe) { Node() }
+        ModelNode("chair.glb", false, null, true, 1f, null, null, onState = observe) { Node() }
         SplatNode(scan, null, scan.count, null) { Node() }
         SplatNode("chair.spz", 1f, null, onState = observe) { Node() }
     }
     ARSceneView { Node { ModelNode(fileLocation = "chair.glb") { Node() } } }
     AutoPlacementScene("chair.glb")
-    AutoPlacementScene("chair.glb", Modifier, size = PlacementSize.FitInto(1f)) { observe(it) }
+    AutoPlacementScene("chair.glb") { Hotspot(Position(y = 0.45f), "Seat") }
+    AutoPlacementScene("chair.glb", Modifier, size = PlacementSize.FitInto(1f), onState = observe) {
+        Node(position = Position(y = 1f))
+    }
     AutoPlacementScene(true) { ModelNode("chair.glb") }
 }
 

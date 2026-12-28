@@ -155,8 +155,9 @@ parses them, with `io.github.sceneview.core.model.UnsupportedModelFormat(extensi
 `loadModelInstance` / `loadInstancedModel` and the `*Async` callbacks log it and return `null`
 (or an empty instance list), as for a file a converter cannot parse.
 `ModelFormat.sniff(fileName: String?, head: ByteArray)` also recognises `PLY_SPLAT`, `SPZ` and
-`SPLAT`. Use `rememberSplatCloud("splats/scan.splat")` and `cloud?.let { SplatNode(splatCloud = it) }`
-in `SceneView` or `ARSceneView`. From 4.85 it takes `scaleToUnits` and `centerOrigin`, as
+`SPLAT`. From 4.88, `SplatNode(path)` centers the scan. Use `centerOrigin = null` to keep the
+file's origin. When switching to `rememberSplatCloud(path)`, the cloud overload keeps that origin
+by default. Use `cloud?.let { SplatNode(it, centerOrigin = Position(0f)) }` to stay centered. From 4.85 it takes `scaleToUnits` and `centerOrigin`, as
 `ModelNode` does; before, set `scale` and `position`. Headerless `.splat` captures need 4.84 (`ModelFormat.SPLAT`
 included): keep their extension, and for bytes call `SplatParser.parse(bytes, fileName)` or
 `SplatParser.fromSplat(bytes)`. Before it, `SplatParser.parse(bytes)` reads `.ply` and `.spz`.
@@ -246,11 +247,17 @@ fun ModelViewer() {
 
 Each node owns one instance. Repeating a URL shares the HTTP download. Keep the node in place
 and change the path to keep the current model until the next one succeeds. No placeholder is added.
-Failures go to Logcat. Pass `onState` for `AssetLoadState.Loading`, then `Ready` or `Failed`.
-Use `rememberModelLoadState` for texture progress and typed errors. Before 4.88 or for part taps,
-named animation and materials, use `rememberModelInstance(modelLoader, path)?.let { ModelNode(modelInstance = it) }`.
+Pass `onState` by name for `AssetLoadState.Loading`, then `Available` or `is AssetLoadState.Failed`
+with `error`. Use an `else` branch in a `when` expression. A canceled request has no final callback.
+Clear any loading indicator when removing the node. `Available` can precede texture completion.
+Use `rememberModelLoadState` for texture progress. Before 4.88 or to share an instance with
+the screen, use `rememberModelInstance(modelLoader, path)?.let { ModelNode(modelInstance = it) }`.
 
-**Let the user tap one part of a model and color it** (4.84): `ModelNode(modelInstance = it, onPartTap = { hit -> selected = hit.part })`,
+From 4.88 the path takes the same options as the instance. Use `ModelNode(path, animationName = "Walk")`
+for one clip or `ModelNode(path, apply = { parts.firstOrNull()?.setColor(Color.Red) })` to tint a part on creation.
+
+**Let the user tap one part of a model and color it.** Use `ModelNode(path, onPartTap = { hit -> selected = hit.part })`
+(from 4.84 with an instance),
 then `selected?.setColor(color)`; `keepTexture = true` keeps its texture, `reset()` undoes. A part is one
 piece of mesh with one material. `onPartTap` goes by name: a trailing lambda is `content`. Before 4.84, a tap
 gives the whole `ModelNode`; write the materials of `modelNode.materialInstances` by `name` instead. Screens:
@@ -261,15 +268,16 @@ the recipes "Tap a Part" and "3D Product Configurator" in [recipes](references/r
 when `hit.isExact`, copy `hit.part.node.getLocalPosition(hit.worldPosition)` for the position.
 See [Hotspots on a 3D Model](https://sceneview.dev/docs/recipes/hotspots/) for moving parts.
 
-From 4.88, use `AutoPlacementScene(path)` for a floor or table. Pass `state` to observe
-placement. For custom sessions, walls or earlier versions, use `AutoPlacementScene(assetReady = …)`
+From 4.88, use `AutoPlacementScene(path)` for a floor or table. Its trailing block adds children
+to the placed model, e.g. `AutoPlacementScene(path) { Hotspot(Position(y = 0.45f), "Seat") }`.
+Pass `state` to observe placement. For custom sessions, walls or earlier versions, use `AutoPlacementScene(assetReady = …)`
 with `AutoPlacementModel`.
 The model accepts gestures anywhere on screen. It keeps its authored size up to 10 m.
 Larger models initially fit into 1 m unless you pass `size = PlacementSize.RealWorld`. After 600 ms
 of tracked search without a usable plane, the default `PlacementSurface.SURFACE` tries an estimated floor. A world
 anchor holds the model as you pan. It can ease onto a plane or a refined world anchor.
 After five seconds of eligible tracking time without a match, it keeps its estimated
-height. Read `placement.planeOrNull`, from the `placement` the content receives, even when
+height. Read `placement.planeOrNull`, from the `placement` the `assetReady` form receives, even when
 `state.isSettled` is true. Set
 `state.estimatedFallbackMillis = null` to wait for a detected surface.
 
@@ -346,7 +354,7 @@ hit and plane. For automatic placement keep `AutoPlacementScene`.
 1. **`rememberModelInstance` returns nullable.** First recomposition returns
    `null` while loading. Always guard with `?.let { … }` or `?:`. Never `!!`.
    **One instance, one node:** two `ModelNode`s on the same instance show one model. For several
-   copies, call `rememberModelInstance` once per copy, inside the loop that declares the nodes.
+   copies, use one `ModelNode(path)` per copy or call `rememberModelInstance` inside the loop.
 
 2. **Filament JNI is main-thread-only.** The `remember*` helpers handle this.
    For imperative code use `modelLoader.loadModelInstanceAsync` (see

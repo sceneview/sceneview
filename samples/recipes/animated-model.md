@@ -8,6 +8,8 @@
 
 ## Android (Kotlin + Jetpack Compose)
 
+From 4.88, `SceneView { ModelNode("models/Fox.glb", animationName = "Walk", scaleToUnits = 1f) }` plays one clip. Change the name to switch clips. The example below keeps the instance so the screen can enable its pause button when the model loads and resume at the same time.
+
 ```kotlin
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize

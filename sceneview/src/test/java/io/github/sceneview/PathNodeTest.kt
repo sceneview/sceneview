@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import io.github.sceneview.core.model.UnsupportedModelFormat
 import io.github.sceneview.environment.rememberRetainedResource
 import io.github.sceneview.loaders.EnvironmentLoader
 import io.github.sceneview.loaders.MaterialLoader
@@ -19,6 +20,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -45,20 +47,40 @@ class PathNodeTest {
         val url = "https://example.invalid/missing.glb?signature=do-not-log"
         var visible by mutableStateOf(true)
         try {
-            FileLoader.httpFetcher = FileLoader.HttpFetcher { path, _ -> throw IOException(path) }
+            val cause = IOException(url)
+            FileLoader.httpFetcher = FileLoader.HttpFetcher { _, _ -> throw cause }
             val host = HeadlessComposition(this) {
                 scene.ModelNode(url, isVisible = visible, onState = { events += it }) {
                     error("No model to parent these children")
                 }
             }
-            host.settleUntil { events.lastOrNull() == AssetLoadState.Failed }
+            host.settleUntil { events.lastOrNull() is AssetLoadState.Failed }
             visible = false
             repeat(3) { host.frame() }
-            assertEquals(listOf(AssetLoadState.Loading, AssetLoadState.Failed), events)
+            assertEquals(2, events.size)
+            assertSame(AssetLoadState.Loading, events.first())
+            assertSame(cause, (events.last() as AssetLoadState.Failed).error)
             assertTrue(scene._nodes.isEmpty())
             val logs = ShadowLog.getLogsForTag("ModelLoader").map { it.msg.orEmpty() }
             assertTrue(logs.any { "missing.glb" in it })
             assertFalse(logs.any { "do-not-log" in it })
+            host.dispose()
+        } finally {
+            FileLoader.httpFetcher = original
+        }
+    }
+
+    @Test
+    fun `a model rejected before Filament carries the format error`() = runTest {
+        val original = FileLoader.httpFetcher
+        val events = mutableListOf<AssetLoadState>()
+        try {
+            FileLoader.httpFetcher = FileLoader.HttpFetcher { _, _ -> "not a model".toByteArray() }
+            val host = HeadlessComposition(this) {
+                scene.ModelNode("https://example.invalid/bad.fbx", onState = { events += it })
+            }
+            host.settleUntil { events.lastOrNull() is AssetLoadState.Failed }
+            assertTrue((events.last() as AssetLoadState.Failed).error is UnsupportedModelFormat)
             host.dispose()
         } finally {
             FileLoader.httpFetcher = original
@@ -73,10 +95,25 @@ class PathNodeTest {
                 scene.SplatNode("missing.splat", onState = { events += it }) { error("No scan") }
             }
         }
-        host.settleUntil { events.lastOrNull() == AssetLoadState.Failed }
-        assertEquals(listOf(AssetLoadState.Loading, AssetLoadState.Failed), events)
+        host.settleUntil { events.lastOrNull() is AssetLoadState.Failed }
+        assertEquals(2, events.size)
+        assertSame(AssetLoadState.Loading, events.first())
+        assertTrue((events.last() as AssetLoadState.Failed).error is IOException)
         assertTrue(scene._nodes.isEmpty())
         host.dispose()
+    }
+
+    @Test
+    fun `removal during a load sends no terminal event`() = runTest {
+        val events = mutableListOf<AssetLoadState>()
+        val pending = CompletableDeferred<String>()
+        val host = HeadlessComposition(this) {
+            rememberRetainedResource(this, release = {}, onState = { events += it }) { pending.await() }
+        }
+        host.dispose()
+        pending.complete("too late")
+        host.frame()
+        assertEquals(listOf(AssetLoadState.Loading), events)
     }
 
     @Test
@@ -106,10 +143,10 @@ class PathNodeTest {
         requests.getValue("c").complete(null)
         host.frame()
         assertEquals(
-            listOf(AssetLoadState.Loading, AssetLoadState.Ready, AssetLoadState.Loading, AssetLoadState.Loading),
+            listOf(AssetLoadState.Loading, AssetLoadState.Available, AssetLoadState.Loading, AssetLoadState.Loading),
             first,
         )
-        assertEquals(listOf(AssetLoadState.Failed), latest)
+        assertTrue(latest.single() is AssetLoadState.Failed)
         assertEquals("model", displayed)
         assertTrue(released.isEmpty())
         host.dispose()

@@ -67,6 +67,27 @@ describe("withoutOlderOverloads", () => {
 });
 
 describe("choices", () => {
+  it("shows each file signature and the failure payload alongside the release snapshot", async () => {
+    const text = async (name: string) =>
+      (await dispatchTool("get_api_surface", { name })).content[0].text;
+    expect(await text("ModelNode")).toMatch(
+      /fun ModelNode\(fileLocation:String,.*animationName:.*onPartTap:.*apply:.*onState:.*content:/
+    );
+    expect(await text("SplatNode")).toContain("SplatNode(fileLocation:String");
+    expect(await text("SplatNode")).toContain("SplatNode(cloud, centerOrigin = Position(0f))");
+    expect(await text("ModelNode")).toContain("is AssetLoadState.Failed");
+    expect(await text("AutoPlacementScene")).toContain("Automatic sizing (null)");
+    expect(await text("AutoPlacementScene")).toMatch(
+      /fun AutoPlacementScene\(fileLocation:String,.*onState:.*content:.*NodeScope/
+    );
+    expect(await text("AssetLoadState")).toContain("class Failed(val error:Throwable)");
+    expect(choiceForms("AssetLoadState").sort()).toEqual([
+      "AssetLoadState.Available",
+      "AssetLoadState.Failed(error:Throwable)",
+      "AssetLoadState.Loading",
+    ]);
+  });
+
   it("lists what an enum or a sealed type offers", () => {
     expect(choicesOf("SurfaceType")).toEqual(["Surface", "TextureSurface"]);
     expect(choicesOf("PlacementSize").sort()).toEqual(["FitInto", "RealWorld"]);

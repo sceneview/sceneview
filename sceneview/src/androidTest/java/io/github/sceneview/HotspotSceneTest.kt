@@ -61,19 +61,20 @@ class HotspotSceneTest {
                     lastFrame.set(SystemClock.uptimeMillis())
                 },
             ) {
-                rememberModelInstance(modelLoader, "unit_cube_1m.glb")?.let { model ->
-                    ModelNode(
-                        modelInstance = model,
-                        centerOrigin = Position(),
-                        rotation = Rotation(y = yaw),
-                        apply = { cube.set(this) },
-                        onPartTap = { taps.incrementAndGet() },
-                    ) {
-                        // Typed by hand, 2 mm under the face.
-                        if (annotate) Hotspot(
-                            Position(0f, 0.5f, 0.498f), "Front", number = 1, part = "unit_cube_1m",
-                        ) { notes += it }
-                    }
+                ModelNode(
+                    "unit_cube_1m.glb",
+                    centerOrigin = Position(),
+                    rotation = Rotation(y = yaw),
+                    onPartTap = { hit ->
+                        assertEquals(cube.get(), hit.part.node)
+                        taps.incrementAndGet()
+                    },
+                    apply = { cube.set(this) },
+                ) {
+                    // Typed by hand, 2 mm under the face.
+                    if (annotate) Hotspot(
+                        Position(0f, 0.5f, 0.498f), "Front", number = 1, part = "unit_cube_1m",
+                    ) { notes += it }
                 }
             }
         }
