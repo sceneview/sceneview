@@ -76,7 +76,6 @@ import io.github.sceneview.rememberMainLightNode
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberRenderInvalidator
 import io.github.sceneview.sample.LifecycleAwareLaunchedEffect
-import io.github.sceneview.sample.rememberMaterialInstance
 import io.github.sceneview.sample.ui.LabeledSlider
 
 /** Where the stand is parked in QA mode, so two captures of the same state are the same picture. */
@@ -153,14 +152,6 @@ fun GeometryDemo(onBack: () -> Unit) {
     val materials =
         rememberShapeMaterials(materialLoader, state.finish, isDark, state.metallic, state.roughness)
     LaunchedEffect(state.finish, isDark, state.metallic, state.roughness) { renderInvalidator.requestRender() }
-
-    // The stand is no part of the finishes: a plain neutral, light enough to show the shadows.
-    val standMaterial = rememberMaterialInstance(
-        materialLoader,
-        color = if (isDark) STAND_COLOR_DARK else Color.White,
-        metallic = 0f,
-        roughness = STAND_ROUGHNESS,
-    )
 
     // From behind, on the left: the shadows fall toward the camera, where they are seen.
     val keyLight = rememberMainLightNode(engine) { lightDirection = KEY_LIGHT_DIRECTION }
@@ -254,7 +245,8 @@ fun GeometryDemo(onBack: () -> Unit) {
                         radius = GeometryLayout.STAND_RADIUS,
                         height = GeometryLayout.STAND_THICKNESS,
                         sideCount = STAND_SEGMENTS,
-                        materialInstance = standMaterial,
+                        color = if (isDark) STAND_COLOR_DARK else Color.White,
+                        roughness = STAND_ROUGHNESS,
                         position = Position(y = -GeometryLayout.STAND_THICKNESS / 2f),
                     )
                     GeometryShapes(visibleShapes = state.visibleShapes, materials = materials)

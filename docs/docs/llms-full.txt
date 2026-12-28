@@ -309,12 +309,10 @@ The parameters of this function are what you supply. Call the nodes directly in 
 ```kotlin
 @Composable
 fun SceneScope.BasicNodes(logo: Bitmap, cameraNode: CameraNode) {
-    val red = remember(materialLoader) { materialLoader.createColorInstance(Color.Red) }
-
-    CubeNode(size = Size(1f), materialInstance = red, position = Position(z = -2f))
-    SphereNode(radius = 0.5f, materialInstance = red)
-    CylinderNode(radius = 0.3f, height = 1f, materialInstance = red)
-    PlaneNode(size = Size(x = 5f, z = 5f), materialInstance = red) // a floor; Size(x, y) stands upright
+    CubeNode(size = Size(1f), color = Color.Red, position = Position(z = -2f))
+    SphereNode(radius = 0.5f, color = Color.Red)
+    CylinderNode(radius = 0.3f, height = 1f, color = Color.Red)
+    PlaneNode(size = Size(x = 5f, z = 5f), color = Color.Red) // a floor; Size(x, y) stands upright
 
     ImageNode(imageFileLocation = "images/logo.png", size = Size(1f, 1f))
     VideoNode(videoPath = "videos/promo.mp4", position = Position(z = -2f))
@@ -322,7 +320,7 @@ fun SceneScope.BasicNodes(logo: Bitmap, cameraNode: CameraNode) {
     BillboardNode(bitmap = logo, widthMeters = 0.5f, cameraPositionProvider = { cameraNode.worldPosition })
 
     // A line with a width. LineNode and PathNode draw 1-pixel hairlines, almost invisible on a phone.
-    TubeNode(points = listOf(Position(0f), Position(1f, 1f, 0f), Position(2f, 0f, 0f)), radius = 0.01f, materialInstance = red)
+    TubeNode(points = listOf(Position(0f), Position(1f, 1f, 0f), Position(2f, 0f, 0f)), radius = 0.01f, color = Color.Red)
 }
 ```
 
@@ -433,13 +431,12 @@ Start with `get_sample`, `get_node_reference` (import, signature and defaults of
 ---
 
 ## Materials
-```kotlin
-val materialLoader = rememberMaterialLoader(engine)
-val red = remember(materialLoader) { materialLoader.createColorInstance(Color.Red, roughness = 0.5f) }
-val chrome = remember(materialLoader) {
-    materialLoader.createColorInstance(Color.White, metallic = 1f, roughness = 0.1f)
-}
-```
+
+From 4.88, `SphereNode(color = Color.Red)` or `SphereNode(color = Color.White, metallic = 1f, roughness = 0.1f)`.
+Import `androidx.compose.ui.graphics.Color`. `LightNode(color = Color.Red)` uses the same type.
+`SphereNode()` draws a shaded light gray sphere. `GeometryNode` is lit when its vertices have normals.
+SceneView handles alpha, redraw and cleanup.
+Use `materialInstance` instead for a shared or custom material.
 
 ---
 

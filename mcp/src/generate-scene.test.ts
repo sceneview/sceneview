@@ -240,13 +240,11 @@ describe("version interpolation (#3054)", () => {
     expect(code).toContain("position = Position(0.3f, 1.025f, 0f)");
   });
 
-  it("gives each color its own variable", () => {
+  it("passes each color directly to its shape", () => {
     const { code } = generateScene("a bottle on a desk");
-    const names = [...code.matchAll(/val (\w+) = remember\(materialLoader\)/g)].map(
-      ([, name]) => name
-    );
-    expect(names.length).toBeGreaterThan(1);
-    expect(new Set(names).size).toBe(names.length);
+    const colors = [...code.matchAll(/color = ([^,\n]+)/g)].map(([, color]) => color);
+    expect(new Set(colors).size).toBeGreaterThan(1);
+    expect(code).not.toContain("materialLoader");
   });
 
   it("spins the shapes, not the furniture under them", () => {
@@ -277,7 +275,7 @@ describe("version interpolation (#3054)", () => {
     const { code, elements, notes, isAR } = generateScene("3 blue spinning cubes in AR");
     expect(isAR).toBe(true);
     expect(elements.filter((each) => each.nodeType === "CubeNode")).toHaveLength(3);
-    expect(code).toContain("createColorInstance(Color.Blue");
+    expect(code.match(/color = Color\.Blue/g)).toHaveLength(3);
     expect(code).not.toContain("Color.Red");
     expect(code.match(/rotation = Rotation\(y = rotationAngle\)/g)).toHaveLength(3);
     expect(notes.join(" ")).toContain("rotationAngle");
@@ -285,8 +283,8 @@ describe("version interpolation (#3054)", () => {
 
   it("takes the color of each object, and no color from another one", () => {
     const { code } = generateScene("a red sofa and two shiny green balls");
-    expect(code).toContain("createColorInstance(Color.Red");
-    expect(code).toContain("createColorInstance(Color.Green");
+    expect(code).toContain("color = Color.Red");
+    expect(code).toContain("color = Color.Green");
     expect(generateScene("a cube that is yellow").code).toContain("Color.Yellow");
     expect(generateScene("3 chairs around a red cube").elements).toHaveLength(5);
   });

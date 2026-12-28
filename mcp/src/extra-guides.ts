@@ -21,32 +21,22 @@ All are extension functions in \`io.github.sceneview.material\`.
 \`\`\`kotlin
 @Composable
 fun GoldSphereScreen() {
-    val engine = rememberEngine()
-    val materialLoader = rememberMaterialLoader(engine)
-    val gold = remember(materialLoader) {
-        materialLoader.createColorInstance(
-            color = Color(0xFFFFC456),
-            metallic = 1f,
-            roughness = 0.3f,
-        )
-    }
-
-    SceneView(engine = engine, materialLoader = materialLoader) {
-        SphereNode(radius = 0.5f, materialInstance = gold)
+    SceneView {
+        SphereNode(radius = 0.5f, color = Color(0xFFFFC456), metallic = 1f, roughness = 0.3f)
     }
 }
 \`\`\`
 
-\`materialLoader\` destroys its instances when it leaves the composition. Change one later with \`gold.setColor(…)\`, then call \`requestRender()\` on the node: SceneView draws on demand and cannot see a write made straight into a material.
+From 4.88, pass a Compose \`Color\` directly. Changes to color or finish wake the scene. SceneView manages the material, including switches between opaque and translucent. For a custom material pass \`materialInstance\` instead.
 
-### Recipes for \`createColorInstance\`
+### Finishes
 
-| Look | color | metallic | roughness | reflectance |
-|------|-------|----------|-----------|-------------|
-| Chrome | \`Color(0xFFF2F2F2)\` | 1 | 0.05 | 0.5 |
-| Gold | \`Color(0xFFFFC456)\` | 1 | 0.3 | 0.5 |
-| Rubber | \`Color(0xFF333333)\` | 0 | 0.9 | 0.5 |
-| Tinted glass | \`Color(0x4DE6E6FF)\`, an alpha below 1 blends | 0 | 0 | 0.5 |
+| Look | color | metallic | roughness |
+|------|-------|----------|-----------|
+| Chrome | \`Color(0xFFF2F2F2)\` | 1 | 0.05 |
+| Gold | \`Color(0xFFFFC456)\` | 1 | 0.3 |
+| Rubber | \`Color(0xFF333333)\` | 0 | 0.9 |
+| Tinted glass | \`Color(0x4DE6E6FF)\`, an alpha below 1 blends | 0 | 0 |
 
 Keep \`metallic\` at 0 or 1: values in between are for transitions.
 

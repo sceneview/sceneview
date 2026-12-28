@@ -249,16 +249,10 @@ recipe (one-shot + composited + streamed + world-anchored variants):
 ```kotlin
 @Composable
 fun ProceduralScene() {
-    val engine = rememberEngine()
-    val materialLoader = rememberMaterialLoader(engine)
-    val material = remember(materialLoader) {
-        materialLoader.createColorInstance(Color.Gray, metallic = 0f, roughness = 0.4f)
-    }
-
-    SceneView(modifier = Modifier.fillMaxSize(), engine = engine) {
-        CubeNode(size = Size(0.5f), materialInstance = material)
-        SphereNode(radius = 0.3f, materialInstance = material, position = Position(x = 1f))
-        CylinderNode(radius = 0.2f, height = 0.8f, materialInstance = material, position = Position(x = -1f))
+    SceneView {
+        CubeNode(size = Size(0.5f), color = Color.Gray)
+        SphereNode(radius = 0.3f, color = Color.Red, position = Position(x = 1f))
+        CylinderNode(radius = 0.2f, height = 0.8f, color = Color.Blue, position = Position(x = -1f))
     }
 }
 ```
@@ -590,29 +584,20 @@ every mobile backend rasterizes at one device pixel with no width control — in
 ```kotlin
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import io.github.sceneview.SceneView
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.catmullRomSpline
-import io.github.sceneview.math.colorOf
-import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberEnvironmentLoader
-import io.github.sceneview.rememberMaterialLoader
+import androidx.compose.ui.graphics.Color
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
 @Composable
 fun LinesAndPaths() {
-    val engine = rememberEngine()
-    val materialLoader = rememberMaterialLoader(engine)
-    // IBL, so the strokes are lit rather than flat silhouettes.
-    rememberEnvironmentLoader(engine)
-    val material = remember(materialLoader) {
-        materialLoader.createColorInstance(colorOf(r = 0.64f, g = 0.76f, b = 1f))
-    }
-
+    val blue = Color(0.64f, 0.76f, 1f)
     // Control points — a closed ring lifted out of plane.
     val controls = remember {
         List(8) { i ->
@@ -627,10 +612,14 @@ fun LinesAndPaths() {
         catmullRomSpline(padded, segments = 24).dropLast(1)
     }
 
-    SceneView(modifier = Modifier.fillMaxSize(), engine = engine, materialLoader = materialLoader) {
-        TubeNode(points = route, radius = 0.008f, closed = true, materialInstance = material)
-        // The point set itself — lit spheres, not GL points.
-        controls.forEach { SphereNode(radius = 0.03f, position = it, materialInstance = material) }
+    SceneView(modifier = Modifier.fillMaxSize()) {
+        TubeNode(points = route, radius = 0.008f, closed = true, color = blue)
+        // For long lists, share a single fixed material. Declare cleanup before its nodes.
+        val paint = remember(materialLoader) { materialLoader.createColorInstance(blue) }
+        DisposableEffect(paint) {
+            onDispose { materialLoader.destroyMaterialInstance(paint) }
+        }
+        controls.forEach { SphereNode(radius = 0.03f, position = it, materialInstance = paint) }
     }
 }
 ```
