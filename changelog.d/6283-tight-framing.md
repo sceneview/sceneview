@@ -1,4 +1,2 @@
-<!-- category: Changed -->
-<!-- breaking -->
-- **Android frames a single model on its first visible frame ([#6283](https://github.com/sceneview/sceneview/pull/6283)).** The default orbit in `SceneView { ModelNode(instance) }` now adjusts its distance. A floor, a second model, `scaleToUnits` or a non-unit starting scale keeps the old view. A single sized splat also gets the new framing. To opt out, pass `cameraManipulator = rememberCameraManipulator()`. For the exact previous eye, use `rememberCameraManipulator(Position(0f, 0.4f, 2.75f))`.
-  The default orbit and Studio leave room for a horizontal turn, including sampled animation poses. Use `framingPadding = 0f` to fill the view at the opening angle alone, or a negative value for a close-up. Replacing the subject keeps the angle you turned to.
+<!-- category: Fixed -->
+- **Android frames static models more closely ([#6283](https://github.com/sceneview/sceneview/pull/6283)).** Studio, `autoFitContent` and `ModelThumbnail` use the shape of each mesh when available, even with `scaleToUnits`. A fixed camera still leaves room for the model to turn. Thumbnails fit the angle they show. The default `SceneView` camera stays where it was.

@@ -255,9 +255,7 @@ internal object GltfLimits {
             val maxRigidVertices = if (offMain) RIGID_VERTICES_OFF_MAIN else RIGID_VERTICES_ON_MAIN
             val animations = json?.optJSONArray("animations")?.length() ?: 0
             val nodes = json?.optJSONArray("nodes")?.length() ?: 0
-            // Preserve the existing skin sampler. Only the suspending loader can afford to
-            // decode and retain up to 4 MiB of additional keyframes for an unskinned file.
-            if (!GltfAnimationData.withinLimits(nodes, animations) || !offMain && !hasSkins) {
+            if (!hasSkins || !GltfAnimationData.withinLimits(nodes, animations)) {
                 val rest = restPoseBounds(resource, maxRigidVertices = maxRigidVertices)
                 val shapes = if (animations == 0 && !hasSkins) {
                     framingShapes(resource, if (offMain) 500_000L else 32_000L)

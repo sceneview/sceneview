@@ -89,30 +89,6 @@ A scene on the stage that already passed `surfaceType = SurfaceType.Surface` sta
 is now the one of a dark screen, with a faint light around the shadow, in the light theme too.
 `SceneStage(darkBackground = false)` brings the other one back.
 
-### Breaking visual change to the default Android camera
-
-`SceneView { ModelNode(instance) }` keeps the front angle and now adjusts the distance to the
-model before drawing it. This applies to one auto-centered model at its original size or one
-sized splat. A floor, another model, a group, `scaleToUnits` or an initial `scale` other than
-`Scale(1f)` keeps the old orbit. An entrance animation from 0.2 to 1 can still grow on screen.
-Placing the camera, supplying an orbit or setting `autoCenterContent = false` also keeps control
-with the app.
-
-- To disable automatic distance selection, pass `cameraManipulator = rememberCameraManipulator()`.
-  This uses Filament's home. To reproduce the previous `SceneView` picture exactly, pass
-  `cameraManipulator = rememberCameraManipulator(Position(0f, 0.4f, 2.75f))`.
-- To fill the view at the opening angle, use `framingPadding = 0f`. The usual positive margin
-  reserves room for a horizontal turn, even for an animated model. A long object seen end-on
-  can start smaller. Zero can crop it on a later turn. Negative values allow a crop immediately.
-- To frame the whole scene, including a floor, use `stage = SceneStage.Studio` or
-  `autoFitContent = true, cameraManipulator = null` for a fixed view. Both use static mesh
-  shapes when available. `fitMode = FitMode.Corners` requests the scene box.
-
-After you turn the camera, replacing the subject adjusts the distance from that angle.
-`SceneCameraState.recenter()` returns to the front, or to the three-quarter view in Studio.
-Use `rememberModelInstance` for larger meshes and for animation without a skin. Synchronous
-creation limits the shape pass to 32,000 positions and skips those animation tracks.
-
 ### Another `cameraNode` is the one that gestures move ([#6269](https://github.com/sceneview/sceneview/pull/6269))
 
 When a `SceneView` changed `cameraNode`, it showed the new camera but its manipulator and its fit

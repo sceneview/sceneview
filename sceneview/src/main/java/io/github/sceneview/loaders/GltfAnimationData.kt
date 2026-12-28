@@ -9,8 +9,7 @@ import kotlin.math.sqrt
 
 /**
  * Compact, detached animation inputs. Only the node transforms, animation tracks and at most one
- * local tip per joint or one box per rigid part survive [read]. No mesh buffers or inverse
- * bind matrices are retained.
+ * local tip per joint survive [read]. No mesh buffers or inverse bind matrices are retained.
  */
 internal class GltfAnimationData private constructor(
     private val nodes: List<Node>,
@@ -23,7 +22,6 @@ internal class GltfAnimationData private constructor(
     private class Node(
         val parent: Int, val translation: FloatArray, val rotation: FloatArray,
         val scale: FloatArray, val matrix: DoubleArray?, val tip: FloatArray?,
-        val rigidBounds: FloatArray?,
     )
     private class Clip(
         val name: String,
@@ -102,7 +100,7 @@ internal class GltfAnimationData private constructor(
                 coverageNodes.size * 4 +
                 nodes.sumOf {
                     (it.translation.size + it.rotation.size + it.scale.size + (it.tip?.size ?: 0)) * 4 +
-                        (it.matrix?.size ?: 0) * 8 + (it.rigidBounds?.size ?: 0) * 4
+                        (it.matrix?.size ?: 0) * 8
                 }
         }
 
@@ -139,21 +137,11 @@ internal class GltfAnimationData private constructor(
         val box = FloatArray(6) { if (it < 3) Float.POSITIVE_INFINITY else Float.NEGATIVE_INFINITY }
         for (index in coverageNodes) {
             val m = world[index]!!
-            val rigid = nodes[index].rigidBounds
             for (axis in 0..2) {
-                // A rigid part may turn around an origin far from its geometry. Project its
-                // entire local interval on this axis, including negative and changing scales.
-                var lo = m[12 + axis]
-                var hi = lo
-                if (rigid != null) for (i in 0..2) {
-                    val a = m[i * 4 + axis] * rigid[i]
-                    val b = m[i * 4 + axis] * rigid[i + 3]
-                    lo += minOf(a, b)
-                    hi += maxOf(a, b)
-                }
-                require(lo.toFloat().isFinite() && hi.toFloat().isFinite())
-                box[axis] = minOf(box[axis], lo.toFloat())
-                box[axis + 3] = maxOf(box[axis + 3], hi.toFloat())
+                val value = m[12 + axis].toFloat()
+                require(value.isFinite())
+                box[axis] = minOf(box[axis], value)
+                box[axis + 3] = maxOf(box[axis + 3], value)
             }
         }
         return box
@@ -240,7 +228,7 @@ internal class GltfAnimationData private constructor(
             readAccessor: (Int) -> FloatArray?,
             tips: Map<Int, GltfRestPose.JointTip>,
         ): GltfAnimationData? {
-            val skins = json.optJSONArray("skins")
+            val skins = json.optJSONArray("skins") ?: return null
             val animations = json.optJSONArray("animations")?.takeIf { it.length() > 0 } ?: return null
             val source = json.optJSONArray("nodes") ?: return null
             require(withinLimits(source.length(), animations.length()))
@@ -250,13 +238,12 @@ internal class GltfAnimationData private constructor(
                 val node = source.getJSONObject(n)
                 if (node.has("mesh")) renderables += n
                 if (!node.has("mesh") || !node.has("skin")) continue
-                val skin = skins?.getJSONObject(node.getInt("skin")) ?: return null
-                val skinJoints = skin.getJSONArray("joints")
+                val skinJoints = skins.getJSONObject(node.getInt("skin")).getJSONArray("joints")
                 for (j in 0 until skinJoints.length()) joints += skinJoints.getInt(j).also {
                     require(it in 0 until source.length())
                 }
             }
-            if (renderables.isEmpty()) return null
+            if (joints.isEmpty()) return null
             val parents = IntArray(source.length()) { -1 }
             for (n in parents.indices) {
                 val children = source.getJSONObject(n).optJSONArray("children") ?: continue
@@ -316,13 +303,8 @@ internal class GltfAnimationData private constructor(
                 order.addAll(chain.asReversed())
             }
             val remap = order.withIndex().associate { it.value to it.index }
-            val accessors = json.getJSONArray("accessors")
-            val meshes = json.optJSONArray("meshes")
             val nodes = order.map { n ->
                 val node = source.getJSONObject(n)
-                val rigid = if (node.has("mesh") && !node.has("skin")) {
-                    meshes?.optJSONObject(node.getInt("mesh"))?.let { GltfFraming.meshBounds(it, accessors) }
-                } else null
                 Node(
                     remap[parents[n]] ?: -1,
                     node.vector("translation", floatArrayOf(0f, 0f, 0f)),
@@ -333,9 +315,9 @@ internal class GltfAnimationData private constructor(
                         DoubleArray(16) { m.getDouble(it).also { v -> require(v.isFinite()) } }
                     },
                     tips[n]?.point,
-                    rigid,
                 )
             }
+            val accessors = json.getJSONArray("accessors")
             val arrays = mutableMapOf<Int, FloatArray>()
             var components = 0L
             fun accessor(index: Int, type: String): FloatArray {
@@ -372,8 +354,9 @@ internal class GltfAnimationData private constructor(
                         if (sourceNode in renderables) coverageComplete = false
                         continue // Morph displacement is outside the origin heuristic.
                     }
-                    // A rotation or scale can change the overhang beyond a sampled origin.
-                    // Keep the measured corner pose as well, even with rigid mesh bounds.
+                    // Translation carries the retained rest-space overhang with an origin. A
+                    // rigid rotation or scale changes that overhang itself, so keep the measured
+                    // corner pose in automatic framing instead of claiming full coverage.
                     if (path != "translation" && affectsSampledRenderable(sourceNode)) {
                         coverageComplete = false
                     }

@@ -217,19 +217,16 @@ Hit **Run** on a physical device or an emulator with OpenGL ES 3.0. On first lau
 
 ### Fit the model in the available space
 
-From 4.88 on Android, `SceneView { ModelNode(instance) }` starts the default orbit with the
-model in view, even when the file uses centimeters. Keep the camera and `autoCenterContent`
-at their defaults. For this front view, put a single model in the scene and omit
-`scaleToUnits` and `scale`. Adding a floor or a second model keeps the old camera distance.
-Studio frames the whole scene from three quarters. Once you start dragging or zooming, you
-control the camera. Switching models keeps your viewing angle.
+From 4.88 on Android, Studio uses the shape of static meshes when available. A round
+helmet fills more of the view because the empty corners of its box no longer count.
+This works with `scaleToUnits = 1f` too. Several models share one frame.
 
-An orbit leaves room for a horizontal turn, including sampled animation poses. A long object
-seen end-on can therefore start smaller. To fill the opening view, use
-`SceneView(framingPadding = 0f) { ModelNode(instance) }`. Turning the camera can then crop
-the object. Use a negative value such as
-`-0.1f` for an intentional close-up that can crop the edges. A panel covering the view
-belongs in `contentPadding`.
+For a fixed front view, use `SceneView(autoFitContent = true, cameraManipulator = null)`.
+The camera leaves room for the model to turn. So does Studio with gestures disabled.
+An interactive Studio view can start closer on a long object. A
+[ModelThumbnail](recipes/model-thumbnails.md) fits just the angle it shows.
+Studio does the same below 160 dp on the shorter side.
+Pass `fitMode = FitMode.Corners` to `SceneView` to use the scene box.
 
 ### Recenter the camera
 

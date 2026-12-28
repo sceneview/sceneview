@@ -23,29 +23,6 @@ import org.junit.Test
  * instead of re-framing forever. [perpetuallyJitteringSceneLatchesWithinTheCeiling] pins that.
  */
 class FramingGateTest {
-    @Test
-    fun aLoadedModelDoesNotReframeWhenItsBoxTurnsOnTheVeryNextFrame() {
-        val gate = FramingGate()
-        gate.recordFraming(1f, complete = true)
-        assertFalse(gate.shouldRun(hasContent = true))
-        assertFalse(gate.isPending)
-        gate.reset()
-        assertTrue(gate.shouldRun(hasContent = true))
-    }
-
-    @Test
-    fun changingFromCardToThumbnailAtTheSameAspectRearmsTheFit() {
-        val gate = FramingGate()
-        fun key(dp: Float) = autoFitFramingKey(
-            ViewportPadding.Zero, 1.0, null, null, true, Position(), emptyList(),
-            shapePadding = shapePadding(dp),
-        )
-        gate.rearmOnChange(key(240f))
-        gate.recordFraming(1f, complete = true)
-        assertFalse(gate.rearmOnChange(key(200f)))
-        assertTrue(gate.rearmOnChange(key(120f)))
-        assertTrue(gate.isPending)
-    }
 
     @Test
     fun freshGateHasNotLatchedYet() {

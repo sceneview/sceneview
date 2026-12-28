@@ -1,17 +1,15 @@
 package io.github.sceneview
 
-import io.github.sceneview.math.Position
-import io.github.sceneview.math.times
 import io.github.sceneview.model.AnimationEnvelope
-import io.github.sceneview.model.AnimationEnvelopes
-import io.github.sceneview.model.RestPoseBounds
-import io.github.sceneview.model.animationEnvelope
 import io.github.sceneview.model.animationEnvelopeCovers
+import io.github.sceneview.model.animationEnvelope
 import io.github.sceneview.model.composedAnimationEnvelope
+import io.github.sceneview.model.isFullySkinnedForAnimationEnvelope
 import io.github.sceneview.node.ModelNode
 import io.github.sceneview.node.Node
+import io.github.sceneview.node.RenderableNode
+import io.github.sceneview.node.ShadowGroundNode
 import io.github.sceneview.node.SplatNode
-import io.github.sceneview.splat.SplatBuffers
 
 internal const val MAX_AUTO_FIT_CLIPS = 8
 private const val AUTO_FIT_SAMPLES = 24
@@ -75,8 +73,6 @@ internal data class AutoFraming(
     val fitMode: FitMode,
     val animationEnvelope: AnimationEnvelope?,
     val includeMeasuredPose: Boolean = false,
-    val fitShape: Boolean = false,
-    val hasSubject: Boolean = false,
 )
 
 internal data class AutoFramingPlayback(
@@ -183,34 +179,28 @@ internal fun resolveAutoFraming(
 ): AutoFraming {
     val qualifying = mutableListOf<ModelNode>()
     var hasStaticContent = false
-    var hasSubject = false
-    var hasMovingMesh = false
 
     fun visit(node: Node, skippedRenderables: Set<Node> = emptySet()) {
         if (!node.isVisible) return
         val qualifyingModel = (node as? ModelNode)?.takeIf {
-            hasSubject = true
             runCatching {
-                val skinned = it.skinCount > 0
-                val animated = it.animationCount > 0
-                if (skinned || animated) hasMovingMesh = true
-                val data = if (animated) AnimationEnvelopes[it.model]?.data else null
-                if (data != null && !data.isFullySkinned) hasStaticContent = true
-                data != null && qualifiesForAnimationEnvelope(it.renderableNodes.map { node ->
-                    node.isVisible
-                })
-            }.getOrElse {
-                hasMovingMesh = true
-                false
-            }
+                it.skinCount > 0 && it.animationCount > 0 &&
+                    it.model.isFullySkinnedForAnimationEnvelope &&
+                    qualifiesForAnimationEnvelope(it.renderableNodes.map { renderable ->
+                        renderable.isVisible
+                    })
+            }.getOrDefault(false)
         }
         // A qualifying model's own renderables are not classified again, but whatever an app
         // parents under them (geometry, another model) still is: it renders too.
         if (qualifyingModel != null) {
             qualifying += qualifyingModel
-        } else if (node !in skippedRenderables && node.countedBox() != null) {
+        } else if (node is RenderableNode && node !is ShadowGroundNode && node !in skippedRenderables) {
+            val hasBounds = runCatching { !node.axisAlignedBoundingBox.toAabb().isEmpty }
+                .getOrDefault(false)
+            if (hasBounds) hasStaticContent = true
+        } else if (node is SplatNode && node.measuredBox != null) {
             hasStaticContent = true
-            if (node is SplatNode) hasSubject = true
         }
 
         val ownedRenderables = qualifyingModel?.renderableNodes?.toHashSet() ?: skippedRenderables
@@ -234,7 +224,8 @@ internal fun resolveAutoFraming(
         Selection(modelNode, clips, composed)
     }
     val hasIncompleteCoverage = selections.any { !it.node.model.animationEnvelopeCovers(it.clips) }
-    // Without an animated selection there is no envelope to supplement.
+    // Without an animated selection there is no envelope to supplement. In particular, keep
+    // static content on the historical swept-box fit rather than a directional corner fit.
     val includeMeasuredPose = selections.isNotEmpty() &&
         (hasStaticContent || hasIncompleteCoverage)
     val mode = resolveAutoFitMode(
@@ -243,11 +234,7 @@ internal fun resolveAutoFraming(
         requiresMeasuredPose = hasIncompleteCoverage,
     )
     if (!computeEnvelope || selections.isEmpty()) {
-        return AutoFraming(
-            mode, null, includeMeasuredPose,
-            fitShape = computeEnvelope && hasSubject && !hasMovingMesh,
-            hasSubject = hasSubject,
-        )
+        return AutoFraming(mode, null, includeMeasuredPose)
     }
     val envelopes = selections.mapNotNull { selection ->
         runCatching {
@@ -265,50 +252,5 @@ internal fun resolveAutoFraming(
             envelope.transformed(selection.node.worldTransform)
         }.getOrNull()
     }
-    return AutoFraming(mode, mergeEnvelopes(envelopes), includeMeasuredPose, hasSubject = hasSubject)
-}
-
-/** Same visibility and exclusions as computeContentBounds. Never substitute a partial scene. */
-internal fun framingPoints(roots: List<Node>): List<Position>? {
-    val points = ArrayList<Position>()
-    fun visit(node: Node): Boolean {
-        if (!node.isVisible) return true
-        val box = node.countedBox()
-        if (box != null) {
-            val world = node.worldTransform
-            val shape = when {
-                node is ModelNode.RenderableNode && node.hasModelGeometry -> RestPoseBounds.shape(node.model, box)
-                node is SplatNode -> node.subjectShape(box)
-                else -> null
-            }
-            if (shape != null) shape.appendTo(points, world)
-            else for (corner in box.framingProbes(FitMode.Corners)) points += world * corner
-            // Bound the fit too: many instances may share one small mesh.
-            if (points.size > 4096) return false
-        }
-        return node.childNodes.all { visit(it) }
-    }
-    return points.takeIf { roots.all { visit(it) } && points.isNotEmpty() }
-}
-
-/** Use the same sample and outlier cut as the subject box. Small clouds keep their 3σ box. */
-private fun SplatNode.subjectShape(box: Aabb): FramingShape? {
-    val cloud = splatCloud
-    if (cloud.count < SplatBuffers.MIN_TRIMMED_SPLATS) return null
-    val samples = minOf(cloud.count, SplatBuffers.SUBJECT_SAMPLES)
-    val low = box.min
-    val high = box.max
-    val shape = FramingShape(box)
-    var found = false
-    for (i in 0 until samples) {
-        val at = (i.toLong() * cloud.count / samples).toInt() * 3
-        val x = cloud.positions[at]
-        val y = cloud.positions[at + 1]
-        val z = cloud.positions[at + 2]
-        if (x in low.x..high.x && y in low.y..high.y && z in low.z..high.z) {
-            shape.add(x, y, z)
-            found = true
-        }
-    }
-    return shape.takeIf { found }
+    return AutoFraming(mode, mergeEnvelopes(envelopes), includeMeasuredPose)
 }

@@ -41,18 +41,6 @@ class SceneStageTest {
     }
 
     @Test
-    fun onlyAnUnplacedDefaultOrbitCanFrameAModelWithoutAStage() {
-        fun front(untouched: Boolean = true, orbit: Boolean = true, center: Boolean = true) =
-            resolveStage(SceneStage.None, null, null, untouched, orbit, center).front
-        assertTrue(front())
-        assertFalse(front(untouched = false))
-        assertFalse(front(orbit = false))
-        assertFalse(front(center = false))
-        assertTrue(shapePadding(100f) < shapePadding(400f))
-        assertTrue(shapePadding(400f) < stagePadding(400f))
-    }
-
-    @Test
     fun `a scene nobody can turn is framed too`() {
         assertEquals(studio.copy(orbit = false), plan(orbit = false))
     }
@@ -85,13 +73,14 @@ class SceneStageTest {
     }
 
     @Test
-    fun `a thumbnail is filled more than a full screen`() {
+    fun `a thumbnail is filled more than a full screen, and framed for the side it shows`() {
         assertEquals(0.78f, stageFill(72f))
         assertEquals(0.72f, stageFill(200f))
         assertEquals(0.72f, stageFill(411f))
         assertEquals(1f / 0.72f - 1f, stagePadding(411f), 1e-6f)
-        assertEquals(0.92f, framingFill(shapePadding(72f)), 1e-6f)
-        assertEquals(1f / 1.15f, framingFill(shapePadding(411f)), 1e-6f)
+        assertEquals(0f, stageOrbitSlack(72f))
+        assertTrue(stageOrbitSlack(200f) < stageOrbitSlack(411f))
+        assertTrue(stageOrbitSlack(411f) <= 1f)
     }
 
     @Test

@@ -4,8 +4,8 @@ import com.google.android.filament.Box
 import com.google.android.filament.gltfio.Animator
 import com.google.android.filament.gltfio.FilamentAsset
 import com.google.android.filament.gltfio.isReleased
-import io.github.sceneview.Entity
 import io.github.sceneview.Aabb
+import io.github.sceneview.Entity
 import io.github.sceneview.FramingShape
 import io.github.sceneview.math.toVector3Box
 import java.util.WeakHashMap
@@ -71,7 +71,7 @@ internal object RestPoseBounds {
     private val shapes = WeakHashMap<FilamentAsset, Map<Aabb, FramingShape>>()
 
     @Synchronized
-    fun shape(model: Model, box: Aabb): FramingShape? = shapes[model]?.get(box)
+    fun shapes(model: Model): Map<Aabb, FramingShape>? = shapes[model]
 
     /** Records [minMax] (`[minX, minY, minZ, maxX, maxY, maxZ]`) for [model], or forgets it when `null`. */
     @Synchronized

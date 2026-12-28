@@ -18,6 +18,7 @@ import io.github.sceneview.gesture.CameraGestureDetector
 import io.github.sceneview.gesture.DoubleTapPolicy
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Transform
+import io.github.sceneview.model.RestPoseBounds
 import io.github.sceneview.node.CameraNode
 import io.github.sceneview.node.FilamentWithoutJni
 import io.github.sceneview.node.LightNode
@@ -275,55 +276,6 @@ class SceneCameraStateTest {
             if (settled != fresh) wrong += "$case: $settled instead of $fresh"
         }
         assertEquals(emptyList<String>(), wrong)
-    }
-
-    @Test
-    @Config(shadows = [
-        ModelNodeRenderableFrameWorkTest.OneEntityInstance::class,
-        ModelNodeRenderableFrameWorkTest.Renderables::class,
-    ])
-    fun aReplacementKeepsTheViewingDirectionUntilAnExplicitRecenter() {
-        fun model(size: Float): ModelNode {
-            ModelNodeRenderableFrameWorkTest.Renderables.halfExtent = FloatArray(3) { size }
-            return ModelNode(FilamentWithoutJni.modelInstance(engine), autoAnimate = false)
-        }
-        val light = LightNode(engine, 8)
-        val swaps = listOf(SceneStage.None to false, SceneStage.None to true, SceneStage.Studio to false)
-        for ((preset, gap) in swaps) {
-            stage.clear()
-            fit.reset()
-            camera.resizeViewport(800, 600)
-            stage.applyPlan(resolveStage(preset, null, null, true, autoCenterContent = true))
-            val initial = listOf(model(1f), light)
-            stage.contentChanged(initial)
-            assertTrue(stage.plan.framing)
-            assertTrue(frame(initial))
-            val home = orbit.getTransform().z.xyz
-            stage.onTouch()
-            orbit.grabBegin(0, 0, false)
-            orbit.grabUpdate(120, 0)
-            orbit.grabEnd()
-            orbit.stopInertia()
-            frame(initial)
-            val turned = orbit.getTransform().z.xyz
-            assertTrue(stage.cameraTaken)
-            assertTrue(length(turned - home) > 0.05f)
-            val before = fit.fitDistance
-            if (gap) stage.contentChanged(listOf(light))
-            val next = listOf(model(10f), light)
-            stage.contentChanged(next)
-            assertTrue(stage.plan.framing)
-            fit.reset()
-            assertTrue(frame(next))
-            assertTrue(fit.fitDistance > 5f * before)
-            assertEquals(0f, length(turned - orbit.getTransform().z.xyz), 1e-5f)
-            camera.resizeViewport(450, 900)
-            frame(next)
-            assertEquals(0f, length(turned - orbit.getTransform().z.xyz), 1e-5f)
-            stage.requestRecenter()
-            repeat(60) { frame(next) }
-            assertEquals(0f, length(home - orbit.getTransform().z.xyz), 1e-5f)
-        }
     }
 
     @Test
@@ -592,6 +544,39 @@ class SceneCameraStateTest {
     private fun still(pose: Transform = camera.transform) {
         stage.plan = resolveStage(SceneStage.Studio, null, null, leavesCamera = true, orbit = false)
         stage.attach(camera, pose)
+    }
+
+    @Test
+    @Config(shadows = [
+        ModelNodeRenderableFrameWorkTest.OneEntityInstance::class,
+        ModelNodeRenderableFrameWorkTest.Renderables::class,
+    ])
+    fun autoFitAndCameraHelpersReadTheSameMeshAndRespectTheBoxOverride() {
+        ModelNodeRenderableFrameWorkTest.Renderables.reset()
+        val model = ModelNode(FilamentWithoutJni.modelInstance(engine), autoAnimate = false)
+        val box = Aabb(halfExtent = Position(1f))
+        val shape = FramingShape(box)
+        for (side in listOf(-1f, 1f)) {
+            shape.add(side, 0f, 0f)
+            shape.add(0f, side, 0f)
+            shape.add(0f, 0f, side)
+        }
+        RestPoseBounds.record(model.model, null, mapOf(box to shape))
+        camera.resizeViewport(450, 1000)
+        val distance = camera.fitDistanceForContent(model)
+        assertTrue(camera.frameToContent(model))
+        assertEquals(distance, camera.worldPosition.z, 1e-5f)
+        assertTrue(fit.maybeFit(camera, model))
+        assertEquals(distance, fit.fitDistance, 1e-5f)
+        // A sibling without mesh data still gets its full share of the frame.
+        subject.axisAlignedBoundingBox = Box(4f, 0f, 0f, 1f, 1f, 1f)
+        assertTrue(fit.maybeFit(camera, listOf(model, subject)))
+        assertEquals(2f, camera.worldPosition.x, 1e-5f)
+        assertTrue(fit.fitDistance > 2f * distance)
+        assertTrue(fit.maybeFit(camera, model, fitMode = FitMode.Corners))
+        assertTrue(fit.fitDistance > 1.3f * distance)
+        RestPoseBounds.forget(model.model)
+        assertEquals(fit.fitDistance, camera.fitDistanceForContent(model), 1e-5f)
     }
 
     @Test

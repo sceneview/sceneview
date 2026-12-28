@@ -1,8 +1,10 @@
 package io.github.sceneview
 
+import io.github.sceneview.core.splat.SplatCloud
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Transform
 import io.github.sceneview.math.times
+import io.github.sceneview.splat.SplatBuffers
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -64,4 +66,47 @@ internal class FramingShape(private val box: Aabb, bands: Int = MAX_BANDS) {
         private val nz = FloatArray(SIDES) { sin(PI * it / AXES).toFloat() }
         private val determinant = nz[1]
     }
+}
+
+/**
+ * Collect a whole scene in world space. A mesh we cannot match still contributes its local
+ * corners. Fall back to the union box if there is no shape or too many instances to project.
+ */
+internal class FramingPoints {
+    private val points = ArrayList<Position>()
+    private var hasShape = false
+
+    fun add(box: Aabb, world: Transform, shape: FramingShape?) {
+        if (points.size > MAX_POINTS) return
+        val before = points.size
+        shape?.appendTo(points, world)
+        if (points.size == before) {
+            for (corner in box.framingProbes(FitMode.Corners)) points += world * corner
+        } else hasShape = true
+    }
+
+    fun complete(): List<Position>? = points.takeIf {
+        hasShape && it.size <= MAX_POINTS && it.all { p -> p.x.isFinite() && p.y.isFinite() && p.z.isFinite() }
+    }
+
+    private companion object {
+        const val MAX_POINTS = 4096
+    }
+}
+
+/** Use the same sample and outlier cut as the subject box. Small clouds keep their 3σ box. */
+internal fun splatFramingShape(cloud: SplatCloud, box: Aabb): FramingShape? {
+    if (cloud.count < SplatBuffers.MIN_TRIMMED_SPLATS) return null
+    val samples = minOf(cloud.count, SplatBuffers.SUBJECT_SAMPLES)
+    val low = box.min
+    val high = box.max
+    val shape = FramingShape(box)
+    for (i in 0 until samples) {
+        val offset = (i.toLong() * cloud.count / samples).toInt() * 3
+        val x = cloud.positions[offset]
+        val y = cloud.positions[offset + 1]
+        val z = cloud.positions[offset + 2]
+        if (x in low.x..high.x && y in low.y..high.y && z in low.z..high.z) shape.add(x, y, z)
+    }
+    return shape
 }

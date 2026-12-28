@@ -79,12 +79,6 @@ open class ModelNode(
     centerOrigin: Position? = null
 ) : Node(engine = modelInstance.engine, entity = modelInstance.liveRoot()) {
 
-    // Read once on attachment, after Compose has set the scale. A light arriving after an
-    // entrance animation must not turn a scale chosen by the app into an automatic fit.
-    internal val hasDefaultFramingSize by lazy(LazyThreadSafetyMode.NONE) {
-        scaleToUnits == null && scale.let { it.x == 1f && it.y == 1f && it.z == 1f }
-    }
-
     interface ChildNode {
         val entity: Entity
         val modelInstance: ModelInstance

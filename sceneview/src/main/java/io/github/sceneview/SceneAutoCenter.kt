@@ -4,8 +4,7 @@ import com.google.android.filament.Box
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Transform
 import io.github.sceneview.math.times
-import io.github.sceneview.node.ContactShadowNode
-import io.github.sceneview.node.LightNode
+import io.github.sceneview.model.RestPoseBounds
 import io.github.sceneview.node.ModelNode
 import io.github.sceneview.node.Node
 import io.github.sceneview.node.RenderableNode
@@ -134,14 +133,27 @@ fun computeContentBounds(node: Node, relativeTo: Node): Aabb =
     computeContentBounds(listOf(node), relativeTo.worldToLocal)
 
 /** Measure directly in world space unless auto-centering requests a local coordinate system. */
-internal fun computeContentBounds(roots: List<Node>, worldToLocal: Transform? = null): Aabb {
+internal fun computeContentBounds(
+    roots: List<Node>,
+    worldToLocal: Transform? = null,
+    framing: FramingPoints? = null,
+): Aabb {
     val acc = BoundsAccumulator()
     fun visit(n: Node) {
         if (!n.isVisible) return
         val box = n.countedBox()
         if (box != null) {
             val world = n.worldTransform
-            acc.add(box, worldToLocal?.times(world) ?: world)
+            val transform = worldToLocal?.times(world) ?: world
+            acc.add(box, transform)
+            if (framing != null) {
+                val shape = when {
+                    n is ModelNode.RenderableNode && n.hasModelGeometry -> RestPoseBounds.shapes(n.model)?.get(box)
+                    n is SplatNode -> n.framingShape
+                    else -> null
+                }
+                framing.add(box, transform, shape)
+            }
         }
         n.childNodes.forEach { visit(it) }
     }
@@ -152,41 +164,14 @@ internal fun computeContentBounds(roots: List<Node>, worldToLocal: Transform? = 
 /**
  * The box this node counts by in the content of the scene, in its own coordinates. `null` when it
  * does not count: a light, a group, a mesh still loading, a [SplatNode] left as its file has it, a
- * ground that only shows shadows. The camera and the ground of a stage use the same exclusions.
+ * ground that only shows shadows. The camera frames these boxes and the ground of a stage lies
+ * under them.
  */
 internal fun Node.countedBox(): Aabb? = when {
-    this is ShadowGroundNode || this is ContactShadowNode || this is StageGroundNode -> null
-    this is RenderableNode -> runCatching { axisAlignedBoundingBox }.getOrNull()
+    this is RenderableNode && this !is ShadowGroundNode -> runCatching { axisAlignedBoundingBox }.getOrNull()
     this is SplatNode -> measuredBox
     else -> null
 }?.toAabb()?.takeUnless { it.isEmpty }
-
-/**
- * Only a viewer with one subject can infer what should fill the screen. A plane, a second model
- * or even a group whose children have yet to arrive belongs to an app-authored composition.
- * The file's own nodes are part of the subject. Check only on attachment and while settling.
- */
-internal fun Collection<Node>.canFrameByDefault(): Boolean {
-    var subject: Node? = null
-    for (node in this) {
-        if (node.isFramingHelper()) continue
-        if (subject != null) return false
-        when (node) {
-            is ModelNode -> if (!node.hasDefaultFramingSize) return false
-            is SplatNode -> if (node.measuredBox == null) return false
-            else -> return false
-        }
-        subject = node
-    }
-    val root = subject ?: return false
-    fun owned(node: Node): Boolean = node.isFramingHelper() ||
-        node is ModelNode.ChildNode && root is ModelNode && node.modelInstance === root.modelInstance &&
-            node.childNodes.all(::owned)
-    return root.childNodes.all(::owned)
-}
-
-internal fun Node.isFramingHelper() = childNodes.isEmpty() &&
-    (this is LightNode || this is ShadowGroundNode || this is ContactShadowNode || this is StageGroundNode)
 
 /** Transform each renderable's corners before taking extrema, boxing the scene only once. */
 internal class BoundsAccumulator {
@@ -353,15 +338,13 @@ class FramingGate {
      * Until one of those triggers the pass keeps running so deferred async models re-frame the
      * scene.
      */
-    fun recordFraming(diagonal: Float) = recordFraming(diagonal, complete = false)
-
-    internal fun recordFraming(diagonal: Float, complete: Boolean) {
+    fun recordFraming(diagonal: Float) {
         val stable = lastFramedDiagonal >= 0f &&
             abs(diagonal - lastFramedDiagonal) <=
             STABILITY_EPSILON * max(diagonal, lastFramedDiagonal)
         lastFramedDiagonal = diagonal
         framingPasses++
-        if (complete || stable || framingPasses >= MAX_FRAMING_PASSES) latched = true
+        if (stable || framingPasses >= MAX_FRAMING_PASSES) latched = true
         isPending = !latched
     }
 
@@ -490,7 +473,7 @@ class SceneAutoCenterState {
             }
             hasCentered = true
         }
-        gate.recordFraming(diagonal, complete = contentRoot.childNodes.canFrameByDefault())
+        gate.recordFraming(diagonal)
         return framed
     }
 

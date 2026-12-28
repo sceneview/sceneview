@@ -359,9 +359,9 @@ fun SceneView(
     renderInvalidator: RenderInvalidator? = null,   // escape hatch for changes made below the library (direct Filament edits)
     renderQuality: RenderQuality = RenderQuality.Default,   // Cinematic / Default / Performance — see "Render Quality"
     autoCenterContent: Boolean = true,   // library-level auto-center — see note below
-    autoFitContent: Boolean = false,     // fit any scene with cameraManipulator = null. The default orbit can frame a single model.
-    framingPadding: Float = DEFAULT_FRAMING_PADDING,   // 0.15, zero for a tangent fit, negative for an intentional crop
-    fitMode: FitMode? = null, // automatic mesh shape, sampled animation poses or box fallback
+    autoFitContent: Boolean = false,     // auto-frame camera to content — see "Auto-fit camera framing"
+    framingPadding: Float = DEFAULT_FRAMING_PADDING,   // 0.15 — air around auto-fit content, additive fraction (NOT iOS's multiplier)
+    fitMode: FitMode? = null, // null = static mesh shapes, sampled character poses or box fallback
     animationEnvelope: AnimationEnvelope? = null, // world-space poses overriding the automatic envelope
     contentPadding: PaddingValues = PaddingValues(0.dp),   // animate this, never resize the composable
     clipToContentPadding: Boolean = false,                 // opaque cover only: skip hidden pixels
@@ -390,9 +390,9 @@ fun SceneView(
 )
 ```
 
-**Stage (`SceneStage.Studio`), from 4.84:** `SceneView(stage = SceneStage.Studio) { ModelNode(…) }` places the model in the app instead of on an opaque black rectangle. The view is **see-through** (a `TextureView`, so the color, gradient or card behind it shows and rounded corners clip it). A **soft contact shadow** lies under the content and follows it when it turns, moves or is scaled; a `ViewNode` casts none. The camera stands **three-quarters above** the content (28° to the right, 18° up, 37 mm) and frames all of it with margins: from 4.88 a model aims for 87% fill, 92% in a thumbnail under 160 dp. An orbit leaves room for a horizontal turn, including sampled animation poses. The box fallback for scenes without models keeps the 72% and 78% targets. Orbit, pan, pinch and double-tap start from that pose, and once the person has moved the camera it is theirs: a rotation of the device or one more node does not frame the scene again, only entirely new content does. A replacement keeps the chosen angle and adjusts the distance. To return to the starting view, pass `cameraState = camera` and call `camera.recenter()` (see "Recenter the camera" below). Nothing rotates on its own and nothing is drawn at rest.
+**Stage (`SceneStage.Studio`), from 4.84:** `SceneView(stage = SceneStage.Studio) { ModelNode(…) }` places the model in the app instead of on an opaque black rectangle. The view is **see-through** (a `TextureView`, so the color, gradient or card behind it shows and rounded corners clip it). A **soft contact shadow** lies under the content and follows it when it turns, moves or is scaled; a `ViewNode` casts none. The camera stands **three-quarters above** the content (28° to the right, 18° up, 37 mm) and frames all of it with margins: from 4.88, static meshes with shape data aim for 87% fill, 92% under 160 dp. The box fallback keeps the 72% and 78% targets. Longer objects can start smaller to leave room for a turn. Orbit, pan, pinch and double-tap start from that pose, and once the person has moved the camera it is theirs: a rotation of the device or one more node does not frame the scene again, only entirely new content does. To return to the starting view, pass `cameraState = camera` and call `camera.recenter()` (see "Recenter the camera" below). Nothing rotates on its own and nothing is drawn at rest.
 
-The default `SceneStage.None` keeps the black background and front view. From 4.88 the default orbit homes on one auto-centered model at its original size or one sized splat before the first visible frame. Adding a floor, setting `scaleToUnits` or starting at a non-unit scale keeps the previous view. Use `stage = SceneStage.Studio` for a three-quarter view on your own background.
+The default is `SceneStage.None`: a scene that does not ask for the stage renders as in every earlier version. Write `stage = SceneStage.Studio` in new code that shows a model in a screen, a card or a list.
 
 **From 4.88, what you pass replaces its own part of the stage and nothing else:**
 
@@ -6047,8 +6047,8 @@ from automatic framing. In ARSceneView use `ShadowReceiverPlane(plane = plane)` 
 | `rememberCameraNode(engine) { ... }` | `CameraNode` | Custom camera; the block runs once, when the node is created |
 | `rememberMainLightNode(engine) { ... }` | `LightNode` | Primary directional light (key) with apply block — shadows ON by default; apply block is reactive (re-runs on recomposition, so Compose-state-driven intensity/direction/color update live) |
 | `rememberFillLightNode(engine) { ... }` | `LightNode` | Directional light opposite the main light, 3,000 lux; no effect while a stronger directional light is in the scene (see LightNode); apply block is reactive (same as `rememberMainLightNode`) |
-| `rememberSceneCameraState()` | `SceneCameraState` | Android 4.86+. Pass as `cameraState` to `SceneView`. Call `recenter()` to remeasure the current content and viewport with automatic framing, or return to the configured orbit otherwise. |
-| `rememberCameraManipulator(orbitRadius, targetPosition?, inertia?, key?)` | `CameraGestureDetector.CameraManipulator` | Orbit/pan/zoom camera controller, distance-first (recommended): the camera starts `orbitRadius` meters from the target along the default front angle. `orbitRadius = 2.78f` approximates the pre-4.88 camera distance. Keyed on `orbitRadius`, `targetPosition` and `key`: a new value rebuilds the manipulator and `SceneView` glides the camera there (~0.6 s) instead of cutting — derive the radius once, don't animate it. From 4.86, use `cameraState.recenter()` to return without rebuilding the manipulator. Before 4.86, change `key` to rebuild it. Optional `inertia` (default `Inertia.Default`; `Inertia.None` = no coast). See "Camera" |
+| `rememberSceneCameraState()` | `SceneCameraState` | Android 4.86+. Pass as `cameraState` to `SceneView`. Call `recenter()` to glide home with the current content and viewport on a stage or to the configured orbit without one. |
+| `rememberCameraManipulator(orbitRadius, targetPosition?, inertia?, key?)` | `CameraGestureDetector.CameraManipulator` | Orbit/pan/zoom camera controller, distance-first (recommended): the camera starts `orbitRadius` meters from the target along the default 3/4 viewing angle — `orbitRadius = 2.78f` is the stock framing. Keyed on `orbitRadius`, `targetPosition` and `key`: a new value rebuilds the manipulator and `SceneView` glides the camera there (~0.6 s) instead of cutting — derive the radius once, don't animate it. From 4.86, use `cameraState.recenter()` to return without rebuilding the manipulator. Before 4.86, change `key` to rebuild it. Optional `inertia` (default `Inertia.Default`; `Inertia.None` = no coast). See "Camera" |
 | `rememberCameraManipulator(orbitHomePosition?, targetPosition?, inertia?, key?)` | `CameraGestureDetector.CameraManipulator` | Same, with an explicit eye position. `orbitHomePosition` is the camera's **absolute** eye position, never an offset from `targetPosition`; under the default `autoCenterContent = true` the subject is framed from `\|orbitHomePosition\|` — see "Camera". Keyed on `orbitHomePosition`, `targetPosition` (by value) and `key`, like the `orbitRadius` overload; never pass a live value such as `cameraNode.worldPosition`. `creator` is not a key — change `key` to apply a new one. Name kept as-is (not `eyePosition`) to stay binary-compatible on major version 4 |
 | `rememberOnGestureListener(...)` | `OnGestureListener` | Gesture callbacks for tap/drag/pinch |
 | `rememberViewNodeManager()` | `ViewNode.WindowManager` | Optional window override for ViewNode from 4.87 |
@@ -6175,8 +6175,7 @@ fun RecenterableModel() {
   camera glides to the same three-quarter angle. The nodes, animations and orbit stay alive.
   If there is nothing to measure yet, the first content appears in its initial framing
   without a glide.
-- **The default front view** also remeasures a single auto-centered model at its original size or a single sized splat from 4.88.
-- **Without automatic framing**, the default orbit and `cameraManipulator = rememberCameraManipulator(orbitRadius = 4.5f)`
+- **Without stage framing**, the default orbit and `cameraManipulator = rememberCameraManipulator(orbitRadius = 4.5f)`
   return to their configured eye and target. `DefaultCameraManipulator.resetHome()` makes the
   current pose the new home. It leaves the camera where it is.
 - Call `camera.recenter()` on the main thread. The default orbit honors disabled system
@@ -6333,12 +6332,10 @@ they all target the origin (#2873).
   `targetPosition`.
 - `targetPosition` is the orbit pivot and the initial look-at point (default: the origin). It
   does **not** set the distance.
-- Leaving out `cameraManipulator` on `SceneView` enables automatic framing when available.
-  Otherwise the orbit starts at the camera node's position, read once per camera. To opt out,
-  pass `cameraManipulator = rememberCameraManipulator()`, which uses Filament's home.
-  For the exact pre-4.88 default eye (≈ 2.78 m from the origin), pass
-  `cameraManipulator = rememberCameraManipulator(Position(0f, 0.4f, 2.75f))`.
-  Avoid passing `orbitHomePosition = cameraNode.worldPosition` yourself. The manipulator is keyed on
+- **Omitting `orbitHomePosition` does not give you Filament's `(0, 0, 1)` default.** `SceneView`'s
+  own default manipulator (the `cameraManipulator` argument left out) starts at the camera node's
+  position — `(0, 0.4, 2.75)`, i.e. ≈ 2.78 m, for the default `CameraNode` — and reads it once per camera.
+  Don't pass `orbitHomePosition = cameraNode.worldPosition` yourself: the manipulator is keyed on
   `orbitHomePosition`, that value changes on every orbit, and each recomposition would rebuild the
   manipulator under the user's finger (#4838).
 - Under `SceneView`'s default `autoCenterContent = true`, the DSL content is translated so its
@@ -6348,7 +6345,7 @@ they all target the origin (#2873).
 
 ```kotlin
 // WRONG reading: "the camera sits 2.7 m from the row at z = -1.5".
-// The nodes are auto-centered onto the origin first, so this frames from
+// The nodes are auto-centred onto the origin first, so this frames from
 // |(0, 0.2, 1.2)| ≈ 1.22 m — half the intended distance.
 rememberCameraManipulator(
     orbitHomePosition = Position(0f, 0.2f, 1.2f),
@@ -6356,7 +6353,7 @@ rememberCameraManipulator(
 )
 
 // RIGHT: say the distance. `orbitRadius` places the eye that far from the target
-// (the origin, where the auto-centered subject is) along the default 3/4 angle.
+// (the origin, where the auto-centred subject is) along the default 3/4 angle.
 rememberCameraManipulator(orbitRadius = 2.7f)
 
 // Equivalent with an explicit eye: a vector of that LENGTH.
@@ -6376,29 +6373,19 @@ pose. If a double tap changes that key, disable the manipulator's own double-tap
 
 ### Auto-fit camera framing
 
-On Android from 4.88, start with `SceneView { ModelNode(instance) }`. With the default camera,
-orbit and `autoCenterContent = true`, one model at its original size or one sized splat sets
-the opening view. A floor, a second model, a group, `scaleToUnits` or a starting `scale` other
-than `Scale(1f)` keeps the previous camera distance. An entrance from 0.2 to 1 can still grow
-on screen. Placing the camera or supplying your own orbit also keeps control with the app.
-Studio frames the whole scene. For a fixed view of any content, use
-`SceneView(autoFitContent = true, cameraManipulator = null)`.
+From Android 4.88, `SceneStage.Studio`, other framing stages and `autoFitContent` use the
+projected shape of static meshes when available. The same applies to
+`CameraNode.frameToContent` and `CameraNode.fitDistanceForContent`. This works with or
+without `scaleToUnits`. All visible models share a frame. A mesh without shape data
+contributes its box. For a `SplatNode` with `scaleToUnits` or `centerOrigin`, the camera
+uses sampled centers inside the subject box from 1,000 splats up. Pass
+`fitMode = FitMode.Corners` to `SceneView` to use the scene box.
 
-Automatic mode (`fitMode = null`) projects a compact, enclosing shape built from static mesh
-positions at load time. Use `rememberModelInstance` for large files. The suspending loader
-measures up to 500,000 positions on a worker, the synchronous loader up to 32,000. A model
-shares up to 32 height bands across its meshes. More meshes, unreadable or compressed positions
-and ambiguous matches use transformed local corners. Sized splats use the
-existing trimmed sample. Other visible renderables contribute their bounds and shadow receivers
-stay out. An arriving model is framed before it is drawn. Turning it leaves the camera still.
-
-The default orbit and Studio leave room for a horizontal turn, including sampled poses.
-A long subject seen end-on can occupy less space. Replacing the subject keeps the angle you
-turned to until you call `camera.recenter()`. Use `framingPadding = 0f` to fill the opening
-angle alone, at the risk of cropping a later turn. For an intentional crop, pass
-`framingPadding = -0.2f` for a target of 125% (`1 / (1 + padding)`, capped at 200%).
-Pass `fitMode = FitMode.Corners` for the whole scene box. The raw box helpers below keep their
-non-negative padding contract. AR uses its tracked camera.
+`SceneView(autoFitContent = true, cameraManipulator = null)` leaves room for a full
+horizontal turn. An interactive stage keeps 85% of the padded turning distance on a
+full screen and 70% when the shorter side is 160–359 dp. With gestures disabled,
+the camera also keeps enough distance for the model to turn in place. Below 160 dp
+a stage fits just the opening angle, as `ModelThumbnail` does at every size.
 
 ```kotlin
 // Pure trigonometry — bounds + camera projection → orbit distance. Each FOV axis is
@@ -6432,14 +6419,20 @@ cameraNode.frameToContent(modelNode)            // measures the node subtree's b
 cameraNode.frameToBounds(bounds)                // explicit bounds
 cameraNode.fitDistanceForContent(modelNode)     // just the distance, no reposition
 
-// Fit without orbit gestures. Another model joining the scene re-arms the fit.
+// Easiest path — let SceneView drive it. `autoFitContent` moves the camera so the
+// content fills the viewport; re-frames when an async model grows the union bounds
+// and latches once they settle. Applies only when there is no camera manipulator
+// (an active orbit manipulator owns the camera transform every frame).
 SceneView(autoFitContent = true, cameraManipulator = null) {
     rememberModelInstance(modelLoader, "models/bee.glb")?.let {
         ModelNode(modelInstance = it)   // null while loading — always handle it
     }
 }
 
-// Per-scene air. iOS .framingMargin(1.15) corresponds to framingPadding = 0.15f.
+// Per-scene air around the content (v4.27.0+, #2946). `framingPadding` is the same
+// additive fraction as `frameToContent(padding = …)`: 0.15 (default) = 15% more
+// distance, 0 = tangent, clamped to >= 0. It is NOT iOS's `framingMargin` multiplier —
+// `margin == 1 + padding`, so iOS `.framingMargin(1.15)` is `framingPadding = 0.15f`.
 SceneView(autoFitContent = true, framingPadding = 0.05f, cameraManipulator = null) { /* your nodes */ }
 
 // Manual guard for a custom frame loop (diagonal-stability gated — #1596):
@@ -6451,8 +6444,8 @@ SceneView(
 ) { /* modelNode */ }
 ```
 
-`autoFitContent` defaults to `false`. The default orbit and Studio frame independently.
-iOS already auto-frames from `visualBounds` (#1026 / #1391).
+`autoFitContent` defaults to `false` (callers that position the camera explicitly keep
+control). iOS already auto-frames from `visualBounds` (#1026 / #1391).
 
 ### Content padding — keep the subject in the area a panel leaves free
 
@@ -6476,7 +6469,7 @@ restores the full viewport in either mode.
 import androidx.compose.animation.core.animateDpAsState
 
 var sheetOpen by remember { mutableStateOf(false) }
-// The subject stays centered in what the sheet leaves free, and follows it as it slides.
+// The subject stays centred in what the sheet leaves free, and follows it as it slides.
 val covered by animateDpAsState(if (sheetOpen) 320.dp else 0.dp)
 SceneView(
     modifier = Modifier.fillMaxSize(),
@@ -6629,17 +6622,14 @@ and `fitMode = null` (the default), auto-fit uses `FitMode.Silhouette` plus the 
 the playing clip (all clips sampled separately when none is playing, at most the last 8,
 24 samples each) when every
 model in the content is **fully skinned and animated** (every mesh has a skin,
-`skinCount > 0`, `animationCount > 0`) and nothing else renders. With non-negative padding,
-the automatic silhouette also keeps every sampled pose corner inside the opening view.
-With rigid clips or a mix of animated and static parts, auto-fit uses the sampled corners
-together with the measured pose. For a file without a skin, use `rememberModelInstance` to
-sample rigid clips. The suspending loader reads up to 4 MiB of tracks on a worker. Synchronous
-creation skips these tracks and frames the measured pose.
-Each rigid part contributes its transformed local box when its mesh bounds are readable. When
+`skinCount > 0`, `animationCount > 0`) and nothing else renders. Any static model, rigid part
+or geometry in the content rules out automatic silhouette fitting. The explicit envelope API
+samples rigid renderable origins beside joints. When
 several clips contribute channels, auto-fit samples their composed transforms; a later clip that
 writes every earlier channel replaces that retained clip. Paused entries do not replace the last
-pose actually written. Incomplete channel coverage, including animated morph weights, selects
-`FitMode.Corners` and retains the measured pose alongside the sampled envelope. Pass
+pose actually written. Unsupported relevant channels (including animated morph weights and rigid
+rotation or scale) select
+`FitMode.Corners` and retain the measured pose alongside the sampled envelope. Pass
 `fitMode = FitMode.Corners` to opt out; pass an explicit `animationEnvelope` to replace the
 computed one.
 
@@ -6704,8 +6694,8 @@ SceneView(
 ) { /* The character at the same world transform used above. */ }
 ```
 
-`ModelLoader` keeps node transforms, animation input/output arrays, at most one local point
-per joint and one box per rigid part. It releases the source mesh and texture buffers. Sampling happens
+`ModelLoader` keeps node transforms, animation input/output arrays and at most one local point
+per joint. It releases the source mesh and texture buffers. Sampling happens
 only on request, with 2–120 evenly spaced times (including both endpoints), and the last eight
 clip/sample-count results per model are cached. The rest box is always included as a separate pose.
 LINEAR rotations use shortest-path slerp; STEP and CUBICSPLINE use glTF interpolation.
@@ -6714,7 +6704,7 @@ The flesh margin on each face is `max(0, rest mesh overhang beyond rest joints)`
 face of every sampled joint box. The box also follows the farthest vertex weighted solely to each
 joint when readable. This captures moving tips such as wing feathers that rotate beyond the rest
 margin. Other vertices, morphs and extrema between samples may still escape the box.
-Unknown clips, absent animations, or unreadable inputs fall back to the
+Unknown clips, absent skins/animations, or unreadable inputs fall back to the
 rest-pose box. Sparse, meshopt-compressed and embedded data-URI animation accessors currently
 fall back too. Automatic selection applies to `autoFitContent` as described above.
 
@@ -7804,7 +7794,7 @@ sv.setAutoCenterContent(enabled)   // Boolean — center and frame what loadMode
                                    // the load and resets the distance and the zoom limits: to set your own, pass false first
 sv.fitToModels()                   // frame every loaded model
 sv.fitToModels(0.9)                // optional margin — multiplier on the fit distance (1 = default, <1 tighter, >1 more air; clamped 0.2…10)
-                                   // centered, margin kept through auto-centring, any size from 2 cm to a building (#3880)
+                                   // centred, margin kept through auto-centring, any size from 2 cm to a building (#3880)
 sv.startRendering()
 sv.requestRender()                 // → void, repaint on the next tick of the running render loop
 sv.stopRendering()
@@ -7924,7 +7914,7 @@ View modifiers (chainable):
 .renderQuality(_ preset: RenderQuality) -> SceneView        // v4.2.0+ — .cinematic / .default / .performance
 .autoCenterContent(_ enabled: Bool) -> SceneView            // v4.3.0+ — default true; translates content so its centroid lands on the world origin
 .framingMargin(_ margin: Float) -> SceneView                // v4.26.0+ — padding on the auto-fit distance; 1.15 default, 1.0 = sphere tangent, < 1 = tighter. NO EFFECT when autoCenterContent(false)
-.contentInsets(_ insets: EdgeInsets) -> SceneView            // v4.53.0+ — 3D SceneView only, NOT ARSceneView. How far your own chrome (sheet, side panel) covers each edge, in points. The visible rectangle becomes the camera's viewport: subject re-centered and scaled by visibleHeight / viewHeight, view NOT resized. With autoCenterContent(false) the pose is untouched; with auto-framing on the orbit distance follows the visible rectangle. Orbit / pan / firstPerson only; animates with the transaction; taps stay under the finger. Android twin: SceneView(contentPadding = ...)
+.contentInsets(_ insets: EdgeInsets) -> SceneView            // v4.53.0+ — 3D SceneView only, NOT ARSceneView. How far your own chrome (sheet, side panel) covers each edge, in points. The visible rectangle becomes the camera's viewport: subject re-centred and scaled by visibleHeight / viewHeight, view NOT resized. With autoCenterContent(false) the pose is untouched; with auto-framing on the orbit distance follows the visible rectangle. Orbit / pan / firstPerson only; animates with the transaction; taps stay under the finger. Android twin: SceneView(contentPadding = ...)
 .cameraOrbit(azimuth: Float? = nil, elevation: Float? = nil) -> SceneView  // v4.26.0+ — seeds the INITIAL orbit pose (radians); default elevation 30°
 .contentID(_ id: some Hashable) -> SceneView                // v4.26.0+ — re-runs the content closure IN PLACE when id changes. Use this, NEVER SwiftUI .id(), to swap the model
 .cameraPose(_ pose: SceneCameraPose?) -> SceneView          // v4.27.0+ — drives the orbit camera continuously (radians). Applied only when the VALUE changes, so it coexists with a live drag
@@ -8053,7 +8043,7 @@ SceneView { root in root.addChild(hero.entity) }
 > `DEFAULT_FRAMING_PADDING = 0.15f` (documented above under Camera framing). It is a
 > *fraction* where iOS's `framingMargin` is a *multiplier*: `margin == 1 + padding`,
 > so iOS `1.15` is Android `0.15`, and tangent is iOS `1.0` / Android `0.0`. Never
-> port the literal across. From 4.88 Android's `framingPadding` accepts a crop down to -0.5. Do not
+> port the literal across — `framingPadding = 1.15f` is 2.15× the distance. Do not
 > confuse it with `contentPadding` (#4310), which is the area a panel covers, in dp —
 > its iOS twin is `.contentInsets(_:)` (#4317), in points. Android's
 > demo host additionally accepts a `camera_distance` intent extra, but that is a
@@ -8386,7 +8376,7 @@ import SceneViewSwift
 // A 3D-printing STL — millimetres by default, so this is 21 cm tall in AR.
 let part = try await ModelNode.load(contentsOf: stlURL)
 
-// A photogrammetry OBJ authored in centimeters.
+// A photogrammetry OBJ authored in centimetres.
 let scan = try await ModelNode.load(contentsOf: objURL, unit: .centimeters)
 
 // A PLY from a phone scanner, straight from the app bundle.
