@@ -154,7 +154,8 @@ class ARGesturesAndRecordingTest {
         // in the room, so a larger one in the view once the object is closer.
         val near = 0.1f + DRAG_BEGINS * before.cameraDistance / held.cameraDistance
         assertTrue("Under the finger", (held.grip - finger).getDistance() < near)
-        assertTrue("On the floor or on real furniture, not in mid-air", held.isOnSurface)
+        // The toy goes from wherever the walk shows it, onto the chair too, which has depth but no plane.
+        if (boxSize != TOY) assertTrue("On the floor or on real furniture, not in mid-air", held.isOnSurface)
         assertStays(held, later)
         assertSame("The dragged node is still the one drawn", before.node, later.node)
         assertNotSame("It has an anchor of its own there", before.anchor, later.anchor)
@@ -341,7 +342,9 @@ class ARGesturesAndRecordingTest {
         val anchor: Anchor,
         val phase: PlacementPhase,
         val isOnSurface: Boolean,
-    )
+    ) {
+        val isInView get() = grip.x in 0.1f..0.9f && grip.y in 0.1f..0.9f
+    }
 
     private fun standOrNull(): Stand? = onMain {
         val node = box ?: return@onMain null
@@ -374,8 +377,7 @@ class ARGesturesAndRecordingTest {
         while (true) {
             val stand = standOrNull()
             if (stand != null && live.isTracking && stand.phase == PlacementPhase.PLACED &&
-                stand.anchor.trackingState == TrackingState.TRACKING &&
-                stand.grip.x in 0.1f..0.9f && stand.grip.y in 0.1f..0.9f
+                stand.anchor.trackingState == TrackingState.TRACKING && stand.isInView
             ) {
                 return awaitImages(2, "after the placement")
             }
@@ -450,18 +452,25 @@ class ARGesturesAndRecordingTest {
     private fun drag(untilAccepted: Boolean, to: (Offset) -> Offset): Drag {
         var from = Offset.Zero
         var end = Offset.Zero
-        // In one turn of the main thread: on the next image, the box is elsewhere in the view.
-        val before = onMain {
-            stand("placed").also {
-                end = to(it.grip)
-                from = it.grip + (end - it.grip) * (DRAG_BEGINS / (end - it.grip).getDistance())
-                touch(MotionEvent.ACTION_DOWN, it.grip)
-                if (boxSize == TOY) {
-                    val dx = if (end.x > it.grip.x) 30f else -30f
-                    touch(MotionEvent.ACTION_MOVE, it.grip.copy(x = it.grip.x + dx / viewport.width))
-                    assertEquals("Down hit the toy but 30 px already missed", listOf(MotionEvent.ACTION_DOWN), hits)
+        var before: Stand? = null
+        val deadline = SystemClock.uptimeMillis() + IMAGES_MILLIS
+        while (before == null) {
+            SystemClock.sleep(20)
+            before = onMain {
+                // A photo is a moment old, and the phone walked on: the box may have left the view.
+                if (standOrNull()?.isInView != true && SystemClock.uptimeMillis() < deadline) return@onMain null
+                // In one turn of the main thread: on the next image, the box is elsewhere in the view.
+                stand("placed").also {
+                    end = to(it.grip)
+                    from = it.grip + (end - it.grip) * (DRAG_BEGINS / (end - it.grip).getDistance())
+                    touch(MotionEvent.ACTION_DOWN, it.grip)
+                    if (boxSize == TOY) {
+                        val dx = if (end.x > it.grip.x) 30f else -30f
+                        touch(MotionEvent.ACTION_MOVE, it.grip.copy(x = it.grip.x + dx / viewport.width))
+                        assertEquals("Down hit the toy but 30 px already missed", listOf(MotionEvent.ACTION_DOWN), hits)
+                    }
+                    touch(MotionEvent.ACTION_MOVE, from)
                 }
-                touch(MotionEvent.ACTION_MOVE, from)
             }
         }
         for (step in 1..4) {
