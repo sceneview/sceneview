@@ -16,6 +16,7 @@ import io.github.sceneview.camera.CameraPose
 import io.github.sceneview.camera.CameraPosePath
 import io.github.sceneview.gesture.CameraGestureDetector
 import io.github.sceneview.gesture.DoubleTapPolicy
+import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Transform
 import io.github.sceneview.model.RestPoseBounds
@@ -26,6 +27,8 @@ import io.github.sceneview.node.ModelNode
 import io.github.sceneview.node.ModelNodeRenderableFrameWorkTest
 import io.github.sceneview.node.Node
 import io.github.sceneview.node.RenderableNode
+import io.github.sceneview.node.TextNode
+import io.github.sceneview.node.TextNodeTextureUpdateTest
 import io.github.sceneview.testing.HeadlessComposition
 import io.github.sceneview.testing.ShadowFilamentEngine
 import kotlin.math.abs
@@ -41,6 +44,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
@@ -279,6 +283,58 @@ class SceneCameraStateTest {
         assertEquals(away, camera.worldPosition)
         pivot.childNodes = setOf(subject)
         assertTrue("neither C nor D remains", frame(roots))
+    }
+
+    @Test
+    @Config(shadows = [
+        TextNodeTextureUpdateTest.GpuTextures::class,
+        TextNodeTextureUpdateTest.GpuUploads::class,
+        TextNodeTextureUpdateTest.GpuMaterials::class,
+        TextNodeTextureUpdateTest.GpuMaterialInstances::class,
+        TextNodeTextureUpdateTest.GpuSamplers::class,
+        TextNodeTextureUpdateTest.GpuVertexBuffers::class,
+        TextNodeTextureUpdateTest.GpuIndexBuffers::class,
+        TextNodeTextureUpdateTest.GpuRenderables::class,
+        TextNodeTextureUpdateTest.GpuEntities::class,
+    ])
+    fun aLabelCanBeTheSubjectOrFollowTheNextBike() {
+        repeat(2) { TextNodeTextureUpdateTest.Gpu.entity() } // The camera and subject use 1 and 2.
+        val loader = MaterialLoader(engine, RuntimeEnvironment.getApplication())
+        fun label(text: String) = object : TextNode(loader, text) {
+            override var axisAlignedBoundingBox: Box
+                get() = Box(0f, 0f, 0f, 0.3f, 0.1f, 0f)
+                set(_) = Unit
+        }
+        fun takeCamera(node: Node) {
+            stage.onTouch()
+            orbit.scrollUpdate(0, 0, 100f, 200f)
+            repeat(2) { frame(listOf(node)) }
+            assertTrue(stage.cameraTaken)
+        }
+        val name = label("City bike")
+        val next = object : RenderableNode(engine, 6) {
+            override var axisAlignedBoundingBox = Box(0f, 0f, 0f, 8f, 8f, 8f)
+        }
+        name.position = Position(y = 1.2f)
+        name.parent = subject
+        studio()
+        assertEquals(1.3f, fit.lastFitBounds.max.y, 1e-4f)
+        takeCamera(subject)
+
+        // Compose keeps the label when a preloaded instance changes in the same slot.
+        name.parent = next
+        assertTrue("the bike changed", frame(listOf(next)))
+        assertFalse(stage.cameraTaken)
+        assertEquals(8f, fit.lastFitBounds.halfExtent.x, 1e-4f)
+
+        stage.clear()
+        fit.reset()
+        name.parent = null
+        assertTrue(frame(listOf(name)))
+        takeCamera(name)
+        assertFalse("a mesh joined the text", frame(listOf(name, subject)))
+        assertFalse("the original text remains", frame(listOf(name)))
+        assertTrue("the only text changed", frame(listOf(label("Road bike"))))
     }
 
     @Test

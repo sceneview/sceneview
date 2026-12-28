@@ -23,6 +23,7 @@ import io.github.sceneview.math.Transform
 import io.github.sceneview.model.AnimationEnvelope
 import io.github.sceneview.node.CameraNode
 import io.github.sceneview.node.Node
+import io.github.sceneview.node.TextNode
 import io.github.sceneview.node.ViewNode
 import kotlinx.coroutines.launch
 import java.util.Collections
@@ -442,7 +443,10 @@ internal class StageState {
             return false
         }
         framedNodes = next
-        return next.none { it in previous }
+        // Compose can move a label from one model to the next. It still needs room in
+        // the frame. Only count it as a shared subject if either scene is all text.
+        val textOnly = previous.all { it is TextNode } || next.all { it is TextNode }
+        return next.none { it in previous && (textOnly || it !is TextNode) }
     }
 
     /** The cameras that left while [cameraTaken]: they come back as the person left them. */

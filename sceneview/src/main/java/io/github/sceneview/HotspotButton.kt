@@ -42,8 +42,13 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import io.github.sceneview.node.ModelNode
 
-internal class HotspotState(private val selection: MutableState<HotspotState?>, val target: Int) {
+internal class HotspotState(
+    private val selection: MutableState<HotspotState?>,
+    val target: Int,
+    private val model: ModelNode? = null,
+) {
     var point by mutableStateOf<IntOffset?>(null)
         private set
     var bounds by mutableStateOf(IntRect.Zero)
@@ -82,10 +87,15 @@ internal class HotspotState(private val selection: MutableState<HotspotState?>, 
         if (expanded) selection.value = null
     }
 
-    fun toggle() {
+    fun toggle() = click(null)
+
+    fun click(onClick: (() -> Unit)?) {
         // A frame can hide the button between a press and its click.
         if (point == null) return
-        if (expanded) {
+        model?.collisionSystem?.lastHotspotClick = Any()
+        if (onClick != null) {
+            onClick()
+        } else if (expanded) {
             selection.value = null
         } else {
             side = null
@@ -157,7 +167,7 @@ internal fun HotspotButton(state: HotspotState, text: String, number: Int?, onCl
         content = {
             Box(
                 Modifier.clickable(role = Role.Button) {
-                    if (onClick == null) state.toggle() else if (state.point != null) onClick()
+                    state.click(onClick)
                 }.semantics {
                     contentDescription = if (number == null) text else "$number. $text"
                     // TalkBack reads "Not selected" for a closed note. An action has no such state.
