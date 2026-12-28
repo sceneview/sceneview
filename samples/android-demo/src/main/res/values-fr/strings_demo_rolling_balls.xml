@@ -2,7 +2,14 @@
 <resources>
     <string name="demo_rolling_balls_title">Jeu de billes</string>
     <string name="demo_rolling_balls_subtitle">Inclinez un plateau de bois et faites rouler les billes</string>
-    <string name="demo_rolling_balls_counts">%1$d billes · %2$d rebonds</string>
+    <plurals name="demo_rolling_balls_count_balls">
+        <item quantity="one">%1$d bille</item>
+        <item quantity="other">%1$d billes</item>
+    </plurals>
+    <plurals name="demo_rolling_balls_count_bounces">
+        <item quantity="one">%1$d rebond</item>
+        <item quantity="other">%1$d rebonds</item>
+    </plurals>
     <string name="demo_rolling_balls_reset">Réinitialiser</string>
     <string name="demo_rolling_balls_drop">Lâcher</string>
     <string name="demo_rolling_balls_burst">Rafale ×5</string>

@@ -386,11 +386,11 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
     var wasElevatedBySlider by remember { mutableStateOf(false) }
     val bounceActive = demoState.motionEnabled && demoState.manualHeightMeters <= MANUAL_GAP_EPSILON
     val onLiftScrub: (Float) -> Unit = { rawGap ->
-        val snapped = if (rawGap < TOUCHDOWN_SNAP_METERS) 0f else rawGap
+        val snapped = liftHeight(requested = rawGap, shown = readEffectiveGap())
         if (snapped == 0f && wasElevatedBySlider) {
             haptic.medium()
             wasElevatedBySlider = false
-        } else if (snapped > 0f) {
+        } else if (snapped >= TOUCHDOWN_SNAP_METERS) {
             wasElevatedBySlider = true
         }
         demoState.motionEnabled = false
@@ -1025,7 +1025,8 @@ private fun SceneScope.ComparisonLabels(onWall: Boolean, shadowsEnabled: Boolean
         rotation = Rotation(x = if (onWall) 0f else -90f),
         scale = Scale(1f, if (onWall) 1f else CONTACT_FLOOR_LABEL_STRETCH, 1f),
     ) {
-        for ((text, x) in listOf(with to -halfX, without to halfX)) key(x < 0f) {
+        // Keyed on the width: a TextNode keeps the size it was made with.
+        for ((text, x) in listOf(with to -halfX, without to halfX)) key(width, x < 0f) {
             TextNode(
                 text = text,
                 fontSize = CONTACT_LABEL_FONT_PX,
@@ -1092,6 +1093,14 @@ private fun stageSurfaceColors(mode: ContactShadowSurfaceMode, isDark: Boolean):
             pedestalAlbedo = Color(0.20f, 0.19f, 0.18f),
         )
     }
+
+/**
+ * Where the object seen at [shown] goes when the Height slider asks for [requested], in meters: on
+ * its way down, the last millimeters are a touchdown. On its way up they are not: an arrow key moves
+ * it by 1.8 mm, and it would never leave the ground.
+ */
+internal fun liftHeight(requested: Float, shown: Float): Float =
+    if (requested < TOUCHDOWN_SNAP_METERS && requested < shown) 0f else requested
 
 private fun stageFloorHeightFor(mode: ContactShadowSurfaceMode): Float = when (mode) {
     ContactShadowSurfaceMode.Floor -> 0f

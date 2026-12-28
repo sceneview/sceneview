@@ -8,7 +8,10 @@
     <string name="demo_ar_collaborative_lamp">Lampe</string>
     <string name="demo_ar_collaborative_stool">%1$s</string>
     <string name="demo_ar_collaborative_hint">Touchez l\'un des deux sols pour meubler la pièce partagée en direct</string>
-    <string name="demo_ar_collaborative_synced">%1$d objets synchronisés · Touchez le sol pour en poser</string>
+    <plurals name="demo_ar_collaborative_synced">
+        <item quantity="one">%1$d objet synchronisé · Touchez le sol pour en poser</item>
+        <item quantity="other">%1$d objets synchronisés · Touchez le sol pour en poser</item>
+    </plurals>
     <string name="demo_ar_collaborative_reset">Réinitialiser la disposition</string>
     <string name="demo_ar_collaborative_local">Deux points de vue indépendants, Designer et Client, partagent le même placement (%1$s) grâce à deux sessions connectées sur ce téléphone.</string>
     <string name="demo_ar_collaborative_devices">Sur deux appareils, une ancre partagée aligne les deux pièces au millimètre près, et chaque changement (%1$s) est synchronisé par le réseau.</string>

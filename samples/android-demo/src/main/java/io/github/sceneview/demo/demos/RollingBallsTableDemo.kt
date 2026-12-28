@@ -152,9 +152,9 @@ fun RollingBallsTableDemo(onBack: () -> Unit) {
                 // Hidden, the mesh is still rebuilt, for the collider.
                 // TODO(#1875): draw it with MaterialLoader.createOcclusionInstance() instead, so that
                 // real objects hide the balls behind them.
-                SideEffect {
-                    depthMeshNode.isVisible = showDepthMesh
-                }
+                // Read here: nothing runs a `SideEffect` again when a state only it reads changes.
+                val meshShown = showDepthMesh
+                SideEffect { depthMeshNode.isVisible = meshShown }
                 DepthMeshNode(node = depthMeshNode)
 
                 val depthCollider: DepthCollider = remember(depthMeshNode) {
