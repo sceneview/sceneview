@@ -5,6 +5,8 @@ import android.os.SystemClock
 import android.view.MotionEvent
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -15,6 +17,7 @@ import com.google.android.filament.View
 import com.google.android.filament.Viewport
 import com.google.android.filament.gltfio.FilamentAsset
 import com.google.android.filament.gltfio.FilamentInstance
+import io.github.sceneview.HotspotState
 import io.github.sceneview.SceneComposeParentInterceptionTest
 import io.github.sceneview.SceneScope
 import io.github.sceneview.SceneScopeTransformTest
@@ -162,6 +165,41 @@ class SceneTapTest {
     }
 
     @Test
+    fun `a hotspot clicked before confirmation wins over the earlier scene and part tap`() {
+        val watch = model()
+        val crown = hotspot(watch)
+        gestures.onSceneTap = { _, hit, _ -> scene += hit }
+        tap()
+        crown.toggle()
+        confirm()
+        assertTrue(crown.expanded)
+        assertEquals(0, partTaps)
+        assertTrue(scene.isEmpty())
+        assertSame(watch, legacy.single())
+
+        tap()
+        crown.hide()
+        crown.click { error("The button disappeared before the click") }
+        confirm()
+        assertEquals(1, partTaps)
+        assertSame(watch, scene.single()!!.node)
+    }
+
+    private fun hotspot(model: ModelNode) = HotspotState(mutableStateOf(null), 48, model).apply {
+        show(IntOffset(50, 50), IntRect(0, 0, 100, 100))
+    }
+
+    @Test
+    fun `a hotspot in a second scene leaves the first scene's tap alone`() {
+        model()
+        val other = model().apply { collisionSystem = CollisionSystem(View.wrap(2L)) }
+        tap()
+        hotspot(other).toggle()
+        confirm()
+        assertEquals(1, partTaps)
+    }
+
+    @Test
     fun `raw touch cannot change the scene hit or enable a part listener for this tap`() {
         val target = model()
         val listener = target.onPartTap
@@ -290,6 +328,14 @@ class SceneTapTest {
                 assertTrue(hit.isExact)
                 partTaps += 2
             }
+        }
+
+    @Test
+    fun `a hotspot on another model wins while a confirmed tap waits for triangles`() =
+        behindSlowModel {
+            var clicks = 0
+            hotspot(model().apply { isTouchable = false }).click { clicks++ }
+            assertEquals(1, clicks)
         }
 
     @Test
