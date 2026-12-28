@@ -179,7 +179,9 @@ test("path calls and their load events are available together in the next releas
   assert.deepEqual(path.args.slice(1).filter((arg) => !arg.startsWith("onState:")), instance.args.slice(1));
   for (const name of ["ModelNode", "SplatNode", "AutoPlacementScene"]) {
     const calls = text.split("\n").filter((line) => line.includes(`fun ${name}(`));
-    assert.match(calls.find((line) => line.includes("fileLocation:String")), /onState:.*content:.*NodeScope\.\(\)->Unit\)\?=null\)$/);
+    const path = calls.find((line) => line.includes("fileLocation:String"));
+    assert.match(path, /onState:.*content:.*Scope\.\(\)->Unit\)\?=null\)$/);
+    assert.ok(path.includes(name === "SplatNode" ? "NodeScope." : "ModelScope."), path);
     assert.ok(calls.some((line) => !line.includes("fileLocation:")));
   }
 });
@@ -260,7 +262,9 @@ function checkCoverage(t, ref) {
     assert.match(viewNode, /rotation:Rotation\?=null/);
     assert.match(viewNode, /unlit:Boolean=true/);
     assert.match(viewNode, /viewContent:@Composable \(\)->Unit\)$/);
-    assert.match(text, /class NodeScope : SceneScope \{[^}]*fun Hotspot\(position:Position,text:String,/);
+    assert.match(text, /open class NodeScope : SceneScope/);
+    assert.doesNotMatch(text, /class NodeScope : SceneScope \{[^}]*fun Hotspot\(/);
+    assert.match(text, /class ModelScope : NodeScope \{[^}]*fun Hotspot\(position:Position,text:String,/);
     assert.doesNotMatch(text, /fun SceneRenderer\.ProvideHotspots\(/);
     assert.match(text, /fun ModelThumbnail\(fileLocation:String,contentDescription:String\?,modifier:Modifier=/);
     assert.match(text, /fun DebugOverlay\(modifier:Modifier=Modifier,/);

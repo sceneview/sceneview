@@ -218,7 +218,8 @@ import io.github.sceneview.node.setEnvironmentLight
  *                              — attach a `MediaRecorder` input surface for clean in-app video
  *                              recording (no MediaProjection). Use [rememberSurfaceMirrorer].
  * @param onTap                 One confirmed single tap, including a miss. [SceneTap.node] and
- *                              [SceneTap.worldPosition] come from the collision at finger down.
+ *                              [SceneTap.worldPosition] come from the nearest visible, touchable
+ *                              collider at finger down.
  *                              Runs after [onGestureListener]. See [SceneScope.ModelNode] for
  *                              picking a part of a mesh with `onPartTap`.
  * @param onGestureListener     Gesture callbacks — tap, double-tap, drag, pinch, etc.
@@ -963,7 +964,7 @@ fun SceneView(
             }
             override fun onPause(owner: LifecycleOwner) {
                 isResumed.value = false
-                // A paused scene is not on screen: no model waits for its shader programs (#3717).
+                // Rendering stops on pause, so no model waits for its shader programs (#3717).
                 frameRateGate.restartPresenting()
             }
         }
@@ -1027,8 +1028,8 @@ fun SceneView(
             autoFitState.reset()
             cameraSwapContinuity.cutTo(manipulator)
         }
-        // On one camera, the app's manipulator can be the same orbit wrapped anew at every
-        // recomposition, and a gesture goes on. An orbit of the stage always is another one.
+        // The detector handles a rebuilt default orbit on the same camera. A custom wrapper
+        // can change on each recomposition while still forwarding to the same orbit.
         val driver = cameraPath ?: if (manipulator === callerManipulator) cameraNode else manipulator
         val handsOver = driverRef.getAndSet(driver) !== driver
         cameraGestureDetectorRef.get()?.also {
@@ -1040,11 +1041,12 @@ fun SceneView(
         gestureDetector.listener = onGestureListener
         gestureDetector.collisionSystem = collisionSystem
     }
-    if (onTap != null) {
-        SceneTapEffect(gestureDetector, lifecycle) { down, hit ->
+    SceneTapEffect(
+        gestureDetector, lifecycle,
+        onTap = if (onTap == null) null else { down, hit ->
             onTap(SceneTap(down.x, down.y, hit?.node, hit?.getWorldPosition()))
-        }
-    }
+        },
+    )
     DisposableEffect(cameraNode) {
         onDispose { cameraNode.onViewportChanged = null }
     }
@@ -1070,7 +1072,7 @@ fun SceneView(
     val dispatchTouch = remember(gestureDetector) {
         SceneTouchDispatcher(
             gestureDetector,
-            hitTest = { event -> currentCollisionSystem.value.hitTest(event).firstOrNull { it.node.isTouchable } },
+            hitTest = { event -> currentCollisionSystem.value.hitTest(event) },
             onTouchEvent = { event, hit -> currentOnTouchEvent.value?.invoke(event, hit) == true },
             camera = cameraGestureDetectorRef::get,
         )
@@ -1225,6 +1227,7 @@ fun SceneView(
                 // sat in the background (#5330). The loop re-enters from the top on resume.
                 !isResumed.value -> {
                     sceneRenderer.setFrameRateVote(0f)
+                    sceneRenderer.onPark()
                     awaitLifecycleResumed(isResumed)
                 }
 
@@ -1237,6 +1240,7 @@ fun SceneView(
                 // surface arrives and sets the debt. Both gates re-enter the loop from the top, so
                 // a park that lasts minutes still re-reads the lifecycle before the next frame.
                 !shouldRender.value && frameRateGate.isSettled -> {
+                    sceneRenderer.onPark()
                     // Don't hand the first frame after a long park a delta covering the whole
                     // park: `manipulator.update()` reads this as elapsed time. Zero means "no
                     // previous frame", which is what a resumed loop actually has, and

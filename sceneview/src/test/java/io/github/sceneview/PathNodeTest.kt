@@ -1,25 +1,37 @@
 package io.github.sceneview
 
 import android.content.Context
+import android.view.MotionEvent
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import com.google.android.filament.gltfio.FilamentInstance
 import io.github.sceneview.core.model.UnsupportedModelFormat
 import io.github.sceneview.environment.rememberRetainedResource
+import io.github.sceneview.gesture.ScaleGestureDetector
 import io.github.sceneview.loaders.EnvironmentLoader
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.loaders.ModelLoader
+import io.github.sceneview.loaders.ModelLoaderResourceFailureTest
+import io.github.sceneview.math.Position
+import io.github.sceneview.math.Rotation
+import io.github.sceneview.math.Scale
 import io.github.sceneview.node.FilamentWithoutJni
+import io.github.sceneview.node.ModelNode
+import io.github.sceneview.node.ModelNodeAfterDestroyTest
 import io.github.sceneview.node.ModelNodeAfterDestroyTest.Companion.allocateWithoutJni
+import io.github.sceneview.node.ModelPartHit
 import io.github.sceneview.testing.HeadlessComposition
 import io.github.sceneview.utils.FileLoader
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -27,11 +39,23 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowLog
 import java.io.IOException
 
 @RunWith(RobolectricTestRunner::class)
-@Config(instrumentedPackages = ["com.google.android.filament"])
+@Config(
+    instrumentedPackages = ["com.google.android.filament"],
+    shadows = [
+        ModelLoaderResourceFailureTest.ParsingAssetLoader::class,
+        ModelLoaderResourceFailureTest.AnsweringResourceLoader::class,
+        SceneScopeTransformTest.UnitBoxAsset::class,
+        SceneScopeTransformTest.IdentityTransforms::class,
+        PathNodeTest.AnimatedInstance::class,
+        ModelNodeAfterDestroyTest.RecordingAnimator::class,
+    ],
+)
 class PathNodeTest {
     private val context: Context = RuntimeEnvironment.getApplication()
     private val engine = FilamentWithoutJni.engine()
@@ -39,6 +63,206 @@ class PathNodeTest {
         engine, ModelLoader(engine, context), allocateWithoutJni(MaterialLoader::class.java),
         allocateWithoutJni(EnvironmentLoader::class.java), mutableStateListOf(),
     )
+
+    @Test
+    fun `only model content offers Hotspot`() {
+        assertFalse(NodeScope::class.java.methods.any { it.name == "Hotspot" })
+        val scope = Class.forName("io.github.sceneview.ModelScope")
+        assertTrue(NodeScope::class.java.isAssignableFrom(scope))
+        assertTrue(scope.methods.any { it.name == "Hotspot" })
+    }
+
+    private var visible by mutableStateOf(true)
+    private var angle by mutableStateOf(0f)
+
+    @Test
+    fun `hide takes effect while the replacement loads`() = withReplacement { host, model ->
+        visible = false
+        host.frame()
+        assertFalse(model.isVisible)
+    }
+
+    @Test
+    fun `hide takes effect after the replacement fails`() = withReplacement(fail = true) { host, model ->
+        visible = false
+        host.frame()
+        assertFalse(model.isVisible)
+    }
+
+    private fun pinch(model: ModelNode) {
+        val detector = ScaleGestureDetector(context, model)
+        val event = MotionEvent.obtain(0L, 0L, MotionEvent.ACTION_MOVE, 0f, 0f, 0)
+        try {
+            assertTrue(model.onScaleBegin(detector, event))
+            assertTrue(model.onScale(detector, event, 2f))
+            model.onScaleEnd(detector, event)
+        } finally {
+            event.recycle()
+        }
+    }
+
+    @Test
+    fun `app rotation continues without undoing a pinch or using the replacement size`() =
+        withReplacement(beforeSwitch = ::pinch) { host, model ->
+            assertEquals(Scale(2f), model.scale)
+            for (degrees in listOf(15f, 30f)) {
+                angle = degrees
+                host.frame()
+                assertEquals(degrees, model.rotation.y, 0.001f)
+                assertEquals(Scale(2f), model.scale)
+            }
+        }
+
+    private fun withReplacement(
+        fail: Boolean = false,
+        beforeSwitch: (ModelNode) -> Unit = {},
+        check: (HeadlessComposition, ModelNode) -> Unit,
+    ) = runTest {
+        val original = FileLoader.httpFetcher
+        val pending = CompletableDeferred<ByteArray>()
+        val events = mutableListOf<AssetLoadState>()
+        var product by mutableStateOf("a")
+        try {
+            FileLoader.httpFetcher = FileLoader.HttpFetcher { url, _ ->
+                if (url.endsWith("/b.gltf")) pending.await()
+                else """{"asset":{"version":"2.0"}}""".toByteArray()
+            }
+            val host = HeadlessComposition(this) {
+                scene.ModelNode(
+                    "https://example.invalid/$product.gltf",
+                    scaleToUnits = if (product == "a") null else 10f,
+                    rotation = Rotation(y = angle),
+                    isVisible = visible,
+                    isEditable = true,
+                    onState = { events += it },
+                )
+            }
+            host.settleUntil { events.size == 2 }
+            host.frame()
+            val model = scene._nodes.single() as ModelNode
+            assertTrue(model.isVisible)
+            beforeSwitch(model)
+            product = "b"
+            host.frame()
+            assertSame(AssetLoadState.Loading, events.last())
+            if (fail) {
+                pending.completeExceptionally(IOException("offline"))
+                host.settleUntil { events.size == 4 }
+                host.frame()
+                assertTrue(events.last() is AssetLoadState.Failed)
+            }
+            check(host, model)
+            assertSame(model, scene._nodes.single())
+            host.dispose()
+        } finally {
+            pending.cancel()
+            FileLoader.httpFetcher = original
+        }
+    }
+
+    @Test
+    fun `the old model follows scene edits but keeps its own fit, animation and setup`() = runTest {
+        val original = FileLoader.httpFetcher
+        val pending = CompletableDeferred<ByteArray>()
+        val events = mutableListOf<Pair<String, AssetLoadState>>()
+        val notes = mutableListOf<String>()
+        val taps = mutableListOf<String>()
+        val configured = mutableListOf<String>()
+        var product by mutableStateOf("a")
+        var revision by mutableStateOf(1)
+        val hit = allocateWithoutJni(ModelPartHit::class.java)
+        try {
+            FileLoader.httpFetcher = FileLoader.HttpFetcher { url, _ ->
+                if (url.endsWith("/b.gltf")) pending.await()
+                else """{"asset":{"version":"2.0"}}""".toByteArray()
+            }
+            val host = HeadlessComposition(this) {
+                val file = product
+                val label = "$file$revision"
+                scene.ModelNode(
+                    "https://example.invalid/$file.gltf",
+                    autoAnimate = false,
+                    animationName = if (file == "a") "walk" else null,
+                    scaleToUnits = if (file == "a") null else 10f,
+                    position = Position(x = revision.toFloat()),
+                    scale = Scale(revision.toFloat()),
+                    isEditable = file == "a",
+                    apply = { configured += file },
+                    onPartTap = { taps += label },
+                    onState = { events += file to it },
+                ) {
+                    DisposableEffect(label) {
+                        notes += label
+                        onDispose { notes -= label }
+                    }
+                }
+            }
+            host.settleUntil { events.size == 2 }
+            host.frame()
+            val chair = scene._nodes.single() as ModelNode
+            assertEquals(listOf("a1"), notes)
+            revision = 2
+            host.frame()
+            chair.onPartTap!!(hit)
+            assertEquals(listOf("a2"), taps)
+            assertEquals(listOf("a2"), notes)
+            assertEquals(Scale(2f), chair.scale)
+            assertEquals(setOf(0), chair.playingAnimations.keys)
+
+            fun assertWaiting() {
+                assertSame(chair, scene._nodes.single())
+                assertNull(chair.onPartTap)
+                assertTrue(notes.isEmpty())
+                assertEquals(listOf("a"), configured)
+                assertEquals(Scale(3f), chair.scale)
+                assertEquals(Position(x = 3f), chair.position)
+                assertFalse(chair.isEditable)
+                assertEquals(setOf(0), chair.playingAnimations.keys)
+            }
+            product = "b"
+            revision = 3
+            host.frame()
+            assertEquals("b" to AssetLoadState.Loading, events.last())
+            assertWaiting()
+            chair.rotation = Rotation(y = 30f)
+            pending.completeExceptionally(IOException("offline"))
+            host.settleUntil { events.size == 4 }
+            host.frame()
+            assertTrue(events.last().second is AssetLoadState.Failed)
+            assertEquals("b", events.last().first)
+            assertWaiting()
+            assertEquals(30f, chair.rotation.y, 0.001f)
+
+            product = "b-retry"
+            host.frame()
+            revision = 4
+            host.settleUntil { events.size == 6 }
+            host.frame()
+            val replacement = scene._nodes.single() as ModelNode
+            assertEquals("b-retry" to AssetLoadState.Available, events.last())
+            assertEquals(Scale(5f), replacement.scale) // A 2 m box fitted into 10 m.
+            assertEquals(Position(x = 4f), replacement.position)
+            assertEquals(listOf("a", "b-retry"), configured)
+            assertTrue(replacement.playingAnimations.isEmpty())
+            assertEquals(listOf("b-retry4"), notes)
+            replacement.onPartTap!!(hit)
+            assertEquals(listOf("a2", "b-retry4"), taps)
+            host.dispose()
+        } finally {
+            pending.cancel()
+            FileLoader.httpFetcher = original
+        }
+    }
+
+    @Suppress("UnusedParameter", "FunctionOnlyReturningConstant") // Robolectric mirrors the native signature.
+    @Implements(FilamentInstance::class)
+    class AnimatedInstance {
+        companion object {
+            @JvmStatic
+            @Implementation
+            fun nGetAnimator(instance: Long): Long = 1L
+        }
+    }
 
     @Test
     fun `a dead link logs a safe path and reports failure without composing a child or retrying`() = runTest {

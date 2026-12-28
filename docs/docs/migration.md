@@ -33,6 +33,23 @@ support the project on [Open Collective](https://opencollective.com/sceneview).
 
 If you defined `fun SceneScope.ModelNode(path: String, …)`, rename it and its calls to keep your behavior. Kotlin now picks the built-in member for matching calls such as `ModelNode("chair.glb")`.
 
+### Shape colors and materials ([#6277](https://github.com/sceneview/sceneview/pull/6277))
+
+Shapes now default to light gray, with shading wherever the mesh has normals. Pass
+`materialInstance = null` for the previous flat gray. For a solid color, import
+`androidx.compose.ui.graphics.Color` and use `ShapeNode(polygonPath = points, color = Color.Red)`.
+
+If you passed vertex data of type `io.github.sceneview.math.Color`, rename `color` to
+`vertexColor` and supply `materialInstance`. Keep your custom material if you had one.
+
+```kotlin
+// 4.87
+ShapeNode(polygonPath = points, color = vertexData)
+
+// 4.88
+ShapeNode(polygonPath = points, vertexColor = vertexData, materialInstance = null)
+```
+
 ### Tap to place, or to pick ([#6285](https://github.com/sceneview/sceneview/pull/6285))
 
 Replace the saved frame and placement listener with `ARSceneView(onTap = { hit -> hit.createAnchorOrNull()?.let { anchors.add(it) } })`.
@@ -42,6 +59,15 @@ In both scenes, existing listeners still work. If the last argument was a positi
 lambda inside the parentheses, name it `content =` or move it outside the parentheses.
 Use `SceneView(onTap = { hit -> println(hit.node?.name to hit.worldPosition) })` for a 3D pick.
 For a custom ray, a center reticle or depth-only placement, keep your own hit test.
+
+`onTap` skips a node hidden with `isVisible = false` on it or any parent. Existing
+`onGestureListener` and node `onSingleTapConfirmed` callbacks still pick hidden colliders.
+To give `onTap` a target that draws nothing, use a plain node with its default visibility,
+for example `Node(apply = { collisionShape = io.github.sceneview.collision.Sphere(0.1f) })`.
+To enlarge a model's touch area, set `collisionShape` on the model itself.
+
+`onPartTap` no longer arrives once the scene is paused: a tap that waits for its confirmation, or for
+the mesh to be read, is canceled. `onGestureListener` and node callbacks still arrive.
 
 ### Frame stats and model thumbnails
 
@@ -71,6 +97,13 @@ Use `AudioListener()` in a scene to return to its camera.
 A drag as long as the shorter side of the view is about half a turn. It used to depend on the pixels.
 A 1080 px phone does not change. In a small card the same swipe now turns further, and a manipulator
 of your own keeps its speed.
+
+### A new orbit starts the gesture again
+
+When `rememberCameraManipulator` rebuilds its orbit, or when `cameraManipulator` becomes `null` or
+comes back, the drag or pinch under way ends and starts again where the fingers are. A fling, a
+`recenter()` or a double-tap zoom of the old orbit stops there. Keep a `DefaultCameraManipulator` that
+you build yourself in `remember`: a new one at each recomposition ends the drag each time.
 
 ### `SceneStage.Studio` stays when you pass a camera or a light ([#6261](https://github.com/sceneview/sceneview/pull/6261))
 

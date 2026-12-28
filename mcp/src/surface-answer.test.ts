@@ -23,6 +23,7 @@ describe("surfaceIndex", () => {
     expect(index).toMatch(/Inside ModelNode .*Hotspot/);
     expect(index).not.toMatch(/Scene block, no import: .*Hotspot/);
     const answer = await dispatchTool("get_api_surface", { name: "Hotspot" });
+    expect(answer.content[0].text).toContain("ModelScope");
     expect(answer.content[0].text).toMatch(/fun Hotspot\(\s*position:\s*Position/);
   });
 
@@ -74,11 +75,14 @@ describe("choices", () => {
       /fun ModelNode\(fileLocation:String,.*animationName:.*onPartTap:.*apply:.*onState:.*content:/
     );
     expect(await text("SplatNode")).toContain("SplatNode(fileLocation:String");
+    expect((await text("ModelNode")).match(/fun ModelNode\(.*content:.*ModelScope/g)).toHaveLength(
+      2
+    );
     expect(await text("SplatNode")).toContain("SplatNode(cloud, centerOrigin = Position(0f))");
     expect(await text("ModelNode")).toContain("is AssetLoadState.Failed");
     expect(await text("AutoPlacementScene")).toContain("Automatic sizing (null)");
     expect(await text("AutoPlacementScene")).toMatch(
-      /fun AutoPlacementScene\(fileLocation:String,.*onState:.*content:.*NodeScope/
+      /fun AutoPlacementScene\(fileLocation:String,.*onState:.*content:.*ModelScope/
     );
     expect(await text("AssetLoadState")).toContain("class Failed(val error:Throwable)");
     expect(choiceForms("AssetLoadState").sort()).toEqual([

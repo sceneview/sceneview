@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
+import com.google.android.filament.Renderer
 import com.google.android.filament.View
 import dev.romainguy.kotlin.math.Float4
 import dev.romainguy.kotlin.math.inverse
@@ -50,14 +51,13 @@ fun SceneRenderer.ProvideHotspots(content: @Composable () -> Unit) {
 
 @Composable
 internal fun ModelHotspot(
-    parent: Node,
+    parent: ModelNode,
     position: Position,
     text: String,
     number: Int?,
     part: String?,
     onOpenChange: (Boolean) -> Unit,
 ) {
-    require(parent is ModelNode) { "Declare Hotspot directly inside ModelNode { … }" }
     val layer = LocalHotspots.current
     val size = with(LocalDensity.current) { 48.dp.roundToPx() }
     val anchor = remember(layer, parent, part, position.x, position.y, position.z, size) {
@@ -96,33 +96,97 @@ internal fun ModelHotspot(
     HotspotButton(anchor.state, text, number)
 }
 
-/** A read-only observer of presented frames. Opening or moving a button invalidates Compose only. */
+/** Capture the pose while rendering it. A later surface notification must never sample live nodes. */
 internal class HotspotLayer(private val camera: CameraNode, private val trackedSession: (() -> Any?)?) {
+    private class Projection(val time: Long, val bounds: IntRect) {
+        val points = mutableMapOf<HotspotState, HotspotPoint?>()
+
+        fun show() = points.forEach { (state, point) -> state.present(point, bounds) }
+    }
+
     private val anchors = mutableListOf<HotspotAnchor>()
-    private var shown: View? = null
+    private val pending = ArrayDeque<Projection>()
+    private var lastView: View? = null
+    val active get() = anchors.isNotEmpty()
+    val waiting get() = pending.isNotEmpty()
     val selection = mutableStateOf<HotspotState?>(null)
 
     fun add(anchor: HotspotAnchor) {
         anchors.add(anchor)
-        // The last frame may already be the last one for minutes.
-        shown?.let { anchor.update(frame(it)) }
+        // Loading the triangles can finish after the last submission, even after the loop parks.
+        anchor.update(frame(lastView ?: return), pending.lastOrNull())
+    }
+
+    private fun HotspotAnchor.update(frame: HotspotFrame?, projection: Projection?) {
+        val point = project(frame)
+        when {
+            projection != null -> projection.points[state] = point
+            frame == null -> state.hide()
+            else -> state.present(point, frame.bounds)
+        }
     }
 
     fun remove(anchor: HotspotAnchor) {
         anchors.remove(anchor)
+        pending.forEach { it.points.remove(anchor.state) }
+        if (!active) pending.clear()
         anchor.state.close()
     }
 
+    fun discardPending() {
+        lastView = null
+        pending.clear()
+    }
+
     fun clear() {
-        shown = null
+        discardPending()
         anchors.forEach { it.state.hide() }
     }
 
-    fun presented(view: View) {
-        shown = view
-        if (anchors.isEmpty()) return
+    /**
+     * A TextureView reports its buffer timestamp. For a SurfaceView, [surfaceRenderer] gives
+     * us a nonblocking estimate instead: after endFrame(N), Filament 1.77.3's hasGpuFallenBehind
+     * checks N-1. The app draws the buttons on that same GPU, behind the work already queued: when
+     * N-1 is still in flight, it reaches the screen with the buttons drawn now. N-2 trails the model
+     * by a frame, and N leads it by one.
+     */
+    fun submitted(view: View, time: Long, surfaceRenderer: Renderer?) {
+        lastView = view
+        if (!active) return
         val frame = frame(view)
-        anchors.forEach { it.update(frame) }
+        when {
+            surfaceRenderer == null -> {
+                // A TextureView can skip buffers or stop consuming them while offscreen.
+                if (pending.size == 4) pending.removeFirst()
+            }
+            surfaceRenderer.hasGpuFallenBehind() -> {
+                if (waiting) showThrough(pending.lastIndex)
+            }
+            else -> {
+                // Compose can draw with N. Skip the queue, including any backlog from slower frames.
+                pending.clear()
+                anchors.forEach { it.update(frame, null) }
+                return
+            }
+        }
+        val projection = Projection(time, frame?.bounds ?: IntRect.Zero)
+        anchors.forEach { it.update(frame, projection) }
+        pending.addLast(projection)
+    }
+
+    fun shown(time: Long) {
+        // A producer without EGL_ANDROID_presentation_time stamps the buffer at queue time.
+        val index = pending.indexOfLast { it.time <= time }
+        if (index >= 0) showThrough(index)
+    }
+
+    fun settle() {
+        if (waiting) showThrough(pending.lastIndex)
+    }
+
+    private fun showThrough(index: Int) {
+        repeat(index) { pending.removeFirst() }
+        pending.removeFirst().show()
     }
 
     private fun frame(view: View): HotspotFrame? {
@@ -135,22 +199,33 @@ internal class HotspotLayer(private val camera: CameraNode, private val trackedS
     }
 }
 
+internal class HotspotPoint(val pixel: IntOffset, val modelCenter: IntOffset)
+
+private fun HotspotState.present(point: HotspotPoint?, bounds: IntRect) {
+    if (point == null) hide() else show(point.pixel, bounds, point.modelCenter)
+}
+
 internal class HotspotAnchor(
     private val model: ModelNode,
     private val target: Node,
     private val position: Position,
     val state: HotspotState,
 ) {
-    fun update(frame: HotspotFrame?) {
+    // The rest pose is fixed. Read it once, after the lifetime checks below.
+    private val center by lazy(LazyThreadSafetyMode.NONE) { Float4(model.center, 1f) }
+
+    fun project(frame: HotspotFrame?): HotspotPoint? {
         if (frame == null || model.isDestroyed || model.isModelDestroyed || target.isDestroyed ||
             model.attachedScene == null || !model.isVisible || !target.isVisible
-        ) return state.hide()
+        ) return null
 
         // getWorldPosition reads the live glTF transform, including the pose written by the
         // animator this frame, ancestor transforms and any change of pivot from centerOrigin.
         val point = target.getWorldPosition(position)
-        val pixel = frame.project(point, length(model.worldSize), model::occludes) ?: return state.hide()
-        state.show(pixel, frame.bounds)
+        val pixel = frame.project(point, length(model.worldSize), model::occludes) ?: return null
+        // worldSize already populated the model's world transform cache. A named part can
+        // have a different transform, and the model's pivot need not be its center.
+        return HotspotPoint(pixel, frame.modelCenter(model.worldTransform * center))
     }
 }
 
@@ -165,6 +240,18 @@ internal class HotspotFrame(
         IntRect(it.left, it.top, it.left + it.width, it.top + it.height)
     }
 
+    private fun pixel(x: Float, y: Float) = IntOffset(
+        viewport.left + ((1f + x) * viewport.width * 0.5f).roundToInt(),
+        viewport.top + ((1f - y) * viewport.height * 0.5f).roundToInt(),
+    )
+
+    /** An offscreen center still gives a direction. It never needs a visibility ray. */
+    fun modelCenter(world: Float4): IntOffset {
+        val p = clipFromWorld * world
+        if (p.w <= 0f || !p.w.isFinite() || !p.x.isFinite() || !p.y.isFinite()) return bounds.center
+        return pixel((p.x / p.w).coerceIn(-1f, 1f), (p.y / p.w).coerceIn(-1f, 1f))
+    }
+
     inline fun project(point: Position, modelSize: Float, blocked: (PickRay, Double) -> Boolean): IntOffset? {
         val p = clipFromWorld * Float4(point, 1f)
         if (!p.w.isFinite() || p.w <= 0f || p.x !in -p.w..p.w || p.y !in -p.w..p.w ||
@@ -172,10 +259,7 @@ internal class HotspotFrame(
         ) return null
         val x = p.x / p.w
         val y = p.y / p.w
-        val pixel = IntOffset(
-            viewport.left + ((1f + x) * viewport.width * 0.5f).roundToInt(),
-            viewport.top + ((1f - y) * viewport.height * 0.5f).roundToInt(),
-        )
+        val pixel = pixel(x, y)
         if (!bounds.contains(pixel)) return null
 
         // Stop short of the anchor, by 0.2 % of the model: a position typed with two decimals lies

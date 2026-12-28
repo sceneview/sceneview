@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -50,6 +51,8 @@ import io.github.sceneview.node.CameraNode
 import io.github.sceneview.node.FilamentWithoutJni
 import io.github.sceneview.node.Node
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -122,6 +125,9 @@ class SceneTakenTouchStreamTest {
         editable: Boolean = false,
         camera: Boolean = true,
         recenterOnDoubleTap: CameraGestureDetector.DefaultCameraManipulator? = null,
+        controller: @Composable () -> CameraGestureDetector.CameraManipulator? = {
+            recenterOnDoubleTap ?: manipulator.takeIf { camera }
+        },
         content: @Composable SceneScope.() -> Unit = { if (editable && shown) EditableNode() },
     ) {
         val engine = FilamentWithoutJni.engine()
@@ -170,7 +176,7 @@ class SceneTakenTouchStreamTest {
                 stage = stage, engine = engine, view = view, renderer = renderer,
                 scene = scene, environment = Environment(), mainLightNode = null,
                 fillLightNode = null, cameraNode = cameraNode,
-                cameraManipulator = recenterOnDoubleTap ?: manipulator.takeIf { camera },
+                cameraManipulator = controller(),
                 cameraState = cameraState,
                 collisionSystem = collisions, lifecycle = paused.lifecycle,
                 onGestureListener = listener,
@@ -232,6 +238,85 @@ class SceneTakenTouchStreamTest {
     private fun TouchInjectionScope.dragFrom(from: Offset) {
         down(from)
         repeat(8) { moveBy(Offset(10f, 0f)) }
+    }
+
+    private var radius by mutableStateOf(3f)
+    private lateinit var orbit: CameraGestureDetector.DefaultCameraManipulator
+
+    private fun setOrbit() = setScene(controller = {
+        orbit = rememberCameraManipulator(orbitRadius = radius) as CameraGestureDetector.DefaultCameraManipulator
+        orbit
+    })
+
+    private fun resizeOrbit() {
+        val first = orbit
+        composeRule.runOnIdle { radius = 4f }
+        composeRule.waitForIdle()
+        assertNotSame(first, orbit)
+    }
+
+    @Test
+    fun `a rebuilt orbit takes a drag from the finger on the same camera`() {
+        setOrbit()
+        touch { dragFrom(Offset(40f, 100f)) }
+        resizeOrbit()
+        val home = orbit.getTransform()
+        touch { moveBy(Offset(2f, 0f)) }
+        assertEquals("the first move cannot turn from the corner", home, orbit.getTransform())
+        touch {
+            repeat(5) { moveBy(Offset(10f, 0f)) }
+            up()
+        }
+        assertTrue("the same finger can keep turning", home != orbit.getTransform())
+    }
+
+    @Test
+    fun `a rebuilt orbit takes a pinch from the current span`() {
+        setOrbit()
+        touch {
+            down(0, Offset(60f, 100f))
+            down(1, Offset(140f, 100f))
+            pinchTo(Offset(30f, 100f), Offset(170f, 100f))
+        }
+        resizeOrbit()
+        val home = orbit.getTransform()
+        touch { pinchTo(Offset(29f, 100f), Offset(171f, 100f), steps = 1) }
+        assertEquals(home, orbit.getTransform())
+        touch {
+            pinchTo(Offset(10f, 100f), Offset(190f, 100f))
+            liftBoth()
+        }
+        assertTrue(home != orbit.getTransform())
+    }
+
+    @Test
+    fun `a fling stops when its orbit is replaced on the same camera`() {
+        setOrbit()
+        touch {
+            dragFrom(Offset(40f, 100f))
+            up()
+        }
+        val first = orbit
+        assertTrue(first.isCoasting)
+        resizeOrbit()
+        assertFalse(first.isCoasting)
+        assertFalse(orbit.isCoasting)
+    }
+
+    @Test
+    fun `a new wrapper around the same orbit keeps every move`() {
+        var version by mutableStateOf(0)
+        setScene(controller = {
+            remember(version) { object : CameraGestureDetector.CameraManipulator by manipulator {} }
+        })
+        touch { dragFrom(Offset(40f, 100f)) }
+        repeat(3) {
+            composeRule.runOnIdle { version++ }
+            touch { moveBy(Offset(2f, 0f)) }
+        }
+        touch { up() }
+        assertEquals(listOf(122, 124, 126), manipulator.grabs.takeLast(3))
+        assertEquals(1, manipulator.calls.count { it == "grabBegin" })
     }
 
     @Test

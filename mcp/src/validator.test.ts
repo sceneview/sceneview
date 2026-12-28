@@ -752,6 +752,46 @@ describe("api/billboard-missing-camera", () => {
 
 describe("Android file overloads from 4.88", () => {
   it.each([
+    'ModelNode("a.glb") { hit -> println(hit) }',
+    "ModelNode(modelInstance = chair) { hit: ModelPartHit -> select(hit) }",
+    'SplatNode("a.spz") { state -> println(state) }',
+    'ModelThumbnail("a.glb", "A") { state -> println(state) }',
+    "AutoPlacementScene(path, onState = observe) { state -> println(state) }",
+    'SceneView { Hotspot(Position(), "A") }',
+    'ARSceneView { AnchorNode(anchor) { Hotspot(Position(), "A") } }',
+    'SplatNode("a.spz") { Hotspot(Position(), "A") }',
+    'SceneView { ModelNode(chair) { Node { Hotspot(Position(), "A") } } }',
+    'AutoPlacementScene(assetReady = true) { placement -> Hotspot(Position(), "A") }',
+    "ShapeNode(polygonPath = p, color = null)",
+  ])("diagnoses %s", (code) => {
+    expect(validateCode(code).some((issue) => issue.severity === "error")).toBe(true);
+  });
+
+  it.each([
+    'ModelNode(chair) { Hotspot(Position(), "A") { open -> setOpen(open) } }',
+    'SceneView { Node { ModelNode("a.glb") { Hotspot(Position(), "A") } } }',
+    'ModelNode(path) { Node { this@ModelNode.Hotspot(Position(), "A") } }',
+    'SceneView { ModelNode(content = { Hotspot(Position(), "A") }, modelInstance = chair) }',
+    'SceneView { with(modelScope) { Hotspot(Position(), "A") } }',
+    'fun ModelScope.Note() { Hotspot(Position(), "A") }',
+    'import example.Hotspot\nSceneView { Hotspot(Position(), "A") }',
+    'val Hotspot: @Composable (Position, String) -> Unit = widget\nSceneView { Hotspot(Position(), "A") }',
+    'fun show(ModelNode: (String, (Int) -> Unit) -> Unit) { ModelNode("x") { id -> use(id) } }',
+    'AutoPlacementScene(path) { Hotspot(Position(), "A") }',
+    "AutoPlacementScene(ready) { placement -> ModelNode(chair) }",
+    'AutoPlacementScene(assetReady = ready) { placement -> ModelNode("a.glb") }',
+    "SceneView { DebugOverlay { stats -> Text(stats.toString()) } }",
+    'ModelThumbnail("chair.glb", null) { items.forEach { item -> Text(item) } }',
+    "SceneView { ViewNode { list.forEach { x -> Text(x) } } }",
+    "ShapeNode(polygonPath = p, vertexColor = null, materialInstance = null)",
+    "import io.github.sceneview.node.ShapeNode\nval n = ShapeNode(e, polygonPath = p, color = null)",
+    "SceneView { LightNode(color = null) }",
+    'fun ModelNode(name: String, onTap: (Int) -> Unit) {}\nModelNode("x") { id -> use(id) }',
+  ])("leaves a valid or ambiguous call alone in %s", (code) => {
+    expect(validateCode(code)).toEqual([]);
+  });
+
+  it.each([
     'SceneView { ModelNode("https://example.com/chair.glb") }',
     "SceneView { ModelNode(fileLocation = url, onState = { state = it }) { Node() } }",
     'ARSceneView { AnchorNode(anchor) { ModelNode("models/chair.glb", false, null, true, 1f, 1f) } }',
