@@ -13,6 +13,7 @@ import android.view.Surface
 import android.view.SurfaceView
 import android.view.TextureView
 import androidx.annotation.MainThread
+import androidx.core.os.HandlerCompat
 import com.google.android.filament.Engine
 import com.google.android.filament.Renderer
 import com.google.android.filament.SwapChain
@@ -280,7 +281,7 @@ class SceneRenderer(
                     val chain = swapChainRef.get() ?: return
                     // TextureView calls us during draw. Read the timestamp after traversal, once
                     // RenderThread has updated the texture, even if this was the very last buffer.
-                    mainHandler.post {
+                    frameHandler.post {
                         if (swapChainRef.get() === chain && hotspots === layer &&
                             textureView.surfaceTexture === surface
                         ) {
@@ -481,6 +482,10 @@ class SceneRenderer(
     // Keep its wait budget until the queue advances so destroy() cannot start a second one.
     private var surfaceDetachBudget: SurfaceDetachBudget? = null
     private val mainHandler = Handler(Looper.getMainLooper())
+
+    // Asynchronous: a view invalidated during the same draw would otherwise hold the frame's timestamp
+    // back until the next one, and the buttons with it.
+    private val frameHandler = HandlerCompat.createAsync(Looper.getMainLooper())
 
     /**
      * Detaches from the current surface and releases all native resources.
