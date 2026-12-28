@@ -91,11 +91,12 @@ class ModelCameraRenderTest {
                 Quaternion(0f, 0.8660254f, 0f, 0.5f) * Quaternion(-0.4331855f, 0f, 0f, 0.9013073f),
             )
         }
-        val shown = if (ofTheApp) own else model.cameraNodes.single()
-        remember {
-            // A file says nothing of it, and `rememberCameraNode` is brighter than Filament.
-            shown.setExposure(16f, 1f / 125f, 100f)
-            scaling?.let { shown.camera.setScaling(it, 1.0) }
+        val shown = remember {
+            (if (ofTheApp) own else model.cameraNodes.single()).apply {
+                // A file says nothing of it, and `rememberCameraNode` is brighter than Filament.
+                setExposure(16f, 1f / 125f, 100f)
+                scaling?.let { camera.setScaling(it, 1.0) }
+            }
         }
         SceneView(
             Modifier.fillMaxSize(),
