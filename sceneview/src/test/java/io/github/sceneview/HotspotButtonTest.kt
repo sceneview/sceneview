@@ -23,7 +23,6 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -60,10 +59,9 @@ class HotspotButtonTest {
 
     @Test
     fun `button follows the point, keeps a 48 dp target, and leaves no stale action or note`() {
-        var opened = 0
         compose.setContent {
             Box(Modifier.size(250.dp)) {
-                HotspotButton(crown, "Crown", 1) { opened++ }
+                HotspotButton(crown, "Crown", 1)
             }
         }
         val button = compose.onNodeWithContentDescription("1. Crown")
@@ -82,16 +80,19 @@ class HotspotButtonTest {
         compose.runOnIdle { crown.hide() }
         button.assertDoesNotExist()
         note.assertDoesNotExist()
+        // A click that comes after the button left does nothing, and the note was only hidden.
         compose.runOnIdle {
-            crown.toggle { opened++ }
-            assertEquals(1, opened)
-            move(crown, 40, 44)
+            crown.toggle()
+            assertTrue(crown.expanded)
+            move(crown, 9, 9)
         }
-        button.assertExists()
+        button.assertDoesNotExist()
+        compose.runOnIdle { move(crown, 40, 44) }
+        note.assertExists()
+        button.performClick()
         note.assertDoesNotExist()
         button.performClick()
-        compose.runOnIdle { move(crown, 9, 9) }
-        button.assertDoesNotExist()
+        compose.runOnIdle { crown.close() }
         compose.runOnIdle { move(crown, 40, 44) }
         note.assertDoesNotExist()
     }
@@ -102,7 +103,7 @@ class HotspotButtonTest {
         crown.show(IntOffset(px(40), px(48)), area)
         compose.setContent {
             Box(Modifier.size(250.dp)) {
-                HotspotButton(crown, "Set the time", 1) {}
+                HotspotButton(crown, "Set the time", 1)
             }
         }
         compose.onNodeWithContentDescription("1. Set the time").performClick()
@@ -121,13 +122,13 @@ class HotspotButtonTest {
         move(bezel, 210, 70)
         compose.setContent {
             Box(Modifier.size(250.dp)) {
-                HotspotButton(crown, "Crown", 1) {}
-                HotspotButton(bezel, text, 2) {}
+                HotspotButton(crown, "Crown", 1)
+                HotspotButton(bezel, text, null)
             }
         }
         compose.onNodeWithContentDescription("1. Crown").performClick()
         compose.onNodeWithText("Crown").assertExists()
-        val second = compose.onNodeWithContentDescription("2. $text")
+        val second = compose.onNodeWithContentDescription(text)
         second.performClick()
         compose.onNodeWithText("Crown").assertDoesNotExist()
         val note = compose.onNodeWithText(text)

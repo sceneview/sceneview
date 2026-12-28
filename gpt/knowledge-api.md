@@ -1426,9 +1426,9 @@ No import for `Hotspot`. Import `io.github.sceneview.math.Position`.
 @Composable fun Hotspot(
     position: Position,
     text: String,
-    number: Int = 1,
+    number: Int? = null,                    // a plain dot without it
     part: String? = null,
-    onClick: () -> Unit = {},
+    onOpenChange: (open: Boolean) -> Unit = {},
 )
 ```
 
@@ -1438,7 +1438,7 @@ SceneView(stage = SceneStage.Studio) {
     rememberModelInstance(modelLoader, url)?.let { watch ->
         ModelNode(watch, scaleToUnits = 1f) {
             Hotspot(Position(2.13f, 0f, 0.99221f), "Crown", part = "Button Metal")
-            Hotspot(Position(-0.72f, 1.65f, 1.13335f), "Bezel", number = 2)
+            Hotspot(Position(-0.72f, 1.65f, 1.13335f), "Bezel")
         }
     }
 }
@@ -1450,12 +1450,12 @@ SceneView(stage = SceneStage.Studio) {
 - To follow a moving piece, use `hit.part.renderableNode.getLocalPosition(hit.worldPosition)`
   and pass `part = hit.part.name`. The unique glTF node name can also identify a joint. The button
   follows that node's transform. It does not follow individual vertices during skinning or morphs.
-- TalkBack reads the number and text. Tap the 48 dp target to open or close a note inside
-  `contentPadding`. `onClick` fires on open. The button observes presented frames, so the scene
-  can sleep. For a translucent view use `SurfaceType.TextureSurface`.
-- Only this model's triangles hide the point, including glass. The button disappears when it
-  cannot fit or the picker has no triangles. The same file and triangle limits as `onPartTap`
-  apply. [Copy the complete recipe](https://sceneview.dev/docs/recipes/hotspots/) or ask the MCP
+- TalkBack reads the text, after the number if there is one. Tap the 48 dp target to open or close
+  a note inside `contentPadding`. `onOpenChange(open)` fires both ways. The button observes
+  presented frames, so the scene can sleep. For a translucent view use `SurfaceType.TextureSurface`.
+- Only this model's triangles hide the point, including glass. A model without readable triangles
+  (Draco, meshopt, a `Buffer` without `keepPartTriangles`) keeps the button in front, with a warning
+  in Logcat. [Copy the complete recipe](https://sceneview.dev/docs/recipes/hotspots/) or ask the MCP
   server for `get_sample("hotspots")`.
 
 ### LightNode — light source

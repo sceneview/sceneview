@@ -41,6 +41,7 @@ class HotspotSceneTest {
         val frames = AtomicInteger()
         val lastFrame = AtomicLong()
         val taps = AtomicInteger()
+        val notes = mutableListOf<Boolean>()
         var annotate by mutableStateOf(false)
         var yaw by mutableStateOf(0f)
         val cube = AtomicReference<ModelNode>()
@@ -68,7 +69,10 @@ class HotspotSceneTest {
                         apply = { cube.set(this) },
                         onPartTap = { taps.incrementAndGet() },
                     ) {
-                        if (annotate) Hotspot(Position(0f, 0.5f, 0.5f), "Front", part = "unit_cube_1m")
+                        // Typed by hand, 2 mm under the face.
+                        if (annotate) Hotspot(
+                            Position(0f, 0.5f, 0.498f), "Front", number = 1, part = "unit_cube_1m",
+                        ) { notes += it }
                     }
                 }
             }
@@ -99,9 +103,14 @@ class HotspotSceneTest {
         compose.onNodeWithText("Front").assertDoesNotExist()
         compose.onRoot().performTouchInput { click() }
         compose.waitUntil(10_000) { taps.get() == 1 }
+        // The note was out of sight, not closed.
         compose.runOnIdle { yaw = 0f }
         compose.waitUntil(10_000) { hasButton() }
+        compose.onNodeWithText("Front").assertExists()
+        compose.runOnIdle { assertEquals(listOf(true), notes) }
+        compose.runOnIdle { annotate = false }
         compose.onNodeWithText("Front").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(listOf(true, false), notes) }
         assertEquals("Only the tap on the back reached onPartTap", 1, taps.get())
     }
 }

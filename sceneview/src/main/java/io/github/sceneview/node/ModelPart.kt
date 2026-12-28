@@ -187,7 +187,7 @@ internal class ModelPartPicking(private val node: ModelNode) {
         return (renderables.map { it.node.entity } + joints).associateWith { worldMatrix(it, emptyMap()) }
     }
 
-    /** What [ray] picks before [maxDistance]. Occlusion needs any hit, a tap needs the closest. */
+    /** What [ray] picks before [maxDistance]. Occlusion needs any triangle, a tap needs the closest. */
     fun pick(
         ray: PickRay,
         maxDistance: Double,
@@ -221,7 +221,8 @@ internal class ModelPartPicking(private val node: ModelNode) {
                         mesh.distance(ray, world, renderable.node.isSingleSided(part.primitiveIndex), picker.reach)
                     }
                     picker.addTriangle(part, distance)
-                } else {
+                } else if (!anyHit) {
+                    // A box is a guess: good enough for a tap, not to hide what is drawn.
                     picker.addBox(part, shape?.box ?: renderable.node.box(), ray, joints ?: world)
                 }
                 if (anyHit && picker.part != null) return picker

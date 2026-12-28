@@ -32,7 +32,7 @@ fun WatchHotspots() {
                     Log.d("Hotspot", "Position(${p.x}f, ${p.y}f, ${p.z}f)")
                 }
             }) {
-                Hotspot(Position(2.13f, 0f, 0.99221f), "Pull the crown to set the time.")
+                Hotspot(Position(2.13f, 0f, 0.99221f), "Pull the crown to set the time.", number = 1)
                 Hotspot(Position(-0.72f, 1.65f, 1.13335f), "The raised bezel protects the glass.", number = 2)
             }
         }
@@ -48,7 +48,7 @@ by Darmstadt Graphics Group GmbH, adapted by Eric Chadwick from
 ## Find a point by touch
 
 1. Hold the model still. For a model with animation clips, set `autoAnimate = false` while choosing the point.
-2. Tap the surface between the buttons. Filter Logcat by `Hotspot` and copy the whole `Position(…)` into a third `Hotspot` with `number = 3`. The conversion undoes the model's placement, scale and centering.
+2. Tap the surface between the buttons. Filter Logcat by `Hotspot` and copy the whole `Position(…)` into a third `Hotspot`. `number` is optional: without it, the button is a plain dot. The conversion undoes the model's placement, scale and centering.
 3. Remove `onPartTap` and the `Log` import when you have your points. Each annotation takes one line inside `ModelNode { }`. It needs no import.
 
 For a piece that moves inside the file, such as a door, log `hit.part.name` and use
@@ -59,7 +59,7 @@ can move a vertex independently of the node.
 
 ## What stays on screen
 
-- Each button keeps a 48 dp touch target as you zoom. TalkBack reads the number and text. A note fits inside the scene's `contentPadding` and scrolls if necessary. Use `onClick` to pause a turntable when a note opens.
-- The model's own triangles, including glass, hide the button and close its note. It also disappears when its touch target would cross the visible edge. Other objects and AR depth do not hide it.
-- `Hotspot` shares the triangles used by [Tap a Part of a Model](model-parts.md). Without triangles there is no button. For a buffer or a file you cannot read twice, set `modelLoader.keepPartTriangles = true` before loading. Draco, meshopt and models over one million triangles only have boxes.
+- Each button keeps a 48 dp touch target as you zoom. TalkBack reads the number and text. A note fits inside the scene's `contentPadding` and scrolls if necessary. Use `onOpenChange = { open -> … }` to stop a turntable while a note is open.
+- The model's own triangles, including glass, hide the button and its note, which come back together. It also disappears when its touch target would cross the visible edge. Other objects and AR depth do not hide it.
+- `Hotspot` shares the triangles used by [Tap a Part of a Model](model-parts.md). Without triangles nothing can hide the button: it stays in front, even from behind, and Logcat says so. For a buffer or a file you cannot read twice, set `modelLoader.keepPartTriangles = true` before loading. Draco, meshopt and models over one million triangles have none.
 - The button is part of the screen and needs no render loop. For a panel that grows with the model, see [Interactive Compose UI in 3D](two-d-in-three-d.md).

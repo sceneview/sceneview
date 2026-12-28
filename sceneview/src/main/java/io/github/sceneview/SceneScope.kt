@@ -2793,12 +2793,12 @@ class NodeScope internal constructor(
     override val container: Any get() = parentNode
 
     /**
-     * A numbered Compose button at [position] on this model. Tap to read [text], tap again to
-     * close. The button has a 48 dp target at any zoom. TalkBack gets its number and text.
+     * A Compose button at [position] on this model. Tap to read [text], tap again to close. The
+     * button has a 48 dp target at any zoom. TalkBack gets its text.
      *
      * ```kotlin
      * ModelNode(modelInstance = watch, scaleToUnits = 1f) {
-     *     Hotspot(Position(z = 0.9654074f), "Crystal", part = "Glass Face")
+     *     Hotspot(Position(z = 0.97f), "Crystal")
      * }
      * ```
      *
@@ -2808,24 +2808,26 @@ class NodeScope internal constructor(
      * [part] and use `hit.part.renderableNode.getLocalPosition(hit.worldPosition)` instead.
      * A named node follows its animation, including a named joint, but not vertex deformations.
      *
-     * The model's own triangles hide the point, including glass. As with [ModelNodeImpl.onPartTap],
-     * the file must be readable again or loaded with `ModelLoader.keepPartTriangles`. No button
-     * appears without triangles, for an unknown or ambiguous part, or outside the visible area.
-     * Other models and real-world AR depth do not hide it. For a translucent surface use
-     * [SurfaceType.TextureSurface] so Compose can draw on top.
+     * The model's own triangles hide the point, including glass, and an open note comes back with
+     * it. Other models and real-world AR depth do not hide it. When the triangles cannot be read,
+     * the button stays in front, and the log says so: as with [ModelNodeImpl.onPartTap], the file
+     * must be readable again or loaded with `ModelLoader.keepPartTriangles`, and Draco, meshopt
+     * and very large models have none. For a translucent surface use [SurfaceType.TextureSurface]
+     * so Compose can draw on top.
      *
-     * @param number The number printed on the dot.
-     * @param onClick Called when the button opens, for example to pause a turntable.
+     * @param number Printed on the button, and read by TalkBack. A plain dot without it.
+     * @param onOpenChange `true` when the note opens, `false` when it closes, whatever closed it:
+     *   to pause a turntable while someone reads, for example.
      */
     @Composable
     fun Hotspot(
         position: Position,
         text: String,
-        number: Int = 1,
+        number: Int? = null,
         part: String? = null,
-        onClick: () -> Unit = {},
+        onOpenChange: (open: Boolean) -> Unit = {},
     ) {
-        ModelHotspot(parentNode, position, text, number, part, onClick)
+        ModelHotspot(parentNode, position, text, number, part, onOpenChange)
     }
 
     /**

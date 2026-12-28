@@ -558,14 +558,15 @@ fun ProductConfiguratorDemo(onBack: () -> Unit) {
                             Hotspot(
                                 position = Position(2.13f, 0f, 0.99221f),
                                 text = stringResource(R.string.product_configurator_crown_note),
+                                number = 1,
                                 part = "Button Metal",
-                            ) { inspectPart("Button Metal") }
+                            ) { open -> if (open) inspectPart("Button Metal") }
                             Hotspot(
                                 position = Position(-0.72f, 1.65f, 1.13335f),
                                 text = stringResource(R.string.product_configurator_bezel_note),
                                 number = 2,
                                 part = "Bezel Frame",
-                            ) { inspectPart("Bezel Frame") }
+                            ) { open -> if (open) inspectPart("Bezel Frame") }
                         }
                     }
                 }

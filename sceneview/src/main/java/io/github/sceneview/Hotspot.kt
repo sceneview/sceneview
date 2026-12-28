@@ -1,13 +1,16 @@
 package io.github.sceneview
 
+import android.util.Log
 import androidx.annotation.RestrictTo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
@@ -50,9 +53,9 @@ internal fun ModelHotspot(
     parent: Node,
     position: Position,
     text: String,
-    number: Int,
+    number: Int?,
     part: String?,
-    onClick: () -> Unit,
+    onOpenChange: (Boolean) -> Unit,
 ) {
     require(parent is ModelNode) { "Declare Hotspot directly inside ModelNode { … }" }
     val layer = LocalHotspots.current
@@ -60,13 +63,22 @@ internal fun ModelHotspot(
     val anchor = remember(layer, parent, part, position.x, position.y, position.z, size) {
         val target = if (part == null) parent else parent.nodes.singleOrNull { it.name == part }
         target?.let { HotspotAnchor(parent, it, position.copy(), HotspotState(layer.selection, size)) }
-    } ?: return
+    }
+    if (anchor == null) {
+        LaunchedEffect(parent, part) {
+            Log.w("Hotspot", "\"$text\" is not shown: the model has no node named \"$part\", or more than one.")
+        }
+        return
+    }
     LaunchedEffect(layer, anchor) {
         if (parent.isModelDestroyed || parent.isDestroyed) return@LaunchedEffect
-        // No guessed box hit while the GLB is being read. The job belongs to the model and
-        // can also be serving a part tap or another button. Only cancel our own wait.
-        val geometry = PickGeometries.await(parent.model) ?: return@LaunchedEffect
-        if (geometry.byteCount == 0L) return@LaunchedEffect
+        // The job belongs to the model and can also be serving a part tap or another button.
+        // Only cancel our own wait.
+        val geometry = PickGeometries.await(parent.model)
+        if (parent.isModelDestroyed || parent.isDestroyed) return@LaunchedEffect
+        if (geometry == null || geometry.byteCount == 0L) {
+            Log.w("Hotspot", "\"$text\" stays in front of the model, even from behind: its triangles cannot be read. See onPartTap.")
+        }
         layer.add(anchor)
         try {
             awaitCancellation()
@@ -74,7 +86,14 @@ internal fun ModelHotspot(
             layer.remove(anchor)
         }
     }
-    HotspotButton(anchor.state, text, number, onClick)
+    // Closed by a tap, by another note or by leaving the screen: the app always hears about it.
+    val currentOnOpenChange by rememberUpdatedState(onOpenChange)
+    val open = anchor.state.expanded
+    DisposableEffect(anchor, open) {
+        if (open) currentOnOpenChange(true)
+        onDispose { if (open) currentOnOpenChange(false) }
+    }
+    HotspotButton(anchor.state, text, number)
 }
 
 /** A read-only observer of presented frames. Opening or moving a button invalidates Compose only. */
@@ -91,7 +110,7 @@ internal class HotspotLayer(private val camera: CameraNode, private val trackedS
 
     fun remove(anchor: HotspotAnchor) {
         anchors.remove(anchor)
-        anchor.state.hide()
+        anchor.state.close()
     }
 
     fun clear() {
@@ -159,8 +178,8 @@ internal class HotspotFrame(
         )
         if (!bounds.contains(pixel)) return null
 
-        // Stop just short of the anchor to avoid self-occlusion on the quantized pick mesh.
-        // PickRay measures fractions of its direction, here the near-plane-to-point segment.
+        // Stop short of the anchor, by 0.2 % of the model: a position typed with two decimals lies
+        // slightly under the surface. PickRay measures fractions of its direction, here the near-plane-to-point segment.
         val near = worldFromClip * Float4(x, y, -1f, 1f)
         val start = near.xyz / near.w
         val delta = point - start
@@ -170,7 +189,7 @@ internal class HotspotFrame(
             start.x.toDouble(), start.y.toDouble(), start.z.toDouble(),
             delta.x.toDouble(), delta.y.toDouble(), delta.z.toDouble(),
         )
-        val bias = maxOf(1e-6, 5e-5 * modelSize / distance)
+        val bias = maxOf(1e-6, 2e-3 * modelSize / distance)
         return pixel.takeUnless { blocked(ray, (1.0 - bias).coerceAtLeast(0.0)) }
     }
 }

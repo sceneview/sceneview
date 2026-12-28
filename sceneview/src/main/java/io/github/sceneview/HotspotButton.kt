@@ -58,18 +58,19 @@ internal class HotspotState(private val selection: MutableState<HotspotState?>, 
         point = pixel
     }
 
+    /** Behind the model or lost by AR for a moment: an open note comes back with its point. */
     fun hide() {
+        point = null
+    }
+
+    fun close() {
         point = null
         if (expanded) selection.value = null
     }
 
-    fun toggle(onClick: () -> Unit) {
+    fun toggle() {
         // A frame can hide the button between a press and its click.
-        if (point == null) return
-        if (expanded) selection.value = null else {
-            selection.value = this
-            onClick()
-        }
+        if (point != null) selection.value = if (expanded) null else this
     }
 }
 
@@ -78,7 +79,7 @@ private val Cobalt = Color(0xFF1346D1)
 
 /** No invisible clickable or semantics node. Movement only invalidates placement while closed. */
 @Composable
-internal fun HotspotButton(state: HotspotState, text: String, number: Int, onClick: () -> Unit) {
+internal fun HotspotButton(state: HotspotState, text: String, number: Int?) {
     val visible by remember(state) { derivedStateOf { state.point != null } }
     if (!visible) return
     val target = state.target
@@ -87,9 +88,9 @@ internal fun HotspotButton(state: HotspotState, text: String, number: Int, onCli
         modifier = Modifier.fillMaxSize().zIndex(if (open) 1f else 0f),
         content = {
             Box(
-                Modifier.clickable(role = Role.Button) { state.toggle(onClick) }
+                Modifier.clickable(role = Role.Button) { state.toggle() }
                     .semantics {
-                        contentDescription = "$number. $text"
+                        contentDescription = if (number == null) text else "$number. $text"
                         selected = open
                     },
                 contentAlignment = Alignment.Center,
@@ -101,7 +102,7 @@ internal fun HotspotButton(state: HotspotState, text: String, number: Int, onCli
                         .clearAndSetSemantics { },
                     contentAlignment = Alignment.Center,
                 ) {
-                    BasicText(
+                    if (number == null) Box(Modifier.size(8.dp).background(Color.White, CircleShape)) else BasicText(
                         number.toString(),
                         style = TextStyle(color = Color.White, fontWeight = FontWeight.Bold),
                         autoSize = TextAutoSize.StepBased(8.sp, 16.sp),
@@ -117,7 +118,7 @@ internal fun HotspotButton(state: HotspotState, text: String, number: Int, onCli
                     modifier = Modifier.shadow(4.dp, shape).background(Ink, shape)
                         .semantics { liveRegion = LiveRegionMode.Polite }
                         .verticalScroll(rememberScrollState())
-                        .clickable { state.toggle(onClick) }
+                        .clickable { state.toggle() }
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                 )
             }
@@ -140,8 +141,9 @@ internal fun HotspotButton(state: HotspotState, text: String, number: Int, onCli
                 maxOf(above, below) < 80.dp.roundToPx() && maxOf(before, after) >= 120.dp.roundToPx() ->
                     if (before > after) area.copy(right = left) else area.copy(left = left + target)
                 maxOf(above, below) < 40.dp.roundToPx() -> area // Tap the note itself to dismiss.
-                above > below -> area.copy(bottom = top)
-                else -> area.copy(top = top + target)
+                // Below while it fits there: in AR, a point in the middle would make it jump.
+                below >= minOf(above, 80.dp.roundToPx()) -> area.copy(top = top + target)
+                else -> area.copy(bottom = top)
             }
         }
         val note = room?.let {

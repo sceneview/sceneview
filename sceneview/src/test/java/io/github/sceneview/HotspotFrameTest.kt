@@ -63,8 +63,9 @@ class HotspotFrameTest {
             mesh.distance(ray, world, cullBackFaces = true, maxDistance = reach) != PickMesh.MISS
         }
         assertEquals(IntOffset(400, 300), pixel(Position(z = -2f)))
-        assertEquals(IntOffset(400, 300), pixel(Position(z = -2.00001f)))
-        assertNull(pixel(Position(z = -2.001f)))
+        // A position typed with two decimals lies slightly under the surface.
+        assertEquals(IntOffset(400, 300), pixel(Position(z = -2.0035f)))
+        assertNull(pixel(Position(z = -2.01f)))
         assertNull(pixel(Position(z = -4f)))
         assertEquals(IntOffset(500, 225), pixel(Position(1f, 1f, -4f)))
     }
