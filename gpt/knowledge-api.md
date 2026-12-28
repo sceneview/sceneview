@@ -6795,8 +6795,9 @@ SceneView(
 ```
 
 The stage is for a scene that sets no environment, light or camera of its own. With one of them,
-see-through takes both settings: the default surface hides what is behind it, and an opaque scene
-is black.
+pass `isOpaque = false`. Add `surfaceType = SurfaceType.TextureSurface` if the app draws a button or a
+label in front of the scene: the default `SurfaceView`, once see-through, lies over the window and the
+model covers them.
 
 ```kotlin
 SceneView(

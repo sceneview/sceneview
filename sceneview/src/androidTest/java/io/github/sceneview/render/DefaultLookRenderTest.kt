@@ -3,7 +3,9 @@ package io.github.sceneview.render
 import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableFloatStateOf
@@ -13,9 +15,11 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.android.filament.Scene
@@ -24,6 +28,7 @@ import io.github.sceneview.SceneStage
 import io.github.sceneview.StageGround
 import io.github.sceneview.RenderQuality
 import io.github.sceneview.SceneView
+import io.github.sceneview.SurfaceType
 import io.github.sceneview.core.splat.SplatCloud
 import io.github.sceneview.geometries.Geometry
 import io.github.sceneview.rememberEngine
@@ -169,6 +174,47 @@ class DefaultLookRenderTest {
                 }
             }
             assertTrue("shadow on $shadow of $sampled samples", shadow * 400 > sampled)
+        }
+    }
+
+    @Test
+    fun asking_for_a_see_through_scene_is_enough() {
+        StageScreen(dark = false).use { screen ->
+            assertAppInTheCorners(screen.shoot("default_look_see_through") { loaded ->
+                SceneView(Modifier.fillMaxSize(), isOpaque = false, onFrame = shown(loaded)) { Cube(loaded) }
+            })
+        }
+    }
+
+    /** On the default surface, the model covers it: the KDoc of `surfaceType` says so. */
+    @Test
+    fun a_label_in_front_of_a_see_through_texture_scene_shows() {
+        StageScreen(dark = false).use { screen ->
+            fun shoot(name: String, surfaceType: SurfaceType) = screen.shoot(name) { loaded ->
+                SceneView(
+                    Modifier.fillMaxSize(), surfaceType = surfaceType, isOpaque = false,
+                    onFrame = shown(loaded),
+                ) { Cube(loaded) }
+                Box(Modifier.align(Alignment.Center).size(48.dp).background(Color.Magenta))
+            }
+            shoot("default_look_label_on_surface", SurfaceType.Surface) // Look at it.
+            val shot = shoot("default_look_label_on_texture", SurfaceType.TextureSurface)
+            assertAppInTheCorners(shot)
+            val label = shot.getPixel(shot.width / 2, shot.height / 2)
+            assertTrue(
+                "the label is #${Integer.toHexString(label)}",
+                distance(label, Color.Magenta.toArgb()) <= 8
+            )
+        }
+    }
+
+    private fun assertAppInTheCorners(shot: Bitmap) {
+        for ((x, y) in listOf(0.03f to 0.03f, 0.97f to 0.03f, 0.03f to 0.97f)) {
+            val pixel = shot.getPixel((x * shot.width).toInt(), (y * shot.height).toInt())
+            assertTrue(
+                "corner ($x, $y) is #${Integer.toHexString(pixel)}, the app is behind it",
+                distance(pixel, APP.toArgb()) <= 8
+            )
         }
     }
 
@@ -789,7 +835,7 @@ class DefaultLookRenderTest {
 
     private fun StageScreen.shoot(
         name: String,
-        scene: @Composable (loaded: AtomicInteger) -> Unit
+        scene: @Composable BoxScope.(loaded: AtomicInteger) -> Unit
     ): Bitmap {
         val loaded = AtomicInteger()
         show {
