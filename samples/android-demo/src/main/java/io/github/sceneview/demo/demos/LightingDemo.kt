@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -39,7 +38,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import com.google.android.filament.LightManager
 import com.google.android.filament.View
 import com.google.android.filament.View.AntiAliasing
@@ -71,9 +69,8 @@ import io.github.sceneview.demo.rememberHeroOrbitCameraManipulator
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.ConnectedChoiceRow
 import io.github.sceneview.demo.ui.DemoChoiceChip
-import io.github.sceneview.demo.ui.GlassChip
-import io.github.sceneview.demo.ui.GlassChipBar
 import io.github.sceneview.demo.ui.SceneViewIcons
+import io.github.sceneview.demo.ui.StageModePill
 import io.github.sceneview.environment.Environment
 import io.github.sceneview.environment.rememberHDREnvironment
 import io.github.sceneview.math.Position
@@ -325,7 +322,7 @@ fun LightingDemo(onBack: () -> Unit) {
         },
         bottomOverlay = if (isDemoShortAndNarrow()) null else {
             {
-                OnStageRigPill(current = rig, loading = lightingPending, onSelect = selectRig)
+                OnStageRigPill(current = rig, onSelect = selectRig)
             }
         },
         onResetSettings = {
@@ -878,27 +875,18 @@ private fun RigSelector(current: LightingRig, onRigChange: (LightingRig) -> Unit
 }
 
 /**
- * Direct on-stage rig switcher (`Image | Studio | Sun`) floating in frosted glass above the dock
- * so first-time visitors can compare all three lighting rigs in one tap without opening Settings.
+ * Direct on-stage rig switcher (`Image | Studio | Sun`) using the shared monochrome [StageModePill]
+ * so every mode control across the demos wears one unmistakable capsule style.
  */
 @Composable
-private fun OnStageRigPill(current: LightingRig, loading: Boolean, onSelect: (LightingRig) -> Unit) {
-    GlassChipBar(
-        modifier = Modifier.selectableGroup(),
-        contentPadding = PaddingValues(SceneViewTokens.Space.xs),
-        scrollable = false,
-    ) {
-        LightingRig.entries.forEach { option ->
-            GlassChip(
-                label = stringResource(option.labelRes),
-                selected = option == current,
-                toggle = false,
-                loading = loading,
-                role = Role.Tab,
-                onClick = { onSelect(option) },
-            )
-        }
-    }
+internal fun OnStageRigPill(current: LightingRig, onSelect: (LightingRig) -> Unit) {
+    StageModePill(
+        options = LightingRig.entries,
+        selected = current,
+        onSelect = onSelect,
+        label = { stringResource(it.labelRes) },
+        adaptive = true,
+    )
 }
 
 /**

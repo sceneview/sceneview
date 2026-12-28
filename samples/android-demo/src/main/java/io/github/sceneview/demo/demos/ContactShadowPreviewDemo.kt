@@ -7,6 +7,7 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -76,8 +77,8 @@ import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.theme.ShowroomPalette
 import io.github.sceneview.demo.theme.withAtelierMono
-import io.github.sceneview.demo.ui.ConnectedChoiceRow
 import io.github.sceneview.demo.ui.GlassSurface
+import io.github.sceneview.demo.ui.StageModePill
 import io.github.sceneview.demo.ui.stageSliderColors
 import io.github.sceneview.sample.ui.StudioSlider
 import io.github.sceneview.demo.ui.viewer.ShowroomMath
@@ -617,13 +618,15 @@ internal fun ContactShadowControls(
         .padding(horizontal = if (isDemoSideLayout()) 0.dp else SceneViewTokens.Space.lg)
         .absorbRemainingPointerEvents()
     val selector: @Composable (Modifier) -> Unit = { modifier ->
-        ConnectedChoiceRow(
-            options = ContactShadowSurfaceMode.entries,
-            selected = mode,
-            onSelect = onSelect,
-            label = { stringResource(it.labelRes) },
-            modifier = modifier,
-        )
+        Box(modifier = modifier, contentAlignment = Alignment.Center) {
+            StageModePill(
+                options = ContactShadowSurfaceMode.entries,
+                selected = mode,
+                onSelect = onSelect,
+                label = { stringResource(it.labelRes) },
+                adaptive = true,
+            )
+        }
     }
     val spacing = Arrangement.spacedBy(SceneViewTokens.Space.sm)
     if (isDemoShortAndNarrow()) {
