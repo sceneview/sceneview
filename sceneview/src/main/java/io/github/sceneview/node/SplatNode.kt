@@ -652,6 +652,8 @@ open class SplatNode(
         // not while [splatCount] or [shownSplats] ask for fewer, whose frames cost less.
         val limits = drawnSplatCount >= before && isCloudInView()
         val changed = detail.onSample(latency, limits, now, isShort, pixelsBefore)
+        qaLatencies += latency / 1e6
+        if (changed) qaChanges++
         if (Log.isLoggable(DETAIL_LOG_TAG, Log.VERBOSE)) {
             Log.v(
                 DETAIL_LOG_TAG,
@@ -790,6 +792,7 @@ open class SplatNode(
         if (isDestroyed) return
         val level = uploadedLevel ?: return
         val most = if (level.isWhole) SplatViewpoint.WHOLE_REACH else SplatViewpoint.MERGED_REACH
+        if (qaReach > 0f) return applyReach(qaReach)
         if (!adaptiveDetail || !detail.canAdapt) return applyReach(most)
         if (!moveViewpoint(level)) return
         // A merged splat stands for shown ones only.
@@ -801,6 +804,7 @@ open class SplatNode(
     private fun applyReach(value: Float) {
         if (value == reach) return
         reach = value
+        qaShortest = min(qaShortest, value)
         materialInstances.forEach { it.setParameter("reach", value) }
     }
 
@@ -834,6 +838,34 @@ open class SplatNode(
         fittedLevel = level
         fittedBudget = detail.pixelBudget
         return hasMoved || !isFitted
+    }
+
+    /** Trial build only: splats drawn, pixels they blend from here, budget in splats, bound in pixels. */
+    @MainThread
+    fun qaState(): DoubleArray {
+        val level = uploadedLevel ?: return DoubleArray(4)
+        moveViewpoint(level)
+        fittedLevel = null
+        val shown = if (level.isWhole) shownSplats else null
+        return doubleArrayOf(
+            drawnSplatCount.toDouble(), viewpoint.blendedPixels(level.splats, shown, reach),
+            detailBudget.toDouble(), detail.pixelBudget,
+            min(qaShortest, reach).toDouble(), qaChanges.toDouble(),
+            qaLatencies.sorted().getOrElse(qaLatencies.size / 2) { 0.0 },
+        )
+    }
+
+    /** Trial build only: the reach of every splat, 0 for the usual one. */
+    var qaReach = 0f
+
+    private var qaShortest = 9f
+    private var qaChanges = 0
+    private val qaLatencies = ArrayList<Double>()
+
+    fun qaRestart() {
+        qaShortest = 9f
+        qaChanges = 0
+        qaLatencies.clear()
     }
 
     /**
