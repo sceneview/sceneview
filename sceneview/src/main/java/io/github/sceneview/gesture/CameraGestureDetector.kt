@@ -50,8 +50,27 @@ enum class OrbitPitchLimit {
  */
 open class CameraGestureDetector(
     private val viewHeight: () -> Int,
-    var cameraManipulator: CameraManipulator?,
+    cameraManipulator: CameraManipulator?,
 ) {
+    private var activeManipulator = cameraManipulator
+
+    /**
+     * A new default orbit owns its own grab coordinates and pinch history, even on the same
+     * camera. A custom controller may just wrap the same orbit again on each recomposition.
+     */
+    var cameraManipulator: CameraManipulator?
+        get() = activeManipulator
+        set(next) {
+            if (next === activeManipulator) return
+            if (next == null || activeManipulator == null ||
+                next is DefaultCameraManipulator && activeManipulator is DefaultCameraManipulator
+            ) {
+                handOver(next)
+            } else {
+                activeManipulator = next
+            }
+        }
+
     /** SceneView supplies this only when it clips; AR and standalone detectors keep their inputs. */
     internal var viewportCoordinates: () -> ViewportCoordinates? = { null }
 
@@ -1375,10 +1394,8 @@ open class CameraGestureDetector(
     }
 
     /**
-     * Gives the fingers to the [next] manipulator, which moves another camera. The gesture under way
-     * ends on the one it was moving, which stops where it is, and the fingers start anew from where
-     * they are. A plain write to [cameraManipulator] lets the gesture go on: an app may wrap one
-     * orbit anew at every recomposition.
+     * End the gesture and any coast on the old manipulator. The next move establishes a fresh
+     * starting point. Two cameras sharing one manipulator keep the gesture.
      */
     internal fun handOver(next: CameraManipulator?) {
         if (next === cameraManipulator) return
@@ -1387,7 +1404,7 @@ open class CameraGestureDetector(
         stopInertia()
         twoFingerTapDown = null
         forgetLanding()
-        cameraManipulator = next
+        activeManipulator = next
     }
 
     private fun endGesture() {

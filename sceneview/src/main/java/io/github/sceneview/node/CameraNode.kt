@@ -51,10 +51,16 @@ open class CameraNode(engine: Engine, entity: Entity) : Node(engine, entity), Ca
      */
     override fun onComponentChanged() = requestRender()
 
-    private var _focalLength = DEFAULT_FOCAL_LENGTH
-
-    /** [focalLength] as it was assigned, in millimeters, even before this camera has a view. */
-    internal val lensMillimeters: Double get() = _focalLength
+    /**
+     * In millimeters. The caller's choice, or the file's for a glTF camera: a stage that owns the
+     * pose never replaces either, even when it is the default.
+     */
+    private var callerFocalLength: Double? = null
+    internal var stageFocalLength: Double? = null
+        set(value) {
+            field = value
+            if (callerFocalLength == null) updateProjection()
+        }
 
     /** The stage of a `SceneView` framed this camera: where it stands is nobody's choice. */
     internal var isFramedByStage = false
@@ -79,14 +85,16 @@ open class CameraNode(engine: Engine, entity: Entity) : Node(engine, entity), Ca
      * Assign a perspective lens in millimeters, as in [setLensProjection].
      */
     override var focalLength: Double
-        get() = if (modelProjection != null && (view == null || _focalLength.isInfinite())) {
-            _focalLength / 1000.0
-        } else super.focalLength
+        get() {
+            val fileLens = callerFocalLength.takeIf { modelProjection != null }
+            return if (fileLens != null && (view == null || fileLens.isInfinite())) fileLens / 1000.0
+            else super.focalLength
+        }
         set(value) {
             if (modelProjection != null) {
                 return setLensProjection(value, getViewPortAspect(), perspectiveNear(_near, _far), _far.toDouble())
             }
-            _focalLength = value
+            callerFocalLength = value
             updateProjection(focalLength = value)
         }
 
@@ -372,14 +380,14 @@ open class CameraNode(engine: Engine, entity: Entity) : Node(engine, entity), Ca
      * for [Projection.ORTHO].
      */
     open fun updateProjection(
-        focalLength: Double = _focalLength,
+        focalLength: Double = callerFocalLength ?: stageFocalLength ?: DEFAULT_FOCAL_LENGTH,
         near: Float = _near,
         far: Float = _far,
         aspect: Double = getViewPortAspect()
     ) {
         val projection = modelProjection
         if (projection != null) {
-            if (focalLength != _focalLength) {
+            if (focalLength != callerFocalLength) {
                 return setLensProjection(focalLength, aspect, perspectiveNear(near, far), far.toDouble())
             }
             _near = near
@@ -554,7 +562,7 @@ open class CameraNode(engine: Engine, entity: Entity) : Node(engine, entity), Ca
         fileScaling = lens.scaling
         _near = lens.near
         _far = lens.far
-        _focalLength = lens.focalMillimeters
+        callerFocalLength = lens.focalMillimeters
         modelProjection = lens
     }
 
@@ -568,7 +576,7 @@ open class CameraNode(engine: Engine, entity: Entity) : Node(engine, entity), Ca
         projection.project(lens, getViewPortAspect(), near, far)
         _near = near.toFloat()
         _far = far.toFloat()
-        _focalLength = if (orthographic) Double.POSITIVE_INFINITY else lens.focalLength * 1000.0
+        callerFocalLength = if (orthographic) Double.POSITIVE_INFINITY else lens.focalLength * 1000.0
         modelProjection = projection
         onComponentChanged()
         applyContentPadding()

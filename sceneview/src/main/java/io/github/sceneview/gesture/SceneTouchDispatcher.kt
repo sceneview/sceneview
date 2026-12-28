@@ -8,7 +8,7 @@ import io.github.sceneview.node.Node
 /** One per surface listener. AR has no orbit camera. A 3D scene can swap its manipulator at any time. */
 internal class SceneTouchDispatcher(
     private val gestures: GestureDetector,
-    private val hitTest: (MotionEvent) -> HitResult?,
+    private val hitTest: (MotionEvent) -> List<HitResult>,
     private val onTouchEvent: (MotionEvent, HitResult?) -> Boolean,
     private val camera: (() -> CameraGestureDetector?)?,
 ) : (MotionEvent) -> Unit {
@@ -24,7 +24,13 @@ internal class SceneTouchDispatcher(
     override fun invoke(event: MotionEvent) {
         val down = event.actionMasked == MotionEvent.ACTION_DOWN
         val end = event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL
-        val hit = hitTest(event)
+        val hits = hitTest(event)
+        val hit = hits.firstOrNull { it.node.isTouchable }
+        // Keep invisible touch areas for raw events, node callbacks and gesture listeners.
+        // Pick the scene target from the same ray before any of those callbacks can change it.
+        val sceneHit = if (down && gestures.onSceneTap != null) {
+            hits.firstOrNull { it.node.isTouchable && it.node.isVisible }
+        } else null
         if (down) {
             // Let a ViewNode release a press whose UP never came (#2845).
             captured?.takeUnless { it === hit?.node }?.onCapturedTouchEvent(event)
@@ -38,7 +44,8 @@ internal class SceneTouchDispatcher(
             hit != null && hit.node.onTouchEvent(event, hit))
         if (!taken && !byNode) {
             event.forEachTouchSample(includeHistory = detecting) { sample, current ->
-                dispatchSample(sample, if (current) hit else hitTest(sample))
+                val sampleHit = if (current) hit else hitTest(sample).firstOrNull { it.node.isTouchable }
+                dispatchSample(sample, sampleHit, sceneHit)
             }
             detecting = !end
         } else if (detecting && (down || end)) {
@@ -63,7 +70,7 @@ internal class SceneTouchDispatcher(
         }
     }
 
-    private fun dispatchSample(event: MotionEvent, hit: HitResult?) {
+    private fun dispatchSample(event: MotionEvent, hit: HitResult?, sceneHit: HitResult?) {
         val detector = camera?.invoke()
         // Decide before recognition, including the synchronous double-tap callback (#3608).
         owner.onTouchEvent(event, hit?.node, detector, gestures.emptySpaceEditTarget)
@@ -74,7 +81,7 @@ internal class SceneTouchDispatcher(
         if (down) detector?.onTouchEvent(event)
         // A ViewNode may have handed back a drag. Start here, after the samples it kept (#4033).
         replayHandedBackDown(event, captured, hit, gestures, detector, absorbed)
-        gestures.onTouchEvent(event, hit)
+        gestures.onTouchEvent(event, hit, sceneHit)
         if (!down && !absorbed) detector?.onTouchEvent(event)
     }
 }
@@ -87,6 +94,6 @@ internal class SceneTouchDispatcher(
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX)
 fun arTouchDispatcher(
     gestures: GestureDetector,
-    hitTest: (MotionEvent) -> HitResult?,
+    hitTest: (MotionEvent) -> List<HitResult>,
     onTouchEvent: (MotionEvent, HitResult?) -> Boolean,
 ): (MotionEvent) -> Unit = SceneTouchDispatcher(gestures, hitTest, onTouchEvent, camera = null)

@@ -302,6 +302,17 @@ class SceneRenderer(
         }
     }
 
+    /** Keep the live texture and its touch stream. Only the swap chain needs new alpha flags. */
+    internal fun updateTextureOpacity(textureView: TextureView, isOpaque: Boolean) {
+        if (uiHelper.isOpaque == isOpaque) return
+        textureView.isOpaque = isOpaque
+        uiHelper.isOpaque = isOpaque
+        // As on a TextureView resize, rebuild on the same Surface. If it has yet to arrive,
+        // UiHelper will use the new flags when it does.
+        val surface = swapChainRef.get()?.nativeWindow as? Surface ?: return
+        uiHelper.renderCallback?.onNativeWindowChanged(surface)
+    }
+
     private fun HotspotLayer.previewIfDirty(texture: TextureView) {
         if (!waiting) return
         val listener = textureViewListenerRef?.get() ?: return

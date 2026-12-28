@@ -76,11 +76,13 @@ class SceneRendererResizeTest {
         lateinit var bufferSize: Size
         var connected: SwapChain? = null
         var connections = 0
+        var swapChainFlags = 0L
 
         @Implementation
         fun createSwapChain(window: Any, flags: Long): SwapChain {
             check(connected == null)
             bufferSize = surfaceSize
+            swapChainFlags = flags
             connections++
             return SwapChain.wrap(connections.toLong(), window).also { connected = it }
         }

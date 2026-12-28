@@ -1,6 +1,14 @@
 package io.github.sceneview.ar
 
+import android.os.Looper
+import android.os.SystemClock
 import android.view.MotionEvent
+import androidx.compose.runtime.AbstractApplier
+import androidx.compose.runtime.Composition
+import androidx.compose.runtime.Recomposer
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
 import com.google.android.filament.Engine
 import com.google.ar.core.Anchor
 import com.google.ar.core.Camera
@@ -14,10 +22,14 @@ import com.google.ar.core.Session
 import com.google.ar.core.Trackable
 import com.google.ar.core.TrackingState
 import com.google.ar.core.exceptions.SessionPausedException
+import io.github.sceneview.SceneTapEffect
 import io.github.sceneview.collision.HitResult as NodeHit
 import io.github.sceneview.collision.Vector3
+import io.github.sceneview.gesture.GestureDetector
+import io.github.sceneview.gesture.arTouchDispatcher
 import io.github.sceneview.math.Position
 import io.github.sceneview.node.Node
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -25,9 +37,12 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
+import java.time.Duration
 
 @RunWith(RobolectricTestRunner::class)
 @Config(
@@ -124,6 +139,56 @@ class ARTapTest {
         assertSame(node, taps.single().node)
         assertEquals(Position(4f, 5f, 6f), taps.single().worldPosition)
         assertNull(taps.single().createAnchorOrNull())
+    }
+
+    @Test
+    fun `a hidden model lets the tap reach the table for both placement callbacks`() = runTest {
+        val engine = Engine::class.java.getDeclaredConstructor(Long::class.javaPrimitiveType, Engine.Config::class.java)
+            .apply { isAccessible = true }.newInstance(1L, null)
+        val group = Node(engine, 1)
+        val model = Node(engine, 2).apply { parent = group }
+        val table = Hit(Floor())
+        val room = Room(table)
+        val gestures = GestureDetector(RuntimeEnvironment.getApplication(), null)
+        val dispatch = arTouchDispatcher(gestures, { listOf(NodeHit(model)) }, { _, _ -> false })
+        val host = object : LifecycleOwner {
+            override val lifecycle = LifecycleRegistry(this)
+        }
+        host.lifecycle.currentState = Lifecycle.State.RESUMED
+        val recomposer = Recomposer(backgroundScope.coroutineContext)
+        val composition = Composition(object : AbstractApplier<Unit>(Unit) {
+            override fun insertTopDown(index: Int, instance: Unit) = Unit
+            override fun insertBottomUp(index: Int, instance: Unit) = Unit
+            override fun remove(index: Int, count: Int) = Unit
+            override fun move(from: Int, to: Int, count: Int) = Unit
+            override fun onClear() = Unit
+        }, recomposer)
+        try {
+            composition.setContent {
+                SceneTapEffect(gestures, host.lifecycle) { event, hit ->
+                    dispatchARTap(event, hit, room, { taps += it }, { result, plane -> planes += result to plane })
+                }
+            }
+            for (hidden in listOf(model, group)) {
+                hidden.isVisible = false
+                val now = SystemClock.uptimeMillis()
+                for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+                    val event = MotionEvent.obtain(now, now, action, 120f, 345f, 0)
+                    dispatch(event)
+                    event.recycle()
+                }
+                hidden.isVisible = true
+                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(500))
+                assertNull(taps.last().node)
+                assertSame(table, taps.last().planeHit)
+                assertSame(table.anchor, taps.last().createAnchorOrNull())
+            }
+            assertEquals(listOf(table, table), planes.map { it.first })
+            assertEquals(listOf(120f to 345f, 120f to 345f), room.pixels)
+        } finally {
+            composition.dispose()
+            recomposer.cancel()
+        }
     }
 
     @Test

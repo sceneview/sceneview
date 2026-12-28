@@ -214,6 +214,20 @@ class AbandonedTouchStreamTest {
         assertEquals(listOf("stopInertia"), manipulator.calls)
     }
 
+    @Test
+    fun `enabling the camera midway through a drag ignores travel while disabled`() {
+        orbitWithoutUp()
+        camera.cameraManipulator = null
+        assertEquals(listOf("grabEnd", "stopInertia"), manipulator.calls)
+        camera(MotionEvent.ACTION_MOVE, 300f)
+        camera(MotionEvent.ACTION_MOVE, 400f)
+        camera.cameraManipulator = manipulator
+        manipulator.calls.clear()
+        camera(MotionEvent.ACTION_MOVE, 402f)
+        camera(MotionEvent.ACTION_MOVE, 430f)
+        assertEquals(listOf("grabBegin(426)", "grabUpdate(430)"), manipulator.calls)
+    }
+
     // ── Editable nodes ───────────────────────────────────────────────────────────────────────────
 
     private class RecordingNode(private val label: String, private val calls: MutableList<String>) :

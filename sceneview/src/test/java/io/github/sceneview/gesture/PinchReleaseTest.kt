@@ -141,7 +141,7 @@ class PinchReleaseTest {
         val wrapper = object : CameraGestureDetector.CameraManipulator by manipulator {}
         val camera = CameraGestureDetector({ 1920 }, wrapper).apply { orbitTouchSlop = 21f }
         val dispatch = SceneTouchDispatcher(
-            GestureDetector(RuntimeEnvironment.getApplication(), null), { null }, { _, _ -> false }, { camera },
+            GestureDetector(RuntimeEnvironment.getApplication(), null), { emptyList() }, { _, _ -> false }, { camera },
         )
         fun coords(at: FloatArray) = Array(at.size) {
             MotionEvent.PointerCoords().apply { x = at[it]; y = 900f; pressure = 1f }

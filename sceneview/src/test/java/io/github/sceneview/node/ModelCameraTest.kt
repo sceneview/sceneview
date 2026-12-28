@@ -119,6 +119,17 @@ class ModelCameraTest {
     }
 
     @Test
+    fun aStageThatTakesThePoseLeavesTheFileLens() {
+        val node = model().cameraNodes.single()
+        node.setView(view)
+        node.stageFocalLength = 50.0
+        node.updateProjection()
+        assertEquals(0.012, node.focalLength, 1e-6)
+        node.stageFocalLength = null
+        assertEquals(0.012, node.focalLength, 1e-6)
+    }
+
+    @Test
     fun aPixelAndItsRayIgnoreTheScaleInTheRestoredCameraTransform() {
         // A 90 degree vertical field on an 800 x 400 view. The camera is at (1, 0, 2).
         lens.x = 0.5

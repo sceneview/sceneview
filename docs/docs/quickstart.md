@@ -211,10 +211,10 @@ helmet fills more of the view because the empty corners of its box no longer cou
 This works with `scaleToUnits = 1f` too. Several models share one frame.
 
 For a fixed front view, use `SceneView(autoFitContent = true, cameraManipulator = null)`.
-The camera leaves room for the model to turn. So does Studio with gestures disabled.
-An interactive Studio view can start closer on a long object. A
-[ModelThumbnail](recipes/model-thumbnails.md) fits just the angle it shows.
-Studio does the same below 160 dp on the shorter side.
+The camera leaves room for a full horizontal turn. So does Studio with gestures disabled,
+even in a small card. With gestures enabled, Studio fits just the opening angle when
+the shorter side is under 160 dp. A [ModelThumbnail](recipes/model-thumbnails.md)
+fits just the angle it shows at every size.
 Pass `fitMode = FitMode.Corners` to `SceneView` to use the scene box.
 
 ### Recenter the camera

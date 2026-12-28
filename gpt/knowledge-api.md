@@ -1305,13 +1305,14 @@ Column {
   part, in world space, to pin a label there, and `hit.isExact`, `false` when the part was told by its box.
 - Picked on the triangles of the model, where the node and its animation (skins included) have them as
   the finger lands. Called with `onSingleTapConfirmed`: not for a drag, a long press, a double tap, a
-  tap beside the model or on a touchable node in front. The `node` of `onSingleTapConfirmed` is the one
+  tap beside the model or on a visible, touchable node in front. The `node` of `onSingleTapConfirmed` is the one
   whose box is the nearest: it can be another model.
 - An app that asks for no part pays nothing. Setting `onPartTap` has the file of the model read again in
   the background, for its triangles: about 1.3 MB of Java heap for 100,000, until the model is destroyed.
   A tap, or a `nearestPart`, does the same for the other touchable models it may be on: one can hide
   another. A tap that comes first is answered once those under the finger are read, or 2 seconds later
-  by their boxes. If a new tap comes meanwhile, only that one is answered.
+  by their boxes. If a new tap comes meanwhile, only that one is answered. From 4.88, pausing
+  the scene cancels pending part taps, even during the read.
 - Picked by the box of each part instead: a Draco or meshopt model, one of more than a million
   triangles, one asked about once the others keep 24 MB of triangles, and one that cannot be read
   again: created from a `Buffer`, with buffers a `resourceResolver` of yours reads, or from a URL no
@@ -6177,6 +6178,7 @@ SceneView(cameraManipulator = rememberCameraManipulator(
 ))
 
 // A new radius, eye, target or key rebuilds the manipulator. SceneView glides to its pose.
+// From 4.88, a drag or pinch restarts at the fingers and the old orbit stops coasting.
 // To return to the same orbit without rebuilding it, see "Recenter the camera" below.
 
 // Custom camera position
@@ -6466,9 +6468,9 @@ uses sampled centers inside the subject box from 1,000 splats up. Pass
 
 `SceneView(autoFitContent = true, cameraManipulator = null)` leaves room for a full
 horizontal turn. An interactive stage keeps 85% of the padded turning distance on a
-full screen and 70% when the shorter side is 160–359 dp. With gestures disabled,
-the camera also keeps enough distance for the model to turn in place. Below 160 dp
-a stage fits just the opening angle, as `ModelThumbnail` does at every size.
+full screen and 70% when the shorter side is 160–359 dp. Below 160 dp an interactive
+stage fits just the opening angle. With gestures disabled, the stage leaves room
+for a full horizontal turn at every size. `ModelThumbnail` fits just the angle it shows.
 
 ```kotlin
 // Pure trigonometry — bounds + camera projection → orbit distance. Each FOV axis is
@@ -6928,11 +6930,17 @@ camera image. The callbacks run on the main thread.
 | Read | Meaning |
 |---|---|
 | `hit.x`, `hit.y` | Finger down in pixels from the top left of the scene |
-| `hit.node` | First touchable node at finger down, or null. Set `isTouchable = false` on decorations. |
+| `hit.node` | Nearest visible, touchable node hit at finger down, or null. Set `isTouchable = false` on decorations. |
 | `hit.worldPosition` | World point on that collider (usually a box), or on the AR plane, or null. For a mesh use `ModelNode(onPartTap = …)`. |
 | `hit.planeHit` (AR) | ARCore hit at confirmation, only on a tracked plane within five meters and inside its polygon. Null on a node, on tracking loss or on a miss. Depth and feature points are skipped. |
 | `hit.plane` (AR) | The plane of that hit. `hit.plane?.type == Plane.Type.HORIZONTAL_UPWARD_FACING` is a floor or a table. An object anchored on a wall lies along it: `planeFindingMode = Config.PlaneFindingMode.HORIZONTAL` offers no wall at all. |
 | `hit.createAnchorOrNull()` (AR) | Member of `ARTap`. Call inside the callback. Returns null without a plane or if ARCore refuses. Keep the anchor, never the hit. |
+
+`isVisible = false` on a node or any ancestor lets `onTap` reach the next visible target or
+the AR plane. The older gesture listener and the node's `onSingleTapConfirmed` still receive
+hidden colliders. For an invisible touch area with `onTap`, leave a plain `Node` visible and
+give it a shape, e.g. `Node(apply = { collisionShape = io.github.sceneview.collision.Sphere(0.1f) })`.
+It draws nothing. Pausing the scene cancels pending `onTap`, `onTapOnPlane` and `onPartTap` callbacks.
 
 For a chair on the floor or a table, filter the type of the plane. `onTapOnPlane` receives
 `com.google.ar.core.HitResult` and `com.google.ar.core.Plane` only on a valid plane tap.
