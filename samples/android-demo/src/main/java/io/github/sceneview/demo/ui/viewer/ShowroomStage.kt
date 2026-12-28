@@ -277,9 +277,12 @@ internal object ShowroomMath {
     const val FLOOR_SHADOW_SPREAD = 3.33f
     const val FLOOR_SHADOW_INTENSITY = 0.42f
 
-    /** The tight, dark contact core right under the subject. */
-    const val CONTACT_SHADOW_SPREAD = 2.88f
-    const val CONTACT_SHADOW_INTENSITY = 0.55f
+    /**
+     * The tight, dark contact core right under the subject. It is still fading where the broad shadow
+     * starts to: a core that ends there draws a step around the subject.
+     */
+    const val CONTACT_SHADOW_SPREAD = 2.7f
+    const val CONTACT_SHADOW_INTENSITY = 0.5f
 
     /** Shadow quad Y scale in radii: lifts it `5 mm × this` off the floor, so tiny subjects fit. */
     const val SHADOW_LIFT_RADII = 0.4f
@@ -725,7 +728,7 @@ internal fun SceneScope.ShowroomFloor(
     )
     if (contactCore) ContactShadow(
         size = Size(1f, 0f, 1f),
-        context = ContactShadowContext.TableTop,
+        context = ContactShadowContext.Floor,
         intensity = ShowroomMath.CONTACT_SHADOW_INTENSITY * alpha,
         position = shadowPosition,
         rotation = shadowRotation,
