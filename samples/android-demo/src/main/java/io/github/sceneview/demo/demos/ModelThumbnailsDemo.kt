@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -171,7 +172,7 @@ private fun ThumbnailLibrary(snapshot: ModelSnapshot) {
             Text(
                 text = when {
                     !finished -> stringResource(R.string.demo_model_thumbnails_progress, done + failed, total)
-                    failed > 0 -> stringResource(R.string.demo_model_thumbnails_failed, failed, total)
+                    failed > 0 -> pluralStringResource(R.plurals.demo_model_thumbnails_failed, failed, failed, total)
                     else -> stringResource(
                         R.string.demo_model_thumbnails_done,
                         done,

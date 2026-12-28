@@ -7,8 +7,14 @@
     <string name="demo_ar_depth_ml_title">Profondeur estimée sur l\'appareil</string>
     <string name="demo_ar_depth_ml_downloading">Téléchargement du modèle (27,7 Mo, une seule fois) — %1$d %%</string>
     <string name="demo_ar_depth_ml_preparing">Préparation du modèle…</string>
-    <string name="demo_ar_depth_ml_waiting">La mesure a besoin de surfaces — passez lentement au-dessus du sol et d\'une table (%1$d ancres)</string>
-    <string name="demo_ar_depth_ml_running">%1$d ms par estimation · %2$.1f Hz · %3$d ancres · %4$d %% d\'erreur</string>
+    <plurals name="demo_ar_depth_ml_waiting">
+        <item quantity="one">La mesure a besoin de surfaces — passez lentement au-dessus du sol et d\'une table (%1$d ancre)</item>
+        <item quantity="other">La mesure a besoin de surfaces — passez lentement au-dessus du sol et d\'une table (%1$d ancres)</item>
+    </plurals>
+    <plurals name="demo_ar_depth_ml_running">
+        <item quantity="one">%1$d ms par estimation · %2$.1f Hz · %3$d ancre · %4$d %% d\'erreur</item>
+        <item quantity="other">%1$d ms par estimation · %2$.1f Hz · %3$d ancres · %4$d %% d\'erreur</item>
+    </plurals>
     <string name="demo_ar_depth_ml_holding">Dernière échelle conservée — retrouvez une surface</string>
     <string name="demo_ar_depth_ml_throttled">En pause : le téléphone est trop chaud</string>
     <string name="demo_ar_depth_ml_failed">Impossible de charger le modèle de profondeur. Réessayez.</string>

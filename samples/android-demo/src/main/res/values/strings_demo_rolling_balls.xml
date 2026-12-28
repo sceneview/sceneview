@@ -4,7 +4,15 @@
 <resources>
     <string name="demo_rolling_balls_title">Rolling balls</string>
     <string name="demo_rolling_balls_subtitle">Tilt a wooden board and send the balls rolling</string>
-    <string name="demo_rolling_balls_counts">%1$d balls · %2$d bounces</string>
+    <!-- Side by side in Settings: 7 balls · 1 bounce. -->
+    <plurals name="demo_rolling_balls_count_balls">
+        <item quantity="one">%1$d ball</item>
+        <item quantity="other">%1$d balls</item>
+    </plurals>
+    <plurals name="demo_rolling_balls_count_bounces">
+        <item quantity="one">%1$d bounce</item>
+        <item quantity="other">%1$d bounces</item>
+    </plurals>
     <string name="demo_rolling_balls_reset">Reset</string>
     <string name="demo_rolling_balls_drop">Drop</string>
     <string name="demo_rolling_balls_burst">Burst ×5</string>
