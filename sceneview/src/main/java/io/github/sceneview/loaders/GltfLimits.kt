@@ -1,6 +1,8 @@
 package io.github.sceneview.loaders
 
 import android.util.Base64
+import io.github.sceneview.Aabb
+import io.github.sceneview.FramingShape
 import io.github.sceneview.utils.withoutQueryOrFragment
 import org.json.JSONArray
 import org.json.JSONException
@@ -245,19 +247,37 @@ internal object GltfLimits {
             return byName.takeIf { declared }
         }
 
-        /** Collect joint tips while computing the rest pose, without decoding mesh buffers twice. */
+        /** Collect joint tips for the envelope, or a bounded set of supports for static meshes. */
         fun framingData(
             resource: (String) -> Buffer? = { null },
-            maxRigidVertices: Long = RIGID_VERTICES_ON_MAIN,
-        ): Pair<FloatArray?, GltfAnimationData?> {
+            offMain: Boolean = false,
+        ): Triple<FloatArray?, GltfAnimationData?, Map<Aabb, FramingShape>> {
+            val maxRigidVertices = if (offMain) RIGID_VERTICES_OFF_MAIN else RIGID_VERTICES_ON_MAIN
             val animations = json?.optJSONArray("animations")?.length() ?: 0
             val nodes = json?.optJSONArray("nodes")?.length() ?: 0
-            if (!GltfAnimationData.withinLimits(nodes, animations)) {
-                return restPoseBounds(resource, maxRigidVertices = maxRigidVertices) to null
+            if (!hasSkins || !GltfAnimationData.withinLimits(nodes, animations)) {
+                val rest = restPoseBounds(resource, maxRigidVertices = maxRigidVertices)
+                val shapes = if (animations == 0 && !hasSkins) {
+                    framingShapes(resource, if (offMain) 500_000L else 32_000L)
+                } else emptyMap()
+                return Triple(rest, null, shapes)
             }
             val tips = mutableMapOf<Int, GltfRestPose.JointTip>()
             val bounds = restPoseBounds(resource, tips, maxRigidVertices)
-            return bounds to readAnimationData(resource, if (bounds != null) tips else emptyMap())
+            return Triple(bounds, readAnimationData(resource, if (bounds != null) tips else emptyMap()), emptyMap())
+        }
+
+        private fun framingShapes(resource: (String) -> Buffer?, budget: Long): Map<Aabb, FramingShape> {
+            val json = json ?: return emptyMap()
+            return try {
+                GltfFraming.read(json, budget, Gltf(json, glb, bin, resource)::addPositions)
+            } catch (_: JSONException) {
+                emptyMap()
+            } catch (_: RuntimeException) {
+                emptyMap()
+            } catch (_: OutOfMemoryError) {
+                emptyMap()
+            }
         }
 
         /** Only [ModelLoader.firstFrameBounds] asks for this pass. Loading a model never does. */
@@ -780,6 +800,34 @@ internal object GltfLimits {
             val accessor = accessors?.optJSONObject(index) ?: return null
             if (accessor.has("sparse")) return null
             return floats(accessor, Int.MAX_VALUE)
+        }
+
+        /** Stream packed float positions in at most 12 KiB, even for a 300k vertex GLB. */
+        fun addPositions(index: Int, shape: FramingShape): Boolean {
+            val accessor = accessors?.optJSONObject(index) ?: return false
+            if (accessor.has("sparse")) return false
+            val view = bufferView(accessor.optInt("bufferView", -1)) ?: return false
+            if (accessor.optInt("componentType") != FLOAT || view.optInt("byteStride", 12) != 12) {
+                // Interleaved or quantized data needs the same conversion as the rest pose.
+                val xyz = accessorFloats(index) ?: return false
+                for (i in xyz.indices step 3) shape.add(xyz[i], xyz[i + 1], xyz[i + 2])
+                return true
+            }
+            val bytes = bufferViewBytes(view) ?: return false
+            val offset = accessor.optLong("byteOffset", 0)
+            val count = accessor.getInt("count") // VEC3, already within GltfFraming's budget
+            if (offset !in 0..(bytes.limit() - count * 12).toLong()) return false
+            bytes.position(offset.toInt())
+            val positions = bytes.slice().order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
+            val xyz = FloatArray(minOf(1024, count) * 3)
+            var remaining = count * 3
+            while (remaining > 0) {
+                val n = minOf(xyz.size, remaining)
+                positions.get(xyz, 0, n)
+                for (i in 0 until n step 3) shape.add(xyz[i], xyz[i + 1], xyz[i + 2])
+                remaining -= n
+            }
+            return true
         }
 
         /** The opening key needs just a prefix. A sparse morph often has no base buffer at all. */
