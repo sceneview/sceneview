@@ -6189,6 +6189,10 @@ val manipulator = rememberCameraManipulator(orbitRadius = 3f)
 SceneView(cameraManipulator = manipulator)
 ```
 
+**Orbit (Android 4.88+).** Drag across the viewport after touch slop for about half a turn
+(3.24 radians) at any resolution. Pitch uses the same angle per pixel up to its limits.
+A supplied Filament `Manipulator` keeps its own speed.
+
 **Pinch (v4.85+).** The pinch follows the fingers on every screen: fingers spread by 1.4, orbit
 camera 1.4 times closer once they stop (a pinch released in motion adds its inertia).
 `pinchZoomSensitivity` on `DefaultCameraManipulator` (default `1f`) zooms
