@@ -628,6 +628,8 @@ internal class StageGround(
 
     private fun wantsSilhouette(patch: Patch, now: Long): Boolean {
         if (!patch.capturable || patch.bounds == null || patch.entities.isEmpty()) return false
+        // Hidden: its content is gone, or another takes its place and is not framed yet.
+        if (!patch.visible) return false
         // Its shape has to hold still, not the object: one that turns on a plate, slides or grows
         // as a whole keeps the silhouette it has in its own frame.
         if (now - patch.shapeChangedAt < StageShadowLook.stillMillis) return false

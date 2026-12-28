@@ -6,6 +6,7 @@ import io.github.sceneview.core.splat.SplatCloud
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Size
 import io.github.sceneview.node.CubeNode
+import io.github.sceneview.node.ModelNode
 import io.github.sceneview.node.Node
 import io.github.sceneview.node.ShadowGroundNode
 import io.github.sceneview.node.SplatNode
@@ -131,15 +132,7 @@ class StageGroundTest {
         val ground = grounds.last()
         val job = launch(AndroidUiDispatcher.Main) { ground.keepSilhouettes() }
         try {
-            // Looked at until it has settled, then no more for a whole second.
-            val asleep = withTimeoutOrNull(15_000) {
-                var looks = 0
-                while (looks == 0 || looks != ground.looks) {
-                    looks = ground.looks
-                    delay(1_000)
-                }
-                looks
-            }
+            val asleep = looksOnceAsleep(ground)
             assertNotNull("a scene at rest is still looked at", asleep)
 
             withContext(Dispatchers.Main) { ground.follow(listOf(scan)) }
@@ -149,6 +142,34 @@ class StageGroundTest {
         } finally {
             job.cancelAndJoin()
         }
+    }
+
+    @Test
+    fun aSceneEmptiedBeforeItSettlesSleepsToo() = runBlocking {
+        val ground = withContext(Dispatchers.Main) {
+            val model = ModelNode(rule.modelLoader.createModelInstance("unit_cube_1m.glb"))
+            assertEquals("the model has its shadow", 1, shadowsUnder(model).size)
+            // What the stage does when the last object leaves: nothing is framed any more.
+            grounds.last().hide()
+            model.destroy()
+            grounds.last()
+        }
+        val job = launch(AndroidUiDispatcher.Main) { ground.keepSilhouettes() }
+        try {
+            assertNotNull("an empty scene is still looked at", looksOnceAsleep(ground))
+        } finally {
+            job.cancelAndJoin()
+        }
+    }
+
+    /** How often [ground] looked at its objects once it left them alone for a second, or null. */
+    private suspend fun looksOnceAsleep(ground: StageGround): Int? = withTimeoutOrNull(15_000) {
+        var looks = 0
+        while (looks == 0 || looks != ground.looks) {
+            looks = ground.looks
+            delay(1_000)
+        }
+        looks
     }
 
     private companion object {
