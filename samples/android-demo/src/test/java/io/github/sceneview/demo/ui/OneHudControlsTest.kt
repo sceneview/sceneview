@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.ui
 
+import android.content.Context
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -13,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.WbSunny
+import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -24,6 +26,7 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
@@ -56,11 +59,13 @@ import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoScaffoldTestTags
 import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.LocalDemoSceneCover
 import io.github.sceneview.demo.LocalDemoSceneRestingCover
+import io.github.sceneview.demo.R
 import io.github.sceneview.demo.demoSceneFrame
 import io.github.sceneview.demo.demos.ConfiguratorBottomPanel
 import io.github.sceneview.demo.demos.ConfiguratorTrayTab
@@ -77,6 +82,7 @@ import io.github.sceneview.demo.demos.internal.FalloffMode
 import io.github.sceneview.demo.demos.internal.LightingStage
 import io.github.sceneview.demo.demos.internal.PartStyleOverride
 import io.github.sceneview.demo.demos.internal.configuratorBundledCredit
+import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.theme.SceneViewTokens
@@ -482,6 +488,42 @@ class OneHudControlsTest {
         rule.onNodeWithTag("configurator-swatch-original").assertIsDisplayed()
         assertTrue("Credit $credit must stay inside panel $panel without being cut off", credit.bottom <= panel.bottom)
         assertTrue("Panel $panel must clear dock $dock", panel.bottom <= dock.top)
+    }
+
+    /** Sideways the bar wraps when its labels are long, and the second row pushes chips over the hint. */
+    @Test
+    @Config(qualifiers = "fr-w914dp-h411dp-land-notnight-420dpi")
+    fun `five-button bars stay on one row sideways in French`() {
+        val bars = listOf(
+            listOf(R.string.demo_rolling_balls_tilt_drag, R.string.demo_rolling_balls_board_chip, R.string.demo_rolling_balls_reset),
+            listOf(R.string.demo_geometry_animate, R.string.demo_lighting_fog, R.string.demo_lighting_section_reflections),
+            listOf(R.string.ui_points, R.string.demo_lines_paths_labels, R.string.demo_geometry_animate),
+            listOf(R.string.demo_finger_drawing_orbit, R.string.demo_finger_drawing_undo, R.string.demo_finger_drawing_clear),
+            listOf(R.string.demo_two_d_in_three_d_pause, R.string.demo_two_d_in_three_d_spin, R.string.demo_two_d_in_three_d_reset),
+            listOf(R.string.demo_model_picker_title, R.string.home_scene_light, R.string.viewer_dock_animate),
+        )
+        var bar by mutableStateOf(bars.first())
+        rule.setContent {
+            SceneViewDemoTheme(darkTheme = false) {
+                DemoScaffold(
+                    title = "Demo",
+                    onBack = {},
+                    hasScene = false,
+                    themedStage = true,
+                    dock = bar.map { DockItem(Icons.Outlined.WbSunny, stringResource(it), {}) } + recenterDockItem {},
+                    controls = { Text("Settings") },
+                ) { Box(Modifier.fillMaxSize()) }
+            }
+        }
+        val resources = ApplicationProvider.getApplicationContext<Context>().resources
+        for (labels in bars) {
+            bar = labels
+            rule.waitForIdle()
+            val words = labels.map(resources::getString)
+            rule.onNodeWithText(words.last(), useUnmergedTree = true).assertIsDisplayed()
+            val dock = rule.onNodeWithTag(DemoScaffoldTestTags.DOCK).getUnclippedBoundsInRoot()
+            assertTrue("$words wraps: ${dock.bottom - dock.top}, ${dock.right - dock.left} wide", dock.bottom - dock.top < 96.dp)
+        }
     }
 
     @Test

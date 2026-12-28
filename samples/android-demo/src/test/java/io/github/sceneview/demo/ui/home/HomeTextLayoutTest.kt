@@ -265,9 +265,9 @@ class HomeTextLayoutTest {
     @Test
     fun frenchRailGradientStartsAboveTwoLineTitle() {
         setRail { 1.3f }
-        rule.onNode(hasScrollToIndexAction()).performScrollToKey("rolling-balls")
-        val gradient = railGradient("rolling-balls")
-        val title = railLabels("rolling-balls")[0].assertTextEquals("Balles en mouvement")
+        rule.onNode(hasScrollToIndexAction()).performScrollToKey("camera-path")
+        val gradient = railGradient("camera-path")
+        val title = railLabels("camera-path")[0].assertTextEquals("Trajectoires de caméra")
         assertEquals(2, title.textLayout().lineCount)
         assertTrue("The fade must start above the first line",
             gradient.getUnclippedBoundsInRoot().top < title.getUnclippedBoundsInRoot().top)

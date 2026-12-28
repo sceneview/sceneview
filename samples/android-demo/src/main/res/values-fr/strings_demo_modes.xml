@@ -2,7 +2,7 @@
 <resources>
     <string name="demo_mode_camera">Caméra</string>
     <string name="demo_mode_pip">PiP</string>
-    <string name="demo_mode_balls">Balles</string>
+    <string name="demo_mode_balls">Billes</string>
     <string name="demo_mode_pendulum">Pendule</string>
     <string name="demo_mode_table">Sur votre table</string>
     <string name="demo_mode_rerun">Scan 3D</string>

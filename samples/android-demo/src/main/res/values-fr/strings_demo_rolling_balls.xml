@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="demo_rolling_balls_title">Balles en mouvement</string>
-    <string name="demo_rolling_balls_subtitle">Inclinez un plateau de bois et faites rouler les balles</string>
-    <string name="demo_rolling_balls_counts">%1$d balles · %2$d rebonds</string>
+    <string name="demo_rolling_balls_title">Jeu de billes</string>
+    <string name="demo_rolling_balls_subtitle">Inclinez un plateau de bois et faites rouler les billes</string>
+    <string name="demo_rolling_balls_counts">%1$d billes · %2$d rebonds</string>
     <string name="demo_rolling_balls_reset">Réinitialiser</string>
     <string name="demo_rolling_balls_drop">Lâcher</string>
     <string name="demo_rolling_balls_burst">Rafale ×5</string>
     <string name="demo_rolling_balls_drop_ten">Lâcher 10</string>
     <string name="demo_rolling_balls_ball_rubber">Caoutchouc</string>
-    <string name="demo_rolling_balls_ball_steel">Chromé</string>
+    <string name="demo_rolling_balls_ball_steel">Chrome</string>
     <string name="demo_rolling_balls_ball_brass">Laiton</string>
     <string name="demo_rolling_balls_ball_glass">Verre</string>
     <string name="demo_rolling_balls_ball_gold">Or</string>
@@ -17,13 +17,13 @@
     <string name="demo_rolling_balls_board_smoked">Chêne fumé</string>
     <string name="demo_rolling_balls_board_hinoki">Hinoki et ébène</string>
     <string name="demo_rolling_balls_board_chip">Bois</string>
-    <string name="demo_rolling_balls_explainer">Touchez le plateau pour lâcher une balle, ou lancez-en une d\'un geste.</string>
+    <string name="demo_rolling_balls_explainer">Touchez le plateau pour lâcher une bille, ou lancez-en une d\'un geste.</string>
     <string name="demo_rolling_balls_tilt_label">Incliner le plateau</string>
-    <string name="demo_rolling_balls_tilt_drag">Inclinaison</string>
+    <string name="demo_rolling_balls_tilt_drag">Incliner</string>
     <string name="demo_rolling_balls_tilt_level">Remettre à plat</string>
     <string name="demo_rolling_balls_tilt_pitch">Tangage · vers vous</string>
     <string name="demo_rolling_balls_tilt_roll">Roulis · gauche et droite</string>
-    <string name="demo_rolling_balls_tilt_hint">Glissez pour incliner le plateau · touchez pour lâcher une balle</string>
-    <string name="demo_rolling_balls_orbit_hint">Glissez pour tourner autour du plateau · touchez pour lâcher une balle</string>
+    <string name="demo_rolling_balls_tilt_hint">Glissez pour incliner · touchez pour lâcher une bille</string>
+    <string name="demo_rolling_balls_orbit_hint">Glissez pour tourner · touchez pour lâcher une bille</string>
     <string name="demo_rolling_balls_tilt_explainer">La gravité suit l\'inclinaison du plateau jusqu\'à 35° dans chaque sens.</string>
 </resources>
