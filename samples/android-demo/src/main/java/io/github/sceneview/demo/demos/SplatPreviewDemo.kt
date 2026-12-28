@@ -24,8 +24,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.Aabb
 import io.github.sceneview.CameraFit
-import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
+import io.github.sceneview.SurfaceType
 import io.github.sceneview.core.model.ModelFormat
 import io.github.sceneview.core.splat.SplatCloud
 import io.github.sceneview.core.splat.SplatParseException
@@ -254,7 +254,10 @@ fun SplatPreviewDemo(onBack: () -> Unit) {
                 SceneView(
                     modifier = Modifier.fillMaxSize().demoStudioBackdrop(frame.contentPadding),
                     contentPadding = frame.contentPadding,
-                    stage = SceneStage(groundShadow = false),
+                    // Not a SceneStage: its multisampling is paid on every overlapping point, and
+                    // a splat's edges are soft already.
+                    surfaceType = SurfaceType.TextureSurface,
+                    isOpaque = false,
                     engine = engine,
                     cameraNode = rememberCameraNode(engine) { focalLength = SCAN_FOCAL_LENGTH_MM },
                     cameraState = camera,
@@ -266,7 +269,6 @@ fun SplatPreviewDemo(onBack: () -> Unit) {
                     onFrame = onFrame,
                 ) {
                     if (loaded != null) {
-                        // Darker and tighter than the stage's: the scan is a slab of ground, seen from above.
                         ContactShadow(size = Size(1.6f, 0f, 1.6f), intensity = 0.34f)
                         SplatNode(
                             splatCloud = loaded.cloud,
