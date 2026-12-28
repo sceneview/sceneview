@@ -113,7 +113,9 @@ internal class GroundFit(val ground: ShadowGroundNode, roots: List<Node>) {
             val local = node.countedBox()
             // An asynchronous model may have an empty box and casting disabled until it loads.
             if (local != null) revision = node.componentRevision
-            box = local?.takeIf { node.isShadowCaster }
+            // Under soft shadows, the default, Filament also draws the receivers into the shadow map:
+            // a CubeNode shades the ground without ever being declared a caster.
+            box = local?.takeIf { node.isShadowCaster || node.isShadowReceiver }
             return true
         }
     }

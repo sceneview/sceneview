@@ -100,6 +100,7 @@ class ShadowGroundRenderTest {
             assertTrue("missing fade: middle=$middle edge=$edge", middle > edge + 4 &&
                 middle < darkening(BALL_SHADOW_X) - 4 && edge < 6)
 
+            // The ball as an app writes it: no word about shadows, and it still gives one.
             val dispatch = SceneFrameDispatch()
             lateinit var automatic: ShadowGroundNode
             lateinit var roots: List<Node>
