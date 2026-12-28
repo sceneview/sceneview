@@ -264,18 +264,19 @@ class HotspotPresentationTest {
         attachSurface()
         frames.behind = true
         submit(10, -0.5f)
-        submit(20, 0f)
         assertNull(button.point)
+        // The GPU reaches the buttons after the previous frame, so they go with that one.
+        submit(20, 0f)
+        assertEquals(IntOffset(200, 200), button.point)
         frames.accept = false
         assertFalse(scene.renderFrame(30) {})
-        assertNull(button.point)
+        assertEquals(IntOffset(200, 200), button.point)
 
-        // Filament accepts a third frame once the first GPU fence has signaled.
         frames.accept = true
         submit(40, 0.5f)
-        assertEquals(IntOffset(200, 200), button.point)
-        submit(50, 2f)
         assertEquals(IntOffset(400, 200), button.point)
+        submit(50, 2f)
+        assertEquals(IntOffset(600, 200), button.point)
         frames.behind = false
         submit(60, 0.75f)
         assertEquals(IntOffset(700, 200), button.point)
@@ -290,7 +291,7 @@ class HotspotPresentationTest {
         submit(20, 0.5f)
         frames.accept = false
         assertFalse(scene.renderFrame(30) { model.position = Position() })
-        assertNull(button.point)
+        assertEquals(IntOffset(200, 200), button.point)
         scene.onPark()
         assertEquals(IntOffset(600, 200), button.point)
         assertFalse(layer.waiting)
