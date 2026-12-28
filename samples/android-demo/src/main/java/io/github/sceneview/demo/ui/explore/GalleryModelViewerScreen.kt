@@ -65,7 +65,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.graphics.luminance
 import androidx.core.view.WindowCompat
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -94,10 +93,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.sceneview.Aabb
+import io.github.sceneview.ExperimentalSceneViewApi
 import io.github.sceneview.ModelLoadState
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
-import io.github.sceneview.SurfaceType
-import io.github.sceneview.createEnvironment
 import io.github.sceneview.fitDistanceForBounds
 import io.github.sceneview.toAabb
 import io.github.sceneview.verticalFovDegreesForFocalLength
@@ -105,6 +105,7 @@ import io.github.sceneview.rememberRenderInvalidator
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.HeroOrbitCameraManipulator
 import io.github.sceneview.demo.OrbitSpin
+import io.github.sceneview.demo.common.rememberModelDemoEnvironment
 import io.github.sceneview.demo.driving
 import io.github.sceneview.demo.rememberContinuousCameraManipulator
 import io.github.sceneview.demo.sources.GalleryModel
@@ -114,10 +115,8 @@ import io.github.sceneview.demo.sources.formattedFaceCount
 import io.github.sceneview.demo.sources.preferredThumbnailUrl
 import io.github.sceneview.demo.sources.primaryTagDisplay
 import io.github.sceneview.demo.ui.explore.components.AsyncNetworkImage
-import com.google.android.filament.Box as FilamentBox
 import com.google.android.filament.Engine
 import com.google.android.filament.LightManager
-import io.github.sceneview.environment.Environment
 import io.github.sceneview.loaders.EnvironmentLoader
 import io.github.sceneview.loaders.ModelLoader
 import io.github.sceneview.loaders.UnsupportedGltfExtensionException
@@ -130,7 +129,6 @@ import io.github.sceneview.model.ModelInstance
 import io.github.sceneview.model.model
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberEnvironmentLoader
-import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelLoadState
 import io.github.sceneview.rememberModelLoader
 import java.util.Collections
@@ -224,12 +222,7 @@ internal fun GalleryModelViewerStages(
         }
     }
 
-    // Fullscreen Dialog instead of ModalBottomSheet (#2227). The bottom-sheet
-    // drag gesture conflicted with the SceneView orbit / pinch gestures inside
-    // RenderContent — vertical drags closed the sheet instead of tilting the
-    // camera. Dialog with `usePlatformDefaultWidth = false` + `Surface` filling
-    // the screen gives the viewer the entire viewport (no gesture rival) and
-    // lets the new ground-shadow plane (#2235) read against a stable backdrop.
+    // The full-screen dialog leaves vertical drags to the orbit camera (#2227).
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
@@ -549,18 +542,8 @@ private fun DownloadingContent(
 
 // ── Rendering (SceneView Compose) ─────────────────────────────────────────
 
-/**
- * Live SceneView render of the downloaded GLB. Wow-factor polish (2026-05-11):
- *
- *  - **Premium studio HDR by default** — `studio_2k.hdr` instead of the SDK's
- *    neutral_ibl, with `createSkybox = false` so the background stays the
- *    sheet's clean surface and the IBL just flatters the PBR materials.
- *  - **Hero auto-rotate** — `HeroOrbitCameraManipulator` cycles the
- *    camera around the model on a 20 s loop, so the model presents itself
- *    from every angle without the user touching the screen.
- *  - **Cinematic vignette** — radial dark gradient on the corners (multiply
- *    blend) for the "Apple Store" framing.
- */
+/** The camera orbits the downloaded model under studio lighting until the first touch. */
+@OptIn(ExperimentalSceneViewApi::class)
 @Composable
 private fun RenderContent(
     file: File,
@@ -573,18 +556,7 @@ private fun RenderContent(
     onCamera: (() -> Unit) -> Unit = {},
     onLoadFailed: (Throwable) -> Unit = {},
 ) {
-    // Engine + loaders are now hoisted to the sheet root and pre-warmed on
-    // Preview → Downloading transition (see KDoc on `engineNeeded` in
-    // [GalleryModelViewerScreen]). By the time RenderContent enters the
-    // composition, Filament is already initialised; this composable just
-    // wires the (already-async) glTF parse into the live SceneView surface.
-    // #2193 root-cause + follow-up review.
-
-    // `rememberModelLoadState` accepts asset paths or URIs; we pass a `file://`
-    // URI so Filament reads from the local on-disk cache without re-decoding
-    // through the asset pipeline. Unlike `rememberModelInstance` it tells a failed
-    // load from one in progress: `Failed` goes up to the stage, which shows the
-    // error card, instead of leaving the spinner below up for good.
+    // Surface local file errors in the same card as download errors.
     val loadState = rememberModelLoadState(
         modelLoader = modelLoader,
         fileLocation = "file://${file.absolutePath}",
@@ -595,52 +567,8 @@ private fun RenderContent(
         (loadState as? ModelLoadState.Failed)?.let { currentOnLoadFailed(it.error) }
     }
 
-    // Material loader for the ground-shadow plane (#2235).
-    val materialLoader = rememberMaterialLoader(engine)
-
-    // Shadow-receiver material — `plane_renderer_shadow.filamat` is a Filament
-    // material from arsceneview that writes only to the shadow buffer (no colour
-    // output). It gives the model a soft ground shadow without a visible floor.
-    val shadowMaterialInstance = remember(materialLoader) {
-        materialLoader.createMaterial("materials/plane_renderer_shadow.filamat")
-            .createInstance()
-    }
-    DisposableEffect(shadowMaterialInstance) {
-        onDispose { materialLoader.destroyMaterialInstance(shadowMaterialInstance) }
-    }
-
-    // Premium studio HDR — much more flattering on PBR materials than the
-    // neutral_ibl SDK default. `createSkybox = false` (no big white skybox behind
-    // the model) pairs with `isOpaque = false` on the SceneView below: together
-    // they let the sheet's Compose `Surface` show through as the backdrop, which
-    // is what makes the ground shadow visible (#2581).
-    val environment: Environment = remember(environmentLoader) {
-        environmentLoader.createHDREnvironment(
-            assetFileLocation = "environments/studio_2k.hdr",
-            createSkybox = false,
-        ) ?: createEnvironment(environmentLoader)
-    }
-    DisposableEffect(environment) {
-        onDispose { environmentLoader.destroyEnvironment(environment) }
-    }
-
-    // Live viewport aspect (width / height) of the 440 dp render Box, measured via
-    // `onSizeChanged` below. Seeded to 0f ("unknown"); `computeAutoFitFraming` falls back
-    // to a portrait-phone aspect until the first measured size arrives, then re-frames.
+    val environment = rememberModelDemoEnvironment(environmentLoader)
     var viewportAspect by remember(instance) { mutableStateOf(0f) }
-
-    // Auto-fit camera framing (#2348). The previous `computeAutoFitRadius` scaled the
-    // orbit to the model's *raw* glTF bounding box while the model was rendered with
-    // `scaleToUnits = 1f` (normalised to a unit cube) — so the orbit radius and the
-    // rendered size were computed in two different scales. A car authored in large glTF
-    // units got a huge radius (tiny in a black void); a small-unit character got a tiny
-    // radius (over-zoomed, legs only). This now mirrors the correctly-framed
-    // `ModelViewerDemo`: render the model at its TRUE glTF size (no `scaleToUnits`),
-    // recenter it on its bounding-box centre (glTF pivots are frequently off-origin —
-    // the prime cause of "cut off at the legs"), and derive the orbit radius from the
-    // library helper `fitDistanceForBounds` (bounding-sphere fit on BOTH axes via the
-    // real viewport aspect + the stock 28 mm lens FOV), so tall and wide models both
-    // frame to ~85 % of the viewport.
     val framing = remember(instance, viewportAspect) {
         instance?.let { computeAutoFitFraming(it, viewportAspect) }
     }
@@ -649,10 +577,7 @@ private fun RenderContent(
     // bounds are not yet measurable so the camera is never at radius 0.
     val autoFitRadius = framing?.radius ?: 2.2f
 
-    // 20 s automatic orbit around the (recentred) model. `trigger = instance != null`
-    // makes the orbit start the moment the GLB finishes loading. A touch stops it
-    // for the rest of this viewer's lifetime.
-    // Wakes the on-demand loop for Recenter's ease home, which `SceneView` cannot see happen.
+    // Recenter must wake the on-demand render loop.
     val renderInvalidator = rememberRenderInvalidator()
     var cameraTouched by remember(instance) { mutableStateOf(false) }
     val startingYawDegrees = 45f
@@ -677,7 +602,7 @@ private fun RenderContent(
     // the model appears, and the first touch takes it over without a cut.
     val openingCamera = rememberViewerOpeningMove(
         inner = cameraManipulator,
-        target = Position(0f, framing?.lookAtY ?: 0f, 0f),
+        target = orbitTarget,
         subject = instance,
         ready = instance != null && framing != null,
         requestRender = { renderInvalidator.requestRender() },
@@ -693,7 +618,7 @@ private fun RenderContent(
                 kotlin.math.cos(yaw).toFloat() * autoFitRadius,
             )
         },
-        homeTarget = { Position(0f, framing?.lookAtY ?: 0f, 0f) },
+        homeTarget = { orbitTarget },
         key = instance,
         contentReady = instance != null && framing != null,
         presentsStartingView = true,
@@ -714,50 +639,18 @@ private fun RenderContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                // Feed the live render-surface aspect into the auto-fit framing so a
-                // tall model gets pushed back enough to clear the top/bottom and a wide
-                // model fills the width — both on THIS viewport, not a guessed one (#2348).
                 .onSizeChanged { size ->
                     if (size.height > 0) viewportAspect = size.width.toFloat() / size.height
                 }
                 .then(heroModifier),
         ) {
-            // Defer SceneView mount until the GLB has finished loading
-            // (issue #1201). Previously the SceneView was always composed and
-            // a CircularProgressIndicator-over-opaque-surface placeholder was
-            // layered ON TOP — but during the bottom-sheet expand transition
-            // the opaque surface faded relative to the still-rendering
-            // SceneView surface underneath, producing a brief "model inside a
-            // circular crop / porthole" frame (the user could see the model
-            // through the fading surface overlay, with the centered spinner
-            // ring framing the visible area). Mounting the SceneView only
-            // when `instance != null` means the underlying Surface never
-            // exists during the transition and the placeholder owns the full
-            // 440 dp box cleanly.
+            // Keep the entire placeholder visible until the model is ready (#1201).
             if (instance != null) {
                 SceneView(
                     modifier = Modifier.fillMaxSize(),
-                    // TextureSurface so the live render respects the Compose
-                    // layer alpha during the SharedTransitionLayout morph and
-                    // the surrounding cinematic-vignette overlay. The default
-                    // SurfaceView is a hardware overlay punched through the
-                    // window and ignores Compose's fadeOut/fadeIn during the
-                    // stage transition — the viewport would pop in opaque
-                    // instead of morphing in. (Carried over from #1203.)
-                    surfaceType = SurfaceType.TextureSurface,
-                    // Translucent render target so the ground shadow is actually
-                    // VISIBLE (#2581). `plane_renderer_shadow` only DARKENS what is
-                    // behind it (transparent unlit quad, baseColor black α 0.6,
-                    // shadowMultiplier). With the default `isOpaque = true` the
-                    // framebuffer is cleared to opaque black (`createSkybox = false`
-                    // → no skybox to fill it), so the shadow multiplies black onto
-                    // black and never shows — even on a real FL2+ device. With
-                    // `isOpaque = false` the clear alpha is 0 (SceneView.kt) and the
-                    // TextureView composites the ~0.6-α shadow texels over the sheet's
-                    // light Compose `Surface` behind it, so the contact shadow reads
-                    // as a soft dark patch under the model — the sheet-surface backdrop
-                    // this viewer was always documented to want (RenderContent KDoc).
-                    isOpaque = false,
+                    // The grid spans the view. Only the model should cast a shadow on it.
+                    stage = SceneStage(groundShadow = false),
+                    autoCenterContent = false,
                     engine = engine,
                     modelLoader = modelLoader,
                     environmentLoader = environmentLoader,
@@ -768,29 +661,13 @@ private fun RenderContent(
                     },
                     renderInvalidator = renderInvalidator,
                 ) {
-                    // The model renders at its TRUE glTF size and is recentred so its
-                    // bounding-box centre lands on the world origin the hero orbit pivots
-                    // around (#2348). After recentring, the model's bottom sits at
-                    // −halfExtent.y in true world units, and the shadow plane is sized to
-                    // the model's footprint so the shadow reads at any model scale.
-                    val he = remember(instance) { instance.model.restPoseBoundingBox.halfExtent }
-                    val groundY = remember(he) { -he[1] }
-                    // Plane spanning ~3× the model's horizontal footprint, clamped so a
-                    // near-degenerate bbox still gets a sane catcher.
-                    val planeSize = remember(he) {
-                        (maxOf(he[0], he[2]) * 6f).coerceAtLeast(1f)
+                    framing?.bounds?.let { bounds ->
+                        val half = bounds.halfExtent
+                        val floor = -half.y
+                        val span = (maxOf(half.x, half.z) * 6f).coerceAtLeast(1f)
+                        ViewerGroundGrid(floorY = floor, target = orbitTarget, isDark = gridDark)
+                        ShadowGround(size = Size(span, 0f, span), position = Position(y = floor))
                     }
-
-                    // The ground grid every viewer shares (#4651), on the shadow catcher's floor.
-                    ViewerGroundGrid(
-                        floorY = groundY,
-                        target = Position(0f, framing?.lookAtY ?: 0f, 0f),
-                        isDark = gridDark,
-                    )
-
-                    // Directional light angled to cast a soft shadow under the model.
-                    // Intensity 80 000 lx matches the studio_2k IBL contribution so
-                    // the shadow is visible but not harsh.
                     LightNode(
                         type = LightManager.Type.DIRECTIONAL,
                         intensity = 80_000f,
@@ -798,72 +675,13 @@ private fun RenderContent(
                         apply = { castShadows(true) },
                     )
 
-                    // Invisible shadow-receiver plane at the model's ground level.
-                    // plane_renderer_shadow.filamat writes only to the shadow buffer —
-                    // the plane itself is transparent, but the shadow cast by the
-                    // model onto it is rendered (#2235).
-                    //
-                    // The quad MUST be an XZ (horizontal) plane — Size(x, y = 0, z) —
-                    // not XY. plane_renderer_shadow's vertex shader FORCES `pos.y =
-                    // 0.005` (see arsceneview/src/main/materials/plane_renderer_shadow.mat),
-                    // so an XY quad (Size(x, y), z = 0) whose two triangles vary only in
-                    // x and y collapses every vertex onto y = 0.005 → a zero-area line
-                    // segment that catches no shadow. An XZ quad varies in x and z, so
-                    // the forced-y is a harmless z-fight lift and the footprint survives.
-                    // This matches ShadowReceiverPlaneNode.meshSize()'s XZ convention (#2581).
-                    //
-                    // FL2+ shadow-receiver hardening (#2699) — mirror the device-proven
-                    // flat-quad recipe that `ShadowReceiverPlaneNode` (#2620) documents.
-                    // A flat (zero-Y) shadow catcher latently crashes the FL2+ cascaded
-                    // shadow path on real devices unless it also:
-                    //   • never casts (`isShadowCaster = false`) — a flat receiver has no
-                    //     business feeding the shadow caster set;
-                    //   • explicitly receives (`isShadowReceiver = true`);
-                    //   • skips frustum culling (`setCulling(false)`) — a zero-thickness
-                    //     quad otherwise feeds a degenerate volume into the shadow-focus
-                    //     math; and
-                    //   • carries a NON-degenerate AABB. The geometry-derived box of a flat
-                    //     quad has a zero Y half-extent, which is exactly what crashes the
-                    //     cascade build. We override it with a box that also encloses the
-                    //     model standing above the floor (local y 0 → model height).
-                    // The FL1 SwiftShader emulator never exercises this path, so the bug
-                    // only ever surfaces on-device — hence the belt-and-braces guard here.
-                    PlaneNode(
-                        size = Size(x = planeSize, y = 0f, z = planeSize),
-                        materialInstance = shadowMaterialInstance,
-                        position = Position(x = 0f, y = groundY, z = 0f),
-                        apply = {
-                            isHittable = false
-                            isShadowCaster = false
-                            isShadowReceiver = true
-                            setCulling(false)
-                            // Non-degenerate AABB, in node-local space: half-height = the
-                            // model's half-height (coerced > 0) so the box spans local
-                            // y 0 → model top and encloses the shadow caster above the
-                            // catcher. `planeSize` is stable for this node's lifetime (one
-                            // model per detail sheet), so the composable never re-derives
-                            // the flat geometry AABB and clobbers this override.
-                            val halfHeight = he[1].coerceAtLeast(0.5f)
-                            axisAlignedBoundingBox = FilamentBox(
-                                0f, halfHeight, 0f,
-                                planeSize / 2f, halfHeight, planeSize / 2f,
-                            )
-                        },
-                    )
-
-                    // No `scaleToUnits` — render at true glTF size; the orbit radius is
-                    // auto-fit to that size instead (mirrors ModelViewerDemo). Recenter
-                    // on the bbox centre so off-origin glTF pivots don't push the model
-                    // off the top of the viewport.
+                    // Keep the authored scale and put the model's center on the orbit axis.
                     ModelNode(
                         modelInstance = instance,
-                        position = framing?.let { -it.center } ?: Position(0f, 0f, 0f),
+                        position = framing?.let { -it.bounds.center } ?: Position(),
                     )
                 }
-                // Cinematic vignette — costs ~0 GPU and lifts the model in
-                // the centre without obscuring it. Only drawn once the
-                // SceneView is mounted so it doesn't tint the loading
-                // placeholder.
+                // Keep the vignette off the loading placeholder.
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -997,36 +815,15 @@ private fun ErrorContent(message: String, onAction: () -> Unit, actionLabel: Str
 
 // ── Camera framing ────────────────────────────────────────────────────────
 
-/**
- * Auto-fit framing for a loaded model (#2348): the orbit [radius] (fit distance), the
- * bounding-box [center] to recenter the model onto the orbit pivot, the camera [lookAtY]
- * (world-Y the orbit pivot aims at, above the recentred model's origin) that vertically
- * centres the model in the render surface, and [eyeHeightOffset] — how far above [lookAtY]
- * the orbit eye sits, which is raised for flat models so they are not viewed edge-on.
- */
+/** The orbit and ground share the model's rest pose at its authored scale. */
 private data class ModelFraming(
     val radius: Float,
-    val center: Position,
+    val bounds: Aabb,
     val lookAtY: Float,
     val eyeHeightOffset: Float,
 )
 
-/**
- * Computes the auto-fit framing for [instance] using the library helper
- * [fitDistanceForBounds] — the SAME path `ModelViewerDemo` (which frames correctly) uses,
- * so the Sketchfab viewer and the bundled Models demo frame identically (#2348).
- *
- * Unlike the old `computeAutoFitRadius`, this:
- *  - fits the model's **bounding sphere** on **both** axes (so a tall model is pushed back
- *    far enough to clear the top and bottom, and a wide model fills the width), via the
- *    real viewport [aspect] (width / height) and the stock 28 mm lens FOV;
- *  - returns the bounding-box **centre** so the caller can translate the ModelNode onto the
- *    orbit pivot — off-origin glTF pivots were a prime cause of "cut off at the legs".
- *
- * @param aspect Live render-surface aspect (width / height). A non-positive value (the
- *   bounds-not-yet-measured frame) falls back to a portrait-phone `0.5`, matching
- *   `ModelViewerDemo`; the camera re-frames once the real aspect is measured.
- */
+/** Fit every angle of the turn, using a portrait aspect until the viewport is measured. */
 private fun computeAutoFitFraming(instance: ModelInstance, aspect: Float): ModelFraming? {
     val bounds = runCatching { instance.model.restPoseBoundingBox.toAabb() }.getOrNull()
     if (bounds == null || bounds.isEmpty) return null
@@ -1041,23 +838,11 @@ private fun computeAutoFitFraming(instance: ModelInstance, aspect: Float): Model
         padding = 0.08f,
     ).coerceIn(0.2f, 50f)
 
-    // Vertical look-target (#2348). The model is recentred so its bbox centre is at the
-    // world origin, but the 440 dp render surface is only the TOP slice of a taller camera
-    // viewport — so aiming the orbit at origin floats the model in the upper half. Raising
-    // the look-point to ~55 % of the model's half-height drops the model to the visual centre
-    // of the surface (measured on Scifi Girl + Porsche).
-    val he = instance.model.restPoseBoundingBox.halfExtent
-    val lookAtY = he[1] * 0.55f
-
-    // Adaptive camera elevation. A flat model — half-height small vs its larger
-    // half-footprint max(he[0], he[2]) — was orbited at the gentle ~3° hero tilt and so
-    // showed edge-on, "by the slice" (a Poly Haven grass patch looked like a thin line).
-    // `flatness` = he[1] / max(he[0], he[2]): a normal 3-D object (character, car,
-    // furniture) sits at flatness > FLAT_MODEL_RATIO and keeps the calibrated 0.06 tilt
-    // UNCHANGED (Scifi Girl, Porsche); a pancake-flat model (grass/terrain/rug, flatness
-    // → 0) ramps the eye up toward a ~23° top-down look so its surface is actually seen.
-    val footprint = maxOf(he[0], he[2])
-    val flatness = if (footprint > 0f) he[1] / footprint else Float.MAX_VALUE
+    // Aim a little high to leave space for the ground. Raise the eye for flat models
+    // such as rugs, which would otherwise appear edge-on.
+    val half = bounds.halfExtent
+    val footprint = maxOf(half.x, half.z)
+    val flatness = if (footprint > 0f) half.y / footprint else Float.MAX_VALUE
     val elevationFactor = if (flatness >= FLAT_MODEL_RATIO) {
         HERO_EYE_TILT
     } else {
@@ -1068,8 +853,8 @@ private fun computeAutoFitFraming(instance: ModelInstance, aspect: Float): Model
 
     return ModelFraming(
         radius = radius,
-        center = bounds.center,
-        lookAtY = lookAtY,
+        bounds = bounds,
+        lookAtY = half.y * 0.55f,
         eyeHeightOffset = radius * elevationFactor,
     )
 }
