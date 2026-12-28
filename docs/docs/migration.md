@@ -31,7 +31,7 @@ support the project on [Open Collective](https://opencollective.com/sceneview).
 
 ## SceneView 4.87.x → 4.88 (Android)
 
-If you defined `fun SceneScope.ModelNode(path: String, …)`, rename it and its calls to keep your behavior. Kotlin now picks the built-in member for matching calls such as `ModelNode("chair.glb")`.
+If you defined `fun SceneScope.ModelNode(path: String, …)` or `fun SceneScope.SplatNode(path: String, …)`, rename it and its calls to keep your behavior. Kotlin now picks the built-in member for matching calls such as `ModelNode("chair.glb")`.
 
 ### Shape colors and materials ([#6277](https://github.com/sceneview/sceneview/pull/6277))
 
