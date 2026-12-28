@@ -665,6 +665,7 @@ class ViewNodeHostTest {
             looper.idle()
             assertTrue(shared.layout.isAttachedToWindow)
             shared.pause(host = "first")
+            looper.idle()
             assertFalse(shared.layout.isAttachedToWindow)
 
             // The view to wait on is the one that leaves: the other scene takes over.
