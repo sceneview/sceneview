@@ -13,7 +13,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.sceneview.SceneView
+import io.github.sceneview.environment.Environment
 import io.github.sceneview.geometries.Geometry
+import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Position
 import io.github.sceneview.rememberCameraManipulator
 import org.junit.Assert.assertTrue
@@ -76,6 +78,49 @@ class ShapeColorRenderTest {
     }
 
     @Test
+    fun a_bare_sphere_and_a_mesh_with_normals_pick_up_the_red_light() {
+        StageScreen(dark = false).use { screen ->
+            var sphere by mutableStateOf(true)
+            var normals by mutableStateOf(false)
+            screen.show {
+                SceneView(
+                    Modifier.fillMaxSize(),
+                    autoCenterContent = false,
+                    cameraManipulator = rememberCameraManipulator(orbitRadius = 3f),
+                    environment = remember { Environment() },
+                    mainLightNode = null,
+                    fillLightNode = null,
+                ) {
+                    LightNode(color = Color.Red, intensity = 10_000f, direction = Direction(z = -1f))
+                    val normal = if (normals) Direction(z = 1f) else null
+                    val triangle = rememberGeometry(
+                        listOf(
+                            Geometry.Vertex(Position(-1f, -1f, 0f), normal),
+                            Geometry.Vertex(Position(1f, -1f, 0f), normal),
+                            Geometry.Vertex(Position(0f, 1f, 0f), normal),
+                        ),
+                        listOf(0, 1, 2)
+                    )
+                    if (sphere) SphereNode() else GeometryNode(triangle)
+                }
+            }
+            val shaded = screen.captureWhenStill { screen.capture().centerIsRed() }
+            images.saveToDisk(shaded, "shape_default_sphere")
+            assertTrue(shaded.centerIsRed())
+            sphere = false
+            val flat = screen.captureWhenStill { green(screen.capture().center()) > 100 }
+            assertTrue(green(flat.center()) > 100)
+            normals = true
+            val lit = screen.captureWhenStill { screen.capture().centerIsRed() }
+            images.saveToDisk(lit, "shape_lit_normals")
+            assertTrue(lit.centerIsRed())
+            normals = false
+            val again = screen.captureWhenStill { green(screen.capture().center()) > 100 }
+            assertTrue(StageScreen.same(flat, again))
+        }
+    }
+
+    @Test
     fun the_same_finish_draws_the_same_picture_as_an_explicit_material() {
         StageScreen(dark = false).use { screen ->
             val gold = Color(0xFFFFB443)
@@ -84,11 +129,11 @@ class ShapeColorRenderTest {
                     SceneView(Modifier.fillMaxSize()) {
                         if (explicit) {
                             val paint = remember(materialLoader) {
-                                materialLoader.createColorInstance(gold, 0.6f, 0.18f, 0.7f)
+                                materialLoader.createColorInstance(gold, 0.6f, 0.18f)
                             }
                             SphereNode(materialInstance = paint)
                         } else {
-                            SphereNode(color = gold, metallic = 0.6f, roughness = 0.18f, reflectance = 0.7f)
+                            SphereNode(color = gold, metallic = 0.6f, roughness = 0.18f)
                         }
                     }
                 }

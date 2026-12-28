@@ -512,12 +512,15 @@ import androidx.compose.ui.graphics.Color
 SphereNode(color = Color.Red)
 ```
 
-Change `color`, `metallic`, `roughness` or `reflectance` from state. The scene wakes and keeps the mesh.
-SceneView handles transparency and releases the material when the node leaves.
-`LineNode`, `PathNode` and `GeometryNode` take an unlit color so they work without normals.
+`SphereNode()` draws a shaded light gray sphere. `Color.Unspecified` gives the same gray.
+`LineNode` and `PathNode` are unlit. `GeometryNode` is lit whenever its mesh has normals.
 
-For a shared or custom material, replace the color and finish parameters with
-`materialInstance: MaterialInstance? = null`. Omit both for gray.
+Change `color`, `metallic` or `roughness` from state. The scene wakes and keeps the mesh.
+SceneView owns the material and releases it on exit. Read `node.materialInstance` again after
+switching between opaque and translucent or adding or removing normals. The previous instance is destroyed.
+
+For a shared or custom material, replace the color and finish with `materialInstance: MaterialInstance?`.
+An explicit `materialInstance = null` starts with flat gray and keeps the current material on update.
 
 Common factory methods on `MaterialLoader`:
 
@@ -811,16 +814,20 @@ Directional, point, spot, or sun lights. PBR materials need a light or an IBL en
 
 ```kotlin
 fun LightNode(
-    type: LightManager.Type,
+    type: LightManager.Type = LightManager.Type.DIRECTIONAL,
     intensity: Float? = null,
     direction: Direction? = null,
     position: Position = Position(0f),
-    color: Color? = null,   // io.github.sceneview.math.Color: linear, colorOf(1f, 0.9f, 0.8f) or colorOf(composeColor).toLinearSpace()
+    color: androidx.compose.ui.graphics.Color,
     apply: LightManager.Builder.() -> Unit = {},
     nodeApply: io.github.sceneview.node.LightNode.() -> Unit = {},
     content: (@Composable NodeScope.() -> Unit)? = null
 )
 ```
+
+From 4.88, `LightNode(color = Color.Red)` adds a directional light. SceneView converts Compose
+colors to linear RGB, ignores alpha and uses white for `Color.Unspecified`. The original overload
+takes an explicit `type` and an optional linear `color: io.github.sceneview.math.Color? = null`.
 
 ### Examples
 
@@ -1077,8 +1084,8 @@ A box with independent width × height × depth.
 fun CubeNode(
     size: Size = Cube.DEFAULT_SIZE,
     center: Position = Cube.DEFAULT_CENTER,
-    color: androidx.compose.ui.graphics.Color,
-    metallic: Float = 0f, roughness: Float = 0.4f, reflectance: Float = 0.5f,
+    color: androidx.compose.ui.graphics.Color = Color.Unspecified,
+    metallic: Float = 0f, roughness: Float = 0.4f,
     position: Position = Position(0f),
     rotation: Rotation = Rotation(0f),
     scale: Scale = Scale(1f),
@@ -1156,8 +1163,8 @@ fun SphereNode(
     center: Position = Sphere.DEFAULT_CENTER,
     stacks: Int = Sphere.DEFAULT_STACKS,   // horizontal subdivisions
     slices: Int = Sphere.DEFAULT_SLICES,   // vertical subdivisions
-    color: androidx.compose.ui.graphics.Color,
-    metallic: Float = 0f, roughness: Float = 0.4f, reflectance: Float = 0.5f,
+    color: androidx.compose.ui.graphics.Color = Color.Unspecified,
+    metallic: Float = 0f, roughness: Float = 0.4f,
     // …transform params…
 )
 ```
@@ -1202,8 +1209,8 @@ fun CylinderNode(
     height: Float = Cylinder.DEFAULT_HEIGHT, // 2.0f
     center: Position = Cylinder.DEFAULT_CENTER,
     sideCount: Int = Cylinder.DEFAULT_SIDE_COUNT, // 24
-    color: androidx.compose.ui.graphics.Color,
-    metallic: Float = 0f, roughness: Float = 0.4f, reflectance: Float = 0.5f,
+    color: androidx.compose.ui.graphics.Color = Color.Unspecified,
+    metallic: Float = 0f, roughness: Float = 0.4f,
     // …transform params…
 )
 ```
@@ -1246,8 +1253,8 @@ fun ConeNode(
     height: Float = 2.0f,
     center: Position = Position(0f),
     sideCount: Int = 24,                   // polygon resolution
-    color: androidx.compose.ui.graphics.Color,
-    metallic: Float = 0f, roughness: Float = 0.4f, reflectance: Float = 0.5f,
+    color: androidx.compose.ui.graphics.Color = Color.Unspecified,
+    metallic: Float = 0f, roughness: Float = 0.4f,
     // …transform params…
 )
 ```
@@ -1290,8 +1297,8 @@ fun TorusNode(
     center: Position = Position(0f),
     majorSegments: Int = 32,               // ring resolution
     minorSegments: Int = 16,               // tube cross-section resolution
-    color: androidx.compose.ui.graphics.Color,
-    metallic: Float = 0f, roughness: Float = 0.4f, reflectance: Float = 0.5f,
+    color: androidx.compose.ui.graphics.Color = Color.Unspecified,
+    metallic: Float = 0f, roughness: Float = 0.4f,
     // …transform params…
 )
 ```
@@ -1334,8 +1341,8 @@ fun CapsuleNode(
     center: Position = Position(0f),
     capStacks: Int = 8,                    // hemisphere subdivision
     sideSlices: Int = 24,                  // circumference resolution
-    color: androidx.compose.ui.graphics.Color,
-    metallic: Float = 0f, roughness: Float = 0.4f, reflectance: Float = 0.5f,
+    color: androidx.compose.ui.graphics.Color = Color.Unspecified,
+    metallic: Float = 0f, roughness: Float = 0.4f,
     // …transform params…
 )
 ```
@@ -1377,8 +1384,8 @@ fun PlaneNode(
     center: Position = Position(0f),
     normal: Direction = Direction(y = 1f), // for the lighting: it does not turn the quad
     uvScale: UvScale = UvScale(1.0f),
-    color: androidx.compose.ui.graphics.Color,
-    metallic: Float = 0f, roughness: Float = 0.4f, reflectance: Float = 0.5f,
+    color: androidx.compose.ui.graphics.Color = Color.Unspecified,
+    metallic: Float = 0f, roughness: Float = 0.4f,
     // …transform params…
 )
 ```
@@ -1633,8 +1640,8 @@ material. The node keeps its children and gesture edits when you replace the geo
 material. Use `position`, `rotation`, `scale` and `apply = { isEditable = true }` as on `CubeNode`.
 
 The last node using a geometry releases its buffers. A `rememberGeometry` call keeps them alive
-even while the node is hidden by an `if`. SceneView owns the unlit color material. For lighting,
-supply vertex normals and your own `materialInstance`.
+even while the node is hidden by an `if`. With `color`, adding vertex normals enables lighting.
+Removing the normals restores flat color, even when you update the same geometry.
 
 ---
 
@@ -1682,8 +1689,9 @@ ShapeNode(
 </div>
 </div>
 
-The overload with `materialInstance` still takes `color: io.github.sceneview.math.Color?` for vertex data.
-A Compose `Color` paints the polygon without changing its vertices.
+A Compose `color` paints the polygon without changing its vertices.
+For vertex data, migrate `ShapeNode(color = data, materialInstance = paint)` to
+`ShapeNode(vertexColor = data, materialInstance = paint)`. The custom material must read vertex colors.
 
 ### Signature {#shapenode-signature}
 
@@ -1694,8 +1702,8 @@ fun ShapeNode(
     delaunayPoints: List<Position2> = listOf(),
     normal: Direction = io.github.sceneview.geometries.Shape.DEFAULT_NORMAL,
     uvScale: UvScale = UvScale(1.0f),
-    color: androidx.compose.ui.graphics.Color,
-    metallic: Float = 0f, roughness: Float = 0.4f, reflectance: Float = 0.5f,
+    color: androidx.compose.ui.graphics.Color = Color.Unspecified,
+    metallic: Float = 0f, roughness: Float = 0.4f,
     position: Position = Position(x = 0f),
     rotation: Rotation = Rotation(x = 0f),
     scale: Scale = Scale(1f),

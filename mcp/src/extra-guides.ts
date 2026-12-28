@@ -31,12 +31,12 @@ From 4.88, pass a Compose \`Color\` directly. Changes to color or finish wake th
 
 ### Finishes
 
-| Look | color | metallic | roughness | reflectance |
-|------|-------|----------|-----------|-------------|
-| Chrome | \`Color(0xFFF2F2F2)\` | 1 | 0.05 | 0.5 |
-| Gold | \`Color(0xFFFFC456)\` | 1 | 0.3 | 0.5 |
-| Rubber | \`Color(0xFF333333)\` | 0 | 0.9 | 0.5 |
-| Tinted glass | \`Color(0x4DE6E6FF)\`, an alpha below 1 blends | 0 | 0 | 0.5 |
+| Look | color | metallic | roughness |
+|------|-------|----------|-----------|
+| Chrome | \`Color(0xFFF2F2F2)\` | 1 | 0.05 |
+| Gold | \`Color(0xFFFFC456)\` | 1 | 0.3 |
+| Rubber | \`Color(0xFF333333)\` | 0 | 0.9 |
+| Tinted glass | \`Color(0x4DE6E6FF)\`, an alpha below 1 blends | 0 | 0 |
 
 Keep \`metallic\` at 0 or 1: values in between are for transitions.
 

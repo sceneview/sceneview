@@ -479,24 +479,26 @@ describe("api/drag-without-surface", () => {
   });
 });
 
-describe("api/light-color-type", () => {
-  const RULE = "api/light-color-type";
-  const COMPOSE = "import androidx.compose.ui.graphics.Color\n";
-  const light = (color: string) =>
-    `SceneView { LightNode(type = LightManager.Type.SUN, color = ${color}) }`;
-
-  it("flags Compose's Color", () => {
-    expect(hasRule(COMPOSE + light("Color.Yellow"), RULE)).toBe(true);
-    expect(hasRule(COMPOSE + light("Color(0xFFFFE0B0)"), RULE)).toBe(true);
+describe("Compose colors in SceneView", () => {
+  it("accepts both Compose and linear light colors", () => {
+    expect(
+      validateCode(`import androidx.compose.ui.graphics.Color
+        SceneView {
+          LightNode(color = Color.Red)
+          LightNode(type = LightManager.Type.SUN, color = Color(0xFFFFE0B0))
+          LightNode(type = LightManager.Type.SUN, color = colorOf(1f, 0.9f, 0.8f))
+        }`)
+    ).toEqual([]);
   });
 
-  it("accepts colorOf, SceneView's Color and another node", () => {
-    expect(hasRule(COMPOSE + light("colorOf(Color.Yellow)"), RULE)).toBe(false);
-    const own = "import io.github.sceneview.math.Color\n";
-    expect(hasRule(own + light("Color(1f, 0.9f, 0.8f, 1f)"), RULE)).toBe(false);
-    expect(hasRule(`${COMPOSE}SceneView { FogNode(view = view, color = Color.White) }`, RULE)).toBe(
-      false
-    );
+  it("explains which color a shape takes and how to migrate vertex data", () => {
+    for (const value of ["colorOf(1f, 0f, 0f)", "android.graphics.Color.RED", "0xFFFF0000"]) {
+      const issues = validateCode(`SceneView { ShapeNode(polygonPath = p, color = ${value}) }`);
+      expect(issues[0]?.message).toContain("androidx.compose.ui.graphics.Color");
+      expect(issues[0]?.message).toContain("vertexColor");
+    }
+    expect(validateCode("SceneView { SphereNode(color = Color(0xFFFF0000)) }")).toEqual([]);
+    expect(validateCode("SceneView { SphereNode(color = tint) }")).toEqual([]);
   });
 });
 
@@ -1311,12 +1313,16 @@ describe("symbols/unknown-parameter", () => {
       true
     );
     expect(
-      hasRule("SceneView { ShapeNode(materialInstance = paint, color = vertexColor) }", RULE)
-    ).toBe(false);
-    expect(hasRule("SceneView { SphereNode(colour = Color.Red) }", RULE)).toBe(true);
-    expect(hasRule("SceneView { SphereNode(roughness = 1f) }", "symbols/missing-argument")).toBe(
+      validateCode(
+        "SceneView { ShapeNode(materialInstance = paint, vertexColor = colorOf(1f, 0f, 0f)) }"
+      )
+    ).toEqual([]);
+    expect(hasRule("SceneView { ShapeNode(materialInstance = paint, color = tint) }", RULE)).toBe(
       true
     );
+    expect(hasRule("SceneView { SphereNode(reflectance = 1f) }", RULE)).toBe(true);
+    expect(hasRule("SceneView { SphereNode(colour = Color.Red) }", RULE)).toBe(true);
+    expect(validateCode("SceneView { SphereNode(roughness = 1f) }")).toEqual([]);
   });
 
   it("fires on a named argument the composable does not have", () => {

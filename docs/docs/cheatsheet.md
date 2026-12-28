@@ -440,7 +440,7 @@ The [recipe](recipes/camera-exposure.md) shows a slider and what helps a dark ca
 ## Node types — 3D
 
 From 4.88, `SphereNode(color = Color.Red)` takes `androidx.compose.ui.graphics.Color`.
-Pass `metallic`, `roughness` and `reflectance` on lit shapes, or use `materialInstance` for custom materials.
+Pass `metallic` and `roughness` on lit shapes, or use `materialInstance` for custom materials.
 
 | Node | Key Parameters |
 |---|---|
@@ -449,7 +449,7 @@ Pass `metallic`, `roughness` and `reflectance` on lit shapes, or use `materialIn
 | `SphereNode` | `radius: Float`, `color` |
 | `CylinderNode` | `radius`, `height`, `color` |
 | `PlaneNode` | `size: Size`, `color` |
-| `LightNode` | `type: LightManager.Type`, `apply = { intensity(); color(); castShadows() }` |
+| `LightNode` | `LightNode(color = Color.Red)` (directional from 4.88), `type`, `intensity`, `apply = { castShadows(true) }` |
 | `ImageNode` | `imageFileLocation` / `imageResId` / `bitmap`, `size` |
 | `VideoNode` | `videoPath` (asset path or URL, with `autoPlay`, `isLooping`, `onError`) / `player: MediaPlayer` (advanced), `chromaKeyColor`, `size` |
 | `ViewNode` | `position`, `rotation` (omit to face the camera), `scale`, `isVisible`, `unlit`, `invertFrontFaceWinding`, `cameraPositionProvider`, `apply`, `content`, `viewContent: @Composable () -> Unit` |
@@ -461,7 +461,7 @@ Pass `metallic`, `roughness` and `reflectance` on lit shapes, or use `materialIn
 | `FogNode` | `view`, `density`, `height`, `color`, `enabled` |
 | `ReflectionProbeNode` | `filamentScene`, `environment`, `position`, `radius`, `cameraPosition` |
 | `PhysicsNode` | `node`, `restitution`, `linearVelocity`, `floorY`, `radius` (`floorProvider` and `gravity` require explicit `import io.github.sceneview.node.PhysicsNode`; `mass` overload is deprecated — no-op) |
-| `GeometryNode` | `geometry = rememberGeometry(vertices, indices)`, `color` (unlit) |
+| `GeometryNode` | `geometry = rememberGeometry(vertices, indices)`, `color` (lit with normals) |
 | `MeshNode` | `primitiveType`, `vertexBuffer`, `indexBuffer`, `materialInstance` |
 | `Node` | `position`, `rotation`, `scale` + child content |
 | `SecondaryCamera` | `apply` — non-active camera (formerly `CameraNode`) |

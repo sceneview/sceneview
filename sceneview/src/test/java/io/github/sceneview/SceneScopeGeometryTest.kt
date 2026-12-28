@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.colorspace.ColorSpaces
 import com.google.android.filament.Engine
 import com.google.android.filament.IndexBuffer
 import com.google.android.filament.MaterialInstance
@@ -24,10 +25,13 @@ import io.github.sceneview.loaders.EnvironmentLoader
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.loaders.ModelLoader
 import io.github.sceneview.material.materialOrNull
+import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Position2
 import io.github.sceneview.math.Scale
 import io.github.sceneview.math.Size
+import io.github.sceneview.math.colorOf
+import io.github.sceneview.math.toLinearSpace
 import io.github.sceneview.node.CubeNode
 import io.github.sceneview.node.FilamentWithoutJni
 import io.github.sceneview.node.GeometryNode
@@ -99,6 +103,123 @@ class SceneScopeGeometryTest {
     }
 
     @Test
+    fun `bare and unspecified spheres share the fallback gray but only explicit null is flat`() = runTest {
+        FilamentWithoutJni.installFallbackMaterial(scope.materialLoader)
+        var tint by mutableStateOf(Color.Unspecified)
+        val composition = HeadlessComposition(this) {
+            scope.SphereNode()
+            scope.SphereNode(color = tint)
+            scope.SphereNode(materialInstance = null)
+        }
+        val (bare, dynamic, flat) = scope._nodes.map { it as GeometryNode }
+        val gray = bare.materialInstance
+        val gpu = TextNodeTextureUpdateTest.Gpu
+        assertEquals(0f, gpu.finish[gray.nativeObject to "metallic"])
+        val actual = gpu.colors.getValue(gray.nativeObject).toLinearSpace()
+        assertEquals(0.8f, actual.r, 1e-5f)
+        assertEquals(actual.r, actual.g)
+        assertEquals(actual.r, actual.b)
+        assertEquals(1f, actual.a)
+        assertEquals(engine.fallbackMaterialInstance().nativeObject, flat.materialInstance.nativeObject)
+        fun checkGray() {
+            assertSame(gray.materialOrNull, dynamic.materialInstance.materialOrNull)
+            assertEquals(gpu.colors[gray.nativeObject], gpu.colors[dynamic.materialInstance.nativeObject])
+        }
+        checkGray()
+        tint = Color.Transparent
+        composition.frame()
+        assertTrue(gray.materialOrNull !== dynamic.materialInstance.materialOrNull)
+        // A wide-gamut swatch can carry alpha closer to 1 than the nearest 8-bit value.
+        tint = Color(1f, 0f, 0f, 0.999f, ColorSpaces.DisplayP3)
+        composition.frame()
+        assertEquals(tint.alpha, gpu.colors.getValue(dynamic.materialInstance.nativeObject).a)
+        tint = Color.Unspecified
+        composition.frame()
+        checkGray()
+        composition.dispose()
+        assertEquals(4, released.filterIsInstance<MaterialInstance>().size)
+    }
+
+    @Test
+    fun `a colored mesh follows the normals in the buffers through edits and replacements`() = runTest {
+        val flat = listOf(Position(), Position(x = 1f), Position(y = 1f)).map { Geometry.Vertex(it) }
+        val smooth = flat.map { it.copy(normal = Direction(z = 1f)) }
+        var vertices by mutableStateOf(flat)
+        var replacement by mutableStateOf<Geometry?>(null)
+        var tint by mutableStateOf(Color.Red)
+        val composition = HeadlessComposition(this) {
+            val mesh = scope.rememberGeometry(vertices, listOf(0, 1, 2))
+            scope.GeometryNode(replacement ?: mesh, tint)
+        }
+        val node = scope._nodes.single() as GeometryNode
+        val first = node.materialInstance
+        assertSame(material.materialOrNull, first.materialOrNull)
+        vertices = smooth
+        composition.frame()
+        val lit = node.materialInstance
+        val litShader = lit.materialOrNull
+        assertEquals(0f, TextNodeTextureUpdateTest.Gpu.finish[lit.nativeObject to "metallic"])
+        assertFalse(scope.materialLoader.tracks(first))
+        tint = Color.Blue
+        composition.frame()
+        assertEquals(lit.nativeObject, node.materialInstance.nativeObject)
+
+        replacement = Geometry.Builder().vertices(flat).indices(listOf(0, 1, 2)).build(engine)
+        composition.frame()
+        assertSame(material.materialOrNull, node.materialInstance.materialOrNull)
+        assertFalse(scope.materialLoader.tracks(lit))
+        node.updateGeometry(vertices = smooth)
+        assertSame(litShader, node.materialInstance.materialOrNull)
+        assertSame(node, scope._nodes.single())
+        composition.dispose()
+        assertEquals(4, released.filterIsInstance<MaterialInstance>().size)
+        assertTrue(Shadow.extract<RecordingEngine>(engine).stillBound.isEmpty())
+    }
+
+    @Test
+    fun `a pending upload changes lighting only when its normals reach both nodes`() = runTest {
+        val vertices = listOf(Position(), Position(x = 1f), Position(y = 1f)).map { Geometry.Vertex(it) }
+        val mesh = Geometry.Builder().vertices(vertices).indices(listOf(0, 1, 2)).build(engine)
+        var showSecond by mutableStateOf(false)
+        val composition = HeadlessComposition(this) {
+            scope.GeometryNode(mesh)
+            if (showSecond) scope.GeometryNode(mesh, color = Color.Red)
+        }
+        // Only positions are in flight. A rebuild that adds normals must wait for them.
+        mesh.setVertices(engine, vertices.reversed())
+        val gpu = TextNodeTextureUpdateTest.Gpu
+        val release = gpu.vertexReleases.getValue(mesh.vertexBuffer.nativeObject)
+        mesh.setVertices(engine, vertices.map { it.copy(normal = Direction(z = 1f)) })
+        showSecond = true
+        composition.frame()
+        val nodes = scope._nodes.map { it as GeometryNode }
+        assertEquals(2, nodes.size)
+        nodes.forEach { assertSame(material.materialOrNull, it.materialInstance.materialOrNull) }
+        release.run()
+        nodes.forEach { assertEquals(0f, gpu.finish[it.materialInstance.nativeObject to "metallic"]) }
+        composition.dispose()
+        assertEquals(4, released.filterIsInstance<MaterialInstance>().size)
+        assertTrue(Shadow.extract<RecordingEngine>(engine).stillBound.isEmpty())
+    }
+
+    @Test
+    fun `a polygon can still send vertex data to a custom material`() = runTest {
+        val outline = listOf(Position2(0f, 0f), Position2(1f, 0f), Position2(0f, 1f))
+        var data by mutableStateOf(colorOf(1f, 0f, 0f))
+        val composition = HeadlessComposition(this) {
+            scope.ShapeNode(outline, vertexColor = data, materialInstance = material)
+        }
+        val node = scope._nodes.single() as GeometryNode
+        assertTrue(node.geometry.vertices.all { it.color == data })
+        data = colorOf(0f, 1f, 0f)
+        composition.frame()
+        assertTrue(node.geometry.vertices.all { it.color == data })
+        assertEquals(material.nativeObject, node.materialInstance.nativeObject)
+        composition.dispose()
+        assertTrue(scope.materialLoader.tracks(material))
+    }
+
+    @Test
     @Config(shadows = [SleepingSceneWakesTest.SceneEntities::class])
     fun `a sleeping sphere changes color and finish in place and switches shaders before release`() = runTest {
         var tint by mutableStateOf(Color.Red)
@@ -109,7 +230,6 @@ class SceneScopeGeometryTest {
                 color = tint,
                 metallic = polish,
                 roughness = 1f - polish,
-                reflectance = 0.5f + polish / 2f,
                 apply = { builds++ }
             ) {
                 CubeNode(materialInstance = material)
@@ -147,7 +267,7 @@ class SceneScopeGeometryTest {
             assertTrue("finish wakes the scene", gate.isDirty)
             assertEquals(0.75f, finish[first.nativeObject to "metallic"])
             assertEquals(0.25f, finish[first.nativeObject to "roughness"])
-            assertEquals(0.875f, finish[first.nativeObject to "reflectance"])
+            assertEquals(0.5f, finish[first.nativeObject to "reflectance"])
             repeat(20) {
                 tint = Color(it / 20f, 0f, 1f)
                 composition.frame()

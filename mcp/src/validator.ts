@@ -205,6 +205,8 @@ function currentForm(call: ComposableCall, dropped: string): string {
 const DECLARE_NODES =
   "Declare each node in the block instead of a `childNodes` list: `SceneView { rememberModelInstance(modelLoader, path)?.let { ModelNode(modelInstance = it) } }`.";
 
+const VERTEX_COLOR_HINT = " For vertex data, write `vertexColor = …, materialInstance = paint`.";
+
 /** Composables whose missing argument has a rule of its own, with a longer answer. */
 const MISSING_ELSEWHERE = new Set(["AnchorNode", "rememberModelInstance"]);
 
@@ -1128,26 +1130,36 @@ const RULES: Rule[] = [
     },
   },
 
-  // ─── Compose's Color where a light takes SceneView's ─────────────────────
+  // ─── A shape takes a Compose color, including ShapeNode since 4.88 ───────
   {
-    id: "api/light-color-type",
+    id: "api/shape-color-type",
     severity: "error",
     check(code) {
-      if (!/^\s*import androidx\.compose\.ui\.graphics\.Color\s*$/m.test(code)) return [];
-      const blanked = blankCommentsAndStrings(code);
-      return findCalls(blanked, "LightNode").flatMap((call): ValidationIssue[] =>
-        !/^\s*Color\s*[(.]/.test(argumentOf(blanked, call, "color") ?? "")
-          ? []
-          : [
-              {
-                severity: "error",
-                rule: "api/light-color-type",
-                message:
-                  "`LightNode` takes `io.github.sceneview.math.Color`, not Compose's `Color`: write `color = colorOf(Color(…)).toLinearSpace()`, with `import io.github.sceneview.math.colorOf` and `import io.github.sceneview.math.toLinearSpace`.",
-                line: lineOf(code, call.start),
-              },
-            ]
-      );
+      if (!/\bcolor\s*=/.test(code)) return [];
+      const wrongImport =
+        /^\s*import (?:android\.graphics|io\.github\.sceneview\.math)\.Color\s*$/m.test(code);
+      const issues: ValidationIssue[] = [];
+      for (const call of composableCalls(code)) {
+        if (!call.names.includes("color") || call.names.includes("materialInstance")) continue;
+        const params = call.overloads.flat().map((p) => p.name);
+        if (!params.includes("materialInstance") || !params.includes("color")) continue;
+        const color = call.args.find((arg) => /^color\s*=/.test(arg))?.replace(/^color\s*=\s*/, "");
+        if (!color) continue;
+        const otherColor =
+          /^(?:io\.github\.sceneview\.math\.)?colorOf\s*\(/.test(color) ||
+          /^(?:android\.graphics|io\.github\.sceneview\.math)\.Color\b/.test(color) ||
+          /^0x[\da-fA-F_]+(?:[uUL]*|\.toInt\(\))$/.test(color) ||
+          (wrongImport && /^Color\b/.test(color));
+        if (!otherColor) continue;
+        const migration = params.includes("vertexColor") ? VERTEX_COLOR_HINT : "";
+        issues.push({
+          severity: "error",
+          rule: "api/shape-color-type",
+          message: `\`${call.name}\` takes \`androidx.compose.ui.graphics.Color\`. Write \`color = Color.Red\` or \`color = Color(0xFFFF0000)\`.${migration}`,
+          line: call.line,
+        });
+      }
+      return issues;
     },
   },
 
@@ -1892,20 +1904,17 @@ const RULES: Rule[] = [
             `The \`${call.name}\` composable takes no \`engine\`: \`SceneView { }\` provides it.`
           );
         }
-        if (isNode && call.names.includes("materialInstance") && parameters.has("color")) {
-          // ShapeNode also accepts a vertex color alongside a custom material.
-          const custom = call.overloads
-            .filter((overload) => overload.some((p) => p.name === "materialInstance"))
-            .flat();
-          const conflict = call.names.find(
-            (name) =>
-              ["color", "metallic", "roughness", "reflectance"].includes(name) &&
-              parameters.has(name) &&
-              !custom.some((p) => p.name === name)
+        if (isNode && parameters.has("materialInstance") && parameters.has("color")) {
+          const finish = call.names.find(
+            (name) => ["color", "metallic", "roughness"].includes(name) && parameters.has(name)
           );
-          if (custom.length && conflict) {
+          if (
+            finish &&
+            (call.names.includes("materialInstance") || call.names.includes("vertexColor"))
+          ) {
+            const migration = parameters.has("vertexColor") ? VERTEX_COLOR_HINT : "";
             report(
-              `Use \`color = Color.Red\` on \`${call.name}\` or pass a custom \`materialInstance\` without \`${conflict}\`.`
+              `Use \`color = Color.Red\` on \`${call.name}\` or pass a custom \`materialInstance\` without \`${finish}\`.${migration}`
             );
           }
         }

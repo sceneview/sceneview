@@ -22,6 +22,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCompositionContext
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.colorspace.ColorSpaces
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import com.google.android.filament.Box
@@ -49,17 +52,16 @@ import io.github.sceneview.loaders.EnvironmentLoader
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.loaders.ModelLoader
 import io.github.sceneview.material.kMaterialDefaultMetallic
-import io.github.sceneview.material.kMaterialDefaultReflectance
 import io.github.sceneview.material.kMaterialDefaultRoughness
 import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Position
+import io.github.sceneview.math.Position2
 import io.github.sceneview.math.Rotation
 import io.github.sceneview.math.Scale
 import io.github.sceneview.math.Size
+import io.github.sceneview.math.colorOf
 import io.github.sceneview.model.ModelInstance
 import io.github.sceneview.model.isDestroyed
-import io.github.sceneview.math.Color
-import io.github.sceneview.math.Position2
 import io.github.sceneview.node.BillboardNode as BillboardNodeImpl
 import io.github.sceneview.node.CameraNode as CameraNodeImpl
 import io.github.sceneview.node.CapsuleNode as CapsuleNodeImpl
@@ -128,6 +130,9 @@ annotation class SceneDsl
  *
  * Pass a Compose color directly to a shape, e.g. `SphereNode(color = Color.Red)`.
  * SceneView owns that material. Color and finish follow state, including changes to alpha.
+ * Omit the color or pass `Color.Unspecified` for light gray. Shapes with normals are lit.
+ * Read `node.materialInstance` again after crossing between opaque and translucent or changing
+ * whether a mesh has normals. SceneView replaces the instance and releases the previous one.
  * Pass `materialInstance` instead for a shared or custom material you own.
  *
  * **Naming convention:** Composable functions in this scope (e.g. `ModelNode`, `CubeNode`) share
@@ -422,6 +427,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
 
     /**
      * A light source node (directional, point, spot, or sun).
+     * For a Compose color, use the `color` overload, e.g. `LightNode(color = Color.Red)`.
      *
      * At least one light must be added to the scene to see anything unless using unlit materials.
      *
@@ -430,7 +436,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * LightNode(
      *     type = LightManager.Type.DIRECTIONAL,
      *     intensity = 100_000f,
-     *     color = Color(1f, 0.95f, 0.9f),
+     *     color = colorOf(1f, 0.95f, 0.9f),
      *     direction = Direction(0f, -1f, 0f),
      *     position = Position(0f, 5f, 0f)
      * )
@@ -494,6 +500,28 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         NodeLifecycle(node, content)
     }
 
+    /**
+     * A directional light by default, e.g. `LightNode(color = Color.Red)`.
+     * Converts [color] to linear RGB. Alpha is ignored and `Color.Unspecified` gives white.
+     * Only the strongest directional light in the scene contributes.
+     */
+    @Composable
+    fun LightNode(
+        type: LightManager.Type = LightManager.Type.DIRECTIONAL,
+        intensity: Float? = null,
+        direction: Direction? = null,
+        position: Position = Position(x = 0f),
+        color: Color,
+        apply: LightManager.Builder.() -> Unit = {},
+        nodeApply: LightNodeImpl.() -> Unit = {},
+        content: (@Composable NodeScope.() -> Unit)? = null
+    ) {
+        val linear = remember(color) {
+            colorOf(color.takeOrElse { Color.White }.convert(ColorSpaces.LinearSrgb))
+        }
+        LightNode(type, intensity, direction, position, linear, apply, nodeApply, content)
+    }
+
     // ── SecondaryCamera (formerly CameraNode) ───────────────────────────────────────────────────
 
     /**
@@ -536,6 +564,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
 
     /**
      * A box/cube geometry node.
+     * For a plain color, use the `color` overload.
      *
      * @param size             Full size (width × height × depth) of the cube in meters.
      * @param center           Center of the cube in local space.
@@ -551,7 +580,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
     fun CubeNode(
         size: Size = Cube.DEFAULT_SIZE,
         center: Position = Cube.DEFAULT_CENTER,
-        materialInstance: MaterialInstance? = null,
+        materialInstance: MaterialInstance?,
         position: Position = Position(x = 0f),
         rotation: Rotation = Rotation(x = 0f),
         scale: Scale = Scale(1f),
@@ -578,17 +607,16 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
     fun CubeNode(
         size: Size = Cube.DEFAULT_SIZE,
         center: Position = Cube.DEFAULT_CENTER,
-        color: androidx.compose.ui.graphics.Color,
+        color: Color = Color.Unspecified,
         metallic: Float = kMaterialDefaultMetallic,
         roughness: Float = kMaterialDefaultRoughness,
-        reflectance: Float = kMaterialDefaultReflectance,
         position: Position = Position(x = 0f),
         rotation: Rotation = Rotation(x = 0f),
         scale: Scale = Scale(1f),
         apply: CubeNodeImpl.() -> Unit = {},
         content: (@Composable NodeScope.() -> Unit)? = null
     ) {
-        ColoredShape(color, metallic, roughness, reflectance, apply = apply) { material, initialize ->
+        ColoredShape(color, metallic, roughness, apply = apply) { material, initialize ->
             CubeNode(size, center, material, position, rotation, scale, initialize, content)
         }
     }
@@ -597,6 +625,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
 
     /**
      * A sphere geometry node.
+     * For a plain color, use the `color` overload.
      *
      * @param radius           Radius of the sphere in meters.
      * @param center           Center of the sphere in local space.
@@ -616,7 +645,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         center: Position = Sphere.DEFAULT_CENTER,
         stacks: Int = Sphere.DEFAULT_STACKS,
         slices: Int = Sphere.DEFAULT_SLICES,
-        materialInstance: MaterialInstance? = null,
+        materialInstance: MaterialInstance?,
         position: Position = Position(x = 0f),
         rotation: Rotation = Rotation(x = 0f),
         scale: Scale = Scale(1f),
@@ -649,17 +678,16 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         center: Position = Sphere.DEFAULT_CENTER,
         stacks: Int = Sphere.DEFAULT_STACKS,
         slices: Int = Sphere.DEFAULT_SLICES,
-        color: androidx.compose.ui.graphics.Color,
+        color: Color = Color.Unspecified,
         metallic: Float = kMaterialDefaultMetallic,
         roughness: Float = kMaterialDefaultRoughness,
-        reflectance: Float = kMaterialDefaultReflectance,
         position: Position = Position(x = 0f),
         rotation: Rotation = Rotation(x = 0f),
         scale: Scale = Scale(1f),
         apply: SphereNodeImpl.() -> Unit = {},
         content: (@Composable NodeScope.() -> Unit)? = null
     ) {
-        ColoredShape(color, metallic, roughness, reflectance, apply = apply) { material, initialize ->
+        ColoredShape(color, metallic, roughness, apply = apply) { material, initialize ->
             SphereNode(
                 radius, center, stacks, slices,
                 material, position, rotation, scale, initialize, content
@@ -671,6 +699,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
 
     /**
      * A cylinder geometry node.
+     * For a plain color, use the `color` overload.
      *
      * @param radius           Radius of the cylinder in meters.
      * @param height           Height of the cylinder in meters.
@@ -690,7 +719,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         height: Float = Cylinder.DEFAULT_HEIGHT,
         center: Position = Cylinder.DEFAULT_CENTER,
         sideCount: Int = Cylinder.DEFAULT_SIDE_COUNT,
-        materialInstance: MaterialInstance? = null,
+        materialInstance: MaterialInstance?,
         position: Position = Position(x = 0f),
         rotation: Rotation = Rotation(x = 0f),
         scale: Scale = Scale(1f),
@@ -725,17 +754,16 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         height: Float = Cylinder.DEFAULT_HEIGHT,
         center: Position = Cylinder.DEFAULT_CENTER,
         sideCount: Int = Cylinder.DEFAULT_SIDE_COUNT,
-        color: androidx.compose.ui.graphics.Color,
+        color: Color = Color.Unspecified,
         metallic: Float = kMaterialDefaultMetallic,
         roughness: Float = kMaterialDefaultRoughness,
-        reflectance: Float = kMaterialDefaultReflectance,
         position: Position = Position(x = 0f),
         rotation: Rotation = Rotation(x = 0f),
         scale: Scale = Scale(1f),
         apply: CylinderNodeImpl.() -> Unit = {},
         content: (@Composable NodeScope.() -> Unit)? = null
     ) {
-        ColoredShape(color, metallic, roughness, reflectance, apply = apply) { material, initialize ->
+        ColoredShape(color, metallic, roughness, apply = apply) { material, initialize ->
             CylinderNode(
                 radius, height, center, sideCount,
                 material, position, rotation, scale, initialize, content
@@ -747,6 +775,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
 
     /**
      * A cone geometry node.
+     * For a plain color, use the `color` overload.
      *
      * @param radius           Base radius in meters.
      * @param height           Height of the cone in meters.
@@ -766,7 +795,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         height: Float = Cone.DEFAULT_HEIGHT,
         center: Position = Cone.DEFAULT_CENTER,
         sideCount: Int = Cone.DEFAULT_SIDE_COUNT,
-        materialInstance: MaterialInstance? = null,
+        materialInstance: MaterialInstance?,
         position: Position = Position(x = 0f),
         rotation: Rotation = Rotation(x = 0f),
         scale: Scale = Scale(1f),
@@ -799,17 +828,16 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         height: Float = Cone.DEFAULT_HEIGHT,
         center: Position = Cone.DEFAULT_CENTER,
         sideCount: Int = Cone.DEFAULT_SIDE_COUNT,
-        color: androidx.compose.ui.graphics.Color,
+        color: Color = Color.Unspecified,
         metallic: Float = kMaterialDefaultMetallic,
         roughness: Float = kMaterialDefaultRoughness,
-        reflectance: Float = kMaterialDefaultReflectance,
         position: Position = Position(x = 0f),
         rotation: Rotation = Rotation(x = 0f),
         scale: Scale = Scale(1f),
         apply: ConeNodeImpl.() -> Unit = {},
         content: (@Composable NodeScope.() -> Unit)? = null
     ) {
-        ColoredShape(color, metallic, roughness, reflectance, apply = apply) { material, initialize ->
+        ColoredShape(color, metallic, roughness, apply = apply) { material, initialize ->
             ConeNode(
                 radius, height, center, sideCount,
                 material, position, rotation, scale, initialize, content
@@ -821,6 +849,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
 
     /**
      * A torus (donut) geometry node.
+     * For a plain color, use the `color` overload.
      *
      * @param majorRadius      Distance from centre to tube centre in meters.
      * @param minorRadius      Tube radius in meters.
@@ -842,7 +871,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         center: Position = Torus.DEFAULT_CENTER,
         majorSegments: Int = Torus.DEFAULT_MAJOR_SEGMENTS,
         minorSegments: Int = Torus.DEFAULT_MINOR_SEGMENTS,
-        materialInstance: MaterialInstance? = null,
+        materialInstance: MaterialInstance?,
         position: Position = Position(x = 0f),
         rotation: Rotation = Rotation(x = 0f),
         scale: Scale = Scale(1f),
@@ -880,17 +909,16 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         center: Position = Torus.DEFAULT_CENTER,
         majorSegments: Int = Torus.DEFAULT_MAJOR_SEGMENTS,
         minorSegments: Int = Torus.DEFAULT_MINOR_SEGMENTS,
-        color: androidx.compose.ui.graphics.Color,
+        color: Color = Color.Unspecified,
         metallic: Float = kMaterialDefaultMetallic,
         roughness: Float = kMaterialDefaultRoughness,
-        reflectance: Float = kMaterialDefaultReflectance,
         position: Position = Position(x = 0f),
         rotation: Rotation = Rotation(x = 0f),
         scale: Scale = Scale(1f),
         apply: TorusNodeImpl.() -> Unit = {},
         content: (@Composable NodeScope.() -> Unit)? = null
     ) {
-        ColoredShape(color, metallic, roughness, reflectance, apply = apply) { material, initialize ->
+        ColoredShape(color, metallic, roughness, apply = apply) { material, initialize ->
             TorusNode(
                 majorRadius, minorRadius, center, majorSegments, minorSegments,
                 material, position, rotation, scale, initialize, content
@@ -902,6 +930,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
 
     /**
      * A capsule geometry node (cylinder with hemispherical caps).
+     * For a plain color, use the `color` overload.
      *
      * @param radius           Hemisphere/tube radius in meters.
      * @param height           Cylindrical section height in meters (total = height + 2*radius).
@@ -923,7 +952,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         center: Position = Capsule.DEFAULT_CENTER,
         capStacks: Int = Capsule.DEFAULT_CAP_STACKS,
         sideSlices: Int = Capsule.DEFAULT_SIDE_SLICES,
-        materialInstance: MaterialInstance? = null,
+        materialInstance: MaterialInstance?,
         position: Position = Position(x = 0f),
         rotation: Rotation = Rotation(x = 0f),
         scale: Scale = Scale(1f),
@@ -961,17 +990,16 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         center: Position = Capsule.DEFAULT_CENTER,
         capStacks: Int = Capsule.DEFAULT_CAP_STACKS,
         sideSlices: Int = Capsule.DEFAULT_SIDE_SLICES,
-        color: androidx.compose.ui.graphics.Color,
+        color: Color = Color.Unspecified,
         metallic: Float = kMaterialDefaultMetallic,
         roughness: Float = kMaterialDefaultRoughness,
-        reflectance: Float = kMaterialDefaultReflectance,
         position: Position = Position(x = 0f),
         rotation: Rotation = Rotation(x = 0f),
         scale: Scale = Scale(1f),
         apply: CapsuleNodeImpl.() -> Unit = {},
         content: (@Composable NodeScope.() -> Unit)? = null
     ) {
-        ColoredShape(color, metallic, roughness, reflectance, apply = apply) { material, initialize ->
+        ColoredShape(color, metallic, roughness, apply = apply) { material, initialize ->
             CapsuleNode(
                 radius, height, center, capStacks, sideSlices,
                 material, position, rotation, scale, initialize, content
@@ -983,6 +1011,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
 
     /**
      * A flat quad/plane geometry node.
+     * For a plain color, use the `color` overload.
      *
      * @param size             Extent in meters. It orients the quad: `Size(x, z = …)` lies flat,
      *                         `Size(x, y)` stands upright.
@@ -1003,7 +1032,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         center: Position = Plane.DEFAULT_CENTER,
         normal: Direction = Plane.DEFAULT_NORMAL,
         uvScale: UvScale = UvScale(1.0f),
-        materialInstance: MaterialInstance? = null,
+        materialInstance: MaterialInstance?,
         position: Position = Position(x = 0f),
         rotation: Rotation = Rotation(x = 0f),
         scale: Scale = Scale(1f),
@@ -1034,17 +1063,16 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         center: Position = Plane.DEFAULT_CENTER,
         normal: Direction = Plane.DEFAULT_NORMAL,
         uvScale: UvScale = UvScale(1.0f),
-        color: androidx.compose.ui.graphics.Color,
+        color: Color = Color.Unspecified,
         metallic: Float = kMaterialDefaultMetallic,
         roughness: Float = kMaterialDefaultRoughness,
-        reflectance: Float = kMaterialDefaultReflectance,
         position: Position = Position(x = 0f),
         rotation: Rotation = Rotation(x = 0f),
         scale: Scale = Scale(1f),
         apply: PlaneNodeImpl.() -> Unit = {},
         content: (@Composable NodeScope.() -> Unit)? = null
     ) {
-        ColoredShape(color, metallic, roughness, reflectance, apply = apply) { material, initialize ->
+        ColoredShape(color, metallic, roughness, apply = apply) { material, initialize ->
             PlaneNode(
                 size, center, normal, uvScale,
                 material, position, rotation, scale, initialize, content
@@ -1754,6 +1782,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
 
     /**
      * A node that renders a single line segment between two 3D points.
+     * For a plain color, use the `color` overload.
      *
      * Draws a **one-device-pixel hairline** — mobile backends expose no line width, so this is
      * near-invisible at phone density (#3397). For a visible stroke use [TubeNode] instead.
@@ -1781,7 +1810,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
     fun LineNode(
         start: Position = io.github.sceneview.geometries.Line.DEFAULT_START,
         end: Position = io.github.sceneview.geometries.Line.DEFAULT_END,
-        materialInstance: MaterialInstance? = null,
+        materialInstance: MaterialInstance?,
         position: Position = Position(x = 0f),
         rotation: Rotation = Rotation(x = 0f),
         scale: Scale = Scale(1f),
@@ -1807,14 +1836,14 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
     fun LineNode(
         start: Position = io.github.sceneview.geometries.Line.DEFAULT_START,
         end: Position = io.github.sceneview.geometries.Line.DEFAULT_END,
-        color: androidx.compose.ui.graphics.Color,
+        color: Color = Color.Unspecified,
         position: Position = Position(x = 0f),
         rotation: Rotation = Rotation(x = 0f),
         scale: Scale = Scale(1f),
         apply: LineNodeImpl.() -> Unit = {},
         content: (@Composable NodeScope.() -> Unit)? = null
     ) {
-        ColoredShape(color, unlit = true, apply = apply) { material, initialize ->
+        ColoredShape(color, lit = false, apply = apply) { material, initialize ->
             LineNode(start, end, material, position, rotation, scale, initialize, content)
         }
     }
@@ -1823,6 +1852,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
 
     /**
      * A node that renders a polyline through a list of 3D points.
+     * For a plain color, use the `color` overload.
      *
      * Draws **one-device-pixel hairlines** — mobile backends expose no line width, so this is
      * near-invisible at phone density (#3397). For a visible stroke use [TubeNode] instead.
@@ -1850,7 +1880,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
     fun PathNode(
         points: List<Position> = io.github.sceneview.geometries.Path.DEFAULT_POINTS,
         closed: Boolean = false,
-        materialInstance: MaterialInstance? = null,
+        materialInstance: MaterialInstance?,
         position: Position = Position(x = 0f),
         rotation: Rotation = Rotation(x = 0f),
         scale: Scale = Scale(1f),
@@ -1876,14 +1906,14 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
     fun PathNode(
         points: List<Position> = io.github.sceneview.geometries.Path.DEFAULT_POINTS,
         closed: Boolean = false,
-        color: androidx.compose.ui.graphics.Color,
+        color: Color = Color.Unspecified,
         position: Position = Position(x = 0f),
         rotation: Rotation = Rotation(x = 0f),
         scale: Scale = Scale(1f),
         apply: PathNodeImpl.() -> Unit = {},
         content: (@Composable NodeScope.() -> Unit)? = null
     ) {
-        ColoredShape(color, unlit = true, apply = apply) { material, initialize ->
+        ColoredShape(color, lit = false, apply = apply) { material, initialize ->
             PathNode(points, closed, material, position, rotation, scale, initialize, content)
         }
     }
@@ -1892,6 +1922,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
 
     /**
      * A polyline drawn as a tube with a **real, visible width**.
+     * For a plain color, use the `color` overload.
      *
      * Prefer this over [LineNode] / [PathNode] for anything a user has to see: those draw
      * `PrimitiveType.LINES`, which every mobile backend rasterises at one device pixel with no
@@ -1938,7 +1969,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         capStyle: Tube.CapStyle = Tube.DEFAULT_CAP_STYLE,
         radii: List<Float>? = null,
         capacity: Int = 0,
-        materialInstance: MaterialInstance? = null,
+        materialInstance: MaterialInstance?,
         position: Position = Position(x = 0f),
         rotation: Rotation = Rotation(x = 0f),
         scale: Scale = Scale(1f),
@@ -1980,17 +2011,16 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         capStyle: Tube.CapStyle = Tube.DEFAULT_CAP_STYLE,
         radii: List<Float>? = null,
         capacity: Int = 0,
-        color: androidx.compose.ui.graphics.Color,
+        color: Color = Color.Unspecified,
         metallic: Float = kMaterialDefaultMetallic,
         roughness: Float = kMaterialDefaultRoughness,
-        reflectance: Float = kMaterialDefaultReflectance,
         position: Position = Position(x = 0f),
         rotation: Rotation = Rotation(x = 0f),
         scale: Scale = Scale(1f),
         apply: TubeNodeImpl.() -> Unit = {},
         content: (@Composable NodeScope.() -> Unit)? = null
     ) {
-        ColoredShape(color, metallic, roughness, reflectance, apply = apply) { material, initialize ->
+        ColoredShape(color, metallic, roughness, apply = apply) { material, initialize ->
             TubeNode(
                 points, radius, radialSegments, closed, capStyle, radii, capacity,
                 material, position, rotation, scale, initialize, content
@@ -2073,7 +2103,8 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
     /**
      * Draws all submeshes of [geometry] with one material, keeping the node and its children
      * when either input changes. [apply] runs once when the node is created. As on [CubeNode],
-     * a null material uses the default on creation and keeps the current material on update.
+     * a null material starts with flat gray and keeps the current material on update.
+     * For a plain color, use the `color` overload.
      *
      * The last node or [rememberGeometry] holding [geometry] releases its buffers, and the
      * caller owns [materialInstance].
@@ -2082,7 +2113,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
     @NonSkippableComposable
     fun GeometryNode(
         geometry: Geometry,
-        materialInstance: MaterialInstance? = null,
+        materialInstance: MaterialInstance?,
         position: Position = Position(x = 0f),
         rotation: Rotation = Rotation(x = 0f),
         scale: Scale = Scale(1f),
@@ -2099,19 +2130,19 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         NodeLifecycle(node, content)
     }
 
-    /** An unlit [color] for every submesh, including geometry without normals. */
+    /** One [color] for all submeshes. Adding or removing normals in [geometry] turns lighting on or off. */
     @Composable
     @NonSkippableComposable
     fun GeometryNode(
         geometry: Geometry,
-        color: androidx.compose.ui.graphics.Color,
+        color: Color = Color.Unspecified,
         position: Position = Position(x = 0f),
         rotation: Rotation = Rotation(x = 0f),
         scale: Scale = Scale(1f),
         apply: GeometryNodeImpl.() -> Unit = {},
         content: (@Composable NodeScope.() -> Unit)? = null
     ) {
-        ColoredShape(color, unlit = true, apply = apply) { material, initialize ->
+        ColoredShape(color, geometry = geometry, apply = apply) { material, initialize ->
             GeometryNode(geometry, material, position, rotation, scale, initialize, content)
         }
     }
@@ -2377,6 +2408,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
     /**
      * A node that renders a 2D polygon as a flat, triangulated mesh placed in 3D space. The mesh
      * has no thickness: the outline is not extruded into a solid.
+     * For a plain color, use the `color` overload.
      *
      * Useful for rendering custom shapes like floor plans, map overlays, or UI elements generated
      * from 2D polygon paths.
@@ -2404,7 +2436,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * @param normal           Shading normal assigned to every vertex. Default +Z. It does not rotate
      *                         the mesh, which always lies in the local XY plane: use [rotation].
      * @param uvScale          UV texture coordinate scale.
-     * @param color            Optional vertex color for a custom material that reads it.
+     * @param vertexColor      Optional vertex data for a custom material. Called `color` before 4.88.
      * @param materialInstance The material instance to apply.
      * @param position         World-space position.
      * @param rotation         World-space rotation (Euler angles in degrees).
@@ -2419,8 +2451,8 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         delaunayPoints: List<Position2> = listOf(),
         normal: Direction = io.github.sceneview.geometries.Shape.DEFAULT_NORMAL,
         uvScale: UvScale = UvScale(1.0f),
-        color: Color? = null,
-        materialInstance: MaterialInstance? = null,
+        vertexColor: io.github.sceneview.math.Color? = null,
+        materialInstance: MaterialInstance?,
         position: Position = Position(x = 0f),
         rotation: Rotation = Rotation(x = 0f),
         scale: Scale = Scale(1f),
@@ -2435,18 +2467,18 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
                 delaunayPoints = delaunayPoints,
                 normal = normal,
                 uvScale = uvScale,
-                color = color,
+                color = vertexColor,
                 materialInstance = materialInstance
             ).apply(apply)
         }
-        OnChangeEffect(polygonPath, polygonHoles, delaunayPoints, normal, uvScale, color) {
+        OnChangeEffect(polygonPath, polygonHoles, delaunayPoints, normal, uvScale, vertexColor) {
             node.updateGeometry(
                 polygonPath = polygonPath,
                 polygonHoles = polygonHoles,
                 delaunayPoints = delaunayPoints,
                 normal = normal,
                 uvScale = uvScale,
-                color = color
+                color = vertexColor
             )
         }
         MaterialEffect(node, materialInstance)
@@ -2462,17 +2494,16 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         delaunayPoints: List<Position2> = listOf(),
         normal: Direction = io.github.sceneview.geometries.Shape.DEFAULT_NORMAL,
         uvScale: UvScale = UvScale(1.0f),
-        color: androidx.compose.ui.graphics.Color,
+        color: Color = Color.Unspecified,
         metallic: Float = kMaterialDefaultMetallic,
         roughness: Float = kMaterialDefaultRoughness,
-        reflectance: Float = kMaterialDefaultReflectance,
         position: Position = Position(x = 0f),
         rotation: Rotation = Rotation(x = 0f),
         scale: Scale = Scale(1f),
         apply: ShapeNodeImpl.() -> Unit = {},
         content: (@Composable NodeScope.() -> Unit)? = null
     ) {
-        ColoredShape(color, metallic, roughness, reflectance, apply = apply) { material, initialize ->
+        ColoredShape(color, metallic, roughness, apply = apply) { material, initialize ->
             ShapeNode(
                 polygonPath, polygonHoles, delaunayPoints, normal, uvScale, null,
                 material, position, rotation, scale, initialize, content

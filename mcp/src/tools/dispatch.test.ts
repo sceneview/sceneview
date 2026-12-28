@@ -127,8 +127,16 @@ describe("tools library — dispatchTool", () => {
     const result = await dispatchTool("get_node_reference", { nodeType: "SphereNode" });
     const text = result.content[0].text;
     expect(text).toContain("SphereNode(color = Color.Red)");
-    expect(text).toContain("materialInstance: MaterialInstance? = null");
+    expect(text).toContain("materialInstance: MaterialInstance?");
+    expect(text).not.toContain("materialInstance: MaterialInstance? = null");
+    expect(text).toContain("Color.Unspecified");
     expect(text).toContain("from 4.88");
+  });
+
+  it("keeps the light overload separate from shape materials", async () => {
+    const result = await dispatchTool("get_node_reference", { nodeType: "LightNode" });
+    expect(result.content[0].text).toContain("LightNode(color = Color.Red)");
+    expect(result.content[0].text).not.toContain("SphereNode(color = Color.Red)");
   });
 
   it("wires generate_3d_model and surfaces the BYOK missing-key guidance", async () => {

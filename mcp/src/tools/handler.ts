@@ -68,6 +68,7 @@ import { buildPreviewUrl, formatPreviewResponse, validatePreviewInput } from "..
 import { readOnceParameters } from "../read-once.js";
 import type { Sample } from "../samples.js";
 import { formatSearchResults, searchModels } from "../search-models.js";
+import { composableOverloads } from "../signatures.js";
 import { buildSpatialAnswerSpec, spatialAnswerUrl } from "../spatial-answer-link.js";
 import {
   completeSurface,
@@ -150,10 +151,10 @@ function referenceOf(asked: string): string | undefined {
   if (section) {
     lines.push(section.content);
     // The color and custom-material overloads share one guide across all shapes.
-    if (
-      heading.endsWith("Node") &&
-      section.content.includes("color: androidx.compose.ui.graphics.Color,")
-    ) {
+    const parameters = composableOverloads(heading)
+      ?.flat()
+      .map((p) => p.name);
+    if (parameters?.includes("color") && parameters.includes("materialInstance")) {
       const guide = findNodeSection(NODE_SECTIONS, "Colored shapes");
       if (guide) lines.push("", guide.content);
     }

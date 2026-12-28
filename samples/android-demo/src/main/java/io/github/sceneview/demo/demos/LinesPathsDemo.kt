@@ -295,6 +295,13 @@ fun LinesPathsDemo(onBack: () -> Unit) {
         val studioEnvironment = rememberEnvironment(environmentLoader, isOpaque = false)
         val cameraNode = rememberCameraNode(engine) { focalLength = LinesPathsScene.FOCAL_LENGTH_MM }
 
+        val routeMaterial = rememberMaterialInstance(
+            materialLoader,
+            routeColor,
+            metallic = if (isDark) 0.05f else 0.14f,
+            roughness = 0.20f,
+            reflectance = 0.68f,
+        )
         val markerMaterial = rememberMaterialInstance(
             materialLoader,
             if (isDark) MARKER_DARK else MARKER_LIGHT,
@@ -422,10 +429,7 @@ fun LinesPathsDemo(onBack: () -> Unit) {
                         radius = strokeRadius,
                         radialSegments = LinesPathsScene.TUBE_SEGMENTS,
                         closed = true,
-                        color = routeColor,
-                        metallic = if (isDark) 0.05f else 0.14f,
-                        roughness = 0.20f,
-                        reflectance = 0.68f,
+                        materialInstance = routeMaterial,
                         apply = { isShadowCaster = true },
                     )
 

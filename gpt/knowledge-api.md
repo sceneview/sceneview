@@ -1389,16 +1389,20 @@ Check `isModelDestroyed` first when the model's lifetime is not yours.
 
 ```kotlin
 @Composable fun LightNode(
-    type: LightManager.Type,
+    type: LightManager.Type = LightManager.Type.DIRECTIONAL,
     intensity: Float? = null,              // lux (directional/sun) or lumens (point/spot)
     direction: Direction? = null,          // for directional/spot/sun
     position: Position = Position(x = 0f),
-    color: Color? = null,                  // SceneView's, linear: colorOf(1f, 0.9f, 0.8f) or colorOf(composeColor).toLinearSpace(). null = white
+    color: androidx.compose.ui.graphics.Color,
     apply: LightManager.Builder.() -> Unit = {},   // falloff (POINT and SPOT reach 1 m without it), castShadows, spotLightCone, …
     nodeApply: LightNode.() -> Unit = {},
     content: (@Composable NodeScope.() -> Unit)? = null
 )
 ```
+
+From 4.88, `LightNode(color = Color.Red)` adds a directional light. SceneView converts Compose
+colors to linear RGB, ignores alpha and uses white for `Color.Unspecified`. The original overload
+takes an explicit `type` and an optional linear `color: io.github.sceneview.math.Color? = null`.
 
 `LightManager.Type` values: `DIRECTIONAL`, `POINT`, `SPOT`, `FOCUSED_SPOT`, `SUN`.
 
@@ -1406,9 +1410,9 @@ Check `isModelDestroyed` first when the model's lifetime is not yours.
 
 ```kotlin
 SceneView {
-    // Simple — use explicit params (recommended):
     LightNode(
         type = LightManager.Type.SUN,
+        color = Color(0xFFFFF3E7),
         intensity = 30_000f,
         direction = Direction(0f, -1f, 0f),
         apply = { castShadows(true) }
@@ -1439,20 +1443,23 @@ SceneView {
 }
 ```
 
-Changing the color or finish wakes the scene and keeps the mesh. SceneView handles transparency
-and cleanup. `LineNode`, `PathNode` and `GeometryNode` use unlit colors and work without normals.
+`SphereNode()` and `SphereNode(color = Color.Unspecified)` draw the same shaded light gray sphere.
+`LineNode` and `PathNode` are unlit. `GeometryNode` uses lighting whenever the mesh has normals.
+Color and finish changes wake the scene and keep the mesh. SceneView releases the material.
+Read `node.materialInstance` again after crossing between opaque and translucent or adding or
+removing normals. The old instance has been destroyed.
 
-For a shared or custom material, replace the color and finish parameters with
-`materialInstance: MaterialInstance? = null`. Omit both for gray. On `ShapeNode` this overload
-also takes `color: io.github.sceneview.math.Color? = null` before `materialInstance` for vertex data.
+For a shared or custom material, replace the color and finish with `materialInstance: MaterialInstance?`.
+Explicit `materialInstance = null` keeps the old flat gray on creation. For vertex data, migrate
+`ShapeNode(color = data, materialInstance = paint)` to `ShapeNode(vertexColor = data, materialInstance = paint)`.
 
 ### CubeNode — box geometry
 ```kotlin
 @Composable fun CubeNode(
     size: Size = Cube.DEFAULT_SIZE,        // Size(1f, 1f, 1f)
     center: Position = Cube.DEFAULT_CENTER, // Position(0f, 0f, 0f)
-    color: androidx.compose.ui.graphics.Color,
-    metallic: Float = 0f, roughness: Float = 0.4f, reflectance: Float = 0.5f,
+    color: androidx.compose.ui.graphics.Color = Color.Unspecified,
+    metallic: Float = 0f, roughness: Float = 0.4f,
     position: Position = Position(x = 0f),
     rotation: Rotation = Rotation(x = 0f),
     scale: Scale = Scale(1f),
@@ -1468,8 +1475,8 @@ also takes `color: io.github.sceneview.math.Color? = null` before `materialInsta
     center: Position = Sphere.DEFAULT_CENTER,
     stacks: Int = Sphere.DEFAULT_STACKS,    // 24
     slices: Int = Sphere.DEFAULT_SLICES,    // 24
-    color: androidx.compose.ui.graphics.Color,
-    metallic: Float = 0f, roughness: Float = 0.4f, reflectance: Float = 0.5f,
+    color: androidx.compose.ui.graphics.Color = Color.Unspecified,
+    metallic: Float = 0f, roughness: Float = 0.4f,
     position: Position = Position(x = 0f),
     rotation: Rotation = Rotation(x = 0f),
     scale: Scale = Scale(1f),
@@ -1485,8 +1492,8 @@ also takes `color: io.github.sceneview.math.Color? = null` before `materialInsta
     height: Float = Cylinder.DEFAULT_HEIGHT, // 2.0f
     center: Position = Cylinder.DEFAULT_CENTER,
     sideCount: Int = Cylinder.DEFAULT_SIDE_COUNT, // 24
-    color: androidx.compose.ui.graphics.Color,
-    metallic: Float = 0f, roughness: Float = 0.4f, reflectance: Float = 0.5f,
+    color: androidx.compose.ui.graphics.Color = Color.Unspecified,
+    metallic: Float = 0f, roughness: Float = 0.4f,
     position: Position = Position(x = 0f),
     rotation: Rotation = Rotation(x = 0f),
     scale: Scale = Scale(1f),
@@ -1502,8 +1509,8 @@ also takes `color: io.github.sceneview.math.Color? = null` before `materialInsta
     height: Float = Cone.DEFAULT_HEIGHT,           // 2.0f
     center: Position = Cone.DEFAULT_CENTER,
     sideCount: Int = Cone.DEFAULT_SIDE_COUNT,      // 24
-    color: androidx.compose.ui.graphics.Color,
-    metallic: Float = 0f, roughness: Float = 0.4f, reflectance: Float = 0.5f,
+    color: androidx.compose.ui.graphics.Color = Color.Unspecified,
+    metallic: Float = 0f, roughness: Float = 0.4f,
     position: Position = Position(x = 0f),
     rotation: Rotation = Rotation(x = 0f),
     scale: Scale = Scale(1f),
@@ -1520,8 +1527,8 @@ also takes `color: io.github.sceneview.math.Color? = null` before `materialInsta
     center: Position = Torus.DEFAULT_CENTER,
     majorSegments: Int = Torus.DEFAULT_MAJOR_SEGMENTS,  // 32
     minorSegments: Int = Torus.DEFAULT_MINOR_SEGMENTS,  // 16
-    color: androidx.compose.ui.graphics.Color,
-    metallic: Float = 0f, roughness: Float = 0.4f, reflectance: Float = 0.5f,
+    color: androidx.compose.ui.graphics.Color = Color.Unspecified,
+    metallic: Float = 0f, roughness: Float = 0.4f,
     position: Position = Position(x = 0f),
     rotation: Rotation = Rotation(x = 0f),
     scale: Scale = Scale(1f),
@@ -1538,8 +1545,8 @@ also takes `color: io.github.sceneview.math.Color? = null` before `materialInsta
     center: Position = Capsule.DEFAULT_CENTER,
     capStacks: Int = Capsule.DEFAULT_CAP_STACKS,    // 8
     sideSlices: Int = Capsule.DEFAULT_SIDE_SLICES,  // 24
-    color: androidx.compose.ui.graphics.Color,
-    metallic: Float = 0f, roughness: Float = 0.4f, reflectance: Float = 0.5f,
+    color: androidx.compose.ui.graphics.Color = Color.Unspecified,
+    metallic: Float = 0f, roughness: Float = 0.4f,
     position: Position = Position(x = 0f),
     rotation: Rotation = Rotation(x = 0f),
     scale: Scale = Scale(1f),
@@ -1558,8 +1565,8 @@ import io.github.sceneview.node.PlaneNode   // the 3D quad node, not io.github.s
     center: Position = Plane.DEFAULT_CENTER,
     normal: Direction = Plane.DEFAULT_NORMAL,
     uvScale: UvScale = UvScale(1.0f),
-    color: androidx.compose.ui.graphics.Color,
-    metallic: Float = 0f, roughness: Float = 0.4f, reflectance: Float = 0.5f,
+    color: androidx.compose.ui.graphics.Color = Color.Unspecified,
+    metallic: Float = 0f, roughness: Float = 0.4f,
     position: Position = Position(x = 0f),
     rotation: Rotation = Rotation(x = 0f),
     scale: Scale = Scale(1f),
@@ -1988,7 +1995,7 @@ ViewNode(
 @Composable fun LineNode(
     start: Position = Line.DEFAULT_START,
     end: Position = Line.DEFAULT_END,
-    color: androidx.compose.ui.graphics.Color,
+    color: androidx.compose.ui.graphics.Color = Color.Unspecified,
     position: Position = Position(x = 0f),
     rotation: Rotation = Rotation(x = 0f),
     scale: Scale = Scale(1f),
@@ -2005,7 +2012,7 @@ ViewNode(
 @Composable fun PathNode(
     points: List<Position> = Path.DEFAULT_POINTS,
     closed: Boolean = false,
-    color: androidx.compose.ui.graphics.Color,
+    color: androidx.compose.ui.graphics.Color = Color.Unspecified,
     position: Position = Position(x = 0f),
     rotation: Rotation = Rotation(x = 0f),
     scale: Scale = Scale(1f),
@@ -2031,8 +2038,8 @@ rings so the seam has no crease.
     capStyle: Tube.CapStyle = Tube.CapStyle.Flat, // None | Flat (disc) | Round (hemisphere); ignored when closed
     radii: List<Float>? = null,                   // one radius per point, metres; null = `radius` everywhere
     capacity: Int = 0,                            // 0 = exactly points.size; > 0 = reserve max(capacity, points.size)
-    color: androidx.compose.ui.graphics.Color,
-    metallic: Float = 0f, roughness: Float = 0.4f, reflectance: Float = 0.5f,
+    color: androidx.compose.ui.graphics.Color = Color.Unspecified,
+    metallic: Float = 0f, roughness: Float = 0.4f,
     position: Position = Position(x = 0f),
     rotation: Rotation = Rotation(x = 0f),
     scale: Scale = Scale(1f),
@@ -2098,7 +2105,7 @@ Both calls are scope members. Import `io.github.sceneview.geometries.Geometry` f
 
 @Composable fun GeometryNode(
     geometry: Geometry,
-    color: androidx.compose.ui.graphics.Color,
+    color: androidx.compose.ui.graphics.Color = Color.Unspecified,
     position: Position = Position(x = 0f),
     rotation: Rotation = Rotation(x = 0f),
     scale: Scale = Scale(1f),
@@ -2109,8 +2116,8 @@ Both calls are scope members. Import `io.github.sceneview.geometries.Geometry` f
 
 Pass new lists to `rememberGeometry` for edits. The node draws all submeshes with one material
 and keeps its children and gesture edits when you change the geometry or material.
-For lighting, pass normals and your own `materialInstance`. A null `materialInstance` uses the
-default on creation and keeps the current one on update. The last node or `rememberGeometry`
+With `color`, adding vertex normals enables lighting and removing them restores flat color.
+An explicit `materialInstance = null` starts with flat gray and keeps the current material on update. The last node or `rememberGeometry`
 holding the geometry releases its buffers.
 
 ```kotlin
@@ -2191,8 +2198,8 @@ Use `GeometryNode` for a `Geometry` so buffer replacements and bounds changes re
     delaunayPoints: List<Position2> = listOf(),
     normal: Direction = Shape.DEFAULT_NORMAL,
     uvScale: UvScale = UvScale(1.0f),
-    color: androidx.compose.ui.graphics.Color,
-    metallic: Float = 0f, roughness: Float = 0.4f, reflectance: Float = 0.5f,
+    color: androidx.compose.ui.graphics.Color = Color.Unspecified,
+    metallic: Float = 0f, roughness: Float = 0.4f,
     position: Position = Position(x = 0f),
     rotation: Rotation = Rotation(x = 0f),
     scale: Scale = Scale(1f),
@@ -7081,7 +7088,8 @@ fun Float.equals(other: Float, delta: Float): Boolean   // Float3 has its own, i
 ### Color utilities
 
 `io.github.sceneview.math`, on its own `Color`, the `Float4` above. `colorOf(composeColor)` copies a
-Compose color as is, in sRGB. Lights and glTF factors are linear: `colorOf(composeColor).toLinearSpace()`.
+Compose color as is, in sRGB. For glTF factors and the runtime light property, use
+`colorOf(composeColor).toLinearSpace()`. The `LightNode` composable accepts a Compose color directly from 4.88.
 
 ```kotlin
 fun Color.toLinearSpace(): Color

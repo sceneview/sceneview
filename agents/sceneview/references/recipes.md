@@ -413,7 +413,7 @@ fun ShapesOnAFloor() {
 ```
 
 ## 10. Custom geometry / mesh
-[`CustomGeometryDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/CustomGeometryDemo.kt) — generates a torus knot in Kotlin. From 4.86, inside `SceneView { }`, use `val shape = rememberGeometry(vertices, indices)` with a `List<Geometry.Vertex>` and a `List<Int>`, then `GeometryNode(geometry = shape, color = Color.Blue)` for unlit color (4.88) or pass a custom `materialInstance`. Both calls are in scope. Compose updates and releases the buffers. For wireframe, pass edge indices and `primitiveType = RenderableManager.PrimitiveType.LINES`. Earlier versions use `MeshNode` with caller-owned buffers.
+[`CustomGeometryDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/CustomGeometryDemo.kt) — generates a torus knot in Kotlin. From 4.86, inside `SceneView { }`, use `val shape = rememberGeometry(vertices, indices)` with a `List<Geometry.Vertex>` and a `List<Int>`, then `GeometryNode(geometry = shape, color = Color.Blue)` (4.88, lit whenever the vertices have normals) or pass a custom `materialInstance`. Both calls are in scope. Compose updates and releases the buffers. For wireframe, pass edge indices and `primitiveType = RenderableManager.PrimitiveType.LINES`. Earlier versions use `MeshNode` with caller-owned buffers.
 
 For a flat 2D polygon (triangulated, no thickness), use `ShapeNode(polygonPath = listOf(Position2(…), …), color = Color.Blue)` instead — it triangulates the outline for you and supports holes and Delaunay refinement.
 

@@ -433,7 +433,9 @@ Start with `get_sample`, `get_node_reference` (import, signature and defaults of
 ## Materials
 
 From 4.88, `SphereNode(color = Color.Red)` or `SphereNode(color = Color.White, metallic = 1f, roughness = 0.1f)`.
-Import `androidx.compose.ui.graphics.Color`. SceneView handles alpha, redraw and cleanup.
+Import `androidx.compose.ui.graphics.Color`. `LightNode(color = Color.Red)` uses the same type.
+`SphereNode()` draws a shaded light gray sphere. `GeometryNode` is lit when its vertices have normals.
+SceneView handles alpha, redraw and cleanup.
 Use `materialInstance` instead for a shared or custom material.
 
 ---

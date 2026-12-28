@@ -584,6 +584,7 @@ every mobile backend rasterizes at one device pixel with no width control — in
 ```kotlin
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import io.github.sceneview.SceneView
@@ -613,8 +614,12 @@ fun LinesAndPaths() {
 
     SceneView(modifier = Modifier.fillMaxSize()) {
         TubeNode(points = route, radius = 0.008f, closed = true, color = blue)
-        // The point set itself — lit spheres, not GL points.
-        controls.forEach { SphereNode(radius = 0.03f, position = it, color = blue) }
+        // For long lists, share a single fixed material. Declare cleanup before its nodes.
+        val paint = remember(materialLoader) { materialLoader.createColorInstance(blue) }
+        DisposableEffect(paint) {
+            onDispose { materialLoader.destroyMaterialInstance(paint) }
+        }
+        controls.forEach { SphereNode(radius = 0.03f, position = it, materialInstance = paint) }
     }
 }
 ```
