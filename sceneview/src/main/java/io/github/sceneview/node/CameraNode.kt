@@ -25,6 +25,7 @@ import io.github.sceneview.surfaceHeight
 import io.github.sceneview.components.CameraComponent
 import io.github.sceneview.math.Transform
 import io.github.sceneview.math.toMatrix
+import java.lang.ref.WeakReference
 
 /** The lens of a camera nobody gave one, in millimetres. */
 internal const val DEFAULT_FOCAL_LENGTH = 28.0
@@ -53,6 +54,20 @@ open class CameraNode(engine: Engine, entity: Entity) : Node(engine, entity), Ca
 
     /** The stage of a `SceneView` framed this camera: where it stands is nobody's choice. */
     internal var isFramedByStage = false
+
+    // Weak: a camera that outlives its scene must not keep it.
+    private var lastMover: WeakReference<Any>? = null
+    private var lastMoverPose: Transform? = null
+
+    /** Puts this camera at [pose], in the frame of its parent, for the [mover] of a `SceneView`. */
+    internal fun moveFor(mover: Any, pose: Transform) {
+        transform = pose
+        if (lastMover?.get() !== mover) lastMover = WeakReference(mover)
+        lastMoverPose = pose
+    }
+
+    /** Whether [mover] left this camera where it stands: nothing else has placed it since. */
+    internal fun isWhereLeftBy(mover: Any): Boolean = lastMover?.get() === mover && lastMoverPose == transform
 
     /** Reads Filament's focal length in metres. Assign a lens in millimetres, as in [setLensProjection]. */
     override var focalLength: Double

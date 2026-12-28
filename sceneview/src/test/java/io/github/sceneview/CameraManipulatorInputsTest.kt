@@ -183,6 +183,7 @@ class CameraManipulatorInputsTest {
 
         // The camera follows the manipulator: it moves on every orbit, and a rebuild per
         // recomposition would re-home it.
+        first.moveFor(orbit, Transform(position = Position(1f, 0.4f, 2.5f)))
         first.worldPosition = Position(1f, 0.4f, 2.5f)
         host.unrelated++
         host.frame()
@@ -196,6 +197,14 @@ class CameraManipulatorInputsTest {
         camera = first
         host.frame()
         assertSame("the orbit it was left on", orbit, host.manipulator)
+
+        // The orbit of a stage, for one, has moved it since: the default one would take it back.
+        first.moveFor(FakeManipulator(), Transform(position = Position(x = 3f)))
+        camera = second
+        host.frame()
+        camera = first
+        host.frame()
+        assertNotSame("an orbit it has left", orbit, host.manipulator)
     }
 
     @Test
@@ -207,6 +216,7 @@ class CameraManipulatorInputsTest {
         val first = Camera(EYE)
         var camera by mutableStateOf<CameraNode>(first)
         val host = Host(this) { rememberDefaultCameraManipulator(camera) { build(it) } }
+        first.moveFor(host.manipulator, Transform(position = Position(1f, 0.4f, 2.5f)))
         camera = Camera(Position(2f, 1f, 1f))
         host.frame()
 

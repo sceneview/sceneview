@@ -89,7 +89,8 @@ open class CameraGestureDetector(
         fun setViewport(width: Int, height: Int)
 
         /**
-         * The camera transform for the frame being drawn.
+         * The camera transform for the frame being drawn, in the world: `SceneView` converts it for a
+         * camera under another node.
          *
          * **Called exactly once per frame, and only from the render loop.** Implementations are
          * allowed to advance state from here — an ease, a settle counter, a "what did we last
@@ -1331,6 +1332,21 @@ open class CameraGestureDetector(
         return true
     }
 
+    /**
+     * Gives the fingers to the [next] manipulator, which moves another camera. The gesture under way
+     * ends on the one it was moving, which stops where it is, and the fingers start anew from where
+     * they are. A plain write to [cameraManipulator] lets the gesture go on: an app may wrap one
+     * orbit anew at every recomposition.
+     */
+    internal fun handOver(next: CameraManipulator?) {
+        if (next === cameraManipulator) return
+        abandonGesture()
+        stopInertia()
+        twoFingerTapDown = null
+        forgetLanding()
+        cameraManipulator = next
+    }
+
     private fun endGesture() {
         val ended = currentGesture
         currentGesture = Gesture.NONE
@@ -1386,7 +1402,9 @@ open class CameraGestureDetector(
  *
  * @param inner          Underlying manipulator handling orbit/pan. Pinch events are NOT
  *                       forwarded — the FOV is mutated instead.
- * @param cameraNode     The camera whose FOV is mutated by pinch gestures.
+ * @param cameraNode     The camera whose FOV is mutated by pinch gestures, this one only: remember the
+ *                       manipulator with `remember(cameraNode)`, as below. One kept for another camera
+ *                       turns that one and still zooms the first, which may be destroyed.
  * @param fovRangeDegrees   Allowed FOV range. Pinch is clamped to stay inside.
  * @param pinchFovSpeed  Per-pixel FOV delta in degrees. Default `0.05` is a gentle response.
  *

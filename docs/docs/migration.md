@@ -61,22 +61,53 @@ is now the one of a dark screen, with a faint light around the shadow, in the li
 When a `SceneView` changed `cameraNode`, it showed the new camera but its manipulator and its fit
 stayed on the first one, so a drag did nothing on screen. The camera you pass is now the one that
 moves, as if the scene had started with it: the default orbit turns it around the origin, from where
-it stands. Each camera keeps its own orbit when you go back to it.
+it stands. Each camera keeps its own orbit, and finds it again when you go back to it, unless you
+placed the camera elsewhere since. Remember your cameras, so that they are the same ones when they
+come back.
 
 - **If the other camera must stay still, or your code moves it,** pass `cameraManipulator = null` with
-  it:
+  it. The other camera then needs the orbit it had by default, from where it starts:
 
 ```kotlin
-val orbit = rememberCameraManipulator()
+// Read once: the camera moves with its orbit.
+val home = remember(freeCamera) { freeCamera.worldPosition }
+val orbit = rememberCameraManipulator(orbitHomePosition = home)
 SceneView(
     cameraNode = if (playing) filmCamera else freeCamera,
     cameraManipulator = if (playing) null else orbit,
 ) { ModelNode(instance) }
 ```
 
+- **With `autoFitContent = true` and no manipulator,** the other camera is fitted to the content too:
+  leave `autoFitContent` to `false` while a camera must stay where you placed it. A stage frames only
+  a camera that you have not placed, and `SceneStage(framing = false)` frames none.
 - **If you pass one manipulator for several cameras,** it moves the one on screen, which takes its
   view. Pass one manipulator per camera to keep a view for each.
-- **With `autoFitContent = true` and no manipulator,** the other camera is fitted to the content too.
+- **If your manipulator holds a camera,** as `FovZoomCameraManipulator` does, create it in
+  `remember(cameraNode) { … }`. Kept for another camera, it still zooms the first one, and fails once
+  that one is destroyed.
+- **If two scenes on screen show the same camera,** give each its own, or pass
+  `cameraManipulator = null` to one of them. Two manipulators that move one camera draw without end.
+
+### A camera under another node is no longer moved twice ([#6269](https://github.com/sceneview/sceneview/pull/6269))
+
+A manipulator gives a pose in the world. It was applied in the frame of the camera's parent, so a
+camera under a node that is moved, turned or scaled, as those of `ModelNode.cameraNodes` are, was not
+where you had placed it. It now shows what it sees from there.
+
+- **If the model animates its camera,** pass `cameraManipulator = null`: the default orbit holds the
+  camera where it was.
+- **If you counted on it to orbit around a node that moves,** put the orbit in the frame of that node
+  yourself:
+
+```kotlin
+class CarriedOrbit(
+    private val orbit: CameraGestureDetector.CameraManipulator,
+    private val carrier: Node,
+) : CameraGestureDetector.CameraManipulator by orbit {
+    override fun getTransform() = carrier.worldTransform * orbit.getTransform()
+}
+```
 
 ---
 

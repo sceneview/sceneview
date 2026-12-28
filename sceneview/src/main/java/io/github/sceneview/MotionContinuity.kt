@@ -158,9 +158,9 @@ internal class CameraSwapContinuity(
 
     /**
      * [manipulator] takes over without a glide: its pose is the first one of what it frames, as
-     * when the default stage frames content that has just arrived.
+     * when the default stage frames content that has just arrived, or of another camera.
      */
-    fun cutTo(manipulator: Any) {
+    fun cutTo(manipulator: Any?) {
         source = manipulator
         blend = null
     }

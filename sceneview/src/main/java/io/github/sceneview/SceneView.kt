@@ -202,13 +202,17 @@ import io.github.sceneview.node.setEnvironmentLight
  * @param fillLightNode         Secondary fill light (softer ambient — opposite-side directional
  *                              at ~30% main intensity). Use [rememberFillLightNode] or pass `null`
  *                              for a single-light setup.
- * @param cameraNode            Active rendering camera. Use [rememberCameraNode]. Pass another one to
- *                              change the view: gestures then move that one. See [cameraManipulator].
+ * @param cameraNode            Active rendering camera. Use [rememberCameraNode]. Pass another one,
+ *                              remembered as well, to change the view: gestures then move that one.
+ *                              See [cameraManipulator]. Give each scene on screen its own camera: two
+ *                              scenes that move the same one never come to rest.
  * @param collisionSystem       Hit-testing and collision system. Use [rememberCollisionSystem].
  * @param cameraManipulator     Orbit/pan/zoom camera controller. Use [rememberCameraManipulator].
- *                              The default one orbits the origin from where [cameraNode] stands, and
- *                              each camera has its own. One that you pass moves whichever camera is
- *                              active. `null` leaves the camera where you placed it.
+ *                              The default one orbits the origin from where [cameraNode] stands.
+ *                              Each camera has its own, and finds it again when it comes back, unless
+ *                              you placed the camera elsewhere since. One that you pass moves whichever
+ *                              camera is active. `null` leaves the camera where you placed it, or
+ *                              where the animation of a glTF model moves it.
  *                              A camera pose written from [onFrame] is overwritten while a
  *                              manipulator is installed — see [onFrame].
  * @param viewNodeWindowManager Optional shared window for [SceneScope.ViewNode]. By default the first
@@ -622,8 +626,9 @@ fun SceneView(
     val surfaceType = stageState.plan.surfaceType
     @Suppress("NAME_SHADOWING")
     val isOpaque = stageState.plan.isOpaque
+    val callerManipulator = cameraManipulator
     @Suppress("NAME_SHADOWING")
-    val cameraManipulator = stageState.manipulatorOr(cameraManipulator)
+    val cameraManipulator = stageState.manipulatorOr(callerManipulator)
     BindSceneCameraState(cameraState, stageState, cameraManipulator, frameRateGate)
 
     // Publish the gate to every [Node] in this scene. Nodes reach it through a registry keyed on
@@ -995,10 +1000,29 @@ fun SceneView(
     // finger and then have to wake on the next move — visible as a hitch at the start of a drag.
     val gestureInFlightRef = remember { AtomicBoolean(false) }
 
+    // The one place where the scene goes from a camera to another: before the next touch and the
+    // next frame. Each camera found its orbit earlier, in the default argument or as the stage took
+    // it. Read from the stage again, which has just let go of the old one.
+    val activeCameraRef = remember { AtomicReference<CameraNode?>(null) }
+    SideEffect {
+        val manipulator = stageState.manipulatorOr(callerManipulator)
+        val gestures = cameraGestureDetectorRef.get()
+        val previous = activeCameraRef.getAndSet(cameraNode)
+        if (previous == null || previous === cameraNode) {
+            gestures?.cameraManipulator = manipulator
+        } else {
+            // Another camera starts as the first one did: fitted if the scene is, at the pose of its
+            // manipulator without a glide between the two, and not in the middle of a gesture.
+            gestures?.handOver(manipulator)
+            autoFitState.reset()
+            cameraSwapContinuity.cutTo(manipulator)
+            frameRateGate.requestRender()
+        }
+    }
+
     SideEffect {
         gestureDetector.listener = onGestureListener
         gestureDetector.collisionSystem = collisionSystem
-        cameraGestureDetectorRef.get()?.cameraManipulator = cameraManipulator
         cameraGestureDetectorRef.get()?.viewportCoordinates = { ClippedViewports.get(view) }
         val vp = view.viewport
         val viewportSeed = CameraViewportSeed.packViewport(vp.width, vp.height)
@@ -1152,7 +1176,9 @@ fun SceneView(
     // SideEffect above, but `getTransform()` keeps reading the old one and the camera
     // never moves. Reading through a state ref here makes the frame loop pick up
     // every recomposition without restarting.
-    val currentCameraManipulator = rememberUpdatedState(cameraManipulator)
+    // The caller's, not the stage's: the loop asks the stage for its own, which can have changed
+    // since the last recomposition.
+    val currentCameraManipulator = rememberUpdatedState(callerManipulator)
     val currentCameraNode = rememberUpdatedState(cameraNode)
     // Read through a state ref so swapping `frameRatePolicy` at runtime is picked up by the
     // frame loop without restarting it.
@@ -1196,8 +1222,6 @@ fun SceneView(
     }
 
     LaunchedEffect(engine, renderer, view, scene) {
-        // The camera the last frame moved.
-        var lastCamera: CameraNode? = null
         while (true) {
             when {
                 // Not resumed — withdraw the cadence vote, then park until the lifecycle observer
@@ -1326,12 +1350,6 @@ fun SceneView(
                             autoCenterState.maybeCenter(contentRoot)
                         }
 
-                        // Another camera starts as the first one did: fitted if the scene is, and
-                        // at the pose of its manipulator without a glide between the two.
-                        val cameraReplaced = lastCamera != null && lastCamera !== cameraNode
-                        lastCamera = cameraNode
-                        if (cameraReplaced) autoFitState.reset()
-
                         // Library-level auto-fit camera framing (#1439). Drives the `autoFitContent`
                         // parameter: moves the camera so the content fills the viewport. Only applied
                         // when there is NO camera manipulator — an active orbit manipulator owns the
@@ -1346,8 +1364,11 @@ fun SceneView(
                         val centreGliding =
                             currentAutoCenterContent.value && autoCenterState.isGliding
                         if (stageState.plan.framing) {
-                            // An explicit return can come from the second DOWN of a double tap.
-                            if (!centreGliding && (!gestureInFlightRef.get() || stageState.recenterPending)) {
+                            // An explicit return can come from the second DOWN of a double tap, and
+                            // another camera under a finger that rests on the screen.
+                            if (!centreGliding && (!gestureInFlightRef.get() ||
+                                    stageState.recenterPending || stageState.attached)
+                            ) {
                                 val viewport = view.viewport
                                 stageState.frame(
                                     fitState = autoFitState,
@@ -1401,7 +1422,6 @@ fun SceneView(
                             stageState.manipulatorOr(currentCameraManipulator.value)
                         if (manipulatorNow == null) cameraSwapContinuity.clearSource()
                         manipulatorNow?.let { manipulator ->
-                            if (cameraReplaced) cameraSwapContinuity.cutTo(manipulator)
                             manipulator.update(frameDelta)
                             // A manipulator swapped in at runtime glides from the pose on screen
                             // onto its own live pose instead of cutting to it.
@@ -1411,8 +1431,12 @@ fun SceneView(
                                 livePose = manipulator.getTransform(),
                                 deltaSeconds = frameDelta,
                                 canBlend = lastPresentNanosRef.get() != 0L,
-                                shownPose = { cameraNode.transform }
+                                shownPose = { cameraNode.worldTransform }
                             )
+                            // A manipulator gives a pose in the world. A camera under another node, as
+                            // those of a glTF model are, is written in the frame of that node.
+                            val localTransform =
+                                cameraNode.parent?.getLocalTransform(transform) ?: transform
                             // A fling sends no MotionEvent while it decelerates, and Filament's
                             // manipulator exposes no "is still moving". Comparing the transform it
                             // produces against the previous frame's is the only signal there is —
@@ -1421,7 +1445,7 @@ fun SceneView(
                             // `Node.onTransformChanged`, but that fires one frame *after* the
                             // motion it reports, so the settle tail is what keeps the last frame
                             // of a fling on screen rather than a frame behind.
-                            cameraMoved = transform != cameraNode.transform
+                            cameraMoved = localTransform != cameraNode.transform
                             // The manipulator's own answer for what motion cannot show: an ease in
                             // flight, or a turntable counting down to take the camera back three
                             // seconds after the last gesture. That countdown advances from
@@ -1445,7 +1469,7 @@ fun SceneView(
                             // Skipping the write also spares a `setTransform` JNI call and three
                             // decompositions per frame on a camera that is standing still.
                             if (cameraMoved) {
-                                cameraNode.transform = transform
+                                cameraNode.moveFor(manipulator, localTransform)
                             }
                         }
                     }

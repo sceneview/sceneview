@@ -141,8 +141,8 @@ fun rememberCameraManipulator(
  * what callers pass (#4838), would rebuild the manipulator and re-home the camera on every
  * recomposition after the user moved it.
  *
- * A camera that comes back finds the orbit it was left on, with its target and its home, unless the
- * app has placed it elsewhere since.
+ * A camera that comes back finds the orbit it was left on, with its target and its home, unless
+ * something else, the app or a stage, has moved it since.
  *
  * @param creator Builds the manipulator from the eye position; injectable for tests, which cannot
  *                load Filament's native `Manipulator`.
@@ -156,7 +156,7 @@ internal fun rememberDefaultCameraManipulator(
 ): CameraGestureDetector.CameraManipulator {
     val orbits = remember { WeakHashMap<CameraNode, CameraGestureDetector.CameraManipulator>() }
     return remember(cameraNode) {
-        orbits[cameraNode]?.takeIf { it.getTransform() == cameraNode.transform }
+        orbits[cameraNode]?.takeIf(cameraNode::isWhereLeftBy)
             ?: creator(cameraNode.worldPosition).also { orbits[cameraNode] = it }
     }
 }

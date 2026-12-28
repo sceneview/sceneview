@@ -27,6 +27,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -90,6 +91,7 @@ class SceneCameraStateTest {
         )
         stage.manipulator?.let {
             it.update(1f / 60f)
+            camera.moveFor(it, it.getTransform())
             camera.worldPosition = it.getTransform().position
         }
         return framed
@@ -525,7 +527,7 @@ class SceneCameraStateTest {
     /** The scene with `cameraManipulator = null`: framed, with nothing to turn it. */
     private fun still(pose: Transform = camera.transform) {
         stage.plan = resolveStage(SceneStage.Studio, null, null, leavesCamera = true, orbit = false)
-        stage.attach(pose)
+        stage.attach(camera, pose)
     }
 
     @Test
@@ -587,10 +589,72 @@ class SceneCameraStateTest {
         val framed = camera.worldPosition
         stage.detach(camera)
         camera = FakeCamera()
-        stage.attach(camera.transform)
+        stage.attach(camera, camera.transform)
         assertTrue(frame())
         assertEquals(framed, camera.worldPosition)
         assertEquals(0.037, camera.focalLength, 1e-9)
+    }
+
+    @Test
+    fun aCameraThatComesBackIsAsThePersonLeftIt() = runTest {
+        studio()
+        val composition = bind(null)
+        val home = camera.worldPosition
+        val far = camera.far
+        val first = camera
+        val own = orbit
+        stage.onTouch()
+        own.scrollUpdate(0, 0, 100f, 200f)
+        repeat(2) { frame() }
+        assertTrue(stage.cameraTaken)
+        val away = camera.worldPosition
+        stage.detach(first)
+        assertEquals("given back", 1000f, first.far, 0f)
+
+        camera = FakeCamera()
+        stage.attach(camera, camera.transform)
+        assertTrue(frame())
+        assertFalse("the other camera is nobody's", stage.cameraTaken)
+        assertNotSame(own, orbit)
+        stage.detach(camera)
+
+        camera = first
+        stage.attach(camera, camera.transform)
+        assertFalse(frame())
+        assertSame(own, orbit)
+        assertEquals(away, camera.worldPosition)
+        assertEquals(far, camera.far, 0f)
+        assertEquals(0.037, camera.focalLength, 1e-9)
+        assertFalse(stage.wantsFraming)
+
+        state.recenter()
+        assertTrue(frame())
+        repeat(60) { frame() }
+        assertEquals(home, camera.worldPosition)
+        composition.dispose()
+    }
+
+    @Test
+    fun aCameraThatComesBackIsFramedAnewOnAnotherSubjectOrFromAnotherPlace() = runTest {
+        val other = object : RenderableNode(engine, 6) {
+            override var axisAlignedBoundingBox = Box(50f, 0f, 0f, 1f, 1f, 1f)
+        }
+        for (meanwhile in listOf("another subject", "another place")) {
+            studio()
+            stage.onTouch()
+            orbit.scrollUpdate(0, 0, 100f, 200f)
+            repeat(2) { frame() }
+            assertTrue(stage.cameraTaken)
+            stage.detach(camera)
+            val moved = meanwhile == "another place"
+            if (moved) camera.transform = Transform(Position(z = 9f))
+            stage.attach(camera, camera.transform)
+            assertTrue(meanwhile, frame(listOf(if (moved) subject else other)))
+            assertFalse(meanwhile, stage.cameraTaken)
+            stage.detach(camera)
+            fit.reset()
+            camera = FakeCamera()
+        }
     }
 
     @Test
@@ -623,7 +687,7 @@ class SceneCameraStateTest {
         assertEquals(1000f, camera.far, 0f)
 
         camera = FakeCamera().apply { focalLength = 85.0 }
-        stage.attach(camera.transform)
+        stage.attach(camera, camera.transform)
         assertTrue(frame())
         assertEquals(0.085, camera.focalLength, 1e-9)
     }
