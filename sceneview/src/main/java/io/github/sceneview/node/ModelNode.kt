@@ -8,6 +8,7 @@ import com.google.android.filament.VertexBuffer
 import com.google.android.filament.gltfio.Animator
 import com.google.android.filament.gltfio.FilamentAsset
 import dev.romainguy.kotlin.math.Float3
+import dev.romainguy.kotlin.math.Float4
 import dev.romainguy.kotlin.math.max
 import com.google.android.filament.Box
 import io.github.sceneview.Entity
@@ -39,6 +40,7 @@ import io.github.sceneview.model.model
 import io.github.sceneview.model.renderableEntities
 import io.github.sceneview.model.restPoseBoundingBox
 import io.github.sceneview.utils.intervalSeconds
+import io.github.sceneview.utils.scaling
 import java.util.WeakHashMap
 import kotlin.math.abs
 
@@ -218,8 +220,11 @@ open class ModelNode(
     val lightNodes = modelInstance.lightEntities.map {
         LightNode(modelInstance, it)
     }
-    val cameraNodes = modelInstance.camerasEntities.map {
-        CameraNode(modelInstance, it)
+    val cameraNodes = modelInstance.camerasEntities.map { entity ->
+        CameraNode(modelInstance, entity).apply {
+            fileScaling = fileCameraScalings.getOrPut(modelInstance.asset) { HashMap() }
+                .getOrPut(entity) { camera.scaling }
+        }
     }
     val emptyNodes = modelInstance.emptyNodeEntities.map {
         EmptyNode(modelInstance, it)
@@ -1153,6 +1158,9 @@ internal fun attachToParents(
 }
 
 private val initialModelTransforms = WeakHashMap<FilamentAsset, HashMap<Int, Transform>>()
+
+/** The scaling of each camera as loaded: a later node of the same model finds the one of the app. */
+private val fileCameraScalings = WeakHashMap<FilamentAsset, HashMap<Entity, Float4>>()
 
 /**
  * Animation history per instance, outliving the nodes that wrap it (#5318). Weak keys, like

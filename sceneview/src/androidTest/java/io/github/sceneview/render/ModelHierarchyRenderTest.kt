@@ -148,7 +148,7 @@ class ModelHierarchyRenderTest {
           }]
         }"""
 
-        fun rig(): ByteBuffer {
+        fun rig(file: String = RIG): ByteBuffer {
             val binary = ByteArrayOutputStream()
             val views = JSONArray()
             val accessors = JSONArray()
@@ -177,7 +177,7 @@ class ModelHierarchyRenderTest {
             put("VEC3", 3, floats(1.2f, 0f, 0.4f, -1f, 0.5f, 1f))
             put("VEC4", 4, floats(0f, 0.8660254f, 0f, 0.5f, 0f, 0.258819f, 0f, 0.9659258f))
 
-            val gltf = JSONObject(RIG).put("bufferViews", views).put("accessors", accessors)
+            val gltf = JSONObject(file).put("bufferViews", views).put("accessors", accessors)
                 .put("buffers", JSONArray("""[{"byteLength": ${binary.size()}}]"""))
             val json = gltf.toString().let { it.padEnd(it.length + (-it.length and 3)) }.toByteArray()
             val size = 28 + json.size + binary.size()
