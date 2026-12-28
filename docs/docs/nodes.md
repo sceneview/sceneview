@@ -429,7 +429,7 @@ SceneView(
 **Gotchas**
 
 - All heavy resources (`Engine`, `ModelLoader`, `MaterialLoader`) are **expensive** and must be `remember`'d across recompositions. Always use the `rememberXxx` helpers.
-- `cameraNode` defaults to `rememberCameraNode(engine)`, positioned at `Position(0f, 0.4f, 2.75f)` looking at the origin. Pass your own `rememberCameraNode(engine) { position = … }` only when you want a different start viewpoint.
+- `cameraNode` defaults to `rememberCameraNode(engine)`, positioned at `Position(0f, 0.4f, 2.75f)` looking at the origin. Pass your own `rememberCameraNode(engine) { position = … }` only when you want a different start viewpoint. Pass another camera later to change the view: from 4.88, gestures move the camera on screen, and each one keeps its own orbit. Remember each of them, and give two scenes on screen a camera each.
 - `mainLightNode` defaults to a shadow-casting directional light, and `environment` to a neutral IBL. The default `fillLightNode` is directional too: it counts only when `mainLightNode = null` ([one directional light at a time](#lightnode)). PBR materials only render black if all lights (`mainLightNode = null`, `fillLightNode = null`) and indirect lighting (`environment`) are removed.
 - From 4.87, [`ViewNode`](#viewnode) shares a window automatically. Use `viewNodeWindowManager` only to supply your own.
 

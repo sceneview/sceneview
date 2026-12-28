@@ -315,7 +315,7 @@ internal object StageDefaults {
 internal fun rememberStageCameraManipulator(
     cameraNode: CameraNode
 ): CameraGestureDetector.CameraManipulator =
-    rememberDefaultCameraManipulator(initialEyePosition = cameraNode.worldPosition)
+    rememberDefaultCameraManipulator(cameraNode)
         .also { StageDefaults.mark(it) }
 
 /**
@@ -352,7 +352,8 @@ internal class StageState {
     private var restingPose: Transform? = null
 
     /** A camera came since the last [frame], and the content that stays is framed for it. */
-    private var attached = false
+    var attached = false
+        private set
 
     /**
      * The app moves a camera that has no manipulator, from an animation or a button: it is the
@@ -365,7 +366,16 @@ internal class StageState {
     private var homeDistance = 0f
     private var returnClip: ClipPlanes? = null
     private class ClipPlanes(val near: Float, val far: Float)
-    private val framedNodes: MutableSet<Node> = Collections.newSetFromMap(WeakHashMap())
+    private var framedNodes = weakNodes()
+    private fun weakNodes(): MutableSet<Node> = Collections.newSetFromMap(WeakHashMap())
+
+    /** The cameras that left while [cameraTaken]: they come back as the person left them. */
+    private val takenCameras = WeakHashMap<CameraNode, TakenCamera>()
+    private class TakenCamera(
+        val orbit: CameraGestureDetector.DefaultCameraManipulator,
+        val clip: ClipPlanes,
+        val framedNodes: MutableSet<Node>,
+    )
 
     /**
      * The person has turned, moved or zoomed the scene since it was framed. The camera is theirs:
@@ -414,15 +424,28 @@ internal class StageState {
     ): CameraGestureDetector.CameraManipulator? =
         if (plan.framing && plan.orbit) manipulator ?: other else other
 
-    /** Starts on a camera that stands at [pose] before anything moves it. */
-    fun attach(pose: Transform) {
+    /** Starts on a [cameraNode] that stands at [pose] before anything moves it. */
+    fun attach(cameraNode: CameraNode, pose: Transform) {
         restingPose = pose
         // The latched fit was for the previous camera.
         attached = true
+        val taken = takenCameras.remove(cameraNode) ?: return
+        if (!plan.orbit || !cameraNode.isWhereLeftBy(taken.orbit)) return
+        setLens(cameraNode)
+        cameraNode.near = taken.clip.near
+        cameraNode.far = taken.clip.far
+        framedNodes = taken.framedNodes
+        manipulator = taken.orbit
+        cameraTaken = true
+        settled = true
     }
 
     /** Gives [cameraNode] back as it was, but for where it stands. */
     fun detach(cameraNode: CameraNode) {
+        manipulator?.takeIf { cameraTaken }?.let { orbit ->
+            val clip = ClipPlanes(cameraNode.near, cameraNode.far)
+            takenCameras[cameraNode] = TakenCamera(orbit, clip, framedNodes)
+        }
         giveLensBack(cameraNode)
         clear()
     }
@@ -637,7 +660,7 @@ internal class StageState {
         callerLens = null
         touched = false
         homeEye = null
-        framedNodes.clear()
+        framedNodes = weakNodes()
         ground?.hide()
     }
 }
@@ -685,7 +708,7 @@ internal fun rememberStageState(
 
     DisposableEffect(state, cameraNode, plan.framing) {
         if (plan.framing) {
-            state.attach(firstPose)
+            state.attach(cameraNode, firstPose)
             requestRender()
         }
         onDispose {

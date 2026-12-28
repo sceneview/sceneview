@@ -145,6 +145,75 @@ class AbandonedTouchStreamTest {
         assertEquals(listOf("scrollEnd", "grabEnd", "stopInertia"), manipulator.calls)
     }
 
+    // ── Another camera takes the scene, with its manipulator ─────────────────────────────────────
+
+    @Test
+    fun `another camera takes the finger from where it is`() {
+        orbitWithoutUp()
+
+        val next = RecordingManipulator()
+        camera.handOver(next)
+        // Without a momentum to resume when it comes back.
+        assertEquals(listOf("grabEnd", "stopInertia"), manipulator.calls)
+        manipulator.calls.clear()
+        camera(MotionEvent.ACTION_MOVE, 162f)
+        camera(MotionEvent.ACTION_MOVE, 170f)
+
+        // Before: [grabUpdate(162), grabUpdate(170)], from a grab it never had.
+        assertEquals(emptyList<String>(), next.calls)
+        for (x in 180..200 step 10) camera(MotionEvent.ACTION_MOVE, x.toFloat())
+        assertEquals(listOf("grabBegin(186)", "grabUpdate(190)", "grabUpdate(200)"), next.calls)
+        assertEquals(emptyList<String>(), manipulator.calls)
+    }
+
+    @Test
+    fun `a manipulator released with its camera does not stop the next one`() {
+        val released = object : CameraGestureDetector.CameraManipulator by manipulator {
+            override fun grabEnd() = error("released")
+            override fun scrollEnd() = error("released")
+            override fun stopInertia() = error("released")
+        }
+        orbitWithoutUp()
+        camera.cameraManipulator = released
+
+        val next = RecordingManipulator()
+        camera.handOver(next)
+        for (x in listOf(162f, 190f, 200f)) camera(MotionEvent.ACTION_MOVE, x)
+
+        assertEquals(listOf("grabBegin(186)", "grabUpdate(190)", "grabUpdate(200)"), next.calls)
+    }
+
+    @Test
+    fun `one manipulator for both cameras keeps its gesture`() {
+        orbitWithoutUp()
+
+        camera.handOver(manipulator)
+        camera(MotionEvent.ACTION_MOVE, 170f)
+
+        assertEquals(listOf("grabUpdate(170)"), manipulator.calls)
+    }
+
+    @Test
+    fun `an orbit wrapped anew on the same camera keeps its gesture`() {
+        orbitWithoutUp()
+
+        camera.cameraManipulator = object : CameraGestureDetector.CameraManipulator by manipulator {}
+        camera(MotionEvent.ACTION_MOVE, 170f)
+
+        assertEquals(listOf("grabUpdate(170)"), manipulator.calls)
+    }
+
+    @Test
+    fun `a momentum ends with the manipulator it moves`() {
+        orbitWithoutUp()
+        camera(MotionEvent.ACTION_UP, 160f)
+        manipulator.calls.clear()
+
+        camera.handOver(null)
+
+        assertEquals(listOf("stopInertia"), manipulator.calls)
+    }
+
     // ── Editable nodes ───────────────────────────────────────────────────────────────────────────
 
     private class RecordingNode(private val label: String, private val calls: MutableList<String>) :

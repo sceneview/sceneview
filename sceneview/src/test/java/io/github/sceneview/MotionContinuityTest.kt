@@ -183,7 +183,7 @@ class MotionContinuityTest {
     @Test
     fun aManipulatorArrivingAfterNoneGlidesFromTheShownCamera() {
         val continuity = CameraSwapContinuity()
-        continuity.clearSource()
+        continuity.cutTo(null)
         val shown = pose(Position(0f, 0.4f, 2.75f))
         val out = continuity.resolve(
             Any(), pose(Position(0f, 0f, 9f)), 1f / 60f, canBlend = true
