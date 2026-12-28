@@ -171,7 +171,9 @@ it("says which version a sample needs, next to a dependency that may be older", 
   const parts = await dispatchTool("get_sample", { scenario: "model-parts" });
   expect(parts.content[0].text).toContain("- SceneView 4.88 or later for the marker color");
   const viewer = await dispatchTool("get_sample", { scenario: "model-viewer" });
-  expect(viewer.content[0].text).not.toContain("or later:");
+  expect(viewer.content[0].text).toContain(
+    "- SceneView 4.88 or later for `ModelNode(fileLocation)`"
+  );
 });
 
 it("says that a raw .splat file needs 4.84, where an agent reads how to load a scan", async () => {

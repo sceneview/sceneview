@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
+import io.github.sceneview.math.Position
 import io.github.sceneview.rememberSplatCloud
 import kotlin.random.Random
 
@@ -53,7 +54,7 @@ fun SplatViewer(file: String = "https://sceneview.dev/web-demo/models/splats/rai
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
             SceneView(modifier = Modifier.fillMaxSize(), stage = SceneStage.Studio) {
-                cloud?.let { SplatNode(splatCloud = it, scaleToUnits = 1f, shownSplats = shown) }
+                cloud?.let { SplatNode(splatCloud = it, shownSplats = shown, scaleToUnits = 1f, centerOrigin = Position(0f)) }
             }
             if (cloud == null) CircularProgressIndicator()
         }
@@ -63,6 +64,8 @@ fun SplatViewer(file: String = "https://sceneview.dev/web-demo/models/splats/rai
 ```
 
 ## What the slider changes
+
+- From 4.88, `SplatNode(file)` centers the scan. The slider needs the cloud form, which keeps the original pivot by default. `centerOrigin = Position(0f)` keeps the same framing when you switch.
 
 - `scaleToUnits` sizes the longest side of the subject to one meter. The studio camera frames it and the node sorts the splats as you orbit.
 - `shownSplats` says which splats to draw. Here a random share of them stays, so the scan thins out evenly. The full cloud stays in memory.

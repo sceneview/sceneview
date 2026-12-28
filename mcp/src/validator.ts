@@ -98,7 +98,7 @@ function composableCalls(code: string): ComposableCall[] {
 
   const calls: ComposableCall[] = [];
   for (const call of [...findCalls(blanked, "[A-Za-z]\\w*"), ...bare]) {
-    const overloads = composableOverloads(call.name);
+    let overloads = composableOverloads(call.name);
     if (!overloads || otherNames.has(call.name)) continue;
     // `fun create(): Scene {` returns Filament's own.
     if (DEPRECATED_SCENES[call.name] && /:\s*$/.test(blanked.slice(0, call.start))) continue;
@@ -112,6 +112,17 @@ function composableCalls(code: string): ComposableCall[] {
           )
         : [];
     const names = args.flatMap((arg) => /^(\w+)\s*=(?!=)/.exec(arg)?.[1] ?? []);
+    // Narrow only when the caller identifies the overload. A variable could hold either
+    // a path or an instance. A string literal identifies the file overload.
+    if (FILE_CALLS.has(call.name)) {
+      const path = names.includes("fileLocation") || /^"+\s*"+$/.test(args[0] ?? "");
+      const legacy =
+        names.some((name) => ["modelInstance", "splatCloud", "assetReady"].includes(name)) ||
+        (call.name === "AutoPlacementScene" && /^(true|false)$/.test(args[0] ?? ""));
+      if (path || legacy) {
+        overloads = overloads.filter((params) => (params[0]?.name === "fileLocation") === path);
+      }
+    }
     // `Scene(id = 3)` can be a type of the app.
     if (
       call.name === "Scene" &&
@@ -204,8 +215,10 @@ function currentForm(call: ComposableCall, dropped: string): string {
   return `\`${call.name}(${form.map(declared).join(", ")})\``;
 }
 
+const FILE_CALLS = new Set(["ModelNode", "SplatNode", "AutoPlacementScene"]);
+
 const DECLARE_NODES =
-  "Declare each node in the block instead of a `childNodes` list: `SceneView { rememberModelInstance(modelLoader, path)?.let { ModelNode(modelInstance = it) } }`.";
+  "Declare each node in the block. From 4.88 use `SceneView { ModelNode(path) }`.";
 
 const VERTEX_COLOR_HINT = " For vertex data, write `vertexColor = …, materialInstance = paint`.";
 
@@ -218,7 +231,7 @@ const ARGUMENT_SOURCE: Record<string, string> = {
   engine: "Pass `rememberEngine()`, hoisted at screen level and shared.",
   environmentLoader: "Pass `rememberEnvironmentLoader(engine)`.",
   materialLoader: "Pass `rememberMaterialLoader(engine)`.",
-  modelInstance: "Load it with `rememberModelInstance(modelLoader, …)?.let { … }`.",
+  modelInstance: "Load it with `rememberModelInstance(modelLoader, path)?.let { … }`.",
   modelLoader: "Pass `rememberModelLoader(engine)`.",
   viewContent: 'Use a trailing lambda, e.g. `ViewNode { Text("Hello") }`.',
 };
@@ -593,7 +606,7 @@ const RULES: Rule[] = [
           issues.push({
             severity: "warning",
             rule: "api/shared-model-instance",
-            message: `This loop gives \`${name}\`, one \`ModelInstance\`, to several \`ModelNode\`s. They move the same entities and draw a ghost. Load one per node, inside the loop: \`rememberModelInstance(modelLoader, path)?.let { ModelNode(modelInstance = it) }\`.`,
+            message: `This loop gives \`${name}\`, one \`ModelInstance\`, to several \`ModelNode\`s. They move the same entities and draw a ghost. Load one per node inside the loop. From 4.88 use \`ModelNode(path)\`. Earlier versions use \`rememberModelInstance(modelLoader, path)?.let { ModelNode(modelInstance = it) }\`.`,
             line: lineOf(code, open + use),
           });
           break;
@@ -853,7 +866,7 @@ const RULES: Rule[] = [
           severity: "warning",
           rule: "composable/prefer-remember-model-instance",
           message:
-            "`modelLoader.createModelInstance()` blocks the main thread. In composables, use `rememberModelInstance(modelLoader, path)` — it loads asynchronously, returns `null` while loading, and recomposes when ready.",
+            "`modelLoader.createModelInstance()` blocks the main thread. From 4.88 use `ModelNode(path)` in the scene. For the instance use `rememberModelInstance(modelLoader, path)` and guard the result with `?.let`.",
           line: lineOf(code, index),
         });
       }
@@ -1525,7 +1538,7 @@ const RULES: Rule[] = [
           severity: "error",
           rule: "api/remember-model-missing-loader",
           message:
-            "`rememberModelInstance` requires a `ModelLoader`. Add `val modelLoader = rememberModelLoader(engine)` and pass it as the first parameter.",
+            "`rememberModelInstance` requires a `ModelLoader`. Use `rememberModelInstance(modelLoader, path)` in the scene, or simply `ModelNode(path)` from 4.88. Outside the scene use `val modelLoader = rememberModelLoader(engine)`.",
           line: lineOf(code, call.start),
         });
       }
@@ -1804,8 +1817,7 @@ const RULES: Rule[] = [
   },
 
   {
-    // `SurfaceType.TextureView`: an entry that sounds right and does not exist. Enums and sealed
-    // types are the closed lists of the API, so what follows the dot is known.
+    // `SurfaceType.TextureView`: an entry that sounds right and does not exist.
     id: "symbols/unknown-choice",
     severity: "error",
     check(code) {
@@ -1841,18 +1853,34 @@ const RULES: Rule[] = [
       const blanked = blankCommentsAndStrings(code);
       const otherNames = namesFromElsewhere(blanked);
       const value = /(?<![=!<>])=\s*(([A-Z]\w*)\.([A-Z]\w*))[^\S\n]*(?=[,)}\n]|$)/g;
-      return [...blanked.matchAll(value)].flatMap(([whole, written, type, entry], index, all) => {
-        const at = all[index]?.index ?? 0;
-        const parameters = otherNames.has(type) ? undefined : choiceParameters(type, entry);
-        const isAlias = /\btypealias\s+\w+\s*$/.test(blanked.slice(0, at));
-        if (parameters === undefined || isAlias || !choicesOf(type).includes(entry)) return [];
-        return {
-          severity: "error" as const,
-          rule: "symbols/class-as-value",
-          message: `\`${written}\` is a class, not a value: create one with \`${written}(${parameters})\`.`,
-          line: lineOf(code, at + whole.indexOf(written)),
-        };
-      });
+      const issues = [...blanked.matchAll(value)].flatMap(
+        ([whole, written, type, entry], index, all) => {
+          const at = all[index]?.index ?? 0;
+          const parameters = otherNames.has(type) ? undefined : choiceParameters(type, entry);
+          const isAlias = /\btypealias\s+\w+\s*$/.test(blanked.slice(0, at));
+          if (parameters === undefined || isAlias || !choicesOf(type).includes(entry)) return [];
+          return {
+            severity: "error" as const,
+            rule: "symbols/class-as-value",
+            message: `\`${written}\` is a class, not a value: create one with \`${written}(${parameters})\`.`,
+            line: lineOf(code, at + whole.indexOf(written)),
+          };
+        }
+      );
+      if (!otherNames.has("AssetLoadState")) {
+        const check =
+          /(?:[!=]==?\s*AssetLoadState\.Failed(?=\s*(?:[)}&|;]|$))|(?:^|[\n{;,])\s*AssetLoadState\.Failed\s*->)/g;
+        for (const match of blanked.matchAll(check)) {
+          issues.push({
+            severity: "error",
+            rule: "symbols/class-as-value",
+            message:
+              "Match failures with `is AssetLoadState.Failed` and read `state.error`. Include `else` in a `when` expression for future states.",
+            line: lineOf(code, match.index + match[0].indexOf("AssetLoadState")),
+          });
+        }
+      }
+      return issues;
     },
   },
 
@@ -1996,7 +2024,7 @@ const RULES: Rule[] = [
           severity: "error" as const,
           rule: "api/model-node-apply",
           message:
-            "The ModelNode composable returns Unit. Pass properties to the call, for example `ModelNode(modelInstance = model, isEditable = true, apply = { isScaleEditable = false })`.",
+            "The ModelNode composable returns Unit. From 4.88 use `ModelNode(path, isEditable = true, apply = { isScaleEditable = false })`. The instance form also takes `apply`.",
           line: call.line,
         }));
     },
@@ -2034,6 +2062,27 @@ const RULES: Rule[] = [
             line: call.line,
           });
         const isNode = call.name.endsWith("Node");
+        if (
+          call.name === "AutoPlacementScene" &&
+          call.overloads.every((params) => params[0]?.name === "fileLocation") &&
+          /^\{\s*\w+\s*(?::\s*[\w.]+\s*)?->/.test(call.lambda ?? "")
+        ) {
+          report(
+            'The trailing block adds children to the placed model. Observe loading with `AutoPlacementScene(path, onState = { state = it }) { Hotspot(Position(), "Seat") }`.'
+          );
+        }
+        if (
+          FILE_CALLS.has(call.name) &&
+          call.args.some(
+            (arg, index) =>
+              (index === 0 && arg === "null") ||
+              /^(fileLocation|modelInstance|splatCloud|assetReady)\s*=\s*null$/.test(arg)
+          )
+        ) {
+          report(
+            `\`${call.name}\` requires a non-null argument. Guard a nullable value with \`?.let\`.`
+          );
+        }
         if (isNode && call.passesEngine && !parameters.has("engine")) {
           report(
             `The \`${call.name}\` composable takes no \`engine\`: \`SceneView { }\` provides it.`
@@ -2081,11 +2130,17 @@ const RULES: Rule[] = [
             continue;
           }
           const hint =
-            name === "childNodes"
-              ? ` ${DECLARE_NODES}`
-              : name === "planeDetection" && call.name === "ARSceneView"
-                ? " Plane detection is on by default. Use `planeFindingMode = Config.PlaneFindingMode.HORIZONTAL` for horizontal surfaces or `Config.PlaneFindingMode.DISABLED` to turn it off. `planeRenderer = false` only hides the grid."
-                : didYouMean(name, parameters);
+            call.name === "ModelNode" && name === "onTap"
+              ? " To tap a part, use `onPartTap = { hit -> hit.part.setColor(Color.Red) }` with a path (4.88+) or an instance."
+              : call.name === "SplatNode" &&
+                  parameters.has("fileLocation") &&
+                  ["splatCount", "shownSplats", "apply", "cameraPositionProvider"].includes(name)
+                ? " Use `rememberSplatCloud(path)?.let { SplatNode(it, centerOrigin = Position(0f), …) }` to keep the path form's centering."
+                : name === "childNodes"
+                  ? ` ${DECLARE_NODES}`
+                  : name === "planeDetection" && call.name === "ARSceneView"
+                    ? " Plane detection is on by default. Use `planeFindingMode = Config.PlaneFindingMode.HORIZONTAL` for horizontal surfaces or `Config.PlaneFindingMode.DISABLED` to turn it off. `planeRenderer = false` only hides the grid."
+                    : didYouMean(name, parameters);
           report(`\`${call.name}\` has no parameter \`${name}\`.${hint}`);
         }
       }
@@ -2106,6 +2161,33 @@ const RULES: Rule[] = [
         if (/\.\.\.|…/.test(source.slice(call.start, call.end))) continue;
         const missing = missingArguments(call);
         if (!missing?.length) continue;
+        if (
+          FILE_CALLS.has(call.name) &&
+          missingFrom(call, call.overloads).some(
+            (args) => args.length === 1 && args[0].name === "fileLocation"
+          )
+        ) {
+          const full = call.overloads.find(
+            (params) =>
+              params[0].name !== "fileLocation" &&
+              call.names.every((name) => params.some((p) => p.name === name))
+          );
+          const alternative = full
+            ? " The full form takes " +
+              full
+                .filter((p) => !p.optional)
+                .map((p) => `\`${declared(p)}\``)
+                .join(" and ") +
+              "."
+            : "";
+          issues.push({
+            severity: "error",
+            rule: "symbols/missing-argument",
+            message: `Missing \`fileLocation: String\`. From 4.88 use \`${call.name}(fileLocation = path)\`.${alternative}`,
+            line: call.line,
+          });
+          continue;
+        }
         const list = missing.map((parameter) => `\`${declared(parameter)}\``);
         const hint = missing.map(({ name }) => ARGUMENT_SOURCE[name]).find(Boolean);
         issues.push({

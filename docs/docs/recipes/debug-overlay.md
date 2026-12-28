@@ -16,6 +16,8 @@ Add `implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")` to
 
 ## Android (Kotlin + Jetpack Compose)
 
+Needs SceneView 4.88 or later for `DebugOverlay` and loading models by path.
+
 Add `DebugOverlay()` inside `SceneView` or `ARSceneView`. Drag to orbit the chair, then let the camera settle.
 
 ```kotlin
@@ -23,16 +25,13 @@ import androidx.compose.runtime.Composable
 import io.github.sceneview.ExperimentalSceneViewApi
 import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
-import io.github.sceneview.rememberModelInstance
 
 @OptIn(ExperimentalSceneViewApi::class)
 @Composable
 fun ProfiledScene() {
     SceneView(stage = SceneStage.Studio) {
         DebugOverlay()
-        rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")?.let {
-            ModelNode(modelInstance = it, scaleToUnits = 1f)
-        }
+        ModelNode("https://sceneview.dev/models/platforms/SheenChair.glb", scaleToUnits = 1f)
     }
 }
 ```

@@ -1782,7 +1782,7 @@ private const val NOMINAL_INERTIA_FRAME_SECONDS = 1f / 60f
  * `surface-container`, dark-scheme value (`DESIGN.md`), in both themes: the cover stands in for
  * the camera image, and the coaching scrim and its dark-scheme accents ([CoachColors]) sit on it.
  */
-private val CameraStartupCoverColor = Color(0xFF1D2026)
+internal val CameraStartupCoverColor = Color(0xFF1D2026)
 
 /** Largest step one frame advances a node-edit coast by — a stall resumes, it never jumps. */
 private const val MAX_INERTIA_FRAME_SECONDS = 0.05f

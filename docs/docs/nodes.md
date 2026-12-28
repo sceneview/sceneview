@@ -419,10 +419,8 @@ SceneView(
     mainLightNode = rememberMainLightNode(engine),
     environment = rememberEnvironment(environmentLoader)
 ) {
-    // ─ nodes go here ─
-    rememberModelInstance(modelLoader, "models/helmet.glb")?.let { instance ->
-        ModelNode(modelInstance = instance, scaleToUnits = 1f)
-    }
+    // From 4.88, use the loader above directly from the scene.
+    ModelNode("models/helmet.glb", scaleToUnits = 1f)
 }
 ```
 
@@ -636,11 +634,37 @@ fun Node(
 
 ## ModelNode
 
-glTF/GLB models with optional animation playback.
+From 4.88, `SceneView { ModelNode("models/chair.glb") }` loads an asset, absolute file path, file or content URI, or HTTP(S) URL. The same call works inside `ARSceneView` and `AnchorNode`. For automatic placement, use `AutoPlacementScene("models/chair.glb")`.
+
+Change the path in place to keep the current model while the next file loads and if it fails. Each call owns one instance and releases it on exit. Copies share the HTTP download. There is no placeholder. Failures go to Logcat.
+
+Pass `onState = { status = it }` to receive `io.github.sceneview.AssetLoadState.Loading`, then `Available` or `is AssetLoadState.Failed` with `error`. Use an `else` branch in a `when` expression. Clear any screen indicator when removing the node because a canceled request has no final callback. `Available` means the node can use the file. For texture progress, use `rememberModelLoadState`.
+
+Both forms take `animationName`, `onPartTap` and `apply`. The trailing lambda declares child nodes. Before 4.88 or to share the instance with the rest of the screen, use `rememberModelInstance(modelLoader, path)?.let { ModelNode(modelInstance = it) }`.
 
 ### Signature
 
 ```kotlin
+// From 4.88
+fun ModelNode(
+    fileLocation: String,
+    autoAnimate: Boolean = true,
+    animationName: String? = null,
+    animationLoop: Boolean = true,
+    animationSpeed: Float = 1f,
+    scaleToUnits: Float? = null,
+    centerOrigin: Position? = null,
+    position: Position = Position(0f),
+    rotation: Rotation = Rotation(0f),
+    scale: Scale = Scale(1f),
+    isVisible: Boolean = true,
+    isEditable: Boolean = false,
+    onPartTap: ((hit: ModelPartHit) -> Unit)? = null,
+    apply: io.github.sceneview.node.ModelNode.() -> Unit = {},
+    onState: ((AssetLoadState) -> Unit)? = null,
+    content: (@Composable NodeScope.() -> Unit)? = null
+)
+
 fun ModelNode(
     modelInstance: ModelInstance,
     autoAnimate: Boolean = true,
@@ -707,44 +731,41 @@ on `scaleToUnits` there. Nothing else reads this box.
 <div class="sv-node-demo__code" markdown="1">
 
 ```kotlin
-val statue = rememberModelInstance(
-    modelLoader,
-    "models/polyhaven_gothic_statue.glb"
+// From 4.88
+ModelNode(
+    "models/polyhaven_gothic_statue.glb",
+    scaleToUnits = 1.7f,
+    centerOrigin = Position(y = -1f)
 )
-
-statue?.let {
-    ModelNode(
-        modelInstance = it,
-        scaleToUnits = 1.7f,
-        centerOrigin = Position(y = -1f)
-    )
-}
 ```
 
 </div>
 </div>
 
-Drive animations reactively by state (`autoAnimate = false`):
+From 4.88, keep the same path to change clips, tint a material on creation and highlight the part you tap. The clip names must match your file.
 
 ```kotlin
-val instance = rememberModelInstance(modelLoader, "models/helmet.glb")
-var walking by remember { mutableStateOf(false) }
+import androidx.compose.ui.graphics.Color
 
-instance?.let {
-    ModelNode(
-        modelInstance = it,
-        scaleToUnits = 1f,
-        autoAnimate = false,
-        animationName = if (walking) "Walk" else "Idle",
-        position = Position(0f, 0f, -2f)
-    )
-}
+var walking by remember { mutableStateOf(false) }
+ModelNode(
+    "models/robot.glb",
+    animationName = if (walking) "Walk" else "Idle",
+    scaleToUnits = 1f,
+    onPartTap = {
+        walking = !walking
+        it.part.setColor(Color.Red)
+    },
+    apply = {
+        parts.filter { it.materialName == "Body" }.forEach { it.setColor(Color.Blue, keepTexture = true) }
+    },
+)
 ```
 
 ### Gotchas
 
 - **`scaleToUnits` and `scale` are mutually exclusive.** When `scaleToUnits != null`, the `scale` parameter is **ignored** — the model's scale is computed from its bounding box.
-- **Switching animations:** provide `animationName` as reactive state, set `autoAnimate = false`. The previous animation is stopped automatically when `animationName` changes. Before 4.83.1, going from `null` to a name did not wake a scene that sleeps: call `node.requestRender()` too.
+- **Switching animations** works by changing `animationName` in Compose state. SceneView stops the previous named clip automatically. Before 4.83.1, going from `null` to a name did not wake a scene that sleeps: call `node.requestRender()` too.
 - **`centerOrigin` picks the origin of the node:** a point of the bounding box, `-1..1` per axis, `0` being its center. `Position(0f, 0f, 0f)` centers the model on its node, `Position(0f, -1f, 0f)` stands it there, `null` keeps the pivot of the file. Since 4.85, that point is the origin of the node: `rotation`, `scale` and two fingers turn and scale the model about it, and `position` says where it goes, with nothing added. Read once, when the node is created, like `scaleToUnits`. Up to 4.84 the node itself was moved: see [Migration](migration.md).
 - **Tapping one part of the model:** `onPartTap = { hit -> hit.part.setColor(Color.Red) }` gives the part under the finger, the seat and not only the chair, and the point touched, `hit.worldPosition`; `hit.part.reset()` undoes. See [Tap a Part of a Model](recipes/model-parts.md).
 - **`animationName != null` takes precedence over `autoAnimate`** — `ModelNode` passes `autoAnimate && animationName == null` to the underlying node so it does not double-play when a named animation is requested. Set `autoAnimate = false` if you also want no animation to play when `animationName` is `null`.
@@ -754,16 +775,14 @@ instance?.let {
 ## Hotspot
 
 From 4.88 on Android, add a point of interest directly inside a `ModelNode` in
-`SceneView` or `ARSceneView`. A tap opens a note next to the button. The target stays 48 dp
+`SceneView` or `ARSceneView`, or in the trailing block of `AutoPlacementScene(path)`. A tap opens a note next to the button. The target stays 48 dp
 across when you zoom, and TalkBack reads its text.
 
 ```kotlin
 SceneView(stage = SceneStage.Studio) {
     val url = "https://sceneview.dev/models/platforms/ChronographWatch.glb"
-    rememberModelInstance(modelLoader, url)?.let { watch ->
-        ModelNode(watch, scaleToUnits = 1f) {
-            Hotspot(Position(2.13f, 0f, 0.99221f), "Crown", part = "Button Metal")
-        }
+    ModelNode(url, scaleToUnits = 1f) {
+        Hotspot(Position(2.13f, 0f, 0.99221f), "Crown", part = "Button Metal")
     }
 }
 ```
@@ -809,25 +828,30 @@ Hardware-instanced 3D Gaussian splat renderer for `.spz`, INRIA `.ply`, and `.sp
 <div class="sv-node-demo__code" markdown="1">
 
 ```kotlin
-val cloud = rememberSplatCloud(
-    "splats/raccoon_family.spz"
-)
-
-cloud?.let {
-    SplatNode(
-        splatCloud = it,
-        splatCount = it.count,
-        position = Position(0f, 0f, -2f)
-    )
-}
+// From 4.88
+SplatNode("splats/raccoon_family.spz", position = Position(0f, 0f, -2f))
 ```
 
 </div>
 </div>
 
+`SplatNode(path)` centers the subject for Studio. `SplatNode(cloud)` keeps the original pivot. Switching to a cloud can move the scan. Use `SplatNode(cloud, centerOrigin = Position(0f))` to keep it centered or pass `centerOrigin = null` in both forms to keep the original pivot. As with `ModelNode`, `onState` reports each request and a replacement keeps the last successful scan. Use the cloud form to share a decoded scan or adjust the number of splats.
+
 ### Signature {#splatnode-signature}
 
 ```kotlin
+// From 4.88
+fun SplatNode(
+    fileLocation: String,
+    scaleToUnits: Float? = null,
+    centerOrigin: Position? = Position(0f),
+    position: Position = Position(0f),
+    rotation: Rotation = Rotation(0f),
+    scale: Scale = Scale(1f),
+    onState: ((AssetLoadState) -> Unit)? = null,
+    content: (@Composable NodeScope.() -> Unit)? = null
+)
+
 fun SplatNode(
     splatCloud: SplatCloud,
     cameraPositionProvider: (() -> Position)? = null,

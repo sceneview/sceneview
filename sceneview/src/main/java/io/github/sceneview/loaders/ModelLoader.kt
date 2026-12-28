@@ -640,6 +640,8 @@ class ModelLoader(
      *
      * A failed read of the main file is logged and handed to [onReadFailed]. The default returns `null`.
      * [awaitModelInstance] and [loadModelForSnapshot] rethrow the original exception.
+     * [onFailure] lets a node keep the cause of a failed load without changing the loader's
+     * policy on unsupported extensions or waiting for texture uploads.
      *
      * [onProgress] gets the [Stage.Reading] and [Stage.Creating] steps, from whichever thread
      * reached them (see [awaitModelInstance], which hands them to the main thread).
@@ -649,19 +651,21 @@ class ModelLoader(
         resourceResolver: (resourceFileName: String) -> String,
         create: (Buffer) -> Model?,
         onProgress: ((ModelLoadProgress) -> Unit)? = null,
+        onFailure: (Throwable) -> Unit = {},
         onDestroyedMeanwhile: () -> Unit = {
             Log.w(TAG, "${fileLocation.withoutQueryOrFragment()} was destroyed while it loaded")
+            onFailure(IllegalStateException("The model was destroyed while it loaded"))
         },
         onUnsupported: (UnsupportedGltfExtensionException) -> Unit = ::logUnsupported,
-        onRefused: (GltfLimitException) -> Unit = {},
-        onUnreadable: (RuntimeException) -> Unit = {},
-        onReadFailed: (Exception) -> Unit = {},
+        onRefused: (GltfLimitException) -> Unit = onFailure,
+        onUnreadable: (RuntimeException) -> Unit = onFailure,
+        onReadFailed: (Exception) -> Unit = onFailure,
         unit: ModelUnit? = null,
         onLoadBegun: (Model) -> R,
     ): R? = ModelLoadsInFlight.track {
         loadModelThenTracked(
             fileLocation, resourceResolver, create, onProgress, onDestroyedMeanwhile,
-            onUnsupported, onRefused, onUnreadable, onReadFailed, unit, onLoadBegun,
+            onUnsupported, onFailure, onRefused, onUnreadable, onReadFailed, unit, onLoadBegun,
         )
     }
 
@@ -673,6 +677,7 @@ class ModelLoader(
         onProgress: ((ModelLoadProgress) -> Unit)?,
         onDestroyedMeanwhile: () -> Unit,
         onUnsupported: (UnsupportedGltfExtensionException) -> Unit,
+        onFailure: (Throwable) -> Unit,
         onRefused: (GltfLimitException) -> Unit,
         onUnreadable: (RuntimeException) -> Unit,
         onReadFailed: (Exception) -> Unit,
@@ -689,6 +694,7 @@ class ModelLoader(
             readModelFile(
                 fileLocation,
                 onProgress?.let { report -> { read: Float -> report(ModelLoadProgress(Stage.Reading, READING_END * read)) } },
+                onFailure,
             )
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -700,6 +706,7 @@ class ModelLoader(
             return null
         } ?: run {
             Log.w(TAG, "Could not read $logPath")
+            onFailure(IOException("Could not read $logPath"))
             return null
         }
         // A load abandoned while it read (its screen rotated away) stops here and frees the file,
@@ -714,7 +721,7 @@ class ModelLoader(
         val source = try {
             // A GLB that has to be copied to drop an extension (see GltfMaterialCompatibility) needs
             // a second array of its size: the same heap as the read, the same recovery.
-            afterAbandonedLoadsOnOutOfMemory(fileLocation, "prepare") {
+            afterAbandonedLoadsOnOutOfMemory(fileLocation, "prepare", onFailure) {
                 withContext(Dispatchers.Default) {
                     // The loader read these bytes itself: nobody else holds them.
                     // No step suspends: an abandoned load would otherwise run them all, holding the file.
@@ -750,8 +757,10 @@ class ModelLoader(
         } ?: run {
             if (lifecycle.canCreate) {
                 Log.w(TAG, "Could not parse $logPath")
+                onFailure(IllegalArgumentException("Could not parse $logPath"))
             } else {
                 Log.w(TAG, "Not loading $logPath: this ModelLoader or its Engine was destroyed")
+                onFailure(IllegalStateException("The ModelLoader or its Engine was destroyed"))
             }
             return null
         }
@@ -770,7 +779,7 @@ class ModelLoader(
                 val bufferUris = kinds.buffers
                 val locations = uris.associateWith(resourceResolver)
                 val resources = uris.mapNotNull { uri ->
-                    loadResourceOrNull(logPath, locations.getValue(uri), isBuffer = uri in bufferUris)
+                    loadResourceOrNull(logPath, locations.getValue(uri), isBuffer = uri in bufferUris, onFailure)
                         ?.let { data ->
                             // Only an external WebP image is converted, off the main thread; never
                             // a buffer, even one whose bytes start with a WebP of their own.
@@ -858,6 +867,7 @@ class ModelLoader(
             }
         } catch (failure: UnloadableModelException) {
             Log.w(TAG, "${failure.message}; the model was destroyed")
+            onFailure(failure)
             null
         }
     }
@@ -865,8 +875,12 @@ class ModelLoader(
     /**
      * Reads [fileLocation] for [loadModelThen], with the recovery of [afterAbandonedLoadsOnOutOfMemory].
      */
-    private suspend fun readModelFile(fileLocation: String, onRead: ((Float) -> Unit)?): Buffer? =
-        afterAbandonedLoadsOnOutOfMemory(fileLocation, "read") {
+    private suspend fun readModelFile(
+        fileLocation: String,
+        onRead: ((Float) -> Unit)?,
+        onFailure: (Throwable) -> Unit = {},
+    ): Buffer? =
+        afterAbandonedLoadsOnOutOfMemory(fileLocation, "read", onFailure) {
             FileLoader.loadFileBuffer(context, fileLocation, onRead)
         }
 
@@ -880,6 +894,7 @@ class ModelLoader(
     private suspend fun <T : Any> afterAbandonedLoadsOnOutOfMemory(
         fileLocation: String,
         what: String,
+        onFailure: (Throwable) -> Unit,
         step: suspend () -> T?,
     ): T? {
         try {
@@ -903,12 +918,13 @@ class ModelLoader(
         // collection itself before it throws OutOfMemoryError on the retry's allocation.
         return try {
             step()
-        } catch (_: OutOfMemoryError) {
+        } catch (error: OutOfMemoryError) {
             currentCoroutineContext().ensureActive()
             Log.e(
                 TAG,
                 "OutOfMemoryError trying to $what $logPath (heap limit ${Runtime.getRuntime().maxMemory() shr 20} MiB)",
             )
+            onFailure(error)
             null
         }
     }
@@ -928,6 +944,7 @@ class ModelLoader(
         logPath: String,
         resourceLocation: String,
         isBuffer: Boolean,
+        onFailure: (Throwable) -> Unit,
     ): Buffer? {
         val outcome = if (isBuffer) "the model cannot load without it" else "loading the model without it"
         fun warn(error: Exception? = null) {
@@ -940,6 +957,7 @@ class ModelLoader(
             throw cancellation
         } catch (error: Exception) {
             warn(error)
+            if (isBuffer) onFailure(error)
             null
         }
     }
@@ -1064,9 +1082,17 @@ class ModelLoader(
         fileLocation: String,
         unit: ModelUnit?,
         resourceResolver: (resourceFileName: String) -> String = { getFolderPath(fileLocation, it) }
-    ): ModelInstance? = loadModelThen(fileLocation, resourceResolver, ::createAsset, unit = unit) { model ->
-        releasedInstance(model)
-    }
+    ): ModelInstance? = loadModelInstanceForNode(fileLocation, unit, resourceResolver) {}
+
+    internal suspend fun loadModelInstanceForNode(
+        fileLocation: String,
+        unit: ModelUnit?,
+        resourceResolver: (String) -> String,
+        onFailure: (Throwable) -> Unit,
+    ): ModelInstance? = loadModelThen(
+        fileLocation, resourceResolver, ::createAsset, unit = unit, onFailure = onFailure,
+        onLoadBegun = ::releasedInstance,
+    )
 
     private fun releasedInstance(model: Model): ModelInstance {
         // On the main thread, before anything else can destroy the model: releasing it after the

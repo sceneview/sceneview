@@ -75,11 +75,13 @@ There is **no `rememberARSession`** helper — configure via the
 
 ## AR placement UX kit (#2241, v4.19+)
 
-**Place a model in AR.** Use `AutoPlacementScene` with `rememberAutoPlacementState()` and
-`AutoPlacementModel`. The model places itself at authored size and takes gestures across the screen.
+**Place a model in AR.** From 4.88, `AutoPlacementScene(path) { Hotspot(Position(y = 0.45f), "Seat") }`
+adds a note to the placed model. Pass `onState` by name for loading. For custom sessions use
+`AutoPlacementScene(assetReady = …)` with `rememberAutoPlacementState()` and
+`AutoPlacementModel`. Automatic sizing keeps authored size up to 10 m and fits larger models into 1 m.
 This scene draws no reticle. After 600 ms of tracked search without a usable horizontal plane,
 the scene tries an estimated floor. Even a settled estimate may have no plane.
-Read `placement.planeOrNull`, from the `placement` its content receives. For a known floor, set `state.allowsOffPolygonFloorDrag = true`
+Read `placement.planeOrNull`, from the `placement` the `assetReady` form receives. For a known floor, set `state.allowsOffPolygonFloorDrag = true`
 to drag beyond the edge. A soft contact shadow is on by default from 4.83 (before, set `state.showsContactShadow = true`).
 For a model that fills its box, `state.hidesWhenTooClose = true` (4.83+) hides it while the phone is within 15 cm or inside.
 Set `state.estimatedFallbackMillis = null` to wait for a detected plane, or call
@@ -200,7 +202,9 @@ iOS: coaching overlay = `ARSceneView(showCoachingOverlay: true)` (native); retic
 
 | Node | Where verified | Notes |
 | --- | --- | --- |
-| `ModelNode(modelInstance, scaleToUnits, centerOrigin, isEditable)` | `ModelViewerDemo.kt` | Render a GLB. `isEditable = true` enables pinch to scale and twist to rotate. A drag also needs `apply = { isPositionEditable = true }` and a parent with a surface (`PlaneNode`): it slides on it. In AR, put `apply = { isEditable = true }` on the `AnchorNode` instead |
+| `ModelNode("models/chair.glb")` (4.88) | [Model viewer](references/recipes.md) | Asset, file or URL. Takes `animationName`, `onPartTap` and `apply`. Use `onState` for `Loading`, `Available` or `is AssetLoadState.Failed` with `error`. Clear your indicator on removal. |
+| `SplatNode("scan.spz")` (4.88) | [Gaussian splats](https://sceneview.dev/docs/gaussian-splats/) | Centers the subject. When switching to a decoded cloud, use `SplatNode(cloud, centerOrigin = Position(0f))` to keep that framing. |
+| `ModelNode(modelInstance, scaleToUnits = 1f, isEditable = true)` | `ModelViewerDemo.kt` | Render a GLB. `isEditable = true` enables pinch to scale and twist to rotate. A drag also needs `apply = { isPositionEditable = true }` and a parent with a surface (`PlaneNode`): it slides on it. In AR, put `apply = { isEditable = true }` on the `AnchorNode` instead |
 | `LightNode(type, intensity, direction, position, color, apply = { … })` | `LightingDemo.kt` | `type` is `LightManager.Type.POINT / SPOT / DIRECTIONAL / FOCUSED_SPOT / SUN`. `intensity`: lux for DIRECTIONAL and SUN, lumens for the others, which reach 1 m unless `apply = { falloff(meters) }`. Only the strongest DIRECTIONAL or SUN light counts, and `mainLightNode` is one (10,000 lux) |
 | `DynamicSkyNode(timeOfDay, turbidity, sunIntensity)` | `LightingDemo.kt` | A sun that follows the hour (0–24). Pass `mainLightNode = null, fillLightNode = null` to the scene. It draws no sky. `import io.github.sceneview.node.DynamicSkyNode` |
 | `FogNode(view, density, height, color)` | `LightingDemo.kt` | `view` is the scene's own: `val view = rememberView(engine)`, also passed as `SceneView(view = view)`. `import io.github.sceneview.node.FogNode` |

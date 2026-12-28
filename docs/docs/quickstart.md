@@ -82,7 +82,21 @@ android create --name=My3D --output=My3D empty-activity
 
 ## Step 2: Show the chair in your app
 
-Open `MainActivity.kt`, keep its first line (`package …`), and replace the rest:
+From **4.88**, put this in your activity's `setContent { … }` block. Import `io.github.sceneview.SceneView` and `io.github.sceneview.SceneStage`.
+
+```kotlin
+SceneView(stage = SceneStage.Studio) {
+    ModelNode("https://sceneview.dev/models/platforms/SheenChair.glb", scaleToUnits = 1f)
+}
+```
+
+Studio frames the chair, adds a soft contact shadow and shows [your screen behind it](#stage).
+Leave out `scaleToUnits = 1f` to keep the original size instead of fitting the longest side into one meter.
+
+<details markdown="1">
+<summary>Full MainActivity for the dependency in Step 1, including versions before 4.88</summary>
+
+Open `MainActivity.kt`, keep its first line (`package …`), and replace the rest.
 
 ```kotlin
 import android.os.Bundle
@@ -112,10 +126,9 @@ fun ModelScreen() {
 }
 ```
 
-- **`SceneView { }`** manages the Filament surface and lifecycle automatically; its scope supplies `modelLoader` and node composables such as `ModelNode`.
-- **`stage = SceneStage.Studio`** shows [your screen behind the model](#stage) and adds a soft contact shadow.
-- **`rememberModelInstance`** returns `null` while loading asynchronously: always keep `?.let`, never `!!`.
-- **`scaleToUnits = 1f`** normalizes the chair's longest side to 1 meter.
+Use this form when the rest of your screen also needs the instance, for example to list its animation clips. The scene provides `modelLoader` and the node composables. `rememberModelInstance` returns `null` until the first success, so keep `?.let`.
+
+</details>
 
 ### Already in an XML layout or Fragment? (`ComposeView`)
 
@@ -129,7 +142,7 @@ Do not rewrite your Fragment or XML screen to Compose first. Drop a `ComposeView
     android:layout_height="360dp" />
 ```
 
-Then mount the chair inside your Activity or Fragment (`composeView = findViewById(R.id.chair_canvas)`):
+From 4.88, pass `findViewById(R.id.chair_canvas)` to this function in your Activity or Fragment.
 
 ```kotlin
 import androidx.compose.foundation.layout.fillMaxSize
@@ -137,14 +150,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
-import io.github.sceneview.rememberModelInstance
 
 fun bindChairCanvas(chairCanvas: ComposeView) {
     chairCanvas.setContent {
         SceneView(modifier = Modifier.fillMaxSize(), stage = SceneStage.Studio) {
-            rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")?.let {
-                ModelNode(modelInstance = it, scaleToUnits = 1f)
-            }
+            ModelNode("https://sceneview.dev/models/platforms/SheenChair.glb", scaleToUnits = 1f)
         }
     }
 }
@@ -152,41 +162,20 @@ fun bindChairCanvas(chairCanvas: ComposeView) {
 
 ### Put the chair on the floor in AR (`AutoPlacementScene`) { #ar-chair }
 
-With `arsceneview` from Step 1, switch `SceneView` to `AutoPlacementScene`. SceneView guides the user to scan a floor, handles camera permission + ARCore checks, places the chair at real-world dimensions, and wires drag, twist, and pinch gestures:
+From **4.88**, use `arsceneview` and give the same URL to `AutoPlacementScene`. It handles camera permission, ARCore checks, coaching and placement at the chair's authored size. Drag to move it, twist to rotate and pinch to scale. Models over 10 m initially fit into 1 m unless you pass `size = PlacementSize.RealWorld`. A failed first load shows a retry card. A failed replacement leaves the chair where you placed it.
+
+The trailing block adds children to the placed model. For example, `AutoPlacementScene(path) { Hotspot(Position(y = 0.45f), "Seat") }` pins a note in model coordinates. Pass `onState` by name to observe loading.
 
 <div class="sv-split" markdown="1">
 <div markdown="1">
 
 ```kotlin
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import io.github.sceneview.ar.AutoPlacementModel
 import io.github.sceneview.ar.AutoPlacementScene
-import io.github.sceneview.ar.PlacementSize
-import io.github.sceneview.ar.rememberAutoPlacementState
-import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberModelInstance
-import io.github.sceneview.rememberModelLoader
 
 @Composable
 fun ChairARScreen() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-    val chair = rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")
-    val state = rememberAutoPlacementState()
-
-    AutoPlacementScene(
-        assetReady = chair != null,
-        modifier = Modifier.fillMaxSize(),
-        state = state,
-        engine = engine,
-        modelLoader = modelLoader,
-    ) { placement ->
-        chair?.let {
-            AutoPlacementModel(placement, state, it, size = PlacementSize.RealWorld)
-        }
-    }
+    AutoPlacementScene("https://sceneview.dev/models/platforms/SheenChair.glb")
 }
 ```
 
@@ -220,7 +209,7 @@ Hit **Run** on a physical device or an emulator with OpenGL ES 3.0. On first lau
 From 4.86, call `camera.recenter()` to return to the starting angle. Studio measures the
 current content and available space again. The camera glides back while the model keeps
 playing its animation. Pressing the button again leaves the glide in progress. Dragging or
-pinching takes control immediately, even with a finger that was already down.
+pinching takes control immediately, even with a finger that was already down. This example uses the path overload from 4.88.
 
 ```kotlin
 import androidx.compose.foundation.layout.Box
@@ -232,7 +221,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
-import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberSceneCameraState
 
 @Composable
@@ -240,9 +228,7 @@ fun ChairWithRecenter() {
     val camera = rememberSceneCameraState()
     Box(Modifier.fillMaxSize()) {
         SceneView(modifier = Modifier.fillMaxSize(), stage = SceneStage.Studio, cameraState = camera) {
-            rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")?.let {
-                ModelNode(modelInstance = it, scaleToUnits = 1f)
-            }
+            ModelNode("https://sceneview.dev/models/platforms/SheenChair.glb", scaleToUnits = 1f)
         }
         Button(onClick = camera::recenter, modifier = Modifier.align(Alignment.BottomCenter)) {
             Text("Recenter")
@@ -265,21 +251,50 @@ Call `recenter()` on the main thread while the view is on screen. If the state i
 
 ### Use your own model
 
-Save a `.glb` file as `app/src/main/assets/models/my_model.glb` and pass its path:
+Save a `.glb` file as `app/src/main/assets/models/my_model.glb` and pass its path directly from 4.88.
 
 ```kotlin
 SceneView(modifier = Modifier.fillMaxSize(), stage = SceneStage.Studio) {
-    rememberModelInstance(modelLoader, "models/my_model.glb")?.let {
-        ModelNode(modelInstance = it, scaleToUnits = 1f, autoAnimate = true)
+    ModelNode("models/my_model.glb", scaleToUnits = 1f)
+}
+```
+
+Animations play by default. Pass `autoAnimate = false` for a still model. From 4.88, keep the same path to play a named clip, tint the model on creation and highlight a part on tap.
+
+```kotlin
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import io.github.sceneview.SceneStage
+import io.github.sceneview.SceneView
+
+@Composable
+fun RobotScreen() {
+    SceneView(stage = SceneStage.Studio) {
+        ModelNode(
+            "models/robot.glb",
+            animationName = "Walk",
+            onPartTap = { it.part.setColor(Color.Red) },
+            apply = { parts.forEach { it.setColor(Color.LightGray, keepTexture = true) } },
+        )
     }
 }
 ```
 
-`autoAnimate = true` plays the animations of the file. `.gltf`, `.stl`, `.3mf`, `.obj`, and `.ply` files load too, and so does any `https://` address. You can check a file in the [browser viewer](/view.html) first.
+Use a clip name from your file. `apply` runs once for each new node. `.gltf`, `.stl`, `.3mf`, `.obj`, and `.ply` files load too, and so does any `https://` address. You can check a file in the [browser viewer](/view.html) first.
 
 ### Loading state and errors
 
-`rememberModelInstance` returns `null` while loading or after a failure; use `rememberModelLoadState` to tell them apart. Keep the scene visible and overlay its status. Incrementing `retry` changes the composition `key` and starts a fresh load of the same path; recomposition alone does not retry. Call `ModelScreenWithLoading()` from `setContent`:
+From 4.88, a node draws nothing until its first model loads. Change the path at the same call site to keep the current model while the next file loads, even if it fails. Removing the node cancels its request and releases its model. Absolute paths, `file://`, `content://` and HTTP(S) URLs work too. Use one `ModelNode(path)` per copy. They share the HTTP download and have independent transforms.
+
+For a loading indicator or a retry button, pass `onState` by name to `ModelNode`, `SplatNode` or `AutoPlacementScene`. Import `io.github.sceneview.AssetLoadState`.
+
+- `Loading` starts each request.
+- `Available` means the node can use the file. Textures can still be decoding and AR can still be looking for a surface.
+- `is AssetLoadState.Failed` gives you the cause in `error`. Use it to choose a message. The raw exception can contain a private URL. The loader also logs a summary.
+
+A canceled request sends no final event. Clear an indicator held by your screen when removing the node. Include `else` in a `when` expression for future states. See the [viewer with retry](recipes/model-viewer.md).
+
+For a progress fraction and to wait for textures, use `rememberModelLoadState`. This form releases the previous model when the path changes. Incrementing `retry` starts a fresh load of the same path. Call `ModelScreenWithLoading()` from `setContent`.
 
 ```kotlin
 import androidx.compose.foundation.layout.Box
@@ -322,7 +337,7 @@ fun ModelScreenWithLoading() {
 
 ### Share the engine and the loaders
 
-Each `SceneView` creates its own Filament `Engine` by default. Hoist `rememberEngine()`, `rememberModelLoader(engine)`, and `rememberEnvironmentLoader(engine)` when sharing loaders across tabs, RecyclerView items, or product variants:
+Scenes share the default Filament engine. To share loaders too, hoist them above the scenes. The path overload from 4.88 uses the loader you pass to its scene.
 
 ```kotlin
 val engine = rememberEngine()
@@ -335,9 +350,7 @@ SceneView(
     modelLoader = modelLoader,
     environmentLoader = environmentLoader,
 ) {
-    rememberModelInstance(modelLoader, "models/my_model.glb")?.let {
-        ModelNode(modelInstance = it, scaleToUnits = 1f)
-    }
+    ModelNode("models/my_model.glb", scaleToUnits = 1f)
 }
 ```
 

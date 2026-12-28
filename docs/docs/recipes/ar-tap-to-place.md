@@ -30,55 +30,37 @@ The chair on the floor of a real room, placed without a tap.
 
 ## Android (Kotlin + Jetpack Compose)
 
+Needs SceneView 4.88 or later for `AutoPlacementScene(fileLocation)`.
+
 Sheen Chair by Wayfair, LLC (Eric Chadwick), CC0 1.0, is loaded from the SceneView model library.
 
 ```kotlin
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import io.github.sceneview.ar.AutoPlacementModel
 import io.github.sceneview.ar.AutoPlacementScene
-import io.github.sceneview.ar.PlacementSize
-import io.github.sceneview.ar.rememberAutoPlacementState
-import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberModelInstance
-import io.github.sceneview.rememberModelLoader
 
 @Composable
-fun ARPlacement(modelUrl: String = AR_MODEL_URL) {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-    val model = rememberModelInstance(modelLoader, modelUrl)
-    val state = rememberAutoPlacementState()
-
-    // Detects a real surface, shows onboarding coaching, and places the model
-    // at its authored size in meters with drag, twist-rotate, and pinch gestures.
-    AutoPlacementScene(
-        assetReady = model != null,
-        modifier = Modifier.fillMaxSize(),
-        state = state,
-        engine = engine,
-        modelLoader = modelLoader,
-    ) { placement ->
-        model?.let { instance ->
-            AutoPlacementModel(
-                placement = placement,
-                state = state,
-                modelInstance = instance,
-                size = PlacementSize.RealWorld,
-            )
-        }
-    }
+fun ARPlacement(modelUrl: String = "https://sceneview.dev/models/platforms/SheenChair.glb") {
+    AutoPlacementScene(modelUrl)
 }
-
-private const val AR_MODEL_URL = "https://sceneview.dev/models/platforms/SheenChair.glb"
 ```
+
+This places the chair at its authored size. Drag to move it, twist to rotate and pinch to scale.
+A model over 10 m initially fits into 1 m. Pass `size = PlacementSize.RealWorld` to keep even that size.
+Pass `size = PlacementSize.FitInto(0.5f)` for a half-meter preview. The camera can start while
+the file loads. Placement waits for a model. A failed first load offers a retry. Change the URL
+to replace a placed chair only after the new model loads. Pass `onState` by name for `Loading`, `Available` or `is AssetLoadState.Failed` with `error`.
+Removing the scene cancels the request without a final callback, so clear any separate loading indicator.
+
+Use the trailing block to add a child to the placed model. For example, `AutoPlacementScene(modelUrl) { Hotspot(Position(y = 0.45f), "Seat") }` attaches a note in the model's coordinates. Import `io.github.sceneview.math.Position`.
+
+To observe or control placement separately, keep `val state = rememberAutoPlacementState()` and pass `state = state`.
+For custom sessions or walls, use the [full placement API](https://sceneview.dev/docs/cheatsheet/#automatic-placement-recommended).
 
 ### One chair per tap (Android 4.88)
 
 For a chair exactly where the user taps, keep an anchor per chair. A tap on an existing chair
 blocks placement behind it. Use the same model once per anchor. SceneView shares the file and
-creates separate instances. The automatic example above is the one in the demo.
+creates separate instances. The demo uses automatic placement.
 
 ```kotlin
 import androidx.compose.runtime.Composable
@@ -88,7 +70,6 @@ import androidx.compose.runtime.remember
 import com.google.ar.core.Anchor
 import com.google.ar.core.Config
 import io.github.sceneview.ar.ARSceneView
-import io.github.sceneview.rememberModelInstance
 
 @Composable
 fun PlaceChairsByTap() {
@@ -102,9 +83,7 @@ fun PlaceChairsByTap() {
         anchors.forEach { anchor ->
             key(anchor) {
                 AnchorNode(anchor) {
-                    rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")?.let {
-                        ModelNode(modelInstance = it)
-                    }
+                    ModelNode("https://sceneview.dev/models/platforms/SheenChair.glb")
                 }
             }
         }
@@ -123,7 +102,7 @@ appears once its file is there (4 MB). For a wall, leave `planeFindingMode` out 
 | Concept | Android |
 | --- | --- |
 | Placement container | `AutoPlacementScene`. For one object per tap, `ARSceneView(onTap = …)`. See [tap to place](https://sceneview.dev/docs/recipes/tap-to-place-ar-compose/) |
-| Real-world sizing | `AutoPlacementModel(..., size = PlacementSize.RealWorld)` |
+| Real-world sizing | `AutoPlacementScene(modelUrl, size = PlacementSize.RealWorld)` |
 | Coaching & gestures | Built into `AutoPlacementScene` / `AutoPlacementModel` |
 | Custom manual AR | `ARSceneView { }` + `AnchorNode(anchor = a) { }` |
 | AR framework | ARCore |

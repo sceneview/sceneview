@@ -74,14 +74,12 @@ import io.github.sceneview.gesture.wakeOnMoves
 import io.github.sceneview.loaders.EnvironmentLoader
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.loaders.ModelLoader
-import io.github.sceneview.loaders.loadOrNull
 import io.github.sceneview.math.Direction
 import io.github.sceneview.math.colorOf
 import io.github.sceneview.math.Position
 import io.github.sceneview.model.AnimationEnvelope
 import io.github.sceneview.model.Model
 import io.github.sceneview.model.ModelInstance
-import io.github.sceneview.model.model
 import io.github.sceneview.node.CameraNode
 import io.github.sceneview.node.LightNode
 import io.github.sceneview.node.Node
@@ -1646,16 +1644,7 @@ fun rememberModelInstance(
     fileLocation: String,
     unit: ModelUnit?,
     resourceResolver: (String) -> String = { ModelLoader.getFolderPath(fileLocation, it) },
-): ModelInstance? = rememberRetainedResource(
-    owner = modelLoader,
-    fileLocation,
-    unit,
-    release = { modelLoader.destroyModel(it.model) },
-) {
-    loadOrNull("rememberModelInstance", fileLocation) {
-        modelLoader.loadModelInstance(fileLocation, unit, resourceResolver)
-    }
-}
+): ModelInstance? = rememberModelForNode(modelLoader, fileLocation, null, unit, resourceResolver)
 
 // ── Engine / resource lifecycle helpers ──────────────────────────────────────────────────────────
 
