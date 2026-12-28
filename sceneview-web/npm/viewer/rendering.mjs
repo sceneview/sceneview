@@ -56,7 +56,7 @@ export async function checkScriptViewer(t, bundle, filament = path.join(site, "j
         observe(renderer, "endFrame", () => {
           p.frames++;
           p.eye = [...p.camera.getPosition()];
-          p.firstEye ??= p.eye;
+          if (!p.firstEye) [p.firstEye, p.firstEyeAt] = [p.eye, performance.now()];
         });
       });
       observe(engine, "createScene", scene => {
@@ -168,8 +168,11 @@ export async function checkScriptViewer(t, bundle, filament = path.join(site, "j
     await p.scroll(true);
     const eye = p.eye, away = await p.sample(false);
     p.firstEye = null;
+    const shownAt = performance.now();
     await p.scroll(false);
-    const jump = Math.hypot(...eye.map((v, i) => v - p.firstEye[i])) / Math.hypot(...eye);
+    // A slow machine draws its first frame late: the turntable (30 degrees a second) turns meanwhile, as it should.
+    const turned = (p.firstEyeAt - shownAt) / 1000 * Math.PI / 6;
+    const jump = Math.hypot(...eye.map((v, i) => v - p.firstEye[i])) / Math.hypot(...eye) - turned;
     return { visible, away, jump, back: await p.sample(true), hidden: await tab(true), shown: await tab(false) };
   }, ({ jump }) => assert.ok(jump < 0.02, "no catch-up rotation"));
   await check("driving the camera off-screen does not draw", async ({ viewer, scroll, sample, main }) => {
