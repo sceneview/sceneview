@@ -7,6 +7,7 @@ import com.google.android.filament.Scene
 import com.google.android.filament.View
 import com.google.android.filament.Viewport
 import com.google.android.filament.gltfio.FilamentInstance
+import io.github.sceneview.Aabb
 import io.github.sceneview.DEFAULT_FRAMING_PADDING
 import io.github.sceneview.FitMode
 import io.github.sceneview.FramingOptions
@@ -17,6 +18,7 @@ import io.github.sceneview.SplatNodeSizeTest
 import io.github.sceneview.StageState
 import io.github.sceneview.ViewportPadding
 import io.github.sceneview.collision.CollisionSystem
+import io.github.sceneview.frameToBounds
 import io.github.sceneview.math.Position
 import io.github.sceneview.resolveStage
 import io.github.sceneview.testing.ShadowFilamentEngine
@@ -122,6 +124,17 @@ class ModelCameraTest {
         assertFalse(frame())
         stage.detach(node)
         assertEquals(80f, node.far, 0f)
+    }
+
+    @Test
+    @Config(shadows = [SplatNodeSizeTest.KeptTransforms::class])
+    fun anAppStillStandsItsOwnOrthographicCameraInFrontOfTheContent() {
+        val node = CameraNode(engine, 7)
+        node.setView(view)
+        node.setProjection(Camera.Projection.ORTHO, -1.0, 1.0, -1.0, 1.0, 0.0, 40.0)
+        assertTrue(node.frameToBounds(Aabb(Position(3f, 0f, 0f), Position(1f, 1f, 1f))))
+        assertEquals(3f, node.worldPosition.x, 1e-3f)
+        assertEquals(Camera.Projection.ORTHO, lens.type)
     }
 
     @Test

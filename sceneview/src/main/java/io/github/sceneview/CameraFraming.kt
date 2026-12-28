@@ -232,7 +232,7 @@ internal fun elevationDegreesForDirection(direction: Position): Double {
  * @param relativeTo Retained for compatibility. Framing always uses world-space bounds.
  * @param padding    Extra framing margin — see [fitDistanceForBounds].
  * @return The orbit distance from the content centroid, or `0` when the content has no measurable
- *         bounds yet or the projection is orthographic.
+ *         bounds yet, or for the orthographic camera of a glTF file.
  */
 @Suppress("UNUSED_PARAMETER")
 fun CameraNode.fitDistanceForContent(
@@ -240,7 +240,7 @@ fun CameraNode.fitDistanceForContent(
     relativeTo: Node = content,
     padding: Float = DEFAULT_FRAMING_PADDING
 ): Float {
-    val fov = framingFovDegrees ?: return 0f
+    val fov = requestedFovDegrees ?: return 0f
     val framing = FramingPoints()
     val bounds = computeContentBounds(listOf(content), framing = framing)
     return fitContentDistance(bounds, framing.complete(), fov, getViewPortAspect(), padding)
@@ -329,7 +329,7 @@ internal fun framingSweep(
  *                uses a directional probe fit and can crop box-shaped products at their corners.
  * @param animationEnvelope Optional poses in world space, replacing [bounds] for the fit. Each
  *                          pose contributes its own probes, even with [FitMode.Corners].
- * @return `false` for empty bounds or an orthographic projection.
+ * @return `false` for empty bounds, or for the orthographic camera of a glTF file.
  */
 fun CameraNode.frameToBounds(
     bounds: Aabb,
@@ -347,7 +347,7 @@ fun CameraNode.frameToBounds(
     val normalized = normalizeOrDefault(direction)
     val distance = fitDistanceForBounds(
         bounds = bounds,
-        verticalFovDegrees = framingFovDegrees ?: return false,
+        verticalFovDegrees = requestedFovDegrees ?: return false,
         aspect = getViewPortAspect(),
         padding = padding,
         // The projected height of a subject shrinks as the camera rises, so the fit has to know
@@ -384,7 +384,7 @@ fun CameraNode.frameToBounds(
  * @param relativeTo Retained for compatibility. Framing always uses world-space bounds.
  * @param direction  Unit look direction from camera to content. Default front view `(0, 0, -1)`.
  * @param padding    Extra framing margin — see [fitDistanceForBounds].
- * @return `false` for empty content or an orthographic projection.
+ * @return `false` for empty content, or for the orthographic camera of a glTF file.
  */
 @Suppress("UNUSED_PARAMETER")
 fun CameraNode.frameToContent(
@@ -393,7 +393,7 @@ fun CameraNode.frameToContent(
     direction: Position = Position(0f, 0f, -1f),
     padding: Float = DEFAULT_FRAMING_PADDING
 ): Boolean {
-    val fov = framingFovDegrees ?: return false
+    val fov = requestedFovDegrees ?: return false
     val framing = FramingPoints()
     val bounds = computeContentBounds(listOf(content), framing = framing)
     val forward = normalizeOrDefault(direction)
@@ -575,7 +575,8 @@ internal fun fitCameraToPoints(
  * heuristic for organic subjects and can crop box-shaped products at their corners.
  *
  * [animationEnvelope], when supplied, replaces [bounds] with separate world-space poses.
- * Returns `null` for an orthographic projection. Moving the eye cannot change its magnification.
+ * Returns `null` for the orthographic camera of a glTF file. An orthographic camera of your own is
+ * placed in front of [bounds]: moving it cannot change its magnification.
  *
  * **Threading:** reads the camera's viewport and transform — main (render) thread.
  */
@@ -588,7 +589,7 @@ fun CameraNode.fitToBounds(
     animationEnvelope: AnimationEnvelope? = null
 ): CameraFit? {
     return fitCameraToBounds(
-        bounds, direction, framingFovDegrees ?: return null, getViewPortAspect(),
+        bounds, direction, requestedFovDegrees ?: return null, getViewPortAspect(),
         widthFill, heightFill, fitMode, animationEnvelope
     )
 }

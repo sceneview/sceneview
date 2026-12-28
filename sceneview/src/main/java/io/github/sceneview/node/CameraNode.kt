@@ -68,11 +68,16 @@ open class CameraNode(engine: Engine, entity: Entity) : Node(engine, entity), Ca
                 // for a parallel projection set directly on an app camera.
                 !meters.isFinite() || meters <= 0.0 -> null
                 rebuildCallerProjection != null && camera.getProjectionMatrix(null)[15] == 1.0 -> null
-                else -> framingVerticalFovDegrees(meters)
+                // Read back from a matrix: new clip planes can change the last bit, which is no new lens.
+                else -> framingVerticalFovDegrees(meters).toFloat().toDouble()
             }
             framingLensDirty = false
             return field
         }
+
+    /** A fit the app asks for itself also stands its own orthographic camera in front of the content. */
+    internal val requestedFovDegrees: Double?
+        get() = framingFovDegrees ?: focalLength.takeIf { it.isFinite() && it > 0.0 }?.let(::framingVerticalFovDegrees)
 
     /**
      * In millimeters. The caller's choice, or the file's for a glTF camera: a stage that owns the

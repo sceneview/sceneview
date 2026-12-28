@@ -6900,10 +6900,9 @@ you keep your view until you call `camera.recenter()` or replace the entire subj
 A new subject gets its own view immediately, even during a drag. Swapping A+B for
 C+B and then C+D keeps your view because each swap leaves one mesh in place.
 
-These fits require perspective. With an orthographic projection, set the projection
-bounds to change the visible area. The stage and `autoFitContent` leave the camera in
-place. `frameToContent` and `frameToBounds` return `false`, `fitToBounds` returns `null`
-and `fitDistanceForContent` returns zero.
+With an orthographic projection, set the projection bounds to change the visible area.
+The stage and `autoFitContent` leave that camera in place. `frameToContent` and
+`frameToBounds` stand it in front of the content.
 
 ```kotlin
 // Pure trigonometry — bounds + camera projection → orbit distance. Each FOV axis is

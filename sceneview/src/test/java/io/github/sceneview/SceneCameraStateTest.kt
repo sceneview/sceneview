@@ -282,6 +282,27 @@ class SceneCameraStateTest {
     }
 
     @Test
+    fun aProductInsertedHiddenIsFramedWhenItShows() {
+        val pivot = Node(engine, 3).apply { childNodes = setOf(subject) }
+        val roots = listOf(pivot)
+        stage.plan = resolveStage(SceneStage.Studio, null, null, leavesCamera = true)
+        assertTrue(frame(roots))
+        val original = orbit
+        stage.onTouch()
+        orbit.scrollUpdate(0, 0, 100f, 150f)
+        frame(roots)
+        val next = object : RenderableNode(engine, 4) {
+            override var axisAlignedBoundingBox = Box(50f, 0f, 0f, 8f, 8f, 8f)
+        }.apply { isVisible = false }
+        pivot.childNodes = setOf(next)
+        assertFalse("nothing to see yet", frame(roots))
+        next.isVisible = true
+        assertTrue(frame(roots))
+        assertNotSame(original, orbit)
+        assertEquals(50f, fit.lastFitBounds.center.x, 1e-4f)
+    }
+
+    @Test
     fun recenterWakesALatchedStageAndReturnsWithoutReplacingTheOrbitOrSubject() = runTest {
         studio()
         val original = orbit

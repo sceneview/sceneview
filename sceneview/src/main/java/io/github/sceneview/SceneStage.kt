@@ -435,8 +435,12 @@ internal class StageState {
         if (checkedEpoch == epoch && checkedRoots == roots) return false
         val next = subjectNodes(roots, previous)
         // Compare consecutive subjects, even when the person owns the camera. A+B to C+B
-        // to C+D keeps B, then C. An empty loading gap has no replacement to frame yet.
-        if (next.isEmpty()) return false
+        // to C+D keeps B, then C. An empty loading gap has no replacement to frame yet: look
+        // again on the next frame, a product inserted hidden shows without a tree change.
+        if (next.isEmpty()) {
+            checkedRoots = null
+            return false
+        }
         framedNodes = next
         return next.none { it in previous }
     }
