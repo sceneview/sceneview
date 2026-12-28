@@ -10,6 +10,7 @@ import {
   headersAround,
   LIGHT_BUILDER_CALL,
   lineOf,
+  openingBracket,
   SCENE_VIEW_AS_VIEW,
   splitArguments,
   withoutCallbacks,
@@ -205,6 +206,24 @@ function trailingParameters(call: ComposableCall) {
     ...deprecatedOverloads(call.name),
   ]);
   return candidates.map((parameters) => parameters.at(-1));
+}
+
+/** A block that gives no `it` to what it holds. After another one, an `it` can be the outer one. */
+const GIVES_NO_IT =
+  /(?:\bfun\s+(?:\w+\.)?\w+|(?:^|[^\w.])(?:else|if|for|while|when|key|with|(?:AR)?SceneView|\w*Node|Column|Row|Box|Surface|setContent|\w*Theme))\s*$/;
+
+/** `Hotspot(point, "Crown") { notes += it }`: the `it` of the block itself, not of a lambda in it. */
+function readsMissingIt(code: string, call: ComposableCall): boolean {
+  let own = call.lambda?.slice(1, -1) ?? "";
+  while (/\{[^{}]*\}/.test(own)) own = own.replace(/\{[^{}]*\}/g, "");
+  if (!/(?<![\w.@])it\b(?!\s*(?:\(|=(?!=)))/.test(own)) return false;
+  const [, ...around] = headersAround(blankCommentsAndStrings(code), call.start);
+  return around.every((header) => {
+    const text = header.trimEnd();
+    return GIVES_NO_IT.test(
+      text.endsWith(")") ? text.slice(0, openingBracket(text, text.length - 1)) : text
+    );
+  });
 }
 
 /** What the closest overload still requires, `undefined` when one takes the call as it is. */
@@ -2123,7 +2142,10 @@ const RULES: Rule[] = [
             line: call.line,
           });
         const isNode = call.name.endsWith("Node");
-        if (/^\{\s*\w+\s*(?::\s*[\w.]+\??\s*)?(?:,\s*\w+\s*)*->/.test(call.lambda ?? "")) {
+        if (
+          /^\{\s*\w+\s*(?::\s*[\w.]+\??\s*)?(?:,\s*\w+\s*)*->/.test(call.lambda ?? "") ||
+          readsMissingIt(code, call)
+        ) {
           const blocks = trailingParameters(call);
           if (
             blocks[0] &&

@@ -131,7 +131,8 @@ test('replaceBetweenMarkers preserves surrounding bytes and respects indentation
 test('syncNextCalls copies the README block and only reports drift in check mode', () => {
   const root = mkdtempSync(join(tmpdir(), 'sceneview-next-calls-'));
   try {
-    const page = (body) => `before\n<!-- next-calls:start -->\n${body}<!-- next-calls:end -->\nafter\n`;
+    const page = (body) => ['next-calls', 'next-calls-ar']
+      .map((name) => `before\n<!-- ${name}:start -->\n${body}<!-- ${name}:end -->\nafter\n`).join('');
     const block = '**The next calls.**\n\n```kotlin\nNode {\n    Hotspot()\n}\n```\n';
     writeFileSync(join(root, 'README.md'), page(block));
     writeFileSync(join(root, 'copy.txt'), page('stale\n'));
@@ -143,6 +144,18 @@ test('syncNextCalls copies the README block and only reports drift in check mode
     assert.deepEqual(syncNextCalls({ ...options, check: true }), []);
   } finally {
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('the next calls of the README are whole files, so nothing they need is hidden from the reader', () => {
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  for (const [name, ar] of [['next-calls', false], ['next-calls-ar', true]]) {
+    const block = readme.split(`<!-- ${name}:start -->`)[1].split(`<!-- ${name}:end -->`)[0];
+    const files = [...block.matchAll(/```kotlin\n([\s\S]*?)```/g)].map(([, code]) => code);
+    assert.equal(files.length, 1);
+    // tools/extract-doc-snippets.js gives such a file no import of its own.
+    assert.match(files[0], /^import [\s\S]*\n\n@Composable\nfun \w+\(/);
+    assert.equal(/io\.github\.sceneview\.ar\.|com\.google\.ar\./.test(files[0]), ar);
   }
 });
 

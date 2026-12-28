@@ -49,7 +49,7 @@ describe("Android first project", () => {
   it("returns an AR project that also runs without AR, each file once", async () => {
     const ar = await text("get_setup", { type: "ar" });
     expect(ar.split("fun ARPlacement(")).toHaveLength(2);
-    expect(ar.length).toBeLessThan(16_000);
+    expect(ar.length).toBeLessThan(15_000);
     expect(ar).toContain('android:name=".ARMainActivity"');
     expect(ar).toContain(
       AR_STARTER_ACTIVITY.slice(AR_STARTER_ACTIVITY.indexOf("class ARMainActivity"))
@@ -71,7 +71,7 @@ describe("Android first project", () => {
 
   it("adds AR to an app that exists without sending a whole project", async () => {
     const setup = await text("get_ar_setup");
-    expect(setup.length).toBeLessThan(9_500);
+    expect(setup.length).toBeLessThan(9_000);
     expect(setup).toContain(
       `implementation("io.github.sceneview:arsceneview:${LATEST_SCENEVIEW_RELEASE}")`
     );

@@ -5,7 +5,7 @@
  *   - agents/sceneview/references/recipes.md
  *   - llms.txt
  * and the recipe pages of the site (see tools/recipe-pages.mjs).
- * It also copies the "next calls" of README.md to the pages that an assistant reads instead of it.
+ * It also copies the "next calls" of README.md, in 3D and in AR, to the pages that an assistant reads instead of it.
  *
  * Usage:
  *   node tools/generate-recipes-index.mjs          # update the index and the pages
@@ -155,12 +155,15 @@ export function syncRecipesIndex({
 
 export function syncNextCalls({ repoRoot, check = false, targets = NEXT_CALLS_TARGETS }) {
   const readme = readFileSync(resolve(repoRoot, 'README.md'), 'utf8');
-  const block = readme.match(/<!-- next-calls:start -->\n([\s\S]*?)\n<!-- next-calls:end -->/);
-  if (!block) throw new Error('README.md: no next-calls markers');
+  const blocks = ['next-calls', 'next-calls-ar'].map((name) => {
+    const block = readme.match(new RegExp(`<!-- ${name}:start -->\\n([\\s\\S]*?)\\n<!-- ${name}:end -->`));
+    if (!block) throw new Error(`README.md: no ${name} markers`);
+    return [name, block[1].split('\n')];
+  });
   return targets.filter((relPath) => {
     const absPath = resolve(repoRoot, relPath);
     const current = readFileSync(absPath, 'utf8');
-    const next = replaceBetweenMarkers(current, block[1].split('\n'), relPath, 'next-calls');
+    const next = blocks.reduce((text, [name, lines]) => replaceBetweenMarkers(text, lines, relPath, name), current);
     if (next !== current && !check) writeFileSync(absPath, next, 'utf8');
     return next !== current;
   });

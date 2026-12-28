@@ -93,17 +93,18 @@ describe("getPlatformSetup", () => {
     expect(result).toContain("SceneUnderstanding(occlusion = true)");
   });
 
-  it.each(["3d", "ar"] as const)(
-    "shows the next calls of the README in the Android %s setup",
-    (type) => {
-      const readme = readFileSync(new URL("../../README.md", import.meta.url), "utf8");
-      const [, calls] = /<!-- next-calls:start -->\n([\s\S]*?)\n<!-- next-calls:end -->/.exec(
-        readme
-      )!;
-      expect(calls).toContain('"Pedals", onClick = {');
-      expect(getPlatformSetup("android", type)).toContain(calls);
-    }
-  );
+  it("shows the next calls of the README, each file with its own dependency", () => {
+    const readme = readFileSync(new URL("../../README.md", import.meta.url), "utf8");
+    const calls = (name: string) => {
+      const from = readme.indexOf("\n", readme.indexOf(`<!-- ${name}:start -->`)) + 1;
+      return readme.slice(from, readme.indexOf(`\n<!-- ${name}:end -->`));
+    };
+    expect(calls("next-calls")).toContain('"Pedals", onClick = ');
+    expect(getPlatformSetup("android", "3d")).toContain(calls("next-calls"));
+    expect(getPlatformSetup("android", "3d")).not.toContain("ARSceneView(");
+    expect(calls("next-calls-ar")).toContain("createAnchorOrNull()");
+    expect(getPlatformSetup("android", "ar")).toContain(calls("next-calls-ar"));
+  });
 
   it("returns iOS 3D setup with SPM dependency", () => {
     const result = getPlatformSetup("ios", "3d");

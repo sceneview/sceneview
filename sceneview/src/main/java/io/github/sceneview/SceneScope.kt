@@ -3027,7 +3027,7 @@ class ModelScope internal constructor(
      * button has a 48 dp target at any zoom. TalkBack gets its text.
      * With [onClick], a tap runs your code instead: `Hotspot(position, "Crown") { showSheet = true }`.
      * No note opens, so [text] is only for TalkBack. For words that show without a tap, declare
-     * [TextNode] beside it.
+     * [TextNode] at another point: the button covers this one.
      *
      * The note leaves a margin inside `contentPadding` and prefers the side away from the model's
      * center. It keeps its side while it fits. If no side has room for a readable line, the note
@@ -3056,8 +3056,8 @@ class ModelScope internal constructor(
      * @param number Printed on the button, and read by TalkBack. A plain dot without it.
      * @param onOpenChange `true` when the note opens, `false` when it closes, whatever closed it:
      *   to pause a turntable while someone reads, for example.
-     * @param onClick Runs on a tap, a key press or a TalkBack activation, in place of the note. A
-     *   note already open closes.
+     * @param onClick Runs on a tap, a key press or a TalkBack activation, in place of the note. If
+     *   the note of this button is open, it closes. The note of another button stays open.
      */
     @Composable
     fun Hotspot(

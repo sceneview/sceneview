@@ -83,35 +83,45 @@ Put a file under `app/src/main/assets/models/` and write `SceneView { ModelNode(
 Keep the path when you add a named clip, part taps or a material. For example, `ModelNode("robot.glb", animationName = "Walk", onPartTap = { it.part.setColor(Color.Red) })` plays Walk and colors the part you tap. Use `apply = { … }` for one-time setup.
 
 <!-- next-calls:start -->
-**The next calls, from 4.88.** The file comes first. If you name it, it is `fileLocation`. Nodes and `Hotspot` need no import. `AssetLoadState` is in `io.github.sceneview`, `Position`, `Size` and `Direction` in `io.github.sceneview.math`, `ModelThumbnail` in `io.github.sceneview.snapshot`, `ARSceneView` in `io.github.sceneview.ar`, and `Anchor` in `com.google.ar.core`.
+**The next calls, from 4.88.** The file comes first. If you name it, it is `fileLocation`. Nodes and `Hotspot` need no import. This is a whole file:
 
 ```kotlin
-// Inside SceneView { }:
-ModelNode("models/bike.glb") { // positions and sizes in the units of the file
-    Hotspot(Position(y = 0.9f), "Leather saddle") // a dot: a tap opens this note
-    Hotspot(Position(y = 0.3f), "Pedals", onClick = { println("Pedals") }) // a dot: a tap runs your code
-    TextNode("City bike", position = Position(y = 1.2f)) // words you see without a tap
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import io.github.sceneview.AssetLoadState
+import io.github.sceneview.SceneView
+import io.github.sceneview.math.Direction
+import io.github.sceneview.math.Position
+import io.github.sceneview.math.Size
+
+@Composable
+fun BikeScreen(onPedals: () -> Unit) {
+    var state by remember { mutableStateOf<AssetLoadState>(AssetLoadState.Loading) }
+    var attempt by remember { mutableIntStateOf(0) }
+    Box(contentAlignment = Alignment.Center) {
+        SceneView(onTap = { hit -> println(hit.node ?: "background") }) {
+            key(attempt) { // a new key loads again
+                ModelNode("https://example.com/bike.glb", onState = { state = it }) {
+                    // Positions and sizes in the units of the file
+                    Hotspot(Position(y = 0.9f), "Leather saddle") // a dot: a tap opens this note
+                    Hotspot(Position(y = 0.3f), "Pedals", onClick = onPedals) // a dot: a tap runs your code
+                    TextNode("City bike", position = Position(y = 1.2f)) // words you see without a tap
+                }
+            }
+            CubeNode(size = Size(0.5f), position = Position(x = -1f), color = Color.Green)
+            SphereNode(radius = 0.3f, position = Position(x = 1f), color = Color.Red)
+            LightNode(color = Color.Yellow, direction = Direction(0f, -1f, -1f)) // replaces the default key light
+        }
+        if (state is AssetLoadState.Loading) CircularProgressIndicator()
+        if (state is AssetLoadState.Failed) Button(onClick = { attempt++ }) { Text("Retry") }
+    }
 }
-CubeNode(size = Size(0.5f), color = Color.Green) // also SphereNode, CylinderNode, PlaneNode
-LightNode(color = Color.Yellow, direction = Direction(0f, -1f, -1f)) // replaces the default key light
-
-// In your screen:
-SceneView(onTap = { hit -> println(hit.node?.name) }) { } // hit.node is null on the background
-ModelThumbnail("models/bike.glb", contentDescription = "City bike") // a picture, for lists and grids (experimental)
-
-var anchor by remember { mutableStateOf<Anchor?>(null) }
-ARSceneView(onTap = { hit -> hit.createAnchorOrNull()?.let { anchor = it } }) { // null off a detected plane
-    anchor?.let { AnchorNode(it) { ModelNode("models/bike.glb") } }
-}
-
-var state by remember { mutableStateOf<AssetLoadState>(AssetLoadState.Loading) }
-var attempt by remember { mutableIntStateOf(0) }
-SceneView { key(attempt) { ModelNode("https://example.com/bike.glb", onState = { state = it }) } }
-if (state is AssetLoadState.Loading) CircularProgressIndicator()
-if (state is AssetLoadState.Failed) Button(onClick = { attempt++ }) { Text("Retry") } // a new key tries again
 ```
 
-A model turns about the origin of its file. To turn it about its own center, add `centerOrigin = Position(0f)` next to `rotation`.
+`onTap` tests the box around a model. For its exact surface, use `onPartTap`. In a list or a grid, `ModelThumbnail("models/bike.glb", contentDescription = "City bike")` from `io.github.sceneview.snapshot` (experimental) draws a picture instead of one live scene per cell. A model turns about the origin of its file. To turn it about its own center, add `centerOrigin = Position(0f)` next to `rotation`.
 <!-- next-calls:end -->
 
 Before 4.88 or to share an instance with the rest of the screen, import `io.github.sceneview.rememberModelInstance` and use `rememberModelInstance(modelLoader, path)?.let { ModelNode(modelInstance = it, scaleToUnits = 1f) }` inside the scene.
@@ -173,6 +183,31 @@ fun ARPlacementScreen() {
 The trailing block adds children to the placed model, like the one of `ModelNode`: `AutoPlacementScene(path) { TextNode("Oak chair", position = Position(y = 1f)) }`. Pass `onState` by name to observe loading.
 
 Models over 10 m initially fit into 1 m. Pass `size = PlacementSize.RealWorld` to keep their exact dimensions or `size = PlacementSize.FitInto(0.5f)` for a half-meter preview. Before 4.88, use `AutoPlacementScene(assetReady = …)` with `AutoPlacementModel`. The surface guide fades after placement, and gestures (including double tap) work anywhere on screen. For floor-drag bounds, contact shadows, fallback timing, and `recenter()`, see [automatic placement](docs/docs/cheatsheet.md#automatic-placement-recommended) and [the placement migration guide](https://sceneview.dev/docs/migration/#from-placementscene-to-autoplacementscene). For custom hit tests, anchors and session callbacks, use [`ARSceneView`](https://sceneview.dev/docs/quickstart/).
+
+<!-- next-calls-ar:start -->
+**A tap that places a model in AR, from 4.88.** With the `arsceneview` dependency, this is a whole file:
+
+```kotlin
+import androidx.compose.runtime.*
+import com.google.ar.core.Anchor
+import io.github.sceneview.ar.ARSceneView
+import io.github.sceneview.math.Position
+
+@Composable
+fun PlaceBikeScreen() {
+    var anchor by remember { mutableStateOf<Anchor?>(null) }
+    ARSceneView(onTap = { hit -> hit.createAnchorOrNull()?.let { anchor = it } }) { // needs a detected plane
+        anchor?.let {
+            AnchorNode(it) {
+                ModelNode("models/bike.glb") { // Hotspot and other nodes go here too
+                    TextNode("City bike", position = Position(y = 1.2f)) // words you see without a tap
+                }
+            }
+        }
+    }
+}
+```
+<!-- next-calls-ar:end -->
 
 ### Web
 
