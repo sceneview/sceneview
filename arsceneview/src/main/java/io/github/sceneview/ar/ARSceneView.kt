@@ -48,6 +48,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import io.github.sceneview.material.EmissiveScale
@@ -1629,8 +1630,10 @@ fun ARSceneView(
     // punches its hole through this ground; a translucent view keeps whatever is composed beneath.
     Box(modifier = if (isOpaque) modifier.background(Color.Black) else modifier) {
         when (surfaceType) {
+            // Clipped as in SceneView: up to Android 11, the hole of a SurfaceView would erase all
+            // that the app drew before the scene.
             SurfaceType.Surface -> AndroidView(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().clipToBounds(),
                 factory = { ctx ->
                     SurfaceView(ctx).also { sv ->
                         sceneRenderer.attachToSurfaceView(sv, isOpaque, ctx, display, touchDispatcher)

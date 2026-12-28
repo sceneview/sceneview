@@ -1999,11 +1999,12 @@ main thread, so it is both non-blocking and thread-safe.
 
 ---
 
-### 6. `SurfaceType` and `isOpaque` — a transparent background takes both
+### 6. `SurfaceType` and `isOpaque` — a transparent background
 
 `surfaceType` picks the Android view that hosts the render; `isOpaque` still exists and decides
-whether the background is cleared to transparent. To see Compose content *behind* the scene, set
-both, and use an environment without a skybox:
+whether the background is cleared to transparent. To see Compose content *behind* the scene, pass
+`isOpaque = false` and an environment without a skybox. To draw a button or a label *in front of* it,
+pass `SurfaceType.TextureSurface` too: a transparent `SurfaceView` lies over the window.
 
 ```kotlin
 SceneView(
