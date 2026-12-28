@@ -1,9 +1,11 @@
 package io.github.sceneview.demo.demos.internal
 
+import androidx.annotation.StringRes
 import dev.romainguy.kotlin.math.Float3
 import dev.romainguy.kotlin.math.cross
 import dev.romainguy.kotlin.math.normalize
 import io.github.sceneview.camera.CameraShot
+import io.github.sceneview.demo.R
 import io.github.sceneview.math.Position
 import kotlin.math.abs
 import kotlin.math.asin
@@ -35,11 +37,11 @@ typealias OrbitPose = CameraShot
  * from the result. Naming the gesture *as it runs* is the difference between a viewport and a
  * lesson.
  */
-enum class RigGesture(val label: String) {
-    Orbit("Orbit"),
-    Pan("Pan"),
-    Zoom("Zoom"),
-    Fly("Flying"),
+enum class RigGesture(@StringRes val label: Int) {
+    Orbit(R.string.camera_gestures_gesture_orbit),
+    Pan(R.string.camera_gestures_gesture_pan),
+    Zoom(R.string.camera_gestures_gesture_zoom),
+    Fly(R.string.camera_gestures_gesture_fly),
 }
 
 /**
@@ -55,19 +57,19 @@ enum class RigGesture(val label: String) {
  * @property distanceScale    Multiple of the focus's auto-fit distance.
  */
 enum class CameraView(
-    val label: String,
+    @StringRes val label: Int,
     val azimuthDegrees: Float,
     val elevationDegrees: Float,
     val distanceScale: Float,
 ) {
     /** The resting three-quarter framing — what the screen opens on and what Recenter returns to. */
-    Hero("Hero", azimuthDegrees = 32f, elevationDegrees = 16f, distanceScale = 1f),
+    Hero(R.string.camera_gestures_view_hero, azimuthDegrees = 32f, elevationDegrees = 16f, distanceScale = 1f),
 
     /** Straight on, near eye level. */
-    Front("Front", azimuthDegrees = 0f, elevationDegrees = 5f, distanceScale = 0.94f),
+    Front(R.string.camera_gestures_view_front, azimuthDegrees = 0f, elevationDegrees = 5f, distanceScale = 0.94f),
 
     /** Broadside, near eye level. */
-    Side("Side", azimuthDegrees = 90f, elevationDegrees = 6f, distanceScale = 0.94f),
+    Side(R.string.camera_gestures_view_side, azimuthDegrees = 90f, elevationDegrees = 6f, distanceScale = 0.94f),
 
     /**
      * Looking down — the plan view that shows the layout rather than the silhouette.
@@ -77,10 +79,10 @@ enum class CameraView(
      * contributing to how much frame they fill, so the fit computed for the Hero elevation
      * leaves this view noticeably loose.
      */
-    Top("Top", azimuthDegrees = 12f, elevationDegrees = 78f, distanceScale = 0.82f),
+    Top(R.string.camera_gestures_view_top, azimuthDegrees = 12f, elevationDegrees = 78f, distanceScale = 0.82f),
 
     /** Pulled in tight on the focus, from the hero angle. */
-    Close("Close-up", azimuthDegrees = 24f, elevationDegrees = 12f, distanceScale = 0.52f),
+    Close(R.string.camera_gestures_view_close, azimuthDegrees = 24f, elevationDegrees = 12f, distanceScale = 0.52f),
 }
 
 /**

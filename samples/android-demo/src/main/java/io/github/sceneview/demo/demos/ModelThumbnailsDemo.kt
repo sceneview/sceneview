@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -174,7 +175,7 @@ private fun ThumbnailLibrary(snapshot: ModelSnapshot) {
                     else -> stringResource(
                         R.string.demo_model_thumbnails_done,
                         done,
-                        String.format(Locale.ROOT, "%.1f s", elapsedMs / 1000f),
+                        "%.1f\u00a0s".format(LocalLocale.current.platformLocale, elapsedMs / 1000f),
                         elapsedMs / total,
                         longestFrameMs,
                     )

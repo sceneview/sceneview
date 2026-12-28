@@ -8,10 +8,10 @@
         <item quantity="one">+%d autre démo ›</item>
         <item quantity="other">+%d autres démos ›</item>
     </plurals>
-    <string name="home_rail_cosmos_subtitle">60 000 étoiles et saut</string>
+    <string name="home_rail_cosmos_subtitle">60 000 étoiles</string>
     <string name="home_rail_drone_subtitle">Drone dans le canyon</string>
-    <string name="home_rail_physics_subtitle">Corps et impulsions</string>
-    <string name="home_rail_ai_subtitle">Du texte ou d’une photo à la 3D</string>
+    <string name="home_rail_physics_subtitle">Chocs et impulsions</string>
+    <string name="home_rail_ai_subtitle">Du texte ou d\'une photo à la 3D</string>
     <string name="home_rail_lighting_subtitle">Studio HDR et IBL</string>
     <string name="home_rail_product_subtitle">Produit 3D animé</string>
     <string name="home_dock_anim">Anim.</string>

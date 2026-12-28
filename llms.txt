@@ -9444,7 +9444,7 @@ by `samples/android-demo/scripts/collate-demos.sh` — never edit between the ma
 - `ar-face` — Face effects. Face mesh tracking with 3D overlays.
 - `ar-body-tracker` — Squat coach. Counts your squats out loud and tells you when to go lower.
 - `point-and-ask` — Point & Ask. On-device Gemini Nano explains the AR scene.
-- `ar-scene-semantics` — Recognise outdoor surfaces. Recognize parts of the outdoor scene.
+- `ar-scene-semantics` — Recognize outdoor surfaces. Recognize parts of the outdoor scene.
 - `ar-depth-of-field` — Portrait focus. Keep the desktop fan sharp, blur the room behind it.
 
 ### Developer tools

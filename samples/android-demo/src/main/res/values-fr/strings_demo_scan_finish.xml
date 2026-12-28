@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="scan_result_finishing">Nettoyer les murs et le sol · étape 2 sur 2</string>
-    <string name="scan_result_finishing_surface">Nettoyer la surface · étape 2 sur 2</string>
-    <string name="scan_result_finishing_again">Modèle affiché tel que scanné : nouvelle tentative de finition…</string>
-    <string name="scan_result_raw_memory">Modèle affiché tel que scanné : ce téléphone manque de mémoire pour terminer le modèle.</string>
-    <string name="scan_result_raw_memory_retry">Modèle affiché tel que scanné : le téléphone manque de mémoire. Rouvrez le scan pour le terminer.</string>
+    <string name="scan_result_finishing">Nettoyage des murs et du sol · étape 2 sur 2</string>
+    <string name="scan_result_finishing_surface">Nettoyage de la surface · étape 2 sur 2</string>
+    <string name="scan_result_finishing_again">Scan brut : nouvelle finition du modèle en cours…</string>
+    <string name="scan_result_raw_memory">Scan brut : ce téléphone n\'a pas assez de mémoire pour finir ce modèle.</string>
+    <string name="scan_result_raw_memory_retry">Scan brut : le téléphone a manqué de mémoire. Rouvrez le scan pour finir le modèle.</string>
     <string name="scan_result_finished">Votre modèle est prêt.</string>
-    <string name="scan_result_raw_unfinished">Modèle affiché tel que scanné : la finition a échoué. Rouvrez le scan pour réessayer.</string>
+    <string name="scan_result_raw_unfinished">Scan brut : le modèle n\'a pas pu être fini. Rouvrez le scan pour réessayer.</string>
 </resources>

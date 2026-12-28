@@ -91,8 +91,10 @@
 
     <!-- The default prompt sent to the model when the question field is blank — English on
          purpose (best on-device answer quality). A tap means "describe what I'm pointing at",
-         so the default asks exactly that (#3187). -->
+         so the default asks exactly that (#3187). The field shows the `_shown` line instead, in
+         the phone's language: say the same thing in both. -->
     <string name="demo_point_and_ask_question" translatable="false">Describe what I\'m pointing at, in one short sentence.</string>
+    <string name="demo_point_and_ask_question_shown">Describe what I\'m pointing at, in one short sentence.</string>
 
     <!-- Voice input (#3083) -->
     <string name="demo_point_and_ask_voice_cd">Ask by voice</string>

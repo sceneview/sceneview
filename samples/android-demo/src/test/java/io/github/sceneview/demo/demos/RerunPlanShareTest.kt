@@ -273,7 +273,7 @@ class RerunPlanShareTest {
         assertEquals("inches", "1", headerOf(dxf, "\$INSUNITS"))
         assertEquals("imperial", "0", headerOf(dxf, "\$MEASUREMENT"))
         assertTrue("the legend's units line", dxf.contains("\nDrawn in inches \\U+00B7 figures in feet and inches.\n"))
-        assertFalse("millimetres named", dxf.contains("millimetres"))
+        assertFalse("millimeters named", dxf.contains("millimeters"))
     }
 
     @Test
@@ -283,7 +283,7 @@ class RerunPlanShareTest {
         val dxf = assertOneFile(sentBy(shareSheetOf(composeRule.onNodeWithText(DXF_LABEL))), ".dxf").readText()
         assertEquals("millimetres", "4", headerOf(dxf, "\$INSUNITS"))
         assertEquals("metric", "1", headerOf(dxf, "\$MEASUREMENT"))
-        assertTrue("the legend's units line", dxf.contains("\nDrawn in millimetres \\U+00B7 figures in metres.\n"))
+        assertTrue("the legend's units line", dxf.contains("\nDrawn in millimeters \\U+00B7 figures in meters.\n"))
     }
 
     @Test

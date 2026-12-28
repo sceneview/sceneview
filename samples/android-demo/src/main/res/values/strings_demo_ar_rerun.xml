@@ -76,7 +76,7 @@
     <string name="demo_ar_rerun_plan_pdf_file">%1$s plan.pdf</string>
     <string name="demo_ar_rerun_plan_pdf_title">Floor plan</string>
     <!-- %1$d the scale's denominator: 50 for 1:50. -->
-    <string name="demo_ar_rerun_plan_pdf_scale">Scale 1:%1$d when printed at 100%% (A4) · dimensions in metres</string>
+    <string name="demo_ar_rerun_plan_pdf_scale">Scale 1:%1$d when printed at 100%% (A4) · dimensions in meters</string>
     <string name="demo_ar_rerun_plan_pdf_scale_feet">Scale 1:%1$d when printed at 100%% (A4) · dimensions in feet and inches</string>
     <!-- %1$d the page, %2$d how many there are. -->
     <string name="demo_ar_rerun_plan_pdf_page">Page %1$d of %2$d</string>

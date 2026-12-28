@@ -2,12 +2,12 @@
 <resources>
     <string name="demo_two_d_in_three_d_title">Panneaux et médias</string>
     <string name="demo_two_d_in_three_d_subtitle">Interface Compose, images et vidéo dans une scène 3D</string>
-    <string name="demo_two_d_in_three_d_explainer">L\'interface Compose (ViewNode), la photographie (ImageNode) et la vidéo (VideoNode) partagent cette scène 3D avec le robot pâtissier. Touchez une pièce du robot ou utilisez la carte Compose pour changer de finition, touchez l\'écran vidéo pour lire ou mettre en pause, et faites glisser pour tourner autour.</string>
+    <string name="demo_two_d_in_three_d_explainer">L\'interface Compose (ViewNode), la photo (ImageNode) et la vidéo (VideoNode) partagent cette scène 3D avec le robot pâtissier. Touchez une pièce du robot ou utilisez la carte Compose pour changer de finition, touchez l\'écran vidéo pour lancer ou mettre en pause, et glissez pour tourner autour.</string>
     <string name="demo_two_d_in_three_d_subject_label">Robot pâtissier</string>
     <string name="demo_two_d_in_three_d_part_body">Corps</string>
     <string name="demo_two_d_in_three_d_part_bowl">Bol et finition</string>
     <string name="demo_two_d_in_three_d_part_controls">Commandes</string>
-    <string name="demo_two_d_in_three_d_cycle_part">Changer de pièce sélectionnée</string>
+    <string name="demo_two_d_in_three_d_cycle_part">Changer de pièce</string>
     <string name="demo_two_d_in_three_d_porcelain">Porcelaine</string>
     <string name="demo_two_d_in_three_d_cobalt">Cobalt</string>
     <string name="demo_two_d_in_three_d_titanium">Titane</string>
@@ -15,7 +15,7 @@
     <string name="demo_two_d_in_three_d_spin">Tourner</string>
     <string name="demo_two_d_in_three_d_reset">Réinitialiser</string>
     <string name="demo_two_d_in_three_d_always_on_top">Toujours au premier plan</string>
-    <string name="demo_two_d_in_three_d_play">Jouer</string>
+    <string name="demo_two_d_in_three_d_play">Lire</string>
     <string name="demo_two_d_in_three_d_pause">Pause</string>
     <string name="demo_two_d_in_three_d_face_camera">Face à la caméra</string>
     <string name="demo_two_d_in_three_d_video_loading">Chargement de la vidéo…</string>

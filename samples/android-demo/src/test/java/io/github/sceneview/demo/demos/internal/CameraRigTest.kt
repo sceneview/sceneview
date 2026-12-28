@@ -278,8 +278,10 @@ class CameraRigTest {
     @Test
     fun `the view chips stay one word each, because five of them share a phone width`() {
         CameraView.entries.forEach { view ->
-            assertTrue(view.label, view.label.isNotBlank())
-            assertEquals(view.label, 1, view.label.trim().split(" ").size)
+            listOf(EnglishDemoStrings, FrenchDemoStrings).map { it.get(view.label) }.forEach { label ->
+                assertTrue(view.name, label.isNotBlank())
+                assertEquals(label, 1, label.trim().split(" ", "\u00a0").size)
+            }
         }
         assertEquals(5, CameraView.entries.size)
     }

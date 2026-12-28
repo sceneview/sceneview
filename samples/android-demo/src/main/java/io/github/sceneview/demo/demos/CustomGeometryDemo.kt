@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -339,7 +340,7 @@ internal fun CustomGeometryControls(
         value = ripple,
         onValueChange = onRippleChange,
         valueRange = 0f..TorusKnot.MAX_RIPPLE,
-        decimals = 2,
+        valueText = "%.2f".format(LocalLocale.current.platformLocale, ripple),
     )
 }
 

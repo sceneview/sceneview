@@ -170,8 +170,8 @@ class CosmosChromeTest {
             listOf(
                 "Une galaxie spirale de 60 000 étoiles",
                 "Touchez la planète à anneaux pour vous en approcher",
-                "Gravité : chaque masse plie l’espace-temps",
-                "Les traces d’une collision de particules",
+                "Gravité\u00a0: chaque masse courbe l'espace-temps",
+                "Les traces d'une collision de particules",
                 "Des courants qui forment des tourbillons",
             ),
             CosmosChrome.switchOrder.map { caption(it) },
