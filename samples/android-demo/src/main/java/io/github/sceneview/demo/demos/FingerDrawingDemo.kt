@@ -45,11 +45,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import com.google.android.filament.MaterialInstance
-import com.google.android.filament.View
 import io.github.sceneview.ExperimentalSceneViewApi
 import io.github.sceneview.SceneScope
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
-import io.github.sceneview.SurfaceType
 import io.github.sceneview.gesture.CameraGestureDetector
 import io.github.sceneview.demo.DemoPreviewPlaceholder
 import io.github.sceneview.demo.DemoScaffold
@@ -81,8 +80,6 @@ import io.github.sceneview.math.Size
 import io.github.sceneview.rememberCameraManipulator
 import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberEnvironment
-import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberRenderInvalidator
 import io.github.sceneview.rememberSceneCameraState
@@ -99,10 +96,7 @@ import kotlin.math.sin
 /**
  * Finger Drawing, 3D mode — paint in the air with one finger, and zoom or orbit directly with two.
  *
- * Opens on a transparent `SurfaceType.TextureSurface` (`isOpaque = false`) over the light/dark
- * Atelier studio gradient with a real directional `ShadowGround` shadow catcher and a pre-sculpted
- * 3D starter composition so first-time users immediately see depth, glossy reflections and a real
- * cast shadow instead of an empty screen.
+ * A directional light projects each stroke onto a fixed floor to show its height.
  *
  * - `View.screenToRay` turns a single-finger touch into a ray, and a plane intersection into a point.
  *   The plane faces the camera and goes through the center of the stage: three strokes from three
@@ -136,17 +130,12 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
 
     val engine = rememberEngine()
     val materialLoader = rememberMaterialLoader(engine)
-    val environmentLoader = rememberEnvironmentLoader(engine)
     val view = rememberView(engine)
     val renderInvalidator = rememberRenderInvalidator()
     val cameraState = rememberSceneCameraState()
     val firstFrame = rememberFirstFrameState(engine)
     val paints = rememberPaintMaterials(materialLoader, FingerPaint.Studio)
 
-    LaunchedEffect(view) {
-        view.setShadowType(View.ShadowType.DPCF)
-        renderInvalidator.requestRender()
-    }
     LaunchedEffect(drawing) {
         renderInvalidator.requestRender()
     }
@@ -427,7 +416,6 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
             )
         },
     ) {
-        val studioEnvironment = rememberEnvironment(environmentLoader, isOpaque = false)
         val cameraNode = rememberCameraNode(engine) { focalLength = STUDIO_FOCAL_LENGTH_MM }
 
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -471,13 +459,10 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
                 engine = engine,
                 view = view,
                 materialLoader = materialLoader,
-                environmentLoader = environmentLoader,
-                environment = studioEnvironment,
                 cameraNode = cameraNode,
                 cameraState = cameraState,
                 cameraManipulator = cameraManipulator,
-                surfaceType = SurfaceType.TextureSurface,
-                isOpaque = false,
+                stage = SceneStage(groundShadow = false),
                 // Centering the scene on its bounds would slide every stroke at each new one.
                 autoCenterContent = false,
                 renderInvalidator = renderInvalidator,
@@ -491,8 +476,6 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
                     }
                 },
             ) {
-                // Real directional shadow catcher: projects each 3D ribbon's actual silhouette
-                // onto the transparent studio backdrop rather than an oval decal.
                 ShadowGround(
                     size = Size(6f, 0f, 6f),
                     position = Position(y = SHADOW_FLOOR_Y),
