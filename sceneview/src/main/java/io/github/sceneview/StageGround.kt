@@ -13,6 +13,7 @@ import dev.romainguy.kotlin.math.normalize
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Scale
+import io.github.sceneview.math.Transform
 import io.github.sceneview.model.Model
 import io.github.sceneview.node.ContactShadowCapture
 import io.github.sceneview.node.ContactShadowHeightMap
@@ -114,6 +115,26 @@ internal fun stagePreviousWeight(
 
 internal fun stageShadowFade(elapsedNanos: Long): Float =
     smooth(elapsedNanos.toFloat() / StageShadowLook.fadeNanos)
+
+/** A patch keeps this signature until its geometry or one of its materials changes. */
+internal class StageShadowSignature(
+    private val geometry: Int = 0,
+    private val materials: Int = 0,
+    var changedAt: Long = 0L,
+) {
+    var failed = false
+
+    fun measured(geometry: Int, materials: Int, now: Long) =
+        if (geometry == this.geometry && materials == this.materials) this
+        else StageShadowSignature(geometry, materials, now)
+
+    fun still(now: Long) = now - changedAt >= StageShadowLook.stillMillis
+
+    // The old picture still fits after a material swap, but a cutout may change the next one.
+    fun carries(captured: StageShadowSignature) = !failed && geometry == captured.geometry
+    fun needsCapture(captured: StageShadowSignature?, now: Long) =
+        !failed && captured !== this && still(now)
+}
 
 internal fun stageMassScale(heightRatio: Float): Float =
     (0.55f + 0.35f * abs(heightRatio)).coerceIn(1.0f, 2.2f)
@@ -329,19 +350,20 @@ internal class StageGround(
         Texture.isTextureFormatSupported(engine, Texture.InternalFormat.DEPTH16)
 
     /** The silhouette of a patch as it was taken, and where its object then stood. */
-    private class Shape(
-        val signature: Int,
+    private data class Shape(
+        val signature: StageShadowSignature,
         val heights: FloatArray,
         /** One footprint, in world units. */
         val unit: Float,
-        val centre: Position,
+        val bounds: Aabb,
         val halfX: Float,
         val halfZ: Float,
-        val sizeY: Float,
         val anchorPosition: Position,
         val anchorQuaternion: Quaternion,
         val anchorScale: Scale,
     ) {
+        val centre get() = bounds.center
+        val sizeY = abs(bounds.halfExtent.y) * 2f
         var bakedLift = 0f
         var bakedDark = false
     }
@@ -359,14 +381,7 @@ internal class StageGround(
         val renderables = ArrayList<RenderableNode>()
         val models = ArrayList<ModelNode>()
         var capturable = false
-        var signature = 0
-        /** The shape must hold before capture. A change in lift or theme only needs a new bake. */
-        var changedAt = 0L
-        var failedMaterials: Int? = null
-        // Only read on capture or after a failure. No material readback on a turntable.
-        fun materials() = renderables.fold(17) { hash, node ->
-            (hash * 31 + node.entity) * 31 + node.materialRevision
-        }
+        var signature = StageShadowSignature()
         var shape: Shape? = null
         /** Distance from the shared floor in world units. [lift] is in captured footprints. */
         var gap = 0f
@@ -449,6 +464,7 @@ internal class StageGround(
     private fun measure(patch: Patch, now: Long) {
         val bounds = BoundsAccumulator()
         var signature = 17
+        var materials = 17
         patch.renderables.clear()
         patch.models.clear()
         patch.capturable = supported
@@ -496,7 +512,9 @@ internal class StageGround(
                 signature = mix(mix(mix(mix(mix(mix(signature, c.x), c.y), c.z), h.x), h.y), h.z)
                 // Splats are transparent and draw no depth to take a silhouette from.
                 if (node is RenderableNode) {
-                    signature = signature * 31 + node.materialRevision
+                    // A replacement inside a group can have exactly the same box.
+                    signature = signature * 31 + node.entity
+                    materials = materials * 31 + node.materialRevision
                     patch.renderables.add(node)
                 } else patch.capturable = false
             }
@@ -519,17 +537,13 @@ internal class StageGround(
                 signature = signature * 31 + if (value.isNaN()) 0 else (value * 1000f).roundToInt()
             }
         }
-        if (signature != patch.signature) {
-            patch.failedMaterials = null
-            patch.signature = signature
-            patch.changedAt = now
-        }
+        patch.signature = patch.signature.measured(signature, materials, now)
         patch.bounds = bounds.bounds.takeUnless { it.isEmpty }
     }
 
     /** The turn about the vertical and the uniform scale that carry [shape] to where its object is. */
     private fun carried(patch: Patch, shape: Shape): Pair<Quaternion, Float>? {
-        if (shape.signature != patch.signature) return null
+        if (!patch.signature.carries(shape.signature)) return null
         val anchor = patch.anchor ?: return Quaternion() to 1f
         val scale = anchor.worldScale
         val ratio = scale.x / shape.anchorScale.x
@@ -569,7 +583,7 @@ internal class StageGround(
             val lift = patch.gap / (shape.unit * ratio)
             if (abs(lift - patch.lift) > 1e-4f) {
                 patch.lift = lift
-                patch.changedAt = now
+                patch.signature.changedAt = now
             }
             val (halfQuadX, halfQuadZ) = stageQuadHalfExtents(shape.halfX, shape.halfZ, shape.sizeY, shape.unit)
             move(
@@ -631,7 +645,7 @@ internal class StageGround(
     }
 
     /**
-     * Takes the silhouettes, one object at a time, each once its shape has held for
+     * Takes the silhouettes, one object at a time, once its shape and materials have held for
      * [StageShadowLook.stillMillis], whether the object stands or turns about the vertical. Runs
      * until cancelled, and sleeps while the scene rests: nothing changes without a frame, and
      * waking up eight times a second to see it took 5 % of a core of an entry-level phone.
@@ -648,19 +662,20 @@ internal class StageGround(
             val patch = patches.values.firstOrNull { wantsSilhouette(it, now) }
             if (patch != null) {
                 val signature = patch.signature
-                val materials = patch.materials()
                 runCatching { takeSilhouette(this, patch) }.onFailure { failure ->
                     if (failure is kotlinx.coroutines.CancellationException) throw failure
-                    if (patch.signature == signature) patch.failedMaterials = materials
+                    if (patch.signature === signature) signature.failed = true
                     android.util.Log.w("SceneStage", "Could not take the shadow's silhouette", failure)
                 }
-                if (patch.shape != null) waitMillis = 0L
+                // With no opaque surface left, place() needs a frame to drop the old outline.
+                if (signature.failed && patch.shape != null) requestRender()
+                if (patch.fadeJob != null) waitMillis = 0L
                 continue
             }
             // Reuse the heights immediately on a theme change. Wait for a bobbing object to rest.
             val changed = patches.values.firstOrNull { p ->
                 p.visible && p.fadeJob == null &&
-                    p.needsBake(still = now - p.changedAt >= StageShadowLook.stillMillis)
+                    p.needsBake(still = p.signature.still(now))
             }
             if (changed != null) {
                 changed.shape?.let { bake(this, changed, it) }
@@ -670,7 +685,7 @@ internal class StageGround(
             // Wake at the first settling deadline, even if the render loop has parked.
             // After that, nothing can change (including texture progress) without a frame.
             val remaining = patches.values.minOfOrNull {
-                val left = it.changedAt + StageShadowLook.stillMillis - now
+                val left = it.signature.changedAt + StageShadowLook.stillMillis - now
                 if (it.visible && left > 0) left else Long.MAX_VALUE
             } ?: Long.MAX_VALUE
             if (remaining == Long.MAX_VALUE) followed.receive() else waitMillis = remaining
@@ -678,17 +693,13 @@ internal class StageGround(
     }
 
     private fun Patch.needsBake(still: Boolean = true) = shape?.let {
-        it.bakedDark != dark || (still && abs(lift - it.bakedLift) > 0.02f)
+        !signature.failed && (it.bakedDark != dark || (still && abs(lift - it.bakedLift) > 0.02f))
     } == true
 
     private fun wantsSilhouette(patch: Patch, now: Long): Boolean {
-        if (patch.shape != null || !patch.capturable || patch.bounds == null ||
-            patch.renderables.isEmpty()) return false
-        if (!patch.visible) return false
-        // Its shape has to hold still, not the object: one that turns on a plate, slides or grows
-        // as a whole keeps the silhouette it has in its own frame.
-        if (now - patch.changedAt < StageShadowLook.stillMillis) return false
-        if (patch.failedMaterials != null && patch.failedMaterials == patch.materials()) return false
+        if (!patch.visible || !patch.capturable || patch.bounds == null || patch.renderables.isEmpty()) return false
+        // A fade still owns both textures until finishFade releases the previous one.
+        if (patch.fadeJob != null || !patch.signature.needsCapture(patch.shape?.signature, now)) return false
         // Flattened to nothing along an axis, it has no silhouette to carry: taking one would
         // start again at every check.
         val scale = patch.anchor?.worldScale
@@ -703,7 +714,7 @@ internal class StageGround(
     private suspend fun takeSilhouette(scope: CoroutineScope, patch: Patch) {
         val signature = patch.signature
         fun current() = !destroyed && patch.visible && patch.capturable &&
-            patch.signature == signature && patches.values.any { it === patch }
+            patch.signature === signature && patches.values.any { it === patch }
         val decoder = decoder
             ?: materialLoader.createMaterial(ContactShadowCapture.MATERIAL).also { decoder = it }
         var taken: Shape? = null
@@ -717,52 +728,53 @@ internal class StageGround(
             // The object may be turning: it is measured again here, and the capture below draws it
             // before it suspends, so the box, the pose and the picture are of one instant.
             measure(patch, SystemClock.uptimeMillis())
-            val bounds = patch.bounds
+            val currentBounds = patch.bounds ?: return@awake null
             // An animation may have started while the shaders compiled: the pose of that instant
             // is not the shadow of the model.
-            if (!patch.capturable || patch.signature != signature || bounds == null || patch.renderables.isEmpty() ||
+            if (!patch.capturable || patch.signature !== signature || patch.renderables.isEmpty() ||
                 patch.models.any { it.isDestroyed || it.isModelDestroyed }) return@awake null
+            // Both pictures share one quad during the fade. Carry the original capture box
+            // with the object, even if it has turned since the first picture.
+            val previous = patch.shape
+            val bounds = previous?.bounds ?: currentBounds
             val size = bounds.halfExtent * 2f
             val unit = stageFootprint(size.x, size.z, size.y)
-            val materials = patch.materials()
             if (!(unit > 0f) || !unit.isFinite()) {
-                patch.failedMaterials = materials
+                signature.failed = true
                 return@awake null
             }
             val anchor = patch.anchor
-            val shape = Shape(
+            taken = previous ?: Shape(
                 signature = signature,
                 heights = EMPTY,
                 unit = unit,
-                centre = bounds.center,
+                bounds = bounds,
                 halfX = 0f,
                 halfZ = 0f,
-                sizeY = abs(size.y),
                 anchorPosition = anchor?.worldPosition ?: Position(),
                 anchorQuaternion = anchor?.worldQuaternion ?: Quaternion(),
                 anchorScale = anchor?.worldScale ?: Scale(1f),
             )
-            taken = shape
+            var scale = unit
+            val frame = if (previous != null && anchor != null) {
+                val (turn, ratio) = carried(patch, previous) ?: return@awake null
+                scale *= ratio
+                Transform(anchor.worldPosition - turn * (previous.anchorPosition * ratio), turn, Scale(scale))
+            } else dev.romainguy.kotlin.math.scale(Float3(unit))
             ContactShadowCapture.captureRegion(
-                engine, patch.renderables.map { it.entity }, dev.romainguy.kotlin.math.scale(Float3(unit)), unit,
+                engine, patch.renderables.map { it.entity }, frame, scale,
                 bounds.min.x / unit, bounds.max.x / unit, bounds.min.z / unit, bounds.max.z / unit,
                 bounds.min.y / unit, bounds.max.y / unit, materialLoader, decoder,
                 requireContact = false,
-            ).also { if (it == null && current()) patch.failedMaterials = materials }
+            ).also { if (it == null && current()) signature.failed = true }
         }
         val measured = taken
         if (map == null || measured == null || !current()) return
-        val shape = Shape(
+        val shape = measured.copy(
             signature = signature,
             heights = map.heights,
-            unit = measured.unit,
-            centre = measured.centre,
             halfX = map.width * measured.unit / 2f,
             halfZ = map.depth * measured.unit / 2f,
-            sizeY = measured.sizeY,
-            anchorPosition = measured.anchorPosition,
-            anchorQuaternion = measured.anchorQuaternion,
-            anchorScale = measured.anchorScale,
         )
         bake(scope, patch, shape)
     }
@@ -786,7 +798,9 @@ internal class StageGround(
             )
             stageBitmap(pixels, STAGE_GROUND_PIXELS)
         }
-        // A new shape, animation or replacement may have arrived while the blur ran.
+        // A theme or lift change can rebake the picture on screen. Only a capture of the
+        // current materials may replace it after the blur.
+        if (shape !== patch.shape && shape.signature !== patch.signature) return
         if (destroyed || !patch.visible || !patch.capturable || patches.values.none { it === patch } ||
             carried(patch, shape) == null) return
 
@@ -801,7 +815,6 @@ internal class StageGround(
         shape.bakedLift = lift
         shape.bakedDark = bakedDark
         patch.shape = shape
-        patch.failedMaterials = null
         patch.fade = 0f
         requestRender()
         patch.fadeJob = scope.launch {
@@ -846,9 +859,9 @@ internal class StageGround(
      */
     internal val settled: Boolean
         get() = !destroyed && patches.isNotEmpty() && patches.values.all { patch ->
-            patch.visible && patch.fadeJob == null && !patch.needsBake() && (
-                patch.shape != null || !patch.capturable || patch.failedMaterials == patch.materials()
-                )
+            patch.visible && patch.fadeJob == null && !patch.needsBake() &&
+                (!patch.capturable || patch.shape?.signature === patch.signature ||
+                    (patch.signature.failed && patch.shape == null))
         }
 
     fun destroy() {
