@@ -39,6 +39,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -1469,8 +1470,12 @@ fun SceneView(
     // ── Surface view ──────────────────────────────────────────────────────────────────────────────
 
     when (surfaceType) {
+        // Up to Android 11, a SurfaceView opens its hole in the window by clearing the whole
+        // canvas, and Compose does not clip an AndroidView: without this clip, all that the app
+        // drew before the scene is erased. It comes last, so the caller's modifier still draws
+        // outside the bounds.
         SurfaceType.Surface -> AndroidView(
-            modifier = modifier,
+            modifier = modifier.clipToBounds(),
             factory = { ctx ->
                 SurfaceView(ctx).also { sv ->
                     sceneRenderer.attachToSurfaceView(sv, isOpaque, ctx, display, touchDispatcher)
