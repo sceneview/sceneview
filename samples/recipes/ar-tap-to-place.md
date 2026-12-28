@@ -1,6 +1,6 @@
-# Recipe: AR Placement (automatic)
+# Recipe: AR Placement (automatic or by tap)
 
-**Intent:** "Place a 3D model on a real surface at its real size, without a tap"
+**Intent:** "Place a 3D model on a real surface at its real size, automatically or with a tap"
 
 **Prompt:** "Build an Android AR screen in Jetpack Compose that detects a real surface and places a 3D GLB model at real size so the user can move and rotate it."
 
@@ -52,6 +52,50 @@ fun ARPlacement(modelUrl: String = AR_MODEL_URL) {
 private const val AR_MODEL_URL = "https://sceneview.dev/models/platforms/SheenChair.glb"
 ```
 
+### One chair per tap (Android 4.88)
+
+For a chair exactly where the user taps, keep an anchor per chair. A tap on an existing chair
+blocks placement behind it. Use the same model once per anchor. SceneView shares the file and
+creates separate instances. The automatic example above is the one in the demo.
+
+```kotlin
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
+import com.google.ar.core.Anchor
+import com.google.ar.core.Config
+import io.github.sceneview.ar.ARSceneView
+import io.github.sceneview.rememberModelInstance
+
+@Composable
+fun PlaceChairsByTap() {
+    val anchors = remember { mutableStateListOf<Anchor>() }
+    ARSceneView(
+        // A chair on a wall would stick out of it.
+        planeFindingMode = Config.PlaneFindingMode.HORIZONTAL,
+        onSessionFailure = { anchors.clear() },
+        onTap = { hit -> hit.createAnchorOrNull()?.let { anchors.add(it) } },
+    ) {
+        anchors.forEach { anchor ->
+            key(anchor) {
+                AnchorNode(anchor) {
+                    rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")?.let {
+                        ModelNode(modelInstance = it)
+                    }
+                }
+            }
+        }
+    }
+}
+```
+
+`hit.createAnchorOrNull()` is a member of `ARTap`. It only anchors a tracked plane within five
+meters, inside its polygon. No anchor is created on a miss, a drag, a long press, a depth point
+or when tracking is lost. Move the phone until dots cover the floor, then tap. The first chair
+appears once its file is there (4 MB). For a wall, leave `planeFindingMode` out and read
+[`hit.plane?.type`](https://sceneview.dev/docs/recipes/tap-to-place-ar-compose/).
+
 ## iOS (Swift + SwiftUI)
 
 ```swift
@@ -82,7 +126,7 @@ struct ARTapToPlace: View {
 
 | Concept | Android | iOS |
 |---|---|---|
-| Placement container | `AutoPlacementScene`. For one object per tap, `ARSceneView`: see [tap to place](https://sceneview.dev/docs/recipes/tap-to-place-ar-compose/) | `ARSceneView { }` |
+| Placement container | `AutoPlacementScene`. For one object per tap, `ARSceneView(onTap = …)`. See [tap to place](https://sceneview.dev/docs/recipes/tap-to-place-ar-compose/) | `ARSceneView { }` |
 | Real-world sizing | `AutoPlacementModel(..., size = PlacementSize.RealWorld)` | Authored `.usdz` meters |
 | Coaching & gestures | Built into `AutoPlacementScene` / `AutoPlacementModel` | `onTapOnPlane` callback |
 | Custom manual AR | `ARSceneView { }` + `AnchorNode(anchor = a) { }` | `AnchorNode.world(position:)` |

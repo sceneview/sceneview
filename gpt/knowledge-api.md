@@ -33,7 +33,7 @@ Every page below is also served as Markdown: replace the trailing `/` with `.md`
   - [Animated Model with Controls](https://github.com/sceneview/sceneview/blob/main/samples/recipes/animated-model.md): Display an animated 3D GLB model in Jetpack Compose with a button to pause and resume one animation. (demo: `animation-physics`)
   - [AR Face Filter](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ar-face.md): Build an Android AR face filter screen in Jetpack Compose using the front camera and ARCore face mesh tracking to render a translucent lit mask on the user's face. (demo: `ar-face`)
   - [AR Plane Node & Room Surfaces](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ar-plane-node.md): Build an Android AR screen in Jetpack Compose with ARSceneView and PlaneNode that detects horizontal and vertical surfaces, traces each plane's growing polygon perimeter with distinct floor vs wall colors without blocking taps, and anchors a 3D model with a size label onto the detected floor. (demo: `ar-plane-node`)
-  - [AR Placement (automatic)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ar-tap-to-place.md): Build an Android AR screen in Jetpack Compose that detects a real surface and places a 3D GLB model at real size so the user can move and rotate it. (demo: `ar-placement`)
+  - [AR Placement (automatic or by tap)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ar-tap-to-place.md): Build an Android AR screen in Jetpack Compose that detects a real surface and places a 3D GLB model at real size so the user can move and rotate it. (demo: `ar-placement`)
   - [AR Wall Placement](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ar-wall-placement.md): Build an Android AR screen in Jetpack Compose that hangs a framed picture on a wall automatically and lets the user drag it along the wall. (demo: `ar-placement`)
   - [AR When ARCore Is Missing (3D fallback)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ar-without-arcore.md): Build an Android screen in Jetpack Compose that shows a product in AR with ARCore, offers to install Google Play Services for AR when it is missing, and shows the same 3D model without the camera on a phone that does not support AR.
   - [Blender → SceneView Asset Pipeline](https://github.com/sceneview/sceneview/blob/main/samples/recipes/blender-to-sceneview.md): Export a 3D model from Blender as a GLB file and display it in an interactive Jetpack Compose viewer.
@@ -385,6 +385,7 @@ fun SceneView(
     stage: SceneStage = SceneStage.None,   // SceneStage.Studio: see-through, grounded, framed — see "Stage"
     cameraState: SceneCameraState? = null, // rememberSceneCameraState() for camera.recenter()
     cameraPath: CameraPathPlayer? = null, // from 4.88, plays and scrubs in world space
+    onTap: ((hit: SceneTap) -> Unit)? = null, // Android 4.88
     content: (@Composable SceneScope.() -> Unit)? = null
 )
 ```
@@ -511,6 +512,9 @@ fun My3DScreen() {
 
 Full signature:
 ```kotlin
+import com.google.ar.core.HitResult as ARHitResult
+import io.github.sceneview.collision.HitResult
+
 @Composable
 fun ARSceneView(
     modifier: Modifier = Modifier,
@@ -574,6 +578,8 @@ fun ARSceneView(
     onCameraPermissionStateChanged: ((state: ARCameraPermissionState?) -> Unit)? = null,  // Non-null = session held back until the camera is granted (same instance the overlay gets: recovery, permanentlyDenied, request(), openSettings()); null = granted, AR starting. Hide your own loading chrome while non-null, or it covers the card (#4452). Not called once the scene leaves composition.
     planeDepthOcclusion: Boolean = true,  // Hide marks behind real objects. false from the start also keeps implicit depth off.
     objectExposure: Float = 0f,  // 4.86+ · stops for lit objects only. 1f doubles exposure, -1f halves it.
+    onTap: ((hit: ARTap) -> Unit)? = null, // Android 4.88
+    onTapOnPlane: ((hit: ARHitResult, plane: Plane) -> Unit)? = null, // Android 4.88
     content: (@Composable ARSceneScope.() -> Unit)? = null
 )
 ```
@@ -1024,8 +1030,8 @@ say. If the callback only configures unrelated features, pass `depthMode = Confi
 to keep depth available. Hiding marks leaves explicitly configured depth alone.
 
 **Hit tests share the ARCore session.** Even implicit depth can add `DepthPoint` results to
-`frame.hitTest(x, y)`. For plane placement, use `frame.hitTest(x, y).firstOrNull { it.trackable is Plane }`
-and check tracking and polygon bounds. The default drag handler skips implicit depth hits.
+`frame.hitTest(x, y)`. For a plane tap use `onTapOnPlane`. From 4.88 it checks tracking and
+polygon bounds and skips depth points. The default drag handler skips implicit depth hits.
 Pass `depthMode = Config.DepthMode.DISABLED` to avoid depth hits.
 
 **Model occlusion requires an explicit depth mode** plus `sceneUnderstanding = SceneUnderstanding(occlusion = true)`
@@ -1342,7 +1348,7 @@ ModelNode class properties (available via `apply` block):
   Parts with the same glTF material share the instance: to change one part, use `parts`
 - `isShadowCaster: Boolean`
 - `isShadowReceiver: Boolean`
-- `materialVariantNames: List<String>`
+- `materialVariantNames: List<String>`. On the loaded instance use `instance.materialVariantNames` and `instance.applyMaterialVariant(index)` for a glTF material variant.
 - `skinCount: Int`, `skinNames: List<String>`
 - `playAnimation(animationIndex: Int, speed: Float = 1f, loop: Boolean = true)`
 - `playAnimation(animationName: String, speed: Float = 1f, loop: Boolean = true)`
@@ -3796,20 +3802,12 @@ suspend fun ArCoreApk.awaitAvailability(context: Context): ArCoreApk.Availabilit
 **Usage**:
 
 ```kotlin
-// Place on a tap, within 2 m only
-var latestFrame by remember { mutableStateOf<Frame?>(null) }
+// Place on a plane within 2 m only (4.88).
 var anchor by remember { mutableStateOf<Anchor?>(null) }
 ARSceneView(
-    onSessionUpdated = { _, frame -> latestFrame = frame },
-    onGestureListener = rememberOnGestureListener(
-        onSingleTapConfirmed = { event, _ ->
-            if (anchor == null) {
-                anchor = latestFrame?.hitTest(event)
-                    ?.firstOrNull { it.distance < 2f }
-                    ?.createAnchorOrNull()
-            }
-        }
-    ),
+    onTapOnPlane = { hit, _ ->
+        if (anchor == null && hit.distance < 2f) anchor = hit.createAnchorOrNull()
+    },
 ) {
     anchor?.let { AnchorNode(anchor = it) { CubeNode(size = Size(0.1f)) } }
 }
@@ -6823,6 +6821,62 @@ these are time-driven. Pick the animator when the move has a beginning and an en
 ---
 
 ## Gestures
+
+**One confirmed tap, Android 4.88.** `SceneView(onTap = { hit -> … })` gives you
+`io.github.sceneview.SceneTap`. `ARSceneView(onTap = { hit -> … })` gives you its subclass
+`io.github.sceneview.ar.ARTap`. Both report a miss, so you can clear a selection or ask about the
+camera image. The callbacks run on the main thread.
+
+| Read | Meaning |
+|---|---|
+| `hit.x`, `hit.y` | Finger down in pixels from the top left of the scene |
+| `hit.node` | First touchable node at finger down, or null. Set `isTouchable = false` on decorations. |
+| `hit.worldPosition` | World point on that collider (usually a box), or on the AR plane, or null. For a mesh use `ModelNode(onPartTap = …)`. |
+| `hit.planeHit` (AR) | ARCore hit at confirmation, only on a tracked plane within five meters and inside its polygon. Null on a node, on tracking loss or on a miss. Depth and feature points are skipped. |
+| `hit.plane` (AR) | The plane of that hit. `hit.plane?.type == Plane.Type.HORIZONTAL_UPWARD_FACING` is a floor or a table. An object anchored on a wall lies along it: `planeFindingMode = Config.PlaneFindingMode.HORIZONTAL` offers no wall at all. |
+| `hit.createAnchorOrNull()` (AR) | Member of `ARTap`. Call inside the callback. Returns null without a plane or if ARCore refuses. Keep the anchor, never the hit. |
+
+For a chair on the floor or a table, filter the type of the plane. `onTapOnPlane` receives
+`com.google.ar.core.HitResult` and `com.google.ar.core.Plane` only on a valid plane tap.
+The ARCore hit needs the extension import. Use one placement callback per scene.
+
+```kotlin
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
+import com.google.ar.core.Anchor
+import com.google.ar.core.Plane
+import io.github.sceneview.ar.ARSceneView
+import io.github.sceneview.ar.arcore.createAnchorOrNull
+import io.github.sceneview.rememberModelInstance
+
+@Composable
+fun PlaceChairs() {
+    val anchors = remember { mutableStateListOf<Anchor>() }
+    ARSceneView(
+        onSessionFailure = { anchors.clear() },
+        onTapOnPlane = { hit, plane ->
+            if (plane.type == Plane.Type.HORIZONTAL_UPWARD_FACING) {
+                hit.createAnchorOrNull()?.let { anchors.add(it) }
+            }
+        },
+    ) {
+        anchors.forEach { anchor ->
+            key(anchor) {
+                AnchorNode(anchor) {
+                    rememberModelInstance(modelLoader, "models/chair.glb")?.let { ModelNode(it) }
+                }
+            }
+        }
+    }
+}
+```
+
+A drag, long press, double tap, pinch or a touch consumed by a panel produces no tap.
+`onSingleTapConfirmed` runs first if supplied, then `onTap`, then `onTapOnPlane` with the same
+plane hit. The gesture listener remains useful for other gestures, custom hit tests and earlier
+versions. A raw `ACTION_UP` also ends a drag.
 
 ```kotlin
 SceneView(
