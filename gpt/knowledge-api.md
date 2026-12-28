@@ -6832,7 +6832,7 @@ camera image. The callbacks run on the main thread.
 | `hit.x`, `hit.y` | Finger down in pixels from the top left of the scene |
 | `hit.node` | First touchable node at finger down, or null. Set `isTouchable = false` on decorations. |
 | `hit.worldPosition` | World point on that collider (usually a box), or on the AR plane, or null. For a mesh use `ModelNode(onPartTap = …)`. |
-| `hit.planeHit` (AR) | ARCore hit at confirmation, only on a tracked plane within five metres and inside its polygon. Null on a node, on tracking loss or on a miss. Depth and feature points are skipped. |
+| `hit.planeHit` (AR) | ARCore hit at confirmation, only on a tracked plane within five meters and inside its polygon. Null on a node, on tracking loss or on a miss. Depth and feature points are skipped. |
 | `hit.plane` (AR) | The plane of that hit. `hit.plane?.type == Plane.Type.HORIZONTAL_UPWARD_FACING` is a floor or a table. An object anchored on a wall lies along it: `planeFindingMode = Config.PlaneFindingMode.HORIZONTAL` offers no wall at all. |
 | `hit.createAnchorOrNull()` (AR) | Member of `ARTap`. Call inside the callback. Returns null without a plane or if ARCore refuses. Keep the anchor, never the hit. |
 

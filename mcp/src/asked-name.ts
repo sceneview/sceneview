@@ -271,7 +271,7 @@ export function callExample({ owner, name }: AskedName): string | undefined {
   }
   if (name === "onTapOnPlane" && (!owner || owner === "ARSceneView")) {
     return [
-      "// Android 4.88. A tracked plane inside its polygon within five metres, on a confirmed tap beside a node.",
+      "// Android 4.88. A tracked plane inside its polygon within five meters, on a confirmed tap beside a node.",
       "import com.google.ar.core.Plane",
       "import io.github.sceneview.ar.arcore.createAnchorOrNull",
       "ARSceneView(onTapOnPlane = { hit, plane ->",

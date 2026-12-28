@@ -113,7 +113,7 @@ fun PlaceChairsByTap() {
 ```
 
 `hit.createAnchorOrNull()` is a member of `ARTap`. It only anchors a tracked plane within five
-metres, inside its polygon. No anchor is created on a miss, a drag, a long press, a depth point
+meters, inside its polygon. No anchor is created on a miss, a drag, a long press, a depth point
 or when tracking is lost. Move the phone until dots cover the floor, then tap. The first chair
 appears once its file is there (4 MB). For a wall, leave `planeFindingMode` out and read
 [`hit.plane?.type`](https://sceneview.dev/docs/recipes/tap-to-place-ar-compose/).
