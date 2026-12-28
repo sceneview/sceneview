@@ -989,20 +989,12 @@ A sound pans left or right and fades with distance from the listener.
     volume: Float = 1f,
     pitch: Float = 1f,
     handleAudioFocus: Boolean = false,
+    pauseOnStop: Boolean = true,
     apply: AudioController.() -> Unit = {},
     content: (@Composable NodeScope.() -> Unit)? = null
 )
 
-@Composable fun SceneScope.SpatialAudioNode(
-    source: AudioSource, position: Position = Position(x = 0f),
-    falloff: AudioFalloff = AudioFalloff.Inverse(refDistance = 1f, maxDistance = 100f),
-    loop: Boolean = false, autoPlay: Boolean = true, volume: Float = 1f, pitch: Float = 1f,
-    handleAudioFocus: Boolean = false, pauseOnStop: Boolean,
-    apply: AudioController.() -> Unit = {}, content: (@Composable NodeScope.() -> Unit)? = null
-)
-
 @Composable fun SceneScope.AudioListener(source: AudioListenerSource = AudioListenerSource.Camera)
-@Composable fun SceneScope.AudioListener(position: Position)
 ```
 Read once by `SpatialAudioNode`: `autoPlay`.
 
@@ -1014,10 +1006,10 @@ SceneView {
 }
 ```
 
-- **From 4.88**, each `SceneView` or `ARSceneView` listens from its own camera. For a third-person view,
-  `AudioListener(position = Position())` turns with the camera at the world origin.
-  `AudioListener(AudioListenerSource.Anchor(node))` follows a node. The older
-  `setSpatialAudioListenerPose(position, forward, up)` overrides all mounted scenes.
+- **From 4.88**, each `SceneView` or `ARSceneView` listens from its own camera.
+  `AudioListener(AudioListenerSource.Anchor(node))` follows a node's world pose.
+  `setSpatialAudioListenerPose(position, forward, up)` overrides existing and future scenes.
+  Add `AudioListener()` to restore one scene's camera.
 - Playback pauses below `STARTED` and resumes only if still requested. Pass `pauseOnStop = false` to manage it yourself.
   Capture `apply = { controller = this }` for `play()`, `pause()`, `stop()` and `seekTo(ms)`.
 - Each node owns a `MediaPlayer`. Share a WAV, MP3, OGG or FLAC source. Pass its world `position` as Compose

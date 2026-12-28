@@ -54,7 +54,10 @@ class SpatialAudioCompositionTest {
         override val lifecycle = LifecycleRegistry(this)
     }
 
-    @After fun reset() = ShadowMediaPlayer.resetStaticState()
+    @After fun reset() {
+        SpatialAudioEngine.resetManualPoseForTest()
+        ShadowMediaPlayer.resetStaticState()
+    }
 
     @Test
     fun onlyTheStartedScenePlaysAndAnExplicitPauseSurvivesItsReturn() = runTest {
@@ -99,6 +102,35 @@ class SpatialAudioCompositionTest {
     }
 
     @Test
+    fun aBellOneMeterInFrontOfTheCameraCrossesBothStereoChannels() = runTest {
+        ShadowMediaPlayer.setMediaInfoProvider { ShadowMediaPlayer.MediaInfo(1_000, 0) }
+        lateinit var bell: ShadowMediaPlayer
+        ShadowMediaPlayer.setCreateListener { _, shadow -> bell = shadow }
+        val source = AudioSource(RuntimeEnvironment.getApplication(), "test.wav", 1_000L)
+        val lifecycle = owner().lifecycle.apply { currentState = Lifecycle.State.STARTED }
+        audio.camera = Node(engine, 1).apply { position = Position(z = 1f) }
+        var x by mutableStateOf(-1f)
+        val composition = HeadlessComposition(this) {
+            CompositionLocalProvider(LocalAudioLifecycle provides lifecycle, LocalAudioEngine provides audio) {
+                scope.SpatialAudioNode(source, position = Position(x = x), loop = true)
+            }
+        }
+        try {
+            shadowOf(Looper.getMainLooper()).idle()
+            assertTrue(bell.isReallyPlaying)
+            assertTrue(bell.leftVolume > 3f * bell.rightVolume && bell.rightVolume > 0f)
+            x = 0f
+            composition.frame()
+            assertEquals(bell.leftVolume, bell.rightVolume, 1e-4f)
+            x = 1f
+            composition.frame()
+            assertTrue(bell.rightVolume > 3f * bell.leftVolume && bell.leftVolume > 0f)
+        } finally {
+            composition.dispose()
+        }
+    }
+
+    @Test
     fun listeningFollowsTheCurrentCameraOrAnchorAndStaysLocalToTheScene() = runTest {
         val camera = Node(engine, 1).apply { position = Position(z = 2f) }
         val other = Node(engine, 2).apply { position = Position(x = 3f) }
@@ -108,23 +140,30 @@ class SpatialAudioCompositionTest {
         audio.camera = camera
         audio.register(here)
         neighbor.register(there)
-        var fixed by mutableStateOf(false)
+        val figure = Node(engine, 3).apply { position = Position(y = -0.18f) }
+        val head = Node(engine, 4).apply {
+            parent = figure
+            position = Position(y = 0.30f)
+        }
+        var anchored by mutableStateOf(false)
         val composition = HeadlessComposition(this) {
             CompositionLocalProvider(LocalAudioEngine provides audio) {
-                if (fixed) scope.AudioListener(position = Position())
+                if (anchored) scope.AudioListener(AudioListenerSource.Anchor(head))
             }
         }
         try {
             assertEquals(camera.position, here.position)
-            fixed = true
+            anchored = true
             composition.frame()
-            camera.rotation = Rotation(y = 180f)
+            assertEquals(0.12f, here.position.y, 1e-4f)
+            figure.rotation = Rotation(y = 180f)
+            figure.position = Position(x = -3f)
             audio.updateListener()
-            assertEquals(Position(), here.position)
+            assertEquals(Position(x = -3f, y = 0.30f), here.position)
             assertEquals(-1f, here.right.x, 1e-4f)
             assertEquals(other.position, there.position)
             assertEquals(1f, there.right.x, 1e-4f)
-            fixed = false
+            anchored = false
             composition.frame()
             assertEquals(camera.position, here.position)
             audio.camera = other
@@ -143,6 +182,43 @@ class SpatialAudioCompositionTest {
             neighbor.unregister(there)
             audio.camera = null
             neighbor.camera = null
+        }
+    }
+
+    @Test
+    fun aPoseSetBeforeNavigationReachesTheFirstSampleUntilThisSceneChoosesAListener() = runTest {
+        val pose = Position(x = 4f)
+        setSpatialAudioListenerPose(pose, Position(x = 1f), Position(y = 1f))
+        val scene = SpatialAudioEngine()
+        val camera = Node(engine, 1).apply { position = Position(z = 2f) }
+        val ears = Ears()
+        scene.camera = camera
+        scene.register(ears)
+        try {
+            assertEquals(pose, ears.position)
+            assertEquals(1f, ears.right.z, 1e-4f)
+            scene.updateListener()
+            assertEquals(pose, ears.position)
+            val composition = HeadlessComposition(this) {
+                CompositionLocalProvider(LocalAudioEngine provides scene) {
+                    scope.AudioListener()
+                }
+            }
+            try {
+                assertEquals(camera.position, ears.position)
+                scene.unregister(ears)
+                scene.camera = null
+                scene.camera = camera
+                scene.register(ears)
+                assertEquals(camera.position, ears.position)
+                setSpatialAudioListenerPose(pose, Position(x = 1f), Position(y = 1f))
+                assertEquals("a later global call still wins", pose, ears.position)
+            } finally {
+                composition.dispose()
+            }
+        } finally {
+            scene.unregister(ears)
+            scene.camera = null
         }
     }
 

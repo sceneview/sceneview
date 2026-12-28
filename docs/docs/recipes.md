@@ -72,7 +72,7 @@ More recipes
 - [**Frame Rate and Node Count**](recipes/debug-overlay.md) Watch the frame rate as you add 3D objects and see when rendering goes idle.
 - [**Finger Drawing in 3D**](recipes/finger-drawing.md) Draw a stroke with one finger, orbit it, then draw from another angle.
 - [**Model Thumbnails**](recipes/model-thumbnails.md) Show each GLB of a library as a transparent image in a Compose grid.
-- [**Spatial Audio**](recipes/spatial-audio.md) Hear a sound move from ear to ear as its source circles you in 3D.
+- [**Spatial Audio**](recipes/spatial-audio.md) Hear a bell cross from left to right with a moving ball.
 - [**Gaussian Splat Viewer**](recipes/splat-preview.md) Orbit a Gaussian splat capture and adjust how many splats the phone draws.
 
 </div>

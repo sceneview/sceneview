@@ -38,9 +38,14 @@ Pass `null` to restore camera gestures and framing. If you passed every argument
 
 ### Spatial audio follows the screen and camera
 
-Remove the lifecycle effect and the per-frame camera listener update. To keep managing playback
-yourself, pass `pauseOnStop = false` to `SpatialAudioNode`. For ears at the origin that turn with
-the camera, put `AudioListener(position = Position())` inside the scene.
+Remove the lifecycle effect and the per-frame camera listener update. Sounds now pause when the
+screen stops, even in already compiled callers. Pass `pauseOnStop = false` to manage playback
+yourself. If you passed lambdas by position, name them `apply = …` and `content = …`.
+A trailing lambda still works.
+
+`AudioListener(AudioListenerSource.Anchor(node))` now follows the node's world pose.
+`setSpatialAudioListenerPose` still sets a global pose, even before a scene opens.
+Use `AudioListener()` in a scene to return to its camera.
 
 ### `SceneStage.Studio` stays when you pass a camera or a light ([#6261](https://github.com/sceneview/sceneview/pull/6261))
 

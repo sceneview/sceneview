@@ -65,6 +65,7 @@ import io.github.sceneview.SurfaceType
 import io.github.sceneview.audio.AudioController
 import io.github.sceneview.audio.AudioFalloff
 import io.github.sceneview.audio.AudioListener
+import io.github.sceneview.audio.AudioListenerSource
 import io.github.sceneview.audio.SpatialAudioNode
 import io.github.sceneview.audio.rememberAudioSource
 import io.github.sceneview.demo.DemoPreviewPlaceholder
@@ -473,7 +474,6 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
                     isDark = isDark,
                 )
 
-                AudioListener(position = SpatialAudioStage.EARS)
                 audioSource?.let { src ->
                     SpatialAudioNode(
                         source = src,
@@ -637,7 +637,9 @@ private fun SceneScope.ListenerFigure(
             materialInstance = bodyMat,
             position = Position(y = EAR_HEIGHT),
             apply = untouchable,
-        )
+        ) {
+            AudioListener(AudioListenerSource.Anchor(parentNode))
+        }
         TubeNode(
             points = HEADBAND_POINTS,
             radius = 0.008f,

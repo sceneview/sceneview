@@ -1346,13 +1346,15 @@ SceneView(cameraPath = player) { }`)
   it("accepts camera listening by default and the two audio overrides", () => {
     expect(
       validateCode(`import io.github.sceneview.audio.AudioListener
+import io.github.sceneview.audio.AudioListenerSource
 import io.github.sceneview.audio.SpatialAudioNode
 ARSceneView {
     SpatialAudioNode(source = sound, loop = true)
-    AudioListener(position = Position())
+    AudioListener(AudioListenerSource.Anchor(node))
     SpatialAudioNode(source = music, pauseOnStop = false)
 }`)
     ).toEqual([]);
+    expect(hasRule("AudioListener(position = Position())", RULE)).toBe(true);
   });
 
   it("checks the composables the compact surface leaves out", () => {

@@ -12,7 +12,6 @@ import io.github.sceneview.LocalAudioLifecycle
 import io.github.sceneview.NodeScope
 import io.github.sceneview.SceneScope
 import io.github.sceneview.math.Position
-import io.github.sceneview.node.Node
 import io.github.sceneview.releaseOnExit
 
 /**
@@ -55,6 +54,8 @@ import io.github.sceneview.releaseOnExit
  *                   stops. A call pauses the sound, which plays again after it unless you pause
  *                   it meanwhile. Unplugged headphones, or music started elsewhere, pause it
  *                   until [AudioController.play]. Like [source], a new value restarts the sound.
+ * @param pauseOnStop Pause when the screen stops and resume on start if playback is still requested.
+ *                   Pass `false` to manage playback across screen stops yourself.
  * @param apply      Imperative configuration on the underlying [AudioController]. Use it
  *                   to capture a reference for play / pause from outside the tree.
  * @param content    Optional child nodes — declared in a [NodeScope] like any other node.
@@ -69,22 +70,7 @@ fun SceneScope.SpatialAudioNode(
     volume: Float = 1f,
     pitch: Float = 1f,
     handleAudioFocus: Boolean = false,
-    apply: AudioController.() -> Unit = {},
-    content: (@Composable NodeScope.() -> Unit)? = null,
-) = SpatialAudioNode(source, position, falloff, loop, autoPlay, volume, pitch, handleAudioFocus, true, apply, content)
-
-/** Pass `pauseOnStop = false` to manage playback across screen stops yourself. */
-@Composable
-fun SceneScope.SpatialAudioNode(
-    source: AudioSource,
-    position: Position = Position(x = 0f),
-    falloff: AudioFalloff = AudioFalloff.Inverse(refDistance = 1f, maxDistance = 100f),
-    loop: Boolean = false,
-    autoPlay: Boolean = true,
-    volume: Float = 1f,
-    pitch: Float = 1f,
-    handleAudioFocus: Boolean = false,
-    pauseOnStop: Boolean,
+    pauseOnStop: Boolean = true,
     apply: AudioController.() -> Unit = {},
     content: (@Composable NodeScope.() -> Unit)? = null,
 ) {
@@ -125,6 +111,25 @@ fun SceneScope.SpatialAudioNode(
     }
 }
 
+/** Keep calls compiled before `pauseOnStop` linked to the same defaults as new calls. */
+@Deprecated(
+    "Binary-compatibility overload. Use the SpatialAudioNode overload that takes `pauseOnStop`.",
+    level = DeprecationLevel.HIDDEN,
+)
+@Composable
+fun SceneScope.SpatialAudioNode(
+    source: AudioSource,
+    position: Position = Position(x = 0f),
+    falloff: AudioFalloff = AudioFalloff.Inverse(refDistance = 1f, maxDistance = 100f),
+    loop: Boolean = false,
+    autoPlay: Boolean = true,
+    volume: Float = 1f,
+    pitch: Float = 1f,
+    handleAudioFocus: Boolean = false,
+    apply: AudioController.() -> Unit = {},
+    content: (@Composable NodeScope.() -> Unit)? = null,
+) = SpatialAudioNode(source, position, falloff, loop, autoPlay, volume, pitch, handleAudioFocus, true, apply, content)
+
 /** Binary-compatibility shim: a library compiled before `handleAudioFocus` keeps linking. */
 @Deprecated(
     "Binary-compatibility overload. Use the SpatialAudioNode overload that takes `handleAudioFocus`.",
@@ -141,33 +146,21 @@ fun SceneScope.SpatialAudioNode(
     pitch: Float = 1f,
     apply: AudioController.() -> Unit = {},
     content: (@Composable NodeScope.() -> Unit)? = null,
-) = SpatialAudioNode(source, position, falloff, loop, autoPlay, volume, pitch, false, apply, content)
+) = SpatialAudioNode(source, position, falloff, loop, autoPlay, volume, pitch, false, true, apply, content)
 
 /** Follow a node instead of this scene's camera. Removing the listener restores the camera. */
 @Composable
 fun SceneScope.AudioListener(source: AudioListenerSource = AudioListenerSource.Camera) {
-    BindListener(anchor = (source as? AudioListenerSource.Anchor)?.node)
-}
-
-/** Listen at a world [position] and turn with the camera, for example at the center of an orbit. */
-@Composable
-fun SceneScope.AudioListener(position: Position) {
-    BindListener(position = position)
-}
-
-@Composable
-private fun BindListener(anchor: Node? = null, position: Position? = null) {
     val audio = LocalAudioEngine.current
-    DisposableEffect(audio, anchor, position) {
-        audio?.follow(anchor, position)
+    DisposableEffect(audio, source) {
+        audio?.follow((source as? AudioListenerSource.Anchor)?.node)
         onDispose { audio?.follow() }
     }
 }
 
 /**
- * Manually sets the world pose for every scene currently on screen.
- * This overrides camera tracking until [AudioListener] changes or the scene goes away.
- * Prefer [AudioListener] for a scene of its own.
+ * Set a world pose for every scene, including scenes opened later. Call on the main thread.
+ * [AudioListener] selects a camera or anchor for one scene until the next global call.
  */
 fun setSpatialAudioListenerPose(
     position: Position,

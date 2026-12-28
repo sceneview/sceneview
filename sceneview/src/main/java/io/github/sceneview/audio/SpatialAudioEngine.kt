@@ -6,7 +6,6 @@ import dev.romainguy.kotlin.math.dot
 import dev.romainguy.kotlin.math.length
 import dev.romainguy.kotlin.math.normalize
 import io.github.sceneview.math.Position
-import io.github.sceneview.math.Transform
 import io.github.sceneview.node.Node
 import kotlin.math.PI
 import kotlin.math.cos
@@ -29,15 +28,13 @@ internal class SpatialAudioEngine {
     private val players = mutableListOf<AudioListenerTarget>()
     private var listenerPosition = Position()
     private var listenerRight = Position(x = 1f)
-    private var lastTransform: Transform? = null
-    private var manual = false
+    // Either a node's cached world transform or the manual pose that supplied the last mix.
+    private var lastSample: Any? = null
+    private var manualAtBinding: ManualPose? = null
     private var anchor: Node? = null
-    private var fixedPosition: Position? = null
     var camera: Node? = null
         set(value) {
             field = value
-            // A manual pose may arrive while the scene's first asset is still loading.
-            if (value != null) live.add(this) else if (players.isEmpty()) live.remove(this)
             updateListener()
         }
 
@@ -56,15 +53,15 @@ internal class SpatialAudioEngine {
     @MainThread
     fun unregister(player: AudioListenerTarget) {
         players.remove(player)
-        if (players.isEmpty() && camera == null) live.remove(this)
+        if (players.isEmpty()) live.remove(this)
     }
 
     @MainThread
-    fun follow(anchor: Node? = null, position: Position? = null) {
+    fun follow(anchor: Node? = null) {
         this.anchor = anchor
-        fixedPosition = position
-        manual = false
-        lastTransform = null
+        // An explicit listener supersedes earlier global calls, even before the first sound.
+        manualAtBinding = manualPose
+        lastSample = null
         updateListener()
     }
 
@@ -75,14 +72,20 @@ internal class SpatialAudioEngine {
     }
 
     private fun sampleListener() {
-        if (manual) return
+        val pose = manualPose
+        if (pose != null && pose !== manualAtBinding) {
+            if (pose === lastSample) return
+            lastSample = pose
+            setListenerPose(pose.position, pose.right)
+            return
+        }
         val node = anchor?.takeUnless { it.isDestroyed } ?: camera ?: return
         if (node.isDestroyed) return
         val transform = node.worldTransform
-        if (transform === lastTransform) return
-        lastTransform = transform
+        if (transform === lastSample) return
+        lastSample = transform
         val right = rightFromForwardUp(-transform.z.xyz, transform.y.xyz)
-        setListenerPose(fixedPosition ?: node.worldPosition, right)
+        setListenerPose(node.worldPosition, right)
     }
 
     @MainThread
@@ -97,15 +100,21 @@ internal class SpatialAudioEngine {
         player.updateFromListener(listenerPosition, listenerRight)
     }
 
+    private class ManualPose(val position: Position, val right: Position)
+
     companion object {
         // Only the original, process-wide setter needs to reach other scenes.
         private val live = mutableSetOf<SpatialAudioEngine>()
+        private var manualPose: ManualPose? = null
 
+        @MainThread
         fun setManualPose(position: Position, right: Position) {
-            for (scene in live) {
-                scene.manual = true
-                scene.setListenerPose(position, right)
-            }
+            manualPose = ManualPose(position.copy(), right)
+            for (scene in live) scene.updateListener()
+        }
+
+        internal fun resetManualPoseForTest() {
+            manualPose = null
         }
     }
 }

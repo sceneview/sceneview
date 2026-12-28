@@ -1,6 +1,7 @@
 package io.github.sceneview.audio
 
 import io.github.sceneview.math.Position
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -11,6 +12,16 @@ import org.junit.Test
  */
 class SpatialAudioNodeTest {
     private val engine = SpatialAudioEngine()
+
+    @After fun reset() = SpatialAudioEngine.resetManualPoseForTest()
+
+    @Test fun onlyOneSourceSignaturePerAudioComposable() {
+        val methods = Class.forName("io.github.sceneview.audio.SpatialAudioNodeKt").declaredMethods
+        val nodes = methods.filter { it.name == "SpatialAudioNode" }
+        assertEquals("keep both previous JVM descriptors", 2, nodes.count { it.isSynthetic })
+        assertEquals(1, nodes.count { !it.isSynthetic })
+        assertEquals(1, methods.count { it.name == "AudioListener" })
+    }
 
     // ── panLR ─────────────────────────────────────────────────────────────────────────
 
