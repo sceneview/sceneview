@@ -1147,6 +1147,7 @@ fun SceneView(
     // never moves. Reading through a state ref here makes the frame loop pick up
     // every recomposition without restarting.
     val currentCameraManipulator = rememberUpdatedState(cameraManipulator)
+    val currentCameraNode = rememberUpdatedState(cameraNode)
     // Read through a state ref so swapping `frameRatePolicy` at runtime is picked up by the
     // frame loop without restarting it.
     val currentFrameRatePolicy = rememberUpdatedState(frameRatePolicy)
@@ -1225,6 +1226,12 @@ fun SceneView(
                     val policy = currentFrameRatePolicy.value
                     var cameraMoved = false
                     var cameraPending = false
+                    // Another camera is the stage's to frame. Without a framing stage, the loop
+                    // stays with the first one: the default orbit is built once, around it, and
+                    // would take the other camera away from where the app placed it.
+                    @Suppress("NAME_SHADOWING")
+                    val cameraNode =
+                        if (stageState.plan.framing) currentCameraNode.value else cameraNode
                     val presented = sceneRenderer.renderFrame(
                         frameTimeNanos,
                         // Evaluated *after* the update block below has run, so every pull source
