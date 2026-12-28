@@ -198,8 +198,8 @@ class HeroOrbitCameraManipulator(
  *
  * The yaw belongs to an [OrbitSpin] that outlives the manipulator: pausing keeps the angle, the
  * speed eases in and out, and a rebuild carries both on. A new framing ([radius], [yHeight],
- * [target], [recenterGeneration]) builds a new orbit on its authored pose; `SceneView` never sees
- * that swap, the [ContinuousCameraManipulator] it is given eases into it.
+ * [target]) builds a new orbit on its authored pose, and [recenterGeneration] also starts the yaw
+ * over; `SceneView` never sees that swap, the [ContinuousCameraManipulator] it is given eases into it.
  *
  * [DemoSettings.cameraDistance], set by the `camera_distance` launch extra or
  * `sceneview://demo/<id>?cameraDistance=<f>`, replaces [radius]: device QA has no pinch gesture.
@@ -223,7 +223,8 @@ fun rememberHeroOrbitCameraManipulator(
     maxPolarDegrees: Float = DEFAULT_MAX_ORBIT_POLAR_DEGREES,
 ): CameraManipulator {
     val continuity = rememberContinuousCameraManipulator(pivot = target)
-    val spin = remember { OrbitSpin() }
+    // Recenter turns back to the opening angle too: on a paused turntable, nothing else would move.
+    val spin = remember(recenterGeneration) { OrbitSpin() }
     val running = rememberUpdatedState(trigger)
     val turnMillis = rememberUpdatedState(durationMillis)
     val effectiveRadius = DemoSettings.cameraDistance ?: radius
