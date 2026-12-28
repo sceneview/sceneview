@@ -2352,7 +2352,9 @@ describe("Android taps and frequently guessed calls", () => {
   it("accepts confirmed taps", () => {
     const code = `SceneView(onTap = { hit -> println(hit.node to hit.worldPosition) })
 ARSceneView(onTap = { it.createAnchorOrNull() }, onTapOnPlane = { hit, plane -> place(hit, plane) })
-ARSceneView(onTap = { hit -> pair(hit.x, hit.y) { a, b -> hit.plane } })`;
+ARSceneView(onTap = { hit -> pair(hit.x, hit.y) { a, b -> hit.plane } })
+ARSceneView(onTap = { place(it.x, it.y); val done: (Int) -> Unit = {} })
+ARSceneView(onTapOnPlane = { hit, _ -> anchor = hit.createAnchor() })`;
     expect(validateCode(code).filter((issue) => issue.severity === "error")).toEqual([]);
   });
 

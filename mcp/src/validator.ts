@@ -1951,15 +1951,14 @@ const RULES: Rule[] = [
       return ["SceneView", "ARSceneView"].flatMap((name) =>
         findCalls(blanked, name).flatMap((call) => {
           const lambda = argumentOf(blanked, call, "onTap") ?? "";
-          const onPlane = name === "ARSceneView" ? argumentOf(blanked, call, "onTapOnPlane") : "";
           const messages: string[] = [];
-          if (/^\s*\{[^{}>]*,[^{}>]*->/.test(lambda))
+          if (/^\s*\{\s*(?:\w+|\(.*?\))(?:\s*:[^,{}>]+)?\s*,[^{}>]*->/.test(lambda))
             messages.push(
               name === "ARSceneView"
                 ? "`onTap` receives one `ARTap`: `onTap = { hit -> … }`, with `hit.node`, `hit.worldPosition` and `hit.plane`. For the ARCore hit and its plane, write `onTapOnPlane = { hit, plane -> … }`."
                 : "`onTap` receives one `SceneTap`: `onTap = { hit -> … }`, with `hit.x`, `hit.y`, `hit.node` and `hit.worldPosition`."
             );
-          if (name === "ARSceneView" && /\.createAnchor\s*\(\s*\)/.test(lambda + onPlane))
+          if (name === "ARSceneView" && /\.createAnchor\s*\(\s*\)/.test(lambda))
             messages.push(
               "Call `hit.createAnchorOrNull()?.let { … }`. An `ARTap` has no `createAnchor()`, and the one of an ARCore hit throws when tracking stops."
             );

@@ -60,7 +60,7 @@ of tracking or anchor failure, `hit.createAnchorOrNull()` returns null.
 
 Detection covers walls too by default, and an object anchored on a wall lies along it: hence
 `planeFindingMode`. To accept both and sort them, leave it out and read the plane, with
-`import com.google.ar.core.Plane`:
+`import com.google.ar.core.Plane` and a `hint` text of your own:
 
 ```diff
 -        onTap = { hit -> hit.createAnchorOrNull()?.let { anchors.add(it) } },
@@ -68,7 +68,7 @@ Detection covers walls too by default, and an object anchored on a wall lies alo
 +            when (hit.plane?.type) {
 +                Plane.Type.HORIZONTAL_UPWARD_FACING -> hit.createAnchorOrNull()?.let { anchors.add(it) }
 +                Plane.Type.VERTICAL -> hint = "Tap the floor or a table"
-+                else -> hint = "Move the phone until dots appear, then tap them"
++                else -> if (hit.node == null) hint = "Move the phone until dots appear, then tap them"
 +            }
 +        },
 ```
