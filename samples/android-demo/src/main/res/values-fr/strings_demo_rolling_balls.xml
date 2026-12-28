@@ -3,7 +3,7 @@
     <string name="demo_rolling_balls_title">Balles en mouvement</string>
     <string name="demo_rolling_balls_subtitle">Inclinez une planche de bois et faites rouler les balles</string>
     <string name="demo_rolling_balls_counts">%1$d balles · %2$d rebonds</string>
-    <string name="demo_rolling_balls_reset">Réinitialiser</string>
+    <string name="demo_rolling_balls_reset">Relancer</string>
     <string name="demo_rolling_balls_drop">Laisser tomber</string>
     <string name="demo_rolling_balls_burst">Rafale ×5</string>
     <string name="demo_rolling_balls_drop_ten">Laisser tomber 10</string>
@@ -19,11 +19,11 @@
     <string name="demo_rolling_balls_board_chip">Bois</string>
     <string name="demo_rolling_balls_explainer">Touchez le plateau pour poser une balle, ou lancez-en une d’un geste.</string>
     <string name="demo_rolling_balls_tilt_label">Inclinez le plateau</string>
-    <string name="demo_rolling_balls_tilt_drag">Inclinaison</string>
+    <string name="demo_rolling_balls_tilt_drag">Incliner</string>
     <string name="demo_rolling_balls_tilt_level">Remettre à plat</string>
     <string name="demo_rolling_balls_tilt_pitch">Tangage · vers vous</string>
     <string name="demo_rolling_balls_tilt_roll">Roulis · gauche et droite</string>
-    <string name="demo_rolling_balls_tilt_hint">Faites glisser le plateau pour le faire basculer · appuyez pour laisser tomber une balle</string>
-    <string name="demo_rolling_balls_orbit_hint">Faites glisser pour faire le tour du plateau · appuyez pour laisser tomber une balle</string>
+    <string name="demo_rolling_balls_tilt_hint">Glissez pour incliner · touchez pour poser</string>
+    <string name="demo_rolling_balls_orbit_hint">Tournez autour · touchez pour poser</string>
     <string name="demo_rolling_balls_tilt_explainer">La gravité suit l’inclinaison du plateau jusqu’à 35° dans chaque sens.</string>
 </resources>
