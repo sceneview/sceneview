@@ -1,5 +1,6 @@
 package io.github.sceneview
 
+import android.graphics.Canvas
 import android.graphics.Rect
 import android.graphics.SurfaceTexture
 import android.hardware.display.DisplayManager
@@ -61,7 +62,7 @@ class HotspotPresentationTest {
     private val anchor = HotspotAnchor(model, model, Position(), button)
     private val context = RuntimeEnvironment.getApplication()
     private val display = context.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
-    private val texture = TextureView(context)
+    private lateinit var texture: TextureView
     private val buffer = object : SurfaceTexture(0) {
         var stamp = 0L
         override fun getTimestamp() = stamp
@@ -69,10 +70,13 @@ class HotspotPresentationTest {
     private var window: Surface? = null
     private val listener get() = checkNotNull(texture.surfaceTextureListener)
 
-    private fun attachTexture() {
+    private fun attachTexture(texture: TextureView = SceneTextureView(context)) {
+        this.texture = texture
+        texture.layout(0, 0, 800, 400)
         scene.attachToTextureView(texture, true, context, display)
         texture.setSurfaceTexture(buffer)
         listener.onSurfaceTextureAvailable(buffer, 800, 400)
+        texture.draw(Canvas())
     }
 
     private fun attachSurface() {
@@ -99,10 +103,134 @@ class HotspotPresentationTest {
         assertTrue(scene.renderFrame(time) { model.position = Position(x = x) })
     }
 
-    private fun show(time: Long) {
-        buffer.stamp = time
+    private fun draw(time: Long) {
+        // A software draw clears isDirty. Drive the hardware-only notification and latch by hand.
+        texture.draw(Canvas())
         listener.onSurfaceTextureUpdated(buffer)
+        buffer.stamp = time
+    }
+
+    private fun show(time: Long) {
+        draw(time)
         shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    @Test
+    fun layoutGetsTheAnnouncedPoseBeforeDrawEvenWhenTheNextPoseIsSubmitted() {
+        attachTexture()
+        layer.add(anchor)
+        submit(10, -0.5f)
+        show(10)
+
+        submit(20, 0f)
+        assertEquals(IntOffset(200, 200), button.point)
+        texture.invalidate() // onFrameAvailable, before the next animation callbacks
+        submit(30, 0.5f)
+        assertEquals("Placement precedes TextureView.draw", IntOffset(400, 200), button.point)
+        assertTrue(layer.waiting)
+        show(20)
+        assertEquals(IntOffset(400, 200), button.point)
+        texture.invalidate()
+        assertEquals(IntOffset(600, 200), button.point)
+        show(30)
+        assertFalse(layer.waiting)
+    }
+
+    @Test
+    fun anUnrelatedInvalidationCannotConsumeASecondBufferOrMakeTheButtonJumpBack() {
+        attachTexture()
+        layer.add(anchor)
+        submit(10, -0.5f)
+        submit(20, 0.5f)
+        texture.invalidate()
+        texture.invalidate() // Another caller, still the same traversal.
+        assertEquals(IntOffset(200, 200), button.point)
+        show(10)
+        assertEquals(IntOffset(200, 200), button.point)
+        assertTrue(layer.waiting)
+        texture.invalidate()
+        show(10) // No newer timestamp yet.
+        assertEquals(IntOffset(600, 200), button.point)
+        assertTrue(layer.waiting)
+        show(20)
+        assertFalse(layer.waiting)
+    }
+
+    @Test
+    fun theLastCameraMoveReachesLayoutWithTheRenderLoopParked() {
+        attachTexture()
+        layer.add(anchor)
+        submit(10, 0f)
+        show(10)
+        val lens = Shadow.extract<Lens>(view.camera)
+        lens.x = 0.5
+        submit(20, 0f)
+        scene.onPark()
+        lens.x = 0.0
+        assertEquals(IntOffset(400, 200), button.point)
+        texture.invalidate()
+        assertEquals(IntOffset(600, 200), button.point)
+        show(20)
+        assertFalse(layer.waiting)
+        assertEquals(2, frames.submissions)
+    }
+
+    @Test
+    fun theNextHintCanBeatThePostedTimestampOfThePreviousDraw() {
+        attachTexture()
+        layer.add(anchor)
+        submit(10, -0.5f)
+        texture.invalidate()
+        submit(20, 0.5f)
+        scene.onPark()
+        draw(10)
+        texture.invalidate()
+        assertTrue(texture.isDirty)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(IntOffset(600, 200), button.point)
+        assertTrue(layer.waiting)
+        show(20)
+        assertFalse(layer.waiting)
+    }
+
+    @Test
+    fun replacingTheTextureListenerAlsoWithholdsEarlyHints() {
+        attachTexture()
+        layer.add(anchor)
+        submit(10, 0f)
+        val original = listener
+        texture.surfaceTextureListener = object : TextureView.SurfaceTextureListener by original {}
+        texture.invalidate()
+        submit(20, 0.5f)
+        assertNull(button.point)
+        texture.surfaceTextureListener = original
+        show(20)
+        assertEquals(IntOffset(600, 200), button.point)
+    }
+
+    @Test
+    fun anAppTextureCanSignalOnASkippedTickAndIsNeverPolledWithoutHotspots() {
+        var reads = 0
+        attachTexture(object : TextureView(context) {
+            override fun isDirty(): Boolean {
+                reads++
+                return super.isDirty()
+            }
+        })
+        reads = 0
+        submit(10, 0f)
+        assertEquals(0, reads)
+        assertTrue(frames.stamps.isEmpty())
+        layer.add(anchor)
+        submit(20, 0.5f)
+        assertFalse(scene.renderFrame(30, shouldPresent = { false }) {})
+        assertEquals(IntOffset(400, 200), button.point)
+        texture.invalidate()
+        assertFalse(scene.renderFrame(40, shouldPresent = { false }) {})
+        assertEquals(IntOffset(600, 200), button.point)
+        show(20)
+        assertFalse(layer.waiting)
+        assertEquals(2, frames.submissions)
     }
 
     @Test
@@ -188,9 +316,12 @@ class HotspotPresentationTest {
         submit(20, 0.5f)
         scene.onPark()
         assertNull(button.point)
-        show(20)
+        texture.invalidate()
+        assertEquals(IntOffset(200, 200), button.point)
+        show(20) // The newer buffer won between layout and the latch.
         show(10)
         assertEquals(IntOffset(600, 200), button.point)
+        assertFalse(layer.waiting)
         assertEquals(listOf(10L, 20L), frames.stamps)
         submit(30, 0f)
         layer.remove(anchor)
@@ -302,8 +433,9 @@ class HotspotPresentationTest {
 
     @Implements(Camera::class)
     class Lens {
+        var x = 0.0
         @Implementation fun getScaling(out: DoubleArray) = out.apply { fill(1.0) }
-        @Implementation fun getViewMatrix(out: DoubleArray) = identity(out)
+        @Implementation fun getViewMatrix(out: DoubleArray) = identity(out).apply { this[12] = x }
         @Implementation fun getCullingProjectionMatrix(out: DoubleArray) = identity(out)
         private fun identity(out: DoubleArray) = out.apply { for (i in 0..3) this[i * 5] = 1.0 }
     }

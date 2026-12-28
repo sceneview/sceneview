@@ -29,6 +29,21 @@ import io.github.sceneview.utils.readUnscaledPose
 import java.lang.ref.WeakReference
 import java.util.concurrent.atomic.AtomicReference
 
+private interface TextureInvalidationListener {
+    fun onTextureInvalidated()
+}
+
+/**
+ * TextureView's frame-available listener calls invalidate on the UI thread, even while
+ * the render loop is parked. Let Compose place the buttons in that same traversal.
+ */
+internal class SceneTextureView(context: Context) : TextureView(context) {
+    override fun invalidate() {
+        (surfaceTextureListener as? TextureInvalidationListener)?.onTextureInvalidated()
+        super.invalidate()
+    }
+}
+
 /**
  * Encapsulates the Filament surface lifecycle and render-frame pipeline.
  *
@@ -254,7 +269,11 @@ class SceneRenderer(
         // Only the listener UiHelper just installed: a no-op attach must not capture a foreign one.
         val listener = textureView.surfaceTextureListener
         if (listener != null && listener !== listenerBefore) {
-            val wrapper = object : TextureView.SurfaceTextureListener by listener {
+            val wrapper = object : TextureView.SurfaceTextureListener by listener, TextureInvalidationListener {
+                override fun onTextureInvalidated() {
+                    hotspots?.preview()
+                }
+
                 override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {
                     listener.onSurfaceTextureUpdated(surface)
                     val layer = hotspots?.takeIf { it.waiting } ?: return
@@ -264,7 +283,11 @@ class SceneRenderer(
                     mainHandler.post {
                         if (swapChainRef.get() === chain && hotspots === layer &&
                             textureView.surfaceTexture === surface
-                        ) layer.shown(surface.timestamp)
+                        ) {
+                            layer.shown(surface.timestamp)
+                            // Another frame can invalidate the view between draw and this post.
+                            layer.previewIfDirty(textureView)
+                        }
                     }
                 }
             }
@@ -276,6 +299,12 @@ class SceneRenderer(
         onTouch?.let { dispatch ->
             textureView.setOnTouchListener(makeTouchListener(dispatch))
         }
+    }
+
+    private fun HotspotLayer.previewIfDirty(texture: TextureView) {
+        if (!waiting) return
+        val listener = textureViewListenerRef?.get() ?: return
+        if (texture.surfaceTextureListener === listener && texture.isDirty) preview()
     }
 
     // ── Render frame ────────────────────────────────────────────────────────────────────────────
@@ -340,6 +369,12 @@ class SceneRenderer(
         onBeforeRender()
         spatialAudio?.updateListener()
 
+        val layer = hotspots
+        val surface = if (layer?.active == true) renderViewRef?.get() else null
+        // An app's own TextureView has no invalidate hook. Sample it before layout even on
+        // a skipped tick. Without another tick the posted timestamp still settles the buttons.
+        if (surface is TextureView && surface !is SceneTextureView) layer?.previewIfDirty(surface)
+
         if (shouldPresent?.invoke() == false) {
             // Still drain: the queue's grace periods are counted in frames of the engine, and a
             // scene that settles into on-demand would otherwise hold destroyed GPU resources until
@@ -348,8 +383,6 @@ class SceneRenderer(
             return false
         }
 
-        val layer = hotspots
-        val surface = if (layer?.active == true) renderViewRef?.get() else null
         // Filament 1.77.3 consumes this at beginFrame and bypasses its normal pacing check
         // when a timestamp is set. Keep the check, including the regular skip path when busy.
         if (surface is TextureView && renderer.shouldRenderFrame()) renderer.setPresentationTime(frameTimeNanos)
