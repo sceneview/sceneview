@@ -6,4 +6,6 @@
     <string name="sceneview_editing_rotation_description">Rotation %1$s degrees</string>
     <!-- %1$d is the node scale as a percentage of its baseline, e.g. 120. -->
     <string name="sceneview_editing_scale_description">Scale %1$d percent</string>
+    <string name="sceneview_thumbnail_loading">Loading preview</string>
+    <string name="sceneview_thumbnail_failed">Preview unavailable</string>
 </resources>

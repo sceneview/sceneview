@@ -22,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCompositionContext
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.colorspace.ColorSpaces
 import androidx.compose.ui.graphics.takeOrElse
@@ -94,6 +95,8 @@ import io.github.sceneview.node.TubeNode as TubeNodeImpl
 import io.github.sceneview.node.VideoNode as VideoNodeImpl
 import io.github.sceneview.node.ViewNode as ViewNodeImpl
 import io.github.sceneview.node.ownedComposeView
+import io.github.sceneview.utils.DebugStats
+import io.github.sceneview.utils.SceneDebugOverlay
 
 /**
  * DSL marker annotation that prevents implicit access to outer [SceneScope] from inside a
@@ -184,6 +187,25 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         nodeRemover?.invoke(node)
         _nodes.remove(node)
     }
+
+    /**
+     * Show frame rate, frame time and content node count over this 3D or AR surface.
+     *
+     * `SceneView { DebugOverlay() }` and `ARSceneView { DebugOverlay() }` observe presented
+     * frames without taking over the app's callbacks. The count includes descendants (also
+     * those inside a model), excluding the camera, lights and stage supplied by the view.
+     * After 1.2 seconds without a frame the reading says idle and sleeps until the next one.
+     *
+     * @param modifier Applied to the overlay at the top start of the scene.
+     * @param content Optional replacement for the three lines, updated four times a second
+     * while rendering. For example, `DebugOverlay { Text("${it.nodeCount} nodes") }`.
+     */
+    @ExperimentalSceneViewApi
+    @Composable
+    fun DebugOverlay(
+        modifier: Modifier = Modifier,
+        content: (@Composable (DebugStats) -> Unit)? = null,
+    ) = SceneDebugOverlay(modifier, content)
 
     // ── Base Node ─────────────────────────────────────────────────────────────────────────────────
 
