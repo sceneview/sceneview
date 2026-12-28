@@ -15,7 +15,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsEqualTo
-import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
@@ -26,9 +26,11 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
@@ -70,12 +72,60 @@ class HotspotButtonTest {
 
     private val scene get() = IntRect(0, 0, px(300), px(300))
 
-    private fun open(x: Int, y: Int, area: IntRect = scene, text: String = "Crown") {
+    private fun open(x: Int, y: Int, area: IntRect = scene, text: String = "Crown", fontScale: Float = 1f) {
         crown.show(IntOffset(px(x), px(y)), area)
         compose.setContent {
-            Box(Modifier.size(300.dp)) { HotspotButton(crown, text, 1) }
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
+                Box(Modifier.size(300.dp)) { HotspotButton(crown, text, 1) }
+            }
         }
         compose.onNodeWithContentDescription("1. $text").performClick()
+    }
+
+    // At mdpi, a long note prefers 248 dp and three lines, down to four characters and one line.
+    private fun HotspotState.longNoteRoom(area: IntRect, x: Int, y: Int): IntRect {
+        val point = IntOffset(x, y)
+        show(point, area)
+        return checkNotNull(noteRoom(point, area.deflate(16), IntSize(248, 80), IntSize(88, 40)))
+    }
+
+    @Test
+    fun `a long note changes sides only once per sweep and stays put across the threshold`() {
+        val button = HotspotState(selection, 48)
+        val area = IntRect(0, 0, 411, 800)
+        fun below(y: Int): Boolean {
+            val room = button.longNoteRoom(area, 205, y)
+            assertTrue("y=$y gave $room", room.width >= 248 && room.height >= 80)
+            return room.top == y + 24
+        }
+        // The last full fit is 16 dp of margin + 80 dp of note + half a button from the edge.
+        for (y in 24..776) assertEquals("down to $y", y <= 680, below(y))
+        for (y in 776 downTo 24) assertEquals("up to $y", y < 120, below(y))
+        assertTrue(below(680))
+        assertFalse(below(681))
+        assertFalse(below(680))
+    }
+
+    @Test
+    fun `a landscape note moves before its text has to wrap more narrowly`() {
+        val button = HotspotState(selection, 48)
+        val area = IntRect(0, 0, 800, 360)
+        assertEquals(444, button.longNoteRoom(area, 420, 180).left)
+        assertEquals(536, button.longNoteRoom(area, 512, 180).left)
+        for (x in 513..776) {
+            val room = button.longNoteRoom(area, x, 180)
+            assertTrue("x=$x gave $room", room.width >= 248 && room.height >= 80)
+        }
+    }
+
+    @Test
+    fun `when no side fits three full lines the current side wins down to the minimum`() {
+        val button = HotspotState(selection, 48)
+        val area = IntRect(0, 0, 360, 140)
+        assertEquals(214, button.longNoteRoom(area, 190, 70).left)
+        assertEquals(184, button.longNoteRoom(area, 160, 70).left)
+        assertEquals(256, button.longNoteRoom(area, 232, 70).left)
+        assertEquals(209, button.longNoteRoom(area, 233, 70).right)
     }
 
     @Test
@@ -147,16 +197,58 @@ class HotspotButtonTest {
     }
 
     @Test
-    fun `a scene with no room for a line keeps the badge usable and restores the open note`() {
-        open(40, 40, IntRect(0, 0, px(80), px(80)))
-        val button = compose.onNodeWithContentDescription("1. Crown")
-        val note = compose.onNodeWithText("Crown")
-        note.assertIsNotDisplayed()
-        button.performTouchInput { click() }
+    fun `the note can cover the button on a small card and a tap closes it`() {
+        val area = IntRect(0, 0, px(200), px(120))
+        val text = "Pull the crown to set the time. ".repeat(20)
+        open(100, 60, area, text)
+        val note = compose.onNodeWithText(text)
+        val rect = note.assertIsDisplayed().getBoundsInRoot()
+        assertEquals(4.dp, rect.left)
+        assertEquals(196.dp, rect.right)
+        assertEquals(4.dp, rect.top)
+        assertEquals(116.dp, rect.bottom)
+        // At y=52 one line fits below the button with a 4 dp margin. One pixel later it doesn't.
+        for (y in listOf(52, 53, 52, 60)) {
+            compose.runOnIdle { crown.show(IntOffset(px(100), px(y)), area) }
+            val bounds = note.assertIsDisplayed().getBoundsInRoot()
+            assertEquals(if (y == 52) 76.dp else 4.dp, bounds.top)
+        }
+        // Tap outside the button's 48 dp target.
+        note.performTouchInput { click(percentOffset(0.25f, 0.5f)) }
+        note.assertDoesNotExist()
         compose.runOnIdle { assertFalse(crown.expanded) }
-        button.performTouchInput { click() }
-        compose.runOnIdle { crown.show(IntOffset(px(40), px(40)), scene) }
-        assertEquals(64.dp, note.getUnclippedBoundsInRoot().top)
+    }
+
+    @Test
+    fun `a centered note stays readable at double font size on a short card`() {
+        val area = IntRect(0, 0, px(300), px(160))
+        val text = "The raised bezel protects the glass. ".repeat(10)
+        open(150, 80, area, text, fontScale = 2f)
+        val note = compose.onNodeWithText(text).assertIsDisplayed()
+        val rect = note.getBoundsInRoot()
+        assertEquals(4.dp, rect.top)
+        assertEquals(156.dp, rect.bottom)
+        note.performTouchInput { click() }
+        note.assertDoesNotExist()
+    }
+
+    @Test
+    fun `a long note keeps its scroll position through occlusion until closed`() {
+        val text = "The raised bezel protects the glass. ".repeat(30)
+        open(150, 150, text = text)
+        val note = compose.onNode(hasScrollAction())
+        fun scroll() = note.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+        note.performTouchInput { swipeUp() }
+        val offset = scroll()
+        assertTrue(offset > 0f)
+        compose.runOnIdle { crown.hide() }
+        note.assertDoesNotExist()
+        compose.runOnIdle { crown.show(scene.center, scene) }
+        assertEquals(offset, scroll())
+        val button = compose.onNodeWithContentDescription("1. $text")
+        button.performClick()
+        button.performClick()
+        assertEquals(0f, scroll())
     }
 
     @Test

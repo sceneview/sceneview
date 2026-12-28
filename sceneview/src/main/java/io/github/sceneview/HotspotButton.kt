@@ -1,5 +1,6 @@
 package io.github.sceneview
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -7,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -49,7 +49,9 @@ internal class HotspotState(private val selection: MutableState<HotspotState?>, 
         private set
     val expanded get() = selection.value === this
 
-    // Placement history belongs to this opening, even when occlusion removes the composable.
+    // The side and scroll position belong to one opening, even while the point is hidden.
+    lateinit var scrollState: ScrollState
+        private set
     private enum class Side { Below, Above, Left, Right }
     private var side: Side? = null
     private var center = IntOffset.Zero
@@ -78,14 +80,20 @@ internal class HotspotState(private val selection: MutableState<HotspotState?>, 
     fun toggle() {
         // A frame can hide the button between a press and its click.
         if (point == null) return
-        side = null
-        selection.value = if (expanded) null else this
+        if (expanded) {
+            selection.value = null
+        } else {
+            side = null
+            scrollState = ScrollState(0)
+            selection.value = this
+        }
     }
 
     /** Keep the whole touch target clear. All four directions are physical, including in RTL. */
     fun noteRoom(p: IntOffset, area: IntRect, preferred: IntSize, minimum: IntSize): IntRect? {
         val left = p.x - target / 2
         val top = p.y - target / 2
+        var current: IntRect? = null
         var best: Side? = null
         var room: IntRect? = null
         var fits = false
@@ -98,9 +106,12 @@ internal class HotspotState(private val selection: MutableState<HotspotState?>, 
                 Side.Right -> area.copy(left = left + target)
             }
             if (space.width < minimum.width || space.height < minimum.height) continue
-            // A change in the model's direction alone must never move an open note.
-            if (candidate == side) return space
             val full = space.width >= preferred.width && space.height >= preferred.height
+            // Only a full fit elsewhere can displace a still readable note.
+            if (candidate == side) {
+                if (full) return space
+                current = space
+            }
             val outward = when (candidate) {
                 Side.Above -> center.y - p.y
                 Side.Below -> p.y - center.y
@@ -114,6 +125,7 @@ internal class HotspotState(private val selection: MutableState<HotspotState?>, 
                 direction = outward
             }
         }
+        if (!fits && current != null) return current
         if (best != null) side = best
         return room
     }
@@ -166,7 +178,7 @@ internal fun HotspotButton(state: HotspotState, text: String, number: Int?) {
                     style = TextStyle(color = Color.White, fontSize = NoteFontSize, lineHeight = NoteLineHeight),
                     modifier = Modifier.shadow(4.dp, shape).background(Ink, shape)
                         .semantics { liveRegion = LiveRegionMode.Polite }
-                        .verticalScroll(rememberScrollState())
+                        .verticalScroll(state.scrollState)
                         .clickable { state.toggle() }
                         .padding(horizontal = NoteHorizontalPadding, vertical = NoteVerticalPadding),
                 )
@@ -194,8 +206,11 @@ internal fun HotspotButton(state: HotspotState, text: String, number: Int?) {
                 minOf(textWidth, 2 * NoteHorizontalPadding.roundToPx() + 4 * NoteFontSize.roundToPx()),
                 minOf(preferred.height, padding + line),
             )
-            state.noteRoom(p, area, preferred, minimum)
-                ?: state.noteRoom(p, state.bounds.deflate(4.dp.roundToPx()), preferred, minimum)
+            state.noteRoom(p, area, preferred, minimum) ?: run {
+                val compact = state.bounds.deflate(4.dp.roundToPx())
+                // If even one line cannot fit beside the button, tap the note itself to close it.
+                state.noteRoom(p, compact, preferred, minimum) ?: compact
+            }
         }
         val note = room?.let {
             children[1].measure(Constraints(maxWidth = minOf(maxNoteWidth, it.width), maxHeight = it.height))

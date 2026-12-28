@@ -1,3 +1,3 @@
 <!-- category: Fixed -->
 - On Android, hotspot buttons follow moving parts more closely when rendering slows down. Buttons and open notes stay visible while the scene resizes.
-- Hotspot notes open away from the model's center when space allows. They leave a margin around the scene and stay on the same side of the button as you orbit until they run out of room.
+- Hotspot notes open away from the model's center when space allows. They switch sides to keep the text readable and remember your scroll position when the button passes behind the model. On small cards, a note can cover the button. Tap the note to close it.
