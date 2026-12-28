@@ -666,6 +666,35 @@ class DefaultLookRenderTest {
         }
     }
 
+    @Test
+    fun a_stage_taken_away_and_given_back_is_the_same() {
+        StageScreen(dark = false).use { screen ->
+            val staged = mutableStateOf(true)
+            screen.shoot("default_look_back_loaded") { loaded ->
+                SceneView(
+                    Modifier.fillMaxSize(),
+                    onFrame = shown(loaded),
+                    // The see-through view stays: only the camera and the shadow go.
+                    stage = if (staged.value) SceneStage.Studio
+                    else SceneStage(groundShadow = false, framing = false),
+                ) { Cube(loaded) }
+            }
+            val before = screen.captureSettled()
+                .also { comparator.saveToDisk(it, "default_look_back_first") }
+            staged.value = false
+            Thread.sleep(1_000)
+            val without = screen.captureWhenStill { true }
+                .also { comparator.saveToDisk(it, "default_look_back_without") }
+            assertFalse("the stage is still there", StageScreen.same(before, without))
+
+            staged.value = true
+            assertTrue("the shadow did not come back", awaitShadows())
+            val after = screen.captureSettled()
+                .also { comparator.saveToDisk(it, "default_look_back_again") }
+            assertTrue("another picture once it is back", StageScreen.same(before, after))
+        }
+    }
+
     /** Pixels between the app's colour and the dark object, and the rows the object is on. */
     private fun edgePixels(shot: Bitmap): Pair<Int, Int> {
         val light = luminance(APP.toArgb())
