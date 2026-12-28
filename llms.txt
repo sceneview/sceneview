@@ -1587,7 +1587,7 @@ when the node is created. A later value is ignored without an error or a log: a 
 wired to one compiles and does nothing. `apply` runs once too (`SpatialAudioNode` alone runs it at
 every recomposition). To change such a value later:
 - rebuild the node: `key(value) { ModelNode(…) }`;
-- or keep the node in a plain remembered holder (`apply = { nodeRef[0] = this }`) and change it from a click or effect, as in "Animated model with pause and resume";
+- or keep the node in a plain remembered holder (`apply = { nodeRef[0] = this }`) and change it from a click or effect;
 - to resize a model, scale a parent: `Node(scale = Scale(factor)) { ModelNode(modelInstance = it, scaleToUnits = 1f) }`.
 
 ### DebugOverlay — frame rate and node count (Android 4.88, experimental)

@@ -406,11 +406,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
                     node.animator.getAnimationIndex(animationName)
                 }
                 if (index != null) node.playingAnimations[index] = clip
-                onDispose {
-                    if (index != null && node.playingAnimations[index] === clip) {
-                        node.playingAnimations.remove(index)
-                    }
-                }
+                onDispose { node.stopAnimation(animationName) }
             }
             // A speed change must neither replay a finished clip nor take over an app's replacement.
             DisposableEffect(node, animationName, animationSpeed) {

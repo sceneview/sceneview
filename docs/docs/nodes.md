@@ -773,7 +773,7 @@ ModelNode(
 - **`centerOrigin` picks the origin of the node:** a point of the bounding box, `-1..1` per axis, `0` being its center. `Position(0f, 0f, 0f)` centers the model on its node, `Position(0f, -1f, 0f)` stands it there, `null` keeps the pivot of the file. Since 4.85, that point is the origin of the node: `rotation`, `scale` and two fingers turn and scale the model about it, and `position` says where it goes, with nothing added. Read once, when the node is created, like `scaleToUnits`. Up to 4.84 the node itself was moved: see [Migration](migration.md).
 - **Tapping one part of the model:** `onPartTap = { hit -> hit.part.setColor(Color.Red) }` gives the part under the finger, the seat and not only the chair, and the point touched, `hit.worldPosition`; `hit.part.reset()` undoes. See [Tap a Part of a Model](recipes/model-parts.md).
 - **`autoAnimate` applies only at creation.** Set it to `false` to start with a still model when `animationName` is `null`. From 4.88, switching to `"Walk"` stops the other automatic clips. Returning to `null` stops the named clip without restarting the others. Other clips started explicitly with `playAnimation` keep playing.
-- **Pause and resume an existing clip** with `node.setAnimationSpeed(clip, 0f)` and `node.setAnimationSpeed(clip, 1f)`. Editing `node.playingAnimations[clip]?.speed` has the same effect. Calling `playAnimation` again restarts the clip.
+- **Pause and resume an existing clip** with `node.setAnimationSpeed(clip, 0f)` and `node.setAnimationSpeed(clip, 1f)`. Editing `node.playingAnimations[clip]?.speed` has the same effect. Calling `playAnimation` again restarts the clip at the speed you pass, and `animationSpeed` no longer drives it.
 
 ---
 

@@ -116,7 +116,7 @@ class ModelNodeComposableAfterDestroyTest {
 
     @Test
     @Config(shadows = [TwoClips::class])
-    fun `a manual replacement at the same index keeps its speed and lifetime`() = runTest {
+    fun `a manual replay keeps its speed and stops with the name`() = runTest {
         val host = Host(this, engine, FilamentWithoutJni.modelInstance(engine), animation = "Walk")
         val node = host.scope._nodes.single() as ModelNode
         node.playAnimation(1, speed = 0.5f)
@@ -126,7 +126,7 @@ class ModelNodeComposableAfterDestroyTest {
         assertEquals(0.5f, manual.speed, 0f)
         host.animation = null
         host.frame()
-        assertSame(manual, node.playingAnimations[1])
+        assertEquals(emptySet<Int>(), node.playingAnimations.keys)
     }
 
     @Test
