@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Drags a placed object and records takes: ARGesturesAndRecordingTest, one process per test, so
-# that a native crash names its culprit and the others still run.
+# Drags a placed object, records takes, and shows AR in a part of a page:
+# ARGesturesAndRecordingTest, one process per test, so that a native crash names its culprit and
+# the others still run.
 # Runs inside ar-emulator-bench.yml: the emulator and ARCore are ready, $APK_DIR and $AR_OUT are set.
 source "$(dirname "$0")/lib.sh"
 app=io.github.sceneview.demo.qa
@@ -37,7 +38,7 @@ for test in $(grep -A1 '^    @Test$' "$kotlin" | grep -oE 'fun \w+' | cut -c5-);
   echo "| $test | $result | $((SECONDS - start)) | ${why:0:300} |" >> "$results"
   adb shell am force-stop "$app"
 done
-for image in photo video toy-before toy-after; do # Look at them.
+for image in photo video toy-before toy-after page; do # Look at them.
   adb exec-out run-as "$app" cat "files/$image.png" > "$AR_OUT/$image.png" || true
 done
 cat "$results"
