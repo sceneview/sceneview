@@ -109,7 +109,7 @@ SceneView {
 ## 8. AR
 
 - \`ArFragment\` and XML layouts → the \`ARSceneView\` composable. It asks for the camera permission itself.
-- \`onTapArPlane\` → \`ARSceneView(onTapOnPlane = { hit, plane -> … })\`.
+- \`onTapArPlane\` → \`ARSceneView(onPlaneTap = { hit, plane -> … })\`.
 - \`PlacementNode\` → \`AutoPlacementScene\` with \`AutoPlacementModel\`: \`get_sample("ar-model-viewer")\`.
 - \`node.worldPosition = hit.hitPose.position\` drifts → \`AnchorNode(anchor = anchor)\`, with the anchor from \`hit.createAnchorOrNull()\`.
 - Session settings are a lambda:

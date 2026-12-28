@@ -31,6 +31,7 @@ internal class SceneTouchDispatcher(
         val sceneHit = if (down && gestures.onSceneTap != null) {
             hits.firstOrNull { it.node.isTouchable && it.node.isVisible }
         } else null
+        val tap = if (down) gestures.captureTap(event, hit, sceneHit) else null
         if (down) {
             // Let a ViewNode release a press whose UP never came (#2845).
             captured?.takeUnless { it === hit?.node }?.onCapturedTouchEvent(event)
@@ -45,7 +46,7 @@ internal class SceneTouchDispatcher(
         if (!taken && !byNode) {
             event.forEachTouchSample(includeHistory = detecting) { sample, current ->
                 val sampleHit = if (current) hit else hitTest(sample).firstOrNull { it.node.isTouchable }
-                dispatchSample(sample, sampleHit, sceneHit)
+                dispatchSample(sample, sampleHit, tap)
             }
             detecting = !end
         } else if (detecting && (down || end)) {
@@ -62,7 +63,10 @@ internal class SceneTouchDispatcher(
         }
         // An absorbed stream never gave the camera its UP: without this, the next move of a touch
         // whose DOWN the app took would be measured from the landing of the touch before.
-        if (down && (taken || byNode)) camera?.invoke()?.forgetLanding()
+        if (down && (taken || byNode)) {
+            tap?.down?.recycle()
+            camera?.invoke()?.forgetLanding()
+        }
         if (down && byNode) captured = hit?.node
         if (end) {
             captured = null
@@ -70,7 +74,7 @@ internal class SceneTouchDispatcher(
         }
     }
 
-    private fun dispatchSample(event: MotionEvent, hit: HitResult?, sceneHit: HitResult?) {
+    private fun dispatchSample(event: MotionEvent, hit: HitResult?, tap: GestureDetector.PendingSingleTap?) {
         val detector = camera?.invoke()
         // Decide before recognition, including the synchronous double-tap callback (#3608).
         owner.onTouchEvent(event, hit?.node, detector, gestures.emptySpaceEditTarget)
@@ -81,7 +85,7 @@ internal class SceneTouchDispatcher(
         if (down) detector?.onTouchEvent(event)
         // A ViewNode may have handed back a drag. Start here, after the samples it kept (#4033).
         replayHandedBackDown(event, captured, hit, gestures, detector, absorbed)
-        gestures.onTouchEvent(event, hit, sceneHit)
+        gestures.onTouchEvent(event, hit, tap)
         if (!down && !absorbed) detector?.onTouchEvent(event)
     }
 }

@@ -56,6 +56,11 @@ tests the current frame at the original pixel. Only a tracked plane within five 
 and inside its polygon qualifies. Depth points and feature points are skipped. On a miss, loss
 of tracking or anchor failure, `hit.createAnchorOrNull()` returns null.
 
+Use `onPlaneTap = { hit, plane -> … }` to receive only valid plane hits. Import
+`io.github.sceneview.ar.arcore.createAnchorOrNull` for the ARCore hit. If both callbacks
+are enabled, they share one hit test. Create the anchor in just one of them.
+Turning on placement after the finger lands takes effect on the next tap.
+
 Detection covers walls too by default, and an object anchored on a wall lies along it: hence
 `planeFindingMode`. To accept both and sort them, leave it out and read the plane, with
 `import com.google.ar.core.Plane` and a `hint` text of your own:

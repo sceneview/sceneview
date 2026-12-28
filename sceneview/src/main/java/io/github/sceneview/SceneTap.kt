@@ -4,7 +4,11 @@ import android.view.MotionEvent
 import androidx.annotation.RestrictTo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
@@ -23,7 +27,8 @@ import io.github.sceneview.node.Node
  * [worldPosition] is the point on that collision shape in world coordinates. A model's shape is
  * usually a box. For the mesh surface use [SceneScope.ModelNode] with `onPartTap`. In AR, a tap
  * beside a node can also have a world position on a detected plane. A miss has no position.
- * Pausing the scene or destroying the picked node before confirmation cancels the tap.
+ * The tap is canceled if the scene pauses or the picked node disappears before confirmation.
+ * A callback enabled after finger down starts with the next tap.
  */
 open class SceneTap @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constructor(
     val x: Float,
@@ -34,19 +39,47 @@ open class SceneTap @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) construct
     override fun toString() = "${javaClass.simpleName}(x=$x, y=$y, node=${node?.name ?: node}, worldPosition=$worldPosition)"
 }
 
-/** Also tracks part taps in scenes that have no scene tap callback. */
+/** A new lambda updates an active action. A new registration cannot claim a pending tap. */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX)
+@Composable
+fun <T : Any> rememberTapAction(callback: T?): State<T?>? {
+    if (callback == null) return null
+    val action = remember { mutableStateOf<T?>(callback) }
+    SideEffect { action.value = callback }
+    DisposableEffect(action) { onDispose { action.value = null } }
+    return action
+}
+
+@Composable
+internal fun SceneTapEffect(
+    detector: GestureDetector,
+    lifecycle: Lifecycle,
+    onTap: ((MotionEvent, HitResult?) -> Unit)?,
+) {
+    val tap = rememberTapAction(onTap)
+    SceneTapEffect(detector, lifecycle, { Unit }, if (tap == null) null else { down, hit, _ ->
+        tap.value?.invoke(down, hit)
+    })
+}
+
+/**
+ * Register the actions to capture on DOWN. [session] identifies one uninterrupted camera run,
+ * or null while paused. Check it even for a scene that only listens for part taps.
+ */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX)
 @Composable
 fun SceneTapEffect(
     detector: GestureDetector,
     lifecycle: Lifecycle,
-    onTap: ((MotionEvent, HitResult?) -> Unit)?,
+    session: () -> Any?,
+    onTap: ((MotionEvent, HitResult?, isCurrent: () -> Boolean) -> Unit)?,
 ) {
+    val currentSession by rememberUpdatedState(session)
     DisposableEffect(detector, lifecycle) {
         detector.tapSession = null
         val observer = object : DefaultLifecycleObserver {
             override fun onResume(owner: LifecycleOwner) {
-                detector.tapSession = GestureDetector.TapSession()
+                detector.tapSession = GestureDetector.TapSession { currentSession() }
             }
 
             override fun onPause(owner: LifecycleOwner) {
@@ -60,11 +93,10 @@ fun SceneTapEffect(
         }
     }
 
-    // Keep a registration across callback updates. Enabling scene taps must not claim a past tap.
+    // Keep a registration across callback updates. Each pending tap holds its original actions.
     if (onTap != null) {
-        val currentTap by rememberUpdatedState(onTap)
+        SideEffect { detector.onSceneTap = onTap }
         DisposableEffect(detector) {
-            detector.onSceneTap = { down, hit -> currentTap(down, hit) }
             onDispose { detector.onSceneTap = null }
         }
     }

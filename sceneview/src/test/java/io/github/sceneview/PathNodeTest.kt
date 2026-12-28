@@ -76,6 +76,45 @@ class PathNodeTest {
     private var angle by mutableStateOf(0f)
 
     @Test
+    fun `replacing an open hotspot in the same slot closes it for the original model`() = runTest {
+        val selection = mutableStateOf<HotspotState?>(null)
+        val first = HotspotState(selection, 48)
+        var current by mutableStateOf(first)
+        val events = mutableListOf<String>()
+        val host = HeadlessComposition(this) {
+            val product = if (current === first) "A" else "B"
+            HotspotOpenEffect(current) { events += "$product($it)" }
+        }
+        try {
+            selection.value = first
+            host.frame()
+            current = HotspotState(selection, 48)
+            host.frame()
+            assertEquals(listOf("A(true)", "A(false)"), events)
+        } finally {
+            host.dispose()
+        }
+    }
+
+    @Test
+    fun `a part listener installed in apply stops during a replacement and after failure`() {
+        for (fail in listOf(false, true)) {
+            val configured = mutableListOf<ModelNode>()
+            withReplacement(
+                fail = fail,
+                apply = {
+                    configured += this
+                    onPartTap = {}
+                },
+                beforeSwitch = { assertTrue(it.onPartTap != null) },
+            ) { _, model ->
+                assertNull(model.onPartTap)
+                assertEquals(listOf(model), configured)
+            }
+        }
+    }
+
+    @Test
     fun `hide takes effect while the replacement loads`() = withReplacement { host, model ->
         visible = false
         host.frame()
@@ -115,6 +154,7 @@ class PathNodeTest {
 
     private fun withReplacement(
         fail: Boolean = false,
+        apply: ModelNode.() -> Unit = {},
         beforeSwitch: (ModelNode) -> Unit = {},
         check: (HeadlessComposition, ModelNode) -> Unit,
     ) = runTest {
@@ -134,6 +174,7 @@ class PathNodeTest {
                     rotation = Rotation(y = angle),
                     isVisible = visible,
                     isEditable = true,
+                    apply = apply,
                     onState = { events += it },
                 )
             }

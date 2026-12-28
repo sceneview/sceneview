@@ -2016,7 +2016,7 @@ const RULES: Rule[] = [
           if (/^\s*\{\s*(?:\w+|\(.*?\))(?:\s*:[^,{}>]+)?\s*,[^{}>]*->/.test(lambda))
             messages.push(
               name === "ARSceneView"
-                ? "`onTap` receives one `ARTap`: `onTap = { hit -> … }`, with `hit.node`, `hit.worldPosition` and `hit.plane`. For the ARCore hit and its plane, write `onTapOnPlane = { hit, plane -> … }`."
+                ? "`onTap` receives one `ARTap`: `onTap = { hit -> … }`, with `hit.node`, `hit.worldPosition` and `hit.plane`. For the ARCore hit and its plane, write `onPlaneTap = { hit, plane -> … }`."
                 : "`onTap` receives one `SceneTap`: `onTap = { hit -> … }`, with `hit.x`, `hit.y`, `hit.node` and `hit.worldPosition`."
             );
           if (name === "ARSceneView" && /\.createAnchor\s*\(\s*\)/.test(lambda))

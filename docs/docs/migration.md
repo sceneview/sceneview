@@ -66,8 +66,11 @@ To give `onTap` a target that draws nothing, use a plain node with its default v
 for example `Node(apply = { collisionShape = io.github.sceneview.collision.Sphere(0.1f) })`.
 To enlarge a model's touch area, set `collisionShape` on the model itself.
 
-`onPartTap` no longer arrives once the scene is paused: a tap that waits for its confirmation, or for
-the mesh to be read, is canceled. `onGestureListener` and node callbacks still arrive.
+`onTap`, `onPlaneTap` and `onPartTap` each have to stay enabled from finger down to delivery.
+Recomposition can update an active callback. Hiding or removing the target cancels its tap
+without passing it to the object or plane behind it. Pausing the scene or the AR session
+cancels pending taps, including `onPartTap` while the mesh loads. Existing `onGestureListener`
+and node callbacks still arrive.
 
 ### Frame stats and model thumbnails
 

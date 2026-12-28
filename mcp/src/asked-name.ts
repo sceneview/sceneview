@@ -163,7 +163,7 @@ const FORMER_NAMES: Record<string, string> = {
   TransformationSystem: "isEditable = true on the node.",
   ViewRenderable: "ViewNode { … }, which holds Compose content in 3D or AR from 4.87.",
   loadModelGlbAsync: SHOW_MODEL,
-  onTapArPlane: `ARSceneView(onTapOnPlane = { hit, plane -> … }) on Android 4.88. ${PLACE_IN_AR}`,
+  onTapArPlane: `ARSceneView(onPlaneTap = { hit, plane -> … }) on Android 4.88. ${PLACE_IN_AR}`,
 };
 
 /** What replaces a name of an older API, or `undefined`. */
@@ -272,12 +272,12 @@ export function callExample({ owner, name }: AskedName): string | undefined {
       "// A touchable node blocks a plane behind it. hit.plane?.type tells a floor from a wall. For no wall at all: planeFindingMode = Config.PlaneFindingMode.HORIZONTAL.",
     ].join("\n");
   }
-  if (name === "onTapOnPlane" && (!owner || owner === "ARSceneView")) {
+  if (name === "onPlaneTap" && (!owner || owner === "ARSceneView")) {
     return [
       "// Android 4.88. A tracked plane inside its polygon within five meters, on a confirmed tap beside a node.",
       "import com.google.ar.core.Plane",
       "import io.github.sceneview.ar.arcore.createAnchorOrNull",
-      "ARSceneView(onTapOnPlane = { hit, plane ->",
+      "ARSceneView(onPlaneTap = { hit, plane ->",
       "    if (plane.type == Plane.Type.HORIZONTAL_UPWARD_FACING) hit.createAnchorOrNull()?.let { anchors.add(it) }",
       "})",
     ].join("\n");

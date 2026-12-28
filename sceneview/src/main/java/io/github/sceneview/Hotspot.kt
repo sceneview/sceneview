@@ -8,6 +8,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -86,14 +87,20 @@ internal fun ModelHotspot(
             layer.remove(anchor)
         }
     }
-    // Closed by a tap, by another note or by leaving the screen: the app always hears about it.
+    HotspotOpenEffect(anchor.state, onOpenChange)
+    HotspotButton(anchor.state, text, number)
+}
+
+/** Closed by a tap, another note or leaving the screen. */
+@Composable
+internal fun HotspotOpenEffect(state: HotspotState, onOpenChange: (Boolean) -> Unit) = key(state) {
+    // The old effect must still see its own model's callback when a new one takes this slot.
     val currentOnOpenChange by rememberUpdatedState(onOpenChange)
-    val open = anchor.state.expanded
-    DisposableEffect(anchor, open) {
+    val open = state.expanded
+    DisposableEffect(open) {
         if (open) currentOnOpenChange(true)
         onDispose { if (open) currentOnOpenChange(false) }
     }
-    HotspotButton(anchor.state, text, number)
 }
 
 /** Capture the pose while rendering it. A later surface notification must never sample live nodes. */
