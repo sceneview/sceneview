@@ -871,20 +871,29 @@ class DefaultLookRenderTest {
     fun the_shadow_goes_with_the_model_to_another_scene() {
         StageScreen(dark = false).use { screen ->
             val swapped = mutableStateOf(false)
+            val firstDraw = AtomicInteger()
+            val firstDrawAfterSwap = AtomicInteger()
             lateinit var first: Scene
             screen.shoot("default_look_scene_loaded") { loaded ->
                 val engine = rememberEngine()
                 first = rememberScene(engine)
                 val other = rememberScene(engine)
+                val scene = if (swapped.value) other else first
+                val count = if (swapped.value) firstDrawAfterSwap else firstDraw
                 SceneView(
                     Modifier.fillMaxSize(),
                     engine = engine,
-                    scene = if (swapped.value) other else first,
-                    onFrame = shown(loaded),
+                    scene = scene,
+                    onFrame = {
+                        if (loaded.get() > 0) loaded.incrementAndGet()
+                        if (count.get() == 0) count.compareAndSet(0, scene.renderableCount)
+                    },
                     stage = SceneStage.Studio,
                 ) { Cube(loaded) }
             }
-            // Compare the two pictures once the cube's shadow has finished fading in.
+            // The first nonempty frame needs both the cube and its ground quad.
+            assertEquals("first frame", 2, firstDraw.get())
+            // Compare the pictures once the ellipse has given way to the cube's silhouette.
             val before = screen.captureSettled()
                 .also { comparator.saveToDisk(it, "default_look_scene_first") }
             swapped.value = true
@@ -895,6 +904,7 @@ class DefaultLookRenderTest {
 
             var left = 0
             InstrumentationRegistry.getInstrumentation().runOnMainSync { left = first.renderableCount }
+            assertEquals("first frame after the swap", 2, firstDrawAfterSwap.get())
             assertEquals("still in the first scene", 0, left)
             assertTrue("the picture changed with the scene", StageScreen.same(before, after))
         }

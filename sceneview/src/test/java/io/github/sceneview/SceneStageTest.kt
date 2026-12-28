@@ -1,5 +1,6 @@
 package io.github.sceneview
 
+import io.github.sceneview.math.Size
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -98,14 +99,13 @@ class SceneStageTest {
     }
 
     @Test
-    fun `a moving marker forty centimetres up has no contact spot at any scene scale`() {
+    fun `the first ellipse grounds a resting object and stays faint forty centimeters up at any scale`() {
         for (scale in listOf(0.001f, 1f, 1000f)) {
-            val unit = stageFootprint(0.102f * scale, 0.102f * scale, 0.012f * scale)
-            val lift = 0.4f * scale / unit
+            val half = Size(0.051f, 0.006f, 0.051f) * scale
             for (dark in listOf(false, true)) {
-                val centre = stageEllipsePixel(0f, dark) ushr 24
-                assertTrue(centre * stageShadowWeight(lift) in 0f..7f)
-                assertEquals(centre.toFloat(), centre * stageShadowWeight(0f), 0f)
+                val center = stageEllipsePixel(0f, dark) ushr 24
+                assertTrue(center * stageEllipseWeight(0f, half) > 80f)
+                assertTrue(center * stageEllipseWeight(0.4f * scale, half) in 1f..7f)
             }
         }
         // The narrow axis of a long object and its height are not its footprint.
@@ -130,19 +130,28 @@ class SceneStageTest {
     }
 
     @Test
-    fun `a fade starts clear and stays between its displayed endpoints even on a late frame`() {
+    fun `the ellipse blends into the silhouette without a blank frame or overshoot`() {
         val duration = StageShadowLook.fadeNanos
         assertEquals(0f, stageShadowFade(0L), 0f)
         assertEquals(0.5f, stageShadowFade(duration / 2), 1e-6f)
         assertEquals(1f, stageShadowFade(duration * 2), 0f)
-        var previous = 0f
-        for (frame in 0..60) {
-            val fade = stageShadowFade(duration * frame / 60)
-            assertTrue(fade in previous..1f)
-            val old = (1f - fade) * stageShadowWeight(0.7f)
-            val new = fade * stageShadowWeight(0.7f, 0.7f)
-            assertTrue(old + new <= 1f)
-            previous = fade
+        for (gap in listOf(0f, 0.03f, 0.7f)) {
+            // The object has turned since capture. The ellipse still uses the current box.
+            val half = Size(0.4f, 0.3f, 0.2f)
+            val ellipse = stageEllipseWeight(gap, half)
+            val lift = gap / 1f // The box was one meter wide at capture.
+            assertEquals(ellipse, stagePreviousWeight(0f, null, lift, gap, half), 0f)
+            assertEquals(stageShadowWeight(lift), stagePreviousWeight(0f, 0f, lift, gap, half), 0f)
+            var previous = 0f
+            for (frame in 0..60) {
+                val fade = stageShadowFade(duration * frame / 60)
+                assertTrue(fade in previous..1f)
+                val old = stagePreviousWeight(fade, null, lift, gap, half)
+                val new = fade * stageShadowWeight(lift, lift)
+                assertEquals((1f - fade) * ellipse, old, 1e-6f)
+                assertTrue(old + new > 0f && old + new <= 1f)
+                previous = fade
+            }
         }
     }
 

@@ -21,7 +21,7 @@ fragment {
         float4 color = texture(materialParams_picture, uv);
         color.rgb *= color.a;
         color *= materialParams.weights.x;
-        // Only a crossfade samples twice. Mix premultiplied colours in linear light so
+        // Only a crossfade samples twice. Mix premultiplied colors in linear light so
         // even the glow on a dark floor stays between the two displayed endpoints.
         if (materialParams.weights.y > 0.0) {
             float2 oldUV = (uv - 0.5) * materialParams.previousScale + 0.5;

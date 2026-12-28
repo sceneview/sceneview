@@ -341,7 +341,7 @@ open class RenderableNode(
         bindGeometry(geometry, offsets, mergePrimitives)
     }
 
-    /** A failed depth capture can be retried after a transparent material is replaced. */
+    /** Replacing a material can change which surfaces appear in the stage's depth capture. */
     internal var materialRevision = 0
         private set
 

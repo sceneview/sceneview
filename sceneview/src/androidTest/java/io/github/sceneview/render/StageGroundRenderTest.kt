@@ -37,12 +37,23 @@ import kotlin.math.abs
 @RunWith(AndroidJUnit4::class)
 class StageGroundRenderTest {
     @Test
-    fun aRestingRingHasAnOpenCentreFromTheFirstFrame() = withMarker(dark = false) {
+    fun aRestingRingCastsAShadowFromTheFirstFrameOnLight() = resting(dark = false)
+
+    @Test
+    fun aRestingRingCastsAShadowFromTheFirstFrameOnDark() = resting(dark = true)
+
+    private fun resting(dark: Boolean) = withMarker(dark) {
         ring.position = Position(y = 0.006f)
-        val frames = listOf(frame()) + settle()
-        assertTrue("no contact under the rim $frames", bare.rim - frames.last().rim > 40)
-        assertTrue("spot inside the ring $frames", frames.all { bare.middle - it.middle < 20 })
-        assertTrue("wrong shape during fade $frames", frames.all { it.middle >= it.rim - 2 })
+        // No suspension before readback, even if the first draw takes longer than the wait.
+        val first = frame()
+        assertTrue("no first shadow $bare -> $first", bare.middle - first.middle > if (dark) 8 else 40)
+        assertTrue("no shade under the rim $bare -> $first", bare.rim - first.rim > if (dark) 3 else 15)
+        val frames = listOf(first) + settle()
+        val rest = frames.last()
+        assertTrue("no contact under the rim $frames", bare.rim - rest.rim > if (dark) 8 else 40)
+        assertTrue("spot left inside the ring $frames", bare.middle - rest.middle < 20 && rest.middle > rest.rim + 8)
+        assertTrue("no intermediate frame $frames", frames.any { it.middle in (first.middle + 2)..(rest.middle - 2) })
+        assertNoFlash(frames)
     }
 
     @Test
@@ -53,13 +64,13 @@ class StageGroundRenderTest {
 
     private fun landing(dark: Boolean) = withMarker(dark) {
         ring.position = Position(y = 0.406f)
-        // No suspension since launch. Even a slow software GPU returns the first frame.
         val first = frame()
-        assertTrue("bare $bare, first $first", abs(first.middle - bare.middle) <= 2 &&
-            abs(first.rim - bare.rim) <= 2)
-        val raised = settle()
+        assertTrue("bare $bare, first $first", abs(first.middle - bare.middle) <= 8 &&
+            abs(first.rim - bare.rim) <= 8)
+        val raised = listOf(first) + settle()
         assertTrue("spot under the raised marker $raised", raised.all { abs(it.middle - bare.middle) <= 8 })
         if (!dark) assertTrue("missing veil $raised", bare.rim - raised.last().rim in 3..35)
+        assertNoFlash(raised)
 
         ring.position = Position(y = 0.006f)
         val landing = listOf(frame()) + settle(turning = true)
@@ -71,6 +82,7 @@ class StageGroundRenderTest {
         assertTrue("brightness reversed $landing", landing.zipWithNext().all { (a, b) ->
             b.rim <= a.rim + 2
         })
+        assertNoFlash(landing)
 
         // Lift the captured silhouette before any new bake can run.
         ring.position = Position(y = 0.406f)
@@ -79,8 +91,9 @@ class StageGroundRenderTest {
     }
 
     @Test
-    fun anOpaqueRingReplacesTheEllipseOfAFailedTransparentCapture() = withMarker(dark = false) {
-        ring.materialInstance = materials.createColorInstance(colorOf(rgb = 1f, a = 0.3f))
+    fun replacingTheMaterialAfterFailureOrSuccessUpdatesTheShadow() = withMarker(dark = false) {
+        val transparent = materials.createColorInstance(colorOf(rgb = 1f, a = 0.3f))
+        ring.materialInstance = transparent
         ring.position = Position(y = 0.006f)
         frame()
         val ellipse = settle().last()
@@ -95,9 +108,35 @@ class StageGroundRenderTest {
         assertTrue("flash during crossfade $retry", retry.zipWithNext().all { (a, b) ->
             b.middle >= a.middle - 2 && b.rim <= a.rim + 2
         })
+
+        ring.materialInstance = transparent
+        assertTrue("stale opaque outline", abs(frame().middle - ellipse.middle) <= 2)
+        assertTrue("stale capture after replacement", abs(settle().last().middle - ellipse.middle) <= 2)
     }
 
-    private data class Floor(val middle: Int, val rim: Int)
+    @Test
+    fun changingTheThemeKeepsTheRingOpen() = withMarker(dark = false) {
+        ring.position = Position(y = 0.006f)
+        frame()
+        val before = settle().last()
+        // Keep the clear color fixed to isolate the change in shading.
+        ground.dark = true
+        val frames = listOf(frame()) + settle()
+        assertTrue("lost the silhouette $frames", frames.all { it.middle - it.rim > 40 })
+        assertTrue("still using light shading $frames", before.rim - frames.last().rim > 20)
+        assertNoFlash(frames)
+    }
+
+    private data class Floor(val middle: Int, val rim: Int, val glow: Int)
+
+    private fun assertNoFlash(frames: List<Floor>) {
+        for (sample in listOf(Floor::middle, Floor::rim, Floor::glow)) {
+            val a = sample(frames.first())
+            val b = sample(frames.last())
+            val range = (minOf(a, b) - 2)..(maxOf(a, b) + 2)
+            assertTrue("brightness overshoot $frames", frames.all { sample(it) in range })
+        }
+    }
 
     private fun withMarker(dark: Boolean, verify: suspend Marker.() -> Unit) {
         check(Looper.myLooper() != Looper.getMainLooper())
@@ -125,11 +164,11 @@ class StageGroundRenderTest {
                 setProjection(Camera.Projection.ORTHO, -0.128, 0.128, -0.128, 0.128, 0.1, 10.0)
                 lookAt(0.0, 2.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0)
             }
-            val grey = if (dark) 0.12 else 1.0
+            val gray = if (dark) 0.12 else 1.0
             harness.view.isPostProcessingEnabled = false
             harness.renderer.clearOptions = Renderer.ClearOptions().apply {
                 clear = true
-                clearColor = doubleArrayOf(grey, grey, grey, 1.0)
+                clearColor = doubleArrayOf(gray, gray, gray, 1.0)
             }
             bare = read()
         }
@@ -154,9 +193,9 @@ class StageGroundRenderTest {
 
         private fun read(): Floor {
             val image = harness.capturePixels()
-            // 2 mm per pixel. The tube runs through x = 86.5.
+            // 2 mm per pixel. The tube runs through x = 86.5. Sample the glow beyond it too.
             fun green(x: Int) = Color.green(image.getPixel(x, 64))
-            return Floor(green(64), green(86))
+            return Floor(green(64), green(86), green(103))
         }
 
         fun frame(): Floor {
