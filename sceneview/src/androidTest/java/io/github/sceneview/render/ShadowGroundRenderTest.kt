@@ -144,6 +144,10 @@ class ShadowGroundRenderTest {
                 assertEquals(0.6f, automatic.position.y, 0.001f)
                 ball.isShadowCaster = false
                 dispatch.dispatch(roots, 4L)
+                // It still receives shadows, so under soft shadows it still gives one.
+                assertTrue("a soft shadow lost its ground", automatic.isVisible)
+                ball.isShadowReceiver = false
+                dispatch.dispatch(roots, 5L)
                 assertTrue("no visible casters remain", !automatic.isVisible)
                 dispatch.clear()
             }

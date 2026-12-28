@@ -312,7 +312,7 @@ fun GltfCameraScreen() {
   "camera-manipulator": {
     title: "Camera Manipulator",
     description:
-      "Orbit, pan, and zoom with adjustable bounds. From Android 4.88, a drag as long as the shorter side of the view makes about half a turn.",
+      "Orbit, pan, and zoom with adjustable bounds. From 4.88, a drag across the short side of the view makes about half a turn.",
     tags: ["3d", "camera", "gestures"],
     prompt:
       "Create a 3D scene with a fully configurable orbit camera — drag to rotate, two-finger pan, pinch to zoom.",
