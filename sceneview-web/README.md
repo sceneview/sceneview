@@ -124,7 +124,7 @@ From 4.85, `sceneview-web.js` alone provides `isThreeMf` and `threeMfToGlb`. Loa
 ```html
 <canvas id="scene-canvas" style="width:100%;height:100vh"></canvas>
 <script src="https://cdn.jsdelivr.net/npm/filament@1.52.3/filament.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/sceneview-web@4.84.0/sceneview-web.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sceneview-web@4.85.0/sceneview-web.js"></script>
 <script>
   sceneview.modelViewer("scene-canvas", "https://sceneview.dev/models/platforms/ToyCar.glb").catch(console.error);
 </script>
