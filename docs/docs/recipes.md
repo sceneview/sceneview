@@ -267,8 +267,8 @@ SceneView {
 
 ### Loop an animation
 
-`animationLoop` and `animationSpeed` apply when the named clip starts. Changing only those
-two values leaves playback unchanged.
+The named clip reads `animationLoop` when it starts. From 4.88, change `animationSpeed`
+while it plays to pause (`0f`), resume (`1f`), or reverse (`-1f`) from the current pose.
 
 ```kotlin
 SceneView {

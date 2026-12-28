@@ -263,10 +263,9 @@ if (instance != null) {
 }
 ```
 
-Some parameters are read once, when the node is created: for `ModelNode`, `scaleToUnits`,
-`centerOrigin`, `autoAnimate`, `animationLoop` and `animationSpeed`. A slider or a toggle wired to one
-compiles and does nothing. To resize a model from state, scale a parent; to change another one, wrap
-the node in `key(value) { … }`:
+`ModelNode` reads `scaleToUnits`, `centerOrigin` and `autoAnimate` on creation and `animationLoop`
+when a named clip starts. From 4.88, changing `animationSpeed` keeps the current pose.
+To resize a model from state, scale a parent.
 ```kotlin
 @Composable
 fun SceneScope.ResizableModel(instance: ModelInstance, size: Float) {

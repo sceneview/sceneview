@@ -26,7 +26,7 @@ the web is enough. For custom render passes, use Filament itself.
 4. Filament calls run on the main thread. `rememberModelInstance` takes care of it;
    `modelLoader.createModel*` and `materialLoader.*` in a background coroutine crash.
 5. `apply = { … }` is a named parameter. The trailing block of a node declares its children.
-6. `scaleToUnits`, `autoAnimate` and `animationSpeed` of `ModelNode` are read once, when the node is
+6. `scaleToUnits`, `autoAnimate` and `centerOrigin` of `ModelNode` are read once, when the node is
    created. To resize, change the scale of a parent: `Node(scale = Scale(factor)) { … }`.
 7. `SceneView` stops drawing when nothing moves. After a value written by hand in a material or an
    animator, call `node.requestRender()`.

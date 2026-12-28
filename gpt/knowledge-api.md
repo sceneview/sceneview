@@ -1271,14 +1271,14 @@ Both first parameters are non-null.
     content: (@Composable ModelScope.() -> Unit)? = null
 )
 ```
-Read once by `ModelNode`: `autoAnimate`, `animationLoop`, `animationSpeed`, `scaleToUnits`, `centerOrigin`.
+Read once by `ModelNode`: `autoAnimate`, `animationLoop`, `scaleToUnits`, `centerOrigin`.
 
 Key behaviors:
 - `scaleToUnits`: uniformly scales to fit within a cube of this size (meters). `null` = original size. **`scale` is ignored while `scaleToUnits` is set.**
 - `centerOrigin`: aligns the model's bounding box with the node origin — the AABB point selected by the normalized origin (`-1..1` per axis, `0` = AABB center) lands on the node origin, whatever the asset's authored pivot. `Position(0,0,0)` = center model. `Position(0,-1,0)` = center horizontal, bottom-aligned (model sits on the origin). `null` = keep the authored pivot. That point becomes the origin of the node (v4.85+): `rotation`, `scale` and the editing gestures turn and scale the model about it, and `position` says where it goes. A turntable is `ModelNode(modelInstance = it, scaleToUnits = 1f, centerOrigin = Position(0f, 0f, 0f), rotation = Rotation(y = angle))`. `worldTransform` still takes the file's coordinates to the world, so `boundingBox`, `worldBoundingBox` and child nodes keep their place on the model, while `transform` is the node's own `Transform(position, quaternion, scale)`. Until 4.84 the node was moved once instead, and a model whose pivot was elsewhere wandered when turned.
 - Creating a node with `autoAnimate = true` and `animationName = null` loops all clips at normal speed. From 4.88, changing to `animationName = "Walk"` stops the automatic clips and plays only Walk. Other clips started explicitly with `playAnimation` keep playing.
-- A new name replaces the previous named clip and reads `animationLoop` and `animationSpeed` once for that clip. Returning to `null` stops it without restarting the others.
-- A hidden model catches up on the first visible frame. It lets `OnDemand` sleep unless it has embedded lights or an active file camera. Pause with `node.setAnimationSpeed(clip, 0f)` and wake the scene with `node.setAnimationSpeed(clip, 1f)`. Editing `PlayingAnimation.speed` directly requires `node.requestRender()`.
+- A new name replaces the previous named clip and reads `animationLoop` once. Returning to `null` stops it without restarting the others. From 4.88, change `animationSpeed` to pause (`0f`), resume (`1f`), or reverse (`-1f`) from the current pose.
+- A hidden model catches up on the first visible frame. It lets `OnDemand` sleep unless it has embedded lights or an active file camera. Both `node.setAnimationSpeed(clip, 1f)` and `node.playingAnimations[clip]?.speed = 1f` wake the scene.
 - **One `ModelInstance` per `ModelNode`.** Two nodes on one instance move the same entities and draw a ghost; SceneView logs a warning when it sees it. For several copies, call `rememberModelInstance` once per node, or `modelLoader.createInstancedModel(assetFileLocation, count)` and give each node its own element of the list.
 
 **Tap a part, change it, undo.** `onPartTap` and `ModelPart` are available from 4.84. This example uses a path from 4.88.
@@ -1413,8 +1413,7 @@ fun paint(node: ModelNode, materialName: String) {
         .forEach { it.setBaseColorFactor(colorOf(0.8f, 0.1f, 0.1f)) } // linear RGB
 }
 
-// Holds the clip at `seconds`. setAnimationSpeed(clip, 0f) freezes the pose too, but the clip's time
-// is the time since playAnimation × speed: it jumps when the speed changes.
+// Seek to a specific pose. To pause where you are, use node.setAnimationSpeed(clip, 0f).
 fun pauseAt(node: ModelNode, clip: Int, seconds: Float) {
     node.playingAnimations.clear()
     node.animator.applyAnimation(clip, seconds)
@@ -1429,10 +1428,9 @@ fun resumeFrom(node: ModelNode, clip: Int, seconds: Float) {
 }
 ```
 
-For a single looping clip at speed 1, use `autoAnimate = false` and `playAnimation(clip)`.
-On Pause, compute seconds from `(System.nanoTime() - node.playingAnimations.getValue(clip).startTime) / 1_000_000_000f`
-and call `pauseAt`; keep those seconds for `resumeFrom`. Clearing the map alone stops playback;
-calling `playAnimation` again restarts the clip. See `get_sample("animated-model")`.
+For a pause button, use `setAnimationSpeed(clip, 0f)` and `setAnimationSpeed(clip, 1f)` from 4.88.
+`startTime` sets the initial offset. It cannot tell you the position after a speed change.
+Clearing the map stops playback. Calling `playAnimation` again restarts the clip. See `get_sample("animated-model")`.
 
 To show the clip's name and progress: `val animation = rememberModelAnimationState(modelNode)`
 (`@ExperimentalSceneViewApi`), then `animation.currentAnimationName`, `animation.progress` (0..1) and `animation.isPlaying`.

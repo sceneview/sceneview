@@ -11,7 +11,6 @@ import androidx.compose.runtime.setValue
 import io.github.sceneview.ExperimentalSceneViewApi
 import io.github.sceneview.node.ModelNode
 import io.github.sceneview.node.addInternalFrameStep
-import kotlin.math.abs
 
 /**
  * Observable animation state for a [ModelNode], created by [rememberModelAnimationState].
@@ -40,7 +39,7 @@ class ModelAnimationState internal constructor(
     var currentAnimationName: String? by mutableStateOf(null)
         private set
 
-    /** Normalised playback progress of the first playing animation [0, 1]. */
+    /** Position in the first clip [0, 1]. Decreases during reverse playback. */
     var progress: Float by mutableFloatStateOf(0f)
         private set
 
@@ -54,7 +53,7 @@ class ModelAnimationState internal constructor(
     internal fun update(frameTimeNanos: Long) {
         // The animator of a destroyed model points at freed memory: reading from it is a native crash,
         // which `runCatching` does not catch. Nothing plays any more.
-        val playing = if (modelNode.isModelDestroyed) emptyMap() else modelNode.playingAnimations
+        val playing = if (modelNode.isModelDestroyed) emptyMap() else modelNode.playback
         val current = playing.entries.firstOrNull()
         playingAnimationCount = playing.size
         isPlaying = current != null
@@ -74,9 +73,7 @@ class ModelAnimationState internal constructor(
     private fun progressOf(index: Int, animation: ModelNode.PlayingAnimation, frameTimeNanos: Long): Float {
         val duration = modelNode.animator.getAnimationDuration(index)
         if (duration <= 0f) return 0f
-        val elapsed = (frameTimeNanos - animation.startTime) / 1_000_000_000.0
-        val adjusted = (elapsed * abs(animation.speed)).toFloat()
-        return if (animation.loop) (adjusted % duration) / duration else (adjusted / duration).coerceIn(0f, 1f)
+        return (animation.timeAt(frameTimeNanos, duration) / duration).toFloat()
     }
 }
 
@@ -90,6 +87,8 @@ fun rememberModelAnimationState(modelNode: ModelNode): ModelAnimationState {
 
     // `internalOnFrame`: the public `onFrame` belongs to the caller, and would keep the scene rendering.
     DisposableEffect(modelNode) {
+        // A paused scene may have no next frame on which to show the held pose.
+        state.update(System.nanoTime())
         // Added beside whatever else steps this node (a `PhysicsNode`), in either leaving order.
         val removeStep = modelNode.addInternalFrameStep { frameTimeNanos -> state.update(frameTimeNanos) }
         onDispose { removeStep() }

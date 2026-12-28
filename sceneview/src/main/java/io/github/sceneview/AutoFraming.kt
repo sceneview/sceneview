@@ -157,7 +157,7 @@ private fun playbackSignatureOf(branches: List<ModelBranch>): List<AutoFramingPl
         val node = branch.node
         if (!node.isVisible) return
         if (node is ModelNode) {
-            val (active, paused) = node.playingAnimations.entries.partition { it.value.speed != 0f }
+            val (active, paused) = node.playback.entries.partition { it.value.speed != 0f }
             val entries = playback ?: mutableListOf<AutoFramingPlayback>().also { playback = it }
             entries += AutoFramingPlayback(
                 System.identityHashCode(node),
@@ -210,7 +210,7 @@ internal fun resolveAutoFraming(
 
     data class Selection(val node: ModelNode, val clips: List<Int>, val composed: Boolean)
     val selections = qualifying.map { modelNode ->
-        val activeClips = modelNode.playingAnimations
+        val activeClips = modelNode.playback
             .filterValues { it.speed != 0f }
             .keys
         val retainedClips = modelNode.retainedAnimationClips
@@ -219,7 +219,7 @@ internal fun resolveAutoFraming(
             activeClips,
             modelNode.animationCount,
             retainedClips.singleOrNull(),
-            playbackPresent = modelNode.playingAnimations.isNotEmpty(),
+            playbackPresent = modelNode.playback.isNotEmpty(),
         )
         Selection(modelNode, clips, composed)
     }
