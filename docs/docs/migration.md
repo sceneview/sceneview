@@ -34,7 +34,8 @@ support the project on [Open Collective](https://opencollective.com/sceneview).
 ### Play a camera path
 
 Replace manual `advanceFrame` and `applyPose` calls with [`SceneView(cameraPath = player)`](recipes/camera-path.md).
-Pass `null` to restore camera gestures and framing. If you passed every argument positionally, name the last one `content = …`.
+Keep the player attached to scrub the last frame. For an intro followed by orbit controls, use
+`cameraPath = player.takeUnless { it.isFinished }`. If you passed every argument positionally, name the last one `content = …`.
 
 ### Spatial audio follows the screen and camera
 

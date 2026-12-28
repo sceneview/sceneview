@@ -17,11 +17,13 @@ import io.github.sceneview.SceneView
 import io.github.sceneview.camera.CameraPathPlayer
 import io.github.sceneview.camera.CameraPose
 import io.github.sceneview.camera.CameraPosePath
+import io.github.sceneview.gesture.cameraAnimationsEnabled
 import io.github.sceneview.math.Position
 import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -70,9 +72,41 @@ class CameraPathRenderTest {
             val end = path.poseAt(1f).position
             expectStill { it.eye == end }
             change { attached = null }
-            val orbit = expectStill { length(it.eye - end) > 0.1f }
+            val returning = mutableListOf<Position>()
+            val orbit = expectStill(returning) { length(it.eye - end) > 0.1f }
+            if (cameraAnimationsEnabled()) {
+                assertTrue("the first framing cut directly from the path", returning.any {
+                    length(it - end) > 0.01f && length(it - orbit.eye) > 0.01f
+                })
+            }
             screen.swipe()
             expectStill { length(it.eye - orbit.eye) > 0.05f }
+        }
+    }
+
+    @Test
+    fun anIntroHandsTheSameOrbitBackAtTheEnd() {
+        val path = CameraPosePath.travelling(CameraPose(Position(z = 3f)), 1f, 0.5f)
+        val player = CameraPathPlayer(path)
+        var intro by mutableStateOf(false)
+        StageScreen(dark = false).use { screen ->
+            screen.show {
+                val engine = rememberEngine()
+                val camera = rememberCameraNode(engine)
+                SceneView(
+                    Modifier.fillMaxSize(), engine = engine, cameraNode = camera,
+                    stage = SceneStage.Studio,
+                    cameraPath = if (intro) player.takeUnless { it.isFinished } else null,
+                    onFrame = { frames.add(Frame(camera.worldPosition, false)) },
+                ) { SphereNode(radius = 0.3f) }
+            }
+            val home = expectStill { true }.eye
+            screen.swipe()
+            val away = expectStill { length(it.eye - home) > 0.05f }.eye
+            change { intro = true }
+            expectStill { it.eye == path.poseAt(0f).position }
+            change { player.play() }
+            expectStill { player.isFinished && length(it.eye - away) < 0.001f }
         }
     }
 
@@ -84,12 +118,15 @@ class CameraPathRenderTest {
     }
 
     /** At least one new presentation followed by silence, even with an onFrame observer. */
-    private fun expectStill(matches: (Frame) -> Boolean): Frame {
+    private fun expectStill(trace: MutableList<Position>? = null, matches: (Frame) -> Boolean): Frame {
         val until = SystemClock.uptimeMillis() + 30_000L
         var last: Frame? = null
         while (SystemClock.uptimeMillis() < until) {
             val next = frames.poll(1, TimeUnit.SECONDS)
-            if (next != null) last = next else if (last != null && matches(last)) return last
+            if (next != null) {
+                trace?.add(next.eye)
+                last = next
+            } else if (last != null && matches(last)) return last
         }
         error("The scene never parked at the expected pose. Last frame: $last")
     }

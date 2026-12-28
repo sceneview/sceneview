@@ -2,6 +2,7 @@ package io.github.sceneview
 
 import dev.romainguy.kotlin.math.mix
 import dev.romainguy.kotlin.math.slerp
+import io.github.sceneview.camera.CameraPathPlayer
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Transform
 import io.github.sceneview.math.quaternion
@@ -121,6 +122,9 @@ internal class CameraSwapContinuity(
 
     /** `true` while a swap glide is in flight — the render loop must keep drawing. */
     val isBlending: Boolean get() = blend != null
+
+    /** The last path to drive this view, until another camera or manipulator takes over. */
+    val path: CameraPathPlayer? get() = source as? CameraPathPlayer
 
     /**
      * Returns the pose to show this frame.

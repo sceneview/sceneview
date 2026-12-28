@@ -23,11 +23,11 @@ import io.github.sceneview.gesture.CameraGestureDetector
  */
 @Stable
 class SceneCameraState internal constructor() {
-    private val bindings = mutableListOf<() -> Boolean>()
+    private val bindings = mutableListOf<() -> Unit>()
     private var warnedShared = false
     private var warnedUnavailable = false
 
-    internal fun attach(recenter: () -> Boolean): () -> Unit {
+    internal fun attach(recenter: () -> Unit): () -> Unit {
         if (bindings.isNotEmpty() && !warnedShared) {
             warnedShared = true
             Log.w(
@@ -50,24 +50,21 @@ class SceneCameraState internal constructor() {
      * Call on the main thread. Repeated calls to the same destination keep the glide in
      * progress. Dragging or pinching interrupts it, even if the gesture had already begun.
      * Custom cameras opt in through [CameraGestureDetector.CameraManipulator.recenter].
-     * Without stage framing, a null manipulator or an unsupported camera logs a warning once. So
-     * does an unbound state.
+     * A camera path owns its pose even while paused. Remove it before calling [recenter].
+     * An attached path, an unbound state or a camera that cannot recenter logs a warning once.
      */
     @MainThread
     fun recenter() {
-        val recenter = bindings.lastOrNull()
-        if (recenter?.invoke() == true || warnedUnavailable) return
-        warnedUnavailable = true
-        Log.w(
-            "SceneView",
-            if (recenter == null) {
-                "SceneCameraState.recenter() has no attached view. Pass cameraState to " +
-                    "SceneView and call recenter() while it is in composition."
-            } else {
-                "No camera handled SceneCameraState.recenter(). Omit cameraManipulator to " +
-                    "use the default orbit, or override CameraManipulator.recenter() and return true."
-            },
+        bindings.lastOrNull()?.invoke() ?: warnUnavailable(
+            "SceneCameraState.recenter() has no attached view. Pass cameraState to " +
+                "SceneView and call recenter() while it is in composition."
         )
+    }
+
+    internal fun warnUnavailable(message: String) {
+        if (warnedUnavailable) return
+        warnedUnavailable = true
+        Log.w("SceneView", message)
     }
 }
 
@@ -81,20 +78,29 @@ internal fun BindSceneCameraState(
     stage: StageState,
     manipulator: CameraGestureDetector.CameraManipulator?,
     gate: FrameRateGate,
+    pathAttached: Boolean = false,
 ) {
     if (state == null) return
     // Replacing an orbit in one of two views must not change their attachment order.
     val current = rememberUpdatedState(manipulator)
+    val onPath = rememberUpdatedState(pathAttached)
     DisposableEffect(state, stage, gate) {
         val detach = state.attach {
-            val handled = if (stage.plan.framing) {
-                stage.requestRecenter()
-                true
-            } else {
-                current.value?.recenter() == true
+            when {
+                onPath.value -> state.warnUnavailable(
+                    "A camera path controls this view. Set cameraPath = null before calling " +
+                        "SceneCameraState.recenter()."
+                )
+                stage.plan.framing -> {
+                    stage.requestRecenter()
+                    gate.requestRender()
+                }
+                current.value?.recenter() == true -> gate.requestRender()
+                else -> state.warnUnavailable(
+                    "No camera handled SceneCameraState.recenter(). Omit cameraManipulator to " +
+                        "use the default orbit, or override CameraManipulator.recenter() and return true."
+                )
             }
-            if (handled) gate.requestRender()
-            handled
         }
         onDispose(detach)
     }

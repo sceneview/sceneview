@@ -6688,8 +6688,9 @@ Button(onClick = { animator.play(CameraPath.tour(home)) }) { Text("Tour") }   //
 
 **Camera paths (Android, 4.88).** Pass `cameraPath = player` to `SceneView`. A paused
 `seekTo` updates the picture and lets the scene sleep. While attached, even at the end, the player
-owns the camera. Pass `null` to restore camera gestures and automatic framing. Use one player per
-view. ARCore owns the AR camera. Use `@OptIn(ExperimentalSceneViewApi::class)` for camera poses.
+owns the camera. For an intro, `cameraPath = player.takeUnless { it.isFinished }` releases the
+camera and glides back to the orbit. Use one player per view. ARCore owns the AR camera.
+Use `@OptIn(ExperimentalSceneViewApi::class)` for camera poses.
 
 ```kotlin
 import io.github.sceneview.camera.*

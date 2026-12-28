@@ -10,6 +10,10 @@ import com.google.android.filament.Engine
 import com.google.android.filament.View
 import com.google.android.filament.Viewport
 import com.google.android.filament.utils.Manipulator
+import dev.romainguy.kotlin.math.length
+import io.github.sceneview.camera.CameraPathPlayer
+import io.github.sceneview.camera.CameraPose
+import io.github.sceneview.camera.CameraPosePath
 import io.github.sceneview.gesture.CameraGestureDetector
 import io.github.sceneview.gesture.DoubleTapPolicy
 import io.github.sceneview.math.Position
@@ -43,7 +47,7 @@ import org.robolectric.annotation.Implements
 @Config(
     instrumentedPackages = ["com.google.android.filament"],
     shadows = [
-        SceneScopeTransformTest.IdentityTransforms::class,
+        SplatNodeSizeTest.KeptTransforms::class,
         SceneCameraStateTest.NativeOrbit::class,
         SceneCameraStateTest.CameraEngine::class,
     ],
@@ -72,7 +76,7 @@ class SceneCameraStateTest {
     }
     private val stage = StageState()
     private val fit = SceneAutoFitState()
-    private val swap = CameraSwapContinuity()
+    private val swap = stage.swapContinuity
     private val gate = FrameRateGate()
     private lateinit var state: SceneCameraState
     private val orbit get() = checkNotNull(stage.manipulator)
@@ -87,9 +91,10 @@ class SceneCameraStateTest {
         val viewport = checkNotNull(camera.viewport)
         val framed = stage.frame(
             fit, camera, nodes, centered, DEFAULT_FRAMING_PADDING, FitMode.Corners, null,
-            swap, viewport.width, viewport.height,
+            viewport.width, viewport.height,
         )
         stage.manipulator?.let {
+            stage.resumeOrbit(camera, it)
             it.update(1f / 60f)
             camera.moveFor(it, it.getTransform())
             camera.worldPosition = it.getTransform().position
@@ -640,6 +645,101 @@ class SceneCameraStateTest {
         repeat(60) { frame() }
         assertEquals(home, camera.worldPosition)
         composition.dispose()
+    }
+
+    @Test
+    @OptIn(ExperimentalSceneViewApi::class)
+    fun anIntroGlidesToTheFirstFramingAndTightensTheClipPlanesOnArrival() {
+        stage.plan = resolveStage(SceneStage.Studio, null, null, leavesCamera = true)
+        val player = CameraPathPlayer(CameraPosePath.travelling(CameraPose(Position(z = 100f)), 1f, 1f))
+        camera.moveFor(player, player.pose.transform())
+        camera.worldPosition = player.pose.position
+        swap.cutTo(player)
+        stage.attach(camera, camera.transform)
+        assertTrue(frame())
+        assertTrue(orbit.isRecentering)
+        assertFalse(swap.isBlending)
+        assertTrue("the first frame still sees the subject", camera.far > camera.worldPosition.z)
+        assertTrue(camera.worldPosition.z in 10f..99.99f)
+        repeat(60) { frame() }
+        assertFalse(orbit.isFrameActive)
+        assertFalse(stage.cameraTaken)
+        assertTrue(camera.far < 100f)
+        assertTrue(camera.worldPosition.z in 0f..10f)
+    }
+
+    @Test
+    @OptIn(ExperimentalSceneViewApi::class)
+    fun oppositeSidesOfAnOrbitWithoutAStageNeverCrossTheSubject() {
+        val orbit = createDefaultCameraManipulator(eyePosition = Position(z = 3f))
+        val home = orbit.getTransform()
+        val start = CameraPose.lookingAt(Position(z = -3f), Position())
+        val player = CameraPathPlayer(CameraPosePath.travelling(start, 1f, 1f))
+        camera.moveFor(player, start.transform())
+        swap.cutTo(player)
+        stage.resumeOrbit(camera, orbit)
+        assertEquals(-3f, orbit.getTransform().position.z, 1e-4f)
+        assertTrue(orbit.isFrameActive)
+        repeat(60) {
+            orbit.update(1f / 60f)
+            assertEquals(3f, length(orbit.getTransform().position), 1e-4f)
+        }
+        assertEquals(home, orbit.getTransform())
+        assertFalse(orbit.isFrameActive)
+    }
+
+    @Test
+    fun returningFromFarAwayKeepsTheViewingDirection() {
+        val orbit = createDefaultCameraManipulator(eyePosition = Position(z = 3f))
+        val eye = Position(z = 100_000_000f)
+        assertTrue(orbit.resumeFromPath(Transform(position = eye)))
+        assertEquals(eye, orbit.getTransform().position)
+        orbit.update(1f / 60f)
+        assertTrue(orbit.getTransform().position.z in 3f..eye.z)
+    }
+
+    @Test
+    @OptIn(ExperimentalSceneViewApi::class)
+    fun aVerticalShotKeepsItsOrientationAtTheStartOfTheReturn() {
+        val orbit = createDefaultCameraManipulator(eyePosition = Position(z = 3f))
+        val shot = CameraPose.lookingAt(Position(y = 3f), Position())
+        val player = CameraPathPlayer(CameraPosePath.travelling(shot, 1f, 1f))
+        val shown = shot.transform()
+        camera.moveFor(player, shown)
+        swap.cutTo(player)
+        stage.resumeOrbit(camera, orbit)
+        val first = swap.resolve(orbit, orbit.getTransform(), 0.016f, canBlend = true) { shown }
+        assertTrue(swap.isBlending)
+        assertEquals(3f, first.position.y, 1e-4f)
+        assertEquals(1f, first.z.y, 1e-4f)
+        assertEquals(shown.y.z, first.y.z, 1e-4f)
+    }
+
+    @Test
+    @OptIn(ExperimentalSceneViewApi::class)
+    fun removingAPathGlidesBackToTheOrbitThePersonLeft() {
+        studio()
+        val original = orbit
+        stage.onTouch()
+        original.scrollUpdate(0, 0, 100f, 200f)
+        repeat(2) { frame() }
+        val away = camera.worldPosition
+        val clip = camera.far
+        stage.detach(camera)
+        val player = CameraPathPlayer(CameraPosePath.travelling(CameraPose(Position(z = 20f)), 1f, 1f))
+        camera.moveFor(player, player.pose.transform())
+        camera.worldPosition = player.pose.position
+        swap.cutTo(player)
+        stage.attach(camera, camera.transform)
+        assertFalse("a path must not reset the person's orbit", frame())
+        assertSame(original, orbit)
+        assertTrue(stage.cameraTaken)
+        assertNotEquals(away, camera.worldPosition)
+        assertTrue(orbit.isFrameActive)
+        repeat(60) { frame() }
+        assertEquals(away, camera.worldPosition)
+        assertEquals(clip, camera.far, 0f)
+        assertFalse(orbit.isFrameActive)
     }
 
     @Test

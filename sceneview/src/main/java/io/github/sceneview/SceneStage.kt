@@ -325,6 +325,7 @@ internal fun rememberStageCameraManipulator(
  * Everything here runs on the main thread, as the frame loop that calls it does.
  */
 internal class StageState {
+    val swapContinuity = CameraSwapContinuity()
     var plan by mutableStateOf(
         StagePlan(SurfaceType.Surface, isOpaque = true, seeThrough = false, groundShadow = false, framing = false)
     )
@@ -430,14 +431,35 @@ internal class StageState {
         // The latched fit was for the previous camera.
         attached = true
         val taken = takenCameras.remove(cameraNode) ?: return
-        if (!plan.orbit || !cameraNode.isWhereLeftBy(taken.orbit)) return
+        val fromPath = swapContinuity.path?.let(cameraNode::isWhereLeftBy) == true
+        if (!plan.orbit || !(fromPath || cameraNode.isWhereLeftBy(taken.orbit))) return
         setLens(cameraNode)
-        cameraNode.near = taken.clip.near
-        cameraNode.far = taken.clip.far
+        if (fromPath) {
+            coverReturn(cameraNode, taken.clip)
+        } else {
+            cameraNode.near = taken.clip.near
+            cameraNode.far = taken.clip.far
+        }
         framedNodes = taken.framedNodes
         manipulator = taken.orbit
         cameraTaken = true
         settled = true
+    }
+
+    /** The path can end on the opposite side of the subject. Orbit around it as recenter does. */
+    fun resumeOrbit(cameraNode: CameraNode, orbit: CameraGestureDetector.CameraManipulator) {
+        if (swapContinuity.path != null && orbit is CameraGestureDetector.DefaultCameraManipulator &&
+            orbit.resumeFromPath(cameraNode.worldTransform)
+        ) {
+            // The orbit itself now glides. Do not start a second, straight-line blend.
+            swapContinuity.cutTo(orbit)
+        }
+    }
+
+    private fun coverReturn(cameraNode: CameraNode, clip: ClipPlanes) {
+        returnClip = clip
+        cameraNode.near = min(cameraNode.near, clip.near)
+        cameraNode.far = max(cameraNode.far, clip.far)
     }
 
     /** Gives [cameraNode] back as it was, but for where it stands. */
@@ -499,7 +521,6 @@ internal class StageState {
         framingPadding: Float,
         fitMode: FitMode?,
         animationEnvelope: AnimationEnvelope?,
-        swapContinuity: CameraSwapContinuity,
         viewportWidth: Int,
         viewportHeight: Int,
     ): Boolean {
@@ -517,7 +538,9 @@ internal class StageState {
             // Even a latched fit can be stale. A pan of the subject preserves its diagonal.
             fitState.reset()
         }
-        if (plan.orbit) restingPose = null else if (isScripted(cameraNode)) return false
+        // A path is a temporary driver even with gestures disabled.
+        if (plan.orbit || swapContinuity.path != null) restingPose = null
+        else if (isScripted(cameraNode)) return false
         setLens(cameraNode)
         val nodes = if (autoCentered) contentRoots.flatMap { it.childNodes } else contentRoots
         val eye = homeEye
@@ -529,8 +552,10 @@ internal class StageState {
             if (step > homeDistance * 1e-3f) cameraTaken = true
         }
         returnClip?.let { clip ->
-            if (manipulator?.isRecentering != true && !recenter) {
-                if (!cameraTaken) {
+            if (manipulator?.isRecentering != true && !recenter &&
+                swapContinuity.path == null && !swapContinuity.isBlending
+            ) {
+                if (!cameraTaken || !touched) {
                     cameraNode.near = clip.near
                     cameraNode.far = clip.far
                 }
@@ -607,15 +632,19 @@ internal class StageState {
             homeEye = fit.eye
             // A much smaller subject's far plane can exclude the entire scene at the old
             // distance. Cover both ends of the glide, then tighten the planes on arrival.
-            returnClip = ClipPlanes(near, far)
-            cameraNode.near = min(cameraNode.near, near)
-            cameraNode.far = max(cameraNode.far, far)
+            coverReturn(cameraNode, ClipPlanes(near, far))
         } else {
-            // Initial and automatic fits still cut while the content is arriving.
-            returnClip = null // The planes of a return this cuts short are for another subject.
-            cameraNode.near = near
-            cameraNode.far = far
-            cameraNode.frame(fit)
+            val fromPath = plan.orbit && swapContinuity.path != null
+            if (fromPath) {
+                // An intro has no earlier orbit. Keep its final pose until the new orbit takes over.
+                coverReturn(cameraNode, ClipPlanes(near, far))
+            } else {
+                // Initial and automatic fits still cut while the content is arriving.
+                returnClip = null
+                cameraNode.near = near
+                cameraNode.far = far
+                cameraNode.frame(fit)
+            }
             if (plan.orbit) {
                 val orbit = CameraGestureDetector.DefaultCameraManipulator(
                     eyePosition = fit.eye,
@@ -624,7 +653,7 @@ internal class StageState {
                     modelBoundingRadius = diagonal / 2f
                     onGestureMove = this@StageState::onGestureMove
                 }
-                swapContinuity.cutTo(orbit)
+                if (!fromPath) swapContinuity.cutTo(orbit)
                 manipulator = orbit
                 homeEye = orbit.getTransform().position
             } else {

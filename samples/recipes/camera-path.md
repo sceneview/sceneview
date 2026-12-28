@@ -81,5 +81,6 @@ fun RingFlight() {
 
 - Each `CameraPose` looks down the negative Z axis by default. The path curves through the stops two seconds apart. Move a ring and its keyframe moves with it.
 - `autoCenterContent = false` keeps the rings at their world coordinates.
-- From 4.88, `cameraPath` holds the camera even at the end. A paused seek redraws the view, then the scene can sleep. Pass `null` to return to the orbit controls.
+- From 4.88, `cameraPath` holds the last pose so the slider still works. A paused seek redraws the view, then the scene can sleep.
+- For an intro followed by orbit controls, use `cameraPath = player.takeUnless { it.isFinished }`. The camera glides back to the previous orbit or, on a fresh stage, to the first framing.
 - `rememberCameraPathPlayer(path, autoPlay = false)` waits for the Play button.

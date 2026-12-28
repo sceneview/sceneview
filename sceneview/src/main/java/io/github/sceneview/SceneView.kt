@@ -273,7 +273,9 @@ import io.github.sceneview.node.setEnvironmentLight
  *                              This leaves stage framing enabled.
  * @param cameraPath            Drives this camera in world space, including on a paused seek.
  *                              While attached, the player owns the pose even at the end. Camera
- *                              gestures and automatic framing resume when you pass `null`.
+ *                              gestures resume when you pass `null` and the camera glides back
+ *                              to its orbit. For an intro followed by orbit controls, use
+ *                              `cameraPath = player.takeUnless { it.isFinished }`.
  *                              Node gestures, lighting and stage shadows stay in place.
  * @param content               Declare 3D scene content using the [SceneScope] composable DSL.
  */
@@ -633,7 +635,7 @@ fun SceneView(
     val isOpaque = stageState.plan.isOpaque
     @Suppress("NAME_SHADOWING")
     val cameraManipulator = stageState.manipulatorOr(callerManipulator)
-    BindSceneCameraState(cameraState, stageState, cameraManipulator, frameRateGate)
+    BindSceneCameraState(cameraState, stageState, cameraManipulator, frameRateGate, cameraPath != null)
 
     // Publish the gate to every [Node] in this scene. Nodes reach it through a registry keyed on
     // the Filament [Scene] they are attached to (see [SceneRenderInvalidators]) rather than a
@@ -983,7 +985,7 @@ fun SceneView(
     val lastPresentNanosRef = remember { AtomicLong(0L) }
     // Glides a runtime manipulator swap from the pose on screen instead of cutting to the new
     // manipulator's pose (see [CameraSwapContinuity]). Frame-thread confined.
-    val cameraSwapContinuity = remember { CameraSwapContinuity() }
+    val cameraSwapContinuity = stageState.swapContinuity
     val gestureDetector = remember(context) { GestureDetector(context = context, listener = null) }
     val cameraGestureDetectorRef = remember { AtomicReference<CameraGestureDetector?>(null) }
 
@@ -1376,7 +1378,6 @@ fun SceneView(
                                     framingPadding = currentFramingPadding.value,
                                     fitMode = currentFitMode.value,
                                     animationEnvelope = currentAnimationEnvelope.value,
-                                    swapContinuity = cameraSwapContinuity,
                                     viewportWidth = viewport.width,
                                     viewportHeight = viewport.height,
                                 )
@@ -1414,7 +1415,7 @@ fun SceneView(
                         // has just homed on the framing drives this very frame.
                         val manipulatorNow =
                             stageState.manipulatorOr(currentCameraManipulator.value)
-                        if (manipulatorNow == null) cameraSwapContinuity.cutTo(null)
+                        if (manipulatorNow == null) cameraSwapContinuity.cutTo(player)
                         if (player != null && pathPose != null) {
                             val world = pathPose.transform()
                             val local = cameraNode.parent?.getLocalTransform(world) ?: world
@@ -1422,6 +1423,7 @@ fun SceneView(
                             if (cameraMoved) cameraNode.moveFor(player, local)
                         }
                         manipulatorNow?.let { manipulator ->
+                            stageState.resumeOrbit(cameraNode, manipulator)
                             manipulator.update(frameDelta)
                             // A manipulator swapped in at runtime glides from the pose on screen
                             // onto its own live pose instead of cutting to it.
