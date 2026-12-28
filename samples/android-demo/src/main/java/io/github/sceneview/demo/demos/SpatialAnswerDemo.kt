@@ -23,7 +23,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
 import com.google.ar.core.Config
 import io.github.sceneview.SceneScope
@@ -287,12 +286,10 @@ private fun SceneScope.DimensionedObject(
         h to Position(-w/2 - gap * 3.2f, h/2, d/2),
     )
     labels.forEach { (value, position) ->
-        // 4:1 like TextNode's 512×128 bitmap, with a font that fills it: legible at card size.
         val labelText = formatMeasureLength(value, LocalLocale.current.platformLocale)
-        val labelFontSize = if (labelText.length > 8) 68f else 84f
-        TextNode(text = labelText, fontSize = labelFontSize, position = position,
-            widthMeters = annotationScale * 0.32f, heightMeters = annotationScale * 0.08f,
-            textColor = colors.onPrimary.toArgb(), backgroundColor = colors.primary.toArgb(), cameraPositionProvider = camera)
+        TextNode(text = labelText, position = position,
+            maxWidth = annotationScale * 0.32f, height = annotationScale * 0.08f,
+            color = colors.onPrimary, backgroundColor = colors.primary, cameraPositionProvider = camera)
     }
 }
 

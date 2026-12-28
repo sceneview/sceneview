@@ -34,6 +34,12 @@ describe("generateScene", () => {
     expect(generateScene(description).isAR).toBe(false);
   });
 
+  it("leaves label sizing and camera facing to TextNode", () => {
+    const { code } = generateScene("a cube with a text label");
+    expect(code).toContain("TextNode(");
+    expect(code).not.toMatch(/fontSize|textColor|widthMeters|heightMeters/);
+  });
+
   it("does not read text or a light inside another word", () => {
     const { code } = generateScene("a textured cube with a nice design");
     expect(code).not.toContain("TextNode(");

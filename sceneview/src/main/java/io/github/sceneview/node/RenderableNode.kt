@@ -176,7 +176,14 @@ open class RenderableNode(
      * [io.github.sceneview.FrameRatePolicy.OnDemand] — the default — nothing else would: a
      * Filament manager is write-only from here. A no-op while this node is not in a scene.
      */
-    override fun onComponentChanged() = requestRender()
+    override fun onComponentChanged() {
+        componentRevision++
+        requestRender()
+    }
+
+    /** Lets shadow receivers reuse local bounds and casting flags across camera moves. */
+    internal var componentRevision = 0
+        private set
 
     /**
      * Cached [RenderableManager] instance handle for this entity.

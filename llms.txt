@@ -1976,12 +1976,20 @@ Explicit `materialInstance = null` keeps the old flat gray on creation. For vert
 ```
 
 ### SphereNode — sphere geometry
+
+From 4.88, Android Compose adjusts spheres, cylinders, cones and tori to their projected
+radius. Leave the counts at zero for 24 to 96 sides, with half as many latitude bands
+on spheres. The tube of a torus adapts separately. Mesh changes are spread across frames
+and spheres and tori share a vertex budget. Supply any count to lock the mesh, for example
+`stacks = 8, slices = 8` or `sideCount = 6`. A missing second count then uses the
+geometry builder's default. Imperative builders keep their fixed counts.
+
 ```kotlin
 @Composable fun SphereNode(
     radius: Float = Sphere.DEFAULT_RADIUS,  // 1.0f
     center: Position = Sphere.DEFAULT_CENTER,
-    stacks: Int = Sphere.DEFAULT_STACKS,    // 24
-    slices: Int = Sphere.DEFAULT_SLICES,    // 24
+    stacks: Int = 0, // automatic
+    slices: Int = 0, // automatic
     color: androidx.compose.ui.graphics.Color = Color.Unspecified,
     metallic: Float = 0f, roughness: Float = 0.4f,
     position: Position = Position(x = 0f),
@@ -1998,7 +2006,7 @@ Explicit `materialInstance = null` keeps the old flat gray on creation. For vert
     radius: Float = Cylinder.DEFAULT_RADIUS, // 1.0f
     height: Float = Cylinder.DEFAULT_HEIGHT, // 2.0f
     center: Position = Cylinder.DEFAULT_CENTER,
-    sideCount: Int = Cylinder.DEFAULT_SIDE_COUNT, // 24
+    sideCount: Int = 0, // automatic
     color: androidx.compose.ui.graphics.Color = Color.Unspecified,
     metallic: Float = 0f, roughness: Float = 0.4f,
     position: Position = Position(x = 0f),
@@ -2015,7 +2023,7 @@ Explicit `materialInstance = null` keeps the old flat gray on creation. For vert
     radius: Float = Cone.DEFAULT_RADIUS,           // 1.0f
     height: Float = Cone.DEFAULT_HEIGHT,           // 2.0f
     center: Position = Cone.DEFAULT_CENTER,
-    sideCount: Int = Cone.DEFAULT_SIDE_COUNT,      // 24
+    sideCount: Int = 0, // automatic
     color: androidx.compose.ui.graphics.Color = Color.Unspecified,
     metallic: Float = 0f, roughness: Float = 0.4f,
     position: Position = Position(x = 0f),
@@ -2032,8 +2040,8 @@ Explicit `materialInstance = null` keeps the old flat gray on creation. For vert
     majorRadius: Float = Torus.DEFAULT_MAJOR_RADIUS,   // 1.0f (ring centre)
     minorRadius: Float = Torus.DEFAULT_MINOR_RADIUS,   // 0.3f (tube thickness)
     center: Position = Torus.DEFAULT_CENTER,
-    majorSegments: Int = Torus.DEFAULT_MAJOR_SEGMENTS,  // 32
-    minorSegments: Int = Torus.DEFAULT_MINOR_SEGMENTS,  // 16
+    majorSegments: Int = 0, // automatic
+    minorSegments: Int = 0, // automatic
     color: androidx.compose.ui.graphics.Color = Color.Unspecified,
     metallic: Float = 0f, roughness: Float = 0.4f,
     position: Position = Position(x = 0f),
@@ -2134,26 +2142,29 @@ import io.github.sceneview.geometries.Plane // the geometry defaults, not com.go
 ```kotlin
 @Composable fun TextNode(
     text: String,
-    fontSize: Float = 48f,
-    textColor: Int = android.graphics.Color.WHITE,
-    backgroundColor: Int = 0xCC000000.toInt(),
+    color: androidx.compose.ui.graphics.Color = Color.White,
+    height: Float = 0.1f,
+    maxWidth: Float? = null,
+    backgroundColor: androidx.compose.ui.graphics.Color = Color(0xCC000000),
     typeface: android.graphics.Typeface = android.graphics.Typeface.DEFAULT_BOLD,
-    widthMeters: Float = 0.6f,
-    heightMeters: Float = 0.2f,
     position: Position = Position(x = 0f),
+    rotation: Rotation? = null,
     scale: Scale = Scale(1f),
-    cameraPositionProvider: (() -> Position)? = null,
+    cameraPositionProvider: (() -> Position)? = { … }, // scene camera
     apply: TextNode.() -> Unit = {},
     content: (@Composable NodeScope.() -> Unit)? = null
 )
 ```
-Read once by `TextNode`: `widthMeters`, `heightMeters`.
-The label is drawn into a 512 × 128 px bitmap; for another resolution build the node class yourself
-(`io.github.sceneview.node.TextNode(…, bitmapWidth, bitmapHeight)`).
-`typeface` takes any `android.graphics.Typeface`, e.g. `Typeface.create("serif", Typeface.ITALIC)`.
-The label turns toward the camera **only** when `cameraPositionProvider` is given
-(`cameraPositionProvider = { cameraNode.worldPosition }`); without one it keeps the orientation
-of its parent. There is no `rotation` parameter. See "Facing the camera" below.
+From Android 4.88, `TextNode("Hello")` faces the scene camera. The label is `height` meters
+tall including padding. Its width follows the measured single line, including changes to the
+text or typeface. An optional `maxWidth` shrinks both dimensions to fit. Colors use
+`androidx.compose.ui.graphics.Color`. Use `backgroundColor = Color.Transparent` for letters alone.
+A fixed local `rotation` overrides the camera. Use `Rotation(0f)` for a wall or
+`Rotation(x = -90f)` for a tabletop.
+For example, `TextNode("Exit", color = Color.Red, height = 0.08f)`. Remove the old pixel
+`fontSize`, use `height` and optional `maxWidth` in place of `heightMeters` and `widthMeters`,
+and replace `textColor = argb` with `color = Color(argb)`. The imperative
+`io.github.sceneview.node.TextNode` constructor still takes pixel and ARGB values.
 
 ### BillboardNode — image that can face the camera
 ```kotlin
@@ -2176,10 +2187,11 @@ derives the height, and `heightMeters` alone derives the width. Supplying both u
 dimensions; supplying neither keeps the `ImageNode` default (the width/height vector normalized to unit length).
 
 #### Facing the camera — `cameraPositionProvider` on `BillboardNode`, `TextNode` and `ViewNode`
-From 4.87, `ViewNode { … }` faces the active scene camera. Pass `rotation = Rotation(y = 30f)`
+`ViewNode { … }` (from 4.87) and `TextNode("Hello")` (from 4.88) face the active scene camera. Pass `rotation = Rotation(y = 30f)`
 to fix the orientation. With `rotation = null`, the panel follows the scene camera or your
 custom `cameraPositionProvider: () -> Position`.
-`BillboardNode`, `TextNode` and the deprecated `ViewNode(windowManager = …)` take a nullable
+`TextNode` also accepts an explicit `null` provider to face local +Z.
+`BillboardNode` and the deprecated `ViewNode(windowManager = …)` take a nullable
 provider. It defaults to `null` and a non-null provider overrides their rotation.
 - Set: a **full look-at**. The front of the quad points at the position you return and its top
   edge stays toward world `+Y` — yaw and pitch, never roll. Pass
@@ -6447,12 +6459,16 @@ are compressed to keep bloom from spilling onto the model.
 ```kotlin
 @ExperimentalSceneViewApi
 @Composable fun ShadowGround(
-    size: Size = Size(10f, 0f, 10f),    // metres
-    position: Position = Position(0f),  // at the model's floor height
-    shadowIntensity: Float = 0.6f       // 0..1
+    size: Size? = null,           // fit the shadow casters, or fix XZ in metres
+    position: Position? = null,   // follow the bottom, or pin the local center
+    shadowIntensity: Float = 0.6f // 0..1
 )
 ```
 
+From 4.88, `ShadowGround()` follows the lowest visible caster in its group and fades out
+near the edges. Use `position = Position(0f)` for a jumping model. A fixed `size` skips fitting
+and defaults to the origin. Alone in its group it follows the whole scene. It lies right on a visible
+floor at the same height without flicker. Pass `SceneStage(groundShadow = false)` to avoid a second shadow.
 It also works with ordinary HDR environments. Models must cast shadows. The ground is excluded
 from automatic framing. In ARSceneView use `ShadowReceiverPlane(plane = plane)` instead: it follows the real floor.
 
@@ -6686,6 +6702,10 @@ val manipulator = rememberCameraManipulator(orbitRadius = 3f)
 }
 SceneView(cameraManipulator = manipulator)
 ```
+
+**Orbit (Android 4.88+).** After touch slop, a drag as long as the shorter side of the view makes
+about half a turn (3.24 radians), at any size or resolution. Pitch uses the same angle per pixel up to its limits.
+A supplied Filament `Manipulator` keeps its own speed.
 
 **Pinch (v4.85+).** The pinch follows the fingers on every screen: fingers spread by 1.4, orbit
 camera 1.4 times closer once they stop (a pinch released in motion adds its inertia).
@@ -11027,7 +11047,7 @@ if let image = await SceneSnapshot.capture(from: arView) {
 | Tap | `onTap = { hit -> … }` (4.88) | `.onEntityTapped { }` / `NodeGesture.onTap(entity)` |
 | Drag | inside a `PlaneNode`: `ModelNode(isEditable = true, apply = { isPositionEditable = true })`; or `rememberOnGestureListener(onMove = { detector, event, node -> … })` | `NodeGesture.onDrag(entity) { translation in }` |
 | Second view | a second `SceneView` | a second `SceneView` |
-| Billboard | `BillboardNode(bitmap, cameraPositionProvider = { cameraNode.worldPosition })`, or `TextNode(text = "...", cameraPositionProvider = …)` | `BillboardNode.text(_:fontSize:color:)` |
+| Billboard | `BillboardNode(bitmap, cameraPositionProvider = { cameraNode.worldPosition })`, or `TextNode("...")` | `BillboardNode.text(_:fontSize:color:)` |
 | Reflection probe | `ReflectionProbeNode(filamentScene, environment)` | `ReflectionProbeNode.box(size:)` |
 | Renderer | Filament | RealityKit |
 | AR framework | ARCore | ARKit |

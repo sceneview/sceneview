@@ -79,6 +79,28 @@ class CameraGestureSequenceTest {
     private fun log(step: String, eye: Position) = Log.i("CameraSequence", "$step eye=$eye")
 
     @Test
+    fun aQuarterWidthAndItsCoastMatchTheOriginalPhoneAtEveryResolution() = onMain {
+        fun path(width: Int, native: Boolean = false): List<Position> {
+            val camera = if (native) CameraGestureDetector.DefaultCameraManipulator(
+                Manipulator.Builder().orbitHomePosition(home).orbitSpeed(0.003f, 0.003f)
+                    .build(Manipulator.Mode.ORBIT)
+            ) else camera()
+            camera.nanoTime = { clockNanos }
+            camera.setViewport(width, width * 16 / 9)
+            camera.drag(dx = width / 4, dy = -width / 12, frames = 15, hold = false)
+            return listOf(camera.eye(), camera.run { settle(); eye() })
+        }
+        val reference = path(1080, native = true)
+        assertTrue(distance(reference.first(), reference.last()) > 0.1f)
+        for (width in listOf(360, 1080, 2160)) {
+            reference.zip(path(width)).forEach { (expected, actual) ->
+                assertEquals("at width $width", 0f, distance(expected, actual), 0.015f)
+            }
+        }
+        assertTrue(distance(reference.first(), path(360, native = true).first()) > 0.5f)
+    }
+
+    @Test
     fun orbitKeepsTheRadiusMovesSmoothlyAndStaysAboveTheFloor() = onMain {
         val camera = camera()
         assertEquals("starts verbatim at home", 0f, distance(home, camera.eye()), 1e-3f)

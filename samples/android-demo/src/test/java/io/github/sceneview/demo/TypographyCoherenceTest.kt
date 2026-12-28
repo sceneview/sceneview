@@ -26,28 +26,6 @@ class TypographyCoherenceTest {
         "${packagePath}demos/ARSceneSemanticsDemo.kt" to "Semantic coverage percentages.",
     )
 
-    // TextNode paints text into scene textures in pixels, rather than Compose text in sp.
-    // Exceptions name the exact assignment: adding a UI override in these files still fails.
-    private val sceneTextureExceptions = mapOf(
-        "${packagePath}demos/ARMeasureDemo.kt" to mapOf(
-            "fontSize = LABEL_FONT_SIZE" to "Legacy world-space measurement label texture.",
-        ),
-        "${packagePath}demos/ARPlaneNodeDemo.kt" to mapOf(
-            "fontSize = badgeFontSize" to "World-space surface badge texture sized in bitmap pixels.",
-        ),
-        "${packagePath}demos/ContactShadowPreviewDemo.kt" to mapOf(
-            "fontSize = CONTACT_LABEL_FONT_PX" to "Names painted on the floor, in TextNode's bitmap pixels.",
-        ),
-        "${packagePath}demos/SpatialAnswerDemo.kt" to mapOf(
-            "fontSize = labelFontSize" to "World-space dimension label texture sized to fit longer readings.",
-        ),
-        "${packagePath}demos/LinesPathsDemo.kt" to mapOf(
-            "fontSize = curveFontSize" to "Bitmap-fitted pixel size inside TextNode's 512x128 curve badge.",
-            "fontSize = elevationFontSize" to "Bitmap-fitted pixel size inside TextNode's elevation pill.",
-            "fontSize = groundFontSize" to "Bitmap-fitted pixel size inside TextNode's ground-track stencil.",
-        ),
-    )
-
     // Orbital's reticle is drawn into a Canvas, independently of Compose Text layout.
     // SupportSheet's 10 sp is an auto-size floor for long local prices at large font scale,
     // never a style: the price starts at `figure` and only shrinks when it cannot fit.
@@ -126,7 +104,6 @@ class TypographyCoherenceTest {
 
     @Test
     fun `screens cannot introduce their own face size or tracking`() {
-        val seen = mutableSetOf<Pair<String, String>>()
         val seenMonospace = mutableSetOf<String>()
         val seenCanvasUnits = mutableSetOf<Pair<String, String>>()
         val violations = mutableListOf<String>()
@@ -146,12 +123,8 @@ class TypographyCoherenceTest {
                     continue
                 }
                 val assignment = "$property = $value"
-                if (sceneTextureExceptions[path]?.containsKey(assignment) == true) {
-                    seen += path to assignment
-                } else {
-                    val line = source.take(match.range.first).count { it == '\n' } + 1
-                    violations += "$path:$line: $assignment"
-                }
+                val line = source.take(match.range.first).count { it == '\n' } + 1
+                violations += "$path:$line: $assignment"
             }
             for (match in googleFont.findAll(source)) {
                 val line = source.take(match.range.first).count { it == '\n' } + 1
@@ -169,8 +142,6 @@ class TypographyCoherenceTest {
             }
         }
         assertEquals("Use a theme style instead:\n${violations.joinToString("\n")}", emptyList<String>(), violations)
-        val expected = sceneTextureExceptions.flatMap { (path, entries) -> entries.keys.map { path to it } }.toSet()
-        assertEquals("Remove stale texture exceptions when their call sites disappear", expected, seen)
         assertEquals("Remove stale numeric readout exceptions", monospaceReadouts.keys, seenMonospace)
         val expectedUnits = canvasUnitExceptions.flatMap { (path, units) -> units.map { path to it } }.toSet()
         assertEquals("Remove stale Canvas unit exceptions", expectedUnits, seenCanvasUnits)
