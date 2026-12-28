@@ -1564,8 +1564,12 @@ fun SceneView(
                     nodeRemover = nodeManager::removeNode
                 )
             }
-            ProvideSceneStats(frameRateGate, frameActivity) {
-                sceneRenderer.ProvideSceneAudio(cameraNode, lifecycle) { scope.content() }
+            Box(Modifier.matchParentSize()) {
+                ProvideSceneStats(frameRateGate, frameActivity) {
+                    sceneRenderer.ProvideSceneAudio(cameraNode, lifecycle) {
+                        sceneRenderer.ProvideHotspots { scope.content() }
+                    }
+                }
             }
         }
     }

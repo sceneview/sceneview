@@ -348,6 +348,10 @@ public final class io/github/sceneview/FramingGate {
 public final class io/github/sceneview/FramingGate$Companion {
 }
 
+public final class io/github/sceneview/HotspotKt {
+	public static final fun ProvideHotspots (Lio/github/sceneview/SceneRenderer;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;I)V
+}
+
 public final class io/github/sceneview/MediaPlayerException : java/lang/Exception {
 	public static final field $stable I
 	public fun <init> (II)V
@@ -428,6 +432,7 @@ public final class io/github/sceneview/ModelLoadStateKt {
 
 public final class io/github/sceneview/NodeScope : io/github/sceneview/SceneScope {
 	public static final field $stable I
+	public final fun Hotspot (Ldev/romainguy/kotlin/math/Float3;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)V
 	public final fun getParentNode ()Lio/github/sceneview/node/Node;
 }
 

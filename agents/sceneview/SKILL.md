@@ -257,6 +257,11 @@ piece of mesh with one material. `onPartTap` goes by name: a trailing lambda is 
 gives the whole `ModelNode`; write the materials of `modelNode.materialInstances` by `name` instead. Screens:
 the recipes "Tap a Part" and "3D Product Configurator" in [recipes](references/recipes.md).
 
+**Add annotations on a 3D model** (Android 4.88+). Write `Hotspot(position, "Crown")` inside
+`ModelNode { }` for a 48 dp button that opens a note and hides behind the model. In `onPartTap`,
+when `hit.isExact`, copy `hit.part.node.getLocalPosition(hit.worldPosition)` for the position.
+See [Hotspots on a 3D Model](https://sceneview.dev/docs/recipes/hotspots/) for moving parts.
+
 Use `AutoPlacementScene` and `AutoPlacementModel` to place a model in AR.
 The model keeps its authored size and accepts gestures anywhere on screen. After 600 ms
 of tracked search without a usable plane, the default `PlacementSurface.SURFACE` tries an estimated floor. A world
