@@ -129,7 +129,8 @@ internal fun rememberModelThumbnail(snapshot: ModelSnapshot?, key: SnapshotKey):
     )
 }
 
-// A static mark instead of an animation clock in every cell of a scrolling grid.
+// A static mark instead of an animation clock in every cell of a scrolling grid. Mid gray without
+// a background: it reads on a light card and on a dark one, and takes no side in the app's colors.
 @Composable
 private fun ThumbnailPlaceholder(failed: Boolean) {
     val label = stringResource(
@@ -137,24 +138,23 @@ private fun ThumbnailPlaceholder(failed: Boolean) {
     )
     Canvas(Modifier.size(36.dp).semantics { contentDescription = label }) {
         val unit = size.minDimension / 36f
-        val ink = if (failed) Color(0xFF972F24) else Color(0xFF1346D1)
-        drawCircle(if (failed) Color(0xFFFFEAE6) else Color(0xFFE6ECFF))
+        val ink = Color(0xFF808080)
         fun line(x1: Int, y1: Int, x2: Int, y2: Int) = drawLine(
             ink, Offset(x1 * unit, y1 * unit), Offset(x2 * unit, y2 * unit), 2f * unit, StrokeCap.Round
         )
+        line(18, 6, 29, 12)
+        line(29, 12, 29, 24)
+        line(29, 24, 18, 30)
+        line(18, 30, 7, 24)
+        line(7, 24, 7, 12)
+        line(7, 12, 18, 6)
         if (failed) {
-            line(18, 10, 18, 19)
-            drawCircle(ink, 1.5f * unit, Offset(18f * unit, 25f * unit))
+            line(18, 12, 18, 19)
+            drawCircle(ink, 1.5f * unit, Offset(18f * unit, 24f * unit))
         } else {
-            line(18, 8, 27, 13)
-            line(27, 13, 27, 23)
-            line(27, 23, 18, 28)
-            line(18, 28, 9, 23)
-            line(9, 23, 9, 13)
-            line(9, 13, 18, 8)
-            line(9, 13, 18, 18)
-            line(27, 13, 18, 18)
-            line(18, 18, 18, 28)
+            line(7, 12, 18, 18)
+            line(29, 12, 18, 18)
+            line(18, 18, 18, 30)
         }
     }
 }
