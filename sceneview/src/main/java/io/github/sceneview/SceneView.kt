@@ -1439,6 +1439,7 @@ fun SceneView(
                                 cameraNode.transform = transform
                             }
                         }
+                        frameDispatch.onCameraPlaced()
                     }
 
                     // `onFrame` fires only for a frame that actually reached the surface (#3444).
