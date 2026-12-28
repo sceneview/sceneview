@@ -62,7 +62,7 @@ def parse(text):
 
 def edit_steps(xml):
     """Move gives the centered model the touches that would otherwise orbit the camera."""
-    move = re.search(r'<node [^>]*(?:text|content-desc)="Move"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml)
+    move = re.search(r'<node [^>]*(?:text|content-desc)="(?:Move|Déplacer)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml)
     if not move:
         raise ValueError("No Move button on camera-gestures")
     left, top, right, bottom = map(int, move.groups())
@@ -153,7 +153,8 @@ def difference(before, after):
 
 
 def vibrations(since):
-    """How many times the app asked the phone to vibrate since then."""
+    """How many times the app asked the phone to vibrate since then. Android writes the time in its own
+    language: only a phone in American English is counted, any other answers 0."""
     times = re.findall(rf"startTime: (.+?[AP]M), .*opPkg: {re.escape(PACKAGE)}", adb("shell", "dumpsys", "vibrator"))
     return sum(datetime.strptime(t.replace("\u202f", " "), "%b %d, %Y, %I:%M:%S %p") > since for t in times)
 

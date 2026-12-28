@@ -32,6 +32,7 @@ class ParseTest(unittest.TestCase):
         self.assertEqual(gestures.command(enter), "input tap 135 728")
         self.assertEqual(enter, leave)
         self.assertEqual([twist], requested)
+        self.assertEqual(gestures.edit_steps(xml.replace("Move", "Déplacer")), [enter, twist, leave])
         self.assertIn("--es gesture twist --ef degrees 120", gestures.command(twist))
 
     def test_what_is_not_a_gesture_never_reaches_the_shell(self):
