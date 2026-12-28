@@ -981,6 +981,56 @@ const RULES: Rule[] = [
     },
   },
 
+  {
+    id: "api/screen-to-plane-depth",
+    severity: "error",
+    check(code) {
+      const blanked = blankCommentsAndStrings(code);
+      if (!/\bimport\s+io\.github\.sceneview\.utils\.(?:screenToPlane\b|\*)/.test(blanked))
+        return [];
+      const issues: ValidationIssue[] = [];
+      for (const match of blanked.matchAll(/\.\s*screenToPlane\s*\(/g)) {
+        const open = match.index + match[0].length - 1;
+        const close = closingBracket(blanked, open);
+        if (close < 0 || splitArguments(blanked, open, close).length !== 2) continue;
+        issues.push({
+          rule: "api/screen-to-plane-depth",
+          severity: "error",
+          message:
+            "Choose a point on the plane. Pass `through = node.worldPosition` for the node's depth or `through = Position()` for a centered 3D sketch.",
+          line: lineOf(code, match.index),
+        });
+      }
+      return issues;
+    },
+  },
+
+  {
+    id: "api/camera-path-clock",
+    severity: "warning",
+    check(code) {
+      const blanked = blankCommentsAndStrings(code);
+      return findCalls(blanked, "SceneView").flatMap((call): ValidationIssue[] => {
+        const player = argumentOf(blanked, call, "cameraPath")?.trim();
+        if (!player || !/^[A-Za-z_]\w*$/.test(player)) return [];
+        const advance = /(?<![.\w])(\w+)\s*\.\s*advance(?:Frame)?\s*\(/g;
+        for (const name of ["onFrame", "onAnimationFrame"]) {
+          const callback = argumentOf(blanked, call, name);
+          if (!callback || ![...callback.matchAll(advance)].some((m) => m[1] === player)) continue;
+          return [
+            {
+              rule: "api/camera-path-clock",
+              severity: "warning",
+              message: `\`cameraPath = ${player}\` already advances the player. Remove the manual advance in \`${name}\` and read \`${player}.seconds\` to synchronize other animation.`,
+              line: lineOf(code, call.start),
+            },
+          ];
+        }
+        return [];
+      });
+    },
+  },
+
   // ─── ReflectionProbeNode missing cameraPosition ────────────────────────
   {
     id: "api/reflection-probe-missing-camera",

@@ -6,6 +6,7 @@
 
 package io.github.sceneview
 
+import io.github.sceneview.camera.CameraPathPlayer
 import io.github.sceneview.core.model.ModelUnit
 
 import android.content.Context
@@ -239,17 +240,9 @@ import io.github.sceneview.node.setEnvironmentLight
  *                              [renderInvalidator] after a change the library cannot observe.
  *                              A write here lands in the next frame, since this one is presented.
  *
- *                              **Driving the camera from `onFrame`:** On the next frame, an
- *                              installed [io.github.sceneview.gesture.CameraGestureDetector.CameraManipulator]
- *                              is updated, its `getTransform()` is called exactly once, and that
- *                              pose is passed through the camera-swap continuity resolver. The
- *                              resolved transform is written to [cameraNode] when it differs from
- *                              the camera's current transform, overwriting a scripted pose. Either
- *                              pass `cameraManipulator = null` while the script owns the camera, as
- *                              [applyCinematicOrbit] requires, or install a manipulator whose
- *                              `getTransform()` returns the pose you want — for example, a wrapper
- *                              around the default manipulator that returns `cameraNode.transform`
- *                              while the script owns the camera.
+ *                              For a timeline pass [cameraPath]. For a manual pose, as in
+ *                              [applyCinematicOrbit], pass `cameraManipulator = null`. Otherwise
+ *                              the manipulator overwrites the pose on its next update.
  * @param onAnimationFrame      Animation driver, called on each render-loop tick with a ready
  *                              surface before scene updates, even if the GPU declines to present.
  *                              A non-null callback wakes a parked scene and keeps
@@ -257,7 +250,8 @@ import io.github.sceneview.node.setEnvironmentLight
  *                              again. Subscribing queues a frame even if the callback is cleared
  *                              before [FrameRatePolicy.maxFps] permits presentation. Use this
  *                              for animation clocks or simulations, and [onFrame] to observe
- *                              presented frames. Disable [cameraManipulator] when driving the camera.
+ *                              presented frames. A [cameraPath] has already advanced here.
+ *                              Read its playhead to animate the rest of the scene in sync.
  * @param disallowParentIntercept Android View/Compose interop. Default `false`: a scrolling or
  *                              draggable parent (`verticalScroll`, `LazyColumn`, `HorizontalPager`,
  *                              a bottom sheet) may still intercept a drag that starts on the
@@ -277,8 +271,15 @@ import io.github.sceneview.node.setEnvironmentLight
  * @param cameraState           Use one [rememberSceneCameraState] per view to call
  *                              [SceneCameraState.recenter] from a button or double tap.
  *                              This leaves stage framing enabled.
+ * @param cameraPath            Drives this camera in world space, including on a paused seek.
+ *                              While attached, the player owns the pose even at the end. Camera
+ *                              gestures resume when you pass `null` and the camera glides back
+ *                              to its orbit. For an intro followed by orbit controls, use
+ *                              `cameraPath = player.takeUnless { it.isFinished }`.
+ *                              Node gestures, lighting and stage shadows stay in place.
  * @param content               Declare 3D scene content using the [SceneScope] composable DSL.
  */
+@OptIn(ExperimentalSceneViewApi::class)
 @Composable
 fun SceneView(
     modifier: Modifier = Modifier,
@@ -558,6 +559,8 @@ fun SceneView(
     stage: SceneStage = SceneStage.None,
     /** Use [rememberSceneCameraState] to return to the starting view without rebuilding the scene. */
     cameraState: SceneCameraState? = null,
+    /** Play and scrub a world-space camera path. Remove it to return to the manipulator. */
+    cameraPath: CameraPathPlayer? = null,
     /**
      * Declare scene nodes using the [SceneScope] DSL.
      */
@@ -601,6 +604,9 @@ fun SceneView(
     // ── Stage ─────────────────────────────────────────────────────────────────────────────────────
     // Decided from the arguments as the caller wrote them; from here on the names below are what
     // the stage resolved them to, so the rest of this function reads one set of values.
+    val callerManipulator = if (cameraPath == null) cameraManipulator else null
+    @Suppress("NAME_SHADOWING")
+    val autoFitContent = autoFitContent && cameraPath == null
     val stageState = rememberStageState(
         stage = stage,
         surfaceType = surfaceType,
@@ -610,7 +616,8 @@ fun SceneView(
         modelLoader = modelLoader,
         environment = environment,
         cameraNode = cameraNode,
-        cameraManipulator = cameraManipulator,
+        cameraManipulator = callerManipulator,
+        allowFraming = cameraPath == null,
         nodeManager = nodeManager,
         requestRender = frameRateGate::requestRender,
     )
@@ -626,10 +633,9 @@ fun SceneView(
     val surfaceType = stageState.plan.surfaceType
     @Suppress("NAME_SHADOWING")
     val isOpaque = stageState.plan.isOpaque
-    val callerManipulator = cameraManipulator
     @Suppress("NAME_SHADOWING")
     val cameraManipulator = stageState.manipulatorOr(callerManipulator)
-    BindSceneCameraState(cameraState, stageState, cameraManipulator, frameRateGate)
+    BindSceneCameraState(cameraState, stageState, cameraManipulator, frameRateGate, cameraPath != null)
 
     // Publish the gate to every [Node] in this scene. Nodes reach it through a registry keyed on
     // the Filament [Scene] they are attached to (see [SceneRenderInvalidators]) rather than a
@@ -938,6 +944,9 @@ fun SceneView(
 
     // ── Lifecycle-aware rendering ─────────────────────────────────────────────────────────────────
 
+    val currentCameraPath = rememberUpdatedState(cameraPath)
+    CameraPathEffect(frameRateGate, cameraPath)
+
     // A StateFlow, not an AtomicBoolean: the render loop suspends on it while paused rather than
     // polling it (#5330), and reading `.value` never recomposes the call.
     val isResumed = remember {
@@ -946,6 +955,7 @@ fun SceneView(
     DisposableEffect(lifecycle) {
         val observer = object : DefaultLifecycleObserver {
             override fun onResume(owner: LifecycleOwner) {
+                currentCameraPath.value?.resetFrameClock()
                 isResumed.value = true
                 // Coming back to the foreground is a push invalidation, and it has to be written
                 // here: `isResumed` is a plain StateFlow, deliberately not Compose state — the
@@ -978,7 +988,7 @@ fun SceneView(
     val lastPresentNanosRef = remember { AtomicLong(0L) }
     // Glides a runtime manipulator swap from the pose on screen instead of cutting to the new
     // manipulator's pose (see [CameraSwapContinuity]). Frame-thread confined.
-    val cameraSwapContinuity = remember { CameraSwapContinuity() }
+    val cameraSwapContinuity = stageState.swapContinuity
     val gestureDetector = remember(context) { GestureDetector(context = context, listener = null) }
     val cameraGestureDetectorRef = remember { AtomicReference<CameraGestureDetector?>(null) }
 
@@ -1011,7 +1021,7 @@ fun SceneView(
 
     // The camera of the last composition, for the frame loop.
     val activeCameraRef = remember { AtomicReference(cameraNode) }
-    // Who moves it: the app, or an orbit of the stage.
+    // Who moves it: a camera path, the app or an orbit of the stage.
     val driverRef = remember { AtomicReference<Any?>(null) }
     // The one place where the scene goes from a camera or an orbit to another: before the next
     // touch and the next frame. Read from the stage again, which has just let go of the old camera.
@@ -1025,7 +1035,7 @@ fun SceneView(
         }
         // On one camera, the app's manipulator can be the same orbit wrapped anew at every
         // recomposition, and a gesture goes on. An orbit of the stage always is another one.
-        val driver = if (manipulator === callerManipulator) cameraNode else manipulator
+        val driver = cameraPath ?: if (manipulator === callerManipulator) cameraNode else manipulator
         val handsOver = driverRef.getAndSet(driver) !== driver
         cameraGestureDetectorRef.get()?.also {
             if (handsOver) it.handOver(manipulator) else it.cameraManipulator = manipulator
@@ -1132,6 +1142,7 @@ fun SceneView(
             }
         }
         sceneRenderer.onSurfaceDestroyed = {
+            currentCameraPath.value?.resetFrameClock()
             cameraGestureDetectorRef.set(null)
         }
     }
@@ -1192,13 +1203,14 @@ fun SceneView(
     // frames before parking (#4436).
     val destroyQueue = remember(engine) { EngineDestroyQueue.of(engine) }
     val shouldRender = remember(
-        currentFrameRatePolicy, frameRateGate, currentOnAnimationFrame, destroyQueue
+        currentFrameRatePolicy, frameRateGate, currentOnAnimationFrame, currentCameraPath, destroyQueue
     ) {
         derivedStateOf {
             isSceneRenderingEnabled(
                 policy = currentFrameRatePolicy.value,
                 isDirty = frameRateGate.isDirty,
-                hasAnimationFrame = currentOnAnimationFrame.value != null
+                hasAnimationFrame = currentOnAnimationFrame.value != null ||
+                    currentCameraPath.value?.needsFrames == true
             ) || destroyQueue.hasPending
         }
     }
@@ -1264,7 +1276,8 @@ fun SceneView(
                                 // lifetime of every procedural scene. See [isAsyncLoadPending].
                                 isLoading = modelLoader.isLoading,
                                 isMirroring = surfaceMirrorer?.mirroredSurfaces?.isNotEmpty() == true,
-                                hasAnimationFrame = currentOnAnimationFrame.value != null,
+                                hasAnimationFrame = currentOnAnimationFrame.value != null ||
+                                    currentCameraPath.value?.needsFrames == true,
                                 // Exactly the condition of the work this guard waits for — the
                                 // same `if`s the update block above runs the passes under. See
                                 // [isFramingPending] for the two ways a looser guard held every
@@ -1299,6 +1312,10 @@ fun SceneView(
                             ) { frameRateGate.shouldRender(active, frameTimeNanos) }
                         }
                     ) {
+                        // Advance before the app animates actors at the same playhead. Write the
+                        // world pose after node updates, when a camera parent has finished moving.
+                        val player = currentCameraPath.value
+                        val pathPose = player?.sceneFrame(frameTimeNanos)
                         currentOnAnimationFrame.value?.invoke(frameTimeNanos)
                         // Before any node's onFrame: the animator commits this frame then find the
                         // TransformManager already sorted and reindex nothing (Engine.kt).
@@ -1364,7 +1381,6 @@ fun SceneView(
                                     framingPadding = currentFramingPadding.value,
                                     fitMode = currentFitMode.value,
                                     animationEnvelope = currentAnimationEnvelope.value,
-                                    swapContinuity = cameraSwapContinuity,
                                     viewportWidth = viewport.width,
                                     viewportHeight = viewport.height,
                                 )
@@ -1402,8 +1418,15 @@ fun SceneView(
                         // has just homed on the framing drives this very frame.
                         val manipulatorNow =
                             stageState.manipulatorOr(currentCameraManipulator.value)
-                        if (manipulatorNow == null) cameraSwapContinuity.cutTo(null)
+                        if (manipulatorNow == null) cameraSwapContinuity.cutTo(player)
+                        if (player != null && pathPose != null) {
+                            val world = pathPose.transform()
+                            val local = cameraNode.parent?.getLocalTransform(world) ?: world
+                            cameraMoved = local != cameraNode.transform
+                            if (cameraMoved) cameraNode.moveFor(player, local)
+                        }
                         manipulatorNow?.let { manipulator ->
+                            stageState.resumeOrbit(cameraNode, manipulator)
                             manipulator.update(frameDelta)
                             // A manipulator swapped in at runtime glides from the pose on screen
                             // onto its own live pose instead of cutting to it.
@@ -1528,7 +1551,7 @@ fun SceneView(
                 nodeRemover = nodeManager::removeNode
             )
         }
-        scope.content()
+        sceneRenderer.ProvideSceneAudio(cameraNode, lifecycle) { scope.content() }
     }
 }
 
@@ -2530,6 +2553,95 @@ private fun ScenePreview(modifier: Modifier) {
         }
     }
 }
+
+/** Keep calls compiled before `cameraPath` linking with their original defaults. */
+@Deprecated(
+    "Binary-compatibility overload. Use the SceneView overload that takes `cameraPath`.",
+    level = DeprecationLevel.HIDDEN,
+)
+@Suppress("LongParameterList")
+@Composable
+fun SceneView(
+    modifier: Modifier = Modifier,
+    surfaceType: SurfaceType? = null,
+    engine: Engine = rememberEngine(),
+    modelLoader: ModelLoader = rememberModelLoader(engine),
+    materialLoader: MaterialLoader = rememberMaterialLoader(engine),
+    environmentLoader: EnvironmentLoader = rememberEnvironmentLoader(engine),
+    view: View = rememberView(engine),
+    isOpaque: Boolean? = null,
+    frameRatePolicy: FrameRatePolicy = FrameRatePolicy.OnDemand(),
+    renderInvalidator: RenderInvalidator? = null,
+    renderQuality: RenderQuality = RenderQuality.Default,
+    autoCenterContent: Boolean = true,
+    autoFitContent: Boolean = false,
+    framingPadding: Float = DEFAULT_FRAMING_PADDING,
+    fitMode: FitMode? = null,
+    animationEnvelope: AnimationEnvelope? = null,
+    contentPadding: PaddingValues = PaddingValues(0.dp),
+    clipToContentPadding: Boolean = false,
+    renderer: Renderer = rememberRenderer(engine),
+    scene: Scene = rememberScene(engine),
+    environment: Environment = rememberEnvironment(environmentLoader, isOpaque = isOpaque ?: true),
+    mainLightNode: LightNode? = rememberEnvironmentMainLight(engine, environment),
+    fillLightNode: LightNode? = rememberEnvironmentFillLight(engine, environment),
+    cameraNode: CameraNode = rememberCameraNode(engine),
+    collisionSystem: CollisionSystem = rememberCollisionSystem(view),
+    cameraManipulator: CameraGestureDetector.CameraManipulator? =
+        rememberStageCameraManipulator(cameraNode),
+    viewNodeWindowManager: ViewNode.WindowManager? = null,
+    surfaceMirrorer: SurfaceMirrorer? = null,
+    onGestureListener: GestureDetector.OnGestureListener? = rememberOnGestureListener(),
+    onTouchEvent: ((e: MotionEvent, hitResult: HitResult?) -> Boolean)? = null,
+    activity: ComponentActivity? = LocalContext.current as? ComponentActivity,
+    lifecycle: Lifecycle = LocalLifecycleOwner.current.lifecycle,
+    onFrame: ((frameTimeNanos: Long) -> Unit)? = null,
+    onAnimationFrame: ((frameTimeNanos: Long) -> Unit)? = null,
+    disallowParentIntercept: Boolean = false,
+    stage: SceneStage = SceneStage.None,
+    cameraState: SceneCameraState? = null,
+    content: (@Composable SceneScope.() -> Unit)? = null
+) = SceneView(
+    modifier = modifier,
+    surfaceType = surfaceType,
+    engine = engine,
+    modelLoader = modelLoader,
+    materialLoader = materialLoader,
+    environmentLoader = environmentLoader,
+    view = view,
+    isOpaque = isOpaque,
+    frameRatePolicy = frameRatePolicy,
+    renderInvalidator = renderInvalidator,
+    renderQuality = renderQuality,
+    autoCenterContent = autoCenterContent,
+    autoFitContent = autoFitContent,
+    framingPadding = framingPadding,
+    fitMode = fitMode,
+    animationEnvelope = animationEnvelope,
+    contentPadding = contentPadding,
+    clipToContentPadding = clipToContentPadding,
+    renderer = renderer,
+    scene = scene,
+    environment = environment,
+    mainLightNode = mainLightNode,
+    fillLightNode = fillLightNode,
+    cameraNode = cameraNode,
+    collisionSystem = collisionSystem,
+    cameraManipulator = cameraManipulator,
+    viewNodeWindowManager = viewNodeWindowManager,
+    surfaceMirrorer = surfaceMirrorer,
+    onGestureListener = onGestureListener,
+    onTouchEvent = onTouchEvent,
+    activity = activity,
+    lifecycle = lifecycle,
+    onFrame = onFrame,
+    onAnimationFrame = onAnimationFrame,
+    disallowParentIntercept = disallowParentIntercept,
+    stage = stage,
+    cameraState = cameraState,
+    cameraPath = null,
+    content = content,
+)
 
 /** Keep calls compiled before [SceneCameraState] linking with their original defaults. */
 @Deprecated(

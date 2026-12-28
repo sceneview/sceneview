@@ -49,8 +49,6 @@ import io.github.sceneview.FrameRatePolicy
 import io.github.sceneview.SceneScope
 import io.github.sceneview.SceneView
 import io.github.sceneview.camera.CameraPathPlayer
-import io.github.sceneview.camera.CameraPose
-import io.github.sceneview.camera.applyPose
 import io.github.sceneview.camera.rememberCameraPathPlayer
 import io.github.sceneview.demo.DemoPreviewPlaceholder
 import io.github.sceneview.demo.DemoScaffold
@@ -161,18 +159,16 @@ fun CameraPathDemo(onBack: () -> Unit) {
         near = 0.08f
         far = 140f
         focalLength = opening.focalLength
-        applyPose(opening.camera)
     }
     val route = remember(flight, materialLoader) {
         CanyonRoute(flight) { materialLoader.createUnlitColorInstance(Color(0xFF1346D1).copy(alpha = 0.5f)) }
     }
     val rig = remember(instance) { FlightRig() }
     val player = rememberCameraPathPlayer(flight, autoPlay = false)
-    fun applyFlightTime(seconds: Float, pose: CameraPose) {
+    fun animateDroneAndLens(seconds: Float) {
         if (seconds == rig.lastTime) return
         rig.lastTime = seconds
         val frame = flight.sample(seconds)
-        cameraNode.applyPose(pose)
         cameraNode.focalLength = frame.focalLength
         rig.drone?.transform = frame.drone.transform()
         rig.spinPropellers(seconds)
@@ -190,10 +186,10 @@ fun CameraPathDemo(onBack: () -> Unit) {
         if (!DemoSettings.qaMode) player.restart()
     }
     LaunchedEffect(player, rig) {
-        // A paused scrub can move the camera even when the render loop has parked.
-        snapshotFlow { player.seconds.takeUnless { player.isPlaying } }
+        // Keep the drone and zoom in sync when the slider moves with playback paused.
+        snapshotFlow { if (player.isPlaying) null else player.seconds }
             .filterNotNull()
-            .collect { seconds -> applyFlightTime(seconds, flight.poseAt(seconds)) }
+            .collect { animateDroneAndLens(it) }
     }
 
     DemoScaffold(
@@ -229,21 +225,16 @@ fun CameraPathDemo(onBack: () -> Unit) {
             mainLightNode = sun,
             fillLightNode = null,
             renderInvalidator = renderInvalidator,
-            frameRatePolicy = if (player.isPlaying || !sceneReady) {
+            frameRatePolicy = if (!sceneReady) {
                 FrameRatePolicy.Continuous()
             } else {
                 FrameRatePolicy.OnDemand()
             },
             autoCenterContent = false,
             cameraNode = cameraNode,
-            cameraManipulator = null,
-            onFrame = { frameTimeNanos ->
-                if (player.isPlaying) {
-                    val pose = player.advanceFrame(frameTimeNanos)
-                    applyFlightTime(player.seconds, pose)
-                }
-                firstFrame.onFrame(frameTimeNanos)
-            },
+            cameraPath = player,
+            onAnimationFrame = if (player.isPlaying) { _ -> animateDroneAndLens(player.seconds) } else null,
+            onFrame = { firstFrame.onFrame(it) },
         ) {
             canyon?.let { Canyon(it) }
             route.Draw(this)

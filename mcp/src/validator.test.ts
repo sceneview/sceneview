@@ -1130,6 +1130,18 @@ describe("api/fog-node-missing-view", () => {
   });
 });
 
+describe("api/camera-path-clock", () => {
+  const rule = "api/camera-path-clock";
+  it("warns only when a frame callback advances the same attached player", () => {
+    const scene = (callback: string) => `SceneView(cameraPath = flight, ${callback}) { }`;
+    expect(hasRule(scene("onFrame = { flight.advanceFrame(it) }"), rule)).toBe(true);
+    expect(hasRule(scene("onAnimationFrame = { flight.advance(dt) }"), rule)).toBe(true);
+    expect(hasRule(scene("onAnimationFrame = { other.advanceFrame(it) }"), rule)).toBe(false);
+    expect(hasRule(scene("onFrame = { log(flight.seconds) }"), rule)).toBe(false);
+    expect(hasRule("SceneView(onFrame = { flight.advanceFrame(it) }) { }", rule)).toBe(false);
+  });
+});
+
 // ─── api/reflection-probe-missing-camera ─────────────────────────────────────
 
 describe("api/reflection-probe-missing-camera", () => {
@@ -1364,6 +1376,32 @@ describe("symbols/unknown-parameter", () => {
     expect(unknown("ARScene(planeFindingMode = mode) { }")).toEqual(["planeFindingMode"]);
     expect(unknown("ARScene(childNodes = nodes, cameraExposure = 1f)")).toEqual([]);
     expect(unknown("Scene(engine = engine, childNodes = nodes)")).toEqual([]);
+  });
+
+  it("accepts a player on SceneView and leaves the AR camera to tracking", () => {
+    expect(
+      validateCode(`import io.github.sceneview.camera.rememberCameraPathPlayer
+val player = rememberCameraPathPlayer(path)
+SceneView(cameraPath = player) { }`)
+    ).toEqual([]);
+    expect(hasRule("ARSceneView(cameraPath = player) { }", RULE)).toBe(true);
+    expect(
+      validateCode("SceneView(cameraPaths = player) { }").find((i) => i.rule === RULE)?.message
+    ).toContain("Did you mean `cameraPath`?");
+  });
+
+  it("accepts camera listening by default and the two audio overrides", () => {
+    expect(
+      validateCode(`import io.github.sceneview.audio.AudioListener
+import io.github.sceneview.audio.AudioListenerSource
+import io.github.sceneview.audio.SpatialAudioNode
+ARSceneView {
+    SpatialAudioNode(source = sound, loop = true)
+    AudioListener(AudioListenerSource.Anchor(node))
+    SpatialAudioNode(source = music, pauseOnStop = false)
+}`)
+    ).toEqual([]);
+    expect(hasRule("AudioListener(position = Position())", RULE)).toBe(true);
   });
 
   it("checks the composables the compact surface leaves out", () => {
@@ -1819,6 +1857,23 @@ fun Screen() { DebugOverlay() }`;
 
 describe("symbols/unknown-import", () => {
   const RULE = "symbols/unknown-import";
+
+  it("recognizes the same screen projection in 3D and AR", () => {
+    const code =
+      "import io.github.sceneview.utils.screenToPlane\nview.screenToPlane(x, y, through = node.worldPosition)";
+    expect(validateCode(code)).toEqual([]);
+    const issues = validateCode("import io.github.sceneview.ar.screenToPlane");
+    expect(issues.find((issue) => issue.rule === RULE)?.message).toContain(
+      "io.github.sceneview.utils.screenToPlane"
+    );
+  });
+
+  it("explains how to choose a plane when the touch has no depth", () => {
+    const project = (args: string) =>
+      validateCode(`import io.github.sceneview.utils.screenToPlane\nview.screenToPlane(${args})`);
+    expect(project("x, y,")[0]?.message).toContain("through = node.worldPosition");
+    expect(project("x, y, Position()")).toEqual([]);
+  });
 
   it("rejects an import of a nonexistent SceneView class", () => {
     const code = `import io.github.sceneview.node.ShadowNode`;
