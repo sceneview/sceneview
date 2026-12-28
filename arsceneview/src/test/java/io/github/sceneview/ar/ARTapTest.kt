@@ -102,6 +102,7 @@ class ARTapTest {
         val tap = taps.single()
         assertNull(tap.node)
         assertSame(target, tap.planeHit)
+        assertSame(floor, tap.plane)
         assertSame(target, planes.single().first)
         assertSame(floor, planes.single().second)
         assertEquals(Position(1f, 2f, 3f), tap.worldPosition)
@@ -137,6 +138,7 @@ class ARTapTest {
         for (tap in taps) {
             assertEquals(120f to 345f, tap.x to tap.y)
             assertNull(tap.worldPosition)
+            assertNull(tap.plane)
             assertNull(tap.createAnchorOrNull())
         }
     }

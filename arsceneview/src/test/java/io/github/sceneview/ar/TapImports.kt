@@ -22,8 +22,7 @@ private fun tapCalls(place: (Anchor) -> Unit) {
     ARSceneView(onTapOnPlane = { hit, plane ->
         if (plane.type == Plane.Type.HORIZONTAL_UPWARD_FACING) hit.createAnchorOrNull()?.let(place)
     })
-    io.github.sceneview.ar.rememberOnGestureListener(onSingleTapConfirmed = { event, node ->
-        if (node == null) println(event.x)
+    ARSceneView(onTap = { hit ->
+        if (hit.plane?.type == Plane.Type.HORIZONTAL_UPWARD_FACING) hit.createAnchorOrNull()?.let(place)
     })
-    io.github.sceneview.splat.rememberSplatCloud(fileLocation = "scan.splat")
 }

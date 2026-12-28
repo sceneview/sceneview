@@ -337,9 +337,7 @@ hit and plane. For automatic placement keep `AutoPlacementScene`.
 | `ModelNode(…).apply { isEditable = true }` | `ModelNode(…, isEditable = true)`. Put other properties in `apply = { … }`. The call returns `Unit`. |
 | `ModelLoadState.Success`, `ModelLoadState.Error` | `ModelLoadState.Ready`, `ModelLoadState.Failed` |
 
-From 4.88 the file loader also accepts `import io.github.sceneview.splat.rememberSplatCloud`
-and a listener with just `onSingleTapConfirmed` accepts `import io.github.sceneview.ar.rememberOnGestureListener`.
-Use the original `io.github.sceneview` imports for all overloads. Pick one import per name.
+`rememberSplatCloud` and `rememberOnGestureListener` are in `io.github.sceneview`, in 3D and in AR.
 
 ## Critical rules (verified — do not break)
 

@@ -228,7 +228,7 @@ function checkCoverage(t, ref) {
     assert.match(text, /fun SceneView\(.*onTap:\(\(hit:SceneTap\)->Unit\)\?=null,content:/);
     assert.match(text, /fun ARSceneView\(.*onTap:\(\(hit:ARTap\)->Unit\)\?=null,onTapOnPlane:\(\(hit:ARHitResult,plane:Plane\)->Unit\)\?=null,content:/);
     assert.match(text, /class SceneTap \{[^}]*val node:Node\?[^}]*val worldPosition:Position\?/);
-    assert.match(text, /class ARTap : SceneTap \{[^}]*val planeHit:ARHitResult\?[^}]*fun createAnchorOrNull\(\):Anchor\?/);
+    assert.match(text, /class ARTap : SceneTap \{[^}]*val planeHit:ARHitResult\?[^}]*val plane:Plane\?[^}]*fun createAnchorOrNull\(\):Anchor\?/);
     assert.doesNotMatch(text, /fun SceneTapEffect/);
     // Every parameter of the positional bridges is available by name with the same type.
     const placements = items.filter((x) => x.name === "AutoPlacementScene");

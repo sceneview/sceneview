@@ -86,6 +86,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import com.google.ar.core.Anchor
+import com.google.ar.core.Config
 import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.rememberModelInstance
 
@@ -93,6 +94,8 @@ import io.github.sceneview.rememberModelInstance
 fun PlaceChairsByTap() {
     val anchors = remember { mutableStateListOf<Anchor>() }
     ARSceneView(
+        // A chair on a wall would stick out of it.
+        planeFindingMode = Config.PlaneFindingMode.HORIZONTAL,
         onSessionFailure = { anchors.clear() },
         onTap = { hit -> hit.createAnchorOrNull()?.let { anchors.add(it) } },
     ) {
@@ -111,8 +114,9 @@ fun PlaceChairsByTap() {
 
 `hit.createAnchorOrNull()` is a member of `ARTap`. It only anchors a tracked plane within five
 metres, inside its polygon. No anchor is created on a miss, a drag, a long press, a depth point
-or when tracking is lost. For floors and tables only, see the
-[upward-facing plane filter](https://sceneview.dev/docs/recipes/tap-to-place-ar-compose/).
+or when tracking is lost. Move the phone until dots cover the floor, then tap. The first chair
+appears once its file is there (4 MB). For a wall, leave `planeFindingMode` out and read
+[`hit.plane?.type`](https://sceneview.dev/docs/recipes/tap-to-place-ar-compose/).
 
 ## Key concepts
 

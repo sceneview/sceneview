@@ -168,8 +168,7 @@ fun AnchoredAnswers(onAsk: (AnswerPanel?) -> Unit) {
         onSessionFailure = { panels.clear() },
         onTap = { hit ->
             // The local Y axis lifts a card above a floor or table.
-            val plane = hit.planeHit?.trackable as? Plane
-            val panel = if (plane?.type == Plane.Type.HORIZONTAL_UPWARD_FACING) {
+            val panel = if (hit.plane?.type == Plane.Type.HORIZONTAL_UPWARD_FACING) {
                 hit.createAnchorOrNull()?.let { AnswerPanel(nextId++, it) }
             } else null
             if (panel != null) {

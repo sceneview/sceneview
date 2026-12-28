@@ -15,7 +15,7 @@ import io.github.sceneview.collision.HitResult as NodeHit
  * can have a [planeHit], the nearest tracked plane inside its polygon within five metres.
  * A feature point, depth point or instant placement estimate never counts as a plane.
  *
- * Use [planeHit] during the callback only. Keep an anchor or [worldPosition] afterwards.
+ * Use [planeHit] and [plane] during the callback only. Keep an anchor or [worldPosition] afterwards.
  */
 class ARTap internal constructor(
     x: Float,
@@ -23,6 +23,13 @@ class ARTap internal constructor(
     hit: NodeHit?,
     val planeHit: ARHitResult?,
 ) : SceneTap(x, y, hit?.node, hit?.getWorldPosition() ?: planeHit?.hitPose?.position) {
+    /**
+     * The plane of [planeHit]. `hit.plane?.type == Plane.Type.HORIZONTAL_UPWARD_FACING` is a floor
+     * or a table. An object anchored on a wall lies along it: to offer no wall at all, set
+     * `planeFindingMode = Config.PlaneFindingMode.HORIZONTAL`.
+     */
+    val plane: Plane? get() = planeHit?.trackable as? Plane
+
     /**
      * Anchor the plane under the finger. Returns null on a virtual node, a miss, or if ARCore
      * cannot create the anchor. Call once during `onTap`. Give the result to `AnchorNode` or

@@ -27,6 +27,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import com.google.ar.core.Anchor
+import com.google.ar.core.Config
 import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.rememberModelInstance
 
@@ -34,6 +35,7 @@ import io.github.sceneview.rememberModelInstance
 fun RecommendedFurnitureArScreen() {
     val anchors = remember { mutableStateListOf<Anchor>() }
     ARSceneView(
+        planeFindingMode = Config.PlaneFindingMode.HORIZONTAL,
         onSessionFailure = { anchors.clear() },
         onTap = { hit -> hit.createAnchorOrNull()?.let { anchors.add(it) } },
     ) {
@@ -56,15 +58,17 @@ SceneView tests the current frame at the original pixel. Only a tracked plane wi
 and inside its polygon qualifies. Depth points and feature points are skipped. On a miss, loss
 of tracking or anchor failure, `hit.createAnchorOrNull()` returns null.
 
-For a floor or table, replace the `onTap` line with the following callback. It receives the
-ARCore hit and plane. Add `import com.google.ar.core.Plane` and
-`import io.github.sceneview.ar.arcore.createAnchorOrNull`.
+Detection covers walls too by default, and an object anchored on a wall lies along it: hence
+`planeFindingMode`. To accept both and sort them, leave it out and read the plane, with
+`import com.google.ar.core.Plane`:
 
 ```diff
 -        onTap = { hit -> hit.createAnchorOrNull()?.let { anchors.add(it) } },
-+        onTapOnPlane = { hit, plane ->
-+            if (plane.type == Plane.Type.HORIZONTAL_UPWARD_FACING) {
-+                hit.createAnchorOrNull()?.let { anchors.add(it) }
++        onTap = { hit ->
++            when (hit.plane?.type) {
++                Plane.Type.HORIZONTAL_UPWARD_FACING -> hit.createAnchorOrNull()?.let { anchors.add(it) }
++                Plane.Type.VERTICAL -> hint = "Tap the floor or a table"
++                else -> hint = "Move the phone until dots appear, then tap them"
 +            }
 +        },
 ```

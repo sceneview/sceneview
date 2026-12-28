@@ -301,13 +301,7 @@ hit and plane. For automatic placement keep `AutoPlacementScene`.
 | `ModelNode(…).apply { isEditable = true }` | `ModelNode(…, isEditable = true)`. Put other properties in `apply = { … }`. The call returns `Unit`. |
 | `ModelLoadState.Success`, `ModelLoadState.Error` | `ModelLoadState.Ready`, `ModelLoadState.Failed` |
 
-Android 4.88 also accepts these narrower imports. Use one import per name. The original
-`io.github.sceneview` imports below cover every overload.
-
-```kotlin
-import io.github.sceneview.splat.rememberSplatCloud   // file, asset or URL
-import io.github.sceneview.ar.rememberOnGestureListener   // onSingleTapConfirmed only
-```
+`rememberSplatCloud` and `rememberOnGestureListener` are in `io.github.sceneview`, in 3D and in AR.
 
 The entry points and the `remember…` helpers of their parameters are in `io.github.sceneview` (3D)
 or `io.github.sceneview.ar` (AR):

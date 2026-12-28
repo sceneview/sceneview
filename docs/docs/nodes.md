@@ -2074,6 +2074,7 @@ Follows a fixed ARCore `Anchor`. Once placed, the node stays pinned to that real
 val anchors = remember { mutableStateListOf<Anchor>() }
 ARSceneView(
     modifier = Modifier.fillMaxSize(),
+    planeFindingMode = Config.PlaneFindingMode.HORIZONTAL,
     onSessionFailure = { anchors.clear() },
     onTap = { hit -> hit.createAnchorOrNull()?.let { anchors.add(it) } },
 ) {
