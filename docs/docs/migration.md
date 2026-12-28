@@ -49,6 +49,9 @@ To give `onTap` a target that draws nothing, use a plain node with its default v
 for example `Node(apply = { collisionShape = io.github.sceneview.collision.Sphere(0.1f) })`.
 To enlarge a model's touch area, set `collisionShape` on the model itself.
 
+`onPartTap` no longer arrives once the scene is paused: a tap that waits for its confirmation, or for
+the mesh to be read, is canceled. `onGestureListener` and node callbacks still arrive.
+
 ### Frame stats and model thumbnails
 
 - Replace `rememberDebugStats()`, its `onFrame` call and the sibling `DebugOverlay(stats)` with [`DebugOverlay()`](recipes/debug-overlay.md) inside `SceneView` or `ARSceneView`. Remove the utility imports. Custom displays use `DebugOverlay { stats -> … }` and read `stats.isIdle` as a property.
@@ -77,6 +80,13 @@ Use `AudioListener()` in a scene to return to its camera.
 A drag as long as the shorter side of the view is about half a turn. It used to depend on the pixels.
 A 1080 px phone does not change. In a small card the same swipe now turns further, and a manipulator
 of your own keeps its speed.
+
+### A new orbit starts the gesture again
+
+When `rememberCameraManipulator` rebuilds its orbit, or when `cameraManipulator` becomes `null` or
+comes back, the drag or pinch under way ends and starts again where the fingers are. A fling, a
+`recenter()` or a double-tap zoom of the old orbit stops there. Keep a `DefaultCameraManipulator` that
+you build yourself in `remember`: a new one at each recomposition ends the drag each time.
 
 ### `SceneStage.Studio` stays when you pass a camera or a light ([#6261](https://github.com/sceneview/sceneview/pull/6261))
 
