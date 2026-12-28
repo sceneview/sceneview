@@ -182,6 +182,8 @@ dependencies {
     androidTestImplementation platform(libs.androidx.compose.library.bom)
     androidTestImplementation libs.androidx.compose.ui.test.junit4
     androidTestImplementation libs.androidx.compose.ui.test.manifest
+    // NextCallsRenderTest shows the README's file, whose spinner and Retry button are Material 3.
+    androidTestImplementation libs.androidx.compose.material3
 }
 
 apply plugin: "com.vanniktech.maven.publish"

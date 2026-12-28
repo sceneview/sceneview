@@ -45,8 +45,7 @@ private fun ModelScope.Annotations() {
     Hotspot(Position(), "Seat")
     Hotspot(Position(), "Seat", onOpenChange = { open -> check(open) })
     Hotspot(Position(), "Seat", onClick = null)
-    // The trailing block is the tap, not the note that opens and closes.
-    Hotspot(Position(), "Seat") { println("Seat") }
+    Hotspot(Position(), "Seat", onClick = { println("Seat") })
 }
 
 @Composable

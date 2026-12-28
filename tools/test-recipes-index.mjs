@@ -136,11 +136,13 @@ test('syncNextCalls copies the README block and only reports drift in check mode
     const block = '**The next calls.**\n\n```kotlin\nNode {\n    Hotspot()\n}\n```\n';
     writeFileSync(join(root, 'README.md'), page(block));
     writeFileSync(join(root, 'copy.txt'), page('stale\n'));
-    const options = { repoRoot: root, targets: ['copy.txt'] };
-    assert.deepEqual(syncNextCalls({ ...options, check: true }), ['copy.txt']);
+    writeFileSync(join(root, 'Screen.kt'), '');
+    const options = { repoRoot: root, targets: ['copy.txt'], file: 'Screen.kt' };
+    assert.deepEqual(syncNextCalls({ ...options, check: true }), ['copy.txt', 'Screen.kt']);
     assert.equal(readFileSync(join(root, 'copy.txt'), 'utf8'), page('stale\n'));
-    assert.deepEqual(syncNextCalls(options), ['copy.txt']);
+    assert.deepEqual(syncNextCalls(options), ['copy.txt', 'Screen.kt']);
     assert.equal(readFileSync(join(root, 'copy.txt'), 'utf8'), page(block));
+    assert.match(readFileSync(join(root, 'Screen.kt'), 'utf8'), /\npackage [\w.]+\n\nNode \{\n {4}Hotspot\(\)\n\}\n$/);
     assert.deepEqual(syncNextCalls({ ...options, check: true }), []);
   } finally {
     rmSync(root, { recursive: true, force: true });

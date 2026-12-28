@@ -54,7 +54,7 @@ For automatic AR placement, put the same `Hotspot` calls in `AutoPlacementScene(
 
 ## Run your code instead of a note
 
-Pass `onClick` to open a sheet or select a part: `Hotspot(position, "Crown") { showSheet = true }`.
+Pass `onClick` to open a sheet or select a part: `Hotspot(position, "Crown", onClick = { showSheet = true })`.
 No note opens, and the text is only what TalkBack reads. The dot covers its point.
 For words in plain sight, such as a price, declare a `TextNode` a little higher:
 `TextNode("$129", position = position + Position(y = 0.3f))`.

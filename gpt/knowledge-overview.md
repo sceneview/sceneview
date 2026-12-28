@@ -78,13 +78,13 @@ Before 4.88 or to share the instance with the screen, import `io.github.scenevie
 | `AutoPlacementScene(assetReady = ready) { placement -> … }` | Builds the placed content from an `AutoPlacementResult`. |
 | `ModelThumbnail(path, description) { … }` | Shows the error UI. Prefer `error = { … }` for clarity. |
 | `DebugOverlay { stats -> … }` | Draws a custom display of frame statistics. |
-| `Hotspot(position, text) { … }` | Runs on a tap, as `onClick`, instead of opening the note. |
 
-Use `onState = { state -> … }` for file loading, `onPartTap = { hit -> … }` for model parts and
-`onOpenChange = { open -> … }` to hear a `Hotspot` note open and close.
+Use `onState = { state -> … }` for file loading and `onPartTap = { hit -> … }` for model parts.
+On a `Hotspot`, `onClick = { … }` runs your code on a tap instead of opening the note, and
+`onOpenChange = { open -> … }` hears the note open and close.
 
 <!-- next-calls:start -->
-**The next calls, from 4.88.** The file comes first. If you name it, it is `fileLocation`. Nodes and `Hotspot` need no import. This is a whole file:
+**The next calls, from 4.88.** The file comes first. If you name it, it is `fileLocation`. Nodes and `Hotspot` need no import. This is a whole file. Its [bicycle](https://sketchfab.com/3d-models/bicycle-197dd882a69846e0825e80566996cbba) (TheDrone, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 4 MB) is hosted on `sceneview.dev`:
 
 ```kotlin
 import androidx.compose.foundation.layout.Box
@@ -93,28 +93,33 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import io.github.sceneview.AssetLoadState
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
 import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Size
 
 @Composable
-fun BikeScreen(onPedals: () -> Unit) {
+fun BikeScreen() {
+    var title by remember { mutableStateOf("City bike") }
     var state by remember { mutableStateOf<AssetLoadState>(AssetLoadState.Loading) }
     var attempt by remember { mutableIntStateOf(0) }
     Box(contentAlignment = Alignment.Center) {
-        SceneView(onTap = { hit -> println(hit.node ?: "background") }) {
+        SceneView(
+            stage = SceneStage.Studio, // frames it all and lets your screen show through
+            onTap = { hit -> title = if (hit.node == null) "Background" else "City bike" },
+        ) {
             key(attempt) { // a new key loads again
-                ModelNode("https://example.com/bike.glb", onState = { state = it }) {
-                    // Positions and sizes in the units of the file
-                    Hotspot(Position(y = 0.9f), "Leather saddle") // a dot: a tap opens this note
-                    Hotspot(Position(y = 0.3f), "Pedals", onClick = onPedals) // a dot: a tap runs your code
-                    TextNode("City bike", position = Position(y = 1.2f)) // words you see without a tap
+                ModelNode("https://sceneview.dev/models/platforms/city_bike.glb", onState = { state = it }) {
+                    // In the units of the file: here meters, from the ground between the wheels
+                    Hotspot(Position(-0.22f, 0.87f, 0f), "Leather saddle") // a dot: a tap opens this note
+                    Hotspot(Position(-0.1f, 0.19f, 0.2f), "Pedals", onClick = { title = "Pedals" }) // a dot: a tap runs your code
+                    TextNode(title, height = 0.15f, position = Position(y = 1.45f)) // words you see without a tap
                 }
             }
-            CubeNode(size = Size(0.5f), position = Position(x = -1f), color = Color.Green)
-            SphereNode(radius = 0.3f, position = Position(x = 1f), color = Color.Red)
-            LightNode(color = Color.Yellow, direction = Direction(0f, -1f, -1f)) // replaces the default key light
+            // A plinth under the wheels, and a warm light from the upper left in place of the default one
+            CubeNode(size = Size(1.9f, 0.1f, 0.7f), position = Position(y = -0.05f), color = Color.White)
+            LightNode(color = Color(0xFFFFD0A0), direction = Direction(1f, -1f, -1f), apply = { castShadows(true) })
         }
         if (state is AssetLoadState.Loading) CircularProgressIndicator()
         if (state is AssetLoadState.Failed) Button(onClick = { attempt++ }) { Text("Retry") }
@@ -122,11 +127,11 @@ fun BikeScreen(onPedals: () -> Unit) {
 }
 ```
 
-`onTap` tests the box around a model. For its exact surface, use `onPartTap`. In a list or a grid, `ModelThumbnail("models/bike.glb", contentDescription = "City bike")` from `io.github.sceneview.snapshot` (experimental) draws a picture instead of one live scene per cell. A model turns about the origin of its file. To turn it about its own center, add `centerOrigin = Position(0f)` next to `rotation`.
+`onTap` tests the box around a model. For its exact surface, use `onPartTap`. In a list or a grid, `ModelThumbnail(fileLocation, contentDescription = "City bike")` from `io.github.sceneview.snapshot` (experimental) draws a picture instead of one live scene per cell. A model turns about the origin of its file. To turn it about its own center, add `centerOrigin = Position(0f)` next to `rotation`.
 <!-- next-calls:end -->
 
 <!-- next-calls-ar:start -->
-**A tap that places a model in AR, from 4.88.** With the `arsceneview` dependency, this is a whole file:
+**A tap that places a model in AR, from 4.88.** With the `arsceneview` dependency, this is a whole file. Its Khronos glTF Sample Assets **Sheen Chair** (CC0, 4 MB) is hosted on `sceneview.dev`:
 
 ```kotlin
 import androidx.compose.runtime.*
@@ -135,14 +140,13 @@ import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.math.Position
 
 @Composable
-fun PlaceBikeScreen() {
+fun PlaceChairScreen() {
     var anchor by remember { mutableStateOf<Anchor?>(null) }
     ARSceneView(onTap = { hit -> hit.createAnchorOrNull()?.let { anchor = it } }) { // needs a detected plane
         anchor?.let {
-            AnchorNode(it) {
-                ModelNode("models/bike.glb") { // Hotspot and other nodes go here too
-                    TextNode("City bike", position = Position(y = 1.2f)) // words you see without a tap
-                }
+            AnchorNode(it) { // in meters, from the point you tapped
+                ModelNode("https://sceneview.dev/models/platforms/SheenChair.glb") // at the size of its file
+                TextNode("Sheen chair", position = Position(y = 0.85f)) // there at once, while the model loads
             }
         }
     }

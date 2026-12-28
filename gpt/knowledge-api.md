@@ -1500,7 +1500,7 @@ SceneView(stage = SceneStage.Studio) {
   a note inside `contentPadding`. `onOpenChange(open)` fires both ways. Replacing a model
   with an open note calls the old model's `onOpenChange(false)`. With `onClick`, a tap, a
   key or TalkBack runs your code, no note opens and `text` is only what TalkBack reads: to open a
-  sheet, write `Hotspot(position, "Crown") { showSheet = true }`. A note can also select
+  sheet, write `Hotspot(position, "Crown", onClick = { showSheet = true })`. A note can also select
   its part: `onOpenChange = { open -> if (open) select("Crown") }`. For a price or a name in plain
   sight, declare a `TextNode` away from the point, which the dot covers:
   `TextNode("$129", position = position + Position(y = 0.3f))`. The button observes

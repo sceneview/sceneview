@@ -811,8 +811,8 @@ SceneView(stage = SceneStage.Studio) {
   or note to close it. The note stays inside `contentPadding`. The button leaves the screen and
   TalkBack when the model hides the point or the 48 dp target no longer fits, and an open note
   comes back with it.
-- `onClick` takes the place of the note: `Hotspot(position, "Crown") { showSheet = true }`. `text`
-  is then only what TalkBack reads. For a price or a name in plain sight, declare a
+- `onClick` takes the place of the note: `Hotspot(position, "Crown", onClick = { showSheet = true })`.
+  `text` is then only what TalkBack reads. For a price or a name in plain sight, declare a
   [TextNode](#textnode) away from the point, which the dot covers: `TextNode("$129", position = position + Position(y = 0.3f))`.
 - Occlusion uses this model's own triangles, including glass. Other objects and AR depth do
   not hide it. A Draco or meshopt file has no triangles to read: the button stays in front, and

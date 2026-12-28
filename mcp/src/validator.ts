@@ -212,12 +212,20 @@ function trailingParameters(call: ComposableCall) {
 const GIVES_NO_IT =
   /(?:\bfun\s+(?:\w+\.)?\w+|(?:^|[^\w.])(?:else|if|for|while|when|key|with|(?:AR)?SceneView|\w*Node|Column|Row|Box|Surface|setContent|\w*Theme))\s*$/;
 
-/** `Hotspot(point, "Crown") { notes += it }`: the `it` of the block itself, not of a lambda in it. */
+/**
+ * `Hotspot(point, "Crown") { notes += it }`, written for the note that opens. Only `Hotspot` once
+ * had such a block: elsewhere an `it` is the one of a lambda that the fragment leaves out, as it
+ * is in `Hotspot(it.point, it.name) { select(it) }`.
+ */
 function readsMissingIt(code: string, call: ComposableCall): boolean {
+  if (call.name !== "Hotspot" || /\bit\b/.test(call.args.join())) return false;
   let own = call.lambda?.slice(1, -1) ?? "";
   while (/\{[^{}]*\}/.test(own)) own = own.replace(/\{[^{}]*\}/g, "");
   if (!/(?<![\w.@])it\b(?!\s*(?:\(|=(?!=)))/.test(own)) return false;
-  const [, ...around] = headersAround(blankCommentsAndStrings(code), call.start);
+  const blanked = blankCommentsAndStrings(code);
+  // `for (it in parts)`, `val it = …`, `fun show(it: Part)`: a name like any other.
+  if (/\bva[lr]\s+it\b|\bit\s*(?::|->|in\b)/.test(blanked)) return false;
+  const [, ...around] = headersAround(blanked, call.start);
   return around.every((header) => {
     const text = header.trimEnd();
     return GIVES_NO_IT.test(
@@ -2159,7 +2167,7 @@ const RULES: Rule[] = [
                 ? " Handle a part tap with `onPartTap = { hit -> … }`."
                 : "") +
               (parameters.has("onOpenChange")
-                ? " Hear a note open and close with `onOpenChange = { open -> … }`."
+                ? " Run code on a tap with `onClick = { … }`. Hear a note open and close with `onOpenChange = { open -> … }`."
                 : "");
             report(
               `The trailing block of \`${call.name}\` takes no parameter (\`${declared(blocks[0])}\`).${hint}`

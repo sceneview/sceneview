@@ -5,7 +5,8 @@
  *   - agents/sceneview/references/recipes.md
  *   - llms.txt
  * and the recipe pages of the site (see tools/recipe-pages.mjs).
- * It also copies the "next calls" of README.md, in 3D and in AR, to the pages that an assistant reads instead of it.
+ * It also copies the "next calls" of README.md, in 3D and in AR, to the pages that an assistant reads instead of it,
+ * and the 3D file to the rendering tests, which show it on a phone every night.
  *
  * Usage:
  *   node tools/generate-recipes-index.mjs          # update the index and the pages
@@ -29,6 +30,8 @@ export const DEFAULT_TARGETS = [
 ];
 /** The full reference (whence the MCP server and gpt/), sceneview.dev/llms.txt and the skill. */
 export const NEXT_CALLS_TARGETS = ['llms.txt', 'docs/docs/llms-full.txt', 'agents/sceneview/SKILL.md'];
+/** The 3D file as an app has it, for NextCallsRenderTest. */
+export const NEXT_CALLS_FILE = 'sceneview/src/androidTest/java/io/github/sceneview/readme/BikeScreen.kt';
 
 function stripOuterQuotes(value) {
   const trimmed = value.trim();
@@ -153,17 +156,20 @@ export function syncRecipesIndex({
   return { recipes, lines, drifted, updated };
 }
 
-export function syncNextCalls({ repoRoot, check = false, targets = NEXT_CALLS_TARGETS }) {
+export function syncNextCalls({ repoRoot, check = false, targets = NEXT_CALLS_TARGETS, file = NEXT_CALLS_FILE }) {
   const readme = readFileSync(resolve(repoRoot, 'README.md'), 'utf8');
   const blocks = ['next-calls', 'next-calls-ar'].map((name) => {
     const block = readme.match(new RegExp(`<!-- ${name}:start -->\\n([\\s\\S]*?)\\n<!-- ${name}:end -->`));
     if (!block) throw new Error(`README.md: no ${name} markers`);
     return [name, block[1].split('\n')];
   });
-  return targets.filter((relPath) => {
+  const code = blocks[0][1].join('\n').match(/```kotlin\n([\s\S]*?)```/)[1];
+  return [...targets, file].filter((relPath) => {
     const absPath = resolve(repoRoot, relPath);
     const current = readFileSync(absPath, 'utf8');
-    const next = blocks.reduce((text, [name, lines]) => replaceBetweenMarkers(text, lines, relPath, name), current);
+    const next = relPath === file
+      ? `// Copied from README.md by tools/generate-recipes-index.mjs.\npackage io.github.sceneview.readme\n\n${code}`
+      : blocks.reduce((text, [name, lines]) => replaceBetweenMarkers(text, lines, relPath, name), current);
     if (next !== current && !check) writeFileSync(absPath, next, 'utf8');
     return next !== current;
   });
