@@ -188,11 +188,11 @@ class FrameActivityTrackerTest {
         fun walk() = roots.any { it.isFrameActive }
 
         /** Every node the walk can reach without going through an override. */
-        fun reachable(): Set<FakeNode> {
+        fun reachable(includeHidden: Boolean = false): Set<FakeNode> {
             val seen = IdentityHashMap<FakeNode, Unit>()
             fun visit(node: FakeNode) {
                 if (seen.put(node, Unit) != null) return
-                if (!FakeAccess.isOpaque(node)) node.childNodes.forEach(::visit)
+                if (includeHidden || !FakeAccess.isOpaque(node)) node.childNodes.forEach(::visit)
             }
             roots.forEach(::visit)
             return seen.keys
@@ -200,6 +200,7 @@ class FrameActivityTrackerTest {
 
         fun assertExact(context: String = "") {
             assertEquals("tracker disagrees with the tree walk $context", walk(), tracker.hasActiveNodes)
+            assertEquals("overlay node count $context", reachable(includeHidden = true).size, tracker.nodeCount)
             val reachable = reachable()
             assertEquals("tracked set $context", reachable.size, tracker.trackedCount)
             assertEquals(

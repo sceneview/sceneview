@@ -186,6 +186,11 @@ manifest; remove either with `tools:node="remove"` if the app does not want it.
 
 ## Core Composables
 
+Two Android shortcuts from 4.88 require `@OptIn(ExperimentalSceneViewApi::class)`.
+
+- For a [thumbnail](https://sceneview.dev/docs/recipes/model-thumbnails/), import `io.github.sceneview.snapshot.ModelThumbnail` and write `ModelThumbnail("models/chair.glb", contentDescription = "Chair")`. Cells measure themselves and share a renderer and cache.
+- For [frame stats](https://sceneview.dev/docs/recipes/debug-overlay/), write `SceneView { DebugOverlay() }` or `ARSceneView { DebugOverlay() }`. The scope member needs no import, counts descendants and sleeps when the scene goes idle.
+
 ### SceneView — 3D viewport with custom HDR lighting
 
 ```kotlin

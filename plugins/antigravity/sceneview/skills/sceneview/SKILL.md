@@ -304,7 +304,7 @@ Use `surface = PlacementSurface.WALL` for walls. The
 | `io.github.sceneview.gesture` | `Inertia`, `NodeEditingOverlay`, `rememberNodeEditingFeedback` |
 | `io.github.sceneview.environment` | `rememberHDREnvironment`, `rememberKTXEnvironment` |
 | `io.github.sceneview.capture` | `rememberSceneRecorder`, `SceneRecorder`, `SceneRecording`, `PhotoFormat`, `VideoSettings`, `CaptureOverlay` |
-| `io.github.sceneview.snapshot` | `rememberModelThumbnail`, `rememberModelSnapshot`, `ModelSnapshot`, `ModelSnapshotOptions`, `ModelThumbnailState` |
+| `io.github.sceneview.snapshot` | `ModelThumbnail`, `rememberModelThumbnail`, `rememberModelSnapshot`, `ModelSnapshot`, `ModelSnapshotOptions`, `ModelThumbnailState` |
 | `io.github.sceneview.haptic` | `rememberHapticFeedback`, `ARHapticEvent` |
 | `io.github.sceneview.ar.arcore` | `rememberDetectedPlanes`, and extensions of the ARCore types: `awaitAvailability`, `createAnchorOrNull`, `getUpdatedPlanes`, `addAugmentedImage`, `getUpdatedAugmentedImages`, `cameraImage`, `depthImage`, `toArgbBitmap`, `position`, `rotation` (of an ARCore pose) |
 | `io.github.sceneview.ar.scene` | `SceneUnderstanding` |
@@ -407,6 +407,13 @@ Every other name: the "Imports" section of `llms.txt`.
     ([complete screen](references/recipes.md#shapes-and-colors)).
 
 ## Performance / hot paths
+
+Android 4.88, with `@OptIn(ExperimentalSceneViewApi::class)`:
+
+- In lists, `ModelThumbnail("models/chair.glb", contentDescription = "Chair")` measures itself
+  and shares one renderer and cache. Use `loading` and `error` for custom placeholders.
+- Add `DebugOverlay()` inside `SceneView` or `ARSceneView` with no import. It counts content nodes
+  and their descendants and sleeps when presentations stop. No callback to wire.
 
 **A `SceneView` renders on demand by default (4.38.0+).** `isRendering` is gone;
 `frameRatePolicy = FrameRatePolicy.OnDemand()` is the default, `Continuous()` is the
