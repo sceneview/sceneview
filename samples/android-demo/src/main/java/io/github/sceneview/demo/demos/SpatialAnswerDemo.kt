@@ -233,6 +233,7 @@ private fun SpatialViewport(spec: SpatialAnswerSpec, modifier: Modifier, ar: Boo
         SceneView(
             modifier = modifier, engine = engine, modelLoader = loader, materialLoader = materials,
             stage = SceneStage(groundShadow = false), cameraNode = camera,
+            framingPadding = 0.1f, // Fill the small card, so the labels stay easy to read.
         ) {
             if (size != null) {
                 // Only the object casts a shadow. The dimension lines and labels stay clear.
