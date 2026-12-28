@@ -1,2 +1,0 @@
-<!-- category: Fixed -->
-- **A node with nothing to see, animated beside an object, leaves it the shadow of its shape ([#6240](https://github.com/sceneview/sceneview/pull/6240)).** With `SceneStage.Studio`, a marker, a pivot or a light moved on every frame in the group of a model that stands still kept that model under the soft ellipse: the silhouette waits for the shape to hold, and the marker counted in the shape. Only what has something to draw counts now.

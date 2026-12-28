@@ -1,29 +1,31 @@
 Kod yazmadan önce SceneView SDK ile neler yapılabildiğini kendi telefonunda gör.
 
-SceneView, Jetpack Compose ve web için açık kaynaklı bir 3D ve artırılmış gerçeklik SDK’sıdır; Android’de ARCore üzerine kuruludur. Bu uygulama onun demosudur: her biri kendi uygulamana ekleyebileceğin bir özelliği örnekleyen 40’tan fazla ekran. Her ekranın kaynak kodu GitHub’da; temel SDK çağrısı çoğu zaman birkaç satırdır.
+SceneView, Jetpack Compose ve ARCore tabanlı, Android için açık kaynaklı bir 3D ve AR SDK’sıdır. Web paketini tarayıcıda dene. 40’tan fazla ekran, uygulamana ekleyebileceğin özellikleri gösterir. Her ekranın kodu GitHub’da. SDK çağrısı genelde birkaç satırdır.
 
 BURADAN BAŞLA
 
-- Ask in AR (beta) — tabloyu nereye asacağını, 2 m’lik koltuğun sığıp sığmadığını veya radyatörün havasının nasıl alınacağını sesli sor; yanıt odanın gerçek duvarlarına ve zeminine çizilsin. Yanıtlar hazırdır ve soruna göre telefonda seçilir; ölçümler yaklaşık, sorular şimdilik İngilizcedir.
-- Ana sayfa — canlı 3D sahnede öne çıkan bir model. Açıp ekranda döndür veya odana gerçek boyutuyla yerleştir.
-- Matter — hafızalı köpük, jel, kadife, deri, mermer veya fırçalanmış çelik levhaya bas. Köpük parmağının altında çöker ve yavaşça geri döner; çelik hareket etmez. Telefon titreşimi her malzemede değişir.
-- Cosmos — içlerinden geçen bir kamera turuyla bağlanan galaksi, parçacık çarpışması, akış alanı ve halkalı yıldız sistemi. Kamerayı yeniden kontrol etmek için ekrana dokun.
-- 3D Scan — odada yürü, taranan alan artarken duvarların 3D belirmesini izle. ARCore derinliği olan telefonlarda ardından odanın gerçek şeklinin kapı, pencere, boyut ve alan içeren yaklaşık planı çizilir; PDF veya DXF çizimi olarak paylaşabilirsin. Bir köşeyi atladın mı? O kısmı yeniden tara, odaya eklensin. Elinin altında oda yok mu? "See an example" düğmesine dokunarak kayıtlı taramayı 3D, harita veya kamera üzerinden oynat.
+- Ask in AR (beta) — tabloyu nereye asacağını, 2 m’lik koltuğun sığıp sığmadığını veya radyatörün havasının nasıl alınacağını sesli sor; yanıt odanın gerçek duvarlarına ve zeminine çizilsin. Telefonun, sorduğun soruya göre hazır yanıtlardan birini seçer. Ölçümler yaklaşıktır. Şimdilik İngilizce sor.
+- Home — canlı 3D sahnede öne çıkan bir model. Açıp ekranda döndür veya odana gerçek boyutuyla yerleştir.
+- Matter — hafızalı köpük, jel, kadife, deri, mermer veya fırçalanmış çelik levhaya bas. Köpük parmağının altında çöker ve yavaşça geri döner; çelik hareket etmez. Telefonun titreşimi malzemeye göre değişir.
+- Cosmos — kamera turuyla bir galaksinin, parçacık çarpışmasının, akış alanının ve halkalı bir yıldız sisteminin içinden geç. Kamerayı yeniden kontrol etmek için ekrana dokun.
+- 3D Scan — odada dolaştıkça duvarlar 3D olarak belirir ve taranan alan artar. Telefonun ARCore Depth API’yi destekliyorsa kapıları, pencereleri, ölçüleri ve alanı gösteren yaklaşık bir plan oluşur. PDF veya DXF olarak paylaşabilirsin. Bir köşeyi atladın mı? O kısmı yeniden tara, odaya eklensin. Taramadan denemek için "See an example" düğmesine dokun. Kayıtlı taramayı 3D olarak, haritada veya kamera görüntüsünde izle.
 
 ÖRNEKLER NELER GÖSTERİR
 
-- 3D modeller — GLB ve glTF dosyalarını yükle, animasyonlarını oynat, kamerayı yörüngede döndür, iki parmakla sıkıştır ve yakınlaştırıp uzaklaştır. Sonraki model için "Surprise me" düğmesine dokun.
-- Artırılmış gerçeklik — zemine veya masaya oyuncak araba, koltuk veya kahve kupası koy, duvara düz bir şey as, görüntü ve yüzleri takip et; mesafe, duvar, kapı ve pencere ölç.
+- 3D modeller — GLB ve glTF yükle, animasyonları oynat, kamerayı modelin etrafında döndür, iki parmakla yakınlaştırıp uzaklaştır. Sonraki model için "Surprise me" düğmesine dokun.
+- Configurator ve Product page — 360° ışık altında 3D kol saatinin parçalarını ve kaplamalarını özelleştir veya ürün sayfasını kaydırıp renkleri ve ölçüleri incele, AR görünümüne geç.
+- Photographic 3D — Gaussian splat dosyalarını (.splat, .spz, .ply) aç, çizilen nokta sayısını anlık olarak ayarla.
+- Artırılmış gerçeklik — yere veya masaya oyuncak araba, koltuk veya kahve kupası koy, duvara bir nesne as, görüntüleri ve yüzleri takip et. Mesafe, duvar, kapı ve pencere ölç.
 - Gerçek dünyayla bütünleşme — gerçek mobilyalar ve insanlar sanal nesnelerin önünde kalır, odanın ışığı modeli aydınlatır.
 - Işık ve malzemeler — HDR ortamlarını değiştir, yansıma ve gölgeleri gerçek zamanlı izle.
 - Çapalar, derinlik, fizik, geometri, uzamsal ses ve dahası.
-- Kendi dosyaların — GLB, glTF, OBJ, STL veya PLY açıp SDK’nın nasıl render ettiğini gör.
+- Kendi dosyaların — telefonundan GLB, glTF, 3MF, OBJ, STL, PLY, .splat veya .spz aç.
 
 Her ekran telefonun açık veya koyu temasını izler. Uygulama İngilizcedir.
 
 GELİŞTİRİCİLER İÇİN
 
-Ekrandaki 3D model bir composable, AR yerleştirme tek çağrıdır. Yapmak istediğine benzeyen ekranı bul, kodunu GitHub’da bulup projene kopyala. SDK, örnekler ve bu uygulama açık kaynaklıdır: SceneView, GitHub’da 1.400’den fazla yıldıza sahiptir.
+3D model için bir composable, AR ile yerleştirmek için tek çağrı yeter. Benzer bir ekranın kodunu GitHub’dan projene kopyala. SceneView GitHub’da 1.400’den fazla yıldız aldı.
 
 github.com/sceneview/sceneview
 

@@ -1,29 +1,31 @@
 Veja o SDK SceneView em ação no celular antes de escrever código.
 
-SceneView é um SDK de código aberto de 3D e realidade aumentada para Jetpack Compose e a web, baseado no ARCore no Android. Esta demo tem mais de 40 telas, cada uma mostra um recurso para seu app. O código de cada tela está no GitHub; sua chamada central ao SDK costuma ter poucas linhas.
+SceneView é um SDK de código aberto para 3D e AR no Android (Jetpack Compose e ARCore). Teste também a versão web. Mais de 40 telas mostram recursos para seu app. O código de cada tela está no GitHub. A chamada ao SDK costuma ocupar poucas linhas.
 
 COMECE AQUI
 
-- Ask in AR (beta) — pergunte em voz alta onde pendurar um quadro, se cabe um sofá de 2 m ou como purgar um radiador. A resposta é desenhada no seu cômodo, nas paredes e no piso reais. São respostas prontas, escolhidas no celular conforme a pergunta; as medidas são aproximadas e, por enquanto, as perguntas são em inglês.
-- Início — um modelo em destaque numa cena 3D ao vivo. Abra para girá-lo na tela ou colocá-lo no cômodo em tamanho real.
+- Ask in AR (beta) — pergunte em voz alta onde pendurar um quadro, se cabe um sofá de 2 m ou como tirar o ar de um radiador. O celular escolhe uma resposta pronta conforme a pergunta e a desenha nas paredes e no piso. As medidas são aproximadas. Por enquanto, faça as perguntas em inglês.
+- Home — um modelo em destaque numa cena 3D em tempo real. Abra-o para girá-lo na tela ou colocá-lo no cômodo em tamanho real.
 - Matter — pressione uma placa de espuma viscoelástica, gel, veludo, couro, mármore ou aço escovado. A espuma afunda sob seu dedo e volta devagar; o aço não se move. A vibração do celular muda com cada material.
-- Cosmos — uma galáxia, uma colisão de partículas, um campo de fluxo e um sistema estelar com anéis, ligados por um voo de câmera por eles. Toque na tela para retomar o controle da câmera.
-- 3D Scan — ande pelo cômodo e veja as paredes surgirem em 3D e a área coberta aumentar. Em celulares com profundidade do ARCore, ele então desenha uma planta indicativa da forma real do cômodo, com portas, janelas, dimensões e área, que você pode compartilhar como PDF ou desenho DXF. Faltou um canto? Escaneie essa parte de novo para integrá-la ao cômodo. Sem cômodo à mão? Toque em "See an example" para reproduzir um scan gravado em 3D, como mapa ou pela câmera.
+- Cosmos — a câmera percorre uma galáxia, uma colisão de partículas, um campo de fluxo e um sistema estelar com anéis. Toque na tela para retomar o controle.
+- 3D Scan — ande pelo cômodo e veja as paredes surgirem em 3D e a área coberta aumentar. Se o celular for compatível com a API Depth do ARCore, o app gera uma planta baixa aproximada do cômodo com portas, janelas, medidas e área. Compartilhe em PDF ou DXF. Faltou um canto? Escaneie essa parte de novo para incluí-la. Quer testar sem escanear? Toque em "See an example" para reproduzir um scan gravado em 3D, como mapa ou pela câmera.
 
 O QUE OS EXEMPLOS MOSTRAM
 
-- Modelos 3D — carregue GLB e glTF, reproduza suas animações e use órbita, pinça e zoom na câmera. Toque em "Surprise me" para ver o próximo modelo.
-- Realidade aumentada — coloque um carrinho de brinquedo, sofá ou caneca de café no chão ou numa mesa, pendure algo plano numa parede, rastreie imagens e rostos e meça distâncias, paredes, portas e janelas.
+- Modelos 3D — carregue GLB e glTF, reproduza animações, gire a câmera em torno do modelo e dê zoom com dois dedos. "Surprise me" mostra o próximo modelo.
+- Configurator e Product page — mude o acabamento das peças de um relógio 3D sob iluminação de 360° ou role a página com cores, medidas e um botão para ver o produto em AR.
+- Photographic 3D — abra splats gaussianos (.splat, .spz, .ply) e ajuste em tempo real o número de pontos exibidos.
+- Realidade aumentada — coloque um carrinho de brinquedo, um sofá ou uma caneca de café no chão ou numa mesa, pendure algo na parede, rastreie imagens e rostos e meça distâncias, paredes, portas e janelas.
 - Integração com o mundo real — móveis e pessoas reais ficam à frente de objetos virtuais; a luz do cômodo ilumina o modelo.
 - Iluminação e materiais — alterne ambientes HDR e veja reflexos e sombras mudarem em tempo real.
 - Âncoras, profundidade, física, geometria, áudio espacial e mais.
-- Seus arquivos — abra um arquivo GLB, glTF, OBJ, STL ou PLY e veja como o SDK o renderiza.
+- Seus arquivos — abra GLB, glTF, 3MF, OBJ, STL, PLY, .splat ou .spz no celular.
 
 Cada tela segue o tema claro ou escuro do celular. O app está em inglês.
 
 PARA DESENVOLVEDORES
 
-Um modelo 3D na tela é um composable; posicionar em AR exige uma chamada. Ache uma tela como a que quer criar e copie seu código do GitHub para seu projeto. O SDK, os exemplos e este app são de código aberto: SceneView tem mais de 1.400 estrelas no GitHub.
+Um composable exibe o modelo 3D e uma chamada o posiciona em AR. Escolha uma tela parecida e copie o código do GitHub para seu projeto. O SceneView tem mais de 1.400 estrelas.
 
 github.com/sceneview/sceneview
 
