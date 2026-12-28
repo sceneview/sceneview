@@ -353,7 +353,7 @@ fun SceneView(
     materialLoader: MaterialLoader = rememberMaterialLoader(engine),
     environmentLoader: EnvironmentLoader = rememberEnvironmentLoader(engine),
     view: View = rememberView(engine),
-    isOpaque: Boolean? = null,          // null: opaque, unless `stage` makes the scene see-through; true or false switches the stage off
+    isOpaque: Boolean? = null,          // null: opaque, unless `stage` makes the scene see-through; true: black or your sky, and the rest of the `stage`
     frameRatePolicy: FrameRatePolicy = FrameRatePolicy.OnDemand(), // render-on-demand by default — see note below
     renderInvalidator: RenderInvalidator? = null,   // escape hatch for changes made below the library (direct Filament edits)
     renderQuality: RenderQuality = RenderQuality.Default,   // Cinematic / Default / Performance — see "Render Quality"
@@ -366,7 +366,7 @@ fun SceneView(
     clipToContentPadding: Boolean = false,                 // opaque cover only: skip hidden pixels
     renderer: Renderer = rememberRenderer(engine),
     scene: Scene = rememberScene(engine),
-    environment: Environment = rememberEnvironment(environmentLoader),   // the neutral studio; pass yours and the stage steps aside
+    environment: Environment = rememberEnvironment(environmentLoader),   // the neutral studio; yours lights the stage too, and its sky, if any, is the background
     mainLightNode: LightNode? = rememberMainLightNode(engine),  // automatically adapted for LDR panoramas
     fillLightNode: LightNode? = rememberFillLightNode(engine),  // directional: no effect beside mainLightNode, see LightNode; omitted for LDR panoramas
     cameraNode: CameraNode = rememberCameraNode(engine),
@@ -391,19 +391,30 @@ fun SceneView(
 
 The default is `SceneStage.None`: a scene that does not ask for the stage renders as in every earlier version. Write `stage = SceneStage.Studio` in new code that shows a model in a screen, a card or a list.
 
-The stage dresses a scene that sets none of `environment`, `isOpaque`, `mainLightNode`, `fillLightNode`, `cameraNode`, `cameraManipulator`. Pass any of them, `null` included, and that call renders exactly as it does without a stage. `ARSceneView` has no stage.
+**From 4.88, what you pass replaces its own part of the stage and nothing else:**
+
+| You pass | Your screen behind | Ground shadow | Three-quarter framing |
+|---|---|---|---|
+| `mainLightNode`, `fillLightNode`, `null` included | yes | yes | yes |
+| `environment` with no sky, or the built-in one | yes | yes | yes |
+| `environment` with a sky (a panorama, a color) | that sky | yes | yes |
+| `cameraNode = rememberCameraNode(engine)`, to read its pose or set its `focalLength` | yes | yes | yes, with your lens |
+| a `cameraNode` you placed, or a `cameraManipulator` | yes | yes | yours |
+| `cameraManipulator = null` | yes | yes | yes, without gestures; the camera is yours once your code moves it |
+| `isOpaque = true`, or `surfaceType = SurfaceType.Surface` | black | yes | yes |
+
+To remove a part and put nothing in its place, turn it off: a scene with its own floor or `ShadowGround()` takes `SceneStage(groundShadow = false)`. From 4.84 to 4.87, any of `environment`, `isOpaque`, a light, `cameraNode` or `cameraManipulator`, `null` included, turned the whole stage off. `ARSceneView` has no stage.
 
 ```kotlin
 SceneView(stage = SceneStage.Studio) { ModelNode(instance) }           // staged
 SceneView { ModelNode(instance) }                                      // SceneStage.None: opaque black, front-on
+SceneView(stage = SceneStage.Studio, cameraNode = camera) { … }        // your camera; your screen and the shadow stay
 SceneView(stage = SceneStage(groundShadow = false)) { … }              // parts: transparentBackground, groundShadow, framing
 SceneView(stage = SceneStage(darkBackground = true)) { … }             // the screen behind is dark, whatever the system theme
 SceneView(stage = SceneStage.Studio, surfaceType = SurfaceType.Surface) { … } // keep the SurfaceView: staged, background opaque
 ```
 
-`darkBackground` is `null` by default and follows the system theme: on a dark screen the shadow is fainter and a faint light comes with it. An app that forces its theme passes it.
-
-With your own camera or lights, the parts are still one call each: `isOpaque = false` with `SurfaceType.TextureSurface`, `ShadowGround()`, `autoFitContent = true`.
+`darkBackground` is `null` by default and follows the system theme: on a dark screen a faint light comes with the shadow. An app that forces its theme passes it.
 
 **Default look (premium product shot):** soft DPCF shadows from a high key light (`DEFAULT_MAIN_LIGHT_DIRECTION`, above and slightly right-front, so the shadow pools under the model), a neutral environment, SSAO at MEDIUM quality with bilateral upsampling, bloom 0.10, FXAA — `RenderQuality.Default`; override with `renderQuality = RenderQuality.Performance` / `Cinematic`, your own `mainLightNode`, or `view.*` options. **Defaults changed in v4.0.10+:** shadows ON for the main light, SSAO + bloom enabled, neutral exposure (~1.0). Tone mapper: Khronos PBR Neutral (#4595 — identity up to 0.76, so base colors display as authored; `rememberARView` keeps Filmic). Old look: `view.colorGrading = ColorGrading.Builder().toneMapper(ToneMapper.Filmic()).build(engine)`. No more "flat-lit chrome look" — drop a model in and it renders cinematic by default.
 
@@ -6794,10 +6805,9 @@ SceneView(
 ) { … }
 ```
 
-The stage is for a scene that sets no environment, light or camera of its own. With one of them,
-pass `isOpaque = false`. Add `surfaceType = SurfaceType.TextureSurface` if the app draws a button or a
-label in front of the scene: the default `SurfaceView`, once see-through, lies over the window and the
-model covers them.
+To see through the scene without the shadow and the framing, pass `isOpaque = false`. Add
+`surfaceType = SurfaceType.TextureSurface` if the app draws a button or a label in front of the scene:
+the default `SurfaceView`, once see-through, lies over the window and the model covers them.
 
 ```kotlin
 SceneView(
@@ -6807,7 +6817,7 @@ SceneView(
 ) { … }
 ```
 
-An HDR environment draws its own image behind the model. `createSkybox = false` keeps its light only.
+An HDR environment draws its own image behind the model, on the stage too. `createSkybox = false` keeps its light only.
 
 ---
 

@@ -60,7 +60,7 @@ fun ProductConfigurator() {
 private val swatches = listOf(Color(0xFFEADBC0), Color(0xFF1F4E79), Color(0xFFB3261E), Color(0xFF2E7D32))
 ```
 
-- **The chair stands in your screen.** With `stage = SceneStage.Studio`, your background shows behind it and a soft shadow lies under it. A scene that passes its own `environment`, lights or camera is not staged: it renders what you set.
+- **The chair stands in your screen.** With `stage = SceneStage.Studio`, your background shows behind it and a soft shadow lies under it. From 4.88, your own lights or camera replace that part and keep the rest.
 - **A part is a piece of mesh with one material.** `part.name` is the name of its node in Blender, `part.materialName` the name of its material. To let people change the legs one by one, export four objects.
 - **A color replaces the texture of the part.** To keep the grain of the wood under the color, call `setColor(color, keepTexture = true)`: the color then multiplies the texture, so it suits a light one.
 - **The part is found on its triangles**, moved and animated as it is on screen. In a file compressed with Draco or meshopt, or above a million triangles, SceneView uses the box of each part, and `hit.isExact` is `false`.

@@ -14,14 +14,14 @@ import androidx.compose.ui.platform.LocalDensity
 import com.google.android.filament.Engine
 import io.github.sceneview.environment.Environment
 import io.github.sceneview.gesture.CameraGestureDetector
-import io.github.sceneview.loaders.EnvironmentLoader
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.loaders.ModelLoader
 import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Position
+import io.github.sceneview.math.Transform
 import io.github.sceneview.model.AnimationEnvelope
 import io.github.sceneview.node.CameraNode
-import io.github.sceneview.node.LightNode
+import io.github.sceneview.node.DEFAULT_FOCAL_LENGTH
 import io.github.sceneview.node.Node
 import io.github.sceneview.node.ViewNode
 import java.util.Collections
@@ -35,8 +35,8 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * A look [SceneView] sets up, on request, for a scene that says nothing about its background, its
- * lights or its camera: `SceneView(stage = SceneStage.Studio) { ModelNode(…) }`.
+ * A background, a ground and a framing [SceneView] sets up on request:
+ * `SceneView(stage = SceneStage.Studio) { ModelNode(…) }`.
  *
  * [Studio] places the model in the app instead of on a black rectangle:
  * - the view is see-through, so the colour, gradient or card behind it shows;
@@ -66,16 +66,25 @@ import kotlin.math.sqrt
  *
  * [None], the default of `SceneView`, is the opaque black view with the camera where it is put.
  *
- * The stage dresses a scene nobody dressed. A call that passes `environment`, `isOpaque`,
- * `mainLightNode`, `fillLightNode`, `cameraNode` or `cameraManipulator` — `null` included —
- * renders exactly as it does without a stage. The parts are available one by one for such a
- * scene: `isOpaque = false`, `ShadowGround()`, `autoFitContent`. Other arguments leave the stage
- * on: it then sets the focal length (37 mm) and the view direction, and `autoFitContent` and
- * `framingPadding`'s default give way to its framing.
+ * What you pass to `SceneView` replaces its own part of the stage and leaves the others:
+ * - **a light** (`mainLightNode`, `fillLightNode`, `null` included) replaces that light;
+ * - **a camera you placed**, or a `cameraManipulator`, replaces the framing. A camera left where
+ *   `rememberCameraNode(engine)` puts it is framed: pass one to read its pose or to choose its
+ *   `focalLength` (37 mm otherwise);
+ * - **`cameraManipulator = null`** keeps the framing and takes the gestures away. If the app then
+ *   moves the camera, the stage gives it back with its own lens;
+ * - **an `environment`** lights the content. If it has a sky, a panorama or a color, that sky is
+ *   the background; the built-in black one is not drawn;
+ * - **`isOpaque = true`** gives a black background, or the sky.
+ *
+ * To drop a part and put nothing in its place, turn it off here: a scene with a floor of its own
+ * takes `SceneStage(groundShadow = false)`. While the stage frames the content, it stands in for
+ * `autoFitContent` and for the default of `framingPadding`.
  *
  * ```kotlin
  * SceneView(stage = SceneStage.Studio) { ModelNode(instance) }   // staged
  * SceneView { ModelNode(instance) }                              // the black, front-on view
+ * SceneView(stage = SceneStage.Studio, cameraNode = camera) { … } // your camera, on the stage
  * SceneView(stage = SceneStage(groundShadow = false)) { … }      // staged, no shadow
  * SceneView(stage = SceneStage(darkBackground = true)) { … }     // on a screen the app keeps dark
  * ```
@@ -93,8 +102,8 @@ import kotlin.math.sqrt
  * @param framing A three-quarter view that fits the content, with margins.
  * @param darkBackground Whether what shows behind the scene is dark: the ground then pairs a
  * deep contact shadow with a soft studio floor pool so dark models stay grounded. `null`, the
- * default, follows the system theme; an app that forces its own theme, or shows the scene on a
- * surface of the other tone, says it here.
+ * default, follows the system theme, a black background counts as dark and a sky as light. An app
+ * that forces its own theme, or shows the scene on a surface of the other tone, says it here.
  */
 @Immutable
 class SceneStage(
@@ -246,39 +255,52 @@ private fun smoothstep(from: Float, to: Float, value: Float): Float {
 internal data class StagePlan(
     val surfaceType: SurfaceType,
     val isOpaque: Boolean,
+    /** The stage shows the app behind the content, not only an `isOpaque = false` of the caller's. */
+    val seeThrough: Boolean,
     val groundShadow: Boolean,
     val framing: Boolean,
-) {
-    val isActive: Boolean get() = groundShadow || framing || !isOpaque
-}
+    /** The person can turn the framed scene: `cameraManipulator` was not `null`. */
+    val orbit: Boolean = true,
+)
 
 /**
- * The stage only dresses a scene nobody dressed: one background, light or camera argument and the
- * call keeps the rendering it had before stages. `null` is "not said" for [surfaceType] and
- * [isOpaque].
+ * Each argument of the caller's replaces its part of the stage and nothing else. `null` is "not
+ * said" for [surfaceType] and [isOpaque]. [leavesCamera] is whether the call leaves it to the stage
+ * where the camera stands.
  */
 internal fun resolveStage(
     stage: SceneStage,
     surfaceType: SurfaceType?,
     isOpaque: Boolean?,
-    defaultEnvironment: Boolean,
-    defaultLights: Boolean,
-    defaultCamera: Boolean,
+    leavesCamera: Boolean,
+    orbit: Boolean = true,
 ): StagePlan {
-    val untouched = isOpaque == null && defaultEnvironment && defaultLights && defaultCamera
     // Filament puts a see-through SurfaceView over the whole window, in front of the buttons the app
-    // draws on the scene.
-    val seeThrough = untouched && stage.transparentBackground && surfaceType != SurfaceType.Surface
+    // draws on the scene: it is the caller's choice, never the stage's.
+    val opaque = isOpaque ?: (!stage.transparentBackground || surfaceType == SurfaceType.Surface)
+    val seeThrough = stage.transparentBackground && !opaque
     return StagePlan(
-        surfaceType = surfaceType
-            ?: if (seeThrough) SurfaceType.TextureSurface else SurfaceType.Surface,
-        isOpaque = isOpaque ?: !seeThrough,
-        groundShadow = untouched && stage.groundShadow,
-        framing = untouched && stage.framing,
+        surfaceType = surfaceType ?: if (seeThrough) SurfaceType.TextureSurface else SurfaceType.Surface,
+        isOpaque = opaque,
+        seeThrough = seeThrough,
+        groundShadow = stage.groundShadow,
+        framing = stage.framing && leavesCamera,
+        orbit = orbit,
     )
 }
 
-/** Tells the instances `SceneView` made for its own defaults from the ones a caller passed. */
+/**
+ * Whether nobody placed this camera: it stands where `rememberCameraNode(engine)` puts it, or where
+ * a stage framed it. Passing such a camera is a way to read its pose or to choose its lens.
+ */
+internal val CameraNode.isUnplaced: Boolean
+    get() = isFramedByStage || this is DefaultCameraNode && transform == initialTransform
+
+/** Whether there is a sky to see: a panorama or a color, not the black a default comes with. */
+internal val Environment.hasSky: Boolean
+    get() = skybox != null && !StageDefaults.isDefault(skybox)
+
+/** Tells the instances the library made for its own defaults from the ones a caller passed. */
 internal object StageDefaults {
     private val instances = Collections.synchronizedSet(
         Collections.newSetFromMap(WeakHashMap<Any, Boolean>())
@@ -288,29 +310,6 @@ internal object StageDefaults {
 
     fun isDefault(instance: Any?): Boolean = instance != null && instance in instances
 }
-
-@Composable
-internal fun rememberStageEnvironment(
-    environmentLoader: EnvironmentLoader,
-    isOpaque: Boolean?,
-): Environment = if (isOpaque == null) {
-    rememberEnvironment(environmentLoader).also { StageDefaults.mark(it) }
-} else {
-    // The app chose its background: its environment, unmarked, switches the stage off.
-    rememberEnvironment(environmentLoader, isOpaque = isOpaque)
-}
-
-@Composable
-internal fun rememberStageMainLight(engine: Engine, environment: Environment): LightNode? =
-    rememberEnvironmentMainLight(engine, environment)?.also { StageDefaults.mark(it) }
-
-@Composable
-internal fun rememberStageFillLight(engine: Engine, environment: Environment): LightNode? =
-    rememberEnvironmentFillLight(engine, environment)?.also { StageDefaults.mark(it) }
-
-@Composable
-internal fun rememberStageCameraNode(engine: Engine): CameraNode =
-    rememberCameraNode(engine).also { StageDefaults.mark(it) }
 
 @Composable
 internal fun rememberStageCameraManipulator(
@@ -326,7 +325,9 @@ internal fun rememberStageCameraManipulator(
  * Everything here runs on the main thread, as the frame loop that calls it does.
  */
 internal class StageState {
-    var plan by mutableStateOf(StagePlan(SurfaceType.Surface, true, false, false))
+    var plan by mutableStateOf(
+        StagePlan(SurfaceType.Surface, isOpaque = true, seeThrough = false, groundShadow = false, framing = false)
+    )
 
     /**
      * The orbit that starts from the framed pose. It replaces the default manipulator, whose home
@@ -343,6 +344,21 @@ internal class StageState {
     /** Whether the content was framed, or needs no framing: the ground waits for it. */
     private var settled = false
 
+    /** The lens and the clip planes the camera had before the stage gave it its own. */
+    private var callerLens: Lens? = null
+    private class Lens(val millimeters: Double, val clip: ClipPlanes)
+
+    /** Where the camera was left by the stage, or found, while nothing of `SceneView` moves it. */
+    private var restingPose: Transform? = null
+
+    /** A camera came since the last [frame], and the content that stays is framed for it. */
+    private var attached = false
+
+    /**
+     * The app moves a camera that has no manipulator, from an animation or a button: it is the
+     * app's for good, until an explicit return.
+     */
+    private var scripted = false
 
     /** Where the last framing put the camera, to tell an orbit the person has moved. */
     private var homeEye: Position? = null
@@ -389,12 +405,61 @@ internal class StageState {
     }
 
     /** Whether [frame] still has a framing to do. */
-    val wantsFraming: Boolean get() = plan.framing && (recenterPending || !cameraTaken)
+    val wantsFraming: Boolean
+        get() = plan.framing && (recenterPending || !cameraTaken && !scripted)
 
     /** The manipulator that drives the camera this frame. */
     fun manipulatorOr(
         other: CameraGestureDetector.CameraManipulator?
-    ): CameraGestureDetector.CameraManipulator? = if (plan.framing) manipulator ?: other else other
+    ): CameraGestureDetector.CameraManipulator? =
+        if (plan.framing && plan.orbit) manipulator ?: other else other
+
+    /** Starts on a camera that stands at [pose] before anything moves it. */
+    fun attach(pose: Transform) {
+        restingPose = pose
+        // The latched fit was for the previous camera.
+        attached = true
+    }
+
+    /** Gives [cameraNode] back as it was, but for where it stands. */
+    fun detach(cameraNode: CameraNode) {
+        giveLensBack(cameraNode)
+        clear()
+    }
+
+    private fun giveLensBack(cameraNode: CameraNode) {
+        val lens = callerLens ?: return
+        callerLens = null
+        // A lens assigned since the framing is the app's.
+        if (cameraNode.lensMillimeters == StageLook.focalLengthMillimeters) {
+            cameraNode.focalLength = lens.millimeters
+        }
+        cameraNode.near = lens.clip.near
+        cameraNode.far = lens.clip.far
+    }
+
+    private fun setLens(cameraNode: CameraNode) {
+        if (callerLens != null) return
+        callerLens = Lens(cameraNode.lensMillimeters, ClipPlanes(cameraNode.near, cameraNode.far))
+        // A lens the caller chose is framed as it is.
+        if (cameraNode.lensMillimeters == DEFAULT_FOCAL_LENGTH) {
+            cameraNode.focalLength = StageLook.focalLengthMillimeters
+        }
+    }
+
+    /** With no manipulator, a pose the stage did not write is the app's. */
+    private fun isScripted(cameraNode: CameraNode): Boolean {
+        val pose = cameraNode.transform
+        val resting = restingPose
+        restingPose = pose
+        if (scripted || resting == null || pose == resting) return scripted
+        scripted = true
+        settled = true // No framing to wait for: the ground lies under the content as it is.
+        cameraNode.isFramedByStage = false
+        // Whether the first move comes before or after the framing, the camera is the app's whole.
+        giveLensBack(cameraNode)
+        return true
+    }
 
     /**
      * Frames the content when it arrives or changes — a pass that costs a few comparisons once the
@@ -415,14 +480,22 @@ internal class StageState {
         viewportWidth: Int,
         viewportHeight: Int,
     ): Boolean {
+        if (attached) {
+            attached = false
+            fitState.reset()
+        }
         val recenter = recenterPending
         if (recenter) {
             recenterPending = false
             cameraTaken = false
+            scripted = false
+            restingPose = null
             touched = false
             // Even a latched fit can be stale. A pan of the subject preserves its diagonal.
             fitState.reset()
         }
+        if (plan.orbit) restingPose = null else if (isScripted(cameraNode)) return false
+        setLens(cameraNode)
         val nodes = if (autoCentered) contentRoots.flatMap { it.childNodes } else contentRoots
         val eye = homeEye
         // Both a touch and a camera away from the framed pose: a touch on an editable node
@@ -520,17 +593,23 @@ internal class StageState {
             cameraNode.near = near
             cameraNode.far = far
             cameraNode.frame(fit)
-            val orbit = CameraGestureDetector.DefaultCameraManipulator(
-                eyePosition = fit.eye,
-                targetPosition = fit.target,
-            ).apply {
-                modelBoundingRadius = diagonal / 2f
-                onGestureMove = this@StageState::onGestureMove
+            if (plan.orbit) {
+                val orbit = CameraGestureDetector.DefaultCameraManipulator(
+                    eyePosition = fit.eye,
+                    targetPosition = fit.target,
+                ).apply {
+                    modelBoundingRadius = diagonal / 2f
+                    onGestureMove = this@StageState::onGestureMove
+                }
+                swapContinuity.cutTo(orbit)
+                manipulator = orbit
+                homeEye = orbit.getTransform().position
+            } else {
+                homeEye = fit.eye
+                restingPose = cameraNode.transform
             }
-            swapContinuity.cutTo(orbit)
-            manipulator = orbit
-            homeEye = orbit.getTransform().position
         }
+        cameraNode.isFramedByStage = true
         homeDistance = distance
         touched = false
         return true
@@ -553,6 +632,9 @@ internal class StageState {
         returnClip = null
         settled = false
         cameraTaken = false
+        scripted = false
+        restingPose = null
+        callerLens = null
         touched = false
         homeEye = null
         framedNodes.clear()
@@ -575,43 +657,40 @@ internal fun rememberStageState(
     materialLoader: MaterialLoader,
     modelLoader: ModelLoader,
     environment: Environment,
-    mainLightNode: LightNode?,
-    fillLightNode: LightNode?,
     cameraNode: CameraNode,
     cameraManipulator: CameraGestureDetector.CameraManipulator?,
     nodeManager: SceneNodeManager,
     requestRender: () -> Unit,
 ): StageState {
     val state = remember { StageState() }
+    // Read once, before the stage or an orbit moves the camera.
+    val unplaced = remember(cameraNode) { cameraNode.isUnplaced }
+    val firstPose = remember(cameraNode) { cameraNode.transform }
     val plan = resolveStage(
         stage = stage,
         surfaceType = surfaceType,
         isOpaque = isOpaque,
-        defaultEnvironment = StageDefaults.isDefault(environment),
-        defaultLights = StageDefaults.isDefault(mainLightNode) &&
-            StageDefaults.isDefault(fillLightNode),
-        defaultCamera = StageDefaults.isDefault(cameraNode) &&
-            StageDefaults.isDefault(cameraManipulator),
+        leavesCamera = unplaced &&
+            (cameraManipulator == null || StageDefaults.isDefault(cameraManipulator)),
+        orbit = cameraManipulator != null,
     )
     state.plan = plan
-    state.isDark = stage.darkBackground ?: isSystemInDarkTheme()
+    state.isDark = stage.darkBackground ?: when {
+        // What lies behind the ground is the sky, a black view or the app's screen.
+        environment.hasSky -> false
+        plan.isOpaque -> true
+        else -> isSystemInDarkTheme()
+    }
     state.density = LocalDensity.current.density
 
     DisposableEffect(state, cameraNode, plan.framing) {
-        val previousFocalLength = cameraNode.focalLength
-        val previousNear = cameraNode.near
-        val previousFar = cameraNode.far
         if (plan.framing) {
-            cameraNode.focalLength = StageLook.focalLengthMillimeters
+            state.attach(firstPose)
             requestRender()
         }
         onDispose {
             if (plan.framing) {
-                // Filament reports metres and takes millimetres.
-                cameraNode.focalLength = previousFocalLength * 1000.0
-                cameraNode.near = previousNear
-                cameraNode.far = previousFar
-                state.clear()
+                state.detach(cameraNode)
                 requestRender()
             }
         }

@@ -29,6 +29,35 @@ support the project on [Open Collective](https://opencollective.com/sceneview).
 
 ---
 
+## SceneView 4.87.x → 4.88 (Android)
+
+### `SceneStage.Studio` stays when you pass a camera or a light ([#6261](https://github.com/sceneview/sceneview/pull/6261))
+
+In a call with a `stage`, your `environment`, lights, `cameraNode`, `cameraManipulator` or `isOpaque`
+now replace their own part and leave the rest. Before, any of them turned the whole stage off, and
+most scenes went black.
+
+```kotlin
+// Your light and your camera. The screen behind and the shadow stay.
+SceneView(stage = SceneStage.Studio, mainLightNode = sun, cameraNode = camera) { ModelNode(instance) }
+```
+
+Remove what you had added to get the background back. If you prefer the 4.87 rendering:
+
+- **To drop the whole stage,** remove `stage` from the call.
+- **If the scene has its own floor or shadow,** pass `SceneStage(groundShadow = false)`.
+- **If you want the direct `SurfaceView`,** pass `surfaceType = SurfaceType.Surface`. The background is
+  then black, or the sky of your environment.
+- **If you leave the camera where `rememberCameraNode(engine)` puts it,** the stage frames the scene
+  with it, through a 37 mm lens instead of 28 mm. A `focalLength` you set is kept, and a camera that
+  your code moves gets its own lens back. Pass `SceneStage(framing = false)` to keep the camera there.
+
+A scene on the stage that already passed `surfaceType = SurfaceType.Surface` stands on black: its ground
+is now the one of a dark screen, with a faint light around the shadow, in the light theme too.
+`SceneStage(darkBackground = false)` brings the other one back.
+
+---
+
 ## SceneView 4.86.x → 4.87 (Android)
 
 ### `ViewNode` no longer needs a window manager ([#6254](https://github.com/sceneview/sceneview/pull/6254))

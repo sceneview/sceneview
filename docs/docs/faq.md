@@ -80,8 +80,8 @@ loader, as in the [quickstart](quickstart.md):
 ### Why is there a black rectangle around my model?
 
 It is the default background. Ask for the stage: `SceneView(stage = SceneStage.Studio) { … }` shows your
-screen behind the model, lays a soft shadow under it and frames it. If you pass your own `environment`,
-lights or camera, use `surfaceType = SurfaceType.TextureSurface` with `isOpaque = false`.
+screen behind the model, lays a soft shadow under it and frames it. From 4.88 it does so with your own
+lights or camera too; before, they turned the stage off.
 
 ### How do I change a model's position at runtime?
 

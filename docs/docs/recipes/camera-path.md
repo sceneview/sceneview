@@ -33,8 +33,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.ExperimentalSceneViewApi
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
-import io.github.sceneview.SurfaceType
 import io.github.sceneview.camera.CameraPose
 import io.github.sceneview.camera.CameraPoseKeyframe
 import io.github.sceneview.camera.CameraPosePath
@@ -72,9 +72,7 @@ fun RingFlight() {
             cameraNode = camera,
             cameraManipulator = null,
             autoCenterContent = false,
-            // Your screen shows behind the rings.
-            surfaceType = SurfaceType.TextureSurface,
-            isOpaque = false,
+            stage = SceneStage.Studio,
             onAnimationFrame = if (player.isPlaying) fly else null,
         ) {
             val gold = remember(materialLoader) { materialLoader.createColorInstance(Color(0xFFFFB443)) }
@@ -101,6 +99,7 @@ fun RingFlight() {
 
 - Each `CameraPose` looks down the negative Z axis by default. The path curves through the stops two seconds apart. Move a ring and its keyframe moves with it.
 - `autoCenterContent = false` keeps the rings at their world coordinates. `cameraManipulator = null` gives the path control of the camera.
+- `stage` shows your screen behind the rings and lays a shadow under each. The camera is yours: from 4.88, passing one leaves the rest of the stage in place.
 - `rememberCameraPathPlayer(path, autoPlay = false)` waits for the Play button.
 - `onAnimationFrame` drives playback. Setting it to `null` lets rendering stop when paused, so the slider applies the new pose directly.
 

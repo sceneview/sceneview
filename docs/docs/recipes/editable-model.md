@@ -38,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Size
@@ -62,6 +63,8 @@ fun EditableModelViewer() {
         materialLoader = materialLoader,
         // Looks down on the floor: a drag needs to see the surface it slides on.
         cameraManipulator = rememberCameraManipulator(orbitHomePosition = Position(0f, 1.5f, 3f)),
+        // Your screen shows behind the floor.
+        stage = SceneStage(groundShadow = false),
     ) {
         // A drag slides the model over the shape of its parent: here, the floor.
         PlaneNode(size = Size(x = 4f, z = 4f), materialInstance = floor) {

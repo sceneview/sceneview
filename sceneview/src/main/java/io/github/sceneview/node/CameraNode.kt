@@ -26,6 +26,9 @@ import io.github.sceneview.components.CameraComponent
 import io.github.sceneview.math.Transform
 import io.github.sceneview.math.toMatrix
 
+/** The lens of a camera nobody gave one, in millimetres. */
+internal const val DEFAULT_FOCAL_LENGTH = 28.0
+
 /**
  * Represents a virtual camera, which determines the perspective through which the scene is viewed.
  *
@@ -43,7 +46,13 @@ open class CameraNode(engine: Engine, entity: Entity) : Node(engine, entity), Ca
      */
     override fun onComponentChanged() = requestRender()
 
-    private var _focalLength = 28.0
+    private var _focalLength = DEFAULT_FOCAL_LENGTH
+
+    /** [focalLength] as it was assigned, in millimetres, even before this camera has a view. */
+    internal val lensMillimeters: Double get() = _focalLength
+
+    /** The stage of a `SceneView` framed this camera: where it stands is nobody's choice. */
+    internal var isFramedByStage = false
 
     /** Reads Filament's focal length in metres. Assign a lens in millimetres, as in [setLensProjection]. */
     override var focalLength: Double

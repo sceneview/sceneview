@@ -213,7 +213,7 @@ Hit **Run** on a physical device or an emulator with OpenGL ES 3.0. On first lau
 - Without `stage`, the scene is an opaque black view with the model front-on.
 - **Contact shadow**: a soft procedural shadow grounds the chair and moves with it.
 - **Forced theme override**: shadow intensity tracks the system theme automatically; if your Activity forces dark or light mode regardless of OS setting, pass `stage = SceneStage(darkBackground = true)`.
-- **Custom lighting / camera**: if your `SceneView` passes its own `environment`, `lights`, or `cameraNode`, it renders your setup instead. Keep the transparent background there with `surfaceType = SurfaceType.TextureSurface` and `isOpaque = false`. For custom HDRI lighting, see the [environment lighting recipe](recipes/environment-lighting.md).
+- **Custom lighting / camera**: from 4.88, your own light, `environment` or `cameraNode` replaces that part of the stage and keeps your screen and the shadow. Before, they turned the stage off. For custom HDRI lighting, see the [environment lighting recipe](recipes/environment-lighting.md).
 
 ### Recenter the camera
 

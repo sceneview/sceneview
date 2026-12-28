@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.android.filament.Scene
+import com.google.android.filament.Skybox
 import com.google.android.filament.View
 import io.github.sceneview.SceneStage
 import io.github.sceneview.StageGround
@@ -30,8 +31,13 @@ import io.github.sceneview.RenderQuality
 import io.github.sceneview.SceneView
 import io.github.sceneview.SurfaceType
 import io.github.sceneview.core.splat.SplatCloud
+import io.github.sceneview.createEnvironment
 import io.github.sceneview.geometries.Geometry
+import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberEnvironment
+import io.github.sceneview.rememberEnvironmentLoader
+import io.github.sceneview.rememberMainLightNode
 import io.github.sceneview.rememberScene
 import io.github.sceneview.rememberView
 import io.github.sceneview.math.Position
@@ -178,6 +184,167 @@ class DefaultLookRenderTest {
     }
 
     @Test
+    fun a_camera_and_a_light_of_the_callers_keep_the_app_and_the_shadow() {
+        StageScreen(dark = false).use { screen ->
+            fun shoot(name: String, stage: SceneStage) = screen.shoot(name) { loaded ->
+                val engine = rememberEngine()
+                SceneView(
+                    Modifier.fillMaxSize(),
+                    engine = engine,
+                    // From the left and close, where the stage does not stand.
+                    cameraNode = rememberCameraNode(engine) {
+                        position = Position(x = -2.2f, y = 1.2f, z = 2.6f)
+                        lookAt(Position())
+                    },
+                    mainLightNode = rememberMainLightNode(engine) { intensity = 40_000f },
+                    fillLightNode = null,
+                    onFrame = shown(loaded),
+                    stage = stage,
+                ) { Cube(loaded) }
+            }
+            val shot = shoot("default_look_own_camera", SceneStage.Studio)
+            val shadowless = shoot("default_look_own_camera_no_shadow", SceneStage(groundShadow = false))
+            assertAppInTheCorners(shot)
+            assertTrue("no shadow", shadowSamples(shot, shadowless) * 400 > shot.width * shot.height / 4)
+        }
+    }
+
+    @Test
+    fun a_camera_passed_to_be_read_is_framed_with_or_without_gestures() {
+        StageScreen(dark = false).use { screen ->
+            val staged = screen.shoot("default_look_read_none") { loaded ->
+                SceneView(Modifier.fillMaxSize(), onFrame = shown(loaded), stage = SceneStage.Studio) { Cube(loaded) }
+            }
+            val read = screen.shoot("default_look_read_camera") { loaded ->
+                val engine = rememberEngine()
+                SceneView(
+                    Modifier.fillMaxSize(),
+                    engine = engine,
+                    cameraNode = rememberCameraNode(engine),
+                    onFrame = shown(loaded),
+                    stage = SceneStage.Studio,
+                ) { Cube(loaded) }
+            }
+            val still = screen.shoot("default_look_read_no_manipulator") { loaded ->
+                SceneView(
+                    Modifier.fillMaxSize(),
+                    cameraManipulator = null,
+                    onFrame = shown(loaded),
+                    stage = SceneStage.Studio,
+                ) { Cube(loaded) }
+            }
+            // The silhouette of the shadow may still be fading in: the framing is what is compared.
+            val box = modelBox(staged)
+            assertTrue("nothing was drawn", box[2] > box[0])
+            for ((name, shot) in listOf("read" to read, "without gestures" to still)) {
+                val other = modelBox(shot)
+                assertTrue("$name: $other, staged: $box", box.zip(other).all { (a, b) -> kotlin.math.abs(a - b) <= 2 })
+            }
+        }
+    }
+
+    @Test
+    fun a_sky_is_a_background_and_the_built_in_black_is_not() {
+        StageScreen(dark = false).use { screen ->
+            fun shoot(name: String, sky: Boolean) = screen.shoot(name) { loaded ->
+                val engine = rememberEngine()
+                val environmentLoader = rememberEnvironmentLoader(engine)
+                SceneView(
+                    Modifier.fillMaxSize(),
+                    engine = engine,
+                    environmentLoader = environmentLoader,
+                    environment = if (sky) {
+                        rememberEnvironment(engine) {
+                            createEnvironment(
+                                engine,
+                                skybox = Skybox.Builder().color(0f, 0.4f, 0f, 1f).build(engine),
+                            )
+                        }
+                    } else {
+                        rememberEnvironment(environmentLoader)
+                    },
+                    onFrame = shown(loaded),
+                    stage = SceneStage.Studio,
+                ) { Cube(loaded) }
+            }
+            assertAppInTheCorners(shoot("default_look_environment", sky = false))
+            val sky = shoot("default_look_sky", sky = true)
+            val corner = sky.getPixel(sky.width / 30, sky.height / 30)
+            assertTrue(
+                "the green sky is #${Integer.toHexString(corner)}",
+                android.graphics.Color.green(corner) > android.graphics.Color.blue(corner) + 60
+            )
+        }
+    }
+
+    @Test
+    fun another_camera_takes_over_the_framing_and_the_shadow() {
+        StageScreen(dark = false).use { screen ->
+            var second by mutableStateOf(false)
+            screen.shoot("default_look_first_camera") { loaded ->
+                val engine = rememberEngine()
+                val cameras = listOf(rememberCameraNode(engine), rememberCameraNode(engine))
+                SceneView(
+                    Modifier.fillMaxSize(),
+                    engine = engine,
+                    cameraNode = cameras[if (second) 1 else 0],
+                    onFrame = shown(loaded),
+                    stage = SceneStage.Studio,
+                ) { Cube(loaded) }
+            }
+            val before = screen.captureSettled()
+            second = true
+            // The new camera reaches the scene on the next frame.
+            Thread.sleep(1_000)
+            val after = screen.captureSettled().also { comparator.saveToDisk(it, "default_look_second_camera") }
+            assertTrue("the second camera shows another picture", StageScreen.same(before, after))
+        }
+    }
+
+    private fun assertAppInTheCorners(shot: Bitmap) {
+        for ((x, y) in listOf(0.03f to 0.03f, 0.97f to 0.03f, 0.03f to 0.97f)) {
+            val pixel = shot.getPixel((x * shot.width).toInt(), (y * shot.height).toInt())
+            assertTrue(
+                "corner ($x, $y) is #${Integer.toHexString(pixel)}, the app is behind it",
+                distance(pixel, APP.toArgb()) <= 8
+            )
+        }
+    }
+
+    /** Samples, one pixel in four, where the app is darker than in the same view with no shadow. */
+    private fun shadowSamples(shot: Bitmap, shadowless: Bitmap): Int {
+        val app = APP.toArgb()
+        var shadow = 0
+        for (y in 0 until shot.height step 2) for (x in 0 until shot.width step 2) {
+            if (distance(shadowless.getPixel(x, y), app) <= 8 &&
+                luminance(shot.getPixel(x, y)) < luminance(app) - 12
+            ) shadow++
+        }
+        return shadow
+    }
+
+    /** Left, top, right and bottom of the grey cube: what is far from any shade of the app. */
+    private fun modelBox(shot: Bitmap): List<Int> {
+        val shaded = APP.toArgb()
+        var left = shot.width
+        var right = -1
+        var top = shot.height
+        var bottom = -1
+        for (y in 0 until shot.height) for (x in 0 until shot.width) {
+            val pixel = shot.getPixel(x, y)
+            // The app is blue, in the shadow too; the cube is grey.
+            val blue = android.graphics.Color.blue(pixel) - android.graphics.Color.red(pixel)
+            val expected = (android.graphics.Color.blue(shaded) - android.graphics.Color.red(shaded)) *
+                luminance(pixel) / luminance(shaded)
+            if (blue * 2 < expected) {
+                left = minOf(left, x); right = maxOf(right, x)
+                top = minOf(top, y); bottom = maxOf(bottom, y)
+            }
+        }
+        return listOf(left, top, right, bottom)
+    }
+
+    @Test
     fun asking_for_a_see_through_scene_is_enough() {
         StageScreen(dark = false).use { screen ->
             assertAppInTheCorners(screen.shoot("default_look_see_through") { loaded ->
@@ -204,16 +371,6 @@ class DefaultLookRenderTest {
             assertTrue(
                 "the label is #${Integer.toHexString(label)}",
                 distance(label, Color.Magenta.toArgb()) <= 8
-            )
-        }
-    }
-
-    private fun assertAppInTheCorners(shot: Bitmap) {
-        for ((x, y) in listOf(0.03f to 0.03f, 0.97f to 0.03f, 0.03f to 0.97f)) {
-            val pixel = shot.getPixel((x * shot.width).toInt(), (y * shot.height).toInt())
-            assertTrue(
-                "corner ($x, $y) is #${Integer.toHexString(pixel)}, the app is behind it",
-                distance(pixel, APP.toArgb()) <= 8
             )
         }
     }

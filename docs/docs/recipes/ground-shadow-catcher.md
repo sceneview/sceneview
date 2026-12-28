@@ -29,8 +29,8 @@ Compose draws the white page. The floor shows nothing but the shadow.
 </div>
 
 > **For one model in a screen, start with `SceneView(stage = SceneStage.Studio)`** (4.84): your background, a
-> soft shadow and the framing, in one argument. Use this recipe to keep your own light or camera, or for a
-> shadow with a direction.
+> soft shadow and the framing, in one argument. From 4.88 it stays with your own light or camera. Use this
+> recipe for a shadow with a direction.
 
 A ground shadow makes a model read as *grounded* instead of floating in a void. In a 3D
 scene you catch it with an **invisible flat quad** at the model's feet, rendered with a

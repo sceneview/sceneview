@@ -1299,12 +1299,40 @@ const RULES: Rule[] = [
         const surface = argumentOf(blanked, call, "surfaceType")?.trim();
         const positional = /\bTextureSurface\b/.test(blanked.slice(call.open, call.close));
         if (positional || (surface && surface !== "SurfaceType.Surface")) return [];
+        // On a stage, a scene that names no surface has a `TextureView` already (4.88).
+        const stage = argumentOf(blanked, call, "stage")?.trim();
+        if (!surface && stage && !/\bNone$/.test(stage)) return [];
         return [
           {
             severity: "warning",
             rule: "api/transparent-scene-surface",
             message:
               "`isOpaque = false` on the default `SurfaceType.Surface` puts the scene over the window: the model covers the buttons and labels drawn in front of it. If there are any, add `surfaceType = SurfaceType.TextureSurface` (`import io.github.sceneview.SurfaceType`).",
+            line: lineOf(code, call.start),
+          },
+        ];
+      });
+    },
+  },
+
+  // ─── A shadow of the app's own next to the one of the stage ─────────────────
+  {
+    id: "api/stage-and-own-shadow",
+    severity: "warning",
+    check(code) {
+      const blanked = blankCommentsAndStrings(code);
+      return findCalls(blanked, "SceneView").flatMap((call): ValidationIssue[] => {
+        const stage = argumentOf(blanked, call, "stage") ?? "";
+        if (!/\bSceneStage(?:\.Studio\b|\s*\()/.test(stage)) return [];
+        if (/\bgroundShadow\s*=\s*false\b/.test(stage)) return [];
+        const content = call.lambda ? blanked.slice(call.lambda.open, call.lambda.close) : "";
+        const own = /(?<![\w.])(ShadowGround|ContactShadow)\s*\(/.exec(content)?.[1];
+        if (!own) return [];
+        return [
+          {
+            severity: "warning",
+            rule: "api/stage-and-own-shadow",
+            message: `The \`stage\` already lays a shadow under each object, so \`${own}\` draws a second one. Remove it, or pass \`stage = SceneStage(groundShadow = false)\` to keep yours.`,
             line: lineOf(code, call.start),
           },
         ];

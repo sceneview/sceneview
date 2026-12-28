@@ -20,8 +20,9 @@ SceneView is a declarative 3D and AR SDK. One mental model across every platform
 - **Android** — `SceneView { … }` (3D) and `ARSceneView { … }` (AR) composables.
   From 4.84, for a model shown in a screen, a card or a list, write
   `SceneView(stage = SceneStage.Studio) { … }` (`import io.github.sceneview.SceneStage`):
-  see-through background, contact shadow, three-quarter framing. Without `stage`, and in every
-  earlier version, the view is opaque black and front-on.
+  see-through background, contact shadow, three-quarter framing. From 4.88, a light, an environment
+  or a camera you pass replaces that part and keeps the rest. Without `stage`, and in every
+  version before 4.84, the view is opaque black and front-on.
   Filament renderer. Artifacts: `io.github.sceneview:sceneview:4.84.0` and
   `io.github.sceneview:arsceneview:4.84.0`.
 - **Apple (iOS / macOS / visionOS), end of life at 4.68.0** — `SceneView { }` and `ARSceneView { }` SwiftUI

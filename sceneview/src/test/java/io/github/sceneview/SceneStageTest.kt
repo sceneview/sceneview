@@ -13,56 +13,59 @@ class SceneStageTest {
         stage: SceneStage = SceneStage.Studio,
         surfaceType: SurfaceType? = null,
         isOpaque: Boolean? = null,
-        environment: Boolean = true,
-        lights: Boolean = true,
-        camera: Boolean = true,
-    ) = resolveStage(stage, surfaceType, isOpaque, environment, lights, camera)
+        leavesCamera: Boolean = true,
+        orbit: Boolean = true,
+    ) = resolveStage(stage, surfaceType, isOpaque, leavesCamera, orbit)
 
-    private val before = StagePlan(SurfaceType.Surface, isOpaque = true, groundShadow = false, framing = false)
+    private val studio = StagePlan(
+        SurfaceType.TextureSurface, isOpaque = false, seeThrough = true, groundShadow = true, framing = true
+    )
+    private val opaque = studio.copy(surfaceType = SurfaceType.Surface, isOpaque = true, seeThrough = false)
+    private val none = opaque.copy(groundShadow = false, framing = false)
 
     @Test
     fun `a call with no arguments is staged on a see-through TextureView`() {
-        assertEquals(
-            StagePlan(SurfaceType.TextureSurface, isOpaque = false, groundShadow = true, framing = true),
-            plan()
-        )
+        assertEquals(studio, plan())
     }
 
     @Test
     fun `SceneStage None is the rendering before stages`() {
-        assertEquals(before, plan(stage = SceneStage.None))
-        assertFalse(before.isActive)
+        assertEquals(none, plan(stage = SceneStage.None))
+        assertEquals(none, plan(stage = SceneStage.None, leavesCamera = false))
+        assertEquals(none, plan(stage = SceneStage.None, isOpaque = true))
     }
 
     @Test
-    fun `a background, a light or a camera of the caller's keeps the call as it was`() {
-        assertEquals(before, plan(environment = false))
-        assertEquals(before, plan(lights = false))
-        assertEquals(before, plan(camera = false))
-        assertEquals(before, plan(isOpaque = true))
-        assertEquals(before.copy(isOpaque = false), plan(isOpaque = false))
-        assertEquals(
-            before.copy(surfaceType = SurfaceType.TextureSurface, isOpaque = false),
-            plan(surfaceType = SurfaceType.TextureSurface, isOpaque = false)
-        )
+    fun `a camera of the caller's replaces the framing alone`() {
+        assertEquals(studio.copy(framing = false), plan(leavesCamera = false))
     }
 
     @Test
-    fun `an explicit SurfaceView stays opaque, the rest of the stage applies`() {
-        assertEquals(
-            StagePlan(SurfaceType.Surface, isOpaque = true, groundShadow = true, framing = true),
-            plan(surfaceType = SurfaceType.Surface)
-        )
+    fun `a scene nobody can turn is framed too`() {
+        assertEquals(studio.copy(orbit = false), plan(orbit = false))
+    }
+
+    @Test
+    fun `an opaque background replaces the see-through one alone`() {
+        assertEquals(opaque, plan(isOpaque = true))
+        assertEquals(opaque, plan(surfaceType = SurfaceType.Surface))
+        assertEquals(opaque.copy(surfaceType = SurfaceType.TextureSurface),
+            plan(isOpaque = true, surfaceType = SurfaceType.TextureSurface))
+    }
+
+    @Test
+    fun `asking for a see-through scene leaves the stage and the surface as they are`() {
+        assertEquals(studio, plan(isOpaque = false))
+        assertEquals(none.copy(isOpaque = false), plan(stage = SceneStage.None, isOpaque = false))
+        assertEquals(studio.copy(surfaceType = SurfaceType.Surface),
+            plan(surfaceType = SurfaceType.Surface, isOpaque = false))
     }
 
     @Test
     fun `each part of the stage switches off alone`() {
-        assertEquals(
-            StagePlan(SurfaceType.Surface, isOpaque = true, groundShadow = true, framing = true),
-            plan(stage = SceneStage(transparentBackground = false))
-        )
-        assertFalse(plan(stage = SceneStage(groundShadow = false)).groundShadow)
-        assertFalse(plan(stage = SceneStage(framing = false)).framing)
+        assertEquals(opaque, plan(stage = SceneStage(transparentBackground = false)))
+        assertEquals(studio.copy(groundShadow = false), plan(stage = SceneStage(groundShadow = false)))
+        assertEquals(studio.copy(framing = false), plan(stage = SceneStage(framing = false)))
         assertEquals(SceneStage.None, SceneStage(false, false, false))
         assertEquals(SceneStage.Studio, SceneStage())
         assertFalse(SceneStage(darkBackground = true) == SceneStage.Studio)

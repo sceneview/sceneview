@@ -6,24 +6,28 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.google.android.filament.Box
+import com.google.android.filament.Engine
 import com.google.android.filament.View
 import com.google.android.filament.Viewport
 import com.google.android.filament.utils.Manipulator
 import io.github.sceneview.gesture.CameraGestureDetector
 import io.github.sceneview.gesture.DoubleTapPolicy
 import io.github.sceneview.math.Position
+import io.github.sceneview.math.Transform
 import io.github.sceneview.node.CameraNode
 import io.github.sceneview.node.FilamentWithoutJni
 import io.github.sceneview.node.LightNode
 import io.github.sceneview.node.Node
 import io.github.sceneview.node.RenderableNode
 import io.github.sceneview.testing.HeadlessComposition
+import io.github.sceneview.testing.ShadowFilamentEngine
 import kotlin.math.abs
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -37,17 +41,31 @@ import org.robolectric.annotation.Implements
 @RunWith(RobolectricTestRunner::class)
 @Config(
     instrumentedPackages = ["com.google.android.filament"],
-    shadows = [SceneScopeTransformTest.IdentityTransforms::class, SceneCameraStateTest.NativeOrbit::class],
+    shadows = [
+        SceneScopeTransformTest.IdentityTransforms::class,
+        SceneCameraStateTest.NativeOrbit::class,
+        SceneCameraStateTest.CameraEngine::class,
+    ],
 )
 class SceneCameraStateTest {
     private val engine = FilamentWithoutJni.engine()
-    private val camera = object : CameraNode(engine, 1) {
-        override var focalLength = 0.037
+    private inner class FakeCamera : CameraNode(engine, 1) {
+        // Assigned in millimetres, read in metres.
+        override var focalLength = 0.028
+            set(value) {
+                super.focalLength = value
+                field = value / 1000.0
+            }
         override var near = 0.01f
         override var far = 1000f
         override var worldPosition = Position()
         override fun updateProjection(focalLength: Double, near: Float, far: Float, aspect: Double) = Unit
-    }.apply { setView(View.wrap(1L).apply { viewport = Viewport(0, 0, 800, 600) }) }
+
+        init {
+            setView(View.wrap(1L).apply { viewport = Viewport(0, 0, 800, 600) })
+        }
+    }
+    private var camera = FakeCamera()
     private val subject = object : RenderableNode(engine, 2) {
         override var axisAlignedBoundingBox = Box(0f, 0f, 0f, 1f, 1f, 1f)
     }
@@ -78,7 +96,7 @@ class SceneCameraStateTest {
     }
 
     private fun studio() {
-        stage.plan = resolveStage(SceneStage.Studio, null, null, true, true, true)
+        stage.plan = resolveStage(SceneStage.Studio, null, null, leavesCamera = true)
         assertTrue(frame())
         assertFalse(frame())
         assertTrue(fit.didFit)
@@ -220,7 +238,7 @@ class SceneCameraStateTest {
             stage.clear()
             fit.reset()
             subject.axisAlignedBoundingBox = Box(0f, 0f, 0f, from, from, from)
-            stage.plan = resolveStage(SceneStage.Studio, null, null, true, true, true)
+            stage.plan = resolveStage(SceneStage.Studio, null, null, leavesCamera = true)
             assertTrue(frame(listOf(subject) + kept))
             val composition = bind()
             stage.onTouch()
@@ -253,7 +271,7 @@ class SceneCameraStateTest {
     @Test
     fun aLightThatStaysDoesNotKeepTheCameraFromTheNextSubject() = runTest {
         val light = LightNode(engine, 7)
-        stage.plan = resolveStage(SceneStage.Studio, null, null, true, true, true)
+        stage.plan = resolveStage(SceneStage.Studio, null, null, leavesCamera = true)
         assertTrue(frame(listOf(subject, light)))
         stage.onTouch()
         orbit.scrollUpdate(0, 0, 100f, 200f)
@@ -401,7 +419,7 @@ class SceneCameraStateTest {
     fun doubleTapRecenterCancelsTheCloseUpAndRefitsAnAutoCenteredGroup() = runTest {
         val group = Node(engine, 3).apply { childNodes = setOf(subject) }
         val roots = listOf(group)
-        stage.plan = resolveStage(SceneStage.Studio, null, null, true, true, true)
+        stage.plan = resolveStage(SceneStage.Studio, null, null, leavesCamera = true)
         assertTrue(frame(roots, centered = true))
         assertFalse(frame(roots, centered = true))
         val composition = bind()
@@ -437,7 +455,7 @@ class SceneCameraStateTest {
 
     @Test
     fun recenterWithNoContentCanSleepAndFirstContentStillCuts() = runTest {
-        stage.plan = resolveStage(SceneStage.Studio, null, null, true, true, true)
+        stage.plan = resolveStage(SceneStage.Studio, null, null, leavesCamera = true)
         val composition = bind()
         state.recenter()
         assertFalse(frame(emptyList()))
@@ -502,6 +520,140 @@ class SceneCameraStateTest {
         custom.scrollUpdate(0, 0, 100f, 200f)
         state.recenter()
         assertFalse("a disposed scene cannot be controlled", custom.isFrameActive)
+    }
+
+    /** The scene with `cameraManipulator = null`: framed, with nothing to turn it. */
+    private fun still(pose: Transform = camera.transform) {
+        stage.plan = resolveStage(SceneStage.Studio, null, null, leavesCamera = true, orbit = false)
+        stage.attach(pose)
+    }
+
+    @Test
+    fun aSceneWithoutAManipulatorIsFramedWithoutAnOrbit() = runTest {
+        studio()
+        val orbited = camera.worldPosition
+        stage.detach(camera)
+        still()
+        assertTrue(frame())
+        assertNull(stage.manipulator)
+        assertNull(stage.manipulatorOr(null))
+        val off = camera.worldPosition - orbited
+        assertTrue("the same view as with an orbit: $off", maxOf(abs(off.x), abs(off.y), abs(off.z)) < 1e-4f)
+        // It settles, and a new size still frames it.
+        assertFalse(frame())
+        assertFalse(fit.isFramingPending)
+        camera.resizeViewport(300, 900)
+        assertTrue(frame())
+        // So does another subject.
+        fit.reset()
+        assertTrue(frame(listOf(object : RenderableNode(engine, 6) {
+            override var axisAlignedBoundingBox = Box(50f, 0f, 0f, 1f, 1f, 1f)
+        })))
+    }
+
+    @Test
+    fun aCameraTheAppMovesIsTheAppsUntilItAsksForAReturn() = runTest {
+        still()
+        assertTrue(frame())
+        assertFalse(frame())
+        val framed = camera.worldPosition
+        assertTrue("a small scene has close clip planes", camera.far < 1000f)
+
+        val pose = Transform(Position(z = 9f))
+        camera.transform = pose
+        assertFalse(frame())
+        assertFalse(stage.wantsFraming)
+        assertEquals("the planes were for the framed pose", 1000f, camera.far, 0f)
+        assertEquals("the lens too", 0.028, camera.focalLength, 1e-9)
+        camera.resizeViewport(300, 900)
+        fit.reset()
+        assertFalse("another subject is the script's too", frame(listOf(object : RenderableNode(engine, 6) {
+            override var axisAlignedBoundingBox = Box(50f, 0f, 0f, 1f, 1f, 1f)
+        })))
+        assertEquals(pose, camera.transform)
+
+        camera.resizeViewport(800, 600)
+        val composition = bind()
+        state.recenter()
+        assertTrue(frame())
+        assertEquals(framed, camera.worldPosition)
+        assertEquals("the stage's own again", 0.037, camera.focalLength, 1e-9)
+        composition.dispose()
+    }
+
+    @Test
+    fun anotherCameraIsFramedOnContentThatDoesNotChange() = runTest {
+        studio()
+        val framed = camera.worldPosition
+        stage.detach(camera)
+        camera = FakeCamera()
+        stage.attach(camera.transform)
+        assertTrue(frame())
+        assertEquals(framed, camera.worldPosition)
+        assertEquals(0.037, camera.focalLength, 1e-9)
+    }
+
+    @Test
+    fun aLensChosenAfterTheFramingIsKept() = runTest {
+        studio()
+        camera.focalLength = 50.0
+        stage.detach(camera)
+        assertEquals(0.05, camera.focalLength, 1e-9)
+    }
+
+    @Test
+    fun aCameraMovedBeforeThereIsAnythingToFrameKeepsItsLensAndPose() = runTest {
+        still()
+        val pose = Transform(Position(z = 9f))
+        camera.transform = pose
+        assertFalse(frame(emptyList()))
+        assertFalse(frame())
+        assertEquals(pose, camera.transform)
+        assertEquals(0.028, camera.focalLength, 1e-9)
+        assertEquals(1000f, camera.far, 0f)
+    }
+
+    @Test
+    fun theStageSetsItsLensOnlyOnACameraWithoutOneAndGivesItBack() = runTest {
+        studio()
+        assertEquals(0.037, camera.focalLength, 1e-9)
+        stage.detach(camera)
+        assertEquals(0.028, camera.focalLength, 1e-9)
+        assertEquals(0.01f, camera.near, 0f)
+        assertEquals(1000f, camera.far, 0f)
+
+        camera = FakeCamera().apply { focalLength = 85.0 }
+        stage.attach(camera.transform)
+        assertTrue(frame())
+        assertEquals(0.085, camera.focalLength, 1e-9)
+    }
+
+    @Test
+    fun aCameraIsUnplacedUntilTheAppPlacesIt() {
+        assertTrue(createCameraNode(engine).isUnplaced)
+        assertTrue(createCameraNode(engine).apply { focalLength = 85.0 }.isUnplaced)
+        assertFalse(createCameraNode(engine).apply { position = Position(z = 4f) }.isUnplaced)
+        assertFalse(createCameraNode(engine).apply { lookAt(Position(x = 1f)) }.isUnplaced)
+        // Wherever the person left it, a camera the stage framed is still the stage's.
+        val seen = createCameraNode(engine)
+        seen.position = Position(z = 4f)
+        seen.isFramedByStage = true
+        assertTrue(seen.isUnplaced)
+    }
+
+    /** An engine that hands out cameras. */
+    @Suppress("UnusedParameter", "FunctionOnlyReturningConstant") // Robolectric matches the native signatures.
+    @Implements(Engine::class)
+    class CameraEngine : ShadowFilamentEngine() {
+        companion object {
+            @JvmStatic
+            @Implementation
+            fun nCreateCamera(engine: Long, entity: Int): Long = 1L
+
+            @JvmStatic
+            @Implementation
+            fun nGetCameraComponent(engine: Long, entity: Int): Long = 1L
+        }
     }
 
     /** Simulates the native orbit's initial look-at and changes to it between frames. */

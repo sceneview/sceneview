@@ -261,13 +261,11 @@ import io.github.sceneview.node.setEnvironmentLight
  *                              from the next touch stream. Touches on an `isEditable = true` node
  *                              still go to the node, not the camera; this option only governs the
  *                              parent.
- * @param stage                 Default [SceneStage.None]: nothing. [SceneStage.Studio] places a
- *                              scene that passes no background, light or camera in the app: the
- *                              screen shows behind the content, a soft shadow grounds it and a
- *                              three-quarter view frames it. Passing [environment], [isOpaque],
- *                              [mainLightNode], [fillLightNode], [cameraNode] or
- *                              [cameraManipulator], `null` included, switches the stage off for
- *                              that call.
+ * @param stage                 Default [SceneStage.None]: nothing. [SceneStage.Studio] places the
+ *                              scene in the app: the screen shows behind the content, a soft
+ *                              shadow grounds it and a three-quarter view frames it. Your own
+ *                              light, camera or background replaces that part of the stage and
+ *                              leaves the others, see [SceneStage].
  * @param cameraState           Use one [rememberSceneCameraState] per view to call
  *                              [SceneCameraState.recenter] from a button or double tap.
  *                              This leaves stage framing enabled.
@@ -313,8 +311,8 @@ fun SceneView(
     /**
      * Controls whether the render target is opaque or not.
      *
-     * `null`, the default, is opaque unless [stage] makes the view see-through. `true` or `false`
-     * is your decision about the background: the call then has no stage.
+     * `null`, the default, is opaque unless [stage] makes the view see-through. `true` keeps the
+     * background black, or the sky of [environment], and leaves the rest of the [stage].
      */
     isOpaque: Boolean? = null,
     /**
@@ -478,23 +476,23 @@ fun SceneView(
     /**
      * Defines the lighting environment and the skybox of the scene.
      */
-    environment: Environment = rememberStageEnvironment(environmentLoader, isOpaque),
+    environment: Environment = rememberEnvironment(environmentLoader, isOpaque = isOpaque ?: true),
     /**
      * Always add a direct light source since it is required for shadowing.
      * We highly recommend adding an [IndirectLight] as well.
      */
-    mainLightNode: LightNode? = rememberStageMainLight(engine, environment),
+    mainLightNode: LightNode? = rememberEnvironmentMainLight(engine, environment),
     /**
      * Optional secondary "fill" directional light that softens the shadows produced by
      * [mainLightNode]. Default mirrors iOS RealityKit's two-light setup (main + fill at 30%).
      * Pass `null` for a single-light scene.
      */
-    fillLightNode: LightNode? = rememberStageFillLight(engine, environment),
+    fillLightNode: LightNode? = rememberEnvironmentFillLight(engine, environment),
     /**
      * Represents a virtual camera, which determines the perspective through which the scene is
      * viewed.
      */
-    cameraNode: CameraNode = rememberStageCameraNode(engine),
+    cameraNode: CameraNode = rememberCameraNode(engine),
     /**
      * Physics system to handle collision between nodes, hit testing on nodes, etc.
      */
@@ -545,9 +543,9 @@ fun SceneView(
      */
     disallowParentIntercept: Boolean = false,
     /**
-     * [SceneStage.None], the default, sets nothing up. [SceneStage.Studio] gives a scene that
-     * passes no background, light or camera a see-through view, a soft ground shadow and a
-     * three-quarter framing — see [SceneStage].
+     * [SceneStage.None], the default, sets nothing up. [SceneStage.Studio] gives the scene a
+     * see-through view, a soft ground shadow and a three-quarter framing. What you pass yourself
+     * replaces its part and leaves the others — see [SceneStage].
      */
     stage: SceneStage = SceneStage.None,
     /** Use [rememberSceneCameraState] to return to the starting view without rebuilding the scene. */
@@ -603,16 +601,14 @@ fun SceneView(
         materialLoader = materialLoader,
         modelLoader = modelLoader,
         environment = environment,
-        mainLightNode = mainLightNode,
-        fillLightNode = fillLightNode,
         cameraNode = cameraNode,
         cameraManipulator = cameraManipulator,
         nodeManager = nodeManager,
         requestRender = frameRateGate::requestRender,
     )
-    val stagedSeeThrough = isOpaque == null && !stageState.plan.isOpaque
+    val stagedSeeThrough = stageState.plan.seeThrough
     @Suppress("NAME_SHADOWING")
-    val environment = if (stagedSeeThrough) {
+    val environment = if (stagedSeeThrough && !environment.hasSky) {
         // See-through: nothing is drawn behind the content, not even a transparent skybox.
         remember(environment) { environment.copy(skybox = null) }
     } else {
@@ -1153,6 +1149,7 @@ fun SceneView(
     // never moves. Reading through a state ref here makes the frame loop pick up
     // every recomposition without restarting.
     val currentCameraManipulator = rememberUpdatedState(cameraManipulator)
+    val currentCameraNode = rememberUpdatedState(cameraNode)
     // Read through a state ref so swapping `frameRatePolicy` at runtime is picked up by the
     // frame loop without restarting it.
     val currentFrameRatePolicy = rememberUpdatedState(frameRatePolicy)
@@ -1231,6 +1228,12 @@ fun SceneView(
                     val policy = currentFrameRatePolicy.value
                     var cameraMoved = false
                     var cameraPending = false
+                    // Another camera is the stage's to frame. Without a framing stage, the loop
+                    // stays with the first one: the default orbit is built once, around it, and
+                    // would take the other camera away from where the app placed it.
+                    @Suppress("NAME_SHADOWING")
+                    val cameraNode =
+                        if (stageState.plan.framing) currentCameraNode.value else cameraNode
                     val presented = sceneRenderer.renderFrame(
                         frameTimeNanos,
                         // Evaluated *after* the update block below has run, so every pull source
@@ -2541,10 +2544,10 @@ fun SceneView(
     clipToContentPadding: Boolean = false,
     renderer: Renderer = rememberRenderer(engine),
     scene: Scene = rememberScene(engine),
-    environment: Environment = rememberStageEnvironment(environmentLoader, isOpaque),
-    mainLightNode: LightNode? = rememberStageMainLight(engine, environment),
-    fillLightNode: LightNode? = rememberStageFillLight(engine, environment),
-    cameraNode: CameraNode = rememberStageCameraNode(engine),
+    environment: Environment = rememberEnvironment(environmentLoader, isOpaque = isOpaque ?: true),
+    mainLightNode: LightNode? = rememberEnvironmentMainLight(engine, environment),
+    fillLightNode: LightNode? = rememberEnvironmentFillLight(engine, environment),
+    cameraNode: CameraNode = rememberCameraNode(engine),
     collisionSystem: CollisionSystem = rememberCollisionSystem(view),
     cameraManipulator: CameraGestureDetector.CameraManipulator? =
         rememberStageCameraManipulator(cameraNode),
