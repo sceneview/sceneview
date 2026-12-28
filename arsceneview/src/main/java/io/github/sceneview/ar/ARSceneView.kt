@@ -1687,7 +1687,7 @@ fun ARSceneView(
     // session (#5216, crash class of #4026).
     ProvideViewNodeHost(
         viewNodeWindowManager, lifecycle, cameraNode,
-        isCameraTracking = { cameraNode.frame != null && cameraNode.trackingState == TrackingState.TRACKING },
+        trackedSession = { cameraNode.trackedSession },
     ) {
         if (content == null) return@ProvideViewNodeHost
         val scope = remember(engine, modelLoader, materialLoader, environmentLoader, nodeManager) {

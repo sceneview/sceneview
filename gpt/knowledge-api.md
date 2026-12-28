@@ -1944,7 +1944,10 @@ Read once by `ViewNode`: `unlit`, `invertFrontFaceWinding`.
 - **Facing** defaults to the scene camera. Pass `rotation = Rotation(y = 30f)` to hold a fixed
   angle, even with a custom camera target. Pass `rotation = null` to resume facing the camera.
 - At the **AR root**, a panel without `position` appears one meter in front of the camera on
-  the panel's first tracked frame and stays at that world position.
+  the panel's first tracked frame and stays at that world position. A new session places it again.
+  With the **front camera**, pass a `position` such as `Position(z = -1f)`: ARCore never reports that
+  camera as tracked, so the panel would stay hidden. Its image is mirrored: add
+  `invertFrontFaceWinding = true` to keep text readable.
   Children start at the parent's origin. Use `AnchorNode(anchor) { ViewNode { Text("Here") } }`
   for a tracked point.
 - The first panel opens a shared window. It stays attached until the scene pauses or leaves,
@@ -1953,6 +1956,17 @@ Read once by `ViewNode`: `unlit`, `invertFrontFaceWinding`.
   Pass the same manager to `SceneView` for its lifecycle. This overload is deprecated in 4.87.
   It keeps its isolated composition (reapply the theme), 250 **pixels** per meter, lighting
   and fixed rotation by default. Panels sharing a legacy manager take the largest panel's size.
+  At the AR root it starts at the world origin. In the new form, pass `position = Position(z = 0f)`
+  for that.
+  A `cameraPositionProvider` that was sometimes `null` becomes a `rotation` that is sometimes `null`:
+```kotlin
+// Before 4.87: cameraPositionProvider = if (faceCamera) ({ cameraNode.worldPosition }) else null
+var faceCamera by remember { mutableStateOf(true) }
+ViewNode(
+    rotation = if (faceCamera) null else Rotation(y = 30f),
+    cameraPositionProvider = { cameraNode.worldPosition },
+) { Text("Gold") }
+```
 - A `Popup` or `DropdownMenu` opens a separate Android window outside the panel.
 - A `TextField` cannot open the soft keyboard.
 - `LocalView` belongs to the hidden window. Capture the scene's view outside the panel if needed.

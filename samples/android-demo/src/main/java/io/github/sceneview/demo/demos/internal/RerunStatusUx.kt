@@ -50,12 +50,10 @@ fun rerunStatusUx(
     }
 
 /**
- * The folded row that holds [RERUN_SETUP_TITLE] in debug builds (#4619): shell commands are for
- * the people who build the app, never for the store app's settings sheet.
+ * Heading of the section that holds [RERUN_SETUP_STEPS], under the folded "Developer tools" row of
+ * debug builds (#4619): shell commands are for the people who build the app, never for the store
+ * app's settings sheet.
  */
-const val RERUN_DEVELOPER_TITLE: String = "Developer tools"
-
-/** Heading of the section, under [RERUN_DEVELOPER_TITLE], that holds [RERUN_SETUP_STEPS]. */
 const val RERUN_SETUP_TITLE: String = "Stream to a computer"
 
 /** One numbered step of "Connect your computer"; [command] is shown in a mono block. */

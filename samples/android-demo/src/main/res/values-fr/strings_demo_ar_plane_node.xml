@@ -2,7 +2,7 @@
 <!-- Traduction française de la démo `ar-plane-node` (`ArPlaneNodeFragment.kt`). -->
 <resources>
     <string name="demo_ar_plane_node_title">Surfaces de la pièce</string>
-    <string name="demo_ar_plane_node_subtitle">Voyez sols, tables et murs se tracer en direct avec une lanterne ancrée dessus</string>
+    <string name="demo_ar_plane_node_subtitle">Sols, tables et murs se dessinent en direct, avec une lanterne posée dessus</string>
     <string name="demo_ar_plane_node_scanning_title">Recherche de surfaces…</string>
     <string name="demo_ar_plane_node_scan_prompt">Déplacez lentement le téléphone vers un sol, une table ou un mur.</string>
     <string name="demo_ar_plane_node_tap_hint">Touchez un sol, une table ou un mur pour y déplacer la lanterne.</string>

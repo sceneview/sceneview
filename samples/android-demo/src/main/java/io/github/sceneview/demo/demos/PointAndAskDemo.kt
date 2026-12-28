@@ -424,9 +424,9 @@ fun PointAndAskDemo(onBack: () -> Unit) {
 
     // Free-form question (P3): blank = the default English prompt (best Nano quality),
     // which asks the model to describe what the tap pointed at. The field starts blank so
-    // the placeholder shows that default instead of a canned question that has nothing to
-    // do with what the user tapped (#3187). Saveable so a rotation mid-session keeps the
-    // user's custom question.
+    // the placeholder shows that default, in the phone's language, instead of a canned
+    // question that has nothing to do with what the user tapped (#3187). Saveable so a
+    // rotation mid-session keeps the user's custom question.
     val defaultQuestion = stringResource(R.string.demo_point_and_ask_question)
     var questionText by rememberSaveable { mutableStateOf("") }
     val question = questionText.trim().ifBlank { defaultQuestion }
@@ -603,7 +603,7 @@ fun PointAndAskDemo(onBack: () -> Unit) {
                     value = questionText,
                     onValueChange = { questionText = it },
                     label = { Text(stringResource(R.string.demo_point_and_ask_question_label)) },
-                    placeholder = { Text(defaultQuestion) },
+                    placeholder = { Text(stringResource(R.string.demo_point_and_ask_question_shown)) },
                     singleLine = true,
                     trailingIcon = if (dictation.available) {
                         {

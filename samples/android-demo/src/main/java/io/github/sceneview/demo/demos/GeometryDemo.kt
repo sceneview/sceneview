@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -559,6 +560,9 @@ private fun GeometryMaterialSliders(
     roughness: Float,
     onRoughnessChange: (Float) -> Unit,
 ) {
+    val locale = LocalLocale.current.platformLocale
+    val metallicText = "%.2f".format(locale, metallic)
+    val roughnessText = "%.2f".format(locale, roughness)
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         if (maxWidth >= SIDE_BY_SIDE_CONTROLS_MIN_WIDTH) {
             Row(horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.lg)) {
@@ -567,6 +571,7 @@ private fun GeometryMaterialSliders(
                     value = metallic,
                     onValueChange = onMetallicChange,
                     valueRange = 0f..1f,
+                    valueText = metallicText,
                     modifier = Modifier.weight(1f),
                 )
                 LabeledSlider(
@@ -574,6 +579,7 @@ private fun GeometryMaterialSliders(
                     value = roughness,
                     onValueChange = onRoughnessChange,
                     valueRange = 0f..1f,
+                    valueText = roughnessText,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -584,12 +590,14 @@ private fun GeometryMaterialSliders(
                     value = metallic,
                     onValueChange = onMetallicChange,
                     valueRange = 0f..1f,
+                    valueText = metallicText,
                 )
                 LabeledSlider(
                     label = roughnessLabel,
                     value = roughness,
                     onValueChange = onRoughnessChange,
                     valueRange = 0f..1f,
+                    valueText = roughnessText,
                 )
             }
         }

@@ -11,5 +11,5 @@
     <string name="demo_ar_collaborative_synced">%1$d pieces synced · Tap floor to place</string>
     <string name="demo_ar_collaborative_reset">Reset layout</string>
     <string name="demo_ar_collaborative_local">Two independent viewpoints — Designer and Client — share one %1$s placement through two connected sessions on this phone.</string>
-    <string name="demo_ar_collaborative_devices">On separate devices, a shared spatial anchor aligns both rooms to the same millimetre while changes to %1$s sync over the network.</string>
+    <string name="demo_ar_collaborative_devices">On separate devices, a shared spatial anchor aligns both rooms to the same millimeter while changes to %1$s sync over the network.</string>
 </resources>

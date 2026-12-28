@@ -748,43 +748,31 @@ class DefaultLookRenderTest {
     @Test
     fun on_a_dark_screen_the_shadow_grounds_the_object_on_its_floor_pool() {
         StageScreen(dark = false).use { screen ->
-            val darkApp = Color(0xFF14161B)
-            val loaded = AtomicInteger()
-            screen.show {
-                Box(Modifier.fillMaxSize().background(darkApp)) {
-                    SceneView(
-                        Modifier.fillMaxSize(),
-                        onFrame = shown(loaded),
-                        stage = SceneStage(darkBackground = true),
-                    ) {
-                        LaunchedEffect(Unit) { loaded.incrementAndGet() }
-                        // Four legs supporting a raised seat, so the floor pool shows under it
-                        // while the contact crease carves beneath each leg.
-                        for (lx in listOf(-0.35f, 0.35f)) for (lz in listOf(-0.35f, 0.35f)) {
-                            CubeNode(size = Size(0.06f, 0.4f, 0.06f), position = Position(lx, 0.2f, lz))
-                        }
-                        CubeNode(size = Size(0.85f, 0.08f, 0.85f), position = Position(y = 0.44f))
-                    }
+            val app = Color(0xFF14161B)
+            fun shoot(name: String, ground: Boolean) = screen.shoot(name, app) { loaded ->
+                SceneView(
+                    Modifier.fillMaxSize(),
+                    onFrame = shown(loaded),
+                    stage = SceneStage(groundShadow = ground, darkBackground = true),
+                ) {
+                    LaunchedEffect(Unit) { loaded.incrementAndGet() }
+                    // A bar lying on the floor: the light shows around a narrow shadow. Under a
+                    // wide object, or one in the air, the shadow covers nearly all of it.
+                    CubeNode(size = Size(0.9f, 0.16f, 0.16f))
                 }
             }
-            val shot = screen.captureWhenStill(timeoutMillis = 120_000) {
-                loaded.get() >= MODEL_FRAMES && shadowsSettled()
-            }
+            val bare = shoot("default_look_dark_bare", ground = false)
+            shoot("default_look_dark_loaded", ground = true)
+            val shot = screen.captureSettled()
                 .also { comparator.saveToDisk(it, "default_look_dark_grounded") }
-            val bgLum = luminance(darkApp.toArgb())
-            var poolBrighter = 0
-            var contactDarker = 0
-            for (y in shot.height / 2 until shot.height * 4 / 5 step 2) {
-                for (x in shot.width / 6 until shot.width * 5 / 6 step 2) {
-                    val pixel = shot.getPixel(x, y)
-                    val lum = luminance(pixel)
-                    // Neutral floor pixels only (exclude the white/grey table geometry).
-                    if (lum in (bgLum + 3)..(bgLum + 45)) poolBrighter++
-                    if (lum < bgLum - 4) contactDarker++
-                }
-            }
-            assertTrue("expected a studio floor pool brighter than dark bg ($poolBrighter px)", poolBrighter > 40)
-            assertTrue("expected a contact shadow darker than dark bg ($contactDarker px)", contactDarker > 20)
+
+            val floor = floorLevels(shot, bare, app.toArgb())
+            assertTrue("the object moved between the two views", floor.max() < 40f)
+            // Measured: 55 squares of shadow and 644 of light, and none of the one taken away.
+            val shadow = floor.count { it < -2f }
+            val light = floor.count { it > 2f }
+            assertTrue("the shadow darkens $shadow squares of floor", shadow > 20)
+            assertTrue("the light brightens $light squares of floor", light > 200)
         }
     }
 
@@ -986,22 +974,57 @@ class DefaultLookRenderTest {
         return settled
     }
 
+    /**
+     * What the ground adds to each square of floor, in levels of 255: the shadow is below zero and
+     * the light of a dark floor above. The floor is where [bare], the same view with no ground,
+     * shows the [app]. The mean of a square leaves out the noise of a level or two in each pixel.
+     */
+    private fun floorLevels(shot: Bitmap, bare: Bitmap, app: Int): List<Float> {
+        val side = 4
+        val levels = ArrayList<Float>()
+        for (top in 0..shot.height - side step side) for (left in 0..shot.width - side step side) {
+            var sum = 0
+            var isFloor = true
+            for (y in top until top + side) for (x in left until left + side) {
+                val empty = bare.getPixel(x, y)
+                if (distance(empty, app) > 3) isFloor = false
+                sum += channels(shot.getPixel(x, y)) - channels(empty)
+            }
+            if (isFloor) levels += sum / (3f * side * side)
+        }
+        return levels
+    }
+
+    private fun channels(color: Int): Int =
+        (color shr 16 and 0xFF) + (color shr 8 and 0xFF) + (color and 0xFF)
+
     /** The picture once every shadow is the one that stays and the scene has parked. */
     private fun StageScreen.captureSettled(): Bitmap =
         captureWhenStill(timeoutMillis = 120_000) { shadowsSettled() }
 
     private fun StageScreen.shoot(
         name: String,
+        app: Color = APP,
         scene: @Composable BoxScope.(loaded: AtomicInteger) -> Unit
     ): Bitmap {
         val loaded = AtomicInteger()
         show {
-            Box(Modifier.fillMaxSize().background(APP)) { scene(loaded) }
+            Box(Modifier.fillMaxSize().background(app)) { scene(loaded) }
         }
         // Frames presented with the model in the scene: a software GPU takes seconds to build
         // the model's programs, and until then the view is as still as an empty one.
-        return captureWhenStill(timeoutMillis = 120_000) { loaded.get() >= MODEL_FRAMES }
+        return captureWhenStill(timeoutMillis = 120_000) {
+            loaded.get() >= MODEL_FRAMES && drawsMoreThan(app)
+        }
             .also { comparator.saveToDisk(it, name) }
+    }
+
+    /** Whether there is something on the [app]'s background: a mesh built in code loads at once. */
+    private fun StageScreen.drawsMoreThan(app: Color): Boolean {
+        val shot = capture()
+        return (0 until shot.height step 8).any { y ->
+            (0 until shot.width step 8).any { x -> distance(shot.getPixel(x, y), app.toArgb()) > 24 }
+        }
     }
 
     /** `onFrame` counting the frames presented once the model is in the scene. */

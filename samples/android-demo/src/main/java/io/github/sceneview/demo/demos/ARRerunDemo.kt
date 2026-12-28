@@ -126,7 +126,6 @@ import io.github.sceneview.demo.demos.internal.ObjectStay
 import io.github.sceneview.demo.demos.internal.OpenedCapture
 import io.github.sceneview.demo.demos.internal.OrbitBand
 import io.github.sceneview.demo.demos.internal.PlanOffer
-import io.github.sceneview.demo.demos.internal.RERUN_DEVELOPER_TITLE
 import io.github.sceneview.demo.demos.internal.RERUN_INTRO
 import io.github.sceneview.demo.demos.internal.RERUN_REPLAY_INTRO
 import io.github.sceneview.demo.demos.internal.RERUN_SETUP_STEPS
@@ -1437,7 +1436,7 @@ private fun RerunDeveloperSection() {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = RERUN_DEVELOPER_TITLE,
+                text = stringResource(R.string.category_dev_tools),
                 style = MaterialTheme.typography.titleSmall,
                 modifier = Modifier.weight(1f).semantics { heading() },
             )

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="demo_contact_shadow_preview_title">Ombres de contact</string>
-    <string name="demo_contact_shadow_preview_subtitle">Ancrez vos objets par une ombre de contact</string>
+    <string name="demo_contact_shadow_preview_subtitle">Des ombres douces qui posent les objets au sol</string>
     <string name="contact_shadow_dock_shadows">Ombres</string>
     <string name="contact_shadow_motion_toggle">Rebond continu</string>
     <string name="contact_shadow_lift_label">Hauteur</string>

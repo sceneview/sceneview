@@ -76,6 +76,7 @@ import io.github.sceneview.rememberOnGestureListener
 import io.github.sceneview.rememberRenderInvalidator
 import io.github.sceneview.rememberView
 import io.github.sceneview.sample.ui.LabeledSlider
+import java.text.NumberFormat
 import kotlin.math.roundToInt
 
 /**
@@ -378,7 +379,7 @@ fun CameraAndGesturesDemo(onBack: () -> Unit) {
                 value = sensitivity,
                 onValueChange = { sensitivity = it },
                 valueRange = CameraRig.MIN_SENSITIVITY..CameraRig.MAX_SENSITIVITY,
-                valueText = "${(sensitivity * 100f).roundToInt()}%",
+                valueText = NumberFormat.getPercentInstance(LocalLocale.current.platformLocale).format(sensitivity),
             )
 
             Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
@@ -634,7 +635,7 @@ private fun CameraHud(
             )
             readout.gesture?.let { gesture ->
                 Text(
-                    text = gesture.label,
+                    text = stringResource(gesture.label),
                     style = SceneViewTokens.Type.caption,
                     color = chrome.onGlass,
                     textAlign = TextAlign.Center,
@@ -660,7 +661,7 @@ private fun CameraViewChips(
     ScrollingChipRow(spacing = SceneViewTokens.Space.xs) {
         CameraView.entries.forEach { view ->
             GlassChip(
-                label = view.label,
+                label = stringResource(view.label),
                 selected = view == selected,
                 toggle = false,
                 onClick = { onSelect(view) },

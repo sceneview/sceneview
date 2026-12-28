@@ -22,11 +22,12 @@ import io.github.sceneview.node.ViewNode.WindowManager
 internal class ViewNodeHost(
     val window: ViewNodeWindow,
     val camera: CameraNode,
-    val isCameraTracking: (() -> Boolean)?,
+    /** The AR session while it tracks the camera, null while it does not. No callback in 3D. */
+    val trackedSession: (() -> Any?)?,
 ) {
     val cameraPosition: () -> Position = { camera.worldPosition }
-    // Only AR supplies a tracking callback. Panel size stays the same while tracking is paused.
-    val dpPerMeter = if (isCameraTracking == null) 250f else 600f
+    // Only AR supplies the callback. Panel size stays the same while tracking is paused.
+    val dpPerMeter = if (trackedSession == null) 250f else 600f
 }
 
 internal val LocalViewNodeHost = compositionLocalOf<ViewNodeHost> {
@@ -43,7 +44,7 @@ fun ProvideViewNodeHost(
     windowManager: WindowManager?,
     lifecycle: Lifecycle,
     cameraNode: CameraNode,
-    isCameraTracking: (() -> Boolean)? = null,
+    trackedSession: (() -> Any?)? = null,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
@@ -64,30 +65,33 @@ fun ProvideViewNodeHost(
     }
     // A caller can also attach imperative nodes to an explicitly supplied scene manager.
     if (windowManager != null) window.Attach()
-    val host = remember(window, cameraNode, isCameraTracking) {
-        ViewNodeHost(window, cameraNode, isCameraTracking)
+    val host = remember(window, cameraNode, trackedSession) {
+        ViewNodeHost(window, cameraNode, trackedSession)
     }
     CompositionLocalProvider(LocalViewNodeHost provides host) {
         content()
     }
 }
 
-/** Sample the camera after its AR update and before the panel turns to face it on the same frame. */
+/**
+ * Sample the camera after its AR update and before the panel turns to face it on the same frame.
+ * A new session has a new world origin, so the panel is placed again. Losing tracking keeps it.
+ */
 @Composable
 internal fun PlaceRootViewNode(node: ViewNode, host: ViewNodeHost, isVisible: Boolean) {
     val currentHost = rememberUpdatedState(host)
     val visible = rememberUpdatedState(isVisible)
     DisposableEffect(node) {
         node.isVisible = false
-        var placed = false
+        var placedIn: Any? = null
         node.updateRootPlacement = {
             val scene = currentHost.value
-            val show = visible.value && scene.isCameraTracking?.invoke() == true
-            if (show && !placed) {
+            val session = if (visible.value) scene.trackedSession?.invoke() else null
+            if (session != null && session !== placedIn) {
                 node.position = scene.camera.getWorldPosition(Position(z = -1f))
-                placed = true
+                placedIn = session
             }
-            node.isVisible = show
+            node.isVisible = session != null
         }
         onDispose { node.updateRootPlacement = null }
     }
@@ -120,13 +124,13 @@ internal class ViewNodeWindow(
 
     fun dispose() {
         lifecycle.removeObserver(this)
-        if (manager.isInitialized()) manager.value.pause()
+        if (manager.isInitialized()) manager.value.pause(host = this)
     }
 
     override fun onResume(owner: LifecycleOwner) {
         // After a pause, an empty scene can wait for its next panel.
-        if (users == 0) lifecycle.removeObserver(this) else manager.value.resume(view)
+        if (users == 0) lifecycle.removeObserver(this) else manager.value.resume(host = this, view)
     }
 
-    override fun onPause(owner: LifecycleOwner) = manager.value.pause()
+    override fun onPause(owner: LifecycleOwner) = manager.value.pause(host = this)
 }

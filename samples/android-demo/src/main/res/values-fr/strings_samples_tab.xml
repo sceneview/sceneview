@@ -19,7 +19,7 @@
         <item quantity="other">Toutes (%1$d)</item>
     </plurals>
     <plurals name="samples_search_placeholder">
-        <item quantity="one">Rechercher %1$d démo…</item>
-        <item quantity="other">Rechercher %1$d démos…</item>
+        <item quantity="one">Rechercher parmi %1$d démo…</item>
+        <item quantity="other">Rechercher parmi %1$d démos…</item>
     </plurals>
 </resources>

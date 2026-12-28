@@ -86,16 +86,16 @@ class CameraErrorCardPlaceTest {
         rule.mainClock.advanceTimeBy(AR_CAMERA_INIT_SCRIM_TIMEOUT_MS / 2)
         rule.onNodeWithTag(DemoScaffoldTestTags.FULL_SCREEN).performClick()
         rule.onNodeWithTag(DemoScaffoldTestTags.FULL_SCREEN_EXIT).assertIsDisplayed()
-        rule.onNodeWithText("Réessayez").assertDoesNotExist()
+        rule.onNodeWithText("Réessayer").assertDoesNotExist()
         rule.mainClock.advanceTimeBy(AR_CAMERA_INIT_SCRIM_TIMEOUT_MS / 2 + 500)
         rule.onNodeWithTag(DemoScaffoldTestTags.FULL_SCREEN_EXIT).assertIsDisplayed()
         rule.onNodeWithText("La caméra n'a pas pu démarrer.").assertIsDisplayed()
-        rule.onNodeWithText("Réessayez").assertIsDisplayed().performTouchInput { click() }
+        rule.onNodeWithText("Réessayer").assertIsDisplayed().performTouchInput { click() }
         rule.runOnIdle {
             assertEquals(1, restarts)
             assertEquals(PlacementPhase.INITIALIZING, state.phase)
         }
-        rule.onNodeWithText("Réessayez").assertDoesNotExist()
+        rule.onNodeWithText("Réessayer").assertDoesNotExist()
     }
 
     @Test
@@ -107,9 +107,9 @@ class CameraErrorCardPlaceTest {
         val title = rule.onNodeWithTag(DemoScaffoldTestTags.IDENTITY_ROW).getUnclippedBoundsInRoot()
         val dock = rule.onNodeWithTag(DemoScaffoldTestTags.DOCK).getUnclippedBoundsInRoot()
         assertTrue("Card $card between $title and $dock", card.top >= title.bottom && card.right <= dock.left)
-        rule.onNodeWithText("Réessayez").assertIsDisplayed()
+        rule.onNodeWithText("Réessayer").assertIsDisplayed()
         rule.runOnIdle { availability = ARCoreAvailability.SessionFailed }
-        rule.onNodeWithText("Réessayez").assertDoesNotExist()
+        rule.onNodeWithText("Réessayer").assertDoesNotExist()
     }
 
     @Test
@@ -144,6 +144,6 @@ class CameraErrorCardPlaceTest {
         rule.runOnIdle { state.onFrame(FrameInput(1000L, tracking = false, surfaceAvailable = false)) }
         rule.mainClock.advanceTimeBy(AR_CAMERA_INIT_SCRIM_TIMEOUT_MS + 500)
         rule.onNodeWithText("Occlusion activée", substring = true).assertIsDisplayed()
-        rule.onNodeWithText("Réessayez").assertDoesNotExist()
+        rule.onNodeWithText("Réessayer").assertDoesNotExist()
     }
 }

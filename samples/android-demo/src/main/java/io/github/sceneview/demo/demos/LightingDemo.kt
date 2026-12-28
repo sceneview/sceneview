@@ -756,7 +756,7 @@ internal fun LightingSettingsControls(
                 value = haze,
                 onValueChange = onHazeChange,
                 valueRange = 1f..10f,
-                decimals = 1,
+                valueText = "%.1f".format(LocalLocale.current.platformLocale, haze),
             )
         }
     }
@@ -767,7 +767,7 @@ internal fun LightingSettingsControls(
         value = exposure,
         onValueChange = onExposureChange,
         valueRange = LightingStage.EXPOSURE_MIN..LightingStage.EXPOSURE_MAX,
-        decimals = 2,
+        valueText = "%.2f".format(LocalLocale.current.platformLocale, exposure),
     )
 
     SettingsSection(stringResource(R.string.demo_lighting_section_reflections))
@@ -806,7 +806,7 @@ internal fun LightingSettingsControls(
                 value = fogDensity,
                 onValueChange = onFogDensityChange,
                 valueRange = 0f..FOG_DENSITY_MAX,
-                decimals = 2,
+                valueText = "%.2f".format(LocalLocale.current.platformLocale, fogDensity),
             )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs)) {
                 LightingStage.fogColors.forEach { option ->

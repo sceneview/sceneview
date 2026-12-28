@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="wall_title">Placement du mur</string>
-    <string name="wall_phase_scanning">Pointez un mur et avancez lentement.</string>
+    <string name="wall_title">Placement au mur</string>
+    <string name="wall_phase_scanning">Visez un mur et bougez lentement.</string>
     <string name="wall_preview_size">Téléviseur · Taille d\'aperçu</string>
-    <string name="wall_reset">Réinitialiser l\'emplacement</string>
+    <string name="wall_reset">Réinitialiser le placement</string>
     <string name="wall_scale_down">Réduire</string>
     <string name="wall_scale_up">Agrandir</string>
     <string name="wall_dpad_left">Déplacer vers la gauche</string>
