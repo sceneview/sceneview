@@ -55,8 +55,9 @@ export function findSample(asked: unknown): Sample | undefined {
     .trim()
     .toLowerCase()
     .replace(/[\s_]+/g, "-");
+  // Several recipes can share a demo. Its own recipe takes precedence over a demo link.
   const exact =
-    getSample(asked) ?? Object.values(SAMPLES).find((sample) => idsOf(sample).includes(id));
+    getSample(asked) ?? getSample(id) ?? Object.values(SAMPLES).find((s) => s.demoId === id);
   if (exact) return exact;
   const words = wordsOf(asked);
   if (words.length < 2) return undefined;

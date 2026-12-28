@@ -751,6 +751,47 @@ instance?.let {
 
 ---
 
+## Hotspot
+
+From 4.88 on Android, add a numbered point of interest directly inside a `ModelNode` in
+`SceneView` or `ARSceneView`. A tap opens a note next to the button. The target stays 48 dp
+across when you zoom, and TalkBack reads its number and text.
+
+```kotlin
+SceneView(stage = SceneStage.Studio) {
+    val url = "https://sceneview.dev/models/platforms/ChronographWatch.glb"
+    rememberModelInstance(modelLoader, url)?.let { watch ->
+        ModelNode(watch, scaleToUnits = 1f) {
+            Hotspot(Position(2.13f, 0f, 0.99221f), "Crown", part = "Button Metal")
+        }
+    }
+}
+```
+
+```kotlin
+@Composable fun Hotspot(
+    position: Position,
+    text: String,
+    number: Int = 1,
+    part: String? = null,
+    onClick: () -> Unit = {},
+)
+```
+
+- `position` is local to the model, before centering and scaling. With `part`, it is local
+  to the uniquely named glTF node. It follows that node's animation, including a named joint.
+  Skinning and morphs can move individual vertices away from the point.
+- `onClick` runs when the note opens. Tap the button or note to close it. The note stays inside
+  `contentPadding`. The button leaves the screen and TalkBack when the model hides the point
+  or the 48 dp target no longer fits.
+- Occlusion uses this model's own triangles, including glass. Other objects and AR depth do
+  not hide it. Without pickable triangles the button stays hidden. On a translucent surface,
+  choose `SurfaceType.TextureSurface` so Compose draws on top.
+
+[Find coordinates by touching the model and copy a complete screen](recipes/hotspots.md).
+
+---
+
 ## SplatNode
 
 Hardware-instanced 3D Gaussian splat renderer for `.spz`, INRIA `.ply`, and `.splat` scans loaded with `rememberSplatCloud`. Decodes off the main thread and runs back-to-front sorting as the camera moves.

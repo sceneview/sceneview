@@ -153,6 +153,7 @@ fun TapModelPart() {
 
 ## See Also
 
+- [Hotspots on a 3D Model](hotspots.md) for numbered buttons that follow a part
 - `docs/nodes.md` § `ModelNode` (`onPartTap`, `ModelPartHit`, `ModelPart`)
 - `docs/recipes/product-page.md`
 

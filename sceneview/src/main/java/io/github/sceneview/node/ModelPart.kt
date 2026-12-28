@@ -187,8 +187,13 @@ internal class ModelPartPicking(private val node: ModelNode) {
         return (renderables.map { it.node.entity } + joints).associateWith { worldMatrix(it, emptyMap()) }
     }
 
-    /** What [ray] picks, if anything before [maxDistance], where the model is now or was in [pose]. */
-    fun pick(ray: PickRay, maxDistance: Double, pose: Map<Int, FloatArray>): PartPicker<ModelPart> {
+    /** What [ray] picks before [maxDistance]. Occlusion needs any hit, a tap needs the closest. */
+    fun pick(
+        ray: PickRay,
+        maxDistance: Double,
+        pose: Map<Int, FloatArray>,
+        anyHit: Boolean = false,
+    ): PartPicker<ModelPart> {
         // Asked each time: a part the app keeps must not keep the triangles of a destroyed model.
         val model = PickGeometries[node.model]
         val picker = PartPicker<ModelPart>(maxDistance)
@@ -205,6 +210,11 @@ internal class ModelPartPicking(private val node: ModelNode) {
                 if (shape?.isSurface == false) continue
                 val mesh = shape?.mesh
                 if (mesh != null) {
+                    // A button can query the same model every frame. Reject a rigid primitive
+                    // outside the segment before reading its material or walking its triangles.
+                    if (anyHit && joints == null && shape.box != null &&
+                        (ray.into(world)?.boxEntry(shape.box) ?: PickMesh.MISS) >= maxDistance
+                    ) continue
                     val distance = if (joints != null && mesh.isSkinned) {
                         mesh.distanceSkinned(ray, joints, picker.reach)
                     } else {
@@ -214,6 +224,7 @@ internal class ModelPartPicking(private val node: ModelNode) {
                 } else {
                     picker.addBox(part, shape?.box ?: renderable.node.box(), ray, joints ?: world)
                 }
+                if (anyHit && picker.part != null) return picker
             }
         }
         return picker

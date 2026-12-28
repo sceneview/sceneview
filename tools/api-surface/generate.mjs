@@ -62,7 +62,7 @@ function select(source) {
   for (const x of source.items) {
     if (x.hidden) continue;
     if (x.kind === "fun") {
-      if (!calls.has(x.name) && !x.owner.endsWith("SceneScope") && !isExtraCall(x.owner, x.name))
+      if (!calls.has(x.name) && !/(Scene|Node)Scope$/.test(x.owner) && !isExtraCall(x.owner, x.name))
         continue;
       if (exclusions.includes(key(x))) continue;
       // The inline reified overload has no JVM ABI entry to verify, nor to read its type from.

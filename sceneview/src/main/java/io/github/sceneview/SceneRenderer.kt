@@ -174,6 +174,8 @@ class SceneRenderer(
     // Read on DOWN so recomposition does not change ownership partway through a touch stream.
     internal var disallowParentIntercept: Boolean = false
 
+    internal var hotspots: HotspotLayer? = null
+
     // ── Surface attachment ───────────────────────────────────────────────────────────────────────
 
     /**
@@ -331,6 +333,8 @@ class SceneRenderer(
             renderer.renderUnscaled(view)
             renderer.endFrame()
             presentedFrameCount++
+            // Observe the pose that actually reached the surface. Never drive the render loop.
+            hotspots?.presented(view)
             // Mirror the scene onto any mirrored surfaces (in-app video recording), as a second
             // render pass on its own renderer. Deliberately AFTER endFrame: mirroring must never
             // touch the window swap chain's frame — `Renderer.copyFrame`, which ran between
@@ -528,6 +532,7 @@ class SceneRenderer(
             // throws, and the next surface starts from no vote at all.
             votableSurfaceRef.set(null)
             votedFrameRate = 0f
+            hotspots?.clear()
             onSurfaceDestroyed?.invoke()
             // Surface teardown can trigger a refresh-rate change. Unregister the display listener
             // before destroying the swap chain and waiting for the engine, so the queued

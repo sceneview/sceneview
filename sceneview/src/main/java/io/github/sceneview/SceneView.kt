@@ -1488,47 +1488,51 @@ fun SceneView(
 
     // ── Surface view ──────────────────────────────────────────────────────────────────────────────
 
-    when (surfaceType) {
-        // Up to Android 11, a SurfaceView opens its hole in the window by clearing the whole
-        // canvas, and Compose does not clip an AndroidView: without this clip, all that the app
-        // drew before the scene is erased. It comes last, so the caller's modifier still draws
-        // outside the bounds.
-        SurfaceType.Surface -> AndroidView(
-            modifier = modifier.clipToBounds(),
-            factory = { ctx ->
-                SurfaceView(ctx).also { sv ->
-                    sceneRenderer.attachToSurfaceView(sv, isOpaque, ctx, display, touchDispatcher)
-                }
-            },
-            update = {}
-        )
+    Box(modifier, propagateMinConstraints = true) {
+        when (surfaceType) {
+            // Up to Android 11, a SurfaceView opens its hole in the window by clearing the whole
+            // canvas, and Compose does not clip an AndroidView: without this clip, all that the app
+            // drew before the scene is erased. It comes last, so the caller's modifier still draws
+            // outside the bounds.
+            SurfaceType.Surface -> AndroidView(
+                modifier = Modifier.clipToBounds(),
+                factory = { ctx ->
+                    SurfaceView(ctx).also { sv ->
+                        sceneRenderer.attachToSurfaceView(sv, isOpaque, ctx, display, touchDispatcher)
+                    }
+                },
+                update = {}
+            )
 
-        SurfaceType.TextureSurface -> AndroidView(
-            modifier = modifier,
-            factory = { ctx ->
-                TextureView(ctx).also { tv ->
-                    sceneRenderer.attachToTextureView(tv, isOpaque, ctx, display, touchDispatcher)
-                }
-            },
-            update = {}
-        )
-    }
-
-    // ── DSL content ───────────────────────────────────────────────────────────────────────────────
-
-    ProvideViewNodeHost(viewNodeWindowManager, lifecycle, cameraNode) {
-        if (content == null) return@ProvideViewNodeHost
-        val scope = remember(engine, modelLoader, materialLoader, environmentLoader, nodeManager) {
-            SceneScope(
-                engine = engine,
-                modelLoader = modelLoader,
-                materialLoader = materialLoader,
-                environmentLoader = environmentLoader,
-                _nodes = scopeChildNodes,
-                nodeRemover = nodeManager::removeNode
+            SurfaceType.TextureSurface -> AndroidView(
+                modifier = Modifier,
+                factory = { ctx ->
+                    TextureView(ctx).also { tv ->
+                        sceneRenderer.attachToTextureView(tv, isOpaque, ctx, display, touchDispatcher)
+                    }
+                },
+                update = {}
             )
         }
-        scope.content()
+
+        // ── DSL content ───────────────────────────────────────────────────────────────────────────────
+
+        ProvideViewNodeHost(viewNodeWindowManager, lifecycle, cameraNode) {
+            if (content == null) return@ProvideViewNodeHost
+            val scope = remember(engine, modelLoader, materialLoader, environmentLoader, nodeManager) {
+                SceneScope(
+                    engine = engine,
+                    modelLoader = modelLoader,
+                    materialLoader = materialLoader,
+                    environmentLoader = environmentLoader,
+                    _nodes = scopeChildNodes,
+                    nodeRemover = nodeManager::removeNode
+                )
+            }
+            Box(Modifier.matchParentSize()) {
+                sceneRenderer.ProvideHotspots { scope.content() }
+            }
+        }
     }
 }
 

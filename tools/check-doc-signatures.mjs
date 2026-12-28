@@ -374,7 +374,7 @@ for (const file of process.argv.length > 2 ? process.argv.slice(2) : DOCS) {
 
 /** Declared in a scene, like `ModelNode`, or a scene itself, like `AutoPlacementScene`. */
 const inSceneDsl = ({ owner, signature, args }) =>
-  /\.(?:AR)?SceneScope$/.test(owner) ||
+  /\.(?:(?:AR)?Scene|Node)Scope$/.test(owner) ||
   /\bfun (?:<[^>]+> ?)?(?:AR)?SceneScope\./.test(signature) ||
   args.some((arg) => /:\s*\(?@Composable (?:AR)?SceneScope\.\(/.test(arg));
 if (process.argv.length === 2) {

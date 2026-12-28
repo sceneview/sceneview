@@ -312,6 +312,11 @@ fun ProductConfiguratorDemo(onBack: () -> Unit) {
         renderInvalidator.requestRender()
     }
 
+    fun inspectPart(name: String) {
+        activeTab = ConfiguratorTrayTab.Parts
+        watchNode?.parts?.firstOrNull { it.name == name }?.let { selectPart(it) }
+    }
+
     val applyStyleToSelection: ((PartStyleOverride) -> PartStyleOverride) -> Unit = { transform ->
         val node = watchNode
         val part = selectedPart ?: node?.parts?.firstOrNull { it.name == "Bezel Frame" }
@@ -549,7 +554,19 @@ fun ProductConfiguratorDemo(onBack: () -> Unit) {
                                 selectPart(resolveTappedConfiguratorPart(hit.part, hit.part.node.parts), playHaptic = false)
                             },
                             apply = { if (watchNode !== this) watchNode = this },
-                        )
+                        ) {
+                            Hotspot(
+                                position = Position(2.13f, 0f, 0.99221f),
+                                text = stringResource(R.string.product_configurator_crown_note),
+                                part = "Button Metal",
+                            ) { inspectPart("Button Metal") }
+                            Hotspot(
+                                position = Position(-0.72f, 1.65f, 1.13335f),
+                                text = stringResource(R.string.product_configurator_bezel_note),
+                                number = 2,
+                                part = "Bezel Frame",
+                            ) { inspectPart("Bezel Frame") }
+                        }
                     }
                 }
             }

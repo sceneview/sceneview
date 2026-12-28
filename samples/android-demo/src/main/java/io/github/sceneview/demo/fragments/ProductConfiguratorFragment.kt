@@ -32,6 +32,8 @@ object ProductConfiguratorFragment : DemoFragment {
             "variants",
             "pbr",
             "picking",
+            "hotspots",
+            "annotations",
             "commerce",
         ),
     )
