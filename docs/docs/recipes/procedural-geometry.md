@@ -30,42 +30,29 @@ Three shapes and a floor, with no model file.
 
 ## Android (Kotlin + Jetpack Compose)
 
+Needs SceneView 4.88 or later. Start with `SphereNode(color = Color.Red)`. Animate the color or change its alpha freely. SceneView manages the material.
+
 ```kotlin
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import io.github.sceneview.SceneView
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Size
-import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberMaterialLoader
 
 @Composable
 fun ProceduralScene() {
-    val engine = rememberEngine()
-    val materialLoader = rememberMaterialLoader(engine)
-    val shapeMaterial = remember(materialLoader) {
-        materialLoader.createColorInstance(Color(0xFF607D8B), metallic = 0.2f, roughness = 0.4f)
-    }
-    val floorMaterial = remember(materialLoader) {
-        materialLoader.createColorInstance(Color(0xFFCFD8DC), metallic = 0f, roughness = 0.8f)
-    }
-
-    SceneView(
-        modifier = Modifier.fillMaxSize(),
-        engine = engine,
-        materialLoader = materialLoader,
-    ) {
+    SceneView(Modifier.fillMaxSize()) {
+        val steel = Color(0xFF607D8B)
         PlaneNode(
             size = Size(x = 4f, y = 0f, z = 4f),
-            materialInstance = floorMaterial,
+            color = Color(0xFFCFD8DC), roughness = 0.8f,
             position = Position(y = -0.5f),
         )
-        CubeNode(size = Size(0.5f), materialInstance = shapeMaterial)
-        SphereNode(radius = 0.3f, materialInstance = shapeMaterial, position = Position(x = 1f))
-        CylinderNode(radius = 0.2f, height = 0.8f, materialInstance = shapeMaterial, position = Position(x = -1f))
+        CubeNode(size = Size(0.5f), color = steel, metallic = 0.2f)
+        SphereNode(radius = 0.3f, color = steel, metallic = 0.2f, position = Position(x = 1f))
+        CylinderNode(radius = 0.2f, height = 0.8f, color = steel, metallic = 0.2f, position = Position(x = -1f))
     }
 }
 ```
@@ -78,7 +65,7 @@ fun ProceduralScene() {
 | Sphere | `SphereNode(radius = 0.3f)` |
 | Cylinder | `CylinderNode(radius, height)` |
 | Plane | `PlaneNode(size = Size(x = 1f, z = 1f))` |
-| Material | `materialLoader.createColorInstance(color)` |
+| Material | `SphereNode(color = color)` |
 | Mesh generation | Filament VertexBuffer |
 
 ---

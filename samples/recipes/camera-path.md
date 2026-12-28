@@ -8,6 +8,8 @@
 
 ## Android (Kotlin + Jetpack Compose)
 
+Needs SceneView 4.88 or later.
+
 The flight starts by itself: the camera goes through three rings and stops facing the fourth. Drag the slider to pause midflight. Play resumes from there or replays the flight at the end.
 
 ```kotlin
@@ -58,11 +60,10 @@ fun RingFlight() {
             autoCenterContent = false,
             stage = SceneStage.Studio,
         ) {
-            val gold = remember(materialLoader) { materialLoader.createColorInstance(Color(0xFFFFB443)) }
             for (ring in rings) {
                 TorusNode(
                     majorRadius = 0.32f, minorRadius = 0.035f, majorSegments = 96,
-                    materialInstance = gold, position = ring, rotation = Rotation(x = 90f),
+                    color = Color(0xFFFFB443), position = ring, rotation = Rotation(x = 90f),
                 )
             }
         }

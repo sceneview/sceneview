@@ -447,26 +447,29 @@ The [recipe](recipes/camera-exposure.md) shows a slider and what helps a dark ca
 
 ## Node types — 3D
 
+From 4.88, `SphereNode(color = Color.Red)` takes `androidx.compose.ui.graphics.Color`.
+Pass `metallic` and `roughness` on lit shapes, or use `materialInstance` for custom materials.
+
 | Node | Key Parameters |
 |---|---|
 | `ModelNode` | `modelInstance`, `scaleToUnits`, `centerOrigin`, `position`, `rotation`, `isEditable`, `autoAnimate`, `animationName`, `animationLoop`, `onPartTap` |
-| `CubeNode` | `size: Size`, `materialInstance` |
-| `SphereNode` | `radius: Float`, `materialInstance` |
-| `CylinderNode` | `radius`, `height`, `materialInstance` |
-| `PlaneNode` | `size: Size`, `materialInstance` |
-| `LightNode` | `type: LightManager.Type`, `apply = { intensity(); color(); castShadows() }` |
+| `CubeNode` | `size: Size`, `color` |
+| `SphereNode` | `radius: Float`, `color` |
+| `CylinderNode` | `radius`, `height`, `color` |
+| `PlaneNode` | `size: Size`, `color` |
+| `LightNode` | `LightNode(color = Color.Red)` (directional from 4.88), `type`, `intensity`, `apply = { castShadows(true) }` |
 | `ImageNode` | `imageFileLocation` / `imageResId` / `bitmap`, `size` |
 | `VideoNode` | `videoPath` (asset path or URL, with `autoPlay`, `isLooping`, `onError`) / `player: MediaPlayer` (advanced), `chromaKeyColor`, `size` |
 | `ViewNode` | `position`, `rotation` (omit to face the camera), `scale`, `isVisible`, `unlit`, `invertFrontFaceWinding`, `cameraPositionProvider`, `apply`, `content`, `viewContent: @Composable () -> Unit` |
 | `TextNode` | `text`, `fontSize`, `textColor`, `backgroundColor`, `typeface`, `widthMeters`, `heightMeters`, `cameraPositionProvider` |
 | `BillboardNode` | `bitmap`, `widthMeters`, `heightMeters`, `cameraPositionProvider` |
-| `TubeNode` | `points: List<Position>`, `radius` (meters), `closed`, `materialInstance`: a line with a width |
+| `TubeNode` | `points: List<Position>`, `radius` (meters), `closed`, `color`: a line with a width |
 | `LineNode`, `PathNode` | 1-pixel hairlines, almost invisible on a phone: debugging only |
 | `DynamicSkyNode` | `timeOfDay` (0-24), `turbidity`, `sunIntensity` |
 | `FogNode` | `view`, `density`, `height`, `color`, `enabled` |
 | `ReflectionProbeNode` | `filamentScene`, `environment`, `position`, `radius`, `cameraPosition` |
 | `PhysicsNode` | `node`, `restitution`, `linearVelocity`, `floorY`, `radius` (`floorProvider` and `gravity` require explicit `import io.github.sceneview.node.PhysicsNode`; `mass` overload is deprecated — no-op) |
-| `GeometryNode` | `geometry = rememberGeometry(vertices, indices)`, `materialInstance` (from 4.86) |
+| `GeometryNode` | `geometry = rememberGeometry(vertices, indices)`, `color` (lit with normals) |
 | `MeshNode` | `primitiveType`, `vertexBuffer`, `indexBuffer`, `materialInstance` |
 | `Node` | `position`, `rotation`, `scale` + child content |
 | `SecondaryCamera` | `apply` — non-active camera (formerly `CameraNode`) |
@@ -551,9 +554,6 @@ modelLoader.loadModelInstanceAsync("models/file.glb") { instance -> }
 val hdr = rememberHDREnvironment(environmentLoader, "environments/sky.hdr")
 val ktx = rememberKTXEnvironment(environmentLoader, iblAssetFile = "environments/studio_ibl.ktx")
 val environment = hdr ?: rememberEnvironment(environmentLoader)
-
-// Material
-materialLoader.createColorInstance(Color.Red)
 ```
 
 ### Custom 3D content

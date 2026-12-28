@@ -8,12 +8,13 @@
 
 ## Android (Kotlin + Jetpack Compose)
 
+Needs SceneView 4.88 or later for `color`.
+
 Sheen Chair by Wayfair, LLC (Eric Chadwick), CC0 1.0, is loaded from the SceneView model library.
 
 ```kotlin
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import io.github.sceneview.SceneStage
@@ -22,7 +23,6 @@ import io.github.sceneview.math.Position
 import io.github.sceneview.math.Size
 import io.github.sceneview.rememberCameraManipulator
 import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
 
@@ -30,22 +30,19 @@ import io.github.sceneview.rememberModelLoader
 fun EditableModelViewer() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    val materialLoader = rememberMaterialLoader(engine)
     val model = rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")
-    val floor = remember(materialLoader) { materialLoader.createColorInstance(Color.LightGray) }
 
     SceneView(
         modifier = Modifier.fillMaxSize(),
         engine = engine,
         modelLoader = modelLoader,
-        materialLoader = materialLoader,
         // Looks down on the floor: a drag needs to see the surface it slides on.
         cameraManipulator = rememberCameraManipulator(orbitHomePosition = Position(0f, 1.5f, 3f)),
         // Your screen shows behind the floor.
         stage = SceneStage(groundShadow = false),
     ) {
         // A drag slides the model over the shape of its parent: here, the floor.
-        PlaneNode(size = Size(x = 4f, z = 4f), materialInstance = floor) {
+        PlaneNode(size = Size(x = 4f, z = 4f), color = Color.LightGray) {
             model?.let { instance ->
                 ModelNode(
                     modelInstance = instance,

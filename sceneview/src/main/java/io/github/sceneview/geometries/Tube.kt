@@ -28,9 +28,8 @@ import kotlin.math.sin
  *
  * ```kotlin
  * SceneView {
- *     val material = remember(materialLoader) { materialLoader.createColorInstance(Color.Blue) }
- *     TubeNode(points = routeSamples, radius = 0.02f, materialInstance = material)
- *     TubeNode(points = pts, radii = widths, capStyle = Tube.CapStyle.Round, capacity = 256, materialInstance = material)
+ *     TubeNode(points = routeSamples, radius = 0.02f, color = Color.Blue)
+ *     TubeNode(points = pts, radii = widths, capStyle = Tube.CapStyle.Round, capacity = 256, color = Color.Blue)
  * }
  * ```
  *

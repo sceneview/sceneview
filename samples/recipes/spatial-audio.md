@@ -8,6 +8,8 @@
 
 ## Android (Kotlin + Jetpack Compose)
 
+Needs SceneView 4.88 or later.
+
 Save [this mono bell sound](https://raw.githubusercontent.com/sceneview/sceneview/main/assets/audio/bell.wav) as `app/src/main/assets/audio/bell.wav`. Put on headphones. The bell starts on your left, crosses in front of you and continues to the right, even when the ball moves off screen. Drag to hear it from another angle.
 
 ```kotlin
@@ -20,7 +22,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import io.github.sceneview.SceneStage
@@ -39,8 +40,6 @@ fun MovingBell() {
         cameraManipulator = rememberCameraManipulator(orbitHomePosition = Position(z = 1f)),
         autoCenterContent = false,
     ) {
-        val blue = remember(materialLoader) { materialLoader.createColorInstance(Color(0xFF1346D1)) }
-        val gold = remember(materialLoader) { materialLoader.createColorInstance(Color(0xFFFFB443)) }
         val x by rememberInfiniteTransition().animateFloat(
             initialValue = -1f, targetValue = 1f,
             animationSpec = infiniteRepeatable(tween(5000, easing = LinearEasing), RepeatMode.Reverse),
@@ -49,9 +48,9 @@ fun MovingBell() {
 
         CylinderNode(
             radius = 0.01f, height = 2f, rotation = Rotation(z = 90f),
-            materialInstance = blue, position = Position(y = -0.1f),
+            color = Color(0xFF1346D1), position = Position(y = -0.1f),
         )
-        SphereNode(radius = 0.09f, materialInstance = gold, position = position)
+        SphereNode(radius = 0.09f, color = Color(0xFFFFB443), position = position)
         rememberAudioSource("audio/bell.wav")?.let {
             SpatialAudioNode(source = it, position = position, loop = true)
         }
