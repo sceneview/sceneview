@@ -1128,6 +1128,18 @@ describe("api/fog-node-missing-view", () => {
   });
 });
 
+describe("api/camera-path-clock", () => {
+  const rule = "api/camera-path-clock";
+  it("warns only when a frame callback advances the same attached player", () => {
+    const scene = (callback: string) => `SceneView(cameraPath = flight, ${callback}) { }`;
+    expect(hasRule(scene("onFrame = { flight.advanceFrame(it) }"), rule)).toBe(true);
+    expect(hasRule(scene("onAnimationFrame = { flight.advance(dt) }"), rule)).toBe(true);
+    expect(hasRule(scene("onAnimationFrame = { other.advanceFrame(it) }"), rule)).toBe(false);
+    expect(hasRule(scene("onFrame = { log(flight.seconds) }"), rule)).toBe(false);
+    expect(hasRule("SceneView(onFrame = { flight.advanceFrame(it) }) { }", rule)).toBe(false);
+  });
+});
+
 // ─── api/reflection-probe-missing-camera ─────────────────────────────────────
 
 describe("api/reflection-probe-missing-camera", () => {
@@ -1317,6 +1329,18 @@ describe("symbols/unknown-parameter", () => {
     expect(unknown("ARScene(planeFindingMode = mode) { }")).toEqual(["planeFindingMode"]);
     expect(unknown("ARScene(childNodes = nodes, cameraExposure = 1f)")).toEqual([]);
     expect(unknown("Scene(engine = engine, childNodes = nodes)")).toEqual([]);
+  });
+
+  it("accepts a player on SceneView and leaves the AR camera to tracking", () => {
+    expect(
+      validateCode(`import io.github.sceneview.camera.rememberCameraPathPlayer
+val player = rememberCameraPathPlayer(path)
+SceneView(cameraPath = player) { }`)
+    ).toEqual([]);
+    expect(hasRule("ARSceneView(cameraPath = player) { }", RULE)).toBe(true);
+    expect(
+      validateCode("SceneView(cameraPaths = player) { }").find((i) => i.rule === RULE)?.message
+    ).toContain("Did you mean `cameraPath`?");
   });
 
   it("accepts camera listening by default and the two audio overrides", () => {

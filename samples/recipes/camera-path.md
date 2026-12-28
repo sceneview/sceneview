@@ -30,12 +30,9 @@ import io.github.sceneview.SceneView
 import io.github.sceneview.camera.CameraPose
 import io.github.sceneview.camera.CameraPoseKeyframe
 import io.github.sceneview.camera.CameraPosePath
-import io.github.sceneview.camera.applyPose
 import io.github.sceneview.camera.rememberCameraPathPlayer
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
-import io.github.sceneview.rememberCameraNode
-import io.github.sceneview.rememberEngine
 
 @OptIn(ExperimentalSceneViewApi::class)
 @Composable
@@ -53,19 +50,13 @@ fun RingFlight() {
         })
     }
     val player = rememberCameraPathPlayer(path)
-    val engine = rememberEngine()
-    val camera = rememberCameraNode(engine) { applyPose(player.pose) }
-    val fly: (Long) -> Unit = { camera.applyPose(player.advanceFrame(it)) }
 
     Column(Modifier.fillMaxSize()) {
         SceneView(
             modifier = Modifier.weight(1f),
-            engine = engine,
-            cameraNode = camera,
-            cameraManipulator = null,
+            cameraPath = player,
             autoCenterContent = false,
             stage = SceneStage.Studio,
-            onAnimationFrame = if (player.isPlaying) fly else null,
         ) {
             val gold = remember(materialLoader) { materialLoader.createColorInstance(Color(0xFFFFB443)) }
             for (ring in rings) {
@@ -80,7 +71,6 @@ fun RingFlight() {
             Slider(value = player.progress, onValueChange = { fraction ->
                 player.pause()
                 player.seekTo(fraction * player.durationSeconds)
-                camera.applyPose(player.pose)
             })
         }
     }
@@ -90,7 +80,6 @@ fun RingFlight() {
 ## How the flight works
 
 - Each `CameraPose` looks down the negative Z axis by default. The path curves through the stops two seconds apart. Move a ring and its keyframe moves with it.
-- `autoCenterContent = false` keeps the rings at their world coordinates. `cameraManipulator = null` gives the path control of the camera.
-- `stage` shows your screen behind the rings and lays a shadow under each. The camera is yours: from 4.88, passing one leaves the rest of the stage in place.
+- `autoCenterContent = false` keeps the rings at their world coordinates.
+- From 4.88, `cameraPath` holds the camera even at the end. A paused seek redraws the view, then the scene can sleep. Pass `null` to return to the orbit controls.
 - `rememberCameraPathPlayer(path, autoPlay = false)` waits for the Play button.
-- `onAnimationFrame` drives playback. Setting it to `null` lets rendering stop when paused, so the slider applies the new pose directly.

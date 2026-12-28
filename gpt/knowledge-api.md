@@ -382,7 +382,8 @@ fun SceneView(
     onAnimationFrame: ((frameTimeNanos: Long) -> Unit)? = null, // drives animation; keeps OnDemand awake until null
     disallowParentIntercept: Boolean = false, // true keeps drags from a scrolling/draggable Compose parent (Android)
     stage: SceneStage = SceneStage.None,   // SceneStage.Studio: see-through, grounded, framed — see "Stage"
-    cameraState: SceneCameraState? = null, // from 4.86, rememberSceneCameraState() for camera.recenter()
+    cameraState: SceneCameraState? = null, // rememberSceneCameraState() for camera.recenter()
+    cameraPath: CameraPathPlayer? = null, // from 4.88, plays and scrubs in world space
     content: (@Composable SceneScope.() -> Unit)? = null
 )
 ```
@@ -467,7 +468,7 @@ presented frame and never keeps the scene awake by itself. The existing overload
 compatibility and hidden from source calls. This callback is Android `SceneView`-specific: `ARSceneView` uses
 its ARCore session loop, and other platforms have separate render loops and callback APIs.
 
-**A camera pose written from `onFrame` is overwritten on the next frame while a `cameraManipulator` is installed:** the loop updates the manipulator, calls its `getTransform()` exactly once, passes that pose through the camera-swap continuity resolver, and applies the resolved transform when it differs from `cameraNode.transform`. Pass `cameraManipulator = null` while a script owns the camera (as `applyCinematicOrbit` requires), or install a manipulator whose `getTransform()` returns the scripted pose—for example, a wrapper around the default manipulator that returns `cameraNode.transform` while the script owns it.
+**Play a camera path** with `val player = rememberCameraPathPlayer(path)` and `SceneView(cameraPath = player)`. The player advances before `onAnimationFrame`, so read `player.seconds` there to animate other objects in sync. For manual camera control such as `applyCinematicOrbit`, pass `cameraManipulator = null` or the manipulator overwrites the pose on the next frame.
 
 **`SceneView(onFrame = …)` and `node.onFrame = { … }` are opposites, despite the name.** `SceneView`'s runs *after* its frame was presented and holds the loop open for nothing — it is an observer. Only a change it writes asks for another frame: a node, a light, or a new material value (materials from 4.83.1). So a motion written there plays until its first half second without a change (a blink that stays on, a fade that starts later), then the scene parks, `onFrame` stops with it, and nothing resumes: drive motion from `onAnimationFrame`. `Node.onFrame` runs *before* the frame is drawn and **pins the loop**: `Node.isFrameActive` reads a non-null slot as a standing request for a frame every tick, because a driver that only runs when a frame happens could never produce the first one. So `node.onFrame = null` is how a node stops asking, and a transform written in it is on screen in the same frame, not one late. Do not generate a `node.onFrame` that merely observes — hold the value in Compose state instead, or the scene never parks. The library's own per-frame work does not use that slot and pins nothing: `BillboardNode` and `TextNode` re-orient only when the camera actually moved, `PhysicsNode` steps internally and reports itself idle once the body sleeps, `rememberModelAnimationState` observes for free.
 
@@ -6684,15 +6685,10 @@ Button(onClick = { animator.play(CameraPath.tour(home)) }) { Text("Tour") }   //
   on the first touch and carries on at that speed; any other manipulator (the default orbit one
   included) gets a 350 ms glide from the move's last frame onto its own pose.
 
-**Pose keyframes — `CameraPosePath` and `CameraPathPlayer`.** Where `CameraPath` keys orbit
-parameters, `CameraPosePath` keys free camera poses (`CameraPose(position, quaternion)`), so a
-move can be a straight line through space — a tracking shot, a dolly — not only an arc around a
-subject. Both implement `CameraTimeline` (`durationSeconds`, `loop`, `poseAt(seconds)`), a
-pure function of time: the same time always gives the same pose, which is what a scrubber and
-a fixed-step offline render rely on. The pose API is `@ExperimentalSceneViewApi` (opt in with
-`@OptIn(ExperimentalSceneViewApi::class)`); `CameraPath` stays stable, and so does reading a
-`CameraTimeline`'s `durationSeconds` and `loop`, but calling its `poseAt` requires the opt-in, and
-so does implementing one (`@SubclassOptInRequired`).
+**Camera paths (Android, 4.88).** Pass `cameraPath = player` to `SceneView`. A paused
+`seekTo` updates the picture and lets the scene sleep. While attached, even at the end, the player
+owns the camera. Pass `null` to restore camera gestures and automatic framing. Use one player per
+view. ARCore owns the AR camera. Use `@OptIn(ExperimentalSceneViewApi::class)` for camera poses.
 
 ```kotlin
 import io.github.sceneview.camera.*
@@ -6708,16 +6704,14 @@ BoxWithConstraints {
             durationSeconds = 12f,
         )
     }
-    val player = rememberCameraPathPlayer(path)            // play(), pause(), toggle(), restart(), seekTo(s), speed, loop
-    SceneView(
-        cameraNode = cameraNode,
-        cameraManipulator = null,                          // the path owns the camera
-        frameRatePolicy = FrameRatePolicy.Continuous(),
-        onFrame = { nanos -> cameraNode.applyPose(player.advanceFrame(nanos)) },
-    ) {
+    val player = rememberCameraPathPlayer(path)  // play(), pause(), toggle(), restart(), speed, loop
+    SceneView(cameraPath = player, autoCenterContent = false) {
         ModelNode(modelInstance = modelInstance)
     }
-    Slider(value = player.progress, onValueChange = { player.seekTo(it * player.durationSeconds) })
+    Slider(value = player.progress, onValueChange = {
+        player.pause()
+        player.seekTo(it * player.durationSeconds)
+    })
 }
 ```
 
@@ -6738,8 +6732,8 @@ BoxWithConstraints {
   number of turns, each lap of 1.5 turns starting where the last one ended), `travelling(from, distance, durationSeconds)` (along the camera's right axis, rotation
   held), `dolly(target, from, toDistance, durationSeconds)` (along the line of sight).
 - `CameraPathPlayer` owns the playhead (`seconds`, `progress`, `isPlaying`, `isFinished`,
-  Compose state) and the count of whole laps played; `advance(dt)` / `advanceFrame(nanos)` move it by wall-clock time, so 30 and
-  120 fps reach the same pose at the same time. A new `timeline` keeps the playhead, wrapped or
+  Compose state). Only call `advance(dt)` or `advanceFrame(nanos)` for a standalone player.
+  A new `timeline` (`CameraPath` or `CameraPosePath`) keeps the playhead, wrapped or
   clamped into its duration at once, and sets `loop` only when the timeline's loop mode differs
   from the old one's. The player keeps a whole lap count and the time within the lap, so a
   `CameraPath.tour(turns = 1.5f)` or an `orbit(turns = 1.5f)` carries on lap after lap with no

@@ -79,6 +79,9 @@ SceneView(
 }
 ```
 
+**[Fly the camera](recipes/camera-path.md) (4.88).** Use `val player = rememberCameraPathPlayer(path)`
+and `SceneView(cameraPath = player)`. A paused `player.seekTo(seconds)` redraws the view. Pass `null` to restore orbit controls.
+
 **[Draw under a finger](recipes/finger-drawing.md) (4.88).** Import `io.github.sceneview.utils.screenToPlane`.
 `view.screenToPlane(x, y, through = node.worldPosition)` returns a world point at the node's depth or
 `null` on a miss. Omit `through` for the origin. Works in 3D and AR.

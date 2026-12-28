@@ -979,6 +979,32 @@ const RULES: Rule[] = [
     },
   },
 
+  {
+    id: "api/camera-path-clock",
+    severity: "warning",
+    check(code) {
+      const blanked = blankCommentsAndStrings(code);
+      return findCalls(blanked, "SceneView").flatMap((call): ValidationIssue[] => {
+        const player = argumentOf(blanked, call, "cameraPath")?.trim();
+        if (!player || !/^[A-Za-z_]\w*$/.test(player)) return [];
+        const advance = /(?<![.\w])(\w+)\s*\.\s*advance(?:Frame)?\s*\(/g;
+        for (const name of ["onFrame", "onAnimationFrame"]) {
+          const callback = argumentOf(blanked, call, name);
+          if (!callback || ![...callback.matchAll(advance)].some((m) => m[1] === player)) continue;
+          return [
+            {
+              rule: "api/camera-path-clock",
+              severity: "warning",
+              message: `\`cameraPath = ${player}\` already advances the player. Remove the manual advance in \`${name}\` and read \`${player}.seconds\` to synchronize other animation.`,
+              line: lineOf(code, call.start),
+            },
+          ];
+        }
+        return [];
+      });
+    },
+  },
+
   // ─── ReflectionProbeNode missing cameraPosition ────────────────────────
   {
     id: "api/reflection-probe-missing-camera",

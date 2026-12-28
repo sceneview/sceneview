@@ -31,6 +31,11 @@ support the project on [Open Collective](https://opencollective.com/sceneview).
 
 ## SceneView 4.87.x → 4.88 (Android)
 
+### Play a camera path
+
+Replace manual `advanceFrame` and `applyPose` calls with [`SceneView(cameraPath = player)`](recipes/camera-path.md).
+Pass `null` to restore camera gestures and framing. If you passed every argument positionally, name the last one `content = …`.
+
 ### Spatial audio follows the screen and camera
 
 Remove the lifecycle effect and the per-frame camera listener update. To keep managing playback

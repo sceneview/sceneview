@@ -682,6 +682,7 @@ internal fun rememberStageState(
     environment: Environment,
     cameraNode: CameraNode,
     cameraManipulator: CameraGestureDetector.CameraManipulator?,
+    allowFraming: Boolean,
     nodeManager: SceneNodeManager,
     requestRender: () -> Unit,
 ): StageState {
@@ -693,7 +694,7 @@ internal fun rememberStageState(
         stage = stage,
         surfaceType = surfaceType,
         isOpaque = isOpaque,
-        leavesCamera = unplaced &&
+        leavesCamera = allowFraming && unplaced &&
             (cameraManipulator == null || StageDefaults.isDefault(cameraManipulator)),
         orbit = cameraManipulator != null,
     )
