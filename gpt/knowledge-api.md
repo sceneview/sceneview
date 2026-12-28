@@ -6805,7 +6805,9 @@ SceneView(
 ) { … }
 ```
 
-To see through the scene without the shadow and the framing, pass both settings instead:
+To see through the scene without the shadow and the framing, pass `isOpaque = false`. Add
+`surfaceType = SurfaceType.TextureSurface` if the app draws a button or a label in front of the scene:
+the default `SurfaceView`, once see-through, lies over the window and the model covers them.
 
 ```kotlin
 SceneView(

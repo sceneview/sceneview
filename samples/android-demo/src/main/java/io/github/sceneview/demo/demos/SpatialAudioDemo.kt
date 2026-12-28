@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,7 +20,6 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -51,7 +51,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
@@ -80,13 +79,15 @@ import io.github.sceneview.demo.demos.internal.FalloffMode
 import io.github.sceneview.demo.demos.internal.SpatialAudioDragSession
 import io.github.sceneview.demo.demos.internal.SpatialAudioStage
 import io.github.sceneview.demo.demos.internal.formatMeasureLength
-import io.github.sceneview.demo.isDemoCompactHeight
+import io.github.sceneview.demo.isDemoShortAndNarrow
 import io.github.sceneview.demo.isDemoSideLayout
 import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.rememberFirstFrameState
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.theme.SceneViewTokens
+import io.github.sceneview.demo.ui.DemoChoiceChip
+import io.github.sceneview.demo.ui.GlassChip
 import io.github.sceneview.demo.theme.demoAccent
 import io.github.sceneview.demo.ui.overMediaEdge
 import io.github.sceneview.material.setColor
@@ -247,7 +248,7 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
     }
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val accentColor = MaterialTheme.demoAccent
-    val compactHeight = isDemoCompactHeight()
+    val shortAndNarrow = isDemoShortAndNarrow()
     val beaconNodes = remember { mutableSetOf<Node>() }
     val touchSlop = LocalViewConfiguration.current.touchSlop
 
@@ -266,7 +267,7 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
         sceneReady = firstFrame.sceneReady,
         contentIssue = firstFrame.contentIssue,
         themedStage = true,
-        peekHeader = if (compactHeight) null else readoutText,
+        peekHeader = if (shortAndNarrow) null else readoutText,
         onResetSettings = {
             falloffMode = FalloffMode.Inverse
             audioEnabled = true
@@ -300,9 +301,9 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
         ),
         bottomOverlay = {
             SpatialAudioHudPill(
-                // On a phone held sideways there is one row to spare, not two: the advice gives way to
-                // the distance and the volume.
-                label = if (compactHeight) readoutText else stringResource(R.string.demo_spatial_audio_hud_headphones),
+                // On short narrow split windows there is only one row to spare: the advice gives
+                // way to the distance and the volume readout.
+                label = if (shortAndNarrow) readoutText else stringResource(R.string.demo_spatial_audio_hud_headphones),
                 left = gain * leftShare,
                 right = gain * rightShare,
                 falloffMode = falloffMode,
@@ -311,7 +312,6 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
         },
         controls = {
             HintText(stringResource(R.string.demo_spatial_audio_hint))
-            Spacer(modifier = Modifier.height(SceneViewTokens.Space.md))
             FalloffSelector(
                 falloffMode = falloffMode,
                 onSelect = { falloffMode = it },
@@ -671,7 +671,7 @@ private fun SceneScope.ListenerFigure(
 }
 
 @Composable
-private fun SpatialAudioHudPill(
+internal fun SpatialAudioHudPill(
     label: String,
     left: Float,
     right: Float,
@@ -724,12 +724,13 @@ private fun SpatialAudioHudPill(
         // current value, not a box that is ticked for one curve and empty for the other.
         val falloffLabel = stringResource(R.string.demo_spatial_audio_falloff_label)
         val modeLabel = stringResource(falloffMode.label)
-        FilterChip(
+        GlassChip(
+            label = modeLabel,
             selected = true,
+            toggle = false,
+            role = Role.Button,
             onClick = { onSelectFalloff(falloffMode.other) },
-            label = { Text(text = modeLabel, modifier = Modifier.clearAndSetSemantics { }) },
             modifier = Modifier.semantics {
-                role = Role.Button
                 contentDescription = falloffLabel
                 stateDescription = modeLabel
             },
@@ -756,19 +757,16 @@ private fun EarMeter(level: Float, modifier: Modifier) {
 
 @Composable
 private fun FalloffSelector(falloffMode: FalloffMode, onSelect: (FalloffMode) -> Unit) {
-    Text(
-        stringResource(R.string.demo_spatial_audio_falloff_label),
-        style = MaterialTheme.typography.labelLarge,
-    )
-    Row(
+    SettingsSection(stringResource(R.string.demo_spatial_audio_falloff_label))
+    FlowRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
     ) {
         FalloffMode.entries.forEach { mode ->
-            FilterChip(
+            DemoChoiceChip(
+                label = stringResource(mode.label),
                 selected = falloffMode == mode,
                 onClick = { onSelect(mode) },
-                label = { Text(stringResource(mode.label)) },
             )
         }
     }

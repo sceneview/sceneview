@@ -1,7 +1,5 @@
 package io.github.sceneview.demo.demos
 
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import io.github.sceneview.demo.demos.internal.formatMeasureLength
@@ -28,8 +26,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import io.github.sceneview.demo.ui.DemoChoiceChip
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -370,13 +368,6 @@ private fun ProductPagePill(text: String, modifier: Modifier = Modifier) {
     )
 }
 
-/** The colour of the upper. Its ring keeps the near-black one visible on the dark theme. */
-@Composable
-private fun ProductPageSwatch(color: Color) {
-    Box(Modifier.size(SceneViewTokens.Space.md).clip(CircleShape).background(color)
-        .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape))
-}
-
 /** Hoisted controls can be exercised on the JVM without creating a Filament engine. */
 @Composable
 internal fun ProductPageDetails(
@@ -406,9 +397,12 @@ internal fun ProductPageDetails(
             Text(stringResource(R.string.product_page_colour), style = MaterialTheme.typography.titleMedium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm)) {
                 variants.forEach { name ->
-                    FilterChip(selected = name == selectedVariant, onClick = { onVariantChange(name) },
-                        label = { Text(productPageVariantLabel(name)) },
-                        leadingIcon = productPageVariantColor(name)?.let { color -> { ProductPageSwatch(color) } })
+                    DemoChoiceChip(
+                        label = productPageVariantLabel(name),
+                        selected = name == selectedVariant,
+                        swatch = productPageVariantColor(name),
+                        onClick = { onVariantChange(name) },
+                    )
                 }
             }
         }

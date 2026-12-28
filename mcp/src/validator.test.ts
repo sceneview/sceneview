@@ -622,7 +622,7 @@ describe("api/light-out-of-reach", () => {
 });
 
 describe("api/transparent-scene-surface", () => {
-  it("flags a transparent scene on the surface that hides what is behind it", () => {
+  it("flags a transparent scene on the surface that covers what is in front of it", () => {
     const RULE = "api/transparent-scene-surface";
     const texture = "surfaceType = SurfaceType.TextureSurface";
     expect(hasRule("SceneView(modifier = modifier, isOpaque = false) { }", RULE)).toBe(true);

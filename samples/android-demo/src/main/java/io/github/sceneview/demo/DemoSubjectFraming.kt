@@ -61,6 +61,16 @@ internal fun isDemoCompactHeight(): Boolean =
 internal fun isDemoSideLayout(): Boolean =
     isDemoCompactHeight() && LocalConfiguration.current.screenWidthDp >= DEMO_COMPACT_WIDTH_DP
 
+/**
+ * Landscape phones and wide short windows (`height < 600 dp`, `width >= 600 dp`) swap Home's
+ * bottom navigation stack for floating top tabs and a corner dock.
+ */
+@Composable
+@ReadOnlyComposable
+internal fun isLandscapeHome(): Boolean =
+    LocalConfiguration.current.screenHeightDp < HOME_LANDSCAPE_MAX_HEIGHT_DP &&
+        LocalConfiguration.current.screenWidthDp >= DEMO_COMPACT_WIDTH_DP
+
 /** A short split window still has to fit its controls below the scene. */
 @Composable
 @ReadOnlyComposable
@@ -271,6 +281,8 @@ internal const val DEMO_COMPACT_HEIGHT_DP = 480
  * Read through [isDemoSideLayout].
  */
 internal const val DEMO_COMPACT_WIDTH_DP = 600
+
+private const val HOME_LANDSCAPE_MAX_HEIGHT_DP = 600
 
 /**
  * Fraction of the frame a demo's subject should span, the Model Viewer's own framing

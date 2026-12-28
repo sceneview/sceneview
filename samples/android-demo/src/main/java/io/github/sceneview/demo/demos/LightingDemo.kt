@@ -2,39 +2,24 @@ package io.github.sceneview.demo.demos
 
 import android.text.format.DateFormat
 import androidx.annotation.StringRes
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BlurOn
-import androidx.compose.material.icons.filled.Lens
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -44,9 +29,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -55,10 +38,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import com.google.android.filament.LightManager
 import com.google.android.filament.View
 import com.google.android.filament.View.AntiAliasing
@@ -82,16 +61,16 @@ import io.github.sceneview.demo.demos.internal.formatSolarTime
 import io.github.sceneview.demo.demos.internal.rememberCommittedLightingStage
 import io.github.sceneview.demo.fitOrbitRadius
 import io.github.sceneview.demo.initialDemoMode
-import io.github.sceneview.demo.isDemoCompactHeight
 import io.github.sceneview.demo.isDemoShortAndNarrow
 import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.demo.rememberFirstFrameState
 import io.github.sceneview.demo.rememberHeroOrbitCameraManipulator
-import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.ConnectedChoiceRow
-import io.github.sceneview.demo.ui.GlassChipBar
+import io.github.sceneview.demo.ui.DemoChoiceChip
+import io.github.sceneview.demo.ui.SceneViewIcons
+import io.github.sceneview.demo.ui.StageModePill
 import io.github.sceneview.environment.Environment
 import io.github.sceneview.environment.rememberHDREnvironment
 import io.github.sceneview.math.Position
@@ -214,7 +193,6 @@ fun LightingDemo(onBack: () -> Unit) {
     val stageHeight = maxOf(heroExtent.y, LightingStage.PROBE_RADIUS * 2f)
     val orbitTarget = Position(y = heroBaseY + stageHeight * 0.46f)
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val compactHeight = isDemoCompactHeight()
     val context = LocalContext.current
     val locale = LocalLocale.current.platformLocale
     val timeFormat = remember(context, locale) { DateFormat.getTimeFormat(context) }
@@ -324,7 +302,7 @@ fun LightingDemo(onBack: () -> Unit) {
         sceneReady = firstFrame.sceneReady,
         contentIssue = firstFrame.contentIssue,
         loadingLabel = stringResource(R.string.demo_lighting_loading),
-        peekHeader = if (compactHeight) null else when (activeStage.rig) {
+        peekHeader = if (isDemoShortAndNarrow()) null else when (activeStage.rig) {
             LightingRig.Image -> stringResource(
                 R.string.demo_lighting_status_image,
                 stringResource(activeStage.environmentOption.label),
@@ -344,7 +322,7 @@ fun LightingDemo(onBack: () -> Unit) {
         },
         bottomOverlay = if (isDemoShortAndNarrow()) null else {
             {
-                OnStageRigPill(current = rig, loading = lightingPending, onSelect = selectRig)
+                OnStageRigPill(current = rig, onSelect = selectRig)
             }
         },
         onResetSettings = {
@@ -386,7 +364,7 @@ fun LightingDemo(onBack: () -> Unit) {
                 onClick = { fogEnabled = !fogEnabled },
             ),
             DockItem(
-                icon = Icons.Filled.Lens,
+                icon = SceneViewIcons.Reflections,
                 label = stringResource(R.string.demo_lighting_section_reflections),
                 selected = probeEnabled,
                 onClick = { setProbeEnabled(!probeEnabled) },
@@ -637,7 +615,7 @@ fun LightingDemo(onBack: () -> Unit) {
  * opening the file to learn SceneView lighting reach the stage and rigs first.
  */
 @Composable
-private fun LightingSettingsControls(
+internal fun LightingSettingsControls(
     rig: LightingRig,
     onSelectRig: (LightingRig) -> Unit,
     environmentOption: LightingStage.EnvironmentOption,
@@ -688,20 +666,12 @@ private fun LightingSettingsControls(
     onDitheringEnabledChange: (Boolean) -> Unit,
 ) {
     RigSelector(rig, onSelectRig)
-    Text(
-        text = stringResource(rig.explainerRes),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+    HintText(stringResource(rig.explainerRes))
     Spacer(modifier = Modifier.height(SceneViewTokens.Space.md))
 
     when (rig) {
         LightingRig.Image -> {
-            Text(
-                stringResource(R.string.demo_lighting_environment),
-                style = MaterialTheme.typography.labelLarge,
-            )
-            Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
+            SettingsSection(stringResource(R.string.demo_lighting_environment), first = true)
             EnvironmentSwatches(
                 selected = environmentOption,
                 loading = lightingPending,
@@ -719,22 +689,24 @@ private fun LightingSettingsControls(
                 decimals = 0,
                 unit = "lux",
             )
-            Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
-            LabeledSlider(
-                label = stringResource(R.string.demo_lighting_rotation),
-                value = environmentRotation,
-                onValueChange = onEnvironmentRotationChange,
-                valueRange = 0f..360f,
-                decimals = 0,
-                unit = "°",
-                enabled = !showSky,
-            )
-            HintText(stringResource(R.string.demo_lighting_rotation_hint))
             SwitchRow(
                 label = stringResource(R.string.demo_lighting_sky),
                 checked = showSky,
                 onCheckedChange = onShowSkyChange,
             )
+            AnimatedVisibility(visible = !showSky, enter = fadeIn(), exit = fadeOut()) {
+                LabeledSlider(
+                    label = stringResource(R.string.demo_lighting_rotation),
+                    value = environmentRotation,
+                    onValueChange = onEnvironmentRotationChange,
+                    valueRange = 0f..360f,
+                    decimals = 0,
+                    unit = "°",
+                )
+            }
+            AnimatedVisibility(visible = showSky, enter = fadeIn(), exit = fadeOut()) {
+                HintText(stringResource(R.string.demo_lighting_rotation_hint))
+            }
         }
 
         LightingRig.Studio -> {
@@ -755,14 +727,9 @@ private fun LightingSettingsControls(
                 decimals = 0,
                 unit = "cd",
             )
-            Spacer(modifier = Modifier.height(SceneViewTokens.Space.md))
-            Text(
-                stringResource(R.string.demo_lighting_key_color),
-                style = MaterialTheme.typography.labelLarge,
-            )
-            Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
+            SettingsSection(stringResource(R.string.demo_lighting_key_color))
             KeyColorSwatches(selected = keyColor, onSelect = onKeyColorChange)
-            Spacer(modifier = Modifier.height(SceneViewTokens.Space.md))
+            Spacer(modifier = Modifier.height(SceneViewTokens.Space.xs))
             SwitchRow(
                 label = stringResource(R.string.demo_lighting_fill),
                 checked = fillEnabled,
@@ -794,7 +761,7 @@ private fun LightingSettingsControls(
         }
     }
 
-    Spacer(modifier = Modifier.height(SceneViewTokens.Space.md))
+    Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
     LabeledSlider(
         label = stringResource(R.string.demo_lighting_exposure),
         value = exposure,
@@ -803,25 +770,24 @@ private fun LightingSettingsControls(
         decimals = 2,
     )
 
-    Spacer(modifier = Modifier.height(SceneViewTokens.Space.md))
-    SectionHeader(stringResource(R.string.demo_lighting_section_reflections))
+    SettingsSection(stringResource(R.string.demo_lighting_section_reflections))
     HintText(stringResource(R.string.demo_lighting_probe_hint))
     SwitchRow(
         label = stringResource(R.string.demo_lighting_probe),
         checked = probeEnabled,
         onCheckedChange = onProbeEnabledChange,
     )
-    LabeledSlider(
-        label = stringResource(R.string.demo_lighting_probe_zone),
-        value = probeZone,
-        onValueChange = onProbeZoneChange,
-        valueRange = LightingStage.PROBE_ZONE_MIN..LightingStage.PROBE_ZONE_MAX,
-        valueText = formatMeasureLength(probeZone, LocalLocale.current.platformLocale),
-        enabled = probeEnabled,
-    )
+    AnimatedVisibility(visible = probeEnabled, enter = fadeIn(), exit = fadeOut()) {
+        LabeledSlider(
+            label = stringResource(R.string.demo_lighting_probe_zone),
+            value = probeZone,
+            onValueChange = onProbeZoneChange,
+            valueRange = LightingStage.PROBE_ZONE_MIN..LightingStage.PROBE_ZONE_MAX,
+            valueText = formatMeasureLength(probeZone, LocalLocale.current.platformLocale),
+        )
+    }
 
-    Spacer(modifier = Modifier.height(SceneViewTokens.Space.md))
-    SectionHeader(stringResource(R.string.demo_lighting_section_frame))
+    SettingsSection(stringResource(R.string.demo_lighting_section_frame))
     HintText(stringResource(R.string.demo_lighting_ssao_hint))
     SwitchRow(
         label = stringResource(R.string.demo_lighting_ssao),
@@ -833,26 +799,26 @@ private fun LightingSettingsControls(
         checked = fogEnabled,
         onCheckedChange = onFogEnabledChange,
     )
-    LabeledSlider(
-        label = stringResource(R.string.demo_lighting_fog_density),
-        value = fogDensity,
-        onValueChange = onFogDensityChange,
-        valueRange = 0f..FOG_DENSITY_MAX,
-        decimals = 2,
-        enabled = fogEnabled,
-    )
-    Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
-    Row(horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm)) {
-        LightingStage.fogColors.forEach { option ->
-            FilterChip(
-                selected = fogColor == option,
-                onClick = { onFogColorChange(option) },
-                label = { Text(stringResource(option.label)) },
-                enabled = fogEnabled,
+    AnimatedVisibility(visible = fogEnabled, enter = fadeIn(), exit = fadeOut()) {
+        Column(verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs)) {
+            LabeledSlider(
+                label = stringResource(R.string.demo_lighting_fog_density),
+                value = fogDensity,
+                onValueChange = onFogDensityChange,
+                valueRange = 0f..FOG_DENSITY_MAX,
+                decimals = 2,
             )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs)) {
+                LightingStage.fogColors.forEach { option ->
+                    DemoChoiceChip(
+                        label = stringResource(option.label),
+                        selected = fogColor == option,
+                        onClick = { onFogColorChange(option) },
+                    )
+                }
+            }
         }
     }
-    Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
     SwitchRow(
         label = stringResource(R.string.demo_lighting_msaa),
         checked = msaaEnabled,
@@ -909,46 +875,18 @@ private fun RigSelector(current: LightingRig, onRigChange: (LightingRig) -> Unit
 }
 
 /**
- * Direct on-stage rig switcher (`Image | Studio | Sun`) floating in frosted glass above the dock
- * so first-time visitors can compare all three lighting rigs in one tap without opening Settings.
+ * Direct on-stage rig switcher (`Image | Studio | Sun`) using the shared monochrome [StageModePill]
+ * so every mode control across the demos wears one unmistakable capsule style.
  */
 @Composable
-private fun OnStageRigPill(current: LightingRig, loading: Boolean, onSelect: (LightingRig) -> Unit) {
-    val chrome = LocalStageChrome.current
-    val pillShape = RoundedCornerShape(SceneViewTokens.Radius.full)
-    GlassChipBar(
-        modifier = Modifier.selectableGroup(),
-        contentPadding = PaddingValues(SceneViewTokens.Space.xs),
-        scrollable = false,
-    ) {
-        LightingRig.entries.forEach { option ->
-            val selected = option == current
-            Box(
-                modifier = Modifier
-                    .heightIn(min = 40.dp)
-                    .clip(pillShape)
-                    .then(
-                        if (selected) Modifier.background(chrome.accent) else Modifier,
-                    )
-                    .selectable(
-                        selected = selected,
-                        role = Role.Tab,
-                        onClick = { onSelect(option) },
-                    )
-                    .padding(horizontal = SceneViewTokens.Space.md, vertical = SceneViewTokens.Space.xs),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (selected && loading) androidx.compose.material3.CircularProgressIndicator(
-                    Modifier.size(16.dp), color = chrome.onAccent, strokeWidth = 2.dp,
-                ) else Text(
-                    text = stringResource(option.labelRes),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = if (selected) MaterialTheme.colorScheme.onPrimary else chrome.onGlass,
-                    maxLines = 1,
-                )
-            }
-        }
-    }
+internal fun OnStageRigPill(current: LightingRig, onSelect: (LightingRig) -> Unit) {
+    StageModePill(
+        options = LightingRig.entries,
+        selected = current,
+        onSelect = onSelect,
+        label = { stringResource(it.labelRes) },
+        adaptive = true,
+    )
 }
 
 /**
@@ -956,17 +894,21 @@ private fun OnStageRigPill(current: LightingRig, loading: Boolean, onSelect: (Li
  * how the eye tells a sunset from an overcast without reading a word.
  */
 @Composable
-private fun EnvironmentSwatches(
+internal fun EnvironmentSwatches(
     selected: LightingStage.EnvironmentOption,
     loading: Boolean,
     onSelect: (LightingStage.EnvironmentOption) -> Unit,
 ) {
-    // Seven 34 dp circles plus gaps overflow the sheet on the narrowest phones, and a clipped
-    // swatch is an environment the user cannot reach — so the row scrolls rather than truncates.
     ScrollingRow(Modifier.selectableGroup()) {
         LightingStage.environments.forEach { option ->
             val sky = Brush.verticalGradient(listOf(option.swatchTop, option.swatchBottom))
-            Swatch(sky, stringResource(option.label), option == selected, loading) { onSelect(option) }
+            ColorSwatch(
+                fill = sky,
+                label = stringResource(option.label),
+                selected = option == selected,
+                loading = loading,
+                onClick = { onSelect(option) },
+            )
         }
     }
     Spacer(modifier = Modifier.height(SceneViewTokens.Space.xs))
@@ -982,98 +924,17 @@ private fun KeyColorSwatches(
         modifier = Modifier
             .fillMaxWidth()
             .selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.md),
+        horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
     ) {
         LightingStage.keyColors.forEach { option ->
-            Swatch(SolidColor(option.swatch), stringResource(option.label), option == selected) { onSelect(option) }
+            ColorSwatch(
+                fill = SolidColor(option.swatch),
+                label = stringResource(option.label),
+                selected = option == selected,
+                onClick = { onSelect(option) },
+            )
         }
     }
-}
-
-/** One round choice of a colour or a sky, ringed in the accent when it is the one [selected]. */
-@Composable
-private fun Swatch(fill: Brush, label: String, selected: Boolean, loading: Boolean = false, onClick: () -> Unit) {
-    val ring = if (selected) {
-        Modifier.border(SWATCH_SELECTED_BORDER, MaterialTheme.colorScheme.primary, CircleShape)
-    } else {
-        Modifier.border(SWATCH_BORDER, MaterialTheme.colorScheme.outlineVariant, CircleShape)
-    }
-    Box(
-        modifier = Modifier
-            .size(SWATCH_SIZE)
-            .clip(CircleShape)
-            .background(fill, CircleShape)
-            .then(ring)
-            .clickable(onClick = onClick)
-            .semantics { contentDescription = label },
-        contentAlignment = Alignment.Center,
-    ) {
-        if (selected && loading) androidx.compose.material3.CircularProgressIndicator(
-            Modifier.size(20.dp), strokeWidth = 2.dp,
-        )
-    }
-}
-
-/**
- * A label + switch row that is toggleable as a whole — tapping the words flips the state, and
- * UiAutomator finds one clickable ancestor instead of hunting the thumb. [hint] is a second,
- * smaller line under the label.
- */
-@Composable
-internal fun SwitchRow(
-    label: String,
-    checked: Boolean,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    hint: String? = null,
-    onCheckedChange: (Boolean) -> Unit,
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .toggleable(value = checked, enabled = enabled, onValueChange = onCheckedChange),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (hint == null) {
-            Text(label, style = MaterialTheme.typography.bodyLarge)
-        } else {
-            Column(Modifier.weight(1f).padding(end = SceneViewTokens.Space.md)) {
-                Text(label, style = MaterialTheme.typography.bodyLarge)
-                HintText(hint)
-            }
-        }
-        Switch(checked = checked, enabled = enabled, onCheckedChange = null)
-    }
-}
-
-@Composable
-private fun SectionHeader(text: String) {
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-    Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.fillMaxWidth(),
-    )
-    Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
-}
-
-/** The small, quiet line that explains the controls around it. */
-@Composable
-internal fun HintText(text: String) {
-    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-}
-
-/** A line of choices, chips or swatches, that scrolls sideways when they do not all fit. */
-@Composable
-internal fun ScrollingRow(modifier: Modifier = Modifier, choices: @Composable RowScope.() -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).then(modifier),
-        horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
-        content = choices,
-    )
 }
 
 /** Low hero elevation for Lighting's dial-forward framing (independent of ProductConfigurator). */
@@ -1115,8 +976,3 @@ private const val RIG_FALLOFF = 6f
 // whatever colour the key is gelled.
 private val FILL_COLOR = colorOf(0.62f, 0.72f, 0.92f)
 private val RIM_COLOR = colorOf(0.86f, 0.92f, 1f)
-
-/** Swatch geometry. 34 dp inside a 48 dp row keeps the touch target legal without a grid. */
-private val SWATCH_SIZE = 34.dp
-private val SWATCH_BORDER = 1.dp
-private val SWATCH_SELECTED_BORDER = 3.dp

@@ -34,7 +34,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -53,7 +52,7 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.Role
+import io.github.sceneview.demo.ui.DemoChoiceChip
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -992,41 +991,12 @@ private fun FeelControls(
                 horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
             ) {
                 itemsIndexed(FeelMaterial.entries, key = { _, kind -> kind.name }) { _, kind ->
-                    val isSelected = kind == selected
-                    Row(
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (isSelected) colors.primary.copy(alpha = 0.14f) else colors.surfaceContainerHigh,
-                            )
-                            .border(
-                                width = if (isSelected) 1.5.dp else 1.dp,
-                                color = if (isSelected) colors.primary else colors.outlineVariant,
-                                shape = CircleShape,
-                            )
-                            .selectable(
-                                selected = isSelected,
-                                role = Role.RadioButton,
-                                onClick = { choose(kind) },
-                            )
-                            .padding(start = 10.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Box(
-                            Modifier
-                                .size(22.dp)
-                                .clip(CircleShape)
-                                .background(materialSwatchBrush(kind))
-                                .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape),
-                        )
-                        Text(
-                            text = materialName(kind),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = if (isSelected) colors.onSurface else colors.onSurfaceVariant,
-                        )
-                    }
+                    DemoChoiceChip(
+                        label = materialName(kind),
+                        selected = kind == selected,
+                        swatchBrush = materialSwatchBrush(kind),
+                        onClick = { choose(kind) },
+                    )
                 }
             }
         }

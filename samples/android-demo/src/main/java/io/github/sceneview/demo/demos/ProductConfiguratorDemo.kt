@@ -30,7 +30,6 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.TouchApp
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -100,6 +99,7 @@ import io.github.sceneview.demo.rememberFirstFrameState
 import io.github.sceneview.demo.rememberHeroOrbitCameraManipulator
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.ConnectedChoiceRow
+import io.github.sceneview.demo.ui.DemoChoiceChip
 import io.github.sceneview.demo.ui.ScrollingChipRow
 import io.github.sceneview.demo.ui.viewer.ShowroomFloor
 import io.github.sceneview.demo.ui.viewer.ShowroomMath
@@ -142,7 +142,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private enum class ConfiguratorTrayTab { Parts, Editions }
+internal enum class ConfiguratorTrayTab { Parts, Editions }
 
 private const val HERO_SPIN_MILLIS: Int = 36_000
 private const val PART_PULSE_DURATION_MS: Int = 420
@@ -558,7 +558,7 @@ fun ProductConfiguratorDemo(onBack: () -> Unit) {
 }
 
 @Composable
-private fun ConfiguratorBottomPanel(
+internal fun ConfiguratorBottomPanel(
     selectedPartLabel: String?,
     selectedOverride: PartStyleOverride,
     activeRole: ConfiguratorPartRole?,
@@ -601,7 +601,10 @@ private fun ConfiguratorBottomPanel(
             color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
             border = BorderStroke(SceneViewTokens.Glass.borderWidth, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
         ) {
-            Column(Modifier.padding(vertical = SceneViewTokens.Space.sm), verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs)) {
+            Column(
+                Modifier.padding(vertical = if (side) SceneViewTokens.Space.xs else SceneViewTokens.Space.sm),
+                verticalArrangement = Arrangement.spacedBy(if (side) 0.dp else SceneViewTokens.Space.xs),
+            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = SceneViewTokens.Space.md),
                     verticalAlignment = Alignment.CenterVertically,
@@ -616,7 +619,7 @@ private fun ConfiguratorBottomPanel(
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 2,
+                        maxLines = if (side) 1 else 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }.testTag("configurator-selected-label"),
                     )
@@ -646,20 +649,19 @@ private fun ConfiguratorBottomPanel(
                     modifier = Modifier.padding(horizontal = SceneViewTokens.Space.md),
                 )
 
-                val chipShape = RoundedCornerShape(SceneViewTokens.Radius.full)
                 when (activeTab) {
                     ConfiguratorTrayTab.Parts -> Column {
                         ScrollingChipRow(
                             Modifier.selectableGroup(),
                             spacing = SceneViewTokens.Space.xs,
                             verticalSpacing = 0.dp,
+                            wrapInSideLayout = false,
                         ) {
                             ConfiguratorPartRole.entries.forEach { role ->
-                                FilterChip(
+                                DemoChoiceChip(
+                                    label = stringResource(role.labelRes),
                                     selected = activeRole == role,
                                     onClick = { onSelectRole(role) },
-                                    label = { Text(stringResource(role.labelRes), maxLines = 1) },
-                                    shape = chipShape,
                                     modifier = Modifier.testTag("configurator-part-${role.name.lowercase()}"),
                                 )
                             }
@@ -668,13 +670,13 @@ private fun ConfiguratorBottomPanel(
                             Modifier.selectableGroup(),
                             spacing = SceneViewTokens.Space.xs,
                             verticalSpacing = 0.dp,
+                            wrapInSideLayout = false,
                         ) {
                             ConfiguratorFinish.entries.forEach { finish ->
-                                FilterChip(
+                                DemoChoiceChip(
+                                    label = stringResource(finish.labelRes),
                                     selected = selectedOverride.finish == finish,
                                     onClick = { onSelectFinish(finish) },
-                                    label = { Text(stringResource(finish.labelRes), maxLines = 1) },
-                                    shape = chipShape,
                                     modifier = Modifier.testTag("configurator-finish-${finish.name.lowercase()}"),
                                 )
                             }
@@ -683,6 +685,7 @@ private fun ConfiguratorBottomPanel(
                             Modifier.selectableGroup(),
                             spacing = 0.dp,
                             verticalSpacing = 0.dp,
+                            wrapInSideLayout = false,
                         ) {
                             val activeSwatchKey = selectedOverride.swatchKey ?: "original"
                             CONFIGURATOR_SWATCHES.forEach { swatch ->
@@ -691,7 +694,7 @@ private fun ConfiguratorBottomPanel(
                         }
                     }
 
-                    ConfiguratorTrayTab.Editions -> Column(verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs)) {
+                    ConfiguratorTrayTab.Editions -> Column(verticalArrangement = Arrangement.spacedBy(if (side) 0.dp else SceneViewTokens.Space.xs)) {
                         if (variantNames.isNotEmpty()) {
                             Text(
                                 text = stringResource(R.string.product_configurator_editions_heading),
@@ -703,13 +706,13 @@ private fun ConfiguratorBottomPanel(
                                 Modifier.selectableGroup(),
                                 spacing = SceneViewTokens.Space.xs,
                                 verticalSpacing = 0.dp,
+                                wrapInSideLayout = false,
                             ) {
                                 variantNames.forEachIndexed { index, name ->
-                                    FilterChip(
+                                    DemoChoiceChip(
+                                        label = name,
                                         selected = selectedVariantIndex == index,
                                         onClick = { onSelectEdition(index) },
-                                        label = { Text(name, maxLines = 1) },
-                                        shape = chipShape,
                                         modifier = Modifier.testTag("configurator-edition-$index"),
                                     )
                                 }
@@ -725,13 +728,13 @@ private fun ConfiguratorBottomPanel(
                             Modifier.selectableGroup(),
                             spacing = SceneViewTokens.Space.xs,
                             verticalSpacing = 0.dp,
+                            wrapInSideLayout = false,
                         ) {
                             ConfiguratorLighting.entries.forEach { env ->
-                                FilterChip(
+                                DemoChoiceChip(
+                                    label = stringResource(env.labelRes),
                                     selected = activeLighting == env,
                                     onClick = { onSelectLighting(env) },
-                                    label = { Text(stringResource(env.labelRes), maxLines = 1) },
-                                    shape = chipShape,
                                 )
                             }
                         }

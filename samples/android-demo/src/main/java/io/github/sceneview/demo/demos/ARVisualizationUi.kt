@@ -15,13 +15,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.google.ar.core.TrackingFailureReason
 import io.github.sceneview.demo.DemoBottomOverlayScope
@@ -29,6 +31,7 @@ import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.DemoStatusBanner
 import io.github.sceneview.demo.common.DemoStatusTone
 import io.github.sceneview.demo.common.ForcedTrackingFailure
+import io.github.sceneview.sample.ui.StudioSlider
 
 /**
  * Why ARCore lost tracking, for as long as it is lost. [reason] is what
@@ -103,7 +106,17 @@ internal fun CameraOverlayControls(
         Text(startLabel, style = type.bodyMedium)
         Text(endLabel, style = type.bodyMedium)
     }
-    Slider(value = value, onValueChange = onValueChange, enabled = enabled, modifier = Modifier.fillMaxWidth())
+    StudioSlider(
+        value = value,
+        onValueChange = onValueChange,
+        enabled = enabled,
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics {
+                contentDescription = "$startLabel – $endLabel"
+                stateDescription = caption
+            },
+    )
     Text(caption, style = type.labelMedium)
 }
 

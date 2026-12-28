@@ -6,21 +6,15 @@ import io.github.sceneview.demo.demos.internal.formatMeasureLength
 import androidx.compose.ui.platform.LocalLocale
 import io.github.sceneview.demo.common.placement.extentScaledTo
 import io.github.sceneview.demo.demos.internal.DemoSubjects
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.OpenWith
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -344,7 +338,7 @@ fun CameraAndGesturesDemo(onBack: () -> Unit) {
         sceneReady = firstFrame.sceneReady,
         contentIssue = firstFrame.contentIssue,
         loadingLabel = stringResource(R.string.camera_gestures_loading),
-        onReset = resetAll,
+        onResetSettings = resetAll,
         // The stage sky follows the theme, so the chrome over it does too (`DESIGN.md` → Themed
         // stage): light glass on the light sky, the media glass on the dark one.
         themedStage = true,
@@ -389,28 +383,12 @@ fun CameraAndGesturesDemo(onBack: () -> Unit) {
 
             Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
 
-            // Toggleable on the whole row so the label is part of the target and UiAutomator finds
-            // one clickable ancestor — the same contract every other demo switch uses.
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .toggleable(value = inertia, onValueChange = { inertia = it }),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.camera_gestures_control_inertia),
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                    Text(
-                        text = stringResource(R.string.camera_gestures_control_inertia_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Switch(checked = inertia, onCheckedChange = null)
-            }
+            SwitchRow(
+                label = stringResource(R.string.camera_gestures_control_inertia),
+                hint = stringResource(R.string.camera_gestures_control_inertia_hint),
+                checked = inertia,
+                onCheckedChange = { inertia = it },
+            )
         },
         topOverlay = {
             CameraHud(

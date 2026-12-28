@@ -1287,9 +1287,9 @@ const RULES: Rule[] = [
     },
   },
 
-  // ─── A transparent scene on the surface that hides what is behind it ────
+  // ─── A transparent scene on the surface that covers what is in front of it ────
   {
-    // A SurfaceView cuts a hole in the window: what Compose draws there is not shown.
+    // Filament puts a see-through SurfaceView over the window, in front of what Compose draws there.
     id: "api/transparent-scene-surface",
     severity: "warning",
     check(code) {
@@ -1307,7 +1307,7 @@ const RULES: Rule[] = [
             severity: "warning",
             rule: "api/transparent-scene-surface",
             message:
-              "`isOpaque = false` alone shows black: the default `SurfaceType.Surface` hides what Compose draws behind the scene. Add `surfaceType = SurfaceType.TextureSurface` (`import io.github.sceneview.SurfaceType`).",
+              "`isOpaque = false` on the default `SurfaceType.Surface` puts the scene over the window: the model covers the buttons and labels drawn in front of it. If there are any, add `surfaceType = SurfaceType.TextureSurface` (`import io.github.sceneview.SurfaceType`).",
             line: lineOf(code, call.start),
           },
         ];

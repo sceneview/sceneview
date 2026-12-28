@@ -7,6 +7,7 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -22,12 +23,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.rounded.Height
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -80,8 +77,10 @@ import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.theme.ShowroomPalette
 import io.github.sceneview.demo.theme.withAtelierMono
-import io.github.sceneview.demo.ui.ConnectedChoiceRow
 import io.github.sceneview.demo.ui.GlassSurface
+import io.github.sceneview.demo.ui.StageModePill
+import io.github.sceneview.demo.ui.stageSliderColors
+import io.github.sceneview.sample.ui.StudioSlider
 import io.github.sceneview.demo.ui.viewer.ShowroomMath
 import io.github.sceneview.demo.ui.viewer.ShowroomStage
 import io.github.sceneview.demo.ui.viewer.ShowroomToneMapping
@@ -406,7 +405,7 @@ fun ContactShadowPreviewDemo(onBack: () -> Unit) {
         sceneReady = firstFrame.sceneReady,
         contentIssue = firstFrame.contentIssue,
         themedStage = true,
-        onReset = {
+        onResetSettings = {
             motionState.clearTransientMotion()
             demoState.reset()
         },
@@ -619,13 +618,15 @@ internal fun ContactShadowControls(
         .padding(horizontal = if (isDemoSideLayout()) 0.dp else SceneViewTokens.Space.lg)
         .absorbRemainingPointerEvents()
     val selector: @Composable (Modifier) -> Unit = { modifier ->
-        ConnectedChoiceRow(
-            options = ContactShadowSurfaceMode.entries,
-            selected = mode,
-            onSelect = onSelect,
-            label = { stringResource(it.labelRes) },
-            modifier = modifier,
-        )
+        Box(modifier = modifier, contentAlignment = Alignment.Center) {
+            StageModePill(
+                options = ContactShadowSurfaceMode.entries,
+                selected = mode,
+                onSelect = onSelect,
+                label = { stringResource(it.labelRes) },
+                adaptive = true,
+            )
+        }
     }
     val spacing = Arrangement.spacedBy(SceneViewTokens.Space.sm)
     if (isDemoShortAndNarrow()) {
@@ -641,7 +642,6 @@ internal fun ContactShadowControls(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun LiftScrubberBar(
     gapMeters: () -> Float,
@@ -654,14 +654,7 @@ internal fun LiftScrubberBar(
     val liftLabel = stringResource(R.string.contact_shadow_lift_label)
     val clampedGap = gapMeters().coerceIn(0f, CONTACT_MAX_MANUAL_GAP_METERS)
     val formattedGap = formatMeasureLength(clampedGap, locale)
-
-    val sliderColors = SliderDefaults.colors(
-        thumbColor = chrome.accent,
-        activeTrackColor = chrome.accent,
-        inactiveTrackColor = chrome.onGlass.copy(alpha = 0.22f),
-    )
-    val sliderState = remember { SliderState(clampedGap, 0, 0f..CONTACT_MAX_MANUAL_GAP_METERS) }
-    if (abs(sliderState.value - clampedGap) > 1e-4f) sliderState.value = clampedGap
+    val sliderColors = stageSliderColors()
 
     val labelContent: @Composable (Modifier) -> Unit = { labelModifier ->
         Row(
@@ -696,24 +689,15 @@ internal fun LiftScrubberBar(
         )
     }
     val trackSlider: @Composable (Modifier) -> Unit = { sliderModifier ->
-        Slider(
-            state = sliderState,
-            onValueChange = { next ->
-                sliderState.value = next
-                onGapChange(next)
-            },
+        StudioSlider(
+            value = clampedGap,
+            onValueChange = onGapChange,
+            valueRange = 0f..CONTACT_MAX_MANUAL_GAP_METERS,
             modifier = sliderModifier.semantics {
                 contentDescription = liftLabel
                 stateDescription = formattedGap
             },
             colors = sliderColors,
-            track = { state ->
-                SliderDefaults.Track(
-                    sliderState = state,
-                    colors = sliderColors,
-                    drawStopIndicator = {},
-                )
-            },
         )
     }
 

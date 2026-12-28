@@ -1,0 +1,1 @@
+- **`preview.yml` can show the demo in French.** `language=fr` starts the emulator in French, for stills and for gestures.

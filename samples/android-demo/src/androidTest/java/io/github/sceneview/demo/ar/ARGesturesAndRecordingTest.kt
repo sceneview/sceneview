@@ -17,7 +17,13 @@ import android.view.MotionEvent
 import android.view.Surface
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.key
@@ -29,6 +35,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -75,7 +82,8 @@ import io.github.sceneview.ar.node.AnchorNode as AnchorNodeImpl
 
 /**
  * The two things a person does in AR that a replayed recording never does: drag a placed object,
- * and record a take. `.github/checks/ar-gestures.sh` runs it on the AR emulator bench.
+ * and record a take. And one that no demo does: give AR only a part of the page.
+ * `.github/checks/ar-gestures.sh` runs it on the AR emulator bench.
  *
  * The drags run on the bundled recording. The takes run on the live camera, since ARCore refuses to
  * record while it plays a dataset back: on a phone, they film the room.
@@ -225,6 +233,89 @@ class ARGesturesAndRecordingTest {
         assertTrue("The room is in the $name", mean > 0.05 && contrast > 0.03)
     }
 
+    // ── In a page ───────────────────────────────────────────────────────────
+
+    /**
+     * Up to Android 11, a `SurfaceView` that nothing clips erases what the window drew before it.
+     * The page is compared with the same page where a black box stands for the camera.
+     */
+    @Test
+    fun sceneInAPage_leavesThePageAroundIt() {
+        val clip = bundledClip()
+        var page = Rect.Zero
+        fun show(scene: @Composable (Modifier) -> Unit) = onMain {
+            activity.setContent {
+                Column(
+                    Modifier.fillMaxSize().onGloballyPositioned { page = it.boundsInWindow() }
+                        .background(Color(0xFFCFE3F5)).padding(48.dp),
+                ) {
+                    BasicText("Drawn before the scene")
+                    scene(
+                        Modifier.fillMaxWidth().weight(1f).padding(vertical = 24.dp)
+                            .onGloballyPositioned { viewport = it.boundsInWindow() },
+                    )
+                    BasicText("Drawn after the scene")
+                }
+            }
+        }
+        show { Box(it.background(Color.Black)) }
+        SystemClock.sleep(3_000)
+        val expected = screen()
+
+        show { modifier ->
+            ARSceneView(
+                modifier = modifier,
+                playbackDataset = clip,
+                onSessionFailed = { live.failure = it.toString() },
+                onSessionUpdated = live::onFrame,
+            )
+        }
+        awaitImages(5, "in the page")
+        // An emulator shows the camera seconds after ARCore delivered it.
+        val deadline = SystemClock.uptimeMillis() + IMAGES_MILLIS
+        var shot = screen()
+        while (!showsTheRoom(shot) && SystemClock.uptimeMillis() < deadline) {
+            SystemClock.sleep(500)
+            shot = screen()
+        }
+        File(context.filesDir, "page.png").outputStream().use { shot.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        assertTrue("The room is in the view", showsTheRoom(shot))
+
+        val scene = viewport.inflate(1f)
+        // Below the status bar, whose clock moves on.
+        val top = page.top.toInt() + 32
+        var sampled = 0
+        var lost = 0
+        for (y in top until page.bottom.toInt() step 2) for (x in page.left.toInt() until page.right.toInt() step 2) {
+            if (scene.contains(Offset(x + 0.5f, y + 0.5f))) continue
+            sampled++
+            val seen = Color(shot.getPixel(x, y))
+            val drawn = Color(expected.getPixel(x, y))
+            if (maxOf(abs(seen.red - drawn.red), abs(seen.green - drawn.green), abs(seen.blue - drawn.blue)) > 0.04f) lost++
+        }
+        Log.i(TAG, "page: $lost of $sampled samples changed around $viewport")
+        assertTrue("The page is $sampled samples", sampled > 1_000)
+        assertTrue("$lost of $sampled samples of the page changed", lost * 100 <= sampled)
+    }
+
+    private fun screen(): Bitmap =
+        checkNotNull(instrumentation.uiAutomation.takeScreenshot()) { "No screenshot" }
+            .copy(Bitmap.Config.ARGB_8888, false)
+
+    /** Neither black nor plain: the startup cover is gone and the camera is drawn. */
+    private fun showsTheRoom(shot: Bitmap): Boolean {
+        val inside = viewport.deflate(4f)
+        val light = buildList {
+            for (y in inside.top.toInt() until inside.bottom.toInt() step 4) {
+                for (x in inside.left.toInt() until inside.right.toInt() step 4) {
+                    add(Color(shot.getPixel(x, y)).run { (red + green + blue) / 3 })
+                }
+            }
+        }
+        val mean = light.average()
+        return mean > 0.05 && sqrt(light.sumOf { (it - mean) * (it - mean) } / light.size) > 0.03
+    }
+
     /** An object placed on a guessed floor comes down on the real one once the finger is gone. */
     private fun assertStays(held: Stand, later: Stand) {
         val move = later.position - held.position
@@ -270,11 +361,14 @@ class ARGesturesAndRecordingTest {
         )
     }
 
-    private fun place(ownAnchorNode: Boolean) {
-        val clip = File(folder, "clip.mp4")
+    private fun bundledClip() = File(folder, "clip.mp4").also { clip ->
         context.assets.open("ar-recordings/bundled-pixel9-sample.mp4").use { input ->
             clip.outputStream().use { input.copyTo(it) }
         }
+    }
+
+    private fun place(ownAnchorNode: Boolean) {
+        val clip = bundledClip()
         onMain { activity.setContent { PlacementUnderTest(clip, ownAnchorNode) } }
         val deadline = SystemClock.uptimeMillis() + PLACEMENT_MILLIS
         while (true) {

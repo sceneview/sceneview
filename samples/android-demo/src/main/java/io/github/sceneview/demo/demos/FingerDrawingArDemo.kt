@@ -49,7 +49,7 @@ import io.github.sceneview.demo.demos.internal.FingerDrawingPlacement
 import io.github.sceneview.demo.demos.internal.FingerPaint
 import io.github.sceneview.demo.demos.internal.SteadyPen
 import io.github.sceneview.demo.demos.internal.onFailure
-import io.github.sceneview.demo.isDemoCompactHeight
+import io.github.sceneview.demo.isDemoShortAndNarrow
 import io.github.sceneview.demo.recording.rememberDemoSceneRecorder
 import io.github.sceneview.math.Position
 import io.github.sceneview.rememberARView
@@ -261,14 +261,13 @@ private fun FingerDrawingArScene(onBack: () -> Unit, brush: FingerBrush) {
         cameraTracking = isTracking,
     )
     val strokeCount = stage.visibleStrokeCount
-    val compactHeight = isDemoCompactHeight()
 
     DemoScaffold(
         monitorArMotionSensors = true,
         title = stringResource(R.string.demo_finger_drawing_title),
         onBack = onBack,
         peekHeader = when {
-            compactHeight || strokeCount == 0 -> null
+            isDemoShortAndNarrow() || strokeCount == 0 -> null
             else -> pluralStringResource(R.plurals.demo_finger_drawing_strokes, strokeCount, strokeCount)
         },
         onResetSettings = brush::reset,
