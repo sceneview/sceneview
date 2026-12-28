@@ -1323,8 +1323,8 @@ const RULES: Rule[] = [
       const blanked = blankCommentsAndStrings(code);
       return findCalls(blanked, "SceneView").flatMap((call): ValidationIssue[] => {
         const stage = argumentOf(blanked, call, "stage") ?? "";
-        if (!/\bSceneStage(?:\.Studio\b|\s*\()/.test(stage) || /\bgroundShadow\s*=\s*false\b/.test(stage))
-          return [];
+        if (!/\bSceneStage(?:\.Studio\b|\s*\()/.test(stage)) return [];
+        if (/\bgroundShadow\s*=\s*false\b/.test(stage)) return [];
         const content = call.lambda ? blanked.slice(call.lambda.open, call.lambda.close) : "";
         const own = /(?<![\w.])(ShadowGround|ContactShadow)\s*\(/.exec(content)?.[1];
         if (!own) return [];
