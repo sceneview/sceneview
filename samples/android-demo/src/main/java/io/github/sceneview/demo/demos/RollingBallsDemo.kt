@@ -1,5 +1,3 @@
-@file:OptIn(io.github.sceneview.ExperimentalSceneViewApi::class)
-
 package io.github.sceneview.demo.demos
 
 import android.view.MotionEvent
@@ -49,19 +47,18 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import com.google.android.filament.Colors
-import com.google.android.filament.LightManager
 import com.google.android.filament.MaterialInstance
-import com.google.android.filament.View
 import io.github.sceneview.Aabb
 import io.github.sceneview.CameraFit
 import io.github.sceneview.FrameRatePolicy
 import io.github.sceneview.SceneScope
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
-import io.github.sceneview.SurfaceType
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.LocalDemoChromeTopInset
 import io.github.sceneview.demo.R
+import io.github.sceneview.demo.common.rememberModelDemoEnvironment
 import io.github.sceneview.demo.demoFreeAspect
 import io.github.sceneview.demo.demoSceneFrame
 import io.github.sceneview.demo.demoSideWidth
@@ -80,7 +77,6 @@ import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.DemoChoiceChip
 import io.github.sceneview.demo.ui.GlassChip
 import io.github.sceneview.demo.ui.ScrollingChipRow
-import io.github.sceneview.environment.rememberHDREnvironment
 import io.github.sceneview.fitCameraToBounds
 import io.github.sceneview.gesture.CameraGestureDetector
 import io.github.sceneview.loaders.MaterialLoader
@@ -96,10 +92,8 @@ import io.github.sceneview.node.PhysicsBody
 import io.github.sceneview.node.SphereNode as SphereNodeImpl
 import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberEnvironment
 import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberMaterialLoader
-import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberRenderInvalidator
 import io.github.sceneview.rememberView
 import io.github.sceneview.utils.screenToRay
@@ -276,26 +270,13 @@ fun RollingBallsDemo(onBack: () -> Unit) {
     }
 
     val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
     val environmentLoader = rememberEnvironmentLoader(engine)
-    // Studio stage (#3820): the studio HDR lights the board and is what the chrome and the glass
-    // mirror, without its photograph competing with the balls (#4089). The scene draws no sky: it
-    // is transparent over a Compose gradient, which follows light and dark like the rest of the app.
-    val studioLight = rememberHDREnvironment(
-        environmentLoader,
-        "environments/studio_2k.hdr",
-        createSkybox = false,
-    ) ?: rememberEnvironment(environmentLoader, isOpaque = false)
+    // Chrome and glass reflect the studio HDR above the app's gradient.
+    val studioLight = rememberModelDemoEnvironment(environmentLoader)
     val renderInvalidator = rememberRenderInvalidator()
     val view = rememberView(engine)
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    // Soft shadows (`DPCF`) keep balls grounded on the wood, while an edge-less `ContactShadow`
-    // puddle sits below the tilting tray.
-    LaunchedEffect(view) {
-        view.setShadowType(View.ShadowType.DPCF)
-        renderInvalidator.requestRender()
-    }
     val cameraNode = rememberCameraNode(engine)
     val firstFrame = rememberFirstFrameState(engine)
     val board = rememberBoardMaterials(materialLoader)
@@ -636,13 +617,11 @@ fun RollingBallsDemo(onBack: () -> Unit) {
                 contentPadding = cover,
                 engine = engine,
                 view = view,
-                modelLoader = modelLoader,
                 materialLoader = materialLoader,
                 environmentLoader = environmentLoader,
                 environment = studioLight,
                 cameraNode = cameraNode,
-                surfaceType = SurfaceType.TextureSurface,
-                isOpaque = false,
+                stage = SceneStage(groundShadow = false),
                 // The rig is authored around the origin; re-centring it on its bounds would move
                 // the board every time a ball flies up.
                 autoCenterContent = false,
@@ -677,24 +656,6 @@ fun RollingBallsDemo(onBack: () -> Unit) {
                 renderInvalidator = renderInvalidator,
                 onTouchEvent = { event, _ -> trayTouch(event) },
             ) {
-                // Key light: high and to the front-left, so every ball throws a short shadow
-                // towards the back-right of the board — the cue that tells a ball resting on the
-                // wood from one in the air.
-                LightNode(
-                    type = LightManager.Type.DIRECTIONAL,
-                    direction = io.github.sceneview.math.Direction(-0.35f, -1f, -0.45f),
-                    apply = {
-                        intensity(PHYSICS_KEY_LIGHT_LUX)
-                        castShadows(true)
-                    },
-                    nodeApply = {
-                        updateShadowOptions {
-                            mapSize = PHYSICS_SHADOW_MAP_SIZE
-                            shadowBulbRadius = PHYSICS_SHADOW_BULB_RADIUS
-                            stable = true
-                        }
-                    },
-                )
                 // Edge-less procedural puddle far below the tray so the tilted board reads as
                 // hovering smoothly above the backdrop without a hard-edged trapezoid.
                 ContactShadow(
@@ -1213,11 +1174,6 @@ private fun distanceSquared(a: Position, b: Position): Float {
 
 /** Longest press that still counts as a tap on the board (and drops a ball there). */
 private const val PHYSICS_TAP_MILLIS = 350L
-
-/** Key light, in lux: the studio HDR does the rest. */
-private const val PHYSICS_KEY_LIGHT_LUX = 6_000f
-private const val PHYSICS_SHADOW_MAP_SIZE = 2048
-private const val PHYSICS_SHADOW_BULB_RADIUS = 0.08f
 
 /** Fresnel at normal incidence of the non-metals: 4 %, Filament's default dielectric. */
 private const val PHYSICS_DIELECTRIC_REFLECTANCE = 0.5f

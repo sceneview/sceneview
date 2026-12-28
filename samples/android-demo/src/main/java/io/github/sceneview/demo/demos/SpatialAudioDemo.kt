@@ -60,8 +60,8 @@ import androidx.compose.ui.unit.dp
 import dev.romainguy.kotlin.math.cross
 import dev.romainguy.kotlin.math.distance
 import io.github.sceneview.SceneScope
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
-import io.github.sceneview.SurfaceType
 import io.github.sceneview.audio.AudioController
 import io.github.sceneview.audio.AudioFalloff
 import io.github.sceneview.audio.AudioListener
@@ -101,9 +101,6 @@ import io.github.sceneview.rememberCameraManipulator
 import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberCollisionSystem
 import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberEnvironment
-import io.github.sceneview.rememberEnvironmentLoader
-import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberSceneCameraState
 import io.github.sceneview.rememberView
 import io.github.sceneview.sample.LifecycleAwareLaunchedEffect
@@ -144,8 +141,7 @@ import kotlin.math.sin
  *  * The wave rings animate through `scale` and a per-frame alpha, never through `majorRadius`: a
  *    radius change rebuilds the torus geometry, a scale change is a transform push (#2653).
  *
- * The scene draws no background of its own: `isOpaque = false` on a [SurfaceType.TextureSurface] lets
- * the Compose gradient behind it show through, and a `ContactShadow` grounds the speaker.
+ * Only the speaker casts a contact shadow. The orbit and wave rings stay clear.
  */
 @Composable
 fun SpatialAudioDemo(onBack: () -> Unit) {
@@ -163,8 +159,6 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
     val view = rememberView(engine)
     val collisionSystem = rememberCollisionSystem(view)
     val firstFrame = rememberFirstFrameState(engine)
-    val materialLoader = rememberMaterialLoader(engine)
-    val environmentLoader = rememberEnvironmentLoader(engine)
     val camera = rememberSceneCameraState()
     val audioSource = rememberAudioSource("audio/bell.wav")
     var audioController by remember { mutableStateOf<AudioController?>(null) }
@@ -311,7 +305,6 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
             )
         },
     ) {
-        val studioEnvironment = rememberEnvironment(environmentLoader, isOpaque = false)
         val cameraNode = rememberCameraNode(engine) { focalLength = SpatialAudioStage.FOCAL_LENGTH_MM }
 
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -332,17 +325,13 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
                 engine = engine,
                 view = view,
                 collisionSystem = collisionSystem,
-                materialLoader = materialLoader,
-                environmentLoader = environmentLoader,
-                environment = studioEnvironment,
                 cameraNode = cameraNode,
                 cameraState = camera,
                 cameraManipulator = rememberCameraManipulator(
                     orbitHomePosition = orbitHome,
                     targetPosition = SpatialAudioStage.CAMERA_TARGET,
                 ),
-                surfaceType = SurfaceType.TextureSurface,
-                isOpaque = false,
+                stage = SceneStage(groundShadow = false),
                 autoCenterContent = false,
                 onTouchEvent = { event, _ ->
                     when (event.actionMasked) {
