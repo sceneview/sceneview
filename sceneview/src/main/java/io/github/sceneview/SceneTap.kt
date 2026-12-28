@@ -1,6 +1,5 @@
 package io.github.sceneview
 
-import android.os.SystemClock
 import android.view.MotionEvent
 import androidx.annotation.RestrictTo
 import androidx.compose.runtime.Composable
@@ -47,7 +46,7 @@ fun SceneTapEffect(
         detector.tapSession = null
         val observer = object : DefaultLifecycleObserver {
             override fun onResume(owner: LifecycleOwner) {
-                detector.tapSession = GestureDetector.TapSession(SystemClock.uptimeMillis())
+                detector.tapSession = GestureDetector.TapSession()
             }
 
             override fun onPause(owner: LifecycleOwner) {

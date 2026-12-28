@@ -151,8 +151,9 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
     internal var onSceneTap: ((down: MotionEvent, hit: HitResult?) -> Unit)? = null
 
     // A standalone detector has no lifecycle. Both scenes open a new session on each resume.
-    internal class TapSession(val resumedAt: Long)
-    internal var tapSession: TapSession? = TapSession(0L)
+    // Never compare a touch with the clock: in a Compose test, touches carry a time of their own.
+    internal class TapSession
+    internal var tapSession: TapSession? = TapSession()
 
     // Picked as the finger lands: a model that moves has moved on by the time the tap is confirmed.
     private class PendingSingleTap(
@@ -180,7 +181,7 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
         node?.onSingleTapConfirmed(e)
         listener?.onSingleTapConfirmed(e, node)
         val session = pending?.session ?: return
-        if (session !== tapSession || pending.down.downTime < session.resumedAt) return
+        if (session !== tapSession) return
         // Android can confirm on UP after a held tap. Always use DOWN, even in that case.
         // A node removed during the timeout must never turn into a tap on the plane behind it.
         val hit = pending.sceneHit

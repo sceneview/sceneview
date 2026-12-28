@@ -89,8 +89,7 @@ class SceneTapTest {
         gestures, collisions::hitTest, { _, _ -> false }, { null },
     )
 
-    private fun tap() {
-        val now = SystemClock.uptimeMillis()
+    private fun tap(now: Long = SystemClock.uptimeMillis()) {
         for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
             val event = MotionEvent.obtain(now, now, action, 100f, 100f, 0)
             dispatch(event)
@@ -180,6 +179,22 @@ class SceneTapTest {
         }
         confirm()
         assertEquals(2, partTaps)
+    }
+
+    @Test
+    fun `a tap from a Compose test counts, though its clock starts at zero`() = runTest {
+        model()
+        val composition = HeadlessComposition(this) {
+            SceneTapEffect(gestures, host.lifecycle) { _, hit -> scene += hit }
+        }
+        try {
+            tap(now = 0L)
+            confirm()
+            assertEquals(1, scene.size)
+            assertEquals(1, partTaps)
+        } finally {
+            composition.dispose()
+        }
     }
 
     @Test
