@@ -18,6 +18,14 @@ describe("surfaceIndex", () => {
     for (const name of ["ModelNode", "AnchorNode", "CubeNode"]) expect(words.has(name)).toBe(true);
   });
 
+  it("places annotations inside a model and keeps them out of the scene root", async () => {
+    const index = surfaceIndex();
+    expect(index).toMatch(/Inside ModelNode .*Hotspot/);
+    expect(index).not.toMatch(/Scene block, no import: .*Hotspot/);
+    const answer = await dispatchTool("get_api_surface", { name: "Hotspot" });
+    expect(answer.content[0].text).toMatch(/fun Hotspot\(\s*position:\s*Position/);
+  });
+
   it("holds the signatures a first screen needs, 3D and AR", () => {
     for (const declaration of [
       "@Composable fun SceneView(",

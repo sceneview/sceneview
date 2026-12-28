@@ -257,6 +257,11 @@ piece of mesh with one material. `onPartTap` goes by name: a trailing lambda is 
 gives the whole `ModelNode`; write the materials of `modelNode.materialInstances` by `name` instead. Screens:
 the recipes "Tap a Part" and "3D Product Configurator" in [recipes](references/recipes.md).
 
+**Add annotations on a 3D model** (Android 4.88+). Write `Hotspot(position, "Crown")` inside
+`ModelNode { }` for a 48 dp button that opens a note and hides behind the model. In `onPartTap`,
+when `hit.isExact`, copy `hit.part.node.getLocalPosition(hit.worldPosition)` for the position.
+See [Hotspots on a 3D Model](https://sceneview.dev/docs/recipes/hotspots/) for moving parts.
+
 Use `AutoPlacementScene` and `AutoPlacementModel` to place a model in AR.
 The model keeps its authored size and accepts gestures anywhere on screen. After 600 ms
 of tracked search without a usable plane, the default `PlacementSurface.SURFACE` tries an estimated floor. A world
@@ -289,8 +294,8 @@ Use `surface = PlacementSurface.WALL` for walls. The
 | Import from | What |
 | --- | --- |
 | nothing | the nodes inside `SceneView { }` and `ARSceneView { }`: `ModelNode`, `AnchorNode`, `CubeNode`, `LightNode`, `ContactShadow`, `PlacementReticle`… The classes of the same name are types: importing them does not give the composable |
-| `io.github.sceneview` | `SceneView`, `rememberEngine`, `rememberModelLoader`, `rememberMaterialLoader`, `rememberEnvironmentLoader`, `rememberModelInstance`, `rememberModelLoadState`, `ModelLoadState`, `rememberCameraNode`, `rememberCameraManipulator`, `rememberOnGestureListener`, `rememberSplatCloud`, `loadSplatCloud`, `rememberEnvironment`, `rememberMainLightNode`, `rememberFillLightNode`, `rememberView`, `rememberViewNodeManager`, `rememberCollisionSystem`, `rememberSurfaceMirrorer`, `rememberRenderInvalidator`, `rememberMediaPlayer`, `MediaPlayerState`, `SurfaceType`, `FrameRatePolicy`, `RenderQuality`, `createEnvironment`, `safeDestroyGeometry`, `ExperimentalSceneViewApi` |
-| `io.github.sceneview.ar` | `ARSceneView`, `ARCoreAvailability`, `toARCoreAvailability`, `rememberARCameraNode`, `AutoPlacementScene`, `AutoPlacementModel`, `rememberAutoPlacementState`, `PlacementPhase`, `PlacementSize`, `PlacementSurface`, `ARHapticFeedback`, `ARCoachingOverlay`, `ArGuidanceCue`, `rememberArGuidanceState`, `PlaneDiscoveryGuide`, `frontCameraConfig`, `highestResolutionCameraConfig`, `placementHit`, `wallFacingRotation` |
+| `io.github.sceneview` | `SceneView`, `SceneTap`, `rememberEngine`, `rememberModelLoader`, `rememberMaterialLoader`, `rememberEnvironmentLoader`, `rememberModelInstance`, `rememberModelLoadState`, `ModelLoadState`, `rememberCameraNode`, `rememberCameraManipulator`, `rememberOnGestureListener`, `rememberSplatCloud`, `loadSplatCloud`, `rememberEnvironment`, `rememberMainLightNode`, `rememberFillLightNode`, `rememberView`, `rememberViewNodeManager`, `rememberCollisionSystem`, `rememberSurfaceMirrorer`, `rememberRenderInvalidator`, `rememberMediaPlayer`, `MediaPlayerState`, `SurfaceType`, `FrameRatePolicy`, `RenderQuality`, `createEnvironment`, `safeDestroyGeometry`, `ExperimentalSceneViewApi` |
+| `io.github.sceneview.ar` | `ARSceneView`, `ARTap`, `ARCoreAvailability`, `toARCoreAvailability`, `rememberARCameraNode`, `AutoPlacementScene`, `AutoPlacementModel`, `rememberAutoPlacementState`, `PlacementPhase`, `PlacementSize`, `PlacementSurface`, `ARHapticFeedback`, `ARCoachingOverlay`, `ArGuidanceCue`, `rememberArGuidanceState`, `PlaneDiscoveryGuide`, `frontCameraConfig`, `highestResolutionCameraConfig`, `placementHit`, `wallFacingRotation` |
 | `io.github.sceneview.math` | `Position`, `Position2`, `Rotation`, `Scale`, `Size`, `Direction`, `colorOf`, `toLinearSpace` |
 | `io.github.sceneview.node` | `DynamicSkyNode` and `FogNode`, the two composables to import; `ContactShadowContext`; `ModelPart`; the class behind each node, to name a type |
 | `io.github.sceneview.model` | `ModelInstance`, to name the type |
@@ -316,17 +321,23 @@ Use `surface = PlacementSurface.WALL` for walls. The
 
 Every other name: the "Imports" section of `llms.txt`.
 
-**Names that assistants make up.** None of these exists in 4.x:
+**Taps in Android 4.88.** `SceneView(onTap = { hit -> println(hit.node?.name to hit.worldPosition) })`
+reports even a miss. `ARSceneView(onTap = { hit -> hit.createAnchorOrNull()?.let { anchors.add(it) } })`
+places on a tracked plane beside a node. Use `onTapOnPlane = { hit, plane -> … }` for the ARCore
+hit and plane. For automatic placement keep `AutoPlacementScene`.
 
-| Not in 4.x | Write |
+**Names that assistants make up.** These calls still need a different spelling.
+
+| Avoid | Write |
 |---|---|
 | `engine` on `SplatNode`, or `scaleToUnits` and `centerOrigin` before 4.85 | `SplatNode(splatCloud = it, scale = Scale(0.5f))` |
-| `rememberSplatCloud` in `io.github.sceneview.splat`, `rememberOnGestureListener` in `io.github.sceneview.ar` | the same names in `io.github.sceneview` |
 | `SceneViewer` in `io.github.sceneview`, `ModelSource` in `io.github.sceneview.model` | both in `io.github.sceneview.compose` |
-| `onTap`, `onTapOnPlane`, `planeDetection` or `childNodes` on `ARSceneView` | `AutoPlacementScene`, which needs no tap, or `onGestureListener = rememberOnGestureListener(onSingleTapConfirmed = { event, node -> … })` with `frame.hitTest(event)` |
+| `planeDetection` or `childNodes` on `ARSceneView` | Detection defaults to horizontal and vertical. Set `planeFindingMode = Config.PlaneFindingMode.HORIZONTAL` for horizontal surfaces. Declare nodes in the trailing block. |
 | `onViewCreated` on `SceneView`, to see through it | `stage = SceneStage.Studio` from 4.84, or `surfaceType = SurfaceType.TextureSurface, isOpaque = false` |
-| `ModelNode(…).apply { isEditable = true }` | `ModelNode(…, isEditable = true)`. The call returns nothing; the other properties go in `apply = { … }` |
+| `ModelNode(…).apply { isEditable = true }` | `ModelNode(…, isEditable = true)`. Put other properties in `apply = { … }`. The call returns `Unit`. |
 | `ModelLoadState.Success`, `ModelLoadState.Error` | `ModelLoadState.Ready`, `ModelLoadState.Failed` |
+
+`rememberSplatCloud` and `rememberOnGestureListener` are in `io.github.sceneview`, in 3D and in AR.
 
 ## Critical rules (verified — do not break)
 
@@ -358,8 +369,9 @@ Every other name: the "Imports" section of `llms.txt`.
    POINT, FOCUSED_SPOT, SPOT, SUN). From 4.88, `LightNode(color = Color.Red)` is directional.
 
 4. **AR anchors come from ARCore.** Build an `AnchorNode` with a real
-   `com.google.ar.core.Anchor` from `hit.createAnchorOrNull()`
-   (`import io.github.sceneview.ar.arcore.createAnchorOrNull`): ARCore's own `createAnchor()`
+   `com.google.ar.core.Anchor` from `hit.createAnchorOrNull()`. This is a member of `ARTap`
+   in `onTap`. For an ARCore hit in `onTapOnPlane` add
+   `import io.github.sceneview.ar.arcore.createAnchorOrNull`. ARCore's own `createAnchor()`
    throws when the hit is stale or anchors pile up. There are NO `AnchorNode.image()` /
    `.face()` / `.plane()` factory functions on Android — use the `AugmentedImageNode` and
    `AugmentedFaceNode` composables of `ARSceneView { }`.

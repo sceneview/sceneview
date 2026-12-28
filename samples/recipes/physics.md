@@ -19,7 +19,6 @@ import io.github.sceneview.SceneView
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Size
 import io.github.sceneview.node.SphereNode as SphereNodeImpl
-import io.github.sceneview.rememberOnGestureListener
 import kotlin.random.Random
 
 private data class BallSpec(val id: Int, val spawnPosition: Position)
@@ -32,12 +31,12 @@ fun PhysicsScene() {
     SceneView(
         modifier = Modifier.fillMaxSize(),
         autoCenterContent = false, // keep the floor anchored at y = 0f
-        onGestureListener = rememberOnGestureListener(
-            onSingleTapConfirmed = { _, _ ->
-                val spawn = Position(Random.nextFloat() * 2f - 1f, 2.5f, Random.nextFloat() * 2f - 1f)
-                balls = balls + BallSpec(nextId++, spawn)
-            },
-        ),
+        onTap = { hit ->
+            val point = hit.worldPosition
+            val spawn = if (point != null) Position(point.x, 2.5f, point.z)
+                else Position(Random.nextFloat() * 2f - 1f, 2.5f, Random.nextFloat() * 2f - 1f)
+            balls = balls + BallSpec(nextId++, spawn)
+        },
     ) {
         CubeNode(size = Size(5f, 0.1f, 5f), color = Color.Gray, roughness = 0.6f, position = Position(y = -0.05f))
         balls.forEach { ball ->

@@ -148,7 +148,7 @@ const MIGRATION_RULES: MigrationRule[] = [
     pattern: /\bPlacementNode\b/g,
     replacement: "/* PlacementNode removed — use AutoPlacementScene, or AnchorNode */",
     explanation:
-      "`PlacementNode` removed. Use `AutoPlacementScene` with `AutoPlacementModel`. To place by tap, use `AnchorNode(anchor = anchor)`, with `anchor` created by `latestFrame?.hitTest(event)?.firstOrNull { … }?.createAnchorOrNull()` in `rememberOnGestureListener(onSingleTapConfirmed = { event, node -> if (node == null) … })`.",
+      "`PlacementNode` removed. Use `AutoPlacementScene` with `AutoPlacementModel`. For a tap, pass `onTap = { hit -> hit.createAnchorOrNull()?.let { anchor = it } }` to `ARSceneView` and use `AnchorNode(anchor = anchor)`.",
   },
   {
     id: "replace-view-renderable",
@@ -250,7 +250,7 @@ const MIGRATION_RULES: MigrationRule[] = [
 ];
 
 const ON_TAP_AR_PLANE_EXPLANATION =
-  "`.onTapArPlane` removed. Keep the latest `Frame` from `onSessionUpdated`, then in `ARSceneView(onGestureListener = rememberOnGestureListener(onSingleTapConfirmed = { motionEvent, node -> if (node == null) ... }))` call `latestFrame?.hitTest(motionEvent)?.firstOrNull { (it.trackable as? Plane)?.isPoseInPolygon(it.hitPose) == true }?.createAnchorOrNull()`. Never place on a raw `ACTION_UP` in `onTouchEvent`: it also fires when a drag or a pinch ends. Imports: `com.google.ar.core.Plane`, `io.github.sceneview.ar.arcore.createAnchorOrNull`, `io.github.sceneview.rememberOnGestureListener`.";
+  "`.onTapArPlane` removed. Use `ARSceneView(onTapOnPlane = { hit, plane -> … })`. To create an anchor from that ARCore hit, import `io.github.sceneview.ar.arcore.createAnchorOrNull`.";
 
 /** `LightNode(…) { intensity(…) }` → `LightNode(…, apply = { intensity(…) })`. */
 function moveLightNodeBlocks(code: string, changes: MigrationChange[]): string {
@@ -288,7 +288,7 @@ function removeOnTapArPlane(code: string, changes: MigrationChange[]): string {
     if (end < 0) return result;
     const before = result.slice(match.index, end + 1);
     const after =
-      "/* onTapArPlane removed — use ARSceneView(onSessionUpdated = { _, frame -> latestFrame = frame }, onGestureListener = rememberOnGestureListener(onSingleTapConfirmed = { motionEvent, node -> if (node == null) latestFrame?.hitTest(motionEvent)?.firstOrNull { (it.trackable as? Plane)?.isPoseInPolygon(it.hitPose) == true }?.createAnchorOrNull()?.let { anchor = it } })) */";
+      "/* onTapArPlane removed — use ARSceneView(onTapOnPlane = { hit, plane -> hit.createAnchorOrNull()?.let { anchor = it } }) with import io.github.sceneview.ar.arcore.createAnchorOrNull */";
     changes.push({
       line: lineOf(result, match.index),
       before,
@@ -361,7 +361,7 @@ export function migrateCode(code: string): MigrationResult {
   }
   if (usesAr(code) && /\.worldPosition\s*=(?!=)/.test(code)) {
     warnings.push(
-      "A `worldPosition` set by hand drifts in AR. Use `AnchorNode(anchor = anchor)` instead, with `anchor` from `createAnchorOrNull()` on an in-polygon ARCore plane hit (`latestFrame?.hitTest(event)`)."
+      "A `worldPosition` set by hand drifts in AR. Use `AnchorNode(anchor = anchor)` instead, with `anchor` from `ARSceneView(onTap = { hit -> hit.createAnchorOrNull()?.let { anchor = it } })`."
     );
   }
   if (/node\w*\.destroy\(\)/i.test(code)) {

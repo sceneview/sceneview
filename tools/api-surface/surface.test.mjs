@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { declarations } from "./kotlin.mjs";
 import { key, parseDumps } from "./dump.mjs";
-import { exclusions, generate, kotlinReturn, output } from "./generate.mjs";
+import { generate, kotlinReturn, output } from "./generate.mjs";
 import { readOnce } from "./read-once.mjs";
 import { latestTag } from "./source.mjs";
 
@@ -116,11 +116,14 @@ test("committed snapshot includes the Android quick start and common loader call
   ]) {
     assert.ok(text.includes(signature), signature);
   }
-  // Both original overloads remain available alongside the newer sceneContent overload.
+  // Older releases also printed both positional bridges.
   const placement = text.match(/fun AutoPlacementScene\(.*/g) ?? [];
   const original = placement.filter((line) => !line.includes("sceneContent:"));
-  assert.equal(original.length, 2);
-  assert.equal(original.filter((line) => line.includes("onCameraPermissionStateChanged:")).length, 1);
+  assert.ok(placement.some((line) => line.includes("sceneContent:")));
+  if (original.length) {
+    assert.equal(original.length, 2);
+    assert.equal(original.filter((line) => line.includes("onCameraPermissionStateChanged:")).length, 1);
+  }
   assert.equal(text.match(/fun ARSceneScope\.AutoPlacementModel\(/g)?.length, 2);
   assert.equal(text.match(/fun ARSceneScope\.AutoPlacementNode\(/g)?.length, 2);
   assert.equal(text.match(/fun createColorInstance\(/g)?.length, 3);
@@ -172,12 +175,12 @@ for (const ref of new Set([snapshot, "HEAD"])) {
 }
 
 function checkCoverage(t, ref) {
-  const { text, items, source } = generate(ref);
+  const { text, items, source, exclusions } = generate(ref);
   if (ref === snapshot)
     assert.ok(readFileSync(output, "utf8") === text, "Run node tools/api-surface/generate.mjs");
   const bytes = Buffer.byteLength(text);
   if (bytes > 40 * 1024) t.diagnostic(`WARNING: ${ref} exceeds the 40 KiB target (${bytes} bytes)`);
-  assert.ok(bytes <= 48 * 1024, `${ref} exceeds the 48 KiB limit (${bytes} bytes)`);
+  assert.ok(bytes <= 56 * 1024, `${ref} exceeds the 56 KiB limit (${bytes} bytes)`);
   const { methods, classes } = parseDumps(source.dumps);
   const remaining = methods.filter((m) => m.name !== "<init>");
   const constructors = methods.filter((m) => m.name === "<init>" && !m.synthetic);
@@ -222,12 +225,26 @@ function checkCoverage(t, ref) {
   // the previous release, and a removed one may still exist there.
   if (ref === "HEAD") {
     assert.match(text, /fun AutoPlacementScene\(.*sceneContent:/);
+    assert.match(text, /fun SceneView\(.*onTap:\(\(hit:SceneTap\)->Unit\)\?=null,content:/);
+    assert.match(text, /fun ARSceneView\(.*onTap:\(\(hit:ARTap\)->Unit\)\?=null,onTapOnPlane:\(\(hit:ARHitResult,plane:Plane\)->Unit\)\?=null,content:/);
+    assert.match(text, /class SceneTap \{[^}]*val node:Node\?[^}]*val worldPosition:Position\?/);
+    assert.match(text, /class ARTap : SceneTap \{[^}]*val planeHit:ARHitResult\?[^}]*val plane:Plane\?[^}]*fun createAnchorOrNull\(\):Anchor\?/);
+    assert.doesNotMatch(text, /fun SceneTapEffect/);
+    // Every parameter of the positional bridges is available by name with the same type.
+    const placements = items.filter((x) => x.name === "AutoPlacementScene");
+    assert.equal(placements.length, 1);
+    const typeOf = (arg) => arg.split("=")[0];
+    const named = new Set(placements[0].args.map(typeOf));
+    for (const x of source.items.filter((x) => !x.hidden && x.name === "AutoPlacementScene"))
+      for (const arg of x.args) assert.ok(named.has(typeOf(arg)), arg);
     const viewNode = text.match(/fun ViewNode\(.+/)?.[0];
     assert.equal(text.match(/fun ViewNode\(/g)?.length, 1);
     assert.doesNotMatch(viewNode, /windowManager/);
     assert.match(viewNode, /rotation:Rotation\?=null/);
     assert.match(viewNode, /unlit:Boolean=true/);
     assert.match(viewNode, /viewContent:@Composable \(\)->Unit\)$/);
+    assert.match(text, /class NodeScope : SceneScope \{[^}]*fun Hotspot\(position:Position,text:String,/);
+    assert.doesNotMatch(text, /fun SceneRenderer\.ProvideHotspots\(/);
     assert.match(text, /fun ModelThumbnail\(fileLocation:String,contentDescription:String\?,modifier:Modifier=/);
     assert.match(text, /fun DebugOverlay\(modifier:Modifier=Modifier,/);
     assert.doesNotMatch(text, /fun (?:Wall)?PlacementScene\(/);

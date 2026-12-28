@@ -3,10 +3,19 @@ package io.github.sceneview.gesture
 import android.os.Looper
 import android.os.SystemClock
 import android.view.MotionEvent
+import androidx.compose.runtime.mutableStateOf
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
 import com.google.android.filament.Engine
+import io.github.sceneview.SceneTapEffect
 import io.github.sceneview.collision.HitResult
 import io.github.sceneview.node.Node
+import io.github.sceneview.testing.HeadlessComposition
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -53,7 +62,7 @@ class ARTouchDispatcherTest {
         gestures,
         { event ->
             when (event.x) {
-                in 90f..110f -> HitResult(toy)
+                in 90f..110f -> HitResult(toy).apply { setDistance(event.x) }
                 in 190f..210f -> HitResult(other)
                 else -> null
             }
@@ -65,7 +74,7 @@ class ARTouchDispatcherTest {
     )
 
     private fun send(action: Int, x: Float, vararg batch: Float) {
-        time += 16L
+        time = maxOf(time + 16L, SystemClock.uptimeMillis())
         if (action == MotionEvent.ACTION_DOWN) down = time
         val event = MotionEvent.obtain(down, time, action, x, 100f, 0)
         for (next in batch) {
@@ -149,5 +158,102 @@ class ARTouchDispatcherTest {
 
         assertEquals(listOf(toy to 145f, other to 145f), moves)
         assertEquals(listOf(MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_UP), ends)
+    }
+
+    private fun advance(ms: Long = 1_000L) =
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
+
+    @Test
+    fun `one confirmation keeps the landing collider and coordinates for both listeners`() {
+        val hits = mutableListOf<Pair<Float, HitResult?>>()
+        gestures.onSceneTap = { down, hit -> hits += down.x to hit }
+        send(MotionEvent.ACTION_DOWN, 109f)
+        send(MotionEvent.ACTION_UP, 112f)
+        assertEquals(0, hits.size)
+        advance()
+        assertSame(toy, taps.single())
+        assertSame(toy, hits.single().second?.node)
+        assertEquals(109f, hits.single().first)
+        assertEquals(109f, hits.single().second?.getDistance())
+
+        // An empty landing stays empty even when UP orbits back over a collider.
+        send(MotionEvent.ACTION_DOWN, 111f)
+        send(MotionEvent.ACTION_UP, 109f)
+        advance()
+        assertNull(taps.last())
+        assertNull(hits.last().second)
+        assertEquals(2, hits.size)
+    }
+
+    @Test
+    fun `a drag long press double tap cancellation or consumed stream never taps the scene`() {
+        var count = 0
+        gestures.listener = null
+        gestures.onSceneTap = { _, _ -> count++ }
+        send(MotionEvent.ACTION_DOWN, 100f)
+        send(MotionEvent.ACTION_MOVE, 170f)
+        send(MotionEvent.ACTION_UP, 170f)
+        advance()
+        send(MotionEvent.ACTION_DOWN, 150f)
+        advance()
+        send(MotionEvent.ACTION_UP, 150f)
+        advance()
+        repeat(2) {
+            send(MotionEvent.ACTION_DOWN, 150f)
+            send(MotionEvent.ACTION_UP, 150f)
+            time += 60
+        }
+        advance()
+        send(MotionEvent.ACTION_DOWN, 150f)
+        send(MotionEvent.ACTION_CANCEL, 150f)
+        advance()
+        take = true
+        send(MotionEvent.ACTION_DOWN, 150f)
+        send(MotionEvent.ACTION_UP, 150f)
+        advance()
+        assertEquals(0, count)
+        take = false
+        send(MotionEvent.ACTION_DOWN, 150f)
+        send(MotionEvent.ACTION_UP, 150f)
+        advance()
+        assertEquals(1, count)
+    }
+
+    @Test
+    fun `confirmation uses the latest composition and cannot cross a pause or disposal`() = runTest {
+        val host = object : LifecycleOwner {
+            override val lifecycle = LifecycleRegistry(this)
+        }
+        host.lifecycle.currentState = Lifecycle.State.RESUMED
+        val version = mutableStateOf(1)
+        val seen = mutableListOf<Int>()
+        val composition = HeadlessComposition(this) {
+            val current = version.value
+            SceneTapEffect(gestures, host.lifecycle) { _, _ -> seen += current }
+        }
+        fun tap() {
+            time = SystemClock.uptimeMillis()
+            send(MotionEvent.ACTION_DOWN, 150f)
+            send(MotionEvent.ACTION_UP, 150f)
+        }
+        try {
+            tap()
+            version.value = 2
+            composition.frame()
+            advance()
+            assertEquals(listOf(2), seen)
+            tap()
+            host.lifecycle.currentState = Lifecycle.State.STARTED
+            advance(100)
+            host.lifecycle.currentState = Lifecycle.State.RESUMED
+            advance()
+            assertEquals(listOf(2), seen)
+            tap()
+        } finally {
+            composition.dispose()
+        }
+        advance()
+        assertEquals(listOf(2), seen)
+        assertNull(gestures.onSceneTap)
     }
 }

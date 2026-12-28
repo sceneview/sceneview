@@ -6,6 +6,7 @@ import io.github.sceneview.loaders.UnreadablePartsException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Runnable
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
@@ -46,6 +47,25 @@ class PickGeometryStoreTest {
     }
 
     private val PickGeometry?.mesh get() = this!!.nodes[1]!!.shapes.single().mesh
+
+    @Test
+    fun `a parked hotspot waits past the tap timeout and shares the read with the other buttons`() = runTest {
+        val store = store()
+        val geometry = geometry()
+        var reads = 0
+        store.record("watch") { { reads++; geometry } }
+        val first = async { store.await("watch") }
+        val second = async { store.await("watch") }
+        runCurrent()
+        first.cancel()
+        advanceTimeBy(3_000)
+        assertTrue(store.isReading("watch"))
+        assertFalse(second.isCompleted)
+        background.runAll()
+        assertSame(geometry, second.await())
+        assertSame(geometry, store.await("watch"))
+        assertEquals(1, reads)
+    }
 
     @Test
     fun `a mesh drawn by two nodes is counted once`() {

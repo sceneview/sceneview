@@ -1,0 +1,65 @@
+# Recipe: Hotspots on a 3D Model
+
+**Intent:** "Add numbered, tappable annotations to a 3D model in Jetpack Compose and hide them when the model turns away"
+
+**Prompt:** "Show a watch with two accessible hotspots in SceneView. Tap a dot to read a note, orbit and pinch to zoom, and tap the model to find coordinates for a new point of interest."
+
+**Demo:** `product-configurator`
+
+## Android (Kotlin + Jetpack Compose)
+
+Needs SceneView 4.88 or later for `Hotspot`.
+
+Tap **1** on the crown or **2** on the bezel. Tap again to close the note.
+Drag the watch around until you see its back. Neither button should be in the way.
+
+```kotlin
+import android.util.Log
+import androidx.compose.runtime.Composable
+import io.github.sceneview.SceneStage
+import io.github.sceneview.SceneView
+import io.github.sceneview.math.Position
+import io.github.sceneview.rememberModelInstance
+
+@Composable
+fun WatchHotspots() {
+    SceneView(stage = SceneStage.Studio) {
+        val url = "https://sceneview.dev/models/platforms/ChronographWatch.glb"
+        rememberModelInstance(modelLoader, url)?.let { watch ->
+            ModelNode(watch, scaleToUnits = 1f, autoAnimate = false, onPartTap = { hit ->
+                if (hit.isExact) {
+                    val p = hit.part.node.getLocalPosition(hit.worldPosition)
+                    Log.d("Hotspot", "Position(${p.x}f, ${p.y}f, ${p.z}f)")
+                }
+            }) {
+                Hotspot(Position(2.13f, 0f, 0.99221f), "Pull the crown to set the time.", number = 1)
+                Hotspot(Position(-0.72f, 1.65f, 1.13335f), "The raised bezel protects the glass.", number = 2)
+            }
+        }
+    }
+}
+```
+
+[Chronograph Watch](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/ChronographWatch)
+by Darmstadt Graphics Group GmbH, adapted by Eric Chadwick from
+[Chronograph Watch Mudmaster](https://skfb.ly/oAsPA) by graphiccompressor,
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+## Find a point by touch
+
+1. Hold the model still. For a model with animation clips, set `autoAnimate = false` while choosing the point.
+2. Tap the surface between the buttons. Filter Logcat by `Hotspot` and copy the whole `Position(…)` into a third `Hotspot`. `number` is optional: without it, the button is a plain dot. The conversion undoes the model's placement, scale and centering.
+3. Remove `onPartTap` and the `Log` import when you have your points. Each annotation takes one line inside `ModelNode { }`. It needs no import.
+
+For a piece that moves inside the file, such as a door, log `hit.part.name` and use
+`hit.part.renderableNode.getLocalPosition(hit.worldPosition)` in step 2. Pass the name as
+`part = "Door"` and the copied position to the same call. The name must identify one glTF node.
+This follows the node's animation, including a named joint. Skin stretching and morph targets
+can move a vertex independently of the node.
+
+## What stays on screen
+
+- Each button keeps a 48 dp touch target as you zoom. TalkBack reads the number and text. A note fits inside the scene's `contentPadding` and scrolls if necessary. Use `onOpenChange = { open -> … }` to stop a turntable while a note is open.
+- The model's own triangles, including glass, hide the button and its note, which come back together. It also disappears when its touch target would cross the visible edge. Other objects and AR depth do not hide it.
+- `Hotspot` shares the triangles used by [Tap a Part of a Model](model-parts.md). Without triangles nothing can hide the button: it stays in front, even from behind, and Logcat says so. For a buffer or a file you cannot read twice, set `modelLoader.keepPartTriangles = true` before loading. Draco, meshopt and models over one million triangles have none.
+- The button is part of the screen and needs no render loop. For a panel that grows with the model, see [Interactive Compose UI in 3D](two-d-in-three-d.md).

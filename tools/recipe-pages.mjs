@@ -237,6 +237,7 @@ export const RECIPE_MEDIA = {
     alt: 'A gold and black watch whose face is now blue, above buttons that change its colors',
     caption: 'After a tap on the watch face, then on Cobalt.',
   },
+  'hotspots': { group: 'Interaction and lighting' },
   'model-parts': {
     group: 'Interaction and lighting', file: 'recipes/model-parts.webp', dark: true, w: 640, h: 480,
     alt: 'A chair whose fabric has turned blue while its wood keeps its color',
@@ -318,7 +319,7 @@ function picture({ file, dark, w, h, alt }, up, attributes = '') {
 function renderRecipeCard(recipe) {
   const media = RECIPE_MEDIA[recipe.id];
   const thumbnail = media?.icon ? { file: `recipes/icon-${recipe.id}.svg`, w: 320, h: 240, alt: media.icon } : media;
-  const image = thumbnail ? `${picture(thumbnail, '', ' loading=lazy')} ` : '';
+  const image = thumbnail?.file ? `${picture(thumbnail, '', ' loading=lazy')} ` : '';
   return `- [${image}**${navLabel(recipe.title)}**](recipes/${recipe.id}.md) ${sentence(recipe.intent)}`;
 }
 
