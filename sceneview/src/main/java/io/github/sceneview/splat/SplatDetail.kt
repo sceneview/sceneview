@@ -26,8 +26,9 @@ import kotlin.math.min
  * - in between they hold, and that is when it is told: [budget] is doubled alone, then
  *   [pixelBudget] raised alone, and the raise kept only if the frames take no longer. A GPU slowed
  *   by pixels ends up with every splat of the scan, each shorter; one slowed by vertices with
- *   fewer splats and all their pixels. A phone still over the limit with the least of both holds
- *   there, and is told the same way, the pixels first: they are what closes the surfaces.
+ *   fewer splats and all their pixels. A phone still over the limit with the least of both, or
+ *   after a cut that saved no time, holds there, and is told the same way, the pixels first: they
+ *   are what closes the surfaces.
  *
  * An amount is judged only on frames that drew it: samples are ignored while an order sorted for
  * another budget is on its way, and so is the first one after it lands, which may still cover
@@ -65,6 +66,7 @@ internal class SplatDetailGovernor(
      * ([SplatViewpoint.closedPixels]). [pixelBudget] does not go under it, since a subject in one
      * piece on a slower frame is better than specks on a quick one. Unless a GPU needs
      * [BackendLatencyProbe.OVERDUE_NANOS] for as many: then it has to draw less than half of them.
+     * Nor is a GPU asked at once for more than [UNPROVEN_STEP] times what it was seen to draw.
      */
     var closedPixels = 0.0
         set(value) {
@@ -75,9 +77,13 @@ internal class SplatDetailGovernor(
     /** The fewest pixels that took the GPU that long, forgotten once it draws them calmly. */
     private var overduePixels = Double.MAX_VALUE
 
+    /** The most pixels it drew sooner than that. */
+    private var provenPixels = startPixels
+
     private fun setLeastPixels() {
         if (pixels.own >= overduePixels) overduePixels = Double.MAX_VALUE
-        pixels.least = if (closedPixels < overduePixels / 2) max(LEAST_PIXELS, closedPixels) else LEAST_PIXELS
+        val closed = if (closedPixels < overduePixels / 2) min(closedPixels, provenPixels * UNPROVEN_STEP) else 0.0
+        pixels.least = max(LEAST_PIXELS, closed)
     }
 
     /** Splats the next sort may include, [floor]..[total]. */
@@ -112,6 +118,9 @@ internal class SplatDetailGovernor(
     private var trial: Amount? = null
     private var latencyBeforeTrial = 0L
     private var hasGainedByTrial = false
+
+    /** The latency the last cut was for, until it is known whether it helped. 0 once it is. */
+    private var latencyBeforeCut = 0L
 
     /** Over this a cut helps: [LIMIT_NANOS], or more for a phone that is as late with the least picture. */
     private var limit = LIMIT_NANOS
@@ -189,14 +198,28 @@ internal class SplatDetailGovernor(
         if (!isPair) return false
         if (quicker >= BackendLatencyProbe.OVERDUE_NANOS) {
             overduePixels = min(overduePixels, drawnPixels)
-            setLeastPixels()
+        } else if (slower < BackendLatencyProbe.OVERDUE_NANOS) {
+            provenPixels = max(provenPixels, drawnPixels)
         }
+        val judgedPixels = pixels.value
+        setLeastPixels()
+        if (pixels.value > judgedPixels) {
+            // Proven enough for a step towards closed surfaces: nothing else before that is timed.
+            trial = null
+            latencyBeforeCut = 0L
+            judgeAgain()
+            return true
+        }
+        val isCutInVain = quicker < BackendLatencyProbe.OVERDUE_NANOS && quicker > latencyBeforeCut - FREE_NANOS &&
+            latencyBeforeCut != 0L
+        latencyBeforeCut = 0L
         if (quicker > limit) {
             val canCut = !splats.isLeast || (!pixels.isLeast && drawnPixels > pixels.least)
-            if (canAdapt && canCut) return cut(quicker, drawnPixels)
-            // Nothing left to cut, and still late: what else costs no time is worth a try. Not on an
-            // overdue frame, though: all the probe says of it is that it takes longer than that.
-            if (slower <= quicker + 2 * FREE_NANOS) {
+            if (canAdapt && canCut && !isCutInVain) return cut(quicker, drawnPixels)
+            // Still late with nothing left to cut, or after a cut that saved no time: what else costs
+            // none is worth a try. Not on an overdue frame, though: all the probe says of it is that it
+            // takes longer than that.
+            if (isCutInVain || slower <= quicker + 2 * FREE_NANOS) {
                 limit = min(slower + 2 * FREE_NANOS, BackendLatencyProbe.OVERDUE_NANOS - 1)
                 splats.failures = 0
                 pixels.failures = 0
@@ -260,6 +283,7 @@ internal class SplatDetailGovernor(
             splats.failures = TRIES
             pixels.failures = TRIES
         }
+        latencyBeforeCut = latencyNanos
         retries = 0
         judgeAgain()
         return true
@@ -389,6 +413,7 @@ internal class SplatDetailGovernor(
         private const val CALM_GROWTH = 2.0
         private const val CAUTIOUS_GROWTH = 1.25
         private const val TRIED_PIXELS = 1.5
+        private const val UNPROVEN_STEP = 2.5
         private const val TRIES = 2
 
         /** One sample never takes away more than three quarters. */

@@ -515,7 +515,8 @@ class SplatDetailTest {
     fun `a phone late with the least of both is given back what costs it no time`() {
         val governor = SplatDetailGovernor(scan)
         governor.draw()
-        while (governor.pixelBudget > SplatDetailGovernor.LEAST_PIXELS) governor.sample(16, 130, 130, wantedPixels = 10e6)
+        governor.sample(16, 400, 400, wantedPixels = 10e6)
+        assertEquals(SplatDetailGovernor.LEAST_PIXELS, governor.pixelBudget, 0.0)
 
         assertTrue("The pixels first: they close the surfaces", governor.sample(16, 130, 130, wantedPixels = 10e6))
         assertEquals(1.5 * SplatDetailGovernor.LEAST_PIXELS, governor.pixelBudget, 0.0)
@@ -545,10 +546,49 @@ class SplatDetailTest {
     }
 
     @Test
+    fun `a cut that saved no time is not repeated, and the splats come back`() {
+        val governor = SplatDetailGovernor(scan)
+        repeat(2) {
+            governor.draw()
+            governor.sample(16, 16, 16)
+        }
+        governor.draw()
+        assertEquals(131_072, governor.budget)
+        assertTrue(governor.sample(16, 120, 120))
+        assertEquals(87_381, governor.budget)
+        governor.draw()
+
+        assertTrue("As late with fewer: it is not for them", governor.sample(16, 120, 120))
+        assertEquals(2 * 87_381, governor.budget)
+        governor.draw()
+        assertTrue("No longer with more: kept", governor.sample(16, 120, 120))
+
+        assertTrue("${governor.budget}", governor.budget > 131_072)
+    }
+
+    @Test
+    fun `a cut that saved time is followed by another while the frames are late`() {
+        val governor = SplatDetailGovernor(scan)
+        repeat(2) {
+            governor.draw()
+            governor.sample(16, 16, 16)
+        }
+        governor.draw()
+        assertTrue(governor.sample(16, 200, 200))
+        assertEquals(52_428, governor.budget)
+        governor.draw()
+
+        assertTrue(governor.sample(16, 120, 120))
+
+        assertEquals(34_952, governor.budget)
+    }
+
+    @Test
     fun `nothing is tried on frames too long to be timed`() {
         val governor = SplatDetailGovernor(scan)
         governor.draw()
-        while (governor.pixelBudget > SplatDetailGovernor.LEAST_PIXELS) governor.sample(16, 400, 400, wantedPixels = 10e6)
+        governor.sample(16, 400, 400, wantedPixels = 10e6)
+        assertEquals(SplatDetailGovernor.LEAST_PIXELS, governor.pixelBudget, 0.0)
 
         assertFalse("400 ms is all the probe ever says", governor.sample(16, 400, 400, wantedPixels = 10e6))
         assertFalse(governor.isJudging)
@@ -742,7 +782,7 @@ class SplatDetailTest {
             }
         /** What the same splats blend at the shortest reach that leaves surfaces closed. */
         private val closedPixels get() = minOf(
-            SplatViewpoint.CLOSED_PIXELS, if (drawn == total) wantedPixels * 0.19 else wantedPixels * 0.35,
+            SplatViewpoint.CLOSED_PIXELS, if (drawn == total) wantedPixels * 0.32 else wantedPixels * 0.6,
         )
         val pixels get() = minOf(wantedPixels, governor.pixelBudget)
         val isShort get() = wantedPixels > governor.pixelBudget
@@ -888,8 +928,8 @@ class SplatDetailTest {
         phone.run(seconds = 30)
 
         assertTrue("${phone.pixels} pixels", phone.pixels > 20e6)
-        assertTrue("slowest frame ${phone.slowestFrameMs} ms", phone.slowestFrameMs < 300)
-        assertTrue("frame ${phone.frame} ms", phone.frame < 220)
+        assertTrue("slowest frame ${phone.slowestFrameMs} ms", phone.slowestFrameMs < 450)
+        assertTrue("frame ${phone.frame} ms", phone.frame < 310)
     }
 
     @Test
@@ -949,7 +989,7 @@ class SplatDetailTest {
 
         assertTrue("slowest frame ${phone.slowestFrameMs} ms", phone.slowestFrameMs < 150)
         assertTrue("frame ${phone.frame} ms", phone.frame <= 100)
-        assertTrue("drawn ${phone.drawn}", phone.drawn >= 16_384)
+        assertTrue("In one piece: ${phone.pixels} pixels", phone.pixels >= 6e6)
     }
 
     @Test
@@ -963,7 +1003,7 @@ class SplatDetailTest {
     }
 
     @Test
-    fun `a phone that gets hot gives up pixels without going back and forth`() {
+    fun `a phone that gets hot stays whole without going back and forth`() {
         var heat = 1.0
         val phone = Phone(scan, tickMs = 11) { _, megapixels -> heat * (37.0 + 150.0 * megapixels / 24.8) }
         phone.settle()
@@ -971,8 +1011,9 @@ class SplatDetailTest {
         heat = 1.4
         phone.settle()
 
-        assertTrue("frame ${phone.frame} ms", phone.frame <= 100)
+        assertTrue("frame ${phone.frame} ms", phone.frame <= 125)
         assertTrue("drawn ${phone.drawn}", phone.drawn > scan / 2)
+        assertTrue("In one piece: ${phone.pixels} pixels", phone.pixels >= 6e6)
     }
 
     @Test
@@ -1016,8 +1057,10 @@ class SplatDetailTest {
         phone.zoom = 6.0
         phone.settle()
 
-        assertTrue("In one piece: ${phone.pixels} pixels", phone.pixels >= 20e6)
-        assertTrue("slowest frame ${phone.slowestFrameMs} ms", phone.slowestFrameMs < 150)
+        assertTrue("In one piece: ${phone.pixels} pixels", phone.pixels >= 36e6)
+        assertTrue("drawn ${phone.drawn}", phone.drawn >= 32_768)
+        assertTrue("frame ${phone.frame} ms", phone.frame < 130)
+        assertTrue("slowest frame ${phone.slowestFrameMs} ms", phone.slowestFrameMs < 200)
     }
 
     // ── isPointInView ───────────────────────────────────────────────────────────────────────

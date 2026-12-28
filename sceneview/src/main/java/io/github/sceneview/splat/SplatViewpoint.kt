@@ -117,16 +117,17 @@ internal class SplatViewpoint {
         const val MERGED_REACH = 2.2f
 
         /**
-         * The shortest reach that leaves surfaces closed: measured on the demo's scan, from its own
-         * splats to 8 192 merged ones, 96 % of what hides the background still does. 88 % at 1.0.
+         * The shortest reach that leaves surfaces closed. On the demo's scan, from its own splats to
+         * 8 192 merged ones, one pixel of the subject in a hundred then shows what is behind it. It is
+         * four at 1.3 sigmas, which reads as a net, for 0.6 times the pixels.
          */
-        const val CLOSED_REACH = 1.3f
+        const val CLOSED_REACH = 1.7f
 
         /**
-         * No more pixels than that to close them, for a camera in the middle of a scan: twelve screens
-         * of a phone, 60 ms on the Adreno 610 of #6058.
+         * No more pixels than that to close them, for a camera in the middle of a scan: seventeen
+         * screens of a phone, 85 ms on the Adreno 610 of #6058.
          */
-        const val CLOSED_PIXELS = 30_000_000.0
+        const val CLOSED_PIXELS = 45_000_000.0
 
         /** Under this a splat is a flat dot, and a smaller one saves little that shows. */
         const val LEAST_REACH = 0.3f
