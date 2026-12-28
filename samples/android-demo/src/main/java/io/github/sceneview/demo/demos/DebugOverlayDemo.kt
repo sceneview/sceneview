@@ -59,11 +59,10 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.google.android.filament.View.AntiAliasing
 import io.github.sceneview.ExperimentalSceneViewApi
 import io.github.sceneview.SceneScope
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
-import io.github.sceneview.SurfaceType
 import io.github.sceneview.demo.DemoPreviewPlaceholder
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DockItem
@@ -89,9 +88,7 @@ import io.github.sceneview.rememberCameraManipulator
 import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
-import io.github.sceneview.rememberRenderInvalidator
 import io.github.sceneview.rememberSceneCameraState
-import io.github.sceneview.rememberView
 import io.github.sceneview.sample.LifecycleAwareLaunchedEffect
 import io.github.sceneview.sample.rememberMaterialInstance
 import io.github.sceneview.verticalFovDegreesForFocalLength
@@ -108,9 +105,8 @@ import kotlinx.coroutines.isActive
  *   top slot so the card and the scene agree on the space available for the spheres.
  * - **A scene at rest renders nothing.** The reading then says "idle". The card that says it keeps
  *   its height, because the scene is framed in the room the card leaves: see [DebugOverlayHud].
- * - **A see-through scene framed by hand**: `isOpaque = false` over a Compose background,
- *   [fitCameraToBounds] on the completed block, a `ContactShadow` on its floor. Recenter restores
- *   that same view even when only the first few spheres have appeared.
+ * - [fitCameraToBounds] frames the completed block, so adding spheres never moves the camera.
+ *   [LatticeShadow] uses the grid dimensions to avoid measuring up to 1,000 spheres per frame.
  */
 @Composable
 fun DebugOverlayDemo(onBack: () -> Unit) {
@@ -127,9 +123,7 @@ fun DebugOverlayDemo(onBack: () -> Unit) {
     var stressRunning by remember { mutableStateOf(false) }
 
     val engine = rememberEngine()
-    val view = rememberView(engine)
     val materialLoader = rememberMaterialLoader(engine)
-    val renderInvalidator = rememberRenderInvalidator()
     val firstFrame = rememberFirstFrameState(engine)
     val hud = remember { mutableStateOf(HudReading()) }
     val camera = rememberSceneCameraState()
@@ -355,12 +349,9 @@ fun DebugOverlayDemo(onBack: () -> Unit) {
             }
             SceneView(
                 modifier = Modifier.fillMaxSize().demoStudioBackdrop(frame.contentPadding),
-                surfaceType = SurfaceType.TextureSurface,
-                isOpaque = false,
+                stage = SceneStage(groundShadow = false),
                 engine = engine,
-                view = view,
                 materialLoader = materialLoader,
-                renderInvalidator = renderInvalidator,
                 cameraNode = rememberCameraNode(engine) { focalLength = FOCAL_LENGTH_MM },
                 cameraState = camera,
                 cameraManipulator = rememberCameraManipulator(
@@ -394,16 +385,6 @@ fun DebugOverlayDemo(onBack: () -> Unit) {
                         )
                     }
                 }
-            }
-            // After SceneView, which writes its own preset first. FXAA would blend the outline of the
-            // spheres with the transparent black around them, not with the background behind the view.
-            LaunchedEffect(view) {
-                view.multiSampleAntiAliasingOptions = view.multiSampleAntiAliasingOptions.apply {
-                    enabled = true
-                    sampleCount = 4
-                }
-                view.antiAliasing = AntiAliasing.NONE
-                renderInvalidator.requestRender()
             }
         }
     }

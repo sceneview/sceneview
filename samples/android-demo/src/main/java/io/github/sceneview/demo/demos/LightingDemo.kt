@@ -22,7 +22,6 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -40,13 +39,11 @@ import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.google.android.filament.LightManager
-import com.google.android.filament.View
 import com.google.android.filament.View.AntiAliasing
 import com.google.android.filament.View.Dithering
 import io.github.sceneview.ExperimentalSceneViewApi
 import io.github.sceneview.RenderQuality
 import io.github.sceneview.SceneView
-import io.github.sceneview.SurfaceType
 import io.github.sceneview.demo.DemoModeCode
 import io.github.sceneview.demo.DemoPreviewPlaceholder
 import io.github.sceneview.demo.DemoScaffold
@@ -78,13 +75,11 @@ import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
 import io.github.sceneview.math.Size
 import io.github.sceneview.math.colorOf
-import io.github.sceneview.node.ContactShadowContext
 import io.github.sceneview.node.DynamicSkyNode
 import io.github.sceneview.node.FogNode
 import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberEnvironmentLoader
-import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberRenderInvalidator
@@ -161,8 +156,7 @@ fun LightingDemo(onBack: () -> Unit) {
         probeEnabled = enabled
         if (enabled) probeEnvironmentRequested = true
     }
-    // Defaults are what `RenderQuality.Cinematic` renders with: every option on. A switch flipped
-    // off shows what that option buys on this frame.
+    // The demo lets the user compare MSAA and FXAA independently, starting with both on.
     var ssaoEnabled by remember { mutableStateOf(true) }
     var msaaEnabled by remember { mutableStateOf(true) }
     var fxaaEnabled by remember { mutableStateOf(true) }
@@ -177,11 +171,9 @@ fun LightingDemo(onBack: () -> Unit) {
     // ── Engine + stage resources ─────────────────────────────────────────────────────────────
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    val materialLoader = rememberMaterialLoader(engine)
     val environmentLoader = rememberEnvironmentLoader(engine)
     val cameraNode = rememberCameraNode(engine)
-    // Held here rather than left to `SceneView`'s default so shadow type, fog and post-processing
-    // toggles can be configured directly on the Filament view.
+    // The controls adjust fog and post-processing on this view.
     val view = rememberView(engine)
     // Held here because `ReflectionProbeNode` writes the probe's IBL into the Filament scene.
     val scene = rememberScene(engine)
@@ -239,7 +231,6 @@ fun LightingDemo(onBack: () -> Unit) {
     } else {
         null
     }
-    LaunchedEffect(view) { view.setShadowType(View.ShadowType.DPCF) }
 
     // Filament rotates the *lighting* and leaves the skybox fixed, so rotation is disabled while
     // the sky is drawn. Analytic rigs dim the IBL so the key light or sun does the modelling.
@@ -435,10 +426,7 @@ fun LightingDemo(onBack: () -> Unit) {
             )
         },
     ) {
-        // Seamless studio backdrop behind the transparent TextureSurface: light Atelier gallery
-        // for Image, deeper theatrical contrast for Studio's three-point lights (hidden behind
-        // the full-screen HDR skybox when Sun or Draw the sky is active). Driven by `activeStage`
-        // so backdrop, skybox, IBL and lights always switch on the same frame.
+        // Switch the gradient with the HDR that is on screen, even during a rig change.
         val studioBackdropColors = when (activeStage.rig) {
             LightingRig.Studio -> if (isDark) {
                 Color(0xFF222938) to Color(0xFF0A0D14)
@@ -467,8 +455,7 @@ fun LightingDemo(onBack: () -> Unit) {
                     edgeColor = studioBackdropColors?.second,
                 ),
                 contentPadding = frame.contentPadding,
-                surfaceType = SurfaceType.TextureSurface,
-                isOpaque = false,
+                stage = activeStage.sceneStage(fogEnabled),
                 onFrame = { frameTimeNanos ->
                     firstFrame.onFrame(frameTimeNanos)
                     if (probeEnabled) cameraPosition = cameraNode.worldPosition
@@ -478,7 +465,6 @@ fun LightingDemo(onBack: () -> Unit) {
                 scene = scene,
                 renderInvalidator = renderInvalidator,
                 modelLoader = modelLoader,
-                materialLoader = materialLoader,
                 environmentLoader = environmentLoader,
                 environment = stage.environment,
                 cameraNode = cameraNode,
@@ -527,25 +513,14 @@ fun LightingDemo(onBack: () -> Unit) {
                 }
 
                 // ── The stage ────────────────────────────────────────────────────────────────
-                // Mount exactly one ground receiver at `FLOOR_TOP` so coplanar surfaces never
-                // fight: a solid floor under volumetric fog, soft ContactShadow in Image mode, or
-                // transparent ShadowGround catching the directional key / sun shadow.
                 if (fogEnabled) {
-                    LightingStageFloor(isDark = isDark, receiveShadows = activeStage.rig != LightingRig.Image)
-                } else {
-                    when (activeStage.rig) {
-                        LightingRig.Image -> ContactShadow(
-                            size = Size(x = heroFootprint * 1.15f, y = 0f, z = heroFootprint * 1.15f),
-                            context = ContactShadowContext.Floor,
-                            intensity = if (isDark) 0.44f else 0.34f,
-                            position = Position(y = LightingStage.FLOOR_TOP + 0.001f),
-                        )
-                        LightingRig.Studio, LightingRig.Sun -> ShadowGround(
-                            size = Size(x = 6f, y = 0f, z = 6f),
-                            position = Position(y = LightingStage.FLOOR_TOP),
-                            shadowIntensity = if (isDark) 0.44f else 0.40f,
-                        )
-                    }
+                    LightingStageFloor(isDark = isDark, receiveShadows = activeStage.castsShadows)
+                } else if (activeStage.castsShadows) {
+                    ShadowGround(
+                        size = Size(x = 6f, y = 0f, z = 6f),
+                        position = Position(y = LightingStage.FLOOR_TOP),
+                        shadowIntensity = if (isDark) 0.44f else 0.40f,
+                    )
                 }
                 heroInstance?.let { instance ->
                     // Centre before rotating: an off-origin GLB must turn about its own bounds,
@@ -564,12 +539,11 @@ fun LightingDemo(onBack: () -> Unit) {
                 }
                 // ── The rig ──────────────────────────────────────────────────────────────────
                 when (activeStage.rig) {
-                    // The environment is the rig. It casts no shadow: the contact under the subject
-                    // is ambient occlusion.
+                    // The HDR lights the watch. SceneStage supplies its contact shadow.
                     LightingRig.Image -> Unit
 
                     LightingRig.Studio -> {
-                        // Directional key light casts a real DPCF shadow onto transparent
+                        // The directional key light casts a shadow onto transparent
                         // ShadowGround (Filament's shadowMultiplier samples directional shadows)
                         // while raking dramatically across the watch bezel and dial.
                         LightNode(

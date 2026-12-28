@@ -121,8 +121,8 @@ import com.google.android.filament.Engine
 import dev.romainguy.kotlin.math.Float3
 import dev.romainguy.kotlin.math.Quaternion
 import io.github.sceneview.FrameRatePolicy
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
-import io.github.sceneview.SurfaceType
 import io.github.sceneview.demo.common.QaCameraBackdrop
 import io.github.sceneview.demo.common.qaCameraBackdropEnabled
 import io.github.sceneview.loaders.MaterialLoader
@@ -1117,10 +1117,9 @@ private fun AskQaStage(
     }
     SceneView(
         modifier = Modifier.fillMaxSize(),
-        surfaceType = SurfaceType.TextureSurface,
+        stage = SceneStage(groundShadow = false),
         engine = engine,
         materialLoader = materialLoader,
-        isOpaque = false,
         frameRatePolicy = FrameRatePolicy.Continuous(),
         autoCenterContent = false,
         cameraNode = camera,
