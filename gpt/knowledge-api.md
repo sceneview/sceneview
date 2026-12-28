@@ -1271,12 +1271,13 @@ Both first parameters are non-null.
     content: (@Composable ModelScope.() -> Unit)? = null
 )
 ```
-`ModelNode` reads `autoAnimate`, `scaleToUnits` and `centerOrigin` at creation. It reads `animationLoop` and `animationSpeed` each time a named clip starts.
+Read once by `ModelNode`: `autoAnimate`, `animationLoop`, `animationSpeed`, `scaleToUnits`, `centerOrigin`.
 
 Key behaviors:
 - `scaleToUnits`: uniformly scales to fit within a cube of this size (meters). `null` = original size. **`scale` is ignored while `scaleToUnits` is set.**
 - `centerOrigin`: aligns the model's bounding box with the node origin — the AABB point selected by the normalized origin (`-1..1` per axis, `0` = AABB center) lands on the node origin, whatever the asset's authored pivot. `Position(0,0,0)` = center model. `Position(0,-1,0)` = center horizontal, bottom-aligned (model sits on the origin). `null` = keep the authored pivot. That point becomes the origin of the node (v4.85+): `rotation`, `scale` and the editing gestures turn and scale the model about it, and `position` says where it goes. A turntable is `ModelNode(modelInstance = it, scaleToUnits = 1f, centerOrigin = Position(0f, 0f, 0f), rotation = Rotation(y = angle))`. `worldTransform` still takes the file's coordinates to the world, so `boundingBox`, `worldBoundingBox` and child nodes keep their place on the model, while `transform` is the node's own `Transform(position, quaternion, scale)`. Until 4.84 the node was moved once instead, and a model whose pivot was elsewhere wandered when turned.
-- Creating a node with `autoAnimate = true` and `animationName = null` loops all clips at normal speed. Changing to `animationName = "Walk"` stops the automatic clips and plays only Walk. A new name replaces the previous named clip. Returning to `null` stops it without restarting the others. Other clips started explicitly with `playAnimation` keep playing.
+- Creating a node with `autoAnimate = true` and `animationName = null` loops all clips at normal speed. From 4.88, changing to `animationName = "Walk"` stops the automatic clips and plays only Walk. Other clips started explicitly with `playAnimation` keep playing.
+- A new name replaces the previous named clip and reads `animationLoop` and `animationSpeed` once for that clip. Returning to `null` stops it without restarting the others.
 - A hidden model catches up on the first visible frame. It lets `OnDemand` sleep unless it has embedded lights or an active file camera. Pause with `node.setAnimationSpeed(clip, 0f)` and wake the scene with `node.setAnimationSpeed(clip, 1f)`. Editing `PlayingAnimation.speed` directly requires `node.requestRender()`.
 - **One `ModelInstance` per `ModelNode`.** Two nodes on one instance move the same entities and draw a ghost; SceneView logs a warning when it sees it. For several copies, call `rememberModelInstance` once per node, or `modelLoader.createInstancedModel(assetFileLocation, count)` and give each node its own element of the list.
 
