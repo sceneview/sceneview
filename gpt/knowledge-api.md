@@ -1400,7 +1400,7 @@ Check `isModelDestroyed` first when the model's lifetime is not yours.
 )
 ```
 
-From 4.88, `LightNode(color = Color.Red)` adds a directional light of 20,000 lux, twice the default
+From 4.88, `LightNode(color = Color.Red)` adds a directional light of 50,000 lux, five times the default
 `mainLightNode`, and takes its place. SceneView converts Compose
 colors to linear RGB, ignores alpha and uses white for `Color.Unspecified`. The original overload
 takes an explicit `type` and an optional linear `color: io.github.sceneview.math.Color? = null`.

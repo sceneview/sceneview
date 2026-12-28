@@ -504,7 +504,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * A directional light by default, e.g. `LightNode(color = Color.Red)`.
      * Converts [color] to linear RGB. Alpha is ignored and `Color.Unspecified` gives white.
      * A scene draws only its strongest directional light or sun: this one starts from the side of
-     * the default main light with twice its intensity, 20,000 lux, and takes its place.
+     * the default main light at five times its intensity, 50,000 lux, and takes its place.
      */
     @Composable
     fun LightNode(
@@ -520,11 +520,11 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         val linear = remember(color) {
             colorOf(color.takeOrElse { Color.White }.convert(ColorSpaces.LinearSrgb))
         }
-        // Filament's own default, 100,000 lux straight down, burns the color out.
+        // Enough to read as a color over the image-based light, not enough to burn it out.
         val directional = type == LightManager.Type.DIRECTIONAL || type == LightManager.Type.SUN
         LightNode(type, intensity, direction, position, linear, {
             if (directional) {
-                intensity(2 * DEFAULT_MAIN_LIGHT_INTENSITY)
+                intensity(5 * DEFAULT_MAIN_LIGHT_INTENSITY)
                 DEFAULT_MAIN_LIGHT_DIRECTION.let { direction(it.x, it.y, it.z) }
             }
             apply()
