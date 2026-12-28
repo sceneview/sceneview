@@ -30,7 +30,6 @@ import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.google.android.filament.LightManager
 import com.google.android.filament.RenderableManager.PrimitiveType
 import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
@@ -224,29 +223,7 @@ fun CustomGeometryDemo(onBack: () -> Unit) {
                     targetPosition = Position(0f, 0f, TorusKnot.TARGET_Z),
                 ),
             ) {
-                // Warm key accent from upper front-left; SceneView's default directional main light
-                // casts the live shadow onto ShadowGround below.
-                LightNode(
-                    type = LightManager.Type.DIRECTIONAL,
-                    apply = {
-                        color(1f, 0.96f, 0.90f)
-                        intensity(6_000f)
-                        direction(0.35f, -0.8f, -0.5f)
-                        castShadows(false)
-                    },
-                )
-                // Cool rim from behind separates the knot's overlapping lobes cleanly.
-                LightNode(
-                    type = LightManager.Type.DIRECTIONAL,
-                    apply = {
-                        color(0.68f, 0.78f, 1f)
-                        intensity(5_500f)
-                        direction(-0.45f, 0.35f, 0.8f)
-                        castShadows(false)
-                    },
-                )
-
-                // Only the solid ribbon casts a shadow as it twists above the floor.
+                // The default main light casts the solid ribbon's shadow as it twists above the floor.
                 if (!wireframe) {
                     ShadowGround(
                         size = Size(4f, 0f, 4f),

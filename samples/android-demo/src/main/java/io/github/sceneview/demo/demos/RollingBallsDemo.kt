@@ -46,7 +46,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import com.google.android.filament.Colors
-import com.google.android.filament.LightManager
 import com.google.android.filament.MaterialInstance
 import io.github.sceneview.Aabb
 import io.github.sceneview.CameraFit
@@ -648,24 +647,6 @@ fun RollingBallsDemo(onBack: () -> Unit) {
                 renderInvalidator = renderInvalidator,
                 onTouchEvent = { event, _ -> trayTouch(event) },
             ) {
-                // Key light: high and to the front-left, so every ball throws a short shadow
-                // towards the back-right of the board — the cue that tells a ball resting on the
-                // wood from one in the air.
-                LightNode(
-                    type = LightManager.Type.DIRECTIONAL,
-                    direction = io.github.sceneview.math.Direction(-0.35f, -1f, -0.45f),
-                    apply = {
-                        intensity(PHYSICS_KEY_LIGHT_LUX)
-                        castShadows(true)
-                    },
-                    nodeApply = {
-                        updateShadowOptions {
-                            mapSize = PHYSICS_SHADOW_MAP_SIZE
-                            shadowBulbRadius = PHYSICS_SHADOW_BULB_RADIUS
-                            stable = true
-                        }
-                    },
-                )
                 // Edge-less procedural puddle far below the tray so the tilted board reads as
                 // hovering smoothly above the backdrop without a hard-edged trapezoid.
                 ContactShadow(
@@ -1184,11 +1165,6 @@ private fun distanceSquared(a: Position, b: Position): Float {
 
 /** Longest press that still counts as a tap on the board (and drops a ball there). */
 private const val PHYSICS_TAP_MILLIS = 350L
-
-/** Key light, in lux: the studio HDR does the rest. */
-private const val PHYSICS_KEY_LIGHT_LUX = 6_000f
-private const val PHYSICS_SHADOW_MAP_SIZE = 2048
-private const val PHYSICS_SHADOW_BULB_RADIUS = 0.08f
 
 /** Fresnel at normal incidence of the non-metals: 4 %, Filament's default dielectric. */
 private const val PHYSICS_DIELECTRIC_REFLECTANCE = 0.5f

@@ -36,7 +36,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
-import com.google.android.filament.LightManager
 import com.google.android.filament.MaterialInstance
 import io.github.sceneview.ExperimentalSceneViewApi
 import io.github.sceneview.SceneStage
@@ -393,26 +392,6 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
                     }
                 },
             ) {
-                // Off-axis key light — warm-leaning, rakes across the bobs so the
-                // glossy spheres catch a moving highlight as they swing. It also
-                // casts the swing's shadow onto the floor: the one cue that ties
-                // the arms, high in the air, to the ground under them.
-                LightNode(
-                    type = LightManager.Type.DIRECTIONAL,
-                    direction = Direction(-0.35f, -0.85f, -0.4f),
-                    apply = {
-                        intensity(9_500f)
-                        castShadows(true)
-                    },
-                )
-                // Cool rim light from behind-right separates the arms from the
-                // stage sky and adds depth to the staging.
-                LightNode(
-                    type = LightManager.Type.DIRECTIONAL,
-                    direction = Direction(0.6f, 0.25f, 0.5f),
-                    apply = { intensity(3_200f) },
-                )
-
                 // --- Theme-calibrated kinetic sculpture palette -------------
                 // Light mode uses rich brand cobalt & violet; dark mode raises albedo and softens
                 // metalness so the slender arms and bobs gleam clearly against dark Atelier slate.
