@@ -34,8 +34,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import io.github.sceneview.demo.ui.DemoChoiceChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface as M3Surface
@@ -638,10 +638,10 @@ fun PointAndAskDemo(onBack: () -> Unit) {
             Spacer(Modifier.height(4.dp))
             ScrollingRow(Modifier.testTag(PointAndAskTestTags.PROP_PICKER)) {
                 DROP_PROPS.forEach { prop ->
-                    FilterChip(
+                    DemoChoiceChip(
+                        label = prop.label,
                         selected = selectedProp == prop,
                         onClick = { selectedProp = prop },
-                        label = { Text(prop.label) },
                     )
                 }
             }

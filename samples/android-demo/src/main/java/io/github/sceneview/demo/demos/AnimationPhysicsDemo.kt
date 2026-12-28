@@ -9,29 +9,23 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.rounded.SwapHoriz
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -47,7 +41,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -73,14 +66,18 @@ import io.github.sceneview.demo.demoStudioBackdrop
 import io.github.sceneview.demo.demos.internal.AnimationStage
 import io.github.sceneview.demo.demos.internal.DemoMath
 import io.github.sceneview.demo.driving
-import io.github.sceneview.demo.isDemoCompactHeight
+import io.github.sceneview.demo.isDemoShortAndNarrow
 import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.demo.rememberContinuousCameraManipulator
 import io.github.sceneview.demo.rememberFirstFrameState
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
-import io.github.sceneview.demo.ui.overMediaEdge
+import io.github.sceneview.demo.ui.ConnectedChoiceRow
+import io.github.sceneview.demo.ui.DemoChoiceChip
+import io.github.sceneview.demo.ui.GlassSurface
+import io.github.sceneview.demo.ui.stageSliderColors
+import io.github.sceneview.sample.ui.StudioSlider
 import io.github.sceneview.environment.rememberHDREnvironment
 import io.github.sceneview.gesture.CameraGestureDetector
 import io.github.sceneview.math.Position
@@ -179,7 +176,6 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
     val materialLoader = rememberMaterialLoader(engine)
     val recenter = rememberCameraRecenter()
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val compactHeight = isDemoCompactHeight()
     val activeEnvironment = hdrEnvironment ?: fallbackEnvironment
 
     LaunchedEffect(view) {
@@ -529,7 +525,19 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
         onBack = onBack,
         firstFrameRendered = firstFrame.rendered,
         sceneReady = firstFrame.sceneReady,
-        peekHeader = if (compactHeight) null else clipName,
+        peekHeader = if (isDemoShortAndNarrow()) null else clipName,
+        onResetSettings = {
+            selectedModelIndex = 0
+            selectedAnim = 0
+            isPlaying = true
+            speed = 1f
+            loop = true
+            cameraMode = CameraMode.HERO
+            iblIntensity = 10_000f
+            blendWeight = 0f
+            roundTripCamera.resumeScriptedSource()
+            recenter.recenter()
+        },
         dock = listOf(
             DockItem(
                 icon = Icons.Rounded.SwapHoriz,
@@ -564,21 +572,17 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
             // from its track for a frame (#3810).
             AnimatedVisibility(visible = animationNames.isNotEmpty(), enter = fadeIn(), exit = fadeOut()) {
                 Column {
-                    Text(
-                        stringResource(R.string.demo_animation_physics_clip),
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                    Spacer(modifier = Modifier.height(SceneViewTokens.Space.xs))
+                    SettingsSection(stringResource(R.string.demo_animation_physics_clip), first = true)
                     ScrollingRow {
                         animationNames.forEachIndexed { index, name ->
-                            FilterChip(
+                            DemoChoiceChip(
+                                label = name,
                                 selected = selectedAnim == index,
                                 onClick = { selectClip(index) },
-                                label = { Text(name) }
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
+                    Spacer(modifier = Modifier.height(SceneViewTokens.Space.xs))
                 }
             }
 
@@ -593,17 +597,16 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
             }
             AnimatedVisibility(visible = animationNames.size > 1, enter = fadeIn(), exit = fadeOut()) {
                 Column {
-                    Text(
-                        stringResource(R.string.demo_animation_physics_blend_to),
-                        style = MaterialTheme.typography.labelLarge,
-                    )
+                    SettingsSection(stringResource(R.string.demo_animation_physics_blend_to))
                     ScrollingRow {
                         animationNames.forEachIndexed { index, name ->
-                            if (index != selectedAnim) FilterChip(
-                                selected = blendIndex == index,
-                                onClick = { blendIndex = index },
-                                label = { Text(name) },
-                            )
+                            if (index != selectedAnim) {
+                                DemoChoiceChip(
+                                    label = name,
+                                    selected = blendIndex == index,
+                                    onClick = { blendIndex = index },
+                                )
+                            }
                         }
                     }
                     LabeledSlider(
@@ -618,33 +621,26 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
                     )
                 }
             }
-            HintText(stringResource(R.string.demo_animation_physics_animation_explainer))
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    stringResource(R.string.demo_animation_physics_playback),
-                    style = MaterialTheme.typography.labelLarge,
-                )
-                IconButton(onClick = {
-                    if (!isPlaying && clipTime >= duration) clipTime = 0f
-                    isPlaying = !isPlaying
-                }) {
-                    Icon(
-                        if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                        contentDescription = if (isPlaying) {
-                            stringResource(R.string.demo_animation_physics_pause)
-                        } else {
-                            stringResource(R.string.demo_animation_physics_play)
-                        },
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
+            SettingsSection(
+                title = stringResource(R.string.demo_animation_physics_playback),
+                first = animationNames.isEmpty() && duration <= 0f,
+                trailing = {
+                    IconButton(onClick = {
+                        if (!isPlaying && clipTime >= duration) clipTime = 0f
+                        isPlaying = !isPlaying
+                    }) {
+                        Icon(
+                            if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                            contentDescription = if (isPlaying) {
+                                stringResource(R.string.demo_animation_physics_pause)
+                            } else {
+                                stringResource(R.string.demo_animation_physics_play)
+                            },
+                        )
+                    }
+                },
+            )
 
             LabeledSlider(
                 label = stringResource(R.string.demo_animation_physics_speed),
@@ -655,55 +651,46 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
                 steps = 10,
             )
 
-            Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
+            Spacer(modifier = Modifier.height(SceneViewTokens.Space.xs))
 
-            Row(horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm)) {
-                FilterChip(
-                    selected = loop,
-                    onClick = { loop = true },
-                    label = { Text(stringResource(R.string.demo_animation_physics_loop)) }
-                )
-                FilterChip(
-                    selected = !loop,
-                    onClick = { loop = false },
-                    label = { Text(stringResource(R.string.demo_animation_physics_once)) }
-                )
-            }
-
-            Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
+            ConnectedChoiceRow(
+                options = listOf(true, false),
+                selected = loop,
+                onSelect = { loop = it },
+                label = {
+                    stringResource(
+                        if (it) R.string.demo_animation_physics_loop else R.string.demo_animation_physics_once,
+                    )
+                },
+            )
 
             // Each product is available offline, with two motions to compare and blend.
-            Text(stringResource(R.string.demo_animation_physics_subject), style = MaterialTheme.typography.labelLarge)
-            Spacer(modifier = Modifier.height(SceneViewTokens.Space.xs))
+            SettingsSection(stringResource(R.string.demo_animation_physics_subject))
             ScrollingRow {
                 ANIMATION_MODELS.forEachIndexed { index, model ->
-                    FilterChip(
+                    DemoChoiceChip(
+                        label = stringResource(model.nameRes),
                         selected = selectedModelIndex == index,
+                        loading = selection.loading,
                         onClick = { selectedModelIndex = index },
-                        leadingIcon = if (selection.loading && selectedModelIndex == index) {
-                            { androidx.compose.material3.CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp) }
-                        } else null,
-                        label = { Text(stringResource(model.nameRes)) },
                     )
                 }
             }
-            Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
 
-            Text(stringResource(R.string.demo_animation_physics_camera), style = MaterialTheme.typography.labelLarge)
-            Spacer(modifier = Modifier.height(SceneViewTokens.Space.xs))
+            SettingsSection(stringResource(R.string.demo_animation_physics_camera))
             ScrollingRow {
                 CameraMode.entries.forEach { camMode ->
-                    FilterChip(
+                    DemoChoiceChip(
+                        label = stringResource(camMode.labelRes),
                         selected = cameraMode == camMode,
                         onClick = {
                             if (camMode != cameraMode && camMode != CameraMode.FREE) roundTripCamera.resumeScriptedSource()
                             cameraMode = camMode
                         },
-                        label = { Text(stringResource(camMode.labelRes)) },
                     )
                 }
             }
-            Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
+            Spacer(modifier = Modifier.height(SceneViewTokens.Space.xs))
 
             // IBL intensity of the studio HDR.
             LabeledSlider(
@@ -809,48 +796,40 @@ private fun AnimationTimelinePill(
     onScrub: (Float) -> Unit,
 ) {
     val chrome = LocalStageChrome.current
-    val shape = RoundedCornerShape(SceneViewTokens.Radius.full)
     val scrubLabel = stringResource(R.string.demo_animation_physics_scrub)
-    Row(
-        modifier = Modifier
-            .widthIn(max = TIMELINE_MAX_WIDTH)
-            .overMediaEdge(shape, ring = chrome.edgeRing, halo = chrome.edgeHalo)
-            .clip(shape)
-            .background(chrome.glass)
-            .padding(start = SceneViewTokens.Space.xs, end = SceneViewTokens.Space.md),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
-    ) {
-        IconButton(onClick = onTogglePlay, enabled = enabled) {
-            Icon(
-                imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                contentDescription = stringResource(
-                    if (isPlaying) R.string.demo_animation_physics_pause
-                    else R.string.demo_animation_physics_play,
-                ),
-                tint = chrome.onGlass,
+    GlassSurface(modifier = Modifier.widthIn(max = TIMELINE_MAX_WIDTH)) {
+        Row(
+            modifier = Modifier.padding(start = SceneViewTokens.Space.xs, end = SceneViewTokens.Space.md),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
+        ) {
+            IconButton(onClick = onTogglePlay, enabled = enabled) {
+                Icon(
+                    imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    contentDescription = stringResource(
+                        if (isPlaying) R.string.demo_animation_physics_pause
+                        else R.string.demo_animation_physics_play,
+                    ),
+                    tint = if (enabled) chrome.onGlass else chrome.onGlassMuted,
+                )
+            }
+            StudioSlider(
+                value = clipTime,
+                onValueChange = onScrub,
+                enabled = enabled,
+                valueRange = 0f..duration.coerceAtLeast(0.0001f),
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics { contentDescription = scrubLabel },
+                colors = stageSliderColors(),
+            )
+            Text(
+                text = stringResource(R.string.demo_animation_physics_time, clipTime, duration),
+                style = MaterialTheme.typography.labelSmall,
+                color = if (enabled) chrome.onGlass else chrome.onGlassMuted,
+                maxLines = 1,
             )
         }
-        Slider(
-            value = clipTime,
-            onValueChange = onScrub,
-            enabled = enabled,
-            valueRange = 0f..duration.coerceAtLeast(0.0001f),
-            modifier = Modifier
-                .weight(1f)
-                .semantics { contentDescription = scrubLabel },
-            colors = SliderDefaults.colors(
-                thumbColor = chrome.accent,
-                activeTrackColor = chrome.accent,
-                inactiveTrackColor = chrome.track,
-            ),
-        )
-        Text(
-            text = stringResource(R.string.demo_animation_physics_time, clipTime, duration),
-            style = MaterialTheme.typography.labelSmall,
-            color = chrome.onGlass,
-            maxLines = 1,
-        )
     }
 }
 

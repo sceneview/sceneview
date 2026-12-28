@@ -2,6 +2,7 @@ package io.github.sceneview.demo.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -12,8 +13,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -24,7 +24,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.dp
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
 
@@ -32,9 +32,9 @@ import io.github.sceneview.demo.theme.SceneViewTokens
  * A selectable capsule over the scene, in the glass of the dock: it takes its colors from
  * [LocalStageChrome], so it reads on a dark stage, over media and on a themed studio alike.
  *
- * [swatch] is the colour of the thing the chip stands for; [icon] labels a mode. [toggle] picks
- * the semantics: a switch that is on or off, or one radio button of a group. [style] picks how
- * the selected state looks — see [GlassChipStyle].
+ * Selected chips use the unified monochrome contrast fill (`onGlass` / `ground`); unselected
+ * chips sit on glass (`glass` / `onGlass`). [swatch] shows a colour dot, [icon] shows a mode
+ * glyph, and [loading] shows a compact spinner while [selected] is activating.
  */
 @Composable
 fun GlassChip(
@@ -43,18 +43,18 @@ fun GlassChip(
     toggle: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    style: GlassChipStyle = GlassChipStyle.Solid,
+    loading: Boolean = false,
+    role: Role? = null,
     swatch: Color? = null,
     icon: ImageVector? = null,
 ) {
     val chrome = LocalStageChrome.current
     val shape = RoundedCornerShape(SceneViewTokens.Radius.full)
-    val solid = style == GlassChipStyle.Solid && selected
-    val struck = style == GlassChipStyle.Legend && !selected
-    val content = when {
-        solid -> chrome.ground
-        struck -> chrome.onGlassMuted
-        else -> chrome.onGlass
+    val content = if (selected) chrome.ground else chrome.onGlass
+    val interaction = when {
+        role == Role.Button -> Modifier.clickable(role = Role.Button, onClick = onClick)
+        toggle -> Modifier.toggleable(value = selected, role = role ?: Role.Switch, onValueChange = { onClick() })
+        else -> Modifier.selectable(selected = selected, role = role ?: Role.RadioButton, onClick = onClick)
     }
     Row(
         modifier = modifier
@@ -64,26 +64,19 @@ fun GlassChip(
             // The same ground every glass control paints under its fill (#3733): without it an
             // unselected chip is unreadable over whatever the scene shows.
             .background(LocalGlassGround.current)
-            .background(if (solid) chrome.onGlass else chrome.glass)
-            .then(
-                if (toggle) {
-                    Modifier.toggleable(value = selected, role = Role.Switch, onValueChange = { onClick() })
-                } else {
-                    Modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-                },
-            )
+            .background(if (selected) chrome.onGlass else chrome.glass)
+            .then(interaction)
             .padding(horizontal = SceneViewTokens.Glass.pillPaddingHorizontal),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
     ) {
         when {
-            solid && swatch != null -> Icon(
-                Icons.Filled.Check,
-                contentDescription = null,
-                tint = content,
-                modifier = Modifier.size(SceneViewTokens.Layout.dockIconSize),
+            selected && loading -> CircularProgressIndicator(
+                modifier = Modifier.size(16.dp),
+                color = content,
+                strokeWidth = 2.dp,
             )
-            swatch != null -> GlassChipSwatch(color = swatch, hollow = struck)
+            swatch != null -> GlassChipSwatch(color = swatch, onSelected = selected)
             icon != null -> Icon(
                 icon,
                 contentDescription = null,
@@ -95,32 +88,21 @@ fun GlassChip(
             label,
             style = MaterialTheme.typography.labelLarge,
             color = content,
-            textDecoration = if (struck) TextDecoration.LineThrough else null,
             maxLines = 1,
         )
     }
 }
 
-/** The colour dot of a [GlassChip]: filled, or a ring of the muted foreground when [hollow]. */
+/** The colour dot of a [GlassChip] with a crisp contrast ring on both solid and glass fills. */
 @Composable
-private fun GlassChipSwatch(color: Color, hollow: Boolean) {
+private fun GlassChipSwatch(color: Color, onSelected: Boolean) {
     val chrome = LocalStageChrome.current
+    val borderColor = if (onSelected) chrome.ground.copy(alpha = 0.35f) else chrome.onGlass.copy(alpha = 0.28f)
     Box(
         Modifier
             .size(SceneViewTokens.Space.md)
             .clip(CircleShape)
-            .then(
-                if (hollow) {
-                    Modifier.border(
-                        SceneViewTokens.Glass.borderWidth * 2,
-                        chrome.onGlassMuted,
-                        CircleShape,
-                    )
-                } else {
-                    Modifier
-                        .background(color)
-                        .border(SceneViewTokens.Glass.borderWidth, chrome.edgeRing, CircleShape)
-                },
-            ),
+            .background(color)
+            .border(SceneViewTokens.Glass.borderWidth, borderColor, CircleShape),
     )
 }

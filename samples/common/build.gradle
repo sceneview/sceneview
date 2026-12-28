@@ -62,8 +62,8 @@ dependencies {
     api libs.androidx.lifecycle.runtime.compose
     debugApi libs.androidx.compose.ui.tooling
 
-    // Material 3
-    api libs.androidx.compose.material3
+    // StudioSlider and the demo use the same Material 3 SliderState API.
+    api libs.androidx.compose.material3.expressive
 
     // Material
     api libs.google.material

@@ -108,6 +108,7 @@ import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -137,8 +138,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
@@ -998,14 +1001,18 @@ fun DemoScaffold(
         layout(constraints.maxWidth, constraints.maxHeight) { content.place(0, 0) }
     }
 
-    // Fully dragged up, the sheet stops `Space.x2l` under the status bar: the identity
-    // row's back button stays reachable and the sheet never reads as a new screen.
+    // Keep at least the top ~44% of the window open so tall portrait sheets never hide the
+    // 3D scene while adjusting sliders; shorter sheets hug their own content below this cap.
     val settingsMaxHeight = if (rootHeightPx == 0) {
         Dp.Infinity
     } else {
-        with(rootDensity) {
+        val available = with(rootDensity) {
             (rootHeightPx - WindowInsets.safeDrawing.getTop(rootDensity)).toDp()
-        } - SceneViewTokens.Space.x2l
+        }
+        minOf(
+            available - SceneViewTokens.Space.x2l,
+            maxOf(SETTINGS_SHEET_MIN_CAP, available * SETTINGS_SHEET_MAX_FRACTION),
+        )
     }
 
     // `settingsExpanded` is the one driver: the dock and a restored instance state set
@@ -1252,7 +1259,8 @@ fun DemoScaffold(
                 val navigationBarInset = with(density) {
                     WindowInsets.safeDrawing.getBottom(density).toDp()
                 }
-                val restChromeBottom = if (side) {
+                val landscapeHomeCornerDock = dockAccent?.inlineLabel == true && isLandscapeHome()
+                val restChromeBottom = if (side || landscapeHomeCornerDock) {
                     navigationBarInset
                 } else {
                     maxOf(bottomOverlayBand, dockBandClearance + navigationBarInset)
@@ -1261,7 +1269,7 @@ fun DemoScaffold(
                 // The whole bottom stack above the system inset, for a scene that scrolls under it.
                 // The measured band counts the inset (see `DemoBottomOverlay`), so it comes off here.
                 // In full screen nothing covers it.
-                val bottomChromeCover = if (focused || side) {
+                val bottomChromeCover = if (focused || side || landscapeHomeCornerDock) {
                     0.dp
                 } else {
                     maxOf(dockClearance, bottomOverlayBand - navigationBarInset)
@@ -1320,7 +1328,9 @@ fun DemoScaffold(
                                 } else {
                                     identityRow + SceneViewTokens.Space.sm
                                 },
-                                LocalDemoChromeBottomInset provides if (focused || side) 0.dp else demoChromeBottomInset(
+                                LocalDemoChromeBottomInset provides if (focused || side || landscapeHomeCornerDock) {
+                                    0.dp
+                                } else demoChromeBottomInset(
                                     dockBand = dockBandClearance,
                                     overlayBand = if (bottomBandShown) bottomOverlayBand else 0.dp,
                                     overlayContent = if (bottomBandShown) {
@@ -1475,10 +1485,15 @@ fun DemoScaffold(
                         // The record pill and the consolidated card's mode pill close the stack,
                         // in that order, so the mode pill always sits just above the dock.
                         val modePill: @Composable () -> Unit = {
-                            if (modeSwitch != null) DemoModePill(
-                                modeSwitch,
-                                if (side) Modifier.horizontalScroll(rememberScrollState()) else Modifier,
-                            )
+                            if (modeSwitch != null) {
+                                if (side) {
+                                    Box(Modifier.horizontalScroll(rememberScrollState())) {
+                                        DemoModePill(modeSwitch, themedStage = themedStage)
+                                    }
+                                } else {
+                                    DemoModePill(modeSwitch, themedStage = themedStage)
+                                }
+                            }
                         }
                         val hasOverlay = pinnedMotionSensorCard ||
                             (!arSessionFailed && arOverlaysEnabled && bottomStackShown) ||
@@ -1551,6 +1566,7 @@ fun DemoScaffold(
                             haptic = haptic,
                             dock = dock,
                             dockAccent = dockAccent,
+                            landscapeHomeCornerDock = landscapeHomeCornerDock,
                             menu = if (actionsMenu || onSamples != null) {
                                 {
                                     DemoActionsMenu(
@@ -1894,6 +1910,7 @@ private fun BoxScope.DemoChrome(
     haptic: SceneViewHaptic,
     dock: List<DockItem>,
     dockAccent: DockItem?,
+    landscapeHomeCornerDock: Boolean,
     controlsItem: DockItem?,
     onCode: (() -> Unit)? = null,
     onFullScreen: () -> Unit,
@@ -1907,7 +1924,7 @@ private fun BoxScope.DemoChrome(
     val items = dock.take(DOCK_MAX_ITEMS) + listOfNotNull(controlsItem)
     val hasDock = items.isNotEmpty() || dockAccent != null
     val toolbar: @Composable BoxScope.() -> Unit = {
-        DemoDock(items, dockAccent, controlsItem, onDockBandHeight, onDockWidth, side)
+        DemoDock(items, dockAccent, controlsItem, onDockBandHeight, onDockWidth, side, landscapeHomeCornerDock)
     }
     if (side) {
         // Keep the dock reachable at the bottom while tall overlays scroll from their top below
@@ -1918,7 +1935,7 @@ private fun BoxScope.DemoChrome(
                 .width(sideWidth)
                 .padding(horizontal = SceneViewTokens.Space.sm)
                 .padding(
-                    top = identityRowHeight,
+                    top = (identityRowHeight - SceneViewTokens.Space.sm).coerceAtLeast(0.dp),
                     bottom = if (hasDock) 0.dp else SceneViewTokens.Space.md,
                 )
                 .semantics {
@@ -1926,7 +1943,10 @@ private fun BoxScope.DemoChrome(
                     traversalIndex = 1f
                 },
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.md, Alignment.Bottom),
+            verticalArrangement = Arrangement.spacedBy(
+                if (side) SceneViewTokens.Space.sm else SceneViewTokens.Space.md,
+                Alignment.Bottom,
+            ),
         ) {
             if (overlay != null) {
                 Box(
@@ -1987,8 +2007,13 @@ private fun BoxScope.DemoChrome(
     }
 }
 
+/** Floating root-navigation capsule provided by `RootScreen` on landscape Home. */
+internal val LocalHomeFloatingTabs = compositionLocalOf<(@Composable () -> Unit)?> { null }
+
 /** Maximum number of demo-supplied dock items before the Controls item and the accent. */
 private const val DOCK_MAX_ITEMS = 4
+private const val SETTINGS_SHEET_MAX_FRACTION = 0.56f
+private val SETTINGS_SHEET_MIN_CAP = 340.dp
 
 // The demo's recordings stop by themselves after a minute: a shareable clip, not a capture of a
 // whole session left running.
@@ -2026,21 +2051,49 @@ private fun BoxScope.DemoIdentityRow(
         horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
     ) {
         if (onSamples != null) {
-            Row(
-                modifier = Modifier.weight(1f),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                HomeLiveBadge(liveFps = homeLiveFps)
-            }
-            if (onCode != null) {
-                GlassActionPill(
-                    icon = Icons.Outlined.Code,
-                    label = stringResource(R.string.home_code_pill),
-                    onClick = onCode,
-                    contentDescription = stringResource(R.string.demo_get_code),
-                    modifier = Modifier.testTag(DemoScaffoldTestTags.CODE_BUTTON),
+            val floatingTabs = LocalHomeFloatingTabs.current
+            if (floatingTabs == null) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    HomeLiveBadge(liveFps = homeLiveFps)
+                }
+                if (onCode != null) {
+                    GlassActionPill(
+                        icon = Icons.Outlined.Code,
+                        label = stringResource(R.string.home_code_pill),
+                        onClick = onCode,
+                        contentDescription = stringResource(R.string.demo_get_code),
+                        modifier = Modifier.testTag(DemoScaffoldTestTags.CODE_BUTTON),
+                    )
+                }
+                menu?.invoke()
+            } else {
+                HomeIdentityWithTabs(
+                    badge = { HomeLiveBadge(liveFps = homeLiveFps) },
+                    tabs = floatingTabs,
+                    trailing = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
+                        ) {
+                            if (onCode != null) {
+                                GlassActionPill(
+                                    icon = Icons.Outlined.Code,
+                                    label = stringResource(R.string.home_code_pill),
+                                    onClick = onCode,
+                                    contentDescription = stringResource(R.string.demo_get_code),
+                                    modifier = Modifier.testTag(DemoScaffoldTestTags.CODE_BUTTON),
+                                )
+                            }
+                            menu?.invoke()
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
+            return@Row
         } else {
             GlassIconButton(
                 icon = Icons.AutoMirrored.Filled.ArrowBack,
@@ -2162,6 +2215,51 @@ private fun BoxScope.DemoIdentityRow(
         }
         // The ⋮ menu ends the row, where Android puts a screen's overflow (#4807).
         menu?.invoke()
+    }
+}
+
+@Composable
+private fun HomeIdentityWithTabs(
+    badge: @Composable () -> Unit,
+    tabs: @Composable () -> Unit,
+    trailing: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val gapPx = with(LocalDensity.current) { SceneViewTokens.Space.sm.roundToPx() }
+    Layout(
+        modifier = modifier,
+        content = {
+            Box(Modifier.layoutId("badge")) { badge() }
+            Box(Modifier.layoutId("tabs")) { tabs() }
+            Box(Modifier.layoutId("trailing")) { trailing() }
+        },
+    ) { measurables, constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val trailingPlaceable = measurables.first { it.layoutId == "trailing" }.measure(loose)
+        val maxTabsWidth = (constraints.maxWidth - trailingPlaceable.width - gapPx).coerceAtLeast(0)
+        val tabsPlaceable = measurables.first { it.layoutId == "tabs" }
+            .measure(loose.copy(maxWidth = maxTabsWidth))
+
+        val idealTabsLeft = ((constraints.maxWidth - tabsPlaceable.width) / 2).coerceAtLeast(0)
+        val maxTabsRight = constraints.maxWidth - trailingPlaceable.width -
+            if (trailingPlaceable.width > 0) gapPx else 0
+        val tabsLeft = minOf(idealTabsLeft, maxTabsRight - tabsPlaceable.width).coerceAtLeast(0)
+
+        val availableBadgeWidth = (tabsLeft - gapPx).coerceAtLeast(0)
+        val badgePlaceable = measurables.first { it.layoutId == "badge" }
+            .measure(loose.copy(maxWidth = availableBadgeWidth))
+
+        val height = maxOf(badgePlaceable.height, tabsPlaceable.height, trailingPlaceable.height)
+        layout(constraints.maxWidth, height) {
+            if (badgePlaceable.width > 0) {
+                badgePlaceable.placeRelative(0, (height - badgePlaceable.height) / 2)
+            }
+            tabsPlaceable.placeRelative(tabsLeft, (height - tabsPlaceable.height) / 2)
+            trailingPlaceable.placeRelative(
+                constraints.maxWidth - trailingPlaceable.width,
+                (height - trailingPlaceable.height) / 2,
+            )
+        }
     }
 }
 
@@ -2404,10 +2502,11 @@ private fun BoxScope.DemoDock(
     onHeightChanged: (Int) -> Unit,
     onWidthChanged: (Int) -> Unit,
     side: Boolean,
+    landscapeHomeCornerDock: Boolean,
 ) {
     Box(
         modifier = Modifier
-            .align(Alignment.BottomCenter)
+            .align(if (landscapeHomeCornerDock) Alignment.BottomEnd else Alignment.BottomCenter)
             .windowInsetsPadding(
                 WindowInsets.safeDrawing.only(
                     WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom
@@ -2418,10 +2517,13 @@ private fun BoxScope.DemoDock(
                 onWidthChanged(it.width)
             }
             // On Home the samples rail laps over the bottom of the scene.
-            .padding(bottom = SceneViewTokens.Space.md + if (accent?.inlineLabel == true && homeLockupFits()) HomeRailLap else 0.dp),
+            .padding(
+                bottom = (if (side) SceneViewTokens.Space.sm else SceneViewTokens.Space.md) +
+                    if (accent?.inlineLabel == true && homeLockupFits()) HomeRailLap else 0.dp,
+            ),
     ) {
         if (accent?.inlineLabel == true) {
-            HomeViewerDock(items, accent)
+            HomeViewerDock(items, accent, landscape = landscapeHomeCornerDock)
             return@Box
         }
         // The dock had no edge at all: a 14 % white fill straight onto the camera frame,
@@ -2477,7 +2579,7 @@ private fun BoxScope.DemoDock(
             GlassChipBar(
                 modifier = Modifier.testTag(DemoScaffoldTestTags.DOCK),
                 contentPadding = PaddingValues(SceneViewTokens.Space.sm),
-                spacing = 0.dp,
+                spacing = DOCK_ITEM_GAP,
             ) {
                 buttons()
                 accentButton?.invoke()
@@ -2500,7 +2602,14 @@ private fun BoxScope.DemoDock(
             ),
             shape = dockShape,
             trailingContent = if (accentButton != null) { { accentButton() } } else null,
-        ) { buttons() }
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(DOCK_ITEM_GAP),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                buttons()
+            }
+        }
     }
 }
 
@@ -2512,11 +2621,17 @@ private fun BoxScope.DemoDock(
  * alone, which is the defect this replaced (#3402).
  */
 @Composable
-private fun DockIconButton(item: DockItem, modifier: Modifier = Modifier) {
+internal fun DockIconButton(
+    item: DockItem,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+    horizontalPadding: Dp = SceneViewTokens.Space.xs,
+) {
+    val iconSize = if (compact) 18.dp else SceneViewTokens.Layout.dockIconSize
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) SceneViewTokens.Motion.pressScale else 1f,
+        targetValue = if (pressed && !compact) SceneViewTokens.Motion.pressScale else 1f,
         animationSpec = SceneViewTokens.Motion.spring(),
         label = "dock-press",
     )
@@ -2539,7 +2654,7 @@ private fun DockIconButton(item: DockItem, modifier: Modifier = Modifier) {
         modifier = modifier
             .widthIn(min = SceneViewTokens.Layout.touchTarget)
             .heightIn(min = SceneViewTokens.Layout.touchTarget)
-            .clip(RoundedCornerShape(SceneViewTokens.Radius.md))
+            .clip(RoundedCornerShape(if (compact) 14.dp else SceneViewTokens.Radius.md))
             .background(
                 if (selectedFill) chrome.accent else Color.Transparent
             )
@@ -2558,12 +2673,13 @@ private fun DockIconButton(item: DockItem, modifier: Modifier = Modifier) {
                         interactionSource = interaction,
                         indication = ripple(),
                         enabled = item.enabled,
+                        role = Role.Button,
                         onClick = item.onClick,
                     )
                 },
             )
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .padding(horizontal = SceneViewTokens.Space.xs)
+            .padding(horizontal = horizontalPadding)
             .semantics(mergeDescendants = true) {
                 contentDescription = item.label
                 // The pill says it to the eye. Only when it is lit: "not selected" on Reset would
@@ -2574,30 +2690,24 @@ private fun DockIconButton(item: DockItem, modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.Center,
     ) {
         if (item.loading) androidx.compose.material3.CircularProgressIndicator(
-            modifier = Modifier.size(SceneViewTokens.Layout.dockIconSize),
+            modifier = Modifier.size(iconSize),
             color = contentColor,
             strokeWidth = 2.dp,
         ) else Icon(
             imageVector = item.icon,
             contentDescription = null,
             tint = contentColor,
-            modifier = Modifier.size(SceneViewTokens.Layout.dockIconSize),
+            modifier = Modifier.size(iconSize),
         )
-        DockCaption(text = item.caption, color = contentColor)
+        Text(
+            text = item.caption,
+            style = MaterialTheme.typography.labelSmall,
+            color = contentColor,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.padding(top = if (compact) 0.dp else DOCK_CAPTION_GAP),
+        )
     }
-}
-
-/** The one-word label under a dock icon — `DESIGN.md` `type-caption`, never wrapped. */
-@Composable
-private fun DockCaption(text: String, color: Color) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelSmall,
-        color = color,
-        maxLines = 1,
-        softWrap = false,
-        modifier = Modifier.padding(top = DOCK_CAPTION_GAP),
-    )
 }
 
 /** Content alpha of a disabled dock item (M3 `disabled` opacity). */
@@ -2605,6 +2715,7 @@ private const val DOCK_DISABLED_ALPHA = 0.38f
 
 /** Gap between a dock icon and its caption. */
 private val DOCK_CAPTION_GAP = 2.dp
+internal val DOCK_ITEM_GAP = 6.dp
 
 /**
  * Covers the 3D viewport until the SceneView presents its first Filament frame
@@ -3302,6 +3413,10 @@ private fun DemoSettingsSheetColumn(
                 )
             }
         }
+        HorizontalDivider(
+            modifier = Modifier.padding(horizontal = SceneViewTokens.Space.md),
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+        )
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -3313,7 +3428,7 @@ private fun DemoSettingsSheetColumn(
                 // navigation-bar inset, so the last row (the QA-mode switch) never
                 // sits under the system bar, in 3-button nav and in gestures alike.
                 .navigationBarsPadding()
-                .padding(bottom = SceneViewTokens.Space.lg),
+                .padding(top = SceneViewTokens.Space.sm, bottom = SceneViewTokens.Space.lg),
         ) {
             if (controlsContent != null) {
                 // A demo's controls grow and shrink on their own — a section expands,

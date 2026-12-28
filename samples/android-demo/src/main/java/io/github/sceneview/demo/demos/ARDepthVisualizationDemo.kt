@@ -4,12 +4,8 @@ package io.github.sceneview.demo.demos
 import io.github.sceneview.demo.demos.internal.formatMeasureLength
 import androidx.compose.ui.platform.LocalLocale
 import android.graphics.Bitmap
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -23,7 +19,7 @@ import io.github.sceneview.demo.DemoBottomOverlayScope
 import io.github.sceneview.demo.common.ArOverlayMeter
 import io.github.sceneview.demo.common.CardShell
 import io.github.sceneview.demo.theme.SceneViewTokens
-import io.github.sceneview.demo.ui.ConnectedChoiceRow
+import io.github.sceneview.demo.ui.StageModePill
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.withContext
@@ -347,34 +343,17 @@ private enum class DepthSource { ARCore, Ml }
  * ARCore / ML: the segmented over-media pill of `DESIGN.md` (`mode-pill-*`), the same one
  * Cosmos uses for its two views — opaque, so it reads on any camera frame in both themes.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun DepthSourcePill(source: DepthSource, onSelect: (DepthSource) -> Unit) {
-    val pill = SceneViewTokens.ModePill
     val arcore = stringResource(R.string.demo_ar_depth_source_arcore)
     val ml = stringResource(R.string.demo_ar_depth_source_ml)
-    Surface(
-        shape = CircleShape,
-        color = pill.container,
-        contentColor = pill.onContainer,
-        border = BorderStroke(pill.outlineWidth, pill.outline),
-    ) {
-        ConnectedChoiceRow(
-            options = DepthSource.entries,
-            selected = source,
-            onSelect = onSelect,
-            label = { if (it == DepthSource.Ml) ml else arcore },
-            modifier = Modifier.padding(horizontal = SceneViewTokens.Space.xs),
-            optionTestTag = { if (it == DepthSource.Ml) "depth_source_ml" else "depth_source_arcore" },
-            colors = ToggleButtonDefaults.colors(
-                containerColor = pill.container,
-                contentColor = pill.onContainer,
-                checkedContainerColor = pill.selectedContainer,
-                checkedContentColor = pill.onSelected,
-            ),
-            fillWidth = false,
-        )
-    }
+    StageModePill(
+        options = DepthSource.entries,
+        selected = source,
+        onSelect = onSelect,
+        label = { if (it == DepthSource.Ml) ml else arcore },
+        optionTestTag = { if (it == DepthSource.Ml) "depth_source_ml" else "depth_source_arcore" },
+    )
 }
 
 /** Model download meter resolution: one segment per 10 %. */

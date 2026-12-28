@@ -6,17 +6,12 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -48,7 +43,7 @@ import io.github.sceneview.demo.demos.internal.model.SurfelSplats
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.theme.SceneViewTokens.Space
-import io.github.sceneview.demo.ui.ConnectedChoiceRow
+import io.github.sceneview.demo.ui.StageModePill
 import io.github.sceneview.demo.ui.overMediaEdge
 import io.github.sceneview.math.Position
 import io.github.sceneview.model.ModelInstance
@@ -313,7 +308,6 @@ internal fun photoCloudOf(source: RerunModelSource?, surfels: DenseCloud?): Dens
  * only faded in once the model is seen ([ready]), so it never moves the model's framing.
  * [onPlan] moves the camera between the 3D view and the plan, as the dock does.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun ResultLayerPicker(
     layers: ResultLayers,
@@ -338,7 +332,6 @@ internal fun ResultLayerPicker(
         label = "layers",
     )
     val chrome = LocalStageChrome.current
-    val pill = SceneViewTokens.ModePill
     val note = when {
         !ready || !layers.photoPicked || plan -> null
         layers.unavailable -> null
@@ -371,35 +364,20 @@ internal fun ResultLayerPicker(
                 .padding(horizontal = Space.md, vertical = Space.xs)
                 .then(if (note != null) Modifier else Modifier.clearAndSetSemantics { }),
         )
-        Surface(
-            shape = CircleShape,
-            color = pill.container,
-            contentColor = pill.onContainer,
-            border = BorderStroke(pill.outlineWidth, pill.outline),
-        ) {
-            ConnectedChoiceRow(
-                options = ResultLayer.entries,
-                selected = layers.selected(plan),
-                onSelect = { picked ->
-                    if (!ready) return@ConnectedChoiceRow
-                    layers.userPicked = true
-                    // A scan with nothing to splat stays on the model.
-                    layers.photoPicked = picked == ResultLayer.Photo && !layers.unavailable
-                    val toPlan = picked == ResultLayer.Plan
-                    if (toPlan != plan) onPlan(toPlan)
-                },
-                label = { stringResource(it.labelRes) },
-                modifier = Modifier.padding(horizontal = Space.xs),
-                optionTestTag = { "result_layer_${it.key}" },
-                colors = ToggleButtonDefaults.colors(
-                    containerColor = pill.container,
-                    contentColor = pill.onContainer,
-                    checkedContainerColor = pill.selectedContainer,
-                    checkedContentColor = pill.onSelected,
-                ),
-                fillWidth = false,
-            )
-        }
+        StageModePill(
+            options = ResultLayer.entries,
+            selected = layers.selected(plan),
+            onSelect = { picked ->
+                if (!ready) return@StageModePill
+                layers.userPicked = true
+                // A scan with nothing to splat stays on the model.
+                layers.photoPicked = picked == ResultLayer.Photo && !layers.unavailable
+                val toPlan = picked == ResultLayer.Plan
+                if (toPlan != plan) onPlan(toPlan)
+            },
+            label = { stringResource(it.labelRes) },
+            optionTestTag = { "result_layer_${it.key}" },
+        )
     }
 }
 
