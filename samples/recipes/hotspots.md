@@ -42,7 +42,7 @@ by Darmstadt Graphics Group GmbH, adapted by Eric Chadwick from
 [Chronograph Watch Mudmaster](https://skfb.ly/oAsPA) by graphiccompressor,
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
-For automatic AR placement, put the same `Hotspot` calls in `AutoPlacementScene(url) { … }`. They move with the model. The trailing block receives a `NodeScope`. Use `onState = { … }` for file loading.
+For automatic AR placement, put the same `Hotspot` calls in `AutoPlacementScene(url) { … }`. The block receives a `ModelScope`, just like `ModelNode`. Keep the points directly on the model. A nested `Node` has its own coordinate system. Use `onState = { … }` for file loading.
 
 ## Find a point by touch
 

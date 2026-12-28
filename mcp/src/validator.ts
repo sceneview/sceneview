@@ -66,6 +66,7 @@ interface ComposableCall {
   names: string[];
   /** The trailing lambda, braces included. */
   lambda?: string;
+  lambdaClose?: number;
   passesEngine: boolean;
   inScene: boolean;
   /** Offsets of the name and of the closing parenthesis, or of the name's end without one. */
@@ -93,7 +94,7 @@ function composableCalls(code: string): ComposableCall[] {
     ...findCalls(blanked, name).flatMap((call) => (call.lambda ? [call.lambda] : [])),
     ...bare.flatMap((call) => (new RegExp(`^(?:${name})$`).test(call.name) ? [call.lambda] : [])),
   ];
-  const sceneBlocks = lambdasOf("(?:AR)?Scene(?:View)?|AutoPlacementScene");
+  const sceneBlocks = lambdasOf("(?:AR)?Scene(?:View)?|AutoPlacementScene|ModelNode");
   const rememberBlocks = lambdasOf("remember\\w*");
 
   const calls: ComposableCall[] = [];
@@ -147,6 +148,7 @@ function composableCalls(code: string): ComposableCall[] {
       positional: args.length - names.length,
       names,
       lambda: call.lambda && blanked.slice(call.lambda.open, call.lambda.close + 1),
+      lambdaClose: call.lambda?.close,
       passesEngine,
       inScene,
       start: call.start,
@@ -175,23 +177,34 @@ function viewNodeCalls(code: string, blanked: string) {
     });
 }
 
+/** Keep every plausible overload, even when a variable hides the type of the first argument. */
+function matchingOverloads(call: ComposableCall, overloads: Parameter[][]) {
+  return overloads.filter(
+    (parameters) =>
+      call.positional <= parameters.length &&
+      call.names.every((name) => parameters.some((parameter) => parameter.name === name))
+  );
+}
+
 /** What each overload that has room for the arguments of the call still requires. */
 function missingFrom(call: ComposableCall, overloads: Parameter[][]): Parameter[][] {
-  return overloads
-    .filter(
-      (parameters) =>
-        call.positional <= parameters.length &&
-        call.names.every((name) => parameters.some((parameter) => parameter.name === name))
+  return matchingOverloads(call, overloads).map((parameters) =>
+    parameters.filter(
+      ({ name, optional }, i) =>
+        !optional &&
+        i >= call.positional &&
+        !call.names.includes(name) &&
+        !(call.lambda !== undefined && i === parameters.length - 1)
     )
-    .map((parameters) =>
-      parameters.filter(
-        ({ name, optional }, i) =>
-          !optional &&
-          i >= call.positional &&
-          !call.names.includes(name) &&
-          !(call.lambda !== undefined && i === parameters.length - 1)
-      )
-    );
+  );
+}
+
+function trailingParameters(call: ComposableCall) {
+  const candidates = matchingOverloads(call, [
+    ...call.overloads,
+    ...deprecatedOverloads(call.name),
+  ]);
+  return candidates.map((parameters) => parameters.at(-1));
 }
 
 /** What the closest overload still requires, `undefined` when one takes the call as it is. */
@@ -220,7 +233,8 @@ const FILE_CALLS = new Set(["ModelNode", "SplatNode", "AutoPlacementScene"]);
 const DECLARE_NODES =
   "Declare each node in the block. From 4.88 use `SceneView { ModelNode(path) }`.";
 
-const VERTEX_COLOR_HINT = " For vertex data, write `vertexColor = …, materialInstance = paint`.";
+const VERTEX_COLOR_HINT =
+  " For vertex data, write `vertexColor = …, materialInstance = paint` or pass `materialInstance = null` for the default flat material.";
 
 /** Composables whose missing argument has a rule of its own, with a longer answer. */
 const MISSING_ELSEWHERE = new Set(["AnchorNode", "rememberModelInstance"]);
@@ -279,6 +293,12 @@ function locallyDeclaredNames(code: string): Set<string> {
 /** The names above and those that an import takes from another package than SceneView's. */
 function namesFromElsewhere(code: string): Set<string> {
   const names = locallyDeclaredNames(code);
+  // A local value or a function parameter can itself be callable, including a composable.
+  for (const [, value, parameter] of code.matchAll(
+    /\b(?:val|var)\s+([A-Z]\w*)\b|[(,]\s*([A-Z]\w*)\s*:(?!:)/g
+  )) {
+    names.add(value ?? parameter);
+  }
   for (const [, path, alias] of code.matchAll(
     /^\s*import\s+(?!io\.github\.sceneview\.|com\.google\.ar\.sceneform\.)([\w.]+)(?:\s+as\s+(\w+))?\s*$/gm
   )) {
@@ -1216,6 +1236,14 @@ const RULES: Rule[] = [
         const name = (label ? ["color", "backgroundColor"] : ["color"]).find((name) => {
           const prefix = new RegExp(`^${name}\\s*=\\s*`);
           const color = call.args.find((arg) => prefix.test(arg))?.replace(prefix, "");
+          if (color === "null") {
+            // A positional engine could select the node class, whose vertex color is nullable.
+            if (call.positional || call.passesEngine) return false;
+            const types = [...call.overloads, ...deprecatedOverloads(call.name)]
+              .flat()
+              .filter((p) => p.name === name);
+            return types.length > 0 && types.every((p) => p.type === "Color");
+          }
           return (
             color !== undefined &&
             (/^(?:io\.github\.sceneview\.math\.)?colorOf\s*\(/.test(color) ||
@@ -2031,6 +2059,39 @@ const RULES: Rule[] = [
   },
 
   {
+    id: "api/hotspot-scope",
+    severity: "error",
+    check(code) {
+      if (!code.includes("Hotspot")) return [];
+      const blanked = blankCommentsAndStrings(code);
+      const calls = composableCalls(code);
+      return calls.flatMap((call): ValidationIssue[] => {
+        if (call.name !== "Hotspot" || /\.\s*$/.test(blanked.slice(0, call.start))) return [];
+        // Only judge a direct, known receiver. An intervening with(scope), an extension or a
+        // named content argument may itself supply a ModelScope.
+        const close = enclosingBlockEnd(blanked, call.start);
+        const parent = calls.find((outer) => outer.lambdaClose === close);
+        if (!parent) return [];
+        const blocks = trailingParameters(parent);
+        const excludesHotspot = (p?: Parameter) => {
+          const scope = /^\(?@Composable (\w+Scope)\.\(/.exec(p?.type ?? "")?.[1];
+          return scope && membersOfClass(scope)?.has(call.name) === false;
+        };
+        if (!blocks.length || !blocks.every(excludesHotspot)) return [];
+        return [
+          {
+            severity: "error",
+            rule: "api/hotspot-scope",
+            message:
+              "`Hotspot` needs a `ModelScope`. Declare it directly inside `ModelNode(…) { }` or `AutoPlacementScene(fileLocation = path) { }`.",
+            line: call.line,
+          },
+        ];
+      });
+    },
+  },
+
+  {
     // `ModelNode(onTap = …)`: a named argument that no overload of a SceneView composable has, or
     // that only a deprecated one has.
     id: "symbols/unknown-parameter",
@@ -2062,14 +2123,23 @@ const RULES: Rule[] = [
             line: call.line,
           });
         const isNode = call.name.endsWith("Node");
-        if (
-          call.name === "AutoPlacementScene" &&
-          call.overloads.every((params) => params[0]?.name === "fileLocation") &&
-          /^\{\s*\w+\s*(?::\s*[\w.]+\s*)?->/.test(call.lambda ?? "")
-        ) {
-          report(
-            'The trailing block adds children to the placed model. Observe loading with `AutoPlacementScene(path, onState = { state = it }) { Hotspot(Position(), "Seat") }`.'
-          );
+        if (/^\{\s*\w+\s*(?::\s*[\w.]+\??\s*)?(?:,\s*\w+\s*)*->/.test(call.lambda ?? "")) {
+          const blocks = trailingParameters(call);
+          if (
+            blocks[0] &&
+            blocks.every((p) => /^\(?@Composable (?:\w+\.)?\(\)->/.test(p?.type ?? ""))
+          ) {
+            const hint =
+              (parameters.has("onState")
+                ? " Observe loading with `onState = { state -> … }`."
+                : "") +
+              (parameters.has("onPartTap")
+                ? " Handle a part tap with `onPartTap = { hit -> … }`."
+                : "");
+            report(
+              `The trailing block of \`${call.name}\` takes no parameter (\`${declared(blocks[0])}\`).${hint}`
+            );
+          }
         }
         if (
           FILE_CALLS.has(call.name) &&

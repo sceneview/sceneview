@@ -72,10 +72,15 @@ function withPathOverloads(text: string): string {
     if (!text.includes(`fun ${name}(`) || text.includes(`fun ${name}(fileLocation:`)) continue;
     const owner =
       name === "AutoPlacementScene" ? "io.github.sceneview.ar" : "io.github.sceneview.SceneScope";
-    const path = SYMBOLS.signatures[owner]?.[name]?.find((line) =>
-      line.includes(`fun ${name}(fileLocation:`)
-    );
+    const forms = SYMBOLS.signatures[owner]?.[name] ?? [];
+    const path = forms.find((line) => line.includes(`fun ${name}(fileLocation:`));
     if (!path) continue;
+    // Both model forms gained ModelScope together. Keep the instance form in sync while
+    // the embedded release snapshot still describes its old receiver.
+    const instance = forms.find((line) => line.includes("fun ModelNode(modelInstance:"));
+    if (instance) {
+      text = text.replace(/^( *)@Composable fun ModelNode\(modelInstance:.*$/m, `$1${instance}`);
+    }
     const first = new RegExp(`^( *)@Composable fun ${name}\\(`, "m");
     text = text.replace(
       first,
@@ -225,8 +230,10 @@ export function surfaceIndex(): string {
         .filter(([, names]) => names.length)
         .map(([pkg, names]) => `// ${pkg}: ${names.join(", ")}`),
       `// Scene block, no import: ${scopeNames().join(", ")}`,
-      ...(SYMBOLS.classes["io.github.sceneview.NodeScope"]?.members.includes("Hotspot")
-        ? ["// Inside ModelNode { } from 4.88, call Hotspot without an import to annotate a point."]
+      ...(SYMBOLS.classes["io.github.sceneview.ModelScope"]?.members.includes("Hotspot")
+        ? [
+            "// Inside ModelNode { } or AutoPlacementScene(path) { } from 4.88, call Hotspot without an import to annotate a point.",
+          ]
         : []),
     ].join("\n"),
   ].join("\n\n");
@@ -238,7 +245,12 @@ function scopeNames(): string[] {
     ...new Set(
       Object.entries(SYMBOLS.classes)
         .filter(([fqcn]) => fqcn.endsWith("SceneScope"))
-        .flatMap(([, { members }]) => members.filter((member) => /^[A-Z][a-z]/.test(member)))
+        .flatMap(([owner, { members }]) =>
+          members.filter(
+            (member) =>
+              /^[A-Z][a-z]/.test(member) && SYMBOLS.signatures[owner]?.[member]?.some(isCurrent)
+          )
+        )
     ),
   ];
 }

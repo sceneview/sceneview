@@ -27,7 +27,7 @@ import com.google.android.filament.Engine
 import com.google.ar.core.*
 import dev.romainguy.kotlin.math.Float3
 import io.github.sceneview.AssetLoadState
-import io.github.sceneview.NodeScope
+import io.github.sceneview.ModelScope
 import io.github.sceneview.SurfaceType
 import dev.romainguy.kotlin.math.Ray
 import io.github.sceneview.ar.arcore.getProjectionTransform
@@ -59,6 +59,7 @@ import io.github.sceneview.ar.node.hasDepthAbove
 import io.github.sceneview.ar.node.sharesSurfaceWith
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
+import io.github.sceneview.rememberDisplayedAsset
 import io.github.sceneview.rememberModelForNode
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.utils.SurfaceMirrorer
@@ -703,8 +704,10 @@ fun rememberAutoPlacementState(): AutoPlacementState = remember { AutoPlacementS
  * to trust even very large files, or [PlacementSize.FitInto] for a preview.
  *
  * [fileLocation] accepts the same asset paths, files, URIs and URLs as
- * [io.github.sceneview.SceneScope.ModelNode]. A different file keeps the current placement
- * and model until the new one loads. If the first load fails, a retry card replaces the camera.
+ * [io.github.sceneview.SceneScope.ModelNode]. While a replacement loads or after it fails,
+ * the placed model keeps its own [size]. Gestures and [state] still move, turn and scale it.
+ * Its children, including hotspots, leave until the replacement succeeds.
+ * If the first load fails, a retry card replaces the camera.
  * [onState] reports file loading. Removing the scene cancels a load without another callback.
  * Observe [state] for placement, or use the [AutoPlacementScene]
  * overload taking `assetReady` and [AutoPlacementModel] for custom AR sessions and wall placement.
@@ -716,20 +719,20 @@ fun AutoPlacementScene(
     state: AutoPlacementState = rememberAutoPlacementState(),
     size: PlacementSize? = null,
     onState: ((AssetLoadState) -> Unit)? = null,
-    content: (@Composable NodeScope.() -> Unit)? = null,
+    content: (@Composable ModelScope.() -> Unit)? = null,
 ) {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     var retry by remember { mutableIntStateOf(0) }
     var failed by remember(fileLocation, retry) { mutableStateOf(false) }
     // Key only an explicit retry. Keying by file would discard the placed model on every pick.
-    val instance = key(retry) {
-        rememberModelForNode(modelLoader, fileLocation, onState = {
+    val displayed = key(retry) {
+        rememberDisplayedAsset(fileLocation, size, onState = {
             failed = it is AssetLoadState.Failed
             onState?.invoke(it)
-        })
+        }) { rememberModelForNode(modelLoader, fileLocation, it) }
     }
-    if (failed && instance == null) {
+    if (failed && displayed == null) {
         Box(modifier.fillMaxSize().background(CameraStartupCoverColor)) {
             AROverlayCard(
                 title = stringResource(R.string.sceneview_model_failed_title),
@@ -744,16 +747,17 @@ fun AutoPlacementScene(
         return
     }
     AutoPlacementScene(
-        assetReady = instance != null,
+        assetReady = displayed != null,
         modifier = modifier,
         state = state,
         engine = engine,
         modelLoader = modelLoader,
     ) { placement ->
-        if (instance != null) {
+        if (displayed != null) {
+            val (instance, shownSize, current) = displayed
             PlacedModelContent(
-                placement, state, instance, size?.scaleToUnits, trustsAuthoredSize = size != null,
-                content = content,
+                placement, state, instance, shownSize?.scaleToUnits, trustsAuthoredSize = shownSize != null,
+                content = if (current) content else null,
             )
         }
     }
@@ -1500,7 +1504,7 @@ private fun ARSceneScope.PlacedModelContent(
     assetRotation: Rotation = Rotation(0f),
     onInvalidMove: (Boolean) -> Unit = {},
     onScaleChanged: (percent: Int, atBaseSize: Boolean, enteredBaseSize: Boolean) -> Unit = { _, _, _ -> },
-    content: (@Composable NodeScope.() -> Unit)? = null,
+    content: (@Composable ModelScope.() -> Unit)? = null,
 ) {
     val entrance = rememberPlacementEntrance(placement, state)
     AutomaticPlacementPivot(placement, state, onInvalidMove, onScaleChanged,
@@ -1556,7 +1560,7 @@ private fun ARSceneScope.PlacedModelContent(
             ),
             isVisible = presence.value > 0f,
         ) {
-            NodeLifecycle(model, content)
+            ModelNodeLifecycle(model, content)
             PlacementFootprint(state, corners, placement.isWall, groundContacts, model) {
                 model.parent?.takeIf { !model.isDestroyed }
             }

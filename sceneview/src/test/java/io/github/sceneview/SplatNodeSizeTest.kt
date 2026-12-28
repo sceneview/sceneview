@@ -1,9 +1,11 @@
 package io.github.sceneview
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import com.google.android.filament.TransformManager
 import dev.romainguy.kotlin.math.Float4
 import io.github.sceneview.core.splat.SplatCloud
@@ -28,6 +30,7 @@ import io.github.sceneview.testing.HeadlessComposition
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,6 +39,9 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.Random
 import kotlin.math.sqrt
 import io.github.sceneview.collision.Box as CollisionBox
@@ -223,6 +229,54 @@ class SplatNodeSizeTest {
     }
 
     // ── The composable ────────────────────────────────────────────────────────────────────────────
+
+    @Test
+    fun `the previous scan follows scene edits without taking the next scan's fit or children`() = runTest {
+        val context = RuntimeEnvironment.getApplication()
+        val file = File(context.cacheDir, "first.splat")
+        file.writeBytes(ByteBuffer.allocate(32).order(ByteOrder.LITTLE_ENDIAN).apply {
+            putFloat(0f).putFloat(0f).putFloat(0f)
+            putFloat(1f).putFloat(1f).putFloat(1f)
+            putInt(-1).putInt(0x808080ff.toInt())
+        }.array())
+        var path by mutableStateOf(file.absolutePath)
+        val events = mutableListOf<AssetLoadState>()
+        val host = HeadlessComposition(this) {
+            CompositionLocalProvider(LocalContext provides context) {
+                val requested = path
+                scope.SplatNode(
+                    requested,
+                    scaleToUnits = if (requested == file.absolutePath) null else 1f,
+                    position = position,
+                    rotation = rotation,
+                    scale = scale,
+                    onState = { events += it },
+                ) {
+                    assertEquals(file.absolutePath, requested)
+                }
+            }
+        }
+        host.settleUntil { events.size == 2 }
+        host.frame()
+        val first = node
+        scale = Scale(2f)
+        host.frame()
+        assertNear(Scale(2f), first.scale)
+        scale = Scale(4f)
+        position = Position(x = 3f)
+        path = "missing.splat"
+        host.frame()
+        assertNear(position, first.position)
+        assertNear(scale, first.scale)
+        host.settleUntil { events.last() is AssetLoadState.Failed }
+        rotation = Rotation(y = 30f)
+        host.frame()
+        assertTrue(events.last() is AssetLoadState.Failed)
+        assertSame(first, node)
+        assertNear(rotation, first.rotation)
+        assertNear(scale, first.scale)
+        host.dispose()
+    }
 
     @Test
     fun `scale is ignored when scaleToUnits is set, as for a model`() = runTest {

@@ -143,6 +143,14 @@ may still be pending. Use `is AssetLoadState.Failed` and read `error` for the ca
 Clear your indicator when removing the node. Nodes add no placeholder. The loader logs failures
 and automatic placement offers a retry if the first model fails.
 
+When the path changes, `onState` follows the new request. During loading and after a failure,
+the previous model or scan keeps its own `scaleToUnits` and `centerOrigin` and still responds
+to `position`, `rotation` and `scale`. As usual, `scaleToUnits` takes precedence over `scale`.
+A model keeps its animation and `apply` settings and still responds to `isVisible` and
+`isEditable`. Children (including hotspots) leave composition
+and `onPartTap` is inactive until the new file loads. In AR, `AutoPlacementScene(path)` keeps
+the placed model's `size` and still accepts gestures.
+
 For texture progress and a model instance at the end, use `rememberModelLoadState`.
 Keep the scene visible and overlay its status. Increment `retry` to retry that file.
 For a picker, keep one unkeyed `ModelNode(selectedPath)` or `rememberModelInstance(modelLoader, selectedPath)`
@@ -1220,7 +1228,9 @@ From 4.88, `ModelNode("robot.glb", animationName = "Walk", onPartTap = { it.part
 takes the same options as the instance form, plus `onState`. Use `apply` to configure each new
 node once. Use `rememberModelInstance` to share the instance with the screen, override file units
 or resolve external resources yourself.
-A trailing lambda declares children in either form. Both first parameters are non-null.
+Both forms give the trailing block a `ModelScope`, a subtype of `NodeScope`. Existing
+`NodeScope` extensions and `@Composable NodeScope.() -> Unit` values still work.
+Both first parameters are non-null.
 
 ```kotlin
 // From 4.88
@@ -1240,7 +1250,7 @@ A trailing lambda declares children in either form. Both first parameters are no
     onPartTap: ((hit: ModelPartHit) -> Unit)? = null,
     apply: ModelNode.() -> Unit = {},
     onState: ((AssetLoadState) -> Unit)? = null,
-    content: (@Composable NodeScope.() -> Unit)? = null
+    content: (@Composable ModelScope.() -> Unit)? = null
 )
 
 @Composable fun ModelNode(
@@ -1258,7 +1268,7 @@ A trailing lambda declares children in either form. Both first parameters are no
     isEditable: Boolean = false,
     onPartTap: ((hit: ModelPartHit) -> Unit)? = null,
     apply: ModelNode.() -> Unit = {},
-    content: (@Composable NodeScope.() -> Unit)? = null
+    content: (@Composable ModelScope.() -> Unit)? = null
 )
 ```
 Read once by `ModelNode`: `autoAnimate`, `animationLoop`, `animationSpeed`, `scaleToUnits`, `centerOrigin`.
@@ -1447,7 +1457,10 @@ Check `isModelDestroyed` first when the model's lifetime is not yours.
 
 ### Hotspot — annotations on a 3D model
 
-Android from 4.88. Call directly inside `ModelNode(…) { }` in `SceneView` or `ARSceneView`.
+Android from 4.88. `Hotspot` is a member of `ModelScope`. Call it directly inside
+`ModelNode(…) { }` in `SceneView` or `ARSceneView`, or inside `AutoPlacementScene(path) { }`.
+A nested `Node { }` has its own `NodeScope`.
+Keep the hotspot on the model, with coordinates in the model file.
 No import for `Hotspot`. Import `io.github.sceneview.math.Position`.
 
 ```kotlin
@@ -2609,7 +2622,7 @@ fun CloudPlacementScreen(resolvedAnchor: Anchor?, onFrame: (Frame) -> Unit) {
     state: AutoPlacementState = rememberAutoPlacementState(),
     size: PlacementSize? = null,             // Automatic sizing keeps authored size up to 10 m, then fits into 1 m
     onState: ((AssetLoadState) -> Unit)? = null,
-    content: (@Composable NodeScope.() -> Unit)? = null
+    content: (@Composable ModelScope.() -> Unit)? = null
 )
 
 @Composable fun AutoPlacementScene(

@@ -638,9 +638,13 @@ From 4.88, `SceneView { ModelNode("models/chair.glb") }` loads an asset, absolut
 
 Change the path in place to keep the current model while the next file loads and if it fails. Each call owns one instance and releases it on exit. Copies share the HTTP download. There is no placeholder. Failures go to Logcat.
 
+The previous model keeps its `scaleToUnits`, `centerOrigin`, animation and `apply` settings. It still responds to changes in `position`, `rotation`, `scale`, `isVisible` and `isEditable`. As usual, `scaleToUnits` takes precedence over `scale`. Turning or hiding the model preserves the size the user set with a pinch.
+
+Its children and notes disappear and part taps stop until the next model loads. Put a stand, light or panel that belongs to the scene alongside `ModelNode` under a common `Node`. `onState` follows the requested file throughout.
+
 Pass `onState = { status = it }` to receive `io.github.sceneview.AssetLoadState.Loading`, then `Available` or `is AssetLoadState.Failed` with `error`. Use an `else` branch in a `when` expression. Clear any screen indicator when removing the node because a canceled request has no final callback. `Available` means the node can use the file. For texture progress, use `rememberModelLoadState`.
 
-Both forms take `animationName`, `onPartTap` and `apply`. The trailing lambda declares child nodes. Before 4.88 or to share the instance with the rest of the screen, use `rememberModelInstance(modelLoader, path)?.let { ModelNode(modelInstance = it) }`.
+Both forms take `animationName`, `onPartTap` and `apply`. The trailing lambda declares children in a `ModelScope`. It extends `NodeScope`, so your existing extensions and child blocks still work. Before 4.88 or to share the instance with the rest of the screen, use `rememberModelInstance(modelLoader, path)?.let { ModelNode(modelInstance = it) }`.
 
 ### Signature
 
@@ -662,7 +666,7 @@ fun ModelNode(
     onPartTap: ((hit: ModelPartHit) -> Unit)? = null,
     apply: io.github.sceneview.node.ModelNode.() -> Unit = {},
     onState: ((AssetLoadState) -> Unit)? = null,
-    content: (@Composable NodeScope.() -> Unit)? = null
+    content: (@Composable ModelScope.() -> Unit)? = null
 )
 
 fun ModelNode(
@@ -680,7 +684,7 @@ fun ModelNode(
     isEditable: Boolean = false,
     onPartTap: ((hit: ModelPartHit) -> Unit)? = null,
     apply: io.github.sceneview.node.ModelNode.() -> Unit = {},
-    content: (@Composable NodeScope.() -> Unit)? = null
+    content: (@Composable ModelScope.() -> Unit)? = null
 )
 ```
 
