@@ -930,11 +930,15 @@ const RULES: Rule[] = [
           /\bViewRenderable\b/,
           "`ViewRenderable` removed → use `ViewNode` with a `@Composable` content lambda",
         ],
+        [
+          /\brememberDebugStats\s*\(/,
+          "`rememberDebugStats()` removed in 4.88 → write `DebugOverlay()` inside `SceneView { }`, without `stats` nor `onFrame`: the scene counts its own frames",
+        ],
       ];
       const localNames = locallyDeclaredNames(code);
       for (const [pat, msg] of renames) {
         // `enum class Scene { … }` is the app's own.
-        if (localNames.has(/[A-Z]\w+/.exec(msg)?.[0] ?? "")) continue;
+        if (localNames.has(/\w+/.exec(msg)?.[0] ?? "")) continue;
         if (pat.test(code)) {
           findLines(lines, pat).forEach((line) => {
             issues.push({ severity: "error", rule: "migration/old-api", message: msg, line });
