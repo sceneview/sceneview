@@ -622,7 +622,7 @@ describe("api/light-out-of-reach", () => {
 });
 
 describe("api/transparent-scene-surface", () => {
-  it("flags a transparent scene on the surface that covers what is in front of it", () => {
+  it("flags a transparent scene on the surface that hides what is behind it", () => {
     const RULE = "api/transparent-scene-surface";
     const texture = "surfaceType = SurfaceType.TextureSurface";
     expect(hasRule("SceneView(modifier = modifier, isOpaque = false) { }", RULE)).toBe(true);
@@ -632,6 +632,28 @@ describe("api/transparent-scene-surface", () => {
     expect(hasRule(`SceneView(${texture}, isOpaque = false) { }`, RULE)).toBe(false);
     expect(hasRule("SceneView(surfaceType = surface, isOpaque = false) { }", RULE)).toBe(false);
     expect(hasRule("SceneView(isOpaque = opaque) { }", RULE)).toBe(false);
+  });
+
+  it("leaves a scene on a stage alone: its surface is a TextureView", () => {
+    const RULE = "api/transparent-scene-surface";
+    const studio = "stage = SceneStage.Studio, isOpaque = false";
+    expect(hasRule(`SceneView(${studio}) { }`, RULE)).toBe(false);
+    expect(hasRule(`SceneView(${studio}, surfaceType = SurfaceType.Surface) { }`, RULE)).toBe(true);
+    expect(hasRule("SceneView(stage = SceneStage.None, isOpaque = false) { }", RULE)).toBe(true);
+  });
+});
+
+describe("api/stage-and-own-shadow", () => {
+  it("flags the second shadow of a scene on a stage", () => {
+    const RULE = "api/stage-and-own-shadow";
+    const scene = (stage: string, shadow: string) =>
+      `SceneView(stage = ${stage}) { ModelNode(instance); ${shadow} }`;
+    expect(hasRule(scene("SceneStage.Studio", "ShadowGround()"), RULE)).toBe(true);
+    expect(hasRule(scene("SceneStage(framing = false)", "ContactShadow(size = s)"), RULE)).toBe(true);
+    expect(hasRule(scene("SceneStage(groundShadow = false)", "ShadowGround()"), RULE)).toBe(false);
+    expect(hasRule(scene("SceneStage.None", "ShadowGround()"), RULE)).toBe(false);
+    expect(hasRule("SceneView { ShadowGround() }", RULE)).toBe(false);
+    expect(hasRule("SceneView(stage = SceneStage.Studio) { ModelNode(instance) }", RULE)).toBe(false);
   });
 });
 

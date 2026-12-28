@@ -279,8 +279,7 @@ fun SceneView(
      * renders inline, supports alpha blending).
      *
      * `null`, the default, is a `SurfaceView`, or a `TextureView` when [stage] makes the view
-     * see-through. With `isOpaque = false` and no stage it stays a `SurfaceView`, which then lies
-     * over the window: the scene also covers what Compose draws in front of it.
+     * see-through.
      */
     surfaceType: SurfaceType? = null,
     /**

@@ -49,7 +49,12 @@ Remove what you had added to get the background back. If you prefer the 4.87 ren
 - **If you want the direct `SurfaceView`,** pass `surfaceType = SurfaceType.Surface`. The background is
   then black, or the sky of your environment.
 - **If you leave the camera where `rememberCameraNode(engine)` puts it,** the stage frames the scene
-  with it. Pass `SceneStage(framing = false)` to keep it there.
+  with it, through a 37 mm lens instead of 28 mm. A `focalLength` you set is kept, and a camera that
+  your code moves gets its own lens back. Pass `SceneStage(framing = false)` to keep the camera there.
+
+A scene on the stage that already passed `surfaceType = SurfaceType.Surface` stands on black: its ground
+is now the one of a dark screen, with a faint light around the shadow, in the light theme too.
+`SceneStage(darkBackground = false)` brings the other one back.
 
 ---
 

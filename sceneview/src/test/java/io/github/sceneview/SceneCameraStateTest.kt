@@ -65,7 +65,7 @@ class SceneCameraStateTest {
             setView(View.wrap(1L).apply { viewport = Viewport(0, 0, 800, 600) })
         }
     }
-    private val camera = FakeCamera()
+    private var camera = FakeCamera()
     private val subject = object : RenderableNode(engine, 2) {
         override var axisAlignedBoundingBox = Box(0f, 0f, 0f, 1f, 1f, 1f)
     }
@@ -533,7 +533,6 @@ class SceneCameraStateTest {
         studio()
         val orbited = camera.worldPosition
         stage.detach(camera)
-        fit.reset()
         still()
         assertTrue(frame())
         assertNull(stage.manipulator)
@@ -565,6 +564,7 @@ class SceneCameraStateTest {
         assertFalse(frame())
         assertFalse(stage.wantsFraming)
         assertEquals("the planes were for the framed pose", 1000f, camera.far, 0f)
+        assertEquals("the lens too", 0.028, camera.focalLength, 1e-9)
         camera.resizeViewport(300, 900)
         fit.reset()
         assertFalse("another subject is the script's too", frame(listOf(object : RenderableNode(engine, 6) {
@@ -577,7 +577,28 @@ class SceneCameraStateTest {
         state.recenter()
         assertTrue(frame())
         assertEquals(framed, camera.worldPosition)
+        assertEquals("the stage's own again", 0.037, camera.focalLength, 1e-9)
         composition.dispose()
+    }
+
+    @Test
+    fun anotherCameraIsFramedOnContentThatDoesNotChange() = runTest {
+        studio()
+        val framed = camera.worldPosition
+        stage.detach(camera)
+        camera = FakeCamera()
+        stage.attach(camera.transform)
+        assertTrue(frame())
+        assertEquals(framed, camera.worldPosition)
+        assertEquals(0.037, camera.focalLength, 1e-9)
+    }
+
+    @Test
+    fun aLensChosenAfterTheFramingIsKept() = runTest {
+        studio()
+        camera.focalLength = 50.0
+        stage.detach(camera)
+        assertEquals(0.05, camera.focalLength, 1e-9)
     }
 
     @Test
@@ -601,13 +622,10 @@ class SceneCameraStateTest {
         assertEquals(0.01f, camera.near, 0f)
         assertEquals(1000f, camera.far, 0f)
 
-        val long = FakeCamera().apply { focalLength = 85.0 }
-        stage.plan = resolveStage(SceneStage.Studio, null, null, leavesCamera = true)
-        fit.reset()
-        assertTrue(stage.frame(
-            fit, long, listOf(subject), false, DEFAULT_FRAMING_PADDING, FitMode.Corners, null, swap, 800, 600,
-        ))
-        assertEquals(0.085, long.focalLength, 1e-9)
+        camera = FakeCamera().apply { focalLength = 85.0 }
+        stage.attach(camera.transform)
+        assertTrue(frame())
+        assertEquals(0.085, camera.focalLength, 1e-9)
     }
 
     @Test

@@ -768,7 +768,7 @@ fun SceneView(
     materialLoader: MaterialLoader = rememberMaterialLoader(engine),
     environmentLoader: EnvironmentLoader = rememberEnvironmentLoader(engine),
     view: View = rememberView(engine),
-    isOpaque: Boolean? = null,          // null: opaque, unless `stage` makes the scene see-through; false: see-through, pass TextureSurface with it if Compose draws in front of the scene
+    isOpaque: Boolean? = null,          // null: opaque, unless `stage` makes the scene see-through; true: black or your sky, and the rest of the `stage`
     frameRatePolicy: FrameRatePolicy = FrameRatePolicy.OnDemand(), // render-on-demand by default — see note below
     renderInvalidator: RenderInvalidator? = null,   // escape hatch for changes made below the library (direct Filament edits)
     renderQuality: RenderQuality = RenderQuality.Default,   // Cinematic / Default / Performance — see "Render Quality"
@@ -7264,10 +7264,15 @@ SceneView(
 ) { … }
 ```
 
-To see through the scene without the shadow and the framing, pass `isOpaque = false`. Add
-`surfaceType = SurfaceType.TextureSurface` if the app draws a button or a label in front of the scene:
-the default `SurfaceView`, once see-through, lies over the window and the model covers them. A
-`TextureView` costs one more composition pass while the scene moves.
+To see through the scene without the shadow and the framing, pass both settings instead:
+
+```kotlin
+SceneView(
+    modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
+    surfaceType = SurfaceType.TextureSurface, // a TextureView. SurfaceType.Surface, the default, is faster
+    isOpaque = false,
+) { … }
+```
 
 An HDR environment draws its own image behind the model, on the stage too. `createSkybox = false` keeps its light only.
 

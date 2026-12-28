@@ -29,8 +29,8 @@ Compose draws the white page. The floor shows nothing but the shadow.
 </div>
 
 > **For one model in a screen, start with `SceneView(stage = SceneStage.Studio)`** (4.84): your background, a
-> soft shadow and the framing, in one argument. Use this recipe to keep your own light or camera, or for a
-> shadow with a direction.
+> soft shadow and the framing, in one argument. From 4.88 it stays with your own light or camera. Use this
+> recipe for a shadow with a direction.
 
 A ground shadow makes a model read as *grounded* instead of floating in a void. In a 3D
 scene you catch it with an **invisible flat quad** at the model's feet, rendered with a
@@ -53,6 +53,7 @@ import androidx.compose.ui.graphics.Color
 import com.google.android.filament.Box as FilamentBox
 import com.google.android.filament.LightManager
 import io.github.sceneview.SceneView
+import io.github.sceneview.SurfaceType
 import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Size
@@ -75,8 +76,10 @@ fun GroundShadowViewer() {
     }
 
     SceneView(
-        // Compose draws the background, and the shadow darkens it.
+        // Compose draws the background, and the shadow darkens it. That takes both settings below:
+        // the default surface hides what is behind it, and an opaque scene is black.
         modifier = Modifier.fillMaxSize().background(Color.White),
+        surfaceType = SurfaceType.TextureSurface,
         isOpaque = false,
         engine = engine, modelLoader = modelLoader, materialLoader = materialLoader,
     ) {
@@ -115,7 +118,7 @@ fun GroundShadowViewer() {
 | Shadow surface | Invisible `PlaneNode` + shadow-only material |
 | Casting light | `LightNode(type = LightManager.Type.DIRECTIONAL, apply = { castShadows(true) })` |
 | Catcher settings | `isShadowCaster=false` · `isShadowReceiver=true` · `setCulling(false)` · a box up to the model's top |
-| Visible-through backdrop | `isOpaque = false`, with `surfaceType = SurfaceType.TextureSurface` if you draw in front of the scene |
+| Visible-through backdrop | `surfaceType = SurfaceType.TextureSurface` and `isOpaque = false` |
 
 > **Why the box matters.** Filament fits the shadow map to the bounds of what receives and casts
 > shadows. The box of a flat quad has no height; a box from the floor to the model's top keeps the

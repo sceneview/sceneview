@@ -42,13 +42,16 @@ class SceneCameraState internal constructor() {
 
     /**
      * Glide back to the starting view after an orbit, pan or zoom. A framing [SceneStage]
-     * measures the current content and viewport again. Without stage framing, the default orbit
-     * (including [rememberCameraManipulator]) returns to its configured home.
+     * measures the current content and viewport again. With `cameraManipulator = null`, nothing
+     * moves the camera there: it cuts to the framed view, and takes back a camera that your code
+     * moved. Without stage framing, the default orbit (including [rememberCameraManipulator])
+     * returns to its configured home.
      *
      * Call on the main thread. Repeated calls to the same destination keep the glide in
      * progress. Dragging or pinching interrupts it, even if the gesture had already begun.
      * Custom cameras opt in through [CameraGestureDetector.CameraManipulator.recenter].
-     * An unbound state, a null manipulator or an unsupported camera logs a warning once.
+     * Without stage framing, a null manipulator or an unsupported camera logs a warning once. So
+     * does an unbound state.
      */
     @MainThread
     fun recenter() {

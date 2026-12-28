@@ -59,7 +59,8 @@ fun ProductConfigurator() {
         modelLoader,
         "https://sceneview.dev/models/platforms/ChronographWatch.glb",
     )
-    // Built-in studio light; or pass a 360° photo / HDR URL: rememberEnvironment(environmentLoader, url).
+    // Built-in studio light. For the reflections of a 360° photo or an HDR, with your screen still
+    // behind the watch: rememberEnvironment(environmentLoader, url).copy(skybox = null).
     val environment = rememberEnvironment(environmentLoader)
     var watchNode by remember { mutableStateOf<ModelNode?>(null) }
     var selected by remember { mutableStateOf<ModelPart?>(null) }
@@ -151,5 +152,5 @@ fun ProductConfigurator() {
 - `part.copyMaterialInstance()` clones only the selected primitive's glTF PBR material so `setMetallicFactor`, `setRoughnessFactor`, and `setClearCoatFactor` preserve normal maps (like carbon weave)
 - Track custom `MaterialInstance`s per `ModelPart` and call `part.reset()` before destroying a replaced material or switching from a custom `createColorInstance` material back to `copyMaterialInstance()`; declare `rememberMaterialLoader` before `rememberModelInstance` so Compose tears down the model before freeing custom materials on exit
 - `model.materialVariantNames` and `model.applyMaterialVariant(index)` replace the materials on every primitive covered by that `KHR_materials_variants` edition — reset per-part overrides first, then customize individual parts on the chosen edition
-- `rememberEnvironment(environmentLoader)` provides neutral studio lighting with no extra files; pass any equirectangular 360° JPEG, PNG, WebP, or HDR URL to `rememberEnvironment(environmentLoader, url)` to light reflections off the main thread
+- `rememberEnvironment(environmentLoader)` provides neutral studio lighting with no extra files; pass any equirectangular 360° JPEG, PNG, WebP, or HDR URL to `rememberEnvironment(environmentLoader, url)`, loaded off the main thread. On the stage, that picture is also the background: `.copy(skybox = null)` keeps its light and reflections, and your screen behind the watch
 - Reference demo: [`ProductConfiguratorDemo.kt`](../android-demo/src/main/java/io/github/sceneview/demo/demos/ProductConfiguratorDemo.kt) (demo id `product-configurator`)

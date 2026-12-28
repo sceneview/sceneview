@@ -273,11 +273,26 @@ class DefaultLookRenderTest {
     }
 
     @Test
-    fun asking_for_a_see_through_scene_is_enough() {
+    fun another_camera_takes_over_the_framing_and_the_shadow() {
         StageScreen(dark = false).use { screen ->
-            assertAppInTheCorners(screen.shoot("default_look_see_through") { loaded ->
-                SceneView(Modifier.fillMaxSize(), isOpaque = false, onFrame = shown(loaded)) { Cube(loaded) }
-            })
+            var second by mutableStateOf(false)
+            screen.shoot("default_look_first_camera") { loaded ->
+                val engine = rememberEngine()
+                val cameras = listOf(rememberCameraNode(engine), rememberCameraNode(engine))
+                SceneView(
+                    Modifier.fillMaxSize(),
+                    engine = engine,
+                    cameraNode = cameras[if (second) 1 else 0],
+                    onFrame = shown(loaded),
+                    stage = SceneStage.Studio,
+                ) { Cube(loaded) }
+            }
+            val before = screen.captureSettled()
+            second = true
+            // The new camera reaches the scene on the next frame.
+            Thread.sleep(1_000)
+            val after = screen.captureSettled().also { comparator.saveToDisk(it, "default_look_second_camera") }
+            assertTrue("the second camera shows another picture", StageScreen.same(before, after))
         }
     }
 

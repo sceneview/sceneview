@@ -72,7 +72,7 @@ import kotlin.math.sqrt
  *   `rememberCameraNode(engine)` puts it is framed: pass one to read its pose or to choose its
  *   `focalLength` (37 mm otherwise);
  * - **`cameraManipulator = null`** keeps the framing and takes the gestures away. If the app then
- *   moves the camera, the stage lets go of it;
+ *   moves the camera, the stage gives it back with its own lens;
  * - **an `environment`** lights the content. If it has a sky, a panorama or a color, that sky is
  *   the background; the built-in black one is not drawn;
  * - **`isOpaque = true`** gives a black background, or the sky.
@@ -351,6 +351,9 @@ internal class StageState {
     /** Where the camera was left by the stage, or found, while nothing of `SceneView` moves it. */
     private var restingPose: Transform? = null
 
+    /** A camera came since the last [frame], and the content that stays is framed for it. */
+    private var attached = false
+
     /**
      * The app moves a camera that has no manipulator, from an animation or a button: it is the
      * app's for good, until an explicit return.
@@ -414,16 +417,25 @@ internal class StageState {
     /** Starts on a camera that stands at [pose] before anything moves it. */
     fun attach(pose: Transform) {
         restingPose = pose
+        // The latched fit was for the previous camera.
+        attached = true
     }
 
     /** Gives [cameraNode] back as it was, but for where it stands. */
     fun detach(cameraNode: CameraNode) {
-        callerLens?.let { lens ->
-            cameraNode.focalLength = lens.millimeters
-            cameraNode.near = lens.clip.near
-            cameraNode.far = lens.clip.far
-        }
+        giveLensBack(cameraNode)
         clear()
+    }
+
+    private fun giveLensBack(cameraNode: CameraNode) {
+        val lens = callerLens ?: return
+        callerLens = null
+        // A lens assigned since the framing is the app's.
+        if (cameraNode.lensMillimeters == StageLook.focalLengthMillimeters) {
+            cameraNode.focalLength = lens.millimeters
+        }
+        cameraNode.near = lens.clip.near
+        cameraNode.far = lens.clip.far
     }
 
     private fun setLens(cameraNode: CameraNode) {
@@ -444,8 +456,8 @@ internal class StageState {
         scripted = true
         settled = true // No framing to wait for: the ground lies under the content as it is.
         cameraNode.isFramedByStage = false
-        // The clip planes were for the framed pose.
-        callerLens?.let { cameraNode.near = it.clip.near; cameraNode.far = it.clip.far }
+        // Whether the first move comes before or after the framing, the camera is the app's whole.
+        giveLensBack(cameraNode)
         return true
     }
 
@@ -468,6 +480,10 @@ internal class StageState {
         viewportWidth: Int,
         viewportHeight: Int,
     ): Boolean {
+        if (attached) {
+            attached = false
+            fitState.reset()
+        }
         val recenter = recenterPending
         if (recenter) {
             recenterPending = false
