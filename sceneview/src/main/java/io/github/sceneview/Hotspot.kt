@@ -144,11 +144,11 @@ internal class HotspotLayer(private val camera: CameraNode, private val trackedS
     }
 
     /**
-     * A TextureView reports its buffer timestamp. For a SurfaceView, [surfaceRenderer] gives
-     * us a nonblocking estimate instead: after endFrame(N), Filament 1.77.3's hasGpuFallenBehind
-     * checks N-1. The app draws the buttons on that same GPU, behind the work already queued: when
-     * N-1 is still in flight, it reaches the screen with the buttons drawn now. N-2 trails the model
-     * by a frame, and N leads it by one.
+     * A TextureView reports its buffer timestamp after draw. For a SurfaceView, [surfaceRenderer]
+     * gives us a nonblocking estimate. After endFrame(N), Filament 1.77.3's hasGpuFallenBehind
+     * checks N-1. The app draws the buttons on that same GPU, usually behind the work already
+     * queued. With N-1 still in flight, it tends to reach the screen with the buttons drawn now. A
+     * driver can order the two differently, for an error of a frame either way. N-2 always trails.
      */
     fun submitted(view: View, time: Long, surfaceRenderer: Renderer?) {
         lastView = view
@@ -172,6 +172,20 @@ internal class HotspotLayer(private val camera: CameraNode, private val trackedS
         val projection = Projection(time, frame?.bounds ?: IntRect.Zero)
         anchors.forEach { it.update(frame, projection) }
         pending.addLast(projection)
+    }
+
+    /**
+     * TextureView can signal a frame before layout but identifies it only after draw. Preview
+     * the oldest pending pose. An unrelated invalidate() can put us one pose ahead until its
+     * buffer arrives. If Android skips to a newer buffer, we trail for that draw and [shown]
+     * catches up. Keep the queue entry until then so repeated hints cannot skip a pose and
+     * a late timestamp cannot move the buttons back.
+     */
+    fun preview() {
+        val next = pending.firstOrNull() ?: return
+        next.show()
+        // Confirmation only needs to place anchors added since this preview.
+        next.points.clear()
     }
 
     fun shown(time: Long) {

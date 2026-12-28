@@ -14,7 +14,6 @@ import android.content.Context.WINDOW_SERVICE
 import android.opengl.EGLContext
 import android.view.MotionEvent
 import android.view.SurfaceView
-import android.view.TextureView
 import android.view.ViewConfiguration
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -1534,7 +1533,7 @@ fun SceneView(
             SurfaceType.TextureSurface -> AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = { ctx ->
-                    TextureView(ctx).also { tv ->
+                    SceneTextureView(ctx).also { tv ->
                         sceneRenderer.attachToTextureView(tv, isOpaque, ctx, display, touchDispatcher)
                     }
                 },
