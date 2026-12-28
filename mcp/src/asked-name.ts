@@ -150,7 +150,7 @@ const FORMER_NAMES: Record<string, string> = {
   EditableTransform:
     "isEditable on ModelNode, with isPositionEditable, isRotationEditable and isScaleEditable in its apply block.",
   MaterialFactory:
-    "materialLoader.createColorInstance(color), with materialLoader = rememberMaterialLoader(engine).",
+    "SphereNode(color = Color.Red) for shapes from 4.88, or materialLoader.createColorInstance(color) for a custom material.",
   ModelRenderable: "rememberModelInstance(modelLoader, path), then ModelNode(modelInstance = …).",
   PlacementMode: `automatic. ${PLACE_IN_AR}`,
   PlacementNode: PLACE_IN_AR,

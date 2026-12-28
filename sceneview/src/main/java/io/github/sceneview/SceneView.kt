@@ -1808,7 +1808,7 @@ fun rememberModelLoader(
  * assets) and provides factory methods for creating `MaterialInstance`s — e.g.
  * `createColorInstance(color, metallic, roughness)` for a quick PBR material.
  *
- * The loader is required by geometry nodes (`CubeNode`, `SphereNode`, etc.) and `ImageNode`.
+ * For a colored shape, write `SphereNode(color = Color.Red)`. The scene supplies its own loader.
  *
  * @param engine  The Filament [Engine] that owns the material instances.
  * @param context Android context used to open bundled material assets. Defaults to [LocalContext].

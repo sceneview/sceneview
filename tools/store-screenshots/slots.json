@@ -1,159 +1,236 @@
 {
-  "_comment": "Captions are the listing's promises, in order; light and dark captures of the 4.63.0 demo, slots 3, 4 and 6 of the 4.69.0 demo (emulator, 1080x2400, status bar cropped). `src` paths are the raw captures described in README.md; `out` paths are what .claude/scripts/store-sync/play_listing.py globs and uploads. Slot 2 (AR) and the banner art need raw files that are not in git.",
+  "_comment": "Google Play Store graphics manifest (en-US). 7 verified phone slots, 4x 7-inch and 4x 10-inch tablet slots, and safe-zoned timeless feature graphic.",
   "snippet": [
-    [
-      0,
-      "@Composable",
-      [
-        203,
-        166,
-        247
-      ]
-    ],
-    [
-      0,
-      "fun ModelScreen() {",
-      [
-        137,
-        180,
-        250
-      ]
-    ],
-    [
-      1,
-      "SceneView(Modifier.fillMaxSize()) {",
-      [
-        137,
-        180,
-        250
-      ]
-    ],
-    [
-      2,
-      "rememberModelInstance(",
-      [
-        166,
-        227,
-        161
-      ]
-    ],
-    [
-      3,
-      "modelLoader, \"helmet.glb\"",
-      [
-        201,
-        209,
-        217
-      ]
-    ],
-    [
-      2,
-      ")?.let { ModelNode(it) }",
-      [
-        137,
-        180,
-        250
-      ]
-    ],
-    [
-      1,
-      "}",
-      [
-        201,
-        209,
-        217
-      ]
-    ],
-    [
-      0,
-      "}",
-      [
-        201,
-        209,
-        217
-      ]
-    ]
+    [0, "@Composable", [199, 146, 234]],
+    [0, "fun ModelScreen() {", [130, 170, 255]],
+    [1, "SceneView(stage = SceneStage.Studio) {", [125, 155, 255]],
+    [2, "rememberModelInstance(", [166, 227, 161]],
+    [3, "modelLoader, \"phoenix_bird.glb\"", [166, 227, 161]],
+    [2, ")?.let { ModelNode(it, scaleToUnits = 1f) }", [249, 226, 175]],
+    [1, "}", [230, 237, 243]],
+    [0, "}", [230, 237, 243]]
   ],
   "slots": [
     {
-      "caption": "Fly through a galaxy",
-      "src": "tools/store-screenshots/raw/cosmos.png",
+      "kind": "shot",
+      "kicker": "INTERACTIVE CONFIGURATOR",
+      "caption": "Tap any 3D part",
+      "subcaption": "Per-part PBR materials & variants",
+      "src": "tools/store-screenshots/raw/configurator-dark.png",
       "out": "samples/android-demo/distribution/play-store/en-US/graphics/phone-screenshot-0.png",
-      "size": "1080x2304",
-      "crop_top": 96
+      "size": "1080x1920",
+      "crop_top": 240,
+      "crop_bottom": 30,
+      "accent": "#7D9BFF"
     },
     {
-      "caption": "Scan a room in 3D",
-      "src": "tools/store-screenshots/raw/scan-replay-light.png",
+      "kind": "shot",
+      "kicker": "AR PLACEMENT",
+      "caption": "Place it in your room",
+      "subcaption": "Real scale & shadows on your floor",
+      "src": "tools/store-screenshots/raw/ar-chair.png",
       "out": "samples/android-demo/distribution/play-store/en-US/graphics/phone-screenshot-1.png",
-      "size": "1080x2304",
-      "crop_top": 96
+      "size": "1080x1920",
+      "crop_top": 604,
+      "crop_bottom": 94,
+      "crop_left": 140,
+      "crop_right": 140,
+      "accent": "#F59E0B"
     },
     {
-      "caption": "Real size, your room",
-      "kind": "ar",
-      "bg": "tools/store-screenshots/raw/ar-room-chair-phone.png",
-      "ui": "tools/store-screenshots/raw/ar-chrome-black.png",
-      "ui_crop_top": 96,
-      "shadow": [
-        0.52,
-        0.762,
-        0.34,
-        0.016,
-        0.35
-      ],
-      "src": "tools/store-screenshots/raw/ar-room-composited.png",
-      "out": "samples/android-demo/distribution/play-store/en-US/graphics/phone-screenshot-2.png",
-      "size": "1080x2304",
-      "crop_top": 0,
-      "ui_keep": [
-        [
-          120,
-          340
-        ],
-        [
-          1840,
-          2300
-        ]
-      ]
-    },
-    {
-      "caption": "40+ demos, with source",
+      "kind": "split",
+      "kicker": "JETPACK COMPOSE",
+      "caption": "Studio 3D in 5 lines",
+      "subcaption": "Transparent stage & soft ground shadow",
+      "snippet_file": "ModelScreen.kt",
+      "caption_size": 84,
+      "code_ratio": 0.31,
+      "code_font_size": 25,
       "src": "tools/store-screenshots/raw/home-light.png",
+      "out": "samples/android-demo/distribution/play-store/en-US/graphics/phone-screenshot-2.png",
+      "size": "1080x1920",
+      "crop_top": 510,
+      "crop_bottom": 830,
+      "focus_y": 0.50,
+      "zoom": 1.0,
+      "accent": "#7D9BFF"
+    },
+    {
+      "kind": "shot",
+      "kicker": "COMMERCE SHOWCASE",
+      "caption": "Scroll-driven 3D",
+      "subcaption": "Material variants, sizes & AR handoff",
+      "src": "tools/store-screenshots/raw/product-page-dark.png",
       "out": "samples/android-demo/distribution/play-store/en-US/graphics/phone-screenshot-3.png",
-      "size": "1080x2304",
-      "crop_top": 96
+      "size": "1080x1920",
+      "crop_top": 74,
+      "crop_bottom": 20,
+      "accent": "#60A5FA"
     },
     {
-      "caption": "Open any 3D file",
-      "src": "tools/store-screenshots/raw/model-viewer-dark.png",
+      "kind": "shot",
+      "kicker": "PHOTOGRAPHIC 3D",
+      "caption": "Open Gaussian splats",
+      "subcaption": ".splat, .spz & .ply with point budget",
+      "src": "tools/store-screenshots/raw/splat-preview-dark.png",
       "out": "samples/android-demo/distribution/play-store/en-US/graphics/phone-screenshot-4.png",
-      "size": "1080x2304",
-      "crop_top": 96
+      "size": "1080x1920",
+      "crop_top": 240,
+      "crop_bottom": 20,
+      "accent": "#34D399"
     },
     {
-      "caption": "Room size, measured",
-      "src": "tools/store-screenshots/raw/scan-replay-dark.png",
+      "kind": "shot",
+      "kicker": "FILAMENT SHADERS",
+      "caption": "60,000 stars, live",
+      "subcaption": "Real-time galaxy, gravity & bursts",
+      "src": "tools/store-screenshots/raw/cosmos-tablet.png",
       "out": "samples/android-demo/distribution/play-store/en-US/graphics/phone-screenshot-5.png",
-      "size": "1080x2304",
-      "crop_top": 96
+      "size": "1080x1920",
+      "crop_top": 120,
+      "crop_bottom": 60,
+      "crop_left": 210,
+      "crop_right": 210,
+      "accent": "#818CF8"
     },
     {
-      "caption": "A few lines of Compose",
-      "src": "tools/store-screenshots/raw/model-viewer-dark.png",
+      "kind": "shot",
+      "kicker": "ROOM SCANNING",
+      "caption": "3D scan & floor plans",
+      "subcaption": "Live mesh, dimensions & PDF/DXF",
+      "src": "tools/store-screenshots/raw/ar-rerun-dark.png",
       "out": "samples/android-demo/distribution/play-store/en-US/graphics/phone-screenshot-6.png",
-      "size": "1080x2304",
-      "crop_top": 96,
-      "kind": "split"
+      "size": "1080x1920",
+      "crop_top": 248,
+      "crop_bottom": 20,
+      "accent": "#60A5FA"
+    },
+    {
+      "kind": "shot",
+      "kicker": "OPEN-SOURCE 3D & AR SDK",
+      "caption": "40+ demos, with source",
+      "subcaption": "Live Compose screens built on Filament",
+      "src": "tools/store-screenshots/raw/home-tablet-dark.png",
+      "out": "samples/android-demo/distribution/play-store/en-US/graphics/tablet7-screenshot-1.png",
+      "size": "1200x1815",
+      "crop_top": 576,
+      "crop_bottom": 526,
+      "accent": "#7D9BFF"
+    },
+    {
+      "kind": "shot",
+      "kicker": "INTERACTIVE CONFIGURATOR",
+      "caption": "Tap any 3D part",
+      "subcaption": "Per-part PBR materials & editions",
+      "src": "tools/store-screenshots/raw/configurator-tablet-dark.png",
+      "out": "samples/android-demo/distribution/play-store/en-US/graphics/tablet7-screenshot-2.png",
+      "size": "1200x1815",
+      "crop_top": 700,
+      "crop_bottom": 526,
+      "accent": "#7D9BFF"
+    },
+    {
+      "kind": "shot",
+      "kicker": "AR PLACEMENT",
+      "caption": "Place it in your room",
+      "subcaption": "Real scale & shadows on your floor",
+      "src": "tools/store-screenshots/raw/ar-chair.png",
+      "out": "samples/android-demo/distribution/play-store/en-US/graphics/tablet7-screenshot-3.png",
+      "size": "1200x1815",
+      "crop_top": 604,
+      "crop_bottom": 94,
+      "crop_left": 110,
+      "crop_right": 110,
+      "accent": "#F59E0B"
+    },
+    {
+      "kind": "shot",
+      "kicker": "FILAMENT SHADERS",
+      "caption": "60,000 stars, live",
+      "subcaption": "Real-time galaxy, gravity & bursts",
+      "src": "tools/store-screenshots/raw/cosmos-tablet.png",
+      "out": "samples/android-demo/distribution/play-store/en-US/graphics/tablet7-screenshot-4.png",
+      "size": "1200x1815",
+      "crop_top": 0,
+      "crop_bottom": 60,
+      "accent": "#818CF8"
+    },
+    {
+      "kind": "shot",
+      "kicker": "OPEN-SOURCE 3D & AR SDK",
+      "caption": "40+ demos, with source",
+      "subcaption": "Live Compose screens built on Filament",
+      "src": "tools/store-screenshots/raw/home-tablet-dark.png",
+      "out": "samples/android-demo/distribution/play-store/en-US/graphics/tablet10-screenshot-1.png",
+      "size": "1600x2420",
+      "crop_top": 576,
+      "crop_bottom": 526,
+      "accent": "#7D9BFF"
+    },
+    {
+      "kind": "shot",
+      "kicker": "INTERACTIVE CONFIGURATOR",
+      "caption": "Tap any 3D part",
+      "subcaption": "Per-part PBR materials & editions",
+      "src": "tools/store-screenshots/raw/configurator-tablet-dark.png",
+      "out": "samples/android-demo/distribution/play-store/en-US/graphics/tablet10-screenshot-2.png",
+      "size": "1600x2420",
+      "crop_top": 700,
+      "crop_bottom": 526,
+      "accent": "#7D9BFF"
+    },
+    {
+      "kind": "shot",
+      "kicker": "AR PLACEMENT",
+      "caption": "Place it in your room",
+      "subcaption": "Real scale & shadows on your floor",
+      "src": "tools/store-screenshots/raw/ar-chair.png",
+      "out": "samples/android-demo/distribution/play-store/en-US/graphics/tablet10-screenshot-3.png",
+      "size": "1600x2420",
+      "crop_top": 604,
+      "crop_bottom": 94,
+      "crop_left": 110,
+      "crop_right": 110,
+      "accent": "#F59E0B"
+    },
+    {
+      "kind": "shot",
+      "kicker": "FILAMENT SHADERS",
+      "caption": "60,000 stars, live",
+      "subcaption": "Real-time galaxy, gravity & bursts",
+      "src": "tools/store-screenshots/raw/cosmos-tablet.png",
+      "out": "samples/android-demo/distribution/play-store/en-US/graphics/tablet10-screenshot-4.png",
+      "size": "1600x2420",
+      "crop_top": 0,
+      "crop_bottom": 60,
+      "accent": "#818CF8"
     },
     {
       "kind": "banner",
-      "headline": "Scan, view and place in 3D",
-      "subline": "Open-source 3D & AR for Compose, SwiftUI and the web",
-      "src": "tools/store-screenshots/raw/banner-art.png",
+      "headline": "3D & AR for\\nJetpack Compose",
+      "subline": "40+ interactive demos with Kotlin source, splats & room scans",
+      "badge": "SceneView · Open Source",
+      "cards": [
+        {
+          "src": "tools/store-screenshots/raw/ar-chair.png",
+          "crop_top": 640,
+          "crop_bottom": 100,
+          "crop_left": 140,
+          "crop_right": 140,
+          "zoom": 1.0,
+          "focus_y": 0.55
+        },
+        {
+          "src": "tools/store-screenshots/raw/configurator-dark.png",
+          "crop_top": 240,
+          "crop_bottom": 100,
+          "zoom": 1.0,
+          "focus_y": 0.45
+        }
+      ],
       "out": "samples/android-demo/distribution/play-store/en-US/graphics/feature-graphic.png",
       "size": "1024x500",
-      "caption": "-"
+      "accent": "#7D9BFF"
     }
   ]
 }

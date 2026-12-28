@@ -68,6 +68,7 @@ import { buildPreviewUrl, formatPreviewResponse, validatePreviewInput } from "..
 import { readOnceParameters } from "../read-once.js";
 import type { Sample } from "../samples.js";
 import { formatSearchResults, searchModels } from "../search-models.js";
+import { composableOverloads } from "../signatures.js";
 import { buildSpatialAnswerSpec, spatialAnswerUrl } from "../spatial-answer-link.js";
 import {
   completeSurface,
@@ -147,7 +148,18 @@ function referenceOf(asked: string): string | undefined {
   if (signature && !declared.test(section?.content ?? "")) {
     lines.push("```kotlin", signature, "```", ``);
   }
-  if (section) return [...lines, section.content].join("\n");
+  if (section) {
+    lines.push(section.content);
+    // The color and custom-material overloads share one guide across all shapes.
+    const parameters = composableOverloads(heading)
+      ?.flat()
+      .map((p) => p.name);
+    if (parameters?.includes("color") && parameters.includes("materialInstance")) {
+      const guide = findNodeSection(NODE_SECTIONS, "Colored shapes");
+      if (guide) lines.push("", guide.content);
+    }
+    return lines.join("\n");
+  }
 
   const android = findMentions(ANDROID_DOCS, name);
   const mentions = android.length || signature ? android : findMentions(LLMS_TXT, name);

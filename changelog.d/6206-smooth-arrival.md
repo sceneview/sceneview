@@ -1,2 +1,0 @@
-<!-- category: Fixed -->
-- **A model shown small resizes smoothly, and a smooth move lands without a pop.** With `smooth = true` or `smoothTransform`, a model at a scale of `0.01` or `0.001` took its new size in one frame, on Android and the web, and every move ended with a jump: 12 mm at the default speed and 60 Hz, now under 1 mm. `SmoothTransformState.convergenceDelta` in `sceneview-core` is what is left to the target, in position units, radians and share of the scale ([#6206](https://github.com/sceneview/sceneview/pull/6206)).

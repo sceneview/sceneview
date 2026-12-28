@@ -1,6 +1,6 @@
 <!--
   GENERATED FILE — DO NOT EDIT.
-  Source of truth: /llms.txt  (SceneView 4.84.0)
+  Source of truth: /llms.txt  (SceneView 4.85.0)
   Regenerate:      node tools/generate-gpt-knowledge.js
   Drift is caught in CI (ci.yml -> repo-hygiene). Edit llms.txt instead.
   See issue #2724.
@@ -9,7 +9,7 @@
 # SceneView — API Reference
 
 > Composables, node types, resource loading, camera, math, and per-platform APIs.
-> Auto-generated from `llms.txt` (SceneView 4.84.0). This is a slice of the machine-readable API reference — the same content an AI reads to generate SceneView code.
+> Auto-generated from `llms.txt` (SceneView 4.85.0). This is a slice of the machine-readable API reference — the same content an AI reads to generate SceneView code.
 
 ## Docs
 
@@ -114,7 +114,7 @@ The home page carries live 3D, but every word on it is static HTML: an agent rea
 
 ## Start here — complete Android screens
 
-These examples compile as they are against `io.github.sceneview:arsceneview:4.84.0` (CI builds every
+These examples compile as they are against `io.github.sceneview:arsceneview:4.85.0` (CI builds every
 Kotlin block of this file). For a blank app, use the hosted Toy Car (Guido Odendahl
 and Eric Chadwick, CC0 1.0) over HTTPS. For your own file, put the `.glb` under
 `src/main/assets/models/` and use the relative asset path. MCP `search_models` returns
@@ -1420,16 +1420,21 @@ Check `isModelDestroyed` first when the model's lifetime is not yours.
 
 ```kotlin
 @Composable fun LightNode(
-    type: LightManager.Type,
+    type: LightManager.Type = LightManager.Type.DIRECTIONAL,
     intensity: Float? = null,              // lux (directional/sun) or lumens (point/spot)
     direction: Direction? = null,          // for directional/spot/sun
     position: Position = Position(x = 0f),
-    color: Color? = null,                  // SceneView's, linear: colorOf(1f, 0.9f, 0.8f) or colorOf(composeColor).toLinearSpace(). null = white
+    color: androidx.compose.ui.graphics.Color,
     apply: LightManager.Builder.() -> Unit = {},   // falloff (POINT and SPOT reach 1 m without it), castShadows, spotLightCone, …
     nodeApply: LightNode.() -> Unit = {},
     content: (@Composable NodeScope.() -> Unit)? = null
 )
 ```
+
+From 4.88, `LightNode(color = Color.Red)` adds a directional light of 50,000 lux, five times the default
+`mainLightNode`, and takes its place. SceneView converts Compose
+colors to linear RGB, ignores alpha and uses white for `Color.Unspecified`. The original overload
+takes an explicit `type` and an optional linear `color: io.github.sceneview.math.Color? = null`.
 
 `LightManager.Type` values: `DIRECTIONAL`, `POINT`, `SPOT`, `FOCUSED_SPOT`, `SUN`.
 
@@ -1437,9 +1442,9 @@ Check `isModelDestroyed` first when the model's lifetime is not yours.
 
 ```kotlin
 SceneView {
-    // Simple — use explicit params (recommended):
     LightNode(
         type = LightManager.Type.SUN,
+        color = Color(0xFFFFF3E7),
         intensity = 30_000f,
         direction = Direction(0f, -1f, 0f),
         apply = { castShadows(true) }
@@ -1458,12 +1463,35 @@ SceneView {
 
 **Other shadow options on Filament 1.77.x (Android):** set them on the node, `nodeApply = { updateShadowOptions { mapSize = 2048 } }`: every field you leave alone keeps its value. `apply = { shadowOptions(…) }` is safe on a SceneView `LightNode` too. Do not call Filament's own `lightManager.setShadowOptions(…)` or give `shadowOptions(…)` to a `LightManager.Builder` you create: in the Java bindings of 1.77, `ShadowOptions()` starts with every field at 0 and the setter reorders the `transform` quaternion, so the directional shadow disappears (google/filament#10565, fixed in 1.79). `Renderer.FrameRateOptions()` and `Renderer.DisplayInfo()` also start at 0 in 1.77: read the current value from the renderer before changing it. `Engine.isValid` is a SceneView extension that replaces the `Engine.isValid()` method removed in 1.77.
 
+### Colored shapes — Android Compose, from 4.88
+
+```kotlin
+import androidx.compose.ui.graphics.Color
+
+SceneView {
+    SphereNode(color = Color.Red)
+    CubeNode(size = Size(0.5f), color = Color.LightGray, metallic = 1f, roughness = 0.2f,
+        position = Position(x = 1.5f))
+}
+```
+
+`SphereNode()` and `SphereNode(color = Color.Unspecified)` draw the same shaded light gray sphere.
+`LineNode` and `PathNode` are unlit. `GeometryNode` uses lighting whenever the mesh has normals.
+Color and finish changes wake the scene and keep the mesh. SceneView releases the material.
+Read `node.materialInstance` again after crossing between opaque and translucent or adding or
+removing normals. The old instance has been destroyed.
+
+For a shared or custom material, replace the color and finish with `materialInstance: MaterialInstance?`.
+Explicit `materialInstance = null` keeps the old flat gray on creation. For vertex data, migrate
+`ShapeNode(color = data, materialInstance = paint)` to `ShapeNode(vertexColor = data, materialInstance = paint)`.
+
 ### CubeNode — box geometry
 ```kotlin
 @Composable fun CubeNode(
     size: Size = Cube.DEFAULT_SIZE,        // Size(1f, 1f, 1f)
     center: Position = Cube.DEFAULT_CENTER, // Position(0f, 0f, 0f)
-    materialInstance: MaterialInstance? = null,
+    color: androidx.compose.ui.graphics.Color = Color.Unspecified,
+    metallic: Float = 0f, roughness: Float = 0.4f,
     position: Position = Position(x = 0f),
     rotation: Rotation = Rotation(x = 0f),
     scale: Scale = Scale(1f),
@@ -1479,7 +1507,8 @@ SceneView {
     center: Position = Sphere.DEFAULT_CENTER,
     stacks: Int = Sphere.DEFAULT_STACKS,    // 24
     slices: Int = Sphere.DEFAULT_SLICES,    // 24
-    materialInstance: MaterialInstance? = null,
+    color: androidx.compose.ui.graphics.Color = Color.Unspecified,
+    metallic: Float = 0f, roughness: Float = 0.4f,
     position: Position = Position(x = 0f),
     rotation: Rotation = Rotation(x = 0f),
     scale: Scale = Scale(1f),
@@ -1495,7 +1524,8 @@ SceneView {
     height: Float = Cylinder.DEFAULT_HEIGHT, // 2.0f
     center: Position = Cylinder.DEFAULT_CENTER,
     sideCount: Int = Cylinder.DEFAULT_SIDE_COUNT, // 24
-    materialInstance: MaterialInstance? = null,
+    color: androidx.compose.ui.graphics.Color = Color.Unspecified,
+    metallic: Float = 0f, roughness: Float = 0.4f,
     position: Position = Position(x = 0f),
     rotation: Rotation = Rotation(x = 0f),
     scale: Scale = Scale(1f),
@@ -1511,7 +1541,8 @@ SceneView {
     height: Float = Cone.DEFAULT_HEIGHT,           // 2.0f
     center: Position = Cone.DEFAULT_CENTER,
     sideCount: Int = Cone.DEFAULT_SIDE_COUNT,      // 24
-    materialInstance: MaterialInstance? = null,
+    color: androidx.compose.ui.graphics.Color = Color.Unspecified,
+    metallic: Float = 0f, roughness: Float = 0.4f,
     position: Position = Position(x = 0f),
     rotation: Rotation = Rotation(x = 0f),
     scale: Scale = Scale(1f),
@@ -1528,7 +1559,8 @@ SceneView {
     center: Position = Torus.DEFAULT_CENTER,
     majorSegments: Int = Torus.DEFAULT_MAJOR_SEGMENTS,  // 32
     minorSegments: Int = Torus.DEFAULT_MINOR_SEGMENTS,  // 16
-    materialInstance: MaterialInstance? = null,
+    color: androidx.compose.ui.graphics.Color = Color.Unspecified,
+    metallic: Float = 0f, roughness: Float = 0.4f,
     position: Position = Position(x = 0f),
     rotation: Rotation = Rotation(x = 0f),
     scale: Scale = Scale(1f),
@@ -1545,7 +1577,8 @@ SceneView {
     center: Position = Capsule.DEFAULT_CENTER,
     capStacks: Int = Capsule.DEFAULT_CAP_STACKS,    // 8
     sideSlices: Int = Capsule.DEFAULT_SIDE_SLICES,  // 24
-    materialInstance: MaterialInstance? = null,
+    color: androidx.compose.ui.graphics.Color = Color.Unspecified,
+    metallic: Float = 0f, roughness: Float = 0.4f,
     position: Position = Position(x = 0f),
     rotation: Rotation = Rotation(x = 0f),
     scale: Scale = Scale(1f),
@@ -1564,7 +1597,8 @@ import io.github.sceneview.node.PlaneNode   // the 3D quad node, not io.github.s
     center: Position = Plane.DEFAULT_CENTER,
     normal: Direction = Plane.DEFAULT_NORMAL,
     uvScale: UvScale = UvScale(1.0f),
-    materialInstance: MaterialInstance? = null,
+    color: androidx.compose.ui.graphics.Color = Color.Unspecified,
+    metallic: Float = 0f, roughness: Float = 0.4f,
     position: Position = Position(x = 0f),
     rotation: Rotation = Rotation(x = 0f),
     scale: Scale = Scale(1f),
@@ -1572,33 +1606,10 @@ import io.github.sceneview.node.PlaneNode   // the 3D quad node, not io.github.s
     content: (@Composable NodeScope.() -> Unit)? = null
 )
 ```
-Read once by `PlaneNode`: `uvScale`.
+`PlaneNode` reads `uvScale` only at creation.
 **`size` orients the quad, `normal` does not.** `Size(x = 5f, z = 5f)` lies flat: a floor.
 `Size(x = 5f, y = 3f)` stands upright: a wall, which also needs `normal = Direction(z = 1f)` to be
 lit like one. `Size(1f)` sets the three axes and tilts the quad by 45 degrees.
-
-### Geometry nodes — material creation
-Geometry nodes accept `materialInstance: MaterialInstance?`. Create materials via `materialLoader`:
-```kotlin
-SceneView {
-    val red = remember(materialLoader) {
-        materialLoader.createColorInstance(Color.Red, metallic = 0f, roughness = 0.6f)
-    }
-    // Unlit (flat color, ignores scene lighting) — for HUD overlays, debug
-    // gizmos, billboards, stylized rendering. No metallic/roughness/reflectance.
-    val unlitGreen = remember(materialLoader) {
-        materialLoader.createUnlitColorInstance(Color.Green)
-    }
-    // Several nodes can share one material instance.
-    CubeNode(size = Size(0.5f), center = Position(0f, 0.25f, 0f), materialInstance = red)
-    SphereNode(radius = 0.3f, materialInstance = red)
-    CylinderNode(radius = 0.2f, height = 1.0f, materialInstance = red)
-    ConeNode(radius = 0.3f, height = 0.8f, materialInstance = red)
-    TorusNode(majorRadius = 0.5f, minorRadius = 0.15f, materialInstance = red)
-    CapsuleNode(radius = 0.2f, height = 0.6f, materialInstance = red)
-    PlaneNode(size = Size(x = 5f, z = 5f), materialInstance = unlitGreen) // a floor
-}
-```
 
 ### ImageNode — image on plane (3 overloads)
 ```kotlin
@@ -2016,7 +2027,7 @@ ViewNode(
 @Composable fun LineNode(
     start: Position = Line.DEFAULT_START,
     end: Position = Line.DEFAULT_END,
-    materialInstance: MaterialInstance? = null,
+    color: androidx.compose.ui.graphics.Color = Color.Unspecified,
     position: Position = Position(x = 0f),
     rotation: Rotation = Rotation(x = 0f),
     scale: Scale = Scale(1f),
@@ -2033,7 +2044,7 @@ ViewNode(
 @Composable fun PathNode(
     points: List<Position> = Path.DEFAULT_POINTS,
     closed: Boolean = false,
-    materialInstance: MaterialInstance? = null,
+    color: androidx.compose.ui.graphics.Color = Color.Unspecified,
     position: Position = Position(x = 0f),
     rotation: Rotation = Rotation(x = 0f),
     scale: Scale = Scale(1f),
@@ -2059,7 +2070,8 @@ rings so the seam has no crease.
     capStyle: Tube.CapStyle = Tube.CapStyle.Flat, // None | Flat (disc) | Round (hemisphere); ignored when closed
     radii: List<Float>? = null,                   // one radius per point, metres; null = `radius` everywhere
     capacity: Int = 0,                            // 0 = exactly points.size; > 0 = reserve max(capacity, points.size)
-    materialInstance: MaterialInstance? = null,
+    color: androidx.compose.ui.graphics.Color = Color.Unspecified,
+    metallic: Float = 0f, roughness: Float = 0.4f,
     position: Position = Position(x = 0f),
     rotation: Rotation = Rotation(x = 0f),
     scale: Scale = Scale(1f),
@@ -2087,7 +2099,6 @@ import kotlin.math.PI
 import kotlin.math.sin
 
 // A brush stroke: thick in the middle, tapering to round ends, growing without reallocating.
-val paint = remember(materialLoader) { materialLoader.createColorInstance(colorOf(r = 0.96f, g = 0.36f, b = 0.16f)) }
 val stroke = List(40) { i -> Position(x = i * 0.01f, y = 0.05f * sin(i * 0.2f)) }
 val widths = List(stroke.size) { i -> 0.004f + 0.006f * sin(PI.toFloat() * i / (stroke.size - 1)) }
 TubeNode(
@@ -2096,14 +2107,14 @@ TubeNode(
     radialSegments = 12,
     capStyle = Tube.CapStyle.Round,
     capacity = 256,                               // room to grow before any reallocation
-    materialInstance = paint
+    color = Color(0.96f, 0.36f, 0.16f)
 )
 ```
 
 The exact-size rule above holds for every geometry node (`SphereNode`, `PathNode`, `ShapeNode`, `GeometryNode`, …):
 an update that keeps the vertex count, the per-submesh index counts and the attribute layout
 (normals / UVs / colors present or not) rewrites the existing buffers; anything else — more
-`slices`, one more path point, a shape gaining a `color` — allocates new buffers, re-points every
+`slices`, one more path point, a shape gaining vertex colors — allocates new buffers, re-points every
 node bound to that `Geometry` and destroys the old ones right after. Both are safe; only the second
 allocates. Both go through the same one-upload-in-flight rule (see "Custom geometry" threading
 below): a rebuild asked for while the previous upload is still with Filament waits for it, and
@@ -2126,7 +2137,9 @@ Both calls are scope members. Import `io.github.sceneview.geometries.Geometry` f
 
 @Composable fun GeometryNode(
     geometry: Geometry,
-    materialInstance: MaterialInstance? = null,
+    color: androidx.compose.ui.graphics.Color = Color.Unspecified,
+    metallic: Float = 0f,
+    roughness: Float = 0.4f,
     position: Position = Position(x = 0f),
     rotation: Rotation = Rotation(x = 0f),
     scale: Scale = Scale(1f),
@@ -2136,9 +2149,10 @@ Both calls are scope members. Import `io.github.sceneview.geometries.Geometry` f
 ```
 
 Pass new lists to `rememberGeometry` for edits. The node draws all submeshes with one material
-and keeps its children and gesture edits when you change the geometry or material. As on
-`CubeNode`, `null` uses the default material on creation and keeps the current one on update.
-The last node or `rememberGeometry` holding the geometry releases its buffers. You own the material.
+and keeps its children and gesture edits when you change the geometry or material.
+With `color`, adding vertex normals enables lighting and removing them restores flat color.
+An explicit `materialInstance = null` starts with flat gray and keeps the current material on update. The last node or `rememberGeometry`
+holding the geometry releases its buffers.
 
 ```kotlin
 import androidx.compose.runtime.Composable
@@ -2218,8 +2232,8 @@ Use `GeometryNode` for a `Geometry` so buffer replacements and bounds changes re
     delaunayPoints: List<Position2> = listOf(),
     normal: Direction = Shape.DEFAULT_NORMAL,
     uvScale: UvScale = UvScale(1.0f),
-    color: Color? = null,
-    materialInstance: MaterialInstance? = null,
+    color: androidx.compose.ui.graphics.Color = Color.Unspecified,
+    metallic: Float = 0f, roughness: Float = 0.4f,
     position: Position = Position(x = 0f),
     rotation: Rotation = Rotation(x = 0f),
     scale: Scale = Scale(1f),
@@ -4106,11 +4120,10 @@ ARSceneView(
     }
 ) {
     val depthCollider = rememberDepthCollider(refreshIntervalMs = 200L)
-    val ballMaterial = remember(materialLoader) { materialLoader.createColorInstance(Color.Red) }
     var ballNode by remember { mutableStateOf<SphereNode?>(null) }
     SphereNode(
         radius = 0.05f,
-        materialInstance = ballMaterial,
+        color = Color.Red,
         position = Position(0f, 0.5f, -0.3f),
         apply = { ballNode = this },
     )
@@ -4777,7 +4790,6 @@ Read once by `PlaneNode`: `visibleTrackingStates`.
 ```kotlin
 var arSession by remember { mutableStateOf<Session?>(null) }
 var detectedCount by remember { mutableStateOf(0) }
-val markerMat = remember(materialLoader) { materialLoader.createColorInstance(Color.Cyan) }
 ARSceneView(onSessionCreated = { arSession = it }) {
     val planes by rememberDetectedPlanes(
         session = arSession,
@@ -4785,7 +4797,7 @@ ARSceneView(onSessionCreated = { arSession = it }) {
     )
     planes.forEach { plane ->
         PlaneNode(plane = plane) {
-            CubeNode(size = Size(0.08f), materialInstance = markerMat)
+            CubeNode(size = Size(0.08f), color = Color.Cyan)
         }
     }
 }
@@ -6024,12 +6036,7 @@ from automatic framing. In ARSceneView use `ShadowReceiverPlane(plane = plane)` 
 
 **Calls AI assistants commonly generate (#5633):** `ModelNode.stopAnimation()` with no argument and `createKTX1Environment(iblFileLocation = …, skyboxFileLocation = …)` were never part of a published SceneView API. `ModelNode.stopAnimation()` is now a deprecated member and needs no import. The KTX1 call remains a deprecated extension, reachable through the import the IDE offers (`import io.github.sceneview.createKTX1Environment`). Never write them: write `playingAnimations.clear()` (or `stopAnimation(index)` / `stopAnimation(name)`) and `createKTX1Environment(iblAssetFile = …, skyboxAssetFile = …)`.
 
-**NOTE:** There is no `rememberMaterialInstance` in the published SceneView SDK — create materials with `materialLoader.createColorInstance(...)` inside a `remember` block. (The demos use a sample-only helper of that name from `samples/common`; in your own code copy this pattern, not the helper.)
-```kotlin
-val mat = remember(materialLoader) {
-    materialLoader.createColorInstance(Color.Red, metallic = 0f, roughness = 0.4f)
-}
-```
+For shapes, write `SphereNode(color = Color.Red)` from 4.88. `rememberMaterialInstance` is a demo helper.
 
 ---
 
@@ -7102,7 +7109,8 @@ fun Float.equals(other: Float, delta: Float): Boolean   // Float3 has its own, i
 ### Color utilities
 
 `io.github.sceneview.math`, on its own `Color`, the `Float4` above. `colorOf(composeColor)` copies a
-Compose color as is, in sRGB. Lights and glTF factors are linear: `colorOf(composeColor).toLinearSpace()`.
+Compose color as is, in sRGB. For glTF factors and the runtime light property, use
+`colorOf(composeColor).toLinearSpace()`. The `LightNode` composable accepts a Compose color directly from 4.88.
 
 ```kotlin
 fun Color.toLinearSpace(): Color
@@ -7257,8 +7265,7 @@ picks at the size it renders at (#3194) — no manual refresh needed.
 import io.github.sceneview.collision.Box       // NOT geometries.Box — the collider type
 import io.github.sceneview.collision.Vector3
 
-val material = materialLoader.createColorInstance(Color.Gray)
-val cube = CubeNode(engine, size = Size(1.0f), materialInstance = material)
+val cube = CubeNode(engine, size = Size(1.0f))
 cube.updateGeometry(size = Size(3.0f))   // collider follows: hit-tests at 3, not 1
 
 // Assigning your own collider opts the node out of that refresh — it is yours and
@@ -7279,7 +7286,7 @@ cube.updateCollisionShape()              // opt back in: re-derive, and resume t
 ## Compose Multiplatform (sceneview-compose)
 
 One composable from `commonMain`, several renderers underneath. Artifact:
-`io.github.sceneview:sceneview-compose:4.84.0` — on Maven Central since 4.27.0, released
+`io.github.sceneview:sceneview-compose:4.85.0` — on Maven Central since 4.27.0, released
 in lock-step with `sceneview`. 4.26.0 and earlier do NOT contain this module — never
 emit a version below 4.27.0 for it.
 
@@ -7496,7 +7503,7 @@ Full rationale: `docs/docs/compose-multiplatform.md`.
 
 ## SceneView Web (JavaScript + Filament.js)
 
-Package: `sceneview-web` v4.84.0 — npm `sceneview-web`
+Package: `sceneview-web` v4.85.0 — npm `sceneview-web`
 Renderer: **Filament.js (WebGL2/WASM)** — same Filament engine as SceneView Android, compiled to WebAssembly.
 Requires: Chrome 79+, Edge 79+, Firefox 78+ (WebGL2). Safari 15+ (WebGL2).
 
@@ -7567,7 +7574,7 @@ A page without a bundler. Filament comes first, at the version the package was b
 ```html
 <canvas id="viewer" style="display:block;width:100%;height:100vh"></canvas>
 <script src="https://cdn.jsdelivr.net/npm/filament@1.52.3/filament.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/sceneview-web@4.84.0/sceneview-web.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sceneview-web@4.85.0/sceneview-web.js"></script>
 <script>
   sceneview
     .modelViewer("viewer", "https://sceneview.dev/models/platforms/Duck.glb")

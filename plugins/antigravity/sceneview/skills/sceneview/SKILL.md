@@ -23,8 +23,8 @@ SceneView is a declarative 3D and AR SDK. One mental model across every platform
   see-through background, contact shadow, three-quarter framing. From 4.88, a light, an environment
   or a camera you pass replaces that part and keeps the rest. Without `stage`, and in every
   version before 4.84, the view is opaque black and front-on.
-  Filament renderer. Artifacts: `io.github.sceneview:sceneview:4.84.0` and
-  `io.github.sceneview:arsceneview:4.84.0`.
+  Filament renderer. Artifacts: `io.github.sceneview:sceneview:4.85.0` and
+  `io.github.sceneview:arsceneview:4.85.0`.
 - **Apple (iOS / macOS / visionOS), end of life at 4.68.0** — `SceneView { }` and `ARSceneView { }` SwiftUI
   views from the [`sceneview`](https://github.com/sceneview/sceneview) monorepo
   via Swift Package Manager (tag `4.68.0`). RealityKit renderer.
@@ -50,8 +50,8 @@ A project made from Google's current Compose template needs one dependency and n
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation("io.github.sceneview:arsceneview:4.84.0") // AR. It includes the 3D library
-    // 3D only: implementation("io.github.sceneview:sceneview:4.84.0")
+    implementation("io.github.sceneview:arsceneview:4.85.0") // AR. It includes the 3D library
+    // 3D only: implementation("io.github.sceneview:sceneview:4.85.0")
 }
 ```
 
@@ -181,7 +181,7 @@ or needs AR, custom materials or post-processing, use the platform-native API in
 this façade will not grow to cover them.
 
 ```kotlin
-// commonMain, with implementation("io.github.sceneview:sceneview-compose:4.84.0")
+// commonMain, with implementation("io.github.sceneview:sceneview-compose:4.85.0")
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -349,13 +349,13 @@ Every other name: the "Imports" section of `llms.txt`.
        intensity = 30_000f,   // lumens; lux for DIRECTIONAL and SUN
        direction = Direction(y = -1f),
        position = Position(y = 2f),
-       color = colorOf(r = 1.0f, g = 0.95f, b = 0.8f),
+       color = Color(0xFFFFF9E7), // Compose Color from 4.88
        apply = { falloff(6f); spotLightCone(0.3f, 0.6f) },   // only Filament-builder extras go here
    )
    ```
 
    `type` is `com.google.android.filament.LightManager.Type` (DIRECTIONAL,
-   POINT, FOCUSED_SPOT, SPOT, SUN).
+   POINT, FOCUSED_SPOT, SPOT, SUN). From 4.88, `LightNode(color = Color.Red)` is directional.
 
 4. **AR anchors come from ARCore.** Build an `AnchorNode` with a real
    `com.google.ar.core.Anchor` from `hit.createAnchorOrNull()`
@@ -401,10 +401,9 @@ Every other name: the "Imports" section of `llms.txt`.
    to those that play, so call `node.playingAnimations.clear()` first. For the others, rebuild:
    `key(value) { … }`. Each listing of `llms.txt` names its own ("Read once by").
 
-10. **Create each material once, in `remember`.** There is no `rememberMaterialInstance`: with
-    `val materialLoader = rememberMaterialLoader(engine)`, write
-    `remember(materialLoader) { materialLoader.createColorInstance(Color.Red, metallic = 0f, roughness = 0.4f) }`
-    and pass it as `materialInstance` to `CubeNode`, `SphereNode` or `PlaneNode`
+10. **Color shapes directly from 4.88.** Start with `SphereNode(color = Color.Red)`.
+    Use `metallic` and `roughness` for the finish. SceneView handles animation,
+    transparency and cleanup. For a custom material pass `materialInstance` instead
     ([complete screen](references/recipes.md#shapes-and-colors)).
 
 ## Performance / hot paths
