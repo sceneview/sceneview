@@ -79,6 +79,18 @@ A scene on the stage that already passed `surfaceType = SurfaceType.Surface` sta
 is now the one of a dark screen, with a faint light around the shadow, in the light theme too.
 `SceneStage(darkBackground = false)` brings the other one back.
 
+### The first shadow on `SceneStage.Studio`
+
+In 4.88 a rigid object's shadow fades in from clear. A chair shows four feet from the first
+visible shadow. A marker held above the floor no longer starts with a dark spot. Lifting an
+object weakens its shadow immediately, even while the stage waits to update the shading.
+An animated or skinned model, a changing shape or a failed capture gets a soft ellipse that
+also fades with height.
+
+For screenshots, wait for the shadow to finish fading in. The stage captures each silhouette
+once the shape has held for 250 ms and its textures are ready. The fade takes another 220 ms
+after capture. On a slow GPU, capture itself can take seconds.
+
 ### Another `cameraNode` is the one that gestures move ([#6269](https://github.com/sceneview/sceneview/pull/6269))
 
 When a `SceneView` changed `cameraNode`, it showed the new camera but its manipulator and its fit
@@ -403,7 +415,7 @@ scene but the silhouette of each object, darker where it touches the ground, and
 screen the floor around it is lit a little more. Nothing changes in your code. If you compare
 screenshots of a staged scene with reference images, record them again, and take them a second
 after the last thing moved: the silhouette is taken once the object's shape has held for a
-quarter of a second and fades in over the ellipse.
+quarter of a second and fades in over the ellipse. [The first shadow changes again in 4.88](#the-first-shadow-on-scenestagestudio).
 
 ### Turning a glTF part keeps it in place (Android)
 

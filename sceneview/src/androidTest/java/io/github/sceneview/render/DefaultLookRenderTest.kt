@@ -884,7 +884,7 @@ class DefaultLookRenderTest {
                     stage = SceneStage.Studio,
                 ) { Cube(loaded) }
             }
-            // Both pictures with the cube's own shadow: the ellipse it has first is another picture.
+            // Compare the two pictures once the cube's shadow has finished fading in.
             val before = screen.captureSettled()
                 .also { comparator.saveToDisk(it, "default_look_scene_first") }
             swapped.value = true

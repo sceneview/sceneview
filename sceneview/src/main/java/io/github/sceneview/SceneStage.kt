@@ -52,13 +52,15 @@ import kotlin.math.sqrt
  *   the current content and viewport. Entirely new content frames itself. An activity that is created
  *   again (a rotation without `configChanges`) starts from the framed view, as any scene does.
  *
- * The shape is the object's silhouette seen from below, taken once when its shape has held for a
- * quarter of a second, smoothly crossfading over the initial ellipse, and then carried along for
- * nothing while the object is dragged, turned about the vertical or scaled as a whole. An object
- * that turns on a plate without a pause gets it too: seen from the object, nothing changes.
- * Until then, while an object changes shape or leans, and for a model that plays an animation or
- * has a skeleton, the shadow is a soft ellipse under the object's box: under a character animated
- * by its skeleton it stays where the rest pose stands. A [io.github.sceneview.node.SplatNode]
+ * Once an object's shape has held for a quarter of a second and its textures are ready, the
+ * stage takes its silhouette from below. A rigid object's first shadow fades in from clear over
+ * 220 ms. A chair shows its feet from the start. A marker held above the floor casts only a
+ * faint shadow. Dragging, turning about the vertical and uniform scaling carry the silhouette
+ * along, even on a turntable that never stops. Lifting the object weakens its shadow immediately.
+ *
+ * While the shape changes or the object leans, or if capture fails, a soft ellipse follows the
+ * object's box and fades with height. A model playing an animation or one with a skeleton also
+ * gets the ellipse, at the rest pose for a skinned character. A [io.github.sceneview.node.SplatNode]
  * given `scaleToUnits` or `centerOrigin` keeps the ellipse; one left as its file has it is not
  * framed and casts none. Up to six objects each have their own shadow; more share one. To follow
  * the content, the shadow reads the boxes of all of it on every frame of a moving scene: something
@@ -147,7 +149,7 @@ internal object StageLook {
     val focalLengthMillimeters = 37.0
 
     /**
-     * The fallback shadow under an animated, skinned or still-settling object: a smooth studio
+     * The fallback shadow under an animated, skinned or changing object: a smooth studio
      * bell fading continuously to nothing before the quad's edge. On a dark screen a soft tabletop
      * pool accompanies it so dark models separate from the background and the shadow still carves
      * contact into it.
@@ -204,8 +206,7 @@ internal fun stageViewDirection(azimuthDegrees: Float, elevationDegrees: Float):
 }
 
 /**
- * Side, in pixels, of a picture of the ground, ellipse or silhouette: one texture takes either,
- * and a thin leg is still a few pixels wide.
+ * Side, in pixels, of a picture of the ground. A thin leg is still a few pixels wide.
  */
 internal const val STAGE_GROUND_PIXELS = 192
 
@@ -757,8 +758,8 @@ internal fun rememberStageState(
             withFrameNanos { }
             withFrameNanos { }
             val ground = StageGround(
-                engine, materialLoader, modelLoader, dark, nodeManager::addNode, nodeManager::removeNode,
-                requestRender
+                engine, materialLoader, modelLoader::textureProgress, dark,
+                nodeManager::addNode, nodeManager::removeNode, requestRender
             )
             state.ground = ground
             requestRender()

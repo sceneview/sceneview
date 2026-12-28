@@ -211,7 +211,7 @@ Hit **Run** on a physical device or an emulator with OpenGL ES 3.0. On first lau
 `stage = SceneStage.Studio` (from **4.84**) puts the chair straight over your Compose or XML background with no black box:
 
 - Without `stage`, the scene is an opaque black view with the model front-on.
-- **Contact shadow**: a soft procedural shadow grounds the chair and moves with it.
+- **Contact shadow**. From 4.88 the shadow fades in under the chair's feet as soon as the silhouette is ready. It follows the chair as it turns. A marker above the floor casts only a faint shadow.
 - **Forced theme override**: shadow intensity tracks the system theme automatically; if your Activity forces dark or light mode regardless of OS setting, pass `stage = SceneStage(darkBackground = true)`.
 - **Custom lighting / camera**: from 4.88, your own light, `environment` or `cameraNode` replaces that part of the stage and keeps your screen and the shadow. Before, they turned the stage off. For custom HDRI lighting, see the [environment lighting recipe](recipes/environment-lighting.md).
 

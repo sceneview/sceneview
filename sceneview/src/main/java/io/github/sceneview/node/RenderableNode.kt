@@ -341,6 +341,10 @@ open class RenderableNode(
         bindGeometry(geometry, offsets, mergePrimitives)
     }
 
+    /** A failed depth capture can be retried after a transparent material is replaced. */
+    internal var materialRevision = 0
+        private set
+
     /**
      * Rebinds the material of one primitive, and asks for the frame that shows it.
      *
@@ -361,6 +365,7 @@ open class RenderableNode(
      */
     override fun setMaterialInstanceAt(primitiveIndex: Int, materialInstance: MaterialInstance) {
         super.setMaterialInstanceAt(primitiveIndex, materialInstance)
+        materialRevision++
         if (this !is ModelNode.RenderableNode) materialInstance.matchToneMapInverse(collisionSystem?.view)
         requestRender()
     }

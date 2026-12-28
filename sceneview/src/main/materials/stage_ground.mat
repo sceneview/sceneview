@@ -1,0 +1,34 @@
+// StageGround only. Both images are straight sRGB, like image_texture.mat.
+material {
+    name : "Stage Ground",
+    parameters : [
+        { type : sampler2d, name : picture },
+        { type : sampler2d, name : previous },
+        { type : float2, name : weights },
+        { type : float2, name : previousScale }
+    ],
+    requires : [ uv0 ],
+    shadingModel : unlit,
+    blending : transparent,
+    depthWrite : false,
+    culling : none
+}
+
+fragment {
+    void material(inout MaterialInputs material) {
+        prepareMaterial(material);
+        float2 uv = getUV0();
+        float4 color = texture(materialParams_picture, uv);
+        color.rgb *= color.a;
+        color *= materialParams.weights.x;
+        // Only a crossfade samples twice. Mix premultiplied colours in linear light so
+        // even the glow on a dark floor stays between the two displayed endpoints.
+        if (materialParams.weights.y > 0.0) {
+            float2 oldUV = (uv - 0.5) * materialParams.previousScale + 0.5;
+            float4 old = texture(materialParams_previous, oldUV);
+            old.rgb *= old.a;
+            color += old * materialParams.weights.y;
+        }
+        material.baseColor = color;
+    }
+}

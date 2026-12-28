@@ -5,6 +5,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.sceneview.core.splat.SplatCloud
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Size
+import io.github.sceneview.model.Model
 import io.github.sceneview.node.CubeNode
 import io.github.sceneview.node.ModelNode
 import io.github.sceneview.node.Node
@@ -48,7 +49,7 @@ class StageGroundTest {
     private fun shadowsUnder(vararg content: Node): List<Node> {
         val added = mutableListOf<Node>()
         val ground = StageGround(
-            rule.engine, rule.materialLoader, rule.modelLoader, dark = false,
+            rule.engine, rule.materialLoader, rule.modelLoader::textureProgress, dark = false,
             addNode = { added += it }, removeNode = { added -= it }, requestRender = {},
         )
         grounds += ground
@@ -139,6 +140,33 @@ class StageGroundTest {
 
             val awake = withTimeoutOrNull(10_000) { while (ground.looks == asleep) delay(50) }
             assertNotNull("a frame wakes it", awake)
+        } finally {
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test
+    fun twoMissingTexturesAreCheckedIndependentlyAndDoNotKeepTheGroundAwake() = runBlocking {
+        val checked = mutableSetOf<Model>()
+        val ground = withContext(Dispatchers.Main) {
+            val models = List(2) {
+                ModelNode(rule.modelLoader.createModelInstance("unit_cube_1m.glb")).also { nodes += it }
+            }
+            StageGround(
+                rule.engine, rule.materialLoader, textureProgress = { checked += it; 0f },
+                dark = false, addNode = {}, removeNode = {},
+                requestRender = { error("Waiting for textures should not request frames") },
+            ).also {
+                grounds += it
+                it.follow(models)
+            }
+        }
+        val job = launch(AndroidUiDispatcher.Main) { ground.keepSilhouettes() }
+        try {
+            assertNotNull("polling a missing texture", looksOnceAsleep(ground))
+            withContext(Dispatchers.Main) {
+                assertEquals("the first load blocked the second", 2, checked.size)
+            }
         } finally {
             job.cancelAndJoin()
         }

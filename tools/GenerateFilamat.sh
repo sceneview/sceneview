@@ -10,8 +10,8 @@
 # version than the runtime expected). See CLAUDE.md "Filament runtime ↔
 # .filamat ABI invariant" and CONTRIBUTING.md.
 #
-# Inventory (54 mats → 54 filamats), across THREE pinned toolchains:
-#   sceneview/src/main/materials/         (16) → sceneview/src/main/assets/materials/
+# Inventory (55 mats → 55 filamats), across THREE pinned toolchains:
+#   sceneview/src/main/materials/         (17) → sceneview/src/main/assets/materials/
 #   arsceneview/src/main/materials/        (8) → arsceneview/src/main/assets/materials/
 #   samples/android-demo/src/main/materials/ (26) → samples/android-demo/src/main/assets/materials/
 #   website-static/materials/              (3) → website-static/materials/     [filamentWebsite]
@@ -35,8 +35,8 @@
 # fetch — both artifacts are committed and --check-diffed (#2646 P2).
 #
 # Usage:
-#   bash tools/GenerateFilamat.sh                 # regenerate all 54 filamats
-#   bash tools/GenerateFilamat.sh --check         # diff all 54 against committed blobs; exit 1 on drift
+#   bash tools/GenerateFilamat.sh                 # regenerate all 55 filamats
+#   bash tools/GenerateFilamat.sh --check         # diff all 55 against committed blobs; exit 1 on drift
 #   bash tools/GenerateFilamat.sh --mat <name>    # regenerate one (e.g. --mat opaque_colored)
 #   bash tools/GenerateFilamat.sh --ci-tolerant   # treat matc download failure as WARN, not FAIL
 #   bash tools/GenerateFilamat.sh --help
@@ -163,6 +163,7 @@ MATS=(
     "sceneview:opaque_textured:sceneview/src/main/materials/opaque_textured.mat:sceneview/src/main/assets/materials/opaque_textured.filamat:-p all -a all"
     "sceneview:opaque_unlit_colored:sceneview/src/main/materials/opaque_unlit_colored.mat:sceneview/src/main/assets/materials/opaque_unlit_colored.filamat:-a opengl -p mobile"
     "sceneview:splat:sceneview/src/main/materials/splat.mat:sceneview/src/main/assets/materials/splat.filamat:-a opengl -p mobile"
+    "sceneview:stage_ground:sceneview/src/main/materials/stage_ground.mat:sceneview/src/main/assets/materials/stage_ground.filamat:--optimize-size -p mobile -a opengl -a vulkan"
     "sceneview:transparent_colored:sceneview/src/main/materials/transparent_colored.mat:sceneview/src/main/assets/materials/transparent_colored.filamat:-p all -a all"
     "sceneview:transparent_textured:sceneview/src/main/materials/transparent_textured.mat:sceneview/src/main/assets/materials/transparent_textured.filamat:-p all -a all"
     "sceneview:transparent_unlit_colored:sceneview/src/main/materials/transparent_unlit_colored.mat:sceneview/src/main/assets/materials/transparent_unlit_colored.filamat:-a opengl -p mobile"

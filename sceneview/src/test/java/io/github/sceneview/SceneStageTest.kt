@@ -98,6 +98,55 @@ class SceneStageTest {
     }
 
     @Test
+    fun `a moving marker forty centimetres up has no contact spot at any scene scale`() {
+        for (scale in listOf(0.001f, 1f, 1000f)) {
+            val unit = stageFootprint(0.102f * scale, 0.102f * scale, 0.012f * scale)
+            val lift = 0.4f * scale / unit
+            for (dark in listOf(false, true)) {
+                val centre = stageEllipsePixel(0f, dark) ushr 24
+                assertTrue(centre * stageShadowWeight(lift) in 0f..7f)
+                assertEquals(centre.toFloat(), centre * stageShadowWeight(0f), 0f)
+            }
+        }
+        // The narrow axis of a long object and its height are not its footprint.
+        assertEquals(2f, stageFootprint(0.02f, 2f, 5f), 0f)
+        assertEquals(2f, stageFootprint(2f, 0.02f, 5f), 0f)
+    }
+
+    @Test
+    fun `lifting the previous picture is continuous and never brightens the floor glow`() {
+        for (baked in listOf(0f, 0.03f, 0.2f, 1f)) {
+            assertEquals(1f, stageShadowWeight(0f, baked), 0f)
+            assertEquals(1f, stageShadowWeight(baked, baked), 0f)
+            var previous = 1f
+            for (step in 1..1000) {
+                val weight = stageShadowWeight(step / 1000f, baked)
+                assertTrue("lift $step from $baked", weight in 0f..previous)
+                assertTrue(previous - weight < 0.04f)
+                previous = weight
+            }
+        }
+        assertTrue(stageShadowWeight(StageShadowLook.contactHeight) < 0.4f)
+    }
+
+    @Test
+    fun `a fade starts clear and stays between its displayed endpoints even on a late frame`() {
+        val duration = StageShadowLook.fadeNanos
+        assertEquals(0f, stageShadowFade(0L), 0f)
+        assertEquals(0.5f, stageShadowFade(duration / 2), 1e-6f)
+        assertEquals(1f, stageShadowFade(duration * 2), 0f)
+        var previous = 0f
+        for (frame in 0..60) {
+            val fade = stageShadowFade(duration * frame / 60)
+            assertTrue(fade in previous..1f)
+            val old = (1f - fade) * stageShadowWeight(0.7f)
+            val new = fade * stageShadowWeight(0.7f, 0.7f)
+            assertTrue(old + new <= 1f)
+            previous = fade
+        }
+    }
+
+    @Test
     fun `the ground is a shadow that fades to nothing before its edge`() {
         val side = 64
         val pixels = stageGroundPixels(side, dark = false)
