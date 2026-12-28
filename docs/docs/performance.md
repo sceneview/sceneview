@@ -334,9 +334,10 @@ All four names come from `io.github.sceneview`.
 | `null` | Learn from the preceding gestures |
 
 Use `RenderQuality.Default` for the baseline. Let uploads and the ground shadow finish first.
-Keep the scene mounted across three short drags per setting. Record `onFrame` intervals during
-each drag separately and check the first two frames after release. A whole-run FPS average
-includes the idle gaps. In debug builds `adb logcat -s SceneView` shows which options changed.
+Keep the scene mounted across three short drags per setting. Record `SceneView`'s `onFrame`
+intervals for each drag separately and check the first two frames after release. A whole-run
+FPS average includes the idle gaps. Avoid writing Compose state from the observer. In debug
+builds `adb logcat -s SceneView` shows which options changed.
 
 ---
 

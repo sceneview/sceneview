@@ -8,6 +8,7 @@ import io.github.sceneview.ExperimentalSceneViewApi
 import io.github.sceneview.RenderQuality
 import io.github.sceneview.ViewQuality
 import io.github.sceneview.applyRenderQuality
+import io.github.sceneview.applyStagedRenderQuality
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -27,6 +28,23 @@ class AdaptiveQualityViewTest {
 
     @After
     fun tearDown() = harness.destroy()
+
+    @Test
+    fun disablingOnlyAntialiasingRestoresTheEdgesChosenByTheStage() = harness.runOnMain {
+        // FXAA lives in native Filament. A wrapped View in Robolectric always reads NONE.
+        for (staged in listOf(false, true)) {
+            view.applyStagedRenderQuality(RenderQuality.Adaptive, staged)
+            val quality = ViewQuality(view)
+            quality.write(AdaptiveSavings(noAntiAliasing = true))
+            assertEquals(View.AntiAliasing.NONE, view.antiAliasing)
+            assertFalse(view.multiSampleAntiAliasingOptions.enabled)
+            assertTrue(view.ambientOcclusionOptions.enabled)
+            assertFalse(view.dynamicResolutionOptions.enabled)
+            quality.write(full)
+            assertEquals(staged, view.multiSampleAntiAliasingOptions.enabled)
+            assertEquals(if (staged) View.AntiAliasing.NONE else View.AntiAliasing.FXAA, view.antiAliasing)
+        }
+    }
 
     @Test
     fun loweringAndRestoringReturnsAllOptionsIncludingTheOriginalScaler() = harness.runOnMain {

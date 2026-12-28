@@ -154,10 +154,10 @@ export const COLLISION_GUIDE = withKotlinImports(`# SceneView Collision & Physic
 
 Every node is touchable by default (\`isTouchable = true\`); set \`isTouchable = false\` on decorations that must let taps through. A tap reaches your code in two ways:
 
-- **Per node** — assign \`onSingleTapConfirmed: (MotionEvent) -> Boolean\` in the node's \`apply = { }\` block. For the exact 3D point, \`onTouch = { motionEvent, hitResult -> … false }\` sees every raw event on that node with \`hitResult.getWorldPosition()\`; return \`false\`, because \`true\` hides the event from the gesture detector.
-- **Scene level** — \`onGestureListener = rememberOnGestureListener(onSingleTapConfirmed = { event, node -> … })\` on \`SceneView\` / \`ARSceneView\`: \`node\` is the touchable node under the finger, or \`null\` for empty space.
+- **Per node** — assign \`onSingleTapConfirmed: (MotionEvent) -> Boolean\` in the node's \`apply = { }\` block. For the collision point, \`onTouch = { motionEvent, hitResult -> … false }\` sees every raw event on that node with \`hitResult.getWorldPosition()\`; return \`false\`, because \`true\` hides the event from the gesture detector.
+- **Scene level** — \`onTap = { hit -> println(hit.node?.name to hit.worldPosition) }\` on \`SceneView\` or \`ARSceneView\`. The position is on the collider (often a box) or an AR plane. A miss has no position. Use \`onPartTap\` for the mesh surface.
 
-\`Node.onTouchEvent(e, hitResult)\` is an open function you override in a \`Node\` subclass, not a property you assign. The scene-level \`onTouchEvent\` parameter sees every raw \`MotionEvent\` first, and returning \`true\` from it hides the event from nodes and from the gesture detector — use the gesture listener for taps.
+\`Node.onTouchEvent(e, hitResult)\` is an open function you override in a \`Node\` subclass, not a property you assign. The scene-level \`onTouchEvent\` parameter sees every raw \`MotionEvent\` first, and returning \`true\` from it hides the event from nodes and from the gesture detector — use \`onTap\` for confirmed taps.
 
 ### Basic Node Tapping
 
@@ -192,15 +192,13 @@ fun TappableModelScreen() {
 
 ## AR Hit Testing (Tap to Place)
 
-In AR, hit testing detects real-world surfaces: keep the latest ARCore \`Frame\` and hit-test it on a confirmed tap on empty space. Never place on a raw \`ACTION_UP\` in \`onTouchEvent\` — it also fires when a drag or a pinch ends.
+With Android 4.88, \`ARSceneView\` checks the current ARCore frame only when a confirmed tap misses all touchable nodes. It skips depth and feature points and looks for a tracked plane inside its polygon within five meters. A miss or lost tracking leaves the current anchor in place. A drag, pinch or long press never places a model.
+
+Detection covers walls too: an object anchored on a wall lies along it. Set \`planeFindingMode = Config.PlaneFindingMode.HORIZONTAL\`, or check \`hit.plane?.type == Plane.Type.HORIZONTAL_UPWARD_FACING\` in \`onTap\`. \`onTapOnPlane = { hit, plane -> … }\` runs on a plane only, with the ARCore hit: import \`io.github.sceneview.ar.arcore.createAnchorOrNull\` for that one. If both callbacks are set they share a single hit test. Create the anchor in just one.
 
 \`\`\`kotlin
 import com.google.ar.core.Anchor
 import com.google.ar.core.Config
-import com.google.ar.core.Frame
-import com.google.ar.core.Plane
-import io.github.sceneview.ar.arcore.createAnchorOrNull
-import io.github.sceneview.rememberOnGestureListener
 
 @Composable
 fun ARTapToPlaceScreen() {
@@ -208,28 +206,13 @@ fun ARTapToPlaceScreen() {
     val modelLoader = rememberModelLoader(engine)
     val modelInstance = rememberModelInstance(modelLoader, "models/chair.glb")
     var anchor by remember { mutableStateOf<Anchor?>(null) }
-    var latestFrame by remember { mutableStateOf<Frame?>(null) }
 
     ARSceneView(
         engine = engine,
         modelLoader = modelLoader,
-        planeRenderer = true,
-        sessionConfiguration = { _, config ->
-            config.planeFindingMode = Config.PlaneFindingMode.HORIZONTAL_AND_VERTICAL
-        },
-        onSessionUpdated = { _, frame -> latestFrame = frame },
-        onGestureListener = rememberOnGestureListener(
-            onSingleTapConfirmed = { event, node ->
-                if (node == null) { // empty space, not the placed model
-                    // frame.hitTest() gives real-world surface intersections, nearest first
-                    latestFrame?.hitTest(event)
-                        ?.firstOrNull { (it.trackable as? Plane)?.isPoseInPolygon(it.hitPose) == true }
-                        ?.createAnchorOrNull()
-                        // The old AnchorNode leaves the composition and detaches its anchor.
-                        ?.let { anchor = it }
-                }
-            }
-        )
+        planeFindingMode = Config.PlaneFindingMode.HORIZONTAL,
+        onTap = { hit -> hit.createAnchorOrNull()?.let { anchor = it } },
+        onSessionFailure = { anchor = null }
     ) {
         anchor?.let { a ->
             // A new anchor makes a new AnchorNode: without the key, the model of the old one is lost.
@@ -299,7 +282,7 @@ ModelNode(
 
 ## Tips
 
-1. **Taps go through \`onSingleTapConfirmed\`**. Nodes are touchable by default; set \`isTouchable = false\` on decorations such as a reticle.
+1. **Use \`onTap\` for the scene and \`onSingleTapConfirmed\` for one node**. Nodes are touchable by default; set \`isTouchable = false\` on decorations such as a reticle.
 2. **\`frame.hitTest(event)\`** tests real surfaces, **\`collisionSystem.hitTest(event)\`** tests your nodes.
 `);
 

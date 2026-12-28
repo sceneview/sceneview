@@ -12,12 +12,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.google.android.filament.Scene
 import com.google.android.filament.View
-import com.google.android.filament.View.AmbientOcclusionOptions
-import com.google.android.filament.View.AntiAliasing
-import com.google.android.filament.View.DynamicResolutionOptions
-import com.google.android.filament.View.MultiSampleAntiAliasingOptions
-import com.google.android.filament.View.QualityLevel
-import com.google.android.filament.View.ShadowType
 import io.github.sceneview.utils.GlRenderer
 import io.github.sceneview.utils.OpenGL
 import kotlinx.coroutines.Dispatchers
@@ -54,7 +48,7 @@ private val hardwareRendering by lazy {
     runCatching { OpenGL.queryRenderer() }.getOrNull()?.isCpuRasterizer() == false
 }
 
-private fun logQuality(message: String) {
+internal fun logQuality(message: String) {
     if (BuildConfig.DEBUG) Log.d("SceneView", "Adaptive quality: $message")
 }
 
@@ -101,11 +95,11 @@ internal class AdaptiveQuality(
     private val held: AdaptiveSavings? = null,
 ) {
     private val target = 1_000_000_000L / minOf(maxFps ?: 30, 30)
-    private val costs = LongArray(4) { Long.MAX_VALUE }
+    private val costs = LongArray(3) { Long.MAX_VALUE }
     private var samples = 0
     private var step = 0
     private var best = 0
-    private var baseline = 0L
+    private var bestCost = 0L
     private var exhausted = false
     private var touching = false
     private var lastTouchFrame = 0L
@@ -118,18 +112,16 @@ internal class AdaptiveQuality(
             // Uploads and the first frames after attachment say nothing about dragging the model.
             lastTouchFrame = 0L
             touching = false
-            if (loading && (samples > 0 || step > 0 || exhausted)) {
-                best = 0
-                exhausted = false
-                select(0)
-            }
+            if (loading && (samples > 0 || step > 0 || exhausted)) reset()
             return restore()
         }
         if (down && !touching) {
+            // The previous release might never have reached the surface.
+            lastTouchFrame = 0L
             if (held == null) choose(vsync)
             val drag = held ?: dragSteps[step]
             release = if (drag.resolutionScale == 1f) dragSteps.first()
-                else AdaptiveSavings((drag.resolutionScale + 1f) / 2f)
+            else AdaptiveSavings((drag.resolutionScale + 1f) / 2f)
         }
         touching = down
         // ACTION_UP / CANCEL arms the gate for at least two *presentations*. Take one
@@ -153,28 +145,38 @@ internal class AdaptiveQuality(
 
     private fun choose(vsync: Long) {
         if (samples < 2) return
-        val cost = costs.min() // One missed frame cannot make the next drag blurry.
+        // Two slow intervals suffice. The first pair can be queued back to back even on
+        // a slow phone, and a single compilation stall can happen on a fast one.
+        val cost = if (samples == 2) costs.min() else costs.sortedArray()[1]
         // Leave room for a cap rounded to whole vsyncs, as in shouldPresentAtCap.
         val late = cost > target + maxOf(target / 5, vsync * 3 / 4)
-        if (baseline != 0L && cost <= baseline * 0.85) {
-            best = step
-            baseline = 0L
+        if (step != best) {
+            if (cost <= bestCost * 0.85) {
+                best = step
+                bestCost = cost
+            } else if (!late || step == dragSteps.lastIndex) {
+                // Fewer pixels can cost just as much on a geometry-bound model. Stop trying.
+                exhausted = true
+                select(best)
+                return
+            }
         }
         if (late && !exhausted && step < dragSteps.lastIndex) {
-            if (baseline == 0L) baseline = cost
+            if (step == best) bestCost = cost
             select(step + 1)
-        } else if (baseline != 0L) {
-            // Fewer pixels can cost just as much on a geometry-bound model. Stop trying.
-            exhausted = true
-            select(best)
-        } else if (step > 0 && samples >= 12 && costs.max() < target * 0.6) {
-            best = step - 1
-            select(best)
+        } else if (step > 0 && costs.max() < minOf(target, bestCost) * 0.6) {
+            // The same setting got much faster. A successful reduction alone cannot trigger this.
+            reset()
         }
     }
 
+    private fun reset() {
+        best = 0
+        exhausted = false
+        select(0)
+    }
+
     private fun select(next: Int) {
-        if (next == best) baseline = 0L
         step = next
         samples = 0
         costs.fill(Long.MAX_VALUE)
@@ -188,114 +190,3 @@ internal class AdaptiveQuality(
 
     fun restore() = apply(dragSteps.first())
 }
-
-/** Only restore options we still own. Filament's Java getters return the live option objects. */
-internal class ViewQuality(private val view: View) {
-    private var shadows = false
-    private var occlusion: AmbientOcclusionOptions? = null
-    private var appControlsOcclusion = false
-    private var fxaa = false
-    private var msaa: MultiSampleAntiAliasingOptions? = null
-    private var original: DynamicResolutionOptions? = null
-    private var scaled: DynamicResolutionOptions? = null
-    private var scale = 1f
-
-    fun write(savings: AdaptiveSavings) {
-        if (shadows && !savings.hardShadows) {
-            if (view.shadowType == ShadowType.PCF) view.shadowType = CREATION_SHADOW_TYPE
-            shadows = false
-        } else if (!shadows && savings.hardShadows && view.isShadowingEnabled &&
-            view.shadowType == CREATION_SHADOW_TYPE
-        ) {
-            view.shadowType = ShadowType.PCF
-            shadows = true
-        }
-        if (savings.noAmbientOcclusion && !appControlsOcclusion) {
-            val options = view.ambientOcclusionOptions
-            if (options.isSceneViewDefault()) {
-                occlusion = options
-                view.ambientOcclusionOptions = options.apply { enabled = false }
-            }
-        } else {
-            occlusion?.let {
-                if (view.ambientOcclusionOptions === it && !it.enabled) {
-                    view.ambientOcclusionOptions = it.apply { enabled = true }
-                } else appControlsOcclusion = true
-            }
-            occlusion = null
-        }
-        if (savings.noAntiAliasing) {
-            if (view.antiAliasing == AntiAliasing.FXAA) {
-                fxaa = true
-                view.antiAliasing = AntiAliasing.NONE
-            }
-            view.multiSampleAntiAliasingOptions.takeIf { it.enabled }?.let {
-                msaa = it
-                view.multiSampleAntiAliasingOptions = it.apply { enabled = false }
-            }
-        } else {
-            if (fxaa && view.antiAliasing == AntiAliasing.NONE) view.antiAliasing = AntiAliasing.FXAA
-            fxaa = false
-            msaa?.let {
-                if (view.multiSampleAntiAliasingOptions === it && !it.enabled) {
-                    view.multiSampleAntiAliasingOptions = it.apply { enabled = true }
-                }
-            }
-            msaa = null
-        }
-        if (scale != savings.resolutionScale) resolution(savings.resolutionScale)
-        if (BuildConfig.DEBUG) {
-            logQuality("Requested $savings. Applied scale=$scale, PCF=$shadows, SSAO off=${occlusion != null}, AA off=${fxaa || msaa != null}")
-        }
-    }
-
-    private fun resolution(next: Float) {
-        val current = view.dynamicResolutionOptions
-        if (scaled == null) {
-            if (current.enabled || current.homogeneousScaling || current.quality != defaultScale.quality ||
-                current.minScale != defaultScale.minScale || current.maxScale != defaultScale.maxScale ||
-                current.sharpness != defaultScale.sharpness
-            ) return
-            original = current
-            scaled = DynamicResolutionOptions().apply {
-                enabled = true
-                homogeneousScaling = true
-                quality = QualityLevel.MEDIUM
-            }
-        } else if (current !== scaled) {
-            scale = 1f
-            return // The app replaced the whole scaler.
-        } else if (next == 1f || !current.enabled || !current.homogeneousScaling ||
-            current.minScale != scale || current.maxScale != scale || current.quality != QualityLevel.MEDIUM
-        ) {
-            // Merge in-place edits into the original. The two flags started false, so disabling
-            // either on the live object also agrees with the original.
-            view.dynamicResolutionOptions = checkNotNull(original).apply {
-                if (current.minScale != scale) minScale = current.minScale
-                if (current.maxScale != scale) maxScale = current.maxScale
-                if (current.quality != QualityLevel.MEDIUM) quality = current.quality
-                if (current.sharpness != defaultScale.sharpness) sharpness = current.sharpness
-            }
-            scaled = null
-            scale = 1f
-            return
-        }
-        // Pin both bounds so Filament's refresh-rate target cannot lower the scale again.
-        view.dynamicResolutionOptions = checkNotNull(scaled).apply {
-            minScale = next
-            maxScale = next
-        }
-        scale = next
-    }
-}
-
-private val defaultScale = DynamicResolutionOptions()
-private val defaults = AmbientOcclusionOptions()
-
-internal fun AmbientOcclusionOptions.isSceneViewDefault() =
-    enabled && quality == CREATION_SSAO_QUALITY && upsampling == CREATION_SSAO_QUALITY &&
-        aoType == defaults.aoType && lowPassFilter == defaults.lowPassFilter &&
-        radius == defaults.radius && power == defaults.power && bias == defaults.bias &&
-        resolution == defaults.resolution && intensity == defaults.intensity &&
-        bilateralThreshold == defaults.bilateralThreshold && minHorizonAngleRad == defaults.minHorizonAngleRad &&
-        !bentNormals && !ssctEnabled

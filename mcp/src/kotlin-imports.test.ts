@@ -30,6 +30,28 @@ describe("withKotlinImports", () => {
     );
   });
 
+  it("imports the preset and its providers from the Android package", () => {
+    const code = withKotlinImports(
+      block(
+        "@OptIn(ExperimentalSceneViewApi::class)",
+        "@Composable",
+        "fun Screen() {",
+        "    CompositionLocalProvider(LocalRenderQuality provides RenderQuality.Adaptive,",
+        "        LocalAdaptiveSavings provides AdaptiveSavings(resolutionScale = 0.5f)) { SceneView { } }",
+        "}"
+      )
+    );
+    expect(code).toContain("import androidx.compose.runtime.CompositionLocalProvider");
+    for (const name of [
+      "RenderQuality",
+      "LocalRenderQuality",
+      "AdaptiveSavings",
+      "LocalAdaptiveSavings",
+    ]) {
+      expect(code).toContain(`import io.github.sceneview.${name}`);
+    }
+  });
+
   it("imports a thumbnail but leaves the debug overlay on the scene scope", () => {
     const code = withKotlinImports(
       block(

@@ -30,7 +30,7 @@ If the room itself looks dark, [brighten the camera image](#brighten-the-camera-
 
 ## Android (Kotlin + Jetpack Compose)
 
-Move the phone until dots appear on a surface, tap there to place the chair, then move the slider.
+This example uses `onTap` from 4.88. Move the phone until dots appear on a surface, tap there to place the chair, then move the slider.
 Sheen Chair by Wayfair, LLC (Eric Chadwick), CC0 1.0, is loaded from the SceneView model library.
 
 ```kotlin
@@ -48,16 +48,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.google.ar.core.Anchor
-import com.google.ar.core.Frame
 import io.github.sceneview.ar.ARSceneView
-import io.github.sceneview.ar.arcore.createAnchorOrNull
-import io.github.sceneview.ar.placementHit
 import io.github.sceneview.rememberModelInstance
-import io.github.sceneview.rememberOnGestureListener
 
 @Composable
 fun ARObjectExposure(modelUrl: String = MODEL_URL) {
-    var frame by remember { mutableStateOf<Frame?>(null) }
     var anchor by remember { mutableStateOf<Anchor?>(null) }
     var stops by remember { mutableFloatStateOf(0f) }
 
@@ -67,21 +62,8 @@ fun ARObjectExposure(modelUrl: String = MODEL_URL) {
             modifier = Modifier.weight(1f),
             objectExposure = stops,
             planeRenderer = anchor == null,
-            onSessionUpdated = { _, updatedFrame -> frame = updatedFrame },
-            onSessionPaused = { frame = null },
-            onSessionFailure = {
-                frame = null
-                anchor = null
-            },
-            onGestureListener = rememberOnGestureListener(
-                onSingleTapConfirmed = { event, _ ->
-                    if (anchor == null) {
-                        anchor = frame
-                            ?.let { placementHit(it, event.x, event.y, instantPlacement = false) }
-                            ?.createAnchorOrNull()
-                    }
-                },
-            ),
+            onSessionFailure = { anchor = null },
+            onTap = { hit -> if (anchor == null) anchor = hit.createAnchorOrNull() },
         ) {
             val model = rememberModelInstance(modelLoader, modelUrl)
             anchor?.let { placed ->

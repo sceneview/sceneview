@@ -14,6 +14,10 @@ animation.Transition.animateRotation/4
 animation.Transition.animateScale/5
 animation.Transition.animateScale/4
 
+# AutoPlacementScene's two positional bridges add no named argument to the full overload.
+ar.AutoPlacementSceneKt.AutoPlacementScene/16
+ar.AutoPlacementSceneKt.AutoPlacementScene/17
+
 # Optional AR overlays, guidance and higher-level placement flows exceed the context budget.
 ar.ARCameraPermissionOverlayKt.ARCameraPermissionOverlay/4
 ar.ARCoachingOverlayKt.ARCoachingOverlay/7

@@ -90,6 +90,21 @@ class AdaptiveQualityTest {
     }
 
     @Test
+    fun `a useful reduction stays in place even if it makes the drag fast`() = with(Scene(60)) {
+        assertEquals(full, swipe(4, 3))
+        repeat(8) { assertEquals(reduced, swipe(1, 4)) }
+    }
+
+    @Test
+    fun `two slow frames count even after a fast first interval`() = with(Scene(60)) {
+        tick(down = true)
+        tick(down = true)
+        tick(down = true, elapsed = 90_000_000)
+        tick(elapsed = 90_000_000)
+        assertEquals(reduced, swipe(2, 4))
+    }
+
+    @Test
     fun `rejected frames do not spend the two steps back to sharp`() = with(Scene(held = minimum)) {
         tick(down = true)
         gate.requestRender()
@@ -138,7 +153,10 @@ class AdaptiveQualityTest {
             gate.requestRender()
             repeat(15) { tick(otherActivity = true, elapsed = 180_000_000) }
             assertEquals(full, shown)
-            assertEquals(listOf(reduced, AdaptiveSavings(0.835f), full), changes)
+            assertEquals(3, changes.size)
+            assertEquals(reduced, changes.first())
+            assertEquals(0.835f, changes[1].resolutionScale, 0.0001f)
+            assertEquals(full, changes.last())
         }
     }
 

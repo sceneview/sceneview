@@ -1873,6 +1873,55 @@ fun Screen() { DebugOverlay() }`;
   });
 });
 
+describe("adaptive rendering on Android", () => {
+  it("accepts the real providers, a fixed comparison and an explicit override", () => {
+    expect(
+      validateCode(`
+      import io.github.sceneview.AdaptiveSavings
+      import io.github.sceneview.ExperimentalSceneViewApi
+      import io.github.sceneview.LocalAdaptiveSavings
+      import io.github.sceneview.LocalRenderQuality
+      import io.github.sceneview.RenderQuality
+      import io.github.sceneview.SceneView
+
+      @OptIn(ExperimentalSceneViewApi::class)
+      @Composable fun Viewer() {
+        CompositionLocalProvider(
+          LocalRenderQuality provides RenderQuality.Adaptive,
+          LocalAdaptiveSavings provides AdaptiveSavings(noAntiAliasing = true)
+        ) {
+          SceneView { }
+          SceneView(renderQuality = RenderQuality.Default) { }
+        }
+      }
+    `)
+    ).toEqual([]);
+    expect(hasRule("SceneView(renderQuality = RenderQuality.Auto)", "symbols/unknown-choice")).toBe(
+      true
+    );
+    expect(
+      hasRule("import io.github.sceneview.ar.LocalRenderQuality", "symbols/unknown-import")
+    ).toBe(true);
+  });
+
+  it("warns when a fixed preset application cannot learn from gestures", () => {
+    const rule = "api/adaptive-quality";
+    for (const code of [
+      "ARSceneView(renderQuality = RenderQuality.Adaptive) { }",
+      "view.applyRenderQuality(RenderQuality.Adaptive)",
+    ])
+      expect(hasRule(code, rule)).toBe(true);
+    for (const code of [
+      "SceneView(renderQuality = RenderQuality.Adaptive) { }",
+      "ARSceneView(renderQuality = RenderQuality.Performance) { }",
+      'val hint = "ARSceneView(renderQuality = RenderQuality.Adaptive)"',
+      "import other.RenderQuality\nview.applyRenderQuality(RenderQuality.Adaptive)",
+      "ARSceneView { SceneView(renderQuality = RenderQuality.Adaptive) { } }",
+    ])
+      expect(hasRule(code, rule)).toBe(false);
+  });
+});
+
 describe("symbols/unknown-import", () => {
   const RULE = "symbols/unknown-import";
 
@@ -2346,4 +2395,84 @@ describe("migration/old-api — SceneView held as an Android View", () => {
     `;
     expect(hasRule(code, RULE)).toBe(false);
   });
+});
+
+describe("Android taps and frequently guessed calls", () => {
+  it("accepts confirmed taps", () => {
+    const code = `SceneView(onTap = { hit -> println(hit.node to hit.worldPosition) })
+ARSceneView(onTap = { it.createAnchorOrNull() }, onTapOnPlane = { hit, plane -> place(hit, plane) })
+ARSceneView(onTap = { hit -> pair(hit.x, hit.y) { a, b -> hit.plane } })
+ARSceneView(onTap = { place(it.x, it.y); val done: (Int) -> Unit = {} })
+ARSceneView(onTapOnPlane = { hit, _ -> anchor = hit.createAnchor() })`;
+    expect(validateCode(code).filter((issue) => issue.severity === "error")).toEqual([]);
+  });
+
+  it("corrects the two other spellings of a tap", () => {
+    const said = (code: string) =>
+      validateCode(code)
+        .filter((issue) => issue.rule === "api/on-tap")
+        .map((issue) => issue.message)
+        .join();
+    expect(said("ARSceneView(onTap = { hitResult, _ -> place(hitResult) })")).toContain(
+      "onTapOnPlane = { hit, plane -> … }"
+    );
+    expect(said("SceneView(onTap = { event, node -> select(node) })")).toContain("one `SceneTap`");
+    expect(said("ARSceneView(onTap = { hit -> anchor = hit.createAnchor() })")).toContain(
+      "createAnchorOrNull"
+    );
+  });
+
+  it.each(["ar.rememberOnGestureListener", "splat.rememberSplatCloud"])(
+    "points a guessed import of %s at the real one",
+    (path) => {
+      const [issue] = validateCode(`import io.github.sceneview.${path}`);
+      expect(issue.message).toContain(`import io.github.sceneview.${path.split(".")[1]}`);
+    }
+  );
+
+  it("explains how to configure a composable returning Unit", () => {
+    const [issue] = validateCode(`SceneView {
+      ModelNode(modelInstance = model()). /* configure */ apply { isEditable = true }
+    }`).filter((issue) => issue.rule === "api/model-node-apply");
+    expect(issue.line).toBe(2);
+    expect(issue.message).toContain("isEditable = true, apply = {");
+    expect(
+      hasRule(
+        `SceneView {
+      ModelNode(modelInstance = model, apply = { isScaleEditable = false })
+      remember { ModelNode(model).apply { isEditable = true } }
+      // ModelNode(model).apply {}
+    }`,
+        "api/model-node-apply"
+      )
+    ).toBe(false);
+  });
+
+  it("points long channel names at the actual colorOf parameters", () => {
+    const call = "colorOf(red = 1f, green = 0f, blue = 0f, alpha = 1f)";
+    expect(validateCode("import io.github.sceneview.math.colorOf\n" + call)[0]?.message).toContain(
+      "colorOf(r = 1f, g = 0f, b = 0f, a = 1f)"
+    );
+    expect(hasRule("import own.colors.colorOf\n" + call, "symbols/unknown-parameter")).toBe(false);
+    expect(
+      hasRule("colorOf(Color(red = 1f, green = 0f, blue = 0f))", "symbols/unknown-parameter")
+    ).toBe(false);
+  });
+
+  it("distinguishes plane detection from the grid", () => {
+    const issues = validateCode("ARSceneView(planeDetection = false)");
+    expect(issues.find((issue) => issue.rule === "symbols/unknown-parameter")?.message).toContain(
+      "Config.PlaneFindingMode.DISABLED"
+    );
+  });
+
+  it.each(["SceneViewer", "ModelSource", "model.ModelSource"])(
+    "points %s to the Compose Multiplatform module",
+    (name) => {
+      const issues = validateCode("import io.github.sceneview." + name);
+      expect(issues[0]?.message).toContain(
+        "import io.github.sceneview.compose." + name.split(".").pop()
+      );
+    }
+  );
 });

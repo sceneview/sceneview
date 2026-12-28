@@ -180,7 +180,7 @@ suspend fun loadOwnBytes(context: Context, modelLoader: ModelLoader, path: Strin
 
 ### ARCore Threading
 - \`Session.update()\` must run on the main thread (SceneView handles this via \`onSessionUpdated\`).
-- \`createAnchorOrNull()\` on an ARCore hit from \`frame.hitTest(event)\` is safe on the main thread (gesture callbacks such as \`onSingleTapConfirmed\` run on main).
+- \`ARSceneView(onTap = { hit -> hit.createAnchorOrNull()?.let { anchor = it } })\` runs on the main thread. Use the hit during the callback.
 - Cloud anchor hosting/resolving is async — SceneView's \`CloudAnchorNode\` handles the callbacks correctly.
 
 ---
@@ -272,6 +272,7 @@ ${ANDROID_TOOLCHAIN}
 - Reduce model polygon count (< 100K triangles)
 - Use KTX2 compressed textures (1024x1024 max)
 - Keep the default \`FrameRatePolicy.OnDemand()\`
+- On Android 4.88+, try \`SceneView(renderQuality = RenderQuality.Adaptive)\` for slow drags with \`@OptIn(ExperimentalSceneViewApi::class)\`. The next touch can start at a lower resolution. Release restores full detail. For several 3D scenes, provide \`LocalRenderQuality\`. AR ignores it.
 - Lighten the rendering: \`SceneView(renderQuality = RenderQuality.Performance)\` turns shadows, SSAO and bloom off and adds dynamic resolution
 - Profile with Android GPU Inspector
 

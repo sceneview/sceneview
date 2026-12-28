@@ -88,8 +88,8 @@ enum class RenderQuality {
     Performance,
 
     /**
-     * Starts at [Default]. Each Android [SceneView] times frames during touches. If even the
-     * fastest ones miss the target (30 fps or a lower [FrameRatePolicy.maxFps]), the next gesture
+     * Starts at [Default]. Each Android [SceneView] times frames during touches. If frames
+     * repeatedly miss the target (30 fps or a lower [FrameRatePolicy.maxFps]), the next gesture
      * can start at a lower resolution. Detail stays fixed under the finger. Release restores full
      * resolution over two presented frames, even if an animation keeps the scene awake.
      * A trial that saves too little time gives way to the last useful setting.

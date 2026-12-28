@@ -105,6 +105,20 @@ for (const [module, sourceSets] of Object.entries(MODULES)) {
       continue;
     if (hiddenClasses.has(item.owner)) continue;
     if (item.kind === "typealias") classes[path] ??= { module, members: new Set() };
+    // getLocalRenderQuality could be localRenderQuality or LocalRenderQuality. Use the
+    // declaration's spelling, but only when the JVM getter made it into the public dump.
+    if (
+      !item.member &&
+      (item.kind === "val" || item.kind === "var") &&
+      /^[A-Z]/.test(item.name) &&
+      topLevel[`get${item.name}`]?.has(item.pkg)
+    ) {
+      topLevel[item.name] ??= new Set();
+      topLevel[item.name].add(item.pkg);
+      const guessed = item.name[0].toLowerCase() + item.name.slice(1);
+      topLevel[guessed]?.delete(item.pkg);
+      if (!topLevel[guessed]?.size) delete topLevel[guessed];
+    }
     const holder = isClass(item) ? item.owner.replace(/[.$]\w+$/, "") : item.owner;
     const owner = (item.member ? holder : item.pkg).replaceAll("$", ".");
     const name = item.name === "<init>" ? owner.split(".").pop() : item.name;

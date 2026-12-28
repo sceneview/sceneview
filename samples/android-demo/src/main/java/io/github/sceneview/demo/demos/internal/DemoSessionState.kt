@@ -83,13 +83,11 @@ internal class GeospatialSessionState<S, P, D> : DemoSessionState() {
     }
 }
 
-internal class RecordingSessionState<S, F, A> : DemoSessionState() {
+internal class RecordingSessionState<S, A> : DemoSessionState() {
     var arSession by mutableStateOf<S?>(null)
-    var latestFrame: F? = null
     val anchors = mutableStateListOf<A>()
     override fun clear() {
         arSession = null
-        latestFrame = null
         anchors.clear()
     }
 }

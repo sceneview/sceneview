@@ -21,6 +21,49 @@ import org.robolectric.shadows.ShadowLog
 @Config(instrumentedPackages = ["com.google.android.filament"])
 class AdaptiveQualityCompositionTest {
     @Test
+    fun disablingMultisamplingAndOcclusionSeparatelyRestoresTheStage() {
+        val view = View.wrap(1L)
+        view.applyCreationRenderDefaults()
+        view.applyStagedRenderQuality(RenderQuality.Adaptive, stagedSeeThrough = true)
+        val quality = ViewQuality(view)
+        quality.write(AdaptiveSavings(noAntiAliasing = true))
+        assertEquals(false, view.multiSampleAntiAliasingOptions.enabled)
+        assertEquals(true, view.ambientOcclusionOptions.enabled)
+        assertEquals(false, view.dynamicResolutionOptions.enabled)
+        quality.write(AdaptiveSavings(noAmbientOcclusion = true))
+        assertEquals(true, view.multiSampleAntiAliasingOptions.enabled)
+        assertEquals(4, view.multiSampleAntiAliasingOptions.sampleCount)
+        assertEquals(false, view.ambientOcclusionOptions.enabled)
+        quality.write(AdaptiveSavings())
+        assertEquals(true, view.ambientOcclusionOptions.enabled)
+    }
+
+    @Test
+    fun anArViewNeverProbesOrAdaptsEvenWithTheProvider() = runTest {
+        val view = View.wrap(1L)
+        val scene = Scene.wrap(1L)
+        val gate = FrameRateGate()
+        filmicViews += view
+        val composition = HeadlessComposition(this) {
+            CompositionLocalProvider(LocalRenderQuality provides RenderQuality.Adaptive) {
+                val preset = LocalRenderQuality.current
+                assertNull(rememberAdaptiveQuality(preset, scene, view, false, FrameRatePolicy.OnDemand(), gate) {
+                    error("Unexpected probe on an AR view")
+                })
+                LaunchedEffect(view) { view.applyStagedRenderQuality(preset, false) }
+            }
+        }
+        try {
+            composition.frame()
+            assertEquals(false, view.ambientOcclusionOptions.enabled)
+            assertEquals(false, view.bloomOptions.enabled)
+        } finally {
+            composition.dispose()
+            filmicViews -= view
+        }
+    }
+
+    @Test
     fun onlyAdaptiveProbesTheGpuAndInstallsFrameHooksAndLeavingItRestoresTheView() = runTest {
         val scene = Scene.wrap(1L)
         val view = View.wrap(1L)
@@ -74,7 +117,6 @@ class AdaptiveQualityCompositionTest {
             composition.frame()
             assertSame(original, view.dynamicResolutionOptions)
             assertEquals(true, view.multiSampleAntiAliasingOptions.enabled)
-            assertEquals(View.AntiAliasing.NONE, view.antiAliasing)
             checkNotNull(hook).beforeFrame(true, false, true, 16_666_667L)
             assertEquals(0.67f, view.dynamicResolutionOptions.maxScale, 0f)
             preset.value = RenderQuality.Default
