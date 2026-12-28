@@ -48,6 +48,7 @@ import io.github.sceneview.loadSplatCloud
 import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
+import io.github.sceneview.math.Size
 import io.github.sceneview.node.SplatNode
 import io.github.sceneview.rememberCameraManipulator
 import io.github.sceneview.rememberCameraNode
@@ -253,7 +254,7 @@ fun SplatPreviewDemo(onBack: () -> Unit) {
                 SceneView(
                     modifier = Modifier.fillMaxSize().demoStudioBackdrop(frame.contentPadding),
                     contentPadding = frame.contentPadding,
-                    stage = SceneStage.Studio,
+                    stage = SceneStage(groundShadow = false),
                     engine = engine,
                     cameraNode = rememberCameraNode(engine) { focalLength = SCAN_FOCAL_LENGTH_MM },
                     cameraState = camera,
@@ -265,6 +266,8 @@ fun SplatPreviewDemo(onBack: () -> Unit) {
                     onFrame = onFrame,
                 ) {
                     if (loaded != null) {
+                        // Darker and tighter than the stage's: the scan is a slab of ground, seen from above.
+                        ContactShadow(size = Size(1.6f, 0f, 1.6f), intensity = 0.34f)
                         SplatNode(
                             splatCloud = loaded.cloud,
                             splatCount = drawnPoints,
