@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- **Android frames the first model at its own size ([#6283](https://github.com/sceneview/sceneview/pull/6283)).** `SceneView { ModelNode(instance) }`, Studio and automatic fitting use static mesh shapes when available, keep room for a turn and follow sampled poses for animated parts. Negative `framingPadding` allows an intentional close-up. To keep the old front-view distance, pass `cameraManipulator = rememberCameraManipulator(orbitHomePosition = Position(0f, 0.4f, 2.75f))`.
