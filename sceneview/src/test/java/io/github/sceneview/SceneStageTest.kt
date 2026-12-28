@@ -130,6 +130,49 @@ class SceneStageTest {
     }
 
     @Test
+    fun `a material swap keeps the silhouette but still needs a fresh capture`() {
+        val captured = StageShadowSignature(geometry = 1, materials = 3)
+        val swap = captured.measured(geometry = 1, materials = 4, now = 100L)
+        assertTrue(swap.carries(captured))
+        val ready = 100L + StageShadowLook.stillMillis
+        assertFalse(swap.needsCapture(captured, ready - 1))
+        val next = swap.measured(geometry = 1, materials = 4, now = ready)
+        assertTrue(next.needsCapture(captured, ready))
+        assertFalse(next.needsCapture(swap, ready))
+    }
+
+    @Test
+    fun `new materials every frame keep the last shadow and postpone capture until the last swap`() {
+        val captured = StageShadowSignature(geometry = 1, materials = 0)
+        var current = captured
+        for (frame in 1..100) {
+            val now = frame * 16L
+            current = current.measured(geometry = 1, materials = frame, now = now)
+            assertTrue(current.carries(captured))
+            assertFalse(current.needsCapture(captured, now + 16L))
+            assertFalse(current.needsCapture(null, now + 16L))
+        }
+        val ready = 1600L + StageShadowLook.stillMillis
+        assertTrue(current.needsCapture(captured, ready))
+        assertTrue(current.needsCapture(null, ready))
+    }
+
+    @Test
+    fun `a failed refresh drops the old outline and retries only after another change`() {
+        val captured = StageShadowSignature(geometry = 1, materials = 1)
+        val clear = captured.measured(geometry = 1, materials = 2, now = 1L)
+        clear.failed = true
+        assertFalse(clear.carries(captured))
+        assertFalse(clear.needsCapture(null, now = 1000L))
+        val retry = clear.measured(geometry = 1, materials = 3, now = 1000L)
+        assertTrue(retry.needsCapture(null, now = 2000L))
+
+        val replacement = captured.measured(geometry = 2, materials = 1, now = 3L)
+        assertFalse(replacement.carries(captured))
+        assertTrue(replacement.needsCapture(null, now = 1000L))
+    }
+
+    @Test
     fun `the ellipse blends into the silhouette without a blank frame or overshoot`() {
         val duration = StageShadowLook.fadeNanos
         assertEquals(0f, stageShadowFade(0L), 0f)

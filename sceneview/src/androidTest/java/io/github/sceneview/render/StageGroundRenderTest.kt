@@ -91,6 +91,25 @@ class StageGroundRenderTest {
     }
 
     @Test
+    fun changingTheColorKeepsTheSameShadowOnEveryFrame() = withMarker(dark = false) {
+        ring.position = Position(y = 0.006f)
+        frame()
+        settle()
+        // The ring has stopped at a new angle. Its world box is wider than at capture.
+        ring.rotation = Rotation(y = 45f)
+        val before = frame()
+        assertTrue("no ring before the swap $before", before.middle - before.rim > 40)
+
+        ring.materialInstance = materials.createColorInstance(colorOf(rgb = 0.2f))
+        val first = frame()
+        assertTrue("no new capture pending", !ground.settled)
+        val frames = listOf(first) + settle()
+        assertTrue("shadow changed with the color $before -> $frames", frames.all {
+            abs(it.middle - before.middle) <= 2 && abs(it.rim - before.rim) <= 2
+        })
+    }
+
+    @Test
     fun replacingTheMaterialAfterFailureOrSuccessUpdatesTheShadow() = withMarker(dark = false) {
         val transparent = materials.createColorInstance(colorOf(rgb = 1f, a = 0.3f))
         ring.materialInstance = transparent
@@ -110,7 +129,7 @@ class StageGroundRenderTest {
         })
 
         ring.materialInstance = transparent
-        assertTrue("stale opaque outline", abs(frame().middle - ellipse.middle) <= 2)
+        assertTrue("lost the ring before capture", abs(frame().middle - retry.last().middle) <= 2)
         assertTrue("stale capture after replacement", abs(settle().last().middle - ellipse.middle) <= 2)
     }
 
