@@ -167,6 +167,23 @@ class AbandonedTouchStreamTest {
     }
 
     @Test
+    fun `a manipulator released with its camera does not stop the next one`() {
+        val released = object : CameraGestureDetector.CameraManipulator by manipulator {
+            override fun grabEnd() = error("released")
+            override fun scrollEnd() = error("released")
+            override fun stopInertia() = error("released")
+        }
+        orbitWithoutUp()
+        camera.cameraManipulator = released
+
+        val next = RecordingManipulator()
+        camera.handOver(next)
+        for (x in listOf(162f, 190f, 200f)) camera(MotionEvent.ACTION_MOVE, x)
+
+        assertEquals(listOf("grabBegin(186)", "grabUpdate(190)", "grabUpdate(200)"), next.calls)
+    }
+
+    @Test
     fun `one manipulator for both cameras keeps its gesture`() {
         orbitWithoutUp()
 

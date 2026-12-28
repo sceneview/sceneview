@@ -1340,7 +1340,8 @@ open class CameraGestureDetector(
      */
     internal fun handOver(next: CameraManipulator?) {
         if (next === cameraManipulator) return
-        abandonGesture()
+        // An app can have released it with the camera that it moved.
+        runCatching { abandonGesture() }
         stopInertia()
         twoFingerTapDown = null
         forgetLanding()

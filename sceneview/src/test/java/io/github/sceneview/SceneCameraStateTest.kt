@@ -321,6 +321,14 @@ class SceneCameraStateTest {
         fit.reset()
         assertFalse(frame(listOf(subject, Node(engine, 3))))
         assertEquals(released, camera.worldPosition)
+
+        // Gone and back, it still sees that far.
+        stage.detach(camera)
+        assertEquals("given back", 1000f, camera.far, 0f)
+        stage.attach(camera, camera.transform)
+        assertFalse(frame())
+        assertEquals(released, camera.worldPosition)
+        assertEquals("the camera came back blind to its subject", far, camera.far, 0f)
         composition.dispose()
     }
 

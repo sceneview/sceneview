@@ -82,7 +82,8 @@ SceneView(
   leave `autoFitContent` to `false` while a camera must stay where you placed it. A stage frames only
   a camera that you have not placed, and `SceneStage(framing = false)` frames none.
 - **If you pass one manipulator for several cameras,** it moves the one on screen, which takes its
-  view. Pass one manipulator per camera to keep a view for each.
+  view, and a gesture under way goes on from one to the other. Pass one manipulator per camera to
+  keep a view for each.
 - **If your manipulator holds a camera,** as `FovZoomCameraManipulator` does, create it in
   `remember(cameraNode) { … }`. Kept for another camera, it still zooms the first one, and fails once
   that one is destroyed.
@@ -107,7 +108,20 @@ class CarriedOrbit(
 ) : CameraGestureDetector.CameraManipulator by orbit {
     override fun getTransform() = carrier.worldTransform * orbit.getTransform()
 }
+
+val orbit = rememberCameraManipulator()
+val invalidator = rememberRenderInvalidator()
+SceneView(
+    cameraNode = camera,
+    cameraManipulator = remember(orbit, carrier) { CarriedOrbit(orbit, carrier) },
+    renderInvalidator = invalidator,
+) { ModelNode(instance) }
 ```
+
+  Remember it as above: the scene glides to each new manipulator, so one built at every recomposition
+  starts that glide again and holds the view back. When your code moves the orbit, with
+  `orbit.recenter()` for example, call `invalidator.requestRender()` after it: a scene at rest only
+  sees the moves of the library's own manipulators.
 
 ---
 

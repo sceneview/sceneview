@@ -186,6 +186,41 @@ class ReplacedCameraRenderTest {
         }
     }
 
+    /**
+     * An object comes with the camera: the stage frames once it has centred both, and gives the
+     * camera another orbit while the finger turns the first.
+     */
+    @Test
+    fun a_finger_that_never_rests_goes_on_to_the_orbit_of_the_stage() {
+        StageScreen(dark = false).use { screen ->
+            second = true
+            val placed: CameraNode.() -> Unit = { focalLength = 50.0 }
+            screen.shoot("moving_second_from_the_start") { Orbited(it, STAGE, joined = true, placed) }
+            val framed = eye(1)
+            second = false
+            screen.shoot("moving_first") { Orbited(it, STAGE, joined = true, placed) }
+            screen.touch(MotionEvent.ACTION_DOWN, 0.5f to 0.5f)
+            screen.drag(listOf(0.5f to 0.5f), dx = 0.06f)
+            second = true
+            // To and fro by 20 pixels, so that the camera ends near where the stage put it.
+            repeat(40) {
+                for (x in listOf(0.54f, 0.52f, 0.5f, 0.52f, 0.54f, 0.56f)) {
+                    screen.touch(MotionEvent.ACTION_MOVE, x to 0.5f)
+                }
+            }
+            val arrived = eye(1)
+            screen.next("moving_second")
+            assertTrue(
+                "the finger threw the camera from $framed to $arrived",
+                distance(framed, arrived) < distance(framed, Position()) * 0.3f
+            )
+            screen.drag(listOf(0.56f to 0.5f), dx = 0.2f)
+            screen.touch(MotionEvent.ACTION_UP, 0.76f to 0.5f)
+            Thread.sleep(1_000)
+            assertTrue("the finger does not turn the camera on screen", distance(arrived, eye(1)) > 0.1f)
+        }
+    }
+
     @Test
     fun a_camera_comes_back_as_the_person_left_it() = comesBack("back", SceneStage.None)
 
@@ -208,6 +243,8 @@ class ReplacedCameraRenderTest {
             screen.drag(fingers, dx = 0.15f, dy = 0.1f)
             screen.touch(MotionEvent.ACTION_POINTER_UP or secondFinger, 0.55f to 0.6f, 0.75f to 0.6f)
             screen.touch(MotionEvent.ACTION_UP, 0.55f to 0.6f)
+            // The app cuts the object open, once the scene has framed it.
+            val near = onMain { cameras[0].run { near.also { near = distance(worldPosition, Position()) - 0.15f } } }
             val panned = screen.next("${name}_panned")
             assertFalse("the fingers do not move the view", StageScreen.same(home, panned))
 
@@ -215,7 +252,10 @@ class ReplacedCameraRenderTest {
             assertFalse("the other camera has the same view", StageScreen.same(panned, screen.next("${name}_other")))
             second = false
             assertTrue("the camera lost its view", StageScreen.same(panned, screen.next("${name}_back")))
-            InstrumentationRegistry.getInstrumentation().runOnMainSync { state.recenter() }
+            onMain {
+                cameras[0].near = near
+                state.recenter()
+            }
             assertTrue("the camera lost its home", StageScreen.same(home, screen.next("${name}_recentered")))
         }
     }
@@ -302,6 +342,7 @@ class ReplacedCameraRenderTest {
     private fun Orbited(
         loaded: AtomicInteger,
         stage: SceneStage = SceneStage.None,
+        joined: Boolean = false,
         placed: CameraNode.() -> Unit = { fromTheLeft() },
     ) {
         val engine = rememberEngine()
@@ -314,7 +355,10 @@ class ReplacedCameraRenderTest {
             cameraState = state,
             onFrame = shown(loaded),
             stage = stage,
-        ) { Bar(loaded) }
+        ) {
+            Bar(loaded)
+            if (joined && second) CubeNode(size = Size(0.3f), position = Position(x = 0.8f))
+        }
     }
 
     /** No two sides of it look alike: a turn, a pan and a zoom all change the picture. */
@@ -338,10 +382,12 @@ class ReplacedCameraRenderTest {
         this
     }
 
-    private fun eye(camera: Int): Position {
-        lateinit var eye: Position
-        InstrumentationRegistry.getInstrumentation().runOnMainSync { eye = cameras[camera].worldPosition }
-        return eye
+    private fun eye(camera: Int): Position = onMain { cameras[camera].worldPosition }
+
+    private fun <T : Any> onMain(read: () -> T): T {
+        lateinit var value: T
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { value = read() }
+        return value
     }
 
     /** What the scene shows with its first camera, then with one that stands on the left. */

@@ -993,6 +993,12 @@ fun SceneView(
     // the manipulator actually changes, so the per-recomposition SideEffect doesn't make a
     // redundant JNI setViewport call every frame.
     val seededManipulatorRef = remember { AtomicReference<CameraGestureDetector.CameraManipulator?>(null) }
+    fun sizeManipulator() {
+        val manipulator = stageState.manipulatorOr(callerManipulator)
+        val size = view.viewport.let { CameraViewportSeed.packViewport(it.width, it.height) }
+        if (lastViewportRef.getAndSet(size) == size && seededManipulatorRef.get() === manipulator) return
+        seededManipulatorRef.set(manipulator.takeIf { CameraViewportSeed.seed(it, size) })
+    }
 
     // True between ACTION_DOWN and ACTION_UP/ACTION_CANCEL. A *pull* source for the frame gate
     // (see [isSceneFrameActive]): a finger held still on the screen sends no MotionEvent at all,
@@ -1000,54 +1006,32 @@ fun SceneView(
     // finger and then have to wake on the next move — visible as a hitch at the start of a drag.
     val gestureInFlightRef = remember { AtomicBoolean(false) }
 
-    // The one place where the scene goes from a camera to another: before the next touch and the
-    // next frame. Each camera found its orbit earlier, in the default argument or as the stage took
-    // it. Read from the stage again, which has just let go of the old one.
-    val activeCameraRef = remember { AtomicReference<CameraNode?>(null) }
+    // The camera of the last composition, for the frame loop.
+    val activeCameraRef = remember { AtomicReference(cameraNode) }
+    // Who moves it: the app, or an orbit of the stage.
+    val driverRef = remember { AtomicReference<Any?>(null) }
+    // The one place where the scene goes from a camera or an orbit to another: before the next
+    // touch and the next frame. Read from the stage again, which has just let go of the old camera.
     SideEffect {
         val manipulator = stageState.manipulatorOr(callerManipulator)
-        val gestures = cameraGestureDetectorRef.get()
-        val previous = activeCameraRef.getAndSet(cameraNode)
-        if (previous == null || previous === cameraNode) {
-            gestures?.cameraManipulator = manipulator
-        } else {
-            // Another camera starts as the first one did: fitted if the scene is, at the pose of its
-            // manipulator without a glide between the two, and not in the middle of a gesture.
-            gestures?.handOver(manipulator)
+        if (activeCameraRef.getAndSet(cameraNode) !== cameraNode) {
+            // Another camera starts as the first one did: fitted if the scene is, and at the pose
+            // of its manipulator, without a glide between the two.
             autoFitState.reset()
             cameraSwapContinuity.cutTo(manipulator)
-            frameRateGate.requestRender()
         }
-    }
-
-    SideEffect {
+        // On one camera, the app's manipulator can be the same orbit wrapped anew at every
+        // recomposition, and a gesture goes on. An orbit of the stage always is another one.
+        val driver = if (manipulator === callerManipulator) cameraNode else manipulator
+        val handsOver = driverRef.getAndSet(driver) !== driver
+        cameraGestureDetectorRef.get()?.also {
+            if (handsOver) it.handOver(manipulator) else it.cameraManipulator = manipulator
+            it.viewportCoordinates = { ClippedViewports.get(view) }
+        }
+        sizeManipulator()
+        cameraNode.onViewportChanged = ::sizeManipulator
         gestureDetector.listener = onGestureListener
         gestureDetector.collisionSystem = collisionSystem
-        cameraGestureDetectorRef.get()?.viewportCoordinates = { ClippedViewports.get(view) }
-        val vp = view.viewport
-        val viewportSeed = CameraViewportSeed.packViewport(vp.width, vp.height)
-        if (lastViewportRef.get() != viewportSeed) {
-            lastViewportRef.set(viewportSeed)
-            seededManipulatorRef.set(null)
-        }
-        // Re-seed the (newly-swapped) manipulator with the current viewport so its pan/raycast
-        // math is correct from the first gesture, without waiting for a surface resize. Only when
-        // the instance changed — the surface-resize path keeps the same instance in sync.
-        if (cameraManipulator !== seededManipulatorRef.get()) {
-            if (CameraViewportSeed.seed(cameraManipulator, lastViewportRef.get())) {
-                seededManipulatorRef.set(cameraManipulator)
-            }
-        }
-    }
-
-    SideEffect {
-        cameraNode.onViewportChanged = {
-            val vp = view.viewport
-            val seed = CameraViewportSeed.packViewport(vp.width, vp.height)
-            if (lastViewportRef.getAndSet(seed) != seed) {
-                cameraManipulator?.setViewport(vp.width, vp.height)
-            }
-        }
     }
     DisposableEffect(cameraNode) {
         onDispose { cameraNode.onViewportChanged = null }
@@ -1120,11 +1104,7 @@ fun SceneView(
         sceneRenderer.surfaceMirrorer = surfaceMirrorer
         sceneRenderer.disallowParentIntercept = disallowParentIntercept
         sceneRenderer.onSurfaceResized = { _, _ ->
-            // Remember the size so a manipulator swapped in later (without a surface resize)
-            // can inherit it — see [lastViewportRef] (#2514).
-            val vp = view.viewport
-            lastViewportRef.set(CameraViewportSeed.packViewport(vp.width, vp.height))
-            cameraManipulator?.setViewport(vp.width, vp.height)
+            sizeManipulator()
             cameraNode.updateProjection()
             // The viewport just changed: whatever was on screen is the wrong size, and a parked
             // loop would keep it. Both callbacks run on the main thread (UiHelper), so writing
@@ -1179,7 +1159,6 @@ fun SceneView(
     // The caller's, not the stage's: the loop asks the stage for its own, which can have changed
     // since the last recomposition.
     val currentCameraManipulator = rememberUpdatedState(callerManipulator)
-    val currentCameraNode = rememberUpdatedState(cameraNode)
     // Read through a state ref so swapping `frameRatePolicy` at runtime is picked up by the
     // frame loop without restarting it.
     val currentFrameRatePolicy = rememberUpdatedState(frameRatePolicy)
@@ -1259,7 +1238,7 @@ fun SceneView(
                     var cameraMoved = false
                     var cameraPending = false
                     @Suppress("NAME_SHADOWING")
-                    val cameraNode = currentCameraNode.value
+                    val cameraNode = activeCameraRef.get()
                     val presented = sceneRenderer.renderFrame(
                         frameTimeNanos,
                         // Evaluated *after* the update block below has run, so every pull source
@@ -1420,7 +1399,7 @@ fun SceneView(
                         // has just homed on the framing drives this very frame.
                         val manipulatorNow =
                             stageState.manipulatorOr(currentCameraManipulator.value)
-                        if (manipulatorNow == null) cameraSwapContinuity.clearSource()
+                        if (manipulatorNow == null) cameraSwapContinuity.cutTo(null)
                         manipulatorNow?.let { manipulator ->
                             manipulator.update(frameDelta)
                             // A manipulator swapped in at runtime glides from the pose on screen

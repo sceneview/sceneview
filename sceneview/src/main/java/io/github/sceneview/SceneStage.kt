@@ -365,7 +365,6 @@ internal class StageState {
     private var homeEye: Position? = null
     private var homeDistance = 0f
     private var returnClip: ClipPlanes? = null
-    private var framedClip: ClipPlanes? = null
     private class ClipPlanes(val near: Float, val far: Float)
     private var framedNodes = weakNodes()
     private fun weakNodes(): MutableSet<Node> = Collections.newSetFromMap(WeakHashMap())
@@ -374,7 +373,7 @@ internal class StageState {
     private val takenCameras = WeakHashMap<CameraNode, TakenCamera>()
     private class TakenCamera(
         val orbit: CameraGestureDetector.DefaultCameraManipulator,
-        val clip: ClipPlanes?,
+        val clip: ClipPlanes,
         val framedNodes: MutableSet<Node>,
     )
 
@@ -433,11 +432,8 @@ internal class StageState {
         val taken = takenCameras.remove(cameraNode) ?: return
         if (!plan.orbit || !cameraNode.isWhereLeftBy(taken.orbit)) return
         setLens(cameraNode)
-        taken.clip?.let { clip ->
-            cameraNode.near = clip.near
-            cameraNode.far = clip.far
-        }
-        framedClip = taken.clip
+        cameraNode.near = taken.clip.near
+        cameraNode.far = taken.clip.far
         framedNodes = taken.framedNodes
         manipulator = taken.orbit
         cameraTaken = true
@@ -447,7 +443,8 @@ internal class StageState {
     /** Gives [cameraNode] back as it was, but for where it stands. */
     fun detach(cameraNode: CameraNode) {
         manipulator?.takeIf { cameraTaken }?.let { orbit ->
-            takenCameras[cameraNode] = TakenCamera(orbit, framedClip, framedNodes)
+            val clip = ClipPlanes(cameraNode.near, cameraNode.far)
+            takenCameras[cameraNode] = TakenCamera(orbit, clip, framedNodes)
         }
         giveLensBack(cameraNode)
         clear()
@@ -598,7 +595,6 @@ internal class StageState {
         val near = max(distance * 0.01f, 1e-4f)
         val far = distance * 8f + diagonal * 4f
         settled = true
-        framedClip = ClipPlanes(near, far)
         framedNodes.clear()
         // What the camera framed, not a light or an empty group: they often outlive the subject.
         nodes.filterTo(framedNodes) { !computeContentBounds(listOf(it)).isEmpty }
@@ -664,7 +660,6 @@ internal class StageState {
         callerLens = null
         touched = false
         homeEye = null
-        framedClip = null
         framedNodes = weakNodes()
         ground?.hide()
     }
