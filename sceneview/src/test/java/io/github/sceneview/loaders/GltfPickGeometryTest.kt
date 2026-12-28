@@ -162,7 +162,7 @@ class GltfPickGeometryTest {
     }
 
     @Test
-    fun `a camera or a light is a root of its own, as ModelNode makes it`() {
+    fun `a camera or a light is a root of its own`() {
         val light = """"extensions": {"KHR_lights_punctual": {"light": 0}}"""
         val geometry = roots(
             """[{"children": [1, 2, 4]}, {"camera": 0, "children": [3]}, {"mesh": 0}, {}, {$light}]""", scene = "[0]",

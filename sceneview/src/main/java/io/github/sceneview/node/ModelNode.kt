@@ -216,10 +216,10 @@ open class ModelNode(
         RenderableNode(modelInstance, it)
     }
     val lightNodes = modelInstance.lightEntities.map {
-        LightNode(modelInstance, it).apply { parent = this@ModelNode }
+        LightNode(modelInstance, it)
     }
     val cameraNodes = modelInstance.camerasEntities.map {
-        CameraNode(modelInstance, it).apply { parent = this@ModelNode }
+        CameraNode(modelInstance, it)
     }
     val emptyNodes = modelInstance.emptyNodeEntities.map {
         EmptyNode(modelInstance, it)
