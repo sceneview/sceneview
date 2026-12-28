@@ -19,7 +19,7 @@ object LinesPathsFragment : DemoFragment {
         icon = Icons.Filled.Timeline,
         order = 12,
         addedIn = "4.0.1",
-        updatedIn = "4.85.0",
+        updatedIn = "4.86.0",
         recipe = "text-labels",
         tags = setOf(
             "lines & paths",
