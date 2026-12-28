@@ -211,8 +211,19 @@ If your code corrected this by writing their `position` or `transform` in the fr
 that code, or write `worldTransform` instead. A camera or a light directly under the scene of the file
 does not change.
 
-A camera under a scaled node also draws without that scale, as glTF asks: its `near` and `far` are in
-meters, whatever the scale above it.
+A camera under a scaled node uses its world position and rotation for drawing, taps and hotspots.
+Its `near` and `far` stay in meters. Switching to another camera keeps the first camera's children
+in the scene for as long as their model is there.
+
+An embedded camera now keeps the file's lens and clipping planes. Remove any workaround that
+reapplied them after a rotation. SceneView keeps the full frame visible, showing more above and
+below on a narrower screen and more on the sides on a wider one. A missing aspect ratio gives
+a square reference frame. Orthographic views keep parallel lines parallel.
+
+To replace the lens, assign `camera.focalLength = 28.0` (millimeters) or call
+`camera.setProjection(fovInDegrees = 60.0)` on the camera node. Reading `focalLength` gives the
+effective focal length in meters, or positive infinity for an orthographic camera. Setting only
+`near` or `far` preserves the framing.
 
 ---
 

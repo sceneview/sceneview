@@ -6,10 +6,12 @@ import kotlin.math.pow
 import dev.romainguy.kotlin.math.Float2
 import dev.romainguy.kotlin.math.Float4
 import dev.romainguy.kotlin.math.Ray
+import dev.romainguy.kotlin.math.inverse
 import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Transform
 import io.github.sceneview.math.copyColumnsInto
+import io.github.sceneview.math.quaternion
 import io.github.sceneview.math.toColumnsDoubleArray
 import io.github.sceneview.math.toDirection
 import io.github.sceneview.math.toFloat4
@@ -19,6 +21,7 @@ import io.github.sceneview.math.viewToWorld as coreViewToWorld
 import io.github.sceneview.math.worldToView as coreWorldToView
 import io.github.sceneview.ClippedViewports
 import io.github.sceneview.postProjectionTransform
+import kotlin.math.abs
 import kotlin.math.log2
 
 /**
@@ -257,12 +260,45 @@ var Camera.modelTransform: Transform
     }
 
 /**
- * Retrieves the camera's view matrix. The view matrix is the inverse of the model matrix.
- *
- * Transform containing the camera's column-major view matrix.
+ * The view SceneView draws, in column-major order. Scale affects the camera's world position
+ * but is left out of its orientation. Use Filament's `getViewMatrix` for the raw inverse.
  */
 val Camera.viewTransform: Transform
-    get() = DoubleArray(16).apply { getViewMatrix(this) }.toTransform()
+    get() {
+        val view = DoubleArray(16)
+        val pose = readUnscaledPose(view) ?: return view.toTransform()
+        return inverse(pose)
+    }
+
+internal fun Camera.renderedViewMatrix(out: DoubleArray): DoubleArray {
+    val pose = readUnscaledPose(out) ?: return out
+    return inverse(pose).toColumnsDoubleArray().copyInto(out)
+}
+
+/**
+ * Reads the raw inverse into [view] and returns the replacement world pose only if needed.
+ * Drawing and projecting must agree even before the first frame and after the renderer has
+ * restored the local transform. An ordinary camera takes one JNI read and no allocation.
+ */
+internal fun Camera.readUnscaledPose(view: DoubleArray): Transform? {
+    getViewMatrix(view)
+    var scaled = false
+    for (row in 0..2) {
+        val x = view[row]
+        val y = view[row + 4]
+        val z = view[row + 8]
+        val lengthSquared = x * x + y * y + z * z
+        if (!lengthSquared.isFinite() || lengthSquared == 0.0) return null
+        if (abs(lengthSquared - 1.0) > 2e-3) scaled = true
+        // A rotation under nonuniform scale can leave unit rows that are no longer perpendicular.
+        for (i in 0 until row) {
+            if (abs(x * view[i] + y * view[i + 4] + z * view[i + 8]) > 2e-3) scaled = true
+        }
+    }
+    if (!scaled) return null
+    val world = modelTransform
+    return Transform(world.position, world.quaternion)
+}
 
 /**
  * Retrieves the camera left unit vector in world space, that is a unit vector that points to
