@@ -275,12 +275,12 @@ internal object ShowroomMath {
 
     /**
      * The two contact shadows share one quad, this many footprints wide, and start to fade together
-     * just inside the footprint: the dark one ends first, the soft one carries the slope on. A shadow
+     * well inside the footprint: the dark one ends first, the soft one carries the slope on. A shadow
      * that starts where the other ends draws a ring around the subject.
      */
     const val SHADOW_SPREAD = 4.4f
-    private const val SHADOW_CORE = 0.8f
-    private const val CONTACT_SHADOW_END = 1.4f
+    private const val SHADOW_CORE = 0.5f
+    private const val CONTACT_SHADOW_END = 1.3f
     private const val FLOOR_SHADOW_END = 2.05f
 
     /** The broad, soft contact shadow. */
