@@ -1207,7 +1207,7 @@ if let image = await SceneSnapshot.capture(from: arView) {
 | Tap | `rememberOnGestureListener(onSingleTapConfirmed = { event, node -> … })` | `.onEntityTapped { }` / `NodeGesture.onTap(entity)` |
 | Drag | inside a `PlaneNode`: `ModelNode(isEditable = true, apply = { isPositionEditable = true })`; or `rememberOnGestureListener(onMove = { detector, event, node -> … })` | `NodeGesture.onDrag(entity) { translation in }` |
 | Second view | a second `SceneView` | a second `SceneView` |
-| Billboard | `BillboardNode(bitmap, cameraPositionProvider = { cameraNode.worldPosition })`, or `TextNode(text = "...", cameraPositionProvider = …)` | `BillboardNode.text(_:fontSize:color:)` |
+| Billboard | `BillboardNode(bitmap, cameraPositionProvider = { cameraNode.worldPosition })`, or `TextNode("...")` | `BillboardNode.text(_:fontSize:color:)` |
 | Reflection probe | `ReflectionProbeNode(filamentScene, environment)` | `ReflectionProbeNode.box(size:)` |
 | Renderer | Filament | RealityKit |
 | AR framework | ARCore | ARKit |

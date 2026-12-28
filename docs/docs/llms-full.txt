@@ -316,7 +316,7 @@ fun SceneScope.BasicNodes(logo: Bitmap, cameraNode: CameraNode) {
 
     ImageNode(imageFileLocation = "images/logo.png", size = Size(1f, 1f))
     VideoNode(videoPath = "videos/promo.mp4", position = Position(z = -2f))
-    TextNode(text = "Hello", textColor = android.graphics.Color.WHITE, widthMeters = 0.6f)
+    TextNode("Hello", color = Color.White, height = 0.1f) // faces the camera in 4.88
     BillboardNode(bitmap = logo, widthMeters = 0.5f, cameraPositionProvider = { cameraNode.worldPosition })
 
     // A line with a width. LineNode and PathNode draw 1-pixel hairlines, almost invisible on a phone.

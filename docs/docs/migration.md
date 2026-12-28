@@ -31,6 +31,14 @@ support the project on [Open Collective](https://opencollective.com/sceneview).
 
 ## SceneView 4.87.x → 4.88 (Android)
 
+### Text labels
+
+Replace `TextNode("Hi", fontSize = 48f, textColor = argb, heightMeters = 0.2f, widthMeters = 0.6f)`
+with `TextNode("Hi", color = Color(argb), height = 0.2f, maxWidth = 0.6f)`. Convert `backgroundColor`
+to Compose `Color` too. Omit `maxWidth` to fit the line at full height. Labels now face the camera
+by default. Use `rotation = Rotation(0f)` to keep the previous fixed orientation. Recompile callers.
+The low-level bitmap constructor stays unchanged.
+
 ### `SceneStage.Studio` stays when you pass a camera or a light ([#6261](https://github.com/sceneview/sceneview/pull/6261))
 
 In a call with a `stage`, your `environment`, lights, `cameraNode`, `cameraManipulator` or `isOpaque`

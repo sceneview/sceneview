@@ -25,6 +25,7 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.colorspace.ColorSpaces
 import androidx.compose.ui.graphics.takeOrElse
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import com.google.android.filament.Box
@@ -73,6 +74,7 @@ import io.github.sceneview.node.CubeNode as CubeNodeImpl
 import io.github.sceneview.node.CylinderNode as CylinderNodeImpl
 import io.github.sceneview.node.GeometryNode as GeometryNodeImpl
 import io.github.sceneview.node.ImageNode as ImageNodeImpl
+import io.github.sceneview.node.LABEL_EM
 import io.github.sceneview.node.LightNode as LightNodeImpl
 import io.github.sceneview.node.LineNode as LineNodeImpl
 import io.github.sceneview.node.MeshNode as MeshNodeImpl
@@ -93,6 +95,7 @@ import io.github.sceneview.node.TorusNode as TorusNodeImpl
 import io.github.sceneview.node.TubeNode as TubeNodeImpl
 import io.github.sceneview.node.VideoNode as VideoNodeImpl
 import io.github.sceneview.node.ViewNode as ViewNodeImpl
+import io.github.sceneview.node.measureLabel
 import io.github.sceneview.node.ownedComposeView
 
 /**
@@ -1427,74 +1430,59 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
     // ── TextNode ──────────────────────────────────────────────────────────────────────────────────
 
     /**
-     * A 3D text label, which turns to face the camera when given a [cameraPositionProvider].
+     * A single line on a rounded background. `TextNode("Hello")` faces the scene camera.
+     * For a floor label use `TextNode("Here", rotation = Rotation(x = -90f))`.
      *
-     * Text is rendered to an Android [android.graphics.Bitmap] via [android.graphics.Canvas] and
-     * displayed on a flat quad.
+     * @param height Height of the whole label in meters, padding included. Width follows the
+     *   measured text and [typeface]. [maxWidth] shrinks both dimensions to fit a narrow space.
+     * @param color Compose text color. Use `backgroundColor = Color.Transparent` for letters alone.
+     * @param rotation Fixed local Euler angles in degrees. Even `Rotation(0f)` fixes the label
+     *   to its parent. Omit to face [cameraPositionProvider], the scene camera by default.
+     * @param cameraPositionProvider Custom world position to face. Pass null to keep local +Z.
+     * @param apply Runs once per texture allocation. Similar widths share a resolution.
      *
-     * **Facing the camera** is opt-in and means the same thing on [BillboardNode], [TextNode] and
-     * [ViewNode]: with a [cameraPositionProvider] the quad does a full look-at — front toward the
-     * camera position, top toward world `+Y`, so it yaws and pitches and never rolls. Without one
-     * the label keeps the orientation of its parent.
-     *
-     * @param text                   The string to display.
-     * @param fontSize               Font size in pixels used when rendering the bitmap (default 48).
-     * @param textColor              ARGB text colour (default opaque white).
-     * @param backgroundColor        ARGB background fill colour (default semi-transparent black).
-     * @param widthMeters            Quad width in meters (default 0.6).
-     * @param heightMeters           Quad height in meters (default 0.2).
-     * @param position               Local position.
-     * @param cameraPositionProvider The camera world position to face, read every frame; `null`
-     *                               (default) leaves the orientation alone. Follows recomposition:
-     *                               pass `null` and back to switch the behaviour off and on.
-     * @param apply                  Additional configuration on the [TextNodeImpl].
-     * @param content                Optional child nodes.
+     * The label uses a Canvas texture. Movement and resizing do not redraw it. For multiple
+     * lines, styled spans or interaction use `ViewNode { Text(…) }`.
      */
     @Composable
+    @NonSkippableComposable
     fun TextNode(
         text: String,
-        fontSize: Float = 48f,
-        textColor: Int = android.graphics.Color.WHITE,
-        backgroundColor: Int = 0xCC000000.toInt(),
+        color: Color = Color.White,
+        height: Float = 0.1f,
+        maxWidth: Float? = null,
+        backgroundColor: Color = Color(0xCC000000),
         typeface: android.graphics.Typeface = android.graphics.Typeface.DEFAULT_BOLD,
-        widthMeters: Float = 0.6f,
-        heightMeters: Float = 0.2f,
         position: Position = Position(x = 0f),
+        rotation: Rotation? = null,
         scale: Scale = Scale(1f),
-        cameraPositionProvider: (() -> Position)? = null,
+        cameraPositionProvider: (() -> Position)? = defaultViewNodeCamera(),
         apply: TextNodeImpl.() -> Unit = {},
         content: (@Composable NodeScope.() -> Unit)? = null
     ) {
-        val node = remember(engine, materialLoader) {
+        val layout = remember(text, typeface) { measureLabel(text, typeface) }
+        val size = remember(layout, height, maxWidth) { layout.size(height, maxWidth) }
+        val target = if (rotation == null) cameraPositionProvider else null
+        val foreground = color.takeOrElse { Color.White }.toArgb()
+        val background = backgroundColor.takeOrElse { Color.Transparent }.toArgb()
+        val node = remember(engine, materialLoader, layout.bitmapWidth, layout.bitmapHeight) {
             TextNodeImpl(
-                materialLoader = materialLoader,
-                text = text,
-                fontSize = fontSize,
-                textColor = textColor,
-                backgroundColor = backgroundColor,
-                typeface = typeface,
-                widthMeters = widthMeters,
-                heightMeters = heightMeters,
-                cameraPositionProvider = cameraPositionProvider
+                materialLoader, text, LABEL_EM, foreground, background, typeface,
+                size.x, size.y, target, layout.bitmapWidth, layout.bitmapHeight, layout
             ).apply(apply)
         }
         SideEffect {
-            node.text = text
-            node.fontSize = fontSize
-            node.textColor = textColor
-            node.backgroundColor = backgroundColor
-            node.typeface = typeface
+            node.updateLabel(layout, text, typeface, foreground, background)
+            if (node.size != size) node.updateImageGeometry(size, node.geometry.center, node.geometry.normal)
+            node.cameraPositionProvider = target
         }
-        OnChangeEffect(text, fontSize, textColor, backgroundColor, typeface, first = true) { node.requestRender() }
-        // Every recomposition — see BillboardNode above (#4387).
-        SideEffect { node.cameraPositionProvider = cameraPositionProvider }
-        // No `rotation` param: a label is given a `cameraPositionProvider` to orient it.
         PositionEffect(node, position)
+        if (target == null) RotationEffect(node, rotation ?: Rotation(0f))
         ScaleEffect(node, scale)
         NodeLifecycle(node, content)
     }
 
-        // ── VideoNode ─────────────────────────────────────────────────────────────────────────────────
+    // ── VideoNode ─────────────────────────────────────────────────────────────────────────────────
 
     /**
      * A node that renders video from an Android [android.media.MediaPlayer] onto a flat plane in

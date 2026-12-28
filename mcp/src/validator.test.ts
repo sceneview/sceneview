@@ -1407,10 +1407,15 @@ describe("symbols/unknown-parameter", () => {
         engine = engine, // onTap = later
         environment = rememberEnvironment(environmentLoader) { createEnvironment(environmentLoader) },
       ) {
-        TextNode(text = "a, b = c", fontSize = if (zoom == 2) 48f else 24f)
+        TextNode(text = "a, b = c", height = if (zoom == 2) 0.2f else 0.1f)
       }
     `;
     expect(hasRule(code, RULE)).toBe(false);
+  });
+
+  it("recognizes measured text and catches the old pixel and ARGB arguments", () => {
+    expect(hasRule('TextNode("Hi", color = Color.Red, height = 0.1f, maxWidth = 1f, rotation = tilt)', RULE)).toBe(false);
+    expect(hasRule('TextNode("Hi", fontSize = 48f, textColor = argb)', RULE)).toBe(true);
   });
 
   it("does NOT judge a composable the snippet declares itself", () => {

@@ -600,7 +600,7 @@ Key consequences:
 
 ## Node
 
-Invisible transform group and pivot node. Use it to position, rotate, scale, hide, or enable touch editing on several child nodes together, or to give a fixed orientation to a child that has no `rotation` parameter (such as `TextNode`).
+Invisible transform group and pivot node. Use it to position, rotate, scale, hide, or enable touch editing on several child nodes together, or to give a fixed orientation to a child that has no `rotation` parameter (such as `BillboardNode`).
 
 <p class="sv-no-preview-note">No standalone preview capture: <code>Node</code> has no mesh of its own and is only visible when it wraps child nodes.</p>
 
@@ -1725,21 +1725,26 @@ rounded background — and shown on a flat quad that can turn toward the camera.
 ```kotlin
 fun TextNode(
     text: String,
-    fontSize: Float = 48f,                 // pixels in the label bitmap, not meters
-    textColor: Int = android.graphics.Color.WHITE,
-    backgroundColor: Int = 0xCC000000.toInt(),
+    color: androidx.compose.ui.graphics.Color = Color.White,
+    height: Float = 0.1f,
+    maxWidth: Float? = null,
+    backgroundColor: androidx.compose.ui.graphics.Color = Color(0xCC000000),
     typeface: android.graphics.Typeface = android.graphics.Typeface.DEFAULT_BOLD,
-    widthMeters: Float = 0.6f,
-    heightMeters: Float = 0.2f,
     position: Position = Position(x = 0f),
+    rotation: Rotation? = null,
     scale: Scale = Scale(1f),
-    cameraPositionProvider: (() -> Position)? = null,
+    cameraPositionProvider: (() -> Position)? = { … }, // scene camera
     apply: TextNode.() -> Unit = {},
     content: (@Composable NodeScope.() -> Unit)? = null
 )
 ```
 
-Read once by `TextNode`: `widthMeters`, `heightMeters`.
+From Android 4.88, `TextNode("Hello")` faces the scene camera. The label is `height` meters
+tall including padding. Its width follows the measured single line, including changes to the
+text or typeface. An optional `maxWidth` shrinks both dimensions to fit. Colors use
+`androidx.compose.ui.graphics.Color`. Use `backgroundColor = Color.Transparent` for letters alone.
+A fixed local `rotation` overrides the camera. Use `Rotation(0f)` for a wall or
+`Rotation(x = -90f)` for a tabletop.
 
 ### Example
 
@@ -1754,19 +1759,14 @@ Read once by `TextNode`: `widthMeters`, `heightMeters`.
 <div class="sv-node-demo__code" markdown="1">
 
 ```kotlin
-val engine = rememberEngine()
-val cameraNode = rememberCameraNode(engine)
-
-SceneView(engine = engine, cameraNode = cameraNode) {
+SceneView {
+    TextNode("Hello")
     TextNode(
-        text = "Hello 3D",
-        fontSize = 64f,
-        widthMeters = 1.5f,
-        heightMeters = 0.375f,
-        position = Position(0f, 1.5f, -2f),
-        cameraPositionProvider = {
-            cameraNode.worldPosition
-        }
+        "Entrance",
+        color = Color.White,
+        height = 0.08f,
+        position = Position(y = -0.3f),
+        rotation = Rotation(x = -90f)
     )
 }
 ```
@@ -1776,10 +1776,10 @@ SceneView(engine = engine, cameraNode = cameraNode) {
 
 ### Gotchas
 
-- **It faces the camera only when given a `cameraPositionProvider`.** Without one the label
-  keeps its parent's orientation. There is no `rotation` parameter — wrap `TextNode` inside `Node(rotation = Rotation(y = …))` to mount text flat on a wall.
-- **The size of the label is `widthMeters` × `heightMeters`**, not `fontSize`: the bitmap is
-  512 × 128 px and is stretched over the quad, so keep the 4:1 ratio or the glyphs deform.
+- `cameraPositionProvider = null` keeps the label aligned with its parent. A custom provider can
+  keep an off-center label parallel to the screen. See [camera facing](#what-facing-the-camera-means).
+- The bitmap is measured once per string and typeface. A change of texture resolution recreates
+  the node and runs `apply` again. Moving the label or changing its height reuses the texture.
 
 For multi-line or styled text, prefer [ViewNode](#viewnode) with a `Text()` inside — it supports typography, rich formatting, layout.
 
@@ -1911,8 +1911,8 @@ fun CameraFacingBadge(bitmap: android.graphics.Bitmap) {
 
 ### What "facing the camera" means
 
-[ViewNode](#viewnode) uses the active camera or your `cameraPositionProvider` when `rotation` is null.
-An explicit rotation fixes the panel. On `BillboardNode`, `TextNode` and the deprecated
+[ViewNode](#viewnode) and [TextNode](#textnode) use the active camera or your `cameraPositionProvider` when `rotation` is null.
+An explicit rotation fixes the panel. On `BillboardNode` and the deprecated
 `ViewNode(windowManager = …)`, the provider defaults to `null` and takes precedence over rotation
 when set.
 
@@ -2418,8 +2418,7 @@ ModelNode(
     // This label follows the ship too, and turns toward the camera.
     TextNode(
         text = "SS SceneView",
-        position = Position(0f, 2.5f, 0f),
-        cameraPositionProvider = { cameraNode.worldPosition }
+        position = Position(0f, 2.5f, 0f)
     )
 }
 ```

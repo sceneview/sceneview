@@ -38,6 +38,7 @@ import io.github.sceneview.node.GeometryNode
 import io.github.sceneview.node.ImageNode
 import io.github.sceneview.node.ModelNodeAfterDestroyTest.Companion.allocateWithoutJni
 import io.github.sceneview.node.NodeMaterialTest
+import io.github.sceneview.node.TextNode
 import io.github.sceneview.node.TextNodeTextureUpdateTest
 import io.github.sceneview.node.VideoNode
 import io.github.sceneview.testing.HeadlessComposition
@@ -471,6 +472,29 @@ class SceneScopeGeometryTest {
             recomposer.cancel()
         }
         assertEquals(listOf(shape.vertexBuffer, shape.indexBuffer), released)
+    }
+
+    @Test
+    fun `changing a label height reuses the texture and editing its color repaints it`() = runTest {
+        var height by mutableStateOf(0.1f)
+        var color by mutableStateOf(Color.Red)
+        val composition = HeadlessComposition(this) {
+            scope.TextNode("Hi", color = color, height = height, cameraPositionProvider = null)
+        }
+        val node = scope._nodes.single() as TextNode
+        val bitmap = node.bitmap
+        val width = node.geometry.size.x
+        assertEquals(0.1f, node.geometry.size.y, 1e-6f)
+        height = 0.2f
+        composition.frame()
+        assertSame(node, scope._nodes.single())
+        assertSame(bitmap, node.bitmap)
+        assertEquals(2f * width, node.geometry.size.x, 1e-6f)
+        color = Color.Blue
+        composition.frame()
+        assertEquals(android.graphics.Color.BLUE, node.textColor)
+        assertTrue(bitmap !== node.bitmap)
+        composition.dispose()
     }
 
     @Test
