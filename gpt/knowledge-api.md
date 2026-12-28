@@ -138,7 +138,7 @@ fun ModelViewerScreen() {
 From 4.88, `ModelNode(path, onState = { status = it })`, `SplatNode` and `AutoPlacementScene`
 report `io.github.sceneview.AssetLoadState.Loading`, then `Ready` or `Failed` on Main.
 `Ready` means the file can be used. Textures may still be decoding and AR placement may still be
-pending. A cancelled request has no final event. Nodes add no placeholder. The loader logs failures
+pending. A canceled request has no final event. Nodes add no placeholder. The loader logs failures
 and automatic placement offers a retry if the first model fails.
 
 For a single file, `rememberModelLoadState` distinguishes loading from failure.

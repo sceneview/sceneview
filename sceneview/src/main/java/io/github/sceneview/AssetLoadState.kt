@@ -11,7 +11,7 @@ import io.github.sceneview.model.model
 
 /**
  * The current file request in [SceneScope.ModelNode], [SceneScope.SplatNode] or automatic AR
- * placement. The observer runs on Main. A cancelled request has no terminal event.
+ * placement. The observer runs on Main. A canceled request has no terminal event.
  */
 enum class AssetLoadState {
     /** The first file or a replacement was requested. */

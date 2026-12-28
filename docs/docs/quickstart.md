@@ -263,7 +263,7 @@ Animations play by default. Pass `autoAnimate = false` for a still model. `.gltf
 
 From 4.88, a node draws nothing until its first model loads. Change the path at the same call site to keep the current model while the next file loads, even if it fails. Removing the node cancels its request and releases its model. Absolute paths, `file://`, `content://` and HTTP(S) URLs work too. Use one `ModelNode(path)` per copy. They share the HTTP download and have independent transforms.
 
-Failures go to Logcat. For a loading indicator or a retry button, pass `onState` to `ModelNode`, `SplatNode` or `AutoPlacementScene`. Import `io.github.sceneview.AssetLoadState`. Each request reports `Loading`, then `Ready` or `Failed` unless cancelled. `Ready` means the file is usable. Textures may still be decoding and AR may still be finding a surface. See the [viewer with retry](recipes/model-viewer.md).
+Failures go to Logcat. For a loading indicator or a retry button, pass `onState` to `ModelNode`, `SplatNode` or `AutoPlacementScene`. Import `io.github.sceneview.AssetLoadState`. Each request reports `Loading`, then `Ready` or `Failed` unless canceled. `Ready` means the file is usable. Textures may still be decoding and AR may still be finding a surface. See the [viewer with retry](recipes/model-viewer.md).
 
 For progress, a typed error or waiting for textures, use `rememberModelLoadState`. This form releases the previous model when the path changes. Incrementing `retry` starts a fresh load of the same path. Call `ModelScreenWithLoading()` from `setContent`.
 
