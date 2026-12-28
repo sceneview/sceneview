@@ -29,6 +29,7 @@ import io.github.sceneview.math.Color
 import io.github.sceneview.math.colorOf
 import io.github.sceneview.safeDestroyMaterial
 import io.github.sceneview.safeDestroyMaterialInstance
+import io.github.sceneview.splat.SplatBuffers
 import io.github.sceneview.texture.TextureSampler2D
 import io.github.sceneview.utils.loadFileBuffer
 import io.github.sceneview.utils.readBuffer
@@ -578,6 +579,8 @@ class MaterialLoader(
         setParameter("instanceOffset", instanceOffset)
         // createView's PBR Neutral; SplatNode flips it for a Filmic (AR) view.
         setParameter("inverseFilmic", false)
+        // The whole gaussian; SplatNode shortens it for a GPU that cannot fill as much.
+        setParameter("reach", SplatBuffers.HALF_EXTENT_SIGMA)
     }
 
     fun destroyMaterial(material: Material) {

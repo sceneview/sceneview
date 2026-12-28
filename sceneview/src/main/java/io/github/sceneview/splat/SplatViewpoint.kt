@@ -8,37 +8,59 @@ import kotlin.math.min
 import kotlin.math.sqrt
 
 /**
- * A camera seen from a cloud: enough to count the pixels its splats blend before drawing them.
+ * A camera seen from a cloud: what the pixels its splats blend are counted with, on each frame and
+ * before drawing it.
  *
  * Merged splats ([SplatTree]) cover what the whole cloud covers, so their number says nothing of
  * the pixels, and a camera inside a scan can ask a modest GPU for a hundred screens of them in one
- * frame, which its driver takes for a hang (#6058). This is what tells it apart from a scan seen
- * from across the room, before the first frame rather than after.
+ * frame, which its driver takes for a hang (#6058). [reachWithin] shortens them for that frame,
+ * whatever moved since the last one: the camera, its lens, the viewport or the node.
  *
- * @param viewFromModel Column-major: from the coordinates of the cloud to those of the camera,
- *                      which looks down -Z.
- * @param projectionX The first term of the diagonal of the projection, the cotangent of half the
- *                    horizontal field of view.
- * @param projectionY The second one, for the vertical field of view.
- * @param width Of the viewport, in pixels.
- * @param height Of the viewport, in pixels.
+ * One instance per node, filled again on each frame. Main thread only.
  */
-internal class SplatViewpoint(
-    private val viewFromModel: FloatArray,
-    private val projectionX: Float,
-    private val projectionY: Float,
-    private val width: Int,
-    private val height: Int,
-) {
-    /** The pixels of the quads that `splat.mat` lays for the splats of [cloud] that [shown] keeps. */
-    fun blendedPixels(cloud: SplatCloud, shown: BooleanArray?): Double {
+internal class SplatViewpoint {
+    private val viewFromModel = FloatArray(16)
+    private var projectionX = 0f
+    private var projectionY = 0f
+    private var width = 0
+    private var height = 0
+
+    /**
+     * @param viewFromModel Column-major: from the coordinates of the cloud to those of the camera,
+     *                      which looks down -Z.
+     * @param projectionX The first term of the diagonal of the projection, the cotangent of half
+     *                    the horizontal field of view.
+     * @param projectionY The second one, for the vertical field of view.
+     * @param width Of the viewport, in pixels.
+     * @param height Of the viewport, in pixels.
+     * @return `false` when nothing moved: what was counted for the same splats still holds.
+     */
+    fun set(viewFromModel: FloatArray, projectionX: Float, projectionY: Float, width: Int, height: Int): Boolean {
+        if (viewFromModel.contentEquals(this.viewFromModel) && projectionX == this.projectionX &&
+            projectionY == this.projectionY && width == this.width && height == this.height
+        ) return false
+        viewFromModel.copyInto(this.viewFromModel)
+        this.projectionX = projectionX
+        this.projectionY = projectionY
+        this.width = width
+        this.height = height
+        return true
+    }
+
+    /**
+     * About how many pixels the quads that `splat.mat` lays for the splats of [cloud] that [shown]
+     * keeps blend, with a reach of [reach] sigmas. Counted on [SAMPLED] of them at most: a level is
+     * in the order of its tree, so one in every so many is an even choice over the whole scan.
+     */
+    fun blendedPixels(cloud: SplatCloud, shown: BooleanArray?, reach: Float): Double {
         val m = viewFromModel
         val scale = sqrt(m[0] * m[0] + m[1] * m[1] + m[2] * m[2])
         val screen = width.toDouble() * height
         // One splat's pixels per unit of its face, seen from a distance of 1.
         val focal = scale.toDouble() * scale * projectionX * projectionY * screen / 4
+        val step = (cloud.count + SAMPLED - 1) / SAMPLED
         var pixels = 0.0
-        for (i in 0 until cloud.count) {
+        for (i in 0 until cloud.count step step) {
             if (shown != null && !shown[i]) continue
             val p = i * 3
             val x = cloud.positions[p]
@@ -52,35 +74,51 @@ internal class SplatViewpoint(
             val b = abs(cloud.scales[p + 1])
             val c = abs(cloud.scales[p + 2])
             // Part of it in the frame: its centre may be past the edge by as much as it reaches.
-            val reach = SplatBuffers.HALF_EXTENT_SIGMA * max(a, max(b, c)) * scale
-            if (abs(m[0] * x + m[4] * y + m[8] * z + m[12]) > depth / projectionX + reach) continue
-            if (abs(m[1] * x + m[5] * y + m[9] * z + m[13]) > depth / projectionY + reach) continue
-            // The quad reaches as far as the splat shows: 3 sigmas, less for a faint one.
-            val sigmas = min(SplatBuffers.HALF_EXTENT_SIGMA * SplatBuffers.HALF_EXTENT_SIGMA, 2 * ln(255f * opacity))
-            val face = max(a * b, max(b * c, a * c)).toDouble()
-            pixels += min(4 * sigmas * face * focal / (depth.toDouble() * depth), screen)
+            val extent = reach * max(a, max(b, c)) * scale
+            if (abs(m[0] * x + m[4] * y + m[8] * z + m[12]) > depth / projectionX + extent) continue
+            if (abs(m[1] * x + m[5] * y + m[9] * z + m[13]) > depth / projectionY + extent) continue
+            // The quad reaches as far as the splat shows, which is less for a faint one.
+            val sigmas = min(reach * reach, 2 * ln(255f * opacity))
+            val quad = 4 * sigmas * max(a * b, max(b * c, a * c)).toDouble() * focal / (depth.toDouble() * depth)
+            // A splat with no size to speak of (NaN in the file) is not drawn either.
+            if (quad.isFinite()) pixels += min(quad, screen)
         }
-        return pixels
+        return pixels * step
+    }
+
+    /**
+     * The reach, [most] at the longest, with which the splats that blend [pixels] at [most] stay
+     * within [budget]. The pixels go with the square of the reach, but for the faint splats and
+     * those larger than the screen: counting again on the way is enough to land close.
+     */
+    fun reachWithin(cloud: SplatCloud, shown: BooleanArray?, most: Float, pixels: Double, budget: Double): Float {
+        var reach = most
+        var blended = pixels
+        repeat(2) {
+            if (blended <= budget) return reach
+            reach = max(LEAST_REACH, reach * sqrt(budget / blended).toFloat())
+            blended = blendedPixels(cloud, shown, reach)
+        }
+        return reach
     }
 
     internal companion object {
-        /** `splat.mat` draws no splat closer than this. */
-        private const val NEAREST = 1e-4f
+        /** The whole gaussian: `splat.mat` draws the splats of the file exactly. */
+        const val WHOLE_REACH = SplatBuffers.HALF_EXTENT_SIGMA
 
         /**
-         * An even choice of about [share] of the splats that [shown] keeps, out of [count]. The same
-         * splats for the same share, and more of them for a larger one.
+         * The longest reach of merged splats. They stand for surfaces, whose edges are not that soft:
+         * past this they blend twice the pixels, and the picture is no closer to the scan.
          */
-        fun evenly(count: Int, share: Double, shown: BooleanArray?): BooleanArray =
-            BooleanArray(count) { (shown == null || shown[it]) && unitHash(it) < share }
+        const val MERGED_REACH = 2.2f
 
-        /** A fixed pseudo-random number in `(0, 1)` for [index] (the 32-bit finaliser of MurmurHash3). */
-        private fun unitHash(index: Int): Float {
-            var h = index * -0x61c88647
-            h = (h xor (h ushr 16)) * -0x7a143595
-            h = (h xor (h ushr 13)) * -0x3d4d51cb
-            h = h xor (h ushr 16)
-            return ((h ushr 9) + 0.5f) / (1 shl 23)
-        }
+        /** Under this a splat is a flat dot, and a smaller one saves little that shows. */
+        const val LEAST_REACH = 0.3f
+
+        /** Splats counted per frame: a tenth of a millisecond, and a few per cent of error. */
+        const val SAMPLED = 4096
+
+        /** `splat.mat` draws no splat closer than this. */
+        private const val NEAREST = 1e-4f
     }
 }
