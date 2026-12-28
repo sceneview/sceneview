@@ -450,9 +450,12 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      *
      * Each call owns a separate instance from this scene's loader. The HTTP cache shares the
      * download. No node or [content] appears until the first success. Change [fileLocation] in
-     * place to keep the last model, its transform and its animation while loading and on
-     * failure. Its [content] and [onPartTap] leave until the replacement succeeds, so a tap
-     * cannot select a part of the wrong product. Leaving releases the model.
+     * place to keep the last model while loading and on failure. It keeps its [scaleToUnits],
+     * [centerOrigin], animation and [apply] configuration. Changes to [position], [rotation],
+     * [scale], [isVisible] and [isEditable] still reach it. If each product has its own
+     * [position], the previous model moves to the next product's position while it loads.
+     * Its [content] and [onPartTap] leave until the replacement succeeds, so a tap cannot
+     * select a part of the wrong product. Leaving releases the model.
      *
      * The same options as the instance overload, including [onPartTap] and [apply].
      * [apply] runs once per node. A new [animationName] starts that clip with [animationLoop]
@@ -485,8 +488,8 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         content: (@Composable ModelScope.() -> Unit)? = null,
     ) {
         val settings = ModelSettings(
-            autoAnimate, animationName, animationLoop, animationSpeed, isVisible, isEditable,
-            FileTransform(scaleToUnits, centerOrigin?.copy(), position.copy(), rotation.copy(), scale.copy()),
+            autoAnimate, animationName, animationLoop, animationSpeed,
+            FileFit(scaleToUnits, centerOrigin?.copy()),
         )
         val (instance, shown, current) = rememberDisplayedAsset(fileLocation, settings, onState) {
             rememberModelForNode(modelLoader, fileLocation, it)
@@ -497,13 +500,13 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
             animationName = shown.animationName,
             animationLoop = shown.animationLoop,
             animationSpeed = shown.animationSpeed,
-            scaleToUnits = shown.transform.scaleToUnits,
-            centerOrigin = shown.transform.centerOrigin,
-            position = shown.transform.position,
-            rotation = shown.transform.rotation,
-            scale = shown.transform.scale,
-            isVisible = shown.isVisible,
-            isEditable = shown.isEditable,
+            scaleToUnits = shown.fit.scaleToUnits,
+            centerOrigin = shown.fit.centerOrigin,
+            position = position,
+            rotation = rotation,
+            scale = scale,
+            isVisible = isVisible,
+            isEditable = isEditable,
             onPartTap = if (current) onPartTap else null,
             apply = { if (current) apply.invoke(this) },
             content = if (current) content else null,
@@ -2500,7 +2503,9 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * to use the file's origin.
      * [scaleToUnits] and [centerOrigin] apply on creation. [scaleToUnits] overrides [scale].
      *
-     * [onState] and replacement behave as for [ModelNode]. Each scan loads separately. For a
+     * While a replacement loads or after it fails, the previous scan keeps its [scaleToUnits]
+     * and [centerOrigin] and follows changes to [position], [rotation] and [scale].
+     * [onState] and [content] behave as for [ModelNode]. Each scan loads separately. For a
      * shared cloud, a splat limit or a mask, use [rememberSplatCloud] and the cloud overload.
      */
     @Composable
@@ -2514,17 +2519,17 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         onState: ((AssetLoadState) -> Unit)? = null,
         content: (@Composable NodeScope.() -> Unit)? = null,
     ) {
-        val transform = FileTransform(scaleToUnits, centerOrigin?.copy(), position.copy(), rotation.copy(), scale.copy())
-        val (cloud, shown, current) = rememberDisplayedAsset(fileLocation, transform, onState) {
+        val fit = FileFit(scaleToUnits, centerOrigin?.copy())
+        val (cloud, shown, current) = rememberDisplayedAsset(fileLocation, fit, onState) {
             rememberSplatForNode(fileLocation, it)
         } ?: return
         SplatNode(
             splatCloud = cloud,
             scaleToUnits = shown.scaleToUnits,
             centerOrigin = shown.centerOrigin,
-            position = shown.position,
-            rotation = shown.rotation,
-            scale = shown.scale,
+            position = position,
+            rotation = rotation,
+            scale = scale,
             content = if (current) content else null,
         )
     }
@@ -2861,13 +2866,10 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
     }
 }
 
-// Copy the mutable vectors at the call site. A catalog can reuse them for its next product.
-private data class FileTransform(
+// Copy the mutable centerOrigin at the call site. A catalog can reuse it for its next product.
+private data class FileFit(
     val scaleToUnits: Float?,
     val centerOrigin: Position?,
-    val position: Position,
-    val rotation: Rotation,
-    val scale: Scale,
 )
 
 private data class ModelSettings(
@@ -2875,9 +2877,7 @@ private data class ModelSettings(
     val animationName: String?,
     val animationLoop: Boolean,
     val animationSpeed: Float,
-    val isVisible: Boolean,
-    val isEditable: Boolean,
-    val transform: FileTransform,
+    val fit: FileFit,
 )
 
 // ── Effects shared by the node composables ───────────────────────────────────────────────────────

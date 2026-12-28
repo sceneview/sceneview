@@ -231,7 +231,7 @@ class SplatNodeSizeTest {
     // ── The composable ────────────────────────────────────────────────────────────────────────────
 
     @Test
-    fun `a missing replacement leaves the visible scan at its own scale without the new children`() = runTest {
+    fun `the previous scan follows scene edits without taking the next scan's fit or children`() = runTest {
         val context = RuntimeEnvironment.getApplication()
         val file = File(context.cacheDir, "first.splat")
         file.writeBytes(ByteBuffer.allocate(32).order(ByteOrder.LITTLE_ENDIAN).apply {
@@ -244,7 +244,14 @@ class SplatNodeSizeTest {
         val host = HeadlessComposition(this) {
             CompositionLocalProvider(LocalContext provides context) {
                 val requested = path
-                scope.SplatNode(requested, scale = scale, onState = { events += it }) {
+                scope.SplatNode(
+                    requested,
+                    scaleToUnits = if (requested == file.absolutePath) null else 1f,
+                    position = position,
+                    rotation = rotation,
+                    scale = scale,
+                    onState = { events += it },
+                ) {
                     assertEquals(file.absolutePath, requested)
                 }
             }
@@ -256,13 +263,18 @@ class SplatNodeSizeTest {
         host.frame()
         assertNear(Scale(2f), first.scale)
         scale = Scale(4f)
+        position = Position(x = 3f)
         path = "missing.splat"
         host.frame()
+        assertNear(position, first.position)
+        assertNear(scale, first.scale)
         host.settleUntil { events.last() is AssetLoadState.Failed }
+        rotation = Rotation(y = 30f)
         host.frame()
         assertTrue(events.last() is AssetLoadState.Failed)
         assertSame(first, node)
-        assertNear(Scale(2f), first.scale)
+        assertNear(rotation, first.rotation)
+        assertNear(scale, first.scale)
         host.dispose()
     }
 

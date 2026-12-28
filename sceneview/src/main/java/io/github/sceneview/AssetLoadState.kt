@@ -31,7 +31,7 @@ abstract class AssetLoadState private constructor() {
     data object Available : AssetLoadState()
 
     /**
-     * The last successful asset, if any, stays visible. [error] is the loader's failure.
+     * The node keeps the last successful asset, if any. [error] is the loader's failure.
      * Its message may include a private URL. Show a message of your own to the user.
      */
     class Failed(val error: Throwable) : AssetLoadState() {
@@ -41,7 +41,9 @@ abstract class AssetLoadState private constructor() {
 }
 
 /**
- * The retained asset, its display settings and whether it belongs to the current request.
+ * The retained asset, its file settings and whether it belongs to the current request.
+ * Pass only file-specific values in [settings]. Callers pass scene properties like position
+ * and visibility directly to the node so they still work during a load and after a failure.
  *
  * Give each request its own cell. It follows edits even during loading, then stops receiving
  * writes when the path changes. Publish it alongside the resource, before notifying the app

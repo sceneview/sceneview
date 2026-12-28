@@ -704,9 +704,10 @@ fun rememberAutoPlacementState(): AutoPlacementState = remember { AutoPlacementS
  * to trust even very large files, or [PlacementSize.FitInto] for a preview.
  *
  * [fileLocation] accepts the same asset paths, files, URIs and URLs as
- * [io.github.sceneview.SceneScope.ModelNode]. A different file keeps the current placement
- * and model at its current size until the new one loads. Its children, including hotspots,
- * leave while loading and on failure. If the first load fails, a retry card replaces the camera.
+ * [io.github.sceneview.SceneScope.ModelNode]. While a replacement loads or after it fails,
+ * the placed model keeps its own [size]. Gestures and [state] still move, turn and scale it.
+ * Its children, including hotspots, leave until the replacement succeeds.
+ * If the first load fails, a retry card replaces the camera.
  * [onState] reports file loading. Removing the scene cancels a load without another callback.
  * Observe [state] for placement, or use the [AutoPlacementScene]
  * overload taking `assetReady` and [AutoPlacementModel] for custom AR sessions and wall placement.

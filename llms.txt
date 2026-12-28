@@ -563,10 +563,13 @@ may still be pending. Use `is AssetLoadState.Failed` and read `error` for the ca
 Clear your indicator when removing the node. Nodes add no placeholder. The loader logs failures
 and automatic placement offers a retry if the first model fails.
 
-When the path changes, `onState` follows the new request. The previous model or scan stays
-visible and manipulable with its own size and animation, even if the request fails. Its
-children (including hotspots) leave composition and `onPartTap` is inactive. The new children
-and callback take effect with the new file. Edits to the current product still apply in place.
+When the path changes, `onState` follows the new request. During loading and after a failure,
+the previous model or scan keeps its own `scaleToUnits` and `centerOrigin` and still responds
+to `position`, `rotation` and `scale`. As usual, `scaleToUnits` takes precedence over `scale`.
+A model keeps its animation and `apply` settings and still responds to `isVisible` and
+`isEditable`. Children (including hotspots) leave composition
+and `onPartTap` is inactive until the new file loads. In AR, `AutoPlacementScene(path)` keeps
+the placed model's `size` and still accepts gestures.
 
 For texture progress and a model instance at the end, use `rememberModelLoadState`.
 Keep the scene visible and overlay its status. Increment `retry` to retry that file.
