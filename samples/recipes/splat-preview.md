@@ -8,7 +8,7 @@
 
 ## Android (Kotlin + Jetpack Compose)
 
-Needs SceneView 4.87 or later. Before it, `splatCount` left out the splats closest to the camera instead of merging them.
+Needs SceneView 4.88 or later. Before it, `splatCount` left out the splats closest to the camera instead of merging them.
 
 You get a rainbow sphere of 8,000 splats, a small test file. To see your own scan, save it as `app/src/main/assets/splats/scan.spz` and call `SplatViewer("splats/scan.spz")`.
 

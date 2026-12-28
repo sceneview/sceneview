@@ -98,9 +98,10 @@ private const val TAG = "SplatPreviewDemo"
  * capture made with Scaniverse / Polycam / Luma look like in my app, and what does it cost?*
  *
  * Everything on screen comes from the capture: the points it is drawn with, its size on disk, how
- * long it took to open. The single control is the one that matters in production — how many of those points
- * you draw ([io.github.sceneview.node.SplatNode.splatCount]), which is how a large capture stays
- * smooth on a cheaper phone without re-exporting anything.
+ * long it took to open. The single control is how many of those points you draw
+ * ([io.github.sceneview.node.SplatNode.splatCount]): fewer are merged into larger ones, softer and
+ * lighter, without re-exporting anything. A cheaper phone gets there by itself
+ * ([io.github.sceneview.node.SplatNode.adaptiveDetail]).
  *
  * Rendering is [io.github.sceneview.node.SplatNode] (#2646): hardware-instanced oriented
  * gaussian ellipses, re-sorted back-to-front for the scene camera on a background thread whenever

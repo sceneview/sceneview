@@ -96,11 +96,11 @@ import kotlin.math.min
  *
  * ### Adaptive detail
  *
- * A scan is drawn splat for splat on a phone whose GPU keeps up, and with fewer of them on one
- * that does not: the node starts from a few thousand, measures how late the GPU is, and adds splats
- * while it stays responsive, so opening a large capture on a modest phone shows a softer picture
- * instead of ending the process. Softer, not thinner: neighbouring splats are merged into larger
- * ones, and the subject stays whole. Nothing to set — see [adaptiveDetail] and [drawnSplatCount].
+ * A scan is drawn splat for splat on a phone whose GPU keeps up, and with fewer or smaller ones on
+ * one that does not: the node starts from a few thousand, measures how late the GPU is, and draws
+ * more while it stays responsive, so opening a large capture on a modest phone shows a softer
+ * picture instead of ending the process. The subject stays whole: neighbouring splats are merged
+ * into larger ones, not left out. Nothing to set — see [adaptiveDetail] and [drawnSplatCount].
  *
  * ### Threading
  *
@@ -328,12 +328,14 @@ open class SplatNode(
      * can hold a modest one for seconds on a single frame — long enough for some drivers to
      * declare the GPU hung and end the process, with no exception to catch. So the node does not
      * draw a large cloud at once. It starts with a few thousand splats, measures how far behind
-     * the GPU is, and adds splats while it stays within about a tenth of a second:
+     * the GPU is, and draws more while it stays within about a tenth of a second:
      *
      * - a phone that keeps up reaches the whole cloud within a few frames, and then draws
-     *   exactly what it drew before this existed;
-     * - a phone that does not settles on what it sustains: a softer picture of the whole scan,
-     *   each splat standing for a few neighbours it was merged from.
+     *   exactly the splats of the file;
+     * - a phone that does not settles on what it sustains, and the subject stays whole. One short
+     *   of vertices draws fewer splats, each standing for a few neighbours it was merged from: a
+     *   softer picture. One short of pixels draws them all, each a little smaller and denser, which
+     *   shows as a grain. The size is set for each frame, from where its camera is.
      *
      * The answer is checked again about once a second for as long as the scene renders: splats
      * come back when the load drops (the camera backs away, another node leaves), and go when
@@ -384,8 +386,9 @@ open class SplatNode(
      *
      * Fewer splats draw the whole cloud softer, not a part of it: neighbouring splats are merged
      * into larger ones of their mean colour, so the subject keeps its shape and its surfaces stay
-     * closed at a tenth of its splats. It saves the GPU vertices and the phone sorting, but few of
-     * the blended pixels: what is as large on screen has as much to fill.
+     * closed at a tenth of its splats. It saves the GPU vertices, the phone sorting, and more than
+     * half of the blended pixels, but no more of them at a tenth than at a half: what is as large on
+     * screen has as much to fill.
      *
      * The change shows a frame or two later, once the splats are merged off the main thread; `0`
      * hides the cloud at once. To hide a part of it, use [shownSplats]. Before a first sort (a node
