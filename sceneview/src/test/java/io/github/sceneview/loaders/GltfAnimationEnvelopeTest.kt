@@ -127,6 +127,25 @@ class GltfAnimationEnvelopeTest {
         assertTrue("rigid accessory at x=2 must be framed", lastPose.max.x >= 2.25f - 1e-5f)
     }
 
+    @Test fun `a rigid clip carries the far corner through translation rotation and scale`() {
+        val parsed = rig(edit = { json ->
+            json.remove("skins")
+            val nodes = json.getJSONArray("nodes")
+            nodes.getJSONObject(0).remove("skin")
+            nodes.getJSONObject(0).remove("mesh")
+            nodes.getJSONObject(2).put("mesh", 0)
+        })
+        val (_, data, shapes) = parsed.framingData()
+        assertTrue("a static shape must never replace a clip", shapes.isEmpty())
+        assertFalse(data!!.isFullySkinned)
+        fun pose(name: String, sample: Int) =
+            data.sample(data.clipIndex(name), 3, rest)!!.poses[sample].toAabb()
+        assertEquals(3.25f, pose("Walk", 3).max.x, 1e-5f)
+        val top = 1.25 * sin(Math.PI / 3) + 0.25 * cos(Math.PI / 3)
+        assertEquals(top, pose("Turn", 2).max.y.toDouble(), 1e-5)
+        assertEquals(2.5f, pose("Grow", 3).max.x, 1e-5f)
+    }
+
     @Test fun `composed clips sample parent and child transforms together`() {
         val data = rig(childTranslationClip = true).animationData()!!
         val parent = data.clipIndex("Walk")

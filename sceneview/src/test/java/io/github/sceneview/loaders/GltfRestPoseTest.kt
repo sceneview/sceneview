@@ -1,6 +1,10 @@
 package io.github.sceneview.loaders
 
+import io.github.sceneview.Aabb
+import io.github.sceneview.math.Position
+import io.github.sceneview.math.Transform
 import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -60,6 +64,54 @@ class GltfRestPoseTest {
     @Test
     fun `a model without skins keeps gltfio's box`() {
         assertNull(rig(skinned = false).restPoseBounds())
+    }
+
+    @Test
+    fun rigidFramingSurvivesReleasingTheSourceAndUsesEveryVertex() {
+        val parsed = turned()
+        val box = Aabb(Position(0f, 0.5f, 0f), Position(1f, 0.5f, 0f))
+        val shape = parsed.framingData().third.getValue(box)
+        val points = mutableListOf<Position>()
+        shape.appendTo(points, Transform(position = Position(x = 4f)))
+        assertEquals(3f, points.minOf { it.x }, 1e-5f)
+        assertEquals(5f, points.maxOf { it.x }, 1e-5f)
+        assertEquals(1f, points.maxOf { it.y }, 1e-5f)
+        // The triangle has no upper corners.
+        assertTrue(points.filter { it.y > 0.9f }.all { kotlin.math.abs(it.x - 4f) < 1e-5f })
+        assertTrue(turned().framingData(maxRigidVertices = 2).third.isEmpty())
+        assertTrue(turned(primitive = """, "targets": [{"POSITION": 0}]""").framingData().third.isEmpty())
+        assertTrue(turned(primitive = """, "extensions": {"KHR_draco_mesh_compression": {}}""").framingData().third.isEmpty())
+        assertTrue(rig().framingData().third.isEmpty())
+    }
+
+    @Test
+    fun equalLocalBoxesNeverBorrowOneAnothersShape() {
+        val parsed = turned()
+        val meshes = parsed.json!!.getJSONArray("meshes")
+        // gltfio exposes the same local box for both meshes. They could have different
+        // triangles, so neither can safely stand in for the other.
+        meshes.put(meshes.getJSONObject(0))
+        assertTrue(parsed.framingData().third.isEmpty())
+    }
+
+    @Test
+    fun aLargeFileSkipsTheMainThreadAndKeepsABoundedNumberOfProbes() {
+        val json = turned(transform = """"translation": [0,0,0]""").json!!
+        json.getJSONArray("accessors").getJSONObject(0).put("count", 300_000)
+        val bin = ByteBuffer.allocate(300_000 * 12).order(ByteOrder.LITTLE_ENDIAN)
+        bin.putFloat(bin.capacity() - 12, 1f)
+        json.getJSONArray("bufferViews").getJSONObject(0).put("byteLength", bin.capacity())
+        json.getJSONArray("buffers").getJSONObject(0).put("byteLength", bin.capacity())
+        val buffer = glb(json.toString(), bin.array())
+        val parsed = GltfLimits.parse(buffer)
+        assertTrue(parsed.framingData().third.isEmpty())
+        val shape = parsed.framingData(maxRigidVertices = GltfLimits.RIGID_VERTICES_OFF_MAIN)
+            .third.values.single()
+        buffer.array().fill(0)
+        val points = mutableListOf<Position>()
+        shape.appendTo(points, Transform(position = Position()))
+        assertTrue(points.size <= 1024)
+        assertEquals("the very last vertex", 1f, points.maxOf { it.x }, 1e-5f)
     }
 
     @Test

@@ -41,8 +41,9 @@ class SceneCameraState internal constructor() {
     }
 
     /**
-     * Glide back to the starting view after an orbit, pan or zoom. A framing [SceneStage]
-     * measures the current content and viewport again. With `cameraManipulator = null`, nothing
+     * Glide back to the starting view after an orbit, pan or zoom. A framing [SceneStage] or the
+     * default orbit on an auto-centred model measures the current content and viewport again.
+     * With `cameraManipulator = null`, nothing
      * moves the camera there: it cuts to the framed view, and takes back a camera that your code
      * moved. Without stage framing, the default orbit (including [rememberCameraManipulator])
      * returns to its configured home.

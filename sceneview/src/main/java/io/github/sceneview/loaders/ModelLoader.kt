@@ -19,6 +19,7 @@ import com.google.android.filament.gltfio.isReleased
 import com.google.android.filament.gltfio.releaseSourceDataIfAlive
 import io.github.sceneview.Aabb
 import io.github.sceneview.BuildConfig
+import io.github.sceneview.FramingShape
 import io.github.sceneview.core.model.ModelConverter
 import io.github.sceneview.core.model.ModelFormat
 import io.github.sceneview.core.model.ModelUnit
@@ -792,7 +793,7 @@ class ModelLoader(
                 }
                 val cgltfKeys = withContext(Dispatchers.Default) { cgltfKeys(source.buffer, uris) }
                 // Every vertex of a skinned mesh is moved by its joints: off the main thread.
-                val (restPose, animationData) = withContext(Dispatchers.Default) {
+                val (restPose, animationData, shapes) = withContext(Dispatchers.Default) {
                     val loaded = resources.toMap()
                     gltf.framingData(loaded::get, GltfLimits.RIGID_VERTICES_OFF_MAIN)
                 }
@@ -843,7 +844,7 @@ class ModelLoader(
                     }
                     // The authored glow AR scales from (#4950): Filament cannot read it back.
                     EmissiveScale.record(model, emissiveStrengths)
-                    recordFraming(model, restPose, hasSkins, animationData)
+                    recordFraming(model, restPose, hasSkins, animationData, shapes)
                     if (keepsTriangles) PickGeometries.read(model) { pickGeometry } else PickGeometries.record(model, pickFile)
                     val loaded = onLoadBegun(model)
                     // The textures decode meanwhile. The first frame that draws the model then
@@ -1865,8 +1866,8 @@ class ModelLoader(
         // The authored glow AR scales from (#4950): Filament cannot read a parameter back.
         EmissiveScale.record(model, gltf.emissiveStrengths())
         // Read before `releaseSourceData`, while the external buffers are at hand.
-        val (restPose, animationData) = gltf.framingData(resolved::get)
-        recordFraming(model, restPose, gltf.hasSkins, animationData)
+        val (restPose, animationData, shapes) = gltf.framingData(resolved::get)
+        recordFraming(model, restPose, gltf.hasSkins, animationData, shapes)
         return resolved
     }
 
@@ -1924,11 +1925,12 @@ class ModelLoader(
         restPose: FloatArray?,
         hasSkins: Boolean,
         animationData: GltfAnimationData?,
+        shapes: Map<Aabb, FramingShape>,
     ) {
         val trusted = restPose?.takeIf {
             hasSkins || model.boundingBox.let { gltfio -> GltfRestPose.within(it, gltfio.center, gltfio.halfExtent) }
         }
-        RestPoseBounds.record(model, trusted)
+        RestPoseBounds.record(model, trusted, shapes)
         AnimationEnvelopes.record(model, animationData)
     }
 

@@ -41,27 +41,30 @@ class AnimationEnvelope(poses: List<Box>) {
 private fun Aabb.toBox() = Box(center.x, center.y, center.z, halfExtent.x, halfExtent.y, halfExtent.z)
 
 /**
- * Estimates a skinned clip's occupied volume without an Animator or another native instance.
+ * Estimates a clip's occupied volume without an Animator or another native instance.
  *
  * `ModelLoader` retains node transforms, animation accessor arrays and at most one local point
- * per joint. Sampling is lazy, pure Kotlin, safe on a worker thread after loading, and cached
- * per model, clip and sample count (the most recent eight requests). [samples] is clamped to 2–120;
+ * per joint or one local box per rigid mesh. Sampling is lazy, pure Kotlin, safe on a worker
+ * thread after loading, and cached per model, clip and sample count (the most recent eight
+ * requests). [samples] is clamped to 2–120;
  * samples are evenly spaced from zero through the clip's last key, endpoints included.
  * Preparation is bounded to 4 MiB of keyframe floats, 4096 source nodes and 256 clips; models
  * exceeding those limits fall back.
  *
- * Each pose encloses its joints and renderable origins plus the rest mesh's overhang beyond their
- * rest extent on each face. It also follows the farthest vertex weighted solely to each joint,
+ * Each pose encloses its joints and transformed rigid boxes (origins when bounds are unavailable)
+ * plus the rest mesh's overhang beyond their rest extent on each face. It also follows the
+ * farthest vertex weighted solely to each joint,
  * so a rotating tip can extend beyond the rest margin. These probes cannot guarantee containment
  * of every moving vertex, morph target or unsampled extremum. Rigid animated
  * renderables and their animated ancestors are sampled with the skeleton. LINEAR rotations use
  * shortest-path slerp; STEP and CUBICSPLINE follow glTF interpolation.
  *
- * No skin, no clip, an unknown [clip], unsupported animation data (sparse, meshopt or embedded
+ * No clip, an unknown [clip], unsupported animation data (sparse, meshopt or embedded
  * data-URI accessors), or a parse/sample failure returns only [restPoseBoundingBox]. Models made
  * outside `ModelLoader` also fall back; that case reads Filament's box and requires the main thread.
  * `SceneView(autoFitContent = true)` automatically selects this envelope and silhouette fitting
- * when every rendered model is fully skinned and animated and no other content renders. Clips whose
+ * when every rendered model is fully skinned and animated and no other content renders. Rigid
+ * animation uses the envelope's corners together with the measured pose. Clips whose
  * channels retain a composed pose are sampled together; a later clip that replaces every earlier
  * channel discards that earlier pose. Pass `FitMode.Corners` to opt out of automatic selection.
  */
@@ -95,10 +98,6 @@ internal fun Model.composedAnimationEnvelope(
 /** Whether every renderable-affecting channel in [clips] is represented by the sampler. */
 internal fun Model.animationEnvelopeCovers(clips: Collection<Int>): Boolean =
     AnimationEnvelopes[this]?.data?.coversRenderables(clips) == true
-
-/** Rigid parts keep the whole asset on the conservative corner-fitting path. */
-internal val Model.isFullySkinnedForAnimationEnvelope: Boolean
-    get() = AnimationEnvelopes[this]?.data?.isFullySkinned == true
 
 /** Whether [covering] replaces every renderable-affecting channel written by [covered]. */
 internal fun Model.animationClipReplaces(covering: Int, covered: Int): Boolean =

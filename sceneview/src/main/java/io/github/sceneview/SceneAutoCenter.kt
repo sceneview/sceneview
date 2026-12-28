@@ -4,6 +4,9 @@ import com.google.android.filament.Box
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Transform
 import io.github.sceneview.math.times
+import io.github.sceneview.node.ContactShadowNode
+import io.github.sceneview.node.LightNode
+import io.github.sceneview.node.ModelNode
 import io.github.sceneview.node.Node
 import io.github.sceneview.node.RenderableNode
 import io.github.sceneview.node.ShadowGroundNode
@@ -149,14 +152,29 @@ internal fun computeContentBounds(roots: List<Node>, worldToLocal: Transform? = 
 /**
  * The box this node counts by in the content of the scene, in its own coordinates. `null` when it
  * does not count: a light, a group, a mesh still loading, a [SplatNode] left as its file has it, a
- * ground that only shows shadows. The camera frames these boxes and the ground of a stage lies
- * under them.
+ * ground that only shows shadows. The camera and the ground of a stage use the same exclusions.
  */
 internal fun Node.countedBox(): Aabb? = when {
-    this is RenderableNode && this !is ShadowGroundNode -> runCatching { axisAlignedBoundingBox }.getOrNull()
+    this is ShadowGroundNode || this is ContactShadowNode || this is StageGroundNode -> null
+    this is RenderableNode -> runCatching { axisAlignedBoundingBox }.getOrNull()
     this is SplatNode -> measuredBox
     else -> null
 }?.toAabb()?.takeUnless { it.isEmpty }
+
+internal val Node.isFramingSubject: Boolean
+    get() = this is ModelNode || this is SplatNode && measuredBox != null
+
+/** Once loaded, a model has all its meshes. Its next diagonal may just be a turn. */
+internal fun Collection<Node>.isLoadedSubject(): Boolean {
+    var found = false
+    for (node in this) {
+        if (node.isFramingSubject) found = true
+        else if (node !is ShadowGroundNode && node !is ContactShadowNode && node !is LightNode &&
+            node !is StageGroundNode && node.countedBox() == null
+        ) return false
+    }
+    return found
+}
 
 /** Transform each renderable's corners before taking extrema, boxing the scene only once. */
 internal class BoundsAccumulator {
@@ -323,13 +341,15 @@ class FramingGate {
      * Until one of those triggers the pass keeps running so deferred async models re-frame the
      * scene.
      */
-    fun recordFraming(diagonal: Float) {
+    fun recordFraming(diagonal: Float) = recordFraming(diagonal, complete = false)
+
+    internal fun recordFraming(diagonal: Float, complete: Boolean) {
         val stable = lastFramedDiagonal >= 0f &&
             abs(diagonal - lastFramedDiagonal) <=
             STABILITY_EPSILON * max(diagonal, lastFramedDiagonal)
         lastFramedDiagonal = diagonal
         framingPasses++
-        if (stable || framingPasses >= MAX_FRAMING_PASSES) latched = true
+        if (complete || stable || framingPasses >= MAX_FRAMING_PASSES) latched = true
         isPending = !latched
     }
 
@@ -458,7 +478,7 @@ class SceneAutoCenterState {
             }
             hasCentered = true
         }
-        gate.recordFraming(diagonal)
+        gate.recordFraming(diagonal, complete = contentRoot.childNodes.isLoadedSubject())
         return framed
     }
 

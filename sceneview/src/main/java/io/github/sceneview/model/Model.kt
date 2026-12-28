@@ -5,6 +5,8 @@ import com.google.android.filament.gltfio.Animator
 import com.google.android.filament.gltfio.FilamentAsset
 import com.google.android.filament.gltfio.isReleased
 import io.github.sceneview.Entity
+import io.github.sceneview.Aabb
+import io.github.sceneview.FramingShape
 import io.github.sceneview.math.toVector3Box
 import java.util.WeakHashMap
 
@@ -66,16 +68,22 @@ val Model.restPoseBoundingBox: Box get() = RestPoseBounds[this] ?: boundingBox
 internal object RestPoseBounds {
     // Weak: a model dropped without destroyModel still frees its entry.
     private val bounds = WeakHashMap<FilamentAsset, FloatArray>()
+    private val shapes = WeakHashMap<FilamentAsset, Map<Aabb, FramingShape>>()
+
+    @Synchronized
+    fun shape(model: Model, box: Aabb): FramingShape? = shapes[model]?.get(box)
 
     /** Records [minMax] (`[minX, minY, minZ, maxX, maxY, maxZ]`) for [model], or forgets it when `null`. */
     @Synchronized
-    fun record(model: Model, minMax: FloatArray?) {
+    fun record(model: Model, minMax: FloatArray?, meshes: Map<Aabb, FramingShape> = emptyMap()) {
         if (minMax == null || minMax.size != 6) bounds.remove(model) else bounds[model] = minMax.copyOf()
+        if (meshes.isEmpty()) shapes.remove(model) else shapes[model] = meshes
     }
 
     @Synchronized
     fun forget(model: Model) {
         bounds.remove(model)
+        shapes.remove(model)
     }
 
     /** A fresh [Box] each call, as gltfio's own: a caller may change it. */

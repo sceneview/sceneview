@@ -4,6 +4,7 @@ import com.google.android.filament.Box
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
 import io.github.sceneview.math.Transform
+import io.github.sceneview.math.times
 import io.github.sceneview.model.AnimationEnvelope
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -99,6 +100,102 @@ class CameraFitToBoundsTest {
     }
 
     private val model = Aabb(center = Position(2f, 1f, -3f), halfExtent = Position(1f, 0.75f, 0.25f))
+
+    @Test
+    fun aRoundModelFillsTheShortSideAtEveryStartingYaw() {
+        val ball = Aabb(halfExtent = Position(1f))
+        val vertices = (0..60).flatMap { latitude ->
+            (0 until 120).map { direction(it * 3.0, latitude * 3.0 - 90.0) }
+        }
+        val shape = FramingShape(ball)
+        vertices.forEach { shape.add(it.x, it.y, it.z) }
+        val fov = verticalFovDegreesForFocalLength(37.0)
+        val look = stageViewDirection(28f, 18f)
+        for (aspect in listOf(9.0 / 20, 1.0, 16.0 / 9)) {
+            val widths = (0..90 step 15).map { yaw ->
+                val world = Transform(rotation = Rotation(y = yaw.toFloat()))
+                val probes = mutableListOf<Position>()
+                shape.appendTo(probes, world)
+                val fit = fitFramingPoints(ball.transformed(world), probes, look, fov, aspect, shapePadding(400f))!!
+                val image = picture(vertices, fit, fov, aspect)
+                assertTrue("centre at $yaw° on $aspect: ${image.centreX}, ${image.centreY}",
+                    abs(image.centreX) < 0.01 && abs(image.centreY) < 0.02)
+                max(image.halfWidth, image.halfHeight)
+            }
+            assertTrue("fills $widths at $aspect", widths.all { it in 0.80..0.88 })
+            assertTrue("same ball at 45 degrees: $widths", widths.max() - widths.min() < 0.025)
+        }
+    }
+
+    @Test
+    fun aTurntableFitsEvenOneLongTipUnderANonuniformParent() {
+        val box = Aabb(halfExtent = Position(3f, 2f, 1f))
+        val shape = FramingShape(box)
+        val vertices = listOf(
+            Position(3f, 2f, 1f), Position(-3f, -2f, -1f), Position(0f, 0f, 1f),
+            Position(-0.02f, 0.1f, -0.5f),
+        )
+        vertices.forEach { shape.add(it.x, it.y, it.z) }
+        val world = Transform(Position(8f, -4f, 2f), Rotation(15f, 29f, 8f), Position(2f, 3f, 1f))
+        val probes = mutableListOf<Position>()
+        shape.appendTo(probes, world)
+        for (aspect in listOf(0.45, 1.8)) {
+            val fit = fitFramingPoints(box.transformed(world), probes, direction(32.0, 18.0), 42.0, aspect, 0.15f)!!
+            for (yaw in 0 until 360 step 5) {
+                val eye = fit.target - direction(yaw.toDouble(), 18.0) * fit.distance
+                val image = picture(vertices.map { world * it }, CameraFit(eye, fit.target), 42.0, aspect)
+                assertTrue("yaw $yaw clips", abs(image.centreX) + image.halfWidth <= 1.00001)
+                assertTrue("yaw $yaw clips", abs(image.centreY) + image.halfHeight <= 1.00001)
+            }
+        }
+    }
+
+    @Test
+    fun aLongRodTurnsAboutItsMiddleEvenWhenOneEndLooksLarger() {
+        val rod = Aabb(halfExtent = Position(z = 3f))
+        val fit = fitFramingPoints(
+            rod, rod.framingProbes(FitMode.Corners), direction(30.0, 0.0), 60.0, 1.0, 0.15f,
+        )!!
+        // At a 30° half-angle the tangent distance to the 3 m sweep is 3 / sin(30°).
+        assertTrue("distance ${fit.distance}", fit.distance in 6f..6.13f)
+        assertEquals(0f, fit.target.x, 1e-5f)
+        assertEquals(0f, fit.target.z, 1e-5f)
+    }
+
+    @Test
+    fun anAutomaticSilhouetteKeepsEverySampledPoseCornerInside() {
+        val poses = listOf(
+            Aabb(Position(x = -0.5f), Position(1f, 0.3f, 1f)),
+            Aabb(Position(y = 1f), Position(0.7f, 1.8f, 1.2f)),
+        )
+        val corners = poses.flatMap { it.framingProbes(FitMode.Corners) }
+        val probes = poses.flatMap { it.framingProbes(FitMode.Silhouette) }
+        val fit = fitCameraToPoints(
+            poses.union(), probes, direction(30.0, 25.0), 52.0, 1.6,
+            0.92f, 0.92f, keepInside = corners,
+        )!!
+        val image = picture(corners, fit, 52.0, 1.6)
+        assertTrue(abs(image.centreX) + image.halfWidth <= 1.00001)
+        assertTrue(abs(image.centreY) + image.halfHeight <= 1.00001)
+    }
+
+    @Test
+    fun aCloseUpCanCrossTheTangentAndStopsAtDoubleSize() {
+        val face = Aabb(halfExtent = Position(1f, 1f, 0f))
+        fun width(padding: Float): Double {
+            val fit = fitFramingPoints(face, face.framingProbes(FitMode.Corners),
+                Position(z = -1f), 40.0, 1.0, padding)!!
+            return picture(face, fit, 40.0, 1.0).halfWidth
+        }
+        assertEquals(1.0, width(0f), 1e-5)
+        assertEquals(1.25, width(-0.2f), 1e-5)
+        assertEquals(2.0, width(-1f), 1e-5)
+        // A square can turn one metre towards the lens. Its top edge then sets the
+        // distance, even though we are looking at it straight on in the opening view.
+        val turned = 1.0 / (1.02 + tan(Math.toRadians(20.0)))
+        assertEquals(turned, width(DEFAULT_FRAMING_PADDING), 1e-5)
+        assertEquals(turned, width(Float.NaN), 1e-5)
+    }
 
     @Test
     fun filament28mmLensFramesTheModelInPortraitAndLandscape() {

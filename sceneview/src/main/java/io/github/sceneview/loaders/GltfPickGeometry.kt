@@ -289,7 +289,7 @@ internal class GltfPickGeometry private constructor(
         }
 
         /** A POSITION accessor's min / max, which glTF gives as stored, before it is normalised. */
-        private fun box(accessor: JSONObject?): DoubleArray? {
+        internal fun box(accessor: JSONObject?): DoubleArray? {
             val min = accessor?.optJSONArray("min")?.takeIf { it.length() >= 3 } ?: return null
             val max = accessor.optJSONArray("max")?.takeIf { it.length() >= 3 } ?: return null
             val unit = if (!accessor.optBoolean("normalized", false)) 1.0 else when (accessor.optInt("componentType", 0)) {

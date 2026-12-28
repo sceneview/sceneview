@@ -56,6 +56,16 @@ A scene on the stage that already passed `surfaceType = SurfaceType.Surface` sta
 is now the one of a dark screen, with a faint light around the shadow, in the light theme too.
 `SceneStage(darkBackground = false)` brings the other one back.
 
+### The default orbit fits the first model
+
+`SceneView { ModelNode(instance) }` keeps the front angle and adjusts the distance to the
+model. A camera you placed or an orbit you supplied keeps its own pose. To keep the old
+fixed distance, pass `cameraManipulator = rememberCameraManipulator(orbitHomePosition = Position(0f, 0.4f, 2.75f))`.
+
+Studio and `autoFitContent` use the static mesh shape when available. Pass
+`fitMode = FitMode.Corners` for the previous box fit. A negative `framingPadding` now
+allows a crop. Change it to `0f` for an edge-to-edge fit at the opening angle.
+
 ### Another `cameraNode` is the one that gestures move ([#6269](https://github.com/sceneview/sceneview/pull/6269))
 
 When a `SceneView` changed `cameraNode`, it showed the new camera but its manipulator and its fit

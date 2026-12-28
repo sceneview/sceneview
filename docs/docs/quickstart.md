@@ -215,6 +215,19 @@ Hit **Run** on a physical device or an emulator with OpenGL ES 3.0. On first lau
 - **Forced theme override**: shadow intensity tracks the system theme automatically; if your Activity forces dark or light mode regardless of OS setting, pass `stage = SceneStage(darkBackground = true)`.
 - **Custom lighting / camera**: from 4.88, your own light, `environment` or `cameraNode` replaces that part of the stage and keeps your screen and the shadow. Before, they turned the stage off. For custom HDRI lighting, see the [environment lighting recipe](recipes/environment-lighting.md).
 
+### Fit the model in the available space
+
+From 4.88 on Android, `SceneView { ModelNode(instance) }` starts the default orbit with the
+model in view, even when the file uses centimetres. Studio uses the same fit from three
+quarters. Leave the camera at its default pose and keep `autoCenterContent` on for the front
+view. Once you start dragging or zooming, you control the camera.
+
+The camera leaves room for a horizontal turn. A long object seen end-on can therefore
+start smaller. To fill a fixed view at its opening angle, use
+`SceneView(framingPadding = 0f) { ModelNode(instance) }`. Use a negative value such as
+`-0.1f` for an intentional close-up that can crop the edges. A panel covering the view
+belongs in `contentPadding`.
+
 ### Recenter the camera
 
 From 4.86, call `camera.recenter()` to return to the starting angle. Studio measures the

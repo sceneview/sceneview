@@ -41,6 +41,18 @@ class SceneStageTest {
     }
 
     @Test
+    fun onlyAnUnplacedDefaultOrbitCanFrameAModelWithoutAStage() {
+        fun front(untouched: Boolean = true, orbit: Boolean = true, center: Boolean = true) =
+            resolveStage(SceneStage.None, null, null, untouched, orbit, center).front
+        assertTrue(front())
+        assertFalse(front(untouched = false))
+        assertFalse(front(orbit = false))
+        assertFalse(front(center = false))
+        assertTrue(shapePadding(100f) < shapePadding(400f))
+        assertTrue(shapePadding(400f) < stagePadding(400f))
+    }
+
+    @Test
     fun `a scene nobody can turn is framed too`() {
         assertEquals(studio.copy(orbit = false), plan(orbit = false))
     }

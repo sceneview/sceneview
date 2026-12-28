@@ -64,7 +64,9 @@ import kotlin.math.sqrt
  * the content, the shadow reads the boxes of all of it on every frame of a moving scene: something
  * to know for a model of several hundred meshes.
  *
- * [None], the default of `SceneView`, is the opaque black view with the camera where it is put.
+ * [None], the default of `SceneView`, keeps the opaque black background and front view.
+ * The default orbit homes on an auto-centred model or sized splat at its first frame.
+ * Placing the camera, supplying an orbit or disabling auto-centring keeps your composition.
  *
  * What you pass to `SceneView` replaces its own part of the stage and leaves the others:
  * - **a light** (`mainLightNode`, `fillLightNode`, `null` included) replaces that light;
@@ -128,7 +130,7 @@ class SceneStage(
         /** See-through background, ground shadow, three-quarter framing. */
         val Studio = SceneStage()
 
-        /** Nothing: an opaque black background and the camera where it is put. */
+        /** Opaque black background, no ground shadow, front view with the default orbit. */
         val None = SceneStage(
             transparentBackground = false,
             groundShadow = false,
@@ -191,6 +193,10 @@ internal fun stageOrbitSlack(smallestSideDp: Float): Float = when {
 
 /** [stageFill] as the `padding` the framing functions take (`fill = 1 / (1 + padding)`). */
 internal fun stagePadding(smallestSideDp: Float): Float = 1f / stageFill(smallestSideDp) - 1f
+
+/** Once empty box corners are gone, leave about 7% per side, or 4% in a thumbnail. */
+internal fun shapePadding(smallestSideDp: Float): Float =
+    if (smallestSideDp < 160f) 1f / 0.92f - 1f else DEFAULT_FRAMING_PADDING
 
 /** From the camera to the content, for a camera [azimuthDegrees] right of front and above it. */
 internal fun stageViewDirection(azimuthDegrees: Float, elevationDegrees: Float): Direction {
@@ -261,6 +267,8 @@ internal data class StagePlan(
     val framing: Boolean,
     /** The person can turn the framed scene: `cameraManipulator` was not `null`. */
     val orbit: Boolean = true,
+    /** A default orbit can home on a model even without a studio. Keep its own lens and angle. */
+    val front: Boolean = false,
 )
 
 /**
@@ -274,6 +282,7 @@ internal fun resolveStage(
     isOpaque: Boolean?,
     leavesCamera: Boolean,
     orbit: Boolean = true,
+    autoCenterContent: Boolean = false,
 ): StagePlan {
     // Filament puts a see-through SurfaceView over the whole window, in front of the buttons the app
     // draws on the scene: it is the caller's choice, never the stage's.
@@ -286,6 +295,7 @@ internal fun resolveStage(
         groundShadow = stage.groundShadow,
         framing = stage.framing && leavesCamera,
         orbit = orbit,
+        front = stage == SceneStage.None && autoCenterContent && leavesCamera && orbit,
     )
 }
 
@@ -329,6 +339,26 @@ internal class StageState {
         StagePlan(SurfaceType.Surface, isOpaque = true, seeThrough = false, groundShadow = false, framing = false)
     )
 
+    private var hasSubject = false
+
+    /** A single framing decision for gestures, recentering and the frame loop. */
+    fun applyPlan(base: StagePlan) {
+        plan = if (base.front) base.copy(framing = hasSubject) else base
+    }
+
+    /** Called with the roots actually entering Filament, before their very first frame. */
+    fun contentChanged(nodes: List<Node>) {
+        val subject = nodes.any { it.isFramingSubject }
+        if (subject == hasSubject) return
+        hasSubject = subject
+        if (!plan.front) return
+        if (!subject) {
+            giveLensBack()
+            clear()
+        }
+        applyPlan(plan)
+    }
+
     /**
      * The orbit that starts from the framed pose. It replaces the default manipulator, whose home
      * is where the camera stood before there was anything to frame.
@@ -346,7 +376,10 @@ internal class StageState {
 
     /** The lens and the clip planes the camera had before the stage gave it its own. */
     private var callerLens: Lens? = null
-    private class Lens(val millimeters: Double, val clip: ClipPlanes)
+    private class Lens(val camera: CameraNode) {
+        val millimeters = camera.lensMillimeters
+        val clip = ClipPlanes(camera.near, camera.far)
+    }
 
     /** Where the camera was left by the stage, or found, while nothing of `SceneView` moves it. */
     private var restingPose: Transform? = null
@@ -446,12 +479,13 @@ internal class StageState {
             val clip = ClipPlanes(cameraNode.near, cameraNode.far)
             takenCameras[cameraNode] = TakenCamera(orbit, clip, framedNodes)
         }
-        giveLensBack(cameraNode)
+        giveLensBack()
         clear()
     }
 
-    private fun giveLensBack(cameraNode: CameraNode) {
+    private fun giveLensBack() {
         val lens = callerLens ?: return
+        val cameraNode = lens.camera
         callerLens = null
         // A lens assigned since the framing is the app's.
         if (cameraNode.lensMillimeters == StageLook.focalLengthMillimeters) {
@@ -463,9 +497,9 @@ internal class StageState {
 
     private fun setLens(cameraNode: CameraNode) {
         if (callerLens != null) return
-        callerLens = Lens(cameraNode.lensMillimeters, ClipPlanes(cameraNode.near, cameraNode.far))
+        callerLens = Lens(cameraNode)
         // A lens the caller chose is framed as it is.
-        if (cameraNode.lensMillimeters == DEFAULT_FOCAL_LENGTH) {
+        if (!plan.front && cameraNode.lensMillimeters == DEFAULT_FOCAL_LENGTH) {
             cameraNode.focalLength = StageLook.focalLengthMillimeters
         }
     }
@@ -480,7 +514,7 @@ internal class StageState {
         settled = true // No framing to wait for: the ground lies under the content as it is.
         cameraNode.isFramedByStage = false
         // Whether the first move comes before or after the framing, the camera is the app's whole.
-        giveLensBack(cameraNode)
+        giveLensBack()
         return true
     }
 
@@ -549,21 +583,29 @@ internal class StageState {
             settled = false
             ground?.hide()
         }
-        val padding = if (framingPadding == DEFAULT_FRAMING_PADDING) {
-            stagePadding(min(viewportWidth, viewportHeight) / density)
+        val smallestSideDp = min(viewportWidth, viewportHeight) / density
+        val padding = if (!plan.front && framingPadding == DEFAULT_FRAMING_PADDING) {
+            stagePadding(smallestSideDp)
         } else {
             framingPadding
         }
-        val direction = stageViewDirection(
+        val modelPadding = if (framingPadding == DEFAULT_FRAMING_PADDING) {
+            shapePadding(smallestSideDp)
+        } else framingPadding
+        val direction = if (plan.front) {
+            val y = DefaultCameraNode.DEFAULT_Y
+            val z = DefaultCameraNode.DEFAULT_Z
+            Direction(0f, -y, -z) * (1f / sqrt(y * y + z * z))
+        } else stageViewDirection(
             StageLook.cameraAzimuthDegrees, StageLook.cameraElevationDegrees
         )
         val framed = if (autoCentered) {
             fitState.maybeFitAutoCentered(
-                cameraNode, contentRoots.first(), padding, fitMode, animationEnvelope, direction
+                cameraNode, contentRoots.first(), padding, fitMode, animationEnvelope, direction, modelPadding
             )
         } else {
             fitState.maybeFitFrom(
-                cameraNode, contentRoots, padding, fitMode, animationEnvelope, direction
+                cameraNode, contentRoots, padding, fitMode, animationEnvelope, direction, modelPadding
             )
         }
         if (!framed) return false
@@ -573,18 +615,21 @@ internal class StageState {
         // The tight fit is for this side of the content. An orbit must not push a long object far
         // out of the view, so the camera stands no closer than a share of the distance that holds
         // every side.
-        val orbitSafe = fitDistanceForBounds(
+        // A mesh shape already has its own turning room. Lifting a fitted animation envelope
+        // could crop a pose. A requested close-up must also survive here.
+        val adjustBox = !fitState.fittedSubject && padding > 0f && !plan.front
+        val orbitSafe = if (adjustBox) fitDistanceForBounds(
             bounds = bounds,
             verticalFovDegrees = framingVerticalFovDegrees(cameraNode.focalLength),
             aspect = cameraNode.getViewPortAspect(),
             padding = StageLook.orbitPadding,
             elevationDegrees = StageLook.cameraElevationDegrees.toDouble(),
-        )
-        val smallestSideDp = min(viewportWidth, viewportHeight) / density
+        ) else 0f
         val distance = max(tight.distance, orbitSafe * stageOrbitSlack(smallestSideDp))
         // Looking a little above the middle: the content sits lower, where its shadow is, and
         // leaves the top of a card to what the app writes there.
-        val target = tight.target + Position(y = bounds.extents.y * StageLook.targetLift)
+        val target = if (adjustBox) tight.target + Position(y = bounds.extents.y * StageLook.targetLift)
+            else tight.target
         val fit = CameraFit(eye = target - direction * distance, target = target)
 
         // A resize during the return can still change its destination. Another subject is framed at
@@ -676,6 +721,7 @@ internal fun rememberStageState(
     stage: SceneStage,
     surfaceType: SurfaceType?,
     isOpaque: Boolean?,
+    autoCenterContent: Boolean,
     engine: Engine,
     materialLoader: MaterialLoader,
     modelLoader: ModelLoader,
@@ -696,8 +742,9 @@ internal fun rememberStageState(
         leavesCamera = unplaced &&
             (cameraManipulator == null || StageDefaults.isDefault(cameraManipulator)),
         orbit = cameraManipulator != null,
+        autoCenterContent = autoCenterContent,
     )
-    state.plan = plan
+    state.applyPlan(plan)
     state.isDark = stage.darkBackground ?: when {
         // What lies behind the ground is the sky, a black view or the app's screen.
         environment.hasSky -> false
@@ -706,13 +753,13 @@ internal fun rememberStageState(
     }
     state.density = LocalDensity.current.density
 
-    DisposableEffect(state, cameraNode, plan.framing) {
-        if (plan.framing) {
+    DisposableEffect(state, cameraNode, plan.framing, plan.front) {
+        if (plan.framing || plan.front) {
             state.attach(cameraNode, firstPose)
             requestRender()
         }
         onDispose {
-            if (plan.framing) {
+            if (plan.framing || plan.front) {
                 state.detach(cameraNode)
                 requestRender()
             }
