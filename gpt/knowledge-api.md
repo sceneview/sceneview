@@ -1313,7 +1313,7 @@ Column {
   another. A tap that comes first is answered once those under the finger are read, or 2 seconds later
   by their boxes. If a new tap comes meanwhile, only that one is answered. From 4.88, pausing
   the scene or the AR session cancels pending part taps, even during the read. The visible
-  meshes and listeners at finger down determine the pick. Hiding or removing the target
+  meshes and listeners at finger down determine the pick. Hiding or destroying the target
   cancels the tap without passing it to a model behind it.
 - Picked by the box of each part instead: a Draco or meshopt model, one of more than a million
   triangles, one asked about once the others keep 24 MB of triangles, and one that cannot be read

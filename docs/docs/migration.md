@@ -67,7 +67,7 @@ for example `Node(apply = { collisionShape = io.github.sceneview.collision.Spher
 To enlarge a model's touch area, set `collisionShape` on the model itself.
 
 `onTap`, `onPlaneTap` and `onPartTap` each have to stay enabled from finger down to delivery.
-Recomposition can update an active callback. Hiding or removing the target cancels its tap
+Recomposition can update an active callback. Hiding or destroying the target cancels its tap
 without passing it to the object or plane behind it. Pausing the scene or the AR session
 cancels pending taps, including `onPartTap` while the mesh loads. Existing `onGestureListener`
 and node callbacks still arrive.

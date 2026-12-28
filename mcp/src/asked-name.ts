@@ -272,7 +272,8 @@ export function callExample({ owner, name }: AskedName): string | undefined {
       "// A touchable node blocks a plane behind it. hit.plane?.type tells a floor from a wall. For no wall at all: planeFindingMode = Config.PlaneFindingMode.HORIZONTAL.",
     ].join("\n");
   }
-  if (name === "onPlaneTap" && (!owner || owner === "ARSceneView")) {
+  // The Swift name is the one a model remembers.
+  if ((name === "onPlaneTap" || name === "onTapOnPlane") && (!owner || owner === "ARSceneView")) {
     return [
       "// Android 4.88. A tracked plane inside its polygon within five meters, on a confirmed tap beside a node.",
       "import com.google.ar.core.Plane",
