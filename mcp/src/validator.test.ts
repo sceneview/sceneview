@@ -1319,6 +1319,18 @@ describe("symbols/unknown-parameter", () => {
     expect(unknown("Scene(engine = engine, childNodes = nodes)")).toEqual([]);
   });
 
+  it("accepts camera listening by default and the two audio overrides", () => {
+    expect(
+      validateCode(`import io.github.sceneview.audio.AudioListener
+import io.github.sceneview.audio.SpatialAudioNode
+ARSceneView {
+    SpatialAudioNode(source = sound, loop = true)
+    AudioListener(position = Position())
+    SpatialAudioNode(source = music, pauseOnStop = false)
+}`)
+    ).toEqual([]);
+  });
+
   it("checks the composables the compact surface leaves out", () => {
     const issue = validateCode("SpatialAudioNode(source = sound, handleFocus = true)").find(
       (i) => i.rule === RULE

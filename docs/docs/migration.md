@@ -31,6 +31,12 @@ support the project on [Open Collective](https://opencollective.com/sceneview).
 
 ## SceneView 4.87.x → 4.88 (Android)
 
+### Spatial audio follows the screen and camera
+
+Remove the lifecycle effect and the per-frame camera listener update. To keep managing playback
+yourself, pass `pauseOnStop = false` to `SpatialAudioNode`. For ears at the origin that turn with
+the camera, put `AudioListener(position = Position())` inside the scene.
+
 ### `SceneStage.Studio` stays when you pass a camera or a light ([#6261](https://github.com/sceneview/sceneview/pull/6261))
 
 In a call with a `stage`, your `environment`, lights, `cameraNode`, `cameraManipulator` or `isOpaque`

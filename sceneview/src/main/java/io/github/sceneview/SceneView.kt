@@ -1525,7 +1525,7 @@ fun SceneView(
                 nodeRemover = nodeManager::removeNode
             )
         }
-        scope.content()
+        sceneRenderer.ProvideSceneAudio(cameraNode, lifecycle) { scope.content() }
     }
 }
 

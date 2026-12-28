@@ -1,15 +1,18 @@
 package io.github.sceneview.audio
 
-import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import dev.romainguy.kotlin.math.length
 import dev.romainguy.kotlin.math.normalize
+import io.github.sceneview.BindPlayback
+import io.github.sceneview.LocalAudioEngine
+import io.github.sceneview.LocalAudioLifecycle
 import io.github.sceneview.NodeScope
 import io.github.sceneview.SceneScope
 import io.github.sceneview.math.Position
+import io.github.sceneview.node.Node
 import io.github.sceneview.releaseOnExit
 
 /**
@@ -26,28 +29,12 @@ import io.github.sceneview.releaseOnExit
  * with the same [AudioSource]. The gain and the left / right pan follow the listener: no HRTF and no head
  * tracking, on every supported API level. A `Spatializer` backend (API 33+) is planned in #1900.
  *
- * Move the listener with [setSpatialAudioListenerPose] from the `onFrame` of the `SceneView`:
+ * Each scene listens from its camera. Use [AudioListener] to listen from another point.
+ * Playback pauses when the scene stops and resumes on start unless paused, stopped or finished.
  *
  * ```kotlin
- * SceneView(
- *     cameraNode = cameraNode,
- *     onFrame = {
- *         val pose = cameraNode.worldTransform
- *         setSpatialAudioListenerPose(
- *             position = cameraNode.worldPosition,
- *             forward = Position(-pose.z.x, -pose.z.y, -pose.z.z),
- *             up = Position(pose.y.x, pose.y.y, pose.y.z),
- *         )
- *     },
- * ) {
- *     rememberAudioSource("audio/bell.wav")?.let { source ->
- *         SpatialAudioNode(
- *             source = source,
- *             position = Position(z = -2f),
- *             falloff = AudioFalloff.Inverse(refDistance = 1f, maxDistance = 20f),
- *             loop = true
- *         )
- *     }
+ * SceneView {
+ *     rememberAudioSource("audio/bell.wav")?.let { SpatialAudioNode(it, loop = true) }
  * }
  * ```
  *
@@ -58,7 +45,7 @@ import io.github.sceneview.releaseOnExit
  * @param falloff    Distance-attenuation curve. Defaults to
  *                   [AudioFalloff.Inverse] which is the physically-realistic choice.
  * @param loop       Whether the asset loops at end. Default `false`.
- * @param autoPlay   Start playback immediately on first composition. Default `true`.
+ * @param autoPlay   Play when first composed on a started screen. Default `true`.
  * @param volume     Base linear gain in `[0f, 1f]` multiplied with the falloff curve.
  *                   Default `1f`.
  * @param pitch      Playback pitch and speed multiplier, clamped to `[0.5f, 2f]`. Defaults to `1f`.
@@ -84,12 +71,31 @@ fun SceneScope.SpatialAudioNode(
     handleAudioFocus: Boolean = false,
     apply: AudioController.() -> Unit = {},
     content: (@Composable NodeScope.() -> Unit)? = null,
+) = SpatialAudioNode(source, position, falloff, loop, autoPlay, volume, pitch, handleAudioFocus, true, apply, content)
+
+/** Pass `pauseOnStop = false` to manage playback across screen stops yourself. */
+@Composable
+fun SceneScope.SpatialAudioNode(
+    source: AudioSource,
+    position: Position = Position(x = 0f),
+    falloff: AudioFalloff = AudioFalloff.Inverse(refDistance = 1f, maxDistance = 100f),
+    loop: Boolean = false,
+    autoPlay: Boolean = true,
+    volume: Float = 1f,
+    pitch: Float = 1f,
+    handleAudioFocus: Boolean = false,
+    pauseOnStop: Boolean,
+    apply: AudioController.() -> Unit = {},
+    content: (@Composable NodeScope.() -> Unit)? = null,
 ) {
+    val audio = LocalAudioEngine.current ?: remember { SpatialAudioEngine() }
+    val lifecycle = if (pauseOnStop) LocalAudioLifecycle.current else null
     // Only carries the children: the sound follows the `position` parameter, not this node.
     Node(position = position) {
-        val player = remember(source, handleAudioFocus) {
+        val player = remember(audio, source, handleAudioFocus) {
             SpatialAudioPlayer(
                 source = source,
+                audio = audio,
                 initialFalloff = falloff,
                 initialLoop = loop,
                 initialVolume = volume,
@@ -98,6 +104,7 @@ fun SceneScope.SpatialAudioNode(
             )
         }.releaseOnExit { it.destroy() }
 
+        player.BindPlayback(lifecycle)
         SideEffect { apply(player) }
 
         SideEffect {
@@ -109,7 +116,7 @@ fun SceneScope.SpatialAudioNode(
         }
 
         DisposableEffect(player) {
-            SpatialAudioEngine.register(player)
+            audio.register(player)
             if (autoPlay) player.play()
             onDispose {} // releaseOnExit unregisters and destroys the player, even on abandonment.
         }
@@ -136,38 +143,31 @@ fun SceneScope.SpatialAudioNode(
     content: (@Composable NodeScope.() -> Unit)? = null,
 ) = SpatialAudioNode(source, position, falloff, loop, autoPlay, volume, pitch, false, apply, content)
 
-/**
- * Declares that the [SpatialAudioNode]s of this scene are heard from the camera.
- *
- * It does **not** move the listener yet: call [setSpatialAudioListenerPose] from the `onFrame` of the
- * `SceneView`, as in the example of [SpatialAudioNode]. Following the camera by itself, and
- * [AudioListenerSource.Anchor], which only logs a warning today, are the second phase of
- * [#1900](https://github.com/sceneview/sceneview/issues/1900).
- *
- * @param source Where the virtual ears sit. Default [AudioListenerSource.Camera].
- */
+/** Follow a node instead of this scene's camera. Removing the listener restores the camera. */
 @Composable
-fun SceneScope.AudioListener(
-    source: AudioListenerSource = AudioListenerSource.Camera,
-) {
-    remember(source) {
-        when (source) {
-            is AudioListenerSource.Camera -> Unit
-            is AudioListenerSource.Anchor -> Log.w(TAG, "Anchor listener — phase 2 (#1900) — falling back to camera")
-        }
+fun SceneScope.AudioListener(source: AudioListenerSource = AudioListenerSource.Camera) {
+    BindListener(anchor = (source as? AudioListenerSource.Anchor)?.node)
+}
+
+/** Listen at a world [position] and turn with the camera, for example at the center of an orbit. */
+@Composable
+fun SceneScope.AudioListener(position: Position) {
+    BindListener(position = position)
+}
+
+@Composable
+private fun BindListener(anchor: Node? = null, position: Position? = null) {
+    val audio = LocalAudioEngine.current
+    DisposableEffect(audio, anchor, position) {
+        audio?.follow(anchor, position)
+        onDispose { audio?.follow() }
     }
 }
 
 /**
- * Moves the listener, so that every [SpatialAudioNode] fades and pans relative to it. Call it from the
- * `onFrame` of a `SceneView`, as in the example of [SpatialAudioNode].
- *
- * The vectors are in world space and need not be unit-length. The web `setSpatialAudioListenerPose` takes the
- * same `(position, forward, up)`.
- *
- * @param position World position of the virtual ears.
- * @param forward  Direction the listener is facing.
- * @param up       The listener's up direction.
+ * Manually sets the world pose for every scene currently on screen.
+ * This overrides camera tracking until [AudioListener] changes or the scene goes away.
+ * Prefer [AudioListener] for a scene of its own.
  */
 fun setSpatialAudioListenerPose(
     position: Position,
@@ -175,5 +175,5 @@ fun setSpatialAudioListenerPose(
     up: Position,
 ) {
     val direction = if (length(forward) > 1e-4f) normalize(forward) else Position(z = -1f)
-    SpatialAudioEngine.setListenerPose(position, rightFromForwardUp(direction, up))
+    SpatialAudioEngine.setManualPose(position, rightFromForwardUp(direction, up))
 }

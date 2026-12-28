@@ -651,7 +651,7 @@ allows `https://sceneview.dev`.
 
 | Feature | Android | Web (`sceneview-web`) |
 |---|---|---|
-| **Spatial audio** | `SpatialAudioNode(source = …)`. You move the listener: `setSpatialAudioListenerPose(…)` from `onFrame` | Not in the npm package: use the browser's Web Audio API |
+| **Spatial audio** | [`SpatialAudioNode(source = …)`](recipes/spatial-audio.md) listens from the 3D or AR camera and pauses with the screen (4.88) | Not in the npm package: use the browser's Web Audio API |
 | **Haptics** | `rememberHapticFeedback()` returns a `SceneViewHaptic` | `sceneview.haptic.light()`, `.success()`, `.continuous(intensity, durationMs)`. No effect in a browser without the [Vibration API](https://developer.mozilla.org/docs/Web/API/Navigator/vibrate), and the intensity is ignored |
 
 ---

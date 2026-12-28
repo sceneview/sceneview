@@ -19,48 +19,27 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.lifecycle.compose.LifecycleStartEffect
 import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
-import io.github.sceneview.audio.AudioController
+import io.github.sceneview.audio.AudioListener
 import io.github.sceneview.audio.SpatialAudioNode
 import io.github.sceneview.audio.rememberAudioSource
-import io.github.sceneview.audio.setSpatialAudioListenerPose
 import io.github.sceneview.math.Position
-import io.github.sceneview.rememberCameraNode
-import io.github.sceneview.rememberEngine
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
 @Composable
 fun OrbitingSound() {
-    val engine = rememberEngine()
-    val camera = rememberCameraNode(engine)
-    val bell = rememberAudioSource("audio/bell.wav")
-    var player by remember { mutableStateOf<AudioController?>(null) }
-    // Without this, the loop rings on after the app leaves the screen.
-    LifecycleStartEffect(player) {
-        player?.play()
-        onStopOrDispose { player?.pause() }
-    }
-
     SceneView(
         modifier = Modifier.fillMaxSize(),
-        engine = engine,
-        cameraNode = camera,
         stage = SceneStage.Studio,
         autoCenterContent = false,
-        onFrame = {
-            // Your ears stay in the center and turn with the camera.
-            setSpatialAudioListenerPose(Position(), camera.forwardDirection, camera.upDirection)
-        },
     ) {
+        AudioListener(position = Position())
         val blue = remember(materialLoader) { materialLoader.createColorInstance(Color(0xFF1346D1)) }
         val gold = remember(materialLoader) { materialLoader.createColorInstance(Color(0xFFFFB443)) }
         val angle by rememberInfiniteTransition().animateFloat(
@@ -75,8 +54,8 @@ fun OrbitingSound() {
         )
         SphereNode(radius = 0.05f, materialInstance = gold)
         SphereNode(radius = 0.09f, materialInstance = gold, position = position)
-        bell?.let {
-            SpatialAudioNode(source = it, position = position, loop = true, apply = { player = this })
+        rememberAudioSource("audio/bell.wav")?.let {
+            SpatialAudioNode(source = it, position = position, loop = true)
         }
     }
 }
@@ -84,7 +63,5 @@ fun OrbitingSound() {
 
 ## What moves the sound
 
-- The stage frames the scene with your camera: from 4.88, you can pass one just to read where it looks.
-- The listener sits in the center of the disc and turns with the camera. A camera that looks at the whole scene stands too far away for the sound to change ears. In a first-person view, listen from the camera: replace `Position()` with `camera.worldPosition`.
-- Give the sphere and the sound the same `position`, in world space. Moving a parent node alone leaves the sound behind.
-- `apply` hands you the `AudioController`: `play`, `pause`, `stop` and `seekTo`.
+- From 4.88, sounds follow the scene's camera and pause when the screen stops. Here `AudioListener(position = Position())` puts your ears at the center of the orbit so the bell passes each ear. Omit it to listen from the camera in 3D or AR.
+- Give the sphere and the sound the same world `position`. Moving a parent node alone leaves the sound behind.

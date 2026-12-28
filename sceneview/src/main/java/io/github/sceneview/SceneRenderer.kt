@@ -18,6 +18,7 @@ import com.google.android.filament.View
 import com.google.android.filament.Viewport
 import com.google.android.filament.android.DisplayHelper
 import com.google.android.filament.android.UiHelper
+import io.github.sceneview.audio.SpatialAudioEngine
 import io.github.sceneview.utils.SurfaceMirrorer
 import java.lang.ref.WeakReference
 import java.util.concurrent.atomic.AtomicReference
@@ -53,6 +54,8 @@ class SceneRenderer(
     val view: View,
     private val renderer: Renderer
 ) {
+    internal var spatialAudio: SpatialAudioEngine? = null
+
     // ── Surface / SwapChain state ────────────────────────────────────────────────────────────────
 
     /** Current swap chain — set when the surface is ready, cleared when destroyed. */
@@ -309,6 +312,7 @@ class SceneRenderer(
         }
 
         onBeforeRender()
+        spatialAudio?.updateListener()
 
         if (shouldPresent?.invoke() == false) {
             // Still drain: the queue's grace periods are counted in frames of the engine, and a

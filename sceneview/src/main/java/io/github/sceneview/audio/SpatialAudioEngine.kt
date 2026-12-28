@@ -6,6 +6,8 @@ import dev.romainguy.kotlin.math.dot
 import dev.romainguy.kotlin.math.length
 import dev.romainguy.kotlin.math.normalize
 import io.github.sceneview.math.Position
+import io.github.sceneview.math.Transform
+import io.github.sceneview.node.Node
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -22,39 +24,67 @@ internal interface AudioListenerTarget {
     )
 }
 
-/**
- * Process-wide registry that keeps every live [SpatialAudioPlayer] in sync with the listener pose.
- *
- * Android's `MediaPlayer`s share no listener: the gain and L/R pan of each source are recomputed and pushed
- * every time the listener moves. One pose is kept for all the `SceneView`s of the process, the last one set.
- */
-internal object SpatialAudioEngine {
-
+/** One listener per scene. A camera move never changes the mix in a neighboring view. */
+internal class SpatialAudioEngine {
     private val players = mutableListOf<AudioListenerTarget>()
-    private var listenerPosition: Position = Position(x = 0f)
-    private var listenerRight: Position = Position(x = 1f)
+    private var listenerPosition = Position()
+    private var listenerRight = Position(x = 1f)
+    private var lastTransform: Transform? = null
+    private var manual = false
+    private var anchor: Node? = null
+    private var fixedPosition: Position? = null
+    var camera: Node? = null
+        set(value) {
+            field = value
+            // A manual pose may arrive while the scene's first asset is still loading.
+            if (value != null) live.add(this) else if (players.isEmpty()) live.remove(this)
+            updateListener()
+        }
 
-    /** Test hook: number of registered players. */
     internal val registeredPlayerCount: Int get() = players.size
 
     @MainThread
     fun register(player: AudioListenerTarget) {
-        if (player !in players) players.add(player)
-        // Otherwise the player starts at full volume, until the listener moves.
+        if (player in players) return
+        // The first sample can play before the first frame, even in a parked scene.
+        sampleListener()
+        players.add(player)
+        live.add(this)
         refreshPlayer(player)
     }
 
     @MainThread
     fun unregister(player: AudioListenerTarget) {
         players.remove(player)
+        if (players.isEmpty() && camera == null) live.remove(this)
     }
 
-    /**
-     * Moves the listener. Called by [setSpatialAudioListenerPose].
-     *
-     * @param position World-space position of the virtual ears.
-     * @param right    Unit vector pointing to the listener's right (used for L/R pan).
-     */
+    @MainThread
+    fun follow(anchor: Node? = null, position: Position? = null) {
+        this.anchor = anchor
+        fixedPosition = position
+        manual = false
+        lastTransform = null
+        updateListener()
+    }
+
+    /** After the orbit, flight or AR camera has moved. No transform read for a silent scene. */
+    @MainThread
+    fun updateListener() {
+        if (players.isNotEmpty()) sampleListener()
+    }
+
+    private fun sampleListener() {
+        if (manual) return
+        val node = anchor?.takeUnless { it.isDestroyed } ?: camera ?: return
+        if (node.isDestroyed) return
+        val transform = node.worldTransform
+        if (transform === lastTransform) return
+        lastTransform = transform
+        val right = rightFromForwardUp(-transform.z.xyz, transform.y.xyz)
+        setListenerPose(fixedPosition ?: node.worldPosition, right)
+    }
+
     @MainThread
     fun setListenerPose(position: Position, right: Position) {
         listenerPosition = position
@@ -62,17 +92,21 @@ internal object SpatialAudioEngine {
         for (i in players.indices) refreshPlayer(players[i])
     }
 
-    /** Pushes the last listener pose to [player] alone, for when its own position or volume changed. */
     @MainThread
     fun refreshPlayer(player: AudioListenerTarget) {
         player.updateFromListener(listenerPosition, listenerRight)
     }
 
-    /** Test hook: back to no player and the initial listener pose. */
-    internal fun resetForTest() {
-        players.clear()
-        listenerPosition = Position(x = 0f)
-        listenerRight = Position(x = 1f)
+    companion object {
+        // Only the original, process-wide setter needs to reach other scenes.
+        private val live = mutableSetOf<SpatialAudioEngine>()
+
+        fun setManualPose(position: Position, right: Position) {
+            for (scene in live) {
+                scene.manual = true
+                scene.setListenerPose(position, right)
+            }
+        }
     }
 }
 
