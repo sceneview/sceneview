@@ -13,6 +13,7 @@ describe("findSample", () => {
     ["augmented image", "ar-augmented-image"],
     ["wall placement", "ar-wall-placement"],
     ["Model Viewer", "model-viewer"],
+    ["Product Configurator", "product-configurator"],
   ])("%s is %s", (asked, id) => {
     expect(findSample(asked)?.id).toBe(id);
   });
@@ -39,6 +40,8 @@ describe("the samples it proposes", () => {
   });
 
   it("puts the closest first, Android unless the question names another platform", () => {
+    expect(closestSamples("annotations on a 3D model in Compose")[0].id).toBe("hotspots");
+    expect(listSamples("annotations")).toContain("`hotspots`");
     expect(closestSamples("hang a picture on the wall")[0].id).toBe("ar-wall-placement");
     expect(closestSamples("animation").map(({ id }) => id)).toContain("animated-model");
     expect(closestSamples("physics").every(({ id }) => !id.startsWith("ios-"))).toBe(true);

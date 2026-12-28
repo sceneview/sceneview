@@ -132,7 +132,6 @@ import io.github.sceneview.ar.arcore.createAnchorOrNull
 import io.github.sceneview.ar.arcore.firstByTypeOrNull
 import io.github.sceneview.math.Position
 import io.github.sceneview.rememberModelInstance
-import io.github.sceneview.rememberOnGestureListener
 
 private enum class Product(val asset: String) {
     Chair("models/chair.glb"),
@@ -150,8 +149,6 @@ private fun Frame.upwardPlaneHit(event: MotionEvent): HitResult? {
 fun FurnitureCatalog() {
     var selected by remember { mutableStateOf(Product.Chair) }
     val pieces = remember { mutableStateListOf<PlacedPiece>() }
-    // Written on every camera frame: a plain array, not Compose state.
-    val latestFrame = remember { arrayOfNulls<Frame>(1) }
 
     Column(Modifier.fillMaxSize()) {
         Row {
@@ -174,25 +171,13 @@ fun FurnitureCatalog() {
         ARSceneView(
             modifier = Modifier.fillMaxSize(),
             planeFindingMode = Config.PlaneFindingMode.HORIZONTAL,
-            onSessionCreated = {
-                latestFrame[0] = null
-                pieces.clear()
+            onSessionCreated = { pieces.clear() },
+            onSessionFailure = { pieces.clear() },
+            onTapOnPlane = { hit, plane ->
+                if (plane.type == Plane.Type.HORIZONTAL_UPWARD_FACING) {
+                    hit.createAnchorOrNull()?.let { pieces.add(PlacedPiece(selected, it)) }
+                }
             },
-            onSessionUpdated = { _, frame -> latestFrame[0] = frame },
-            onSessionPaused = { latestFrame[0] = null },
-            onSessionFailure = {
-                latestFrame[0] = null
-                pieces.clear()
-            },
-            onGestureListener = rememberOnGestureListener(
-                onSingleTapConfirmed = { event, node ->
-                    if (node == null) {
-                        latestFrame[0]?.upwardPlaneHit(event)?.createAnchorOrNull()?.let { anchor ->
-                            pieces.add(PlacedPiece(selected, anchor))
-                        }
-                    }
-                },
-            ),
         ) {
             pieces.forEach { piece ->
                 key(piece.initialAnchor) {
@@ -223,6 +208,7 @@ fun FurnitureCatalog() {
 }
 ```
 
+- **Tap a floor or table.** From 4.88, `onTapOnPlane` skips touchable nodes and accepts only a tracked plane within five meters and inside its polygon. The type check excludes ceilings.
 - **Drag with one finger.** The model leaves `isPositionEditable` at its default of `false`, so the drag reaches its editable `AnchorNode`. The anchor's `moveHitTest` accepts only hits inside a tracked upward-facing plane.
 - **Flick and release.** From 4.86, SceneView calls `moveHitTest` on each step. A miss or a hit on another surface stops the slide. For example, a chair sliding across the floor stops before it can jump onto a table. Return `false` from the node's `onMove` to stop it sooner. The node re-anchors at the last accepted position, using a world anchor if the plane is unavailable.
 - **Twist with two fingers.** The model's built-in rotation gesture turns around its local Y axis. On an upward-facing plane, an upright model turns around the room's vertical axis. While you drag, the anchor takes the pose of each plane hit, so its heading can change, and the piece keeps that heading after release because the node re-anchors at its current pose. The model keeps its own twist relative to the anchor.

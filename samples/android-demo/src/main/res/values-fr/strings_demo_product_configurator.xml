@@ -4,6 +4,8 @@
     <string name="demo_product_configurator_subtitle">Touchez une pièce pour changer sa couleur ou sa finition</string>
     <string name="product_configurator_loading">Chargement du chronographe…</string>
     <string name="product_configurator_tap_hint">Touchez une pièce de la montre</string>
+    <string name="product_configurator_crown_note">Couronne. Essayez la finition brossée. Les poussoirs métalliques changent aussi.</string>
+    <string name="product_configurator_bezel_note">Lunette. Changez la couleur du boîtier et regardez les quatre grands chiffres changer aussi.</string>
     <string name="product_configurator_part_selected">%1$s</string>
     <string name="product_configurator_part_summary_one">%1$s · %2$s</string>
     <string name="product_configurator_part_summary_both">%1$s · %3$s · %2$s</string>

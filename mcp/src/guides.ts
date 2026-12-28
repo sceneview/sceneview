@@ -180,7 +180,7 @@ suspend fun loadOwnBytes(context: Context, modelLoader: ModelLoader, path: Strin
 
 ### ARCore Threading
 - \`Session.update()\` must run on the main thread (SceneView handles this via \`onSessionUpdated\`).
-- \`createAnchorOrNull()\` on an ARCore hit from \`frame.hitTest(event)\` is safe on the main thread (gesture callbacks such as \`onSingleTapConfirmed\` run on main).
+- \`ARSceneView(onTap = { hit -> hit.createAnchorOrNull()?.let { anchor = it } })\` runs on the main thread. Use the hit during the callback.
 - Cloud anchor hosting/resolving is async — SceneView's \`CloudAnchorNode\` handles the callbacks correctly.
 
 ---

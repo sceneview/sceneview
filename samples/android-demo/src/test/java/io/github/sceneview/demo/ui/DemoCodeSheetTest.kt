@@ -45,8 +45,8 @@ class DemoCodeSheetTest {
     fun everyLinkedDemoHasItsRecipeInTheApp() {
         val linked = ALL_DEMOS.filter { it.recipe != null }
         assertTrue("Expected at least 10 linked demos", linked.size >= 10)
-        // The Model Viewer's Park and wall placement each have their own recipe.
-        val modeRecipes = setOf("multi-model", "ar-wall-placement")
+        // Park, wall placement and the points of the configurator are modes with their own recipe.
+        val modeRecipes = setOf("multi-model", "ar-wall-placement", "hotspots")
         assertEquals(linked.map { it.recipe }.toSet() + modeRecipes, DemoRecipes.all.map { it.slug }.toSet())
         for (demo in linked) assertEquals(demo.recipe, DemoRecipes.forDemo(demo)?.slug)
         for (recipe in DemoRecipes.all) {

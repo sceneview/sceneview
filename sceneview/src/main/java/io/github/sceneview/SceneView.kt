@@ -221,6 +221,10 @@ import io.github.sceneview.node.setEnvironmentLight
  * @param surfaceMirrorer       Mirrors every rendered frame to additional [android.view.Surface]s
  *                              — attach a `MediaRecorder` input surface for clean in-app video
  *                              recording (no MediaProjection). Use [rememberSurfaceMirrorer].
+ * @param onTap                 One confirmed single tap, including a miss. [SceneTap.node] and
+ *                              [SceneTap.worldPosition] come from the collision at finger down.
+ *                              Runs after [onGestureListener]. See [SceneScope.ModelNode] for
+ *                              picking a part of a mesh with `onPartTap`.
  * @param onGestureListener     Gesture callbacks — tap, double-tap, drag, pinch, etc.
  * @param onTouchEvent          Raw touch event callback with optional hit-test result.
  * @param activity              Host [ComponentActivity] (auto-resolved from [LocalContext]).
@@ -552,6 +556,7 @@ fun SceneView(
     cameraState: SceneCameraState? = null,
     /** Play and scrub a world-space camera path. Remove it to return to the manipulator. */
     cameraPath: CameraPathPlayer? = null,
+    onTap: ((hit: SceneTap) -> Unit)? = null,
     /**
      * Declare scene nodes using the [SceneScope] DSL.
      */
@@ -1039,6 +1044,11 @@ fun SceneView(
         cameraNode.onViewportChanged = ::sizeManipulator
         gestureDetector.listener = onGestureListener
         gestureDetector.collisionSystem = collisionSystem
+    }
+    if (onTap != null) {
+        SceneTapEffect(gestureDetector, lifecycle) { down, hit ->
+            onTap(SceneTap(down.x, down.y, hit?.node, hit?.getWorldPosition()))
+        }
     }
     DisposableEffect(cameraNode) {
         onDispose { cameraNode.onViewportChanged = null }
@@ -1547,8 +1557,12 @@ fun SceneView(
                     nodeRemover = nodeManager::removeNode
                 )
             }
-            ProvideSceneStats(frameRateGate, frameActivity) {
-                sceneRenderer.ProvideSceneAudio(cameraNode, lifecycle) { scope.content() }
+            Box(Modifier.matchParentSize()) {
+                ProvideSceneStats(frameRateGate, frameActivity) {
+                    sceneRenderer.ProvideSceneAudio(cameraNode, lifecycle) {
+                        sceneRenderer.ProvideHotspots { scope.content() }
+                    }
+                }
             }
         }
     }
@@ -2552,6 +2566,97 @@ private fun ScenePreview(modifier: Modifier) {
         }
     }
 }
+
+/** Keep the pre-onTap Compose descriptor and defaults for compiled callers. */
+@Deprecated(
+    "Binary-compatibility overload. Use the SceneView overload that takes `onTap`.",
+    level = DeprecationLevel.HIDDEN,
+)
+@Suppress("LongParameterList")
+@Composable
+fun SceneView(
+    modifier: Modifier = Modifier,
+    surfaceType: SurfaceType? = null,
+    engine: Engine = rememberEngine(),
+    modelLoader: ModelLoader = rememberModelLoader(engine),
+    materialLoader: MaterialLoader = rememberMaterialLoader(engine),
+    environmentLoader: EnvironmentLoader = rememberEnvironmentLoader(engine),
+    view: View = rememberView(engine),
+    isOpaque: Boolean? = null,
+    frameRatePolicy: FrameRatePolicy = FrameRatePolicy.OnDemand(),
+    renderInvalidator: RenderInvalidator? = null,
+    renderQuality: RenderQuality = RenderQuality.Default,
+    autoCenterContent: Boolean = true,
+    autoFitContent: Boolean = false,
+    framingPadding: Float = DEFAULT_FRAMING_PADDING,
+    fitMode: FitMode? = null,
+    animationEnvelope: AnimationEnvelope? = null,
+    contentPadding: PaddingValues = PaddingValues(0.dp),
+    clipToContentPadding: Boolean = false,
+    renderer: Renderer = rememberRenderer(engine),
+    scene: Scene = rememberScene(engine),
+    environment: Environment = rememberEnvironment(environmentLoader, isOpaque = isOpaque ?: true),
+    mainLightNode: LightNode? = rememberEnvironmentMainLight(engine, environment),
+    fillLightNode: LightNode? = rememberEnvironmentFillLight(engine, environment),
+    cameraNode: CameraNode = rememberCameraNode(engine),
+    collisionSystem: CollisionSystem = rememberCollisionSystem(view),
+    cameraManipulator: CameraGestureDetector.CameraManipulator? =
+        rememberStageCameraManipulator(cameraNode),
+    viewNodeWindowManager: ViewNode.WindowManager? = null,
+    surfaceMirrorer: SurfaceMirrorer? = null,
+    onGestureListener: GestureDetector.OnGestureListener? = rememberOnGestureListener(),
+    onTouchEvent: ((e: MotionEvent, hitResult: HitResult?) -> Boolean)? = null,
+    activity: ComponentActivity? = LocalContext.current as? ComponentActivity,
+    lifecycle: Lifecycle = LocalLifecycleOwner.current.lifecycle,
+    onFrame: ((frameTimeNanos: Long) -> Unit)? = null,
+    onAnimationFrame: ((frameTimeNanos: Long) -> Unit)? = null,
+    disallowParentIntercept: Boolean = false,
+    stage: SceneStage = SceneStage.None,
+    cameraState: SceneCameraState? = null,
+    cameraPath: CameraPathPlayer? = null,
+    content: (@Composable SceneScope.() -> Unit)? = null
+) = SceneView(
+    modifier = modifier,
+    surfaceType = surfaceType,
+    engine = engine,
+    modelLoader = modelLoader,
+    materialLoader = materialLoader,
+    environmentLoader = environmentLoader,
+    view = view,
+    isOpaque = isOpaque,
+    frameRatePolicy = frameRatePolicy,
+    renderInvalidator = renderInvalidator,
+    renderQuality = renderQuality,
+    autoCenterContent = autoCenterContent,
+    autoFitContent = autoFitContent,
+    framingPadding = framingPadding,
+    fitMode = fitMode,
+    animationEnvelope = animationEnvelope,
+    contentPadding = contentPadding,
+    clipToContentPadding = clipToContentPadding,
+    renderer = renderer,
+    scene = scene,
+    environment = environment,
+    mainLightNode = mainLightNode,
+    fillLightNode = fillLightNode,
+    cameraNode = cameraNode,
+    collisionSystem = collisionSystem,
+    cameraManipulator = cameraManipulator,
+    viewNodeWindowManager = viewNodeWindowManager,
+    surfaceMirrorer = surfaceMirrorer,
+    onGestureListener = onGestureListener,
+    onTouchEvent = onTouchEvent,
+    activity = activity,
+    lifecycle = lifecycle,
+    onFrame = onFrame,
+    onAnimationFrame = onAnimationFrame,
+    disallowParentIntercept = disallowParentIntercept,
+    stage = stage,
+    cameraState = cameraState,
+    cameraPath = cameraPath,
+    onTap = null,
+    content = content,
+)
 
 /** Keep calls compiled before `cameraPath` linking with their original defaults. */
 @Deprecated(

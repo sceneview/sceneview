@@ -1,13 +1,13 @@
 ---
 title: "Tap to place a 3D model with ARCore in Jetpack Compose"
-description: "Use ARSceneView and placementHit in SceneView {{ sceneview_version }} to hit-test a tap against a detected ARCore plane and display a GLB at the resulting anchor in Jetpack Compose."
+description: "Use ARSceneView and onTap in SceneView {{ sceneview_version }} to hit-test a tap against a detected ARCore plane and display a GLB at the resulting anchor in Jetpack Compose."
 ---
 
 # Tap to place a 3D model with ARCore in Jetpack Compose
 
 ## Answer
 
-Add `implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")` and use `ARSceneView` with `placementHit`.
+Add `implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")` and use `ARSceneView` with `onTap` (4.88+).
 Tap a tracked plane to place a model. Each tap creates a separate anchor. For a single model that appears without a tap, use [`AutoPlacementScene`](ar-tap-to-place.md).
 Do not use `arsceneview:2.2.1` or older: it pulls Filament 1.52, and Google Play blocks app updates that ship it from 1 February 2027 (16 KB memory pages).
 
@@ -16,51 +16,28 @@ Do not use `arsceneview:2.2.1` or older: it pulls Filament 1.52, and Google Play
 
 ## Multi-anchor hit-testing with `ARSceneView`
 
-Use `ARSceneView` when you need to keep or remove individual placements. Its `placementHit` helper runs the hit test at the tap's pixel coordinates and checks that the hit lies inside a tracked plane's polygon.
+Keep one anchor and one model instance per placement. The scene supplies `modelLoader`.
+Removing an item makes its `AnchorNode` leave composition and detach the anchor.
 
 ```kotlin
 package com.example.placement
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import com.google.ar.core.Anchor
-import com.google.ar.core.Frame
+import com.google.ar.core.Config
 import io.github.sceneview.ar.ARSceneView
-import io.github.sceneview.ar.arcore.createAnchorOrNull
-import io.github.sceneview.ar.placementHit
-import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberModelInstance
-import io.github.sceneview.rememberModelLoader
-import io.github.sceneview.rememberOnGestureListener
 
 @Composable
 fun RecommendedFurnitureArScreen() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
     val anchors = remember { mutableStateListOf<Anchor>() }
-    var frame by remember { mutableStateOf<Frame?>(null) }
     ARSceneView(
-        engine = engine,
-        modelLoader = modelLoader,
-        onSessionUpdated = { _, updatedFrame -> frame = updatedFrame },
-        onSessionPaused = { frame = null },
-        onSessionFailure = {
-            frame = null
-            anchors.clear()
-        },
-        onGestureListener = rememberOnGestureListener(
-            onSingleTapConfirmed = { e, tappedNode ->
-                val latest = frame ?: return@rememberOnGestureListener
-                if (tappedNode != null) return@rememberOnGestureListener
-                placementHit(latest, e.x, e.y, instantPlacement = false)
-                    ?.createAnchorOrNull()?.let { anchors.add(it) }
-            }
-        ),
+        planeFindingMode = Config.PlaneFindingMode.HORIZONTAL,
+        onSessionFailure = { anchors.clear() },
+        onTap = { hit -> hit.createAnchorOrNull()?.let { anchors.add(it) } },
     ) {
         anchors.forEach { anchor ->
             key(anchor) {
@@ -74,6 +51,30 @@ fun RecommendedFurnitureArScreen() {
     }
 }
 ```
+
+`onTap` runs after a confirmed single tap. A drag, long press, double tap or a touch consumed
+by a button places nothing. A touchable node blocks the plane behind it. On empty space,
+SceneView tests the current frame at the original pixel. Only a tracked plane within five meters
+and inside its polygon qualifies. Depth points and feature points are skipped. On a miss, loss
+of tracking or anchor failure, `hit.createAnchorOrNull()` returns null.
+
+Detection covers walls too by default, and an object anchored on a wall lies along it: hence
+`planeFindingMode`. To accept both and sort them, leave it out and read the plane, with
+`import com.google.ar.core.Plane` and a `hint` text of your own:
+
+```diff
+-        onTap = { hit -> hit.createAnchorOrNull()?.let { anchors.add(it) } },
++        onTap = { hit ->
++            when (hit.plane?.type) {
++                Plane.Type.HORIZONTAL_UPWARD_FACING -> hit.createAnchorOrNull()?.let { anchors.add(it) }
++                Plane.Type.VERTICAL -> hint = "Tap the floor or a table"
++                else -> if (hit.node == null) hint = "Move the phone until dots appear, then tap them"
++            }
++        },
+```
+
+Before 4.88, use `rememberOnGestureListener(onSingleTapConfirmed = …)` with
+`placementHit(frame, event.x, event.y, instantPlacement = false)` on a tap beside a node.
 
 ## Existing apps using `PlacementScene`
 
