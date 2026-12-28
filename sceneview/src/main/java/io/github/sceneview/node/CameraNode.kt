@@ -6,12 +6,14 @@ import com.google.android.filament.Camera.Projection
 import com.google.android.filament.Engine
 import com.google.android.filament.View
 import dev.romainguy.kotlin.math.Float3
+import dev.romainguy.kotlin.math.Float4
 import dev.romainguy.kotlin.math.Ray as MathRay
 import io.github.sceneview.Entity
 import io.github.sceneview.NULL_ENTITY
 import io.github.sceneview.ViewportPadding
 import io.github.sceneview.paddedViewport
 import io.github.sceneview.utils.renderedProjectionTransform
+import io.github.sceneview.utils.scaling
 import io.github.sceneview.collision.HitResult
 import io.github.sceneview.collision.MathHelper
 import io.github.sceneview.collision.Matrix
@@ -533,6 +535,12 @@ open class CameraNode(engine: Engine, entity: Entity) : Node(engine, entity), Ca
     private val hasCameraComponent: Boolean
         get() = !isDestroyed && engine.getCameraComponent(entity) != null
 
+    /**
+     * What gltfio wrote as the scaling of a camera of a glTF file: the aspect ratio of that file. The lens
+     * has the one of the view, so [setView] takes it away. Any other scaling is the app's, and stays.
+     */
+    internal var fileScaling: Float4? = null
+
     /** `true` once a non-zero [contentPadding] wrote the camera's scaling and shift. */
     private var ownsPostProjection = false
 
@@ -602,6 +610,8 @@ open class CameraNode(engine: Engine, entity: Entity) : Node(engine, entity), Ca
     fun setView(view: View) {
         if (this.view !== view) releaseViewport()
         this.view = view
+        fileScaling?.let { if (camera.scaling == it) camera.setScaling(1.0, 1.0) }
+        fileScaling = null
         applyViewport()
         updateProjection()
     }

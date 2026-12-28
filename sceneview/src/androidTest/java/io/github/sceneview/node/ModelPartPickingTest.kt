@@ -178,7 +178,7 @@ class ModelPartPickingTest {
         }
     }
 
-    /** `ModelNode` takes them out of their tree, and `Duck.glb` has one: it still has a single root. */
+    /** They are read apart from the parts, and `Duck.glb` has one: it still has a single root. */
     @Test
     fun aNestedCameraOrLightDoesNotHideTheTriangles() {
         val file = InstrumentationRegistry.getInstrumentation().targetContext.cacheDir.resolve("nested.glb")

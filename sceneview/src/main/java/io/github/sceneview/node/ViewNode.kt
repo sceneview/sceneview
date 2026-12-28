@@ -526,27 +526,19 @@ class ViewNode(
         private var destroyed = false
         private var resumeGeneration = 0
 
-        // The owner View we are currently waiting on to become attached to a window so we can
-        // retry the off-screen attach. Non-null only between a failed `resume()` and the moment
-        // the owner View finally attaches (or `pause()`/`destroy()` cancels the wait).
-        private var pendingAttachOwner: View? = null
+        // Who needs the window, each with the view it attaches with. The app counts as one owner
+        // through the public resume(), each resumed scene as another.
+        private val owners = LinkedHashMap<Any, View>()
 
-        // The resumed scenes that share this window, each with the view it attaches with.
-        private val hosts = LinkedHashMap<Any, View>()
+        // The owner views to attach the window with as soon as one of them is in a window itself.
+        private var awaitedViews = emptySet<View>()
 
-        // Attaches the window as soon as the owner View is attached to one. On a background →
-        // foreground cycle the SurfaceView/TextureView re-attaches *after* `onResume`, so
-        // `resume()` finds it detached; without this the ViewNode would stay black (#984).
+        // On a background → foreground cycle the SurfaceView/TextureView re-attaches *after*
+        // `onResume`, so `resume()` finds it detached; without this the ViewNode would stay
+        // black (#984).
         private val onOwnerAttachListener = object : View.OnAttachStateChangeListener {
-            override fun onViewAttachedToWindow(v: View) {
-                if (!destroyed) tryAttachingView()
-            }
-
-            override fun onViewDetachedFromWindow(v: View) {
-                // Owner window is gone — drop the off-screen window so it is not leaked, and keep
-                // waiting on this owner for the next attach.
-                tryDetachingView()
-            }
+            override fun onViewAttachedToWindow(v: View) = tryAttachingView()
+            override fun onViewDetachedFromWindow(v: View) = Unit
         }
 
         val layout by lazy {
@@ -567,87 +559,77 @@ class ViewNode(
         fun removeView(view: View) = layout.removeView(view)
 
         /**
-         * An owner View can only be added to the WindowManager after the activity has finished
-         * resuming **and** the owner View itself is attached to a window.
+         * Attaches the window until [pause], also while scenes that share it pause or leave.
          *
-         * If the owner View is not yet attached when `resume()` is called (common on a
+         * It can only be attached after the activity has finished resuming **and** once an owner
+         * View is attached to a window itself. If [ownerView] is not yet (common on a
          * background → foreground cycle, where the SurfaceView re-attaches after `onResume`), an
          * [View.OnAttachStateChangeListener] retries as soon as it is (#984). It is registered
          * **synchronously**: a detached View only runs its `post()`ed blocks once it is attached,
          * when there is no attach left to wait for.
          */
-        fun resume(ownerView: View) {
-            if (destroyed) return
-            val generation = ++resumeGeneration
-            if (ownerView.isAttachedToWindow) {
-                // Owner already attached. The window can only be added to the system WindowManager
-                // after the activity has finished resuming, so defer the attach via post().
-                ownerView.post {
-                    // A pause, a new owner or the scene leaving can beat this post.
-                    if (destroyed || generation != resumeGeneration) return@post
-                    if (ownerView.isAttachedToWindow) {
-                        clearPendingAttach()
-                        tryAttachingView()
-                    } else {
-                        // Owner detached between resume() and now — wait for it to re-attach.
-                        awaitOwnerAttach(ownerView)
-                    }
-                }
-            } else {
-                awaitOwnerAttach(ownerView)
-            }
-        }
+        fun resume(ownerView: View) = resume(owner = this, ownerView)
 
-        /** [resume] for a scene. The window then stays attached until every such scene pauses. */
-        internal fun resume(host: Any, ownerView: View) {
+        /** A scene resumed. The window stays attached until its last owner pauses. */
+        internal fun resume(owner: Any, ownerView: View) {
             if (destroyed) return
-            hosts[host] = ownerView
-            resume(ownerView)
-        }
-
-        /** [host] paused or left. Only the last scene detaches the window. */
-        internal fun pause(host: Any) {
-            if (hosts.remove(host) == null) return
-            // An attach can still be waiting on the view that leaves: wait on a remaining one.
-            val remaining = hosts.values.lastOrNull()
-            if (remaining != null) resume(remaining) else pause()
+            owners[owner] = ownerView
+            attachWithOwner()
         }
 
         /**
+         * Detaches the window now, even if a scene still uses it. The next resume attaches it again.
+         *
          * The [layout] must be removed from the [windowManager] before the activity is destroyed, or
          * the window will be leaked. Therefore we add/remove the ownerView in resume/pause.
          */
         fun pause() {
+            owners.clear()
             resumeGeneration++
-            clearPendingAttach()
+            stopAwaiting()
             tryDetachingView()
+        }
+
+        /** A scene paused or left. */
+        internal fun pause(owner: Any) {
+            if (owners.remove(owner) == null) return
+            // An attach can still be waiting on the view that leaves: use a remaining one.
+            if (owners.isEmpty()) pause() else attachWithOwner()
         }
 
         fun destroy() {
             destroyed = true
-            hosts.clear()
-            clearPendingAttach()
-            tryDetachingView()
+            pause()
         }
 
-        /** Registers [onOwnerAttachListener] on [ownerView] so the attach retries once it attaches. */
-        private fun awaitOwnerAttach(ownerView: View) {
-            if (pendingAttachOwner === ownerView) return
-            clearPendingAttach()
-            pendingAttachOwner = ownerView
-            ownerView.addOnAttachStateChangeListener(onOwnerAttachListener)
+        /** Attaches with a view that is ready, or waits for the first one. */
+        private fun attachWithOwner() {
+            val generation = ++resumeGeneration
+            stopAwaiting()
+            if (layout.parent != null) return
+            val ready = owners.values.lastOrNull { it.isAttachedToWindow }
+            if (ready == null) {
+                awaitedViews = owners.values.toSet()
+                awaitedViews.forEach { it.addOnAttachStateChangeListener(onOwnerAttachListener) }
+                return
+            }
+            // The system WindowManager takes the window only after the activity has finished
+            // resuming, so defer the attach via post().
+            ready.post {
+                // A pause, a new owner or the scene leaving can beat this post.
+                if (destroyed || generation != resumeGeneration) return@post
+                // The view may have left its window between resume() and now.
+                if (ready.isAttachedToWindow) tryAttachingView() else attachWithOwner()
+            }
         }
 
-        /** Stops waiting on the pending owner View, if any. */
-        private fun clearPendingAttach() {
-            pendingAttachOwner?.removeOnAttachStateChangeListener(onOwnerAttachListener)
-            pendingAttachOwner = null
+        private fun stopAwaiting() {
+            awaitedViews.forEach { it.removeOnAttachStateChangeListener(onOwnerAttachListener) }
+            awaitedViews = emptySet()
         }
 
         private fun tryAttachingView() {
-            if (destroyed) return
-            // Another scene's view attached it first. This one must not detach it on its way out.
-            if (layout.parent != null) return clearPendingAttach()
+            if (destroyed || layout.parent != null) return
             try {
                 windowManager.addView(layout, LayoutParams(
                     LayoutParams.WRAP_CONTENT,
@@ -661,8 +643,8 @@ class ViewNode(
                 ).apply {
                     title = "ViewNodeWindowManager"
                 })
-                // Attached successfully — stop waiting on any pending owner View.
-                clearPendingAttach()
+                // Attached successfully — stop waiting on the owner Views.
+                stopAwaiting()
             } catch (t: Throwable) {
                 // Attach failed despite the owner View being attached (e.g. a transient bad
                 // window token). This is the rare retry path, hence Log.w rather than Log.e:

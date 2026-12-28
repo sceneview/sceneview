@@ -44,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -473,7 +474,14 @@ fun RollingBallsDemo(onBack: () -> Unit) {
         onBack = onBack,
         firstFrameRendered = firstFrame.rendered,
         themedStage = true,
-        onResetSettings = reset,
+        // The dock's Reset plays the scene again as it is set. This one also puts the settings back.
+        onResetSettings = {
+            selectedKind = BallKind.Rubber
+            boardFinish = TrayStage.BoardFinish.MapleWalnut
+            tiltEnabled = true
+            hintDismissed = false
+            reset()
+        },
         // Single scrollable row of ball finishes + burst cascade; Tilt, Wood and Reset live in
         // the dock so portrait screens keep generous vertical breathing room around the tray.
         bottomOverlay = {
@@ -533,7 +541,8 @@ fun RollingBallsDemo(onBack: () -> Unit) {
         controls = {
             @OptIn(ExperimentalLayoutApi::class)
             Text(
-                stringResource(R.string.demo_rolling_balls_counts, liveBodyCount, collisions),
+                pluralStringResource(R.plurals.demo_rolling_balls_count_balls, liveBodyCount, liveBodyCount) + " · " +
+                    pluralStringResource(R.plurals.demo_rolling_balls_count_bounces, collisions, collisions),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurface,
             )

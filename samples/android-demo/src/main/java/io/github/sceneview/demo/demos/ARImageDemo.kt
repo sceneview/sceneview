@@ -37,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -258,7 +259,7 @@ fun ARImageDemo(onBack: () -> Unit) {
                             tint = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = if (savedCount > 0) stringResource(R.string.ui_1_s_images_remembered, savedCount) else stringResource(R.string.portrait_how_title),
+                            text = if (savedCount > 0) pluralStringResource(R.plurals.ui_1_s_images_remembered, savedCount, savedCount) else stringResource(R.string.portrait_how_title),
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.padding(start = 8.dp)
