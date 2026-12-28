@@ -36,6 +36,7 @@ import io.github.sceneview.splat.SplatBuffers
 import io.github.sceneview.splat.SplatDetailGovernor
 import io.github.sceneview.splat.SplatOrderUpload
 import io.github.sceneview.splat.SplatOrderUploads
+import io.github.sceneview.splat.SplatViewpoint
 import io.github.sceneview.splat.isPointInView
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -729,6 +730,36 @@ open class SplatNode(
                 orderUploads.submit(SplatOrderUpload(packedOrder, sorted, detailBudget = budget))
             }
         }
+    }
+
+    /** Trial build only: splats drawn, pixels they blend from here, budget in splats, bound in pixels. */
+    @MainThread
+    fun qaState(): DoubleArray {
+        val drawn = min(drawnSplatCount, splatCloud.count)
+        val shown = BooleanArray(splatCloud.count)
+        for (slot in 0 until drawn) sortOrder[slot].let { if (it < splatCloud.count) shown[it] = true }
+        return doubleArrayOf(
+            drawn.toDouble(), viewpoint()?.blendedPixels(splatCloud, shown) ?: 0.0, detailBudget.toDouble(), 0.0
+        )
+    }
+
+    var qaReach = 0f
+
+    /** The camera of the scene in the coordinates of the cloud; `null` before there is one. */
+    private fun viewpoint(): SplatViewpoint? {
+        val view = collisionSystem?.view ?: return null
+        val camera = view.camera ?: return null
+        val viewport = view.viewport
+        val viewFromWorld = camera.getViewMatrix(viewMatrixScratch)
+        val projection = camera.getProjectionMatrix(projectionMatrixScratch)
+        val world = worldTransform
+        val viewFromModel = FloatArray(MATRIX_SIZE) { i ->
+            val column = world[i / 4]
+            (0 until 4).sumOf { k -> viewFromWorld[k * 4 + i % 4] * column[k] }.toFloat()
+        }
+        return SplatViewpoint(
+            viewFromModel, projection[0].toFloat(), projection[5].toFloat(), viewport.width, viewport.height
+        )
     }
 
     /**
