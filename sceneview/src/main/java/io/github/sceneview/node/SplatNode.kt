@@ -647,7 +647,7 @@ open class SplatNode(
         }
         if (!changed) {
             // As many splats, and room for more of their pixels: sort again to bring them back.
-            if (isThinned && detail.pixelBudget > pixelsBefore) lastSortCameraPosition = null
+            if (isThinned && detail.pixelBudget > pixelsBefore * WORTH_A_SORT) lastSortCameraPosition = null
             return
         }
         // Re-sort for the new budget on this frame, whatever the camera did.
@@ -758,7 +758,10 @@ open class SplatNode(
             withContext(Dispatchers.Main) {
                 level = next
                 orderUploads.submit(
-                    SplatOrderUpload(packedOrder, sorted, detailBudget = budget, level = next, isThinned = isTooMuch)
+                    SplatOrderUpload(
+                        packedOrder, sorted, detailBudget = budget, level = next,
+                        isThinned = isTooMuch, pixels = min(pixels, pixelBudget)
+                    )
                 )
             }
         }
@@ -849,7 +852,7 @@ open class SplatNode(
             hasSortLanded = true
             showDrawSlots(drawnSplatCount)
             // From here on the frames draw this budget: time them, not the ones before.
-            if (detail.onDrawn(min(value.detailBudget, splatCloud.count))) backendLatency.restart()
+            if (detail.onDrawn(min(value.detailBudget, splatCloud.count), value.pixels)) backendLatency.restart()
         }
     }
 
@@ -898,5 +901,8 @@ open class SplatNode(
         private const val DETAIL_LOG_TAG = "SplatDetail"
         private const val NANOS_PER_MS = 1_000_000L
         private const val MATRIX_SIZE = 16
+
+        /** A quarter more pixels brings back enough splats to be seen. */
+        private const val WORTH_A_SORT = 1.25
     }
 }

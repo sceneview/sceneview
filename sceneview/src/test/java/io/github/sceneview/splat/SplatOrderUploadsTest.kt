@@ -119,7 +119,8 @@ class SplatOrderUploadsTest {
         assertEquals(1, Regex("""(?<!fun )uploadOrder\(""").findAll(source).count())
         val sort = source.substringAfter("private fun maybeResort()").substringBefore("private fun sortCameraWorldPosition()")
         // The order travels with its count, the splats it numbers and the detail budget it was sorted for (#6058).
-        assertTrue(sort.contains("SplatOrderUpload(packedOrder, sorted, detailBudget = budget, level = next, isThinned = isTooMuch)"))
+        assertTrue(sort.contains("packedOrder, sorted, detailBudget = budget, level = next,"))
+        assertTrue(sort.contains("isThinned = isTooMuch, pixels = min(pixels, pixelBudget)"))
         assertFalse("A pending count must not change the still-displayed order", sort.contains("showDrawSlots("))
         val issue = source.substringAfter("private fun uploadOrder(").substringBefore("private fun floatBufferOf(")
         assertTrue(source.contains("descriptor.setCallback(orderReleaseHandler, Runnable { onReleased() })"))
@@ -129,7 +130,7 @@ class SplatOrderUploadsTest {
         assertTrue(issue.contains("showDrawSlots(drawnSplatCount)"))
         // Only an issued order tells the governor which budget the frames now draw.
         assertEquals(1, Regex("""detail\.onDrawn\(""").findAll(source).count())
-        assertTrue(issue.contains("if (detail.onDrawn(min(value.detailBudget, splatCloud.count))) backendLatency.restart()"))
+        assertTrue(issue.contains("if (detail.onDrawn(min(value.detailBudget, splatCloud.count), value.pixels)) backendLatency.restart()"))
         assertTrue(source.contains("onDeferredUpload = { requestRender() }"))
         assertTrue(source.contains("Handler(Looper.getMainLooper())"))
         assertTrue(source.substringAfter("override fun destroy()").contains("orderUploads.destroy()"))
