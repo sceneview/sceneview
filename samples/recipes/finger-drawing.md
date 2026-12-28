@@ -48,7 +48,7 @@ fun Sketchpad() {
     val strokes = remember { mutableStateListOf<List<Position>>() }
     var drawing by remember { mutableStateOf(true) }
 
-    fun inSpace(finger: Offset) = view.screenToPlane(finger.x, finger.y)
+    fun inSpace(finger: Offset) = view.screenToPlane(finger.x, finger.y, through = Position())
 
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
@@ -91,6 +91,6 @@ fun Sketchpad() {
 
 ## Keeping the ink under your finger
 
-- `screenToPlane` (4.88) draws through the origin facing the camera. Pass `through = node.worldPosition` to draw at that depth in 3D or AR.
+- `screenToPlane` (4.88) faces the camera. Use `through = Position()` for this centered sketch or `through = node.worldPosition` for a node's depth. In AR, `through = cameraNode.worldPosition + cameraNode.forwardDirection * 0.35f` keeps the plane 35 cm in front of the phone.
 - `autoCenterContent = false` and `framing = false` leave the sketch and the camera where they are as strokes are added. The stage still lets your screen show behind the ink.
 - A tube needs two points. Each move replaces the stroke with a longer list, which is how `TubeNode` sees the change. `capacity` reserves space for the first 256 points so those moves reuse the buffers.

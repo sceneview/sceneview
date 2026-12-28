@@ -120,13 +120,17 @@ fun View.screenToRay(xPx: Float, yPx: Float): Ray? = camera?.viewToRay(
 
 /**
  * The world point under a finger on a plane facing the current camera, in 3D or AR.
- * [xPx] and [yPx] are pixels from the top left of the view. The plane passes [through]
- * the world origin by default. Pass a node's world position to drag at its depth.
+ * [xPx] and [yPx] are pixels from the top left of the view. [through] is a world point
+ * on the plane. Use `Position()` for a 3D sketch centered at the origin or
+ * `node.worldPosition` to drag at a node's depth in either scene.
+ *
+ * In AR the origin can be behind the phone. To draw 35 cm in front of it, pass
+ * `through = cameraNode.worldPosition + cameraNode.forwardDirection * 0.35f`.
  *
  * Returns `null` before the view is ready or when the ray misses the plane.
  * This is a geometric plane, independent of ARCore surface detection.
  */
-fun View.screenToPlane(xPx: Float, yPx: Float, through: Position = Position()): Position? {
+fun View.screenToPlane(xPx: Float, yPx: Float, through: Position): Position? {
     if (surfaceWidth <= 0 || surfaceHeight <= 0 || !xPx.isFinite() || !yPx.isFinite()) return null
     val forward = camera?.forwardDirection ?: return null
     return screenToRay(xPx, yPx)?.onCameraPlane(through, forward)

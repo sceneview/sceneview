@@ -84,7 +84,7 @@ and `SceneView(cameraPath = player)`. A paused `player.seekTo(seconds)` redraws 
 
 **[Draw under a finger](recipes/finger-drawing.md) (4.88).** Import `io.github.sceneview.utils.screenToPlane`.
 `view.screenToPlane(x, y, through = node.worldPosition)` returns a world point at the node's depth or
-`null` on a miss. Omit `through` for the origin. Works in 3D and AR.
+`null` on a miss in 3D or AR. For a centered 3D sketch use `through = Position()`.
 
 ### Put a model in your screen
 

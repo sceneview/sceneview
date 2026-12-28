@@ -1810,12 +1810,20 @@ describe("symbols/unknown-import", () => {
   const RULE = "symbols/unknown-import";
 
   it("recognizes the same screen projection in 3D and AR", () => {
-    const code = "import io.github.sceneview.utils.screenToPlane\nview.screenToPlane(x, y)";
+    const code =
+      "import io.github.sceneview.utils.screenToPlane\nview.screenToPlane(x, y, through = node.worldPosition)";
     expect(validateCode(code)).toEqual([]);
     const issues = validateCode("import io.github.sceneview.ar.screenToPlane");
     expect(issues.find((issue) => issue.rule === RULE)?.message).toContain(
       "io.github.sceneview.utils.screenToPlane"
     );
+  });
+
+  it("explains how to choose a plane when the touch has no depth", () => {
+    const project = (args: string) =>
+      validateCode(`import io.github.sceneview.utils.screenToPlane\nview.screenToPlane(${args})`);
+    expect(project("x, y,")[0]?.message).toContain("through = node.worldPosition");
+    expect(project("x, y, Position()")).toEqual([]);
   });
 
   it("rejects an import of a nonexistent SceneView class", () => {
