@@ -548,6 +548,8 @@ class DeepLinkRouterTest {
             "ar-fog" to "lighting",
             "ar-scene-mesh" to "ar-geospatial-anchors",
             "ar-depth-collider" to "rolling-balls",
+            "ar-surfaces" to "ar-plane-node",
+            "ar-plane-renderer-v2" to "ar-plane-node",
         )
         expected.forEach { (retired, card) ->
             assertEquals("validate('$retired')", card, DeepLinkRouter.validate(retired, ALL_DEMOS))
@@ -563,15 +565,12 @@ class DeepLinkRouterTest {
             )
             assertNull("'$retired' is retired", ALL_DEMOS.find { it.id == retired })
         }
-        // 42 since #4603 folded `lighting-lab` into `lighting`, plus Finger Drawing (#4082) and
-        // Pool in the garden; 41 since wave 1 of the AR catalogue clean-up retired three AR ids
-        // and hid a fourth (`ar-ml-object-label`, registered but unlisted as Point & Ask's
-        // on-device fallback); 42 with Camera Path; 43 with Model Thumbnails; 44 with Matter;
-        // Meshy Voyage brought the total to 48; removing Materials left 47.
-        // Product Configurator brings the total back to 48.
+        // Product Configurator brought the total to 48; consolidating `ar-surfaces` into
+        // redesigned `ar-plane-node` (#3959) leaves 47 while keeping `ar-surfaces` and
+        // `ar-plane-renderer-v2` resolvable.
         assertEquals(
-            "Android registers 48 demos including Product Configurator, Product page and Meshy Voyage",
-            48,
+            "Android registers 47 demos including Product Configurator after consolidating ar-surfaces into ar-plane-node",
+            47,
             ALL_DEMOS.size,
         )
     }
@@ -689,9 +688,12 @@ class DeepLinkRouterTest {
         assertEquals(DeepLinkRouter.Launch("two-d-in-three-d", null), launch("two-d-in-three-d"))
         assertEquals(DeepLinkRouter.Launch("two-d-in-three-d", 0), launch("two-d-in-three-d", "inspect"))
         assertEquals(DeepLinkRouter.Launch("two-d-in-three-d", 1), launch("two-d-in-three-d", "media"))
-        for (alias in listOf("text", "image", "video", "billboard")) {
+        for (alias in listOf("image", "video")) {
             assertEquals(DeepLinkRouter.Launch("two-d-in-three-d", 1), launch(alias))
             assertEquals(DeepLinkRouter.Launch("two-d-in-three-d", 0), launch(alias, "0"))
+        }
+        for (alias in listOf("text", "billboard")) {
+            assertEquals(DeepLinkRouter.Launch("lines-paths", null), launch(alias))
         }
     }
 
@@ -702,11 +704,15 @@ class DeepLinkRouterTest {
                 demoId = DeepLinkRouter.validate(id, ALL_DEMOS), rawId = id, tabParam = tab)
         // `video` alone opens Media; `?tab=inspect` is a mode of `two-d-in-three-d`, the demo
         // the link lands on, so it wins over the alias default instead of being unrecognised.
-        for (alias in listOf("text", "image", "video", "billboard")) {
+        for (alias in listOf("image", "video")) {
             assertEquals(DeepLinkRouter.Launch("two-d-in-three-d", 0), launch(alias, "inspect"))
             assertEquals(DeepLinkRouter.Launch("two-d-in-three-d", 1), launch(alias, "media"))
             // A name that belongs to another demo is still unrecognised: the alias default holds.
             assertEquals(DeepLinkRouter.Launch("two-d-in-three-d", 1), launch(alias, "spacetime"))
+        }
+        // Retired text/billboard links land on the untabbed `lines-paths` showcase.
+        for (alias in listOf("text", "billboard")) {
+            assertEquals(DeepLinkRouter.Launch("lines-paths", null), launch(alias, "media"))
         }
         // A retired id that names no mode of its new home still drops any tab, named or not.
         assertEquals(DeepLinkRouter.Launch("rolling-balls", null), launch("physics", "pendulum"))

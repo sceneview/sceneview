@@ -29,15 +29,26 @@ const PACKAGES: Record<string, string> = {
   "com.google.android.filament": "LightManager View",
   "com.google.ar.core": "Anchor AugmentedImage Config Frame Future Plane Session",
   "io.github.sceneview":
-    "ExperimentalSceneViewApi SceneView createEnvironment rememberCameraManipulator rememberCameraNode rememberCollisionSystem rememberEngine rememberEnvironment rememberEnvironmentLoader rememberMainLightNode rememberMaterialLoader rememberModelInstance rememberModelLoader rememberOnGestureListener rememberRenderInvalidator rememberScene rememberView rememberViewNodeManager",
+    "ExperimentalSceneViewApi ModelLoadState SceneStage SceneView createEnvironment rememberCameraManipulator rememberCameraNode rememberCollisionSystem rememberEngine rememberEnvironment rememberEnvironmentLoader rememberMainLightNode rememberMaterialLoader rememberModelInstance rememberModelLoadState rememberModelLoader rememberOnGestureListener rememberRenderInvalidator rememberScene rememberSplatCloud rememberView rememberViewNodeManager",
   "io.github.sceneview.ar":
-    "ARSceneView AutoPlacementModel AutoPlacementNode AutoPlacementScene rememberAutoPlacementState",
+    "ARSceneView AutoPlacementModel AutoPlacementNode AutoPlacementScene PlacementPhase PlacementSize PlacementSurface rememberAutoPlacementState",
   "io.github.sceneview.ar.arcore":
     ".addAugmentedImage( .createAnchorOrNull( .getUpdatedAugmentedImages(",
   "io.github.sceneview.ar.node": "CloudAnchorNode",
+  "io.github.sceneview.audio":
+    "AudioController AudioFalloff AudioListener AudioListenerSource SpatialAudioNode rememberAudioSource",
+  "io.github.sceneview.camera":
+    "CameraPath CameraPathPlayer CameraPose CameraPoseKeyframe CameraPosePath CameraTimeline rememberCameraPathPlayer",
+  "io.github.sceneview.capture": "PhotoFormat SceneRecorder VideoSettings rememberSceneRecorder",
+  "io.github.sceneview.components": "PRIORITY_DEFAULT PRIORITY_FIRST PRIORITY_LAST",
+  "io.github.sceneview.core.model": "ModelUnit UnsupportedModelFormat",
   "io.github.sceneview.environment": "rememberHDREnvironment",
-  "io.github.sceneview.math": "Direction Position Rotation Scale Size",
-  "io.github.sceneview.node": "DynamicSkyNode",
+  "io.github.sceneview.loaders": "UnsupportedGltfExtensionException",
+  "io.github.sceneview.math": "Direction Position Rotation Scale Size toLinearSpace",
+  "io.github.sceneview.node": "DynamicSkyNode ModelPart",
+  "io.github.sceneview.snapshot":
+    "ModelSnapshot ModelSnapshotOptions ModelThumbnail ModelThumbnailState rememberModelSnapshot rememberModelThumbnail",
+  "io.github.sceneview.utils": ".screenToPlane( DebugStats",
   "kotlin.math": "PI abs cos sin",
 };
 
@@ -60,11 +71,15 @@ export function kotlinImports(code: string): string[] {
   return [...[...found].sort().map((fqn) => `import ${fqn}`), ""];
 }
 
-/** Adds the imports to every ```kotlin block that declares a composable and has none. */
+/** Adds the imports it lacks to every ```kotlin block that declares a composable. A `package` line marks a finished file. */
 export function withKotlinImports(markdown: string): string {
-  return markdown.replace(/(^```kotlin\n)([\s\S]*?)(?=^```)/gm, (block, fence, code) =>
-    /^@Composable\s+fun /m.test(code) && !/^import /m.test(code)
-      ? `${fence}${kotlinImports(code).join("\n")}\n${code}`
-      : block
-  );
+  return markdown.replace(/(^```kotlin\n)([\s\S]*?)(?=^```)/gm, (block, fence, code) => {
+    if (!/^@Composable\s+fun /m.test(code) || /^package /m.test(code)) return block;
+    const own: string[] = code.match(/^import .*/gm) ?? [];
+    const names = new Set(own.map((line) => /(\w+)\s*(?:\/\/.*)?$/.exec(line)?.[1]));
+    const body = code.replace(/^import .*\n/gm, "").replace(/^\n+/, "");
+    const missing = kotlinImports(body).filter((line) => line && !names.has(line.split(".").pop()));
+    if (missing.length === 0) return block;
+    return `${fence}${[...own, ...missing].sort().join("\n")}\n\n${body}`;
+  });
 }

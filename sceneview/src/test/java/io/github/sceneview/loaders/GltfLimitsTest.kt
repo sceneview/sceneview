@@ -25,6 +25,56 @@ import java.nio.ByteOrder
 class GltfLimitsTest {
 
     @Test
+    fun `trailing commas add no elements and leave quoted text intact`() {
+        val source = text("""{"asset":{"version":"2.0", "generator":"a,} b,]", },
+            "nodes":[{"mesh":0}, ],"buffers":[{"uri":"mesh.dat","byteLength":36,}],
+            "bufferViews":[{"buffer":0,"byteLength":36}],"accessors":[
+                {"bufferView":0,"componentType":5126,"type":"VEC3","count":3}],
+            "meshes":[{"primitives":[{"attributes":{"POSITION":0,}}]}],}""")
+        val parsed = GltfLimits.parse(source)
+        parsed.check(MAX)
+        val json = requireNotNull(parsed.json)
+        assertEquals(1, json.getJSONArray("nodes").length())
+        assertEquals("a,} b,]", json.getJSONObject("asset").getString("generator"))
+        assertEquals(setOf("mesh.dat"), GltfBufferUris.of(source, listOf("mesh.dat")))
+        assertTrue(parsed.violations(MAX) { ByteBuffer.allocate(4) }.single().contains("shorter"))
+    }
+
+    @Test
+    fun `only primitives of meshes used by nodes need matching vertex counts`() {
+        fun source(mesh: Int) = text("""{"nodes":[{"mesh":$mesh}],"accessors":[
+            {"componentType":5126,"type":"VEC3","count":3},{"componentType":5126,"type":"VEC3","count":2}],
+            "meshes":[{"primitives":[{"attributes":{"POSITION":0,"NORMAL":1}}]},
+                      {"primitives":[{"attributes":{"POSITION":0}}]}]}""")
+        assertEquals(emptyList<String>(), GltfLimits.violations(source(1), MAX))
+        assertTrue(GltfLimits.violations(source(0), MAX).single().contains("vertex count"))
+    }
+
+    @Test
+    fun `mesh indices with leading zeros are decimal in cgltf`() {
+        val source = text("""{"nodes":[{"mesh":010,"name":"010","translation":[100,0.01,0]}]}""")
+        val node = GltfLimits.parse(source).json!!.getJSONArray("nodes").getJSONObject(0)
+        assertEquals(10, node.getInt("mesh"))
+        assertEquals("010", node.getString("name"))
+        assertEquals("[100,0.01,0]", node.getJSONArray("translation").toString())
+    }
+
+    @Test
+    fun `a hexadecimal mesh index is refused`() {
+        assertTrue(GltfLimits.violations(text("""{"asset":{"version":"2.0"},"nodes":[{"mesh":0x1}]}"""), MAX).isNotEmpty())
+        val named = text("""{"asset":{"version":"2.0"},"nodes":[{"name":"0x1 \"box\" \\"}]}""")
+        assertEquals(emptyList<String>(), GltfLimits.violations(named, MAX))
+        assertEquals("0x1 \"box\" \\", GltfLimits.parse(named).json!!.getJSONArray("nodes").getJSONObject(0).getString("name"))
+    }
+
+    @Test
+    fun `a long embedded buffer is copied whole for a rewrite`() {
+        val payload = "QUJD".repeat(40_000)
+        val json = """{"buffers":[{"uri":"data:application/octet-stream;base64,$payload","byteLength":120000}]}"""
+        assertEquals(json, GltfBufferUris.jsonText(text(json)))
+    }
+
+    @Test
     fun `a skinned mesh of more than 256 joints is refused`() {
         val gltf = text(
             """{"asset":{"version":"2.0"},"meshes":[{"primitives":[{"attributes":{}}]}],""" +
@@ -352,7 +402,7 @@ class GltfLimitsTest {
             """{"bufferView":0,"componentType":5123,"type":"SCALAR","count":3}],""" +
             """"bufferViews":[{"buffer":0,"byteLength":6,"extensions":{"KHR_meshopt_compression":{"buffer":0,""" +
             """"byteLength":6,"byteStride":2,"count":3,"mode":"TRIANGLES"}}}],"buffers":[{"byteLength":8}],""" +
-            """"meshes":[{"primitives":[{"attributes":{"POSITION":0},"indices":1}]}]}"""
+            """"nodes":[{"mesh":0}],"meshes":[{"primitives":[{"attributes":{"POSITION":0},"indices":1}]}]}"""
         val indices = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN).putShort(500).array()
 
         assertEquals(
@@ -398,7 +448,7 @@ class GltfLimitsTest {
         val indices = """{"accessors":[{"componentType":5126,"type":"VEC3","count":3},""" +
             """{"bufferView":0,"byteOffset":-4,"componentType":5123,"type":"SCALAR","count":3}],""" +
             """"bufferViews":[{"buffer":0,"byteLength":8}],"buffers":[{"byteLength":8}],""" +
-            """"meshes":[{"primitives":[{"attributes":{"POSITION":0},"indices":1}]}]}"""
+            """"nodes":[{"mesh":0}],"meshes":[{"primitives":[{"attributes":{"POSITION":0},"indices":1}]}]}"""
         val view = """{"bufferViews":[{"buffer":0,"byteOffset":-4,"byteLength":8}],"buffers":[{"byteLength":8}]}"""
 
         assertEquals(listOf("accessor 1 has a negative byteOffset"), GltfLimits.violations(glb(indices, ByteArray(8)), MAX))
@@ -424,7 +474,7 @@ class GltfLimitsTest {
             """{"accessors":[{"componentType":5126,"type":"VEC3","count":3},""" +
                 """{"bufferView":0,"byteOffset":2,"componentType":5123,"type":"SCALAR","count":3}],""" +
                 """"bufferViews":[{"buffer":0,"byteLength":8}],"buffers":[{$uri"byteLength":8}],""" +
-                """"meshes":[{"primitives":[{"attributes":{"POSITION":0},"indices":1}]}]}"""
+                """"nodes":[{"mesh":0}],"meshes":[{"primitives":[{"attributes":{"POSITION":0},"indices":1}]}]}"""
         fun indices(vararg values: Int) = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN).apply {
             putShort(99) // before the accessor's byteOffset: not an index
             values.forEach { putShort(it.toShort()) }
@@ -444,7 +494,7 @@ class GltfLimitsTest {
             """{"bufferView":0,"componentType":5123,"type":"SCALAR","count":3}],""" +
             """"bufferViews":[{"buffer":0,"byteLength":6,"extensions":{"EXT_meshopt_compression":{"buffer":0,""" +
             """"byteLength":6,"byteStride":2,"count":3,"mode":"TRIANGLES"}}}],"buffers":[{"byteLength":8}],""" +
-            """"meshes":[{"primitives":[{"attributes":{"POSITION":0},"indices":1}]}]}"""
+            """"nodes":[{"mesh":0}],"meshes":[{"primitives":[{"attributes":{"POSITION":0},"indices":1}]}]}"""
         val compressed = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN).putShort(500).array()
 
         assertEquals(emptyList<String>(), GltfLimits.violations(glb(json, compressed), MAX))
@@ -662,7 +712,8 @@ class GltfLimitsTest {
         val gltf = text(
             """{"accessors":[{"componentType":5126,"type":"VEC3","count":8},{"componentType":5126,"type":"VEC3","count":8},""" +
                 """{"componentType":5126,"type":"VEC3","count":3},{"componentType":5126,"type":"VEC2","count":5}],""" +
-                """"meshes":[{"primitives":[{"attributes":{"POSITION":0,"NORMAL":1},"targets":[{"POSITION":1},{"POSITION":2}]},""" +
+                """"nodes":[{"mesh":0}],"meshes":[{"primitives":[""" +
+                """{"attributes":{"POSITION":0,"NORMAL":1},"targets":[{"POSITION":1},{"POSITION":2}]},""" +
                 """{"attributes":{"POSITION":0,"TEXCOORD_0":3}}]}]}""",
         )
 
@@ -680,7 +731,8 @@ class GltfLimitsTest {
         fun gltf(indices: String, stride: Int = 0) = text(
             """{"accessors":[{"componentType":5126,"type":"VEC3","count":3},$indices],""" +
                 """"bufferViews":[{"buffer":0,"byteLength":12${if (stride > 0) ""","byteStride":$stride""" else ""}}],""" +
-                """"buffers":[{"uri":"scene.bin","byteLength":12}],"meshes":[{"primitives":[{"attributes":{"POSITION":0},"indices":1}]}]}""",
+                """"buffers":[{"uri":"scene.bin","byteLength":12}],"nodes":[{"mesh":0}],""" +
+                """"meshes":[{"primitives":[{"attributes":{"POSITION":0},"indices":1}]}]}""",
         )
         val refused = listOf("the indices of primitive 0 of mesh 0 are not tightly packed unsigned integers")
 

@@ -10,11 +10,12 @@ import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
-import com.google.android.filament.Renderer
 import com.google.android.filament.Scene
 import com.google.android.filament.View
 import com.google.android.filament.View.AmbientOcclusionOptions
+import com.google.android.filament.View.AntiAliasing
 import com.google.android.filament.View.DynamicResolutionOptions
+import com.google.android.filament.View.MultiSampleAntiAliasingOptions
 import com.google.android.filament.View.QualityLevel
 import com.google.android.filament.View.ShadowType
 import io.github.sceneview.utils.GlRenderer
@@ -22,15 +23,24 @@ import io.github.sceneview.utils.OpenGL
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Fixed settings for comparing resolution, PCF shadows and SSAO individually or together. */
+/**
+ * Settings to compare under the finger with [LocalAdaptiveSavings]. Scale is per dimension.
+ * [hardShadows] replaces DPCF with PCF. [noAntiAliasing] turns off FXAA or the stage's MSAA.
+ * Leave a field at its default to keep that part of the picture.
+ */
 @ExperimentalSceneViewApi
 data class AdaptiveSavings(
     val resolutionScale: Float = 1f,
     val hardShadows: Boolean = false,
     val noAmbientOcclusion: Boolean = false,
-)
+    val noAntiAliasing: Boolean = false,
+) {
+    init {
+        require(resolutionScale in 0.25f..1f) { "resolutionScale must be between 0.25 and 1" }
+    }
+}
 
-/** Overrides [RenderQuality.Adaptive] during motion for comparisons. Leave null to measure. */
+/** Holds [RenderQuality.Adaptive] at the given settings during every touch. Null enables learning. */
 @ExperimentalSceneViewApi
 val LocalAdaptiveSavings: ProvidableCompositionLocal<AdaptiveSavings?> = staticCompositionLocalOf { null }
 
@@ -53,182 +63,130 @@ internal fun rememberAdaptiveQuality(
     quality: RenderQuality,
     scene: Scene,
     view: View,
-    renderer: Renderer,
+    stagedSeeThrough: Boolean,
     policy: FrameRatePolicy,
     gate: FrameRateGate,
     probe: suspend () -> Boolean = { withContext(Dispatchers.Default) { hardwareRendering } },
 ): AdaptiveQuality? {
-    if (quality != RenderQuality.Adaptive) return null
+    if (quality != RenderQuality.Adaptive || view in filmicViews) return null
     val supported = produceState(false) {
         value = probe()
         logQuality("Hardware probe: $value")
     }
     if (!supported.value) return null
     val held = LocalAdaptiveSavings.current
-    val adaptive = remember(scene, view, renderer, policy.maxFps, held) {
-        AdaptiveQuality(policy.maxFps, renderer::getFrameInfoHistory, ViewQuality(view)::write, held, ::logQuality)
+    val adaptive = remember(scene, view, stagedSeeThrough, gate, policy.maxFps, held) {
+        AdaptiveQuality(policy.maxFps, ViewQuality(view)::write, held)
     }
-    // Continuous bypasses the gate. Switching back to OnDemand must still present a sharp frame.
+    // Continuous bypasses the gate. Switching back must still present a sharp frame.
     LaunchedEffect(adaptive, policy) { gate.requestRender() }
     DisposableEffect(adaptive) {
-        // The caller may reuse this view with another preset or destroy it with the scene.
-        onDispose { runCatching { adaptive.restore() } }
+        onDispose { adaptive.restore() }
     }
     return adaptive
 }
 
-private const val MS = 1_000_000L
-private const val REST = 300 * MS // Shorter than the on-demand gate's settle window.
-private const val NEVER = Long.MIN_VALUE / 2
+// In order of increasing savings. Keep lighting and edges steady until a phone comparison
+// justifies changing them. The same settings can be tried individually with LocalAdaptiveSavings.
+private val dragSteps = listOf(
+    AdaptiveSavings(),
+    AdaptiveSavings(resolutionScale = 0.67f),
+    AdaptiveSavings(resolutionScale = 0.50f),
+)
 
-private enum class Step(val savings: AdaptiveSavings) {
-    Full(AdaptiveSavings()),
-    Reduced(AdaptiveSavings(0.67f)),
-    Minimum(AdaptiveSavings(0.5f, hardShadows = true, noAmbientOcclusion = true)),
-}
-
-/**
- * Main thread. The clock comes from the render loop and Filament's completed frames. Each scene
- * learns its own moving quality, retained across gestures. An idle frame always uses full quality.
- */
+/** One per 3D scene, on the render thread. No timers, extra frames or GPU history reads. */
 internal class AdaptiveQuality(
     maxFps: Int?,
-    private val readFrames: (Array<Renderer.FrameInfo>) -> Int,
     private val write: (AdaptiveSavings) -> Unit,
     private val held: AdaptiveSavings? = null,
-    private val log: (String) -> Unit = {},
 ) {
-    // At most 30 fps, even on a 120 Hz display. Round up to tolerate nanosecond rounding at 30.
-    private val fps = minOf(maxFps ?: 30, 30)
-    private val budget = (1_000_000_000L + fps - 1) / fps
-    private val frames = Array(4) { Renderer.FrameInfo() }
-    private var readFrom = NEVER
-    private var readUntil = NEVER
-    private var lastChange = NEVER
-    private var lastMotion = NEVER
-    private var measure = false
-    private var interacting = false
-    private var written = Step.Full.savings
-
-    private var step = Step.Full
-    private var confirmed = step
-    private var baseline = 0L
-    private var failed = false
-    private var upgradedAt = NEVER
-    private var upgradeDelay = 0L
-    private var upgradeAt = NEVER
-    private val costs = LongArray(6)
+    private val target = 1_000_000_000L / minOf(maxFps ?: 30, 30)
+    private val costs = LongArray(4) { Long.MAX_VALUE }
     private var samples = 0
-    private var easyFrames = 0
-    private var emptyReads = 0 // Negative after the first usable duration.
+    private var step = 0
+    private var best = 0
+    private var baseline = 0L
+    private var exhausted = false
+    private var touching = false
+    private var lastTouchFrame = 0L
+    private var written = dragSteps.first()
+    private var release = written
 
-    init {
-        if (held != null) log("Forced $held")
-    }
-
-    /** Called after the frame cap and the gate. A single occasional invalidation isn't motion. */
-    fun beforeFrame(now: Long, animating: Boolean, requested: Boolean, loading: Boolean, interacting: Boolean) {
-        val moving = animating || interacting || (requested && now - lastChange < REST)
-        // ACTION_UP invalidates once more. It must not extend a run of drag events.
-        if (interacting || animating) lastChange = NEVER else if (requested) lastChange = now
-        if (loading || readFrom == NEVER) {
-            confirmed = Step.Full
-            failed = false
-            baseline = 0L
-            upgradedAt = NEVER
-            changeTo(confirmed, now, warmup = 500 * MS)
-        }
-        if (moving) {
-            lastMotion = now
-            if (readUntil != Long.MAX_VALUE) readFrom = maxOf(readFrom, now)
-            readUntil = Long.MAX_VALUE
-            // Choose before the first frame of a drag, then hold it until the finger lifts.
-            if (!interacting || !this.interacting) adjust(now, interacting)
-        } else if (readUntil == Long.MAX_VALUE) readUntil = now
-        this.interacting = interacting
-        val next = if (moving) held ?: step.savings else Step.Full.savings
-        if (next != written && (moving || now - lastMotion >= REST)) {
-            write(next)
-            written = next
-        }
-        // Drain late completions during settling. Only frames begun in motion count.
-        measure = held == null && now >= readFrom && now - lastMotion <= SETTLE_DURATION_NANOS
-    }
-
-    fun restore() {
-        if (written != Step.Full.savings) write(Step.Full.savings)
-    }
-
-    /** Filament returns overlapping batches, newest first. Only consume each timing once. */
-    fun afterFrame() {
-        if (!measure) return
-        for (i in readFrames(frames) - 1 downTo 0) {
-            val frame = frames[i]
-            if (frame.beginFrame !in readFrom until readUntil || frame.gpuFrameDuration <= 0L) continue
-            if (BuildConfig.DEBUG && emptyReads >= 0) {
-                log("First GPU duration: ${frame.gpuFrameDuration / MS} ms")
-                emptyReads = -1
+    /** Called after the frame cap and gate, before Filament can accept or refuse this frame. */
+    fun beforeFrame(down: Boolean, loading: Boolean, ready: Boolean, vsync: Long) {
+        if (loading || !ready) {
+            // Uploads and the first frames after attachment say nothing about dragging the model.
+            lastTouchFrame = 0L
+            touching = false
+            if (loading && (samples > 0 || step > 0 || exhausted)) {
+                best = 0
+                exhausted = false
+                select(0)
             }
-            readFrom = frame.beginFrame + 1
-            costs[samples++ % costs.size] = frame.gpuFrameDuration
-            easyFrames = if (frame.gpuFrameDuration < budget * 0.4) easyFrames + 1 else 0
+            return restore()
         }
-        if (BuildConfig.DEBUG && emptyReads in 0 until costs.size) {
-            emptyReads++
-            if (emptyReads == costs.size) log("No usable GPU duration after $emptyReads reads")
+        if (down && !touching) {
+            if (held == null) choose(vsync)
+            val drag = held ?: dragSteps[step]
+            release = if (drag.resolutionScale == 1f) dragSteps.first()
+                else AdaptiveSavings((drag.resolutionScale + 1f) / 2f)
         }
+        touching = down
+        // ACTION_UP / CANCEL arms the gate for at least two *presentations*. Take one
+        // intermediate step on the way back. A refused frame never spends that step.
+        apply(when {
+            down -> held ?: dragSteps[step]
+            lastTouchFrame != 0L -> release
+            else -> dragSteps.first()
+        })
     }
 
-    private fun changeTo(next: Step, now: Long, warmup: Long = 200 * MS) {
-        if (step != next) log("$step to $next")
-        step = next
-        readFrom = now + warmup
-        costs.fill(Long.MAX_VALUE)
-        samples = 0
-        easyFrames = 0
+    /** The next accepted frame closes the previous one's interval, even on release. This
+     * counts a one-frame swipe, never the gap between swipes or work done while settling. */
+    fun presented(now: Long) {
+        if (lastTouchFrame != 0L && held == null) {
+            val duration = now - lastTouchFrame
+            if (duration in 1..SETTLE_DURATION_NANOS) costs[samples++ % costs.size] = duration
+        }
+        lastTouchFrame = if (touching) now else 0L
     }
 
-    private fun adjust(now: Long, startingDrag: Boolean) {
+    private fun choose(vsync: Long) {
         if (samples < 2) return
-        val cost = costs.min() // Even the fastest frame must miss the target.
-        // Two slow frames can consume the whole window's budget in a short drag.
-        if (samples < costs.size && (!startingDrag || cost < budget * costs.size / samples)) return
-        val late = when (step) {
-            Step.Full -> cost > budget
-            Step.Reduced -> cost > budget * 6 / 5 // Accept 25 fps before changing shading.
-            Step.Minimum -> false
+        val cost = costs.min() // One missed frame cannot make the next drag blurry.
+        // Leave room for a cap rounded to whole vsyncs, as in shouldPresentAtCap.
+        val late = cost > target + maxOf(target / 5, vsync * 3 / 4)
+        if (baseline != 0L && cost <= baseline * 0.85) {
+            best = step
+            baseline = 0L
         }
-        // Fence timing can include driver or upload work. Keep only a measurable win.
-        if (baseline > 0) {
-            log("$step: ${baseline / MS} to ${cost / MS} ms")
-            if (cost <= baseline * 0.85) {
-                confirmed = step
-                baseline = 0
-            } else if (late) {
-                return changeTo(Step.Minimum, now)
-            } else {
-                baseline = 0
-                failed = true
-                return changeTo(confirmed, now)
-            }
-        }
-        if (late && !failed) {
-            // A premature upgrade backs off for 2, 8, then 30 seconds. Forget it after 10 good seconds.
-            upgradeDelay = if (now - upgradedAt < 10_000 * MS) {
-                (upgradeDelay * 4).coerceIn(2_000 * MS, 30_000 * MS)
-            } else 0L
-            upgradeAt = now + upgradeDelay
-            baseline = cost
-            return changeTo(if (step == Step.Full) Step.Reduced else Step.Minimum, now)
-        }
-        if (easyFrames >= 30 && now >= upgradeAt) {
-            failed = false
-            if (step == Step.Full) return
-            upgradedAt = now
-            confirmed = if (step == Step.Minimum) Step.Reduced else Step.Full
-            changeTo(confirmed, now)
+        if (late && !exhausted && step < dragSteps.lastIndex) {
+            if (baseline == 0L) baseline = cost
+            select(step + 1)
+        } else if (baseline != 0L) {
+            // Fewer pixels can cost just as much on a geometry-bound model. Stop trying.
+            exhausted = true
+            select(best)
+        } else if (step > 0 && samples >= 12 && costs.max() < target * 0.6) {
+            best = step - 1
+            select(best)
         }
     }
+
+    private fun select(next: Int) {
+        if (next == best) baseline = 0L
+        step = next
+        samples = 0
+        costs.fill(Long.MAX_VALUE)
+    }
+
+    private fun apply(next: AdaptiveSavings) {
+        if (next == written) return
+        write(next)
+        written = next
+    }
+
+    fun restore() = apply(dragSteps.first())
 }
 
 /** Only restore options we still own. Filament's Java getters return the live option objects. */
@@ -236,6 +194,8 @@ internal class ViewQuality(private val view: View) {
     private var shadows = false
     private var occlusion: AmbientOcclusionOptions? = null
     private var appControlsOcclusion = false
+    private var fxaa = false
+    private var msaa: MultiSampleAntiAliasingOptions? = null
     private var original: DynamicResolutionOptions? = null
     private var scaled: DynamicResolutionOptions? = null
     private var scale = 1f
@@ -264,9 +224,28 @@ internal class ViewQuality(private val view: View) {
             }
             occlusion = null
         }
+        if (savings.noAntiAliasing) {
+            if (view.antiAliasing == AntiAliasing.FXAA) {
+                fxaa = true
+                view.antiAliasing = AntiAliasing.NONE
+            }
+            view.multiSampleAntiAliasingOptions.takeIf { it.enabled }?.let {
+                msaa = it
+                view.multiSampleAntiAliasingOptions = it.apply { enabled = false }
+            }
+        } else {
+            if (fxaa && view.antiAliasing == AntiAliasing.NONE) view.antiAliasing = AntiAliasing.FXAA
+            fxaa = false
+            msaa?.let {
+                if (view.multiSampleAntiAliasingOptions === it && !it.enabled) {
+                    view.multiSampleAntiAliasingOptions = it.apply { enabled = true }
+                }
+            }
+            msaa = null
+        }
         if (scale != savings.resolutionScale) resolution(savings.resolutionScale)
         if (BuildConfig.DEBUG) {
-            logQuality("Requested $savings. Applied scale=$scale, PCF=$shadows, SSAO off=${occlusion != null}")
+            logQuality("Requested $savings. Applied scale=$scale, PCF=$shadows, SSAO off=${occlusion != null}, AA off=${fxaa || msaa != null}")
         }
     }
 

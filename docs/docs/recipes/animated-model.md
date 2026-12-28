@@ -2,10 +2,13 @@
 # Generated from samples/recipes/animated-model.md by tools/generate-recipes-index.mjs. Edit the recipe, not this page.
 recipe: samples/recipes/animated-model.md
 title: "Animated Model with Controls"
-description: "Load an animated model and control its animation playback. A complete Jetpack Compose sample for SceneView {{ sceneview_version }}, imports included."
+description: "Load an animated model and control its animation playback. Jetpack Compose code for SceneView {{ sceneview_version }}, imports included."
 ---
 
 # Animated Model with Controls
+
+<div class="sv-recipe-lead" markdown="1">
+<div class="sv-recipe-lead__meta" markdown="1">
 
 Load an animated model and control its animation playback.
 
@@ -13,6 +16,17 @@ Add `implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")` to
 
 !!! example "Prompt for a coding agent"
     Display an animated 3D GLB model in Jetpack Compose with a button to pause and resume one animation.
+
+</div>
+<div class="sv-recipe-lead__media" markdown="1">
+
+![A low-poly fox seen from the front while it walks, above a Pause button](../assets/images/recipes/animated-model.webp){ width=640 height=825 }
+
+The fox plays its walk clip until you tap Pause.
+{ .sv-shot-cap }
+
+</div>
+</div>
 
 ## Android (Kotlin + Jetpack Compose)
 

@@ -104,7 +104,6 @@ const importable = new Map();
 const current = new Set();
 /** The properties of our classes: `node.position` needs no import. */
 const properties = new Set();
-const TOP_LEVEL_PROPERTY = /^(?:public |inline |const |lateinit )*va[lr] (\w+)(?=\s*(?::|=|by\b|get\b))/gm;
 const EXTENSION_PROPERTY = /^(?:public |inline )*va[lr] (?:<[^>]+> )?[A-Z][\w.<>?]*\.(\w+)/gm;
 const MEMBER_PROPERTY = /^ +(?:(?:override|open|final|public|abstract|lateinit) )*va[lr] (\w+)/gm;
 const push = (map, key, value) => map.set(key, [...(map.get(key) ?? []), value]);
@@ -112,6 +111,9 @@ const push = (map, key, value) => map.set(key, [...(map.get(key) ?? []), value])
 for (const file of SOURCE_DIRS.flatMap((dir) => kotlinFiles(join(root, dir)))) {
   const source = readFileSync(file, "utf8");
   for (const item of declarations(source, file, { every: true })) {
+    // Kept for the apps already compiled, or to say what to write now: a listing of it shows a call
+    // that does not compile.
+    if (item.attrs.includes("HIDDEN") || item.attrs.includes("ERROR")) continue;
     const shown = !item.hidden?.match(/private|protected|internal/);
     if (item.fields && shown) push(classes, item.name, { ...item, args: item.fields });
     if (item.member === false) types[shown ? "shown" : "hidden"].add(item.name);
@@ -124,13 +126,20 @@ for (const file of SOURCE_DIRS.flatMap((dir) => kotlinFiles(join(root, dir)))) {
     if (shown) push(functions, item.name, item);
     else internal.add(item.name);
   }
+  const [, pkg] = /^package ([\w.]+)/m.exec(source) ?? [];
   for (const [, name, value] of source.matchAll(
     /^\s*(?:public |internal |private )?(?:const )?val (k[A-Z]\w+|[A-Z][A-Z0-9_]+)(?:\s*:\s*[\w.<>?]+)?\s*=\s*(.+?)\s*(?:\/\/.*)?$/gm
   )) {
     push(constants, name, { file: basename(file, ".kt"), value });
   }
-  const [, pkg] = /^package ([\w.]+)/m.exec(source) ?? [];
-  for (const [, name] of source.matchAll(TOP_LEVEL_PROPERTY)) push(importable, name, pkg);
+  for (const [, name] of source.matchAll(
+    /^(?:public |inline |const |lateinit )*va[lr] (\w+)(?=\s*(?::|=|by\b|get\b))/gm
+  )) {
+    if (pkg) {
+      push(importable, name, pkg);
+      current.add(name);
+    }
+  }
   for (const [, name] of source.matchAll(EXTENSION_PROPERTY)) push(importable, `.${name}`, pkg);
   for (const [, name] of source.matchAll(MEMBER_PROPERTY)) properties.add(`.${name}`);
 }
@@ -366,7 +375,7 @@ for (const file of process.argv.length > 2 ? process.argv.slice(2) : DOCS) {
 
 /** Declared in a scene, like `ModelNode`, or a scene itself, like `AutoPlacementScene`. */
 const inSceneDsl = ({ owner, signature, args }) =>
-  /\.(?:AR)?SceneScope$/.test(owner) ||
+  /\.(?:(?:AR)?Scene|Node)Scope$/.test(owner) ||
   /\bfun (?:<[^>]+> ?)?(?:AR)?SceneScope\./.test(signature) ||
   args.some((arg) => /:\s*\(?@Composable (?:AR)?SceneScope\.\(/.test(arg));
 if (process.argv.length === 2) {

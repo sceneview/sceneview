@@ -15,6 +15,12 @@ import {
 // ─── Generated index sanity — parsed from the real committed .api dumps ──────
 
 describe("generated symbols index", () => {
+  it("leaves out the hidden overloads, which only apps already compiled can call", () => {
+    const tubes = SYMBOLS.signatures["io.github.sceneview.SceneScope"].TubeNode.join("\n");
+    expect(tubes).toContain("caps:Boolean,"); // deprecated, still compiles
+    expect(tubes).not.toContain("caps:Boolean=");
+  });
+
   it("covers all three Android/KMP modules", () => {
     expect(SYMBOLS.generatedFrom).toEqual([
       "sceneview.api",

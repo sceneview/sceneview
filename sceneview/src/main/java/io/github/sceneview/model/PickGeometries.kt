@@ -110,6 +110,13 @@ internal class PickGeometryStore<K : Any>(
 
     fun isReading(model: K): Boolean = entries[model]?.reading?.isActive == true
 
+    /** A parked scene can show its annotations as soon as the shared read finishes. */
+    suspend fun await(model: K): PickGeometry? {
+        request(model)
+        entries[model]?.reading?.join()
+        return get(model)
+    }
+
     /** Whether [model] can be read and nobody asked yet. */
     fun isUnread(model: K): Boolean = entries[model]?.open != null
 
@@ -151,12 +158,14 @@ internal object PickGeometries {
     )
 
     /** Records where [model] can be read from. Nothing is, until [request]. */
-    fun record(model: Model, source: PickSource) = store.record(model) { it.reading(source) }
+    fun record(model: Model, source: PickSource) = store.record(model) { it.reading(source, mayHaveMoved = true) }
 
-    /** Reads [model] from [source] now, on this thread. */
-    fun read(model: Model, source: PickSource) = store.read(model, model.reading(source))
+    /** Reads [model] from [source] now, on this thread: it is loading, and nothing has moved it yet. */
+    fun read(model: Model, source: PickSource) = store.read(model, model.reading(source, mayHaveMoved = false))
 
     fun request(model: Model) = store.request(model)
+
+    suspend fun await(model: Model) = store.await(model)
 
     fun forget(model: Model) = store.forget(model)
 
@@ -169,14 +178,15 @@ internal object PickGeometries {
     fun whenRead(models: () -> Collection<Model>, action: () -> Unit) = store.whenRead(models, action)
 
     /** What is left to do in the background, once the entities of this model are listed here. */
-    private fun Model.reading(source: PickSource): () -> PickGeometry? {
+    private fun Model.reading(source: PickSource, mayHaveMoved: Boolean): () -> PickGeometry? {
         val entities = instance.entityTrees()
         // Read now, on the main thread, those that will be asked for.
         entities.groupBy { it.structure.asList() }.values.filter { it.size > 1 }.flatten().forEach { it.places }
         return {
             source.read()?.let { geometry ->
-                val order = geometry.nodesInEntityOrder(entities)
-                    ?: throw UnreadablePartsException("its nodes are not those of its file any more")
+                val order = geometry.nodesInEntityOrder(entities, mayHaveMoved) ?: throw UnreadablePartsException(
+                    "its nodes are not those of its file any more, or nothing tells two of them apart once moved"
+                )
                 PickGeometry(order.map { geometry.nodes[it] }, geometry.inverseBinds)
             }
         }
@@ -184,7 +194,7 @@ internal object PickGeometries {
 
     /**
      * The entities of this instance, tree by tree, as [GltfPickGeometry.nodesInEntityOrder] reads them.
-     * A camera or a light starts its own, as in the glTF: `ModelNode` hangs it on the root of the model.
+     * A camera or a light starts its own, as in [GltfPickGeometry]: the app may have hung it elsewhere.
      */
     private fun ModelInstance.entityTrees(): List<GltfPickGeometry.Tree> {
         val transforms = engine.transformManager
@@ -210,7 +220,9 @@ internal object PickGeometries {
                     if (renderable != 0) renderables.getPrimitiveCount(renderable) else 0,
                 )
             }
-            GltfPickGeometry.Tree(positions.toIntArray(), structure.toIntArray()) {
+            // The root comes first.
+            val name = model.getName(entities[positions.first()])
+            GltfPickGeometry.Tree(positions.toIntArray(), structure.toIntArray(), name) {
                 FloatArray(positions.size * GltfPickGeometry.PLACE_SIZE) { Float.NaN }.also { places ->
                     val matrix = FloatArray(16)
                     positions.forEachIndexed { index, position ->

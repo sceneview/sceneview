@@ -43,7 +43,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -66,7 +65,8 @@ import io.github.sceneview.demo.common.ForcedTrackingFailure
 import io.github.sceneview.demo.common.onBlockingArFailure
 import io.github.sceneview.demo.demos.internal.SemanticsOverlay
 import io.github.sceneview.demo.isDemoCompactHeight
-import io.github.sceneview.demo.isDemoCompactWidth
+import io.github.sceneview.demo.isDemoShortAndNarrow
+import io.github.sceneview.demo.isDemoSideLayout
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
@@ -241,11 +241,7 @@ fun ARSceneSemanticsDemo(onBack: () -> Unit) {
                 )
             }
         },
-        // Color legend — maps the 12 overlay colors to their class names so the segmentation
-        // is readable. Only relevant once the overlay is actually showing. A tall window keeps it
-        // in the bottom slot; a short one moves it into the top band — beside the HUD on a phone
-        // held sideways, under the warning in half of a split screen (see
-        // [SceneSemanticsTopBand] for why).
+        // The scaffold puts this slot beside the camera on a sideways phone.
         bottomOverlay = {
             SceneSemanticsBottomLegend(legendShown = legendShown)
         },
@@ -390,89 +386,36 @@ internal const val SEMANTIC_LEGEND_TAG = "scene-semantics-legend"
 /** Test tag of the outdoor warning pill — the whole Surface, not only its first line. */
 internal const val OUTDOOR_NOTICE_TAG = "scene-semantics-outdoor-notice"
 
-/** Test tag of the top band when it stacks the HUD, the warning and the legend in one column. */
+/** The scrolling HUD and warning, with the legend below them in split screen. */
 internal const val SEMANTIC_STACKED_BAND_TAG = "scene-semantics-stacked-band"
 
 /**
- * The demo's `topOverlay` content, with the color legend inside it whenever the window is short.
- *
- * The scaffold stacks each overlay slot as a Column, so nothing inside the top band can meet
- * anything else inside it — but the top band (below the identity row) and the bottom band
- * (above the dock) are two independent Columns. A short window has no room for both: on a
- * phone held sideways (Pixel 4a: 393 dp of window height) the legend sat across the lower half
- * of the outdoor warning, and in one half of a split screen it covered the warning from 130 %
- * text up, and the HUD too at 200 % (#4036). So the legend stays in the bottom band
- * ([SceneSemanticsBottomLegend]) only in a tall window, where [content] goes straight into the
- * slot's Column. In a short one ([isDemoCompactHeight]) it joins the top band:
- *
- * - **short and wide**, a phone held sideways: the legend is the end column of a Row whose start
- *   column is [content]. Two Row cells share no horizontal pixels, so the warning and the legend
- *   cannot overlap at any font scale.
- * - **short and narrow**, half of a split screen (393 × 400 dp): there is no room for two
- *   columns — halved, the HUD's "41 %" wrapped one character per line — so the legend goes
- *   under [content] in one Column, which ends above the dock and scrolls what does not fit
- *   ([SceneSemanticsStackedBand]).
+ * In short windows keep the warning reachable even at large font sizes.
+ * In landscape the scaffold already gives the legend a column beside the HUD (#4361).
+ * Splitting the remaining width again left just 9 dp for "41 %" at 200% text.
  */
 @Composable
 internal fun DemoTopOverlayScope.SceneSemanticsTopBand(
     legendShown: Boolean,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    when {
-        !isDemoCompactHeight() -> content()
-        isDemoCompactWidth() -> SceneSemanticsStackedBand(
-            legendShown = legendShown,
-            dockReservedSpace = dockReservedSpace,
-            content = content,
-        )
-        legendShown -> Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
-            verticalAlignment = Alignment.Top,
-        ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
-                content = content,
-            )
-            SemanticLegend(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(end = SceneViewTokens.Space.md)
-            )
-        }
-        else -> content()
+    if (!isDemoCompactHeight()) {
+        content()
+        return
     }
-}
-
-/**
- * The top band of a short and narrow window: [content], then the legend, in one Column.
- *
- * One Column, so the legend can no longer cover the warning or the HUD. It is as tall as the
- * room between the identity row and the dock ([dockReservedSpace], measured by the scaffold) and
- * no taller: at 200 % text that room (about 230 dp of a 400 dp window) holds the HUD and the
- * warning but not the legend, which is then reached by scrolling instead of being drawn under
- * the settings button.
- */
-@Composable
-private fun SceneSemanticsStackedBand(
-    legendShown: Boolean,
-    dockReservedSpace: Dp,
-    content: @Composable ColumnScope.() -> Unit,
-) {
+    val bottom = dockReservedSpace
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = (maxHeight - dockReservedSpace).coerceAtLeast(0.dp))
+                .heightIn(max = (maxHeight - bottom).coerceAtLeast(0.dp))
                 .verticalScroll(rememberScrollState())
                 .testTag(SEMANTIC_STACKED_BAND_TAG),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
         ) {
             content()
-            if (legendShown) {
+            if (legendShown && isDemoShortAndNarrow()) {
                 // The bottom band's own inset: a start gutter only, so the legend keeps the width
                 // that holds its eleven classes on two rows at the default text size.
                 SemanticLegend(
@@ -485,16 +428,10 @@ private fun SceneSemanticsStackedBand(
     }
 }
 
-/**
- * The demo's `bottomOverlay` content: the color legend, in a tall window only — in a short one
- * it is drawn by [SceneSemanticsTopBand] instead (#4036).
- *
- * Start-aligned in the scaffold's bottom slot (#2779): hand-anchored bottom-center, the wide
- * card's end edge used to run under the Settings FAB.
- */
+/** Above the dock in both layouts, including the scrollable side column. */
 @Composable
 internal fun DemoBottomOverlayScope.SceneSemanticsBottomLegend(legendShown: Boolean) {
-    if (legendShown && !isDemoCompactHeight()) {
+    if (legendShown && !isDemoShortAndNarrow()) {
         SemanticLegend(
             modifier = Modifier
                 .align(Alignment.Start)
@@ -529,22 +466,23 @@ internal fun SceneSemanticsLabelHud(labels: List<LabelFraction>, modifier: Modif
     }
 }
 
-/** Single row of the HUD — semi-mono label name + a small bar + a percentage. */
+/** Keep the proportional bar and its percentage together, even beside the dock at 600 dp. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LabelRow(label: SemanticLabel, fraction: Float) {
-    val clampedFraction = fraction.coerceIn(0f, 1f)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
+    val line = Modifier.fillMaxWidth().padding(vertical = 2.dp)
+    val gap = Arrangement.spacedBy(8.dp)
+    @Composable
+    fun Name() {
         Text(
             text = label.name.padEnd(10),
             style = MaterialTheme.typography.labelMedium,
             color = Color.White
         )
+    }
+    @Composable
+    fun Reading() {
+        val clampedFraction = fraction.coerceIn(0f, 1f)
         // Inline progress bar — width proportional to fraction. Drawn as a Box so we don't
         // pull in LinearProgressIndicator (which animates and would look jittery at ~30 Hz
         // semantic updates).
@@ -558,10 +496,21 @@ private fun LabelRow(label: SemanticLabel, fraction: Float) {
                 )
         )
         Text(
-            text = stringResource(R.string.ui_1_s , (clampedFraction * 100).toInt()),
+            text = stringResource(R.string.ui_1_s, (clampedFraction * 100).toInt()),
             style = SceneViewTokens.Type.figure.copy(fontFamily = FontFamily.Monospace),
             color = Color.White
         )
+    }
+    if (isDemoSideLayout()) {
+        FlowRow(line, horizontalArrangement = gap, itemVerticalAlignment = Alignment.CenterVertically) {
+            Name()
+            Row(horizontalArrangement = gap, verticalAlignment = Alignment.CenterVertically) { Reading() }
+        }
+    } else {
+        Row(line, horizontalArrangement = gap, verticalAlignment = Alignment.CenterVertically) {
+            Name()
+            Reading()
+        }
     }
 }
 

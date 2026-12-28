@@ -162,6 +162,42 @@ SceneView removes the colors that do not fit instead of refusing the file: a lit
 skin keeps the first two, without a skin the first four. The materials that SceneView ships read
 the first color only, so only a custom material can show the difference.
 
+### A model shows its inside through its front
+
+The far side of the model, or parts hidden inside it, show through its front surface, and what you
+see changes as you turn around it. The file declares a solid surface as transparent: its material
+has `"alphaMode": "BLEND"`. Blended triangles are drawn over each other in file order and do not
+hide what is behind them. Exporters often write `BLEND` for a whole object because of one window.
+
+**Check:** list the materials of the file. A body, a skin or a case should say `OPAQUE` in the
+`alphaMode` column:
+
+```bash
+npx @gltf-transform/cli inspect model.glb
+```
+
+**Fix in Blender 4.2 and later:** the glTF exporter picks the alpha mode from what is connected to the **Alpha**
+socket of the Principled BSDF node. The **Render Method** of the material changes nothing in the file.
+
+- **Nothing should be transparent:** disconnect **Alpha** and leave it at 1. The export is opaque.
+- **Only a part is transparent, such as a window:** in Edit Mode, select its faces and **Assign** them to
+  a second material. Keep **Alpha** connected in that one only.
+- **Holes with sharp edges, such as leaves or a grille:** put a **Math** node set to **Round** between the
+  texture and **Alpha**. The export uses `MASK`, which hides what is behind it like an opaque surface.
+
+See [Alpha Modes](https://docs.blender.org/manual/en/latest/addons/scene_gltf2.html#alpha-modes) in the
+Blender manual.
+
+**Without the source file:** [`tools/split-blend-glb.py`](https://github.com/sceneview/sceneview/blob/main/tools/split-blend-glb.py)
+reads the texture under each triangle and gives the solid ones an opaque material of their own.
+
+```bash
+python3 split-blend-glb.py model.glb -o fixed.glb
+```
+
+It takes a GLB with embedded PNG or JPEG textures and without Draco or Meshopt compression, and says why when
+it refuses a file.
+
 ### Black screen / no rendering
 
 A completely black or empty viewport usually means the scene is set up but nothing is visible to
@@ -169,6 +205,9 @@ the camera.
 
 **Checklist:**
 
+- **Black around the model:** that is the default background. `SceneView(stage = SceneStage.Studio)` shows your
+  screen behind the model instead. Before 4.88, it did nothing in a call that also passed `environment`, `isOpaque`,
+  a light, `cameraNode` or `cameraManipulator`.
 - **Environment and lighting:** `SceneView` provides a default neutral IBL environment and
   main/fill directional lights out of the box. If you explicitly override them with `null` lights
   and an empty environment, PBR materials render black. Give a custom HDR a fallback:
@@ -232,8 +271,9 @@ If the AR session never initializes or immediately throws an exception:
    `ComponentActivity`, `ARSceneView`'s default `permissionHandler` requests it automatically;
    request it yourself only if you pass `permissionHandler = null` or host outside a
    `ComponentActivity`.
-2. **ARCore installed.** The device needs *Google Play Services for AR*. On devices that do not
-   ship with it pre-installed, the user must install it from the Play Store.
+2. **ARCore installed.** The device needs *Google Play Services for AR*. When it is missing or too
+   old, `ARSceneView` shows a card with an **Install** or **Update** button. On a phone that cannot
+   run ARCore, show the model in 3D instead: [AR when ARCore is missing](recipes/ar-without-arcore.md).
 3. **Physical device required.** ARCore has very limited emulator support. Always test AR features
    on a physical device.
 4. **Manifest metadata.** `arsceneview` already declares `com.google.ar.core` as `optional`.
@@ -382,27 +422,21 @@ rememberModelInstance(modelLoader, "models/helmet.glb")?.let { instance ->
 }
 ```
 
-### Washed-out or too-dark AR camera preview
+### AR object too dark, too bright, or all white
 
-On some devices, ARCore's auto-exposure setting does not match what Camera2 actually delivers,
-producing a camera feed that looks overexposed (white / blown-out) or underexposed compared to the
-device's native camera app.
+If lit objects turn white, remove `cameraExposure`. Its deprecated overload still uses
+Filament's absolute scale. Start at `objectExposure = 0f` and adjust in stops.
 
-**Fix — use `cameraExposure` to set Filament's linear exposure scale:**
+From 4.86, use `objectExposure = 1f` on `ARSceneView` or `AutoPlacementScene` to double
+exposure, or `-1f` to halve it. The camera image, unlit materials and emissive glow stay the same.
+The [slider recipe](recipes/camera-exposure.md) also shows how to keep lighting constant
+as the room gets darker.
 
-```kotlin
-// Brighten a too-dark preview (> 1.0f) or darken a washed-out preview (< 1.0f)
-ARSceneView(
-    cameraExposure = 0.5f   // positive linear scale (~0.05f–16f); NEVER <= 0f (renders black)
-) { }
-```
+### AR camera image too dark
 
-`cameraExposure` is Filament's absolute positive exposure scale (forwarded to
-`Camera.setExposure(exposure)`, where `1.0f ≈ ISO 100 ≈ EV 0`), **not** a signed EV-stop bias —
-passing `0f` or a negative value clamps the framebuffer to solid black. `null` (the default) uses
-`ARDefaultCameraNode`'s physical exposure (`f/12, 1/200 s, ISO 200`). For stop-based tuning, pass
-a custom camera node:
-`cameraNode = rememberARCameraNode(engine) { createARCameraNode(engine).apply { setExposure(aperture, shutterSpeed, iso) } }`.
+No exposure setting of SceneView changes the camera image: ARCore sets the phone's camera by itself.
+Turn on the torch with `flashMode = Config.FlashMode.TORCH`, or
+[brighten the final picture](recipes/camera-exposure.md#brighten-the-camera-image), objects included.
 
 ---
 

@@ -2,7 +2,7 @@
 # Generated from samples/recipes/ar-face.md by tools/generate-recipes-index.mjs. Edit the recipe, not this page.
 recipe: samples/recipes/ar-face.md
 title: "AR Face Filter"
-description: "Apply a 3D AR face filter overlay using the front camera. A complete Jetpack Compose sample for SceneView {{ sceneview_version }}, imports included."
+description: "Apply a 3D AR face filter overlay using the front camera. Jetpack Compose code for SceneView {{ sceneview_version }}, imports included."
 ---
 
 # AR Face Filter
@@ -13,6 +13,9 @@ Add `implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")` 
 
 !!! example "Prompt for a coding agent"
     Build an Android AR face filter screen in Jetpack Compose using the front camera and ARCore face mesh tracking to render a translucent lit mask on the user's face.
+
+![Open the front camera, track each face with MESH3D, then draw the mask with AugmentedFaceNode](../assets/images/recipes/diagram-ar-face-light.svg){ .sv-theme-light width=460 height=336 }![Open the front camera, track each face with MESH3D, then draw the mask with AugmentedFaceNode](../assets/images/recipes/diagram-ar-face-dark.svg){ .sv-theme-dark width=460 height=336 }
+{ .sv-diagram }
 
 ## Android (Kotlin + Jetpack Compose)
 
@@ -78,7 +81,7 @@ fun ARFaceFilter() {
 - Enable face tracking with `augmentedFaceMode = Config.AugmentedFaceMode.MESH3D` and disable planes (`planeFindingMode = Config.PlaneFindingMode.DISABLED`, `planeRenderer = false`)
 - ARCore disables light estimation on front-camera sessions, so aim `mainLightNode` along `-Z` instead of relying on the default overhead light
 - Keep `computeTangents = true` for lit PBR materials (`createColorInstance`); set `computeTangents = false` when using an unlit material (`createUnlitColorInstance`) to skip per-frame tangent computation
-- Do not pass a negative `cameraExposure` — leave `cameraExposure = null` (the default) for a balanced front-camera preview
+- From 4.86, try `objectExposure = 1f` to brighten a lit mask or `-1f` to darken it. The camera image stays the same. See [Object Exposure in AR](https://sceneview.dev/docs/recipes/camera-exposure/).
 - Reference demo: [`ARFaceDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/ARFaceDemo.kt) (demo id `ar-face`)
 
 ---

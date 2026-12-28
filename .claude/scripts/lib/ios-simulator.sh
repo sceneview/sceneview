@@ -72,7 +72,7 @@ IOS_SIM_POLL_SECONDS="${IOS_SIM_POLL_SECONDS:-5}"
 # Picks the best device out of a `simctl list devices` listing on stdin, and
 # prints "<udid>\t<name>". Empty output means "nothing usable in this listing".
 #
-# Selection: an iPhone beats any other iOS device, and within a class the newest
+# Selection: an iPhone (not the folding one) beats any other iOS device, and within a class the newest
 # iOS runtime wins. The runtime version is parsed out of each `-- iOS <ver> --`
 # header and COMPARED, not inferred from position: today simctl emits those
 # headers in ascending order, and an earlier revision of this file relied on that
@@ -105,7 +105,8 @@ _ios_simulator_pick() {
             udid = substr($0, RSTART + 1, RLENGTH - 2)
             name = substr($0, 1, RSTART - 1)
             sub(/^ +/, "", name); sub(/ +$/, "", name)
-            if (name ~ /^iPhone/) {
+            # iPhone Duo unfolds to a wide screen without the bottom tab bar that the screen tests look for.
+            if (name ~ /^iPhone/ && name !~ /Duo/) {
                 if (!iphone || cur > iphone_v) { iphone = udid; iphone_name = name; iphone_v = cur }
             } else {
                 if (!other  || cur > other_v)  { other  = udid; other_name  = name; other_v  = cur }

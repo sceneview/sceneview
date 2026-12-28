@@ -1,22 +1,21 @@
-# Splats, 3MF and picking: the main entry of `sceneview-web`
+# Prints, meshes, splats and picking with `sceneview-web`
 
-`sceneview-web` itself, without `/viewer` or `/react`, is an older viewer with another API. Use
-it for Gaussian splats, 3MF files and picking only: it cannot set a color, a material or an
-animation, `loadModel` **adds** a model instead of replacing it, and it is less sharp on
-high-density screens. Its
-[declarations](https://github.com/sceneview/sceneview/blob/main/sceneview-web/sceneview-web.d.ts)
-are the reference. Never mix its scripts or its methods with those of `sceneview.js`.
+Use the main entry for 3MF files, Gaussian splats and picking. From 4.86, it also opens STL, OBJ and
+PLY meshes. Check the installed version before using them. Its `loadModel` adds a model and replaces
+a previous load of the same URL. Use `sceneview-web/viewer` for material and animation controls on a GLB.
+The two viewers have different APIs and versions of Filament.js. See the [main entry declarations](https://github.com/sceneview/sceneview/blob/main/sceneview-web/sceneview-web.d.ts).
 
 ## Setup
 
 ```html
 <canvas id="viewer" style="width:100%;height:100vh;display:block"></canvas>
 <script src="https://cdn.jsdelivr.net/npm/filament@1.52.3/filament.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/sceneview-web@4.83.1/sceneview-web.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sceneview-web@4.85.0/sceneview-web.js"></script>
 ```
 
 Filament comes first. With a bundler, `npm install sceneview-web` is enough:
-`import { modelViewer } from "sceneview-web"`.
+`import { modelViewer } from "sceneview-web"`. When self-hosting from 4.86, put
+`sceneview-mesh.mjs` next to `sceneview-web.js`. It loads on the first STL, OBJ or PLY mesh.
 
 ## Create a viewer
 
@@ -34,6 +33,7 @@ sceneview.createViewerFull(canvasId, autoRotate, cameraControls,
 sceneview.version                                          // version string
 sceneview.isThreeMf(bytes)                                 // boolean
 sceneview.threeMfToGlb(bytes)                              // Uint8Array
+await sceneview.convertMesh(bytes, unit)                   // 4.86+, { format, glb: Uint8Array }
 ```
 
 With controls on, the camera orbits its target: of the position given to
@@ -41,8 +41,13 @@ With controls on, the camera orbits its target: of the position given to
 
 ## Viewer
 
+`loadModel` and `addModelNode` read glTF, GLB, 3MF and, from 4.86, STL, OBJ and PLY meshes.
+The optional `unit` in 4.86 applies to STL, OBJ and PLY only. It defaults to `"mm"` (100 mm is 0.1 m).
+Use `"cm"`, `"m"` or `"in"` for centimeters, meters or inches. OBJ loads gray geometry without its
+MTL. Mesh PLY keeps vertex colors. For Gaussian PLY, use `addSplatNode`.
+
 ```js
-viewer.loadModel(url)                        // Promise<string>; glTF, GLB or 3MF, centered and framed
+viewer.loadModel(url, unit)                  // Promise<string> with the URL, centered and framed
 viewer.setEnvironment(iblUrl)                // KTX1
 viewer.setEnvironmentWithSkybox(iblUrl, skyboxUrl)
 viewer.setCameraOrbit(theta, phi, distance)  // radians, radians, meters
@@ -67,7 +72,7 @@ The orbit, zoom and auto-rotation setters do nothing on a viewer created with
 
 ```js
 viewer.addNode()                      // an empty group
-viewer.addModelNode(url)              // Promise of a handle
+viewer.addModelNode(url, unit)        // Promise of a handle
 viewer.addSplatNode(url)              // Promise of a handle; .ply, .spz or .splat
 viewer.addCubeNode(size)
 viewer.addSphereNode(radius)

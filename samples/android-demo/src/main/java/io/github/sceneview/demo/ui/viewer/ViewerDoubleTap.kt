@@ -179,11 +179,12 @@ internal class ViewerDoubleTapCamera(
         fly(canonical(picture()), Kind.ToSource)
     }
     fun resumeScriptedSource() = resumeSource()
-    fun recenter() {
+    override fun recenter(): Boolean {
         applyFirstFraming()
         onInteraction()
         onGesture()
         fly(home(), Kind.Home)
+        return true
     }
     private fun boundedDestination(p: Pose): Pose {
         val sized = p.distance(p.k.coerceIn(minZoomFactor, maxZoomFactor))

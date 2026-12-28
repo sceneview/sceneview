@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="demo_ar_ml_title">Etiquettes d\'objet</string>
-    <string name="demo_ar_ml_subtitle">Reconnaître les objets et les étiqueter dans l\'espace</string>
-    <string name="demo_ar_ml_explainer">Le modèle groupé de ML Kit reconnaît cinq grandes catégories : bien pour la maison, bien pour la mode, nourriture, lieu et plante. À l\'intérieur, il qualifie généralement les objets de « bien pour la maison ».</string>
-    <string name="demo_ar_ml_status_warming">Échauffement — attente de l\'image de la caméra…</string>
-    <string name="demo_ar_ml_status_unavailable">L\'étiquetage des objets n\'est pas disponible sur cet appareil — la scène AR fonctionne toujours.</string>
-    <string name="demo_ar_ml_status_aim">Viser un objet reconnaissable</string>
+    <string name="demo_ar_ml_title">Étiquettes d\'objets</string>
+    <string name="demo_ar_ml_subtitle">Reconnaissez les objets et étiquetez-les dans l\'espace</string>
+    <string name="demo_ar_ml_explainer">Le modèle intégré de ML Kit reconnaît cinq grandes catégories, nommées en anglais : Home good (maison), Fashion good (mode), Food (nourriture), Place (lieu) et Plant (plante). À l\'intérieur, presque tout devient « Home good ».</string>
+    <string name="demo_ar_ml_status_warming">Démarrage — en attente de l\'image de la caméra…</string>
+    <string name="demo_ar_ml_status_unavailable">La reconnaissance d\'objets n\'est pas disponible sur cet appareil — la scène AR fonctionne quand même.</string>
+    <string name="demo_ar_ml_status_aim">Visez un objet reconnaissable</string>
     <plurals name="demo_ar_ml_status_detected">
-        <item quantity="one">Objet %d détecté</item>
-        <item quantity="other">Objets %d détectés</item>
+        <item quantity="one">%d objet détecté</item>
+        <item quantity="other">%d objets détectés</item>
     </plurals>
 </resources>

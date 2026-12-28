@@ -13,11 +13,10 @@ in your app brings them back. The warning does not block a release.
 What you can still do is [below](#what-app-developers-can-do-today). The request is
 tracked in [issue #4839](https://github.com/sceneview/sceneview/issues/4839).
 
-## What SceneView 4.82.1 ships
+## What SceneView ships
 
-The published `sceneview` (4,406,182 bytes) and `arsceneview` (1,953,632 bytes)
-AARs contain zero shared libraries. SceneView declares Filament and ARCore as
-transitive Maven dependencies. It compiles Kotlin/Java and Filament materials,
+The `sceneview` and `arsceneview` AARs contain no shared libraries. SceneView declares
+Filament and ARCore as transitive Maven dependencies. It compiles Kotlin/Java and Filament materials,
 and does not build the Android Filament JNI libraries.
 
 The following inventory accounts for the 24 binaries in a typical four-ABI

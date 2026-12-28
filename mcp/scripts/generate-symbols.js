@@ -100,8 +100,10 @@ for (const [module, sourceSets] of Object.entries(MODULES)) {
   for (const item of items) {
     const path = `${item.pkg}.${item.name}`;
     if (!item.member) visible[path] ||= !isHidden(item);
-    if (isHidden(item) || item.attrs.includes("override") || hiddenClasses.has(item.owner))
+    // `HIDDEN` and `ERROR` are kept for the apps already compiled: no source can call them.
+    if (isHidden(item) || item.attrs.some((each) => /^(?:override|HIDDEN|ERROR)$/.test(each)))
       continue;
+    if (hiddenClasses.has(item.owner)) continue;
     if (item.kind === "typealias") classes[path] ??= { module, members: new Set() };
     const holder = isClass(item) ? item.owner.replace(/[.$]\w+$/, "") : item.owner;
     const owner = (item.member ? holder : item.pkg).replaceAll("$", ".");

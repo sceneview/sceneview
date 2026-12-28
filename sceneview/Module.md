@@ -7,7 +7,7 @@ and Gaussian splats (`.ply`, `.spz`).
 
 ```kotlin
 dependencies {
-    implementation("io.github.sceneview:sceneview:4.83.1")
+    implementation("io.github.sceneview:sceneview:4.85.0")
 }
 ```
 
@@ -53,7 +53,7 @@ fun ModelViewerScreen() {
 | `rememberEnvironment(...)` | `HDREnvironment` | IBL + optional skybox bundle. |
 | `rememberCollisionSystem(view)` | `CollisionSystem` | Hit-test via View projection ray. |
 | `rememberCameraManipulator(...)` | `CameraManipulator?` | Orbit/pan/zoom. Pass `null` to disable. |
-| `rememberViewNodeManager(...)` | `ViewNodeManager` | Off-screen Window for ViewNode composables. |
+| `rememberViewNodeManager(...)` | `ViewNode.WindowManager` | Optional override for the shared off-screen window from 4.87. |
 | `rememberModelInstance(...)` | `ModelInstance?` | Async load of a GLB, glTF, STL, OBJ, PLY or 3MF file; `null` while loading. |
 | `rememberSplatCloud(path)` | `SplatCloud?` | Async load of a Gaussian splat file (`.ply`, `.spz`); `null` while loading. |
 | `rememberOnGestureListener(...)` | `OnGestureListener` | All gesture callbacks in one object. |

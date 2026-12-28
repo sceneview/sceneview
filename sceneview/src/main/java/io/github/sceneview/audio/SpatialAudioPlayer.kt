@@ -1,7 +1,6 @@
 package io.github.sceneview.audio
 
 import android.content.res.AssetFileDescriptor
-import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.util.Log
 import androidx.annotation.MainThread
@@ -26,6 +25,8 @@ internal class SpatialAudioPlayer
     initialLoop: Boolean,
     initialVolume: Float,
     initialPitch: Float,
+    private val handleAudioFocus: Boolean = false,
+    private val audio: SpatialAudioEngine,
     // Overridable only so a JVM test can hand the player a plain file descriptor instead of
     // an `assets` entry; production always opens the source's own asset.
     openFd: () -> AssetFileDescriptor = source::openFd,
@@ -45,6 +46,9 @@ internal class SpatialAudioPlayer
     override val isPlaying: State<Boolean> get() = isPlayingState
 
     private var destroyed = false
+    private var started = true
+    // Survives preparation, transient focus loss and a stopped screen, never a user pause.
+    private var wantsPlayback = false
 
     private val prepareGate = PreparePlayGate()
 
@@ -52,19 +56,20 @@ internal class SpatialAudioPlayer
     private val mediaPlayer: MediaPlayer? = runCatching {
         val afd: AssetFileDescriptor = openFd()
         MediaPlayer().apply {
-            setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_GAME)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .build()
-            )
+            setAudioAttributes(spatialAudioAttributes)
             afd.use { setDataSource(it.fileDescriptor, it.startOffset, it.length) }
             setOnPreparedListener { onPrepared(it) }
             setOnCompletionListener { mp ->
                 // A previous run's completion can arrive after start() has replayed the clip.
                 // Refresh the displayed state. Native pause() remains valid in Started and
                 // PlaybackCompleted, even when isPlaying lags behind the most recent start().
-                if (prepareGate.playRequested) isPlayingState.value = mp.isPlaying
+                if (prepareGate.playRequested) {
+                    isPlayingState.value = mp.isPlaying
+                    if (!isPlayingState.value) {
+                        wantsPlayback = false
+                        SpatialAudioFocus.release(this@SpatialAudioPlayer)
+                    }
+                }
             }
             setOnErrorListener { _, what, extra ->
                 clearPlayRequest()
@@ -89,10 +94,30 @@ internal class SpatialAudioPlayer
     override fun play() {
         if (destroyed) return
         val mp = mediaPlayer ?: return
-        if (prepareGate.requestPlay()) startPlayback(mp)
+        wantsPlayback = true
+        if (started && prepareGate.requestPlay()) startPlayback(mp)
+    }
+
+    @MainThread
+    fun setStarted(value: Boolean) {
+        if (destroyed || value == started) return
+        started = value
+        if (!started) {
+            interrupt()
+            SpatialAudioFocus.release(this)
+        } else if (wantsPlayback) {
+            play()
+        }
     }
 
     private fun startPlayback(mp: MediaPlayer) {
+        // Before applyPitch(), which starts a prepared or paused player by itself.
+        if (handleAudioFocus && !SpatialAudioFocus.request(this)) {
+            // A native pause() is invalid before the first start().
+            prepareGate.cancelPlay()
+            wantsPlayback = SpatialAudioFocus.isWaiting(this)
+            return
+        }
         runCatching {
             if (!isPlayingState.value) applyPitch()
             // start() is idempotent while playing and replays a natively completed clip.
@@ -107,10 +132,19 @@ internal class SpatialAudioPlayer
     @MainThread
     override fun pause() {
         if (destroyed) return
+        wantsPlayback = false
+        interrupt()
+        SpatialAudioFocus.release(this)
+    }
+
+    /** Pauses, and leaves [SpatialAudioFocus] free to call [play] when the focus comes back. */
+    @MainThread
+    fun interrupt() {
         if (prepareGate.isPrepared && prepareGate.playRequested) {
             runCatching { mediaPlayer?.pause() }
         }
-        clearPlayRequest()
+        prepareGate.cancelPlay()
+        isPlayingState.value = false
     }
 
     @MainThread
@@ -121,8 +155,10 @@ internal class SpatialAudioPlayer
     }
 
     private fun clearPlayRequest() {
+        wantsPlayback = false
         prepareGate.cancelPlay()
         isPlayingState.value = false
+        SpatialAudioFocus.release(this)
     }
 
     @MainThread
@@ -179,7 +215,7 @@ internal class SpatialAudioPlayer
     /** Re-applies gain/pan for this player using the engine's last listener pose. */
     private fun refreshFromLastListener() {
         if (destroyed) return
-        SpatialAudioEngine.refreshPlayer(this)
+        audio.refreshPlayer(this)
     }
 
     @MainThread
@@ -201,7 +237,7 @@ internal class SpatialAudioPlayer
     fun destroy() {
         if (destroyed) return
         destroyed = true
-        SpatialAudioEngine.unregister(this)
+        audio.unregister(this)
         clearPlayRequest()
         runCatching { mediaPlayer?.release() }
     }

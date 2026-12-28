@@ -134,11 +134,9 @@ fun ProceduralScene() {
 ```kotlin
 @Composable
 fun ComposeIn3D() {
-    val engine = rememberEngine()
-    val windowManager = rememberViewNodeManager()
-
-    SceneView(modifier = Modifier.fillMaxSize(), engine = engine) {
-        ViewNode(windowManager = windowManager) {
+    // From 4.87
+    SceneView {
+        ViewNode {
             Card { Text("Hello from 3D!") }
         }
     }
@@ -148,7 +146,22 @@ fun ComposeIn3D() {
 ### Animated model with controls
 
 ```kotlin
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import io.github.sceneview.SceneView
 import io.github.sceneview.node.ModelNode as ModelNodeImpl
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
 
 @Composable
 fun AnimatedModel() {

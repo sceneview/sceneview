@@ -8,6 +8,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -29,7 +30,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.sceneview.demo.DemoSideSheet
 import io.github.sceneview.demo.R
+import io.github.sceneview.demo.demoSideWidth
+import io.github.sceneview.demo.ui.home.LocalHomeChromeState
 import io.github.sceneview.demo.settledSheetCover
 import io.github.sceneview.demo.common.DemoSheetDefaults
 import io.github.sceneview.demo.theme.SceneViewTokens
@@ -45,32 +49,18 @@ data class ViewerEnvironment(val assetPath: String, @androidx.annotation.StringR
  * opaque `surfaceContainer` fill (keeping the bottom navigation bar from bleeding through), and
  * the viewer re-frames the model into the band above it. It is where the sheet settles
  * ([settledSheetCover]), not its animated offset, so the camera eases once there instead of
- * chasing its slide-in.
+ * chasing its slide-in. In a short, wide window, Lighting uses the same side column as
+ * the controls and reports zero bottom coverage.
  */
 @Composable fun EnvironmentSheet(
     environments: List<ViewerEnvironment>, selectedPath: String, intensity: Float, showEnvironment: Boolean,
     onSelect: (ViewerEnvironment) -> Unit, onIntensity: (Float) -> Unit, onShowEnvironment: (Boolean) -> Unit,
     onReset: () -> Unit, onDismiss: () -> Unit,
+    loading: Boolean = false, failed: Boolean = false,
     onCoveredHeightChange: (Dp) -> Unit = {},
 ) {
-    val density = LocalDensity.current
-    val sheetState = rememberModalBottomSheetState()
-    var measured by remember { mutableStateOf(0.dp) }
-    // A phone held sideways (#4326): the sheet is taller than half the window, so it rests at
-    // half of it. Reporting its whole size told the viewer the scene was fully covered.
-    val windowHeight = with(density) { LocalWindowInfo.current.containerSize.height.toDp() }
-    val covered = settledSheetCover(measured, windowHeight, sheetState.targetValue == SheetValue.Expanded)
-    LaunchedEffect(covered) { onCoveredHeightChange(covered) }
-    ViewerModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        modifier = Modifier.onSizeChanged { measured = with(density) { it.height.toDp() } },
-        // Opaque surface container with no dimming scrim (#3827 + demo-wave-1 D-02): keeps the
-        // live 3D model bright above the sheet while occluding the bottom NavigationBar behind
-        // Reset lighting.
-        scrimColor = DemoSheetDefaults.NoScrim,
-    ) {
-        Text(stringResource(R.string.viewer_lighting_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = SceneViewTokens.Space.md))
+    val sideWidth = if (LocalHomeChromeState.current == null) demoSideWidth() else 0.dp
+    val contents: @Composable ColumnScope.() -> Unit = {
         // The row is almost always wider than the viewport (7 bundled environments at
         // `viewerEnvironmentTile` + `Space.sm` apiece), so it always needs a scroll hint.
         // A plain `fillMaxWidth()` viewport leaves that to chance: on this sheet's own
@@ -129,7 +119,9 @@ data class ViewerEnvironment(val assetPath: String, @androidx.annotation.StringR
                                     Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
                                 )
                             }
-                            if (selected) Icon(
+                            if (selected && loading) CircularProgressIndicator(
+                                Modifier.size(SceneViewTokens.Layout.dockIconSize), strokeWidth = 2.dp,
+                            ) else if (selected && !failed) Icon(
                                 Icons.Filled.Check, null,
                                 Modifier.size(SceneViewTokens.Layout.dockIconSize).background(MaterialTheme.colorScheme.primary, MaterialTheme.shapes.extraLarge).padding(SceneViewTokens.Space.xs),
                                 tint = MaterialTheme.colorScheme.onPrimary,
@@ -148,6 +140,11 @@ data class ViewerEnvironment(val assetPath: String, @androidx.annotation.StringR
                 }
             }
         }
+        if (failed) Text(
+            stringResource(R.string.demo_lighting_environment_failed),
+            modifier = Modifier.padding(horizontal = SceneViewTokens.Space.md),
+            color = MaterialTheme.colorScheme.error,
+        )
         LabeledSlider(
             stringResource(R.string.viewer_lighting_brightness),
             intensity,
@@ -161,12 +158,51 @@ data class ViewerEnvironment(val assetPath: String, @androidx.annotation.StringR
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(stringResource(R.string.viewer_lighting_show_environment))
+            Text(stringResource(R.string.viewer_lighting_show_environment),
+                if (sideWidth > 0.dp) Modifier.weight(1f) else Modifier)
             Switch(showEnvironment, onShowEnvironment)
         }
         TextButton(onClick = onReset, modifier = Modifier.padding(horizontal = SceneViewTokens.Space.sm)) {
             Text(stringResource(R.string.viewer_lighting_reset))
         }
         Spacer(Modifier.navigationBarsPadding().height(SceneViewTokens.Space.sm))
+    }
+    if (sideWidth > 0.dp) {
+        LaunchedEffect(Unit) { onCoveredHeightChange(0.dp) }
+        DemoSideSheet(sideWidth, MaterialTheme.colorScheme.surfaceContainer) {
+            Column {
+                Row(
+                    Modifier.padding(start = SceneViewTokens.Space.md, top = SceneViewTokens.Space.sm),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(stringResource(R.string.viewer_lighting_title), Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleMedium)
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Filled.Close, stringResource(R.string.feedback_cd_close))
+                    }
+                }
+                Column(Modifier.verticalScroll(rememberScrollState()), content = contents)
+            }
+        }
+        return
+    }
+    val density = LocalDensity.current
+    val sheetState = rememberModalBottomSheetState()
+    var measured by remember { mutableStateOf(0.dp) }
+    // A tall sheet can rest at half the window height. Report only the visible part.
+    val windowHeight = with(density) { LocalWindowInfo.current.containerSize.height.toDp() }
+    val covered = settledSheetCover(measured, windowHeight, sheetState.targetValue == SheetValue.Expanded)
+    LaunchedEffect(covered) { onCoveredHeightChange(covered) }
+    ViewerModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        modifier = Modifier.onSizeChanged { measured = with(density) { it.height.toDp() } },
+        // Opaque surface container with no dimming scrim (#3827 + demo-wave-1 D-02): keeps the
+        // live 3D model bright above the sheet while occluding the bottom NavigationBar behind
+        // Reset lighting.
+        scrimColor = DemoSheetDefaults.NoScrim,
+    ) {
+        Text(stringResource(R.string.viewer_lighting_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = SceneViewTokens.Space.md))
+        contents()
     }
 }

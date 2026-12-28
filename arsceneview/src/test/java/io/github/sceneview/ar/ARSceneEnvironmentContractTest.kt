@@ -1,5 +1,6 @@
 package io.github.sceneview.ar
 
+import io.github.sceneview.ar.node.ARCameraNode
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -14,6 +15,18 @@ class ARSceneEnvironmentContractTest {
     private val source = File("src/main/java/io/github/sceneview/ar/ARSceneView.kt").readText()
 
     @Test
+    fun `the old absolute exposure keeps its own JVM signature and Filament setter`() {
+        val scenes = Class.forName("io.github.sceneview.ar.ARSceneKt", false, javaClass.classLoader)
+            .declaredMethods.filter { it.name == "ARSceneView" && !it.isSynthetic }
+        val current = scenes.single { java.lang.Float.TYPE in it.parameterTypes }
+        val old = current.parameterTypes.filterNot { it == java.lang.Float.TYPE }.toMutableList()
+        old.add(old.indexOf(ARCameraNode::class.java) + 1, Float::class.javaObjectType)
+        assertTrue(scenes.any { it.parameterTypes.toList() == old })
+        assertTrue("cameraNode.setExposure(cameraExposure)" in source)
+        assertTrue("ARObjectExposure(cameraNode, objectExposure)" in source)
+    }
+
+    @Test
     fun `AR lighting never bypasses the shared probe registry`() {
         assertFalse(
             "Direct IBL writes bypass active probes, including during teardown",
@@ -26,7 +39,7 @@ class ARSceneEnvironmentContractTest {
         val frame = source.substringAfter("val presented = sceneRenderer.renderFrame(")
             .substringAfter("onARFrame(").substringBefore("builtIndirectLightRef =")
         val inputs = listOf(
-            "environment", "mainLightNode", "baselineMainLightColorRef", "baselineMainLightIntensityRef",
+            "cameraNode", "environment", "mainLightNode", "baselineMainLightColorRef", "baselineMainLightIntensityRef",
         )
         for (input in inputs) {
             val current = Regex("""val (\w+) by rememberUpdatedState\($input\)""")

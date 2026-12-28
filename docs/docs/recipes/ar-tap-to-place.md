@@ -2,10 +2,13 @@
 # Generated from samples/recipes/ar-tap-to-place.md by tools/generate-recipes-index.mjs. Edit the recipe, not this page.
 recipe: samples/recipes/ar-tap-to-place.md
 title: "AR Placement (automatic)"
-description: "Place a 3D model on a real surface at its real size, without a tap. A complete Jetpack Compose sample for SceneView {{ sceneview_version }}, imports included."
+description: "Place a 3D model on a real surface at its real size, without a tap. Jetpack Compose code for SceneView {{ sceneview_version }}, imports included."
 ---
 
 # AR Placement (automatic)
+
+<div class="sv-recipe-lead" markdown="1">
+<div class="sv-recipe-lead__meta" markdown="1">
 
 Place a 3D model on a real surface at its real size, without a tap.
 
@@ -13,6 +16,17 @@ Add `implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")` 
 
 !!! example "Prompt for a coding agent"
     Build an Android AR screen in Jetpack Compose that detects a real surface and places a 3D GLB model at real size so the user can move and rotate it.
+
+</div>
+<div class="sv-recipe-lead__media" markdown="1">
+
+![An orange chair on the wood floor of a real room, seen through an AR camera](../assets/images/recipes/ar-tap-to-place.webp){ width=640 height=640 }
+
+The chair on the floor of a real room, placed without a tap.
+{ .sv-shot-cap }
+
+</div>
+</div>
 
 ## Android (Kotlin + Jetpack Compose)
 

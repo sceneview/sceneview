@@ -122,28 +122,28 @@ Use the built-in profiler in Android Studio to identify bottlenecks:
 
 ### In-app frame stats
 
-`DebugOverlay` draws the frame rate, the last frame time and a node count over the scene. It
-reads a `DebugStats` that you update from `onFrame` (pass `nodeCount` to fill the node count);
-both are experimental. On a scene that renders on demand it shows `idle` once frames stop.
-It does not report draw calls or GPU time: for GPU counters and timing, record a trace with
-[Android GPU Inspector](https://developer.android.com/agi).
+From 4.88, put `DebugOverlay()` inside either scene block. The example uses the
+scope member directly. Your app can keep its own frame callback.
 
 ```kotlin
 @OptIn(ExperimentalSceneViewApi::class)
 @Composable
 fun ProfiledScene() {
-    val stats = rememberDebugStats()
-    Box(Modifier.fillMaxSize()) {
-        SceneView(
-            modifier = Modifier.fillMaxSize(),
-            onFrame = { frameTimeNanos -> stats.onFrame(frameTimeNanos) }
-        ) {
-            // nodes here
-        }
-        DebugOverlay(stats, modifier = Modifier.align(Alignment.TopStart))
+    SceneView(Modifier.fillMaxSize()) {
+        DebugOverlay()
+        // nodes here
     }
 }
 ```
+
+The counter includes content nodes and their descendants, including the nodes of a model.
+It excludes the view's own lights, camera and stage. Frame time measures the interval between
+presented frames. For GPU time use [Android GPU Inspector](https://developer.android.com/agi).
+
+The overlay refreshes at 4 Hz while drawing. After 1.2 seconds without a presentation it
+shows `idle` and sleeps until another frame arrives. A live AR camera usually keeps presenting.
+On a transparent scene use `SurfaceType.TextureSurface` to keep Compose visible over the scene.
+For a custom display use `DebugOverlay { stats -> Text("${stats.nodeCount} nodes") }`.
 
 !!! tip "Quick frame-time check"
     Use `adb shell dumpsys gfxinfo <package>` for a quick frame-time histogram
@@ -284,38 +284,59 @@ Measure the real cost on your target devices with Android GPU Inspector.
     low-end devices it can take a large share of the 16.6ms frame budget on its own.
     Disable it on devices below your mid-tier threshold.
 
-!!! tip "Experimental adaptive quality on Android (4.84)"
-    `SceneView(renderQuality = RenderQuality.Adaptive)` starts at `Default`. Repeated slow frames
-    can lower resolution, simplify shadows and disable SSAO. The scene uses timings from short
-    gestures to choose detail before each drag and raise it again when the load drops.
-    On-demand scenes restore full detail at rest. Continuous rendering counts as motion.
-    On battery, pair this preset with a frame cap such as `FrameRatePolicy.OnDemand(maxFps = 30)`.
+### Adaptive quality on Android (4.88, experimental)
 
-    To share the preset, provide it above the scenes that should use it.
+If turning a model feels slow, try `SceneView(renderQuality = RenderQuality.Adaptive)`.
+Each scene starts at `Default` and measures the time between frames it presents under the
+finger. After two or more slow intervals, the next touch can start at 67% resolution on each
+axis, then 50% if still slow. These are trial settings. If the scene spends most of its time
+on geometry, drawing fewer pixels may save little. The scene goes back to the last useful
+setting if the trials save less than 15%.
 
-    ```kotlin
-    import androidx.compose.runtime.Composable
-    import androidx.compose.runtime.CompositionLocalProvider
-    import io.github.sceneview.ExperimentalSceneViewApi
-    import io.github.sceneview.FrameRatePolicy
-    import io.github.sceneview.LocalRenderQuality
-    import io.github.sceneview.RenderQuality
-    import io.github.sceneview.SceneView
+The resolution stays steady through the gesture. After release it moves halfway back, then
+returns to full on the second presented frame. Lighting and antialiasing stay the same,
+including 4× MSAA on a see-through stage. A camera path or a shadow finishing in the background
+cannot trigger a reduction on its own. The target is 30 fps or a lower `maxFps` you set.
 
-    @OptIn(ExperimentalSceneViewApi::class)
-    @Composable
-    fun ProductViewer() {
-        CompositionLocalProvider(LocalRenderQuality provides RenderQuality.Adaptive) {
-            SceneView(frameRatePolicy = FrameRatePolicy.OnDemand(maxFps = 30)) { /* Your nodes */ }
-        }
+To share the preset, provide it above the scenes that should use it.
+
+```kotlin
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import io.github.sceneview.ExperimentalSceneViewApi
+import io.github.sceneview.FrameRatePolicy
+import io.github.sceneview.LocalRenderQuality
+import io.github.sceneview.RenderQuality
+import io.github.sceneview.SceneView
+
+@OptIn(ExperimentalSceneViewApi::class)
+@Composable
+fun ProductViewer() {
+    CompositionLocalProvider(LocalRenderQuality provides RenderQuality.Adaptive) {
+        SceneView(frameRatePolicy = FrameRatePolicy.OnDemand(maxFps = 30)) { /* Your nodes */ }
     }
-    ```
+}
+```
 
-    In debug builds, use `adb logcat -s SceneView` to see which changes took effect and compare
-    frame costs. Use `Default` for captures.
+An explicit `renderQuality` wins. `ARSceneView` ignores the provider. Software rendering and
+direct `view.applyRenderQuality` calls skip adaptation.
 
-Enable effects selectively based on device tier (see [Device Tiers](#device-tiers)
-below).
+For a comparison, leave `Adaptive` selected and provide `LocalAdaptiveSavings` alongside
+`LocalRenderQuality`. Try one setting at a time, keeping the same stage, model and camera.
+All four names come from `io.github.sceneview`.
+
+| Provide with `LocalAdaptiveSavings provides …` | During the touch |
+|---|---|
+| `AdaptiveSavings(resolutionScale = 0.67f)` or `AdaptiveSavings(resolutionScale = 0.5f)` | Fixed scale |
+| `AdaptiveSavings(hardShadows = true)` | PCF for cast shadows. The stage's contact shadow stays in place. |
+| `AdaptiveSavings(noAmbientOcclusion = true)` | SSAO off |
+| `AdaptiveSavings(noAntiAliasing = true)` | FXAA or the stage's MSAA off |
+| `null` | Learn from the preceding gestures |
+
+Use `RenderQuality.Default` for the baseline. Let uploads and the ground shadow finish first.
+Keep the scene mounted across three short drags per setting. Record `onFrame` intervals during
+each drag separately and check the first two frames after release. A whole-run FPS average
+includes the idle gaps. In debug builds `adb logcat -s SceneView` shows which options changed.
 
 ---
 

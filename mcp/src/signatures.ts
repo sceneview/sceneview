@@ -1,5 +1,6 @@
-import { API_SURFACE } from "./generated/api-surface.js";
+import { SYMBOLS } from "./generated/symbols.js";
 import { closingBracket, splitArguments } from "./kotlin-scan.js";
+import { isCurrent } from "./symbols.js";
 
 export interface Parameter {
   name: string;
@@ -8,50 +9,43 @@ export interface Parameter {
   optional: boolean;
 }
 
-/**
- * What the guide and the recipes already use, and the surface gets at the next release: it is that of
- * the last one. An entry the surface holds does nothing, and can go.
- */
-const NEXT_RELEASE: Record<string, Parameter> = {
-  ModelNode: { name: "onPartTap", type: "((ModelPartHit)->Unit)?", optional: true },
-};
-
 let composables: Map<string, Parameter[][]> | undefined;
+let deprecated: Map<string, Parameter[][]> | undefined;
 
 /**
- * The parameters of the composable `name`, one list for each overload, or `undefined` when the
- * generated API surface does not hold it. Read from the surface `get_api_surface` serves, so the
- * lists cannot drift from the source.
+ * The parameters of the composable `name`, one list for each overload, or `undefined` when SceneView
+ * does not declare it. Read from the sources, like every other name the validator knows: the surface
+ * `get_api_surface` starts from is that of the last release, without the less common composables.
  */
 export function composableOverloads(name: string): Parameter[][] | undefined {
-  composables ??= readComposables(API_SURFACE);
-  const next = NEXT_RELEASE[name];
-  if (next) {
-    return composables.get(name)?.map((overload) => {
-      if (overload.some((parameter) => parameter.name === next.name)) return overload;
-      // Before `apply` and `content`, the lambdas a node ends with.
-      return [...overload.slice(0, -2), next, ...overload.slice(-2)];
-    });
-  }
-  if (!DEPRECATED_SCENES[name]) return composables.get(name);
-  const childNodes = { name: "childNodes", type: "List<Node>", optional: true };
-  return composables.get(DEPRECATED_SCENES[name])?.map((overload) => [childNodes, ...overload]);
+  composables ??= readComposables((signatures) => {
+    const current = signatures.filter(isCurrent);
+    return current.length ? current : signatures;
+  });
+  return composables.get(name);
 }
 
-/**
- * The 2.x names. The surface leaves deprecated calls out, and these take the parameters of their
- * replacement, plus the list of nodes.
- */
+/** The deprecated overloads of a composable that has current ones: they compile, with a warning. */
+export function deprecatedOverloads(name: string): Parameter[][] {
+  deprecated ??= readComposables((signatures) =>
+    signatures.some(isCurrent) ? signatures.filter((each) => each.startsWith("@Deprecated")) : []
+  );
+  return deprecated.get(name) ?? [];
+}
+
+/** The 2.x names, and their replacement. */
 export const DEPRECATED_SCENES: Record<string, string> = {
   Scene: "SceneView",
   ARScene: "ARSceneView",
 };
 
-function readComposables(surface: string): Map<string, Parameter[][]> {
+/** Name → the parameters of the overloads that `pick` keeps, among those of one package or class. */
+function readComposables(pick: (signatures: string[]) => string[]): Map<string, Parameter[][]> {
   const result = new Map<string, Parameter[][]>();
-  for (const line of surface.split("\n")) {
+  const declared = Object.values(SYMBOLS.signatures).flatMap((each) => Object.values(each));
+  for (const line of declared.flatMap(pick)) {
     const match =
-      /@Composable\s+(?:@\w+\s+)*(?:inline\s+)?fun\s+(?:<[^>]+>\s+)?(?:[\w.]+\.)?(\w+)\(/.exec(
+      /@Composable\s+(?:@\w+\s+)*(?:inline\s+)?fun\s+(?:<[^>]+>\s+)?(?:[\w.<>]+\.)?(\w+)\(/.exec(
         line
       );
     if (!match) continue;

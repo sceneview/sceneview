@@ -1,12 +1,15 @@
 // TypeScript declarations for `sceneview-web`, the browser build of SceneView (Filament.js).
 // To show a model, prefer `sceneview-web/viewer` or `sceneview-web/react`: colors, animations,
-// sharp on high-density screens. This entry adds Gaussian splats, 3MF and picking.
+// sharp on high-density screens. This entry adds STL, OBJ, PLY, 3MF, Gaussian splats and picking.
 
 export as namespace sceneview;
 
 /** Compile-time version string (e.g. `"4.14.0"`). Same value the
  *  Kotlin sources advertise via `SCENEVIEW_VERSION`. */
 export const version: string;
+
+/** Source unit for STL, OBJ and PLY meshes. Defaults to millimeters. */
+export type ModelUnit = 'mm' | 'cm' | 'm' | 'in';
 
 /** What each argument of {@link createViewerFull} means. No function takes this object:
  *  `createViewerFull` takes the values one by one. */
@@ -48,13 +51,10 @@ export interface NodeHandle {
   /** Uniform local scale on all three axes — the common case. */
   setScaleUniform(s: number): void;
 
-  /** Align the AABB point selected by a **normalized** origin with the node
-   *  origin — Android `ModelNode.centerOrigin(Position)` parity (#2763).
-   *  `0` = bounding-box center, `±1` = bounding-box faces, per axis;
-   *  `(0, -1, 0)` bottom-aligns, `(0, 1, 0)` hangs the model from the origin.
-   *  Composes additively with the current position. A no-op for a handle
-   *  that does not wrap a model node, or whose model hasn't finished
-   *  loading yet. */
+  /** Choose where the model turns and scales. On each bounding-box axis
+   *  `0` selects the center and `±1` a face. Use `(0, -1, 0)` for bottom center.
+   *  Each call replaces the previous choice and leaves the node's position
+   *  unchanged. Other node types ignore this call. */
   centerOrigin(originX: number, originY: number, originZ: number): void;
 
   /** Show/hide the node's renderable content. For a model/geometry node this
@@ -100,11 +100,13 @@ export interface NodeHandle {
  * doesn't surface in the JS runtime.
  */
 export interface SceneViewer {
-  /** Load a glTF, GLB or 3MF model from a URL. Resolves with the URL after loading.
-   *  It **adds** the model: the ones loaded before stay, and nothing removes them.
+  /** Load glTF, GLB, 3MF, STL, OBJ or a PLY mesh from a URL, including a blob URL.
+   *  Only STL, OBJ and PLY use `unit` (default 'mm'). For Gaussian PLY use {@link addSplatNode}.
+   *  Resolves with the URL after loading.
+   *  It adds the model. Loading the same URL again replaces that model.
    *  Rejects if loading fails, including when a 3MF model part exceeds 128 MiB
    *  after decompression, regardless of the downloaded archive size. */
-  loadModel(url: string): Promise<string>;
+  loadModel(url: string, unit?: ModelUnit): Promise<string>;
 
   /** Apply environment-map lighting (IBL only). `iblUrl` points at a
    *  Filament KTX1 environment file. */
@@ -182,10 +184,10 @@ export interface SceneViewer {
    *  under it (`handle.addChild`) to move them together. */
   addNode(): NodeHandle;
 
-  /** Load a glTF/GLB model as a node. The Promise resolves with the handle
-   *  once the model has finished loading (its content already in the scene).
-   *  Rejects if the viewer is uninitialised. */
-  addModelNode(url: string): Promise<NodeHandle>;
+  /** Load a model as a node with the same formats and units as {@link loadModel}.
+   *  Resolves with a handle when loaded. Call {@link fitToModels} to frame it.
+   *  Rejects on load failure, node destruction or viewer disposal. */
+  addModelNode(url: string, unit?: ModelUnit): Promise<NodeHandle>;
 
   /** Load a 3D Gaussian Splatting capture (INRIA `.ply`, Niantic `.spz` or `.splat`) as a
    *  node and return its handle. The Promise resolves once the splat cloud has
@@ -276,7 +278,8 @@ export function createViewerFull(
   lightIntensity: number
 ): Promise<SceneViewer>;
 
-/** Resolves after the initial model and its resources load.
+/** Opens the same formats as {@link SceneViewer.loadModel} with their default units.
+ * Resolves after the initial model and its resources load.
  * On initial model load failure the promise rejects with the same error as `viewer.loadModel(url)`.
  * Its `viewer: SceneViewer` can retry with `loadModel(url)` or be released with `dispose()`.
  * Viewer initialization errors have no `viewer` property. */
@@ -298,6 +301,16 @@ export function modelViewerAutoRotate(
  * Detection can succeed for a model part that exceeds the web conversion limit.
  */
 export function isThreeMf(bytes: ArrayBuffer | ArrayBufferView): boolean;
+
+/** For a glTF-only renderer. Detect a mesh by content and convert it to GLB in meters.
+ *  STL, OBJ and PLY default to millimeters. 3MF keeps its declared unit.
+ *  The first STL, OBJ or PLY mesh loads sceneview-mesh.mjs beside the main script.
+ *  Aborting the signal while the reader loads skips conversion and rejects the promise.
+ *  Rejects on damaged or unsupported data, including Gaussian PLY. */
+export function convertMesh(bytes: ArrayBuffer | ArrayBufferView, unit?: ModelUnit, signal?: AbortSignal): Promise<{
+  format: '3MF' | 'STL' | 'OBJ' | 'PLY';
+  glb: Uint8Array;
+}>;
 
 /**
  * Converts a **3MF** to a self-contained GLB: metres, Y-up, flat-shaded, one material per 3MF

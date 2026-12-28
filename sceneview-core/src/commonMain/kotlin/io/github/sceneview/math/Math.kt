@@ -12,7 +12,6 @@ import dev.romainguy.kotlin.math.dot
 import dev.romainguy.kotlin.math.eulerAngles
 import dev.romainguy.kotlin.math.length
 import dev.romainguy.kotlin.math.lookTowards
-import dev.romainguy.kotlin.math.mix
 import dev.romainguy.kotlin.math.normalize
 import dev.romainguy.kotlin.math.pow
 import dev.romainguy.kotlin.math.rotation
@@ -390,7 +389,16 @@ fun FloatArray.toTransform() = Transform(
 
 fun DoubleArray.toTransform() = FloatArray(size) { this[it].toFloat() }.toTransform()
 
-fun lerp(start: Float3, end: Float3, deltaSeconds: Float) = mix(start, end, deltaSeconds)
+fun lerp(start: Float3, end: Float3, deltaSeconds: Float): Float3 {
+    // Round only the result. Far from the origin, rounding the two weighted positions
+    // separately can move a glide backward when the frame interval changes.
+    val t = deltaSeconds.toDouble()
+    return Float3(
+        (start.x * (1.0 - t) + end.x * t).toFloat(),
+        (start.y * (1.0 - t) + end.y * t).toFloat(),
+        (start.z * (1.0 - t) + end.z * t).toFloat()
+    )
+}
 
 /**
  * Computes a quaternion that orients a surface given its [normal] direction.

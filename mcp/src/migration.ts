@@ -64,7 +64,7 @@ A child is declared in the trailing lambda of its parent: that replaces \`node.s
 | \`environment = environmentLoader.createHDREnvironment(path)!!\` | \`rememberHDREnvironment(environmentLoader, path) ?: rememberEnvironment(environmentLoader)\`: read once, and a missing file no longer closes the app |
 | \`materialLoader.loadMaterial(path)\` from assets | \`materialLoader.createMaterial(path)\` |
 
-From 4.84.0, if you caught \`IOException\` to load a fallback, check \`loadModel\` and \`loadModelInstance\` for \`null\`, or \`loadInstancedModel\` for an empty list. Use \`awaitModelInstance\` for the main file's read exception.
+From 4.84, if you caught \`IOException\` to load a fallback, check \`loadModel\` and \`loadModelInstance\` for \`null\`, or \`loadInstancedModel\` for an empty list. Use \`awaitModelInstance\` for the main file's read exception.
 
 ## 5. Lights
 
@@ -96,12 +96,11 @@ PlaneNode(size = Size(x = 4f, z = 4f)) { // the floor
 
 ## 7. Compose UI in the Scene
 
-\`ViewNode\` replaces \`ViewRenderable\`.
+\`ViewNode\` replaces \`ViewRenderable\`. From 4.87 it inherits the theme and faces the camera by default.
 
 \`\`\`kotlin
-val windowManager = rememberViewNodeManager()
-SceneView(viewNodeWindowManager = windowManager) {
-    ViewNode(windowManager = windowManager) {
+SceneView {
+    ViewNode {
         Card { Text("Hello 3D world") }
     }
 }

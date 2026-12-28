@@ -1,6 +1,6 @@
 <!--
   GENERATED FILE — DO NOT EDIT.
-  Source of truth: /llms.txt  (SceneView 4.83.1)
+  Source of truth: /llms.txt  (SceneView 4.85.0)
   Regenerate:      node tools/generate-gpt-knowledge.js
   Drift is caught in CI (ci.yml -> repo-hygiene). Edit llms.txt instead.
   See issue #2724.
@@ -9,25 +9,34 @@
 # SceneView — Best Practices & Troubleshooting
 
 > Threading, performance, error handling, debugging, recording, and media.
-> Auto-generated from `llms.txt` (SceneView 4.83.1). This is a slice of the machine-readable API reference — the same content an AI reads to generate SceneView code.
+> Auto-generated from `llms.txt` (SceneView 4.85.0). This is a slice of the machine-readable API reference — the same content an AI reads to generate SceneView code.
 
 ## Render Quality
 
 ```kotlin
 enum class RenderQuality { Cinematic, Default, Performance, @ExperimentalSceneViewApi Adaptive }
 
-// Android 4.84. ARSceneView and deprecated overloads ignore this default.
 @ExperimentalSceneViewApi
-val LocalRenderQuality: ProvidableCompositionLocal<RenderQuality>   // RenderQuality.Default
+val LocalRenderQuality: ProvidableCompositionLocal<RenderQuality>  // RenderQuality.Default
+@ExperimentalSceneViewApi
+val LocalAdaptiveSavings: ProvidableCompositionLocal<AdaptiveSavings?>  // null
+@ExperimentalSceneViewApi
+data class AdaptiveSavings(
+    val resolutionScale: Float = 1f,
+    val hardShadows: Boolean = false,
+    val noAmbientOcclusion: Boolean = false,
+    val noAntiAliasing: Boolean = false,
+)
 ```
 
 | Preset | Shadows | SSAO | Bloom | AA | HDR buffer | Use case |
 |---|---|---|---|---|---|---|
 | `Cinematic` | soft, contact-hardening (PCSS) | HIGH, HIGH upsampling | 0.15 | MSAA 4x + FXAA | HIGH | hero shots on flagship GPUs |
-| `Default` | soft (DPCF), front key light | MEDIUM, bilateral upsampling | 0.10 | FXAA | MEDIUM | the standard SceneView product shot |
-| `Adaptive` | DPCF, then PCF if needed | MEDIUM, then off if needed | 0.10 | FXAA | MEDIUM | experimental, reduce detail during motion on slower phones |
+| `Default` | soft (DPCF), front key light | MEDIUM, bilateral upsampling | 0.10 | FXAA | MEDIUM | the default for 3D |
+| `Adaptive` | soft (DPCF) | MEDIUM | 0.10 | FXAA | MEDIUM | experimental, lower resolution on slow drags |
 | `Performance` | off | OFF | OFF | FXAA | LOW + dynamic resolution | low-end devices, many-model scenes, battery-sensitive flows |
 
+On a see-through stage, `Default`, `Adaptive` and `Cinematic` use 4× MSAA with FXAA off.
 In AR (`createARView` / `rememberARView`), every preset keeps SSAO and bloom off over the camera
 feed (#657) and keeps the luminance-scaled Filmic tone mapper (#1434, #5435); the rest of the preset applies.
 
@@ -41,25 +50,23 @@ SceneView(renderQuality = RenderQuality.Cinematic) { /* your nodes */ }
 ARSceneView(renderQuality = RenderQuality.Performance) { /* your nodes */ }
 
 // The imperative form, on an AR view of yours. ARSceneView writes no preset while renderQuality
-// is null; a SceneView always applies its own (Default if you pass none).
+// is null; a SceneView always applies its own (LocalRenderQuality.current in 4.88).
 val arView = rememberARView(engine)
 LaunchedEffect(arView) { arView.applyRenderQuality(RenderQuality.Performance) }
 ARSceneView(engine = engine, view = arView) { /* your nodes */ }
 ```
 
-**Android 4.84, experimental.** Pass `renderQuality = RenderQuality.Adaptive` to one `SceneView`
-or provide it as the default below. Each scene starts at `Default` and uses GPU timings across
-short gestures to choose detail before each drag. Slow frames can lower resolution and simplify
-shading. Adaptive rolls back ineffective changes and raises quality as the load drops.
-On-demand scenes restore full detail at rest. `Continuous` counts as motion. On battery, pair
-Adaptive with `maxFps` to limit the frame rate. Use `Default` for captures or manual switches.
-`ARSceneView` and direct `applyRenderQuality` calls skip frame measurements and adaptation.
+**Android 4.88, experimental.** Try `SceneView(renderQuality = RenderQuality.Adaptive)` for a
+slow drag. Each scene starts at `Default` and learns from presented frames across short gestures.
+The next touch may use 67% or 50% resolution. Release restores full resolution in two presented
+frames. The target is 30 fps or a lower `maxFps`. A path or animation alone keeps full resolution.
+An explicit preset overrides the provider. AR, software rendering and direct `applyRenderQuality`
+calls skip adaptation.
 
 ```kotlin
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import io.github.sceneview.ExperimentalSceneViewApi
-import io.github.sceneview.FrameRatePolicy
 import io.github.sceneview.LocalRenderQuality
 import io.github.sceneview.RenderQuality
 import io.github.sceneview.SceneView
@@ -68,15 +75,15 @@ import io.github.sceneview.SceneView
 @Composable
 fun ProductViewer() {
     CompositionLocalProvider(LocalRenderQuality provides RenderQuality.Adaptive) {
-        SceneView(frameRatePolicy = FrameRatePolicy.OnDemand(maxFps = 30)) { /* Your nodes */ }
+        SceneView { /* Your nodes */ }
     }
 }
 ```
 
-For comparisons, provide `io.github.sceneview.LocalAdaptiveSavings` with
-`io.github.sceneview.AdaptiveSavings(resolutionScale = 0.5f, hardShadows = true, noAmbientOcclusion = true)`
-to hold those settings during motion (`@ExperimentalSceneViewApi`). In debug builds,
-`adb logcat -s SceneView` shows timing availability and which changes the view accepted.
+For comparisons, add `LocalAdaptiveSavings provides AdaptiveSavings(resolutionScale = 0.67f)`
+to the same provider. A scale of 0.25 to 1 is per dimension. Try `hardShadows = true` (PCF),
+`noAmbientOcclusion = true` (SSAO off) or `noAntiAliasing = true` (FXAA or MSAA off) individually.
+The settings hold during each touch. Omit the override to learn again.
 
 **The preset overwrites options set when the view is created.** `SceneView` applies `renderQuality`
 when the scene starts and each time it changes, so a `bloomOptions.strength` written in
@@ -85,7 +92,7 @@ shadow settings in a `LaunchedEffect(view, …)` placed **after** the `SceneView
 `requestRender()`: see "Post-processing effects". `isPostProcessingEnabled`, `colorGrading`,
 `depthOfFieldOptions` and `vignetteOptions` are not part of a preset.
 
-The extension `View.applyRenderQuality(RenderQuality)` configures shadowing and the shadow type (PCF / DPCF / PCSS), `ambientOcclusionOptions`, `bloomOptions`, `dynamicResolutionOptions`, `antiAliasing`, and `multiSampleAntiAliasingOptions` in one call — useful when you manage the `View` yourself. `Default` leaves the shadow type and the SSAO quality/upsampling as they are. `createView` and `createARView` set DPCF and MEDIUM once, so your own `view.setShadowType(...)` survives the default preset. On a reused 3D view, `Adaptive` clears the shadow, SSAO and scaler overrides left by `Cinematic` or `Performance` if you have kept their values.
+The extension `View.applyRenderQuality(RenderQuality)` configures shadowing and the shadow type (PCF / DPCF / PCSS), `ambientOcclusionOptions`, `bloomOptions`, `dynamicResolutionOptions`, `antiAliasing`, and `multiSampleAntiAliasingOptions` in one call — useful when you manage the `View` yourself. `Default` leaves the shadow type and the SSAO quality/upsampling as they are: DPCF and MEDIUM are set once by `createView` / `createARView`, so your own `view.setShadowType(...)` survives the default preset. On a reused 3D view, `Adaptive` clears the shadow, SSAO and scaler overrides left by `Cinematic` or `Performance` if you kept their values.
 
 ---
 
@@ -96,7 +103,7 @@ The extension `View.applyRenderQuality(RenderQuality)` configures shadowing and 
 - `modelLoader.createModel*` and `modelLoader.createModelInstance*` (synchronous) — **main thread only**.
 - `materialLoader.createColorInstance(...)` — **main thread only**. Safe inside `remember { }` in SceneScope.
 - `environmentLoader.createHDREnvironment(...)` — **main thread only**.
-- In a coroutine, handle a failed read (missing asset, offline device) by checking `modelLoader.loadModelInstance(url)` or `loadModel(url)` for `null` and `loadInstancedModel(url, count)` for an empty list (since 4.84.0). Use `awaitModelInstance(url)` for the main file's `IOException`. For callbacks, use `loadModelInstanceAsync`.
+- In a coroutine, handle a failed read (missing asset, offline device) by checking `modelLoader.loadModelInstance(url)` or `loadModel(url)` for `null` and `loadInstancedModel(url, count)` for an empty list (since 4.84). Use `awaitModelInstance(url)` for the main file's `IOException`. For callbacks, use `loadModelInstanceAsync`.
 - Inside `SceneView { }` composable scope, you are on the main thread — safe for all Filament calls.
 - `EngineWarmUp.start()` — any thread. The `Engine` itself is still created on the main thread: Filament's job system adopts the creating thread, and `Engine.destroy()` must run on it.
 - `modelLoader.materialProvider` / `modelLoader.assetLoader` — the first read creates gltfio's material provider (a JNI call): **main thread only**, it throws elsewhere.
@@ -110,7 +117,7 @@ The extension `View.applyRenderQuality(RenderQuality)` configures shadowing and 
 - **Triangle budget**: <100K per model, <200K total scene (mid-tier devices).
 - **Textures**: use KTX2 with Basis Universal, max 2048x2048 on mobile. **WebP glTF textures (`EXT_texture_webp`) work on Android**: Filament's Android prebuilt has no `image/webp` decoder, so `ModelLoader` re-encodes WebP textures to PNG (via Android's own decoder) before handing them to Filament, embedded or in separate `.webp` files beside a `.gltf` — one decode + PNG encode per texture at load time, and no cost at all for a model without WebP. **The web build does the same** — `sceneview-web`'s `loadModel` re-encodes embedded WebP to PNG in the browser before `createAsset` (#3085), with the caveat that partial-alpha texels round-trip with rounding error (canvas 2D stores premultiplied color). Still unsupported on the web, and logged as an actionable `SceneView` error: WebP stored as separate `.webp` files beside a `.gltf`. Prefer PNG/JPEG/KTX2 when you control the asset (#2305, #3085).
 - **Draw calls**: aim for <100 per frame. Merge static geometry in Blender before export.
-- **Lists and grids of models**: show images from `rememberModelThumbnail` and open one live `SceneView` on tap. Every live scene has its own surface, its own model and its own rendering.
+- **Lists and grids of models**: use `ModelThumbnail(path, contentDescription = name)` (Android 4.88) and open one live `SceneView` on tap. Every live scene has its own surface, its own model and its own rendering.
 - **Lights**: 1 directional + IBL covers most cases. Max 2-3 additional point/spot lights.
 - **Post-processing**: SSAO costs the most, bloom less; measure on your target devices with Android GPU Inspector. Disable SSAO on low-end devices.
 - **Compose**: use `remember` for Position/Rotation/Scale — no allocations in composition body.
@@ -132,7 +139,7 @@ The extension `View.applyRenderQuality(RenderQuality)` configures shadowing and 
 | Model stays `null` / `onResult(null)` | Load failed: missing file or `.bin`, bad URL, unparsable payload | Read logcat tags `ModelLoader` and `rememberModelInstance`; the loader stays usable after a failure and after `clear()` |
 | Black screen | No environment / no light | Add `mainLightNode` and `environment` |
 | Crash on background thread | Filament JNI on wrong thread | Use `rememberModelInstance` or `Dispatchers.Main` |
-| AR not starting | Missing CAMERA permission or ARCore | Handle `onSessionFailure`, check `ArCoreApk.checkAvailability()` |
+| AR not starting | Missing CAMERA permission or ARCore | The scene asks for both, and shows a card with the button that repairs it. For your own screen, read `onARCoreAvailability`: `Unsupported` means no AR on this phone, show the model in `SceneView { }` ([recipe](https://sceneview.dev/docs/recipes/ar-without-arcore/)) |
 | Model too big/small | Model units mismatch | Use `scaleToUnits` parameter |
 | AR camera colors drift | Grading mismatches the camera materials | Use `rememberARView(engine)` or enable `.luminanceScaling(true)` on your custom Filmic grading (#1434, #5435) |
 | Crash on empty bounding box | Filament 1.70+ enforcement | SceneView auto-sanitizes; update to latest version |
@@ -370,15 +377,22 @@ bridge.requestSaveAndShare { result: RerunBridge.ShareResult ->
 ### Android — `rememberRerunBridge`
 
 ```kotlin
+import android.content.pm.ApplicationInfo
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.ar.rerun.rememberRerunBridge
 
 @Composable
 fun ARDebugScreen() {
+    val debuggable = (LocalContext.current.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
     val bridge = rememberRerunBridge(
         host = "127.0.0.1",          // paired with `adb reverse tcp:9876 tcp:9876`
         port = 9876,
         rateHz = 10,                  // throttle; 0 = unlimited
-        enabled = BuildConfig.DEBUG   // no-op in release builds
+        enabled = debuggable   // no-op in release builds
     )
 
     ARSceneView(
@@ -512,8 +526,18 @@ ARCore captures the **entire** AR session (camera frames, IMU, planes, depth, an
 ### Record a session
 
 ```kotlin
-import io.github.sceneview.ar.recording.rememberARRecorder
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import io.github.sceneview.ar.ARSceneView
+import io.github.sceneview.ar.recording.rememberARRecorder
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -840,6 +864,10 @@ directly: with *Touch feedback* off, **nothing vibrates**.
 ### Android (Jetpack Compose)
 
 ```kotlin
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import io.github.sceneview.haptic.rememberHapticFeedback
 
 @Composable
@@ -990,7 +1018,7 @@ table is pinned in `HapticRecipesTest` and `SceneViewHapticTest`.
 
 ## Spatial Audio
 
-`SpatialAudioNode` attaches positional 3D audio to the scene graph: a sound source that sits at a world position, pans between the listener's ears, and attenuates with distance. Distance attenuation is configurable with an inverse (physically-realistic) or linear falloff curve. Available on Android, iOS, and Web with platform-native audio back-ends — this is **phase 1** of [#1900](https://github.com/sceneview/sceneview/issues/1900). In phase 1 the caller drives the listener pose from the render loop; automatic camera-tracked listening is phase 2.
+A sound pans left or right and fades with distance from the listener.
 
 ### Android (Jetpack Compose)
 
@@ -1003,6 +1031,8 @@ table is pinned in `HapticRecipesTest` and `SceneViewHapticTest`.
     autoPlay: Boolean = true,
     volume: Float = 1f,
     pitch: Float = 1f,
+    handleAudioFocus: Boolean = false,
+    pauseOnStop: Boolean = true,
     apply: AudioController.() -> Unit = {},
     content: (@Composable NodeScope.() -> Unit)? = null
 )
@@ -1012,37 +1042,23 @@ table is pinned in `HapticRecipesTest` and `SceneViewHapticTest`.
 Read once by `SpatialAudioNode`: `autoPlay`.
 
 ```kotlin
-SceneView(
-    cameraNode = cameraNode,
-    onFrame = {
-        // Phase 1: drive the listener from the camera each frame. The basis is
-        // (position, forward, up) — the engine derives the right vector internally.
-        val pose = cameraNode.worldTransform
-        setSpatialAudioListenerPose(
-            position = cameraNode.worldPosition,
-            forward = Position(-pose.z.x, -pose.z.y, -pose.z.z),
-            up = Position(pose.y.x, pose.y.y, pose.y.z),
-        )
-    },
-) {
-    AudioListener()                                       // declares phase-1 intent
-    rememberAudioSource("audio/bell.wav")?.let { source ->
-        SpatialAudioNode(
-            source = source,
-            position = Position(z = -2f),
-            falloff = AudioFalloff.Inverse(refDistance = 1f, maxDistance = 20f),
-            loop = true,
-        )
+SceneView {
+    rememberAudioSource("audio/bell.wav")?.let {
+        SpatialAudioNode(it, position = Position(z = -2f), loop = true)
     }
 }
 ```
 
-- Load assets with `rememberAudioSource("audio/file.wav")` — returns `null` while loading, like `rememberModelInstance`. WAV / MP3 / OGG / FLAC are supported. An `AudioSource` is a lightweight, shareable handle: each `SpatialAudioNode` builds its own `MediaPlayer` from it, so two nodes never cross-talk.
-- **Phase 1 listener is caller-driven.** `AudioListener()` documents the intent but `SceneScope` does not expose the camera, so you must call `setSpatialAudioListenerPose(position, forward, up)` from a `SceneView` `onFrame` callback as shown above. Automatic camera tracking is phase 2. `AudioListenerSource.Anchor` is reserved for phase 2 and falls back to the camera in phase 1.
-- `setSpatialAudioListenerPose` takes the `(position, forward, up)` basis on every platform (Android / Web).
-- `AudioFalloff` has three variants: `Inverse(refDistance, maxDistance, rolloffFactor)`, `Linear(refDistance, maxDistance)`, and `None`.
-- The composable's `apply` lambda exposes an `AudioController` (`play()` / `pause()` / `stop()` / `seekTo()`). It runs at every recomposition: only keep the controller there (`apply = { controller = this }`), and call it from a click or an effect.
-- The node reads its `position` *parameter* on recomposition — pass an animated position as Compose state (e.g. from a `withFrameNanos` loop). A parent node moved imperatively does not move the sound.
+- **From 4.88**, each `SceneView` or `ARSceneView` listens from its own camera.
+  `AudioListener(AudioListenerSource.Anchor(node))` follows a node's world pose.
+  `setSpatialAudioListenerPose(position, forward, up)` overrides existing and future scenes.
+  Add `AudioListener()` to restore one scene's camera.
+- Playback pauses below `STARTED` and resumes only if still requested. Pass `pauseOnStop = false` to manage it yourself.
+  Capture `apply = { controller = this }` for `play()`, `pause()`, `stop()` and `seekTo(ms)`.
+- Each node owns a `MediaPlayer`. Share a WAV, MP3, OGG or FLAC source. Pass its world `position` as Compose
+  state, independent of the parent. Choose `AudioFalloff.Inverse`, `Linear` or `None`.
+- By default a sound plays over music. With `handleAudioFocus = true` all such nodes share focus.
+  A call interrupts playback until it ends. Unplugging headphones or starting music elsewhere pauses until `play()`.
 
 ### iOS (SwiftUI)
 
@@ -1065,15 +1081,6 @@ content.add(node.entity)        // attach to the scene, or to a moving entity
 ### Web
 
 Not in the published `sceneview-web` package: use the browser's Web Audio API.
-
-### Platform back-ends
-
-| Platform | Back-end | Listener (phase 1) |
-|---|---|---|
-| Android | Phase 1: per-node `MediaPlayer` + manual L/R pan (works on API 24+, no asset preprocessing). Phase 2: `AudioTrack` + `android.media.Spatializer` HRTF on API 33+ devices. | Caller-driven via `setSpatialAudioListenerPose` from `onFrame` |
-| iOS / macOS / visionOS | RealityKit spatial audio (`SpatialAudioComponent` + `Entity.playAudio`) | Active camera (RealityKit default) |
-
-**Phases.** Phase 1 (this release) ships positional playback with inverse / linear falloff. The listener is **caller-driven** in phase 1 — call `setSpatialAudioListenerPose` from your render loop. Automatic camera-tracked listening and anchor-attached listeners are phase 2. Occlusion and reverb zones are phase 3. See [#1900](https://github.com/sceneview/sceneview/issues/1900).
 
 **Interactive demos** — Android [`SpatialAudioDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/SpatialAudioDemo.kt), iOS [`SpatialAudioDemo.swift`](https://github.com/sceneview/sceneview/blob/main/samples/ios-demo/SceneViewDemo/Views/Demos/SpatialAudioDemo.swift), and the **Spatial Audio** tab of the Web demo.
 

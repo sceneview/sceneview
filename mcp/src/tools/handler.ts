@@ -68,6 +68,7 @@ import { buildPreviewUrl, formatPreviewResponse, validatePreviewInput } from "..
 import { readOnceParameters } from "../read-once.js";
 import type { Sample } from "../samples.js";
 import { formatSearchResults, searchModels } from "../search-models.js";
+import { composableOverloads } from "../signatures.js";
 import { buildSpatialAnswerSpec, spatialAnswerUrl } from "../spatial-answer-link.js";
 import {
   completeSurface,
@@ -87,6 +88,7 @@ import {
 import { formatValidationReport, validateCode } from "../validator.js";
 import { WEB_SETUP } from "../web-setup.js";
 import {
+  MODEL_UNITS,
   WIDGET_3D_VIEWER_URI,
   WIDGET_MODEL_ORIGINS,
   WIDGET_SHOW_IN_SPACE_URI,
@@ -146,7 +148,18 @@ function referenceOf(asked: string): string | undefined {
   if (signature && !declared.test(section?.content ?? "")) {
     lines.push("```kotlin", signature, "```", ``);
   }
-  if (section) return [...lines, section.content].join("\n");
+  if (section) {
+    lines.push(section.content);
+    // The color and custom-material overloads share one guide across all shapes.
+    const parameters = composableOverloads(heading)
+      ?.flat()
+      .map((p) => p.name);
+    if (parameters?.includes("color") && parameters.includes("materialInstance")) {
+      const guide = findNodeSection(NODE_SECTIONS, "Colored shapes");
+      if (guide) lines.push("", guide.content);
+    }
+    return lines.join("\n");
+  }
 
   const android = findMentions(ANDROID_DOCS, name);
   const mentions = android.length || signature ? android : findMentions(LLMS_TXT, name);
@@ -700,8 +713,12 @@ export async function dispatchTool(
       const modelUrl = text(args?.modelUrl);
       if (!modelUrl) {
         return failure(
-          "view_3d_model requires a `modelUrl` argument (a public HTTPS URL to a .glb, .gltf or .3mf file)."
+          "view_3d_model requires a public HTTPS modelUrl for a GLB, glTF, 3MF, STL, OBJ or PLY mesh."
         );
+      }
+      const unit = args?.unit;
+      if (unit !== undefined && (typeof unit !== "string" || !MODEL_UNITS.includes(unit))) {
+        return failure("Unknown model unit. Use mm, cm, m or in.");
       }
       const title = text(args?.title) || "3D model";
       const ar = args?.ar !== false;
@@ -723,6 +740,7 @@ export async function dispatchTool(
         ),
         structuredContent: {
           modelUrl,
+          ...(unit ? { unit } : {}),
           title,
           autoRotate: args?.autoRotate !== false,
           ar,

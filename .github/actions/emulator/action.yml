@@ -8,6 +8,9 @@ inputs:
   options:
     description: How the emulator draws. `guest` shows the pixels of Filament without a GPU, slowly
     default: -gpu guest
+  locale:
+    description: Language of the phone, such as `fr-FR`. American English without it
+    default: ''
 
 runs:
   using: composite
@@ -28,4 +31,8 @@ runs:
         emulator-boot-timeout: 900
         disable-animations: true
         emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -no-metrics ${{ inputs.options }}
-        script: ${{ inputs.script }}
+        # A slow runner starves the launcher, and Android writes "isn't responding" over the pictures.
+        script: |
+          adb shell settings put global hide_error_dialogs 1
+          ${{ inputs.locale && format('bash .github/scripts/emulator_locale.sh {0}', inputs.locale) || 'true' }}
+          ${{ inputs.script }}

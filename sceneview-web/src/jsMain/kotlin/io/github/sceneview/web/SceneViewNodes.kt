@@ -1,7 +1,5 @@
 package io.github.sceneview.web
 
-import io.github.sceneview.collision.Box as CollisionBox
-import io.github.sceneview.math.toVector3
 import io.github.sceneview.web.bindings.FilamentAsset
 import io.github.sceneview.web.bindings.newEntity
 import io.github.sceneview.web.bindings.readFloat3
@@ -18,11 +16,12 @@ import io.github.sceneview.web.nodes.Node
 import io.github.sceneview.web.nodes.PlaneNode
 import io.github.sceneview.web.nodes.SphereNode
 import io.github.sceneview.web.nodes.SplatNode
+import kotlin.coroutines.cancellation.CancellationException
 
 // Content factories that return a node: extensions, not members, to keep SceneView small.
 
 /**
- * Loads a glTF/GLB model and wraps it in a [ModelNode] added to the retained
+ * Loads a model and wraps it in a [ModelNode] added to the retained
  * node tree — the web mirror of Android's `ModelNode(modelInstance)`.
  *
  * The returned node is usable immediately; the model content attaches to it
@@ -39,15 +38,18 @@ fun SceneView.addModelNode(
     autoAnimate: Boolean = true,
     scale: Float = 1f,
     onLoaded: ((FilamentAsset) -> Unit)? = null,
-): ModelNode = addModelNodeInternal(url, parent, autoAnimate, scale, onLoaded)
+): ModelNode = addModelNodeInternal(url, parent, autoAnimate, scale, onLoaded = { _, asset ->
+    onLoaded?.invoke(asset)
+})
 
 internal fun SceneView.addModelNodeInternal(
     url: String,
     parent: Node? = null,
     autoAnimate: Boolean = true,
     scale: Float = 1f,
-    onLoaded: ((FilamentAsset) -> Unit)? = null,
+    onLoaded: (ModelNode, FilamentAsset) -> Unit,
     onError: ((Throwable) -> Unit)? = null,
+    unit: String? = null,
 ): ModelNode {
     val node = ModelNode(engine, newEntity())
     node.onReleaseAsset = { releaseModelAsset(node) }
@@ -55,17 +57,21 @@ internal fun SceneView.addModelNodeInternal(
     loadModelInternal(
         url,
         onLoaded = { asset ->
-            // The bounds are readable only now, and do not include the root [scale].
-            if (!node.isDestroyed) {
-                node.asset = asset
-                node.collisionShape = assetCollisionBox(asset, scale)
-            }
-            onLoaded?.invoke(asset)
+            if (!node.isDestroyed) node.bind(asset, scale)
+            onLoaded(node, asset)
         },
         autoAnimate = autoAnimate,
         scale = scale,
         modelNode = node,
-        onError = onError,
+        unit = unit,
+        onError = { error ->
+            // JS receives a handle only on success. A cancellation already destroys the pivot.
+            if (onError != null && error !is CancellationException) {
+                removeNode(node)
+                node.destroy()
+            }
+            onError?.invoke(error)
+        },
     )
     return node
 }
@@ -259,12 +265,4 @@ fun SceneView.applyNodeVisibility(node: Node) {
     val entities = asset.getEntities()
     if (node.isVisible) scene.addEntities(entities) else scene.removeEntities(entities)
     requestRender()
-}
-
-/** The picking box of a loaded asset: its asset-space bounds, times the root's [scale]. */
-private fun assetCollisionBox(asset: FilamentAsset, scale: Float): CollisionBox {
-    val aabb = asset.getBoundingBox()
-    val min = readFloat3(aabb.min)
-    val max = readFloat3(aabb.max)
-    return CollisionBox(((max - min) * scale).toVector3(), ((max + min) / 2f * scale).toVector3())
 }

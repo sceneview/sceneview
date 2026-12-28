@@ -17,6 +17,7 @@ import io.github.sceneview.gesture.ScaleGestureDetector
 import io.github.sceneview.gesture.evaluateScaleEdit
 import io.github.sceneview.gesture.quaternionYawDegrees
 import io.github.sceneview.math.Position
+import kotlin.math.pow
 import kotlin.reflect.KProperty1
 
 /**
@@ -159,8 +160,8 @@ class NodeGestureDelegate(
             editingTransforms = editingTransforms - edited
             notifyEditingListeners { onEditingEnd(node, kind) }
         } else {
-            bubbledOwners -= kind
-            node.parent?.let(bubble)
+            // The parent that took the Begin: a node replaced since then has no parent any more.
+            (bubbledOwners.remove(kind) ?: node.parent)?.let(bubble)
         }
     }
 
@@ -297,7 +298,11 @@ class NodeGestureDelegate(
 
     // ---- ScaleGestureDetector.OnScaleListener ----
 
+    /** What the fingers did past [Node.editableScaleRange], for the node to wait until they are back. */
+    private var refusedScale = 1f
+
     override fun onScaleBegin(detector: ScaleGestureDetector, e: MotionEvent): Boolean {
+        refusedScale = 1f
         // Note: `editingTransforms` only gains Node::scale on the first onScale delta,
         // but feedback UIs want the badge up as soon as the pinch is recognized.
         val claimed = node.isScaleEditable && onScaleBegin?.invoke(detector, e) != false
@@ -318,11 +323,12 @@ class NodeGestureDelegate(
 
     fun onScale(detector: ScaleGestureDetector, e: MotionEvent, scaleFactor: Float): Boolean {
         if (onScale?.invoke(detector, e, scaleFactor) == false) return false
-        val damped = 1f + (scaleFactor - 1f) * node.scaleGestureSensitivity
-        val edit = evaluateScaleEdit(node.scale, damped, node.editableScaleRange)
-        if (edit.applied) {
-            node.scale = edit.scale
-        }
+        // A power, not a share of the step: the size depends on where the fingers are, not on how
+        // many events brought them there.
+        val factor = refusedScale * scaleFactor.pow(node.scaleGestureSensitivity)
+        val edit = evaluateScaleEdit(node.scale, factor, node.editableScaleRange)
+        if (edit.applied) node.scale = edit.scale
+        refusedScale = if (edit.applied) 1f else factor
         // Rejected updates are reported too: the range gate silently freezes the node
         // and feedback UIs need `edit.limit` to show why.
         notifyEditingListeners { onScaleEdited(node, edit) }
@@ -335,7 +341,7 @@ class NodeGestureDelegate(
 
     private companion object {
         /**
-         * The world-up axis used as the rotation axis for one-finger rotate gestures. Hoisted
+         * The local +Y axis used for two-finger twists. Hoisted
          * to a shared read-only constant so [onRotate] no longer allocates a fresh `Float3` on
          * every rotate event (#2328 SV9). It is treated as read-only — [Quaternion.fromAxisAngle]
          * only reads the axis (it returns a fresh [Quaternion]) and no code path here mutates it,

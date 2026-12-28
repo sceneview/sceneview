@@ -16,7 +16,12 @@ import {
 } from "./kotlin-scan.js";
 import { anchorsReplaced, changesAsleep } from "./lost-changes.js";
 import { readOnceParameters } from "./read-once.js";
-import { composableOverloads, DEPRECATED_SCENES, type Parameter } from "./signatures.js";
+import {
+  composableOverloads,
+  DEPRECATED_SCENES,
+  deprecatedOverloads,
+  type Parameter,
+} from "./signatures.js";
 import {
   choiceForms,
   choiceParameters,
@@ -54,6 +59,8 @@ function findLines(lines: string[], pattern: RegExp): number[] {
 interface ComposableCall {
   name: string;
   overloads: Parameter[][];
+  /** Arguments with comments and string contents blanked, excluding the trailing lambda. */
+  args: string[];
   /** How many arguments come without a name, then the names of the others. */
   positional: number;
   names: string[];
@@ -109,7 +116,9 @@ function composableCalls(code: string): ComposableCall[] {
       call.name === "Scene" &&
       "open" in call &&
       !/^\s*import\s+io\.github\.sceneview\.(?:Scene|\*)\s*$/m.test(code) &&
-      !overloads.flat().some(({ name }) => names.includes(name))
+      ![...overloads, ...(composableOverloads(DEPRECATED_SCENES.Scene) ?? [])]
+        .flat()
+        .some(({ name }) => names.includes(name))
     ) {
       continue;
     }
@@ -122,6 +131,7 @@ function composableCalls(code: string): ComposableCall[] {
     calls.push({
       name: call.name,
       overloads,
+      args,
       positional: args.length - names.length,
       names,
       lambda: call.lambda && blanked.slice(call.lambda.open, call.lambda.close + 1),
@@ -134,29 +144,68 @@ function composableCalls(code: string): ComposableCall[] {
   return calls;
 }
 
+/** A positional first argument is either a position (4.87) or the legacy manager. */
+function viewNodeCalls(code: string, blanked: string) {
+  const managers = new Set(["windowManager", "manager"]);
+  for (const [, name] of blanked.matchAll(/\bval\s+(\w+)\s*=\s*rememberViewNodeManager\s*\(/g)) {
+    managers.add(name);
+  }
+  return composableCalls(code)
+    .filter((call) => call.name === "ViewNode" && !call.passesEngine)
+    .map((call) => {
+      const first = call.args[0] ?? "";
+      const legacy =
+        call.names.includes("windowManager") ||
+        managers.has(first) ||
+        /^(?:rememberViewNodeManager|ViewNode\.WindowManager)\s*\(/.test(first);
+      return { call, legacy };
+    });
+}
+
+/** What each overload that has room for the arguments of the call still requires. */
+function missingFrom(call: ComposableCall, overloads: Parameter[][]): Parameter[][] {
+  return overloads
+    .filter(
+      (parameters) =>
+        call.positional <= parameters.length &&
+        call.names.every((name) => parameters.some((parameter) => parameter.name === name))
+    )
+    .map((parameters) =>
+      parameters.filter(
+        ({ name, optional }, i) =>
+          !optional &&
+          i >= call.positional &&
+          !call.names.includes(name) &&
+          !(call.lambda !== undefined && i === parameters.length - 1)
+      )
+    );
+}
+
 /** What the closest overload still requires, `undefined` when one takes the call as it is. */
 function missingArguments(call: ComposableCall): Parameter[] | undefined {
-  let fewest: Parameter[] | undefined;
-  for (const parameters of call.overloads) {
-    if (call.positional > parameters.length) continue;
-    if (call.names.some((name) => !parameters.some((parameter) => parameter.name === name))) {
-      continue;
-    }
-    const missing = parameters.filter(
-      ({ name, optional }, i) =>
-        !optional &&
-        i >= call.positional &&
-        !call.names.includes(name) &&
-        !(call.lambda !== undefined && i === parameters.length - 1)
-    );
-    if (!missing.length) return undefined;
-    if (!fewest || missing.length < fewest.length) fewest = missing;
-  }
-  return fewest;
+  const current = missingFrom(call, call.overloads);
+  const deprecated = missingFrom(call, deprecatedOverloads(call.name));
+  if ([...current, ...deprecated].some((missing) => !missing.length)) return undefined;
+  return (current.length ? current : deprecated).sort((a, b) => a.length - b.length)[0];
+}
+
+/** `node: Node`. The sources import some types under another name, `NodeImpl`. */
+const declared = ({ name, type }: Parameter) => `${name}: ${type.replace(/Impl\b/g, "")}`;
+
+/** `TubeNode(points: List<Position>, …)`, the current overload that takes the rest of the call. */
+function currentForm(call: ComposableCall, dropped: string): string {
+  const others = call.names.filter((name) => name !== dropped);
+  const form =
+    call.overloads.find((overload) =>
+      others.every((name) => overload.some((parameter) => parameter.name === name))
+    ) ?? call.overloads[0];
+  return `\`${call.name}(${form.map(declared).join(", ")})\``;
 }
 
 const DECLARE_NODES =
   "Declare each node in the block instead of a `childNodes` list: `SceneView { rememberModelInstance(modelLoader, path)?.let { ModelNode(modelInstance = it) } }`.";
+
+const VERTEX_COLOR_HINT = " For vertex data, write `vertexColor = …, materialInstance = paint`.";
 
 /** Composables whose missing argument has a rule of its own, with a longer answer. */
 const MISSING_ELSEWHERE = new Set(["AnchorNode", "rememberModelInstance"]);
@@ -169,7 +218,7 @@ const ARGUMENT_SOURCE: Record<string, string> = {
   materialLoader: "Pass `rememberMaterialLoader(engine)`.",
   modelInstance: "Load it with `rememberModelInstance(modelLoader, …)?.let { … }`.",
   modelLoader: "Pass `rememberModelLoader(engine)`.",
-  windowManager: "Pass `rememberViewNodeManager()`, kept in a `val` outside the scene.",
+  viewContent: 'Use a trailing lambda, e.g. `ViewNode { Text("Hello") }`.',
 };
 
 /** The nodes that ARCore poses. They have no collision shape of their own. */
@@ -881,11 +930,15 @@ const RULES: Rule[] = [
           /\bViewRenderable\b/,
           "`ViewRenderable` removed → use `ViewNode` with a `@Composable` content lambda",
         ],
+        [
+          /\brememberDebugStats\s*\(/,
+          "`rememberDebugStats()` removed in 4.88 → write `DebugOverlay()` inside `SceneView { }`, without `stats` nor `onFrame`: the scene counts its own frames",
+        ],
       ];
       const localNames = locallyDeclaredNames(code);
       for (const [pat, msg] of renames) {
         // `enum class Scene { … }` is the app's own.
-        if (localNames.has(/[A-Z]\w+/.exec(msg)?.[0] ?? "")) continue;
+        if (localNames.has(/\w+/.exec(msg)?.[0] ?? "")) continue;
         if (pat.test(code)) {
           findLines(lines, pat).forEach((line) => {
             issues.push({ severity: "error", rule: "migration/old-api", message: msg, line });
@@ -932,6 +985,56 @@ const RULES: Rule[] = [
     },
   },
 
+  {
+    id: "api/screen-to-plane-depth",
+    severity: "error",
+    check(code) {
+      const blanked = blankCommentsAndStrings(code);
+      if (!/\bimport\s+io\.github\.sceneview\.utils\.(?:screenToPlane\b|\*)/.test(blanked))
+        return [];
+      const issues: ValidationIssue[] = [];
+      for (const match of blanked.matchAll(/\.\s*screenToPlane\s*\(/g)) {
+        const open = match.index + match[0].length - 1;
+        const close = closingBracket(blanked, open);
+        if (close < 0 || splitArguments(blanked, open, close).length !== 2) continue;
+        issues.push({
+          rule: "api/screen-to-plane-depth",
+          severity: "error",
+          message:
+            "Choose a point on the plane. Pass `through = node.worldPosition` for the node's depth or `through = Position()` for a centered 3D sketch.",
+          line: lineOf(code, match.index),
+        });
+      }
+      return issues;
+    },
+  },
+
+  {
+    id: "api/camera-path-clock",
+    severity: "warning",
+    check(code) {
+      const blanked = blankCommentsAndStrings(code);
+      return findCalls(blanked, "SceneView").flatMap((call): ValidationIssue[] => {
+        const player = argumentOf(blanked, call, "cameraPath")?.trim();
+        if (!player || !/^[A-Za-z_]\w*$/.test(player)) return [];
+        const advance = /(?<![.\w])(\w+)\s*\.\s*advance(?:Frame)?\s*\(/g;
+        for (const name of ["onFrame", "onAnimationFrame"]) {
+          const callback = argumentOf(blanked, call, name);
+          if (!callback || ![...callback.matchAll(advance)].some((m) => m[1] === player)) continue;
+          return [
+            {
+              rule: "api/camera-path-clock",
+              severity: "warning",
+              message: `\`cameraPath = ${player}\` already advances the player. Remove the manual advance in \`${name}\` and read \`${player}.seconds\` to synchronize other animation.`,
+              line: lineOf(code, call.start),
+            },
+          ];
+        }
+        return [];
+      });
+    },
+  },
+
   // ─── ReflectionProbeNode missing cameraPosition ────────────────────────
   {
     id: "api/reflection-probe-missing-camera",
@@ -949,6 +1052,67 @@ const RULES: Rule[] = [
           message:
             "`ReflectionProbeNode` with a `radius` needs `cameraPosition` to detect when the camera enters its zone: the default is the origin, not the camera. Track it in `onFrame`: `onFrame = { cameraPosition = cameraNode.worldPosition }` and pass it to the probe.",
           line: lineOf(code, call.start),
+        });
+      }
+      return issues;
+    },
+  },
+
+  {
+    id: "api/view-node-window-manager",
+    severity: "warning",
+    check(code) {
+      if (!code.includes("ViewNode")) return [];
+      const blanked = blankCommentsAndStrings(code);
+      const issues: ValidationIssue[] = [];
+      for (const { call, legacy } of viewNodeCalls(code, blanked)) {
+        if (!legacy) continue;
+        issues.push({
+          severity: "warning",
+          rule: "api/view-node-window-manager",
+          message:
+            "From 4.87, use `ViewNode { … }` without `windowManager`. It inherits the theme, ignores scene lighting and faces the camera unless you set `rotation`. At scale 1, `SceneView` uses 250 dp per meter and `ARSceneView` uses 600 dp per meter, including under anchors. To match the old 250 pixels per meter, remove the `1f / density` factor or multiply a fixed scale by the test phone's density. In AR, multiply the result by 2.4. `cameraPositionProvider` no longer takes `null`: keep the provider and pass `rotation = if (faceCamera) null else Rotation(y = 30f)`. At the `ARSceneView` root, a panel without `position` appears one meter in front of the camera: pass `position = Position(z = 0f)` for the world origin of the old form.",
+          line: call.line,
+        });
+      }
+      return issues;
+    },
+  },
+
+  {
+    id: "api/view-node-ar-depth",
+    severity: "warning",
+    check(code) {
+      if (!code.includes("ARSceneView") || !code.includes("ViewNode")) return [];
+      const blanked = blankCommentsAndStrings(code);
+      const issues: ValidationIssue[] = [];
+      for (const { call, legacy } of viewNodeCalls(code, blanked)) {
+        if (legacy) continue;
+        const parent = headersAround(blanked, call.start).find((header) =>
+          /\b(?:\w*Node|(?:AR)?SceneView)\s*(?:\([\s\S]*\))?\s*$/.test(header)
+        );
+        if (!parent || !/\bARSceneView\b/.test(parent)) continue;
+        const position =
+          call.args.find((arg) => /^position\s*=/.test(arg))?.replace(/^position\s*=\s*/, "") ??
+          call.args[0];
+        if (!position) continue;
+        const [point] = findCalls(position, "Position");
+        if (
+          point?.start !== 0 ||
+          point.close !== position.length - 1 ||
+          argumentOf(position, point, "z")
+        )
+          continue;
+        const coords = splitArguments(position, point.open, point.close);
+        if (!coords.length || coords.length > 2) continue;
+        // Position(value) fills all three axes. Position(y = value) leaves z at zero.
+        if (coords.length === 1 && !/^\s*[xy]\s*=/.test(position.slice(point.open + 1))) continue;
+        issues.push({
+          severity: "warning",
+          rule: "api/view-node-ar-depth",
+          message:
+            "At the `ARSceneView` root, an explicit `position` sets all three world coordinates, with `z` defaulting to zero. Omit `position` to place the panel one meter in front of the camera on its first tracked frame.",
+          line: call.line,
         });
       }
       return issues;
@@ -1020,26 +1184,36 @@ const RULES: Rule[] = [
     },
   },
 
-  // ─── Compose's Color where a light takes SceneView's ─────────────────────
+  // ─── A shape takes a Compose color, including ShapeNode since 4.88 ───────
   {
-    id: "api/light-color-type",
+    id: "api/shape-color-type",
     severity: "error",
     check(code) {
-      if (!/^\s*import androidx\.compose\.ui\.graphics\.Color\s*$/m.test(code)) return [];
-      const blanked = blankCommentsAndStrings(code);
-      return findCalls(blanked, "LightNode").flatMap((call): ValidationIssue[] =>
-        !/^\s*Color\s*[(.]/.test(argumentOf(blanked, call, "color") ?? "")
-          ? []
-          : [
-              {
-                severity: "error",
-                rule: "api/light-color-type",
-                message:
-                  "`LightNode` takes `io.github.sceneview.math.Color`, not Compose's `Color`: write `color = colorOf(Color(…)).toLinearSpace()`, with `import io.github.sceneview.math.colorOf` and `import io.github.sceneview.math.toLinearSpace`.",
-                line: lineOf(code, call.start),
-              },
-            ]
-      );
+      if (!/\bcolor\s*=/.test(code)) return [];
+      const wrongImport =
+        /^\s*import (?:android\.graphics|io\.github\.sceneview\.math)\.Color\s*$/m.test(code);
+      const issues: ValidationIssue[] = [];
+      for (const call of composableCalls(code)) {
+        if (!call.names.includes("color") || call.names.includes("materialInstance")) continue;
+        const params = call.overloads.flat().map((p) => p.name);
+        if (!params.includes("materialInstance") || !params.includes("color")) continue;
+        const color = call.args.find((arg) => /^color\s*=/.test(arg))?.replace(/^color\s*=\s*/, "");
+        if (!color) continue;
+        const otherColor =
+          /^(?:io\.github\.sceneview\.math\.)?colorOf\s*\(/.test(color) ||
+          /^(?:android\.graphics|io\.github\.sceneview\.math)\.Color\b/.test(color) ||
+          /^0x[\da-fA-F_]+(?:[uUL]*|\.toInt\(\))$/.test(color) ||
+          (wrongImport && /^Color\b/.test(color));
+        if (!otherColor) continue;
+        const migration = params.includes("vertexColor") ? VERTEX_COLOR_HINT : "";
+        issues.push({
+          severity: "error",
+          rule: "api/shape-color-type",
+          message: `\`${call.name}\` takes \`androidx.compose.ui.graphics.Color\`. Write \`color = Color.Red\` or \`color = Color(0xFFFF0000)\`.${migration}`,
+          line: call.line,
+        });
+      }
+      return issues;
     },
   },
 
@@ -1126,6 +1300,33 @@ const RULES: Rule[] = [
     },
   },
 
+  // ─── The camera exposure that turns lit objects white ───────────────────
+  {
+    // Our own docs advised 0.5 and 2 up to 4.84: assistants still write them.
+    id: "ar/camera-exposure-scale",
+    severity: "warning",
+    check(code) {
+      const blanked = blankCommentsAndStrings(code);
+      return findCalls(blanked, "AR(?:Scene|SceneView)").flatMap((call): ValidationIssue[] => {
+        const value = argumentOf(blanked, call, "cameraExposure")?.trim();
+        const mixed =
+          value !== undefined && argumentOf(blanked, call, "objectExposure") !== undefined;
+        // A wrapper that passes its own parameter on decides nothing.
+        if (!mixed && (!value || value === "null" || value === "cameraExposure")) return [];
+        return [
+          {
+            severity: mixed ? "error" : "warning",
+            rule: "ar/camera-exposure-scale",
+            message: mixed
+              ? "Remove `cameraExposure`. Only the overload with `objectExposure` takes stops."
+              : "`cameraExposure` uses Filament's absolute scale and can turn lit objects white. In 4.86+, start with `ARSceneView(objectExposure = 0f)` in stops. Try `1f` for twice the exposure or `-1f` for half. The camera image stays the same.",
+            line: lineOf(code, call.start),
+          },
+        ];
+      });
+    },
+  },
+
   // ─── A lamp too far from what it lights ──────────────────────────────────
   {
     // Filament's default reach is 1 m: it compiles and lights nothing.
@@ -1152,9 +1353,9 @@ const RULES: Rule[] = [
     },
   },
 
-  // ─── A transparent scene on the surface that hides what is behind it ────
+  // ─── A transparent scene on the surface that covers what is in front of it ────
   {
-    // A SurfaceView cuts a hole in the window: what Compose draws there is not shown.
+    // Filament puts a see-through SurfaceView over the window, in front of what Compose draws there.
     id: "api/transparent-scene-surface",
     severity: "warning",
     check(code) {
@@ -1164,12 +1365,40 @@ const RULES: Rule[] = [
         const surface = argumentOf(blanked, call, "surfaceType")?.trim();
         const positional = /\bTextureSurface\b/.test(blanked.slice(call.open, call.close));
         if (positional || (surface && surface !== "SurfaceType.Surface")) return [];
+        // On a stage, a scene that names no surface has a `TextureView` already (4.88).
+        const stage = argumentOf(blanked, call, "stage")?.trim();
+        if (!surface && stage && !/\bNone$/.test(stage)) return [];
         return [
           {
             severity: "warning",
             rule: "api/transparent-scene-surface",
             message:
-              "`isOpaque = false` alone shows black: the default `SurfaceType.Surface` hides what Compose draws behind the scene. Add `surfaceType = SurfaceType.TextureSurface` (`import io.github.sceneview.SurfaceType`).",
+              "`isOpaque = false` on the default `SurfaceType.Surface` puts the scene over the window: the model covers the buttons and labels drawn in front of it. If there are any, add `surfaceType = SurfaceType.TextureSurface` (`import io.github.sceneview.SurfaceType`).",
+            line: lineOf(code, call.start),
+          },
+        ];
+      });
+    },
+  },
+
+  // ─── A shadow of the app's own next to the one of the stage ─────────────────
+  {
+    id: "api/stage-and-own-shadow",
+    severity: "warning",
+    check(code) {
+      const blanked = blankCommentsAndStrings(code);
+      return findCalls(blanked, "SceneView").flatMap((call): ValidationIssue[] => {
+        const stage = argumentOf(blanked, call, "stage") ?? "";
+        if (!/\bSceneStage(?:\.Studio\b|\s*\()/.test(stage)) return [];
+        if (/\bgroundShadow\s*=\s*false\b/.test(stage)) return [];
+        const content = call.lambda ? blanked.slice(call.lambda.open, call.lambda.close) : "";
+        const own = /(?<![\w.])(ShadowGround|ContactShadow)\s*\(/.exec(content)?.[1];
+        if (!own) return [];
+        return [
+          {
+            severity: "warning",
+            rule: "api/stage-and-own-shadow",
+            message: `The \`stage\` already lays a shadow under each object, so \`${own}\` draws a second one. Remove it, or pass \`stage = SceneStage(groundShadow = false)\` to keep yours.`,
             line: lineOf(code, call.start),
           },
         ];
@@ -1707,9 +1936,8 @@ const RULES: Rule[] = [
   },
 
   {
-    // `ModelNode(onTap = …)`: a named argument that no overload of a SceneView composable has.
-    // The parameters come from the generated API surface, and a composable it does not hold is
-    // not checked.
+    // `ModelNode(onTap = …)`: a named argument that no overload of a SceneView composable has, or
+    // that only a deprecated one has.
     id: "symbols/unknown-parameter",
     severity: "error",
     check(code) {
@@ -1730,8 +1958,36 @@ const RULES: Rule[] = [
             `The \`${call.name}\` composable takes no \`engine\`: \`SceneView { }\` provides it.`
           );
         }
+        if (isNode && parameters.has("materialInstance") && parameters.has("color")) {
+          const finish = call.names.find(
+            (name) => ["color", "metallic", "roughness"].includes(name) && parameters.has(name)
+          );
+          if (
+            finish &&
+            (call.names.includes("materialInstance") || call.names.includes("vertexColor"))
+          ) {
+            const migration = parameters.has("vertexColor") ? VERTEX_COLOR_HINT : "";
+            report(
+              `Use \`color = Color.Red\` on \`${call.name}\` or pass a custom \`materialInstance\` without \`${finish}\`.${migration}`
+            );
+          }
+        }
         for (const name of call.names) {
           if (parameters.has(name) || (isNode && name === "engine")) continue;
+          // Only deprecated overloads take these arguments. Their own rules explain the migration.
+          if (name === "windowManager" && call.name === "ViewNode") continue;
+          if (name === "cameraExposure" && /^(ARScene|ARSceneView)$/.test(call.name)) continue;
+          const deprecated = deprecatedOverloads(call.name);
+          if (deprecated.flat().some((parameter) => parameter.name === name)) {
+            const compiles = missingFrom(call, deprecated).length > 0;
+            issues.push({
+              severity: compiles ? "warning" : "error",
+              rule: "symbols/deprecated-parameter",
+              message: `Only a deprecated overload of \`${call.name}\` has \`${name}\`${compiles ? ": it compiles with a warning" : ", and it does not take the rest of this call"}. The current form is ${currentForm(call, name)}.`,
+              line: call.line,
+            });
+            continue;
+          }
           const hint = name === "childNodes" ? ` ${DECLARE_NODES}` : didYouMean(name, parameters);
           report(`\`${call.name}\` has no parameter \`${name}\`.${hint}`);
         }
@@ -1741,7 +1997,7 @@ const RULES: Rule[] = [
   },
 
   {
-    // `ViewNode { … }`, `rememberModelLoader()`: an argument without a default is left out, and no
+    // `ViewNode()`, `rememberModelLoader()`: an argument without a default is left out, and no
     // overload takes the call.
     id: "symbols/missing-argument",
     severity: "error",
@@ -1753,7 +2009,7 @@ const RULES: Rule[] = [
         if (/\.\.\.|…/.test(source.slice(call.start, call.end))) continue;
         const missing = missingArguments(call);
         if (!missing?.length) continue;
-        const list = missing.map(({ name, type }) => `\`${name}: ${type.replace("Impl.", ".")}\``);
+        const list = missing.map((parameter) => `\`${declared(parameter)}\``);
         const hint = missing.map(({ name }) => ARGUMENT_SOURCE[name]).find(Boolean);
         issues.push({
           severity: "error",

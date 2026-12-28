@@ -128,6 +128,13 @@ jobs:
             ~/.gradle/caches
             ~/.gradle/wrapper
           key: ${{ steps.gradle.outputs.cache-key }}
+      - if: matrix.check.name == 'web'
+        uses: actions/upload-artifact@v7
+        with:
+          name: mesh-cubes
+          path: samples/web-demo/test-results/mesh-cubes.png
+          if-no-files-found: error
+          retention-days: 7
       - if: failure()
         uses: actions/upload-artifact@v7
         with:

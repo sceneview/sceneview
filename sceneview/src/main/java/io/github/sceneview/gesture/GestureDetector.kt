@@ -1,7 +1,10 @@
 package io.github.sceneview.gesture
 
 import android.content.Context
+import android.os.Build
+import android.util.TypedValue
 import android.view.MotionEvent
+import android.view.ViewConfiguration
 import androidx.annotation.RestrictTo
 import dev.romainguy.kotlin.math.Float2
 import io.github.sceneview.collision.CollisionSystem
@@ -101,8 +104,13 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
     @set:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX)
     var collisionSystem: CollisionSystem? = null
 
-    /** The node an edit gesture begins on: the touched one, else [emptySpaceEditTarget]. */
-    private fun editTarget(): Node? = touchedNode ?: emptySpaceEditTarget?.invoke()
+    /** Set by both scenes. A standalone detector has no stream owner. */
+    internal var streamOwner: TouchStreamOwner? = null
+
+    private fun editTarget(): Node? {
+        val owner = streamOwner ?: return touchedNode ?: emptySpaceEditTarget?.invoke()
+        return owner.editTarget(touchedNode)
+    }
 
     /** Drag / twist / pinch coasting after release — see [NodeEditingInertia]. */
     private val editingInertia = NodeEditingInertia { listener }
@@ -284,7 +292,7 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
 
             override fun onMove(detector: MoveGestureDetector, e: MotionEvent) =
                 super.onMove(detector, e).also {
-                    if (moveInProgress) {
+                    if (moveInProgress && moveBeginNode?.isDestroyed != true) {
                         editingInertia.onMoveSample(e)
                         moveBeginNode?.onMove(detector, e)
                         listener?.onMove(detector, e, moveBeginNode)
@@ -329,7 +337,7 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
 
             override fun onRotate(detector: RotateGestureDetector, e: MotionEvent) =
                 super.onRotate(detector, e).also {
-                    if (rotateInProgress) {
+                    if (rotateInProgress && rotateBeginNode?.isDestroyed != true) {
                         editingInertia.onRotateSample(detector, e)
                         rotateBeginNode?.onRotate(detector, e)
                         listener?.onRotate(detector, e, rotateBeginNode)
@@ -348,7 +356,7 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
             }
         })
 
-    private val scaleGestureDetector = ScaleGestureDetector(context,
+    private val scaleGestureDetector = PinchDetector(context,
         object : ScaleGestureDetector.SimpleOnScaleListener {
             // Same live-event contract as the move listener above (#2629).
             var scaleBeginNode: Node? = null
@@ -360,7 +368,7 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
                     scaleBeginNode = target
                     scaleInProgress = true
                     // Finish any coast first: its deferred `…End` must not close the new edit.
-                    editingInertia.onScaleBegin(e)
+                    editingInertia.onScaleBegin()
                     val accepted = target?.onScaleBegin(detector, e) == true
                     // An overridden begin handler accepts without its delegate: own it then.
                     editingInertia.scaleOwner = (
@@ -369,14 +377,16 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
                     listener?.onScaleBegin(detector, e, target)
                 }
 
-            override fun onScale(detector: ScaleGestureDetector, e: MotionEvent) =
-                super.onScale(detector, e).also {
-                    if (scaleInProgress) {
-                        editingInertia.onScaleSample(detector, e)
-                        scaleBeginNode?.onScale(detector, e)
-                        listener?.onScale(detector, e, scaleBeginNode)
-                    }
+            // `true`: the step is taken, the next one starts from here. `false` would hand over the
+            // whole pinch again at every event, multiplied into what the last one did.
+            override fun onScale(detector: ScaleGestureDetector, e: MotionEvent): Boolean {
+                if (scaleInProgress && scaleBeginNode?.isDestroyed != true) {
+                    editingInertia.onScaleSample(detector, e)
+                    scaleBeginNode?.onScale(detector, e)
+                    listener?.onScale(detector, e, scaleBeginNode)
                 }
+                return true
+            }
 
             override fun onScaleEnd(detector: ScaleGestureDetector, e: MotionEvent) {
                 if (scaleInProgress &&
@@ -390,6 +400,44 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
             }
         }
     )
+
+    /**
+     * Begins a pinch where the fingers pass Android's thresholds. Android begins it where they are
+     * when it recognizes it: on a busy screen most of the pinch is behind them.
+     */
+    private class PinchDetector(context: Context, listener: OnScaleListener) :
+        ScaleGestureDetector(context, listener) {
+        /** What Android's own detector waits for: a change of the span, and fingers far enough apart. */
+        private val spanSlop = 2f * ViewConfiguration.get(context).scaledTouchSlop
+        private val minSpan = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ViewConfiguration.get(context).scaledMinimumScalingSpan.toFloat()
+        } else {
+            TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_MM, 27f, context.resources.displayMetrics)
+        }
+        private var landingSpan = 0f
+        private var isFirstStep = false
+
+        override fun onTouchEvent(event: MotionEvent): Boolean {
+            val wasInProgress = isInProgress
+            isFirstStep = !wasInProgress && event.pointerCount > 1
+            return super.onTouchEvent(event).also {
+                isFirstStep = false
+                if (event.actionMasked != MotionEvent.ACTION_MOVE || wasInProgress && !isInProgress) {
+                    landingSpan = currentSpan
+                }
+            }
+        }
+
+        override fun getScaleFactor(): Float {
+            // Without a landing, the app kept the event of the second finger: no way to catch up.
+            // Under the minimum, it began with a double tap, which Android measures in another way.
+            if (!isFirstStep || !isInProgress || landingSpan == 0f || currentSpan < minSpan) {
+                return super.getScaleFactor()
+            }
+            val isSpreading = currentSpan > landingSpan
+            return currentSpan / if (isSpreading) maxOf(landingSpan + spanSlop, minSpan) else landingSpan - spanSlop
+        }
+    }
 
     /**
      * The editable node currently held down, so its press can be released on UP/CANCEL
@@ -417,8 +465,7 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
             MotionEvent.ACTION_DOWN -> {
                 // Editing gestures bubble to the first editable ancestor (see
                 // NodeGestureDelegate's parent delegation), so the press does too.
-                val node = generateSequence(hitResult?.node) { it.parent }
-                    .firstOrNull { it.isEditable }
+                val node = hitResult?.node?.editedNode
                 if (node !== pressedNode) {
                     pressedNode?.gestureDelegate?.notifyEditingReleased()
                     pressedNode = node
@@ -436,6 +483,9 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
         moveGestureDetector.onTouchEvent(event)
         rotateGestureDetector.onTouchEvent(event)
         scaleGestureDetector.onTouchEvent(event)
+        // An edit the previous stream left open has just been ended by this DOWN: it is not a
+        // release, nothing coasts under the new finger.
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) editingInertia.stopAll()
 
         if (event.actionMasked == MotionEvent.ACTION_UP ||
             event.actionMasked == MotionEvent.ACTION_CANCEL

@@ -1,0 +1,6 @@
+Ouvrez vos scans 3D : partagez un fichier .splat, .spz ou .ply gaussien avec SceneView et tournez autour.
+Sélectionner des objets : touchez une partie du grille-pain pour la colorer, encore pour annuler.
+AR : tourner un modèle à deux doigts ne saute plus.
+Ancres partagées : Collaboratif s'ouvre sans la caméra, un meuble posé près du bord reste sur le sol.
+3D Scan : une photo seule n'enregistre plus un scan vide.
+TalkBack : modèle choisi, place des papillons et réponse entière dans Ask in AR.

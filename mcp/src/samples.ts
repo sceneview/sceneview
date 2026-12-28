@@ -45,26 +45,39 @@ const RECIPE_TAGS: Record<string, string[]> = {
   "ar-face": ["face-tracking", "model"],
   "ar-tap-to-place": ["model", "anchor", "plane-detection", "placement", "gestures"],
   "ar-wall-placement": ["placement", "plane-detection", "gestures", "image"],
+  "ar-without-arcore": ["model", "placement"],
   "blender-to-sceneview": ["model", "pipeline"],
   "camera-exposure": ["camera", "exposure"],
+  "camera-path": ["camera", "animation", "keyframes"],
   "contact-shadow": ["model", "shadow"],
+  "custom-geometry": ["geometry", "mesh", "vertices"],
+  "debug-overlay": ["performance", "fps", "debug"],
   "editable-model": ["model", "gestures", "environment"],
   "environment-lighting": ["environment", "lighting", "model"],
+  "finger-drawing": ["drawing", "gestures", "geometry", "tube"],
   "ground-shadow-catcher": ["model", "shadow"],
+  hotspots: ["model", "annotations", "hotspot", "points-of-interest", "accessibility", "compose"],
   "model-parts": ["model", "gestures"],
+  "model-thumbnails": ["model", "thumbnail", "snapshot", "grid"],
   "model-viewer": ["model", "environment", "camera", "animation"],
   "multi-model": ["model", "multi-model", "environment"],
   physics: ["physics", "geometry", "animation"],
   "point-and-ask": ["camera", "ai"],
   "procedural-geometry": ["geometry", "model"],
+  "product-configurator": ["model", "gestures", "environment"],
   "product-page": ["model", "placement", "camera"],
+  "spatial-audio": ["audio", "spatial-audio", "animation"],
+  "splat-preview": ["splat", "gaussian", "photographic", "ply", "spz"],
   "text-labels": ["text", "geometry"],
+  "two-d-in-three-d": ["compose", "ui", "view-node", "panels", "material"],
 };
 
 type HandwrittenSample = Pick<
   Sample,
-  "title" | "description" | "tags" | "language" | "prompt" | "code"
+  "title" | "description" | "tags" | "language" | "prompt" | "code" | "requirements"
 >;
+
+const SHAPE_COLORS = ["SceneView 4.88 or later for `color`."];
 
 /** The samples without a page in samples/recipes. `fromHandwritten` completes them. */
 const HANDWRITTEN_SAMPLES: Record<string, HandwrittenSample> = {
@@ -385,6 +398,7 @@ fun CameraAnimationScreen() {
 
   "autopilot-demo": {
     title: "Autopilot Demo",
+    requirements: SHAPE_COLORS,
     description:
       "Autonomous driving HUD with animated car, road geometry, and real-time telemetry overlay.",
     tags: ["3d", "model", "animation", "geometry"],
@@ -394,7 +408,6 @@ fun CameraAnimationScreen() {
 fun AutopilotScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    val materialLoader = rememberMaterialLoader(engine)
     var speed by remember { mutableFloatStateOf(60f) }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -409,19 +422,13 @@ fun AutopilotScreen() {
             mainLightNode = rememberMainLightNode(engine) { intensity = 110_000f }
         ) {
             // Road surface
-            val roadMat = remember(materialLoader) {
-                materialLoader.createColorInstance(Color.DarkGray, roughness = 0.95f)
-            }
-            PlaneNode(size = Size(x = 6f, z = 50f), materialInstance = roadMat, position = Position(y = -0.01f))
+            PlaneNode(size = Size(x = 6f, z = 50f), color = Color.DarkGray, roughness = 0.95f, position = Position(y = -0.01f))
 
             // Lane markings (white lines)
-            val whiteMat = remember(materialLoader) {
-                materialLoader.createColorInstance(Color.White)
-            }
             for (z in -20..20 step 4) {
                 CubeNode(
                     size = Size(0.1f, 0.01f, 2f),
-                    materialInstance = whiteMat,
+                    color = Color.White,
                     position = Position(x = 0f, y = 0f, z = z.toFloat())
                 )
             }
@@ -432,10 +439,7 @@ fun AutopilotScreen() {
             }
 
             // Traffic light post
-            val greenMat = remember(materialLoader) {
-                materialLoader.createColorInstance(Color.Green, metallic = 0f, roughness = 0.3f)
-            }
-            SphereNode(radius = 0.1f, materialInstance = greenMat, position = Position(x = 2f, y = 3f, z = -8f))
+            SphereNode(radius = 0.1f, color = Color.Green, roughness = 0.3f, position = Position(x = 2f, y = 3f, z = -8f))
         }
 
         // HUD overlay
@@ -455,6 +459,7 @@ fun AutopilotScreen() {
 
   "dynamic-sky": {
     title: "Time of Day",
+    requirements: SHAPE_COLORS,
     description:
       "A slider moves the sun from dawn to dusk with DynamicSkyNode: direction, color, intensity and shadows follow.",
     tags: ["3d", "sky", "environment", "animation", "lighting"],
@@ -464,10 +469,6 @@ fun AutopilotScreen() {
 fun TimeOfDayScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    val materialLoader = rememberMaterialLoader(engine)
-    val ground = remember(materialLoader) {
-        materialLoader.createColorInstance(Color(0.3f, 0.5f, 0.2f), roughness = 0.9f)
-    }
     var hour by remember { mutableFloatStateOf(9f) }
 
     Column {
@@ -486,7 +487,7 @@ fun TimeOfDayScreen() {
             // Moves and tints the sun. It does not draw a sky: pass an HDR \`environment\` for one.
             DynamicSkyNode(timeOfDay = hour)
 
-            PlaneNode(size = Size(x = 20f, z = 20f), materialInstance = ground)
+            PlaneNode(size = Size(x = 20f, z = 20f), color = Color(0.3f, 0.5f, 0.2f), roughness = 0.9f)
 
             rememberModelInstance(modelLoader, "models/scene.glb")?.let { instance ->
                 ModelNode(
@@ -510,6 +511,7 @@ fun TimeOfDayScreen() {
 
   "line-path": {
     title: "Lines and Curves",
+    requirements: SHAPE_COLORS,
     description:
       "A sine wave and a Lissajous curve drawn with TubeNode, the polyline with a width, and sliders that reshape them.",
     tags: ["3d", "lines", "geometry", "animation"],
@@ -518,7 +520,6 @@ fun TimeOfDayScreen() {
     code: `@Composable
 fun LinePathScreen() {
     val engine = rememberEngine()
-    val materialLoader = rememberMaterialLoader(engine)
     var amplitude by remember { mutableFloatStateOf(1f) }
     var frequency by remember { mutableFloatStateOf(2f) }
 
@@ -549,32 +550,23 @@ fun LinePathScreen() {
             )
         ) {
             // Sine wave path (cyan)
-            val cyanMat = remember(materialLoader) {
-                materialLoader.createColorInstance(Color.Cyan)
-            }
             TubeNode(
                 points = sinePoints,
                 radius = 0.02f, // meters. LineNode and PathNode draw 1-pixel hairlines.
-                materialInstance = cyanMat
+                color = Color.Cyan
             )
 
             // Lissajous curve (magenta)
-            val magentaMat = remember(materialLoader) {
-                materialLoader.createColorInstance(Color.Magenta)
-            }
             TubeNode(
                 points = lissajousPoints,
                 radius = 0.02f,
                 closed = true,
-                materialInstance = magentaMat
+                color = Color.Magenta
             )
 
             // Axis lines
-            val grayMat = remember(materialLoader) {
-                materialLoader.createColorInstance(Color.Gray)
-            }
-            TubeNode(points = listOf(Position(x = -3f), Position(x = 3f)), radius = 0.005f, materialInstance = grayMat)
-            TubeNode(points = listOf(Position(y = -2f), Position(y = 2f)), radius = 0.005f, materialInstance = grayMat)
+            TubeNode(points = listOf(Position(x = -3f), Position(x = 3f)), radius = 0.005f, color = Color.Gray)
+            TubeNode(points = listOf(Position(y = -2f), Position(y = 2f)), radius = 0.005f, color = Color.Gray)
         }
 
         // Parameter sliders
@@ -793,48 +785,21 @@ fun GestureInteractionScreen() {
 
   "compose-ui-3d": {
     title: "Compose UI in 3D",
-    description:
-      "Embed interactive Jetpack Compose UI (Cards, Buttons, Text) inside 3D space using ViewNode.",
+    description: "Tap a Compose button in a ViewNode (4.87).",
     tags: ["3d", "compose-ui", "text"],
     prompt:
       "Create a 3D scene with interactive Compose UI elements (Card with text and a button) floating in 3D space using ViewNode.",
     code: `@Composable
 fun ComposeUI3DScreen() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-    val windowManager = rememberViewNodeManager()
     var clickCount by remember { mutableIntStateOf(0) }
 
-    SceneView(
-        modifier = Modifier.fillMaxSize(),
-        engine = engine,
-        modelLoader = modelLoader,
-        cameraManipulator = rememberCameraManipulator(),
-        viewNodeWindowManager = windowManager
-    ) {
-        // 3D model behind the UI
-        rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let { instance ->
-            ModelNode(modelInstance = instance, scaleToUnits = 1.0f, position = Position(z = -1f))
-        }
-
-        // Floating Compose Card in 3D space
-        ViewNode(
-            windowManager = windowManager,
-            position = Position(x = 0f, y = 1.2f, z = 0.5f)
-        ) {
-            Card(
-                modifier = Modifier.width(200.dp).padding(8.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)
-                )
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text("Hello 3D World!", style = MaterialTheme.typography.titleMedium)
-                    Text("Clicks: $clickCount", style = MaterialTheme.typography.bodySmall)
-                    Spacer(Modifier.height(8.dp))
-                    Button(onClick = { clickCount++ }) {
-                        Text("Click Me")
-                    }
+    // SceneView 4.87
+    SceneView(modifier = Modifier.fillMaxSize()) {
+        ViewNode {
+            Card {
+                Column(Modifier.padding(16.dp)) {
+                    Text("Clicks: $clickCount", style = MaterialTheme.typography.titleMedium)
+                    Button(onClick = { clickCount++ }) { Text("Tap me") }
                 }
             }
         }
@@ -844,6 +809,7 @@ fun ComposeUI3DScreen() {
 
   "node-hierarchy": {
     title: "Node Hierarchy",
+    requirements: SHAPE_COLORS,
     description:
       "Parent-child node relationships — a spinning solar system with planet groups orbiting a central sun.",
     tags: ["3d", "hierarchy", "geometry", "animation"],
@@ -852,7 +818,6 @@ fun ComposeUI3DScreen() {
     code: `@Composable
 fun NodeHierarchyScreen() {
     val engine = rememberEngine()
-    val materialLoader = rememberMaterialLoader(engine)
     var earthAngle by remember { mutableFloatStateOf(0f) }
     var marsAngle by remember { mutableFloatStateOf(0f) }
 
@@ -875,34 +840,22 @@ fun NodeHierarchyScreen() {
         )
     ) {
         // Sun (center)
-        val sunMat = remember(materialLoader) {
-            materialLoader.createColorInstance(Color.Yellow, metallic = 0f, roughness = 1f)
-        }
-        SphereNode(radius = 0.5f, materialInstance = sunMat)
+        SphereNode(radius = 0.5f, color = Color.Yellow, roughness = 1f)
 
         // Earth orbit group — parent node rotates, child offset creates orbit
         Node(rotation = Rotation(y = earthAngle)) {
             // Earth sphere
-            val earthMat = remember(materialLoader) {
-                materialLoader.createColorInstance(Color.Blue, metallic = 0f, roughness = 0.7f)
-            }
-            SphereNode(radius = 0.2f, materialInstance = earthMat, position = Position(x = 2.5f))
+            SphereNode(radius = 0.2f, color = Color.Blue, roughness = 0.7f, position = Position(x = 2.5f))
 
             // Moon orbits Earth (nested hierarchy)
             Node(position = Position(x = 2.5f), rotation = Rotation(y = earthAngle * 3f)) {
-                val moonMat = remember(materialLoader) {
-                    materialLoader.createColorInstance(Color.LightGray, metallic = 0f, roughness = 0.9f)
-                }
-                SphereNode(radius = 0.06f, materialInstance = moonMat, position = Position(x = 0.4f))
+                SphereNode(radius = 0.06f, color = Color.LightGray, roughness = 0.9f, position = Position(x = 0.4f))
             }
         }
 
         // Mars orbit group
         Node(rotation = Rotation(y = marsAngle)) {
-            val marsMat = remember(materialLoader) {
-                materialLoader.createColorInstance(Color.Red, metallic = 0f, roughness = 0.8f)
-            }
-            SphereNode(radius = 0.15f, materialInstance = marsMat, position = Position(x = 4f))
+            SphereNode(radius = 0.15f, color = Color.Red, roughness = 0.8f, position = Position(x = 4f))
         }
 
         // Sun light
@@ -1520,6 +1473,7 @@ fun AnimationStateScreen() {
 
   "spring-animation": {
     title: "Spring Animation",
+    requirements: SHAPE_COLORS,
     description:
       "Smooth spring-based node animations using Compose animateFloatAsState with spring spec for natural motion.",
     tags: ["3d", "animation", "spring", "geometry"],
@@ -1528,7 +1482,6 @@ fun AnimationStateScreen() {
     code: `@Composable
 fun SpringAnimationScreen() {
     val engine = rememberEngine()
-    val materialLoader = rememberMaterialLoader(engine)
     var expanded by remember { mutableStateOf(false) }
 
     // Spring-animated positions
@@ -1559,39 +1512,27 @@ fun SpringAnimationScreen() {
             )
         ) {
             // Floor
-            val floorMat = remember(materialLoader) {
-                materialLoader.createColorInstance(Color.DarkGray, roughness = 0.9f)
-            }
-            PlaneNode(size = Size(x = 8f, z = 8f), materialInstance = floorMat)
+            PlaneNode(size = Size(x = 8f, z = 8f), color = Color.DarkGray, roughness = 0.9f)
 
             // Spring-animated cube
-            val redMat = remember(materialLoader) {
-                materialLoader.createColorInstance(Color.Red, metallic = 0.2f, roughness = 0.4f)
-            }
             CubeNode(
                 size = Size(0.4f * uniformScale),
-                materialInstance = redMat,
+                color = Color.Red, metallic = 0.2f, roughness = 0.4f,
                 position = Position(x = cubeX, y = 0.3f * uniformScale, z = 0f)
             )
 
             // Spring-animated sphere
-            val blueMat = remember(materialLoader) {
-                materialLoader.createColorInstance(Color.Blue, metallic = 0.8f, roughness = 0.1f)
-            }
             SphereNode(
                 radius = 0.3f * uniformScale,
-                materialInstance = blueMat,
+                color = Color.Blue, metallic = 0.8f, roughness = 0.1f,
                 position = Position(x = 0f, y = sphereY, z = 0f)
             )
 
             // Spring-animated cylinder
-            val greenMat = remember(materialLoader) {
-                materialLoader.createColorInstance(Color.Green, metallic = 0.3f, roughness = 0.5f)
-            }
             CylinderNode(
                 radius = 0.2f * uniformScale,
                 height = 0.6f * uniformScale,
-                materialInstance = greenMat,
+                color = Color.Green, metallic = 0.3f, roughness = 0.5f,
                 position = Position(x = cylinderX, y = 0.3f * uniformScale, z = 0f)
             )
         }
@@ -1608,6 +1549,7 @@ fun SpringAnimationScreen() {
 
   "ar-surface-cursor": {
     title: "AR Tap-to-Place, several objects",
+    requirements: SHAPE_COLORS,
     description:
       "One more object per tap, where a center-screen reticle (HitResultNode) meets the surface. A drag moves the object it starts on.",
     tags: ["ar", "cursor", "anchor", "plane-detection", "placement", "gestures"],
@@ -1617,7 +1559,6 @@ fun SpringAnimationScreen() {
 fun ARSurfaceCursorScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    val materialLoader = rememberMaterialLoader(engine)
     val view = LocalView.current
     var placedAnchors by remember { mutableStateOf(listOf<Anchor>()) }
     var latestFrame by remember { mutableStateOf<Frame?>(null) }
@@ -1648,14 +1589,11 @@ fun ARSurfaceCursorScreen() {
         )
     ) {
         // Surface cursor — follows the center of the screen
-        val cursorMat = remember(materialLoader) {
-            materialLoader.createColorInstance(Color.White.copy(alpha = 0.6f))
-        }
         HitResultNode(xPx = view.width / 2f, yPx = view.height / 2f) {
             CylinderNode(
                 radius = 0.03f,
                 height = 0.005f,
-                materialInstance = cursorMat,
+                color = Color.White.copy(alpha = 0.6f),
                 // Not touchable, so a tap on the reticle still counts as empty space.
                 apply = { isTouchable = false }
             )

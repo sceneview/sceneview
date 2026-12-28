@@ -5,9 +5,11 @@
 package io.github.sceneview
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.snapshotFlow
+import io.github.sceneview.camera.CameraPathPlayer
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 
@@ -71,6 +73,23 @@ internal fun isSceneRenderingEnabled(
 internal fun AnimationFrameInvalidationEffect(gate: FrameRateGate, hasAnimationFrame: Boolean) {
     LaunchedEffect(gate, hasAnimationFrame) {
         if (hasAnimationFrame) gate.requestRender()
+    }
+}
+
+/** Attach a clock only while this scene owns the player. A paused seek wakes a parked scene. */
+@OptIn(ExperimentalSceneViewApi::class)
+@Composable
+internal fun CameraPathEffect(gate: FrameRateGate, player: CameraPathPlayer?) {
+    if (player == null) return
+    DisposableEffect(gate, player) {
+        player.resetFrameClock()
+        onDispose {
+            player.resetFrameClock()
+            gate.requestRender()
+        }
+    }
+    LaunchedEffect(gate, player) {
+        snapshotFlow { player.idlePose }.collect { gate.requestRender() }
     }
 }
 
@@ -146,15 +165,20 @@ internal fun isSceneFrameActive(
  *   and `autoCenterContent` is on by default. Hence the states report
  *   [SceneAutoCenterState.isFramingPending] rather than `!didCenter`; see [FramingGate.isPending].
  *   Content arriving is a push invalidation, so nothing is lost by resting.
+ *
+ * @param stageWantsFraming [StageState.wantsFraming] when a [SceneStage] frames the content, `null`
+ *   otherwise. The stage's framing then runs in place of the auto-fit pass, with or without a
+ *   manipulator, and stops once the person has moved the camera: `autoFitContent` has no say in it.
  */
 internal fun isFramingPending(
     autoCenterContent: Boolean,
     autoCenterPending: Boolean,
     autoFitContent: Boolean,
     hasCameraManipulator: Boolean,
-    autoFitPending: Boolean
+    autoFitPending: Boolean,
+    stageWantsFraming: Boolean? = null
 ): Boolean = (autoCenterContent && autoCenterPending) ||
-        (autoFitContent && !hasCameraManipulator && autoFitPending)
+        ((stageWantsFraming ?: (autoFitContent && !hasCameraManipulator)) && autoFitPending)
 
 /**
  * The `isLoading` argument of [isSceneFrameActive]: whether an asynchronous resource load still

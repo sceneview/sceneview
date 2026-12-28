@@ -9,7 +9,7 @@ const IOS_IDS = SAMPLE_IDS.filter((id) => SAMPLES[id].language === "swift");
 const RECIPE_SAMPLE_IDS = SAMPLE_IDS.filter((id) => SAMPLES[id].compiledInCi);
 
 describe("SAMPLE_IDS", () => {
-  it("preserves all 28 original Android sample IDs and adds the 8 new recipe samples", () => {
+  it("preserves the original Android sample IDs and the added recipe samples", () => {
     const originalAndroidIds = [
       "model-viewer",
       "ar-model-viewer",
@@ -46,21 +46,32 @@ describe("SAMPLE_IDS", () => {
 
     const addedRecipeIds = [
       "animated-model",
+      "ar-plane-node",
+      "ar-without-arcore",
       "blender-to-sceneview",
       "camera-exposure",
+      "camera-path",
       "contact-shadow",
+      "custom-geometry",
+      "debug-overlay",
       "editable-model",
+      "finger-drawing",
       "ground-shadow-catcher",
       "model-parts",
+      "model-thumbnails",
       "point-and-ask",
       "product-configurator",
       "product-page",
+      "spatial-audio",
+      "splat-preview",
+      "two-d-in-three-d",
     ];
     for (const id of addedRecipeIds) {
       expect(ANDROID_IDS).toContain(id);
     }
 
-    expect(ANDROID_IDS).toHaveLength(39);
+    // 20 written by hand, and one for each file of samples/recipes.
+    expect(ANDROID_IDS).toHaveLength(20 + GENERATED_RECIPES.length);
   });
 
   it("contains all 8 iOS samples", () => {
@@ -75,9 +86,9 @@ describe("SAMPLE_IDS", () => {
     expect(IOS_IDS).toHaveLength(8);
   });
 
-  it("has 51 total samples (39 Android [19 CI recipes + 20 hand-written] + 8 iOS + 4 Web)", () => {
+  it("has one sample per recipe, 20 more for Android, 8 for iOS and 4 for the web", () => {
     expect(RECIPE_SAMPLE_IDS).toHaveLength(GENERATED_RECIPES.length);
-    expect(SAMPLE_IDS).toHaveLength(51);
+    expect(SAMPLE_IDS).toHaveLength(GENERATED_RECIPES.length + 20 + 8 + 4);
   });
 });
 
@@ -159,8 +170,9 @@ describe("AR samples", () => {
     }
   });
 
-  it("has 10 Android AR samples", () => {
-    expect(androidArIds).toHaveLength(10);
+  it("tags as AR the Android samples with an AR scene, and no other", () => {
+    const arScene = /\b(?:ARSceneView|AutoPlacementScene)\s*\(/;
+    expect(androidArIds).toEqual(ANDROID_IDS.filter((id) => arScene.test(SAMPLES[id].code)));
   });
 
   it("has 2 iOS AR samples", () => {
@@ -215,7 +227,8 @@ describe("AR samples", () => {
     // Apply the bitmap's aspect ratio inside the border, even for a panorama.
     expect(sample.code).toContain("Size(imageWidth, imageWidth * picture.height / picture.width)");
     expect(sample.code).toContain("Size(width, imageSize.y + 2 * border,");
-    expect(sample.code).toMatch(/key\(width\)\s*\{\s*ImageNode\(/);
+    // From 4.84 `ImageNode` follows its size: no `key(width)` around it.
+    expect(sample.code).not.toContain("key(");
     expect(sample.code).toContain("size = imageSize,");
   });
 
@@ -235,6 +248,13 @@ describe("3D samples", () => {
   const android3dIds = ANDROID_IDS.filter((id) => SAMPLES[id].tags.includes("3d"));
   const ios3dIds = IOS_IDS.filter((id) => SAMPLES[id].tags.includes("3d"));
 
+  it("shows a hosted ViewNode in both the panel recipe and the original Compose sample", () => {
+    for (const id of ["two-d-in-three-d", "compose-ui-3d"]) {
+      expect(SAMPLES[id].code).toContain("ViewNode");
+      expect(SAMPLES[id].code).not.toContain("rememberViewNodeManager");
+    }
+  });
+
   it("all Android 3D samples use sceneview dependency", () => {
     for (const id of android3dIds) {
       expect(SAMPLES[id].dependency).toBe(
@@ -243,10 +263,23 @@ describe("3D samples", () => {
     }
   });
 
-  it("all Android 3D samples contain SceneView in code", () => {
+  it("Android 3D samples render in a SceneView or offscreen for thumbnails", () => {
     for (const id of android3dIds) {
-      expect(SAMPLES[id].code).toContain("SceneView(");
+      if (id === "model-thumbnails") {
+        expect(SAMPLES[id].code).toContain("import io.github.sceneview.snapshot.ModelThumbnail");
+        expect(SAMPLES[id].code).toContain("ModelThumbnail(");
+        expect(SAMPLES[id].code).not.toMatch(/rememberEngine|rememberModel|BoxWithConstraints/);
+        expect(SAMPLES[id].code).not.toContain("SceneView(");
+      } else {
+        expect(SAMPLES[id].code, id).toContain("SceneView(");
+      }
     }
+  });
+
+  it("uses the scene's own frame and node counters", () => {
+    const { code } = SAMPLES["debug-overlay"];
+    expect(code).toMatch(/SceneView\(.*\) \{\s+DebugOverlay\(\)/);
+    expect(code).not.toMatch(/import .*DebugOverlay|rememberDebugStats|onFrame|nodeCount/);
   });
 
   it("all iOS 3D samples contain SceneView in code", () => {
@@ -255,8 +288,8 @@ describe("3D samples", () => {
     }
   });
 
-  it("has 29 Android pure-3D samples", () => {
-    expect(android3dIds).toHaveLength(29);
+  it("tags every Android sample without AR as 3D", () => {
+    expect(android3dIds).toEqual(ANDROID_IDS.filter((id) => !SAMPLES[id].tags.includes("ar")));
   });
 
   it("has 6 iOS 3D samples", () => {

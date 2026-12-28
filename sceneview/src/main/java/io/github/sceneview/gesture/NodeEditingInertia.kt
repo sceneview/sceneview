@@ -235,12 +235,12 @@ internal class NodeEditingInertia(
 
     // ── Scale ───────────────────────────────────────────────────────────────────────────────────
 
-    fun onScaleBegin(e: MotionEvent) {
+    fun onScaleBegin() {
         finishScale()
         scaleOwner = null
+        // No sample here: the first step comes in the same event, a catch-up and not a speed.
         scale.reset()
         scaleLog = 0f
-        scale.addSample(e.eventTime.seconds, scaleLog)
     }
 
     fun onScaleSample(detector: ScaleGestureDetector, e: MotionEvent) {

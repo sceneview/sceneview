@@ -37,6 +37,7 @@ open class RenderableNode(
 ) : Node(engine, entity), RenderableComponent {
 
     private var boundGeometry: Geometry? = null
+    internal var onGeometryNormals: ((Boolean) -> Unit)? = null
     private var mergeGeometryPrimitives = false
     private var replayGeometryBuilder: RenderableManager.Builder.() -> Unit = {}
     // Every setLayerMask call folded into one (select, value) pair, replayed on a rebuild. Bits
@@ -99,7 +100,11 @@ open class RenderableNode(
         } else geometry.primitivesOffsets
         geometryConsumer.validate(geometry.primitivesOffsets.size)
         if (primitiveCount != offsets.size) rebuildGeometryRenderable(geometry, offsets)
+        // A lit material requires tangents. Drop it before losing the stream and install it
+        // only after gaining the stream, including when a deferred upload completes.
+        if (!geometry.hasNormals) onGeometryNormals?.invoke(false)
         renderableManager.setGeometry(renderableInstance, geometry, offsets)
+        if (geometry.hasNormals) onGeometryNormals?.invoke(true)
         onGeometryApplied()
         onComponentChanged()
         if (!hasCustomCollisionShape) updateCollisionShape()
@@ -240,8 +245,8 @@ open class RenderableNode(
          * tables until engine teardown — a steady-state memory leak (#1123).
          *
          * Use `false` (the default) when a `MaterialLoader` or other long-lived owner is
-         * responsible for destroying the materials externally — for example via the
-         * `rememberMaterialInstance` Compose helper or a manual `DisposableEffect`.
+         * responsible for destroying the materials externally, for example in a
+         * `DisposableEffect`.
          *
          * Note: this calls `engine.safeDestroyMaterialInstance(...)`. If the material was
          * created through a `MaterialLoader`, the loader's internal tracking set is **not**
@@ -389,6 +394,7 @@ open class RenderableNode(
             engine.safeDestroyGeometry(it)
         }
         boundGeometry = null
+        onGeometryNormals = null
         // Then tear down owned MaterialInstances if the constructor opted in (#1123).
         // safeDestroyMaterialInstance is a no-op (via runCatching) if the instance is already
         // destroyed or invalid — robust against double-destroy.

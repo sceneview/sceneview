@@ -14,7 +14,7 @@ import kotlin.js.Promise
  *
  * Registers the SceneView API on `window.sceneview` so it can be used
  * from plain JavaScript after loading via `<script>` tag. Filament.js is not
- * bundled: its script must come first.
+ * bundled. Load it before creating a viewer.
  *
  * Usage:
  * ```html
@@ -42,6 +42,8 @@ fun main() {
     // wants the GLB — e.g. to hand it to another glTF viewer, or to a Blob URL.
     api["isThreeMf"] = ::jsIsThreeMf
     api["threeMfToGlb"] = ::jsThreeMfToGlb
+    // The MCP widget needs the same conversion without starting a second renderer.
+    api["convertMesh"] = ::jsConvertMesh
 
     // Cross-platform haptic facade (mirrors Android `SceneViewHaptic` and iOS
     // `SceneViewSwift.SceneViewHaptic`) — exposed as `sceneview.haptic.*` so
@@ -132,7 +134,7 @@ fun jsThreeMfToGlb(bytes: dynamic): Uint8Array {
  * Nothing is copied, and a view keeps the bytes it actually spans: `new Uint8Array(buf, 8, 4)` must
  * convert those four bytes, not the whole buffer.
  */
-private fun asBytes(value: dynamic): ByteArray? = when {
+internal fun asBytes(value: dynamic): ByteArray? = when {
     value == null || value == undefined -> null
     value is ArrayBuffer -> Int8Array(value as ArrayBuffer)
     js("ArrayBuffer.isView")(value) as Boolean ->
@@ -156,6 +158,10 @@ internal fun createViewerImpl(
     // white blob (the /view Duck bug). Calibrated on the Khronos Duck.
     lightIntensity: Double = 15_000.0
 ): Promise<SceneViewJS> {
+    val filament: dynamic = js("typeof Filament === 'undefined' ? null : Filament")
+    if (jsTypeOf(filament?.init) != "function") {
+        return Promise.reject(Throwable("Load filament.js before creating a viewer."))
+    }
     val canvas = document.getElementById(canvasId) as? HTMLCanvasElement
         ?: return Promise.reject(Throwable("Canvas element '$canvasId' not found"))
 

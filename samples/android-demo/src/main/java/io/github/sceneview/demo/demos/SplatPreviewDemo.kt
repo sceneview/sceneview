@@ -1,9 +1,7 @@
 package io.github.sceneview.demo.demos
 
-import io.github.sceneview.demo.common.demoStrings
-import io.github.sceneview.demo.common.DemoStrings
-import io.github.sceneview.demo.demos.internal.ArDebugFormat
 import android.util.Log
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -24,27 +22,40 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import io.github.sceneview.demo.recenterDockItem
-import io.github.sceneview.demo.rememberCameraRecenter
+import io.github.sceneview.Aabb
+import io.github.sceneview.CameraFit
 import io.github.sceneview.SceneView
+import io.github.sceneview.SurfaceType
 import io.github.sceneview.core.model.ModelFormat
 import io.github.sceneview.core.splat.SplatCloud
 import io.github.sceneview.core.splat.SplatParseException
 import io.github.sceneview.core.splat.SplatParser
-import io.github.sceneview.createDefaultCameraManipulator
 import io.github.sceneview.demo.DemoPreviewPlaceholder
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.R
+import io.github.sceneview.demo.common.DemoStrings
+import io.github.sceneview.demo.common.demoStrings
+import io.github.sceneview.demo.demoSceneFrame
+import io.github.sceneview.demo.demoSideScenePadding
+import io.github.sceneview.demo.demoStudioBackdrop
+import io.github.sceneview.demo.demos.internal.ArDebugFormat
+import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.rememberFirstFrameState
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
+import io.github.sceneview.fitCameraToBounds
 import io.github.sceneview.loadSplatCloud
+import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
+import io.github.sceneview.math.Size
+import io.github.sceneview.node.SplatNode
+import io.github.sceneview.rememberCameraManipulator
 import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberMaterialLoader
+import io.github.sceneview.rememberSceneCameraState
 import io.github.sceneview.sample.ui.LabeledSlider
+import io.github.sceneview.verticalFovDegreesForFocalLength
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -62,20 +73,42 @@ import kotlinx.coroutines.withContext
  */
 private const val SPLAT_ASSET = "splats/raccoon_family.spz"
 
+/** Radius of the widest point kept, in the scan's meters: 99.4 % of its points are smaller. */
+private const val MAX_POINT_RADIUS = 0.01f
+
+/** Turns the three faces to the camera. */
+private const val SCAN_TURN_DEGREES = -13f
+
+/** The bundled scan stands on the ground, 1 m wide, round, and this high. */
+private const val SCAN_HEIGHT = 0.78f
+
+/**
+ * Half the side of the box the camera frames, for a scan 0.5 m in radius. A round scan does not reach
+ * the corners of its own box: framed on it, the scan is left with 60 % of the width of a phone.
+ */
+private const val SCAN_FRAME_RADIUS = 0.46f
+
+/** A little longer than the default 28 mm, which stretches the near side of the scan. */
+private const val SCAN_FOCAL_LENGTH_MM = 37.0
+
 private const val TAG = "SplatPreviewDemo"
 
 /**
  * **Open a 3D scan** — the demo answers one question a developer actually has: *what does a
  * capture made with Scaniverse / Polycam / Luma look like in my app, and what does it cost?*
  *
- * Everything on screen comes from the file: the point count, its size on disk, how long it took
- * to decode. The single control is the one that matters in production — how many of those points
+ * Everything on screen comes from the capture: the points it is drawn with, its size on disk, how
+ * long it took to open. The single control is the one that matters in production — how many of those points
  * you draw ([io.github.sceneview.node.SplatNode.splatCount]), which is how a large capture stays
  * smooth on a cheaper phone without re-exporting anything.
  *
  * Rendering is [io.github.sceneview.node.SplatNode] (#2646): hardware-instanced oriented
  * gaussian ellipses, re-sorted back-to-front for the scene camera on a background thread whenever
  * it moves, so the translucent points composite correctly from every angle.
+ *
+ * The bundled scan is cut out by [withoutHaze] and stands in the app: the theme shows behind it and
+ * it has a shadow. A scan the user opens can be a whole room or fade out into anything, so it keeps
+ * every point and the black view.
  */
 @Composable
 fun SplatPreviewDemo(onBack: () -> Unit) {
@@ -91,8 +124,7 @@ fun SplatPreviewDemo(onBack: () -> Unit) {
 
     val context = LocalContext.current
     val engine = rememberEngine()
-    val materialLoader = rememberMaterialLoader(engine)
-    val cameraNode = rememberCameraNode(engine)
+    val camera = rememberSceneCameraState()
     val firstFrame = rememberFirstFrameState(engine)
 
     val opened by rememberSaveable(stateSaver = OpenedModelSaver) {
@@ -104,7 +136,7 @@ fun SplatPreviewDemo(onBack: () -> Unit) {
     // loading — the SplatNode is only declared once the cloud is ready, mirroring the SDK's
     // "returns null while loading, always handle the null case" resource-loading contract.
     var scan by remember { mutableStateOf<LoadedScan?>(null) }
-    var failure by remember { mutableStateOf<String?>(null) }
+    var failure by remember { mutableStateOf<Int?>(null) }
     // How many of the captured points are drawn. 0 until the file is open, then the whole scan:
     // set with the scan, so the first frame that carries it carries all of it.
     var drawnPoints by remember { mutableIntStateOf(0) }
@@ -120,7 +152,8 @@ fun SplatPreviewDemo(onBack: () -> Unit) {
                 val startedAt = System.nanoTime()
                 val cloud = loadSplatCloud(context, source.absolutePath)
                 withContext(Dispatchers.Default) {
-                    loadedScan(cloud, size.toInt(), startedAt, requireNotNull(file.format))
+                    val framing = scanFraming(cloud, requireNotNull(file.format))
+                    loadedScan(cloud, size.toInt(), startedAt, framing)
                 }
             } else {
                 val bytes = withContext(Dispatchers.IO) {
@@ -128,7 +161,8 @@ fun SplatPreviewDemo(onBack: () -> Unit) {
                 }
                 withContext(Dispatchers.Default) {
                     val startedAt = System.nanoTime()
-                    loadedScan(SplatParser.parse(bytes), bytes.size, startedAt, ModelFormat.SPZ)
+                    val cloud = SplatParser.parse(bytes).withoutHaze(MAX_POINT_RADIUS)
+                    loadedScan(cloud, bytes.size, startedAt, framing = null)
                 }
             }
             drawnPoints = loaded.cloud.count
@@ -137,16 +171,16 @@ fun SplatPreviewDemo(onBack: () -> Unit) {
             throw cancellation
         } catch (error: OutOfMemoryError) {
             Log.w(TAG, "Insufficient memory for scan", error)
-            failure = context.getString(R.string.demo_splat_preview_large)
+            failure = R.string.demo_splat_preview_large
             firstFrame.reportContentFailed()
         } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
             Log.w(TAG, "Failed to open scan", error)
             failure = if (error is SplatParseException && error.message?.contains("budget") == true) {
-                context.getString(R.string.demo_splat_preview_large)
+                R.string.demo_splat_preview_large
             } else if (file?.displayName?.endsWith(".splat", ignoreCase = true) == true) {
-                context.getString(R.string.demo_splat_preview_invalid)
+                R.string.demo_splat_preview_invalid
             } else {
-                context.getString(R.string.viewer_file_failed_body)
+                R.string.viewer_file_failed_body
             }
             firstFrame.reportContentFailed()
         }
@@ -155,23 +189,10 @@ fun SplatPreviewDemo(onBack: () -> Unit) {
     // "Scene ready" is the scan on screen, not the empty stage it decodes behind (#4459).
     firstFrame.holdUntil(landed = scan != null, what = "scan")
 
-    // The framing comes from the file, and the scene below is only composed once the file is
-    // open: the camera starts on the scan. A manipulator swapped in after a frame was shown
-    // glides to its pose (the library's swap continuity), and the scan then appeared mid-move.
-    val framing = scan?.framing
-    // Recenter builds the orbit again at the file's framing; `SceneView` glides to it.
-    val recenter = rememberCameraRecenter()
-    val cameraManipulator = remember(framing, recenter.generation) {
-        createDefaultCameraManipulator(
-            eyePosition = framing?.cameraPosition ?: DEFAULT_CAMERA_POSITION,
-            targetPosition = framing?.target ?: Position(0f),
-        )
-    }
-
     // The node sorts its points for the camera on a background thread and starts from the file's
     // own order. Frames presented while a sort is in flight are not the scan's picture yet, so
     // they neither lift the loading cover nor count towards "Scene ready" (#4459).
-    val splatNode = remember { arrayOfNulls<io.github.sceneview.node.SplatNode>(1) }
+    val splatNode = remember { arrayOfNulls<SplatNode>(1) }
     val onFrame = remember(firstFrame) {
         { frameTimeNanos: Long ->
             // Read on each frame, written only when it changed: no recomposition per frame.
@@ -187,8 +208,9 @@ fun SplatPreviewDemo(onBack: () -> Unit) {
         firstFrameRendered = firstFrame.rendered,
         sceneReady = firstFrame.sceneReady,
         contentIssue = firstFrame.contentIssue,
-        contentFailureLabel = failure,
+        contentFailureLabel = failure?.let { stringResource(it) },
         loadingLabel = stringResource(R.string.demo_splat_preview_loading),
+        themedStage = opened == null,
         peekHeader = scan?.let {
             val strings = demoStrings()
             if (opened == null) splatHeader(it.cloud.count, it.fileBytes, strings)
@@ -199,7 +221,7 @@ fun SplatPreviewDemo(onBack: () -> Unit) {
             )
         },
         onResetSettings = { drawnPoints = totalPoints },
-        dock = listOf(recenterDockItem(recenter)),
+        dock = listOf(recenterDockItem(camera::recenter)),
         controls = {
             if (failure == null) SplatPreviewControls(
                 bundled = opened == null,
@@ -215,41 +237,106 @@ fun SplatPreviewDemo(onBack: () -> Unit) {
     ) {
         // Nothing to draw while the file decodes: the loading cover is the screen until then.
         // A file that could not be opened still gets its stage, under the "could not load" card.
-        if (scan != null || failure != null) {
+        val loaded = scan
+        if (loaded == null && failure == null) return@DemoScaffold
+
+        // The node re-sorts for the scene camera by itself as the orbit moves.
+        val showNode: SplatNode.() -> Unit = {
+            splatNode[0] = this
+            // A screenshot test compares the whole scan, whatever GPU the emulator has: only
+            // there does the node draw every point at once.
+            adaptiveDetail = !DemoSettings.qaMode
+        }
+        if (opened == null) {
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val frame = demoSceneFrame()
+                val fit = remember(frame.restingAspect) { bundledScanFit(frame.restingAspect) }
+                SceneView(
+                    modifier = Modifier.fillMaxSize().demoStudioBackdrop(frame.contentPadding),
+                    contentPadding = frame.contentPadding,
+                    // Not a SceneStage: its multisampling is paid on every overlapping point, and
+                    // a splat's edges are soft already.
+                    surfaceType = SurfaceType.TextureSurface,
+                    isOpaque = false,
+                    engine = engine,
+                    cameraNode = rememberCameraNode(engine) { focalLength = SCAN_FOCAL_LENGTH_MM },
+                    cameraState = camera,
+                    cameraManipulator = rememberCameraManipulator(
+                        orbitHomePosition = fit.eye,
+                        targetPosition = fit.target,
+                    ),
+                    autoCenterContent = false,
+                    onFrame = onFrame,
+                ) {
+                    if (loaded != null) {
+                        ContactShadow(size = Size(1.6f, 0f, 1.6f), intensity = 0.34f)
+                        SplatNode(
+                            splatCloud = loaded.cloud,
+                            splatCount = drawnPoints,
+                            scaleToUnits = 1f,
+                            centerOrigin = Position(y = -1f), // stands on the ground
+                            rotation = Rotation(y = SCAN_TURN_DEGREES),
+                            apply = showNode,
+                        )
+                    }
+                }
+            }
+        } else {
+            // Start at the scan's own eye and target as soon as the file opens.
+            val framing = loaded?.framing
             SceneView(
                 modifier = Modifier.fillMaxSize(),
+                contentPadding = demoSideScenePadding(),
                 engine = engine,
-                materialLoader = materialLoader,
-                cameraNode = cameraNode,
-                cameraManipulator = cameraManipulator,
+                cameraState = camera,
+                cameraManipulator = rememberCameraManipulator(
+                    orbitHomePosition = framing?.cameraPosition ?: DEFAULT_CAMERA_POSITION,
+                    targetPosition = framing?.target ?: Position(0f),
+                ),
                 onFrame = onFrame,
             ) {
-                scan?.let { loaded ->
-                    // The node re-sorts for the scene camera by itself as the orbit moves.
-                    SplatNode(
-                        splatCloud = loaded.cloud,
-                        splatCount = drawnPoints,
-                        rotation = loaded.framing.rotation,
-                        apply = {
-                            splatNode[0] = this
-                            // A screenshot test compares the whole scan, whatever GPU the
-                            // emulator has: only there does the node draw every point at once.
-                            adaptiveDetail = !DemoSettings.qaMode
-                        },
-                    )
-                }
+                if (loaded != null && framing != null) SplatNode(
+                    splatCloud = loaded.cloud,
+                    splatCount = drawnPoints,
+                    rotation = framing.rotation,
+                    apply = showNode,
+                )
             }
         }
     }
 }
 
-private fun loadedScan(cloud: SplatCloud, bytes: Int, startedAt: Long, format: ModelFormat) =
-    LoadedScan(cloud, scanFraming(cloud, format), bytes, (System.nanoTime() - startedAt) / 1_000_000)
+/**
+ * The cloud without its widest points. A capture fills what the phone saw badly, under the ground
+ * and behind the subject, with a few very large points. They pass for a dark haze on black, and
+ * for a stain on any other background.
+ */
+internal fun SplatCloud.withoutHaze(maxRadius: Float): SplatCloud {
+    fun isSharp(i: Int) = (0..2).all { axis -> scales[i * 3 + axis] <= maxRadius }
+    // Counted first: a list would box a quarter of a million indices while both clouds are in memory.
+    val kept = IntArray((0 until count).count(::isSharp))
+    var next = 0
+    for (i in 0 until count) if (isSharp(i)) kept[next++] = i
+    fun FloatArray.pick(stride: Int) =
+        FloatArray(kept.size * stride) { this[kept[it / stride] * stride + it % stride] }
+    return SplatCloud(
+        count = kept.size,
+        positions = positions.pick(3),
+        scales = scales.pick(3),
+        rotations = rotations.pick(4),
+        colors = colors.pick(3),
+        opacities = opacities.pick(1),
+    )
+}
+
+private fun loadedScan(cloud: SplatCloud, bytes: Int, startedAt: Long, framing: ScanFraming?) =
+    LoadedScan(cloud, framing, bytes, (System.nanoTime() - startedAt) / 1_000_000)
 
 /** The decoded capture plus the facts the screen reports about the file it came from. */
 private data class LoadedScan(
     val cloud: SplatCloud,
-    val framing: ScanFraming,
+    /** Where to see an opened scan from. `null` for the bundled one, see [bundledScanFit]. */
+    val framing: ScanFraming?,
     val fileBytes: Int,
     val decodeMillis: Long,
 )
@@ -320,7 +407,25 @@ private fun formatMegabytes(bytes: Int, strings: DemoStrings): String =
 /** Orbit home and target for a capture, derived from the cloud itself — no hand-picked numbers. */
 internal data class ScanFraming(val target: Position, val cameraPosition: Position, val rotation: Rotation)
 
-/** Used only while the file is still decoding, so the first frame has a sane camera. */
+/**
+ * Frames the bundled scan, seen from a little above, in a free area of [aspect] (width / height): it
+ * spans nearly the whole width of a phone held upright, and two thirds of the height of a wide one.
+ */
+internal fun bundledScanFit(aspect: Float): CameraFit = checkNotNull(
+    fitCameraToBounds(
+        bounds = Aabb(
+            center = Position(y = SCAN_HEIGHT / 2f),
+            halfExtent = Position(SCAN_FRAME_RADIUS, SCAN_HEIGHT / 2f, SCAN_FRAME_RADIUS),
+        ),
+        direction = Direction(y = -0.31f, z = -0.95f),
+        verticalFovDegrees = verticalFovDegreesForFocalLength(SCAN_FOCAL_LENGTH_MM),
+        aspect = aspect.toDouble(),
+        widthFill = 1f,
+        heightFill = 0.65f,
+    )
+) { "the scan has a volume to frame" }
+
+/** Fallback for the empty scene behind the error card when the file could not be opened. */
 private val DEFAULT_CAMERA_POSITION = Position(z = 2f)
 
 /**

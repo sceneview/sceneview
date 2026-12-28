@@ -20,7 +20,7 @@ import java.util.WeakHashMap
  *
  * Choose the preset based on what the user is doing in the scene:
  * - [Default] gives a model soft shadows, tuned SSAO, subtle bloom and PBR Neutral tone mapping.
- * - [Adaptive] (experimental) starts with [Default] and can reduce detail during motion.
+ * - [Adaptive] (experimental) starts with [Default] and can lower resolution during a gesture.
  * - [Cinematic] for hero shots and marketing captures on flagship GPUs: 4× MSAA, high-quality
  *   SSAO, contact-hardening shadows, a HIGH HDR buffer.
  * - [Performance] for low-end Android devices, many-model scenes or battery-sensitive flows —
@@ -88,11 +88,11 @@ enum class RenderQuality {
     Performance,
 
     /**
-     * Starts at [Default]. Slow frames can lower resolution and simplify shading during motion.
-     * Each Android [SceneView] learns across gestures, keeps detail steady during a drag and
-     * raises it again when frames stay cheap. [FrameRatePolicy.OnDemand] restores full detail
-     * at rest. [FrameRatePolicy.Continuous] counts as motion. On battery, pair this preset with
-     * a frame cap such as `FrameRatePolicy.OnDemand(maxFps = 30)`.
+     * Starts at [Default]. Each Android [SceneView] times frames during touches. If even the
+     * fastest ones miss the target (30 fps or a lower [FrameRatePolicy.maxFps]), the next gesture
+     * can start at a lower resolution. Detail stays fixed under the finger. Release restores full
+     * resolution over two presented frames, even if an animation keeps the scene awake.
+     * A trial that saves too little time gives way to the last useful setting.
      *
      * On a reused view, restores creation defaults for settings left by [Performance] or
      * [Cinematic]. Adaptation respects custom shadow filters, SSAO settings and scaling applied
@@ -141,6 +141,10 @@ fun View.applyRenderQuality(quality: RenderQuality) {
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX)
 fun View.applyRenderQuality(quality: RenderQuality, isArView: Boolean) {
+    applyPreset(quality, isArView, stagedSeeThrough = false)
+}
+
+private fun View.applyPreset(quality: RenderQuality, isArView: Boolean, stagedSeeThrough: Boolean) {
     val spec = quality.spec(isArView)
     if (!isArView && quality == RenderQuality.Adaptive) {
         fixedSettings.remove(this)?.let { previous ->
@@ -156,7 +160,7 @@ fun View.applyRenderQuality(quality: RenderQuality, isArView: Boolean) {
             }
         }
     }
-    applyRenderQualitySpec(spec)
+    applyRenderQualitySpec(if (stagedSeeThrough) spec.seeThrough(quality) else spec)
     if (spec.shadowType != null && !isArView) {
         val scaler = if (spec.dynamicResolution) dynamicResolutionOptions else fixedSettings[this]?.scaler
         fixedSettings[this] = FixedSettings(spec, ambientOcclusionOptions, scaler)
@@ -190,11 +194,39 @@ internal data class RenderQualitySpec(
     val shadows: Boolean,
     /** `null`: left as the view has it ([createView] sets [CREATION_SHADOW_TYPE]). */
     val shadowType: ShadowType?,
+    val fxaa: Boolean = true,
 )
+
+/** Samples that draw the silhouettes of a see-through staged scene, see [seeThrough]. */
+internal const val SEE_THROUGH_MSAA_SAMPLES = 4
+
+/**
+ * This preset for a scene the stage made see-through ([io.github.sceneview.SceneStage]).
+ *
+ * FXAA finds edges by their contrast, and around the content of a see-through view there is
+ * transparent black, not the screen the app shows behind it: a dark object has no edge to smooth
+ * and keeps its stairs, a light one is blended with black. Multisampling resolves the coverage of
+ * each edge pixel instead, which is right over any screen. It costs the resolve of a multisampled
+ * target on every rendered frame, so [RenderQuality.Performance] keeps what it asked for.
+ */
+internal fun RenderQualitySpec.seeThrough(quality: RenderQuality): RenderQualitySpec =
+    if (quality == RenderQuality.Performance) {
+        this
+    } else {
+        copy(msaaSampleCount = maxOf(msaaSampleCount, SEE_THROUGH_MSAA_SAMPLES), fxaa = false)
+    }
+
+/**
+ * [applyRenderQuality] for `SceneView`: [stagedSeeThrough] is whether its stage made the scene
+ * see-through. Same contract: written when the preset or the stage changes, and a tweak made
+ * after it stays.
+ */
+internal fun View.applyStagedRenderQuality(quality: RenderQuality, stagedSeeThrough: Boolean) {
+    applyPreset(quality, isArView = this in filmicViews, stagedSeeThrough = stagedSeeThrough)
+}
 
 /**
  * Set the soft shadow filter at creation so [RenderQuality.Default] preserves caller overrides.
- * Filament uses the PCSS path for DPCF. [RenderQuality.Adaptive] can switch to PCF during motion.
  */
 internal val CREATION_SHADOW_TYPE = ShadowType.DPCF
 
@@ -295,7 +327,7 @@ internal fun View.applyRenderQualitySpec(spec: RenderQualitySpec) {
         enabled = spec.msaaSampleCount > 1
         if (spec.msaaSampleCount > 1) sampleCount = spec.msaaSampleCount
     }
-    antiAliasing = AntiAliasing.FXAA
+    antiAliasing = if (spec.fxaa) AntiAliasing.FXAA else AntiAliasing.NONE
     ambientOcclusionOptions = ambientOcclusionOptions.apply {
         enabled = spec.ssao
         spec.ssaoQuality?.let { quality = it }

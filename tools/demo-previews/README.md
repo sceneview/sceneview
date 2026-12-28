@@ -72,12 +72,12 @@ ids, so do not pass them to `gen.py --only` for Android (the iOS imagesets still
 |---|---|---|
 | `materials` | `materials_default.png` | 540, 1102, 1080 — the nine-sphere grid |
 | `debug-overlay` | — | Since #4951 an emulator capture of the Performance test 15 s after a tap on "Start stress test" (1,000 spheres), Pixel_7a, 1280×2856, `--ez qa_mode true`, one per theme, the full-width 1280×1024 band from y = 820 (below the HUD). The light card of the iOS pair it replaced was a generated helmet |
-| `camera-gestures` | — | Since #4951 both cards are emulator captures (Pixel_7a, 1280×2856, `--ez qa_mode true`, one per theme: the stage follows it), window x 95–1275, y 1020–1964 — the whole stage. Since #5247 the stage is the Khronos Lantern (CC0), the motorcycle helmet and the Khronos Toy Car (CC0) on its cloth: the Canon AT-1 and the Nike Air Jordan 1 it held carried third-party marks. The golden still shows the Damaged Helmet |
+| `camera-gestures` | — | Recaptured 2026-12-27 with the Canon AT-1 seen from the front, one capture per theme (`preview.yml`, 1080×2400): 600, 1235, 800 |
 | `lighting` | — | Since #4951 an emulator capture (Pixel_7a, 1280×2856, `--ez qa_mode true`), the full-width 1280×1024 band from y = 820 — the motorcycle helmet and its two probes (recaptured by #5247: no badge on the helmet any more). The stage does not follow the theme: both cards are the same pixels |
 | `lighting-lab` | — | Retired on Android by #4603: the card folded into `lighting` and its golden went with it. Was `lightinglab_default.png`, 540, 990, 1080 — the lit floor with its sun disc |
 | `secondary-camera` | — | Superseded 2026-09-30: generated from a real capture, see "Cards generated from real captures" below. Was `secondarycamera_default.png`, 540, 870, 1600, black-padded — the picture-in-picture inset |
 | `animation-physics` | `animationphysics_default.png` | Light card superseded 2026-09-30: generated from this golden crop (500, 1414, 760), see "Cards generated from real captures" below. The dark card is still its own capture: Pixel_7a in night mode, `--ez qa_mode true`, crop 500, 1508, 760 (the screen is 96 px taller than the golden); since #4223 its stage is the dark stage (`SceneViewTokens.Stage.background`), so the dark card is the fox on that dark stage |
-| `splat-preview` | `splatpreview_default.png` | 540, 1010, 1500, black-padded, then an elliptical vignette to black (radii 600 × 900 px, fade from 0.62) so the splat's soft fringe does not end on a hard crop edge (#4073) |
+| `splat-preview` | — | Recaptured 2026-12-27 on the themed stage, one capture per theme (`preview.yml`, 1080×2400): 570, 1165, 960 |
 
 Black padding is used only where the stage background is pure black, so the fill cannot be
 told apart from the frame.
@@ -121,16 +121,9 @@ galaxy has rendered: the full-width 1080×864 band centred on the galaxy's brigh
 in both themes, so light and dark are the same pixels. The iOS `preview_cosmos` imageset
 carries the same crop as JPEG q90.
 
-`geometry` showed a generated picture of four shapes in red, blue, green and silver, while
-the demo draws seven in the two brand tints. Its card is an emulator capture (Pixel_7a,
-1280×2856) of `sceneview://demo/geometry?cameraDistance=2.7` with `--ez qa_mode true` (spin
-parked), once the studio light has landed — the default framing fills a portrait band
-and leaves no room for a 5:4 crop, hence the distance. Crop: the full-width 1280×1024 band
-from y = 710, resized to 800×640, WebP q85. One capture was taken per theme, but the stage
-does not follow the theme and the crop holds no chrome: the two crops came out pixel for
-pixel the same, so `preview_geometry_dark.webp` and `preview_geometry_light.webp` are the
-same bytes (same MD5), like `cosmos` above. The iOS `preview_geometry`
-imageset is not replaced: its scene is not this one yet.
+`geometry` is cut from the opening shot of the demo, its seven shapes on their stand, one capture
+per theme (`preview.yml`, 1080×2400, 2026-12-27). Crop: 540, 1175, 1080. The iOS `preview_geometry`
+imageset is not replaced: its scene is not this one.
 
 `two-d-in-three-d` showed a generated helmet with three floating cards, a scene the demo no
 longer has: it now opens on a procedural rocket whose tapped part gets a live Compose card.

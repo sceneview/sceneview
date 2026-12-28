@@ -34,8 +34,10 @@ import io.github.sceneview.ar.internal.JsonLineFields.stringField
  * {"type":"bye",    "peer":"<id>"}
  * ```
  *
- * - `hello` / `bye` — a peer joining / leaving. `hello` carries an optional
- *   human-readable display name.
+ * - `hello` / `bye` — a peer joining / leaving. Sessions since 4.86 add a
+ *   `sync` request ID to `hello`. Each reply wraps one ordinary anchor, node
+ *   or removal in a `replay` line addressed to that request. Older
+ *   readers ignore the extra field and the unknown message type.
  * - `anchor` — the shared coordinate-frame anchor. The host broadcasts the
  *   ARCore Cloud Anchor ID it obtained from [io.github.sceneview.ar.node.CloudAnchorNode.host]
  *   so every other peer can resolve the *same* anchor and agree on a frame.
@@ -80,14 +82,58 @@ public object CollaborativeWireFormat {
     // ── Encoders ──────────────────────────────────────────────────────────
 
     /** Encodes a `hello` message — a peer announcing itself to the session. */
-    public fun hello(peerId: String, displayName: String): String = buildString(96) {
+    public fun hello(peerId: String, displayName: String): String = hello(peerId, displayName, null)
+
+    internal fun hello(peerId: String, displayName: String, syncId: String?): String = buildString(96) {
         append('{')
         appendField("type", TYPE_HELLO)
         append(',')
         appendField("peer", peerId)
         append(',')
         appendField("name", displayName)
+        if (syncId != null) {
+            append(',')
+            appendField("sync", syncId)
+        }
         append("}\n")
+    }
+
+    // Echo a fixed-size request ID, never an arbitrarily large field on every reply.
+    internal fun syncId(line: String): String? = stringField(line, "sync")?.takeIf { it.length == 36 }
+
+    internal fun replay(peerId: String, syncId: String, write: CollaborativeMessage): String {
+        val line = when (write) {
+            is CollaborativeMessage.SharedAnchor -> anchor(write.peerId, write.cloudAnchorId, write.name)
+            is CollaborativeMessage.NodeRemoval -> remove(write.peerId, write.nodeKey, write.logicalClock)
+            is CollaborativeMessage.NodeState -> node(
+                write.peerId, write.nodeKey, write.modelKey, write.translation,
+                write.quaternion, write.scale, write.logicalClock,
+            )
+            else -> error("Only shared scene state can be replayed")
+        }
+        return buildString {
+            append("{\"type\":\"replay\",")
+            appendField("peer", peerId)
+            append(',')
+            appendField("sync", syncId)
+            append(',')
+            appendField("write", line)
+            append("}\n")
+        }
+    }
+
+    // The transport identifies the sender of the envelope. Only a scene write
+    // can carry a different original author, never a hello, pose or bye.
+    internal fun parseReplay(line: String, peerId: String, syncId: String): CollaborativeMessage? {
+        if (stringField(line, "type") != "replay" || stringField(line, "peer") != peerId ||
+            stringField(line, "sync") != syncId
+        ) return null
+        return when (val write = parse(stringField(line, "write") ?: return null)) {
+            is CollaborativeMessage.SharedAnchor -> write.takeIf { it.cloudAnchorId.isNotBlank() }
+            is CollaborativeMessage.NodeState -> write.takeIf { it.logicalClock > 0L }
+            is CollaborativeMessage.NodeRemoval -> write
+            else -> null
+        }
     }
 
     /** Encodes a `bye` message — a peer leaving the session. */

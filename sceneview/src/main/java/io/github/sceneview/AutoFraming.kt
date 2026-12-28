@@ -9,6 +9,7 @@ import io.github.sceneview.node.ModelNode
 import io.github.sceneview.node.Node
 import io.github.sceneview.node.RenderableNode
 import io.github.sceneview.node.ShadowGroundNode
+import io.github.sceneview.node.SplatNode
 
 internal const val MAX_AUTO_FIT_CLIPS = 8
 private const val AUTO_FIT_SAMPLES = 24
@@ -198,6 +199,8 @@ internal fun resolveAutoFraming(
             val hasBounds = runCatching { !node.axisAlignedBoundingBox.toAabb().isEmpty }
                 .getOrDefault(false)
             if (hasBounds) hasStaticContent = true
+        } else if (node is SplatNode && node.measuredBox != null) {
+            hasStaticContent = true
         }
 
         val ownedRenderables = qualifyingModel?.renderableNodes?.toHashSet() ?: skippedRenderables

@@ -1653,45 +1653,10 @@
   },
   {
     "file": "docs/docs/comparison.md",
-    "line": 25,
-    "version": "4.79.0",
-    "reason": "Fixed SceneView release measured for the December 2026 AAR size snapshot.",
-    "context": "| **SceneView 4.79.0 AAR downloads** | [`sceneview`, 4,341,689 bytes][sceneview-aar] and [`arsceneview`, 1,851,561 bytes][arsceneview-aar]. Sizes are Maven Central’s `Content-Length` for each AAR, excluding transitive dependencies. |"
-  },
-  {
-    "file": "docs/docs/comparison.md",
     "line": 32,
     "version": "1.2.1970",
     "reason": "Rajawali release in the dated upstream comparison.",
     "context": "[rajawali-release]: https://github.com/Rajawali/Rajawali/releases/tag/1.2.1970"
-  },
-  {
-    "file": "docs/docs/comparison.md",
-    "line": 33,
-    "version": "4.79.0",
-    "reason": "Fixed SceneView release measured for the December 2026 AAR size snapshot.",
-    "context": "[sceneview-aar]: https://repo.maven.apache.org/maven2/io/github/sceneview/sceneview/4.79.0/sceneview-4.79.0.aar"
-  },
-  {
-    "file": "docs/docs/comparison.md",
-    "line": 33,
-    "version": "4.79.0",
-    "reason": "Fixed SceneView release measured for the December 2026 AAR size snapshot.",
-    "context": "[sceneview-aar]: https://repo.maven.apache.org/maven2/io/github/sceneview/sceneview/4.79.0/sceneview-4.79.0.aar"
-  },
-  {
-    "file": "docs/docs/comparison.md",
-    "line": 34,
-    "version": "4.79.0",
-    "reason": "Fixed SceneView release measured for the December 2026 AAR size snapshot.",
-    "context": "[arsceneview-aar]: https://repo.maven.apache.org/maven2/io/github/sceneview/arsceneview/4.79.0/arsceneview-4.79.0.aar"
-  },
-  {
-    "file": "docs/docs/comparison.md",
-    "line": 34,
-    "version": "4.79.0",
-    "reason": "Fixed SceneView release measured for the December 2026 AAR size snapshot.",
-    "context": "[arsceneview-aar]: https://repo.maven.apache.org/maven2/io/github/sceneview/arsceneview/4.79.0/arsceneview-4.79.0.aar"
   },
   {
     "file": "docs/docs/comparison.md",
@@ -1702,10 +1667,10 @@
   },
   {
     "file": "docs/docs/comparison.md",
-    "line": 123,
+    "line": 270,
     "version": "1.17.1",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "| glTF/GLB | **Yes** | glTF in 1.16 (open source); .sfb in 1.15 and 1.17.1 | DIY | Yes |"
+    "context": "<td data-label=\"Sceneform\">glTF in 1.16 (open source); .sfb in 1.15 and 1.17.1</td>"
   },
   {
     "file": "docs/docs/comparison.md",
@@ -2143,13 +2108,6 @@
   },
   {
     "file": "docs/docs/native-crash-symbols.md",
-    "line": 16,
-    "version": "4.82.1",
-    "reason": "Version of the artifact that was inspected: its size, build IDs and missing symbols are facts about that file only.",
-    "context": "## What SceneView 4.82.1 ships"
-  },
-  {
-    "file": "docs/docs/native-crash-symbols.md",
     "line": 29,
     "version": "1.77.3",
     "reason": "Version of the artifact that was inspected: its size, build IDs and missing symbols are facts about that file only.",
@@ -2357,75 +2315,5 @@
     "version": "4.83.0",
     "reason": "Release that introduced the documented behavior.",
     "context": "**From SceneView 4.83.0.** Experimental, for `SceneView`; in `ARSceneView`, use `ShadowReceiverPlane(plane = plane)`. A horizontal surface that darkens the scene only where a model casts a"
-  },
-  {
-    "file": "docs/docs/gaussian-splats.md",
-    "line": 62,
-    "version": "4.83.1",
-    "reason": "Upcoming patch release (fixes merged on main): adaptive splat detail and RenderQuality reference.",
-    "context": "## Adaptive detail (4.83.1 and later)"
-  },
-  {
-    "file": "docs/docs/gaussian-splats.md",
-    "line": 64,
-    "version": "4.83.1",
-    "reason": "Upcoming patch release (fixes merged on main): adaptive splat detail and RenderQuality reference.",
-    "context": "Drawing hundreds of thousands of splats on frame one can stall modest GPUs and trigger a driver reset. In **4.83.1 and later**, `SplatNode` enables adaptive detail by default on both Android and Web:"
-  },
-  {
-    "file": "docs/docs/gaussian-splats.md",
-    "line": 91,
-    "version": "4.83.1",
-    "reason": "Upcoming patch release (fixes merged on main): adaptive splat detail and RenderQuality reference.",
-    "context": "To control surrounding scene post-processing (shadows, SSAO, bloom, dynamic resolution) when combining splats with PBR models, pass `renderQuality = RenderQuality.Performance` (see **4.83.1 and later** release notes and [Performance](performance.md))."
-  },
-  {
-    "file": "docs/docs/gaussian-splats.md",
-    "line": 108,
-    "version": "4.83.1",
-    "reason": "Upcoming patch release (fixes merged on main): adaptive splat detail and RenderQuality reference.",
-    "context": "console.log(\"Drawn splats:\", splat.drawnSplatCount); // 4.83.1 and later"
-  },
-  {
-    "file": "docs/docs/gaussian-splats.md",
-    "line": 112,
-    "version": "4.83.1",
-    "reason": "Upcoming patch release (fixes merged on main): adaptive splat detail and RenderQuality reference.",
-    "context": "Adaptive detail and the WebGL context-loss notice ship in **4.83.1 and later**. See [Web quickstart](quickstart-web.md#gaussian-splats-3mf-and-picking)."
-  },
-  {
-    "file": "docs/docs/product-configurator.md",
-    "line": 2,
-    "version": "4.83.1",
-    "reason": "Published release floor for automatic on-demand material writes and documented 4.83.1 configurator limits.",
-    "context": "description: Build a 3D product configurator in Android Jetpack Compose with SceneView (4.83.1 and later) — modify part colors, textures, metallic/roughness finishes, KHR_materials_variants, studio lighting, and AR placement."
-  },
-  {
-    "file": "docs/docs/product-configurator.md",
-    "line": 11,
-    "version": "4.83.1",
-    "reason": "Published release floor for automatic on-demand material writes and documented 4.83.1 configurator limits.",
-    "context": "## Change one part's color, metallic, and roughness (4.83.1 and later)"
-  },
-  {
-    "file": "docs/docs/product-configurator.md",
-    "line": 13,
-    "version": "4.83.1",
-    "reason": "Published release floor for automatic on-demand material writes and documented 4.83.1 configurator limits.",
-    "context": "In **4.83.1 and later**, typed writers in `io.github.sceneview.material` (`setBaseColorFactor`, `setMetallicFactor`, `setRoughnessFactor`, `setBaseColorMap`) automatically schedule SceneView's next rendered frame without a manual `requestRender()` call:"
-  },
-  {
-    "file": "docs/docs/product-configurator.md",
-    "line": 162,
-    "version": "4.83.1",
-    "reason": "Published release floor for automatic on-demand material writes and documented 4.83.1 configurator limits.",
-    "context": "## Part selection limits in 4.83.1 and later"
-  },
-  {
-    "file": "docs/docs/product-configurator.md",
-    "line": 164,
-    "version": "4.83.1",
-    "reason": "Published release floor for automatic on-demand material writes and documented 4.83.1 configurator limits.",
-    "context": "In **4.83.1 and later**, `onSingleTapConfirmed` identifies the tapped `ModelNode`, not an individual sub-mesh or primitive inside a single `.glb` file. Build part tabs, chips, or swatches in Compose UI keyed to your glTF material names (`modelNode.materialInstances`) or child `renderableNodes`."
   }
 ]

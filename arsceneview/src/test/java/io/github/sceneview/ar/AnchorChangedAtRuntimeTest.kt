@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
+import android.view.MotionEvent
 import com.google.android.filament.Engine
 import com.google.android.filament.EntityManager
 import com.google.android.filament.Scene
@@ -23,6 +24,8 @@ import io.github.sceneview.SceneNodeManager
 import io.github.sceneview.ar.node.AnchorNode
 import io.github.sceneview.ar.node.CloudAnchorNode
 import io.github.sceneview.collision.CollisionSystem
+import io.github.sceneview.collision.HitResult
+import io.github.sceneview.gesture.GestureDetector
 import io.github.sceneview.math.Scale
 import io.github.sceneview.node.Node
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -39,6 +42,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
@@ -229,6 +233,51 @@ class AnchorChangedAtRuntimeTest {
         assertEquals("The lamp stands where the chair was left", dragged, next.anchor)
         assertFalse(dragged.isDetached)
         assertTrue(next.isVisible)
+    }
+
+    @Test
+    fun `a placed object keeps the size it has when fingers in motion lift`() = runTest {
+        val state = AutoPlacementState()
+        state.requestPlacement()
+        state.onFrame(FrameInput(0L, tracking = true, surfaceAvailable = true))
+        val result = AutoPlacementResult(newAnchor(), null, Pose.IDENTITY, null)
+        lateinit var content: Node
+        val host = Host(this, engine) {
+            AutoPlacementNode(result, state) { content = checkNotNull(parentNode) }
+        }
+        val gestures = GestureDetector(RuntimeEnvironment.getApplication(), null)
+        var clock = 1_000L
+        fun send(action: Int, span: Float, fingers: Int = 2) {
+            val event = MotionEvent.obtain(
+                1_000L, clock, action, fingers,
+                Array(fingers) { MotionEvent.PointerProperties().apply { id = it } },
+                Array(fingers) {
+                    MotionEvent.PointerCoords().apply { x = 100f + it * span; y = 500f; pressure = 1f }
+                },
+                0, 0, 1f, 1f, 0, 0, 0, 0,
+            )
+            gestures.onTouchEvent(event, HitResult(content))
+            event.recycle()
+        }
+        val second = 1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT
+
+        send(MotionEvent.ACTION_DOWN, 400f, fingers = 1)
+        send(MotionEvent.ACTION_POINTER_DOWN or second, 400f)
+        for (span in 410..700 step 10) {
+            clock += 16L
+            send(MotionEvent.ACTION_MOVE, span.toFloat())
+        }
+        val held = state.scaleFactor
+        assertTrue("$held", held > 1.4f)
+        clock += 2L
+        send(MotionEvent.ACTION_POINTER_UP or second, 700f)
+        send(MotionEvent.ACTION_UP, 700f, fingers = 1)
+        assertTrue("released in motion", gestures.isCoasting)
+        repeat(60) { gestures.advanceInertia(1f / 60f) }
+        host.settle()
+
+        assertEquals(held, state.scaleFactor, 0f)
+        assertFalse("the pinch is over", state.isAdjusting)
     }
 
     @Test

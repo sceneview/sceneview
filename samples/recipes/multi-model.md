@@ -78,7 +78,7 @@ SceneView { root in
 ```html
 <canvas id="viewer" style="width:100%;height:100vh;display:block"></canvas>
 <script src="https://cdn.jsdelivr.net/npm/filament@1.52.3/filament.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/sceneview-web@4.83.1/sceneview-web.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sceneview-web@4.85.0/sceneview-web.js"></script>
 <script>
   sceneview.createViewer("viewer").then(async (viewer) => {
     const table = await viewer.addModelNode("https://sceneview.dev/models/platforms/rivet_anne_desk.glb");
@@ -90,7 +90,10 @@ SceneView { root in
 </script>
 ```
 
-`viewer.loadModel(url)` suits a single model: it takes no position, and centers what it loads.
+`viewer.loadModel(url)` centers and frames a model automatically. For separate positions,
+use `addModelNode` as above. From 4.86 both accept STL, OBJ and PLY meshes in millimeters.
+For a chair drawn in centimeters, use `await viewer.addModelNode("/models/chair.obj", "cm")`.
+The desk GLB stays in meters.
 
 ## Key Points
 

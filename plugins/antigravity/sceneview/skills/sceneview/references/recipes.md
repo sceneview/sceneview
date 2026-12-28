@@ -15,15 +15,23 @@ patterns name the demo to read before you write code.
 <!-- recipes-index:start -->
 - [Animated Model with Controls](https://github.com/sceneview/sceneview/blob/main/samples/recipes/animated-model.md): Display an animated 3D GLB model in Jetpack Compose with a button to pause and resume one animation. (demo: `animation-physics`)
 - [AR Face Filter](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ar-face.md): Build an Android AR face filter screen in Jetpack Compose using the front camera and ARCore face mesh tracking to render a translucent lit mask on the user's face. (demo: `ar-face`)
+- [AR Plane Node & Room Surfaces](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ar-plane-node.md): Build an Android AR screen in Jetpack Compose with ARSceneView and PlaneNode that detects horizontal and vertical surfaces, traces each plane's growing polygon perimeter with distinct floor vs wall colors without blocking taps, and anchors a 3D model with a size label onto the detected floor. (demo: `ar-plane-node`)
 - [AR Placement (automatic)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ar-tap-to-place.md): Build an Android AR screen in Jetpack Compose that detects a real surface and places a 3D GLB model at real size so the user can move and rotate it. (demo: `ar-placement`)
 - [AR Wall Placement](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ar-wall-placement.md): Build an Android AR screen in Jetpack Compose that hangs a framed picture on a wall automatically and lets the user drag it along the wall. (demo: `ar-placement`)
+- [AR When ARCore Is Missing (3D fallback)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ar-without-arcore.md): Build an Android screen in Jetpack Compose that shows a product in AR with ARCore, offers to install Google Play Services for AR when it is missing, and shows the same 3D model without the camera on a phone that does not support AR.
 - [Blender → SceneView Asset Pipeline](https://github.com/sceneview/sceneview/blob/main/samples/recipes/blender-to-sceneview.md): Export a 3D model from Blender as a GLB file and display it in an interactive Jetpack Compose viewer.
-- [AR Camera Exposure](https://github.com/sceneview/sceneview/blob/main/samples/recipes/camera-exposure.md): Build an Android AR camera screen in Jetpack Compose with a slider to adjust the camera preview exposure at runtime.
+- [Object Exposure in AR (not the camera image)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/camera-exposure.md): Build an Android AR screen in Jetpack Compose where I tap to place a 3D model, with a slider that makes the model brighter or darker, from -2 to +2 stops, and leaves the camera image as it is.
+- [Camera Paths with Playback Controls](https://github.com/sceneview/sceneview/blob/main/samples/recipes/camera-path.md): Build a Jetpack Compose camera flight through 3D rings with SceneView. Place the camera keyframes at the ring centers, add a pause and play button, and let me drag a slider to inspect any frame. (demo: `camera-path`)
 - [Contact Shadow (procedural, works on walls)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/contact-shadow.md): Display a wall-mounted 3D TV model in Jetpack Compose with a soft procedural contact shadow behind it on the wall. (demo: `contact-shadow-preview`)
+- [Custom Geometry](https://github.com/sceneview/sceneview/blob/main/samples/recipes/custom-geometry.md): Draw a trefoil knot in Jetpack Compose with SceneView. Generate a ribbon mesh in Kotlin, give it smooth normals, and update its width with a slider without reloading the geometry. (demo: `custom-geometry`)
+- [Frame Rate and Node Count](https://github.com/sceneview/sceneview/blob/main/samples/recipes/debug-overlay.md): Show a live frame rate, frame time and node count with DebugOverlay inside a Jetpack Compose SceneView. Let the scene stop drawing when the camera rests. (demo: `debug-overlay`)
 - [Editable Model (Drag, Rotate, Scale)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/editable-model.md): Show a 3D model in Jetpack Compose that the user can drag, rotate with two fingers, and pinch to scale, with visual editing feedback. (demo: `camera-gestures`)
-- [Environment Lighting (HDR/IBL)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/environment-lighting.md): Render a 3D GLB model in Jetpack Compose lit by an HDR environment map for reflections and a shadow-casting directional light. (demo: `lighting`)
+- [Environment Lighting (360° photo or HDR)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/environment-lighting.md): Render a 3D GLB model in Jetpack Compose lit by a 360° panorama photo or an HDR file, with its reflections on the model, the panorama in the background and the shadow of the model on the ground. (demo: `lighting`)
+- [Finger Drawing in 3D](https://github.com/sceneview/sceneview/blob/main/samples/recipes/finger-drawing.md): Build a Jetpack Compose 3D sketchpad with SceneView. Turn each drag into a rounded TubeNode under my finger and let me switch between drawing and orbiting the sketch. (demo: `finger-drawing`)
 - [Ground Shadow Catcher (3D scene)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ground-shadow-catcher.md): Display a 3D GLB model in Jetpack Compose on a transparent background with a soft real cast shadow underneath it and no visible floor.
-- [Tap a Part of a Model (Color Configurator)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/model-parts.md): Build a 3D product configurator in Jetpack Compose: the user taps a part of a GLB model, sees its name, picks a color for that part only, and can undo. (demo: `picking-collision`)
+- [Hotspots on a 3D Model](https://github.com/sceneview/sceneview/blob/main/samples/recipes/hotspots.md): Show a watch with two accessible hotspots in SceneView. Tap a dot to read a note, orbit and pinch to zoom, and tap the model to find coordinates for a new point of interest. (demo: `product-configurator`)
+- [Tap a Part of a Model](https://github.com/sceneview/sceneview/blob/main/samples/recipes/model-parts.md): Build a Jetpack Compose 3D viewer using SceneView that detects which part of a GLB model was tapped with `onPartTap`, tints that part with `setColor`, shows its name and exact 3D hit coordinates when `hit.isExact` is true, places a marker on the surface, and lets the user reset. (demo: `picking-collision`)
+- [Model Thumbnails](https://github.com/sceneview/sceneview/blob/main/samples/recipes/model-thumbnails.md): Show a grid of GLB thumbnails in Jetpack Compose with ModelThumbnail. Share one offscreen renderer and cache across the cells. (demo: `model-thumbnails`)
 - [Display a 3D GLB model in Jetpack Compose (Model Viewer)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/model-viewer.md): Build a Jetpack Compose screen that loads and displays a 3D GLB model the user can orbit, zoom, and pan with touch gestures. (demo: `model-viewer`)
 - [Multi-Model Scene](https://github.com/sceneview/sceneview/blob/main/samples/recipes/multi-model.md): Create a Jetpack Compose 3D scene that loads three GLB models and arranges them at different positions and scales under studio lighting. (demo: `model-viewer`)
 - [Physics Simulation](https://github.com/sceneview/sceneview/blob/main/samples/recipes/physics.md): Build a Jetpack Compose 3D scene where tapping drops spheres that fall under gravity and bounce off a floor. (demo: `rolling-balls`)
@@ -31,7 +39,10 @@ patterns name the demo to read before you write code.
 - [Procedural Geometry](https://github.com/sceneview/sceneview/blob/main/samples/recipes/procedural-geometry.md): Render a 3D cube, sphere, cylinder, and floor plane in a Jetpack Compose screen using procedural geometry and colored materials. (demo: `geometry`)
 - [3D Product Configurator](https://github.com/sceneview/sceneview/blob/main/samples/recipes/product-configurator.md): Build a 3D product configurator in Jetpack Compose with SceneView: load a hosted GLB model, let the user tap a part via ModelNode.onPartTap, customize its color, metallic roughness finish, or custom MaterialInstance, switch KHR_materials_variants editions, and reset parts safely. (demo: `product-configurator`)
 - [Product Page (3D Hero + View in Your Space AR)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/product-page.md): Build an e-commerce product page in Jetpack Compose with a 3D GLB hero that orbits as the user scrolls, product details below it, and a View in your space button that switches to AR placement. (demo: `product-page`)
-- [3D Text Labels](https://github.com/sceneview/sceneview/blob/main/samples/recipes/text-labels.md): Place floating 3D text labels in a Jetpack Compose 3D scene that always turn to face the camera as the user orbits. (demo: `two-d-in-three-d`)
+- [Spatial Audio](https://github.com/sceneview/sceneview/blob/main/samples/recipes/spatial-audio.md): Build a Jetpack Compose scene with a ball moving from left to right. Make a looping mono bell follow the ball, listen from the camera, and pause playback when the screen stops. (demo: `spatial-audio`)
+- [Gaussian Splat Viewer](https://github.com/sceneview/sceneview/blob/main/samples/recipes/splat-preview.md): Build a Jetpack Compose Gaussian splat viewer with SceneView. Load a PLY, SPZ or SPLAT file, frame the subject, and use a slider to limit the number of splats without decoding the file again. (demo: `splat-preview`)
+- [3D Text Labels](https://github.com/sceneview/sceneview/blob/main/samples/recipes/text-labels.md): Place camera-facing 3D text pills, custom bitmap billboards, and scene-anchored floor text in a Jetpack Compose 3D scene. (demo: `lines-paths`)
+- [Interactive Compose UI in 3D](https://github.com/sceneview/sceneview/blob/main/samples/recipes/two-d-in-three-d.md): Use SceneView and Jetpack Compose to place a button above a 3D sphere, inside the scene. Tap the button to switch the sphere between blue and gold and drag to orbit. (demo: `two-d-in-three-d`)
 <!-- recipes-index:end -->
 
 ## 1. Model viewer (3D, GLB)
@@ -40,7 +51,9 @@ patterns name the demo to read before you write code.
 ### Loading, error and your own background
 
 `rememberModelInstance` is `null` while the model loads and also when it fails.
-`rememberModelLoadState` tells them apart. The scene is black by default.
+`rememberModelLoadState` tells them apart. The scene is black by default: `stage = SceneStage.Studio` (4.84) shows
+your background. From 4.88 it still does with your own lights or camera. Before, pass
+`surfaceType = SurfaceType.TextureSurface` and `isOpaque = false` there.
 
 ```kotlin
 import androidx.compose.foundation.background
@@ -60,8 +73,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import io.github.sceneview.ModelLoadState
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
-import io.github.sceneview.SurfaceType
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberModelLoadState
 import io.github.sceneview.rememberModelLoader
@@ -83,8 +96,7 @@ fun ProductModel(url: String) {
             modifier = Modifier.fillMaxSize(),
             engine = engine,
             modelLoader = modelLoader,
-            surfaceType = SurfaceType.TextureSurface, // with isOpaque = false, shows what is behind
-            isOpaque = false,
+            stage = SceneStage.Studio, // shows what is behind, with a soft shadow under the model
         ) {
             if (state is ModelLoadState.Ready) ModelNode(modelInstance = state.instance, scaleToUnits = 1f)
         }
@@ -377,44 +389,34 @@ fun AnimatedFox() {
 [`LightingDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/LightingDemo.kt) (Image rig) — `environment = rememberHDREnvironment(environmentLoader, "environments/sky.hdr") ?: rememberEnvironment(environmentLoader)`. It is `null` while the file loads, and lives in `io.github.sceneview.environment`.
 
 ## 9. Procedural geometry
-[`GeometryDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/GeometryDemo.kt) — use the per-shape composables (`CubeNode`, `SphereNode`, `CylinderNode`, etc.) directly. Each takes `materialInstance` plus its shape parameter (e.g. `radius`, `size`).
+[`GeometryDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/GeometryDemo.kt) — use the per-shape composables (`CubeNode`, `SphereNode`, `CylinderNode`, etc.) directly. From 4.88, pass a Compose `Color` directly.
 
 ### Shapes and colors
 
 ```kotlin
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import io.github.sceneview.SceneView
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Size
-import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberMaterialLoader
 
 @Composable
 fun ShapesOnAFloor() {
-    val engine = rememberEngine()
-    val materialLoader = rememberMaterialLoader(engine)
-    // There is no `rememberMaterialInstance`: create each material once, in `remember`.
-    val wood = remember(materialLoader) { materialLoader.createColorInstance(Color(0xFF8D6E63), roughness = 0.8f) }
-    val redMetal = remember(materialLoader) {
-        materialLoader.createColorInstance(Color.Red, metallic = 1f, roughness = 0.3f)
-    }
-
-    SceneView(modifier = Modifier.fillMaxSize(), engine = engine, materialLoader = materialLoader) {
-        PlaneNode(size = Size(x = 3f, z = 3f), materialInstance = wood) // x and z: it lies flat
-        CubeNode(size = Size(0.4f), materialInstance = redMetal, position = Position(y = 0.2f)) // from its center
+    SceneView(Modifier.fillMaxSize()) {
+        PlaneNode(size = Size(x = 3f, z = 3f), color = Color(0xFF8D6E63), roughness = 0.8f)
+        CubeNode(size = Size(0.4f), color = Color.Red, metallic = 1f, roughness = 0.3f,
+            position = Position(y = 0.2f))
         SphereNode(radius = 0.15f, position = Position(x = 0.6f, y = 0.15f)) // gray by default
     }
 }
 ```
 
 ## 10. Custom geometry / mesh
-[`CustomGeometryDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/CustomGeometryDemo.kt) — generates a torus knot's vertices at runtime and draws them with `MeshNode`. The four steps: build `List<Geometry.Vertex>` (position + normal + UV) in plain Kotlin, build the index list, `Geometry.Builder(primitiveType).vertices(…).indices(…).build(engine)`, then `MeshNode(primitiveType, vertexBuffer, indexBuffer, boundingBox, materialInstance)`. To animate the mesh, `remember` the `Geometry` on the vertex **count** and push new positions with `geometry.update(engine, vertices)` — that rewrites the existing buffers instead of allocating new ones — and free them yourself with `engine.safeDestroyGeometry(geometry)` in a `DisposableEffect`, since `MeshNode` does not own buffers it was handed. `PrimitiveType.LINES` with an edge index list gives you a wireframe of the same vertices.
+[`CustomGeometryDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/CustomGeometryDemo.kt) — generates a torus knot in Kotlin. From 4.86, inside `SceneView { }`, use `val shape = rememberGeometry(vertices, indices)` with a `List<Geometry.Vertex>` and a `List<Int>`, then `GeometryNode(geometry = shape, color = Color.Blue)` (4.88, lit whenever the vertices have normals) or pass a custom `materialInstance`. Both calls are in scope. Compose updates and releases the buffers. For wireframe, pass edge indices and `primitiveType = RenderableManager.PrimitiveType.LINES`. Earlier versions use `MeshNode` with caller-owned buffers.
 
-For a flat 2D polygon (triangulated, no thickness), use `ShapeNode(polygonPath = listOf(Position2(…), …), materialInstance = …)` instead — it triangulates the outline for you and supports holes and Delaunay refinement.
+For a flat 2D polygon (triangulated, no thickness), use `ShapeNode(polygonPath = listOf(Position2(…), …), color = Color.Blue)` instead — it triangulates the outline for you and supports holes and Delaunay refinement.
 
 ## 11. Physics (bouncing spheres)
 [`RollingBallsDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/RollingBallsDemo.kt) — `PhysicsNode(node, restitution, linearVelocity, floorY, radius)`. Gravity and a flat floor at `floorY`, with bounces. Bodies do not collide with each other: the demo computes its own contacts.
@@ -423,10 +425,10 @@ For a flat 2D polygon (triangulated, no thickness), use `ShapeNode(polygonPath =
 [`CameraAndGesturesDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/CameraAndGesturesDemo.kt) — the Camera & Gestures demo, behind its Move dock item: `ModelNode(isEditable = true)`, pinch and twist. For a drag, see `samples/recipes/editable-model.md`: the model slides on the surface of its parent node. Listen via `rememberOnGestureListener(onMoveBegin = …, onScaleBegin = …, onRotateBegin = …)`.
 
 ## 13. ViewNode (Compose UI inside 3D)
-[`PickingAndCollisionDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/PickingAndCollisionDemo.kt) — the unified Picking & Collision demo puts both halves in **one** scene (#3329): a `CollisionSystem` ray hit-test with per-node tap highlights, and a `ViewNode(windowManager) { Card { Text("…") } }` card floating over the same shapes, with `val windowManager = rememberViewNodeManager()`, also passed as `SceneView(viewNodeWindowManager = windowManager)`. Touches now reach the embedded view (#2845), so `Button.onClick` fires — but a Material `Surface`/`Card` consumes the gesture even with nothing clickable inside, and a consumed gesture never reaches `onSingleTapUp`. Set `isTouchForwardingEnabled = false` on the node when you want the scene-level tap handler instead.
+[`TwoDInThreeDDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/TwoDInThreeDDemo.kt) puts live finish controls beside the model. From 4.87, `SceneView { ViewNode { Button(onClick = onClick) { Text("Use gold") } } }` inherits your theme, faces the scene camera and ignores lighting. Set `rotation` to fix the angle. At the AR root, omit `position` to place the panel one meter in front of the camera on its first tracked frame and keep it at that world position. The first panel opens a shared window. Each panel measures its own content at 250 dp per meter in `SceneView` or 600 dp per meter in `ARSceneView`, including under anchors. Consumed taps stay in the UI. Pass `apply = { isTouchForwardingEnabled = false }` for scene-level taps. See `samples/recipes/two-d-in-three-d.md`. Before 4.87, use `val manager = rememberViewNodeManager()`, `SceneView(viewNodeWindowManager = manager)` and `ViewNode(windowManager = manager)` with a theme inside and scale based on 250 pixels per meter.
 
 ## 14. Point & Ask (on-device AI explains the augmented scene)
-[`PointAndAskDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/PointAndAskDemo.kt) — tap → **composited window capture** (`PixelCopy.request(activity.window, …)` — camera + placed 3D nodes, so the model sees the *augmented* scene; hide overlays first) → **Gemini Nano** via ML Kit GenAI Prompt API: `Generation.getClient()`, gate on `checkStatus()`, then either one-shot `generateContent(generateContentRequest(ImagePart(bitmap), TextPart(question)) {})` or, as the demo does, **streamed** `generateContentStream(request)` (a `Flow` of text deltas grown into the answer card — see `AskEngine.askStream`). Camera-only variant: `frame.cameraImage()` (in `onSessionUpdated`, current frame only) → `Image.toArgbBitmap(rotationDegrees)` off the main thread. The question is a free-form user field (blank → default prompt); long-press drops a prop (`hitTest` → `AnchorNode` + `ModelNode`). Answers are **world-anchored**: the tap is hit-tested (tracked `Point`, or a `Plane` that is `HORIZONTAL_UPWARD_FACING` **and** in-polygon), `hit.createAnchorOrNull()` pins an `AnchorNode(anchor) { ViewNode(windowManager) { … } }` card at that pose (capped list, explicit width on the content, **no facing rotation for those hits** — a horizontal/Point hit pose already faces the device and a `ViewNode` faces its own +Z; this does NOT hold on a VERTICAL plane, whose Z+ lies in the wall and would pin the card edge-on, so wall taps are filtered out and fall through to the screen-space card — pin them with `wallFacingRotation()` if you want them; `null` when anchors pile up, hidden during the capture so the model never re-reads its own answers); no hit falls back to the screen-space card. Fully on-device (AICore, Pixel 8+); emulators are always `UNAVAILABLE` — swap in a canned engine under QA mode (see `AskEngine.kt`). Markdown recipe: `samples/recipes/point-and-ask.md`.
+[`PointAndAskDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/PointAndAskDemo.kt) — tap → **composited window capture** (`PixelCopy.request(activity.window, …)` — camera + placed 3D nodes, so the model sees the *augmented* scene; hide overlays first) → **Gemini Nano** via ML Kit GenAI Prompt API: `Generation.getClient()`, gate on `checkStatus()`, then either one-shot `generateContent(generateContentRequest(ImagePart(bitmap), TextPart(question)) {})` or, as the demo does, **streamed** `generateContentStream(request)` (a `Flow` of text deltas grown into the answer card — see `AskEngine.askStream`). Camera-only variant: `frame.cameraImage()` (in `onSessionUpdated`, current frame only) → `Image.toArgbBitmap(rotationDegrees)` off the main thread. The question is a free-form user field (blank → default prompt); long-press drops a prop (`hitTest` → `AnchorNode` + `ModelNode`). Answers are **world-anchored**: the tap is hit-tested (tracked `Point`, or a `Plane` that is `HORIZONTAL_UPWARD_FACING` **and** in-polygon), `hit.createAnchorOrNull()` pins an `AnchorNode(anchor) { ViewNode { … } }` from 4.87. The panel faces the camera and follows the anchor. Cap the panel count, set an explicit width for long answers and hide the panels during capture so the model cannot read its own earlier answers. Fall back to the screen-space card when there is no hit. Fully on-device (AICore, Pixel 8+); emulators are always `UNAVAILABLE` — swap in a canned engine under QA mode (see `AskEngine.kt`). Markdown recipe: `samples/recipes/point-and-ask.md`.
 
 ## AR recording / playback
 [`ARRecordPlaybackDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/ARRecordPlaybackDemo.kt) — `val recorder = rememberARRecorder(); recorder.start(file); recorder.stop()`. To replay, pass `playbackDataset = file` to `ARSceneView`.
@@ -492,6 +494,10 @@ In a custom `ARSceneView`, add one `ShadowReceiverPlane` per tracked plane. The 
 
 Set `surface = PlacementSurface.WALL` for wall placement. For a host toolbar or bottom sheet,
 pass its occupied space as `coachingContentPadding` to keep built-in cards clear of it.
+
+For photos or MP4 video in 4.85 and later, create `val recorder = rememberSceneRecorder()` and
+pass `surfaceMirrorer = recorder.surfaceMirrorer` to `AutoPlacementScene`. Recording can start
+while the scene looks for a surface. It includes the camera feed and rendered nodes, never the coaching overlay.
 
 **Manual placement.** `PlacementScene` and `WallPlacementScene` are deprecated with a
 warning. For multiple objects placed by tap, see [One object per tap](#one-object-per-tap).

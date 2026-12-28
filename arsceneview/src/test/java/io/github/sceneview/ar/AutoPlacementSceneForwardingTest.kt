@@ -1,5 +1,6 @@
 package io.github.sceneview.ar
 
+import io.github.sceneview.utils.SurfaceMirrorer
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -13,6 +14,25 @@ import java.io.File
 class AutoPlacementSceneForwardingTest {
 
     private val source = File("src/main/java/io/github/sceneview/ar/AutoPlacementScene.kt").readText()
+
+    @Test
+    fun `the recorder and exposure reach ARSceneView without waiting for placement`() {
+        val scene = source.substringAfter("ARSceneView(", "").substringBefore("sceneContent?.invoke")
+        assertTrue(scene.contains("surfaceMirrorer = surfaceMirrorer,"))
+        assertTrue(scene.contains("objectExposure = objectExposure,"))
+    }
+
+    @Test
+    fun `compiled callers keep the signatures before object exposure and before recording`() {
+        val overloads = Class.forName("io.github.sceneview.ar.AutoPlacementSceneKt").declaredMethods
+            .filter { it.name == "AutoPlacementScene" }
+        val mirrorer = SurfaceMirrorer::class.java
+        val current = overloads.single { java.lang.Float.TYPE in it.parameterTypes }
+        val recorded = current.parameterTypes.filterNot { it == java.lang.Float.TYPE }
+        assertTrue(overloads.any { it.isSynthetic && it.parameterTypes.toList() == recorded })
+        val previous = recorded.filterNot { it == mirrorer }
+        assertTrue(overloads.any { it.isSynthetic && it.parameterTypes.toList() == previous })
+    }
 
     @Test
     fun `no overload forwards to itself`() {

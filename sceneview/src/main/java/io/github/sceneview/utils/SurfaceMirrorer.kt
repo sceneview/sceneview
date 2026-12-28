@@ -11,6 +11,7 @@ import com.google.android.filament.Viewport
 import io.github.sceneview.SURFACE_DETACH_WAIT_NANOS
 import io.github.sceneview.SurfaceDetachBudget
 import io.github.sceneview.destroyRendererWhenBackendIdle
+import io.github.sceneview.renderUnscaled
 
 /**
  * Mirrors the rendered Filament frame to additional [Surface]s — the primitive behind clean
@@ -291,7 +292,7 @@ class SurfaceMirrorer {
                     // ratio; the rest of the destination stays cleared to black.
                     view.viewport = getLetterboxViewport(sourceViewport, destViewport)
                     if (renderer.beginFrame(swapChain, frameTimeNanos)) {
-                        renderer.render(view)
+                        renderer.renderUnscaled(view)
                         renderer.endFrame()
                     }
                 }

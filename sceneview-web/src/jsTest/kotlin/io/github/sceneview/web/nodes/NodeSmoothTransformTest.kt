@@ -171,13 +171,15 @@ class NodeSmoothTransformTest {
         val node = node()
         var invalidations = 0
         node.propagateInvalidate { invalidations++ }
-        node.smoothTransform = Transform(position = Position(1f, 0f, 0f))
+        val target = Transform(position = Position(1f, 0f, 0f))
+        node.smoothTransform = target
         val afterSet = invalidations
         assertTrue(afterSet >= 1, "setting a target must wake the render gate")
         node.runFrames(600)
         val duringAnimation = invalidations - afterSet
         assertTrue(duringAnimation >= 2, "every animated frame must invalidate")
         val settled = invalidations
+        node.smoothTransform = Transform(target)
         node.runFrames(5)
         assertEquals(settled, invalidations, "an idle node must not keep invalidating")
     }

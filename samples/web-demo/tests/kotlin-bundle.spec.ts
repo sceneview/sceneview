@@ -1,6 +1,8 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { Page } from '@playwright/test';
 import { test, expect, sampleCanvas, assertCanvasContextAlive } from './helpers';
+import { openModelWidget, serveSceneViewCdn } from './sceneview-cdn';
 
 /**
  * SceneView Web — COMPILED Kotlin/JS bundle in-browser smoke test (#2410).
@@ -62,6 +64,11 @@ function sphereGlb(center: number[], radius: number, seg = 24, rings = 16): Buff
       idx.push(a, a + 1, b, b, a + 1, b + 1);
     }
   }
+  return meshGlb(pos, nor, idx, center, radius, [0.9, 0.35, 0.1, 1], 0.8);
+}
+
+function meshGlb(pos: number[], nor: number[], idx: number[], center: number[], radius: number,
+                 baseColorFactor: number[], roughnessFactor: number): Buffer {
   const count = pos.length / 3;
   const posBuf = Buffer.from(new Float32Array(pos).buffer);
   const norBuf = Buffer.from(new Float32Array(nor).buffer);
@@ -74,7 +81,7 @@ function sphereGlb(center: number[], radius: number, seg = 24, rings = 16): Buff
     nodes: [{ mesh: 0 }],
     meshes: [{ primitives: [{ attributes: { POSITION: 0, NORMAL: 1 }, indices: 2, material: 0 }] }],
     materials: [
-      { pbrMetallicRoughness: { baseColorFactor: [0.9, 0.35, 0.1, 1], metallicFactor: 0, roughnessFactor: 0.8 } },
+      { pbrMetallicRoughness: { baseColorFactor, metallicFactor: 0, roughnessFactor } },
     ],
     buffers: [{ byteLength: bin.length }],
     bufferViews: [
@@ -110,6 +117,88 @@ function sphereGlb(center: number[], radius: number, seg = 24, rings = 16): Buff
   return Buffer.concat([header, chunk(jsonBuf.length, 0x4e4f534a), jsonBuf, chunk(bin.length, 0x004e4942), bin]);
 }
 
+// The same 100 mm cube in four independent encodings. Each face has its own normal.
+function cubeFiles(withObjNormals = false) {
+  const corners = [[0, 0, 0], [100, 0, 0], [100, 100, 0], [0, 100, 0],
+                   [0, 0, 100], [100, 0, 100], [100, 100, 100], [0, 100, 100]];
+  const faces = [[0, 3, 2, 1], [4, 5, 6, 7], [0, 4, 7, 3], [1, 2, 6, 5], [0, 1, 5, 4], [3, 7, 6, 2]];
+  const normals = [[0, 0, -1], [0, 0, 1], [-1, 0, 0], [1, 0, 0], [0, -1, 0], [0, 1, 0]];
+  const points = faces.flatMap(face => face.map(i => corners[i]));
+  const indices = faces.flatMap((_, i) => [0, 1, 2, 0, 2, 3].map(j => 4 * i + j));
+  const GLB = meshGlb(points.flat().map(n => n / 1000), normals.flatMap(n => [...n, ...n, ...n, ...n]),
+    indices, [0.05, 0.05, 0.05], 0.05, [0.18, 0.18, 0.18, 1], 0.55);
+  const STL = Buffer.alloc(84 + 50 * 12);
+  STL.write('solid binary'); // The size and count win over this misleading ASCII header.
+  STL.writeUInt32LE(12, 80);
+  for (let i = 0; i < 12; i++) {
+    const values = [...normals[i >> 1], ...indices.slice(3 * i, 3 * i + 3).flatMap(j => points[j])];
+    values.forEach((v, j) => STL.writeFloatLE(v, 84 + 50 * i + 4 * j));
+  }
+  const OBJ = Buffer.from(['# cube', ...points.map(p => 'v ' + p.join(' ')),
+    ...(withObjNormals ? normals.map(n => 'vn ' + n.join(' ')) : []),
+    ...faces.map((_, i) => 'f ' + [1, 2, 3, 4].map(j =>
+      4 * i + j + (withObjNormals ? '//' + (i + 1) : '')).join(' '))].join('\n'));
+  const PLY = Buffer.from(['ply', 'format ascii 1.0', 'element vertex 24', 'property float x',
+    'property float y', 'property float z', 'element face 6', 'property list uchar int vertex_indices',
+    'end_header', ...points.map(p => p.join(' ')),
+    ...faces.map((_, i) => '4 ' + [0, 1, 2, 3].map(j => 4 * i + j).join(' '))].join('\n'));
+  return { GLB, STL, OBJ, PLY };
+}
+
+/**
+ * The box around the pixels that differ from the top-left background pixel. Edges are fractions of
+ * the canvas from its centre: -0.5 is the left or top edge.
+ */
+async function drawnBox(page: Page) {
+  const clip = await page.locator('#scene-canvas').boundingBox();
+  expect(clip, 'canvas has no layout box').not.toBeNull();
+  const png = await page.screenshot({ type: 'png', clip: clip! });
+  const uri = 'data:image/png;base64,' + png.toString('base64');
+  const bounds = await page.evaluate(async (u: string) => {
+    const img = new Image();
+    await new Promise<void>((resolve, reject) => {
+      img.onload = () => resolve();
+      img.onerror = () => reject(new Error('decode failed'));
+      img.src = u;
+    });
+    const c = document.createElement('canvas');
+    c.width = img.width;
+    c.height = img.height;
+    const ctx = c.getContext('2d')!;
+    ctx.drawImage(img, 0, 0);
+    const { data, width: W, height: H } = ctx.getImageData(0, 0, c.width, c.height);
+    const bg = [data[0], data[1], data[2]];
+    let minX = W;
+    let minY = H;
+    let maxX = -1;
+    let maxY = -1;
+    let count = 0;
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const i = (y * W + x) * 4;
+        const d = Math.max(
+          Math.abs(data[i] - bg[0]),
+          Math.abs(data[i + 1] - bg[1]),
+          Math.abs(data[i + 2] - bg[2]),
+        );
+        if (d > 16) {
+          count++;
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    const [left, right] = [minX / W - 0.5, (maxX + 1) / W - 0.5];
+    const [top, bottom] = [minY / H - 0.5, (maxY + 1) / H - 0.5];
+    const green = (y: number) => data[4 * (Math.round(y * H) * W + Math.round(0.45 * W)) + 1];
+    return { count, left, right, top, bottom, dx: (left + right) / 2, dy: (top + bottom) / 2, height: bottom - top,
+      topLight: green(0.30), frontLight: green(0.60) };
+  }, uri);
+  return { ...bounds, uri };
+}
+
 test.describe('SceneView Kotlin/JS bundle — browser init', () => {
   test.skip(
     !BUNDLE_STAGED,
@@ -117,6 +206,175 @@ test.describe('SceneView Kotlin/JS bundle — browser init', () => {
       'run `bash .claude/scripts/web-bundle-smoke.sh` (builds ' +
       ':sceneview-web:jsBrowserProductionWebpack and stages the artifacts).',
   );
+
+  test('the first quickstart example draws piece.stl beside the page', async ({ page }) => {
+    const guide = readFileSync(join(__dirname, '../../../docs/docs/quickstart-web.md'), 'utf8');
+    const html = guide.split('```html\n')[1].split('```')[0];
+    const requests = await serveSceneViewCdn(page);
+    await page.route('https://shop.test/parts/index.html', route => route.fulfill({ contentType: 'text/html', body: html }));
+    await page.route('https://shop.test/parts/piece.stl', route => route.fulfill({ body: cubeFiles().STL }));
+    await page.goto('https://shop.test/parts/index.html');
+    await expect.poll(async () => (await drawnBox(page)).count).toBeGreaterThan(20_000);
+    const version = await page.evaluate(() => (window as any).sceneview.version);
+    expect(requests).toEqual([
+      'https://sceneview.dev/js/sceneview-web.js',
+      `https://sceneview.dev/js/sceneview-mesh.mjs?v=${version}`,
+    ]);
+  });
+
+  for (const response of ['available', 'unavailable', 'out of date'] as const) {
+    test(`the README jsDelivr tag requests one matching reader when it is ${response}`, async ({ page }) => {
+      const readme = readFileSync(join(__dirname, '../../../sceneview-web/README.md'), 'utf8');
+      const [tag, src, version] = readme.match(
+        /<script src="(https:\/\/cdn\.jsdelivr\.net\/npm\/sceneview-web@([^/]+)\/sceneview-web\.js)"><\/script>/,
+      )!;
+      const reader = new URL(`sceneview-mesh.mjs?v=${version}`, src).href;
+      const requests: string[] = [];
+      await page.route('https://shop.test/parts/', route => route.fulfill({ contentType: 'text/html', body: tag }));
+      await page.route('**/sceneview-mesh.mjs*', route => {
+        requests.push(route.request().url());
+        const headers = { 'Access-Control-Allow-Origin': '*' };
+        if (response === 'unavailable') return route.fulfill({ status: 503, headers });
+        if (response === 'out of date') return route.fulfill({
+          contentType: 'text/javascript', headers, body: 'export const version = "0.0.1";',
+        });
+        return route.fulfill({
+          path: join(__dirname, '../site/kotlin-bundle/sceneview-mesh.mjs'), contentType: 'text/javascript', headers,
+        });
+      });
+      await page.route(src, route => route.fulfill({ path: BUNDLE_PATH }));
+      await page.goto('https://shop.test/parts/');
+      expect(requests).toEqual([]);
+      const result = await page.evaluate(async () => {
+        const obj = new TextEncoder().encode('v 0 0 0\nv 100 0 0\nv 0 100 0\nf 1 2 3');
+        try { return (await (window as any).sceneview.convertMesh(obj)).format; }
+        catch (error: any) { return error.message; }
+      });
+      expect(requests).toEqual([reader]);
+      if (response === 'unavailable') expect(result).toContain(reader);
+      else if (response === 'out of date') expect(result).toContain(`SceneView ${version}`);
+      else expect(result).toBe('OBJ');
+    });
+  }
+
+  test('loadModel draws the same 0.1 m cube from GLB, STL, OBJ and PLY (#3491)', async ({ page }) => {
+    const files = cubeFiles();
+    let readerRequests = 0;
+    page.on('request', request => {
+      if (new URL(request.url()).pathname.endsWith('/sceneview-mesh.mjs')) readerRequests++;
+    });
+    // Keep the URL constant to replace the previous model. Neither extension nor MIME is reliable.
+    let body = files.GLB;
+    await page.route('**/cube.glb', route => route.fulfill({ contentType: 'application/octet-stream', body }));
+    await page.route('**/neutral_ibl.ktx', route => route.fulfill({
+      path: join(__dirname, '../../../website-static/environments/neutral_ibl.ktx'),
+      headers: { 'Access-Control-Allow-Origin': '*' },
+    }));
+    await page.route('**/mesh.html', route => route.fulfill({
+      contentType: 'text/html',
+      body: '<canvas id="scene-canvas" width="480" height="480"></canvas>' +
+        '<script src="./filament.js"></script><script src="./sceneview-web.js"></script>',
+    }));
+    await page.goto('/kotlin-bundle/mesh.html');
+    await page.evaluate(async () => {
+      const w = window as any;
+      w.sv = await w.sceneview.createViewerAutoRotate('scene-canvas', false);
+      w.sv.setCameraOrbit(0.65, 1.03, 1);
+      // Measure what Filament actually loaded. Auto-framing would hide a 1000x unit error.
+      const loader = w.Filament.gltfio$AssetLoader.prototype;
+      const create = loader.createAsset;
+      loader.createAsset = function (bytes: Uint8Array) {
+        w.asset = create.call(this, bytes);
+        return w.asset;
+      };
+      w.size = () => {
+        const box = w.asset.getBoundingBox();
+        return [0, 1, 2].map(i => box.max[i] - box.min[i]);
+      };
+    });
+
+    const pictures: string[] = [];
+    let reference: Awaited<ReturnType<typeof drawnBox>> | undefined;
+    for (const [format, bytes] of Object.entries(files)) {
+      body = bytes;
+      const size = await page.evaluate(async () => {
+        const w = window as any;
+        w.asset = null;
+        await w.sv.loadModel('cube.glb');
+        // Let the new model replace the last frame before inspecting its pixels.
+        await new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+        return w.size();
+      });
+      expect(readerRequests).toBe(format === 'GLB' ? 0 : 1);
+      for (const edge of size) expect(edge, format).toBeCloseTo(0.1, 5);
+      await expect.poll(async () => (await drawnBox(page)).count).toBeGreaterThan(20_000);
+      const box = await drawnBox(page);
+      reference ??= box;
+      expect.soft(box.height, format).toBeCloseTo(reference.height, 2);
+      expect.soft(box.topLight - box.frontLight, format).toBeGreaterThan(8);
+      pictures.push(`<div><img width="300" src="${box.uri}"><br>${format} · 100 mm</div>`);
+    }
+
+    body = files.STL;
+    await page.route('**/part.STL?*', route => route.fulfill({ body: files.STL.subarray(0, -1) }));
+    const result = await page.evaluate(async () => {
+      const w = window as any;
+      const messages = [];
+      for (const text of ['solid print\nfacet normal 0 1 0', 'v 0 0 0\nf 1 2 3', 'ply\nformat ascii 1.0\n']) {
+        const url = URL.createObjectURL(new Blob([text]));
+        try { await w.sv.loadModel(url); } catch (error: any) { messages.push(error.message); }
+        finally { URL.revokeObjectURL(url); }
+      }
+      try { await w.sv.addModelNode('part.STL?version=1#piece'); }
+      catch (error: any) { messages.push(error.message); }
+      try { await w.sv.loadModel('../models/splats/rainbow_sphere.ply'); }
+      catch (error: any) { messages.push(error.message); }
+      const url = URL.createObjectURL(await (await fetch('cube.glb')).blob());
+      try {
+        await w.sv.loadModel(url, 'in');
+        const width = w.size()[0];
+        await w.sv.addModelNode(url, 'cm');
+        return { messages, width, nodeWidth: w.size()[0] };
+      } finally { URL.revokeObjectURL(url); w.sv.dispose(); }
+    });
+    await page.setContent('<main style="display:flex;width:max-content;background:#333443;color:white;text-align:center;' +
+      'font:18px system-ui;padding-bottom:16px">' + pictures.join('') + '</main>');
+    await page.evaluate(() => Promise.all(Array.from(document.images, img => img.decode())));
+    await page.locator('main').screenshot({ path: 'test-results/mesh-cubes.png' });
+    expect(result.messages).toEqual([
+      expect.stringMatching(/Expected STL/), expect.stringMatching(/OBJ line .*out of range/),
+      expect.stringMatching(/PLY end_header/), expect.stringMatching(/STL binary size mismatch/),
+      expect.stringMatching(/addSplatNode/),
+    ]);
+    expect(result.width).toBeCloseTo(2.54, 5); // 100 inches
+    expect(result.nodeWidth).toBeCloseTo(1, 5); // 100 cm
+  });
+
+  test('view_3d_model opens nameless meshes in the WASM-free widget (#3491)', async ({ page }) => {
+    const files = cubeFiles(true); // Explicit OBJ normals here, generated normals in the Filament test.
+    let body = files.GLB;
+    const requests = await openModelWidget(page);
+    await page.route('https://sceneview.dev/download?*', route => route.fulfill({
+      contentType: 'application/octet-stream', body, headers: { 'Access-Control-Allow-Origin': '*' },
+    }));
+    for (const [format, bytes] of Object.entries(files)) {
+      body = bytes;
+      await page.evaluate(modelUrl => window.postMessage({
+        jsonrpc: '2.0', method: 'ui/notifications/tool-result',
+        params: { structuredContent: { modelUrl, ar: false } },
+      }, '*'), 'https://sceneview.dev/download?id=' + bytes.length);
+      await expect(page.locator('#format')).toHaveText(format === 'GLB' ? format : format + ' · assumed mm');
+      await expect(page.locator('#canvas')).toHaveCSS('opacity', '1');
+      await expect(page.locator('#real-size')).toHaveText('≈ 10 cm tall');
+      expect(requests).toHaveLength(format === 'GLB' ? 0 : 2);
+    }
+    const version = await page.evaluate(() => (window as any).sceneview.version);
+    expect(requests).toEqual([
+      `https://sceneview.dev/js/sceneview-web.js?v=${version}`,
+      `https://sceneview.dev/js/sceneview-mesh.mjs?v=${version}`,
+    ]);
+    await expect(page.locator('html')).toHaveAttribute('data-renderer', 'fallback');
+  });
 
   test('createViewer() resolves, renders, and never throws during init', async ({ page }) => {
     const consoleErrors: string[] = [];
@@ -213,77 +471,81 @@ test.describe('SceneView Kotlin/JS bundle — browser init', () => {
       .poll(() => page.evaluate(() => (window as any).__smoke?.modelLoaded), { timeout: 30_000 })
       .toBe(true);
 
-    const box = await page.locator('#scene-canvas').boundingBox();
-    expect(box, 'canvas has no layout box').not.toBeNull();
-    const clip = { x: box!.x, y: box!.y, width: box!.width, height: box!.height };
-
-    // Bounding box of the pixels that differ from the top-left background pixel.
-    const measure = async () => {
-      const png = await page.screenshot({ type: 'png', clip });
-      const uri = 'data:image/png;base64,' + png.toString('base64');
-      return page.evaluate(async (u: string) => {
-        const img = new Image();
-        await new Promise<void>((resolve, reject) => {
-          img.onload = () => resolve();
-          img.onerror = () => reject(new Error('decode failed'));
-          img.src = u;
-        });
-        const c = document.createElement('canvas');
-        c.width = img.width;
-        c.height = img.height;
-        const ctx = c.getContext('2d')!;
-        ctx.drawImage(img, 0, 0);
-        const { data, width: W, height: H } = ctx.getImageData(0, 0, c.width, c.height);
-        const bg = [data[0], data[1], data[2]];
-        let minX = W;
-        let minY = H;
-        let maxX = -1;
-        let maxY = -1;
-        let count = 0;
-        for (let y = 0; y < H; y++) {
-          for (let x = 0; x < W; x++) {
-            const i = (y * W + x) * 4;
-            const d = Math.max(
-              Math.abs(data[i] - bg[0]),
-              Math.abs(data[i + 1] - bg[1]),
-              Math.abs(data[i + 2] - bg[2]),
-            );
-            if (d > 16) {
-              count++;
-              if (x < minX) minX = x;
-              if (x > maxX) maxX = x;
-              if (y < minY) minY = y;
-              if (y > maxY) maxY = y;
-            }
-          }
-        }
-        return {
-          count,
-          dx: ((minX + maxX) / 2 - W / 2) / W,
-          dy: ((minY + maxY) / 2 - H / 2) / H,
-          height: (maxY - minY + 1) / H,
-        };
-      }, uri);
-    };
-
     // The consumer pattern from the report: frame with a margin as soon as the load resolves.
     // The auto-centre pass keeps re-framing for a few frames after that; the margin must stick.
     await page.evaluate(() => (window as any).__sv.fitToModels(1.3));
     await page.waitForTimeout(1500);
-    const loose = await measure();
+    const loose = await drawnBox(page);
     expect(loose.count, 'the 2 cm model rendered no pixels (near-plane clipping)').toBeGreaterThan(1000);
     expect(Math.abs(loose.dx), `off-centre horizontally by ${loose.dx}`).toBeLessThan(0.03);
     expect(Math.abs(loose.dy), `off-centre vertically by ${loose.dy}`).toBeLessThan(0.03);
 
     await page.evaluate(() => (window as any).__sv.fitToModels(1.0));
     await page.waitForTimeout(500);
-    const tight = await measure();
+    const tight = await drawnBox(page);
     expect(Math.abs(tight.dx), `off-centre horizontally by ${tight.dx}`).toBeLessThan(0.03);
     expect(Math.abs(tight.dy), `off-centre vertically by ${tight.dy}`).toBeLessThan(0.03);
     // Distance scales with the margin, so on-screen size scales with its inverse.
     const ratio = tight.height / loose.height;
     expect(ratio, `margin 1.0 vs 1.3 size ratio ${ratio}`).toBeGreaterThan(1.2);
     expect(ratio).toBeLessThan(1.4);
+  });
+
+  /**
+   * The camera looks straight at the node. A sphere whose bottom is the origin of the node touches
+   * the centre of the canvas, and still touches it once turned, scaled or asked again.
+   */
+  test('centerOrigin makes the bottom of a model the point it turns and scales around (#6208)', async ({ page }) => {
+    // The model of the page never arrives: only the node is on screen.
+    await page.route('**/models/phoenix_bird.glb', () => {});
+    await page.route('**/models/off_origin.glb', (route) =>
+      route.fulfill({ status: 200, contentType: 'model/gltf-binary', body: sphereGlb([0.4, 0.3, 0.2], 0.25) }),
+    );
+    await page.goto('/kotlin-bundle/index.html');
+    await expect
+      .poll(() => page.evaluate(() => (window as any).__smoke?.status), { timeout: 30_000 })
+      .toBe('resolved');
+    await page.evaluate(async () => {
+      const sv = (window as any).__sv;
+      sv.setAutoRotate(false);
+      sv.setCameraTarget(0, 0, 0);
+      sv.setCameraOrbit(0, Math.PI / 2, 3);
+      const node = await sv.addModelNode('../models/off_origin.glb');
+      node.centerOrigin(0, -1, 0);
+      (window as any).__node = node;
+    });
+
+    const shown = async (change: (node: any) => void) => {
+      await page.evaluate(`(${change})(window.__node)`);
+      await page.waitForTimeout(500);
+      const box = await drawnBox(page);
+      expect(box.count, 'the model rendered no pixels').toBeGreaterThan(1000);
+      return box;
+    };
+    const touches = (edge: number, what: string) =>
+      expect(Math.abs(edge), `${what} is ${edge} of the canvas away from the node`).toBeLessThan(0.01);
+
+    const upright = await shown(() => {});
+    touches(upright.bottom, 'the bottom of the model');
+    touches(upright.dx, 'the middle of the model');
+
+    const upsideDown = await shown((node) => node.setRotation(0, 0, 180));
+    touches(upsideDown.top, 'the bottom of the model, upside down');
+    touches(upsideDown.dx, 'the middle of the model, upside down');
+
+    const onItsSide = await shown((node) => node.setRotation(0, 0, 90));
+    touches(onItsSide.right, 'the bottom of the model, on its side');
+    touches(onItsSide.dy, 'the middle of the model, on its side');
+
+    const larger = await shown((node) => {
+      node.setRotation(0, 0, 0);
+      node.setScaleUniform(2);
+    });
+    touches(larger.bottom, 'the bottom of the model, twice as large');
+    expect(larger.height / upright.height).toBeGreaterThan(1.9);
+
+    const askedAgain = await shown((node) => node.centerOrigin(0, -1, 0));
+    touches(askedAgain.bottom, 'the bottom of the model, asked again');
   });
 
   /**

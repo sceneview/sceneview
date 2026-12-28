@@ -106,10 +106,13 @@ internal fun shouldMirrorX(
  * @param target The view the events are dispatched into — a [ViewNode]'s `layout`.
  * @param touchSlopPx How far a pointer may travel from its `DOWN` before an unclaimed stream
  * becomes a drag the scene takes back — in view pixels on the quad, in screen pixels off it.
+ * @param onPressChanged Refresh the panel after a press, release or cancellation, including
+ * a cancellation generated here when a drag leaves the panel.
  */
 internal class ViewTouchForwarder(
     private val target: View,
     private val touchSlopPx: Float = ViewConfiguration.get(target.context).scaledTouchSlop.toFloat(),
+    private val onPressChanged: () -> Unit = {},
 ) {
 
     /** True while a stream that started on the quad still belongs to [target]. */
@@ -233,7 +236,7 @@ internal class ViewTouchForwarder(
         val cancel = MotionEvent.obtain(e)
         try {
             cancel.action = MotionEvent.ACTION_CANCEL
-            target.dispatchTouchEvent(cancel)
+            dispatchToTarget(cancel)
         } finally {
             cancel.recycle()
         }
@@ -268,9 +271,19 @@ internal class ViewTouchForwarder(
         val copy = MotionEvent.obtain(e)
         return try {
             copy.setLocation(x, y)
-            target.dispatchTouchEvent(copy)
+            dispatchToTarget(copy)
         } finally {
             copy.recycle()
         }
+    }
+
+    private fun dispatchToTarget(event: MotionEvent): Boolean {
+        val handled = target.dispatchTouchEvent(event)
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> if (handled) onPressChanged()
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL,
+            MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_POINTER_UP -> onPressChanged()
+        }
+        return handled
     }
 }

@@ -126,7 +126,6 @@ import io.github.sceneview.demo.demos.internal.ObjectStay
 import io.github.sceneview.demo.demos.internal.OpenedCapture
 import io.github.sceneview.demo.demos.internal.OrbitBand
 import io.github.sceneview.demo.demos.internal.PlanOffer
-import io.github.sceneview.demo.demos.internal.RERUN_DEVELOPER_TITLE
 import io.github.sceneview.demo.demos.internal.RERUN_INTRO
 import io.github.sceneview.demo.demos.internal.RERUN_REPLAY_INTRO
 import io.github.sceneview.demo.demos.internal.RERUN_SETUP_STEPS
@@ -173,6 +172,7 @@ import io.github.sceneview.demo.demos.internal.SpaceStay
 import io.github.sceneview.demo.demos.internal.model.SplatFaces
 import io.github.sceneview.demo.demos.internal.model.SurfelSplats
 import io.github.sceneview.demo.demos.internal.parseArDebugLog
+import io.github.sceneview.demo.isDemoSideLayout
 import io.github.sceneview.demo.rememberArPlaybackDataset
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.theme.SceneViewTokens.ArOverlay
@@ -1110,17 +1110,18 @@ private fun RerunReplayScreen(
     val thumbnails = remember(media) { media?.thumbnails?.mapValues { it.value.asImageBitmap() }.orEmpty() }
     // The object tapped in the 3D view or the map is still the one picked back from the Camera view.
     val selection = remember(media) { ScanSelection() }
-    // The stage the chrome really leaves, measured on screen: the room is fitted between the
-    // header above and the timeline bar below, whatever the phone or the font scale. A phone on
-    // its side has no height to give a row under the room: the bar stands in the top corner,
-    // under the header's line, and the room keeps the middle of the window.
-    val compact = compactStage()
+    // The scaffold already puts the timeline beside the room in landscape. Sharing the map's
+    // half of the screen again can leave the scrubber with zero width at large font sizes.
+    val side = isDemoSideLayout()
+    val compact = side || compactStage()
+    val timelineBesideMap = compact && !side
     var stage by remember { mutableStateOf(Rect.Zero) }
     // Kept while a tap has the chrome hidden: the room does not move when the bar leaves.
     var timeline by remember(compact) { mutableStateOf<Rect?>(null) }
     var headerBottom by remember(compact) { mutableFloatStateOf(Float.NaN) }
-    // On its side: where the dock starts, under the room.
-    var pillTop by remember(compact) { mutableFloatStateOf(Float.NaN) }
+    var dockTop by remember(timelineBesideMap) { mutableFloatStateOf(Float.NaN) }
+    // With the dock beside the room, only the navigation bar covers the bottom of the stage.
+    val pillTop = if (side) stage.bottom - WindowInsets.safeDrawing.getBottom(LocalDensity.current) else dockTop
     val statusBottom = WindowInsets.safeDrawing.getTop(LocalDensity.current).toFloat()
     // The room's dimensions are written under its floor, outside the box the band fits: they
     // keep this much air over the dock.
@@ -1208,7 +1209,7 @@ private fun RerunReplayScreen(
         // 3D Scan shows no mode switch on any of its screens (#4397).
         modeSwitch = null,
         topOverlay = {
-            if (media != null && compact) {
+            if (media != null && timelineBesideMap) {
                 // On its side: what is scanned in the start corner, the timeline in the end one,
                 // the room centred between them (the band keeps clear of the wider of the two).
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
@@ -1252,10 +1253,10 @@ private fun RerunReplayScreen(
             }
         },
         bottomOverlay = {
-            if (media != null && compact) {
+            if (media != null && timelineBesideMap) {
                 // Nothing to draw: the timeline stands in the corner. This marks where the dock
                 // starts under the room.
-                Spacer(Modifier.fillMaxWidth().onGloballyPositioned { pillTop = it.positionInRoot().y })
+                Spacer(Modifier.fillMaxWidth().onGloballyPositioned { dockTop = it.positionInRoot().y })
             } else if (media != null) {
                 RerunTimelineBar(
                     media = media,
@@ -1386,9 +1387,8 @@ private fun stackedBand(
 }
 
 /**
- * The same band for a phone on its side: the timeline bar stands in a top corner, so the room —
- * which stays centred — keeps clear of it on both sides, from [statusBottom] under the status bar
- * down to [pillTop], where the dock starts. `null` until the bar is laid out.
+ * The room stays centered between the map and timeline, from [statusBottom] under the status
+ * bar down to [pillTop] above the dock or navigation bar. `null` until the timeline is laid out.
  */
 private fun sideBand(stage: Rect, timeline: Rect?, statusBottom: Float, pillTop: Float): OrbitBand? {
     if (timeline == null) return null
@@ -1436,7 +1436,7 @@ private fun RerunDeveloperSection() {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = RERUN_DEVELOPER_TITLE,
+                text = stringResource(R.string.category_dev_tools),
                 style = MaterialTheme.typography.titleSmall,
                 modifier = Modifier.weight(1f).semantics { heading() },
             )

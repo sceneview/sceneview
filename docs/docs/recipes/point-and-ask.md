@@ -2,7 +2,7 @@
 # Generated from samples/recipes/point-and-ask.md by tools/generate-recipes-index.mjs. Edit the recipe, not this page.
 recipe: samples/recipes/point-and-ask.md
 title: "Point & Ask — explain what the camera sees (on-device AI)"
-description: "Build an AR app where the user taps and AI explains what the camera sees. A complete Jetpack Compose sample for SceneView {{ sceneview_version }}, imports included."
+description: "Build an AR app where the user taps and AI explains what the camera sees. Jetpack Compose code for SceneView {{ sceneview_version }}, imports included."
 ---
 
 # Point & Ask — explain what the camera sees (on-device AI)
@@ -13,6 +13,9 @@ Add `implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")` 
 
 !!! example "Prompt for a coding agent"
     Build an offline Android AR screen in Jetpack Compose where tapping captures the camera frame and asks on-device Gemini Nano to describe what the camera sees.
+
+![The user taps, the camera frame becomes a bitmap, Gemini Nano answers on the device, and a Compose card shows the answer](../assets/images/recipes/diagram-point-and-ask-light.svg){ .sv-theme-light width=460 height=382 }![The user taps, the camera frame becomes a bitmap, Gemini Nano answers on the device, and a Compose card shows the answer](../assets/images/recipes/diagram-point-and-ask-dark.svg){ .sv-theme-dark width=460 height=382 }
+{ .sv-diagram }
 
 Fully offline: the AR camera frame goes to **Gemini Nano on-device** (ML Kit GenAI
 Prompt API via AICore) — no cloud, frames never leave the device.
@@ -139,70 +142,52 @@ animal in this room?" after placing a virtual dog).
 
 Instead of stacking answers in a screen-space overlay, pin each one **in the room**
 at the tapped surface: hit-test the tap, anchor the hit, and render the card on a
-`ViewNode` under an `AnchorNode`. It holds its place while the camera moves — orbit
-around it and the answer stays on the object it describes.
+`ViewNode` under an `AnchorNode`. From 4.87 the card inherits your theme and turns
+toward the camera as you walk around it. The anchor keeps it on the object it describes.
 
 ```kotlin
 class AnswerPanel(val id: Int, val anchor: Anchor) {
-    var text by mutableStateOf("")           // grows with the stream deltas
+    var text by mutableStateOf("")
 }
-val panels = remember { mutableStateListOf<AnswerPanel>() }
-val viewNodeManager = rememberViewNodeManager()
-var latestFrame by remember { mutableStateOf<Frame?>(null) }
-var isTracking by remember { mutableStateOf(false) }
-var nextId by remember { mutableIntStateOf(0) }
 
-ARSceneView(
-    planeRenderer = true, // show planes: where a tap will pin
-    onSessionUpdated = { _, frame ->
-        latestFrame = frame
-        // Feed the gate below — without this, isTracking stays false and
-        // every tap silently hit-tests nothing.
-        isTracking = frame.camera.trackingState == TrackingState.TRACKING
-    },
-    onGestureListener = rememberOnGestureListener(
-        onSingleTapConfirmed = { e, _ ->
-            // Tracked planes (tap inside the polygon) and feature points both accept.
-            // Gate on camera tracking: hit results are unreliable while the session
-            // itself is not tracking, even when a trackable reports TRACKING.
-            // HORIZONTAL_UPWARD_FACING only: that is what makes the "no rotation"
-            // rule below true. A VERTICAL plane's Z+ lies IN the wall, so reusing
-            // its hit pose pins the card edge-on. Wall taps fall through to the
-            // screen-space card; to pin them, use wallFacingRotation() instead.
-            val hit = latestFrame?.takeIf { isTracking }?.hitTest(e)?.firstOrNull { result ->
-                val t = result.trackable
-                t.trackingState == TrackingState.TRACKING &&
-                    (t is Point || (t is Plane &&
-                        t.type == Plane.Type.HORIZONTAL_UPWARD_FACING &&
-                        t.isPoseInPolygon(result.hitPose)))
+@Composable
+fun AnchoredAnswers(onAsk: (AnswerPanel?) -> Unit) {
+    val panels = remember { mutableStateListOf<AnswerPanel>() }
+    var latestFrame by remember { mutableStateOf<Frame?>(null) }
+    var nextId by remember { mutableIntStateOf(0) }
+
+    ARSceneView(
+        planeRenderer = true,
+        onSessionUpdated = { _, frame ->
+            latestFrame = frame.takeIf { it.camera.trackingState == TrackingState.TRACKING }
+        },
+        onGestureListener = rememberOnGestureListener(
+            onSingleTapConfirmed = { event, _ ->
+                // On a horizontal plane, local +Y lifts the card above the hit.
+                val hit = latestFrame?.hitTest(event)?.firstOrNull { result ->
+                    val t = result.trackable
+                    t.trackingState == TrackingState.TRACKING &&
+                        (t is Point || (t is Plane &&
+                            t.type == Plane.Type.HORIZONTAL_UPWARD_FACING &&
+                            t.isPoseInPolygon(result.hitPose)))
+                }
+                val panel = hit?.createAnchorOrNull()?.let { AnswerPanel(nextId++, it) }
+                if (panel != null) {
+                    if (panels.size == 4) panels.removeAt(0)
+                    panels += panel
+                }
+                // Stream the answer into panel.text, or show it on screen if panel is null.
+                onAsk(panel)
             }
-            // null once too many anchors exist (ARCore's own createAnchor() throws).
-            val anchor = hit?.createAnchorOrNull()
-            val panel = anchor?.let { AnswerPanel(nextId++, it).also { p -> panels += p } }
-            // Stream the answer into `panel` when non-null, into the screen-space
-            // card when the tap hit nothing trackable.
-        }
-    ),
-) {
-    panels.forEach { panel ->
-        key(panel.id) {
-            AnchorNode(anchor = panel.anchor) {          // follows ARCore's refined pose
-                ViewNode(
-                    windowManager = viewNodeManager,
-                    unlit = true,                        // UI card: ignore scene lighting
-                    position = Position(y = 0.12f),      // float above the surface
-                    // No rotation — valid because the hit filter accepts only
-                    // horizontal planes and Points. There the hit pose is oriented
-                    // "Z+ roughly toward the user's device", and a ViewNode's quad
-                    // faces its own +Z, so identity already faces where the user
-                    // stood at tap time; adding a world-space yaw double-counts it
-                    // and turns the card away. On a VERTICAL plane this is FALSE
-                    // (Z+ lies in the wall) — orient those with wallFacingRotation().
-                    scale = Scale(0.15f),                // ViewNode renders at 250 px/m
-                ) {
-                    // A ViewNode has no parent to measure against — give the content
-                    // an explicit width.
-                    Card(Modifier.width(320.dp)) { Text(panel.text) }
+        ),
+    ) {
+        panels.forEach { panel ->
+            key(panel.id) {
+                AnchorNode(anchor = panel.anchor) {
+                    ViewNode(
+                        position = Position(y = 0.12f),
+                        scale = Scale(0.75f), // Scale the 320 dp card to 40 cm in AR.
+                    ) { Card(Modifier.width(320.dp)) { Text(panel.text) } }
                 }
             }
         }
@@ -227,7 +212,7 @@ you want the model to see.
 | YUV → Bitmap | `Image.toArgbBitmap(rotationDegrees)` — off main thread, close the Image |
 | Multimodal ask | `generateContent(generateContentRequest(ImagePart, TextPart) {})` |
 | Streamed answers | `generateContentStream(request)` — a `Flow` of text deltas to concatenate |
-| World-anchored answers | `frame.hitTest(e)` → `hit.createAnchorOrNull()` → `AnchorNode(anchor) { ViewNode(viewNodeManager) { … } }`, which detaches its anchor when it leaves |
+| World-anchored answers | `frame.hitTest(e)` → `hit.createAnchorOrNull()` → `AnchorNode(anchor) { ViewNode { … } }`, which detaches its anchor when it leaves |
 | Rotation | 90° at portrait `ROTATION_0` (map from display rotation for other orientations) |
 | Emulator QA | AICore is never available on emulators — inject a canned engine under QA mode (see `PointAndAskDemo.kt` / `AskEngine.kt`) |
 

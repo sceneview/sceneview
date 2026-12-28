@@ -1,6 +1,6 @@
 # Recipe: 3D Product Configurator
 
-**Intent:** "Build a 3D product configurator in Jetpack Compose where tapping a part changes its color or material finish and switching glTF variants changes the base edition"
+**Intent:** "Build a 3D product configurator in Jetpack Compose: tap a part to change its color or finish, and switch the glTF variants"
 
 **Prompt:** "Build a 3D product configurator in Jetpack Compose with SceneView: load a hosted GLB model, let the user tap a part via ModelNode.onPartTap, customize its color, metallic roughness finish, or custom MaterialInstance, switch KHR_materials_variants editions, and reset parts safely."
 
@@ -10,7 +10,7 @@
 
 Needs SceneView 4.84 or later: `onPartTap`, `ModelPart`, and `ModelPartHit` do not exist before it.
 
-Chronograph Watch by Darmstadt Graphics Group GmbH (Eric Chadwick), CC-BY 4.0, is loaded from the SceneView model library. The app needs the `INTERNET` permission.
+Chronograph Watch by Darmstadt Graphics Group GmbH (Eric Chadwick), CC-BY 4.0, is loaded from the SceneView model library. There is no permission to add: the library declares `INTERNET`.
 
 ```kotlin
 import androidx.compose.foundation.layout.Arrangement
@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.google.android.filament.MaterialInstance
 import io.github.sceneview.ExperimentalSceneViewApi
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
 import io.github.sceneview.material.setMetallicFactor
 import io.github.sceneview.material.setRoughnessFactor
@@ -58,7 +59,8 @@ fun ProductConfigurator() {
         modelLoader,
         "https://sceneview.dev/models/platforms/ChronographWatch.glb",
     )
-    // Built-in studio light; or pass a 360° photo / HDR URL: rememberEnvironment(environmentLoader, url).
+    // Built-in studio light. For the reflections of a 360° photo or an HDR, with your screen still
+    // behind the watch: rememberEnvironment(environmentLoader, url).copy(skybox = null).
     val environment = rememberEnvironment(environmentLoader)
     var watchNode by remember { mutableStateOf<ModelNode?>(null) }
     var selected by remember { mutableStateOf<ModelPart?>(null) }
@@ -77,6 +79,7 @@ fun ProductConfigurator() {
             materialLoader = materialLoader,
             environmentLoader = environmentLoader,
             environment = environment,
+            stage = SceneStage.Studio,
         ) {
             model?.let { instance ->
                 ModelNode(
@@ -144,10 +147,11 @@ fun ProductConfigurator() {
 
 ## Key Points
 
+- The numbered buttons on the demo watch use [Hotspots on a 3D Model](hotspots.md). Each button can select a part in its `onClick` callback.
 - `onPartTap = { hit -> }` returns `hit.part`, `hit.worldPosition`, and `hit.isExact`; when `hit.isExact` is `false` the pick fell back to part bounding boxes (for example on a `Buffer` model without `modelLoader.keepPartTriangles = true`, a Draco/meshopt mesh, or past the 24 MB triangle cap), so checking `hit.isExact` avoids selecting an enclosing part like the watch case
 - `part.setColor(color)` swaps albedo color while leaving sibling parts and other instances untouched; pass `keepTexture = true` to multiply and keep printed patterns
 - `part.copyMaterialInstance()` clones only the selected primitive's glTF PBR material so `setMetallicFactor`, `setRoughnessFactor`, and `setClearCoatFactor` preserve normal maps (like carbon weave)
 - Track custom `MaterialInstance`s per `ModelPart` and call `part.reset()` before destroying a replaced material or switching from a custom `createColorInstance` material back to `copyMaterialInstance()`; declare `rememberMaterialLoader` before `rememberModelInstance` so Compose tears down the model before freeing custom materials on exit
 - `model.materialVariantNames` and `model.applyMaterialVariant(index)` replace the materials on every primitive covered by that `KHR_materials_variants` edition — reset per-part overrides first, then customize individual parts on the chosen edition
-- `rememberEnvironment(environmentLoader)` provides neutral studio lighting with no extra files; pass any equirectangular 360° JPEG, PNG, WebP, or HDR URL to `rememberEnvironment(environmentLoader, url)` to light reflections off the main thread
+- `rememberEnvironment(environmentLoader)` provides neutral studio lighting with no extra files; pass any equirectangular 360° JPEG, PNG, WebP, or HDR URL to `rememberEnvironment(environmentLoader, url)`, loaded off the main thread. On the stage, that picture is also the background: `.copy(skybox = null)` keeps its light and reflections, and your screen behind the watch
 - Reference demo: [`ProductConfiguratorDemo.kt`](../android-demo/src/main/java/io/github/sceneview/demo/demos/ProductConfiguratorDemo.kt) (demo id `product-configurator`)

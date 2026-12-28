@@ -8,8 +8,11 @@
     <string name="demo_ar_collaborative_lamp">Lamp</string>
     <string name="demo_ar_collaborative_stool">%1$s</string>
     <string name="demo_ar_collaborative_hint">Tap either floor to furnish the shared room live</string>
-    <string name="demo_ar_collaborative_synced">%1$d pieces synced · Tap floor to place</string>
+    <plurals name="demo_ar_collaborative_synced">
+        <item quantity="one">%1$d piece synced · Tap floor to place</item>
+        <item quantity="other">%1$d pieces synced · Tap floor to place</item>
+    </plurals>
     <string name="demo_ar_collaborative_reset">Reset layout</string>
     <string name="demo_ar_collaborative_local">Two independent viewpoints — Designer and Client — share one %1$s placement through two connected sessions on this phone.</string>
-    <string name="demo_ar_collaborative_devices">On separate devices, a shared spatial anchor aligns both rooms to the same millimetre while changes to %1$s sync over the network.</string>
+    <string name="demo_ar_collaborative_devices">On separate devices, a shared spatial anchor aligns both rooms to the same millimeter while changes to %1$s sync over the network.</string>
 </resources>

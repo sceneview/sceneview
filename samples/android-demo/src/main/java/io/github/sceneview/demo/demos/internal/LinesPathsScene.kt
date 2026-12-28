@@ -1,6 +1,7 @@
 package io.github.sceneview.demo.demos.internal
 
 import io.github.sceneview.demo.R
+import io.github.sceneview.demo.fitOrbitRadius
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.catmullRomSpline
 import io.github.sceneview.math.quadraticBezier
@@ -60,7 +61,8 @@ internal enum class CurveKind(@androidx.annotation.StringRes val label: Int) {
  *
  * The route sweeps a circle about +Y, so its horizontal half-extent is rotation-invariant and
  * equals [LOOP_RADIUS] plus the stroke radius — the widest the scene can ever be.
- * [CAMERA_DISTANCE] is derived from that, and `LinesPathsSceneTest` pins the margin it delivers.
+ * [cameraDistance] fits it to the area the controls leave free, and `LinesPathsSceneTest` turns
+ * the whole scene in front of that camera to pin the margin it delivers.
  *
  * **Precondition:** the demo passes `autoCenterContent = false` and lifts the scene by
  * [SCENE_LIFT] itself. The dashes move every frame, so letting the library re-centre on a
@@ -354,23 +356,23 @@ internal object LinesPathsScene {
     // ── Stroke width ──────────────────────────────────────────────────────────────────────────
 
     /**
-     * Thinnest stroke the slider offers, in millimetres of **diameter**.
+     * Thinnest stroke the slider offers, in millimeters of **diameter**.
      *
-     * The floor is a product decision, not a range: at [CAMERA_DISTANCE] on a 1080-wide portrait
-     * phone this projects to ~5 px, so even the thinnest setting is unambiguously a line (#3397).
+     * The floor is a product decision, not a range: at [cameraDistance] on a 1080-wide portrait
+     * phone this projects to ~4 px, so even the thinnest setting is unambiguously a line (#3397).
      */
     const val MIN_STROKE_MM = 8f
 
-    /** Thickest stroke the slider offers, in millimetres of **diameter** — ~22 px. */
+    /** Thickest stroke the slider offers, in millimeters of **diameter** — ~17 px. */
     const val MAX_STROKE_MM = 36f
 
     /**
      * Default stroke, in millimetres of diameter.
      *
-     * 16 mm at [CAMERA_DISTANCE] projects to ~10 px on a 1080-wide portrait phone — a stroke you
+     * 22 mm at [cameraDistance] projects to ~10 px on a 1080-wide portrait phone — a stroke you
      * cannot miss, unlike `PrimitiveType.LINES`, 1 px wide at any distance (#3397).
      */
-    const val DEFAULT_STROKE_MM = 16f
+    const val DEFAULT_STROKE_MM = 22f
 
     /** Sides of the tube cross-section. 10 reads as round at the thickest stroke. */
     const val TUBE_SEGMENTS = 10
@@ -382,44 +384,132 @@ internal object LinesPathsScene {
     }
 
     /** The ground track is drawn quieter than the route — this fraction of the main stroke. */
-    const val GROUND_STROKE_RATIO = 1f
+    const val GROUND_STROKE_RATIO = 0.56f
 
     // ── Framing ───────────────────────────────────────────────────────────────────────────────
 
-    /**
-     * Camera-to-scene distance, in metres.
-     *
-     * Chosen so the loop fills ~72 % of a portrait phone's width at the default stroke — big enough
-     * to read at Play Store thumbnail size, with margin on every side — and still clears the frame
-     * of the narrowest phone expected with the stroke slider at maximum (`LinesPathsSceneTest`).
-     */
-    const val CAMERA_DISTANCE = 3.9f
+    /** The camera's lens, in millimeters. Longer than SceneView's 28 mm, so the loop looks less stretched. */
+    const val FOCAL_LENGTH_MM = 37.0
 
     /**
-     * Sine of the camera's elevation above the scene centre — ~27°.
+     * How far above the loop's plane the camera opens.
      *
-     * Measured on the QA emulator, not chosen: at 18° the loop went nearly edge-on for part of
-     * every orbit and read as an arc rather than a closed path, and the dashed ground track
-     * collapsed onto the route instead of sitting below it. 27° keeps both readable through a
-     * full revolution while still showing the loop's depth rather than flattening it into a
-     * plan view.
+     * Measured on the QA emulator, not chosen: at 18° the loop goes nearly edge-on and reads as an
+     * arc rather than a closed path, and the dashed ground track collapses onto the route instead
+     * of sitting below it. 27° keeps both readable from every side while still showing the loop's
+     * depth rather than flattening it into a plan view.
      */
-    const val ELEVATION_RATIO = 0.46f
+    const val CAMERA_ELEVATION_DEGREES = 27f
+
+    /** How far round the loop the camera opens: a quarter view, never square to an axis. */
+    const val CAMERA_AZIMUTH_DEGREES = 26f
 
     /**
-     * Horizontal orbit radius to pass to `rememberHeroOrbitCameraManipulator` for a camera
-     * [distance] metres from the scene. Paired with [orbitHeight] the eye is exactly [distance]
-     * away, because the manipulator places it at `(radius·sin θ, height, radius·cos θ)`.
+     * Vertical excursion from the ground track plane up to `controlPoints[0]` (`y = 0`),
+     * in metres — annotated by the vertical elevation dimension bracket on the right flank.
      */
-    fun orbitRadius(distance: Float = CAMERA_DISTANCE): Float {
-        require(distance > 0f) { "distance must be > 0, was $distance" }
-        return distance * sqrt(1f - ELEVATION_RATIO * ELEVATION_RATIO)
+    const val ELEVATION_METERS = -GROUND_Y
+
+    /** Width and height of the camera-facing curve identity pill (`4:1` matches `TextNode`'s bitmap). */
+    const val CURVE_LABEL_WIDTH = 0.76f
+    const val CURVE_LABEL_HEIGHT = 0.19f
+    private const val CURVE_LABEL_VERTEX_INDEX = 5
+    private const val CURVE_LABEL_Y = 0.41f
+
+    /** Position of the floating curve identity badge above the back-left peak. */
+    val curveLabelPosition: Position = controlPoints[CURVE_LABEL_VERTEX_INDEX].let {
+        Position(it.x, CURVE_LABEL_Y, it.z)
     }
 
-    /** Orbit height paired with [orbitRadius] — see there. */
-    fun orbitHeight(distance: Float = CAMERA_DISTANCE): Float {
-        require(distance > 0f) { "distance must be > 0, was $distance" }
-        return distance * ELEVATION_RATIO
+    /** Short vertical witness tick connecting the back-left peak up to the curve badge. */
+    val curveLabelTick: List<Position> = controlPoints[CURVE_LABEL_VERTEX_INDEX].let { peak ->
+        listOf(
+            Position(peak.x, peak.y + 0.015f, peak.z),
+            Position(peak.x, CURVE_LABEL_Y - CURVE_LABEL_HEIGHT * 0.5f, peak.z),
+        )
+    }
+
+    /** Width and height of the vertical elevation dimension pill (`4:1` matches `TextNode`). */
+    const val ELEVATION_LABEL_WIDTH = 0.44f
+    const val ELEVATION_LABEL_HEIGHT = 0.11f
+    private const val ELEVATION_LABEL_X = 0.71f
+    private const val ELEVATION_TICK_START_X = 0.655f
+    private const val ELEVATION_TICK_END_X = 0.745f
+    private const val ELEVATION_GAP_HALF = 0.065f
+
+    /** Centre of the architectural elevation dimension pill outside `controlPoints[0]`. */
+    val elevationLabelPosition: Position = Position(ELEVATION_LABEL_X, GROUND_Y * 0.5f, 0f)
+
+    /** Top and bottom horizontal witness ticks and split vertical shaft for the elevation dimension. */
+    val elevationBracketSegments: List<List<Position>> = listOf(
+        listOf(Position(ELEVATION_TICK_START_X, 0f, 0f), Position(ELEVATION_TICK_END_X, 0f, 0f)),
+        listOf(Position(ELEVATION_TICK_START_X, GROUND_Y, 0f), Position(ELEVATION_TICK_END_X, GROUND_Y, 0f)),
+        listOf(Position(ELEVATION_LABEL_X, 0f, 0f), Position(ELEVATION_LABEL_X, GROUND_Y * 0.5f + ELEVATION_GAP_HALF, 0f)),
+        listOf(Position(ELEVATION_LABEL_X, GROUND_Y * 0.5f - ELEVATION_GAP_HALF, 0f), Position(ELEVATION_LABEL_X, GROUND_Y, 0f)),
+    )
+
+    /** World-space width, height and vertical lift of the moving marker's callout `BillboardNode`. */
+    const val MARKER_PIN_WIDTH = 0.50f
+    const val MARKER_PIN_HEIGHT = 0.1875f
+    const val MARKER_PIN_OFFSET_Y = 0.145f
+
+    /** Width, height and rotation of the flat stenciled ground-track caption in XZ. */
+    const val GROUND_LABEL_WIDTH = 1.20f
+    const val GROUND_LABEL_HEIGHT = 0.30f
+    const val GROUND_LABEL_YAW_DEGREES = 22.5f
+    private const val GROUND_LABEL_OUTSET = 0.16f
+    private const val GROUND_LABEL_LIFT = 0.002f
+
+    /** Total arc length of the octagonal dashed [groundTrack], in metres. */
+    val groundTrackLength: Float by lazy { totalLength(groundTrack, closed = true) }
+
+    /**
+     * Centre of the ground-track caption, laid parallel to the front octagon edge `1 -> 2`
+     * just outside the dashed track in the floor plane (`y = GROUND_Y + 0.002 m`).
+     */
+    val groundLabelPosition: Position = run {
+        val midX = (groundTrack[1].x + groundTrack[2].x) * 0.5f
+        val midZ = (groundTrack[1].z + groundTrack[2].z) * 0.5f
+        val radialLength = sqrt(midX * midX + midZ * midZ)
+        Position(
+            x = midX + (midX / radialLength) * GROUND_LABEL_OUTSET,
+            y = GROUND_Y + GROUND_LABEL_LIFT,
+            z = midZ + (midZ / radialLength) * GROUND_LABEL_OUTSET,
+        )
+    }
+
+    /** Width and depth of the box the camera is fitted to: the loop, ticks and ground label included. */
+    private const val FRAMING_EXTENT_XZ = 1.36f
+
+    /** Height of that box, from under the ground track to the top of the curve badge. */
+    private const val FRAMING_EXTENT_Y = 0.76f
+
+    /** Share of the free area that box spans once swept about +Y; the loop itself spans ~62 %. */
+    private const val FRAMING_FILL = 0.88f
+
+    /**
+     * How far the camera stands, in meters, to frame the scene in a free area of this [aspect]
+     * (width over height). Fitted for a full turn: going round the loop never clips it.
+     */
+    fun cameraDistance(aspect: Float): Float = fitOrbitRadius(
+        extentX = FRAMING_EXTENT_XZ,
+        extentY = FRAMING_EXTENT_Y,
+        extentZ = FRAMING_EXTENT_XZ,
+        aspect = aspect,
+        elevationDegrees = CAMERA_ELEVATION_DEGREES,
+        fill = FRAMING_FILL,
+        focalLengthMm = FOCAL_LENGTH_MM,
+    )
+
+    /** Where the camera opens, and where Recenter brings it back: [distance] meters from the origin. */
+    fun cameraHome(distance: Float): Position {
+        val azimuth = CAMERA_AZIMUTH_DEGREES / 360f * TAU
+        val elevation = CAMERA_ELEVATION_DEGREES / 360f * TAU
+        return Position(
+            x = distance * sin(azimuth) * cos(elevation),
+            y = distance * sin(elevation),
+            z = distance * cos(azimuth) * cos(elevation),
+        )
     }
 
     // ── Internals ─────────────────────────────────────────────────────────────────────────────

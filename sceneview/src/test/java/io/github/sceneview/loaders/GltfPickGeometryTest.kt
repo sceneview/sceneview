@@ -162,7 +162,7 @@ class GltfPickGeometryTest {
     }
 
     @Test
-    fun `a camera or a light is a root of its own, as ModelNode makes it`() {
+    fun `a camera or a light is a root of its own`() {
         val light = """"extensions": {"KHR_lights_punctual": {"light": 0}}"""
         val geometry = roots(
             """[{"children": [1, 2, 4]}, {"camera": 0, "children": [3]}, {"mesh": 0}, {}, {$light}]""", scene = "[0]",
@@ -222,6 +222,58 @@ class GltfPickGeometryTest {
         )
         val same = """[{"mesh": 0}, {"mesh": 0, "translation": [5, 0, 0]}]"""
         assertArrayEquals(intArrayOf(0, 1), roots(same, scene = "[0, 1]").nodesInEntityOrder(moved(9f, 7f))!!.sortedArray())
+    }
+
+    /** Two halves of one square: the same box, other triangles. [names] `null` leaves the nodes without one. */
+    private fun halves(names: List<String>?): GltfPickGeometry {
+        fun name(index: Int) = names?.let { """, "name": "${it[index]}"""" }.orEmpty()
+        val bin = ByteBuffer.allocate(72).order(ByteOrder.LITTLE_ENDIAN).apply {
+            floatArrayOf(0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f, 0f).forEach(::putFloat)
+            floatArrayOf(1f, 1f, 0f, 0f, 1f, 0f, 1f, 0f, 0f).forEach(::putFloat)
+        }.array()
+        fun half(offset: Int) = """{"bufferView": 0, "byteOffset": $offset, "componentType": 5126, "count": 3, "type": "VEC3",
+            "min": [0, 0, 0], "max": [1, 1, 0]}"""
+        return GltfLimits.parse(
+            glb(
+                """
+                {"asset": {"version": "2.0"}, "scenes": [{"nodes": [0, 1]}],
+                 "nodes": [{"mesh": 0, "translation": [0, 0, 1]${name(0)}}, {"mesh": 1${name(1)}}],
+                 "meshes": [${meshes(2)}], "accessors": [${half(0)}, ${half(36)}],
+                 "bufferViews": [{"buffer": 0, "byteLength": 72}], "buffers": [{"byteLength": 72}]}
+                """.trimIndent(),
+                bin,
+            ),
+        ).pickGeometry()!!
+    }
+
+    /** The entity of a half at [z], under the [name] gltfio gives it. */
+    private fun half(entity: Int, z: Float, name: String?) =
+        GltfPickGeometry.Tree(intArrayOf(entity), intArrayOf(0, 1), name) {
+            identity.copyOf(GltfPickGeometry.PLACE_SIZE).also {
+                it[14] = z
+                floatArrayOf(0.5f, 0.5f, 0f, 0.5f, 0.5f, 0f).copyInto(it, 16)
+            }
+        }
+
+    @Test
+    fun `two pieces with the same box the app exchanged are told apart by their names`() {
+        val geometry = halves(listOf("lower", "upper"))
+        assertTrue(geometry.nodes[1]!!.shapes.single().mesh!!.isMetAt(0.75, 0.75))
+        // The upper half now stands where the file has the lower one, and the other way round.
+        val exchanged = listOf(half(0, z = 1f, name = "upper"), half(1, z = 0f, name = "lower"))
+        assertArrayEquals(intArrayOf(1, 0), geometry.nodesInEntityOrder(exchanged))
+        // One of them only, the lower half being elsewhere.
+        val replaced = listOf(half(0, z = 5f, name = "lower"), half(1, z = 1f, name = "upper"))
+        assertArrayEquals(intArrayOf(0, 1), geometry.nodesInEntityOrder(replaced))
+    }
+
+    @Test
+    fun `two pieces with the same box and no name of their own are left to their boxes`() {
+        val still = listOf(half(0, z = 0f, name = null), half(1, z = 1f, name = null))
+        assertNull(halves(null).nodesInEntityOrder(still))
+        assertNull(halves(listOf("half", "half")).nodesInEntityOrder(still.indices.map { half(it, 1f - it, "half") }))
+        // While the model loads, each stands where its file has it.
+        assertArrayEquals(intArrayOf(1, 0), halves(null).nodesInEntityOrder(still, mayHaveMoved = false))
     }
 
     // Comparing each root with all the others took 3 s here, more on a phone.

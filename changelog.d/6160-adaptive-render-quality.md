@@ -1,2 +1,3 @@
 <!-- category: Added -->
-- **Experimental adaptive quality for Android ([#6160](https://github.com/sceneview/sceneview/pull/6160)).** Use `@OptIn(ExperimentalSceneViewApi::class)` and pass `RenderQuality.Adaptive` to a `SceneView` or provide it through `LocalRenderQuality`. Each scene learns from short gestures. On-demand scenes restore full detail at rest. The default stays the same. Add an `Adaptive` branch to exhaustive `when` expressions over `RenderQuality`.
+<!-- breaking -->
+- **A lighter touch on a heavy Android scene ([#6160](https://github.com/sceneview/sceneview/pull/6160)).** With `SceneView(renderQuality = RenderQuality.Adaptive)`, a slow drag can make the next one start at a lower resolution. Lift your finger and the picture sharpens again. The preset and `LocalRenderQuality` are experimental. The default stays the same. If a `when` lists every `RenderQuality`, add `Adaptive`.

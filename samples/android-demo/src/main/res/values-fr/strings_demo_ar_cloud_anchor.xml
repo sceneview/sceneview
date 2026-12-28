@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="demo_ar_cloud_anchor_title">Ancres partagées</string>
-    <string name="demo_ar_cloud_anchor_subtitle">Ancres persistantes partagées entre les appareils</string>
-    <string name="demo_ar_cloud_anchor_about">Une ancre Cloud désigne un point d’une pièce que les serveurs de Google peuvent reconnaître. Deux téléphones peuvent ainsi placer un objet au même endroit. Héberger l’ancre fournit un code ; retrouver ce code permet de la localiser. Les codes expirent après un jour. L’autre appareil utilise la taille et la rotation par défaut du lampadaire. Déplacer l’ancre efface son ancien code.</string>
+    <string name="demo_ar_cloud_anchor_subtitle">Des ancres durables, partagées entre appareils</string>
+    <string name="demo_ar_cloud_anchor_about">Une ancre cloud est un point d\'une vraie pièce que les serveurs de Google savent reconnaître : deux téléphones peuvent y poser le même objet. « Héberger » envoie l\'ancre et donne un code, « Retrouver » cherche l\'ancre de ce code. Un code expire au bout d\'un jour. Il ne transmet que la position : l\'autre appareil affiche le lampadaire avec sa taille et son orientation par défaut. Déplacer l\'ancre efface son ancien code.</string>
 </resources>

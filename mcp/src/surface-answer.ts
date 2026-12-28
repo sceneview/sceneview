@@ -187,6 +187,9 @@ export function surfaceIndex(): string {
         .filter(([, names]) => names.length)
         .map(([pkg, names]) => `// ${pkg}: ${names.join(", ")}`),
       `// Scene block, no import: ${scopeNames().join(", ")}`,
+      ...(SYMBOLS.classes["io.github.sceneview.NodeScope"]?.members.includes("Hotspot")
+        ? ["// Inside ModelNode { } from 4.88, call Hotspot without an import to annotate a point."]
+        : []),
     ].join("\n"),
   ].join("\n\n");
 }

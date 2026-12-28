@@ -13,11 +13,23 @@ format has no header.
 |---|---|---|---|
 | **glTF / GLB** | `.gltf`, `.glb` | Android · Web · Desktop · TV · Apple (iOS, macOS, visionOS) · Flutter and React Native 3D viewers on Android and iOS | Android and Web support skeletal and morph animations, PBR materials, Draco meshes, and embedded WebP textures. On Apple, `try await ModelNode.load("models/fox.glb")` uses SceneViewSwift's glTF 2.0 importer. |
 | **USDZ / Reality / USD** | `.usdz`, `.reality`, `.usd`, `.usda`, `.usdc` | Apple (iOS · macOS · visionOS), Flutter / React Native on iOS | Loaded by RealityKit through `SceneViewSwift`, already in meters. |
-| **STL** | `.stl` (binary + ASCII) | Android · Apple | Android converts to GLB in memory; Apple reads it through ModelIO. No unit in the file: millimeters assumed. |
-| **OBJ** | `.obj` (+ `.mtl`) | Android · Apple | Android converts the geometry to GLB in neutral gray: `.mtl` colors (`Kd`, `d`, `Tr`) need `ObjLoader.toGlb` with a resolver for the `.mtl` file. Apple reads it through ModelIO with its sidecar `.mtl`. |
-| **PLY mesh** | `.ply` (binary + ASCII) | Android · Apple | Android converts to GLB; both keep vertex colors. |
+| **STL** | `.stl` (binary + ASCII) | Android · Web · Apple | Android and Web assume millimeters and convert to GLB in memory. Apple reads it through ModelIO. |
+| **OBJ** | `.obj` (+ `.mtl`) | Android · Web · Apple | Android and Web load neutral gray geometry. In Kotlin, `.mtl` colors (`Kd`, `d`, `Tr`) need `ObjLoader.toGlb` with a resolver for the `.mtl` file. Apple reads it through ModelIO with its sidecar `.mtl`. |
+| **PLY mesh** | `.ply` (binary + ASCII) | Android · Web · Apple | All three keep vertex colors. A mesh needs faces. |
 | **[Gaussian splats](#gaussian-splats)** | `.splat`, `.spz`, `.ply` | Android 3D and AR · Web (Alpha) | 32-byte SPLAT, Niantic SPZ v2–4 and binary little-endian INRIA PLY. |
 | **3MF** | `.3mf` | Android · Web · Apple | Android and `sceneview-web` convert `.3mf` to GLB in memory via `ThreeMfLoader` (parser in `sceneview-core`, Kotlin Multiplatform); Apple parses it in `SceneViewSwift`. Declared units are honored. On the web, `loadModel` and `modelViewer` accept `.3mf` URLs directly, and `sceneview.isThreeMf(bytes)` / `sceneview.threeMfToGlb(bytes)` are also exported for raw bytes. |
+
+From 4.86, the [main web entry](quickstart-web.md#show-a-part-on-your-page) reads STL, OBJ
+and PLY meshes with the same Kotlin code as Android. These files have no standard unit. SceneView
+keeps their axes and assumes millimeters, so a cube 100 units wide measures 0.1 m.
+Use `viewer.loadModel(url, "in")` for inches. The other choices are `"mm"`, `"cm"` and `"m"`.
+The same argument works with `addModelNode`. GLB and glTF use meters and 3MF keeps its own unit.
+For a PLY with Gaussian splats, call `viewer.addSplatNode(url)`.
+
+The web loader accepts binary and ASCII STL up to 32 MiB and 250,000 triangles, and ASCII
+or binary PLY up to 32 MiB, one million vertices and one million triangles. It reports a
+read error through the rejected promise. [Open a local file](quickstart-web.md#open-a-print-from-your-computer)
+shows how to display the message. The `/viewer` and `/react` entries accept glTF and GLB.
 
 On Apple, `ModelFormat.sniff(contentsOf:)` decides the format from the bytes first and the
 extension second, and `MeshAsset.load(contentsOf:)` opens the STL / OBJ / PLY / 3MF files.
@@ -177,7 +189,7 @@ unsupported model to GLB for Android or Web before loading it.
 
 ### Free browser tools (zero upload)
 
-- [3D Model Viewer & Inspector](https://sceneview.dev/view) — drop local `.stl`, `.3mf`, `.obj`, `.ply`, `.glb`, `.gltf`, or `.zip` files (or pass `?url=`) to check dimensions, volume and open edges, and export GLB or STL.
+- [3D Model Viewer & Inspector](https://sceneview.dev/view) — drop a file or pass `?url=`. View a `.splat` scan, or inspect a mesh (`.stl`, `.3mf`, `.obj`, `.ply`, `.glb`, `.gltf`, or `.zip`) and export GLB or STL.
 - [3MF Viewer](https://sceneview.dev/3mf-viewer/) — open a Bambu Studio, OrcaSlicer or PrusaSlicer project plate by plate, in its filament colors, measure each part and save it as STL or GLB.
 - [Free STL Viewer & Print Checker](https://sceneview.dev/stl-viewer/) — check overall dimensions in mm/cm/m/in, triangle count, open edges, and whether that size fits a Bambu Lab, Prusa, or Creality build volume, directly in browser memory.
 - [GLB ↔ STL / 3MF Converter](https://sceneview.dev/convert/) — turn `.stl`, `.3mf`, `.obj`, `.ply`, and `.gltf` + `.bin` into binary `.glb` for web/AR, or convert uncompressed `.glb` and `.gltf` models into scaled millimeter binary `.stl` for slicers.

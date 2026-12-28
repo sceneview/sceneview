@@ -1,7 +1,6 @@
 package io.github.sceneview.demo.demos.internal
 
 import io.github.sceneview.math.Rotation
-import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -261,32 +260,14 @@ internal object DemoMath {
     /** Inclusive range of the IBL-intensity slider, in lux. */
     val IBL_INTENSITY_RANGE: ClosedFloatingPointRange<Float> = 0f..10_000f
 
-    // ── ContactShadowPreviewDemo motion ──────────────────────────────────────
+    // ── ContactShadowPreviewDemo grounding attenuation ───────────────────────
 
-    /** One ground-to-ground hop of the grounded subject, in nanoseconds (2.6 s). */
-    const val CONTACT_BOUNCE_PERIOD_NANOS = 2_600_000_000L
-
-    /** Peak height of that hop, in metres. */
+    /** Reference elevation peak for grounding spread and opacity scaling, in metres. */
     const val CONTACT_BOUNCE_MAX_HEIGHT_METERS = 0.34f
 
     /**
-     * Height of the bouncing subject above the floor, [elapsedNanos] into the loop.
-     *
-     * The rectified sine is deliberate: `|sin|` has a non-zero slope at the zero crossings, so the
-     * subject visibly *strikes* the floor once per period instead of easing into it.
-     *
-     * The phase is reduced with integer math before the float conversion, so precision never
-     * degrades however long the demo runs. `t = 0` is ground contact, the pose QA mode freezes at.
-     */
-    fun bounceHeight(elapsedNanos: Long): Float {
-        if (elapsedNanos <= 0L) return 0f
-        val phase = (elapsedNanos % CONTACT_BOUNCE_PERIOD_NANOS).toFloat() / CONTACT_BOUNCE_PERIOD_NANOS.toFloat()
-        return CONTACT_BOUNCE_MAX_HEIGHT_METERS * abs(sin(PI.toFloat() * phase))
-    }
-
-    /**
      * Share of its opacity the contact shadow keeps when its subject is [height] metres up: `1` at
-     * contact, fading linearly to `0.45` at the top of the hop.
+     * contact, fading linearly to `0.45` at the reference peak.
      *
      * A contact shadow is an ambient-occlusion pool, densest at contact. The 0.45 is measured, not
      * a taste call: at 0.28 the pool was near-invisible on the light floor at the peak, and the
@@ -297,12 +278,12 @@ internal object DemoMath {
     /** Scale of the contact-shadow quad at [height]: `1` at contact, growing to `1.5` at the peak. */
     fun groundingSpread(height: Float): Float = 1f + 0.5f * lift(height)
 
-    /** [height] as a share of the hop's peak, in `0..1`. */
+    /** [height] as a share of the reference peak, in `0..1`. */
     private fun lift(height: Float): Float = (height / CONTACT_BOUNCE_MAX_HEIGHT_METERS).coerceIn(0f, 1f)
 
     /**
      * Horizontal offset `(dx, dz)`, in metres, of the contact shadow when its subject is [height]
-     * up: the base projected onto the ground along the key light's travel direction, that is
+     * up: the base projected onto the ground along the light's travel direction, that is
      * `height / |lightDirY|` along the light's horizontal component.
      *
      * The shadow's **path** is the strongest grounding cue there is (the "ball-in-a-box" illusion):
@@ -320,26 +301,5 @@ internal object DemoMath {
         if (vertical <= 1e-4f) return 0f to 0f
         val k = height / vertical
         return (lightDirX * k) to (lightDirZ * k)
-    }
-
-    /**
-     * Bob period of the floating twin, in nanoseconds (3.4 s). Longer than and non-harmonic with
-     * [CONTACT_BOUNCE_PERIOD_NANOS], so the two subjects read as independent.
-     */
-    const val CONTACT_FLOAT_PERIOD_NANOS = 3_400_000_000L
-
-    /** Peak bob deviation of the floating twin, in metres. */
-    const val CONTACT_FLOAT_BOB_METERS = 0.05f
-
-    /**
-     * Height of the floating twin's **centre** at [elapsedNanos]: a slow sine bob around [centerY].
-     *
-     * A plain sine where [bounceHeight] is a rectified one: the motion, not the missing shadow, is
-     * what reads as airborne (#2740). `t = 0` returns exactly [centerY], the pose QA mode freezes at.
-     */
-    fun floatHoverY(elapsedNanos: Long, centerY: Float): Float {
-        val phase = (elapsedNanos.coerceAtLeast(0L) % CONTACT_FLOAT_PERIOD_NANOS).toFloat() /
-            CONTACT_FLOAT_PERIOD_NANOS.toFloat()
-        return centerY + CONTACT_FLOAT_BOB_METERS * sin(2f * PI.toFloat() * phase)
     }
 }

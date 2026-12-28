@@ -75,11 +75,9 @@ open class Geometry internal constructor(
     internal fun detach(consumer: Consumer) = lifetime.detach(consumer)
 
     /**
-     * Releases the buffers, immediately, unless a node is still bound to this geometry — in which
-     * case this is a no-op and the last node to go releases them. Main-thread only.
-     *
-     * Nodes are the only references counted. A raw renderable that was lent [vertexBuffer] and
-     * [indexBuffer] (a `MeshNode`) is not: destroy it before, or in the same pass as, this call.
+     * Releases the buffers once the last bound node and any `rememberGeometry` have let go.
+     * A `MeshNode` borrowing [vertexBuffer] and [indexBuffer] does not count. Destroy it
+     * before releasing the buffers. Main-thread only.
      */
     internal fun destroy(engine: Engine) {
         val destroyed = lifetime.destroy(vertexBuffer to indexBuffer) { engine.release(it) }
@@ -256,6 +254,9 @@ open class Geometry internal constructor(
 
     /** What [vertexBuffer] and [indexBuffer] were sized for; a state that differs rebuilds them. */
     private var bufferLayout = GeometryBufferLayout.of(this.vertices, this.primitivesIndices)
+
+    /** A pending upload can already have different attributes in [vertices]. */
+    internal val hasNormals: Boolean get() = bufferLayout.hasNormals
 
     /**
      * Back-pressure on the uploads below, in place and rebuild alike: one in flight, the rest

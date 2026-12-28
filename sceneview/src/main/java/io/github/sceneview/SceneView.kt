@@ -6,6 +6,7 @@
 
 package io.github.sceneview
 
+import io.github.sceneview.camera.CameraPathPlayer
 import io.github.sceneview.core.model.ModelUnit
 
 import android.content.Context
@@ -19,6 +20,7 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -33,13 +35,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -67,7 +69,7 @@ import io.github.sceneview.gesture.Inertia
 import io.github.sceneview.gesture.MoveGestureDetector
 import io.github.sceneview.gesture.RotateGestureDetector
 import io.github.sceneview.gesture.ScaleGestureDetector
-import io.github.sceneview.gesture.replayHandedBackDown
+import io.github.sceneview.gesture.SceneTouchDispatcher
 import io.github.sceneview.gesture.wakeOnMoves
 import io.github.sceneview.loaders.EnvironmentLoader
 import io.github.sceneview.loaders.MaterialLoader
@@ -148,9 +150,8 @@ import io.github.sceneview.node.setEnvironmentLight
  * @param renderInvalidator     Escape hatch for scene changes the library cannot observe — a
  *                              Filament material or texture written directly. Use
  *                              [rememberRenderInvalidator] and call `requestRender()` after.
- * @param renderQuality         One-line preset applied to `view` ([RenderQuality.Default],
- *                              [RenderQuality.Adaptive], [RenderQuality.Cinematic], or
- *                              [RenderQuality.Performance]). [LocalRenderQuality] unless given.
+ * @param renderQuality         Preset for [view]. Inherits [LocalRenderQuality] ([RenderQuality.Default]
+ *                              unless provided). [RenderQuality.Adaptive] is experimental.
  * @param autoCenterContent     When `true` (default), the library translates all DSL [content]
  *                              nodes once — on the first frame their union bounding box is
  *                              non-empty — so the content centroid lands on the **world origin**
@@ -203,13 +204,22 @@ import io.github.sceneview.node.setEnvironmentLight
  * @param fillLightNode         Secondary fill light (softer ambient — opposite-side directional
  *                              at ~30% main intensity). Use [rememberFillLightNode] or pass `null`
  *                              for a single-light setup.
- * @param cameraNode            Active rendering camera. Use [rememberCameraNode].
+ * @param cameraNode            Active rendering camera. Use [rememberCameraNode]. Pass another one,
+ *                              remembered as well, to change the view: gestures then move that one.
+ *                              See [cameraManipulator]. Give each scene on screen its own camera: two
+ *                              scenes that move the same one never come to rest.
  * @param collisionSystem       Hit-testing and collision system. Use [rememberCollisionSystem].
  * @param cameraManipulator     Orbit/pan/zoom camera controller. Use [rememberCameraManipulator].
+ *                              The default one orbits the origin from where [cameraNode] stands.
+ *                              Each camera has its own, and finds it again when it comes back, unless
+ *                              you placed the camera elsewhere since. One that you pass moves whichever
+ *                              camera is active. `null` leaves the camera where you placed it, or
+ *                              where the animation of a glTF model moves it.
  *                              A camera pose written from [onFrame] is overwritten while a
  *                              manipulator is installed — see [onFrame].
- * @param viewNodeWindowManager The window manager given to each [SceneScope.ViewNode], from
- *                              [rememberViewNodeManager]. Its window then follows [lifecycle].
+ * @param viewNodeWindowManager Optional shared window for [SceneScope.ViewNode]. By default the first
+ *                              panel creates one. The scene uses a supplied window while [lifecycle]
+ *                              is resumed and leaves its destruction to the caller.
  * @param surfaceMirrorer       Mirrors every rendered frame to additional [android.view.Surface]s
  *                              — attach a `MediaRecorder` input surface for clean in-app video
  *                              recording (no MediaProjection). Use [rememberSurfaceMirrorer].
@@ -231,17 +241,9 @@ import io.github.sceneview.node.setEnvironmentLight
  *                              [renderInvalidator] after a change the library cannot observe.
  *                              A write here lands in the next frame, since this one is presented.
  *
- *                              **Driving the camera from `onFrame`:** On the next frame, an
- *                              installed [io.github.sceneview.gesture.CameraGestureDetector.CameraManipulator]
- *                              is updated, its `getTransform()` is called exactly once, and that
- *                              pose is passed through the camera-swap continuity resolver. The
- *                              resolved transform is written to [cameraNode] when it differs from
- *                              the camera's current transform, overwriting a scripted pose. Either
- *                              pass `cameraManipulator = null` while the script owns the camera, as
- *                              [applyCinematicOrbit] requires, or install a manipulator whose
- *                              `getTransform()` returns the pose you want — for example, a wrapper
- *                              around the default manipulator that returns `cameraNode.transform`
- *                              while the script owns the camera.
+ *                              For a timeline pass [cameraPath]. For a manual pose, as in
+ *                              [applyCinematicOrbit], pass `cameraManipulator = null`. Otherwise
+ *                              the manipulator overwrites the pose on its next update.
  * @param onAnimationFrame      Animation driver, called on each render-loop tick with a ready
  *                              surface before scene updates, even if the GPU declines to present.
  *                              A non-null callback wakes a parked scene and keeps
@@ -249,7 +251,8 @@ import io.github.sceneview.node.setEnvironmentLight
  *                              again. Subscribing queues a frame even if the callback is cleared
  *                              before [FrameRatePolicy.maxFps] permits presentation. Use this
  *                              for animation clocks or simulations, and [onFrame] to observe
- *                              presented frames. Disable [cameraManipulator] when driving the camera.
+ *                              presented frames. A [cameraPath] has already advanced here.
+ *                              Read its playhead to animate the rest of the scene in sync.
  * @param disallowParentIntercept Android View/Compose interop. Default `false`: a scrolling or
  *                              draggable parent (`verticalScroll`, `LazyColumn`, `HorizontalPager`,
  *                              a bottom sheet) may still intercept a drag that starts on the
@@ -261,6 +264,20 @@ import io.github.sceneview.node.setEnvironmentLight
  *                              from the next touch stream. Touches on an `isEditable = true` node
  *                              still go to the node, not the camera; this option only governs the
  *                              parent.
+ * @param stage                 Default [SceneStage.None]: nothing. [SceneStage.Studio] places the
+ *                              scene in the app: the screen shows behind the content, a soft
+ *                              shadow grounds it and a three-quarter view frames it. Your own
+ *                              light, camera or background replaces that part of the stage and
+ *                              leaves the others, see [SceneStage].
+ * @param cameraState           Use one [rememberSceneCameraState] per view to call
+ *                              [SceneCameraState.recenter] from a button or double tap.
+ *                              This leaves stage framing enabled.
+ * @param cameraPath            Drives this camera in world space, including on a paused seek.
+ *                              While attached, the player owns the pose even at the end. Camera
+ *                              gestures resume when you pass `null` and the camera glides back
+ *                              to its orbit. For an intro followed by orbit controls, use
+ *                              `cameraPath = player.takeUnless { it.isFinished }`.
+ *                              Node gestures, lighting and stage shadows stay in place.
  * @param content               Declare 3D scene content using the [SceneScope] composable DSL.
  */
 @OptIn(ExperimentalSceneViewApi::class)
@@ -271,8 +288,12 @@ fun SceneView(
      * Selects whether the backing surface is SurfaceView-based ([SurfaceType.Surface], renders
      * behind Compose, best performance) or TextureView-based ([SurfaceType.TextureSurface],
      * renders inline, supports alpha blending).
+     *
+     * `null`, the default, is a `SurfaceView`, or a `TextureView` when [stage] makes the view
+     * see-through. With `isOpaque = false` and no stage it stays a `SurfaceView`, which then lies
+     * over the window: the scene also covers what Compose draws in front of it.
      */
-    surfaceType: SurfaceType = SurfaceType.Surface,
+    surfaceType: SurfaceType? = null,
     /**
      * Provide your own instance if you want to share Filament resources between multiple views.
      */
@@ -298,9 +319,12 @@ fun SceneView(
      */
     view: View = rememberView(engine),
     /**
-     * Controls whether the render target is opaque or not. Default `true`.
+     * Controls whether the render target is opaque or not.
+     *
+     * `null`, the default, is opaque unless [stage] makes the view see-through. `true` keeps the
+     * background black, or the sky of [environment], and leaves the rest of the [stage].
      */
-    isOpaque: Boolean = true,
+    isOpaque: Boolean? = null,
     /**
      * How often the scene presents a frame. Default [FrameRatePolicy.OnDemand].
      *
@@ -358,8 +382,8 @@ fun SceneView(
      */
     renderInvalidator: RenderInvalidator? = null,
     /**
-     * Uses [LocalRenderQuality] unless specified. The default is [RenderQuality.Default].
-     * Choose [RenderQuality.Adaptive] to trade detail for speed during motion.
+     * [RenderQuality.Default] unless provided by [LocalRenderQuality]. An explicit preset wins.
+     * [RenderQuality.Adaptive] can lower resolution under the finger on a slow scene.
      */
     renderQuality: RenderQuality = LocalRenderQuality.current,
     /**
@@ -459,7 +483,7 @@ fun SceneView(
     /**
      * Defines the lighting environment and the skybox of the scene.
      */
-    environment: Environment = rememberEnvironment(environmentLoader, isOpaque = isOpaque),
+    environment: Environment = rememberEnvironment(environmentLoader, isOpaque = isOpaque ?: true),
     /**
      * Always add a direct light source since it is required for shadowing.
      * We highly recommend adding an [IndirectLight] as well.
@@ -483,12 +507,10 @@ fun SceneView(
     /**
      * Helper that enables camera interaction similar to sketchfab or Google Maps.
      */
-    cameraManipulator: CameraGestureDetector.CameraManipulator? = rememberDefaultCameraManipulator(
-        initialEyePosition = cameraNode.worldPosition
-    ),
+    cameraManipulator: CameraGestureDetector.CameraManipulator? =
+        rememberStageCameraManipulator(cameraNode),
     /**
-     * Used for [SceneScope.ViewNode] composables — manages the off-screen window attachment.
-     * Obtain with [rememberViewNodeManager].
+     * Optional override for the off-screen window shared by [SceneScope.ViewNode] composables.
      */
     viewNodeWindowManager: ViewNode.WindowManager? = null,
     /**
@@ -527,6 +549,16 @@ fun SceneView(
      * gestures instead of moving the camera.
      */
     disallowParentIntercept: Boolean = false,
+    /**
+     * [SceneStage.None], the default, sets nothing up. [SceneStage.Studio] gives the scene a
+     * see-through view, a soft ground shadow and a three-quarter framing. What you pass yourself
+     * replaces its part and leaves the others — see [SceneStage].
+     */
+    stage: SceneStage = SceneStage.None,
+    /** Use [rememberSceneCameraState] to return to the starting view without rebuilding the scene. */
+    cameraState: SceneCameraState? = null,
+    /** Play and scrub a world-space camera path. Remove it to return to the manipulator. */
+    cameraPath: CameraPathPlayer? = null,
     /**
      * Declare scene nodes using the [SceneScope] DSL.
      */
@@ -567,13 +599,49 @@ fun SceneView(
     // that tail, and it is what makes "stops drawing" mean "stops drawing the finished picture".
     val frameRateGate = remember(engine, view, renderer) { FrameRateGate() }
 
+    // ── Stage ─────────────────────────────────────────────────────────────────────────────────────
+    // Decided from the arguments as the caller wrote them; from here on the names below are what
+    // the stage resolved them to, so the rest of this function reads one set of values.
+    val callerManipulator = if (cameraPath == null) cameraManipulator else null
+    @Suppress("NAME_SHADOWING")
+    val autoFitContent = autoFitContent && cameraPath == null
+    val stageState = rememberStageState(
+        stage = stage,
+        surfaceType = surfaceType,
+        isOpaque = isOpaque,
+        engine = engine,
+        materialLoader = materialLoader,
+        modelLoader = modelLoader,
+        environment = environment,
+        cameraNode = cameraNode,
+        cameraManipulator = callerManipulator,
+        allowFraming = cameraPath == null,
+        nodeManager = nodeManager,
+        requestRender = frameRateGate::requestRender,
+    )
+    val stagedSeeThrough = stageState.plan.seeThrough
+    @Suppress("NAME_SHADOWING")
+    val environment = if (stagedSeeThrough && !environment.hasSky) {
+        // See-through: nothing is drawn behind the content, not even a transparent skybox.
+        remember(environment) { environment.copy(skybox = null) }
+    } else {
+        environment
+    }
+    @Suppress("NAME_SHADOWING")
+    val surfaceType = stageState.plan.surfaceType
+    @Suppress("NAME_SHADOWING")
+    val isOpaque = stageState.plan.isOpaque
+    @Suppress("NAME_SHADOWING")
+    val cameraManipulator = stageState.manipulatorOr(callerManipulator)
+    BindSceneCameraState(cameraState, stageState, cameraManipulator, frameRateGate, cameraPath != null)
+
     // Publish the gate to every [Node] in this scene. Nodes reach it through a registry keyed on
     // the Filament [Scene] they are attached to (see [SceneRenderInvalidators]) rather than a
     // back-reference threaded down the tree, because glTF sub-nodes are created by the loader and
     // never see the composable — `Node.attachedScene` is the one handle they all have.
     val sceneInvalidator = remember(engine, view, renderer) { RenderInvalidator() }
-    DisposableEffect(frameRateGate, sceneInvalidator, scene) {
-        sceneInvalidator.attach(frameRateGate)
+    DisposableEffect(frameRateGate, sceneInvalidator, scene, modelLoader) {
+        sceneInvalidator.attach(frameRateGate, view, modelLoader)
         SceneRenderInvalidators.register(scene, sceneInvalidator)
         // And by engine, for the one change no node announces: a geometry upload that had to
         // wait for the previous one and left from a Filament callback (#4365).
@@ -680,17 +748,19 @@ fun SceneView(
         view.blendMode = if (isOpaque) BlendMode.OPAQUE else BlendMode.TRANSLUCENT
         frameRateGate.requestRender()
     }
-
-    val adaptive = rememberAdaptiveQuality(renderQuality, scene, view, renderer, frameRatePolicy, frameRateGate)
-
+    val adaptive = rememberAdaptiveQuality(
+        renderQuality, scene, view, stagedSeeThrough, frameRatePolicy, frameRateGate
+    )
     // Keyed `LaunchedEffect` so the preset is reapplied ONLY when `renderQuality`
     // actually changes (#1078). The previous unkeyed `SideEffect` ran on every
     // recomposition and silently overwrote any post-Scene `view.colorGrading`,
     // `view.bloomOptions.strength`, etc. tweaks — breaking the contract documented
     // at `RenderQuality.kt`'s "Apply additional View tweaks AFTER calling this —
     // they will not be undone".
-    LaunchedEffect(view, renderQuality) {
-        view.applyRenderQuality(renderQuality)
+    LaunchedEffect(view, renderQuality, stagedSeeThrough) {
+        // A scene its stage made see-through takes its silhouettes from multisampling: FXAA
+        // reads the transparent black around the content, not the screen behind it.
+        view.applyStagedRenderQuality(renderQuality, stagedSeeThrough = stagedSeeThrough)
         // MSAA, FXAA, bloom, dynamic resolution: the same scene renders differently from now on.
         frameRateGate.requestRender()
     }
@@ -813,7 +883,10 @@ fun SceneView(
 
     // Enabling auto-fit at runtime has to wake the loop too: the fit pass only runs from inside a
     // presented frame, so a parked scene would keep the old framing until something else woke it.
-    LaunchedEffect(autoFitContent, framingPadding, fitMode, animationEnvelope) {
+    // A stage that takes the camera, or gives it back, changes the lens: the old fit is not one.
+    LaunchedEffect(
+        autoFitContent, framingPadding, fitMode, animationEnvelope, stageState.plan.framing
+    ) {
         autoFitState.reset()
         frameRateGate.requestRender()
     }
@@ -872,17 +945,18 @@ fun SceneView(
 
     // ── Lifecycle-aware rendering ─────────────────────────────────────────────────────────────────
 
+    val currentCameraPath = rememberUpdatedState(cameraPath)
+    CameraPathEffect(frameRateGate, cameraPath)
+
     // A StateFlow, not an AtomicBoolean: the render loop suspends on it while paused rather than
     // polling it (#5330), and reading `.value` never recomposes the call.
     val isResumed = remember {
         MutableStateFlow(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
     }
-    // Reference to the owner View (SurfaceView/TextureView) that the scene is attached to.
-    // Used by viewNodeWindowManager.resume() to locate the parent window for off-screen attachment.
-    val ownerViewRef = remember { AtomicReference<android.view.View?>(null) }
-    DisposableEffect(lifecycle, viewNodeWindowManager) {
+    DisposableEffect(lifecycle) {
         val observer = object : DefaultLifecycleObserver {
             override fun onResume(owner: LifecycleOwner) {
+                currentCameraPath.value?.resetFrameClock()
                 isResumed.value = true
                 // Coming back to the foreground is a push invalidation, and it has to be written
                 // here: `isResumed` is a plain StateFlow, deliberately not Compose state — the
@@ -893,23 +967,16 @@ fun SceneView(
                 // showed; on the paths where neither happens — a dialog dismissed over a still
                 // -attached surface — the scene stayed parked on a stale frame.
                 frameRateGate.requestRender()
-                // Attach the ViewNode off-screen window on resume. Without this, ViewNode instances
-                // render only a black rectangle because their backing Layout is never attached to
-                // android.view.WindowManager, meaning onLayout is never called and the
-                // SurfaceTexture stays at 0x0. See sceneview/sceneview#801.
-                ownerViewRef.get()?.let { ownerView ->
-                    viewNodeWindowManager?.resume(ownerView)
-                }
             }
             override fun onPause(owner: LifecycleOwner) {
                 isResumed.value = false
-                viewNodeWindowManager?.pause()
+                // A paused scene is not on screen: no model waits for its shader programs (#3717).
+                frameRateGate.restartPresenting()
             }
         }
         lifecycle.addObserver(observer)
         onDispose {
             lifecycle.removeObserver(observer)
-            viewNodeWindowManager?.pause()
         }
     }
 
@@ -922,13 +989,9 @@ fun SceneView(
     val lastPresentNanosRef = remember { AtomicLong(0L) }
     // Glides a runtime manipulator swap from the pose on screen instead of cutting to the new
     // manipulator's pose (see [CameraSwapContinuity]). Frame-thread confined.
-    val cameraSwapContinuity = remember { CameraSwapContinuity() }
+    val cameraSwapContinuity = stageState.swapContinuity
     val gestureDetector = remember(context) { GestureDetector(context = context, listener = null) }
     val cameraGestureDetectorRef = remember { AtomicReference<CameraGestureDetector?>(null) }
-
-    // Node that consumed the current gesture's ACTION_DOWN, and therefore owns the whole stream
-    // until it ends (#2845). See `touchDispatcher` below.
-    val capturedTouchNodeRef = remember { AtomicReference<Node?>(null) }
 
     // Last surface size pushed to the manipulator, packed as (width.toLong() shl 32) or height.
     // `0L` means "not sized yet". A manipulator's pan math is only correct once it has the real
@@ -944,12 +1007,12 @@ fun SceneView(
     // the manipulator actually changes, so the per-recomposition SideEffect doesn't make a
     // redundant JNI setViewport call every frame.
     val seededManipulatorRef = remember { AtomicReference<CameraGestureDetector.CameraManipulator?>(null) }
-
-    // True while the live touch stream is absorbed by an editable node. Double-tap recognition
-    // happens inside `gestureDetector`, which — unlike the camera detector — is fed even for
-    // editable nodes, so the built-in zoom needs this flag to honour the same gesture isolation
-    // the rest of the camera gestures get below (#3608).
-    val cameraGesturesAbsorbedRef = remember { AtomicBoolean(false) }
+    fun sizeManipulator() {
+        val manipulator = stageState.manipulatorOr(callerManipulator)
+        val size = view.viewport.let { CameraViewportSeed.packViewport(it.width, it.height) }
+        if (lastViewportRef.getAndSet(size) == size && seededManipulatorRef.get() === manipulator) return
+        seededManipulatorRef.set(manipulator.takeIf { CameraViewportSeed.seed(it, size) })
+    }
 
     // True between ACTION_DOWN and ACTION_UP/ACTION_CANCEL. A *pull* source for the frame gate
     // (see [isSceneFrameActive]): a finger held still on the screen sends no MotionEvent at all,
@@ -957,40 +1020,32 @@ fun SceneView(
     // finger and then have to wake on the next move — visible as a hitch at the start of a drag.
     val gestureInFlightRef = remember { AtomicBoolean(false) }
 
+    // The camera of the last composition, for the frame loop.
+    val activeCameraRef = remember { AtomicReference(cameraNode) }
+    // Who moves it: a camera path, the app or an orbit of the stage.
+    val driverRef = remember { AtomicReference<Any?>(null) }
+    // The one place where the scene goes from a camera or an orbit to another: before the next
+    // touch and the next frame. Read from the stage again, which has just let go of the old camera.
     SideEffect {
+        val manipulator = stageState.manipulatorOr(callerManipulator)
+        if (activeCameraRef.getAndSet(cameraNode) !== cameraNode) {
+            // Another camera starts as the first one did: fitted if the scene is, and at the pose
+            // of its manipulator, without a glide between the two.
+            autoFitState.reset()
+            cameraSwapContinuity.cutTo(manipulator)
+        }
+        // On one camera, the app's manipulator can be the same orbit wrapped anew at every
+        // recomposition, and a gesture goes on. An orbit of the stage always is another one.
+        val driver = cameraPath ?: if (manipulator === callerManipulator) cameraNode else manipulator
+        val handsOver = driverRef.getAndSet(driver) !== driver
+        cameraGestureDetectorRef.get()?.also {
+            if (handsOver) it.handOver(manipulator) else it.cameraManipulator = manipulator
+            it.viewportCoordinates = { ClippedViewports.get(view) }
+        }
+        sizeManipulator()
+        cameraNode.onViewportChanged = ::sizeManipulator
         gestureDetector.listener = onGestureListener
         gestureDetector.collisionSystem = collisionSystem
-        gestureDetector.onDoubleTapCamera = { event ->
-            if (!cameraGesturesAbsorbedRef.get()) {
-                cameraGestureDetectorRef.get()?.onDoubleTap(event)
-            }
-        }
-        cameraGestureDetectorRef.get()?.cameraManipulator = cameraManipulator
-        cameraGestureDetectorRef.get()?.viewportCoordinates = { ClippedViewports.get(view) }
-        val vp = view.viewport
-        val viewportSeed = CameraViewportSeed.packViewport(vp.width, vp.height)
-        if (lastViewportRef.get() != viewportSeed) {
-            lastViewportRef.set(viewportSeed)
-            seededManipulatorRef.set(null)
-        }
-        // Re-seed the (newly-swapped) manipulator with the current viewport so its pan/raycast
-        // math is correct from the first gesture, without waiting for a surface resize. Only when
-        // the instance changed — the surface-resize path keeps the same instance in sync.
-        if (cameraManipulator !== seededManipulatorRef.get()) {
-            if (CameraViewportSeed.seed(cameraManipulator, lastViewportRef.get())) {
-                seededManipulatorRef.set(cameraManipulator)
-            }
-        }
-    }
-
-    SideEffect {
-        cameraNode.onViewportChanged = {
-            val vp = view.viewport
-            val seed = CameraViewportSeed.packViewport(vp.width, vp.height)
-            if (lastViewportRef.getAndSet(seed) != seed) {
-                cameraManipulator?.setViewport(vp.width, vp.height)
-            }
-        }
     }
     DisposableEffect(cameraNode) {
         onDispose { cameraNode.onViewportChanged = null }
@@ -1004,75 +1059,32 @@ fun SceneView(
     // removed blanket `SideEffect` under another name.
     LaunchedEffect(cameraManipulator) {
         // A manipulator suspends auto-fit. Drop its node references without re-arming the gate.
-        if (cameraManipulator != null) autoFitState.playbackTracker.clear()
+        // The staged orbit is the exception: it comes from a framing, it does not replace one.
+        if (cameraManipulator != null && !stageState.plan.framing) {
+            autoFitState.playbackTracker.clear()
+        }
         frameRateGate.requestRender()
     }
 
-    // Common touch dispatcher — wired to both SurfaceView and TextureView via SceneRenderer.
-    //
-    // Gesture isolation: when the touch lands on an editable node, the camera gesture
-    // detector is skipped so the gesture is fully absorbed by the node. Without this,
-    // dragging/twisting/pinching an editable helmet would also orbit/pan/zoom the camera
-    // simultaneously (because both detectors received every event), making per-node
-    // editing feel "leaky" and unresponsive.
     // Both surface listeners outlive changes to the collision system and the app's callback.
     val currentCollisionSystem = rememberUpdatedState(collisionSystem)
     val currentOnTouchEvent = rememberUpdatedState(onTouchEvent)
+    val dispatchTouch = remember(gestureDetector) {
+        SceneTouchDispatcher(
+            gestureDetector,
+            hitTest = { event -> currentCollisionSystem.value.hitTest(event).firstOrNull { it.node.isTouchable } },
+            onTouchEvent = { event, hit -> currentOnTouchEvent.value?.invoke(event, hit) == true },
+            camera = cameraGestureDetectorRef::get,
+        )
+    }
     val touchDispatcher: (MotionEvent) -> Unit = { event ->
-        val hitResult = currentCollisionSystem.value.hitTest(event).firstOrNull { it.node.isTouchable }
-        val hitNode = hitResult?.node
-        // Touch-target capture (#2845): the node that consumed the ACTION_DOWN keeps the rest of
-        // the stream, even the events whose ray misses it. Without this, a press dragged off an
-        // interactive ViewNode would never receive its UP and would stay stuck pressed. Delivery
-        // only — `Node.onCapturedTouchEvent` defaults to `false`, so a node that does not opt in
-        // falls through to the untouched path below.
-        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-            // A new gesture supersedes a stream still held by an earlier one (it ended off-node,
-            // so no UP ever reached its owner). Let the old owner release its press, but never
-            // let it consume this DOWN: the new gesture belongs to whatever it hits now.
-            capturedTouchNodeRef.getAndSet(null)?.takeIf { it !== hitNode }?.onCapturedTouchEvent(event)
+        if (event.actionMasked == MotionEvent.ACTION_DOWN && stageState.plan.framing) {
+            stageState.onTouch()
         }
-        val capturedNode = capturedTouchNodeRef.get()?.takeIf { it !== hitNode }
-        var consumedByNode = false
-        // The raw callback keeps its absolute priority, capture or not.
-        if (currentOnTouchEvent.value?.invoke(event, hitResult) != true) {
-            consumedByNode = capturedNode?.onCapturedTouchEvent(event) == true ||
-                    (hitResult != null && hitNode?.onTouchEvent(event, hitResult) == true)
-            if (!consumedByNode) {
-                // Skip the camera detector when the touch is on an editable node — the node
-                // owns the gesture. We check the hit node's master `isEditable` (and not the
-                // per-axis flags) so a node that's "editable but with all axes locked" still
-                // absorbs the touch — locking an axis should freeze the node, not divert the
-                // gesture to the camera (that would surprise the user).
-                val absorbedByEditableNode = hitNode?.isEditable == true
-                // Published before `gestureDetector` runs: its double-tap callback fires from
-                // inside that call and reads this to apply the same isolation (#3608).
-                cameraGesturesAbsorbedRef.set(absorbedByEditableNode)
-                // A drag that started on an interactive ViewNode may just have been handed back
-                // (#4033): replay the DOWN the detectors never saw.
-                replayHandedBackDown(
-                    event, capturedTouchNodeRef.get(), hitResult, gestureDetector,
-                    cameraGestureDetectorRef.get(), absorbedByEditableNode,
-                )
-                gestureDetector.onTouchEvent(event, hitResult)
-                if (!absorbedByEditableNode) {
-                    cameraGestureDetectorRef.get()?.onTouchEvent(event)
-                } else if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-                    // The camera detector never sees this touch, but a finger on the screen still
-                    // stops a camera that is coasting from the previous flick.
-                    cameraGestureDetectorRef.get()?.stopInertia()
-                }
-            }
-        }
+        dispatchTouch(event)
         when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                capturedTouchNodeRef.set(hitNode.takeIf { consumedByNode })
-                gestureInFlightRef.set(true)
-            }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                capturedTouchNodeRef.set(null)
-                gestureInFlightRef.set(false)
-            }
+            MotionEvent.ACTION_DOWN -> gestureInFlightRef.set(true)
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> gestureInFlightRef.set(false)
         }
         // Every touch event invalidates, whatever it turned out to hit: the camera detector may
         // have started a fling, a node may have moved, a listener may have changed a material.
@@ -1106,11 +1118,7 @@ fun SceneView(
         sceneRenderer.surfaceMirrorer = surfaceMirrorer
         sceneRenderer.disallowParentIntercept = disallowParentIntercept
         sceneRenderer.onSurfaceResized = { _, _ ->
-            // Remember the size so a manipulator swapped in later (without a surface resize)
-            // can inherit it — see [lastViewportRef] (#2514).
-            val vp = view.viewport
-            lastViewportRef.set(CameraViewportSeed.packViewport(vp.width, vp.height))
-            cameraManipulator?.setViewport(vp.width, vp.height)
+            sizeManipulator()
             cameraNode.updateProjection()
             // The viewport just changed: whatever was on screen is the wrong size, and a parked
             // loop would keep it. Both callbacks run on the main thread (UiHelper), so writing
@@ -1135,6 +1143,7 @@ fun SceneView(
             }
         }
         sceneRenderer.onSurfaceDestroyed = {
+            currentCameraPath.value?.resetFrameClock()
             cameraGestureDetectorRef.set(null)
         }
     }
@@ -1148,8 +1157,7 @@ fun SceneView(
     // Keep the caller's onFrame lambda live across recompositions. LaunchedEffect captures its
     // body at launch time and never re-runs while (engine, renderer, view, scene) are stable, so
     // reading `onFrame` directly would pin the lambda from the very first composition — any caller
-    // that reads Compose state inside it (e.g. DebugOverlayDemo's `if (modelInstance != null) 1
-    // else 0`) would see only the initial null state, forever. rememberUpdatedState solves this by
+    // that reads Compose state inside it would see only the initial state. rememberUpdatedState solves this by
     // reading the ref inside the loop.
     val currentOnFrame = rememberUpdatedState(onFrame)
     val currentOnAnimationFrame = rememberUpdatedState(onAnimationFrame)
@@ -1162,7 +1170,9 @@ fun SceneView(
     // SideEffect above, but `getTransform()` keeps reading the old one and the camera
     // never moves. Reading through a state ref here makes the frame loop pick up
     // every recomposition without restarting.
-    val currentCameraManipulator = rememberUpdatedState(cameraManipulator)
+    // The caller's, not the stage's: the loop asks the stage for its own, which can have changed
+    // since the last recomposition.
+    val currentCameraManipulator = rememberUpdatedState(callerManipulator)
     // Read through a state ref so swapping `frameRatePolicy` at runtime is picked up by the
     // frame loop without restarting it.
     val currentFrameRatePolicy = rememberUpdatedState(frameRatePolicy)
@@ -1193,13 +1203,14 @@ fun SceneView(
     // frames before parking (#4436).
     val destroyQueue = remember(engine) { EngineDestroyQueue.of(engine) }
     val shouldRender = remember(
-        currentFrameRatePolicy, frameRateGate, currentOnAnimationFrame, destroyQueue
+        currentFrameRatePolicy, frameRateGate, currentOnAnimationFrame, currentCameraPath, destroyQueue
     ) {
         derivedStateOf {
             isSceneRenderingEnabled(
                 policy = currentFrameRatePolicy.value,
                 isDirty = frameRateGate.isDirty,
-                hasAnimationFrame = currentOnAnimationFrame.value != null
+                hasAnimationFrame = currentOnAnimationFrame.value != null ||
+                    currentCameraPath.value?.needsFrames == true
             ) || destroyQueue.hasPending
         }
     }
@@ -1241,6 +1252,8 @@ fun SceneView(
                     val policy = currentFrameRatePolicy.value
                     var cameraMoved = false
                     var cameraPending = false
+                    @Suppress("NAME_SHADOWING")
+                    val cameraNode = activeCameraRef.get()
                     val presented = sceneRenderer.renderFrame(
                         frameTimeNanos,
                         // Evaluated *after* the update block below has run, so every pull source
@@ -1251,24 +1264,22 @@ fun SceneView(
                         // it always runs, so loads, node ticks and the manipulator keep advancing
                         // whether or not the frame reaches the screen.
                         shouldPresent = {
-                            val gesture = gestureInFlightRef.get()
+                            val touching = gestureInFlightRef.get()
                             val loading = modelLoader.isLoading
-                            val coasting = gestureDetector.isCoasting
-                            val activeNode = frameActivity.hasActiveNode
-                            val animation = currentOnAnimationFrame.value != null
                             val active = isSceneFrameActive(
-                                gestureInFlight = gesture,
+                                gestureInFlight = touching,
                                 cameraMoved = cameraMoved,
                                 // A node edit coasting after release moves the scene with no
                                 // finger down and, in a scene with no manipulator, no camera.
-                                cameraPending = cameraPending || coasting,
-                                hasActiveNode = activeNode,
+                                cameraPending = cameraPending || gestureDetector.isCoasting,
+                                hasActiveNode = frameActivity.hasActiveNode,
                                 // Not `progress < 1f`: Filament reports 0 for a loader that was
                                 // never asked for an async load, which read as "loading" for the
                                 // lifetime of every procedural scene. See [isAsyncLoadPending].
                                 isLoading = loading,
                                 isMirroring = surfaceMirrorer?.mirroredSurfaces?.isNotEmpty() == true,
-                                hasAnimationFrame = animation,
+                                hasAnimationFrame = currentOnAnimationFrame.value != null ||
+                                    currentCameraPath.value?.needsFrames == true,
                                 // Exactly the condition of the work this guard waits for — the
                                 // same `if`s the update block above runs the passes under. See
                                 // [isFramingPending] for the two ways a looser guard held every
@@ -1277,9 +1288,10 @@ fun SceneView(
                                     autoCenterContent = currentAutoCenterContent.value,
                                     autoCenterPending = autoCenterState.isFramingPending,
                                     autoFitContent = currentAutoFitContent.value,
-                                    hasCameraManipulator =
-                                        currentCameraManipulator.value != null,
-                                    autoFitPending = autoFitState.isFramingPending
+                                    hasCameraManipulator = currentCameraManipulator.value != null,
+                                    autoFitPending = autoFitState.isFramingPending,
+                                    stageWantsFraming = stageState.wantsFraming
+                                        .takeIf { stageState.plan.framing }
                                 )
                             )
                             // The vote is a hint to the display, not a gate on this frame: it asks
@@ -1291,9 +1303,7 @@ fun SceneView(
                             )
                             // Both questions of [FrameRatePolicy] — the mode and the optional cap —
                             // in the order that keeps them independent. See [shouldPresentFrame].
-                            // A stationary camera can keep the gate awake for a countdown. Capture
-                            // actual invalidations before the gate consumes them and counts activity.
-                            val requested = adaptive != null && frameRateGate.isDirty
+                            val period = vsyncPeriodNanos(sceneRenderer.refreshRate)
                             val present = shouldPresentFrame(
                                 policy = policy,
                                 frameTimeNanos = frameTimeNanos,
@@ -1301,16 +1311,18 @@ fun SceneView(
                                 // The panel's *current* mode, not a constant and not its
                                 // ceiling: the cap can only be met on whole vsyncs, and on a
                                 // VRR panel which vsyncs those are changes under us.
-                                vsyncPeriodNanos = vsyncPeriodNanos(sceneRenderer.refreshRate)
+                                vsyncPeriodNanos = period
                             ) { frameRateGate.shouldRender(active, frameTimeNanos) }
-                            if (present) adaptive?.beforeFrame(
-                                frameTimeNanos,
-                                activeNode || animation || cameraMoved || coasting || policy is FrameRatePolicy.Continuous,
-                                requested, loading, interacting = gesture
-                            )
+                            // The stage can be baking a shadow, a path playing or an orbit waiting
+                            // to resume. Only a touch tells us how this scene drags.
+                            if (present) adaptive?.beforeFrame(touching, loading, frameRateGate.hasPresented, period)
                             present
                         }
                     ) {
+                        // Advance before the app animates actors at the same playhead. Write the
+                        // world pose after node updates, when a camera parent has finished moving.
+                        val player = currentCameraPath.value
+                        val pathPose = player?.sceneFrame(frameTimeNanos)
                         currentOnAnimationFrame.value?.invoke(frameTimeNanos)
                         // Before any node's onFrame: the animator commits this frame then find the
                         // TransformManager already sorted and reindex nothing (Engine.kt).
@@ -1357,8 +1369,31 @@ fun SceneView(
                         // on a stable diagonal within two frames and would frame a mid-glide pose.
                         val centreGliding =
                             currentAutoCenterContent.value && autoCenterState.isGliding
-                        if (currentAutoFitContent.value && currentCameraManipulator.value == null &&
-                            !centreGliding
+                        if (stageState.plan.framing) {
+                            // An explicit return can come from the second DOWN of a double tap, and
+                            // another camera under a finger that rests on the screen.
+                            if (!centreGliding && (!gestureInFlightRef.get() ||
+                                    stageState.recenterPending || stageState.attached)
+                            ) {
+                                val viewport = view.viewport
+                                stageState.frame(
+                                    fitState = autoFitState,
+                                    cameraNode = cameraNode,
+                                    contentRoots = if (currentAutoCenterContent.value) {
+                                        listOf(contentRoot)
+                                    } else {
+                                        childNodesRef.get()
+                                    },
+                                    autoCentered = currentAutoCenterContent.value,
+                                    framingPadding = currentFramingPadding.value,
+                                    fitMode = currentFitMode.value,
+                                    animationEnvelope = currentAnimationEnvelope.value,
+                                    viewportWidth = viewport.width,
+                                    viewportHeight = viewport.height,
+                                )
+                            }
+                        } else if (currentAutoFitContent.value &&
+                            currentCameraManipulator.value == null && !centreGliding
                         ) {
                             if (currentAutoCenterContent.value) {
                                 autoFitState.maybeFitAutoCentered(
@@ -1376,9 +1411,29 @@ fun SceneView(
                             }
                         }
 
-                        val manipulatorNow = currentCameraManipulator.value
-                        if (manipulatorNow == null) cameraSwapContinuity.clearSource()
+                        // The shadow goes where the content is this frame, framed or not.
+                        stageState.followGround(
+                            if (currentAutoCenterContent.value) {
+                                // Each object under the centring node has a shadow of its own.
+                                contentRoot.childNodes
+                            } else {
+                                childNodesRef.get()
+                            }
+                        )
+
+                        // Read from the stage, not from the last recomposition: the orbit it
+                        // has just homed on the framing drives this very frame.
+                        val manipulatorNow =
+                            stageState.manipulatorOr(currentCameraManipulator.value)
+                        if (manipulatorNow == null) cameraSwapContinuity.cutTo(player)
+                        if (player != null && pathPose != null) {
+                            val world = pathPose.transform()
+                            val local = cameraNode.parent?.getLocalTransform(world) ?: world
+                            cameraMoved = local != cameraNode.transform
+                            if (cameraMoved) cameraNode.moveFor(player, local)
+                        }
                         manipulatorNow?.let { manipulator ->
+                            stageState.resumeOrbit(cameraNode, manipulator)
                             manipulator.update(frameDelta)
                             // A manipulator swapped in at runtime glides from the pose on screen
                             // onto its own live pose instead of cutting to it.
@@ -1388,8 +1443,12 @@ fun SceneView(
                                 livePose = manipulator.getTransform(),
                                 deltaSeconds = frameDelta,
                                 canBlend = lastPresentNanosRef.get() != 0L,
-                                shownPose = { cameraNode.transform }
+                                shownPose = { cameraNode.worldTransform }
                             )
+                            // A manipulator gives a pose in the world. A camera under another node, as
+                            // those of a glTF model are, is written in the frame of that node.
+                            val localTransform =
+                                cameraNode.parent?.getLocalTransform(transform) ?: transform
                             // A fling sends no MotionEvent while it decelerates, and Filament's
                             // manipulator exposes no "is still moving". Comparing the transform it
                             // produces against the previous frame's is the only signal there is —
@@ -1398,7 +1457,7 @@ fun SceneView(
                             // `Node.onTransformChanged`, but that fires one frame *after* the
                             // motion it reports, so the settle tail is what keeps the last frame
                             // of a fling on screen rather than a frame behind.
-                            cameraMoved = transform != cameraNode.transform
+                            cameraMoved = localTransform != cameraNode.transform
                             // The manipulator's own answer for what motion cannot show: an ease in
                             // flight, or a turntable counting down to take the camera back three
                             // seconds after the last gesture. That countdown advances from
@@ -1422,7 +1481,7 @@ fun SceneView(
                             // Skipping the write also spares a `setTransform` JNI call and three
                             // decompositions per frame on a camera that is standing still.
                             if (cameraMoved) {
-                                cameraNode.transform = transform
+                                cameraNode.moveFor(manipulator, localTransform)
                             }
                         }
                     }
@@ -1448,8 +1507,8 @@ fun SceneView(
                     // blank surface, which is the bug this guards (#3109).
                     if (presented) {
                         frameRateGate.didRender(frameTimeNanos)
+                        adaptive?.presented(frameTimeNanos)
                         lastPresentNanosRef.set(frameTimeNanos)
-                        adaptive?.afterFrame()
                     }
 
                     lastFrameTimeNanosRef.set(frameTimeNanos)
@@ -1460,48 +1519,57 @@ fun SceneView(
 
     // ── Surface view ──────────────────────────────────────────────────────────────────────────────
 
-    when (surfaceType) {
-        SurfaceType.Surface -> AndroidView(
-            modifier = modifier,
-            factory = { ctx ->
-                SurfaceView(ctx).also { sv ->
-                    sceneRenderer.attachToSurfaceView(sv, isOpaque, ctx, display, touchDispatcher)
-                    // Record the owner view so the ViewNode off-screen WindowManager can attach to
-                    // its parent window once the lifecycle is RESUMED.
-                    ownerViewRef.set(sv)
-                    if (isResumed.value) viewNodeWindowManager?.resume(sv)
-                }
-            },
-            update = {}
-        )
+    // Keep the content and any Compose overlays in the surface's bounds, including when
+    // the caller places this view in a Row or sizes it with a modifier.
+    Box(modifier) {
+        when (surfaceType) {
+            // Up to Android 11, a SurfaceView opens its hole in the window by clearing the whole
+            // canvas, and Compose does not clip an AndroidView: without this clip, all that the app
+            // drew before the scene is erased. It comes last, so the caller's modifier still draws
+            // outside the bounds.
+            SurfaceType.Surface -> AndroidView(
+                modifier = Modifier.fillMaxSize().clipToBounds(),
+                factory = { ctx ->
+                    SurfaceView(ctx).also { sv ->
+                        sceneRenderer.attachToSurfaceView(sv, isOpaque, ctx, display, touchDispatcher)
+                    }
+                },
+                update = {}
+            )
 
-        SurfaceType.TextureSurface -> AndroidView(
-            modifier = modifier,
-            factory = { ctx ->
-                TextureView(ctx).also { tv ->
-                    sceneRenderer.attachToTextureView(tv, isOpaque, ctx, display, touchDispatcher)
-                    ownerViewRef.set(tv)
-                    if (isResumed.value) viewNodeWindowManager?.resume(tv)
-                }
-            },
-            update = {}
-        )
-    }
-
-    // ── DSL content ───────────────────────────────────────────────────────────────────────────────
-
-    if (content != null) {
-        val scope = remember(engine, modelLoader, materialLoader, environmentLoader, nodeManager) {
-            SceneScope(
-                engine = engine,
-                modelLoader = modelLoader,
-                materialLoader = materialLoader,
-                environmentLoader = environmentLoader,
-                _nodes = scopeChildNodes,
-                nodeRemover = nodeManager::removeNode
+            SurfaceType.TextureSurface -> AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = { ctx ->
+                    TextureView(ctx).also { tv ->
+                        sceneRenderer.attachToTextureView(tv, isOpaque, ctx, display, touchDispatcher)
+                    }
+                },
+                update = {}
             )
         }
-        scope.content()
+
+        // ── DSL content ───────────────────────────────────────────────────────────────────────────────
+
+        ProvideViewNodeHost(viewNodeWindowManager, lifecycle, cameraNode) {
+            if (content == null) return@ProvideViewNodeHost
+            val scope = remember(engine, modelLoader, materialLoader, environmentLoader, nodeManager) {
+                SceneScope(
+                    engine = engine,
+                    modelLoader = modelLoader,
+                    materialLoader = materialLoader,
+                    environmentLoader = environmentLoader,
+                    _nodes = scopeChildNodes,
+                    nodeRemover = nodeManager::removeNode
+                )
+            }
+            Box(Modifier.matchParentSize()) {
+                ProvideSceneStats(frameRateGate, frameActivity) {
+                    sceneRenderer.ProvideSceneAudio(cameraNode, lifecycle) {
+                        sceneRenderer.ProvideHotspots { scope.content() }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -1511,67 +1579,34 @@ fun SceneView(
  * Asynchronously loads a GLB, glTF, STL, OBJ, PLY or 3MF [ModelInstance] from [assetFileLocation].
  * Gaussian splats (`.ply`, `.spz`, `.splat`) load with [rememberSplatCloud].
  *
- * Returns `null` while loading is in progress or after a failure (logged), then triggers
- * recomposition once the model is ready. Use [rememberModelLoadState] to distinguish loading
- * from failure, show the error and offer a retry. For conditional node declarations:
+ * Keep this call and the scene in place when the user picks a different file. The same
+ * [ModelInstance] stays on screen while the replacement loads and if it fails (logged).
+ * Use [rememberModelLoadState] for progress and errors on a single request.
+ *
  * ```kotlin
  * SceneView {
- *     rememberModelInstance(modelLoader, "models/helmet.glb")?.let { instance ->
+ *     rememberModelInstance(modelLoader, selectedPath)?.let { instance ->
  *         ModelNode(modelInstance = instance, scaleToUnits = 0.5f)
  *     }
  * }
  * ```
  *
- * **Lifecycle & ownership.** This composable owns the [ModelInstance] it produces (and the backing
- * glTF [Model] — a bundle of Filament textures, vertex/index buffers and materials). When
- * [assetFileLocation] changes, the previously produced instance's `Model` is destroyed
- * (`modelLoader.destroyModel(it.model)`) and the new asset is loaded; the old `Model` is also
- * destroyed when this composable leaves the composition. Disposal order relative to a consuming
- * [SceneScope.ModelNode] is **not** guaranteed: Compose forgets effects in reverse registration
- * order only within one composition, and a node declared in a child composition (a
- * `SubcomposeLayout` slot such as Material3's `Scaffold`, the common case) may detach *after* the
- * `Model` is destroyed. Either order is safe — `Node.destroy()` only touches entity ids and
- * `destroyModel` tolerates already-freed assets — so the renderables are never left dangling.
- * A key change right after the load returns, while the textures are still decoding, is safe too:
- * `destroyModel` cancels that model's pending texture load before freeing it.
- * Only a model that finished loading is disposed here: a load cancelled by a key change, or one
- * that failed, after `ModelLoader` created the `Model` has the loader destroy it before the load
- * ends. An external resource of a `.gltf` that cannot be read is logged and skipped, so the model
- * shows without it. The [ModelLoader]
- * does **not** dedupe by path — each call creates a fresh, independent `Model`; re-loading the same
- * path is a new GPU allocation, not a cache hit. For a model you manage imperatively (outside this
- * composable's keyed lifecycle), use [ModelLoader.loadModelInstanceAsync] and call
- * [ModelLoader.destroyModel] yourself.
+ * This call owns the model. A switch briefly holds both models' buffers, materials and
+ * textures. The old model is released after the swap, a superseded load is canceled, and
+ * leaving composition or changing loaders releases everything this call owns. Each load
+ * creates a separate model, even for the same path. Never keep a replaced instance.
  *
  * @param modelLoader       The [ModelLoader] to use.
  * @param assetFileLocation Path to the model file relative to the `assets` folder. A location
  *                          with a scheme (`https://…`, `file://…`, `content://…`) is loaded
  *                          from there instead, exactly as the `fileLocation` overload does.
- * @return                  `null` while the first load is in progress or after a failure; the loaded
- *                         [ModelInstance] once ready. When [assetFileLocation] changes,
- *                         the previous value is kept until the new one is ready —
- *                         `produceState` retains its last value across key changes and
- *                         only its producer coroutine is restarted — so callers that
- *                         show a loading state on `null` must wrap the call in
- *                         `key(location) { rememberModelInstance(...) }` to observe
- *                         `null` during a switch (see #3900).
+ * @return The last successful load, or `null` until the first success.
  */
 @Composable
 fun rememberModelInstance(
     modelLoader: ModelLoader,
     assetFileLocation: String
-): ModelInstance? {
-    // A positional `rememberModelInstance(modelLoader, "https://…")` resolves to THIS overload —
-    // Kotlin prefers the candidate with no defaulted parameter — and it only reads `assets/`, so
-    // the URL form llms.txt documents silently rendered nothing. Anything with a scheme is a
-    // location, not an asset path: hand it to the URL-capable overload (which sends scheme-less
-    // paths back here, so the two never loop).
-    if (android.net.Uri.parse(assetFileLocation).scheme != null) {
-        return rememberModelInstance(modelLoader, fileLocation = assetFileLocation)
-    }
-    // Every overload shares the `unit` overload's single body, so they load, log and dispose alike.
-    return rememberModelInstance(modelLoader, assetFileLocation, unit = null)
-}
+): ModelInstance? = rememberModelInstance(modelLoader, assetFileLocation, unit = null)
 
 /**
  * Creates and remembers a [ModelInstance] loaded from any file location including remote URLs.
@@ -1581,27 +1616,12 @@ fun rememberModelInstance(
  * - File URIs: `"file:///sdcard/model.glb"`
  * - HTTP/HTTPS URLs: `"https://example.com/model.glb"`
  *
- * For asset paths (no scheme), delegates to the asset-path overload.
- * For URLs, downloads the file on IO and creates the model on Main.
- * Returns `null` while loading or after a failure (logged). Use [rememberModelLoadState] to
- * distinguish loading from failure, show the error and offer a retry.
- *
- * **Lifecycle & ownership.** Like the asset overload, this composable owns the produced
- * [ModelInstance] and its backing [Model]: the previous model is destroyed when [fileLocation]
- * changes and on leave-composition, in no guaranteed order relative to a consuming
- * [SceneScope.ModelNode] — safe either way. The [ModelLoader] does not dedupe by path — each
- * distinct [fileLocation] is a fresh
- * GPU allocation. See the asset-path overload for details.
+ * The location can switch between assets and URLs at the same call site. As with the
+ * asset overload, this call owns the instance and keeps it until a replacement succeeds.
  *
  * @param modelLoader  The [ModelLoader] to use.
  * @param fileLocation Path, URI, or URL to the GLB, glTF, STL, OBJ, PLY or 3MF file.
- * @return             `null` while the first load is in progress or after a failure; the loaded
- *                    [ModelInstance] once ready. When [fileLocation] changes, the previous
- *                    value is kept until the new one is ready (see the asset-path overload:
- *                    `produceState` retains its last value across key changes), so callers
- *                    that show a loading state on `null` must wrap the call in
- *                    `key(location) { rememberModelInstance(...) }` to observe `null`
- *                    during a switch (see #3900).
+ * @return The last successful load, or `null` until the first success.
  */
 @Composable
 fun rememberModelInstance(
@@ -1610,30 +1630,13 @@ fun rememberModelInstance(
     resourceResolver: (resourceFileName: String) -> String = {
         ModelLoader.getFolderPath(fileLocation, it)
     }
-): ModelInstance? {
-    val uri = android.net.Uri.parse(fileLocation)
-    // Fast path: plain asset file name (no scheme) → use synchronous asset reader. The delegate
-    // owns its own per-key disposal, so no extra DisposableEffect is added on this branch.
-    if (uri.scheme == null) {
-        return rememberModelInstance(modelLoader, assetFileLocation = fileLocation)
-    }
-    // URL / file URI / content URI → the suspend loadModelInstance, which handles http(s).
-    return rememberModelInstance(modelLoader, fileLocation, unit = null, resourceResolver)
-}
+): ModelInstance? = rememberModelInstance(modelLoader, fileLocation, unit = null, resourceResolver = resourceResolver)
 
 /**
- * Open a supported model at its real size. [unit] overrides unitless STL/OBJ/PLY only; GLB/glTF
- * remain metres and 3MF keeps its declared unit.
- *
- * This is the body every `rememberModelInstance` overload shares (they pass `unit = null`), so all
- * of them behave alike: the result is `null` while loading and on failure, the failure logged (a
- * file in no supported format by [ModelLoader], with the `UnsupportedModelFormat` message); a glTF that requires an extension gltfio cannot
- * load is logged and loaded anyway, and the instance is returned before its textures finish
- * decoding, as [ModelLoader.loadModelInstance] does. To show typed failures, refuse such a glTF or
- * wait for its textures, use [rememberModelLoadState] instead.
- *
- * This composable owns and destroys the loaded model when the location or unit changes, and when
- * it leaves the composition. See the asset-path overload for lifecycle details.
+ * Open a model at its real size. [unit] overrides unitless STL/OBJ/PLY only.
+ * All overloads use the same composition slot, including when a location changes schemes.
+ * [ModelLoader.loadModelInstance] logs unsupported glTF extensions and returns before textures
+ * finish decoding. For a strict load with texture progress, use [rememberModelLoadState].
  */
 @Composable
 fun rememberModelInstance(
@@ -1641,34 +1644,15 @@ fun rememberModelInstance(
     fileLocation: String,
     unit: ModelUnit?,
     resourceResolver: (String) -> String = { ModelLoader.getFolderPath(fileLocation, it) },
-): ModelInstance? {
-    val instance = produceState<ModelInstance?>(
-        initialValue = null,
-        key1 = modelLoader,
-        key2 = fileLocation,
-        key3 = unit,
-    ) {
-        // The `suspend` load: bytes read on IO, 3MF/STL/OBJ/PLY → GLB and WebP → PNG converted on
-        // Default, only the Filament calls on Main (produceState's context). Converting in this
-        // coroutine ran all of it on the main thread.
-        value = loadOrNull("rememberModelInstance", fileLocation) {
-            modelLoader.loadModelInstance(fileLocation, unit, resourceResolver)
-        }
-    }.value
-    // `produceState` only cancels the producer coroutine on a key change — it never destroys the
-    // previously produced [ModelInstance]/[Model], which otherwise stays in `ModelLoader.models`
-    // (GPU-resident) until the whole loader is torn down (#2459). Keying a [DisposableEffect] on the
-    // produced value fires `onDispose` for the *previous* instance on a key swap and on
-    // leave-composition. No ordering with the consuming `ModelNode`'s `NodeLifecycle.onDispose` is
-    // relied on: reverse-registration forgetting holds within ONE composition, and the node usually
-    // lives in a child one (a `SubcomposeLayout` slot), so it may detach after `destroyModel` ran.
-    // Safe either way — `Node.destroy()` is entity-id arithmetic and `safeDestroyModel` is
-    // `runCatching`-guarded (#2954). `onDispose` runs on the composition (main) thread, satisfying
-    // the Filament JNI contract.
-    DisposableEffect(instance) {
-        onDispose { instance?.let { modelLoader.destroyModel(it.model) } }
+): ModelInstance? = rememberRetainedResource(
+    owner = modelLoader,
+    fileLocation,
+    unit,
+    release = { modelLoader.destroyModel(it.model) },
+) {
+    loadOrNull("rememberModelInstance", fileLocation) {
+        modelLoader.loadModelInstance(fileLocation, unit, resourceResolver)
     }
-    return instance
 }
 
 // ── Engine / resource lifecycle helpers ──────────────────────────────────────────────────────────
@@ -1861,7 +1845,7 @@ fun rememberModelLoader(
  * assets) and provides factory methods for creating `MaterialInstance`s — e.g.
  * `createColorInstance(color, metallic, roughness)` for a quick PBR material.
  *
- * The loader is required by geometry nodes (`CubeNode`, `SphereNode`, etc.) and `ImageNode`.
+ * For a colored shape, write `SphereNode(color = Color.Red)`. The scene supplies its own loader.
  *
  * @param engine  The Filament [Engine] that owns the material instances.
  * @param context Android context used to open bundled material assets. Defaults to [LocalContext].
@@ -2194,12 +2178,15 @@ fun rememberCollisionSystem(
  * - [onDoubleTap] — double-tap on a node or empty space
  * - [onMove] / [onMoveBegin] / [onMoveEnd] — drag gesture on a node
  * - [onRotate] / [onRotateBegin] / [onRotateEnd] — two-finger rotate gesture
- * - [onScale] / [onScaleBegin] / [onScaleEnd] — pinch-to-scale gesture
+ * - [onScale] / [onScaleBegin] / [onScaleEnd] — pinch-to-scale gesture; `detector.scaleFactor` is
+ *   the step since the previous call: multiply the current size by it, not the size at the start.
+ *   To resize a node with a pinch, set `isEditable = true` and leave its scale alone here: SceneView
+ *   already resizes the editable node, the touched one or a node above it, and every step would count
+ *   twice
  *
  * ```kotlin
  * onGestureListener = rememberOnGestureListener(
  *     onDoubleTap  = { _, node -> node?.apply { scale *= 2.0f } },
- *     onScale      = { detector, _, node -> node?.apply { scale *= detector.scaleFactor } },
  *     onMove       = { _, e, node -> node?.apply { position += ... } }
  * )
  * ```
@@ -2387,20 +2374,14 @@ fun rememberOnGestureListener(
  *
  * ### Going back to the start
  *
- * Change [key] to rebuild the manipulator at its starting pose: `SceneView` glides the camera
- * back over ~0.6 s. The classic "double-tap to reset the view", with no `key { }` block around
- * the call — the built-in double-tap zoom is turned off so it does not start before the glide:
+ * Use [SceneCameraState.recenter] from a button or a double tap to keep the same orbit.
  *
  * ```kotlin
- * var resets by remember { mutableIntStateOf(0) }
+ * val camera = rememberSceneCameraState()
  * SceneView(
- *     cameraManipulator = rememberCameraManipulator(
- *         orbitHomePosition = Position(x = 0f, y = 0.5f, z = 2.45f),
- *         key = resets,
- *     ).apply {
- *         (this as? CameraGestureDetector.DefaultCameraManipulator)?.isDoubleTapZoomEnabled = false
- *     },
- *     onGestureListener = rememberOnGestureListener(onDoubleTap = { _, _ -> resets++ }),
+ *     cameraState = camera,
+ *     cameraManipulator = rememberCameraManipulator(orbitHomePosition = Position(y = 0.5f, z = 2.45f)),
+ *     onGestureListener = rememberOnGestureListener(onDoubleTap = { _, _ -> camera.recenter() }),
  * )
  * ```
  *
@@ -2410,7 +2391,7 @@ fun rememberOnGestureListener(
  *                          you Filament's `(0, 0, 1)`: `SceneView`'s own default manipulator
  *                          passes `cameraNode.worldPosition`, i.e. `(0, 0.4, 2.75)` ≈ 2.78 m for
  *                          the default [CameraNode]. The built-in double tap toggles between a
- *                          close-up and this position; change [key] to go back to it from code.
+ *                          close-up and this position. Use [SceneCameraState.recenter] from code.
  *                          A new value rebuilds the manipulator (compared by value).
  * @param targetPosition    Point in world space the camera orbits around and initially looks at
  *                          (optional; defaults to the origin). Does not affect the distance.
@@ -2422,8 +2403,8 @@ fun rememberOnGestureListener(
  *                          [CameraGestureDetector.DefaultCameraManipulator]. Never rebuilds it.
  * @param key               Any value, like the key of `remember(key) { }`: when it changes, the
  *                          manipulator is rebuilt by [creator] at its starting pose and the camera
- *                          glides back there. Use it to reset the view, or to make a new [creator]
- *                          take effect. `null` (the default) never triggers a rebuild on its own.
+ *                          glides back there. Use it to make a new [creator] take effect.
+ *                          `null` (the default) never triggers a rebuild on its own.
  * @param creator           Factory for the manipulator. Override to set a custom orbit speed, etc.
  *                          Called again whenever [orbitHomePosition], [targetPosition] or [key]
  *                          changes — not when only the lambda instance changes.
@@ -2496,20 +2477,12 @@ fun rememberCameraManipulator(
 )
 
 /**
- * Creates and remembers a [ViewNode.WindowManager] required by [SceneScope.ViewNode].
+ * Creates a separate off-screen window for [SceneScope.ViewNode]. Usually just write
+ * `ViewNode { Button(onClick = onClick) { Text("Use gold") } }`. To share a custom manager,
+ * pass it once to `SceneView(viewNodeWindowManager = manager)` or to `ARSceneView`.
  *
- * `ViewNode` renders Compose UI content onto a 3D plane by attaching an off-screen `Window`
- * to the window manager. This helper creates that window manager and destroys it on disposal.
- *
- * ```kotlin
- * val windowManager = rememberViewNodeManager()
- *
- * SceneView {
- *     ViewNode(windowManager = windowManager) {
- *         Card { Text("Hello from 3D!") }
- *     }
- * }
- * ```
+ * The deprecated `ViewNode(windowManager = manager)` overload keeps the pre-4.87 defaults.
+ * This helper attaches the window to the activity and destroys it on disposal.
  *
  * @param context Android context used to attach the off-screen window. Defaults to [LocalContext].
  * @param creator Factory for the window manager.
@@ -2599,6 +2572,269 @@ private fun ScenePreview(modifier: Modifier) {
     }
 }
 
+/** Keep calls compiled before `cameraPath` linking with their original defaults. */
+@Deprecated(
+    "Binary-compatibility overload. Use the SceneView overload that takes `cameraPath`.",
+    level = DeprecationLevel.HIDDEN,
+)
+@Suppress("LongParameterList")
+@Composable
+fun SceneView(
+    modifier: Modifier = Modifier,
+    surfaceType: SurfaceType? = null,
+    engine: Engine = rememberEngine(),
+    modelLoader: ModelLoader = rememberModelLoader(engine),
+    materialLoader: MaterialLoader = rememberMaterialLoader(engine),
+    environmentLoader: EnvironmentLoader = rememberEnvironmentLoader(engine),
+    view: View = rememberView(engine),
+    isOpaque: Boolean? = null,
+    frameRatePolicy: FrameRatePolicy = FrameRatePolicy.OnDemand(),
+    renderInvalidator: RenderInvalidator? = null,
+    renderQuality: RenderQuality = RenderQuality.Default,
+    autoCenterContent: Boolean = true,
+    autoFitContent: Boolean = false,
+    framingPadding: Float = DEFAULT_FRAMING_PADDING,
+    fitMode: FitMode? = null,
+    animationEnvelope: AnimationEnvelope? = null,
+    contentPadding: PaddingValues = PaddingValues(0.dp),
+    clipToContentPadding: Boolean = false,
+    renderer: Renderer = rememberRenderer(engine),
+    scene: Scene = rememberScene(engine),
+    environment: Environment = rememberEnvironment(environmentLoader, isOpaque = isOpaque ?: true),
+    mainLightNode: LightNode? = rememberEnvironmentMainLight(engine, environment),
+    fillLightNode: LightNode? = rememberEnvironmentFillLight(engine, environment),
+    cameraNode: CameraNode = rememberCameraNode(engine),
+    collisionSystem: CollisionSystem = rememberCollisionSystem(view),
+    cameraManipulator: CameraGestureDetector.CameraManipulator? =
+        rememberStageCameraManipulator(cameraNode),
+    viewNodeWindowManager: ViewNode.WindowManager? = null,
+    surfaceMirrorer: SurfaceMirrorer? = null,
+    onGestureListener: GestureDetector.OnGestureListener? = rememberOnGestureListener(),
+    onTouchEvent: ((e: MotionEvent, hitResult: HitResult?) -> Boolean)? = null,
+    activity: ComponentActivity? = LocalContext.current as? ComponentActivity,
+    lifecycle: Lifecycle = LocalLifecycleOwner.current.lifecycle,
+    onFrame: ((frameTimeNanos: Long) -> Unit)? = null,
+    onAnimationFrame: ((frameTimeNanos: Long) -> Unit)? = null,
+    disallowParentIntercept: Boolean = false,
+    stage: SceneStage = SceneStage.None,
+    cameraState: SceneCameraState? = null,
+    content: (@Composable SceneScope.() -> Unit)? = null
+) = SceneView(
+    modifier = modifier,
+    surfaceType = surfaceType,
+    engine = engine,
+    modelLoader = modelLoader,
+    materialLoader = materialLoader,
+    environmentLoader = environmentLoader,
+    view = view,
+    isOpaque = isOpaque,
+    frameRatePolicy = frameRatePolicy,
+    renderInvalidator = renderInvalidator,
+    renderQuality = renderQuality,
+    autoCenterContent = autoCenterContent,
+    autoFitContent = autoFitContent,
+    framingPadding = framingPadding,
+    fitMode = fitMode,
+    animationEnvelope = animationEnvelope,
+    contentPadding = contentPadding,
+    clipToContentPadding = clipToContentPadding,
+    renderer = renderer,
+    scene = scene,
+    environment = environment,
+    mainLightNode = mainLightNode,
+    fillLightNode = fillLightNode,
+    cameraNode = cameraNode,
+    collisionSystem = collisionSystem,
+    cameraManipulator = cameraManipulator,
+    viewNodeWindowManager = viewNodeWindowManager,
+    surfaceMirrorer = surfaceMirrorer,
+    onGestureListener = onGestureListener,
+    onTouchEvent = onTouchEvent,
+    activity = activity,
+    lifecycle = lifecycle,
+    onFrame = onFrame,
+    onAnimationFrame = onAnimationFrame,
+    disallowParentIntercept = disallowParentIntercept,
+    stage = stage,
+    cameraState = cameraState,
+    cameraPath = null,
+    content = content,
+)
+
+/** Keep calls compiled before [SceneCameraState] linking with their original defaults. */
+@Deprecated(
+    "Binary-compatibility overload. Use the SceneView overload that takes `cameraState`.",
+    level = DeprecationLevel.HIDDEN,
+)
+@Suppress("LongParameterList")
+@Composable
+fun SceneView(
+    modifier: Modifier = Modifier,
+    surfaceType: SurfaceType? = null,
+    engine: Engine = rememberEngine(),
+    modelLoader: ModelLoader = rememberModelLoader(engine),
+    materialLoader: MaterialLoader = rememberMaterialLoader(engine),
+    environmentLoader: EnvironmentLoader = rememberEnvironmentLoader(engine),
+    view: View = rememberView(engine),
+    isOpaque: Boolean? = null,
+    frameRatePolicy: FrameRatePolicy = FrameRatePolicy.OnDemand(),
+    renderInvalidator: RenderInvalidator? = null,
+    renderQuality: RenderQuality = RenderQuality.Default,
+    autoCenterContent: Boolean = true,
+    autoFitContent: Boolean = false,
+    framingPadding: Float = DEFAULT_FRAMING_PADDING,
+    fitMode: FitMode? = null,
+    animationEnvelope: AnimationEnvelope? = null,
+    contentPadding: PaddingValues = PaddingValues(0.dp),
+    clipToContentPadding: Boolean = false,
+    renderer: Renderer = rememberRenderer(engine),
+    scene: Scene = rememberScene(engine),
+    environment: Environment = rememberEnvironment(environmentLoader, isOpaque = isOpaque ?: true),
+    mainLightNode: LightNode? = rememberEnvironmentMainLight(engine, environment),
+    fillLightNode: LightNode? = rememberEnvironmentFillLight(engine, environment),
+    cameraNode: CameraNode = rememberCameraNode(engine),
+    collisionSystem: CollisionSystem = rememberCollisionSystem(view),
+    cameraManipulator: CameraGestureDetector.CameraManipulator? =
+        rememberStageCameraManipulator(cameraNode),
+    viewNodeWindowManager: ViewNode.WindowManager? = null,
+    surfaceMirrorer: SurfaceMirrorer? = null,
+    onGestureListener: GestureDetector.OnGestureListener? = rememberOnGestureListener(),
+    onTouchEvent: ((e: MotionEvent, hitResult: HitResult?) -> Boolean)? = null,
+    activity: ComponentActivity? = LocalContext.current as? ComponentActivity,
+    lifecycle: Lifecycle = LocalLifecycleOwner.current.lifecycle,
+    onFrame: ((frameTimeNanos: Long) -> Unit)? = null,
+    onAnimationFrame: ((frameTimeNanos: Long) -> Unit)? = null,
+    disallowParentIntercept: Boolean = false,
+    stage: SceneStage = SceneStage.None,
+    content: (@Composable SceneScope.() -> Unit)? = null
+) = SceneView(
+    modifier = modifier,
+    surfaceType = surfaceType,
+    engine = engine,
+    modelLoader = modelLoader,
+    materialLoader = materialLoader,
+    environmentLoader = environmentLoader,
+    view = view,
+    isOpaque = isOpaque,
+    frameRatePolicy = frameRatePolicy,
+    renderInvalidator = renderInvalidator,
+    renderQuality = renderQuality,
+    autoCenterContent = autoCenterContent,
+    autoFitContent = autoFitContent,
+    framingPadding = framingPadding,
+    fitMode = fitMode,
+    animationEnvelope = animationEnvelope,
+    contentPadding = contentPadding,
+    clipToContentPadding = clipToContentPadding,
+    renderer = renderer,
+    scene = scene,
+    environment = environment,
+    mainLightNode = mainLightNode,
+    fillLightNode = fillLightNode,
+    cameraNode = cameraNode,
+    collisionSystem = collisionSystem,
+    cameraManipulator = cameraManipulator,
+    viewNodeWindowManager = viewNodeWindowManager,
+    surfaceMirrorer = surfaceMirrorer,
+    onGestureListener = onGestureListener,
+    onTouchEvent = onTouchEvent,
+    activity = activity,
+    lifecycle = lifecycle,
+    onFrame = onFrame,
+    onAnimationFrame = onAnimationFrame,
+    disallowParentIntercept = disallowParentIntercept,
+    stage = stage,
+    cameraState = null,
+    content = content,
+)
+
+/**
+ * The `SceneView` of the versions before [SceneStage]. A caller compiled against it keeps the
+ * rendering it was built with: opaque black background, no ground, the camera where it is put.
+ */
+@Deprecated(
+    "Binary-compatibility overload. Use the SceneView overload that takes `stage`.",
+    level = DeprecationLevel.HIDDEN,
+)
+@Suppress("LongParameterList")
+@Composable
+fun SceneView(
+    modifier: Modifier = Modifier,
+    surfaceType: SurfaceType = SurfaceType.Surface,
+    engine: Engine = rememberEngine(),
+    modelLoader: ModelLoader = rememberModelLoader(engine),
+    materialLoader: MaterialLoader = rememberMaterialLoader(engine),
+    environmentLoader: EnvironmentLoader = rememberEnvironmentLoader(engine),
+    view: View = rememberView(engine),
+    isOpaque: Boolean = true,
+    frameRatePolicy: FrameRatePolicy = FrameRatePolicy.OnDemand(),
+    renderInvalidator: RenderInvalidator? = null,
+    renderQuality: RenderQuality = RenderQuality.Default,
+    autoCenterContent: Boolean = true,
+    autoFitContent: Boolean = false,
+    framingPadding: Float = DEFAULT_FRAMING_PADDING,
+    fitMode: FitMode? = null,
+    animationEnvelope: AnimationEnvelope? = null,
+    contentPadding: PaddingValues = PaddingValues(0.dp),
+    clipToContentPadding: Boolean = false,
+    renderer: Renderer = rememberRenderer(engine),
+    scene: Scene = rememberScene(engine),
+    environment: Environment = rememberEnvironment(environmentLoader, isOpaque = isOpaque),
+    mainLightNode: LightNode? = rememberEnvironmentMainLight(engine, environment),
+    fillLightNode: LightNode? = rememberEnvironmentFillLight(engine, environment),
+    cameraNode: CameraNode = rememberCameraNode(engine),
+    collisionSystem: CollisionSystem = rememberCollisionSystem(view),
+    cameraManipulator: CameraGestureDetector.CameraManipulator? = rememberDefaultCameraManipulator(cameraNode),
+    viewNodeWindowManager: ViewNode.WindowManager? = null,
+    surfaceMirrorer: SurfaceMirrorer? = null,
+    onGestureListener: GestureDetector.OnGestureListener? = rememberOnGestureListener(),
+    onTouchEvent: ((e: MotionEvent, hitResult: HitResult?) -> Boolean)? = null,
+    activity: ComponentActivity? = LocalContext.current as? ComponentActivity,
+    lifecycle: Lifecycle = LocalLifecycleOwner.current.lifecycle,
+    onFrame: ((frameTimeNanos: Long) -> Unit)? = null,
+    onAnimationFrame: ((frameTimeNanos: Long) -> Unit)? = null,
+    disallowParentIntercept: Boolean = false,
+    content: (@Composable SceneScope.() -> Unit)? = null
+) = SceneView(
+    modifier = modifier,
+    surfaceType = surfaceType,
+    engine = engine,
+    modelLoader = modelLoader,
+    materialLoader = materialLoader,
+    environmentLoader = environmentLoader,
+    view = view,
+    isOpaque = isOpaque,
+    frameRatePolicy = frameRatePolicy,
+    renderInvalidator = renderInvalidator,
+    renderQuality = renderQuality,
+    autoCenterContent = autoCenterContent,
+    autoFitContent = autoFitContent,
+    framingPadding = framingPadding,
+    fitMode = fitMode,
+    animationEnvelope = animationEnvelope,
+    contentPadding = contentPadding,
+    clipToContentPadding = clipToContentPadding,
+    renderer = renderer,
+    scene = scene,
+    environment = environment,
+    mainLightNode = mainLightNode,
+    fillLightNode = fillLightNode,
+    cameraNode = cameraNode,
+    collisionSystem = collisionSystem,
+    cameraManipulator = cameraManipulator,
+    viewNodeWindowManager = viewNodeWindowManager,
+    surfaceMirrorer = surfaceMirrorer,
+    onGestureListener = onGestureListener,
+    onTouchEvent = onTouchEvent,
+    activity = activity,
+    lifecycle = lifecycle,
+    onFrame = onFrame,
+    onAnimationFrame = onAnimationFrame,
+    disallowParentIntercept = disallowParentIntercept,
+    stage = SceneStage.None,
+    content = content,
+)
+
 /**
  * Binary-compatibility overload preserving the JVM descriptor published before `onAnimationFrame`
  * was added. Calls without an animation driver keep their existing cadence.
@@ -2635,9 +2871,7 @@ fun SceneView(
     fillLightNode: LightNode? = rememberEnvironmentFillLight(engine, environment),
     cameraNode: CameraNode = rememberCameraNode(engine),
     collisionSystem: CollisionSystem = rememberCollisionSystem(view),
-    cameraManipulator: CameraGestureDetector.CameraManipulator? = rememberDefaultCameraManipulator(
-        initialEyePosition = cameraNode.worldPosition
-    ),
+    cameraManipulator: CameraGestureDetector.CameraManipulator? = rememberDefaultCameraManipulator(cameraNode),
     viewNodeWindowManager: ViewNode.WindowManager? = null,
     surfaceMirrorer: SurfaceMirrorer? = null,
     onGestureListener: GestureDetector.OnGestureListener? = rememberOnGestureListener(),
@@ -2721,9 +2955,7 @@ fun SceneView(
     fillLightNode: LightNode? = rememberEnvironmentFillLight(engine, environment),
     cameraNode: CameraNode = rememberCameraNode(engine),
     collisionSystem: CollisionSystem = rememberCollisionSystem(view),
-    cameraManipulator: CameraGestureDetector.CameraManipulator? = rememberDefaultCameraManipulator(
-        initialEyePosition = cameraNode.worldPosition
-    ),
+    cameraManipulator: CameraGestureDetector.CameraManipulator? = rememberDefaultCameraManipulator(cameraNode),
     viewNodeWindowManager: ViewNode.WindowManager? = null,
     surfaceMirrorer: SurfaceMirrorer? = null,
     onGestureListener: GestureDetector.OnGestureListener? = rememberOnGestureListener(),
@@ -2803,9 +3035,7 @@ fun Scene(
     fillLightNode: LightNode? = rememberEnvironmentFillLight(engine, environment),
     cameraNode: CameraNode = rememberCameraNode(engine),
     collisionSystem: CollisionSystem = rememberCollisionSystem(view),
-    cameraManipulator: CameraGestureDetector.CameraManipulator? = rememberDefaultCameraManipulator(
-        initialEyePosition = cameraNode.worldPosition
-    ),
+    cameraManipulator: CameraGestureDetector.CameraManipulator? = rememberDefaultCameraManipulator(cameraNode),
     viewNodeWindowManager: ViewNode.WindowManager? = null,
     onGestureListener: GestureDetector.OnGestureListener? = rememberOnGestureListener(),
     onTouchEvent: ((e: MotionEvent, hitResult: HitResult?) -> Boolean)? = null,

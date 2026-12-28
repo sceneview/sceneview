@@ -1,6 +1,7 @@
 package io.github.sceneview.demo
 
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
@@ -24,6 +25,21 @@ class DemoSubjectFramingTest {
         cover = PaddingValues(top = chromeTop, bottom = bottom.dp),
         sceneHeight = height,
     )
+
+    @Test
+    fun `a side column adds to the physical cutouts on the correct side`() {
+        for (direction in LayoutDirection.entries) {
+            val padding = demoContentPadding(
+                cover = PaddingValues(top = chromeTop, end = 360.dp, bottom = 24.dp),
+                sceneHeight = 426.dp, left = 32.dp, right = 12.dp, statusBar = 24.dp,
+                compactHeight = true, direction = direction,
+            )
+            val rtl = direction == LayoutDirection.Rtl
+            assertEquals(if (rtl) 392.dp else 32.dp, padding.calculateLeftPadding(direction))
+            assertEquals(if (rtl) 12.dp else 372.dp, padding.calculateRightPadding(direction))
+            assertEquals(548f / 378f, demoFreeAspect(952.dp, 426.dp, padding), 0.0001f)
+        }
+    }
 
     @Test
     fun `with room to spare the cover is handed over as it is`() {
@@ -170,30 +186,30 @@ class DemoSubjectFramingTest {
 
     @Test
     fun `upright the pendulum is fitted around its hinge, whatever its ceiling`() {
-        val upright = pendulumSubject(pivotHeight = 1.4f, swingExtent = 1.9f, ceiling = 0.6f, strip = false)
+        val upright = pendulumSubject(pivotHeight = 1.4f, swingExtent = 1.9f, ceiling = 0.6f, includeStand = false)
         assertEquals(1.9f, upright.extentY, 0f)
         assertEquals(1.4f, upright.centerY, 0f)
     }
 
     @Test
     fun `in a strip the pendulum is fitted from the floor to its ceiling`() {
-        val strip = pendulumSubject(pivotHeight = 1.4f, swingExtent = 1.9f, ceiling = 0.6f, strip = true)
+        val strip = pendulumSubject(pivotHeight = 1.4f, swingExtent = 1.9f, ceiling = 0.6f, includeStand = true)
         assertEquals(2f, strip.extentY, 0.000001f)
         assertEquals(1f, strip.centerY, 0.000001f)
     }
 
     @Test
     fun `in a strip the fit never passes the disc the arms can reach, nor stops below the hinge`() {
-        val past = pendulumSubject(pivotHeight = 1.4f, swingExtent = 1.9f, ceiling = 3f, strip = true)
+        val past = pendulumSubject(pivotHeight = 1.4f, swingExtent = 1.9f, ceiling = 3f, includeStand = true)
         assertEquals(1.4f + 0.95f, past.extentY, 0.000001f)
-        val below = pendulumSubject(pivotHeight = 1.4f, swingExtent = 1.9f, ceiling = -0.4f, strip = true)
+        val below = pendulumSubject(pivotHeight = 1.4f, swingExtent = 1.9f, ceiling = -0.4f, includeStand = true)
         assertEquals(1.4f, below.extentY, 0.000001f)
     }
 
     @Test
     fun `in a strip arms that hang below the floor are fitted down to their lowest point`() {
         // A hinge lower than the arms are long: the foot of the fit is the bottom of the swing.
-        val strip = pendulumSubject(pivotHeight = 0.5f, swingExtent = 1.9f, ceiling = 0.2f, strip = true)
+        val strip = pendulumSubject(pivotHeight = 0.5f, swingExtent = 1.9f, ceiling = 0.2f, includeStand = true)
         assertEquals(0.2f + 0.95f, strip.extentY, 0.000001f)
         assertEquals(0.5f + (0.2f - 0.95f) / 2f, strip.centerY, 0.000001f)
     }
@@ -208,5 +224,80 @@ class DemoSubjectFramingTest {
         assertEquals(330.dp, settledSheetCover(measured = 330.dp, windowHeight = 914.dp, expanded = true))
         // A window not measured yet takes nothing away.
         assertEquals(330.dp, settledSheetCover(measured = 330.dp, windowHeight = 0.dp, expanded = false))
+    }
+
+    @Test
+    fun `portrait studio backdrop centers in the area above the bottom band`() {
+        val layout = demoStudioBackdropLayout(
+            widthPx = 1080f,
+            heightPx = 2400f,
+            leftPx = 0f,
+            topPx = 180f,
+            rightPx = 0f,
+            bottomPx = 600f,
+        )
+        assertEquals(540f, layout.center.x, 0.001f)
+        assertEquals(990f, layout.center.y, 0.001f)
+        assertEquals(540f, layout.radius, 0.001f)
+    }
+
+    @Test
+    fun `opening settings moves the light without shrinking it on a phone or tablet`() {
+        for ((width, height) in listOf(412f to 915f, 1280f to 800f)) {
+            fun light(bottom: Float) = demoStudioBackdropLayout(width, height, 0f, 80f, 0f, bottom)
+            val closed = light(180f)
+            val open = light(height - 200f)
+            assertEquals(minOf(width, height) / 2f, closed.radius, 0.001f)
+            assertEquals(closed.radius, open.radius, 0.001f)
+            assertEquals(140f, open.center.y, 0.001f)
+            assertTrue(open.center.y < closed.center.y)
+        }
+    }
+
+    @Test
+    fun `landscape studio backdrop centers behind the scene pane when a column covers the right`() {
+        val layout = demoStudioBackdropLayout(
+            widthPx = 2400f,
+            heightPx = 1080f,
+            leftPx = 120f,
+            topPx = 80f,
+            rightPx = 900f,
+            bottomPx = 0f,
+        )
+        assertEquals(810f, layout.center.x, 0.001f)
+        assertEquals(580f, layout.center.y, 0.001f)
+        assertEquals(540f, layout.radius, 0.001f)
+    }
+
+    @Test
+    fun `rtl landscape studio backdrop centers behind the right scene pane`() {
+        val layout = demoStudioBackdropLayout(
+            widthPx = 2400f,
+            heightPx = 1080f,
+            leftPx = 900f,
+            topPx = 80f,
+            rightPx = 120f,
+            bottomPx = 0f,
+        )
+        assertEquals(1590f, layout.center.x, 0.001f)
+        assertEquals(580f, layout.center.y, 0.001f)
+        assertEquals(540f, layout.radius, 0.001f)
+    }
+
+    @Test
+    fun `studio backdrop clamps extreme padding to the visible scene floor`() {
+        val clamped = demoStudioBackdropLayout(
+            widthPx = 1000f,
+            heightPx = 500f,
+            leftPx = 0f,
+            topPx = 0f,
+            rightPx = 950f,
+            bottomPx = 0f,
+        )
+        val expectedVisibleWidth = 1000f * DEMO_MIN_VISIBLE_FRACTION
+        assertEquals(expectedVisibleWidth / 2f, clamped.center.x, 0.001f)
+        assertEquals(250f, clamped.center.y, 0.001f)
+        assertEquals(250f, clamped.radius, 0.001f)
+        assertEquals(DemoStudioBackdropLayout(Offset.Zero, 1f), demoStudioBackdropLayout(0f, 500f, 0f, 0f, 0f, 0f))
     }
 }

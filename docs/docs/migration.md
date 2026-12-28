@@ -29,6 +29,458 @@ support the project on [Open Collective](https://opencollective.com/sceneview).
 
 ---
 
+## SceneView 4.87.x → 4.88 (Android)
+
+### Exhaustive `when` on `RenderQuality` ([#6160](https://github.com/sceneview/sceneview/pull/6160))
+
+If your `when` lists every preset without an `else`, add `RenderQuality.Adaptive`. Group it with
+`RenderQuality.Default` for the initial look. Mark code that names the new entry with
+`@OptIn(ExperimentalSceneViewApi::class)`. Existing scenes keep their default.
+
+### Frame stats and model thumbnails
+
+- Replace `rememberDebugStats()`, its `onFrame` call and the sibling `DebugOverlay(stats)` with [`DebugOverlay()`](recipes/debug-overlay.md) inside `SceneView` or `ARSceneView`. Remove the utility imports. Custom displays use `DebugOverlay { stats -> … }` and read `stats.isIdle` as a property.
+- The content of `SceneView { }` and `ARSceneView { }` is laid out over the surface. A `Text` written there, in a scene placed in a `Column`, used to land below the scene: it now shows on top of it.
+- For an image, replace the thumbnail state switch with [`ModelThumbnail(path, contentDescription = name, modifier)`](recipes/model-thumbnails.md). The lower-level snapshot functions remain available.
+
+### Play a camera path
+
+Replace manual `advanceFrame` and `applyPose` calls with [`SceneView(cameraPath = player)`](recipes/camera-path.md).
+Keep the player attached to scrub the last frame. For an intro followed by orbit controls, use
+`cameraPath = player.takeUnless { it.isFinished }`. If you passed every argument positionally, name the last one `content = …`.
+
+### Spatial audio follows the screen and camera
+
+Remove the lifecycle effect and the per-frame camera listener update. Sounds now pause when the
+screen stops, even in already compiled callers. Pass `pauseOnStop = false` to manage playback
+yourself. If you passed lambdas by position, name them `apply = …` and `content = …`.
+A trailing lambda still works.
+
+`AudioListener(AudioListenerSource.Anchor(node))` now follows the node's world pose.
+`setSpatialAudioListenerPose` still sets a global pose, even before a scene opens.
+Use `AudioListener()` in a scene to return to its camera.
+
+### `SceneStage.Studio` stays when you pass a camera or a light ([#6261](https://github.com/sceneview/sceneview/pull/6261))
+
+In a call with a `stage`, your `environment`, lights, `cameraNode`, `cameraManipulator` or `isOpaque`
+now replace their own part and leave the rest. Before, any of them turned the whole stage off, and
+most scenes went black.
+
+```kotlin
+// Your light and your camera. The screen behind and the shadow stay.
+SceneView(stage = SceneStage.Studio, mainLightNode = sun, cameraNode = camera) { ModelNode(instance) }
+```
+
+Remove what you had added to get the background back. If you prefer the 4.87 rendering:
+
+- **To drop the whole stage,** remove `stage` from the call.
+- **If the scene has its own floor or shadow,** pass `SceneStage(groundShadow = false)`.
+- **If you want the direct `SurfaceView`,** pass `surfaceType = SurfaceType.Surface`. The background is
+  then black, or the sky of your environment.
+- **If you leave the camera where `rememberCameraNode(engine)` puts it,** the stage frames the scene
+  with it, through a 37 mm lens instead of 28 mm. A `focalLength` you set is kept, and a camera that
+  your code moves gets its own lens back. Pass `SceneStage(framing = false)` to keep the camera there.
+
+A scene on the stage that already passed `surfaceType = SurfaceType.Surface` stands on black: its ground
+is now the one of a dark screen, with a faint light around the shadow, in the light theme too.
+`SceneStage(darkBackground = false)` brings the other one back.
+
+### Another `cameraNode` is the one that gestures move ([#6269](https://github.com/sceneview/sceneview/pull/6269))
+
+When a `SceneView` changed `cameraNode`, it showed the new camera but its manipulator and its fit
+stayed on the first one, so a drag did nothing on screen. The camera you pass is now the one that
+moves, as if the scene had started with it: the default orbit turns it around the origin, from where
+it stands. Each camera keeps its own orbit, and finds it again when you go back to it, unless you
+placed the camera elsewhere since. Remember your cameras, so that they are the same ones when they
+come back.
+
+- **If the other camera must stay still, or your code moves it,** pass `cameraManipulator = null` with
+  it. The other camera then needs the orbit it had by default, from where it starts:
+
+```kotlin
+// Read once: the camera moves with its orbit.
+val home = remember(freeCamera) { freeCamera.worldPosition }
+val orbit = rememberCameraManipulator(orbitHomePosition = home)
+SceneView(
+    cameraNode = if (playing) filmCamera else freeCamera,
+    cameraManipulator = if (playing) null else orbit,
+) { ModelNode(instance) }
+```
+
+- **With `autoFitContent = true` and no manipulator,** the other camera is fitted to the content too:
+  leave `autoFitContent` to `false` while a camera must stay where you placed it. A stage frames only
+  a camera that you have not placed, and `SceneStage(framing = false)` frames none.
+- **If you pass one manipulator for several cameras,** it moves the one on screen, which takes its
+  view, and a gesture under way goes on from one to the other. Pass one manipulator per camera to
+  keep a view for each.
+- **If your manipulator holds a camera,** as `FovZoomCameraManipulator` does, create it in
+  `remember(cameraNode) { … }`. Kept for another camera, it still zooms the first one, and fails once
+  that one is destroyed.
+- **If two scenes on screen show the same camera,** give each its own, or pass
+  `cameraManipulator = null` to one of them. Two manipulators that move one camera draw without end.
+
+### A camera under another node is no longer moved twice ([#6269](https://github.com/sceneview/sceneview/pull/6269))
+
+A manipulator gives a pose in the world. It was applied in the frame of the camera's parent, so a
+camera under a node that is moved, turned or scaled, as those of `ModelNode.cameraNodes` are, was not
+where you had placed it. It now shows what it sees from there.
+
+- **If the model animates its camera,** pass `cameraManipulator = null`: the default orbit holds the
+  camera where it was.
+- **If you counted on it to orbit around a node that moves,** put the orbit in the frame of that node
+  yourself:
+
+```kotlin
+class CarriedOrbit(
+    private val orbit: CameraGestureDetector.CameraManipulator,
+    private val carrier: Node,
+) : CameraGestureDetector.CameraManipulator by orbit {
+    override fun getTransform() = carrier.worldTransform * orbit.getTransform()
+}
+
+val orbit = rememberCameraManipulator()
+val invalidator = rememberRenderInvalidator()
+SceneView(
+    cameraNode = camera,
+    cameraManipulator = remember(orbit, carrier) { CarriedOrbit(orbit, carrier) },
+    renderInvalidator = invalidator,
+) { ModelNode(instance) }
+```
+
+  Remember it as above: the scene glides to each new manipulator, so one built at every recomposition
+  starts that glide again and holds the view back. When your code moves the orbit, with
+  `orbit.recenter()` for example, call `invalidator.requestRender()` after it: a scene at rest only
+  sees the moves of the library's own manipulators.
+
+### The cameras and lights of a glTF model follow the nodes above them ([#6275](https://github.com/sceneview/sceneview/pull/6275))
+
+`ModelNode.cameraNodes` and `lightNodes` ignored the nodes the file has above them, so a camera or a
+light under a node that is moved, turned, scaled or animated was somewhere else. They now hang on that
+node, as the meshes do, and their `parent` is no longer the `ModelNode`.
+
+If your code corrected this by writing their `position` or `transform` in the frame of the model, remove
+that code, or write `worldTransform` instead. A camera or a light directly under the scene of the file
+does not change.
+
+A camera under a scaled node also draws without that scale, as glTF asks: its `near` and `far` are in
+meters, whatever the scale above it.
+
+---
+
+## SceneView 4.86.x → 4.87 (Android)
+
+### `ViewNode` no longer needs a window manager ([#6254](https://github.com/sceneview/sceneview/pull/6254))
+
+`ViewNode(windowManager = manager)` keeps its behavior and compiles with a deprecation warning. If
+warnings fail your build, add `@Suppress("DEPRECATION")` at those calls while you migrate.
+
+```kotlin
+SceneView {
+    ViewNode { Button(onClick = { useGold() }) { Text("Use gold") } }
+}
+```
+
+Remove the manager and the theme you repeated inside the panel. Four things differ from the old form:
+
+- **Size** depends on the scene. At scale 1, `SceneView` uses 250 dp per meter and `ARSceneView`
+  uses 600 dp per meter at the root and under anchors. To keep the size you had at 250 pixels
+  per meter, remove the `1f / density` factor from `scale` or multiply a fixed scale by the
+  test phone's density. In AR, multiply the result by 2.4.
+  For example, `Scale(0.2f)` at density 3 becomes `Scale(0.6f)` in 3D or `Scale(1.44f)` in AR.
+  An explicit `apply = { pxPerUnits = 500f }` still fixes the number of pixels per meter.
+- **Direction:** the panel faces the camera. For a fixed sign, pass `rotation = Rotation(x = 0f)` or your
+  own angles. If you passed both a rotation and a camera target, omit the rotation to keep following the
+  target. `cameraPositionProvider` no longer takes `null`: `rotation` alone switches between the two.
+
+    ```kotlin
+    // Before: rotation = Rotation(y = 30f),
+    //         cameraPositionProvider = if (faceCamera) ({ cameraNode.worldPosition }) else null
+    ViewNode(
+        rotation = if (faceCamera) null else Rotation(y = 30f),
+        cameraPositionProvider = { cameraNode.worldPosition },
+    ) { Text("Gold") }
+    ```
+
+- **Placement:** directly inside `ARSceneView`, a panel without `position` appears one meter in front
+  of the camera on its first tracked frame and stays there. The old form put it at the world origin:
+  pass `position = Position(z = 0f)` to keep that. With the front camera, always pass a `position`.
+- **Light:** the panel keeps its UI colors. For scene lighting, set `unlit = false`.
+
+If you have a custom window, pass `viewNodeWindowManager` only to the scene.
+
+---
+
+## SceneView 4.85.x → 4.86 (Android)
+
+### `cameraExposure` is deprecated, `objectExposure` is in stops ([#792](https://github.com/sceneview/sceneview/issues/792))
+
+`ARSceneView(cameraExposure = …)` still compiles, with a warning, and still sends its value to
+Filament on an absolute scale that draws lit objects white. Remove it, then add `objectExposure`
+only if the objects are too dark or too bright. The old number has no meaning in stops: do not
+copy it.
+
+```kotlin
+// 4.86: 0f changes nothing, 1f doubles the exposure of the lit objects, -1f halves it
+ARSceneView(objectExposure = -1f) { }
+```
+
+- **Never pass both:** no overload takes the two, so the call does not compile.
+- **If you followed the 4.85 recipe,** remove your own `cameraNode` and its `setExposure` effect, and
+  pass the slider's value: `objectExposure = stops`.
+- **`AutoPlacementScene`** takes `objectExposure` too.
+
+### A `CameraManipulator` of your own that declares `recenter()` ([#6248](https://github.com/sceneview/sceneview/issues/6248))
+
+`CameraManipulator` now has a `recenter()`, which `rememberSceneCameraState()` calls. If your own
+class already declares one, it stops compiling. Add `override`, and return `true` once it handled
+the call:
+
+```kotlin
+override fun recenter(): Boolean {
+    // your existing code
+    return true
+}
+```
+
+### `apply` and `content` passed by position
+
+`SpatialAudioNode` takes `handleAudioFocus` before `apply`, `SceneView` takes `cameraState` before
+`content`, and `AutoPlacementScene` takes `objectExposure` before `content`. A lambda passed there by
+position no longer compiles: name it. A trailing lambda is still `content`.
+
+```kotlin
+// 4.85
+SpatialAudioNode(source, position, falloff, true, false, 1f, 1f, { controller = this })
+// 4.86
+SpatialAudioNode(source, position, falloff, true, false, 1f, 1f, apply = { controller = this })
+```
+
+### A model that fails to load leaves the previous one on screen ([#3717](https://github.com/sceneview/sceneview/issues/3717))
+
+**Breaking change in behavior.** Give `rememberModelInstance` another file: it now returns the
+previous model until the new one loads, and keeps it if that load fails. Until 4.85 it went back to
+`null` after a failure, and during a switch between an asset and a URL. If you read that `null`, ask
+for the state of the file instead:
+
+```kotlin
+// 4.85
+val model = rememberModelInstance(modelLoader, path)
+if (model == null) Text("Loading, or failed")
+// 4.86
+val state = rememberModelLoadState(modelLoader, path)
+val model = (state as? ModelLoadState.Ready)?.instance
+if (state is ModelLoadState.Failed) Text("Could not load the model")
+```
+
+### On a wall, a twist shows its angle and a pinch its size ([#3740](https://github.com/sceneview/sceneview/issues/3740))
+
+On a wall, `AutoPlacementModel` in `AutoPlacementScene` now shows the angle during a twist and
+the percentage during a pinch. If your app already shows the percentage, hide your label while
+`state.phase == PlacementPhase.ADJUSTING` to keep the ring and avoid a duplicate.
+`state.showsSelectionRing = false` hides the ring and both badges.
+
+### The first finger picks the object in AR ([#6102](https://github.com/sceneview/sceneview/issues/6102))
+
+In `ARSceneView`, touch a small object and drag straight off it. The object keeps the drag, twist or
+pinch until the last finger lifts. In 4.85, leaving the object before the drag started could lose it.
+The anchor still follows the surface under the moving finger.
+
+A drag that starts on empty floor stays there even if it crosses a model. With `AutoPlacementModel`
+or `AutoPlacementNode`, it still edits the placed object. A tap on empty space still delivers
+`node == null` to `onSingleTapConfirmed`, so you can place or deselect an object.
+
+Both scenes process batched moves in time order. For the current hit, use `onTouchEvent`, which
+receives the original Android event once, including its history.
+
+### When ARCore stops sending depth ([#5992](https://github.com/sceneview/sceneview/issues/5992))
+
+SceneView clears the depth mask for models after more than 300 ms of camera time without
+a new depth image. Late images and raw depth reprojected to a new camera pose both count
+as updates. The next image restores occlusion without blending in the old view. The person
+mask is unchanged. No app changes are needed.
+
+---
+
+## SceneView 4.84.x → 4.85 (Android and Web)
+
+### The pinch follows the fingers
+
+**Breaking change in behavior.** Spreading two fingers by 1.4 now brings the orbit camera 1.4
+times closer, on every screen. That holds for fingers that stop before lifting; a pinch released
+in motion glides on with the speed it had, as before (`inertia`). Until 4.84 the zoom was computed from pixels, event by event: the
+same gesture zoomed by 1.5 on one phone and hit the zoom limit on another. With the defaults you
+change nothing.
+
+- **`pinchZoomSpeed` and `pinchZoomDamping` are deprecated and ignored.** A
+  `DefaultCameraManipulator(…, pinchZoomSpeed = 1f / 30f)` still compiles, with a warning, and
+  gets the pinch that follows the fingers: a value written for the old pixel gain is never read
+  as something else. Remove the two arguments. This also goes for a subclass that passes them to
+  `super(…)`, and for the `speed` and `damping` arguments of `zoomedDistanceForPinch`.
+- **To zoom further or less for the same spread, set `pinchZoomSensitivity`**, a property of
+  `DefaultCameraManipulator`: `1`, the default, follows the fingers; `2` zooms twice as far in
+  ratio. An old `pinchZoomSpeed` of `1f / 30f`, twice the old default, is
+  `.apply { pinchZoomSensitivity = 2f }`.
+- **Three calls no longer compile:** a constructor given `pinchZoomSpeed` without both
+  `eyePosition` and `targetPosition` (or `orbitRadius` without `targetPosition`), a constructor
+  given `pinchZoomDamping` or `manipulatorZoomSpeed` without `pinchZoomSpeed`, such as
+  `DefaultCameraManipulator(pinchZoomDamping = 1f)`, and `zoomedDistanceForPinch(…, damping = 1f)`
+  without `speed`. Remove the argument.
+- **A zoom button** that calls `scrollUpdate` passes a ratio, not a number of pixels: write
+  `scrollUpdate(0, 0, prevSeparation = 100f, currSeparation = 150f)` to come 1.5 times closer.
+  A call with a separation of `0`, such as
+  `scrollUpdate(0, 0, prevSeparation = 0f, currSeparation = 100f)`, has no ratio: it keeps the
+  pixel step of the default `pinchZoomSpeed` of 4.84, whatever yours was, and logs a warning that
+  gives the new form.
+- **Your own `CameraManipulator`**: the first `scrollUpdate` of a pinch now starts from where the
+  second finger landed, the separation `scrollBegin` receives. To follow the fingers, multiply your
+  distance by `prevSeparation / currSeparation`, or call `zoomedDistanceForPinch`.
+
+### The camera follows a swipe from its first move
+
+With `rememberCameraManipulator` you change nothing. The camera now follows a finger as soon as it
+is past the touch slop, in however few events Android delivers the swipe.
+
+If you wrote your own `CameraManipulator`, `grabUpdate` now comes in the same touch event as
+`grabBegin`: `grabBegin` is on the edge of the touch slop, `grabUpdate` where the finger is. If you
+build a `CameraGestureDetector` yourself, `orbitTouchSlop = 0f` now orbits from the first move
+instead of the third.
+
+A two-finger pan whose second finger sets off late looks like a pinch at first. Within 0.3 s the camera
+corrects itself: your manipulator receives a `scrollUpdate` back to the first separation, `scrollEnd()`,
+`grabEnd()` and `stopInertia()`, then `grabBegin(…, strafe = true)` in the same touch.
+
+### A pinched node keeps its size between the fingers
+
+**Breaking change in behavior.** Pinch an editable node and it follows the fingers: twice as far
+apart, twice as large, counted from where Android recognizes the pinch: a few millimeters after the
+fingers start, once they are far enough apart. Until 4.84 every touch event applied the whole pinch again, so a slow pinch
+ran to `editableScaleRange` within a few frames. If you only set `isEditable = true`, you change
+nothing.
+
+- **You set `scaleGestureSensitivity`:** remove it, except `0f`, which still turns the pinch off.
+  The old default, `0.5`, and lower values were a
+  brake on that runaway. The default is now `1`, which follows the fingers; a value you keep is a
+  power of their ratio (`0.5`: fingers twice as far apart make the node 1.4 times larger).
+- **You compute the size as `startScale * detector.scaleFactor`:** the factor is now the step since
+  the previous call, no longer the whole pinch. SceneView resizes an editable node itself, also when
+  the finger is on a node inside it: in `rememberOnGestureListener`, write no scale then, or every step
+  counts twice. To size it yourself, answer `false` on the editable node:
+  `node.onScale = { _, _, factor -> node.scale *= factor; false }`. When neither the touched node nor
+  any node above it is editable, nobody else writes the scale: `node.scale *= detector.scaleFactor`.
+- **You read `detector.currentSpan`:** nothing changes. In `Node.onScale` it is `0` while a released
+  pinch glides on, as in 4.84: check `detector.isInProgress` first.
+
+### A touch-down ends the gesture before it ([#6177](https://github.com/sceneview/sceneview/pull/6177))
+
+**Change in behavior.** Your code still compiles. When your `onTouchEvent` takes the end of a drag or a
+pinch, the camera now ends it right then. When that end never comes, because a parent view took the
+touch, the camera ends it at the next touch-down, instead of jumping to the new finger. Your own
+`CameraManipulator` then receives `scrollEnd()` for a pinch, `grabEnd()` and `stopInertia()`: let each
+of them do nothing when there is nothing to end.
+
+A camera gesture also ends when its fingers change, and the next one starts from where the fingers
+are. Lift a finger during a pinch, put it back elsewhere: the camera no longer jumps.
+
+In `SceneView` with a camera manipulator, a touch has one owner until the last finger lifts. An
+editable node owns it when the finger lands on the node or on a node inside it, or drifts onto it
+while the touch is still a tap (8 dp). Otherwise the camera keeps the gesture, even when an orbit
+crosses an editable node. A gesture that starts on an editable node no longer moves the camera once it
+leaves it.
+
+### `onSmoothEnd` waits for the node to arrive ([#6206](https://github.com/sceneview/sceneview/pull/6206))
+
+**Change in behavior.** Your code still compiles. A smooth move now ends 1 mm from its target, and a
+resize 0.1 % from it. Until 4.84 it ended as soon as one frame changed less than `0.001`: about 12 mm away at
+the default speed, and in a single frame for a model at a scale of `0.01`. `onSmoothEnd` therefore
+comes later: 1.4 s after the start of a 1 m move, not 0.9 s. If what follows starts too late, raise
+the speed:
+
+```kotlin
+node.smoothTransformSpeed = 8f // 5f by default
+```
+
+If you call `updateSmoothTransform` of `sceneview-core` yourself, `convergenceDelta` is now what is left
+to the target, and a share of the size for the scale. `0.012f` ends a move where `0.001f` did.
+
+### The shadow of `SceneStage.Studio` has the shape of each object ([#6187](https://github.com/sceneview/sceneview/pull/6187))
+
+Every picture of a staged scene changes: the shadow is no longer one ellipse under the whole
+scene but the silhouette of each object, darker where it touches the ground, and on a dark
+screen the floor around it is lit a little more. Nothing changes in your code. If you compare
+screenshots of a staged scene with reference images, record them again, and take them a second
+after the last thing moved: the silhouette is taken once the object's shape has held for a
+quarter of a second and fades in over the ellipse.
+
+### Turning a glTF part keeps it in place (Android)
+
+`door.rotation = Rotation(y = 90f)` now keeps the door's position and scale from the file or
+the latest animation frame. Remove any workaround that reads `door.transform` first or sets all three components.
+A part the file mirrors reads as mirrored on X, whatever axis the file used: turn it from where it is,
+`part.quaternion *= Quaternion.fromAxisAngle(Direction(y = 1f), 90f)`, rather than to an absolute angle.
+
+### `centerOrigin` makes the point the origin of the node
+
+**Breaking change in behavior.** `ModelNode(…, centerOrigin = Position(0f, 0f, 0f))` now moves the
+model inside its node, so that the chosen point of its bounding box is the node's origin. The
+model turns and is scaled about that point, by `rotation`, `scale` or a gesture, and a model
+whose file has its pivot elsewhere no longer wanders when you turn it. A scene without
+`centerOrigin`, with a model whose pivot is already the chosen point, or with a model you neither
+turn nor scale after it is created, renders as before.
+
+Until 4.84, `centerOrigin` moved the node instead, once, for the scale it had then and no
+rotation. What reads differently:
+
+- **`node.position`, `node.worldPosition` and `node.transform` no longer hold the offset.** After
+  `ModelNode(instance, centerOrigin = Position(0f, -1f, 0f))`, `position` is `Position(0f)`, not
+  `-(center + origin * halfExtent) * scale`, and `node.position = point` puts the chosen point
+  there instead of discarding the alignment. The composable's `position` parameter needs no
+  change. If you subtracted the offset yourself, stop.
+- **A position saved in 4.84 has the offset in it.** A `NodeState`, or a position or transform of
+  your own, saved from a centered model in 4.84 and restored in 4.85 on the same centered model
+  moves it by the offset once more. Subtract the old offset from what you saved,
+  `-(center + origin * halfExtent) * scale` with the scale the model had when it was centered,
+  or save the scene again. The origin itself is not saved: give the model the same
+  `centerOrigin` before you restore its state.
+- **`node.centerOrigin(…)` called twice no longer adds up**: each call says where the origin is.
+- **A model turned, or scaled after it was centered, is drawn elsewhere**: about the chosen
+  point, which is the fix. In 4.84 a `scale` set after `centerOrigin` grew the model from the
+  pivot of its file. If you compensated with a parent `Node` that carried the rotation, it
+  still works; you can also turn the `ModelNode` itself.
+
+On Android, `node.worldTransform` is still the matrix that takes the coordinates of the
+file to the world, so `boundingBox`, `center`, `worldBoundingBox`, the collision box, and the
+child nodes you place in the model's coordinates stay where they are. For a centered model it is
+no longer `parent.worldTransform * node.transform`: the move comes after.
+
+**On the web**, call `handle.centerOrigin(0, -1, 0)` after `await sv.addModelNode(url)` to put
+the bottom center at the node's position. Remove any offset you added to `setPosition` to keep
+the model grounded. `getWorldPosition()` now reports the chosen point. The asset root moves
+inside the node, so picking follows the model while `node.worldTransform` and child nodes
+stay relative to the pivot. In Kotlin/JS, `node.centerOrigin(…)` also works while the model
+loads. The last choice takes effect before `onLoaded`.
+
+### `SplatNode` takes `scaleToUnits` and `centerOrigin`
+
+They follow the rule above: the chosen point of the scan's box is the node's origin. They sit
+before `position` in the composable, as on `ModelNode`, so a call that passes `position` without
+naming it no longer compiles. Name it:
+
+```kotlin
+SplatNode(splatCloud = cloud, position = Position(z = -2f))
+```
+
+The `SplatNode` class, created in code, no longer takes the camera position as a trailing lambda. Name
+that one too:
+
+```kotlin
+SplatNode(materialLoader, cloud, cameraPositionProvider = { eye })
+```
+
+A call that names its parameters needs no change, and a scan without the two new ones renders,
+and is touched, as before.
+
+---
+
 ## SceneView 4.83.x → 4.84 (Android)
 
 ### Handle a failed model read
@@ -63,6 +515,12 @@ logged and the model loads without it.
 - The `ModelNode` class has new `parts` and `onPartTap` members, and neither can be overridden. Rename
   yours if your subclass declares one with the same name.
 
+### `SceneView` takes `stage` before `content` ([#6136](https://github.com/sceneview/sceneview/pull/6136))
+
+**Source break** only for a call that passes all its arguments by position, `content` between the
+parentheses included: it no longer compiles. Name it, `content = { … }`. A trailing lambda is still
+`content`, and a library compiled against 4.83 still finds the previous function.
+
 ### Rolling bodies slow down, then stop ([#6102](https://github.com/sceneview/sceneview/issues/6102))
 
 **Breaking change in behavior.** Your code still compiles. On a level static floor, once a
@@ -85,14 +543,6 @@ outside.
 
 **Source break** if your code lists every `ModelFormat` in a `when` without an `else`: add a branch for
 `SPLAT`, the headerless Gaussian scan. Open it with `rememberSplatCloud`, as `SPZ` and `PLY_SPLAT`.
-
-### `RenderQuality` adds experimental `Adaptive` ([#6160](https://github.com/sceneview/sceneview/pull/6160))
-
-**Source break for exhaustive `when` expressions.** Add a `RenderQuality.Adaptive` branch.
-If you group presets by their initial settings, handle it alongside `RenderQuality.Default`.
-Existing scenes keep their default. Annotate code that references the new entry or
-`LocalRenderQuality` with `@OptIn(ExperimentalSceneViewApi::class)`. Pass
-`renderQuality = RenderQuality.Adaptive` to `SceneView` or provide it through `LocalRenderQuality`.
 
 ### Smaller changes in behavior ([#6102](https://github.com/sceneview/sceneview/issues/6102))
 
@@ -127,7 +577,9 @@ still holds the object. Without depth, in a session that has detected the floor 
 object goes to the floor. Past the edges, a node on the floor or on a wall stays on it. One on a table
 follows what ARCore sees at that height, up to 1 m further, and waits next to the table. A node that is
 on no detected plane still follows feature points and depth. To get the 4.83 drag back, set it on the
-node:
+node. The `DepthPoint` filter is part of it: without it, the node follows the depth that `ARSceneView`
+turns on by itself for its plane marks. Remove the filter only if your app turns depth on, with
+`depthMode` or in `sessionConfiguration`:
 
 ```kotlin
 AnchorNode(
@@ -135,7 +587,8 @@ AnchorNode(
     apply = {
         isEditable = true
         moveHitTest = { frame, event ->
-            frame.hitTest(event).firstOrNull()?.takeIf { it.trackable.trackingState == TrackingState.TRACKING }
+            frame.hitTest(event).firstOrNull { it.trackable !is DepthPoint }
+                ?.takeIf { it.trackable.trackingState == TrackingState.TRACKING }
         }
     },
 ) { /* your model */ }
@@ -289,9 +742,9 @@ fun SceneWithCameraButtons() {
             // your content
         }
         Button(onClick = {
-            // Two fingers moving 100 px apart. No scrollEnd(): the zoom would glide on.
-            cameraManipulator.scrollBegin(0, 0, 0f)
-            cameraManipulator.scrollUpdate(0, 0, prevSeparation = 0f, currSeparation = 100f)
+            // Two fingers spreading by 1.5: 1.5 times closer. No scrollEnd(): the zoom would glide on.
+            cameraManipulator.scrollBegin(0, 0, 100f)
+            cameraManipulator.scrollUpdate(0, 0, prevSeparation = 100f, currSeparation = 150f)
         }) { Text("Zoom in") }
         Button(onClick = { resets++ }) { Text("Reset the view") }
     }
@@ -690,7 +1143,7 @@ SceneView {
   `is MediaPlayerState.Ready` branch.
 - **`fileLocation` and `videoPath` accept a URL.** A location with a scheme (`https://`, `file://`,
   `content://`, `android.resource://`) is streamed or read from there; a location without one is
-  still a path under `assets/`. A streamed URL needs the `android.permission.INTERNET` permission.
+  still a path under `assets/`. A streamed URL uses the `INTERNET` permission the library declares.
 - **`isLooping` and `autoPlay` are reactive.** They were read once; they are now applied each time
   they change, so `autoPlay = isPlaying` is a play/pause button. If you start and pause the player
   yourself, pass `autoPlay = false` and leave it there.
@@ -1211,11 +1664,18 @@ SceneView can now stream an ARCore / ARKit session to the [Rerun](https://rerun.
 Quick wire-up on Android:
 
 ```kotlin
+import android.content.pm.ApplicationInfo
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.ar.rerun.rememberRerunBridge
 
 @Composable
 fun MyARScreen() {
-    val bridge = rememberRerunBridge(enabled = BuildConfig.DEBUG)
+    val debuggable = (LocalContext.current.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+    val bridge = rememberRerunBridge(enabled = debuggable)
     ARSceneView(
         modifier = Modifier.fillMaxSize(),
         onSessionUpdated = { session, frame ->
@@ -1690,11 +2150,12 @@ main thread, so it is both non-blocking and thread-safe.
 
 ---
 
-### 6. `SurfaceType` and `isOpaque` — a transparent background takes both
+### 6. `SurfaceType` and `isOpaque` — a transparent background
 
 `surfaceType` picks the Android view that hosts the render; `isOpaque` still exists and decides
-whether the background is cleared to transparent. To see Compose content *behind* the scene, set
-both, and use an environment without a skybox:
+whether the background is cleared to transparent. To see Compose content *behind* the scene, pass
+`isOpaque = false` and an environment without a skybox. To draw a button or a label *in front of* it,
+pass `SurfaceType.TextureSurface` too: a transparent `SurfaceView` lies over the window.
 
 ```kotlin
 SceneView(
@@ -1712,19 +2173,17 @@ SceneView(surfaceType = SurfaceType.Surface)    // SurfaceView, opaque, best per
 
 ### 7. `ViewNode` — Compose UI as a 3D surface
 
-`ViewNode` is now a first-class composable in `SceneScope`. It requires a `WindowManager`
-obtained with `rememberViewNodeManager()`.
+From 4.87, use `ViewNode { … }` inside `SceneView` or `ARSceneView`.
 
 ```kotlin
-// After
-val windowManager = rememberViewNodeManager()
-
 SceneView {
-    ViewNode(windowManager = windowManager) {
-        Card { Text("Hello from 3D!") }
-    }
+    ViewNode { Card { Text("Hello from 3D!") } }
 }
 ```
+
+Coming from `ViewNode(windowManager = manager)`: [what changes in 4.87](#viewnode-no-longer-needs-a-window-manager-6254).
+
+See [ViewNode](nodes.md#viewnode) for AR positioning and window limitations.
 
 ---
 

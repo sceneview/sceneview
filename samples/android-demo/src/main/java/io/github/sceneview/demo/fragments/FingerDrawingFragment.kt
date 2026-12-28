@@ -22,7 +22,7 @@ import io.github.sceneview.demo.demos.rememberFingerBrush
  */
 object FingerDrawingFragment : DemoFragment {
     val modes = listOf(
-        DemoMode("3d", R.string.demo_mode_3d),
+        DemoMode("3d", R.string.demo_mode_3d, recipe = "finger-drawing"),
         DemoMode("ar", R.string.demo_mode_ar),
     )
 
@@ -30,13 +30,14 @@ object FingerDrawingFragment : DemoFragment {
         id = "finger-drawing",
         modes = modes,
         sourcePath = "src/main/java/io/github/sceneview/demo/demos/FingerDrawingDemo.kt",
+        recipe = "finger-drawing",
         titleRes = R.string.demo_finger_drawing_title,
         subtitleRes = R.string.demo_finger_drawing_subtitle,
         category = DemoCategory.PLAY,
         icon = Icons.Filled.Gesture,
         order = 19,
         addedIn = "4.56.0",
-        updatedIn = "4.64.0",
+        updatedIn = "4.85.0",
         tags = setOf(
             "finger drawing",
             "drawing", "draw", "paint", "brush", "stroke", "finger", "touch", "sketch",
@@ -46,7 +47,7 @@ object FingerDrawingFragment : DemoFragment {
 
     @Composable
     override fun Screen(onBack: () -> Unit) {
-        // Above the mode switch: the colour and thickness in hand survive 3D <-> AR.
+        // Above the mode switch: the color in hand, and the thickness of each mode, survive 3D <-> AR.
         val brush = rememberFingerBrush()
         DemoModeHost(
             modes = modes,

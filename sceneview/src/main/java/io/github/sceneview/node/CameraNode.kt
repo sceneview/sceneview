@@ -6,12 +6,14 @@ import com.google.android.filament.Camera.Projection
 import com.google.android.filament.Engine
 import com.google.android.filament.View
 import dev.romainguy.kotlin.math.Float3
+import dev.romainguy.kotlin.math.Float4
 import dev.romainguy.kotlin.math.Ray as MathRay
 import io.github.sceneview.Entity
 import io.github.sceneview.NULL_ENTITY
 import io.github.sceneview.ViewportPadding
 import io.github.sceneview.paddedViewport
 import io.github.sceneview.utils.renderedProjectionTransform
+import io.github.sceneview.utils.scaling
 import io.github.sceneview.collision.HitResult
 import io.github.sceneview.collision.MathHelper
 import io.github.sceneview.collision.Matrix
@@ -25,6 +27,10 @@ import io.github.sceneview.surfaceHeight
 import io.github.sceneview.components.CameraComponent
 import io.github.sceneview.math.Transform
 import io.github.sceneview.math.toMatrix
+import java.lang.ref.WeakReference
+
+/** The lens of a camera nobody gave one, in millimetres. */
+internal const val DEFAULT_FOCAL_LENGTH = 28.0
 
 /**
  * Represents a virtual camera, which determines the perspective through which the scene is viewed.
@@ -41,18 +47,29 @@ open class CameraNode(engine: Engine, entity: Entity) : Node(engine, entity), Ca
      * [io.github.sceneview.FrameRatePolicy.OnDemand] — the default — nothing else would: a
      * Filament manager is write-only from here. A no-op while this node is not in a scene.
      */
-    override fun onComponentChanged() {
-        // Two of those mutators — `lookAt(...)` and `modelTransform = …` — write this entity's
-        // transform through the Filament `Camera`, never through this node's `transform` setter
-        // (#3718). Drop the local matrix mirror so the next read re-fetches the pose the camera
-        // helper wrote, and so a later `cameraNode.position = p` is never skipped as a redundant
-        // write of a matrix Filament no longer holds. Nulling one field on the mutators that do
-        // not touch the transform (projection, exposure…) is cheaper than telling them apart.
-        invalidateTransformCache()
-        requestRender()
+    override fun onComponentChanged() = requestRender()
+
+    private var _focalLength = DEFAULT_FOCAL_LENGTH
+
+    /** [focalLength] as it was assigned, in millimetres, even before this camera has a view. */
+    internal val lensMillimeters: Double get() = _focalLength
+
+    /** The stage of a `SceneView` framed this camera: where it stands is nobody's choice. */
+    internal var isFramedByStage = false
+
+    // Weak: a camera that outlives its scene must not keep it.
+    private var lastMover: WeakReference<Any>? = null
+    private var lastMoverPose: Transform? = null
+
+    /** Puts this camera at [pose], in the frame of its parent, for the [mover] of a `SceneView`. */
+    internal fun moveFor(mover: Any, pose: Transform) {
+        transform = pose
+        if (lastMover?.get() !== mover) lastMover = WeakReference(mover)
+        lastMoverPose = pose
     }
 
-    private var _focalLength = 28.0
+    /** Whether [mover] left this camera where it stands: nothing else has placed it since. */
+    internal fun isWhereLeftBy(mover: Any): Boolean = lastMover?.get() === mover && lastMoverPose == transform
 
     /** Reads Filament's focal length in metres. Assign a lens in millimetres, as in [setLensProjection]. */
     override var focalLength: Double
@@ -157,6 +174,8 @@ open class CameraNode(engine: Engine, entity: Entity) : Node(engine, entity), Ca
         entity = NULL_ENTITY
     ) {
         engine.createCamera(entity).apply(camera)
+        // The initializer can call Filament's lookAt or setModelMatrix directly.
+        invalidateTransformCache()
     }
 
     /**
@@ -516,6 +535,12 @@ open class CameraNode(engine: Engine, entity: Entity) : Node(engine, entity), Ca
     private val hasCameraComponent: Boolean
         get() = !isDestroyed && engine.getCameraComponent(entity) != null
 
+    /**
+     * What gltfio wrote as the scaling of a camera of a glTF file: the aspect ratio of that file. The lens
+     * has the one of the view, so [setView] takes it away. Any other scaling is the app's, and stays.
+     */
+    internal var fileScaling: Float4? = null
+
     /** `true` once a non-zero [contentPadding] wrote the camera's scaling and shift. */
     private var ownsPostProjection = false
 
@@ -585,6 +610,8 @@ open class CameraNode(engine: Engine, entity: Entity) : Node(engine, entity), Ca
     fun setView(view: View) {
         if (this.view !== view) releaseViewport()
         this.view = view
+        fileScaling?.let { if (camera.scaling == it) camera.setScaling(1.0, 1.0) }
+        fileScaling = null
         applyViewport()
         updateProjection()
     }

@@ -7,7 +7,7 @@ import { isExtraCall, key, parseDumps } from "./dump.mjs";
 
 export const output = join(root, "api-surface", "sceneview-api.kt");
 const types = new Set(
-  `SceneScope ARSceneScope NodeScope SurfaceType PlacementReticleStyle FrameRatePolicy RenderQuality FitMode ModelUnit
+  `SceneScope ARSceneScope NodeScope SurfaceType SceneCameraState PlacementReticleStyle FrameRatePolicy RenderQuality FitMode ModelUnit
 AutoPlacementState AutoPlacementResult PlacementSurface PlacementSize
 Position Position2 Size Direction Rotation Scale Color ModelInstance ModelLoadState
 Node ModelNode CameraNode AnchorNode ARCameraNode
@@ -18,8 +18,9 @@ const calls = new Set(
 rememberHDREnvironment rememberKTXEnvironment rememberEquirectEnvironment rememberEngine rememberModelInstance rememberModelLoadState
 rememberModelLoader rememberEnvironment rememberMaterialLoader rememberEnvironmentLoader rememberView rememberARView
 rememberARCameraNode rememberARCameraStream rememberAREnvironment rememberCameraNode rememberMainLightNode
-rememberCameraManipulator rememberOnGestureListener rememberNode rememberRenderInvalidator
-rememberRenderer rememberScene rememberCollisionSystem rememberFillLightNode rememberViewNodeManager`.split(
+rememberCameraManipulator rememberSceneCameraState rememberOnGestureListener rememberNode rememberRenderInvalidator
+rememberRenderer rememberScene rememberCollisionSystem rememberFillLightNode rememberViewNodeManager
+rememberSplatCloud ModelThumbnail`.split(
     /\s+/
   )
 );
@@ -61,7 +62,7 @@ function select(source) {
   for (const x of source.items) {
     if (x.hidden) continue;
     if (x.kind === "fun") {
-      if (!calls.has(x.name) && !x.owner.endsWith("SceneScope") && !isExtraCall(x.owner, x.name))
+      if (!calls.has(x.name) && !/(Scene|Node)Scope$/.test(x.owner) && !isExtraCall(x.owner, x.name))
         continue;
       if (exclusions.includes(key(x))) continue;
       // The inline reified overload has no JVM ABI entry to verify, nor to read its type from.

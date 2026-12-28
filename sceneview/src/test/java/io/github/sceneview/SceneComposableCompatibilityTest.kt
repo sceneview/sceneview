@@ -9,6 +9,7 @@ import androidx.lifecycle.Lifecycle
 import com.google.android.filament.Engine
 import com.google.android.filament.Renderer
 import com.google.android.filament.View
+import io.github.sceneview.camera.CameraPathPlayer
 import io.github.sceneview.collision.CollisionSystem
 import io.github.sceneview.environment.Environment
 import io.github.sceneview.gesture.CameraGestureDetector
@@ -31,9 +32,8 @@ import org.junit.Test
 import kotlin.reflect.jvm.kotlinFunction
 
 /**
- * Pins the `SceneView` JVM entry points and the source overload resolution of #3898:
- * one visible overload with `disallowParentIntercept: Boolean = false`, the previous
- * descriptors kept as hidden (synthetic) binary-compatibility shims, `Scene` untouched.
+ * Pins the `SceneView` JVM entry points through cameraPath. Exactly one overload resolves from
+ * source. Previous descriptors stay hidden (synthetic) and `Scene` keeps its original signature.
  */
 class SceneComposableCompatibilityTest {
 
@@ -41,11 +41,16 @@ class SceneComposableCompatibilityTest {
 
     @Test
     fun everyPublishedSceneViewDescriptorStillLinks() {
-        val current = facade.getDeclaredMethod("SceneView", *sceneViewDescriptor(true, true))
+        val current = facade.getDeclaredMethod(
+            "SceneView", *sceneViewDescriptor(true, true, withStage = true, withCameraState = true, withCameraPath = true)
+        )
         assertFalse("the current overload must stay callable from source", current.isSynthetic)
         for ((label, types) in listOf(
+            "pre-cameraPath" to sceneViewDescriptor(true, true, withStage = true, withCameraState = true),
             "pre-onAnimationFrame" to sceneViewDescriptor(false, false),
             "pre-disallowParentIntercept" to sceneViewDescriptor(true, false),
+            "pre-stage" to sceneViewDescriptor(true, true),
+            "pre-cameraState" to sceneViewDescriptor(true, true, withStage = true),
         )) {
             val shim = try {
                 facade.getDeclaredMethod("SceneView", *types)
@@ -76,10 +81,16 @@ class SceneComposableCompatibilityTest {
         assertTrue("existing calls must compile without naming the option", option.isOptional)
         val names = visible.single().kotlinFunction!!.parameters.map { it.name }
         assertEquals(
-            "the option sits after onAnimationFrame, before the trailing content lambda",
-            listOf("onFrame", "onAnimationFrame", "disallowParentIntercept", "content"),
-            names.takeLast(4),
+            "the options sit after onAnimationFrame, before the trailing content lambda",
+            listOf("onFrame", "onAnimationFrame", "disallowParentIntercept", "stage", "cameraState", "cameraPath", "content"),
+            names.takeLast(7),
         )
+        val stage = visible.single().kotlinFunction!!.parameters.single { it.name == "stage" }
+        assertTrue("existing calls must compile without naming the stage", stage.isOptional)
+        val state = visible.single().kotlinFunction!!.parameters.single { it.name == "cameraState" }
+        assertTrue("existing calls must compile without a camera state", state.isOptional)
+        val path = visible.single().kotlinFunction!!.parameters.single { it.name == "cameraPath" }
+        assertTrue("existing calls must compile without a camera path", path.isOptional)
     }
 
     /**
@@ -113,6 +124,9 @@ class SceneComposableCompatibilityTest {
     private fun sceneViewDescriptor(
         withAnimationFrame: Boolean,
         withDisallowParentIntercept: Boolean,
+        withStage: Boolean = false,
+        withCameraState: Boolean = false,
+        withCameraPath: Boolean = false,
     ): Array<Class<*>> = buildList {
         add(Modifier::class.java)
         add(SurfaceType::class.java)
@@ -121,7 +135,8 @@ class SceneComposableCompatibilityTest {
         add(MaterialLoader::class.java)
         add(EnvironmentLoader::class.java)
         add(View::class.java)
-        add(java.lang.Boolean.TYPE) // isOpaque
+        // isOpaque: `Boolean?` since the stage decides it when nothing is said.
+        add(if (withStage) java.lang.Boolean::class.java else java.lang.Boolean.TYPE)
         add(FrameRatePolicy::class.java)
         add(RenderInvalidator::class.java)
         add(RenderQuality::class.java)
@@ -149,6 +164,9 @@ class SceneComposableCompatibilityTest {
         add(Function1::class.java) // onFrame
         if (withAnimationFrame) add(Function1::class.java)
         if (withDisallowParentIntercept) add(java.lang.Boolean.TYPE)
+        if (withStage) add(SceneStage::class.java)
+        if (withCameraState) add(SceneCameraState::class.java)
+        if (withCameraPath) add(CameraPathPlayer::class.java)
         add(Function3::class.java) // content
         add(Composer::class.java)
         repeat(6) { add(java.lang.Integer.TYPE) } // 4 `$changed` + 2 `$default` masks
@@ -171,6 +189,19 @@ private fun sceneOverloadSourceCompatibility() {
     SceneView(disallowParentIntercept = true) {}
     SceneView(Modifier, disallowParentIntercept = true, content = {})
     SceneView(disallowParentIntercept = false)
+    SceneView(stage = SceneStage.None) {}
+    val camera = rememberSceneCameraState()
+    SceneView(
+        stage = SceneStage.Studio,
+        cameraState = camera,
+        onGestureListener = rememberOnGestureListener(onDoubleTap = { _, _ -> camera.recenter() }),
+    ) {}
+    SceneView(
+        cameraManipulator = rememberCameraManipulator(orbitRadius = 3f),
+        cameraState = rememberSceneCameraState(),
+    )
+    SceneView(isOpaque = false, surfaceType = SurfaceType.TextureSurface) {}
+    SceneView(Modifier, null, isOpaque = null, stage = SceneStage(groundShadow = false))
     SceneView(autoFitContent = true, frameRatePolicy = FrameRatePolicy.Continuous()) {}
     Scene()
     Scene {}

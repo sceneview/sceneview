@@ -127,7 +127,7 @@ app/
 ### Error Handling
 - **Always null-check \`rememberModelInstance\`** — it returns \`null\` during the first load and if the asset fails to load. For a new path it returns the previous model until the new one is ready.
 - **Show loading indicators** — cover the SceneView with a loading overlay keyed on the model instance being null. To see \`null\` again when the path changes, wrap the call: \`key(path) { rememberModelInstance(modelLoader, path) }\`.
-- **Handle AR session failures** — ARCore may not be installed or the device may not support AR. Check \`ArCoreApk.getInstance().checkAvailability(context)\`.
+- **Handle AR session failures** — \`ARSceneView\` offers to install a missing ARCore. \`onARCoreAvailability\` gives \`ARCoreAvailability.Unsupported\` on a phone that cannot run it: show the model in \`SceneView { }\` there.
 `;
 
 const MEMORY_PRACTICES = `## Memory Management Best Practices
@@ -287,9 +287,12 @@ ${ANDROID_TOOLCHAIN}
 - ARCore anchors are world-locked; plain nodes follow the coordinate system which shifts during tracking
 - For persistent anchors across sessions, use \`CloudAnchorNode\`
 
-### AR Objects Too Bright / Overexposed
+### AR Objects Too Bright, All White, or Too Dark in the Room
 - \`ENVIRONMENTAL_HDR\` drives the main light and the environment from the camera: do not add your own directional light on top
-- Leave \`cameraExposure\` at \`null\`
+- Remove \`cameraExposure\` if objects turn white. In 4.86+, use \`objectExposure\` in stops on \`ARSceneView\` or \`AutoPlacementScene\`. Try \`1f\` for twice the exposure, \`-1f\` for half. See \`get_sample("camera-exposure")\`.
+
+### AR Camera Image Too Dark
+- No exposure setting changes it: ARCore sets the phone's camera by itself. Turn on the torch with \`flashMode = Config.FlashMode.TORCH\`, or brighten the final picture with a \`ColorGrading\`: https://sceneview.dev/docs/recipes/camera-exposure/#brighten-the-camera-image
 
 ### Augmented Images Not Detected
 - Image must be >= 300x300 pixels with good contrast and detail

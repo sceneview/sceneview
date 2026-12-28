@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { closestSamples, findSample, listSamples, unknownSample } from "./find-sample.js";
-import { SAMPLE_IDS } from "./samples.js";
+import { SAMPLE_IDS, SAMPLES } from "./samples.js";
 
 describe("findSample", () => {
   it.each([
@@ -13,6 +13,7 @@ describe("findSample", () => {
     ["augmented image", "ar-augmented-image"],
     ["wall placement", "ar-wall-placement"],
     ["Model Viewer", "model-viewer"],
+    ["Product Configurator", "product-configurator"],
   ])("%s is %s", (asked, id) => {
     expect(findSample(asked)?.id).toBe(id);
   });
@@ -25,7 +26,22 @@ describe("findSample", () => {
 });
 
 describe("the samples it proposes", () => {
+  it.each([
+    ["Camera paths", "camera-path"],
+    ["Custom geometry", "custom-geometry"],
+    ["Draw in 3D", "finger-drawing"],
+    ["Spatial audio", "spatial-audio"],
+    ["Photographic 3D", "splat-preview"],
+    ["Panels & media", "two-d-in-three-d"],
+    ["Performance test", "debug-overlay"],
+    ["Model thumbnails", "model-thumbnails"],
+  ])("suggests the recipe for the demo titled %s first", (title, id) => {
+    expect(closestSamples(title)[0]?.id).toBe(id);
+  });
+
   it("puts the closest first, Android unless the question names another platform", () => {
+    expect(closestSamples("annotations on a 3D model in Compose")[0].id).toBe("hotspots");
+    expect(listSamples("annotations")).toContain("`hotspots`");
     expect(closestSamples("hang a picture on the wall")[0].id).toBe("ar-wall-placement");
     expect(closestSamples("animation").map(({ id }) => id)).toContain("animated-model");
     expect(closestSamples("physics").every(({ id }) => !id.startsWith("ios-"))).toBe(true);
@@ -39,9 +55,14 @@ describe("the samples it proposes", () => {
 });
 
 describe("listSamples", () => {
-  it("holds every id in a third of the characters of the former list", () => {
+  it("keeps every id, description and tag under the character budget", () => {
     const list = listSamples();
-    for (const id of SAMPLE_IDS) expect(list).toContain(`- \`${id}\``);
+    const lines = list.split("\n");
+    for (const id of SAMPLE_IDS) {
+      const line = lines.find((row) => row.startsWith(`- \`${id}\``));
+      expect(line).toContain(SAMPLES[id].description);
+      expect(line).toContain(SAMPLES[id].tags.join(", "));
+    }
     expect(list.length).toBeLessThan(10_000);
   });
 

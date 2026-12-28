@@ -2,10 +2,13 @@
 # Generated from samples/recipes/contact-shadow.md by tools/generate-recipes-index.mjs. Edit the recipe, not this page.
 recipe: samples/recipes/contact-shadow.md
 title: "Contact Shadow (procedural, works on walls)"
-description: "Ground an object against a surface — including a wall — with a soft contact shadow, without a shadow-casting light aimed at that surface. A complete Jetpack Compose sample for SceneView {{ sceneview_version }}, imports included."
+description: "Ground an object against a surface — including a wall — with a soft contact shadow, without a shadow-casting light aimed at that surface."
 ---
 
 # Contact Shadow (procedural, works on walls)
+
+<div class="sv-recipe-lead" markdown="1">
+<div class="sv-recipe-lead__meta" markdown="1">
 
 Ground an object against a surface — including a wall — with a soft contact shadow, without a shadow-casting light aimed at that surface.
 
@@ -13,6 +16,17 @@ Add `implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")` to
 
 !!! example "Prompt for a coding agent"
     Display a wall-mounted 3D TV model in Jetpack Compose with a soft procedural contact shadow behind it on the wall.
+
+</div>
+<div class="sv-recipe-lead__media" markdown="1">
+
+![Two wall clocks: the left one has a soft shadow on the wall, the right one has none](../assets/images/nodes/contact-shadow-wall-light.webp){ .sv-theme-light width=600 height=433 }![Two wall clocks: the left one has a soft shadow on the wall, the right one has none](../assets/images/nodes/contact-shadow-wall-dark.webp){ .sv-theme-dark width=600 height=433 }
+
+From the Contact Shadow demo of the Android app: with `ContactShadow` on the left, without it on the right.
+{ .sv-shot-cap }
+
+</div>
+</div>
 
 A model without a shadow reads as floating. On a **floor**, `ShadowReceiverPlane` catches a
 *real* cast shadow — but it needs a light pointing at the floor. Indoors that light comes from
@@ -52,7 +66,7 @@ fun WallMountedTv() {
         modelLoader = modelLoader,
     ) {
         // Your wall-mounted model, placed at the wall pose.
-        tv?.let { ModelNode(modelInstance = it) }
+        tv?.let { ModelNode(modelInstance = it, position = Position(x = 0f, y = 1.3f, z = -2.0f)) }
 
         // Procedural grounding pool: wide, faint haze pushed below the panel,
         // where a grazing ceiling light leaves a soft shadow on the wall.
@@ -76,6 +90,10 @@ each situation — you rarely tune anything by hand:
 | `TableTop` | tight, crisp | small object close to a table or shelf |
 
 `intensity` overrides the peak opacity if you need to; everything else follows the context.
+When you need an explicit metric outline and fade width (for example, a circular foot or a wide
+rectangular base), pass `footprint = ContactShadowFootprint(halfU, halfV, fade, cornerRadius)` —
+the shader then evaluates that metric rounded-rectangle SDF in place of the context's UV ellipse,
+and scaling the node scales the footprint with it without rebuilding the mesh.
 
 **Match `size` to `normal` — the one real footgun.** `Plane` does **not** rotate its geometry to
 match its `normal` parameter, so the quad's plane is decided by which `size` component is zero:
@@ -93,14 +111,16 @@ generously — the gradient fades out well before the edge.
 
 | Need | Use |
 |---|---|
-| A **real** shadow with correct light-driven shape on a **floor** | `ShadowReceiverPlane` — see [Ground Shadow Catcher](ground-shadow-catcher.md) |
+| A **real** shadow with correct light-driven shape on a **floor** | [`ShadowGround()`](ground-shadow-catcher.md) in 3D or `ShadowReceiverPlane(plane)` in AR |
 | Grounding that survives **any** light direction — always on a **wall**, cheap deterministic fallback elsewhere | `ContactShadow` |
 
 They compose: nothing stops a floor from catching a real shadow while a wall gets a procedural
 one. The non-AR `ContactShadowPreviewDemo` (runs on any emulator, no ARCore) makes the value
-visible: two boxes side by side with deliberately different motion — one bounces and *lands*,
-grounded by a height-responsive contact pool, while its twin hovers high and never touches down,
-shadowless — plus a wall-mounted TV with switchable per-surface presets.
+visible: two identical unbranded ceramic vessels (and round wall clocks in **Wall** mode) sit side
+by side at the same height and distance across switchable **Floor**, **Table**, and **Wall** stages
+— the left anchored by a deep round `ContactShadowFootprint` while the right stays unshadowed.
+Dragging the inline **Lift** bar or tapping the stage lifts and drops both models together so the
+shadow's spread, drift, and touchdown lock can be felt directly.
 
 > **Platform status.** `ContactShadow` is an Android API.
 

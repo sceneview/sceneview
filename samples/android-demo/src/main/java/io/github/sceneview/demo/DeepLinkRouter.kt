@@ -125,9 +125,11 @@ internal object DeepLinkRouter {
     val DEMO_ID_ALIASES: Map<String, String> = mapOf(
         "feel" to "matter", // #5002 — the tactile prototype is now Matter.
         "wall-placement" to "ar-placement",
-        // #4307 — `PlaneRendererV2` became the only plane renderer, so the demo that
-        // showed it off stopped being "V2" and is the Surfaces demo.
-        "ar-plane-renderer-v2" to "ar-surfaces",
+        // #4307 + #3959 — `PlaneRendererV2` became the default plane renderer ("Surfaces"),
+        // then folded into `ar-plane-node` ("Room surfaces") so one demo owns surface lifecycle,
+        // rendering marks, outlines, and grounded attachments.
+        "ar-plane-renderer-v2" to "ar-plane-node",
+        "ar-surfaces" to "ar-plane-node",
         // #1444 — `movable-light` was merged into the consolidated `lighting` demo.
         "movable-light" to "lighting",
         // #2239 Batch 1 — Custom Geometry consolidation. The retired
@@ -155,12 +157,13 @@ internal object DeepLinkRouter {
         // carries an [ALIAS_INITIAL_TAB] entry. The deep links keep working.
         "camera-controls" to "camera-gestures",
         "gesture-editing" to "camera-gestures",
-        // 2D in 3D — Inspect is the default; all four retired flat-content demos
-        // open its Media gallery through [ALIAS_INITIAL_TAB].
-        "text" to "two-d-in-three-d",
+        // 2D in 3D — Inspect is the default; retired media-wall demos open its Media tab
+        // through [ALIAS_INITIAL_TAB], while `text` and `billboard` land on `lines-paths`
+        // where `TextNode` and `BillboardNode` annotate the 3D diagram.
         "image" to "two-d-in-three-d",
         "video" to "two-d-in-three-d",
-        "billboard" to "two-d-in-three-d",
+        "text" to "lines-paths",
+        "billboard" to "lines-paths",
         // #2239 Batch 2 — Lighting Lab consolidation. The retired `dynamic-sky`,
         // `environment`, `reflection-probes`, and `post-processing` demos merged
         // into `lighting-lab`. #3496 then rebuilt both lighting screens from
@@ -300,10 +303,8 @@ internal object DeepLinkRouter {
      */
     val ALIAS_INITIAL_TAB: Map<String, Int> = mapOf(
         // two-d-in-three-d — [Inspect, Media].
-        "text" to 1,
         "image" to 1,
         "video" to 1,
-        "billboard" to 1,
         "wall-placement" to 1,
         // lighting — [Image, Studio, Sun] since #3496. `environment` is deliberately
         // absent: the Image rig is index 0, the rig the demo already opens on.

@@ -1,6 +1,6 @@
 ---
 name: sceneview-web
-description: Show 3D models in a web page or a React app with SceneView for Web, a viewer over Filament.js (WebGL2/WASM), the rendering engine of SceneView Android. Use whenever the user asks for "3D in the browser", "a web model viewer", "a product configurator", a GLB, glTF, 3MF or Gaussian splat on a page, and the dependency is `sceneview-web`, `sceneview.js` or their CDN scripts. It has no AR and no VR. For Jetpack Compose use the `sceneview` skill. SceneView for SwiftUI is end of life at 4.68.0. Skip for raw Three.js / Babylon.js / model-viewer / A-Frame work.
+description: Show 3D models in a web page or a React app with SceneView for Web, a viewer over Filament.js (WebGL2/WASM), the rendering engine of SceneView Android. Use whenever the user asks for "3D in the browser", "a web model viewer", "a product configurator", a GLB, glTF, STL, OBJ, PLY, 3MF or Gaussian splat on a page, and the dependency is `sceneview-web`, `sceneview.js` or their CDN scripts. It has no AR and no VR. For Jetpack Compose use the `sceneview` skill. SceneView for SwiftUI is end of life at 4.68.0. Skip for raw Three.js / Babylon.js / model-viewer / A-Frame work.
 license: Apache-2.0
 metadata:
   author: SceneView
@@ -19,9 +19,9 @@ Android compiled to WebAssembly (WebGL2). Pick the entry by what the user has:
 | An HTML page, no build step | two script tags, global `SceneView` |
 | React or Next.js | `sceneview-web/react`, from 4.83 |
 | Vue, Svelte or modules, with a bundler | `sceneview-web/viewer`, from 4.83 |
-| Gaussian splats, 3MF files or picking | the main entry of `sceneview-web`: [another API](references/splats-and-picking.md) |
+| Gaussian splats, 3MF, picking or STL, OBJ and PLY meshes (from 4.86) | the main entry of `sceneview-web`: [another API](references/splats-and-picking.md) |
 
-- **npm package** — `sceneview-web` (currently `4.83.1`), with TypeScript
+- **npm package** — `sceneview-web` (currently `4.85.0`), with TypeScript
   declarations. Run `npm view sceneview-web version` before you import `/react` or
   `/viewer`: below 4.83 they do not exist, so load the two script tags in the app.
 - **Browsers** — Chrome 79+, Edge 79+, Firefox 78+, Safari 15+.
@@ -123,4 +123,4 @@ viewer.setStudio('dark');                                    // or 'light', or f
 - **[Cheat sheet](references/cheatsheet.md)** — options and methods.
 - **[Recipes](references/recipes.md)** — complete examples to start from.
 - **[Migration](references/migration.md)** — from `<model-viewer>`, Three.js and Android.
-- **[Splats, 3MF and picking](references/splats-and-picking.md)** — the main entry.
+- **[Prints, meshes, splats and picking](references/splats-and-picking.md)** — the main entry.

@@ -8,6 +8,8 @@
 
 ## Android (Kotlin + Jetpack Compose)
 
+Needs SceneView 4.88 or later for `color`.
+
 In the Android demo, select **Wall** in **Place a model**, then open **Get the code**.
 
 Pass a bitmap and the outer frame width in meters to `ARPictureOnWall`. Allow more than
@@ -19,8 +21,6 @@ The bottom center of the frame rests against the wall, with +Y up and +Z facing 
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.key
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import io.github.sceneview.ar.AutoPlacementNode
@@ -31,8 +31,6 @@ import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Size
 import io.github.sceneview.node.Node
-import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberMaterialLoader
 
 @Composable
 fun ARPictureOnWall(picture: Bitmap, width: Float = 0.5f) { // meters
@@ -42,12 +40,7 @@ fun ARPictureOnWall(picture: Bitmap, width: Float = 0.5f) { // meters
     val imageSize = Size(imageWidth, imageWidth * picture.height / picture.width)
     val frame = Size(width, imageSize.y + 2 * border, 0.02f)
 
-    val engine = rememberEngine()
-    val materialLoader = rememberMaterialLoader(engine)
     val state = rememberAutoPlacementState()
-    val wood = remember(materialLoader) {
-        materialLoader.createColorInstance(Color(0xFF3B2A1E), roughness = 0.7f)
-    }
 
     // Finds a wall, coaches the user meanwhile, and hangs the content there without a tap.
     // A drag slides it along the wall, or onto another one.
@@ -56,8 +49,6 @@ fun ARPictureOnWall(picture: Bitmap, width: Float = 0.5f) { // meters
         modifier = Modifier.fillMaxSize(),
         state = state,
         surface = PlacementSurface.WALL,
-        engine = engine,
-        materialLoader = materialLoader,
         groundShadows = false,
     ) { placement ->
         // Origin: the bottom center of the back, on the wall. +Y is up, +Z faces the room.
@@ -65,19 +56,16 @@ fun ARPictureOnWall(picture: Bitmap, width: Float = 0.5f) { // meters
             CubeNode(
                 size = frame,
                 position = Position(y = frame.y / 2f, z = frame.z / 2f),
-                materialInstance = wood,
+                color = Color(0xFF3B2A1E), roughness = 0.7f,
                 apply = { moveAsOne() },
             )
-            // Up to 4.83, ImageNode keeps its first size: key builds a new one.
-            key(width) {
-                ImageNode(
-                    bitmap = picture,
-                    size = imageSize,
-                    normal = Direction(z = 1f),
-                    position = Position(y = frame.y / 2f, z = frame.z + 0.001f),
-                    apply = { moveAsOne() },
-                )
-            }
+            ImageNode(
+                bitmap = picture,
+                size = imageSize,
+                normal = Direction(z = 1f),
+                position = Position(y = frame.y / 2f, z = frame.z + 0.001f),
+                apply = { moveAsOne() },
+            )
         }
         // A GLB instead (a TV, a clock, a shelf), authored with +Y up and +Z to the front:
         // AutoPlacementModel(placement, state, modelInstance, size = PlacementSize.RealWorld)

@@ -13,9 +13,8 @@ import org.junit.Test
 class PanelScaleTest {
 
     @Test
-    fun `at the reference distance the scale is exactly the base panel scale`() {
-        // PANEL_REFERENCE_DISTANCE = 1.0f, PANEL_SCALE = 0.15f — see PointAndAskDemo.kt.
-        assertEquals(0.15f, clampedPanelScale(1.0f), 1e-4f)
+    fun `at one meter the answer card is forty centimeters wide`() {
+        assertEquals(0.4f, 320f / 600f * clampedPanelScale(1.0f), 1e-4f)
     }
 
     @Test

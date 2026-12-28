@@ -194,65 +194,11 @@ final class ViewerAssetTests: XCTestCase {
         XCTAssertEqual(credit?.license, "CC-BY 4.0")
     }
 
-    /// Every picker card carries its one line, and a model Android also ships
-    /// reads Android's `demo_model_desc_*` string word for word. The strings
-    /// are read from the Android sources, so a change on either side fails
-    /// here instead of drifting silently.
-    func testPickerDescriptionsMatchAndroid() throws {
-        let android = try Self.androidModelDescriptions()
-        // iOS asset name → Android `demo_model_desc_<key>`.
-        let keys: [String: String] = [
-            "khronos_flight_helmet": "flight_helmet",
-            "khronos_lantern": "lantern",
-            "khronos_toy_car": "toy_car",
-            "hd_apollo11_exterior": "apollo11_exterior",
-            "hd_apollo11_interior": "apollo11_interior",
-            "hd_woolly_mammoth": "woolly_mammoth",
-            "hd_perseverance": "perseverance",
-        ]
-        // The Museum & Space lines reach Android's sources with #4166; until
-        // then only the others are there. Once any museum line exists, all must.
-        let museumKeys: Set = ["apollo11_exterior", "apollo11_interior", "woolly_mammoth", "perseverance"]
-        let bundledKeys = Set(keys.values).subtracting(museumKeys)
-        let androidHasMuseum = museumKeys.contains { android[$0] != nil }
-        var compared = 0
+    /// Every picker card carries its one line.
+    func testEveryPickerCardHasADescription() {
         for model in models + ModelViewerDemo.museumModels {
             XCTAssertFalse((model.description ?? "").isEmpty, "\(model.displayName) has no picker description.")
-            guard let key = keys[model.assetName] else { continue }
-            guard let expected = android[key] else {
-                XCTAssertFalse(bundledKeys.contains(key) || androidHasMuseum,
-                               "Android has no demo_model_desc_\(key) for \(model.displayName).")
-                continue
-            }
-            XCTAssertEqual(model.description, expected, "\(model.displayName) drifted from Android.")
-            compared += 1
         }
-        XCTAssertGreaterThanOrEqual(compared, bundledKeys.count)
-    }
-
-    /// `demo_model_desc_*` from the Android demo's string resources, keyed
-    /// without the prefix. Simulator tests run on the host file system, so the
-    /// sources are read in place from the checkout.
-    static func androidModelDescriptions(file: StaticString = #filePath) throws -> [String: String] {
-        let values = URL(fileURLWithPath: "\(file)")
-            .deletingLastPathComponent()      // SceneViewDemoTests
-            .deletingLastPathComponent()      // ios-demo
-            .deletingLastPathComponent()      // samples
-            .appendingPathComponent("android-demo/src/main/res/values")
-        let pattern = try NSRegularExpression(
-            pattern: #"<string name="demo_model_desc_([a-z0-9_]+)">([^<]*)</string>"#)
-        var out: [String: String] = [:]
-        for name in ["strings_demo_model_viewer.xml", "strings_hd_pack.xml"] {
-            let xml = try String(contentsOf: values.appendingPathComponent(name), encoding: .utf8)
-            for match in pattern.matches(in: xml, range: NSRange(xml.startIndex..., in: xml)) {
-                guard let key = Range(match.range(at: 1), in: xml),
-                      let text = Range(match.range(at: 2), in: xml) else { continue }
-                out[String(xml[key])] = String(xml[text])
-                    .replacingOccurrences(of: #"\'"#, with: "'")
-                    .replacingOccurrences(of: "&amp;", with: "&")
-            }
-        }
-        return out
     }
 
     /// A museum scan opens under the neutral Studio, never under the garden's

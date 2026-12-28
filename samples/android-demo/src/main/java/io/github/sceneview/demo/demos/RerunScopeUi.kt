@@ -55,6 +55,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import io.github.sceneview.demo.demoChromeEndInset
 import io.github.sceneview.demo.demos.internal.HomeRoom
 import io.github.sceneview.demo.demos.internal.HomeScan
 import io.github.sceneview.demo.demos.internal.ScanCopy
@@ -287,7 +288,7 @@ private fun StagePage(bottomBar: (@Composable () -> Unit)? = null, content: @Com
                 // The viewport starts under the header (#4535): what scrolls up is cut at its bottom
                 // edge instead of passing under the title and the clock.
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-                .padding(top = RerunHeaderClearance)
+                .padding(top = RerunHeaderClearance, end = if (bottomBar == null) demoChromeEndInset() else 0.dp)
                 .verticalScroll(rememberScrollState())
                 .then(
                     if (bottomBar != null) {

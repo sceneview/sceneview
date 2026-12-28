@@ -1,8 +1,6 @@
 package io.github.sceneview.demo.demos
 
-import dev.romainguy.kotlin.math.length
 import io.github.sceneview.demo.BandLens
-import io.github.sceneview.demo.fitOrbitRadius
 import io.github.sceneview.demo.pendulumCeiling
 import io.github.sceneview.demo.pendulumSwingExtent
 import io.github.sceneview.math.Position
@@ -31,8 +29,7 @@ class DoublePendulumHomeShotTest {
         PENDULUM_GRAVITY_RANGE.start, PENDULUM_DEFAULT_GRAVITY, PENDULUM_GRAVITY_RANGE.endInclusive,
     )
 
-    // The band above the Release pill on a Pixel 7a held sideways, and narrower strips.
-    private val restingAspects = listOf(7.3f, 4f, 2f)
+    private val restingAspects = listOf(592f / 378f, 440f / 312f, 0.75f, 7.3f, 4f, 2f)
 
     private fun ceiling(length1: Float, length2: Float) = pendulumCeiling(
         length1 = length1,
@@ -57,7 +54,7 @@ class DoublePendulumHomeShotTest {
     }
 
     @Test
-    fun `no pendulum the demo can release climbs past the ceiling its strip shot is fitted for`() {
+    fun `no pendulum the demo can release climbs past the ceiling its home shot is fitted for`() {
         for (l1 in lengths1) for (l2 in lengths2) for (g in gravities) for (fps in listOf(30, 60, 120)) {
             val reached = highestDrawn(pendulumReleaseState(l1, l2, g), fps)
             assertTrue(
@@ -88,22 +85,22 @@ class DoublePendulumHomeShotTest {
             listOf(Position(x, y, -TIP_BOB_RADIUS), Position(x, y, TIP_BOB_RADIUS))
         }
 
-    /** The eight corners of the stand's base plate, as the demo places it. */
-    private fun basePlate(): List<Position> =
-        listOf(-STAND_BASE_WIDTH / 2f, STAND_BASE_WIDTH / 2f).flatMap { x ->
-            listOf(0f, STAND_BASE_HEIGHT).flatMap { y ->
-                listOf(STAND_POST_Z - STAND_BASE_DEPTH / 2f, STAND_POST_Z + STAND_BASE_DEPTH / 2f).map { z ->
-                    Position(x, y, z)
-                }
-            }
-        }
+    /** Both rims of the cylindrical base, starting at the point nearest the lens. */
+    private val base = (0 until 360 step 15).flatMap { degrees ->
+        val angle = Math.toRadians(degrees.toDouble())
+        val x = STAND_BASE_RADIUS * sin(angle).toFloat()
+        val z = STAND_POST_Z + STAND_BASE_RADIUS * cos(angle).toFloat()
+        listOf(Position(x, 0f, z), Position(x, STAND_BASE_HEIGHT, z))
+    }
 
     @Test
-    fun `in a strip the stand's foot, the arms' reach and the ceiling are drawn inside the band`() {
+    fun `beside the controls the stand's foot and the full reachable swing disc are drawn inside the band`() {
         for (l1 in lengths1) for (l2 in lengths2) for (resting in restingAspects) {
-            val shot = pendulumHomeShot(l1, l2, freeAspect = resting, strip = true)
+            val shot = pendulumHomeShot(l1, l2, freeAspect = resting, includeStand = true)
             val reach = pendulumSwingExtent(l1, l2, TIP_BOB_RADIUS) / 2f
-            val points = outline(reach, top = PIVOT_HEIGHT + ceiling(l1, l2)) + basePlate()
+            val points = outline(reach, top = PIVOT_HEIGHT + reach) + base
+            val lens = BandLens(shot.eye, shot.target, focalLengthMm = 28.0, aspect = resting)
+            assertTrue("leave 5% below the foot for the soft shadow", lens.project(base.first()).second > -0.9)
             // The fit is made once, for the band at rest; a sheet coming up only widens it.
             listOf(resting, resting * 1.5f, resting * 3f).forEach { aspect ->
                 assertHeld(shot, points, aspect, "arms $l1 + $l2 m fitted for $resting")
@@ -120,35 +117,18 @@ class DoublePendulumHomeShotTest {
     }
 
     @Test
-    fun `in a strip the default pendulum is drawn a sixth larger than a fit to the whole disc`() {
-        val l1 = PENDULUM_DEFAULT_LENGTH_1
-        val l2 = PENDULUM_DEFAULT_LENGTH_2
-        val shot = pendulumHomeShot(l1, l2, freeAspect = 7.3f, strip = true)
-        val swing = pendulumSwingExtent(l1, l2, TIP_BOB_RADIUS)
-        // What #4326 first shipped: floor to the top of the disc, same lens, pitch and fill.
-        val wholeDisc = fitOrbitRadius(
-            extentX = swing,
-            extentY = PIVOT_HEIGHT + swing / 2f,
-            extentZ = TIP_BOB_RADIUS * 2f,
-            aspect = 7.3f,
-            elevationDegrees = PENDULUM_ELEVATION_DEGREES,
-            fill = PENDULUM_STRIP_FRAME_FILL,
-            azimuthInvariant = false,
-        )
-        val gain = wholeDisc / length(shot.eye - shot.target)
-        assertTrue("drawn $gain times as large", gain >= 1.15f)
-        // And the stand, floor to hinge, takes more than half of the band's height — under the
-        // whole-disc fit it took less.
-        val lens = BandLens(shot.eye, shot.target, focalLengthMm = 28.0, aspect = 7.3f)
-        val post = lens.heightShare(Position(0f, 0f, 0f), Position(0f, PIVOT_HEIGHT, 0f))
-        assertTrue("the stand spans $post of the band", post > 0.5)
-        assertTrue("under the whole-disc fit it spanned ${post / gain}", post / gain < 0.5)
+    fun `beside the controls a bob lifted straight above the hinge stays inside the band`() {
+        for (l1 in lengths1) for (l2 in lengths2) for (resting in restingAspects) {
+            val shot = pendulumHomeShot(l1, l2, freeAspect = resting, includeStand = true)
+            val raisedTop = Position(0f, PIVOT_HEIGHT + l1 + l2 + TIP_BOB_RADIUS, 0f)
+            assertHeld(shot, listOf(raisedTop), resting, "raised bob for arms $l1 + $l2 m")
+        }
     }
 
     @Test
     fun `upright the shot aims at the hinge and holds the whole disc the arms can reach`() {
         for (l1 in lengths1) for (l2 in lengths2) for (aspect in listOf(0.45f, 0.6f, 1f, 1.6f)) {
-            val shot = pendulumHomeShot(l1, l2, freeAspect = aspect, strip = false)
+            val shot = pendulumHomeShot(l1, l2, freeAspect = aspect, includeStand = false)
             assertEquals(Position(0f, PIVOT_HEIGHT, 0f), shot.target)
             val reach = pendulumSwingExtent(l1, l2, TIP_BOB_RADIUS) / 2f
             assertHeld(shot, outline(reach, top = PIVOT_HEIGHT + reach), aspect, "arms $l1 + $l2 m upright")
@@ -157,9 +137,9 @@ class DoublePendulumHomeShotTest {
 
     @Test
     fun `the shot looks down at its target from in front of the swing plane`() {
-        for (strip in listOf(false, true)) {
+        for (includeStand in listOf(false, true)) {
             val shot = pendulumHomeShot(
-                PENDULUM_DEFAULT_LENGTH_1, PENDULUM_DEFAULT_LENGTH_2, freeAspect = 2f, strip = strip,
+                PENDULUM_DEFAULT_LENGTH_1, PENDULUM_DEFAULT_LENGTH_2, freeAspect = 2f, includeStand = includeStand,
             )
             val toEye = shot.eye - shot.target
             assertEquals(0f, toEye.x, 0f)

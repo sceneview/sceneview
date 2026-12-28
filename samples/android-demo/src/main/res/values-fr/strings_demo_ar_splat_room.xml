@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="demo_ar_splat_room_title">Modèle de pièce</string>
-    <string name="demo_ar_splat_room_subtitle">La pièce que vous avez enregistrée, posée sur votre table comme une miniature</string>
+    <string name="demo_ar_splat_room_title">Pièce en miniature</string>
+    <string name="demo_ar_splat_room_subtitle">La pièce que vous avez enregistrée, posée en miniature sur votre table</string>
 </resources>

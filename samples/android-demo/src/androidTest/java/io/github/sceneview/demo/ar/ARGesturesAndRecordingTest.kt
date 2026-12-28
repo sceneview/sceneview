@@ -3,6 +3,7 @@ package io.github.sceneview.demo.ar
 import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.media.Image
 import android.media.MediaMetadataRetriever
 import android.opengl.Matrix
@@ -16,7 +17,13 @@ import android.view.MotionEvent
 import android.view.Surface
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.key
@@ -28,6 +35,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -50,9 +58,12 @@ import io.github.sceneview.ar.AutoPlacementState
 import io.github.sceneview.ar.PlacementPhase
 import io.github.sceneview.ar.recording.ARRecorder
 import io.github.sceneview.ar.rememberAutoPlacementState
+import io.github.sceneview.capture.SceneRecorder
+import io.github.sceneview.capture.rememberSceneRecorder
 import io.github.sceneview.demo.demoPackage
 import io.github.sceneview.math.Position
 import io.github.sceneview.node.Node
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -71,13 +82,14 @@ import io.github.sceneview.ar.node.AnchorNode as AnchorNodeImpl
 
 /**
  * The two things a person does in AR that a replayed recording never does: drag a placed object,
- * and record a take. `.github/checks/ar-gestures.sh` runs it on the AR emulator bench.
+ * and record a take. And one that no demo does: give AR only a part of the page.
+ * `.github/checks/ar-gestures.sh` runs it on the AR emulator bench.
  *
  * The drags run on the bundled recording. The takes run on the live camera, since ARCore refuses to
  * record while it plays a dataset back: on a phone, they film the room.
  *
- * Everything is measured on ARCore's frames and logged under `ARGestures`. An emulator's screen is
- * seconds late, so a capture proves nothing here.
+ * Measure motion on ARCore's frames and log it under `ARGestures`. The pictures are for inspection
+ * because the emulator can display a frame several seconds late.
  */
 @RunWith(AndroidJUnit4::class)
 class ARGesturesAndRecordingTest {
@@ -87,6 +99,7 @@ class ARGesturesAndRecordingTest {
     private val device = UiDevice.getInstance(instrumentation)
     private val folder = context.getExternalFilesDir("ar-gestures")!!
     private val live = LiveView()
+    private val nothingYet = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
     private lateinit var activity: ComponentActivity
 
     @Before
@@ -118,11 +131,24 @@ class ARGesturesAndRecordingTest {
     @Test
     fun ownAnchorNode_followsTheFinger_andStaysWhereItIsLeft() = dragAside(ownAnchorNode = true)
 
+    private var boxSize = io.github.sceneview.math.Size(0.3f, 0.3f, 0.3f)
+    private val middle get() = Position(y = boxSize.y / 2f)
+    private val hits = mutableListOf<Int>()
+
+    @Test
+    fun smallObject_movesEvenWhenTheFingerLeavesItBeforeSlop() {
+        // An app's own anchor has no empty-space edit target to mask a missed drag.
+        boxSize = TOY
+        dragAside(ownAnchorNode = true)
+    }
+
     private fun dragAside(ownAnchorNode: Boolean) {
         place(ownAnchorNode)
+        if (boxSize == TOY) photo("toy-before")
         val (before, held, later, finger) =
             drag(untilAccepted = true) { it.copy(x = if (it.x > 0.5f) it.x - DRAG else it.x + DRAG) }
 
+        if (boxSize == TOY) photo("toy-after")
         assertTrue("It moved", distance(before.position, held.position) > 0.08f)
         // The object keeps the distance to the finger that it had when the drag began: same distance
         // in the room, so a larger one in the view once the object is closer.
@@ -151,6 +177,145 @@ class ARGesturesAndRecordingTest {
         assertEquals(PlacementPhase.PLACED, later.phase)
     }
 
+    /** What a "share" button saves: the room and the object in it, as a photo and as a video. */
+    @Test
+    fun photoAndVideo_holdTheRoomAndTheObject() {
+        place(ownAnchorNode = false)
+        // The camera of the recording walks on: the video has to run while the object is in view.
+        assertTrue("It records: ${sceneRecorder.lastError}", onMain { sceneRecorder.startRecording() })
+        // An emulator shows the object seconds after ARCore placed it, and a person taps once they see it.
+        photo("photo")
+        val shownAt = onMain { sceneRecorder.elapsedMillis }
+        SystemClock.sleep(HOLD_MILLIS)
+        val video = checkNotNull(onMain { sceneRecorder.stopRecording() }) { "No video: ${sceneRecorder.lastError}" }
+        MediaMetadataRetriever().run {
+            setDataSource(video.file.path)
+            // The photo is a moment old once it is judged.
+            val moments = (shownAt downTo 0L step 250L).asSequence()
+            firstThatShows("video", moments.mapNotNull { getFrameAtTime(it * 1_000, MediaMetadataRetriever.OPTION_CLOSEST) })
+            release()
+        }
+    }
+
+    private fun photo(name: String) = firstThatShows(name, generateSequence {
+        SystemClock.sleep(200)
+        runBlocking { sceneRecorder.takePhoto() } ?: nothingYet
+    })
+
+    private fun firstThatShows(name: String, images: Sequence<Bitmap>) {
+        val deadline = SystemClock.uptimeMillis() + IMAGES_MILLIS
+        var failure = AssertionError("No $name")
+        for (image in images) {
+            try {
+                return assertShowsTheRoomAndTheObject(name, image)
+            } catch (notYet: AssertionError) {
+                failure = notYet
+            }
+            if (SystemClock.uptimeMillis() > deadline) break
+        }
+        throw failure
+    }
+
+    /** The box is the only thing this red in the recording, whose room is neither black nor plain. */
+    private fun assertShowsTheRoomAndTheObject(name: String, image: Bitmap) {
+        // In the app's own files: the shell may not read Android/data, and `run-as` may read these.
+        val saved = File(context.filesDir, "$name.png")
+        saved.outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        val pixels = IntArray(image.width * image.height)
+        image.getPixels(pixels, 0, image.width, 0, 0, image.width, image.height)
+        val (box, room) = pixels.map { Color(it) }.partition { it.red > 0.25f && it.red > 3 * maxOf(it.green, it.blue) }
+        val light = room.map { (it.red + it.green + it.blue) / 3 }
+        val mean = light.average()
+        val contrast = sqrt(light.sumOf { (it - mean) * (it - mean) } / light.size)
+        Log.i(TAG, "$name: ${image.width} x ${image.height}, box ${box.size} px, room $mean +- $contrast")
+        val minimum = if (boxSize == TOY) 40 else pixels.size / 500
+        assertTrue("The object is in the $name", box.size > minimum)
+        assertTrue("The room is in the $name", mean > 0.05 && contrast > 0.03)
+    }
+
+    // ── In a page ───────────────────────────────────────────────────────────
+
+    /**
+     * Up to Android 11, a `SurfaceView` that nothing clips erases what the window drew before it.
+     * The page is compared with the same page where a black box stands for the camera.
+     */
+    @Test
+    fun sceneInAPage_leavesThePageAroundIt() {
+        val clip = bundledClip()
+        var page = Rect.Zero
+        fun show(scene: @Composable (Modifier) -> Unit) = onMain {
+            activity.setContent {
+                Column(
+                    Modifier.fillMaxSize().onGloballyPositioned { page = it.boundsInWindow() }
+                        .background(Color(0xFFCFE3F5)).padding(48.dp),
+                ) {
+                    BasicText("Drawn before the scene")
+                    scene(
+                        Modifier.fillMaxWidth().weight(1f).padding(vertical = 24.dp)
+                            .onGloballyPositioned { viewport = it.boundsInWindow() },
+                    )
+                    BasicText("Drawn after the scene")
+                }
+            }
+        }
+        show { Box(it.background(Color.Black)) }
+        SystemClock.sleep(3_000)
+        val expected = screen()
+
+        show { modifier ->
+            ARSceneView(
+                modifier = modifier,
+                playbackDataset = clip,
+                onSessionFailed = { live.failure = it.toString() },
+                onSessionUpdated = live::onFrame,
+            )
+        }
+        awaitImages(5, "in the page")
+        // An emulator shows the camera seconds after ARCore delivered it.
+        val deadline = SystemClock.uptimeMillis() + IMAGES_MILLIS
+        var shot = screen()
+        while (!showsTheRoom(shot) && SystemClock.uptimeMillis() < deadline) {
+            SystemClock.sleep(500)
+            shot = screen()
+        }
+        File(context.filesDir, "page.png").outputStream().use { shot.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        assertTrue("The room is in the view", showsTheRoom(shot))
+
+        val scene = viewport.inflate(1f)
+        // Below the status bar, whose clock moves on.
+        val top = page.top.toInt() + 32
+        var sampled = 0
+        var lost = 0
+        for (y in top until page.bottom.toInt() step 2) for (x in page.left.toInt() until page.right.toInt() step 2) {
+            if (scene.contains(Offset(x + 0.5f, y + 0.5f))) continue
+            sampled++
+            val seen = Color(shot.getPixel(x, y))
+            val drawn = Color(expected.getPixel(x, y))
+            if (maxOf(abs(seen.red - drawn.red), abs(seen.green - drawn.green), abs(seen.blue - drawn.blue)) > 0.04f) lost++
+        }
+        Log.i(TAG, "page: $lost of $sampled samples changed around $viewport")
+        assertTrue("The page is $sampled samples", sampled > 1_000)
+        assertTrue("$lost of $sampled samples of the page changed", lost * 100 <= sampled)
+    }
+
+    private fun screen(): Bitmap =
+        checkNotNull(instrumentation.uiAutomation.takeScreenshot()) { "No screenshot" }
+            .copy(Bitmap.Config.ARGB_8888, false)
+
+    /** Neither black nor plain: the startup cover is gone and the camera is drawn. */
+    private fun showsTheRoom(shot: Bitmap): Boolean {
+        val inside = viewport.deflate(4f)
+        val light = buildList {
+            for (y in inside.top.toInt() until inside.bottom.toInt() step 4) {
+                for (x in inside.left.toInt() until inside.right.toInt() step 4) {
+                    add(Color(shot.getPixel(x, y)).run { (red + green + blue) / 3 })
+                }
+            }
+        }
+        val mean = light.average()
+        return mean > 0.05 && sqrt(light.sumOf { (it - mean) * (it - mean) } / light.size) > 0.03
+    }
+
     /** An object placed on a guessed floor comes down on the real one once the finger is gone. */
     private fun assertStays(held: Stand, later: Stand) {
         val move = later.position - held.position
@@ -159,6 +324,7 @@ class ARGesturesAndRecordingTest {
 
     // What the scene composed. Main thread only.
     private var sceneState: AutoPlacementState? = null
+    private lateinit var sceneRecorder: SceneRecorder
     private var placed: AutoPlacementResult? = null
     private var anchorNode: AnchorNodeImpl? = null
     private var box: Node? = null
@@ -181,7 +347,7 @@ class ARGesturesAndRecordingTest {
         val node = box ?: return@onMain null
         val anchor = anchorNode?.anchor ?: placed?.anchor ?: return@onMain null
         val position = node.worldPosition
-        val grip = live.project(position + MIDDLE) ?: return@onMain null
+        val grip = live.project(position + middle) ?: return@onMain null
         val phase = sceneState?.phase ?: return@onMain null
         Stand(position, grip, distance(position, live.camera), node, anchor, phase, live.isOnSurface(position))
     }
@@ -195,11 +361,14 @@ class ARGesturesAndRecordingTest {
         )
     }
 
-    private fun place(ownAnchorNode: Boolean) {
-        val clip = File(folder, "clip.mp4")
+    private fun bundledClip() = File(folder, "clip.mp4").also { clip ->
         context.assets.open("ar-recordings/bundled-pixel9-sample.mp4").use { input ->
             clip.outputStream().use { input.copyTo(it) }
         }
+    }
+
+    private fun place(ownAnchorNode: Boolean) {
+        val clip = bundledClip()
         onMain { activity.setContent { PlacementUnderTest(clip, ownAnchorNode) } }
         val deadline = SystemClock.uptimeMillis() + PLACEMENT_MILLIS
         while (true) {
@@ -220,6 +389,7 @@ class ARGesturesAndRecordingTest {
     @Composable
     private fun PlacementUnderTest(clip: File, ownAnchorNode: Boolean) {
         val state = rememberAutoPlacementState()
+        val recorder = rememberSceneRecorder()
         AutoPlacementScene(
             assetReady = true,
             modifier = Modifier.fillMaxSize().onGloballyPositioned { viewport = it.boundsInWindow() },
@@ -228,6 +398,7 @@ class ARGesturesAndRecordingTest {
             playbackDataset = clip,
             onSessionFailed = { live.failure = it.toString() },
             onSessionUpdated = live::onFrame,
+            surfaceMirrorer = recorder.surfaceMirrorer,
         ) { placement ->
             val red = remember(materialLoader) { materialLoader.createColorInstance(Color.Red) }
             // The box takes the touch, its parent does the moving.
@@ -237,9 +408,14 @@ class ARGesturesAndRecordingTest {
                 isRotationEditable = false
                 isScaleEditable = false
                 box = this
+                if (boxSize == TOY) onTouch = { event, _ ->
+                    hits += event.actionMasked
+                    false
+                }
             }
             SideEffect {
                 sceneState = state
+                sceneRecorder = recorder
                 placed = placement
             }
             if (ownAnchorNode) {
@@ -253,12 +429,12 @@ class ARGesturesAndRecordingTest {
                             moveHitTest = { frame, e -> surface(this, frame, e).also { isMoveRefused = it == null } }
                         },
                     ) {
-                        CubeNode(size = BOX, center = MIDDLE, materialInstance = red, apply = handOver)
+                        CubeNode(size = boxSize, center = middle, materialInstance = red, apply = handOver)
                     }
                 }
             } else {
-                AutoPlacementNode(placement, state, size = BOX, onInvalidMove = { isMoveRefused = it }) {
-                    CubeNode(size = BOX, center = MIDDLE, materialInstance = red, apply = handOver)
+                AutoPlacementNode(placement, state, size = boxSize, onInvalidMove = { isMoveRefused = it }) {
+                    CubeNode(size = boxSize, center = middle, materialInstance = red, apply = handOver)
                 }
             }
         }
@@ -280,6 +456,11 @@ class ARGesturesAndRecordingTest {
                 end = to(it.grip)
                 from = it.grip + (end - it.grip) * (DRAG_BEGINS / (end - it.grip).getDistance())
                 touch(MotionEvent.ACTION_DOWN, it.grip)
+                if (boxSize == TOY) {
+                    val dx = if (end.x > it.grip.x) 30f else -30f
+                    touch(MotionEvent.ACTION_MOVE, it.grip.copy(x = it.grip.x + dx / viewport.width))
+                    assertEquals("Down hit the toy but 30 px already missed", listOf(MotionEvent.ACTION_DOWN), hits)
+                }
                 touch(MotionEvent.ACTION_MOVE, from)
             }
         }
@@ -588,9 +769,7 @@ class ARGesturesAndRecordingTest {
     private companion object {
         const val TAG = "ARGestures"
 
-        /** Wide enough on a small screen for the finger to be still on it when the drag begins. */
-        val BOX = io.github.sceneview.math.Size(0.3f, 0.3f, 0.3f)
-        val MIDDLE = Position(y = BOX.y / 2f)
+        val TOY = io.github.sceneview.math.Size(0.06f, 0.06f, 0.06f)
 
         /** Shares of the view. `MoveGestureDetector` waits for 32 pixels before a drag begins. */
         const val DRAG = 0.25f

@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.demoSideScenePadding
 import io.github.sceneview.demo.demos.internal.DemoSubjects
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -15,9 +16,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import io.github.sceneview.demo.ui.DemoChoiceChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -282,16 +283,15 @@ fun SecondaryCameraDemo(onBack: () -> Unit) {
             ScrollingRow {
                 CameraPreset.entries.forEach { preset ->
                     val selected = cameraPreset == preset
-                    FilterChip(
+                    DemoChoiceChip(
+                        label = stringResource(preset.labelRes),
                         selected = selected,
                         onClick = { cameraPreset = preset },
-                        label = { Text(stringResource(preset.labelRes)) },
-                        // FilterChip exposes a selected toggle to TalkBack, but
-                        // the default state announcement ("on"/"off") is vague
-                        // for a camera-angle picker — spell out "selected".
+                        // Match FilterChip / DemoChoiceChip selection semantics while announcing "selected"
+                        // instead of generic toggle state to TalkBack.
                         modifier = Modifier.semantics {
                             if (selected) stateDescription = selectedStateDescription
-                        }
+                        },
                     )
                 }
             }
@@ -398,6 +398,7 @@ fun SecondaryCameraDemo(onBack: () -> Unit) {
         val mainPitch = Math.toRadians(MAIN_ELEVATION_DEGREES.toDouble())
         SceneView(
             modifier = Modifier.fillMaxSize(),
+            contentPadding = demoSideScenePadding(),
             engine = engine,
             view = mainView,
             modelLoader = modelLoader,

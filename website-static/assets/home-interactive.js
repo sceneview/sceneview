@@ -100,6 +100,9 @@
     const tabs = [...installTabs.querySelectorAll('[role=tab]')];
     const startLink = document.querySelector('[data-hero-quickstart]');
     const startLabel = document.querySelector('[data-hero-quickstart-label]');
+    const stageShell = document.getElementById('hero-stage-shell');
+    const stageViews = stageShell ? [...stageShell.querySelectorAll('[data-stage-view]')] : [];
+    const stageCodes = stageShell ? [...stageShell.querySelectorAll('[data-stage-code]')] : [];
     const selectTab = (tab, focus) => {
       tabs.forEach(t => {
         const on = t === tab;
@@ -108,6 +111,10 @@
         const panel = document.getElementById(t.getAttribute('aria-controls'));
         if (panel) panel.hidden = !on;
       });
+      const stage = tab.dataset.stage || 'android';
+      if (stageShell) stageShell.dataset.stageMode = stage;
+      stageViews.forEach(el => { el.hidden = el.dataset.stageView !== stage; });
+      stageCodes.forEach(el => { el.hidden = el.dataset.stageCode !== stage; });
       if (startLink && tab.dataset.href) startLink.href = tab.dataset.href;
       if (startLabel && tab.dataset.label) startLabel.textContent = `${tab.dataset.label} quickstart`;
       if (focus) tab.focus();

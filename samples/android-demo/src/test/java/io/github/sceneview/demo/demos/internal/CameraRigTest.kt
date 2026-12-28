@@ -155,7 +155,7 @@ class CameraRigTest {
     fun `no preset is clamped away by the demo's own framing limits`() {
         // A preset the clamp rewrites is a chip that lies: it says "Top" and lands somewhere else.
         CameraView.entries.forEach { view ->
-            val pose = CameraRig.poseFor(view, focusTarget = Position(0f, 0.46f, 0f), fitDistance = 2f)
+            val pose = CameraRig.poseFor(view, focusTarget = Position(0f, CameraRig.AIM_HEIGHT, 0f), fitDistance = 2f)
             val clamped = CameraRig.clamp(pose, fitDistance = 2f)
 
             assertEquals(view.name, pose.elevationDegrees, clamped.elevationDegrees, tolerance)
@@ -278,8 +278,10 @@ class CameraRigTest {
     @Test
     fun `the view chips stay one word each, because five of them share a phone width`() {
         CameraView.entries.forEach { view ->
-            assertTrue(view.label, view.label.isNotBlank())
-            assertEquals(view.label, 1, view.label.trim().split(" ").size)
+            listOf(EnglishDemoStrings, FrenchDemoStrings).map { it.get(view.label) }.forEach { label ->
+                assertTrue(view.name, label.isNotBlank())
+                assertEquals(label, 1, label.trim().split(" ", "\u00a0").size)
+            }
         }
         assertEquals(5, CameraView.entries.size)
     }

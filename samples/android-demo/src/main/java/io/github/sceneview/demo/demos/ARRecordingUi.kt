@@ -16,16 +16,20 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -79,11 +83,13 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.LocalDemoChromeBottomInset
 import io.github.sceneview.demo.LocalDemoChromeTopInset
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.demoStrings
+import io.github.sceneview.demo.demoChromeEndInset
 import io.github.sceneview.demo.demos.internal.DemoSubjects
 import io.github.sceneview.demo.demos.internal.LiveStat
 import io.github.sceneview.demo.demos.internal.TakeQuality
@@ -485,6 +491,7 @@ internal fun RecordingsGallery(
     onRecord: () -> Unit,
 ) {
     val recordingStrings = demoStrings()
+    val end = demoChromeEndInset()
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + LocalDemoChromeTopInset.current
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() +
         LocalDemoChromeBottomInset.current + Space.md
@@ -492,6 +499,11 @@ internal fun RecordingsGallery(
         modifier = Modifier
             .fillMaxSize()
             .background(SceneViewTokens.Stage.background)
+            .then(
+                if (end > 0.dp) Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                else Modifier,
+            )
+            .padding(end = end)
             .testTag(AR_REC_GALLERY_TAG),
     ) {
         if (recordings.isEmpty()) {

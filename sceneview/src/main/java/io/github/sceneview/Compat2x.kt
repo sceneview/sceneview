@@ -152,9 +152,7 @@ fun Scene(
     // No default: a call without `childNodes` resolves to the 4.x-shaped `Scene` alias.
     childNodes: List<Node>,
     collisionSystem: CollisionSystem = rememberCollisionSystem(view),
-    cameraManipulator: CameraGestureDetector.CameraManipulator? = rememberDefaultCameraManipulator(
-        initialEyePosition = cameraNode.worldPosition
-    ),
+    cameraManipulator: CameraGestureDetector.CameraManipulator? = rememberDefaultCameraManipulator(cameraNode),
     viewNodeWindowManager: ViewNode.WindowManager? = null,
     onGestureListener: GestureDetector.OnGestureListener? = rememberOnGestureListener(),
     onTouchEvent: ((e: MotionEvent, hitResult: HitResult?) -> Boolean)? = null,

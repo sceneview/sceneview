@@ -6,7 +6,20 @@
      this file or `strings.xml` — see #1870. -->
 <resources>
     <string name="demo_lines_paths_title">Lines &amp; curves</string>
-    <string name="demo_lines_paths_subtitle">Follow animated curves and paths</string>
+    <string name="demo_lines_paths_subtitle">Curves, arc-length paths and 3D labels</string>
     <!-- Loading cover label, shown until the first Filament frame lands. -->
     <string name="demo_lines_paths_loading">Building the route…</string>
+    <!-- One-line guidance shown over the scene when it first opens. -->
+    <string name="demo_lines_paths_peek">Orbit to compare facing and floor labels</string>
+    <!-- Toggle label in the dock and Settings sheet for all 3D text and billboard annotations. -->
+    <string name="demo_lines_paths_labels">Labels</string>
+    <!-- Switch in the Settings sheet controlling whether overhead badges turn to face the camera. -->
+    <string name="demo_lines_paths_face_camera">Face camera</string>
+    <!-- Curve identity badge: curve kind followed by total arc length ("Spline · 4.23 m"). -->
+    <string name="demo_lines_paths_curve_badge">%1$s · %2$s</string>
+    <!-- Stenciled ground-plane caption naming the flattened floor loop ("Ground track · 3.80 m"). -->
+    <string name="demo_lines_paths_ground_badge">Ground track · %1$s</string>
+    <!-- Constant arc-length speed inside the marker pin while animating ("0.47 m/s"). -->
+    <string name="demo_lines_paths_speed_metric">%1$s m/s</string>
+    <string name="demo_lines_paths_speed_imperial">%1$s ft/s</string>
 </resources>

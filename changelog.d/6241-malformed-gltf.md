@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- **Gaps in glTF vertex color sets and tightly packed `TEXCOORD` data no longer close the Android app ([#6241](https://github.com/sceneview/sceneview/issues/6241)).** SceneView accepts trailing commas and names like `TEXCOORD_LM`, skips custom vertex attributes such as `_BATCHID`, and converts whole-number joint indices stored as floats in uncompressed GLB data. If it cannot check or repair the model safely, it reports a loading error.

@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
 import com.google.android.filament.Box
 import com.google.android.filament.LightManager
 import com.google.android.filament.Scene
@@ -23,6 +24,7 @@ import io.github.sceneview.testing.HeadlessComposition
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -69,6 +71,23 @@ class SceneScopeTransformTest {
 
     @Test
     @Config(shadows = [LightBuilder::class, IdentityTransforms::class])
+    fun `a Compose light color reaches Filament in linear RGB and updates in place`() = runTest {
+        var tint by mutableStateOf(Color.Red)
+        val composition = HeadlessComposition(this) { scope.LightNode(color = tint) }
+        val light = node
+        assertNear(Float3(1f, 0f, 0f), LightBuilder.color)
+        tint = Color(0x40808080)
+        composition.frame()
+        assertNear(Float3(0.21586f), LightBuilder.color)
+        tint = Color.Unspecified
+        composition.frame()
+        assertNear(Float3(1f), LightBuilder.color)
+        assertSame(light, node)
+        composition.dispose()
+    }
+
+    @Test
+    @Config(shadows = [LightBuilder::class, IdentityTransforms::class])
     fun `an unchanged light does not wake the scene on recomposition`() = runTest {
         val direction = Position(y = -1f)
         val composition = HeadlessComposition(this) {
@@ -99,6 +118,14 @@ class SceneScopeTransformTest {
     @Implements(LightManager::class)
     class LightBuilder {
         companion object {
+            lateinit var color: Float3
+
+            @JvmStatic
+            @Implementation
+            fun nSetColor(manager: Long, instance: Int, r: Float, g: Float, b: Float) {
+                color = Float3(r, g, b)
+            }
+
             @JvmStatic
             @Implementation
             fun nBuilderBuild(builder: Long, engine: Long, entity: Int) = true
@@ -175,15 +202,19 @@ class SceneScopeTransformTest {
     }
 
     @Test
-    fun `the position of a model adds to its centerOrigin offset`() = runTest {
-        // The unit box stands on its base: one half-extent up.
+    fun `the position of a model is where its centerOrigin point goes`() = runTest {
+        // The unit box stands on its base: it is moved one half-extent up inside its node, which
+        // the matrix given to Filament has and the node's own position and transform do not.
         val composition = composeModel(centerOrigin = Position(y = -1f))
-        assertNear(Position(1f, 3f, 3f), node.position)
+        assertNear(Position(1f, 2f, 3f), node.position)
+        assertNear(Position(1f, 2f, 3f), node.transform.position)
+        assertNear(Position(1f, 3f, 3f), node.contentTransform.position)
 
         position = Position(5f)
         composition.frame()
 
-        assertNear(Position(5f, 6f, 5f), node.position)
+        assertNear(Position(5f, 5f, 5f), node.position)
+        assertNear(Position(5f, 6f, 5f), node.contentTransform.position)
     }
 
     /** An asset whose box is centred on the origin, with a half-extent of 1. */

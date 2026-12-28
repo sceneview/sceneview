@@ -3,6 +3,7 @@ package io.github.sceneview.demo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -240,11 +241,12 @@ class DemoRegistryIntegrityTest {
                 "ar-placement", "ar-orbital", "ar-pool", "ar-image", "spatial-answer", "ask-ar",
             ),
             DemoCategory.UNDERSTAND to listOf(
-                "ar-rerun", "ar-splat-room", "ar-measure", "ar-depth-occlusion", "ar-people-occlusion",
-                "ar-face", "ar-body-tracker", "point-and-ask", "ar-scene-semantics", "ar-depth-of-field",
+                "ar-rerun", "ar-splat-room", "ar-plane-node", "ar-measure", "ar-depth-occlusion",
+                "ar-people-occlusion", "ar-face", "ar-body-tracker", "point-and-ask",
+                "ar-scene-semantics", "ar-depth-of-field",
             ),
             DemoCategory.DEV_TOOLS to listOf(
-                "model-thumbnails", "debug-overlay", "ar-plane-node", "ar-surfaces", "ar-depth-visualization",
+                "model-thumbnails", "debug-overlay", "ar-depth-visualization",
                 "ar-point-cloud", "ar-raw-depth-point-cloud", "ar-image-stabilization", "ar-cloud-anchor",
                 "ar-geospatial-anchors", "ar-ml-object-label", "ar-xr",
             ),
@@ -256,7 +258,7 @@ class DemoRegistryIntegrityTest {
     @Test
     fun `AR diagnostics retain their camera routing in Developer tools`() {
         val expected = setOf(
-            "ar-plane-node", "ar-surfaces", "ar-depth-visualization", "ar-point-cloud",
+            "ar-depth-visualization", "ar-point-cloud",
             "ar-raw-depth-point-cloud", "ar-image-stabilization", "ar-cloud-anchor",
             "ar-geospatial-anchors", "ar-ml-object-label", "ar-xr",
         )
@@ -302,16 +304,23 @@ class DemoRegistryIntegrityTest {
     @Test
     fun `2D in 3D exposes Inspect and Media on one searchable card`() {
         val demo = ALL_DEMOS.single { it.id == "two-d-in-three-d" }
-        assertTrue(demo.tags.containsAll(setOf("picking", "material", "text", "image", "video", "billboard")))
+        assertTrue(demo.tags.containsAll(setOf("picking", "material", "viewnode", "image", "video")))
         assertEquals(listOf("inspect", "media"), TwoDInThreeDFragment.modes.map { it.key })
         assertEquals(listOf(R.string.demo_mode_inspect, R.string.demo_mode_media),
             TwoDInThreeDFragment.modes.map { it.labelRes })
         assertEquals(mapOf("inspect" to 0, "media" to 1), DeepLinkRouter.TAB_NAMES[demo.id])
         assertTrue(demo.id in DeepLinkRouter.TABBED_DEMOS)
-        for (alias in listOf("text", "image", "video", "billboard")) {
+        for (alias in listOf("image", "video")) {
             assertFalse(ALL_DEMOS.any { it.id == alias })
             assertEquals(demo.id, DeepLinkRouter.validate(alias, ALL_DEMOS))
             assertEquals(1, DeepLinkRouter.ALIAS_INITIAL_TAB[alias])
+        }
+        val linesPaths = ALL_DEMOS.single { it.id == "lines-paths" }
+        assertTrue(linesPaths.tags.containsAll(setOf("text", "billboard")))
+        for (alias in listOf("text", "billboard")) {
+            assertFalse(ALL_DEMOS.any { it.id == alias })
+            assertEquals(linesPaths.id, DeepLinkRouter.validate(alias, ALL_DEMOS))
+            assertNull(DeepLinkRouter.ALIAS_INITIAL_TAB[alias])
         }
     }
 

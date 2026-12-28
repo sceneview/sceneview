@@ -121,6 +121,11 @@ class CinematicCameraManipulator(
         inner.doubleTapZoom(x, y, zoomIn)
     }
 
+    override fun recenter(): Boolean {
+        interrupt()
+        return inner.recenter()
+    }
+
     override fun update(deltaTime: Float) {
         if (animator.isPlaying) animator.advance(deltaTime)
         blend?.advance(deltaTime)

@@ -24,7 +24,9 @@ import io.github.sceneview.node.Node
  * default, on the nearest plane ARCore has detected under the finger, within its edges: the floor, a
  * table, a wall. Where the session has depth, something in front of that plane comes first. Past the
  * edges, the floor or the wall the node is on goes on, and a table as far as ARCore sees it. A node on
- * no detected plane follows the feature points and the depth.
+ * no detected plane follows the feature points and the depth. After a flick, [moveHitTest] still
+ * runs on each step. A miss or a hit on another surface stops the node before the app's
+ * `onMove` callback runs.
  */
 open class PoseNode(
     engine: Engine,
@@ -138,6 +140,8 @@ open class PoseNode(
      */
     internal var lastMoveTrackable: com.google.ar.core.Trackable? = null
 
+    private var lastFingerPose: Pose? = null
+
     // Rotation edition is disabled by default because retrieved from the pose.
     // The custom getter keeps [Node]'s `isEditable &&` gate, which a plain field
     // override would silently drop.
@@ -199,21 +203,27 @@ open class PoseNode(
     }
 
     override fun onMove(detector: MoveGestureDetector, e: MotionEvent): Boolean {
-        return if (isPositionEditable) {
-            frame?.let { frame ->
-                // The frame is the last one ARCore delivered: a drag that outlives a session pause
-                // hit-tests a paused session, which throws. Drop that move instead of crashing.
-                arSessionGuarded("PoseNode.onMove", null) {
-                    moveHitTest(frame, e)?.let { hit -> hit.hitPose to hit.trackable }
-                }?.let { (hitPose, trackable) ->
-                    onMove(detector, e, hitPose).also { moved ->
-                        if (moved) lastMoveTrackable = trackable
-                    }
-                }
-            } ?: false
-        } else {
-            super.onMove(detector, e)
+        // The detector clears its touch event on UP, before inertia replays the drag.
+        // Remember where the finger left the node, even if its last move was rejected.
+        val fingerDown = detector.currentMotionEvent != null
+        val release = if (fingerDown) null else lastFingerPose
+        if (release != null && (!isPositionEditable || cameraTrackingState != TrackingState.TRACKING)) return false
+        return moveToHit(detector, e, release).also {
+            if (fingerDown) lastFingerPose = pose
         }
+    }
+
+    internal open fun moveToHit(detector: MoveGestureDetector, e: MotionEvent, release: Pose?): Boolean {
+        if (!isPositionEditable) return super.onMove(detector, e)
+        val frame = frame ?: return false
+        // A gesture can outlive the session. A hit test on its last frame can then throw.
+        val (hitPose, trackable) = arSessionGuarded("PoseNode.onMove", null) {
+            moveHitTest(frame, e)?.let { hit -> hit.hitPose to hit.trackable }
+        } ?: return false
+        if (release != null && !release.sharesSurfaceWith(hitPose)) return false
+        if (!onMove(detector, e, hitPose)) return false
+        lastMoveTrackable = trackable
+        return true
     }
 
     open fun onMove(

@@ -1,12 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="demo_spatial_audio_title">Audio spatial</string>
-    <string name="demo_spatial_audio_subtitle">Son de position qui effectue un panoramique pendant votre orbite</string>
-    <string name="demo_spatial_audio_hint">La sphère violette est la source sonore : la boucle de cloche y est attachée, et les obus qui en sortent sont le son qui s\'en échappe. Vous êtes l’auditeur – la caméra. Faites glisser vers l\'orbite et la cloche se déplace entre vos oreilles et change de volume avec la distance.</string>
-    <string name="demo_spatial_audio_legend_source">Source sonore — la cloche est attachée à cette sphère</string>
-    <string name="demo_spatial_audio_legend_listener">Auditeur — la caméra, c\'est-à-dire vous</string>
-    <string name="demo_spatial_audio_readout">Distance %1$s · Volume %2$d%%</string>
-    <string name="demo_spatial_audio_falloff_label">Atténuation de la distance</string>
+    <string name="demo_spatial_audio_subtitle">Un son qui change de côté quand vous tournez autour</string>
+    <string name="demo_spatial_audio_hint">Tournez autour de la figurine ou déplacez l\'enceinte pour sentir la spatialisation.</string>
+    <string name="demo_spatial_audio_hud_headphones">Mieux au casque</string>
+    <string name="demo_spatial_audio_left">G</string>
+    <string name="demo_spatial_audio_right">D</string>
+    <string name="demo_spatial_audio_play">Son</string>
+    <string name="demo_spatial_audio_orbit">Orbite</string>
+    <string name="demo_spatial_audio_turn_on">Activer le son</string>
+    <string name="demo_spatial_audio_turn_off">Couper le son</string>
+    <string name="demo_spatial_audio_orbit_start">Lancer l\'orbite</string>
+    <string name="demo_spatial_audio_orbit_stop">Arrêter l\'orbite</string>
+    <string name="demo_spatial_audio_readout">À %1$s · Volume %2$d %%</string>
+    <string name="demo_spatial_audio_readout_off">À %1$s · Son coupé</string>
+    <string name="demo_spatial_audio_falloff_label">Atténuation</string>
     <string name="demo_spatial_audio_inverse">Inverse</string>
     <string name="demo_spatial_audio_linear">Linéaire</string>
 </resources>

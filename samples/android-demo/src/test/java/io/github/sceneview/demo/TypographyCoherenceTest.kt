@@ -32,16 +32,19 @@ class TypographyCoherenceTest {
         "${packagePath}demos/ARMeasureDemo.kt" to mapOf(
             "fontSize = LABEL_FONT_SIZE" to "Legacy world-space measurement label texture.",
         ),
+        "${packagePath}demos/ARPlaneNodeDemo.kt" to mapOf(
+            "fontSize = badgeFontSize" to "World-space surface badge texture sized in bitmap pixels.",
+        ),
         "${packagePath}demos/ContactShadowPreviewDemo.kt" to mapOf(
-            "fontSize = labelsFontSize" to "Material caption textures use a theme-derived pixel size.",
+            "fontSize = CONTACT_LABEL_FONT_PX" to "Names painted on the floor, in TextNode's bitmap pixels.",
         ),
         "${packagePath}demos/SpatialAnswerDemo.kt" to mapOf(
             "fontSize = labelFontSize" to "World-space dimension label texture sized to fit longer readings.",
         ),
-        "${packagePath}demos/TwoDInThreeDDemo.kt" to mapOf(
-            "fontSize = MaterialTheme.typography.headlineLarge.fontSize.value" to
-                "Theme-derived resolution for the TextNode caption texture.",
-            "fontSize = fontSize" to "Pass that texture resolution to TextNode.",
+        "${packagePath}demos/LinesPathsDemo.kt" to mapOf(
+            "fontSize = curveFontSize" to "Bitmap-fitted pixel size inside TextNode's 512x128 curve badge.",
+            "fontSize = elevationFontSize" to "Bitmap-fitted pixel size inside TextNode's elevation pill.",
+            "fontSize = groundFontSize" to "Bitmap-fitted pixel size inside TextNode's ground-track stencil.",
         ),
     )
 

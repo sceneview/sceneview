@@ -3,6 +3,8 @@ package io.github.sceneview.gesture
 import com.google.android.filament.Engine
 import io.github.sceneview.math.Transform
 import io.github.sceneview.node.CameraNode
+import io.github.sceneview.node.FilamentWithoutJni
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -14,6 +16,49 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(instrumentedPackages = ["com.google.android.filament"])
 class FovZoomInertiaTest {
+
+    @Test
+    fun `returning home stops lens inertia at the selected field of view`() {
+        val inner = object : CameraGestureDetector.CameraManipulator by NoOpManipulator {
+            override fun recenter() = true
+        }
+        val lens = FovZoomCameraManipulator(inner, CameraNode(FilamentWithoutJni.engine(), 1))
+        var clock = 0L
+        lens.nanoTime = { clock }
+        lens.scrollBegin(0, 0, 100f)
+        lens.scrollUpdate(0, 0, 100f, 150f)
+        clock += 16_000_000L
+        lens.scrollUpdate(0, 0, 150f, 200f)
+        lens.scrollEnd()
+        assertTrue(lens.isFrameActive)
+        val selected = lens.currentFovForTest()
+        assertTrue(lens.recenter())
+        assertFalse(lens.isFrameActive)
+        lens.update(1f / 60f)
+        assertEquals(selected, lens.currentFovForTest(), 0.0)
+    }
+
+    @Test
+    fun `a pinch in progress interrupts a return requested through the lens`() {
+        val inner = object : CameraGestureDetector.CameraManipulator by NoOpManipulator {
+            private var returning = false
+            override val isFrameActive get() = returning
+            override fun recenter(): Boolean {
+                returning = true
+                return true
+            }
+            override fun stopInertia() {
+                returning = false
+            }
+        }
+        val lens = FovZoomCameraManipulator(inner, CameraNode(FilamentWithoutJni.engine(), 1))
+        lens.scrollBegin(0, 0, 100f)
+        assertTrue(lens.recenter())
+        lens.scrollUpdate(0, 0, 100f, 100f)
+        assertTrue(lens.isFrameActive)
+        lens.scrollUpdate(0, 0, 100f, 120f)
+        assertFalse(inner.isFrameActive)
+    }
 
     @Test
     fun `a released FOV pinch coasts until stopped`() {
@@ -30,7 +75,9 @@ class FovZoomInertiaTest {
 
         manipulator.scrollBegin(0, 0, 100f)
         clock += 16_000_000L
-        manipulator.scrollUpdate(0, 0, 100f, 200f)
+        manipulator.scrollUpdate(0, 0, 100f, 150f)
+        clock += 16_000_000L
+        manipulator.scrollUpdate(0, 0, 150f, 200f)
         clock += 1_000_000L
         manipulator.scrollEnd()
 
@@ -45,6 +92,29 @@ class FovZoomInertiaTest {
 
         manipulator.stopInertia()
         assertFalse("stopInertia must end the FOV coast", manipulator.isFrameActive)
+    }
+
+    @Test
+    fun `the catch-up sent with scrollBegin is a position, not a speed`() {
+        val engine = Engine::class.java
+            .getDeclaredConstructor(Long::class.javaPrimitiveType, Engine.Config::class.java)
+            .apply { isAccessible = true }
+            .newInstance(1L, null)
+        val manipulator = FovZoomCameraManipulator(
+            inner = NoOpManipulator,
+            cameraNode = CameraNode(engine, 1),
+        )
+        var clock = 0L
+        manipulator.nanoTime = { clock }
+
+        // What the detector sends when it recognises a pinch, then the fingers lift at once.
+        manipulator.scrollBegin(0, 0, 300f)
+        clock += 2_000L
+        manipulator.scrollUpdate(0, 0, 300f, 316f)
+        clock += 8_000_000L
+        manipulator.scrollEnd()
+
+        assertFalse("16 px in no time is not a fling", manipulator.isFrameActive)
     }
 
     @Test

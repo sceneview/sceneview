@@ -21,7 +21,7 @@
     <string name="measure_report_wall_area">"  Wall area: %1$s"</string>
     <string name="measure_report_net_wall">"  Net wall area: %1$s"</string>
     <string name="measure_report_volume">"  Volume: %1$s"</string>
-    <string name="measure_report_accuracy">AR measurements on a phone are accurate to a few centimetres.</string>
+    <string name="measure_report_accuracy">AR measurements on a phone are accurate to a few centimeters.</string>
     <string name="measure_report_measured">measured</string>
     <string name="measure_report_manual">entered manually</string>
     <string name="measure_report_object">Object %1$s mm (L × W × H) — approximate</string>

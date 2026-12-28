@@ -13,6 +13,17 @@ In SceneView 4.x, `ARSceneView` replaces the 2.x `ARScene` composable.
 
 ## Show detected surfaces
 
+<div class="sv-node-demo" markdown="1">
+<div class="sv-node-demo__media" markdown="1">
+
+![A room seen through an AR camera, with white dots across the floor and blue dashes on a vertical surface behind a plant](../assets/images/recipes/ar-plane-detection.webp){ width=640 height=800 loading=lazy }
+
+This code in a room: dots on the floor, blue dashes on a vertical surface near the plant.
+{ .sv-shot-cap }
+
+</div>
+<div class="sv-node-demo__code" markdown="1">
+
 ```kotlin
 package com.example.planes
 
@@ -28,6 +39,9 @@ fun PlaneDetectionScreen(
     ARSceneView(planeFindingMode = mode, planeRenderer = showSurfaces)
 }
 ```
+
+</div>
+</div>
 
 !!! tip "Choosing a plane mode"
     - `HORIZONTAL`: floors, tables, and ceilings (dots on upward-facing surfaces, hollow rings on ceilings).
@@ -48,7 +62,18 @@ the marks. See [plane marks, depth and shadows](../migration.md#plane-marks-dept
 !!! note "Updated planes per frame"
     `frame.getUpdatedTrackables(Plane::class.java)` returns only the planes that changed **this frame**. Keep previously tracked planes until ARCore pauses or stops them, or merges them into another plane (`subsumedBy`). For a snapshot of all known planes, use `session.getAllTrackables(Plane::class.java)`. SceneView also offers `rememberDetectedPlanes(session, onAdded, onUpdated, onRemoved)`, a Compose `State<List<Plane>>` that tracks the add, update, and remove diff for you; pass the session from `onSessionCreated`.
 
-`ARSceneView` exposes a visibility switch for its built-in style. To choose your own shape or material, hide that overlay and attach a child to each `PlaneNode`. This example draws a cyan sphere at each plane's center, with larger markers on walls. The node follows the center pose as ARCore refines it.
+`ARSceneView` exposes a visibility switch for its built-in style. To choose your own shape or material, hide that overlay and attach a child to each `PlaneNode`. From 4.88, set `color` directly on the sphere. The wall markers here are larger. The node follows the center pose as ARCore refines it.
+
+<div class="sv-node-demo" markdown="1">
+<div class="sv-node-demo__media" markdown="1">
+
+![The same room with a small cyan sphere on the floor and two larger ones, by the plant and by an office chair](../assets/images/recipes/ar-plane-markers.webp){ width=640 height=800 loading=lazy }
+
+This code in the same room: a small sphere for the floor, larger ones for two vertical planes, and no dots.
+{ .sv-shot-cap }
+
+</div>
+<div class="sv-node-demo__code" markdown="1">
 
 ```kotlin
 package com.example.planes
@@ -78,18 +103,20 @@ fun PlaneMarkersScreen() {
             }
         },
     ) {
-        val cyan = remember(materialLoader) { materialLoader.createColorInstance(Color.Cyan) }
         for ((plane, type) in planes) {
             key(plane) {
                 PlaneNode(plane = plane) {
                     val radius = if (type == Plane.Type.VERTICAL) 0.05f else 0.025f
-                    SphereNode(radius = radius, materialInstance = cyan)
+                    SphereNode(radius = radius, color = Color.Cyan)
                 }
             }
         }
     }
 }
 ```
+
+</div>
+</div>
 
 For a filled footprint, read `plane.polygon` while processing the frame. Its vertices are local X/Z pairs in meters. Copy them if your mesh builder needs them after the frame. A `PlaneNode` supplies the pose for your geometry.
 

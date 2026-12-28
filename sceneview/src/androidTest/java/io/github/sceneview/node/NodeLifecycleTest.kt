@@ -35,7 +35,7 @@ class NodeLifecycleTest {
             assertTrue("isTouchable should be true", node.isTouchable)
             assertTrue("isHittable should be true", node.isHittable)
             assertEquals("editableScaleRange", 0.1f..10f, node.editableScaleRange)
-            assertEquals("scaleGestureSensitivity", 0.5f, node.scaleGestureSensitivity, 0f)
+            assertEquals("scaleGestureSensitivity", 1f, node.scaleGestureSensitivity, 0f)
             assertTrue("childNodes should be empty", node.childNodes.isEmpty())
             assertNull("parent should be null", node.parent)
 

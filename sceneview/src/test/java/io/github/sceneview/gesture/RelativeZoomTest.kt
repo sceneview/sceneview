@@ -15,9 +15,6 @@ import org.junit.Test
  */
 class RelativeZoomTest {
 
-    private val speed = CameraGestureDetector.DefaultCameraManipulator.DEFAULT_PINCH_ZOOM_SPEED
-    private val damping = CameraGestureDetector.DefaultCameraManipulator.DEFAULT_PINCH_ZOOM_DAMPING
-
     /** A pinch of [pixels] px: fingers coming together (zoom out) for a positive value. */
     private fun pinch(distance: Float, pixels: Float, min: Float = 1e-4f, max: Float = 1e6f) =
         zoomedDistanceForPinch(
@@ -31,14 +28,20 @@ class RelativeZoomTest {
     // ── The defect the issue names ────────────────────────────────────────────────────────────
 
     @Test
-    fun oneLargeDeltaAboutHalvesOrDoublesTheDistance() {
-        val out = pinch(distance = 5f, pixels = 200f)
+    fun halvingOrDoublingTheFingersDoublesOrHalvesTheDistance() {
+        val out = pinch(distance = 5f, pixels = 100f)
         val `in` = pinch(distance = 5f, pixels = -200f)
-        assertEquals("pinching in must roughly double the distance", 10f, out, 1.2f)
-        assertEquals("pinching out must roughly halve it", 2.5f, `in`, 0.4f)
+        assertEquals("fingers twice as close: twice as far", 10f, out, 1e-3f)
+        assertEquals("fingers twice as far apart: twice as close", 2.5f, `in`, 1e-3f)
+        // The same spread in ten steps lands on the same distance (#3426 took one full spread
+        // to halve the distance, and it still does).
         var distance = 5f
-        repeat(10) { distance = pinch(distance, -20f) }
-        assertEquals(0.257f, distance / 5f, 0.001f)
+        var separation = 200f
+        repeat(10) {
+            distance = zoomedDistanceForPinch(distance, separation, separation + 20f, 1e-4f, 1e6f)
+            separation += 20f
+        }
+        assertEquals(2.5f, distance, 1e-3f)
     }
 
     @Test
@@ -55,7 +58,8 @@ class RelativeZoomTest {
         // Documents the measured "before" so the fix is not re-tuned away. Filament moves the eye
         // by `zoomSpeed · scrolldelta`; with the old 1/18 gain a 200 px pinch produced ~11 cm of
         // travel, whatever the subject.
-        val legacyDelta = pinchZoomDelta(200f, 0f, speed = 1f / 18f, damping = damping)
+        // 200^0.7 / 18: the per-pixel curve of the time, since replaced by the finger ratio.
+        val legacyDelta = Math.pow(200.0, 0.7).toFloat() / 18f
         val legacyMetres = legacyDelta *
             CameraGestureDetector.DefaultCameraManipulator.DEFAULT_ORBIT_ZOOM_SPEED
         assertEquals(0.115f, legacyMetres, 0.02f)
@@ -125,14 +129,5 @@ class RelativeZoomTest {
     fun anUnusableZoomSpeedYieldsNoMovementRatherThanInfinity() {
         assertEquals(0f, dollyScrollDelta(3f, 1f, 0f), 0f)
         assertEquals(0f, dollyScrollDelta(3f, 1f, Float.NaN), 0f)
-    }
-
-    // ── The gain constant itself ──────────────────────────────────────────────────────────────
-
-    @Test
-    fun thePinchGainMatchesItsDocumentedTarget() {
-        // A single 200 px change of finger separation gives a log ratio close to ln 2.
-        val delta = pinchZoomDelta(200f, 0f, speed, damping)
-        assertEquals(kotlin.math.ln(2.0).toFloat(), delta, 0.12f)
     }
 }

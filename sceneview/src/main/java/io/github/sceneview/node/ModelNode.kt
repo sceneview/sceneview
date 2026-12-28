@@ -8,6 +8,7 @@ import com.google.android.filament.VertexBuffer
 import com.google.android.filament.gltfio.Animator
 import com.google.android.filament.gltfio.FilamentAsset
 import dev.romainguy.kotlin.math.Float3
+import dev.romainguy.kotlin.math.Float4
 import dev.romainguy.kotlin.math.max
 import com.google.android.filament.Box
 import io.github.sceneview.Entity
@@ -39,6 +40,7 @@ import io.github.sceneview.model.model
 import io.github.sceneview.model.renderableEntities
 import io.github.sceneview.model.restPoseBoundingBox
 import io.github.sceneview.utils.intervalSeconds
+import io.github.sceneview.utils.scaling
 import java.util.WeakHashMap
 import kotlin.math.abs
 
@@ -65,7 +67,8 @@ open class ModelNode(
      */
     scaleToUnits: Float? = null,
     /**
-     * Center the model origin to this unit cube position.
+     * Makes this point of the model's bounding box the origin of the node: the model turns and
+     * is scaled about it, and [position] says where it goes. See [centerOrigin].
      *
      * - `null` = Keep the original model center point
      * - `Position(x = 0.0f, y = 0.0f, z = 0.0f)` = Center the model horizontally and vertically
@@ -215,10 +218,13 @@ open class ModelNode(
         RenderableNode(modelInstance, it)
     }
     val lightNodes = modelInstance.lightEntities.map {
-        LightNode(modelInstance, it).apply { parent = this@ModelNode }
+        LightNode(modelInstance, it)
     }
-    val cameraNodes = modelInstance.camerasEntities.map {
-        CameraNode(modelInstance, it).apply { parent = this@ModelNode }
+    val cameraNodes = modelInstance.camerasEntities.map { entity ->
+        CameraNode(modelInstance, entity).apply {
+            fileScaling = fileCameraScalings.getOrPut(modelInstance.asset) { HashMap() }
+                .getOrPut(entity) { camera.scaling }
+        }
     }
     val emptyNodes = modelInstance.emptyNodeEntities.map {
         EmptyNode(modelInstance, it)
@@ -273,9 +279,10 @@ open class ModelNode(
      * A part is told by its box instead, and [ModelPartHit.isExact] is `false`, in a model compressed
      * with Draco or meshopt, or of more than a million triangles, or once the models asked about keep
      * 24 MB of triangles. So it is when the file cannot be read again: a model created from a `Buffer`,
-     * for example. The log then says why, and `ModelLoader.keepPartTriangles` is the way out. Such a
-     * model hides nothing from this one, unless it has an `onPartTap` too. Morph targets and
-     * `EXT_mesh_gpu_instancing` are not followed.
+     * for example. And so it is when two pieces of the model have the same box and no name of their own:
+     * moved, one could pass for the other. The log then says why, and `ModelLoader.keepPartTriangles` is
+     * the way out. Such a model hides nothing from this one, unless it has an `onPartTap` too. Morph
+     * targets and `EXT_mesh_gpu_instancing` are not followed.
      *
      * While it is set, the part is looked for each time a finger lands, whatever gesture follows.
      *
@@ -296,6 +303,9 @@ open class ModelNode(
         maxDistance: Double = PickMesh.MISS,
         pose: Map<Int, FloatArray> = emptyMap(),
     ): PartPicker<ModelPart> = if (isModelDestroyed) PartPicker(maxDistance) else partPicking.pick(ray, maxDistance, pose)
+
+    internal fun occludes(ray: PickRay, reach: Double): Boolean =
+        !isModelDestroyed && partPicking.pick(ray, reach, emptyMap(), anyHit = true).part != null
 
     /**
      * Called when an exception occurs during the model's frame (e.g. bone matrix update, popRenderable).
@@ -597,7 +607,10 @@ open class ModelNode(
     init {
         // A replacement wrapper starts from the loaded root, not the last placement's
         // scale/origin correction. Weak keys leave the instance's lifetime with its owner.
-        transform = initialModelTransforms.getOrPut(modelInstance) { Transform(transform) }
+        // By asset and root, not by instance: gltfio hands out more than one Java object for
+        // the same native instance (`asset.instance` and the first of `createInstancedModel`).
+        transform = initialModelTransforms.getOrPut(modelInstance.asset) { HashMap() }
+            .getOrPut(modelInstance.root) { Transform(transform) }
         warnIfInstanceShared()
         attachToParents(this, nodes)
         // Sanitize renderable entities with empty AABBs to prevent Filament crash.
@@ -629,14 +642,25 @@ open class ModelNode(
     }
 
     /**
-     * Sets up a root transform on the current model to align its bounding box with the node
-     * origin.
+     * Makes a point of the model's bounding box the origin of this node, whatever the pivot the
+     * file was authored with.
      *
-     * Translates the node by `-(center + origin * halfExtent) * scale` so the point of the
-     * model's bounding box selected by [origin] lands exactly on the node's local origin,
-     * whatever the authored pivot of the asset. Composes additively with the current [position]
-     * (apply it once, after [scaleToUnitCube] — the constructor's `centerOrigin` parameter
-     * already does both in the right order).
+     * The model is moved inside the node, by `-(center + origin * halfExtent)`, and the node
+     * stays where it is. From then on:
+     * - the model turns ([rotation], a two-finger twist) and is scaled ([scale], a pinch,
+     *   [scaleToUnitCube]) about that point;
+     * - [position] and [worldPosition] say where that point is;
+     * - [transform] is the node's too: `Transform(position, quaternion, scale)`;
+     * - [worldTransform] still takes the coordinates of the file to the world, so [boundingBox],
+     *   [worldBoundingBox], the collision box and the child nodes you add keep their place on
+     *   the model. For such a model it is the parent's `worldTransform`, this node's
+     *   [transform], then the move.
+     *
+     * It can be called again, before or after a rotation or a scale: each call says where the
+     * origin is, it does not add to the call before.
+     *
+     * Until 4.84 it moved the node instead, once, for the rotation and the scale of that moment:
+     * a model whose pivot was elsewhere wandered about it when turned.
      *
      * @param origin Point of the model's bounding box to align with the node origin, in
      * normalized AABB coordinates (`0` = bounding-box center, `±1` = bounding-box faces):
@@ -646,7 +670,11 @@ open class ModelNode(
      * - left | top aligned: [-1, 1, 0]
      */
     fun centerOrigin(origin: Position = Position(x = 0.0f, y = 0.0f, z = 0.0f)) {
-        position += centerOriginTranslation(center, halfExtent, scale, origin)
+        val shift = centerOriginTranslation(center, halfExtent, Scale(1f), origin)
+        // A model already on the chosen point is left exactly as it was.
+        val moves = (shift.x != 0f || shift.y != 0f || shift.z != 0f) &&
+            shift.x.isFinite() && shift.y.isFinite() && shift.z.isFinite()
+        shiftOrigin(shift.takeIf { moves })
     }
 
     /**
@@ -1132,7 +1160,10 @@ internal fun attachToParents(
     childrenOf.forEach { (parent, children) -> parent.childNodes = parent.childNodes + children }
 }
 
-private val initialModelTransforms = WeakHashMap<ModelInstance, Transform>()
+private val initialModelTransforms = WeakHashMap<FilamentAsset, HashMap<Int, Transform>>()
+
+/** The scaling of each camera as loaded: a later node of the same model finds the one of the app. */
+private val fileCameraScalings = WeakHashMap<FilamentAsset, HashMap<Entity, Float4>>()
 
 /**
  * Animation history per instance, outliving the nodes that wrap it (#5318). Weak keys, like

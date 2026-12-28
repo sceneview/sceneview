@@ -194,7 +194,7 @@ class RerunPlanUnitsTest {
      * The traced room's figures in metres with [mark] as the decimal separator: the PDF's rows, the
      * plan's wall labels, its scale bar and the shared text.
      */
-    private fun assertMetricReport(words: PlanWords, mark: String, scaleSuffix: String = "dimensions in metres") {
+    private fun assertMetricReport(words: PlanWords, mark: String, scaleSuffix: String = "dimensions in meters") {
         fun decimal(figure: String) = figure.replace(".", mark)
         assertEquals(decimal("4.00 × 3.00 m"), SurveyReport.rows(traced, words.survey)[1].value)
         assertEquals(

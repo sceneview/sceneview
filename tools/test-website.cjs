@@ -1459,7 +1459,8 @@ test('home scan videos: nothing plays (so nothing downloads) until a card stays 
 });
 test('home scan videos keep preload="none" and one source each in the markup', () => {
   const home = read('index.html');
-  const media = home.slice(home.indexOf('data-scan'), home.indexOf('<!-- 5 ·'));
+  const scanStart = home.indexOf('data-scan');
+  const media = home.slice(scanStart, home.indexOf('</section>', scanStart));
   const videos = media.match(/<video\b[^>]*>/g);
   assert.equal(videos.length, 4);
   for (const tag of videos) assert.match(tag, /preload="none"/);

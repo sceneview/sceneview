@@ -591,17 +591,6 @@ function standsInRow(mapping: ObjectMapping): boolean {
   return !!mapping.geometryType && !mapping.size && mapping.defaultScale <= 0.5;
 }
 
-/** Generate a material variable name from a color expression */
-function colorToVarName(color: string): string {
-  return (
-    color
-      .replace("Color.", "")
-      .replace(/Color\(.*\)/, "custom")
-      .replace(/[^a-zA-Z0-9]/g, "")
-      .toLowerCase() + "Mat"
-  );
-}
-
 export function generateScene(description: string): GeneratedScene {
   const parsed = parseDescription(description);
   const elements: SceneElement[] = [];
@@ -739,18 +728,7 @@ export function generateScene(description: string): GeneratedScene {
     instances.set(e, `${name}${number}Instance`);
   }
 
-  // Collect unique material colors for geometry nodes
-  const uniqueColors = new Map<string, string>();
   const geometryElements = elements.filter((e) => e.type === "geometry");
-  for (const e of geometryElements) {
-    const color = e.properties.color || "Color.Gray";
-    if (!uniqueColors.has(color)) {
-      // Two custom colors need two names.
-      const name = colorToVarName(color);
-      const taken = [...uniqueColors.values()].filter((each) => each.startsWith(name)).length;
-      uniqueColors.set(color, taken ? `${name}${taken + 1}` : name);
-    }
-  }
 
   // Generate Kotlin code
   const lines: string[] = [];
@@ -760,9 +738,6 @@ export function generateScene(description: string): GeneratedScene {
 
   if (hasModel) {
     lines.push("    val modelLoader = rememberModelLoader(engine)");
-  }
-  if (hasGeometry) {
-    lines.push("    val materialLoader = rememberMaterialLoader(engine)");
   }
   lines.push("");
 
@@ -799,7 +774,6 @@ export function generateScene(description: string): GeneratedScene {
     lines.push("        state = placementState,");
     lines.push("        engine = engine,");
     if (hasModel) lines.push("        modelLoader = modelLoader,");
-    if (hasGeometry) lines.push("        materialLoader = materialLoader,");
     lines.push("    ) { placement ->");
     if (!autoPlaceModel) lines.push("        AutoPlacementNode(placement, placementState) {");
   } else {
@@ -819,19 +793,6 @@ export function generateScene(description: string): GeneratedScene {
   }
 
   const indent = isAR && !autoPlaceModel ? "            " : "        ";
-
-  // Declare material instances for geometry nodes
-  if (hasGeometry) {
-    for (const [color, varName] of uniqueColors) {
-      const roughness = !isAR && color.includes("DarkGray") ? "0.9f" : "0.6f";
-      lines.push(`${indent}val ${varName} = remember(materialLoader) {`);
-      lines.push(
-        `${indent}    materialLoader.createColorInstance(${color}, roughness = ${roughness})`
-      );
-      lines.push(`${indent}}`);
-    }
-    lines.push("");
-  }
 
   // Generate nodes
   for (const elem of elements) {
@@ -869,7 +830,8 @@ export function generateScene(description: string): GeneratedScene {
       }
       case "geometry": {
         const nodeType = elem.nodeType;
-        const matVar = uniqueColors.get(elem.properties.color || "Color.Gray") || "grayMat";
+        const color = elem.properties.color || "Color.Gray";
+        const roughness = !isAR && color.includes("DarkGray") ? "0.9f" : "0.6f";
         const size = parseFloat(elem.properties.size);
         const transform: string[] = [];
         if (elem.properties.position !== "Position(0f, 0f, 0f)") {
@@ -881,7 +843,7 @@ export function generateScene(description: string): GeneratedScene {
         const sized = (...shape: string[]) =>
           lines.push(
             `${indent}${nodeType}(`,
-            [...shape, `materialInstance = ${matVar}`, ...transform]
+            [...shape, `color = ${color}`, `roughness = ${roughness}`, ...transform]
               .map((argument) => `${indent}    ${argument}`)
               .join(",\n"),
             `${indent})`
@@ -937,6 +899,7 @@ export function generateScene(description: string): GeneratedScene {
   lines.push("}");
 
   // Notes
+  if (hasGeometry) notes.push("Shape colors require SceneView 4.88 or later.");
   if (hasModel) {
     notes.push(
       "This scene references GLB model files. You need to provide actual .glb files in `src/main/assets/models/`."

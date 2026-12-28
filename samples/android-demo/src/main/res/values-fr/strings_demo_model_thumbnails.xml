@@ -1,12 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="demo_model_thumbnails_title">Miniatures du modèle</string>
+    <string name="demo_model_thumbnails_title">Vignettes de modèles</string>
     <string name="demo_model_thumbnails_subtitle">Une bibliothèque de modèles dessinée hors écran, sans vue 3D</string>
-    <string name="demo_model_thumbnails_intro">Chaque image ci-dessous est un GLB rendu en bitmap, une à la fois, par le moteur de cet écran. Il n\'y a pas de vue 3D ici : chaque modèle est cadré dans son ensemble, éclairé et dessiné sur un fond transparent.</string>
+    <string name="demo_model_thumbnails_intro">Chaque image ci-dessous est un GLB transformé en bitmap, une à la fois. Aucune vue 3D ici : chaque modèle est cadré en entier, éclairé et dessiné sur un fond transparent.</string>
     <string name="demo_model_thumbnails_front">Vue de trois quarts</string>
-    <string name="demo_model_thumbnails_back">Par derrière</string>
-    <string name="demo_model_thumbnails_progress">Rendu %1$d de %2$d…</string>
-    <string name="demo_model_thumbnails_done">Miniatures %1$d dans %2$s · %3$d ms chacune · image la plus longue %4$d ms</string>
-    <string name="demo_model_thumbnails_failed">Les miniatures %1$d de %2$d n\'ont pas pu être rendues</string>
+    <string name="demo_model_thumbnails_back">Vue de dos</string>
+    <string name="demo_model_thumbnails_progress">Rendu %1$d sur %2$d…</string>
+    <string name="demo_model_thumbnails_done">%1$d vignettes en %2$s · %3$d ms chacune · image la plus lente : %4$d ms</string>
+    <plurals name="demo_model_thumbnails_failed">
+        <item quantity="one">%1$d vignette sur %2$d n\'a pas pu être créée</item>
+        <item quantity="other">%1$d vignettes sur %2$d n\'ont pas pu être créées</item>
+    </plurals>
     <string name="demo_model_thumbnails_cell_failed">Aucune vignette pour %1$s</string>
 </resources>

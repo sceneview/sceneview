@@ -162,6 +162,9 @@ export function declarations(source, file, { every = false, deep = false } = {})
     while (t[i + 1] === ".") i += 2;
     flags.push("@" + t[i++]);
     if (t[i - 1] === "JvmName") flags.push("jvm=" + t[i + 1].slice(1, -1));
+    // Kept for the apps already compiled: no source can call it.
+    if (t[i - 1] === "Deprecated" && t[i] === "(")
+      flags.push(...["HIDDEN", "ERROR"].filter((level) => t.slice(i, next(i)).includes(level)));
     return t[i] === "(" ? next(i) : i;
   }
   function visit(start, end, parent, sealed = false) {

@@ -8,50 +8,92 @@ description: "Copy-paste code patterns for SceneView: model loading, animations,
 Copy-paste patterns for common SceneView tasks, using **SceneView {{ sceneview_version }}** and Jetpack Compose.
 A block that shows no import takes its names from the packages listed in [`llms-full.txt`](https://sceneview.dev/llms-full.txt), under “Imports”.
 
-![SceneView Android demo home screen with the demo catalog](/assets/demos/android-demo-2.jpg)
-{ .guide-portrait }
-
-## Standalone recipes
-
-| Recipe | What it covers |
-|---|---|
-| [Tap to place a 3D model with ARCore in Jetpack Compose](recipes/tap-to-place-ar-compose.md) | Anchor a GLB on a detected plane with legacy `PlacementScene` ([migration guide](migration.md#from-placementscene-to-autoplacementscene)) or multi-anchor `ARSceneView`. |
-| [Detect and visualize ARCore planes in Jetpack Compose](recipes/ar-plane-detection-compose.md) | Track horizontal/vertical surfaces and attach custom `PlaneNode` markers. |
-| [Use the ARCore Geospatial API in Jetpack Compose (anchors by latitude and longitude)](recipes/arcore-geospatial-compose.md) | Wait for `Earth` tracking and place WGS84, Terrain, or Rooftop anchors. |
-| [Build an AR furniture placement app on Android with Jetpack Compose](recipes/ar-furniture-placement-compose.md) | Real-size GLB furniture, a Compose catalog, floor dragging, vertical-axis rotation, contact shadows and removable pieces. |
-| [Unity or a native Android library for a simple AR product viewer?](recipes/ar-product-viewer-unity-or-native.md) | Place a product with SceneView or open Google's Scene Viewer, and compare both with Unity and raw ARCore. |
-| [Share scene content between Android mobile and Jetpack XR](recipes/android-mobile-jetpack-xr-bridge.md) | Reuse `SceneScope` models across mobile `SceneView`, legacy `PlacementScene`, and XR. |
-| [Blender asset pipeline](recipes/blender-pipeline.md) | Export scale-accurate, lightweight PBR GLB assets from Blender. |
-| [Measure your AR funnel](recipes/measure-ar-funnel.md) | Instrument plane detection, model placement, and AR conversion events. |
+[Complete samples](#complete-samples) · [Guides](#standalone-recipes) · [Loading](#loading-display) · [Animation](#animation) · [Camera](#camera) · [Interaction](#interaction) · [Lighting](#lighting-environment) · [AR](#ar-patterns) · [Layout](#layout-composition) · [Materials](#materials)
+{ .sv-recipe-jump }
 
 ## Complete samples
 
-One Kotlin file each, imports included, compiled against the current SDK. Shorter excerpts after it show variations. Each page also gives the prompt that asks a coding agent for the same screen.
+One Kotlin file each, imports included, compiled against the current SDK. Shorter excerpts after them show variations. Each page also gives the prompt that asks a coding agent for the same screen.
 
 <!-- recipe-pages:start -->
 
-| Recipe | What it does |
-|---|---|
-| [Animated Model with Controls](recipes/animated-model.md) | Load an animated model and control its animation playback. |
-| [AR Face Filter](recipes/ar-face.md) | Apply a 3D AR face filter overlay using the front camera. |
-| [AR Placement (automatic)](recipes/ar-tap-to-place.md) | Place a 3D model on a real surface at its real size, without a tap. |
-| [AR Wall Placement](recipes/ar-wall-placement.md) | Hang a framed picture, TV, clock or shelf on a real wall and drag it along the wall. |
-| [AR Camera Exposure](recipes/camera-exposure.md) | Fix a washed-out or too-dark AR camera preview. |
-| [Contact Shadow (procedural, works on walls)](recipes/contact-shadow.md) | Ground an object against a surface — including a wall — with a soft contact shadow, without a shadow-casting light aimed at that surface. |
-| [Editable Model (Drag, Rotate, Scale)](recipes/editable-model.md) | Let the user drag, rotate, and scale a 3D model with gestures. |
-| [Environment Lighting (HDR/IBL)](recipes/environment-lighting.md) | Set up realistic lighting with an HDR environment. |
-| [Ground Shadow Catcher (3D scene)](recipes/ground-shadow-catcher.md) | Show a soft contact shadow under a model in a non-AR `SceneView`, without a visible floor. |
-| [Tap a Part of a Model (Color Configurator)](recipes/model-parts.md) | Tell which part of a 3D model was tapped, change its color or material, and undo. |
-| [Display a 3D GLB model in Jetpack Compose (Model Viewer)](recipes/model-viewer.md) | Show a 3D GLB or glTF model in Jetpack Compose that the user can orbit, zoom and pan, rendered by Google Filament. |
-| [Multi-Model Scene](recipes/multi-model.md) | Display multiple 3D models in a single scene with different positions. |
-| [Physics Simulation](recipes/physics.md) | Add gravity and bounce physics to objects in a scene. |
-| [Point & Ask — explain what the camera sees (on-device AI)](recipes/point-and-ask.md) | Build an AR app where the user taps and AI explains what the camera sees. |
-| [Procedural Geometry](recipes/procedural-geometry.md) | Create 3D shapes without any model files. |
-| [3D Product Configurator](recipes/product-configurator.md) | Build a 3D product configurator in Jetpack Compose where tapping a part changes its color or material finish and switching glTF variants changes the base edition. |
-| [Product Page (3D Hero + View in Your Space AR)](recipes/product-page.md) | Build a product page with a 3D hero that rotates as the page scrolls and a View in your space AR button. |
-| [3D Text Labels](recipes/text-labels.md) | Add floating text labels in a 3D scene. |
+3D models
+{ .sv-gallery-heading }
+
+<div class="sv-recipe-cards" markdown="1">
+
+- [![A toy car on a red velvet cloth, standing on a plain studio background](assets/images/recipes/model-viewer-light.webp){ .sv-theme-light width=640 height=480 loading=lazy }![A toy car on a red velvet cloth, standing on a plain studio background](assets/images/recipes/model-viewer-dark.webp){ .sv-theme-dark width=640 height=480 loading=lazy } **Display a 3D GLB model in Jetpack Compose**](recipes/model-viewer.md) Show a 3D GLB or glTF model in Jetpack Compose that the user can orbit, zoom and pan, rendered by Google Filament.
+- [![An orange chair, a wooden desk and a floor lamp side by side in one scene](assets/images/recipes/multi-model.webp){ width=640 height=480 loading=lazy } **Multi-Model Scene**](recipes/multi-model.md) Display multiple 3D models in a single scene with different positions.
+- [![A low-poly fox seen from the front while it walks, above a Pause button](assets/images/recipes/animated-model.webp){ width=640 height=825 loading=lazy } **Animated Model with Controls**](recipes/animated-model.md) Load an animated model and control its animation playback.
+- [![A cylinder, a cube and a sphere in the same blue-gray, with their shadows on a light floor](assets/images/recipes/procedural-geometry.webp){ width=640 height=481 loading=lazy } **Procedural Geometry**](recipes/procedural-geometry.md) Create 3D shapes without any model files.
+- [![The word SceneView in cyan italics above the words Hello 3D in white, on black](assets/images/recipes/text-labels.webp){ width=640 height=480 loading=lazy } **3D Text Labels**](recipes/text-labels.md) Add floating text labels in a 3D scene.
+- [![Red balls bouncing on a gray floor](assets/images/recipes/physics.webp){ width=640 height=480 loading=lazy } **Physics Simulation**](recipes/physics.md) Add gravity and bounce physics to objects in a scene.
+
+</div>
+
+Interaction and lighting
+{ .sv-gallery-heading }
+
+<div class="sv-recipe-cards" markdown="1">
+
+- [![An orange lounge chair in 3D above its name, a sentence and a View in your space button](assets/images/recipes/product-page-light.webp){ .sv-theme-light width=640 height=757 loading=lazy }![An orange lounge chair in 3D above its name, a sentence and a View in your space button](assets/images/recipes/product-page-dark.webp){ .sv-theme-dark width=640 height=757 loading=lazy } **Product Page**](recipes/product-page.md) Build a product page with a 3D hero that rotates as the page scrolls and a View in your space AR button.
+- [![A gold and black watch whose face is now blue, above buttons that change its colors](assets/images/recipes/product-configurator.webp){ width=640 height=885 loading=lazy } **3D Product Configurator**](recipes/product-configurator.md) Build a 3D product configurator in Jetpack Compose: tap a part to change its color or finish, and switch the glTF variants.
+- [**Hotspots on a 3D Model**](recipes/hotspots.md) Add numbered, tappable annotations to a 3D model in Jetpack Compose and hide them when the model turns away.
+- [![A chair whose fabric has turned blue while its wood keeps its color](assets/images/recipes/model-parts-light.webp){ .sv-theme-light width=640 height=480 loading=lazy }![A chair whose fabric has turned blue while its wood keeps its color](assets/images/recipes/model-parts-dark.webp){ .sv-theme-dark width=640 height=480 loading=lazy } **Tap a Part of a Model**](recipes/model-parts.md) Tell which part of a 3D glTF model the user tapped, tint it, show its name and exact hit coordinates, and place a surface marker.
+- [![A Compose card with a Tap me button above spheres and cubes](assets/images/nodes/view-node-light.webp){ .sv-theme-light width=560 height=420 loading=lazy }![A Compose card with a Tap me button above spheres and cubes](assets/images/nodes/view-node-dark.webp){ .sv-theme-dark width=560 height=420 loading=lazy } **Interactive Compose UI in 3D**](recipes/two-d-in-three-d.md) Switch a sphere's material by tapping a Compose button in the 3D scene.
+- [![An orange chair being turned, with a ring around its legs and a badge that reads minus 29 degrees](assets/images/recipes/editable-model.webp){ width=640 height=480 loading=lazy } **Editable Model**](recipes/editable-model.md) Let the user drag, rotate, and scale a 3D model with gestures.
+- [![A toy car on a red cloth in front of a garden photo](assets/images/recipes/environment-lighting.webp){ width=640 height=480 loading=lazy } **Environment Lighting**](recipes/environment-lighting.md) Light a scene with a 360° photo or an HDR file: sky, reflections and sun.
+- [![A brown motorcycle helmet on a white page, with only its shadow under it](assets/images/recipes/ground-shadow-catcher.webp){ width=640 height=480 loading=lazy } **Ground Shadow Catcher**](recipes/ground-shadow-catcher.md) Cast a shadow from a directional light in `SceneView` without showing a floor.
+- [![Two wall clocks: the left one has a soft shadow on the wall, the right one has none](assets/images/nodes/contact-shadow-wall-light.webp){ .sv-theme-light width=600 height=433 loading=lazy }![Two wall clocks: the left one has a soft shadow on the wall, the right one has none](assets/images/nodes/contact-shadow-wall-dark.webp){ .sv-theme-dark width=600 height=433 loading=lazy } **Contact Shadow**](recipes/contact-shadow.md) Ground an object against a surface — including a wall — with a soft contact shadow, without a shadow-casting light aimed at that surface.
+
+</div>
+
+AR
+{ .sv-gallery-heading }
+
+<div class="sv-recipe-cards" markdown="1">
+
+- [![An orange chair on the wood floor of a real room, seen through an AR camera](assets/images/recipes/ar-tap-to-place.webp){ width=640 height=640 loading=lazy } **AR Placement**](recipes/ar-tap-to-place.md) Place a 3D model on a real surface at its real size, without a tap.
+- [![An orange chair in 3D on a plain studio background](assets/images/recipes/ar-without-arcore-light.webp){ .sv-theme-light width=640 height=480 loading=lazy }![An orange chair in 3D on a plain studio background](assets/images/recipes/ar-without-arcore-dark.webp){ .sv-theme-dark width=640 height=480 loading=lazy } **AR When ARCore Is Missing**](recipes/ar-without-arcore.md) Show AR on a phone with ARCore and the same model in 3D on a phone without it, with no crash.
+- [![A street lamp on the wood floor of a real room, with a blue outline around the floor and a label that gives its size](assets/images/recipes/ar-plane-node.webp){ width=640 height=604 loading=lazy } **AR Plane Node & Room Surfaces**](recipes/ar-plane-node.md) Detect floors, tables, and walls with live growing outlines and a 3D model anchored onto them.
+- [![Drawing of a framed picture on a wall](assets/images/recipes/icon-ar-wall-placement.svg){ width=320 height=240 loading=lazy } **AR Wall Placement**](recipes/ar-wall-placement.md) Hang a framed picture, TV, clock or shelf on a real wall and drag it along the wall.
+- [![Drawing of a camera view with an answer under it](assets/images/recipes/icon-point-and-ask.svg){ width=320 height=240 loading=lazy } **Point & Ask**](recipes/point-and-ask.md) Build an AR app where the user taps and AI explains what the camera sees.
+- [![Drawing of a face covered by a mesh](assets/images/recipes/icon-ar-face.svg){ width=320 height=240 loading=lazy } **AR Face Filter**](recipes/ar-face.md) Apply a 3D AR face filter overlay using the front camera.
+- [![The same orange chair in the same room three times: darker, as placed, then brighter, while the room looks the same](assets/images/recipes/camera-exposure.webp){ width=1280 height=477 loading=lazy } **Object Exposure in AR**](recipes/camera-exposure.md) My AR object is too dark or too bright in the room, or the camera image itself is too dark.
+
+</div>
+
+More recipes
+{ .sv-gallery-heading }
+
+<div class="sv-recipe-cards" markdown="1">
+
+- [**Camera Paths with Playback Controls**](recipes/camera-path.md) Fly a camera through a row of gates and scrub back to any point in the flight.
+- [**Custom Geometry**](recipes/custom-geometry.md) Build a knotted ribbon from vertices and triangles and change its width as you drag.
+- [**Frame Rate and Node Count**](recipes/debug-overlay.md) Watch the frame rate and node count and see when rendering goes idle.
+- [**Finger Drawing in 3D**](recipes/finger-drawing.md) Draw a stroke with one finger, orbit it, then draw from another angle.
+- [**Model Thumbnails**](recipes/model-thumbnails.md) Show each GLB of a library as a transparent image in a Compose grid.
+- [**Spatial Audio**](recipes/spatial-audio.md) Hear a bell cross from left to right with a moving ball.
+- [**Gaussian Splat Viewer**](recipes/splat-preview.md) Orbit a Gaussian splat capture and adjust how many splats the phone draws.
+
+</div>
 
 <!-- recipe-pages:end -->
+
+## Standalone recipes
+
+<div class="sv-recipe-cards" markdown="1">
+
+- [![A white ring lying on a wood floor covered with dots, in an AR camera view](assets/images/recipes/ar-reticle.webp){ width=640 height=672 loading=lazy } **Tap to place a 3D model with ARCore in Jetpack Compose**](recipes/tap-to-place-ar-compose.md) Anchor a GLB at each tap on a detected plane with `ARSceneView` and `placementHit`.
+- [![A room seen through an AR camera, with white dots across the floor](assets/images/recipes/ar-plane-detection.webp){ width=640 height=800 loading=lazy } **Detect and visualize ARCore planes in Jetpack Compose**](recipes/ar-plane-detection-compose.md) Track horizontal/vertical surfaces and attach custom `PlaneNode` markers.
+- [![Drawing of a pin on a globe](assets/images/recipes/icon-arcore-geospatial-compose.svg){ width=320 height=240 loading=lazy } **Use the ARCore Geospatial API in Jetpack Compose (anchors by latitude and longitude)**](recipes/arcore-geospatial-compose.md) Wait for `Earth` tracking and place WGS84, Terrain, or Rooftop anchors.
+- [![An orange chair on the wood floor of a real room, near a plant, seen through an AR camera](assets/images/recipes/ar-furniture.webp){ width=640 height=640 loading=lazy } **Build an AR furniture placement app on Android with Jetpack Compose**](recipes/ar-furniture-placement-compose.md) Real-size GLB furniture, a Compose catalog, floor dragging, vertical-axis rotation, contact shadows and removable pieces.
+- [![Drawing of a path that splits in two](assets/images/recipes/icon-ar-product-viewer-unity-or-native.svg){ width=320 height=240 loading=lazy } **Unity or a native Android library for a simple AR product viewer?**](recipes/ar-product-viewer-unity-or-native.md) Place a product with SceneView or open Google's Scene Viewer, and compare both with Unity and raw ARCore.
+- [![Drawing of a phone and a headset](assets/images/recipes/icon-android-mobile-jetpack-xr-bridge.svg){ width=320 height=240 loading=lazy } **Share scene content between Android mobile and Jetpack XR**](recipes/android-mobile-jetpack-xr-bridge.md) Reuse `SceneScope` models across mobile `SceneView`, legacy `PlacementScene`, and XR.
+- [![Drawing of a 3D model going to a phone](assets/images/recipes/icon-blender-pipeline.svg){ width=320 height=240 loading=lazy } **Blender asset pipeline**](recipes/blender-pipeline.md) Export one GLB from Blender and load it on Android, Android TV, web or desktop.
+- [![Drawing of a funnel](assets/images/recipes/icon-measure-ar-funnel.svg){ width=320 height=240 loading=lazy } **Measure your AR funnel**](recipes/measure-ar-funnel.md) Count sessions, tracking ready, first placements, tracking losses and failures in your own analytics.
+
+</div>
 
 ---
 
@@ -73,7 +115,8 @@ fun RemoteModelScreen() {
     SceneView(
         modifier = Modifier.fillMaxSize(),
         engine = engine,
-        modelLoader = modelLoader
+        modelLoader = modelLoader,
+        stage = SceneStage.Studio,   // your screen behind the model, a soft shadow under it
     ) {
         val instance = rememberModelInstance(
             modelLoader,
@@ -126,7 +169,7 @@ fun MultiModelScreen() {
 
 ### Show a loading indicator while model loads
 
-`rememberModelInstance` returns `null` while loading and after a failure. The spinner below
+`rememberModelInstance` returns `null` until the first successful load. The spinner below
 stays visible if the file is missing. To show an error or offer a retry, use
 [`rememberModelLoadState`](#show-load-progress-and-errors-for-large-models).
 
@@ -201,14 +244,13 @@ To load a fallback on a read error, check `loadModel` or `loadModelInstance` for
 
 ### Switch between models dynamically
 
-Change the asset path via Compose state. `rememberModelInstance` automatically
-loads the new model when the path changes.
+Keep the scene, camera and loader in composition. Change the path passed to
+`rememberModelInstance`. A `key(path)` around the call would remove the old model
+immediately. The same call keeps the last successful instance visible while the next
+one loads and if it fails. Fit the instance on screen using its own bounds.
 
 ```kotlin
-val models = listOf(
-    "models/toy_car.glb" to 1.0f,
-    "models/Fox.glb" to 1.0f,
-)
+val models = listOf("models/toy_car.glb", "models/Fox.glb")
 
 @Composable
 fun ModelSwitcherScreen() {
@@ -216,8 +258,7 @@ fun ModelSwitcherScreen() {
     val modelLoader = rememberModelLoader(engine)
 
     var selectedIndex by remember { mutableIntStateOf(0) }
-    val (path, fitSize) = models[selectedIndex]
-    val instance = rememberModelInstance(modelLoader, path)
+    val instance = rememberModelInstance(modelLoader, models[selectedIndex])
 
     Box(modifier = Modifier.fillMaxSize()) {
         SceneView(
@@ -226,7 +267,7 @@ fun ModelSwitcherScreen() {
             modelLoader = modelLoader
         ) {
             instance?.let {
-                ModelNode(modelInstance = it, scaleToUnits = fitSize)
+                ModelNode(modelInstance = it, scaleToUnits = 1f)
             }
         }
 
@@ -236,7 +277,7 @@ fun ModelSwitcherScreen() {
                 .padding(16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            models.forEachIndexed { index, (name, _) ->
+            models.forEachIndexed { index, name ->
                 FilterChip(
                     selected = index == selectedIndex,
                     onClick = { selectedIndex = index },
@@ -247,6 +288,13 @@ fun ModelSwitcherScreen() {
     }
 }
 ```
+
+For a loading indicator on the tapped button, track the request separately. A non-null
+instance can still be the previous pick. The Android demo's
+[model picker helper](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/common/ModelSwitch.kt)
+waits for textures, swaps the model and its framing together, and offers a retry on failure.
+During a switch, allow memory for the visible model plus one incoming model. The helper
+releases the old model once the scene applies its replacement.
 
 ---
 
@@ -323,7 +371,19 @@ The model stays still and the camera circles it, so the lighting on the model do
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import io.github.sceneview.SceneView
 import io.github.sceneview.animation.Transition.animateRotation
+import io.github.sceneview.math.Position
+import io.github.sceneview.math.Rotation
+import io.github.sceneview.rememberCameraNode
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
+import io.github.sceneview.rememberNode
 
 @Composable
 fun TurntableScreen() {
@@ -376,6 +436,15 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import io.github.sceneview.SceneView
+import io.github.sceneview.math.Position
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
 
 @Composable
 fun BouncingModelScreen() {
@@ -530,7 +599,8 @@ SceneView(
 
 Pass a custom `creator` to `rememberCameraManipulator`. On the default orbit manipulator,
 `minZoomDistanceFactor` and `maxZoomDistanceFactor` clamp the camera distance as multiples of
-its starting distance, and `pinchZoomSpeed` tunes the zoom speed. Combine with
+its starting distance. The pinch follows the fingers on every screen (fingers spread by 1.4,
+camera 1.4 times closer); `pinchZoomSensitivity` makes it zoom further or less for the same spread. Combine with
 `editableScaleRange` on interactive nodes to limit pinch-to-scale on individual objects.
 
 ```kotlin
@@ -544,8 +614,8 @@ SceneView(
             CameraGestureDetector.DefaultCameraManipulator(
                 eyePosition = Position(0f, 1f, 3f),
                 targetPosition = Position(0f, 0f, 0f),
-                pinchZoomSpeed = 1f / 30f     // default 1/60; higher zooms faster
             ).apply {
+                pinchZoomSensitivity = 2f     // default 1 follows the fingers; 2 zooms twice as far
                 minZoomDistanceFactor = 0.5f  // no closer than half the starting distance
                 maxZoomDistanceFactor = 2f    // no farther than twice the starting distance
             }
@@ -960,7 +1030,15 @@ Use `HitResultNode` with the screen center coordinates to show a cursor that
 tracks the detected surface.
 
 ```kotlin
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
+import com.google.ar.core.Config
+import io.github.sceneview.ar.ARSceneView
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberMaterialLoader
+import io.github.sceneview.rememberModelLoader
 
 @Composable
 fun ReticleScreen() {
@@ -995,8 +1073,22 @@ Use `AugmentedImageNode` to overlay 3D content on a detected real-world image.
 
 ```kotlin
 import android.graphics.BitmapFactory
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import com.google.ar.core.AugmentedImage
+import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.ar.arcore.addAugmentedImage
 import io.github.sceneview.ar.arcore.getUpdatedAugmentedImages
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
 
 @Composable
 fun ImageTrackingScreen() {
@@ -1096,11 +1188,29 @@ fun FaceFilterScreen() {
 
 Wrap the `SceneView` in a fixed-height container inside a `LazyColumn` (use `surfaceType = SurfaceType.TextureSurface` so it scrolls inline inside `Card`s).
 
-Every live scene has its own surface, its own model and its own rendering. For more than a few products, show images from [`rememberModelThumbnail`](cheatsheet.md#thumbnails-off-screen-no-view) and open one live viewer on tap.
+Every live scene has its own surface, its own model and its own rendering. For more than a few products, use [`ModelThumbnail`](recipes/model-thumbnails.md) and open one live viewer on tap.
 
 ```kotlin
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Card
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import io.github.sceneview.SceneView
+import io.github.sceneview.SurfaceType
+import io.github.sceneview.math.Position
+import io.github.sceneview.rememberCameraManipulator
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
 
 data class Product(val name: String, val modelPath: String)
 
@@ -1199,8 +1309,31 @@ fun SplitScreen() {
 
 Use a `Box` to layer Compose widgets on top of the `SceneView`.
 
+<div class="sv-node-demo" markdown="1">
+<div class="sv-node-demo__media" markdown="1">
+
+![A 3D scene with the title Model Viewer at the top and a plus button at the bottom right](assets/images/recipes/overlay.webp){ width=640 height=708 loading=lazy }
+
+</div>
+<div class="sv-node-demo__code" markdown="1">
+
 ```kotlin
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import io.github.sceneview.SceneView
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
 
 @Composable
 fun OverlayScreen() {
@@ -1246,124 +1379,65 @@ fun OverlayScreen() {
 }
 ```
 
-### ViewNode: Compose inside 3D space
+</div>
+</div>
 
-Use `ViewNode` to render Compose UI as a texture mapped onto a plane in the 3D
-scene.
+### ViewNode in 3D and AR
+
+From 4.87 the node inherits the theme, faces the camera and forwards taps to the button.
+Use the same call under an `AnchorNode` in AR.
 
 ```kotlin
 @Composable
 fun ViewNodeScreen() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-    val windowManager = rememberViewNodeManager()
-
-    SceneView(
-        modifier = Modifier.fillMaxSize(),
-        engine = engine,
-        modelLoader = modelLoader,
-        viewNodeWindowManager = windowManager
-    ) {
-        ViewNode(windowManager = windowManager) {
-            Card(
-                modifier = Modifier.padding(8.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = Color.White.copy(alpha = 0.9f)
-                )
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text("Hello 3D World!", style = MaterialTheme.typography.titleLarge)
-                    Text("This is a Compose Card rendered in 3D space.")
-                }
-            }
-        }
-
-        rememberModelInstance(modelLoader, "models/toy_car.glb")?.let {
-            ModelNode(
-                modelInstance = it,
-                scaleToUnits = 1.0f,
-                position = Position(x = 1f)
-            )
+    var count by remember { mutableStateOf(0) }
+    SceneView {
+        ViewNode {
+            Button(onClick = { count++ }) { Text("Tapped $count times") }
         }
     }
 }
 ```
+
+[Change a sphere's finish with a Compose button](recipes/two-d-in-three-d.md).
 
 ---
 
 ## Materials
 
-### Create a solid color material
+### Color a shape
 
-Use `materialLoader.createColorInstance()` to create a solid PBR color material
-(or `createUnlitColorInstance()` for a flat, unlit color). Use `colorOf()` to convert from Compose `Color`.
+From 4.88, use `SphereNode(color = Color.Red)` in `SceneView` or `ARSceneView`.
+Change the color from state, including its alpha. SceneView updates and releases the material.
+For a polished metal, try `SphereNode(color = Color.LightGray, metallic = 1f, roughness = 0.15f)`.
 
-```kotlin
-val engine = rememberEngine()
-val materialLoader = rememberMaterialLoader(engine)
+<div class="sv-node-demo" markdown="1">
+<div class="sv-node-demo__media" markdown="1">
 
-val redMaterial = remember(materialLoader) {
-    materialLoader.createColorInstance(colorOf(Color.Red))
-}
+![A red cube, a blue sphere and a green cylinder above a gray floor](assets/images/recipes/materials.webp){ width=640 height=480 loading=lazy }
 
-val customMaterial = remember(materialLoader) {
-    materialLoader.createColorInstance(
-        colorOf(r = 0.2f, g = 0.6f, b = 1.0f, a = 1.0f)
-    )
-}
-```
-
-### Apply a material to geometry nodes
-
-Pass the `materialInstance` to any geometry node: `CubeNode`, `SphereNode`,
-`CylinderNode`, `PlaneNode`, `LineNode`, or `PathNode`.
+</div>
+<div class="sv-node-demo__code" markdown="1">
 
 ```kotlin
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import io.github.sceneview.SceneView
+import io.github.sceneview.math.Position
+import io.github.sceneview.math.Size
+
 @Composable
 fun MaterialDemoScreen() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-    val materialLoader = rememberMaterialLoader(engine)
-
-    val redMaterial = remember(materialLoader) {
-        materialLoader.createColorInstance(colorOf(Color.Red))
-    }
-    val blueMaterial = remember(materialLoader) {
-        materialLoader.createColorInstance(colorOf(Color.Blue))
-    }
-    val greenMaterial = remember(materialLoader) {
-        materialLoader.createColorInstance(colorOf(Color.Green))
-    }
-
-    SceneView(
-        modifier = Modifier.fillMaxSize(),
-        engine = engine,
-        modelLoader = modelLoader,
-        materialLoader = materialLoader
-    ) {
-        CubeNode(
-            size = Size(0.5f, 0.5f, 0.5f),
-            materialInstance = redMaterial,
-            position = Position(x = -1f, z = -2f)
-        )
-        SphereNode(
-            radius = 0.3f,
-            materialInstance = blueMaterial,
-            position = Position(x = 0f, z = -2f)
-        )
-        CylinderNode(
-            radius = 0.2f,
-            height = 0.8f,
-            materialInstance = greenMaterial,
-            position = Position(x = 1f, z = -2f)
-        )
-        PlaneNode(
-            size = Size(x = 5f, z = 5f),
-            materialInstance = remember(materialLoader) {
-                materialLoader.createColorInstance(colorOf(rgb = 0.3f))
-            },
-            position = Position(y = -0.5f)
-        )
+    SceneView(Modifier.fillMaxSize()) {
+        CubeNode(size = Size(0.5f), color = Color.Red, position = Position(x = -1f, z = -2f))
+        SphereNode(radius = 0.3f, color = Color.Blue, position = Position(z = -2f))
+        CylinderNode(radius = 0.2f, height = 0.8f, color = Color.Green, position = Position(x = 1f, z = -2f))
+        PlaneNode(size = Size(x = 5f, z = 5f), color = Color.DarkGray, position = Position(y = -0.5f))
     }
 }
 ```
+
+</div>
+</div>

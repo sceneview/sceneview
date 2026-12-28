@@ -21,6 +21,8 @@ import io.github.sceneview.demo.SceneViewColors
 import io.github.sceneview.demo.demos.internal.StreamPhase
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.rememberMediaPlayer
+import io.github.sceneview.sample.LifecycleAwareLaunchedEffect
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
@@ -31,6 +33,76 @@ import kotlin.math.roundToInt
  */
 internal const val MEDIA_VIDEO_URL =
     "https://github.com/sceneview/sceneview/releases/download/assets-v1/big_buck_bunny_excerpt_720p.mp4"
+
+/** Play/pause and QA deterministic first-frame seek state for the streamed video panel. */
+@Stable
+internal class PanelsVideoController(qa: Boolean) {
+    var playing by mutableStateOf(!qa)
+    var attached by mutableStateOf(false)
+    var seekFinished by mutableStateOf(!qa)
+    var seekFallback by mutableStateOf(false)
+
+    fun isFrameSettled(qa: Boolean, phase: StreamPhase): Boolean =
+        !qa || phase == StreamPhase.Failed || seekFinished || seekFallback
+
+    fun toggle() {
+        playing = !playing
+    }
+}
+
+/**
+ * Binds [video] to a Compose-lifecycle playback loop and handles headless QA seeking so screenshots
+ * capture a deterministic frame without stalling offline builds.
+ */
+@Composable
+internal fun rememberPanelsVideoController(
+    qa: Boolean,
+    video: StreamedVideo,
+    recenterGeneration: Int,
+    requestRender: () -> Unit,
+): PanelsVideoController {
+    val controller = remember(qa) { PanelsVideoController(qa) }
+    val player = video.player
+    val failed = video.phase == StreamPhase.Failed
+    val pictured = remember { booleanArrayOf(false) }
+
+    LaunchedEffect(player, controller.attached) {
+        if (player != null && controller.attached && qa && video.phase == StreamPhase.Ready) {
+            player.setOnSeekCompleteListener {
+                controller.seekFinished = true
+                requestRender()
+            }
+            val refused = runCatching { player.seekTo(QA_FRAME_MILLIS) }.isFailure
+            if (!refused) delay(SEEK_TIMEOUT_MILLIS)
+            val streamFailed = video.phase == StreamPhase.Failed
+            if ((refused || !controller.seekFinished) && !streamFailed) controller.seekFallback = true
+            if (controller.seekFallback && !streamFailed) controller.playing = true
+            player.setOnSeekCompleteListener(null)
+        }
+    }
+    LaunchedEffect(recenterGeneration, player, controller.attached, controller.playing, failed) {
+        if (recenterGeneration > 0 && player != null && controller.attached && !controller.playing && !failed) {
+            runCatching { player.seekTo(player.currentPosition) }
+            requestRender()
+        }
+    }
+    LifecycleAwareLaunchedEffect(player, controller.attached, controller.playing, failed) {
+        if (player == null || !controller.attached || failed) return@LifecycleAwareLaunchedEffect
+        try {
+            runCatching {
+                if (controller.playing) player.start()
+                else if (player.isPlaying) player.pause()
+                else if (!qa && !pictured[0]) player.seekTo(0)
+                pictured[0] = true
+            }.onFailure { video.fail() }
+            requestRender()
+            awaitCancellation()
+        } finally {
+            runCatching { if (player.isPlaying) player.pause() }
+        }
+    }
+    return controller
+}
 
 /** A muted, looping [MediaPlayer] reading a URL, and where its stream stands. */
 @Stable
@@ -128,3 +200,5 @@ internal fun rememberVideoStatusStill(title: String, detail: String?, widthOverH
 }
 
 private const val PREPARE_TIMEOUT_MILLIS = 15_000L
+private const val QA_FRAME_MILLIS = 1_000
+private const val SEEK_TIMEOUT_MILLIS = 3_000L

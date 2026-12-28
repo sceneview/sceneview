@@ -9,15 +9,24 @@ Play Store-ready showcase app demonstrating SceneView's full feature set.
 - **Samples**: search, type filters and one row per demo (one generated light/dark
   preview image each); "Browse online models" opens the online gallery (Sketchfab /
   Icosa Gallery / Poly Haven)
-- **Shared demo chrome**: edge-to-edge scene with a glass back button, identity pill
-  and overflow menu on top, and a floating bottom dock whose Controls item opens the
-  settings sheet — tap the scene to hide the chrome
+- **Shared demo chrome** — The scene fills the window behind the glass controls.
+  Below 480 dp in height and from 600 dp in width, the controls and dock share a
+  scrollable column on the right (left in RTL). Settings and Model Viewer’s Lighting
+  panel replace the controls there. In taller or narrower windows the dock stays
+  at the bottom.
 - **45 interactive demos** in six catalogue sections (43 listed on a phone)
 - 3D model viewer with fitted framing, orbit camera, HDR environments, animation
   controls and an AR handoff
 - AR tap-to-place with plane detection
 - Geometry nodes, animations, physics, dynamic sky
 - Dark mode support
+
+## Preview on GitHub Actions
+
+Run `preview.yml` with `screen=landscape` for 952 × 426 dp or `screen=portrait`
+for 426 × 952 dp. Each run captures light and dark screenshots. Add `gestures=auto`
+to film interactions instead. Set `before=true` to capture the parent commit’s
+Android demo sources at the same size.
 
 ## Run
 
@@ -51,10 +60,12 @@ in release builds, and resets to false on the next intent that omits it. Use the
 debug package id if it was built with a custom `demoApplicationIdSuffix`.
 
 Adaptive quality is off in the published demo and on normal debug launches. Lighting keeps
-`Cinematic`. In a 4.84 debug build, pass `--es quality default` or `--es quality adaptive` to
+`Cinematic`. In a 4.88 debug build, pass `--es quality default` or `--es quality adaptive` to
 compare the same starting settings, including in Lighting. A launch without the extra clears it.
-To hold individual changes during motion, combine a percentage (25–100), `shadows` (PCF) and
-`ssao` (off) with `+`.
+To hold a single change under the finger, pass `67` or `50` (resolution in percent, 25–100),
+`shadows` (PCF), `ssao` (off) or `aa` (FXAA or the stage's MSAA off). Combine with `+`.
+Use the same model for three short drags. Leave the scene open between drags and release
+between them. In Lighting, changing an SSAO or antialiasing switch ends the comparison.
 
 ```bash
 adb shell am start -S -n io.github.sceneview.demo.qa/io.github.sceneview.demo.MainActivity --es demo rolling-balls --es quality 67+shadows+ssao

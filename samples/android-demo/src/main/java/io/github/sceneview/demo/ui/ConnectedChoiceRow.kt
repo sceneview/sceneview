@@ -2,29 +2,36 @@
 
 package io.github.sceneview.demo.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonColors
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
 
 /**
@@ -35,8 +42,8 @@ import io.github.sceneview.demo.theme.SceneViewTokens
  *
  * It replaces the `SingleChoiceSegmentedButtonRow` and `FilterChip` rows the demo used for
  * mutually exclusive modes. Accessibility is the same contract: the row is a
- * [selectableGroup], every option exposes [Role.RadioButton] and its checked state, and the
- * visible label is the accessible name. Picking a *new* option plays
+ * [selectableGroup], every option exposes [Role.RadioButton], its selected state, and its
+ * checked state, and the visible label is the accessible name. Picking a *new* option plays
  * [HapticFeedbackType.SegmentTick]; re-tapping the current one does nothing, so the control
  * never reads as a toggle that could leave the group with no selection.
  *
@@ -45,11 +52,13 @@ import io.github.sceneview.demo.theme.SceneViewTokens
  * @param onSelect Called with the newly picked option — never with [selected].
  * @param label Visible (and accessible) text for an option.
  * @param optionTestTag Optional UI-test tag for an option's button.
+ * @param optionModifier Optional extra modifier applied to each option's button.
  * @param colors The buttons' colours. Themed by default; a control over media passes a fixed
- *   palette (Cosmos's mode pill, `SceneViewTokens.ModePill`).
+ *   palette ([StageModePill], `SceneViewTokens.ModePill`).
  * @param fillWidth Whether the row spans the width it is given (the default, a settings row) or
  *   only its widest option's width times the number of options, for its parent to centre — a
  *   pill floating over the scene.
+ * @param enabled Whether options respond to interaction.
  */
 @Composable
 fun <T> ConnectedChoiceRow(
@@ -59,8 +68,10 @@ fun <T> ConnectedChoiceRow(
     label: @Composable (T) -> String,
     modifier: Modifier = Modifier,
     optionTestTag: ((T) -> String)? = null,
+    optionModifier: (@Composable (T) -> Modifier)? = null,
     colors: ToggleButtonColors = demoToggleButtonColors(),
     fillWidth: Boolean = true,
+    enabled: Boolean = true,
 ) {
     val haptics = LocalHapticFeedback.current
     Row(
@@ -81,10 +92,15 @@ fun <T> ConnectedChoiceRow(
                         onSelect(option)
                     }
                 },
+                enabled = enabled,
                 modifier = Modifier
                     .weight(1f)
-                    .semantics { role = Role.RadioButton }
-                    .then(optionTestTag?.let { Modifier.testTag(it(option)) } ?: Modifier),
+                    .semantics {
+                        role = Role.RadioButton
+                        this.selected = isSelected
+                    }
+                    .then(optionTestTag?.let { Modifier.testTag(it(option)) } ?: Modifier)
+                    .then(optionModifier?.invoke(option) ?: Modifier),
                 shapes = when (index) {
                     0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
                     options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
@@ -105,6 +121,73 @@ fun <T> ConnectedChoiceRow(
                 )
             }
         }
+    }
+}
+
+/**
+ * Over-media floating mode pill: monochrome high-contrast container shared by Consolidated Mode
+ * hosts, Depth Source switcher, Result Layers, Cosmos, and Meshy.
+ *
+ * When [adaptive] is `true` (themed studio stages), it adopts the shared [GlassSurface] and
+ * [LocalStageChrome] monochrome palette so it matches `Home | Samples | About` and the on-stage
+ * mode capsules (`Image | Studio | Sun`, `Polyline | Rounded | Spline`). Over live camera or space
+ * media ([adaptive] = `false`), it retains the opaque dark [SceneViewTokens.ModePill] chrome.
+ */
+@Composable
+fun <T> StageModePill(
+    options: List<T>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    label: @Composable (T) -> String,
+    modifier: Modifier = Modifier,
+    optionTestTag: ((T) -> String)? = null,
+    optionModifier: (@Composable (T) -> Modifier)? = null,
+    enabled: Boolean = true,
+    adaptive: Boolean = false,
+) {
+    val content: @Composable () -> Unit = {
+        val colors = if (adaptive) {
+            val chrome = LocalStageChrome.current
+            ToggleButtonDefaults.colors(
+                containerColor = Color.Transparent,
+                contentColor = chrome.onGlass,
+                checkedContainerColor = chrome.onGlass,
+                checkedContentColor = chrome.ground,
+            )
+        } else {
+            val pill = SceneViewTokens.ModePill
+            ToggleButtonDefaults.colors(
+                containerColor = pill.container,
+                contentColor = pill.onContainer,
+                checkedContainerColor = pill.selectedContainer,
+                checkedContentColor = pill.onSelected,
+            )
+        }
+        ConnectedChoiceRow(
+            options = options,
+            selected = selected,
+            onSelect = onSelect,
+            label = label,
+            modifier = Modifier.padding(horizontal = SceneViewTokens.Space.xs),
+            optionTestTag = optionTestTag,
+            optionModifier = optionModifier,
+            colors = colors,
+            fillWidth = false,
+            enabled = enabled,
+        )
+    }
+    if (adaptive) {
+        GlassSurface(modifier = modifier, shape = CircleShape, content = content)
+    } else {
+        val pill = SceneViewTokens.ModePill
+        Surface(
+            modifier = modifier,
+            shape = CircleShape,
+            color = pill.container,
+            contentColor = pill.onContainer,
+            border = BorderStroke(pill.outlineWidth, pill.outline),
+            content = content,
+        )
     }
 }
 

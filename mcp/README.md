@@ -317,7 +317,7 @@ Seven tools carry most of what assistants actually do with SceneView. If you rea
 | Tool | What it does |
 |---|---|
 | `show_in_space` | Builds one link to show a box at real scale in the SceneView Android app, or its size on the web page with an app offer. Supply width, height and depth in cm, a label, optional floor/table placement and user/estimated dimension source. No fit detection or accuracy claim. Available locally and remotely. |
-| `view_3d_model` | Renders a public GLB / glTF URL in an interactive SceneView.js + Filament.js viewer inline in ChatGPT and any MCP Apps host (orbit, auto-rotate). For an https model it adds an "Open in AR on your phone" action (an `ar.sceneview.dev/open` link to the 3D AR Model Viewer app, with a QR code on desktop). Returns `structuredContent` + `_meta.ui.resourceUri` |
+| `view_3d_model` | Shows a public HTTPS link to GLB, glTF, 3MF, STL, OBJ or a PLY mesh inline with orbit, auto-rotation and a phone AR link. STL, OBJ and PLY meshes default to millimeters. Pass `unit` as `mm`, `cm`, `m` or `in`. Gaussian PLY scans need a splat viewer. Returns `structuredContent` + `_meta.ui.resourceUri` |
 
 | `view_3d_file` | Shows an STL, 3MF, GLB, OBJ or PLY file of the user: the part in 3D with its width, depth and height, volume and mesh state. Takes a file attached in ChatGPT; without one, the view asks for it. The file is read in the view and is not uploaded to SceneView |
 | `open_3d_file` | The same viewer as a file entrypoint: ChatGPT desktop offers SceneView when someone opens one of these files. The app calls it, not the assistant |
