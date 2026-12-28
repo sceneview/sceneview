@@ -18,9 +18,16 @@ import com.google.android.filament.View
 import com.google.android.filament.Viewport
 import com.google.android.filament.android.DisplayHelper
 import com.google.android.filament.android.UiHelper
+import dev.romainguy.kotlin.math.inverse
+import io.github.sceneview.managers.getTransform
+import io.github.sceneview.managers.getWorldTransform
+import io.github.sceneview.managers.setTransform
+import io.github.sceneview.math.Transform
+import io.github.sceneview.math.quaternion
 import io.github.sceneview.utils.SurfaceMirrorer
 import java.lang.ref.WeakReference
 import java.util.concurrent.atomic.AtomicReference
+import kotlin.math.abs
 
 /**
  * Encapsulates the Filament surface lifecycle and render-frame pipeline.
@@ -320,7 +327,7 @@ class SceneRenderer(
 
         var presented = false
         if (renderer.beginFrame(sc, frameTimeNanos)) {
-            renderer.render(view)
+            renderer.renderUnscaled(view)
             renderer.endFrame()
             presentedFrameCount++
             // Mirror the scene onto any mirrored surfaces (in-app video recording), as a second
@@ -602,3 +609,27 @@ internal const val SURFACE_RESIZE_WAIT_NANOS = 250_000_000L
 
 /** Reserved within the shared second for mirror release before the recorder surface (#4860). */
 internal const val MIRROR_RELEASE_RESERVE_NANOS = 250_000_000L
+
+/**
+ * Renders [view] from where its camera stands, without the scale of the nodes that carry it.
+ *
+ * glTF leaves that scale out of the view ("View Matrix"). Filament asks for a rigid camera and takes the
+ * matrix as it is: under a scale of 0.01 the far plane comes a hundred times closer, and the scene can
+ * lose its point lights.
+ */
+internal fun Renderer.renderUnscaled(view: View) {
+    val transforms = engine.transformManager
+    val camera = view.camera?.let { transforms.getInstance(it.entity) } ?: 0
+    if (camera == 0) return render(view)
+    val world = transforms.getWorldTransform(camera)
+    val lengths = world.scale.let { listOf(it.x, it.y, it.z) }
+    // A scale of zero leaves no direction to look in.
+    if (lengths.all { abs(it - 1f) <= 1e-3f } || lengths.any { it == 0f }) return render(view)
+    val local = transforms.getTransform(camera)
+    transforms.setTransform(camera, local * inverse(world) * Transform(world.position, world.quaternion))
+    try {
+        render(view)
+    } finally {
+        transforms.setTransform(camera, local)
+    }
+}
