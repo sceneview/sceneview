@@ -62,9 +62,9 @@ class ARTouchDispatcherTest {
         gestures,
         { event ->
             when (event.x) {
-                in 90f..110f -> HitResult(toy).apply { setDistance(event.x) }
-                in 190f..210f -> HitResult(other)
-                else -> null
+                in 90f..110f -> listOf(HitResult(toy).apply { setDistance(event.x) })
+                in 190f..210f -> listOf(HitResult(other))
+                else -> emptyList()
             }
         },
         { event, hit ->

@@ -43,6 +43,12 @@ lambda inside the parentheses, name it `content =` or move it outside the parent
 Use `SceneView(onTap = { hit -> println(hit.node?.name to hit.worldPosition) })` for a 3D pick.
 For a custom ray, a center reticle or depth-only placement, keep your own hit test.
 
+`onTap` skips a node hidden with `isVisible = false` on it or any parent. Existing
+`onGestureListener` and node `onSingleTapConfirmed` callbacks still pick hidden colliders.
+To give `onTap` a target that draws nothing, use a plain node with its default visibility,
+for example `Node(apply = { collisionShape = io.github.sceneview.collision.Sphere(0.1f) })`.
+To enlarge a model's touch area, set `collisionShape` on the model itself.
+
 ### Frame stats and model thumbnails
 
 - Replace `rememberDebugStats()`, its `onFrame` call and the sibling `DebugOverlay(stats)` with [`DebugOverlay()`](recipes/debug-overlay.md) inside `SceneView` or `ARSceneView`. Remove the utility imports. Custom displays use `DebugOverlay { stats -> … }` and read `stats.isIdle` as a property.

@@ -11,8 +11,9 @@ import io.github.sceneview.ar.arcore.position
 import io.github.sceneview.collision.HitResult as NodeHit
 
 /**
- * A confirmed tap in [ARSceneView]. A virtual [node] blocks the plane behind it. Only a tap beside it
- * can have a [planeHit], the nearest tracked plane inside its polygon within five meters.
+ * A confirmed tap in [ARSceneView]. Only a visible, touchable virtual [node] at finger down blocks
+ * the plane behind it. Otherwise [planeHit] is the nearest tracked plane inside its polygon within
+ * five meters, if any.
  * A feature point, depth point or instant placement estimate never counts as a plane.
  *
  * `hit.plane?.type == Plane.Type.HORIZONTAL_UPWARD_FACING` is a floor or a table. An object

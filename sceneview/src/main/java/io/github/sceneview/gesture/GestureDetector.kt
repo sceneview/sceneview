@@ -147,16 +147,24 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
         if (editingInertia.isCoasting) editingInertia.advance(deltaSeconds)
     }
 
-    /** The scenes share the same confirmation and landing hit as the gesture listener. */
+    /** The scene and the gesture listener share a confirmation but can pick different colliders. */
     internal var onSceneTap: ((down: MotionEvent, hit: HitResult?) -> Unit)? = null
 
-    private data class PendingSingleTap(val down: MotionEvent, val hit: HitResult?, val part: HeldAim?)
-
-    private var currentDown: MotionEvent? = null
-    private var currentDownHit: HitResult? = null
+    // A standalone detector has no lifecycle. Both scenes open a new session on each resume.
+    internal class TapSession(val resumedAt: Long)
+    internal var tapSession: TapSession? = TapSession(0L)
 
     // Picked as the finger lands: a model that moves has moved on by the time the tap is confirmed.
-    private var currentDownPart: HeldAim? = null
+    private class PendingSingleTap(
+        val down: MotionEvent,
+        val hit: HitResult?,
+        val sceneHit: HitResult?,
+        val sceneTap: ((MotionEvent, HitResult?) -> Unit)?,
+        val part: HeldAim?,
+        val session: TapSession?,
+    )
+
+    private var currentDown: PendingSingleTap? = null
     private var pendingSingleTap: PendingSingleTap? = null
 
     // A tap still held when the next one comes is dropped: two answers at once would undo each other.
@@ -171,17 +179,20 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
         val node = if (pending != null) pending.hit?.nodeOrNull else touchedNode
         node?.onSingleTapConfirmed(e)
         listener?.onSingleTapConfirmed(e, node)
+        val session = pending?.session ?: return
+        if (session !== tapSession || pending.down.downTime < session.resumedAt) return
         // Android can confirm on UP after a held tap. Always use DOWN, even in that case.
         // A node removed during the timeout must never turn into a tap on the plane behind it.
-        onSceneTap?.let { tap ->
-            if (pending != null && (pending.hit == null || node?.isDestroyed == false)) {
-                tap(pending.down, pending.hit)
-            }
+        val hit = pending.sceneHit
+        if (pending.sceneTap === onSceneTap && (hit == null || hit.nodeOrNull?.isDestroyed == false)) {
+            onSceneTap?.invoke(pending.down, hit)
         }
         val tap = ++lastTap
-        pending?.part?.whenKnown { hit ->
-            val model = hit.part.node
-            if (tap == lastTap && !model.isDestroyed && !model.isModelDestroyed) model.onPartTap?.invoke(hit)
+        pending.part?.whenKnown { partHit ->
+            // Reading triangles can finish after a pause, even if confirmation came before it.
+            if (session !== tapSession || tap != lastTap) return@whenKnown
+            val model = partHit.part.node
+            if (!model.isDestroyed && !model.isModelDestroyed) model.onPartTap?.invoke(partHit)
         }
     }
 
@@ -209,9 +220,8 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
 
             override fun onSingleTapUp(e: MotionEvent) = super.onSingleTapUp(e).also {
                 clearPendingSingleTap()
-                currentDown?.let {
-                    pendingSingleTap = PendingSingleTap(MotionEvent.obtain(it), currentDownHit, currentDownPart)
-                }
+                pendingSingleTap = currentDown
+                currentDown = null
                 touchedNode?.onSingleTapUp(e)
                 listener?.onSingleTapUp(e, touchedNode)
             }
@@ -452,17 +462,21 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
      */
     private var pressedNode: Node? = null
 
-    fun onTouchEvent(event: MotionEvent, hitResult: HitResult?) {
+    fun onTouchEvent(event: MotionEvent, hitResult: HitResult?) =
+        onTouchEvent(event, hitResult, hitResult)
+
+    internal fun onTouchEvent(event: MotionEvent, hitResult: HitResult?, sceneHit: HitResult?) {
         lastTouchEvent = event
         touchedNode = hitResult?.node
 
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
             // A finger on the screen stops whatever is still coasting from the last edit.
             editingInertia.stopAll()
-            currentDown?.recycle()
-            currentDown = MotionEvent.obtain(event)
-            currentDownHit = hitResult
-            currentDownPart = collisionSystem?.tappedPart(event)
+            currentDown?.down?.recycle()
+            currentDown = PendingSingleTap(
+                MotionEvent.obtain(event), hitResult, sceneHit, onSceneTap,
+                collisionSystem?.tappedPart(event), tapSession,
+            )
         }
 
         // Press/release is dispatched ahead of gesture recognition: the sub-detectors only
@@ -497,10 +511,8 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
         if (event.actionMasked == MotionEvent.ACTION_UP ||
             event.actionMasked == MotionEvent.ACTION_CANCEL
         ) {
-            currentDown?.recycle()
+            currentDown?.down?.recycle()
             currentDown = null
-            currentDownHit = null
-            currentDownPart = null
             if (event.actionMasked == MotionEvent.ACTION_CANCEL) clearPendingSingleTap()
         }
     }

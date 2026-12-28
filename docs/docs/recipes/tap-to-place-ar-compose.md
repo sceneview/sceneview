@@ -50,8 +50,9 @@ fun RecommendedFurnitureArScreen() {
 ```
 
 `onTap` runs after a confirmed single tap. A drag, long press, double tap or a touch consumed
-by a button places nothing. A touchable node blocks the plane behind it. On empty space,
-SceneView tests the current frame at the original pixel. Only a tracked plane within five meters
+by a button places nothing. A visible, touchable node blocks the plane behind it. Hide a model
+or its parent with `isVisible = false` to place another object there. On empty space, SceneView
+tests the current frame at the original pixel. Only a tracked plane within five meters
 and inside its polygon qualifies. Depth points and feature points are skipped. On a miss, loss
 of tracking or anchor failure, `hit.createAnchorOrNull()` returns null.
 

@@ -17,12 +17,14 @@ import io.github.sceneview.node.Node
 
 /**
  * One confirmed single tap. [x] and [y] are pixels from the top left of the view where the
- * finger landed. [node] is the first touchable collider there, or null on empty space.
+ * finger landed. [node] is the nearest visible, touchable node with a collider there, or null
+ * on empty space. Hiding a parent hides its children from this pick too. For a larger target,
+ * give a plain [Node] a collision shape and leave it visible. It draws no geometry of its own.
  *
  * [worldPosition] is the point on that collision shape in world coordinates. A model's shape is
  * usually a box. For the mesh surface use [SceneScope.ModelNode] with `onPartTap`. In AR, a tap
  * beside a node can also have a world position on a detected plane. A miss has no position.
- * A node destroyed before the tap is confirmed, about 300 ms later, cancels it.
+ * Pausing the scene or destroying the picked node before confirmation cancels the tap.
  */
 open class SceneTap @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constructor(
     val x: Float,
@@ -33,32 +35,38 @@ open class SceneTap @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) construct
     override fun toString() = "${javaClass.simpleName}(x=$x, y=$y, node=${node?.name ?: node}, worldPosition=$worldPosition)"
 }
 
-/** Keep the detector and pending taps across callback changes, but never across a pause. */
+/** Also tracks part taps in scenes that have no scene tap callback. */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX)
 @Composable
 fun SceneTapEffect(
     detector: GestureDetector,
     lifecycle: Lifecycle,
-    onTap: (MotionEvent, HitResult?) -> Unit,
+    onTap: ((MotionEvent, HitResult?) -> Unit)?,
 ) {
-    val currentTap by rememberUpdatedState(onTap)
     DisposableEffect(detector, lifecycle) {
+        detector.tapSession = null
         val observer = object : DefaultLifecycleObserver {
             override fun onResume(owner: LifecycleOwner) {
-                val resumedAt = SystemClock.uptimeMillis()
-                detector.onSceneTap = { down, hit ->
-                    if (down.downTime >= resumedAt) currentTap(down, hit)
-                }
+                detector.tapSession = GestureDetector.TapSession(SystemClock.uptimeMillis())
             }
 
             override fun onPause(owner: LifecycleOwner) {
-                detector.onSceneTap = null
+                detector.tapSession = null
             }
         }
         lifecycle.addObserver(observer)
         onDispose {
             lifecycle.removeObserver(observer)
-            detector.onSceneTap = null
+            detector.tapSession = null
+        }
+    }
+
+    // Keep a registration across callback updates. Enabling scene taps must not claim a past tap.
+    if (onTap != null) {
+        val currentTap by rememberUpdatedState(onTap)
+        DisposableEffect(detector) {
+            detector.onSceneTap = { down, hit -> currentTap(down, hit) }
+            onDispose { detector.onSceneTap = null }
         }
     }
 }

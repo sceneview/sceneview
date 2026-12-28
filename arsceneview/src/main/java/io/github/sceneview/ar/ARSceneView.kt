@@ -651,8 +651,9 @@ internal fun planeDepthConfigurationKey(
  * @param onTap                    A confirmed single tap, including a miss. See [ARTap] for the
  *                                 node, world position and plane. For example, with a state list
  *                                 of anchors: `onTap = { it.createAnchorOrNull()?.let(anchors::add) }`.
- *                                 A node blocks the plane behind it. Runs after [onGestureListener].
- * @param onTapOnPlane             Only confirmed taps on a tracked plane within five metres and
+ *                                 A visible, touchable node blocks the plane behind it.
+ *                                 Runs after [onGestureListener].
+ * @param onTapOnPlane             Only confirmed taps on a tracked plane within five meters and
  *                                 inside its polygon. Runs after [onTap] with the same ARCore hit.
  *                                 Use `plane.type == Plane.Type.HORIZONTAL_UPWARD_FACING` for floors
  *                                 and tables. Neither callback creates anchors on its own.
@@ -1279,14 +1280,15 @@ fun ARSceneView(
         gestureDetector.listener = safeGestureListener
         gestureDetector.collisionSystem = collisionSystem
     }
-    if (onTap != null || onTapOnPlane != null) {
-        SceneTapEffect(gestureDetector, lifecycle) { down, hit ->
+    SceneTapEffect(
+        gestureDetector, lifecycle,
+        onTap = if (onTap == null && onTapOnPlane == null) null else { down, hit ->
             val session = arCore.session
             if (session != null && !session.isClosed && session.isResumed) {
                 dispatchARTap(down, hit, session.frame, onTap, onTapOnPlane)
             }
-        }
-    }
+        },
+    )
     // A drag released mid-flick coasts along its surface, not across the screen: the phone turning
     // mid-coast must not carry the object with the camera.
     val moveCoastSpace = remember(view) { ARMoveCoastSpace(view) }
@@ -1301,7 +1303,7 @@ fun ARSceneView(
     val touchDispatcher = remember(gestureDetector) {
         arTouchDispatcher(
             gestureDetector,
-            { event -> currentCollisionSystem.value.hitTest(event).firstOrNull { it.node.isTouchable } },
+            { event -> currentCollisionSystem.value.hitTest(event) },
             { event, hitResult -> currentOnTouchEvent.value?.invoke(event, hitResult) == true },
         )
     }
