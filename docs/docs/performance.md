@@ -122,28 +122,28 @@ Use the built-in profiler in Android Studio to identify bottlenecks:
 
 ### In-app frame stats
 
-`DebugOverlay` draws the frame rate, the last frame time and a node count over the scene. It
-reads a `DebugStats` that you update from `onFrame` (pass `nodeCount` to fill the node count);
-both are experimental. On a scene that renders on demand it shows `idle` once frames stop.
-It does not report draw calls or GPU time: for GPU counters and timing, record a trace with
-[Android GPU Inspector](https://developer.android.com/agi).
+From 4.88, put `DebugOverlay()` inside either scene block. The example uses the
+scope member directly. Your app can keep its own frame callback.
 
 ```kotlin
 @OptIn(ExperimentalSceneViewApi::class)
 @Composable
 fun ProfiledScene() {
-    val stats = rememberDebugStats()
-    Box(Modifier.fillMaxSize()) {
-        SceneView(
-            modifier = Modifier.fillMaxSize(),
-            onFrame = { frameTimeNanos -> stats.onFrame(frameTimeNanos) }
-        ) {
-            // nodes here
-        }
-        DebugOverlay(stats, modifier = Modifier.align(Alignment.TopStart))
+    SceneView(Modifier.fillMaxSize()) {
+        DebugOverlay()
+        // nodes here
     }
 }
 ```
+
+The counter includes content nodes and their descendants, including the nodes of a model.
+It excludes the view's own lights, camera and stage. Frame time measures the interval between
+presented frames. For GPU time use [Android GPU Inspector](https://developer.android.com/agi).
+
+The overlay refreshes at 4 Hz while drawing. After 1.2 seconds without a presentation it
+shows `idle` and sleeps until another frame arrives. A live AR camera usually keeps presenting.
+On a transparent scene use `SurfaceType.TextureSurface` to keep Compose visible over the scene.
+For a custom display use `DebugOverlay { stats -> Text("${stats.nodeCount} nodes") }`.
 
 !!! tip "Quick frame-time check"
     Use `adb shell dumpsys gfxinfo <package>` for a quick frame-time histogram

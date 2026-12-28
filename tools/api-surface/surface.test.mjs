@@ -230,6 +230,8 @@ function checkCoverage(t, ref) {
     assert.match(viewNode, /viewContent:@Composable \(\)->Unit\)$/);
     assert.match(text, /class NodeScope : SceneScope \{[^}]*fun Hotspot\(position:Position,text:String,/);
     assert.doesNotMatch(text, /fun SceneRenderer\.ProvideHotspots\(/);
+    assert.match(text, /fun ModelThumbnail\(fileLocation:String,contentDescription:String\?,modifier:Modifier=/);
+    assert.match(text, /fun DebugOverlay\(modifier:Modifier=Modifier,/);
     assert.doesNotMatch(text, /fun (?:Wall)?PlacementScene\(/);
     assert.deepEqual(remaining.map(key).sort(), [...exclusions].sort(), "Review new or removed calls");
   }

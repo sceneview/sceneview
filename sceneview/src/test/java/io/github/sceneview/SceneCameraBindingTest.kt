@@ -54,6 +54,27 @@ class SceneCameraBindingTest {
     }
 
     @Test
+    fun recenterDuringAPathNamesThePlayerAndLeavesTheOrbitAlone() = runTest {
+        val camera = HomeCamera()
+        var attached by mutableStateOf(true)
+        val composition = HeadlessComposition(this) {
+            BindSceneCameraState(state, stage, camera, gate, pathAttached = attached)
+        }
+        gate.shouldRender(false, 1L)
+        repeat(2) { state.recenter() }
+        assertTrue("cameraPath = null" in warnings().single())
+        assertFalse("cameraManipulator" in warnings().single())
+        assertEquals(0, camera.calls)
+        assertFalse(gate.isDirty)
+        attached = false
+        composition.frame()
+        state.recenter()
+        assertEquals(1, camera.calls)
+        assertTrue(gate.isDirty)
+        composition.dispose()
+    }
+
+    @Test
     fun aCustomCameraBehindBothWrappersReceivesTheRequestAndWakesItsView() = runTest {
         val camera = HomeCamera()
         val home = CameraShot(Position(), 35f, 32f, 3f)

@@ -75,7 +75,7 @@ SurfaceMirroringKt.rememberSurfaceMirrorer/1
 animation.AnimationStateKt.rememberModelAnimationState/1
 audio.AudioSourceKt.rememberAudioSource/1
 audio.SpatialAudioNodeKt.AudioListener/2
-audio.SpatialAudioNodeKt.SpatialAudioNode/11
+audio.SpatialAudioNodeKt.SpatialAudioNode/12
 camera.CameraPathPlayerKt.rememberCameraPathPlayer/2
 camera.CinematicCameraManipulatorKt.rememberCinematicCameraManipulator/2
 capture.SceneRecorderKt.rememberSceneRecorder/1
@@ -88,5 +88,3 @@ node.PhysicsNodeKt.PhysicsNode/7
 node.ReflectionProbeNodeKt.ReflectionProbeNode/6
 snapshot.ModelSnapshotKt.rememberModelSnapshot/3
 snapshot.ModelSnapshotKt.rememberModelThumbnail/4
-utils.DebugOverlayKt.DebugOverlay/2
-utils.DebugOverlayKt.rememberDebugStats/0

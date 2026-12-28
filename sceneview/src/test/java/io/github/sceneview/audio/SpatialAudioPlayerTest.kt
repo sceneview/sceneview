@@ -51,6 +51,7 @@ import org.robolectric.shadows.ShadowMediaPlayer.State
 @LooperMode(LooperMode.Mode.PAUSED)
 @Config(sdk = [34], shadows = [SpatialAudioPlayerTest.SpeedStartingPlayer::class])
 class SpatialAudioPlayerTest {
+    private val engine = SpatialAudioEngine()
 
     /** Robolectric's stock shadow does not implement the implicit start in setPlaybackParams. */
     @Implements(MediaPlayer::class)
@@ -94,7 +95,6 @@ class SpatialAudioPlayerTest {
     @After
     fun tearDown() {
         players.forEach { it.destroy() }
-        SpatialAudioEngine.resetForTest()
         ShadowMediaPlayer.resetStaticState()
     }
 
@@ -107,6 +107,47 @@ class SpatialAudioPlayerTest {
 
     private fun idle() = shadowOf(Looper.getMainLooper()).idle()
     private fun isHeard(player: SpatialAudioPlayer) = shadowOf(nativePlayer(player)).isReallyPlaying
+
+    @Test
+    fun `a pending play waits for start even if preparation finishes off screen`() {
+        val bell = player()
+        bell.play()
+        bell.setStarted(false)
+        idle()
+        assertFalse(isHeard(bell))
+        bell.setStarted(true)
+        assertTrue(isHeard(bell))
+        bell.setStarted(false)
+        assertFalse(isHeard(bell))
+        bell.pause()
+        bell.setStarted(true)
+        assertFalse(isHeard(bell))
+        bell.setStarted(false)
+        bell.play()
+        assertFalse(isHeard(bell))
+        bell.stop()
+        bell.setStarted(true)
+        assertFalse(isHeard(bell))
+    }
+
+    @Test
+    fun `a late focus gain cannot start a background sound or replay a finished clip`() {
+        val voice = player(handleAudioFocus = true)
+        voice.play()
+        idle()
+        val previous = focus
+        previous.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
+        voice.setStarted(false)
+        assertSame(previous, audio.lastAbandonedAudioFocusListener)
+        previous.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN)
+        assertFalse(isHeard(voice))
+        voice.setStarted(true)
+        assertTrue(isHeard(voice))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(MEDIA_DURATION_MS.toLong()))
+        voice.setStarted(false)
+        voice.setStarted(true)
+        assertFalse(isHeard(voice))
+    }
 
     @Test
     fun `by default a sound plays over the music and goes on without headphones`() {
@@ -234,14 +275,14 @@ class SpatialAudioPlayerTest {
     fun `a source started before it is prepared plays at its spatial gain without a new listener pose`() {
         val listener = Position(x = 0f)
         val right = Position(x = 1f)
-        SpatialAudioEngine.setListenerPose(listener, right)
+        engine.setListenerPose(listener, right)
         val falloff = AudioFalloff.Inverse()
         val sourcePosition = Position(x = 3f)
         val player = player(falloff, volume = 0.8f)
         player.sourcePosition = sourcePosition
 
         // What `SpatialAudioNode` does with `autoPlay = true`.
-        SpatialAudioEngine.register(player)
+        engine.register(player)
         player.play()
         val mp = nativePlayer(player)
         val native = shadowOf(mp) as SpeedStartingPlayer
@@ -268,7 +309,7 @@ class SpatialAudioPlayerTest {
     @Test
     fun `a source prepared before any play request stays stopped`() {
         val player = player(AudioFalloff.Inverse(), volume = 1f)
-        SpatialAudioEngine.register(player)
+        engine.register(player)
 
         shadowOf(Looper.getMainLooper()).idle()
 
@@ -489,6 +530,7 @@ class SpatialAudioPlayerTest {
         }
         return SpatialAudioPlayer(
             source = AudioSource(RuntimeEnvironment.getApplication(), "audio/test.wav", durationMs),
+            audio = engine,
             initialFalloff = falloff,
             initialLoop = false,
             initialVolume = volume,

@@ -1,2 +1,0 @@
-<!-- category: Changed -->
-- **Demo app: Spatial audio rebuilt as a touch-draggable acoustic studio beacon ([#3960](https://github.com/sceneview/sceneview/issues/3960)).** Replaced the pitch-black sphere scene with a light/dark studio backdrop behind a transparent scene, floor wave rings, a speaker to drag across the floor, and sound and orbit switches in the dock. The listener is now a figure with headphones in the middle of the scene: turn it, or drag the speaker, and the bell passes from one ear to the other. The bell now stops when the app leaves the screen.

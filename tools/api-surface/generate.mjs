@@ -20,7 +20,7 @@ rememberModelLoader rememberEnvironment rememberMaterialLoader rememberEnvironme
 rememberARCameraNode rememberARCameraStream rememberAREnvironment rememberCameraNode rememberMainLightNode
 rememberCameraManipulator rememberSceneCameraState rememberOnGestureListener rememberNode rememberRenderInvalidator
 rememberRenderer rememberScene rememberCollisionSystem rememberFillLightNode rememberViewNodeManager
-rememberSplatCloud`.split(
+rememberSplatCloud ModelThumbnail`.split(
     /\s+/
   )
 );

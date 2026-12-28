@@ -35,6 +35,10 @@ const PACKAGES: Record<string, string> = {
   "io.github.sceneview.ar.arcore":
     ".addAugmentedImage( .createAnchorOrNull( .getUpdatedAugmentedImages(",
   "io.github.sceneview.ar.node": "CloudAnchorNode",
+  "io.github.sceneview.audio":
+    "AudioController AudioFalloff AudioListener AudioListenerSource SpatialAudioNode rememberAudioSource",
+  "io.github.sceneview.camera":
+    "CameraPath CameraPathPlayer CameraPose CameraPoseKeyframe CameraPosePath CameraTimeline rememberCameraPathPlayer",
   "io.github.sceneview.capture": "PhotoFormat SceneRecorder VideoSettings rememberSceneRecorder",
   "io.github.sceneview.components": "PRIORITY_DEFAULT PRIORITY_FIRST PRIORITY_LAST",
   "io.github.sceneview.core.model": "ModelUnit UnsupportedModelFormat",
@@ -43,7 +47,8 @@ const PACKAGES: Record<string, string> = {
   "io.github.sceneview.math": "Direction Position Rotation Scale Size toLinearSpace",
   "io.github.sceneview.node": "DynamicSkyNode ModelPart",
   "io.github.sceneview.snapshot":
-    "ModelSnapshotOptions ModelThumbnailState rememberModelSnapshot rememberModelThumbnail",
+    "ModelSnapshot ModelSnapshotOptions ModelThumbnail ModelThumbnailState rememberModelSnapshot rememberModelThumbnail",
+  "io.github.sceneview.utils": ".screenToPlane( DebugStats",
   "kotlin.math": "PI abs cos sin",
 };
 

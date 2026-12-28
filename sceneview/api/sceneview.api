@@ -459,6 +459,10 @@ public final class io/github/sceneview/RenderQualityKt {
 	public static final fun applyRenderQuality (Lcom/google/android/filament/View;Lio/github/sceneview/RenderQuality;Z)V
 }
 
+public final class io/github/sceneview/SceneAudioKt {
+	public static final fun ProvideSceneAudio (Lio/github/sceneview/SceneRenderer;Lio/github/sceneview/node/CameraNode;Landroidx/lifecycle/Lifecycle;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;I)V
+}
+
 public final class io/github/sceneview/SceneAutoCenterKt {
 	public static final field AUTO_CENTER_MIN_VISUAL_EXTENT F
 	public static final fun computeContentBounds (Lio/github/sceneview/node/Node;Lio/github/sceneview/node/Node;)Lio/github/sceneview/Aabb;
@@ -544,6 +548,10 @@ public final class io/github/sceneview/SceneFrameActivity {
 	public final fun setRoots (Ljava/util/List;)V
 }
 
+public final class io/github/sceneview/SceneFrameActivityKt {
+	public static final fun ProvideSceneStats (Lio/github/sceneview/FrameRateGate;Lio/github/sceneview/SceneFrameActivity;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;I)V
+}
+
 public final class io/github/sceneview/SceneFrameDispatch {
 	public static final field $stable I
 	public fun <init> ()V
@@ -553,7 +561,8 @@ public final class io/github/sceneview/SceneFrameDispatch {
 
 public final class io/github/sceneview/SceneKt {
 	public static final fun Scene (Landroidx/compose/ui/Modifier;Lio/github/sceneview/SurfaceType;Lcom/google/android/filament/Engine;Lio/github/sceneview/loaders/ModelLoader;Lio/github/sceneview/loaders/MaterialLoader;Lio/github/sceneview/loaders/EnvironmentLoader;Lcom/google/android/filament/View;ZLio/github/sceneview/FrameRatePolicy;Lio/github/sceneview/RenderQuality;ZZFLio/github/sceneview/FitMode;Lio/github/sceneview/model/AnimationEnvelope;Landroidx/compose/foundation/layout/PaddingValues;ZLcom/google/android/filament/Renderer;Lcom/google/android/filament/Scene;Lio/github/sceneview/environment/Environment;Lio/github/sceneview/node/LightNode;Lio/github/sceneview/node/LightNode;Lio/github/sceneview/node/CameraNode;Lio/github/sceneview/collision/CollisionSystem;Lio/github/sceneview/gesture/CameraGestureDetector$CameraManipulator;Lio/github/sceneview/node/ViewNode$WindowManager;Lio/github/sceneview/gesture/GestureDetector$OnGestureListener;Lkotlin/jvm/functions/Function2;Landroidx/activity/ComponentActivity;Landroidx/lifecycle/Lifecycle;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;IIIIII)V
-	public static final fun SceneView (Landroidx/compose/ui/Modifier;Lio/github/sceneview/SurfaceType;Lcom/google/android/filament/Engine;Lio/github/sceneview/loaders/ModelLoader;Lio/github/sceneview/loaders/MaterialLoader;Lio/github/sceneview/loaders/EnvironmentLoader;Lcom/google/android/filament/View;Ljava/lang/Boolean;Lio/github/sceneview/FrameRatePolicy;Lio/github/sceneview/RenderInvalidator;Lio/github/sceneview/RenderQuality;ZZFLio/github/sceneview/FitMode;Lio/github/sceneview/model/AnimationEnvelope;Landroidx/compose/foundation/layout/PaddingValues;ZLcom/google/android/filament/Renderer;Lcom/google/android/filament/Scene;Lio/github/sceneview/environment/Environment;Lio/github/sceneview/node/LightNode;Lio/github/sceneview/node/LightNode;Lio/github/sceneview/node/CameraNode;Lio/github/sceneview/collision/CollisionSystem;Lio/github/sceneview/gesture/CameraGestureDetector$CameraManipulator;Lio/github/sceneview/node/ViewNode$WindowManager;Lio/github/sceneview/utils/SurfaceMirrorer;Lio/github/sceneview/gesture/GestureDetector$OnGestureListener;Lkotlin/jvm/functions/Function2;Landroidx/activity/ComponentActivity;Landroidx/lifecycle/Lifecycle;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ZLio/github/sceneview/SceneStage;Lio/github/sceneview/SceneCameraState;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;IIIIII)V
+	public static final fun SceneView (Landroidx/compose/ui/Modifier;Lio/github/sceneview/SurfaceType;Lcom/google/android/filament/Engine;Lio/github/sceneview/loaders/ModelLoader;Lio/github/sceneview/loaders/MaterialLoader;Lio/github/sceneview/loaders/EnvironmentLoader;Lcom/google/android/filament/View;Ljava/lang/Boolean;Lio/github/sceneview/FrameRatePolicy;Lio/github/sceneview/RenderInvalidator;Lio/github/sceneview/RenderQuality;ZZFLio/github/sceneview/FitMode;Lio/github/sceneview/model/AnimationEnvelope;Landroidx/compose/foundation/layout/PaddingValues;ZLcom/google/android/filament/Renderer;Lcom/google/android/filament/Scene;Lio/github/sceneview/environment/Environment;Lio/github/sceneview/node/LightNode;Lio/github/sceneview/node/LightNode;Lio/github/sceneview/node/CameraNode;Lio/github/sceneview/collision/CollisionSystem;Lio/github/sceneview/gesture/CameraGestureDetector$CameraManipulator;Lio/github/sceneview/node/ViewNode$WindowManager;Lio/github/sceneview/utils/SurfaceMirrorer;Lio/github/sceneview/gesture/GestureDetector$OnGestureListener;Lkotlin/jvm/functions/Function2;Landroidx/activity/ComponentActivity;Landroidx/lifecycle/Lifecycle;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ZLio/github/sceneview/SceneStage;Lio/github/sceneview/SceneCameraState;Lio/github/sceneview/camera/CameraPathPlayer;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;IIIIII)V
+	public static final synthetic fun SceneView (Landroidx/compose/ui/Modifier;Lio/github/sceneview/SurfaceType;Lcom/google/android/filament/Engine;Lio/github/sceneview/loaders/ModelLoader;Lio/github/sceneview/loaders/MaterialLoader;Lio/github/sceneview/loaders/EnvironmentLoader;Lcom/google/android/filament/View;Ljava/lang/Boolean;Lio/github/sceneview/FrameRatePolicy;Lio/github/sceneview/RenderInvalidator;Lio/github/sceneview/RenderQuality;ZZFLio/github/sceneview/FitMode;Lio/github/sceneview/model/AnimationEnvelope;Landroidx/compose/foundation/layout/PaddingValues;ZLcom/google/android/filament/Renderer;Lcom/google/android/filament/Scene;Lio/github/sceneview/environment/Environment;Lio/github/sceneview/node/LightNode;Lio/github/sceneview/node/LightNode;Lio/github/sceneview/node/CameraNode;Lio/github/sceneview/collision/CollisionSystem;Lio/github/sceneview/gesture/CameraGestureDetector$CameraManipulator;Lio/github/sceneview/node/ViewNode$WindowManager;Lio/github/sceneview/utils/SurfaceMirrorer;Lio/github/sceneview/gesture/GestureDetector$OnGestureListener;Lkotlin/jvm/functions/Function2;Landroidx/activity/ComponentActivity;Landroidx/lifecycle/Lifecycle;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ZLio/github/sceneview/SceneStage;Lio/github/sceneview/SceneCameraState;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;IIIIII)V
 	public static final synthetic fun SceneView (Landroidx/compose/ui/Modifier;Lio/github/sceneview/SurfaceType;Lcom/google/android/filament/Engine;Lio/github/sceneview/loaders/ModelLoader;Lio/github/sceneview/loaders/MaterialLoader;Lio/github/sceneview/loaders/EnvironmentLoader;Lcom/google/android/filament/View;Ljava/lang/Boolean;Lio/github/sceneview/FrameRatePolicy;Lio/github/sceneview/RenderInvalidator;Lio/github/sceneview/RenderQuality;ZZFLio/github/sceneview/FitMode;Lio/github/sceneview/model/AnimationEnvelope;Landroidx/compose/foundation/layout/PaddingValues;ZLcom/google/android/filament/Renderer;Lcom/google/android/filament/Scene;Lio/github/sceneview/environment/Environment;Lio/github/sceneview/node/LightNode;Lio/github/sceneview/node/LightNode;Lio/github/sceneview/node/CameraNode;Lio/github/sceneview/collision/CollisionSystem;Lio/github/sceneview/gesture/CameraGestureDetector$CameraManipulator;Lio/github/sceneview/node/ViewNode$WindowManager;Lio/github/sceneview/utils/SurfaceMirrorer;Lio/github/sceneview/gesture/GestureDetector$OnGestureListener;Lkotlin/jvm/functions/Function2;Landroidx/activity/ComponentActivity;Landroidx/lifecycle/Lifecycle;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ZLio/github/sceneview/SceneStage;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;IIIIII)V
 	public static final synthetic fun SceneView (Landroidx/compose/ui/Modifier;Lio/github/sceneview/SurfaceType;Lcom/google/android/filament/Engine;Lio/github/sceneview/loaders/ModelLoader;Lio/github/sceneview/loaders/MaterialLoader;Lio/github/sceneview/loaders/EnvironmentLoader;Lcom/google/android/filament/View;ZLio/github/sceneview/FrameRatePolicy;Lio/github/sceneview/RenderInvalidator;Lio/github/sceneview/RenderQuality;ZZFLio/github/sceneview/FitMode;Lio/github/sceneview/model/AnimationEnvelope;Landroidx/compose/foundation/layout/PaddingValues;ZLcom/google/android/filament/Renderer;Lcom/google/android/filament/Scene;Lio/github/sceneview/environment/Environment;Lio/github/sceneview/node/LightNode;Lio/github/sceneview/node/LightNode;Lio/github/sceneview/node/CameraNode;Lio/github/sceneview/collision/CollisionSystem;Lio/github/sceneview/gesture/CameraGestureDetector$CameraManipulator;Lio/github/sceneview/node/ViewNode$WindowManager;Lio/github/sceneview/utils/SurfaceMirrorer;Lio/github/sceneview/gesture/GestureDetector$OnGestureListener;Lkotlin/jvm/functions/Function2;Landroidx/activity/ComponentActivity;Landroidx/lifecycle/Lifecycle;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;IIIIII)V
 	public static final synthetic fun SceneView (Landroidx/compose/ui/Modifier;Lio/github/sceneview/SurfaceType;Lcom/google/android/filament/Engine;Lio/github/sceneview/loaders/ModelLoader;Lio/github/sceneview/loaders/MaterialLoader;Lio/github/sceneview/loaders/EnvironmentLoader;Lcom/google/android/filament/View;ZLio/github/sceneview/FrameRatePolicy;Lio/github/sceneview/RenderInvalidator;Lio/github/sceneview/RenderQuality;ZZFLio/github/sceneview/FitMode;Lio/github/sceneview/model/AnimationEnvelope;Landroidx/compose/foundation/layout/PaddingValues;ZLcom/google/android/filament/Renderer;Lcom/google/android/filament/Scene;Lio/github/sceneview/environment/Environment;Lio/github/sceneview/node/LightNode;Lio/github/sceneview/node/LightNode;Lio/github/sceneview/node/CameraNode;Lio/github/sceneview/collision/CollisionSystem;Lio/github/sceneview/gesture/CameraGestureDetector$CameraManipulator;Lio/github/sceneview/node/ViewNode$WindowManager;Lio/github/sceneview/utils/SurfaceMirrorer;Lio/github/sceneview/gesture/GestureDetector$OnGestureListener;Lkotlin/jvm/functions/Function2;Landroidx/activity/ComponentActivity;Landroidx/lifecycle/Lifecycle;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ZLkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;IIIIII)V
@@ -646,6 +655,7 @@ public class io/github/sceneview/SceneScope {
 	public final fun CubeNode-x4i-56E (Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;JFFLdev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
 	public final fun CylinderNode (FFLdev/romainguy/kotlin/math/Float3;ILcom/google/android/filament/MaterialInstance;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
 	public final fun CylinderNode-_7wVvh8 (FFLdev/romainguy/kotlin/math/Float3;IJFFLdev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
+	public final fun DebugOverlay (Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
 	public final fun GeometryNode (Lio/github/sceneview/geometries/Geometry;Lcom/google/android/filament/MaterialInstance;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
 	public final fun GeometryNode-DIANMbU (Lio/github/sceneview/geometries/Geometry;JFFLdev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
 	public final fun ImageNode (ILdev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
@@ -1044,7 +1054,8 @@ public final class io/github/sceneview/audio/AudioSourceKt {
 public final class io/github/sceneview/audio/SpatialAudioNodeKt {
 	public static final fun AudioListener (Lio/github/sceneview/SceneScope;Lio/github/sceneview/audio/AudioListenerSource;Landroidx/compose/runtime/Composer;II)V
 	public static final synthetic fun SpatialAudioNode (Lio/github/sceneview/SceneScope;Lio/github/sceneview/audio/AudioSource;Ldev/romainguy/kotlin/math/Float3;Lio/github/sceneview/audio/AudioFalloff;ZZFFLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
-	public static final fun SpatialAudioNode (Lio/github/sceneview/SceneScope;Lio/github/sceneview/audio/AudioSource;Ldev/romainguy/kotlin/math/Float3;Lio/github/sceneview/audio/AudioFalloff;ZZFFZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
+	public static final synthetic fun SpatialAudioNode (Lio/github/sceneview/SceneScope;Lio/github/sceneview/audio/AudioSource;Ldev/romainguy/kotlin/math/Float3;Lio/github/sceneview/audio/AudioFalloff;ZZFFZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
+	public static final fun SpatialAudioNode (Lio/github/sceneview/SceneScope;Lio/github/sceneview/audio/AudioSource;Ldev/romainguy/kotlin/math/Float3;Lio/github/sceneview/audio/AudioFalloff;ZZFFZZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
 	public static final fun setSpatialAudioListenerPose (Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;)V
 }
 
@@ -4519,6 +4530,10 @@ public final class io/github/sceneview/snapshot/ModelSnapshotOptions {
 public final class io/github/sceneview/snapshot/ModelSnapshotOptions$Companion {
 }
 
+public final class io/github/sceneview/snapshot/ModelThumbnailKt {
+	public static final fun ModelThumbnail (Ljava/lang/String;Ljava/lang/String;Landroidx/compose/ui/Modifier;Lio/github/sceneview/snapshot/ModelSnapshotOptions;Lio/github/sceneview/snapshot/ModelSnapshot;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
+}
+
 public abstract interface class io/github/sceneview/snapshot/ModelThumbnailState {
 	public fun bitmapOrNull ()Landroidx/compose/ui/graphics/ImageBitmap;
 }
@@ -4689,19 +4704,10 @@ public final class io/github/sceneview/utils/DebugOverlayKt {
 
 public final class io/github/sceneview/utils/DebugStats {
 	public static final field $stable I
-	public static final field Companion Lio/github/sceneview/utils/DebugStats$Companion;
-	public static final field IDLE_AFTER_MS J
-	public fun <init> ()V
 	public final fun getFps ()F
 	public final fun getFrameTimeMs ()F
 	public final fun getNodeCount ()I
-	public final fun isIdle (J)Z
-	public static synthetic fun isIdle$default (Lio/github/sceneview/utils/DebugStats;JILjava/lang/Object;)Z
-	public final fun onFrame (JI)V
-	public static synthetic fun onFrame$default (Lio/github/sceneview/utils/DebugStats;JIILjava/lang/Object;)V
-}
-
-public final class io/github/sceneview/utils/DebugStats$Companion {
+	public final fun isIdle ()Z
 }
 
 public final class io/github/sceneview/utils/DetachedSurfaceTextureKt {
@@ -4840,6 +4846,7 @@ public final class io/github/sceneview/utils/ViewKt {
 	public static synthetic fun pickNode$default (Lcom/google/android/filament/View;FFLjava/util/List;Ljava/lang/Object;Lkotlin/jvm/functions/Function3;ILjava/lang/Object;)Ljava/lang/Object;
 	public static synthetic fun pickNode$default (Lcom/google/android/filament/View;Landroid/view/MotionEvent;Ljava/util/List;Ljava/lang/Object;Lkotlin/jvm/functions/Function3;ILjava/lang/Object;)Ljava/lang/Object;
 	public static synthetic fun pickNode$default (Lcom/google/android/filament/View;Ldev/romainguy/kotlin/math/Float2;Ljava/util/List;Ljava/lang/Object;Lkotlin/jvm/functions/Function3;ILjava/lang/Object;)Ljava/lang/Object;
+	public static final fun screenToPlane (Lcom/google/android/filament/View;FFLdev/romainguy/kotlin/math/Float3;)Ldev/romainguy/kotlin/math/Float3;
 	public static final fun screenToRay (Lcom/google/android/filament/View;FF)Ldev/romainguy/kotlin/math/Ray;
 	public static final fun screenToWorld (Lcom/google/android/filament/View;FFF)Ldev/romainguy/kotlin/math/Float3;
 	public static synthetic fun screenToWorld$default (Lcom/google/android/filament/View;FFFILjava/lang/Object;)Ldev/romainguy/kotlin/math/Float3;

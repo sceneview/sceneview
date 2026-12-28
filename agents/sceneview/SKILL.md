@@ -23,8 +23,8 @@ SceneView is a declarative 3D and AR SDK. One mental model across every platform
   see-through background, contact shadow, three-quarter framing. From 4.88, a light, an environment
   or a camera you pass replaces that part and keeps the rest. Without `stage`, and in every
   version before 4.84, the view is opaque black and front-on.
-  Filament renderer. Artifacts: `io.github.sceneview:sceneview:4.84.0` and
-  `io.github.sceneview:arsceneview:4.84.0`.
+  Filament renderer. Artifacts: `io.github.sceneview:sceneview:4.85.0` and
+  `io.github.sceneview:arsceneview:4.85.0`.
 - **Apple (iOS / macOS / visionOS), end of life at 4.68.0** — `SceneView { }` and `ARSceneView { }` SwiftUI
   views from the [`sceneview`](https://github.com/sceneview/sceneview) monorepo
   via Swift Package Manager (tag `4.68.0`). RealityKit renderer.
@@ -50,8 +50,8 @@ A project made from Google's current Compose template needs one dependency and n
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation("io.github.sceneview:arsceneview:4.84.0") // AR. It includes the 3D library
-    // 3D only: implementation("io.github.sceneview:sceneview:4.84.0")
+    implementation("io.github.sceneview:arsceneview:4.85.0") // AR. It includes the 3D library
+    // 3D only: implementation("io.github.sceneview:sceneview:4.85.0")
 }
 ```
 
@@ -181,7 +181,7 @@ or needs AR, custom materials or post-processing, use the platform-native API in
 this façade will not grow to cover them.
 
 ```kotlin
-// commonMain, with implementation("io.github.sceneview:sceneview-compose:4.84.0")
+// commonMain, with implementation("io.github.sceneview:sceneview-compose:4.85.0")
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -309,7 +309,7 @@ Use `surface = PlacementSurface.WALL` for walls. The
 | `io.github.sceneview.gesture` | `Inertia`, `NodeEditingOverlay`, `rememberNodeEditingFeedback` |
 | `io.github.sceneview.environment` | `rememberHDREnvironment`, `rememberKTXEnvironment` |
 | `io.github.sceneview.capture` | `rememberSceneRecorder`, `SceneRecorder`, `SceneRecording`, `PhotoFormat`, `VideoSettings`, `CaptureOverlay` |
-| `io.github.sceneview.snapshot` | `rememberModelThumbnail`, `rememberModelSnapshot`, `ModelSnapshot`, `ModelSnapshotOptions`, `ModelThumbnailState` |
+| `io.github.sceneview.snapshot` | `ModelThumbnail`, `rememberModelThumbnail`, `rememberModelSnapshot`, `ModelSnapshot`, `ModelSnapshotOptions`, `ModelThumbnailState` |
 | `io.github.sceneview.haptic` | `rememberHapticFeedback`, `ARHapticEvent` |
 | `io.github.sceneview.ar.arcore` | `rememberDetectedPlanes`, and extensions of the ARCore types: `awaitAvailability`, `createAnchorOrNull`, `getUpdatedPlanes`, `addAugmentedImage`, `getUpdatedAugmentedImages`, `cameraImage`, `depthImage`, `toArgbBitmap`, `position`, `rotation` (of an ARCore pose) |
 | `io.github.sceneview.ar.scene` | `SceneUnderstanding` |
@@ -412,6 +412,13 @@ Every other name: the "Imports" section of `llms.txt`.
     ([complete screen](references/recipes.md#shapes-and-colors)).
 
 ## Performance / hot paths
+
+Android 4.88, with `@OptIn(ExperimentalSceneViewApi::class)`:
+
+- In lists, `ModelThumbnail("models/chair.glb", contentDescription = "Chair")` measures itself
+  and shares one renderer and cache. Use `loading` and `error` for custom placeholders.
+- Add `DebugOverlay()` inside `SceneView` or `ARSceneView` with no import. It counts content nodes
+  and their descendants and sleeps when presentations stop. No callback to wire.
 
 **A `SceneView` renders on demand by default (4.38.0+).** `isRendering` is gone;
 `frameRatePolicy = FrameRatePolicy.OnDemand()` is the default, `Continuous()` is the

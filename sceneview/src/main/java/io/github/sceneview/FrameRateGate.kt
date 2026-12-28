@@ -10,6 +10,7 @@ import com.google.android.filament.View
 import io.github.sceneview.loaders.ModelLoader
 import io.github.sceneview.material.ShownMaterials
 import io.github.sceneview.material.materials
+import io.github.sceneview.utils.DebugMeter
 import java.util.WeakHashMap
 
 /**
@@ -91,6 +92,8 @@ class FrameRateGate @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) construct
 
     /** Frames presented since the window was last re-armed. See [SETTLE_MIN_PRESENTED_FRAMES]. */
     private var presentedSinceArm: Int = 0
+
+    internal var debugMeter: DebugMeter? = null
 
     // Filament only takes a frame once the GPU has finished the one before.
     @Volatile
@@ -205,6 +208,7 @@ class FrameRateGate @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) construct
      * anything.
      */
     fun didRender(frameTimeNanos: Long) {
+        debugMeter?.presented(frameTimeNanos)
         if (presentedFrames < 2) presentedFrames++
         if (!owesSettle) return
         if (presentedSinceArm < SETTLE_MIN_PRESENTED_FRAMES) presentedSinceArm++

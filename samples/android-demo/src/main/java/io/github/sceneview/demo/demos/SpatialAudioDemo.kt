@@ -57,7 +57,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.LifecycleStartEffect
 import dev.romainguy.kotlin.math.cross
 import dev.romainguy.kotlin.math.distance
 import io.github.sceneview.SceneScope
@@ -65,9 +64,10 @@ import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
 import io.github.sceneview.audio.AudioController
 import io.github.sceneview.audio.AudioFalloff
+import io.github.sceneview.audio.AudioListener
+import io.github.sceneview.audio.AudioListenerSource
 import io.github.sceneview.audio.SpatialAudioNode
 import io.github.sceneview.audio.rememberAudioSource
-import io.github.sceneview.audio.setSpatialAudioListenerPose
 import io.github.sceneview.demo.DemoPreviewPlaceholder
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoSettings
@@ -114,7 +114,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
- * Positional 3D audio with [SpatialAudioNode], [setSpatialAudioListenerPose] and [AudioFalloff].
+ * Positional 3D audio with [SpatialAudioNode], [AudioListener] and [AudioFalloff].
  *
  * **What the scene shows:**
  *  * The **speaker is the sound source** — the looping bell is attached to it. Rings spread over the
@@ -129,7 +129,7 @@ import kotlin.math.sin
  * from there everything is ahead of it: the bell would never leave the middle, less than 2 dB apart
  * between the ears. With the ears in the middle of the scene the bell goes *around* them. Turning the
  * scene, or dragging the speaker across it, takes the sound from one ear to the other, about 18 dB
- * apart at the sides. An app in the first person, or in AR, passes the pose of its camera instead.
+ * apart at the sides. Omit [AudioListener] to listen from the camera in 3D or AR.
  *
  * Two falloff curves are pickable ([FalloffMode]), far enough apart for the switch to be heard.
  *
@@ -140,10 +140,6 @@ import kotlin.math.sin
  *    reads its `position` parameter through a `SideEffect`.
  *  * The wave rings animate through `scale` and a per-frame alpha, never through `majorRadius`: a
  *    radius change rebuilds the torus geometry, a scale change is a transform push (#2653).
- *  * The listener pose is pushed every frame from the `SceneView`'s `onFrame` callback: the ears stay
- *    where they are and turn with the camera, even while the user orbits by touch.
- *  * A player outlives the screen being visible: `LifecycleStartEffect` pauses it when the app goes to
- *    the background and resumes it on the way back.
  *
  * Only the speaker casts a contact shadow. The orbit and wave rings stay clear.
  */
@@ -178,11 +174,8 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
     // Where the finger wants the speaker, until the speaker is there.
     var dragTarget by remember { mutableStateOf<Position?>(null) }
 
-    // A `MediaPlayer` knows nothing of the screen: left alone, the loop rings on after Home or the
-    // lock button. It plays only while the sound is on **and** the app is in front.
-    LifecycleStartEffect(audioController, audioEnabled) {
-        if (audioEnabled && !qaMode) audioController?.play()
-        onStopOrDispose { audioController?.pause() }
+    LaunchedEffect(audioController, audioEnabled) {
+        if (audioEnabled && !qaMode) audioController?.play() else audioController?.pause()
     }
 
     LifecycleAwareLaunchedEffect(qaMode, autoOrbit, audioEnabled) {
@@ -365,7 +358,6 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
                     firstFrame.onFrame(nanos)
                     val forward = cameraNode.forwardDirection
                     val up = cameraNode.upDirection
-                    setSpatialAudioListenerPose(position = SpatialAudioStage.EARS, forward = forward, up = up)
                     // Read from the camera's right, which stays level however far down it looks.
                     val right = cross(forward, up)
                     val heading = Math.toDegrees(atan2(-right.z, right.x).toDouble()).toFloat()
@@ -477,7 +469,6 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
                         position = sourcePosition,
                         falloff = falloffMode.curve,
                         loop = true,
-                        // Started by the lifecycle effect above, which also stops it.
                         autoPlay = false,
                         volume = 1f,
                         apply = { audioController = this },
@@ -635,7 +626,9 @@ private fun SceneScope.ListenerFigure(
             materialInstance = bodyMat,
             position = Position(y = EAR_HEIGHT),
             apply = untouchable,
-        )
+        ) {
+            AudioListener(AudioListenerSource.Anchor(parentNode))
+        }
         TubeNode(
             points = HEADBAND_POINTS,
             radius = 0.008f,
