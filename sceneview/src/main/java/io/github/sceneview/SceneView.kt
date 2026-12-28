@@ -963,7 +963,7 @@ fun SceneView(
             }
             override fun onPause(owner: LifecycleOwner) {
                 isResumed.value = false
-                // A paused scene is not on screen: no model waits for its shader programs (#3717).
+                // Rendering stops on pause, so no model waits for its shader programs (#3717).
                 frameRateGate.restartPresenting()
             }
         }
@@ -1225,6 +1225,7 @@ fun SceneView(
                 // sat in the background (#5330). The loop re-enters from the top on resume.
                 !isResumed.value -> {
                     sceneRenderer.setFrameRateVote(0f)
+                    sceneRenderer.onPark()
                     awaitLifecycleResumed(isResumed)
                 }
 
@@ -1237,6 +1238,7 @@ fun SceneView(
                 // surface arrives and sets the debt. Both gates re-enter the loop from the top, so
                 // a park that lasts minutes still re-reads the lifecycle before the next frame.
                 !shouldRender.value && frameRateGate.isSettled -> {
+                    sceneRenderer.onPark()
                     // Don't hand the first frame after a long park a delta covering the whole
                     // park: `manipulator.update()` reads this as elapsed time. Zero means "no
                     // previous frame", which is what a resumed loop actually has, and

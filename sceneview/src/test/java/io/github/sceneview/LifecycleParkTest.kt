@@ -85,6 +85,10 @@ class LifecycleParkTest {
             "the paused branch must park on awaitLifecycleResumed (#5330)",
             pausedBranch.contains("awaitLifecycleResumed(isResumed)")
         )
+        assertTrue(
+            "a paused SurfaceView can stay visible, so settle its hotspots before waiting for resume",
+            pausedBranch.substringBefore("awaitLifecycleResumed(isResumed)").contains("sceneRenderer.onPark()")
+        )
         assertFalse(
             "a delay() in the paused branch is a poll that wakes the main thread (#5330)",
             pausedBranch.contains("delay(")
