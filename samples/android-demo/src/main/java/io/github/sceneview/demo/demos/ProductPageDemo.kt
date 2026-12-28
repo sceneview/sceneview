@@ -70,8 +70,8 @@ import io.github.sceneview.CinematicHero
 import io.github.sceneview.DimensionMarks
 import io.github.sceneview.ModelLoadState
 import io.github.sceneview.SceneScope
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
-import io.github.sceneview.SurfaceType
 import io.github.sceneview.demo.DemoRecipeButton
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.R
@@ -191,8 +191,7 @@ fun ProductPageDemo(onBack: () -> Unit) {
                     productPageDimensionsFraming(normalisedSize, aspect, productSubject.realSizeMetres,
                         heroHeight.value, fontScale)
                 }
-                // CinematicHero has no initial azimuth/target API. A demo-owned SceneView uses
-                // its public camera API to park at three quarters and centre above the fade.
+                // Park the camera where it fits all the dimension marks above the fade.
                 ProductPageDimensionsHero(listState, heroHeight, backdrop, dimensions) {
                     ProductPageHero(variant, true, length, dimensions.labelScale) { modelState = it }
                 }
@@ -237,7 +236,7 @@ fun ProductPageDemo(onBack: () -> Unit) {
     }
 }
 
-/** The sneaker's contact shadow, as multiples of its own length and width: the edge fades past the sole. */
+/** Both views share the sole's shadow so the dimension marks never cast their own. */
 private const val PRODUCT_SHADOW_LENGTH = 1.3f
 private const val PRODUCT_SHADOW_WIDTH = 1.7f
 
@@ -270,7 +269,7 @@ private fun ProductPageDimensionsHero(
                 1f to Color.Transparent), blendMode = BlendMode.DstIn)
         }) {
             SceneView(modifier = Modifier.fillMaxSize(), engine = engine, cameraNode = camera,
-                surfaceType = SurfaceType.TextureSurface, isOpaque = false,
+                stage = SceneStage(groundShadow = false, framing = false),
                 cameraManipulator = null, onGestureListener = null, autoCenterContent = false,
                 contentPadding = PaddingValues(bottom = height * (1f - PRODUCT_PAGE_VISIBLE_FRACTION)),
                 content = content)
