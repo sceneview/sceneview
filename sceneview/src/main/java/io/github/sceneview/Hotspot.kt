@@ -61,7 +61,7 @@ internal fun ModelHotspot(
     val size = with(LocalDensity.current) { 48.dp.roundToPx() }
     val anchor = remember(layer, parent, part, position.x, position.y, position.z, size) {
         val target = if (part == null) parent else parent.nodes.singleOrNull { it.name == part }
-        target?.let { HotspotAnchor(parent, it, position.copy(), HotspotState(layer.selection, size)) }
+        target?.let { HotspotAnchor(parent, it, position.copy(), HotspotState(layer.selection, size, parent)) }
     }
     if (anchor == null) {
         LaunchedEffect(parent, part) {
