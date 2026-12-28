@@ -171,11 +171,17 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
     internal fun captureTap(event: MotionEvent, hit: HitResult?, sceneHit: HitResult?): PendingSingleTap {
         val session = tapSession
         val run = session?.cameraRun?.invoke()
+        // A Compose hotspot gets its click without sending a DOWN through this detector.
+        // Check for that newer choice both at confirmation and after the triangles arrive.
+        val hotspot = collisionSystem?.lastHotspotClick
         return PendingSingleTap(
             MotionEvent.obtain(event), hit?.nodeOrNull,
             sceneHit?.let { HitResult().apply { set(it) } }, onSceneTap,
             if (run != null) collisionSystem?.tappedPart(event) else null,
-        ) { run != null && session === tapSession && run === session.cameraRun() }
+        ) {
+            run != null && session === tapSession && run === session.cameraRun() &&
+                hotspot === collisionSystem?.lastHotspotClick
+        }
     }
 
     private var currentDown: PendingSingleTap? = null
