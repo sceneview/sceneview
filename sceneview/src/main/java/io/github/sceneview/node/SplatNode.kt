@@ -782,9 +782,12 @@ open class SplatNode(
 
     /**
      * Shortens the splats to what the GPU sustains from where the camera is on this frame: a sort
-     * answers a frame or two later, and only to a camera that moves.
+     * answers a frame or two later, and only to a camera that moves. Costs one matrix when nothing
+     * moved since the last call: `SceneView` places its camera after the nodes had their frame, and
+     * calls it again.
      */
-    private fun fitReach() {
+    internal fun fitReach() {
+        if (isDestroyed) return
         val level = uploadedLevel ?: return
         val most = if (level.isWhole) SplatViewpoint.WHOLE_REACH else SplatViewpoint.MERGED_REACH
         if (!adaptiveDetail || !detail.canAdapt) return applyReach(most)

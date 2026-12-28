@@ -107,6 +107,12 @@ class SceneFrameDispatch {
         }
     }
 
+    /**
+     * Call once the camera is where this frame is drawn from, when that comes after [dispatch]:
+     * how far the splats of a cloud reach depends on it.
+     */
+    internal fun onCameraPlaced() = steps.forEach { (_, node) -> (node as? SplatNode)?.fitReach() }
+
     /** Lets go of every node. A node kept alive by its owner must not be kept by its old scene. */
     fun clear() {
         planRoots = null

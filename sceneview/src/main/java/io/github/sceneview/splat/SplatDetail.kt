@@ -20,12 +20,14 @@ import kotlin.math.min
  * - two samples in a row at or under [STEADY_NANOS] (one lucky frame is not enough): what limits
  *   the picture grows — fourfold at or under [FAST_NANOS], twofold at or under [CALM_NANOS], by a
  *   quarter above, and by a quarter too when more would reach an amount that was just cut;
- * - a sample over [LIMIT_NANOS]: both are cut in proportion, to a quarter at most, since one
- *   duration does not tell which of the two is slow;
+ * - two in a row over [LIMIT_NANOS] (one is a hiccup, or the frame that compiled the splat shader):
+ *   both are cut in proportion, to a quarter at most, since one duration does not tell which of the
+ *   two is slow;
  * - in between they hold, and that is when it is told: [budget] is doubled alone, then
  *   [pixelBudget] raised alone, and the raise kept only if the frames take no longer. A GPU slowed
  *   by pixels ends up with every splat of the scan, each shorter; one slowed by vertices with
- *   fewer splats and all their pixels.
+ *   fewer splats and all their pixels. A phone still over the limit with the least of both holds
+ *   there, and is told the same way, the pixels first: they are what closes the surfaces.
  *
  * An amount is judged only on frames that drew it: samples are ignored while an order sorted for
  * another budget is on its way, and so is the first one after it lands, which may still cover
@@ -91,6 +93,9 @@ internal class SplatDetailGovernor(
     private var latencyBeforeTrial = 0L
     private var hasGainedByTrial = false
 
+    /** Over this a cut helps: [LIMIT_NANOS], or more for a phone that is as late with the least picture. */
+    private var limit = LIMIT_NANOS
+
     /**
      * An order sorted for [budget] reached the GPU: the frames from here on draw it.
      *
@@ -108,13 +113,18 @@ internal class SplatDetailGovernor(
      * Call on each frame-loop tick: whether the backend should be sampled on this one. Opens a
      * new judgement when the last one is [WATCH_INTERVAL_NANOS] old, and at once when
      * [pixelBudget] starts to shorten the splats: the camera came closer, and a phone that can
-     * should not wait for its picture.
+     * should not wait for its picture. A judgement under way starts again when that changes: its
+     * samples are of frames that drew something else.
      */
     fun wantsSample(nowNanos: Long, isLimitedByPixels: Boolean = false): Boolean {
         if (drawn != budget) return false
+        val isNews = isLimitedByPixels != wasLimitedByPixels
+        wasLimitedByPixels = isLimitedByPixels
         if (isJudged) {
-            val isNews = isLimitedByPixels && !wasLimitedByPixels
-            if (!isNews && nowNanos - judgedAt < WATCH_INTERVAL_NANOS) return false
+            val isCloser = isNews && isLimitedByPixels
+            if (!isCloser && nowNanos - judgedAt < WATCH_INTERVAL_NANOS) return false
+            judgeAgain()
+        } else if (isNews) {
             judgeAgain()
         }
         return true
@@ -155,20 +165,24 @@ internal class SplatDetailGovernor(
         val slower = if (isPair) max(latencyNanos, previous) else Long.MAX_VALUE
         val quicker = if (isPair) min(latencyNanos, previous) else 0L
         previous = latencyNanos
-        if (latencyNanos > LIMIT_NANOS) {
-            if (trial != null) return endTrial(isKept = false)
-            // What the first frames draw is cut on two slow samples, not one: the first is
-            // usually the frame that compiled the splat shader.
-            val isStart = splats.isLeast && pixels.value == pixels.start
+        if (trial != null && latencyNanos > limit) return endTrial(isKept = false)
+        if (!isPair) return false
+        if (quicker > limit) {
             val canCut = !splats.isLeast || (!pixels.isLeast && drawnPixels > pixels.least)
-            if (canAdapt && canCut && (!isStart || quicker > LIMIT_NANOS)) {
-                return cut(latencyNanos, drawnPixels)
+            if (canAdapt && canCut) return cut(quicker, drawnPixels)
+            // Nothing left to cut, and still late: what else costs no time is worth a try. Not on an
+            // overdue frame, though: all the probe says of it is that it takes longer than that.
+            if (slower <= quicker + 2 * FREE_NANOS) {
+                limit = min(slower + 2 * FREE_NANOS, BackendLatencyProbe.OVERDUE_NANOS - 1)
+                splats.failures = 0
+                pixels.failures = 0
             }
         }
-        if (!isPair) return false
         if (trial != null && quicker > STEADY_NANOS) {
             val isFree = slower <= latencyBeforeTrial ||
-                slower <= min(latencyBeforeTrial + FREE_NANOS, LIMIT_NANOS - FREE_NANOS)
+                slower <= min(latencyBeforeTrial + FREE_NANOS, limit - FREE_NANOS)
+            // One raise after the other must not add up.
+            if (isFree) limit = min(limit, max(LIMIT_NANOS, slower + 2 * FREE_NANOS))
             return endTrial(isFree)
         }
         val canGrow = (limits && !splats.isMost) || isLimitedByPixels
@@ -176,11 +190,10 @@ internal class SplatDetailGovernor(
         // Nothing to add, or two slow samples in a row: the picture holds. One slow and one calm
         // decide nothing: sample again, though not for ever.
         if (!canGrow || quicker > STEADY_NANOS || samples >= SAMPLES_TO_GIVE_UP) {
-            val isSteady = quicker > STEADY_NANOS && slower <= LIMIT_NANOS
+            val isSteady = quicker > STEADY_NANOS && slower <= limit
             if (canGrow && isSteady && tryMore(slower, limits, isLimitedByPixels)) return true
             isJudged = true
             judgedAt = nowNanos
-            wasLimitedByPixels = isLimitedByPixels
             isHeldBySlowSamples = canGrow
             trial = null
         }
@@ -201,9 +214,10 @@ internal class SplatDetailGovernor(
         if (limits) splats.grow(factor)
         // More splats blend a little more: the pixels grow with them, once half of them are used.
         if (isLimitedByPixels || drawnPixels >= pixels.value / 2) pixels.grow(factor)
-        splats.isTried = false
-        pixels.isTried = false
+        splats.failures = 0
+        pixels.failures = 0
         hasGainedByTrial = false
+        limit = LIMIT_NANOS
         trial = null
         retries = 0
         judgeAgain()
@@ -219,19 +233,21 @@ internal class SplatDetailGovernor(
         if (drawnPixels > pixels.least) pixels.cut(kept, drawnPixels)
         // Too much again after a raise that seemed free: leave it there until the load drops.
         if (hasGainedByTrial) {
-            splats.isTried = true
-            pixels.isTried = true
+            splats.failures = TRIES
+            pixels.failures = TRIES
         }
         retries = 0
         judgeAgain()
         return true
     }
 
-    /** Raises alone the first amount that limits the picture and has not been tried yet. */
+    /** Raises alone the first amount that limits the picture and is not known to cost time. */
     private fun tryMore(slower: Long, limits: Boolean, isLimitedByPixels: Boolean): Boolean {
+        val canTrySplats = limits && !splats.isMost && !splats.isTried
+        val canTryPixels = isLimitedByPixels && !pixels.isTried
         val next = when {
-            limits && !splats.isMost && !splats.isTried -> splats
-            isLimitedByPixels && !pixels.isTried -> pixels
+            canTryPixels && (limit > LIMIT_NANOS || !canTrySplats) -> pixels
+            canTrySplats -> splats
             else -> return false
         }
         trial = next
@@ -246,20 +262,23 @@ internal class SplatDetailGovernor(
         trial = null
         if (isKept) {
             hasGainedByTrial = true
+            tried.failures = 0
         } else {
-            tried.undo()
+            // Late whatever it draws, a phone that gives up shows holes for nothing: once may be a hiccup.
+            tried.undo(if (limit > LIMIT_NANOS) 1 else TRIES)
         }
         judgeAgain()
         return true
     }
 
     /** Splats or pixels: how much of them, and what is known of too much. */
-    private class Amount(val start: Double, val least: Double, val most: Double) {
+    private class Amount(start: Double, val least: Double, val most: Double) {
         var value = start
             private set
 
-        /** Raised alone, and it cost time. */
-        var isTried = false
+        /** Raised alone, it cost time: [TRIES] of them, and it is not tried again. */
+        var failures = 0
+        val isTried get() = failures >= TRIES
 
         /** What the last cut started from: known to be too much, until it is drawn calmly. */
         private var tooMuch = Double.MAX_VALUE
@@ -288,9 +307,9 @@ internal class SplatDetailGovernor(
             value = min(most, floor(value * factor))
         }
 
-        fun undo() {
+        fun undo(failures: Int) {
             value = beforeTrial
-            isTried = true
+            this.failures += failures
         }
     }
 
@@ -344,6 +363,7 @@ internal class SplatDetailGovernor(
         private const val CALM_GROWTH = 2.0
         private const val CAUTIOUS_GROWTH = 1.25
         private const val TRIED_PIXELS = 1.5
+        private const val TRIES = 2
 
         /** One sample never takes away more than three quarters. */
         private const val DEEPEST_CUT = 0.25
