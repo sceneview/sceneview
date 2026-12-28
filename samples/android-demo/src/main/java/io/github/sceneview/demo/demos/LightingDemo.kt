@@ -92,6 +92,7 @@ import io.github.sceneview.rememberScene
 import io.github.sceneview.rememberView
 import io.github.sceneview.sample.ui.LabeledSlider
 import io.github.sceneview.demo.demos.internal.formatMeasureLength
+import kotlin.math.roundToInt
 
 /**
  * **Lighting**: one subject on one stage, lit three ways.
@@ -312,7 +313,7 @@ fun LightingDemo(onBack: () -> Unit) {
             LightingRig.Image -> stringResource(
                 R.string.demo_lighting_status_image,
                 stringResource(activeStage.environmentOption.label),
-                effectiveRotation.toInt(),
+                effectiveRotation.roundToInt(),
             )
             LightingRig.Studio -> {
                 val lights = 1 + (if (fillEnabled) 1 else 0) + (if (rimEnabled) 1 else 0)

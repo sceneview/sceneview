@@ -42,6 +42,6 @@ class StateReadInCompositionTest {
     @Test
     fun `the rotation Lighting announces is the one it draws`() {
         val header = demo("LightingDemo").substringAfter("peekHeader = ").substringBefore("LightingRig.Studio ->")
-        assertTrue("The sky holds the light at 0°: announce `effectiveRotation`", "effectiveRotation.toInt()" in header)
+        assertTrue("The sky holds the light at 0°: announce `effectiveRotation`", "effectiveRotation.roundToInt()" in header)
     }
 }
