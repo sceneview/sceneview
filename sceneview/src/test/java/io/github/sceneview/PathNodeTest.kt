@@ -47,8 +47,7 @@ class PathNodeTest {
         val url = "https://example.invalid/missing.glb?signature=do-not-log"
         var visible by mutableStateOf(true)
         try {
-            val cause = IOException(url)
-            FileLoader.httpFetcher = FileLoader.HttpFetcher { _, _ -> throw cause }
+            FileLoader.httpFetcher = FileLoader.HttpFetcher { _, _ -> throw IOException(url) }
             val host = HeadlessComposition(this) {
                 scene.ModelNode(url, isVisible = visible, onState = { events += it }) {
                     error("No model to parent these children")
@@ -59,7 +58,10 @@ class PathNodeTest {
             repeat(3) { host.frame() }
             assertEquals(2, events.size)
             assertSame(AssetLoadState.Loading, events.first())
-            assertSame(cause, (events.last() as AssetLoadState.Failed).error)
+            // Coroutines copy the exception across dispatchers in debug, so it is not the same object.
+            val error = (events.last() as AssetLoadState.Failed).error
+            assertTrue(error is IOException && error.message == url)
+            assertEquals("Failed(IOException)", events.last().toString())
             assertTrue(scene._nodes.isEmpty())
             val logs = ShadowLog.getLogsForTag("ModelLoader").map { it.msg.orEmpty() }
             assertTrue(logs.any { "missing.glb" in it })

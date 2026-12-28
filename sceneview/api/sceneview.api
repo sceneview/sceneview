@@ -41,6 +41,7 @@ public final class io/github/sceneview/AssetLoadState$Failed : io/github/scenevi
 	public static final field $stable I
 	public fun <init> (Ljava/lang/Throwable;)V
 	public final fun getError ()Ljava/lang/Throwable;
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class io/github/sceneview/AssetLoadState$Loading : io/github/sceneview/AssetLoadState {

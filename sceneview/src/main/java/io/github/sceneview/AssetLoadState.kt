@@ -27,7 +27,10 @@ abstract class AssetLoadState private constructor() {
      * The last successful asset, if any, stays visible. [error] is the loader's failure.
      * Its message may include a private URL. Show a message of your own to the user.
      */
-    class Failed(val error: Throwable) : AssetLoadState()
+    class Failed(val error: Throwable) : AssetLoadState() {
+        /** The kind of failure only: the message may hold a private URL. */
+        override fun toString(): String = "Failed(${error.javaClass.simpleName})"
+    }
 }
 
 /** One ownership and loading path for [rememberModelInstance], the scene DSL and arsceneview. */
