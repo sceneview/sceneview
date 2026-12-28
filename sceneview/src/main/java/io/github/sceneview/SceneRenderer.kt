@@ -10,7 +10,6 @@ import android.util.Size
 import android.view.Display
 import android.view.MotionEvent
 import android.view.Surface
-import android.view.SurfaceControl
 import android.view.SurfaceView
 import android.view.TextureView
 import androidx.annotation.MainThread
@@ -360,13 +359,9 @@ class SceneRenderer(
         var presented = false
         if (renderer.beginFrame(sc, frameTimeNanos)) {
             renderer.renderUnscaled(view)
-            if (surface is SurfaceView && layer != null && !layer.waiting && Build.VERSION.SDK_INT >= 34) {
-                observeNextBuffer(surface, sc, layer, frameTimeNanos)
-            }
             renderer.endFrame()
             presentedFrameCount++
-            layer?.submitted(view, frameTimeNanos)
-            if (surface is SurfaceView) layer?.surfaceSubmitted(renderer)
+            layer?.submitted(view, frameTimeNanos, if (surface is SurfaceView) renderer else null)
             // Mirror the scene onto any mirrored surfaces (in-app video recording), as a second
             // render pass on its own renderer. Deliberately AFTER endFrame: mirroring must never
             // touch the window swap chain's frame — `Renderer.copyFrame`, which ran between
@@ -388,26 +383,10 @@ class SceneRenderer(
         return presented
     }
 
-    // At the end of the on-demand settle window there may never be another beginFrame.
+    // A paused or settled scene may stay visible without another beginFrame.
     // TextureView still delivers its last buffer independently of the render loop.
     internal fun onPark() {
         if (renderViewRef?.get() is SurfaceView) hotspots?.settle()
-    }
-
-    // Android 14 can identify the next buffer after a pause. Never do this with a frame
-    // outstanding: both transactions could target the same buffer. Use FrameSkipper then.
-    @androidx.annotation.RequiresApi(34)
-    private fun observeNextBuffer(surface: SurfaceView, sc: SwapChain, layer: HotspotLayer, time: Long) {
-        val transaction = SurfaceControl.Transaction()
-        transaction.addTransactionCommittedListener(surface.context.mainExecutor) {
-            if (swapChainRef.get() === sc && hotspots === layer) layer.shown(time)
-        }
-        try {
-            surface.applyTransactionToFrame(transaction) // Transfers ownership to Android.
-        } catch (_: IllegalStateException) {
-            // The window disappeared. We still owe Filament endFrame.
-            transaction.close()
-        }
     }
 
     // ── Frame rate vote ─────────────────────────────────────────────────────────────────────────
@@ -553,7 +532,8 @@ class SceneRenderer(
         private var surfaceSize: Size? = null
 
         private fun replaceSwapChain(surface: Surface) {
-            hotspots?.clear()
+            // During a resize the last image, its buttons and any open note are still visible.
+            hotspots?.discardPending()
             // Destroy the old swap chain BEFORE creating the new one (#3944). This also runs
             // on a live surface: UiHelper answers every TextureView resize by handing back
             // the SAME Surface so the swap chain is rebuilt at the new buffer size. A window

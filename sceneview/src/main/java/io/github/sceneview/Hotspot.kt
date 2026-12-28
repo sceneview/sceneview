@@ -116,12 +116,17 @@ internal class HotspotLayer(private val camera: CameraNode, private val trackedS
 
     fun add(anchor: HotspotAnchor) {
         anchors.add(anchor)
-        val frame = frame(lastView ?: return)
-        val pixel = anchor.project(frame)
         // Loading the triangles can finish after the last submission, even after the loop parks.
-        val last = pending.lastOrNull()
-        if (last != null) last.points[anchor.state] = pixel
-        else if (frame != null && pixel != null) anchor.state.show(pixel, frame.bounds)
+        anchor.update(frame(lastView ?: return), pending.lastOrNull())
+    }
+
+    private fun HotspotAnchor.update(frame: HotspotFrame?, projection: Projection?) {
+        val pixel = project(frame)
+        when {
+            projection != null -> projection.points[state] = pixel
+            frame == null || pixel == null -> state.hide()
+            else -> state.show(pixel, frame.bounds)
+        }
     }
 
     fun remove(anchor: HotspotAnchor) {
@@ -131,21 +136,43 @@ internal class HotspotLayer(private val camera: CameraNode, private val trackedS
         anchor.state.close()
     }
 
-    fun clear() {
+    fun discardPending() {
         lastView = null
         pending.clear()
+    }
+
+    fun clear() {
+        discardPending()
         anchors.forEach { it.state.hide() }
     }
 
-    fun submitted(view: View, time: Long) {
+    /**
+     * A TextureView reports its buffer timestamp. For a SurfaceView, [surfaceRenderer] gives
+     * us a nonblocking estimate instead. Filament 1.77.3's FrameSkipper keeps two fences.
+     * Accepting N retired N-2. After endFrame(N), hasGpuFallenBehind checks N-1.
+     */
+    fun submitted(view: View, time: Long, surfaceRenderer: Renderer?) {
         lastView = view
         if (!active) return
         val frame = frame(view)
+        when {
+            surfaceRenderer == null -> {
+                // A TextureView can skip buffers or stop consuming them while offscreen.
+                if (pending.size == 4) pending.removeFirst()
+            }
+            surfaceRenderer.hasGpuFallenBehind() -> {
+                // N-2 is ready, N-1 is still in flight.
+                if (pending.size == 2) showThrough(0)
+            }
+            else -> {
+                // Compose can draw with N. Skip the queue, including any backlog from slower frames.
+                pending.clear()
+                anchors.forEach { it.update(frame, null) }
+                return
+            }
+        }
         val projection = Projection(time, frame?.bounds ?: IntRect.Zero)
-        anchors.forEach { projection.points[it.state] = it.project(frame) }
-        // Keep room for the two frames in flight and two queued buffers. A TextureView can
-        // skip buffers or stop consuming them while offscreen.
-        if (pending.size == 4) pending.removeFirst()
+        anchors.forEach { it.update(frame, projection) }
         pending.addLast(projection)
     }
 
@@ -153,17 +180,6 @@ internal class HotspotLayer(private val camera: CameraNode, private val trackedS
         // A producer without EGL_ANDROID_presentation_time stamps the buffer at queue time.
         val index = pending.indexOfLast { it.time <= time }
         if (index >= 0) showThrough(index)
-    }
-
-    /**
-     * Filament 1.77.3 FrameSkipper keeps two GPU fences. Accepting frame N retired N-2.
-     * After endFrame, hasGpuFallenBehind checks the fence of N-1 with a zero timeout.
-     * Advance only on submissions, so a busy GPU or an idle scene costs no extra ticks.
-     */
-    fun surfaceSubmitted(renderer: Renderer) {
-        if (pending.size < 2) return
-        if (!renderer.hasGpuFallenBehind()) showThrough(pending.lastIndex - 1)
-        else if (pending.size == 3) showThrough(0)
     }
 
     fun settle() {

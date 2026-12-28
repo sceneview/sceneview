@@ -973,7 +973,7 @@ fun SceneView(
             }
             override fun onPause(owner: LifecycleOwner) {
                 isResumed.value = false
-                // A paused scene is not on screen: no model waits for its shader programs (#3717).
+                // Rendering stops on pause, so no model waits for its shader programs (#3717).
                 frameRateGate.restartPresenting()
             }
         }
@@ -1235,6 +1235,7 @@ fun SceneView(
                 // sat in the background (#5330). The loop re-enters from the top on resume.
                 !isResumed.value -> {
                     sceneRenderer.setFrameRateVote(0f)
+                    sceneRenderer.onPark()
                     awaitLifecycleResumed(isResumed)
                 }
 

@@ -3,11 +3,9 @@ package io.github.sceneview
 import android.graphics.Rect
 import android.graphics.SurfaceTexture
 import android.hardware.display.DisplayManager
-import android.os.Build
 import android.os.Looper
 import android.view.Display
 import android.view.Surface
-import android.view.SurfaceControl
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.TextureView
@@ -35,9 +33,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
-import org.robolectric.annotation.RealObject
 import org.robolectric.shadow.api.Shadow
-import java.util.concurrent.Executor
 
 /** Drive the real renderer and button state with a manually advanced Android surface. */
 @RunWith(RobolectricTestRunner::class)
@@ -69,6 +65,7 @@ class HotspotPresentationTest {
         var stamp = 0L
         override fun getTimestamp() = stamp
     }
+    private var window: Surface? = null
     private val listener get() = checkNotNull(texture.surfaceTextureListener)
 
     private fun attachTexture() {
@@ -77,9 +74,23 @@ class HotspotPresentationTest {
         listener.onSurfaceTextureAvailable(buffer, 800, 400)
     }
 
+    private fun attachSurface() {
+        val nativeWindow = Surface(buffer).also { window = it }
+        val view = object : SurfaceView(context) {
+            private val stub = object : SurfaceHolder by super.getHolder() {
+                override fun getSurface() = nativeWindow
+                override fun getSurfaceFrame() = Rect(0, 0, 800, 400)
+            }
+            override fun getHolder() = stub
+        }
+        scene.attachToSurfaceView(view, true, context, display)
+        layer.add(anchor)
+    }
+
     @After
     fun release() {
         scene.destroy()
+        window?.release()
         buffer.release()
     }
 
@@ -171,87 +182,104 @@ class HotspotPresentationTest {
     }
 
     @Test
-    fun aRebuiltSwapChainOrReplacementCameraInvalidatesQueuedWork() {
+    fun successiveResizesKeepTheOpenNoteUntilTheNewBufferArrives() {
         attachTexture()
         layer.add(anchor)
         submit(10, -0.5f)
         show(10)
-        submit(20, 0f)
-        listener.onSurfaceTextureUpdated(buffer)
-        listener.onSurfaceTextureSizeChanged(buffer, 400, 800)
-        submit(30, 0.5f)
+        button.toggle()
+        val originalBounds = button.bounds
+
+        for (step in 1..4) {
+            val time = 10L + step
+            submit(time, 2f) // This buffer would hide the button.
+            listener.onSurfaceTextureUpdated(buffer)
+            listener.onSurfaceTextureSizeChanged(buffer, 800 - step * 100, 400 + step * 100)
+            assertFalse(layer.waiting)
+            show(time)
+            assertEquals(IntOffset(200, 200), button.point)
+            assertEquals(originalBounds, button.bounds)
+            assertTrue(button.expanded)
+        }
+
+        submit(20, 0.5f)
+        show(14)
+        assertEquals(IntOffset(200, 200), button.point)
         show(20)
-        assertNull(button.point)
-        show(30)
         assertEquals(IntOffset(300, 400), button.point)
-        submit(40, 0f)
-        listener.onSurfaceTextureUpdated(buffer)
-        scene.hotspots = HotspotLayer(CameraNode(engine, 2), null)
-        show(40)
+        assertTrue(button.expanded)
+        listener.onSurfaceTextureDestroyed(buffer)
         assertNull(button.point)
     }
 
     @Test
-    @Config(sdk = [33, 34], shadows = [Commit::class])
-    fun surfaceViewFollowsTheGpuAndParksOnTheLastPose() {
-        val window = Surface(buffer)
-        val commits = mutableListOf<SurfaceControl.TransactionCommittedListener>()
-        val view = object : SurfaceView(context) {
-            private val stub = object : SurfaceHolder by super.getHolder() {
-                override fun getSurface() = window
-                override fun getSurfaceFrame() = Rect(0, 0, 800, 400)
-            }
-            override fun getHolder() = stub
-            override fun applyTransactionToFrame(transaction: SurfaceControl.Transaction) {
-                commits += Shadow.extract<Commit>(transaction).listener
-                transaction.close()
-            }
-        }
-        try {
-            scene.attachToSurfaceView(view, true, context, display)
-            layer.add(anchor)
-            frames.behind = true
-            submit(10, -0.5f)
-            submit(20, 0f)
-            assertNull(button.point)
-            if (Build.VERSION.SDK_INT >= 34) {
-                // Only the first frame after a pause has an unambiguous transaction.
-                commits.single().onTransactionCommitted()
-                assertEquals(IntOffset(200, 200), button.point)
-            }
-            frames.accept = false
-            assertFalse(scene.renderFrame(30) {})
-            if (commits.isEmpty()) assertNull(button.point)
-            // Filament will only accept a third frame when the first GPU fence has signaled.
-            frames.accept = true
-            submit(40, 0.5f)
-            assertEquals(IntOffset(200, 200), button.point)
-            frames.behind = false
-            submit(50, 0.75f)
-            assertEquals(IntOffset(600, 200), button.point)
-            scene.onPark()
-            assertEquals(IntOffset(700, 200), button.point)
-            assertEquals(4, frames.submissions)
-            assertTrue(frames.stamps.isEmpty())
-            scene.destroy()
-            assertNull(button.point)
-        } finally {
-            window.release()
-        }
+    fun aReplacementCameraInvalidatesQueuedWork() {
+        attachTexture()
+        layer.add(anchor)
+        submit(10, 0f)
+        show(10)
+        submit(20, 0.5f)
+        listener.onSurfaceTextureUpdated(buffer)
+        scene.hotspots = HotspotLayer(CameraNode(engine, 2), null)
+        show(20)
+        assertNull(button.point)
     }
 
-    @Implements(SurfaceControl.Transaction::class, minSdk = 34)
-    class Commit {
-        @RealObject lateinit var transaction: SurfaceControl.Transaction
-        lateinit var listener: SurfaceControl.TransactionCommittedListener
-        @Implementation
-        fun addTransactionCommittedListener(
-            executor: Executor,
-            callback: SurfaceControl.TransactionCommittedListener,
-        ): SurfaceControl.Transaction {
-            listener = callback
-            return transaction
-        }
+    @Test
+    @Config(sdk = [33, 34])
+    fun anOnTimeSurfaceViewUsesTheCurrentPoseFromTheFirstFrame() {
+        attachSurface()
+        submit(10, -0.5f)
+        assertEquals(IntOffset(200, 200), button.point)
+        // AR skips a duplicate camera image. The button must already be in place.
+        assertFalse(scene.renderFrame(15, shouldPresent = { false }) {})
+        assertEquals(IntOffset(200, 200), button.point)
+        submit(20, 0.5f)
+        assertEquals(IntOffset(600, 200), button.point)
+        submit(30, 2f)
+        assertNull(button.point)
+        assertFalse(layer.waiting)
+        assertTrue(frames.stamps.isEmpty())
+    }
+
+    @Test
+    fun aLateSurfaceViewAdvancesOnlyOnAcceptedFramesAndCatchesUpAtOnce() {
+        attachSurface()
+        frames.behind = true
+        submit(10, -0.5f)
+        submit(20, 0f)
+        assertNull(button.point)
+        frames.accept = false
+        assertFalse(scene.renderFrame(30) {})
+        assertNull(button.point)
+
+        // Filament accepts a third frame once the first GPU fence has signaled.
+        frames.accept = true
+        submit(40, 0.5f)
+        assertEquals(IntOffset(200, 200), button.point)
+        submit(50, 2f)
+        assertEquals(IntOffset(400, 200), button.point)
+        frames.behind = false
+        submit(60, 0.75f)
+        assertEquals(IntOffset(700, 200), button.point)
+        assertFalse(layer.waiting)
+    }
+
+    @Test
+    fun parkingAVisibleSurfaceViewAppliesTheLastSubmissionWithoutAnotherFrame() {
+        attachSurface()
+        frames.behind = true
+        submit(10, -0.5f)
+        submit(20, 0.5f)
+        frames.accept = false
+        assertFalse(scene.renderFrame(30) { model.position = Position() })
+        assertNull(button.point)
+        scene.onPark()
+        assertEquals(IntOffset(600, 200), button.point)
+        assertFalse(layer.waiting)
+        assertEquals(2, frames.submissions)
+        scene.destroy()
+        assertNull(button.point)
     }
 
     @Implements(Camera::class)
