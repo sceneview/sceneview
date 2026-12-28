@@ -116,7 +116,6 @@ import io.github.sceneview.demo.sources.preferredThumbnailUrl
 import io.github.sceneview.demo.sources.primaryTagDisplay
 import io.github.sceneview.demo.ui.explore.components.AsyncNetworkImage
 import com.google.android.filament.Engine
-import com.google.android.filament.LightManager
 import io.github.sceneview.loaders.EnvironmentLoader
 import io.github.sceneview.loaders.ModelLoader
 import io.github.sceneview.loaders.UnsupportedGltfExtensionException
@@ -125,10 +124,12 @@ import io.github.sceneview.demo.ui.viewer.ViewerGroundGrid
 import io.github.sceneview.demo.ui.viewer.rememberViewerOpeningMove
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Size
+import io.github.sceneview.math.colorOf
 import io.github.sceneview.model.ModelInstance
 import io.github.sceneview.model.model
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberEnvironmentLoader
+import io.github.sceneview.rememberMainLightNode
 import io.github.sceneview.rememberModelLoadState
 import io.github.sceneview.rememberModelLoader
 import java.util.Collections
@@ -655,6 +656,11 @@ private fun RenderContent(
                     modelLoader = modelLoader,
                     environmentLoader = environmentLoader,
                     environment = environment,
+                    mainLightNode = rememberMainLightNode(engine) {
+                        lightDirection = Direction(x = -0.5f, y = -1f, z = -0.4f)
+                        color = colorOf(1f, 1f, 1f)
+                        intensity = 80_000f
+                    },
                     cameraManipulator = roundTripCamera,
                     onTouchEvent = { event, hit ->
                         roundTripCamera.touch(event, hit)
@@ -668,13 +674,6 @@ private fun RenderContent(
                         ViewerGroundGrid(floorY = floor, target = orbitTarget, isDark = gridDark)
                         ShadowGround(size = Size(span, 0f, span), position = Position(y = floor))
                     }
-                    LightNode(
-                        type = LightManager.Type.DIRECTIONAL,
-                        intensity = 80_000f,
-                        direction = Direction(x = -0.5f, y = -1f, z = -0.4f),
-                        apply = { castShadows(true) },
-                    )
-
                     // Keep the authored scale and put the model's center on the orbit axis.
                     ModelNode(
                         modelInstance = instance,
