@@ -772,7 +772,8 @@ ModelNode(
 - **Switching animations** works by changing `animationName` in Compose state. SceneView stops the previous named clip automatically. Before 4.83.1, going from `null` to a name did not wake a scene that sleeps: call `node.requestRender()` too.
 - **`centerOrigin` picks the origin of the node:** a point of the bounding box, `-1..1` per axis, `0` being its center. `Position(0f, 0f, 0f)` centers the model on its node, `Position(0f, -1f, 0f)` stands it there, `null` keeps the pivot of the file. Since 4.85, that point is the origin of the node: `rotation`, `scale` and two fingers turn and scale the model about it, and `position` says where it goes, with nothing added. Read once, when the node is created, like `scaleToUnits`. Up to 4.84 the node itself was moved: see [Migration](migration.md).
 - **Tapping one part of the model:** `onPartTap = { hit -> hit.part.setColor(Color.Red) }` gives the part under the finger, the seat and not only the chair, and the point touched, `hit.worldPosition`; `hit.part.reset()` undoes. See [Tap a Part of a Model](recipes/model-parts.md).
-- **`animationName != null` takes precedence over `autoAnimate`** — `ModelNode` passes `autoAnimate && animationName == null` to the underlying node so it does not double-play when a named animation is requested. Set `autoAnimate = false` if you also want no animation to play when `animationName` is `null`.
+- **`autoAnimate` applies only at creation.** Set it to `false` to start with a still model when `animationName` is `null`. From 4.88, switching to `"Walk"` stops the other automatic clips. Returning to `null` stops the named clip without restarting the others. Other clips started explicitly with `playAnimation` keep playing.
+- **Pause and resume an existing clip** with `node.setAnimationSpeed(clip, 0f)` and `node.setAnimationSpeed(clip, 1f)`. Editing `PlayingAnimation.speed` directly requires `node.requestRender()`.
 
 ---
 

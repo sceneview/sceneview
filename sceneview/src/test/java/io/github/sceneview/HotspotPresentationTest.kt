@@ -26,6 +26,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -53,8 +54,8 @@ class HotspotPresentationTest {
     private val renderer = Renderer.wrap(1L, engine)
     private val frames = Shadow.extract<Frames>(renderer)
     private val view = View.wrap(1L).apply { camera = Camera.wrap(1L) }
-    private val layer = HotspotLayer(CameraNode(engine, 1), null)
-    private val scene = SceneRenderer(engine, view, renderer).apply { hotspots = layer }
+    private val scene = SceneRenderer(engine, view, renderer)
+    private val layer = HotspotLayer(scene, CameraNode(engine, 1), null)
     private val model = ModelNode(FilamentWithoutJni.modelInstance(engine), autoAnimate = false).apply {
         attachedScene = Scene.wrap(1L)
     }
@@ -275,21 +276,23 @@ class HotspotPresentationTest {
         submit(10, 0.25f)
         show(10)
         scene.onPark()
+        assertNull(scene.hotspots)
         layer.add(anchor)
+        assertSame(layer, scene.hotspots)
         assertEquals(IntOffset(500, 200), button.point)
         button.toggle()
         assertTrue(button.expanded)
         assertEquals(1, frames.submissions)
         assertTrue(frames.stamps.isEmpty())
+        layer.remove(anchor)
+        assertNull(scene.hotspots)
     }
 
     @Test
     fun trackingLossAndRecoveryFollowTheRenderedModel() {
         attachTexture()
         var tracking = true
-        scene.hotspots = HotspotLayer(CameraNode(engine, 2)) { if (tracking) Unit else null }.apply {
-            add(anchor)
-        }
+        HotspotLayer(scene, CameraNode(engine, 2)) { if (tracking) Unit else null }.add(anchor)
         submit(10, 0f)
         tracking = false
         submit(20, 0f)
@@ -368,7 +371,10 @@ class HotspotPresentationTest {
         show(10)
         submit(20, 0.5f)
         listener.onSurfaceTextureUpdated(buffer)
-        scene.hotspots = HotspotLayer(CameraNode(engine, 2), null)
+        val replacement = HotspotLayer(scene, CameraNode(engine, 2), null)
+        replacement.add(HotspotAnchor(model, model, Position(), HotspotState(replacement.selection, 48)))
+        layer.remove(anchor)
+        assertSame(replacement, scene.hotspots)
         show(20)
         assertNull(button.point)
     }

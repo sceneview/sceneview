@@ -43,7 +43,9 @@ import io.github.sceneview.loaders.ModelLoadProgress.Stage
 import io.github.sceneview.material.EmissiveScale
 import io.github.sceneview.material.PartMaterials
 import io.github.sceneview.safeDestroyModel
+import io.github.sceneview.utils.FileCache
 import io.github.sceneview.utils.FileLoader
+import io.github.sceneview.utils.fileCacheDir
 import io.github.sceneview.utils.getResourceUri
 import io.github.sceneview.utils.loadFileBuffer
 import io.github.sceneview.utils.readBuffer
@@ -734,6 +736,7 @@ class ModelLoader(
             // it (an HTML error page saved as `.stl`): logged, then the result is `null`.
             val reason = unreadable.modelRefusalReason() ?: throw unreadable
             Log.w(TAG, "Could not load $logPath: $reason")
+            if (unreadable !is GltfLimitException) discardUnreadableDownload(fileLocation)
             onUnreadable(unreadable)
             return null
         }
@@ -742,6 +745,7 @@ class ModelLoader(
         if (violations.isNotEmpty()) {
             val refusal = GltfLimitException(violations)
             Log.w(TAG, "Could not load $logPath: ${refusal.message}")
+            if (gltf.malformedJson) discardUnreadableDownload(fileLocation)
             onRefused(refusal)
             return null
         }
@@ -758,6 +762,7 @@ class ModelLoader(
         } ?: run {
             if (lifecycle.canCreate) {
                 Log.w(TAG, "Could not parse $logPath")
+                discardUnreadableDownload(fileLocation)
                 onFailure(IllegalArgumentException("Could not parse $logPath"))
             } else {
                 Log.w(TAG, "Not loading $logPath: this ModelLoader or its Engine was destroyed")
@@ -870,6 +875,17 @@ class ModelLoader(
             Log.w(TAG, "${failure.message}; the model was destroyed")
             onFailure(failure)
             null
+        }
+    }
+
+    // HTTP 200 can be an error page. Evict before reporting the failure, since the callback
+    // may retry immediately. A missing side file or a device limit says nothing about these bytes.
+    private suspend fun discardUnreadableDownload(fileLocation: String) {
+        if (!FileCache.enabled) return
+        when (Uri.parse(fileLocation).scheme) {
+            "http", "https" -> withContext(Dispatchers.IO) {
+                FileCache.remove(context.fileCacheDir, fileLocation)
+            }
         }
     }
 

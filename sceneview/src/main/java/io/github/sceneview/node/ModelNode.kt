@@ -41,6 +41,7 @@ import io.github.sceneview.model.restPoseBoundingBox
 import io.github.sceneview.utils.intervalSeconds
 import java.util.WeakHashMap
 import kotlin.math.abs
+import kotlin.math.nextDown
 
 /**
  * Create the ModelNode from a loaded model instance.
@@ -210,7 +211,10 @@ open class ModelNode(
         val startTime: Long = System.nanoTime(),
         var speed: Float = 1f,
         val loop: Boolean = true
-    )
+    ) {
+        // A clip the app starts itself, even at the same index, belongs to the app.
+        internal var startedAutomatically = false
+    }
 
     val renderableNodes = modelInstance.renderableEntities.map {
         RenderableNode(modelInstance, it)
@@ -460,7 +464,8 @@ open class ModelNode(
      * through a reference kept to the assigned map — an entry that appears behind the node's back
      * in a model that was at rest is only picked up once something else gives the node a frame.
      * The same goes for one map assigned to two models: each sees only what is added through its
-     * own property.
+     * own property. Use [setAnimationSpeed] to resume a paused clip. Editing the speed field
+     * in place bypasses the map and needs a separate [requestRender].
      *
      * Main thread only, reads and writes alike: the map has never been thread-safe, and the model
      * decides at the end of each of its frames whether it still needs the next one.
@@ -539,8 +544,9 @@ open class ModelNode(
      * Whether a frame has something to do on this model — what `hasOwnFrameWork` is set to at the
      * end of construction and of every frame it ran on. Any of:
      *
-     * - **an animation is in [playingAnimations]** — paused ones included;
-     * - **the model has a skin**: its bone matrices are recomputed on every frame, which is what
+     * - **an animation is in [playingAnimations]** — keep the step even when [isAnimating]
+     *   lets the scene sleep. A visibility change can then show the current pose on its first frame;
+     * - **the model has a skin**: its bone matrices are recomputed on every visible frame, which
      *   lets a skeleton posed by any means — a joint node moved, [animator] driven directly —
      *   reach the mesh. Nothing reports those writes, so a rigged model is ticked at rest too;
      * - **a renderable's bounding box is still being watched** by [sanitizeEmptyBoundingBoxes]:
@@ -626,8 +632,10 @@ open class ModelNode(
         // and the object is not a shadow caster/receiver".
         sanitizeEmptyBoundingBoxes()
 
-        if (autoAnimate && animator.animationCount > 0) {
-            for (i in 0 until animator.animationCount) { playAnimation(i) }
+        if (autoAnimate) {
+            for (i in 0 until animator.animationCount) {
+                playingAnimations[i] = PlayingAnimation().apply { startedAutomatically = true }
+            }
         }
         scaleToUnits?.let { scaleToUnitCube(it) }
         centerOrigin?.let { centerOrigin(it) }
@@ -723,7 +731,12 @@ open class ModelNode(
      */
     fun setAnimationSpeed(animationIndex: Int, speed: Float) {
         if (animationIndex in 0 until animationCount) {
-            playingAnimations[animationIndex]?.speed = speed
+            val animation = playingAnimations[animationIndex] ?: return
+            if (animation.speed != speed) {
+                animation.speed = speed
+                // Changing the speed in place bypasses the map's notification.
+                requestRender()
+            }
         }
     }
 
@@ -912,12 +925,18 @@ open class ModelNode(
         renderableNodes.forEach { it.setGlobalBlendOrderEnabled(enabled) }
     }
 
+    // Hiding the mesh does not switch off glTF lights or stop a view using a file camera.
+    // A hidden clip keeps its start time. Its next sample includes the time spent off screen.
+    private val isAnimating: Boolean
+        get() = playingAnimations.any { it.value.speed != 0f } &&
+            (isVisible || lightNodes.isNotEmpty() || cameraNodes.any { it.view?.camera?.entity == it.entity })
+
     init {
         // A glTF animation in flight keeps the scene rendering under `FrameRatePolicy.OnDemand`:
         // the skinning / morphing write-back happens in `onOwnFrame` below, which no transform setter
         // goes through, so nothing else would invalidate. `playingAnimations` is a public mutable
         // map — nothing reports a removal from it — so the scene asks on every tick (#3724).
-        addFrameActivityProvider { playingAnimations.isNotEmpty() }
+        addFrameActivityProvider { isAnimating }
         // `autoAnimate` raised it already when it started something; a rigged or still-loading
         // model raises it here, and a static one leaves it down.
         hasOwnFrameWork = needsFrame
@@ -959,14 +978,17 @@ open class ModelNode(
                 // Re-sanitize after popRenderable() which may make new entities available
                 // for rendering that could have empty AABBs.
                 sanitizeEmptyBoundingBoxes()
-                wasAnimating = playingAnimations.isNotEmpty()
-                animationComposition.record(playingAnimations) { covering, covered ->
-                    model.animationClipReplaces(covering, covered)
+                wasAnimating = isAnimating
+                if (wasAnimating) {
+                    animationComposition.record(playingAnimations) { covering, covered ->
+                        model.animationClipReplaces(covering, covered)
+                    }
+                    applyAnimations(
+                        animator, playingAnimations, finishedAnimationIndices, frameTimeNanos
+                    )
                 }
-                applyAnimations(
-                    animator, playingAnimations, finishedAnimationIndices, frameTimeNanos
-                )
-                animator.updateBoneMatrices()
+                // A visible skeleton can also be posed directly by the app in onFrame.
+                if ((wasAnimating || hasSkins) && isVisible) animator.updateBoneMatrices()
             } finally {
                 // glTF animation (applyAnimations) writes the sub-nodes' transforms straight
                 // into the Filament TransformManager, bypassing the Node setters that normally
@@ -1232,25 +1254,25 @@ private fun applyAnimations(
     // — not boxed per frame; the Int key was boxed once at insert in playAnimation()). Finished
     // non-looping animations are collected into the reusable [finished] scratch and removed
     // after the walk, replacing the prior `iterator.remove()` mutation-during-iteration.
-    // Behaviour is identical: a finished animation still has its final pose applied this frame
-    // before it is dropped.
     playing.forEach { (index, animation) ->
         if (animation.speed == 0f) return@forEach
 
         val elapsedTimeSeconds = frameTimeNanos.intervalSeconds(animation.startTime)
         val adjustedTimeSeconds = elapsedTimeSeconds.toFloat() * abs(animation.speed)
         val animationDuration = animator.getAnimationDuration(index)
-        val animationTime: Float = if (animation.speed > 0) {
-            adjustedTimeSeconds
-        } else {
-            animationDuration - adjustedTimeSeconds
+        val ended = !animation.loop && adjustedTimeSeconds >= animationDuration
+        // A clip may have ended while hidden. Sample just inside the last frame so the
+        // animator cannot wrap a one-shot back to the beginning.
+        val animationTime = when {
+            animationDuration <= 0f -> 0f
+            ended -> if (animation.speed > 0) animationDuration.nextDown() else 0f
+            animation.speed > 0 -> adjustedTimeSeconds
+            else -> animationDuration - adjustedTimeSeconds % animationDuration
         }
 
         animator.applyAnimation(index, animationTime)
 
-        if (!animation.loop && adjustedTimeSeconds >= animationDuration) {
-            finished.add(index)
-        }
+        if (ended) finished.add(index)
     }
     if (finished.isNotEmpty()) {
         for (i in finished.indices) {

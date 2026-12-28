@@ -13,6 +13,7 @@ import android.view.Surface
 import android.view.SurfaceView
 import android.view.TextureView
 import androidx.annotation.MainThread
+import androidx.compose.runtime.mutableStateOf
 import androidx.core.os.HandlerCompat
 import com.google.android.filament.Engine
 import com.google.android.filament.Renderer
@@ -61,7 +62,7 @@ internal class SceneTextureView(context: Context) : TextureView(context) {
  *
  * ### Usage from a composable
  * ```kotlin
- * val sceneRenderer = remember(engine, renderer) {
+ * val sceneRenderer = remember(engine, view, renderer) {
  *     SceneRenderer(engine, view, renderer)
  * }
  * DisposableEffect(sceneRenderer) { onDispose { sceneRenderer.destroy() } }
@@ -92,8 +93,10 @@ class SceneRenderer(
     /** Display used for frame pacing — captured during surface attachment. */
     private var display: Display? = null
 
-    /** Whether the renderer is currently attached to a surface. */
-    val isAttached: Boolean get() = swapChainRef.get() != null
+    private val attached = mutableStateOf(false)
+
+    /** Whether a swap chain exists. Observable so both Compose loops can wait for a surface. */
+    val isAttached: Boolean get() = attached.value
 
     /**
      * The SurfaceView's native window, kept for swap chain resizes and frame rate votes.
@@ -334,6 +337,10 @@ class SceneRenderer(
     internal var presentedFrameCount: Long = 0L
         private set
 
+    // The first button can arrive after the loop parked. Never project it onto a new blank surface.
+    private var countAtAttach = 0L
+    internal val submittedView: View? get() = view.takeIf { isAttached && presentedFrameCount > countAtAttach }
+
     /**
      * The identity this renderer reports its frames under to the engine's [EngineDestroyQueue],
      * which is how the queue tells two renderers on one engine from one renderer rendering twice
@@ -382,7 +389,7 @@ class SceneRenderer(
         spatialAudio?.updateListener()
 
         val layer = hotspots
-        val surface = if (layer?.active == true) renderViewRef?.get() else null
+        val surface = if (layer != null) renderViewRef?.get() else null
         // An app's own TextureView has no invalidate hook. Sample it before layout even on
         // a skipped tick. Without another tick the posted timestamp still settles the buttons.
         if (surface is TextureView && surface !is SceneTextureView) layer?.previewIfDirty(surface)
@@ -403,7 +410,7 @@ class SceneRenderer(
             renderer.renderUnscaled(view)
             renderer.endFrame()
             presentedFrameCount++
-            layer?.submitted(view, frameTimeNanos, if (surface is SurfaceView) renderer else null)
+            layer?.submitted(frameTimeNanos, if (surface is SurfaceView) renderer else null)
             // Mirror the scene onto any mirrored surfaces (in-app video recording), as a second
             // render pass on its own renderer. Deliberately AFTER endFrame: mirroring must never
             // touch the window swap chain's frame — `Renderer.copyFrame`, which ran between
@@ -526,6 +533,7 @@ class SceneRenderer(
             votableSurfaceRef.set(null)
             votedFrameRate = 0f
             uiHelper.detach()
+            attached.value = false
             swapChainRef.getAndSet(null)?.let {
                 runCatching { engine.destroySwapChain(it) }
                     .onFailure { e -> android.util.Log.w("SceneRenderer", "Failed to destroy SwapChain", e) }
@@ -594,6 +602,8 @@ class SceneRenderer(
             // main thread — can never pick up the destroyed swap chain.
             swapChainRef.getAndSet(null)?.let { engine.destroySwapChain(it) }
             swapChainRef.set(engine.createSwapChain(surface, uiHelper.swapChainFlags))
+            countAtAttach = presentedFrameCount
+            attached.value = true
         }
 
         override fun onNativeWindowChanged(surface: Surface) {
@@ -609,6 +619,7 @@ class SceneRenderer(
         }
 
         override fun onDetachedFromSurface() {
+            attached.value = false
             // Drop the vote target before the surface goes away: a vote on a destroyed surface
             // throws, and the next surface starts from no vote at all.
             votableSurfaceRef.set(null)

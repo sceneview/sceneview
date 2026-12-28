@@ -44,6 +44,58 @@ class ModelNodeAnimationIndexTest {
     fun resetAnimator() {
         clipCount = 2
         appliedIndices.clear()
+        boneUpdates = 0
+    }
+
+    @Test
+    fun `the first visible frame uses the elapsed clip time after hiding`() {
+        val node = model()
+        node.playAnimation(0)
+        val start = node.playingAnimations.getValue(0).startTime
+        node.isVisible = false
+        node.onFrame(start + 1_000_000_000L)
+        assertFalse(node.isFrameActive)
+        assertTrue(appliedIndices.isEmpty())
+        assertEquals(0, boneUpdates)
+
+        node.isVisible = true
+        node.onFrame(start + 4_000_000_000L)
+        assertEquals(listOf(0), appliedIndices)
+        assertEquals(4f, appliedTime, 0f)
+        assertEquals(1, boneUpdates)
+    }
+
+    @Test
+    fun `a clip that finished while hidden shows its last pose once in either direction`() {
+        for (speed in listOf(1f, -1f)) {
+            val node = model()
+            node.playAnimation(0, speed, loop = false)
+            val start = node.playingAnimations.getValue(0).startTime
+            node.isVisible = false
+            node.onFrame(start + 12_000_000_000L)
+            node.isVisible = true
+            node.onFrame(start + 14_000_000_000L)
+            assertEquals(if (speed > 0) 10f else 0f, appliedTime, 0.00001f)
+            assertTrue(appliedTime < 10f)
+            assertTrue(node.playingAnimations.isEmpty())
+        }
+        assertEquals(listOf(0, 0), appliedIndices)
+    }
+
+    @Test
+    fun `only moving clips write poses and ask for more frames`() {
+        val node = model()
+        node.playAnimation(0, speed = 0f)
+        node.playAnimation(1, speed = -1f)
+        assertTrue(node.isFrameActive)
+        node.onFrame(System.nanoTime())
+        assertEquals(listOf(1), appliedIndices)
+
+        node.setAnimationSpeed(1, 0f)
+        node.onFrame(System.nanoTime())
+        assertEquals(1, boneUpdates)
+        assertFalse(node.isFrameActive)
+        assertEquals(2, node.playingAnimations.size)
     }
 
     private fun model() = ModelNode(
@@ -134,11 +186,16 @@ class ModelNodeAnimationIndexTest {
         fun applyAnimation(index: Int, time: Float) {
             check(index in 0 until clipCount) { "invalid animation index $index reached Filament" }
             appliedIndices += index
+            appliedTime = time
         }
+
+        @Implementation fun updateBoneMatrices() { boneUpdates++ }
     }
 
     companion object {
         var clipCount = 2
         val appliedIndices = mutableListOf<Int>()
+        var appliedTime = 0f
+        var boneUpdates = 0
     }
 }

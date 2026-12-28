@@ -30,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateListOf
@@ -943,10 +944,10 @@ fun SceneView(
 
     // A StateFlow, not an AtomicBoolean: the render loop suspends on it while paused rather than
     // polling it (#5330), and reading `.value` never recomposes the call.
-    val isResumed = remember {
-        MutableStateFlow(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
-    }
-    DisposableEffect(lifecycle) {
+    val isResumed = remember { MutableStateFlow(false) }
+    DisposableEffect(lifecycle, frameRateGate) {
+        // An already STARTED owner never sends onPause to a newly added observer.
+        isResumed.value = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
         val observer = object : DefaultLifecycleObserver {
             override fun onResume(owner: LifecycleOwner) {
                 currentCameraPath.value?.resetFrameClock()
@@ -970,6 +971,7 @@ fun SceneView(
         lifecycle.addObserver(observer)
         onDispose {
             lifecycle.removeObserver(observer)
+            frameRateGate.restartPresenting()
         }
     }
 
@@ -1143,6 +1145,8 @@ fun SceneView(
         }
         sceneRenderer.onSurfaceDestroyed = {
             currentCameraPath.value?.resetFrameClock()
+            frameRateGate.restartPresenting()
+            gestureInFlightRef.set(false)
             cameraGestureDetectorRef.set(null)
         }
     }
@@ -1202,9 +1206,12 @@ fun SceneView(
     // frames before parking (#4436).
     val destroyQueue = remember(engine) { EngineDestroyQueue.of(engine) }
     val shouldRender = remember(
-        currentFrameRatePolicy, frameRateGate, currentOnAnimationFrame, currentCameraPath, destroyQueue
+        currentFrameRatePolicy, frameRateGate, currentOnAnimationFrame, currentCameraPath,
+        destroyQueue, sceneRenderer
     ) {
         derivedStateOf {
+            // Only grace frames can make progress without a surface. Leave dirty work for reattach.
+            if (!sceneRenderer.isAttached) return@derivedStateOf destroyQueue.hasPending
             isSceneRenderingEnabled(
                 policy = currentFrameRatePolicy.value,
                 isDirty = frameRateGate.isDirty,
@@ -1238,7 +1245,7 @@ fun SceneView(
                 // the thread idle until a recomposition flips the flag back — or until a new
                 // surface arrives and sets the debt. Both gates re-enter the loop from the top, so
                 // a park that lasts minutes still re-reads the lifecycle before the next frame.
-                !shouldRender.value && frameRateGate.isSettled -> {
+                !shouldRender.value && (!sceneRenderer.isAttached || frameRateGate.isSettled) -> {
                     sceneRenderer.onPark()
                     // Don't hand the first frame after a long park a delta covering the whole
                     // park: `manipulator.update()` reads this as elapsed time. Zero means "no
@@ -1250,6 +1257,7 @@ fun SceneView(
                 }
 
                 else -> withFrameNanos { frameTimeNanos ->
+                    if (!isResumed.value) return@withFrameNanos
                     val policy = currentFrameRatePolicy.value
                     var cameraMoved = false
                     var cameraPending = false
@@ -1515,30 +1523,33 @@ fun SceneView(
     // Keep the content and any Compose overlays in the surface's bounds, including when
     // the caller places this view in a Row or sizes it with a modifier.
     Box(modifier) {
-        when (surfaceType) {
-            // Up to Android 11, a SurfaceView opens its hole in the window by clearing the whole
-            // canvas, and Compose does not clip an AndroidView: without this clip, all that the app
-            // drew before the scene is erased. It comes last, so the caller's modifier still draws
-            // outside the bounds.
-            SurfaceType.Surface -> AndroidView(
-                modifier = Modifier.fillMaxSize().clipToBounds(),
-                factory = { ctx ->
-                    SurfaceView(ctx).also { sv ->
-                        sceneRenderer.attachToSurfaceView(sv, isOpaque, ctx, display, touchDispatcher)
-                    }
-                },
-                update = {}
-            )
+        // The factory attaches one renderer. Keep the models outside its lifetime.
+        key(sceneRenderer) {
+            when (surfaceType) {
+                // Up to Android 11, a SurfaceView opens its hole in the window by clearing the whole
+                // canvas, and Compose does not clip an AndroidView: without this clip, all that the app
+                // drew before the scene is erased. It comes last, so the caller's modifier still draws
+                // outside the bounds.
+                SurfaceType.Surface -> AndroidView(
+                    modifier = Modifier.fillMaxSize().clipToBounds(),
+                    factory = { ctx ->
+                        SurfaceView(ctx).also { sv ->
+                            sceneRenderer.attachToSurfaceView(sv, isOpaque, ctx, display, touchDispatcher)
+                        }
+                    },
+                    update = {}
+                )
 
-            SurfaceType.TextureSurface -> AndroidView(
-                modifier = Modifier.fillMaxSize(),
-                factory = { ctx ->
-                    SceneTextureView(ctx).also { tv ->
-                        sceneRenderer.attachToTextureView(tv, isOpaque, ctx, display, touchDispatcher)
-                    }
-                },
-                update = { sceneRenderer.updateTextureOpacity(it, isOpaque) }
-            )
+                SurfaceType.TextureSurface -> AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { ctx ->
+                        SceneTextureView(ctx).also { tv ->
+                            sceneRenderer.attachToTextureView(tv, isOpaque, ctx, display, touchDispatcher)
+                        }
+                    },
+                    update = { sceneRenderer.updateTextureOpacity(it, isOpaque) }
+                )
+            }
         }
 
         // ── DSL content ───────────────────────────────────────────────────────────────────────────────

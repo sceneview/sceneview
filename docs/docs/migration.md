@@ -69,6 +69,13 @@ To enlarge a model's touch area, set `collisionShape` on the model itself.
 `onPartTap` no longer arrives once the scene is paused: a tap that waits for its confirmation, or for
 the mesh to be read, is canceled. `onGestureListener` and node callbacks still arrive.
 
+### Hidden and paused models ([#6303](https://github.com/sceneview/sceneview/pull/6303))
+
+The scene now rests while its animated models are hidden or paused.
+
+- To resume a clip, call `node.setAnimationSpeed(clip, 1f)`. If you write `playingAnimations[clip]?.speed` yourself, call `node.requestRender()` after it.
+- A model hidden with `isVisible = false` no longer moves its bones until it shows again, at the pose it would have reached. If something else follows those bones, such as a node or your `onFrame`, hide the mesh alone with `setLayerVisible(false)`.
+
 ### Frame stats and model thumbnails
 
 - Replace `rememberDebugStats()`, its `onFrame` call and the sibling `DebugOverlay(stats)` with [`DebugOverlay()`](recipes/debug-overlay.md) inside `SceneView` or `ARSceneView`. Remove the utility imports. Custom displays use `DebugOverlay { stats -> … }` and read `stats.isIdle` as a property.
@@ -1361,9 +1368,9 @@ on each render-loop tick, even when the GPU declines to present; `maxFps` still 
   background upload rather than calling across. Before a `PixelCopy` or a screenshot, request a
   frame and then **wait for your next `onFrame`**: the request is fire-and-forget, and there is no
   "await one frame" API.
-- **`ARSceneView` does not take this parameter, and its loop never parks.** A live camera feed is
-  never idle, so there is no idle frame to skip. What it does do is skip the *GPU submit* on a
-  vsync where ARCore hands back a duplicate `Frame.timestamp` and nothing in the scene changed —
+- **`ARSceneView` does not take this parameter.** With a surface, its loop follows the live
+  camera. It skips the *GPU submit* when ARCore returns a duplicate `Frame.timestamp` and
+  nothing in the scene changed —
   `session.update()` still runs every vsync, so tracking, anchors and plane detection are
   unaffected.
 

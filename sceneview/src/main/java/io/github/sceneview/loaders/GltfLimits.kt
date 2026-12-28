@@ -148,7 +148,7 @@ internal object GltfLimits {
         } catch (_: JSONException) {
             // cgltf copies extras verbatim, so it can accept e.g. 1e309 where JSONObject failed.
             if (expectGltf || bytes.isNativeGltf()) {
-                Parsed(null, null, null, "its glTF JSON could not be checked")
+                Parsed(null, null, null, "its glTF JSON could not be checked", malformedJson = true)
             } else Parsed.NOT_GLTF
         } catch (outOfMemory: OutOfMemoryError) {
             if (throwOutOfMemory) throw outOfMemory
@@ -181,12 +181,13 @@ internal object GltfLimits {
         private val glb: ByteBuffer?,
         private val bin: Pair<Int, Int>?,
         private val unreadable: String?,
+        val malformedJson: Boolean = false,
     ) {
 
         /** The same JSON, beside the BIN chunk of the copy [GltfMaterialCompatibility] wrote it to. */
         fun movedTo(copy: Buffer): Parsed {
             val bytes = copy.asLittleEndian()
-            return Parsed(json, bytes, bytes?.let { glbChunks(it) }?.bin, unreadable)
+            return Parsed(json, bytes, bytes?.let { glbChunks(it) }?.bin, unreadable, malformedJson)
         }
 
         /**

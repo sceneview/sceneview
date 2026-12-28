@@ -99,6 +99,43 @@ class SleepingSceneWakesTest {
     }
 
     @Test
+    fun `a paused clip lets the scene sleep and reverse playback wakes it`() {
+        val model = model()
+        val scene = asleep(model)
+        model.playAnimation(0)
+        scene.draw(60)
+        model.setAnimationSpeed(0, 0f)
+        scene.draw(60)
+        assertEquals(0, scene.draw(180))
+
+        model.setAnimationSpeed(0, -1f)
+        assertEquals(180, scene.draw(180))
+    }
+
+    @Test
+    fun `hiding a parent parks its animated model but never silences an app driver`() {
+        val parent = Node(engine)
+        val model = model().apply { this.parent = parent }
+        val scene = asleep(parent)
+        model.playAnimation(0)
+        scene.draw(60)
+        parent.isVisible = false
+        scene.draw(60)
+        assertEquals(0, scene.draw(180))
+
+        var calls = 0
+        model.onFrame = { calls++ }
+        assertEquals(180, scene.draw(180))
+        assertEquals(180, calls)
+        model.onFrame = null
+        scene.draw(60)
+        assertEquals(0, scene.draw(180))
+
+        parent.isVisible = true
+        assertEquals(180, scene.draw(180))
+    }
+
+    @Test
     fun `play, stop, wait, play again`() {
         val model = model()
         val scene = asleep(model)
