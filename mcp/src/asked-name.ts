@@ -139,7 +139,10 @@ export function otherLibrary(name: string): string | undefined {
 // ─── Names of the older APIs ─────────────────────────────────────────────────
 
 const PLACE_IN_AR =
-  'AutoPlacementScene { AutoPlacementModel(…) } finds the surface and places the model, and AnchorNode(anchor) { ModelNode(…) } uses an anchor of yours. Whole screens: get_sample("ar-model-viewer") and get_sample("ar-surface-cursor").';
+  'From 4.88 use AutoPlacementScene(path) for automatic placement or AnchorNode(anchor) { ModelNode(path) } for your own anchor. Whole screens: get_sample("ar-model-viewer") and get_sample("ar-surface-cursor").';
+
+const SHOW_MODEL =
+  "From 4.88 use ModelNode(path). For the instance use rememberModelInstance(modelLoader, path)?.let { ModelNode(modelInstance = it) }.";
 
 /** SceneView 0.x to 2.x and Sceneform → what replaces it in 4.x. */
 const FORMER_NAMES: Record<string, string> = {
@@ -151,15 +154,15 @@ const FORMER_NAMES: Record<string, string> = {
     "isEditable on ModelNode, with isPositionEditable, isRotationEditable and isScaleEditable in its apply block.",
   MaterialFactory:
     "SphereNode(color = Color.Red) for shapes from 4.88, or materialLoader.createColorInstance(color) for a custom material.",
-  ModelRenderable: "rememberModelInstance(modelLoader, path), then ModelNode(modelInstance = …).",
+  ModelRenderable: SHOW_MODEL,
   PlacementMode: `automatic. ${PLACE_IN_AR}`,
   PlacementNode: PLACE_IN_AR,
-  Renderable: "rememberModelInstance(modelLoader, path), then ModelNode(modelInstance = …).",
+  Renderable: SHOW_MODEL,
   ShapeFactory: "the CubeNode, SphereNode and CylinderNode composables.",
   TransformableNode: "ModelNode(isEditable = true): pinch scales, a two-finger twist rotates.",
   TransformationSystem: "isEditable = true on the node.",
   ViewRenderable: "ViewNode { … }, which holds Compose content in 3D or AR from 4.87.",
-  loadModelGlbAsync: "rememberModelInstance(modelLoader, path), then ModelNode(modelInstance = …).",
+  loadModelGlbAsync: SHOW_MODEL,
   onTapArPlane: `ARSceneView(onTapOnPlane = { hit, plane -> … }) on Android 4.88. ${PLACE_IN_AR}`,
 };
 
@@ -289,7 +292,7 @@ export function callExample({ owner, name }: AskedName): string | undefined {
     return "// On the loaded ModelInstance use instance.materialVariantNames.size, instance.materialVariantNames[index] and instance.applyMaterialVariant(index).";
   }
   if (owner === "ModelNode" && name === "apply") {
-    return "// In the scene block ModelNode returns Unit. Use ModelNode(modelInstance = model, isEditable = true, apply = { isScaleEditable = false }).";
+    return "// In the scene block ModelNode returns Unit. From 4.88 use ModelNode(path, isEditable = true, apply = { isScaleEditable = false }).";
   }
   return undefined;
 }

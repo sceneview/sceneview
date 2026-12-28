@@ -33,6 +33,8 @@
     <string name="sceneview_arcore_session_failed_title">Impossible de lancer l\'AR</string>
     <string name="sceneview_arcore_session_failed_body">La caméra est peut-être occupée. Fermez les autres applications qui l\'utilisent, puis réessayez.</string>
     <string name="sceneview_arcore_retry">Réessayer</string>
+    <string name="sceneview_model_failed_title">Impossible de charger le modèle</string>
+    <string name="sceneview_model_failed_body">Vérifiez que le fichier est accessible et que son format est pris en charge.</string>
 
     <string name="sceneview_plane_discovery_hint">Déplacez votre téléphone pour trouver une surface</string>
     <string name="sceneview_plane_discovery_help">Besoin d\'aide ?</string>

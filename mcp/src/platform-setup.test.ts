@@ -39,7 +39,11 @@ describe("getPlatformSetup", () => {
   it("returns Android 3D setup with Gradle dependency", () => {
     const result = getPlatformSetup("android", "3d");
     expect(result).toContain(`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}`);
-    expect(result).toContain("rememberEngine");
+    expect(result).toContain("SceneView 4.88 or later");
+    expect(result).toMatch(/ModelNode\(\s*MODEL_URL/);
+    expect(result).toContain("onPartTap = { it.part.setColor(Color.Red) }");
+    expect(result).toContain("it is AssetLoadState.Failed");
+    expect(result).toContain('ModelNode("https://sceneview.dev/models/platforms/SheenChair.glb"');
     expect(result).toContain("SceneView(");
   });
 
@@ -60,7 +64,7 @@ describe("getPlatformSetup", () => {
     );
     expect(result).not.toContain('implementation("io.github.sceneview:sceneview:');
     for (const name of ["AutoPlacementScene", "AutoPlacementModel", "rememberAutoPlacementState"]) {
-      expect(result).toContain(`import io.github.sceneview.ar.${name}`);
+      expect(result).toContain(name);
       expect(SYMBOLS.topLevel[name]).toEqual(["io.github.sceneview.ar"]);
     }
     for (const [type, members] of Object.entries({
@@ -79,6 +83,8 @@ describe("getPlatformSetup", () => {
   it("shares the automatic AR model placement sample", () => {
     const result = getPlatformSetup("android", "ar");
     const { code } = SAMPLES["ar-model-viewer"];
+    expect(result).toContain("import io.github.sceneview.ar.AutoPlacementScene");
+    expect(result).toContain("AutoPlacementScene(modelUrl)");
     expect(result).toContain(code.slice(code.indexOf("@Composable")));
     expect(result).not.toContain("onSingleTapConfirmed");
     expect(result).toContain("planeDepthOcclusion = false");

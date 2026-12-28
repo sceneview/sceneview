@@ -4,12 +4,12 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.platform.LocalDensity
 import com.google.android.filament.Engine
 import dev.romainguy.kotlin.math.dot
@@ -25,6 +25,7 @@ import io.github.sceneview.node.CameraNode
 import io.github.sceneview.node.DEFAULT_FOCAL_LENGTH
 import io.github.sceneview.node.Node
 import io.github.sceneview.node.ViewNode
+import kotlinx.coroutines.launch
 import java.util.Collections
 import java.util.WeakHashMap
 import kotlin.math.abs
@@ -40,12 +41,10 @@ import kotlin.math.sqrt
  * `SceneView(stage = SceneStage.Studio) { ModelNode(…) }`.
  *
  * [Studio] places the model in the app instead of on a black rectangle:
- * - the view is see-through, so the colour, gradient or card behind it shows;
- * - a soft shadow lies under each object, shaped like it: four patches under a chair's legs, a
- *   line under a wire, nothing between two objects set apart. It stays under its object when it
- *   turns, moves or is scaled; on a dark screen a soft studio floor pool accompanies it so dark
- *   models separate from the background and the shadow stays grounded. A
- *   [io.github.sceneview.node.ViewNode] casts none;
+ * - the view is see-through, so the color, gradient or card behind it shows.
+ * - a soft shadow follows each object from its first visible frame. On a dark screen, a pool of
+ *   light around the shadow helps dark models stand out. A [io.github.sceneview.node.ViewNode]
+ *   casts no shadow.
  * - the camera stands three-quarters above the content and frames all of it with air around,
  *   closer in a thumbnail than on a full screen. Orbit, pan and pinch start from there. Once the
  *   person has moved the camera it is theirs: a new size of the view or one more node does not
@@ -53,13 +52,17 @@ import kotlin.math.sqrt
  *   the current content and viewport. Entirely new content frames itself. An activity that is created
  *   again (a rotation without `configChanges`) starts from the framed view, as any scene does.
  *
- * The shape is the object's silhouette seen from below, taken once when its shape has held for a
- * quarter of a second, smoothly crossfading over the initial ellipse, and then carried along for
- * nothing while the object is dragged, turned about the vertical or scaled as a whole. An object
- * that turns on a plate without a pause gets it too: seen from the object, nothing changes.
- * Until then, while an object changes shape or leans, and for a model that plays an animation or
- * has a skeleton, the shadow is a soft ellipse under the object's box: under a character animated
- * by its skeleton it stays where the rest pose stands. A [io.github.sceneview.node.SplatNode]
+ * The shadow starts as an ellipse that weakens with distance from the shared floor. A raised
+ * marker casts only a faint shadow. Once a rigid object's shape has held for 250 ms and its
+ * textures are ready, the stage captures its silhouette from below. Over the next 220 ms, the
+ * ellipse blends into the silhouette. Contact appears under each chair leg and the spot in the
+ * center of a ring fades away. Dragging, turning about the vertical and uniform scaling carry
+ * the silhouette along. Lifting the object weakens its shadow immediately. A theme change in
+ * the same scene reuses the captured heights.
+ *
+ * While the shape changes or the object leans, or if capture fails, a soft ellipse follows the
+ * object's box and fades with height. A model playing an animation or one with a skeleton also
+ * gets the ellipse, at the rest pose for a skinned character. A [io.github.sceneview.node.SplatNode]
  * given `scaleToUnits` or `centerOrigin` keeps the ellipse; one left as its file has it is not
  * framed and casts none. Up to six objects each have their own shadow; more share one. To follow
  * the content, the shadow reads the boxes of all of it on every frame of a moving scene: something
@@ -148,7 +151,7 @@ internal object StageLook {
     val focalLengthMillimeters = 37.0
 
     /**
-     * The fallback shadow under an animated, skinned or still-settling object: a smooth studio
+     * The first shadow, also kept under an animated, skinned or changing object. A smooth studio
      * bell fading continuously to nothing before the quad's edge. On a dark screen a soft tabletop
      * pool accompanies it so dark models separate from the background and the shadow still carves
      * contact into it.
@@ -261,8 +264,7 @@ internal fun stageViewDirection(azimuthDegrees: Float, elevationDegrees: Float):
 }
 
 /**
- * Side, in pixels, of a picture of the ground, ellipse or silhouette: one texture takes either,
- * and a thin leg is still a few pixels wide.
+ * Side, in pixels, of a picture of the ground. A thin leg is still a few pixels wide.
  */
 internal const val STAGE_GROUND_PIXELS = 192
 
@@ -276,7 +278,7 @@ internal fun stageDarkGlow(radiusFraction: Float): Float {
     return exp(-1.7f * r * r) * (1f - smoothstep(0.45f, 1.0f, r))
 }
 
-/** One pixel of the fallback/animated ellipse at normalized quad radius [radiusFraction] (`0..1`). */
+/** One pixel of the initial ellipse at normalized quad radius [radiusFraction] (`0..1`). */
 internal fun stageEllipsePixel(radiusFraction: Float, dark: Boolean): Int {
     val r = radiusFraction.coerceAtLeast(0f)
     val intensity = if (dark) StageLook.shadowIntensityOnDark else StageLook.shadowIntensityOnLight
@@ -395,12 +397,7 @@ internal class StageState {
         private set
 
     var density = 1f
-    var isDark = false
-
     var ground: StageGround? = null
-
-    /** Whether the content was framed, or needs no framing: the ground waits for it. */
-    private var settled = false
 
     /** The lens and the clip planes the camera had before the stage gave it its own. */
     private var callerLens: Lens? = null
@@ -500,7 +497,6 @@ internal class StageState {
         framedNodes = taken.framedNodes
         manipulator = taken.orbit
         cameraTaken = true
-        settled = true
     }
 
     /** The path can end on the opposite side of the subject. Orbit around it as recenter does. */
@@ -556,7 +552,6 @@ internal class StageState {
         restingPose = pose
         if (scripted || resting == null || pose == resting) return scripted
         scripted = true
-        settled = true // No framing to wait for: the ground lies under the content as it is.
         cameraNode.isFramedByStage = false
         // Whether the first move comes before or after the framing, the camera is the app's whole.
         giveLensBack(cameraNode)
@@ -626,11 +621,6 @@ internal class StageState {
             cameraTaken = false
             homeEye = null
         }
-        if (!recenter && fitState.lastFit == null && settled) {
-            // The content was replaced: its shadow goes with it until the new one is framed.
-            settled = false
-            ground?.hide()
-        }
         val framed = fitState.maybeFit(
             cameraNode, contentRoots, framingPadding, fitMode, animationEnvelope,
             tracksAutomaticCenter = autoCentered, stageSizeDp = min(viewportWidth, viewportHeight) / density,
@@ -648,7 +638,6 @@ internal class StageState {
         val diagonal = bounds.diagonal
         val near = max(distance * 0.01f, 1e-4f)
         val far = distance * 8f + diagonal * 4f
-        settled = true
         framedNodes.clear()
         // What the camera framed, not a light or an empty group: they often outlive the subject.
         nodes.filterTo(framedNodes) { !computeContentBounds(listOf(it)).isEmpty }
@@ -703,7 +692,6 @@ internal class StageState {
      */
     fun followGround(contentRoots: Collection<Node>) {
         if (!plan.groundShadow) return
-        if (plan.framing && !settled) return
         ground?.follow(contentRoots)
     }
 
@@ -711,7 +699,6 @@ internal class StageState {
         manipulator = null
         recenterPending = false
         returnClip = null
-        settled = false
         cameraTaken = false
         scripted = false
         restingPose = null
@@ -726,8 +713,7 @@ internal class StageState {
 /**
  * Resolves the stage of this `SceneView` call and keeps its ground in step.
  *
- * The ground's picture is built two frames after the first composition, not in it: nothing of the
- * stage stands between the call and its first frame.
+ * Install the ground before the first frame, even when the content is already loaded.
  */
 @Composable
 internal fun rememberStageState(
@@ -757,12 +743,6 @@ internal fun rememberStageState(
         orbit = cameraManipulator != null,
     )
     state.plan = plan
-    state.isDark = stage.darkBackground ?: when {
-        // What lies behind the ground is the sky, a black view or the app's screen.
-        environment.hasSky -> false
-        plan.isOpaque -> true
-        else -> isSystemInDarkTheme()
-    }
     state.density = LocalDensity.current.density
 
     DisposableEffect(state, cameraNode, plan.framing) {
@@ -779,27 +759,29 @@ internal fun rememberStageState(
     }
 
     if (plan.groundShadow) {
-        val dark = state.isDark
-        // Keyed on the node manager too: another `scene` gets a ground of its own, and the previous
-        // one gives its ground back.
-        LaunchedEffect(state, engine, materialLoader, modelLoader, nodeManager, dark) {
-            withFrameNanos { }
-            withFrameNanos { }
+        val dark = stage.darkBackground ?: when {
+            environment.hasSky -> false
+            plan.isOpaque -> true
+            else -> isSystemInDarkTheme()
+        }
+        val scope = rememberCoroutineScope()
+        // A new scene owns new quads. Changing the background only changes their shading.
+        DisposableEffect(state, engine, materialLoader, modelLoader, nodeManager) {
             val ground = StageGround(
-                engine, materialLoader, modelLoader, dark, nodeManager::addNode, nodeManager::removeNode,
-                requestRender
+                engine, materialLoader, modelLoader::textureProgress, dark,
+                nodeManager::addNode, nodeManager::removeNode, requestRender
             )
             state.ground = ground
             requestRender()
-            ground.keepSilhouettes()
-        }
-        DisposableEffect(state, engine, materialLoader, modelLoader, nodeManager, dark) {
+            val job = scope.launch { ground.keepSilhouettes() }
             onDispose {
-                state.ground?.destroy()
+                job.cancel()
+                ground.destroy()
                 state.ground = null
                 requestRender()
             }
         }
+        SideEffect { state.ground?.dark = dark }
     }
     return state
 }

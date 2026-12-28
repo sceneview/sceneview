@@ -118,7 +118,7 @@ test("committed snapshot includes the Android quick start and common loader call
   }
   // Older releases also printed both positional bridges.
   const placement = text.match(/fun AutoPlacementScene\(.*/g) ?? [];
-  const original = placement.filter((line) => !line.includes("sceneContent:"));
+  const original = placement.filter((line) => line.includes("assetReady:") && !line.includes("sceneContent:"));
   assert.ok(placement.some((line) => line.includes("sceneContent:")));
   if (original.length) {
     assert.equal(original.length, 2);
@@ -170,6 +170,20 @@ class Recorder(private val context: Context) {
 
 // The snapshot stays pinned to the release on ordinary PRs. Verify SDK
 // additions immediately, even when the new signatures aren't published yet.
+test("path calls and their load events are available together in the next release", () => {
+  const { text, items } = generate("HEAD");
+  assert.match(text, /abstract class AssetLoadState \{[^}]*object Loading : AssetLoadState[^}]*object Available : AssetLoadState[^}]*class Failed\(val error:Throwable\) : AssetLoadState/);
+  const models = items.filter((x) => x.name === "ModelNode" && x.kind === "fun");
+  const path = models.find((x) => x.args[0] === "fileLocation:String");
+  const instance = models.find((x) => x.args[0] === "modelInstance:ModelInstance");
+  assert.deepEqual(path.args.slice(1).filter((arg) => !arg.startsWith("onState:")), instance.args.slice(1));
+  for (const name of ["ModelNode", "SplatNode", "AutoPlacementScene"]) {
+    const calls = text.split("\n").filter((line) => line.includes(`fun ${name}(`));
+    assert.match(calls.find((line) => line.includes("fileLocation:String")), /onState:.*content:.*NodeScope\.\(\)->Unit\)\?=null\)$/);
+    assert.ok(calls.some((line) => !line.includes("fileLocation:")));
+  }
+});
+
 for (const ref of new Set([snapshot, "HEAD"])) {
   test(`${ref} signatures match the three JVM dumps`, (t) => checkCoverage(t, ref));
 }
@@ -230,13 +244,16 @@ function checkCoverage(t, ref) {
     assert.match(text, /class SceneTap \{[^}]*val node:Node\?[^}]*val worldPosition:Position\?/);
     assert.match(text, /class ARTap : SceneTap \{[^}]*val planeHit:ARHitResult\?[^}]*val plane:Plane\?[^}]*fun createAnchorOrNull\(\):Anchor\?/);
     assert.doesNotMatch(text, /fun SceneTapEffect/);
-    // Every parameter of the positional bridges is available by name with the same type.
+    // Every parameter of a positional bridge is available by name on the corresponding form.
     const placements = items.filter((x) => x.name === "AutoPlacementScene");
-    assert.equal(placements.length, 1);
+    assert.deepEqual(placements.map((x) => x.args[0]).sort(), ["assetReady:Boolean", "fileLocation:String"]);
     const typeOf = (arg) => arg.split("=")[0];
-    const named = new Set(placements[0].args.map(typeOf));
-    for (const x of source.items.filter((x) => !x.hidden && x.name === "AutoPlacementScene"))
+    for (const x of source.items.filter((x) => !x.hidden && x.name === "AutoPlacementScene")) {
+      const form = placements.find((p) => p.args[0] === x.args[0]);
+      assert.ok(form, x.signature);
+      const named = new Set(form.args.map(typeOf));
       for (const arg of x.args) assert.ok(named.has(typeOf(arg)), arg);
+    }
     const viewNode = text.match(/fun ViewNode\(.+/)?.[0];
     assert.equal(text.match(/fun ViewNode\(/g)?.length, 1);
     assert.doesNotMatch(viewNode, /windowManager/);

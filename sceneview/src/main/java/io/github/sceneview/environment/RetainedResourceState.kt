@@ -7,8 +7,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import io.github.sceneview.AssetLoadState
+import kotlinx.coroutines.isActive
 
 /**
  * Main-thread-confined state for an asynchronously replaced resource.
@@ -79,14 +82,29 @@ internal fun <T : Any> rememberRetainedResource(
     owner: Any,
     vararg keys: Any?,
     release: (T) -> Unit,
-    load: suspend () -> T?,
+    onState: ((AssetLoadState) -> Unit)? = null,
+    load: suspend (onFailure: (Throwable) -> Unit) -> T?,
 ): T? {
     val state = remember(owner) { RetainedResourceState(release) }
+    val observer by rememberUpdatedState(onState)
     LaunchedEffect(owner, *keys) {
         val request = state.beginRequest()
+        observer?.invoke(AssetLoadState.Loading)
         // Never start a third allocation while the previous two still overlap.
         while (state.retired != null) withFrameNanos { }
-        state.complete(request, load())
+        // Keep the cause local to this request. A canceled load must never notify a new observer.
+        var failure: Throwable? = null
+        val resource = load { if (failure == null) failure = it }
+        if (!isActive) {
+            resource?.let(release)
+            return@LaunchedEffect
+        }
+        // Publish before notifying. A replacement can fail while state.value is still non-null.
+        state.complete(request, resource)
+        observer?.invoke(
+            if (resource != null) AssetLoadState.Available
+            else AssetLoadState.Failed(failure ?: IllegalArgumentException("The loader returned no asset"))
+        )
     }
     if (state.retired != null) LaunchedEffect(state.retired) {
         // Keep the replaced resource alive until its consumer has observed the new value and

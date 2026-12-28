@@ -101,102 +101,56 @@ More recipes
 
 ### Load a model from a URL
 
-Use the HTTPS link to a downloadable model file from your asset provider.
-
-`rememberModelInstance` accepts both **asset paths** and **https URLs**.
-It returns `null` while the file downloads and if the load fails.
+From **4.88**, pass an asset path, file, content URI or HTTPS link straight to the node.
+Use `animationName`, `onPartTap` and `apply` directly on `ModelNode(path)`.
+For an instance the screen can also use, or on earlier versions,
+use `rememberModelInstance(modelLoader, path)?.let { ModelNode(modelInstance = it) }`.
 
 ```kotlin
 @Composable
 fun RemoteModelScreen() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-
-    SceneView(
-        modifier = Modifier.fillMaxSize(),
-        engine = engine,
-        modelLoader = modelLoader,
-        stage = SceneStage.Studio,   // your screen behind the model, a soft shadow under it
-    ) {
-        val instance = rememberModelInstance(
-            modelLoader,
-            "https://example.com/models/robot.glb"
-        )
-        instance?.let {
-            ModelNode(modelInstance = it, scaleToUnits = 1.0f)
-        }
+    SceneView(stage = SceneStage.Studio) {
+        ModelNode("https://sceneview.dev/models/platforms/ToyCar.glb", scaleToUnits = 1f)
     }
 }
 ```
 
 ### Load multiple models
 
-Call `rememberModelInstance` once per model. Each loads independently and appears
-when ready.
+Use one call per copy. Two nodes with the same URL share the download and own separate
+instances, so you can move each one independently.
 
 ```kotlin
 @Composable
 fun MultiModelScreen() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-
-    SceneView(
-        modifier = Modifier.fillMaxSize(),
-        engine = engine,
-        modelLoader = modelLoader
-    ) {
-        val toyCar = rememberModelInstance(modelLoader, "models/toy_car.glb")
-        val fox    = rememberModelInstance(modelLoader, "models/Fox.glb")
-
-        toyCar?.let {
-            ModelNode(
-                modelInstance = it,
-                scaleToUnits = 1.0f,
-                position = Position(x = -1f, z = -2f)
-            )
-        }
-        fox?.let {
-            ModelNode(
-                modelInstance = it,
-                scaleToUnits = 1.0f,
-                position = Position(x = 1f, z = -2f),
-                autoAnimate = true
-            )
-        }
+    val chair = "https://sceneview.dev/models/platforms/SheenChair.glb"
+    SceneView(stage = SceneStage.Studio) {
+        ModelNode(chair, scaleToUnits = 1f, position = Position(x = -0.6f))
+        ModelNode(chair, scaleToUnits = 1f, position = Position(x = 0.6f))
     }
 }
 ```
 
 ### Show a loading indicator while model loads
 
-`rememberModelInstance` returns `null` until the first successful load. The spinner below
-stays visible if the file is missing. To show an error or offer a retry, use
+From **4.88**, `onState` reports each file request on the main thread. The loader logs
+failures. `AssetLoadState.Failed.error` holds the cause. `Available` can arrive while textures
+are still decoding. Removing the node cancels its request without a final callback, so clear
+an indicator that outlives it. To follow texture progress, use
 [`rememberModelLoadState`](#show-load-progress-and-errors-for-large-models).
 
 ```kotlin
 @Composable
 fun ModelWithLoadingIndicator() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-
-    val instance = rememberModelInstance(modelLoader, "models/large_scene.glb")
-
-    Box(modifier = Modifier.fillMaxSize()) {
-        SceneView(
-            modifier = Modifier.fillMaxSize(),
-            engine = engine,
-            modelLoader = modelLoader
-        ) {
-            instance?.let {
-                ModelNode(modelInstance = it, scaleToUnits = 1.0f)
-            }
+    var status by remember { mutableStateOf<AssetLoadState>(AssetLoadState.Loading) }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        SceneView(stage = SceneStage.Studio) {
+            ModelNode("models/large_scene.glb", scaleToUnits = 1f, onState = { status = it })
         }
-
-        // Overlay a spinner while the model is still null
-        if (instance == null) {
-            CircularProgressIndicator(
-                modifier = Modifier.align(Alignment.Center)
-            )
+        when (status) {
+            AssetLoadState.Loading -> CircularProgressIndicator()
+            is AssetLoadState.Failed -> Text("Could not load the model")
+            else -> Unit
         }
     }
 }
@@ -244,31 +198,20 @@ To load a fallback on a read error, check `loadModel` or `loadModelInstance` for
 
 ### Switch between models dynamically
 
-Keep the scene, camera and loader in composition. Change the path passed to
-`rememberModelInstance`. A `key(path)` around the call would remove the old model
-immediately. The same call keeps the last successful instance visible while the next
-one loads and if it fails. Fit the instance on screen using its own bounds.
+From 4.88, change the path at the same call site. The last successful model stays on
+screen while the next file loads and if it fails. A `key(path)` around the call would
+remove the old model immediately.
 
 ```kotlin
 val models = listOf("models/toy_car.glb", "models/Fox.glb")
 
 @Composable
 fun ModelSwitcherScreen() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-
     var selectedIndex by remember { mutableIntStateOf(0) }
-    val instance = rememberModelInstance(modelLoader, models[selectedIndex])
 
     Box(modifier = Modifier.fillMaxSize()) {
-        SceneView(
-            modifier = Modifier.fillMaxSize(),
-            engine = engine,
-            modelLoader = modelLoader
-        ) {
-            instance?.let {
-                ModelNode(modelInstance = it, scaleToUnits = 1f)
-            }
+        SceneView(stage = SceneStage.Studio) {
+            ModelNode(models[selectedIndex], scaleToUnits = 1f)
         }
 
         Row(
@@ -302,60 +245,40 @@ releases the old model once the scene applies its replacement.
 
 ### Auto-play all animations
 
-Set `autoAnimate = true` on `ModelNode`. All glTF animations play simultaneously.
+A new node starts all clips at normal speed by default. From 4.88 the path is enough.
 
 ```kotlin
-SceneView(engine = engine, modelLoader = modelLoader) {
-    rememberModelInstance(modelLoader, "models/Fox.glb")?.let { instance ->
-        ModelNode(
-            modelInstance = instance,
-            scaleToUnits = 1.0f,
-            autoAnimate = true
-        )
-    }
-}
+SceneView { ModelNode("models/Fox.glb", scaleToUnits = 1f) }
 ```
 
 ### Play a specific animation by name
 
-Set `autoAnimate = false` and pass the animation name. The name must match one
-defined in the glTF file.
+Use a name from the glTF file. A new name stops the previous clip. Set `autoAnimate = false`
+to start with no animation if the first name is `null`.
 
 ```kotlin
 var currentAnimation by remember { mutableStateOf("Walk") }
 
-SceneView(engine = engine, modelLoader = modelLoader) {
-    rememberModelInstance(modelLoader, "models/Fox.glb")?.let { instance ->
-        ModelNode(
-            modelInstance = instance,
-            scaleToUnits = 1.0f,
-            autoAnimate = false,
-            animationName = currentAnimation,
-            animationLoop = true,
-            animationSpeed = 1f
-        )
-    }
+SceneView {
+    ModelNode("models/Fox.glb", animationName = currentAnimation, scaleToUnits = 1f)
 }
-
-// Change currentAnimation to "Idle", "Run", etc. to switch animations.
+// Change currentAnimation to "Run" or "Survey" to switch clips.
 ```
 
 ### Loop an animation
 
-Set `animationLoop = true` (and `animationSpeed`) with a named animation (`animationName`). Note that `autoAnimate = true` ignores `animationLoop` and `animationSpeed` and always loops all clips at `1f` speed.
+`animationLoop` and `animationSpeed` apply when the named clip starts. Changing only those
+two values leaves playback unchanged.
 
 ```kotlin
-SceneView(engine = engine, modelLoader = modelLoader) {
-    rememberModelInstance(modelLoader, "models/Fox.glb")?.let { instance ->
-        ModelNode(
-            modelInstance = instance,
-            scaleToUnits = 1.0f,
-            autoAnimate = false,
-            animationName = "Walk",
-            animationLoop = true,
-            animationSpeed = 1.5f  // 1.5x speed
-        )
-    }
+SceneView {
+    ModelNode(
+        "models/Fox.glb",
+        animationName = "Walk",
+        animationLoop = true,
+        animationSpeed = 1.5f,
+        scaleToUnits = 1f,
+    )
 }
 ```
 
@@ -918,6 +841,10 @@ SceneView(
 
 ## AR Patterns
 
+From **4.88**, `AutoPlacementScene("models/chair.glb")` places a model on a floor or table
+without a tap. Import `io.github.sceneview.ar.AutoPlacementScene`. For control over
+the tap location, use `ARSceneView` as below.
+
 ### Tap-to-place on a plane
 
 Tap the screen to place a model on a detected AR plane.
@@ -926,47 +853,14 @@ For real-size product placement with a furniture catalog, see [AR furniture plac
 ```kotlin
 @Composable
 fun TapToPlaceScreen() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-
     var anchor by remember { mutableStateOf<Anchor?>(null) }
-    var frame by remember { mutableStateOf<Frame?>(null) }
-
-    val instance = rememberModelInstance(modelLoader, "models/toy_car.glb")
-
     ARSceneView(
-        modifier = Modifier.fillMaxSize(),
-        engine = engine,
-        modelLoader = modelLoader,
-        planeRenderer = true,
-        sessionConfiguration = { session, config ->
-            config.depthMode = Config.DepthMode.AUTOMATIC
-            config.instantPlacementMode = Config.InstantPlacementMode.LOCAL_Y_UP
-            config.lightEstimationMode = Config.LightEstimationMode.ENVIRONMENTAL_HDR
-        },
-        onSessionUpdated = { _, updatedFrame -> frame = updatedFrame },
-        onGestureListener = rememberOnGestureListener(
-            onSingleTapConfirmed = { event, node ->
-                if (node == null) {
-                    frame?.hitTest(event.x, event.y)
-                        ?.firstOrNull { it.isValid(depthPoint = false, point = false) }
-                        ?.createAnchorOrNull()
-                        ?.let { anchor = it }
-                }
-            }
-        )
+        onSessionFailure = { anchor = null },
+        onTap = { hit -> hit.createAnchorOrNull()?.let { anchor = it } },
     ) {
         anchor?.let { a ->
-            key(a) { // before 4.83.1, the model disappears without it
-                AnchorNode(anchor = a) {
-                    instance?.let {
-                        ModelNode(
-                            modelInstance = it,
-                            scaleToUnits = 0.5f,
-                            isEditable = true
-                        )
-                    }
-                }
+            AnchorNode(anchor = a) {
+                ModelNode("models/toy_car.glb", scaleToUnits = 0.5f, isEditable = true)
             }
         }
     }
@@ -980,44 +874,15 @@ Store a list of anchors. Each tap adds a new anchor with its own model.
 ```kotlin
 @Composable
 fun MultiPlaceScreen() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-
-    var anchors by remember { mutableStateOf(listOf<Anchor>()) }
-    val latestFrame = remember { arrayOfNulls<Frame>(1) }
-
+    val anchors = remember { mutableStateListOf<Anchor>() }
     ARSceneView(
-        modifier = Modifier.fillMaxSize(),
-        engine = engine,
-        modelLoader = modelLoader,
-        planeRenderer = true,
-        sessionConfiguration = { session, config ->
-            config.instantPlacementMode = Config.InstantPlacementMode.LOCAL_Y_UP
-            config.lightEstimationMode = Config.LightEstimationMode.ENVIRONMENTAL_HDR
-        },
-        onSessionUpdated = { _, updatedFrame -> latestFrame[0] = updatedFrame },
-        onGestureListener = rememberOnGestureListener(
-            onSingleTapConfirmed = { event, node ->
-                if (node == null) {
-                    latestFrame[0]?.hitTest(event.x, event.y)
-                        ?.firstOrNull { it.isValid(depthPoint = false, point = false) }
-                        ?.createAnchorOrNull()
-                        ?.let { anchors = anchors + it }
-                }
-            }
-        )
+        onSessionFailure = { anchors.clear() },
+        onTap = { hit -> hit.createAnchorOrNull()?.let { anchors.add(it) } },
     ) {
         anchors.forEach { a ->
             key(a) {
                 AnchorNode(anchor = a) {
-                    // Each ModelNode must own its own ModelInstance
-                    rememberModelInstance(modelLoader, "models/toy_car.glb")?.let {
-                        ModelNode(
-                            modelInstance = it,
-                            scaleToUnits = 0.3f,
-                            isEditable = true
-                        )
-                    }
+                    ModelNode("models/toy_car.glb", scaleToUnits = 0.3f, isEditable = true)
                 }
             }
         }

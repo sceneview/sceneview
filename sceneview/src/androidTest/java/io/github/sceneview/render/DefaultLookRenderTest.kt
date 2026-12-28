@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,6 +45,7 @@ import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
 import io.github.sceneview.math.Size
 import io.github.sceneview.node.ModelNode
+import io.github.sceneview.node.Node
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.render.StageScreen.Companion.distance
 import org.junit.Assert.assertEquals
@@ -52,7 +54,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.math.abs
 
 /**
  * The first example, `SceneView { ModelNode(…) }`, on the screen of a real activity: the app shows
@@ -377,6 +382,41 @@ class DefaultLookRenderTest {
     }
 
     @Test
+    fun a_path_model_is_fitted_on_the_first_presented_frame_that_contains_it() {
+        StageScreen(dark = false).use { screen ->
+            for (stage in listOf(SceneStage.Studio, SceneStage.None)) {
+                var cube: Node? = null
+                val firstEye = CompletableFuture<Position>()
+                screen.show {
+                    val engine = rememberEngine()
+                    val camera = rememberCameraNode(engine)
+                    SceneView(
+                        Modifier.fillMaxSize(),
+                        engine = engine,
+                        cameraNode = camera,
+                        cameraManipulator = null,
+                        stage = stage,
+                        autoFitContent = stage == SceneStage.None,
+                        onFrame = {
+                            // Loading can finish before the node manager attaches the model.
+                            if (!firstEye.isDone && cube?.attachedScene != null) {
+                                firstEye.complete(camera.worldPosition)
+                            }
+                        },
+                    ) {
+                        ModelNode("unit_cube_1m.glb", scaleToUnits = 30f) {
+                            SideEffect { cube = parentNode }
+                        }
+                    }
+                }
+                // The initial camera is inside a centered 30 m cube. Any valid framing is outside.
+                val eye = firstEye.get(120, TimeUnit.SECONDS)
+                assertTrue("first frame of $stage at $eye", maxOf(abs(eye.x), abs(eye.y), abs(eye.z)) > 15f)
+            }
+        }
+    }
+
+    @Test
     fun a_model_scaled_after_it_loads_is_framed_at_its_size() {
         StageScreen(dark = false).use { screen ->
             val shot = screen.shoot("default_look_scaled") { loaded ->
@@ -385,10 +425,8 @@ class DefaultLookRenderTest {
                     onFrame = shown(loaded),
                     stage = SceneStage(groundShadow = false),
                 ) {
-                    rememberModelInstance(modelLoader, "unit_cube_1m.glb")?.let { instance ->
-                        LaunchedEffect(instance) { loaded.incrementAndGet() }
-                        // As the quickstart does: the node is scaled once the model is in.
-                        ModelNode(modelInstance = instance, scaleToUnits = 30f)
+                    ModelNode("unit_cube_1m.glb", scaleToUnits = 30f) {
+                        LaunchedEffect(parentNode) { loaded.incrementAndGet() }
                     }
                 }
             }
@@ -873,20 +911,29 @@ class DefaultLookRenderTest {
     fun the_shadow_goes_with_the_model_to_another_scene() {
         StageScreen(dark = false).use { screen ->
             val swapped = mutableStateOf(false)
+            val firstDraw = AtomicInteger()
+            val firstDrawAfterSwap = AtomicInteger()
             lateinit var first: Scene
             screen.shoot("default_look_scene_loaded") { loaded ->
                 val engine = rememberEngine()
                 first = rememberScene(engine)
                 val other = rememberScene(engine)
+                val scene = if (swapped.value) other else first
+                val count = if (swapped.value) firstDrawAfterSwap else firstDraw
                 SceneView(
                     Modifier.fillMaxSize(),
                     engine = engine,
-                    scene = if (swapped.value) other else first,
-                    onFrame = shown(loaded),
+                    scene = scene,
+                    onFrame = {
+                        if (loaded.get() > 0) loaded.incrementAndGet()
+                        if (count.get() == 0) count.compareAndSet(0, scene.renderableCount)
+                    },
                     stage = SceneStage.Studio,
                 ) { Cube(loaded) }
             }
-            // Both pictures with the cube's own shadow: the ellipse it has first is another picture.
+            // The first nonempty frame needs both the cube and its ground quad.
+            assertEquals("first frame", 2, firstDraw.get())
+            // Compare the pictures once the ellipse has given way to the cube's silhouette.
             val before = screen.captureSettled()
                 .also { comparator.saveToDisk(it, "default_look_scene_first") }
             swapped.value = true
@@ -897,6 +944,7 @@ class DefaultLookRenderTest {
 
             var left = 0
             InstrumentationRegistry.getInstrumentation().runOnMainSync { left = first.renderableCount }
+            assertEquals("first frame after the swap", 2, firstDrawAfterSwap.get())
             assertEquals("still in the first scene", 0, left)
             assertTrue("the picture changed with the scene", StageScreen.same(before, after))
         }
@@ -1095,9 +1143,8 @@ class DefaultLookRenderTest {
 
     @Composable
     private fun io.github.sceneview.SceneScope.Cube(loaded: AtomicInteger) {
-        rememberModelInstance(modelLoader, "unit_cube_1m.glb")?.let { instance ->
-            LaunchedEffect(instance) { loaded.incrementAndGet() }
-            ModelNode(modelInstance = instance)
+        ModelNode("unit_cube_1m.glb") {
+            LaunchedEffect(parentNode) { loaded.incrementAndGet() }
         }
     }
 

@@ -30,7 +30,7 @@ The fabric after a tap, tinted blue. The wood keeps its color.
 
 ## Android (Kotlin + Jetpack Compose)
 
-Needs SceneView 4.88 or later for the marker color. `onPartTap` and `ModelPart` are available from 4.84.
+Needs SceneView 4.88 or later for the marker color and loading by path. `onPartTap` and `ModelPart` are available from 4.84.
 
 Sheen Chair by Wayfair, LLC (Eric Chadwick), CC0 1.0, is loaded from the SceneView model library.
 
@@ -47,38 +47,33 @@ import io.github.sceneview.SceneView
 import io.github.sceneview.math.Position
 import io.github.sceneview.node.ModelPart
 import io.github.sceneview.node.ModelPartHit
-import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberModelInstance
-import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberRenderInvalidator
 import java.util.Locale
 
 @Composable
 fun TapModelPart() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
     val renderInvalidator = rememberRenderInvalidator()
-    val chair = rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")
     var selectedHit by remember { mutableStateOf<ModelPartHit?>(null) }
     var litPart by remember { mutableStateOf<ModelPart?>(null) }
 
     Box(Modifier.fillMaxSize()) {
-        SceneView(Modifier.fillMaxSize(), engine = engine,
-            modelLoader = modelLoader, renderInvalidator = renderInvalidator, stage = SceneStage.Studio,
-            autoCenterContent = false) { // the marker goes where the finger met the model
-            chair?.let {
-                ModelNode(
-                    modelInstance = it,
-                    scaleToUnits = 1f,
-                    onPartTap = { hit ->
-                        if (litPart !== hit.part) litPart?.reset()
-                        litPart = hit.part
-                        hit.part.setColor(Color(0xFF005BC1))
-                        selectedHit = hit
-                        renderInvalidator.requestRender()
-                    },
-                )
-            }
+        SceneView(
+            Modifier.fillMaxSize(),
+            renderInvalidator = renderInvalidator,
+            stage = SceneStage.Studio,
+            autoCenterContent = false, // the marker goes where the finger met the model
+        ) {
+            ModelNode(
+                "https://sceneview.dev/models/platforms/SheenChair.glb",
+                scaleToUnits = 1f,
+                onPartTap = { hit ->
+                    if (litPart !== hit.part) litPart?.reset()
+                    litPart = hit.part
+                    hit.part.setColor(Color(0xFF005BC1))
+                    selectedHit = hit
+                    renderInvalidator.requestRender()
+                },
+            )
             selectedHit?.takeIf { it.isExact }?.let { hit ->
                 TorusNode(
                     majorRadius = 0.045f,

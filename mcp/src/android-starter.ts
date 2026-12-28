@@ -45,6 +45,7 @@ export function androidStarterProject(ar: boolean): string {
     )?.[1];
   return `### Complete minimal project
 
+The model path calls in this project require SceneView 4.88 or later.
 Create these files in an empty directory. Use JDK 21, Android SDK 37 and Gradle ${gradle}.
 Set \`ANDROID_HOME\` to your installed Android SDK or open the project in Android Studio to configure the SDK location.
 With that Gradle installed, run \`gradle wrapper --gradle-version ${gradle}\` to create the wrapper scripts and JAR, then \`./gradlew :app:assembleDebug\`.

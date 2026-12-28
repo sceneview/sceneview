@@ -16,7 +16,7 @@ Do not use `arsceneview:2.2.1` or older: it pulls Filament 1.52, and Google Play
 
 ## Multi-anchor hit-testing with `ARSceneView`
 
-Keep one anchor and one model instance per placement. The scene supplies `modelLoader`.
+Keep one anchor and one model instance per placement. Each `ModelNode(path)` uses the scene loader and shares the cached download.
 Removing an item makes its `AnchorNode` leave composition and detach the anchor.
 
 ```kotlin
@@ -29,7 +29,6 @@ import androidx.compose.runtime.remember
 import com.google.ar.core.Anchor
 import com.google.ar.core.Config
 import io.github.sceneview.ar.ARSceneView
-import io.github.sceneview.rememberModelInstance
 
 @Composable
 fun RecommendedFurnitureArScreen() {
@@ -42,9 +41,7 @@ fun RecommendedFurnitureArScreen() {
         anchors.forEach { anchor ->
             key(anchor) {
                 AnchorNode(anchor) {
-                    rememberModelInstance(modelLoader, "models/model.glb")?.let {
-                        ModelNode(modelInstance = it)
-                    }
+                    ModelNode("models/model.glb")
                 }
             }
         }
@@ -94,7 +91,7 @@ dependencies {
 }
 ```
 
-- Place your 3D file at `app/src/main/assets/models/model.glb` (or pass a public `https://` GLB URL directly to `rememberModelInstance`).
+- Place your 3D file at `app/src/main/assets/models/model.glb` (or pass a public `https://` GLB URL directly to `ModelNode`).
 - Declare `android.permission.CAMERA` and `<uses-feature android:name="android.hardware.camera.ar" />`, and request the camera permission at runtime before mounting the AR composable.
 - For an AR-required app, set `<meta-data android:name="com.google.ar.core" android:value="required" tools:replace="android:value" />`. `arsceneview` already declares it `optional`, so without `tools:replace` (and `xmlns:tools` on `<manifest>`) the manifest merger fails. Keep `optional` for AR-optional apps. ([AR required setup](../quickstart.md#ar-manifest))
 - For an AR-optional app, also set `android:required="false"` on the camera AR feature and provide a fallback on unsupported devices.

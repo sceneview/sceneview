@@ -9,7 +9,7 @@ export const output = join(root, "api-surface", "sceneview-api.kt");
 const types = new Set(
   `SceneScope ARSceneScope NodeScope SurfaceType SceneCameraState SceneTap ARTap PlacementReticleStyle FrameRatePolicy RenderQuality FitMode ModelUnit
 AutoPlacementState AutoPlacementResult PlacementSurface PlacementSize
-Position Position2 Size Direction Rotation Scale Color ModelInstance ModelLoadState
+Position Position2 Size Direction Rotation Scale Color ModelInstance ModelLoadState AssetLoadState
 Node ModelNode CameraNode AnchorNode ARCameraNode
 io.github.sceneview.loaders.MaterialLoader io.github.sceneview.loaders.EnvironmentLoader`.split(/\s+/)
 );

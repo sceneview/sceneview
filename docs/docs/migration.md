@@ -31,6 +31,8 @@ support the project on [Open Collective](https://opencollective.com/sceneview).
 
 ## SceneView 4.87.x → 4.88 (Android)
 
+If you defined `fun SceneScope.ModelNode(path: String, …)`, rename it and its calls to keep your behavior. Kotlin now picks the built-in member for matching calls such as `ModelNode("chair.glb")`.
+
 ### Tap to place, or to pick ([#6285](https://github.com/sceneview/sceneview/pull/6285))
 
 Replace the saved frame and placement listener with `ARSceneView(onTap = { hit -> hit.createAnchorOrNull()?.let { anchors.add(it) } })`.
@@ -94,6 +96,22 @@ Remove what you had added to get the background back. If you prefer the 4.87 ren
 A scene on the stage that already passed `surfaceType = SurfaceType.Surface` stands on black: its ground
 is now the one of a dark screen, with a faint light around the shadow, in the light theme too.
 `SceneStage(darkBackground = false)` brings the other one back.
+
+### The first shadow on `SceneStage.Studio`
+
+On Android in 4.88, a chair casts a soft ellipse from its first visible frame on both light
+and dark backgrounds. The ellipse weakens with height, so a marker held above the floor starts
+with a faint shadow. Lifting an object weakens its shadow immediately.
+
+Once an object's shape has held for 250 ms and its textures are ready, the stage captures its
+silhouette from below. Over the next 220 ms, the ellipse blends into the silhouette. Contact
+appears under the chair's feet. A ring lying flat briefly has a spot in its open center that
+fades as the rim comes into focus. An animated or skinned model, a changing shape or an object
+whose capture fails keeps the ellipse.
+
+For screenshots, wait for the blend to finish. Capture can take seconds on a slow GPU.
+A missing texture delays only its own object's capture. A theme change in the same scene
+reuses the captured heights. A new scene starts with the ellipse again.
 
 ### Text labels
 
@@ -440,7 +458,7 @@ scene but the silhouette of each object, darker where it touches the ground, and
 screen the floor around it is lit a little more. Nothing changes in your code. If you compare
 screenshots of a staged scene with reference images, record them again, and take them a second
 after the last thing moved: the silhouette is taken once the object's shape has held for a
-quarter of a second and fades in over the ellipse.
+quarter of a second and fades in over the ellipse. [See how height affects the first shadow in 4.88](#the-first-shadow-on-scenestagestudio).
 
 ### Turning a glTF part keeps it in place (Android)
 
