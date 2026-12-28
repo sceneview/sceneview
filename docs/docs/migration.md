@@ -95,6 +95,22 @@ A scene on the stage that already passed `surfaceType = SurfaceType.Surface` sta
 is now the one of a dark screen, with a faint light around the shadow, in the light theme too.
 `SceneStage(darkBackground = false)` brings the other one back.
 
+### The first shadow on `SceneStage.Studio`
+
+On Android in 4.88, a chair casts a soft ellipse from its first visible frame on both light
+and dark backgrounds. The ellipse weakens with height, so a marker held above the floor starts
+with a faint shadow. Lifting an object weakens its shadow immediately.
+
+Once an object's shape has held for 250 ms and its textures are ready, the stage captures its
+silhouette from below. Over the next 220 ms, the ellipse blends into the silhouette. Contact
+appears under the chair's feet. A ring lying flat briefly has a spot in its open center that
+fades as the rim comes into focus. An animated or skinned model, a changing shape or an object
+whose capture fails keeps the ellipse.
+
+For screenshots, wait for the blend to finish. Capture can take seconds on a slow GPU.
+A missing texture delays only its own object's capture. A theme change in the same scene
+reuses the captured heights. A new scene starts with the ellipse again.
+
 ### Text labels
 
 Replace `TextNode("Hi", fontSize = 48f, textColor = argb, heightMeters = 0.2f, widthMeters = 0.6f)`
@@ -440,7 +456,7 @@ scene but the silhouette of each object, darker where it touches the ground, and
 screen the floor around it is lit a little more. Nothing changes in your code. If you compare
 screenshots of a staged scene with reference images, record them again, and take them a second
 after the last thing moved: the silhouette is taken once the object's shape has held for a
-quarter of a second and fades in over the ellipse.
+quarter of a second and fades in over the ellipse. [See how height affects the first shadow in 4.88](#the-first-shadow-on-scenestagestudio).
 
 ### Turning a glTF part keeps it in place (Android)
 
