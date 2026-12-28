@@ -217,8 +217,8 @@ import io.github.sceneview.node.setEnvironmentLight
  *                              A camera pose written from [onFrame] is overwritten while a
  *                              manipulator is installed — see [onFrame].
  * @param viewNodeWindowManager Optional shared window for [SceneScope.ViewNode]. By default the first
- *                              panel creates one. The scene pauses a supplied window with [lifecycle]
- *                              and leaves its destruction to the caller.
+ *                              panel creates one. The scene uses a supplied window while [lifecycle]
+ *                              is resumed and leaves its destruction to the caller.
  * @param surfaceMirrorer       Mirrors every rendered frame to additional [android.view.Surface]s
  *                              — attach a `MediaRecorder` input surface for clean in-app video
  *                              recording (no MediaProjection). Use [rememberSurfaceMirrorer].
@@ -882,6 +882,7 @@ fun SceneView(
 
     // Enabling auto-fit at runtime has to wake the loop too: the fit pass only runs from inside a
     // presented frame, so a parked scene would keep the old framing until something else woke it.
+    // A stage that comes back asks for its own framing, see `StageState.attach`.
     LaunchedEffect(autoFitContent, framingPadding, fitMode, animationEnvelope) {
         autoFitState.reset()
         frameRateGate.requestRender()

@@ -185,7 +185,7 @@ internal object PickGeometries {
 
     /**
      * The entities of this instance, tree by tree, as [GltfPickGeometry.nodesInEntityOrder] reads them.
-     * A camera or a light starts its own, as in the glTF: `ModelNode` hangs it on the root of the model.
+     * A camera or a light starts its own, as in [GltfPickGeometry]: the app may have hung it elsewhere.
      */
     private fun ModelInstance.entityTrees(): List<GltfPickGeometry.Tree> {
         val transforms = engine.transformManager

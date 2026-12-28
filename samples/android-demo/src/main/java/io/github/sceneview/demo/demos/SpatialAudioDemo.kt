@@ -419,7 +419,7 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
 
                 // Expanding acoustic wave rings radiating out around the speaker base.
                 val waveMaterials = WAVE_PHASES.indices.map { index ->
-                    key(index, isDark) {
+                    key(index) {
                         rememberUnlitMaterialInstance(
                             materialLoader = materialLoader,
                             color = accentColor.copy(alpha = WAVE_ALPHA_MAX),
@@ -596,7 +596,7 @@ private fun SceneScope.ListenerFigure(
     val quietColor = if (isDark) EARPHONE_QUIET_DARK else EARPHONE_QUIET_LIGHT
     val ears = listOf(-1f to leftShare, 1f to rightShare)
     val earMaterials = ears.map { (side, _) ->
-        key(side, isDark) { rememberUnlitMaterialInstance(materialLoader = materialLoader, color = quietColor) }
+        key(side) { rememberUnlitMaterialInstance(materialLoader = materialLoader, color = quietColor) }
     }
     SideEffect {
         ears.forEachIndexed { index, (_, share) ->

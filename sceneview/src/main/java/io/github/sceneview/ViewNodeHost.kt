@@ -124,13 +124,13 @@ internal class ViewNodeWindow(
 
     fun dispose() {
         lifecycle.removeObserver(this)
-        if (manager.isInitialized()) manager.value.pause(host = this)
+        if (manager.isInitialized()) manager.value.pause(owner = this)
     }
 
     override fun onResume(owner: LifecycleOwner) {
         // After a pause, an empty scene can wait for its next panel.
-        if (users == 0) lifecycle.removeObserver(this) else manager.value.resume(host = this, view)
+        if (users == 0) lifecycle.removeObserver(this) else manager.value.resume(owner = this, view)
     }
 
-    override fun onPause(owner: LifecycleOwner) = manager.value.pause(host = this)
+    override fun onPause(owner: LifecycleOwner) = manager.value.pause(owner = this)
 }
