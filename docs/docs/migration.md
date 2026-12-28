@@ -69,6 +69,13 @@ To enlarge a model's touch area, set `collisionShape` on the model itself.
 `onPartTap` no longer arrives once the scene is paused: a tap that waits for its confirmation, or for
 the mesh to be read, is canceled. `onGestureListener` and node callbacks still arrive.
 
+### Hidden and paused models ([#6303](https://github.com/sceneview/sceneview/pull/6303))
+
+The scene now rests while its animated models are hidden or paused.
+
+- To resume a clip, call `node.setAnimationSpeed(clip, 1f)`. If you write `playingAnimations[clip]?.speed` yourself, call `node.requestRender()` after it.
+- A model hidden with `isVisible = false` no longer moves its bones until it shows again, at the pose it would have reached. If something else follows those bones, such as a node or your `onFrame`, hide the mesh alone with `setLayerVisible(false)`.
+
 ### Frame stats and model thumbnails
 
 - Replace `rememberDebugStats()`, its `onFrame` call and the sibling `DebugOverlay(stats)` with [`DebugOverlay()`](recipes/debug-overlay.md) inside `SceneView` or `ARSceneView`. Remove the utility imports. Custom displays use `DebugOverlay { stats -> … }` and read `stats.isIdle` as a property.
