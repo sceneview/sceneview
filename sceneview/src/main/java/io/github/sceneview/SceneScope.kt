@@ -1430,7 +1430,8 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      *
      * @param position Local position in meters, defaulting to the origin except at the AR root,
      *   where the panel appears one meter along the camera's view on its first tracked frame
-     *   and stays at that world position.
+     *   and stays at that world position. A new AR session places it again.
+     *   ARCore never reports a tracked front camera: pass a position there, e.g. `Position(z = -1f)`.
      * @param rotation Fixed local Euler angles in degrees. Omit or pass `null` to face the camera.
      *   An explicit rotation takes precedence over [cameraPositionProvider].
      * @param scale Multiplier of the measured size, uniform or per axis.
@@ -1552,7 +1553,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
     ) {
         SideEffect { node.cameraPositionProvider = target }
         val host = if (position == null && this !is NodeScope) LocalViewNodeHost.current else null
-        if (host?.isCameraTracking != null) {
+        if (host?.trackedSession != null) {
             PlaceRootViewNode(node, host, isVisible)
         } else {
             PositionEffect(node, position ?: Position(x = 0f))

@@ -80,6 +80,10 @@ open class ARCameraNode(engine: Engine) : CameraNode(engine) {
     var session: Session? = null
     var frame: Frame? = null
 
+    /** The session of a pose that can place content, or null while the camera is not tracked. */
+    internal val trackedSession: Session?
+        get() = session.takeIf { frame != null && trackingState == TrackingState.TRACKING }
+
     /**
      * Cached AR projection [Transform] plus the `(near, far)` it was computed with, so a fresh
      * one is only built when an input actually changes.

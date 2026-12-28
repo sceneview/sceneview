@@ -42,7 +42,7 @@ SceneView {
 }
 ```
 
-Remove the manager and the theme you repeated inside the panel. Three things differ from the old form:
+Remove the manager and the theme you repeated inside the panel. Four things differ from the old form:
 
 - **Size** depends on the scene. At scale 1, `SceneView` uses 250 dp per meter and `ARSceneView`
   uses 600 dp per meter at the root and under anchors. To keep the size you had at 250 pixels
@@ -52,7 +52,20 @@ Remove the manager and the theme you repeated inside the panel. Three things dif
   An explicit `apply = { pxPerUnits = 500f }` still fixes the number of pixels per meter.
 - **Direction:** the panel faces the camera. For a fixed sign, pass `rotation = Rotation(x = 0f)` or your
   own angles. If you passed both a rotation and a camera target, omit the rotation to keep following the
-  target.
+  target. `cameraPositionProvider` no longer takes `null`: `rotation` alone switches between the two.
+
+    ```kotlin
+    // Before: rotation = Rotation(y = 30f),
+    //         cameraPositionProvider = if (faceCamera) ({ cameraNode.worldPosition }) else null
+    ViewNode(
+        rotation = if (faceCamera) null else Rotation(y = 30f),
+        cameraPositionProvider = { cameraNode.worldPosition },
+    ) { Text("Gold") }
+    ```
+
+- **Placement:** directly inside `ARSceneView`, a panel without `position` appears one meter in front
+  of the camera on its first tracked frame and stays there. The old form put it at the world origin:
+  pass `position = Position(z = 0f)` to keep that. With the front camera, always pass a `position`.
 - **Light:** the panel keeps its UI colors. For scene lighting, set `unlit = false`.
 
 If you have a custom window, pass `viewNodeWindowManager` only to the scene.

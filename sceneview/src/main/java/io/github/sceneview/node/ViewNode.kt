@@ -531,6 +531,9 @@ class ViewNode(
         // the owner View finally attaches (or `pause()`/`destroy()` cancels the wait).
         private var pendingAttachOwner: View? = null
 
+        // The resumed scenes that share this window, each with the view it attaches with.
+        private val hosts = LinkedHashMap<Any, View>()
+
         // Attaches the window as soon as the owner View is attached to one. On a background →
         // foreground cycle the SurfaceView/TextureView re-attaches *after* `onResume`, so
         // `resume()` finds it detached; without this the ViewNode would stay black (#984).
@@ -595,6 +598,21 @@ class ViewNode(
             }
         }
 
+        /** [resume] for a scene. The window then stays attached until every such scene pauses. */
+        internal fun resume(host: Any, ownerView: View) {
+            if (destroyed) return
+            hosts[host] = ownerView
+            resume(ownerView)
+        }
+
+        /** [host] paused or left. Only the last scene detaches the window. */
+        internal fun pause(host: Any) {
+            if (hosts.remove(host) == null) return
+            // An attach can still be waiting on the view that leaves: wait on a remaining one.
+            val remaining = hosts.values.lastOrNull()
+            if (remaining != null) resume(remaining) else pause()
+        }
+
         /**
          * The [layout] must be removed from the [windowManager] before the activity is destroyed, or
          * the window will be leaked. Therefore we add/remove the ownerView in resume/pause.
@@ -607,6 +625,7 @@ class ViewNode(
 
         fun destroy() {
             destroyed = true
+            hosts.clear()
             clearPendingAttach()
             tryDetachingView()
         }
@@ -626,7 +645,9 @@ class ViewNode(
         }
 
         private fun tryAttachingView() {
-            if (destroyed || layout.parent != null) return
+            if (destroyed) return
+            // Another scene's view attached it first. This one must not detach it on its way out.
+            if (layout.parent != null) return clearPendingAttach()
             try {
                 windowManager.addView(layout, LayoutParams(
                     LayoutParams.WRAP_CONTENT,
