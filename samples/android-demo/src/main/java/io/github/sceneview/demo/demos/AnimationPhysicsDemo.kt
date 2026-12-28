@@ -49,8 +49,8 @@ import androidx.compose.ui.unit.dp
 import io.github.sceneview.Aabb
 import io.github.sceneview.ExperimentalSceneViewApi
 import io.github.sceneview.FrameRatePolicy
-import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
+import io.github.sceneview.SurfaceType
 import io.github.sceneview.demo.DEMO_FRAMING_FILL
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoSettings
@@ -59,7 +59,6 @@ import io.github.sceneview.demo.LoadingScrim
 import io.github.sceneview.demo.LocalDemoChromeTopInset
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.ModelRetry
-import io.github.sceneview.demo.common.rememberModelDemoEnvironment
 import io.github.sceneview.demo.common.rememberModelSelection
 import io.github.sceneview.demo.demoSceneFrame
 import io.github.sceneview.demo.demoStudioBackdrop
@@ -78,6 +77,7 @@ import io.github.sceneview.demo.ui.DemoChoiceChip
 import io.github.sceneview.demo.ui.GlassSurface
 import io.github.sceneview.demo.ui.stageSliderColors
 import io.github.sceneview.sample.ui.StudioSlider
+import io.github.sceneview.environment.rememberHDREnvironment
 import io.github.sceneview.gesture.CameraGestureDetector
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Size
@@ -87,6 +87,7 @@ import io.github.sceneview.model.model
 import io.github.sceneview.model.restPoseBoundingBox
 import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberEnvironment
 import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberRenderInvalidator
@@ -159,15 +160,21 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
     val modelInstance = selection.shown?.instance
     var selectedAnim by remember(modelInstance) { mutableIntStateOf(0) }
 
-    val firstFrame = rememberFirstFrameState(engine)
-    firstFrame.holdUntilModels(modelLoader, instancesLoaded = modelInstance != null)
-    val environment = rememberModelDemoEnvironment(environmentLoader, firstFrame)
+    // Studio HDR IBL with transparent surface over the Atelier light/dark radial backdrop
+    // and a real directional ShadowGround catching the animated wings/foliage cleanly.
+    val hdrEnvironment = rememberHDREnvironment(
+        environmentLoader,
+        "environments/studio_2k.hdr",
+        createSkybox = false,
+    )
+    val fallbackEnvironment = rememberEnvironment(environmentLoader, isOpaque = false)
     val renderInvalidator = rememberRenderInvalidator()
     val recenter = rememberCameraRecenter()
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val activeEnvironment = hdrEnvironment ?: fallbackEnvironment
 
-    LaunchedEffect(environment, iblIntensity) {
-        environment.indirectLight?.intensity = iblIntensity
+    LaunchedEffect(activeEnvironment, iblIntensity) {
+        activeEnvironment.indirectLight?.intensity = iblIntensity
         // A raw Filament object: the SDK does not see the change, so ask for the frame that shows it.
         renderInvalidator.requestRender()
     }
@@ -457,6 +464,10 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
         onInteraction = { cameraMode = CameraMode.FREE },
         onGesture = { cameraMode = CameraMode.FREE },
     )
+    val firstFrame = rememberFirstFrameState(engine)
+    // "Scene ready" waits for the HDR: the fallback-lit frames are not the demo's picture (#4174).
+    firstFrame.holdUntil(landed = hdrEnvironment != null)
+    firstFrame.holdUntilModels(modelLoader, instancesLoaded = modelInstance != null)
 
     // Continuous frames advance the clock while playing. A paused scrub applies the pose
     // immediately and requests one frame, so it also works with rendering on demand (#3718).
@@ -690,7 +701,9 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
                 // The subject stands at the origin and the camera aims at its middle: auto-centring
                 // would move it out of that frame (#3820).
                 autoCenterContent = false,
-                stage = SceneStage(groundShadow = false),
+                // Not a SceneStage: its multisampling leaves the cut-out feathers jagged, FXAA smooths them.
+                surfaceType = SurfaceType.TextureSurface,
+                isOpaque = false,
                 onFrame = { nanos ->
                     firstFrame.onFrame(nanos)
                     if (animator != null && selectedAnim in animationNames.indices && duration > 0f) {
@@ -721,14 +734,14 @@ fun AnimationPhysicsDemo(onBack: () -> Unit) {
                 engine = engine,
                 modelLoader = modelLoader,
                 environmentLoader = environmentLoader,
-                environment = environment,
+                environment = activeEnvironment,
                 cameraNode = cameraNode,
                 cameraManipulator = roundTripCamera,
                 onTouchEvent = { event, hit ->
                     roundTripCamera.touch(event, hit)
                 },
             ) {
-                // Catch the shadow of each animated pose on the same floor.
+                // Transparent directional shadow catcher directly under the animated subject.
                 ShadowGround(
                     size = Size(6f, 0f, 6f),
                     shadowIntensity = if (isDark) SHADOW_INTENSITY_DARK else SHADOW_INTENSITY_LIGHT,
