@@ -215,13 +215,13 @@ Every page below is also served as Markdown: replace the trailing `/` with `.md`
   - [Camera Paths with Playback Controls](https://github.com/sceneview/sceneview/blob/main/samples/recipes/camera-path.md): Build a Jetpack Compose camera flight through 3D rings with SceneView. Place the camera keyframes at the ring centers, add a pause and play button, and let me drag a slider to inspect any frame. (demo: `camera-path`)
   - [Contact Shadow (procedural, works on walls)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/contact-shadow.md): Display a wall-mounted 3D TV model in Jetpack Compose with a soft procedural contact shadow behind it on the wall. (demo: `contact-shadow-preview`)
   - [Custom Geometry](https://github.com/sceneview/sceneview/blob/main/samples/recipes/custom-geometry.md): Draw a trefoil knot in Jetpack Compose with SceneView. Generate a ribbon mesh in Kotlin, give it smooth normals, and update its width with a slider without reloading the geometry. (demo: `custom-geometry`)
-  - [Frame Rate and Node Count](https://github.com/sceneview/sceneview/blob/main/samples/recipes/debug-overlay.md): Show a live frame rate, frame time and sphere count over a SceneView in Jetpack Compose. Switch between 27 and 125 spheres and let the scene stop drawing when the camera rests. (demo: `debug-overlay`)
+  - [Frame Rate and Node Count](https://github.com/sceneview/sceneview/blob/main/samples/recipes/debug-overlay.md): Show a live frame rate, frame time and node count with DebugOverlay inside a Jetpack Compose SceneView. Let the scene stop drawing when the camera rests. (demo: `debug-overlay`)
   - [Editable Model (Drag, Rotate, Scale)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/editable-model.md): Show a 3D model in Jetpack Compose that the user can drag, rotate with two fingers, and pinch to scale, with visual editing feedback. (demo: `camera-gestures`)
   - [Environment Lighting (360° photo or HDR)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/environment-lighting.md): Render a 3D GLB model in Jetpack Compose lit by a 360° panorama photo or an HDR file, with its reflections on the model, the panorama in the background and the shadow of the model on the ground. (demo: `lighting`)
   - [Finger Drawing in 3D](https://github.com/sceneview/sceneview/blob/main/samples/recipes/finger-drawing.md): Build a Jetpack Compose 3D sketchpad with SceneView. Turn each drag into a rounded TubeNode under my finger and let me switch between drawing and orbiting the sketch. (demo: `finger-drawing`)
   - [Ground Shadow Catcher (3D scene)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ground-shadow-catcher.md): Display a 3D GLB model in Jetpack Compose on a transparent background with a soft real cast shadow underneath it and no visible floor.
   - [Tap a Part of a Model](https://github.com/sceneview/sceneview/blob/main/samples/recipes/model-parts.md): Build a Jetpack Compose 3D viewer using SceneView that detects which part of a GLB model was tapped with `onPartTap`, tints that part with `setColor`, shows its name and exact 3D hit coordinates when `hit.isExact` is true, places a marker on the surface, and lets the user reset. (demo: `picking-collision`)
-  - [Model Thumbnails](https://github.com/sceneview/sceneview/blob/main/samples/recipes/model-thumbnails.md): Build a Jetpack Compose gallery of GLB thumbnails with SceneView. Share one offscreen renderer across the grid and handle loading and failed previews in each cell. (demo: `model-thumbnails`)
+  - [Model Thumbnails](https://github.com/sceneview/sceneview/blob/main/samples/recipes/model-thumbnails.md): Show a grid of GLB thumbnails in Jetpack Compose with ModelThumbnail. Share one offscreen renderer and cache across the cells. (demo: `model-thumbnails`)
   - [Display a 3D GLB model in Jetpack Compose (Model Viewer)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/model-viewer.md): Build a Jetpack Compose screen that loads and displays a 3D GLB model the user can orbit, zoom, and pan with touch gestures. (demo: `model-viewer`)
   - [Multi-Model Scene](https://github.com/sceneview/sceneview/blob/main/samples/recipes/multi-model.md): Create a Jetpack Compose 3D scene that loads three GLB models and arranges them at different positions and scales under studio lighting. (demo: `model-viewer`)
   - [Physics Simulation](https://github.com/sceneview/sceneview/blob/main/samples/recipes/physics.md): Build a Jetpack Compose 3D scene where tapping drops spheres that fall under gravity and bounce off a floor. (demo: `rolling-balls`)
@@ -445,10 +445,10 @@ import io.github.sceneview.haptic.rememberHapticFeedback
 import io.github.sceneview.node.DynamicSkyNode
 import io.github.sceneview.node.FogNode
 import io.github.sceneview.node.PhysicsNode   // only to pass `gravity` or `floorProvider`
+import io.github.sceneview.snapshot.ModelThumbnail
 import io.github.sceneview.snapshot.rememberModelSnapshot
 import io.github.sceneview.snapshot.rememberModelThumbnail
-import io.github.sceneview.utils.DebugOverlay
-import io.github.sceneview.utils.rememberDebugStats
+import io.github.sceneview.utils.DebugStats
 import io.github.sceneview.ar.arcore.rememberCameraGeospatialPose
 import io.github.sceneview.ar.arcore.rememberDetectedPlanes
 import io.github.sceneview.ar.arcore.rememberEarthState
@@ -486,7 +486,7 @@ such as `import io.github.sceneview.ar.arcore.cameraImage` for `frame.cameraImag
 - `io.github.sceneview.components`: `PRIORITY_FIRST`, `PRIORITY_DEFAULT`, `PRIORITY_LAST`
 - `io.github.sceneview.material`: `materialOrNull`, `setBaseColorFactor`, `setColor`, `setEmissiveStrength`, `setExternalTexture`, `setMetallicFactor`, `setParameter`, `setRoughnessFactor`, `setSemanticsOpacity`
 - `io.github.sceneview.capture`: `CaptureOverlay`, `PhotoFormat`, `SceneRecorder`, `SceneRecording`, `VideoSettings`, `rememberSceneRecorder`
-- `io.github.sceneview.snapshot`: `ModelSnapshot`, `ModelSnapshotOptions`, `ModelThumbnailState`, `rememberModelSnapshot`, `rememberModelThumbnail`
+- `io.github.sceneview.snapshot`: `ModelThumbnail`, `ModelSnapshot`, `ModelSnapshotOptions`, `ModelThumbnailState`, `rememberModelSnapshot`, `rememberModelThumbnail`
 - `io.github.sceneview.camera`: `CameraAnimator`, `CameraPath`, `CameraPathPlayer`, `CameraPose`, `CameraPoseKeyframe`, `CameraPosePath`, `CameraShot`, `applyPose`
 - `io.github.sceneview.core.model`: `ModelConverter`, `ModelFormat`, `ModelUnit`, `UnsupportedModelFormat`
 - `io.github.sceneview.core.splat`: `SplatCloud`, `SplatParseException`, `SplatParser`
@@ -1593,6 +1593,37 @@ every recomposition). To change such a value later:
 - rebuild the node: `key(value) { ModelNode(…) }`;
 - or keep the node in a plain remembered holder (`apply = { nodeRef[0] = this }`) and change it from a click or effect, as in "Animated model with pause and resume";
 - to resize a model, scale a parent: `Node(scale = Scale(factor)) { ModelNode(modelInstance = it, scaleToUnits = 1f) }`.
+
+### DebugOverlay — frame rate and node count (Android 4.88, experimental)
+
+```kotlin
+@Composable fun DebugOverlay(
+    modifier: Modifier = Modifier,
+    content: (@Composable (DebugStats) -> Unit)? = null,
+)
+```
+
+Write `SceneView { DebugOverlay() }` or `ARSceneView { DebugOverlay() }` with
+`@OptIn(ExperimentalSceneViewApi::class)`. This is a scope member, with no import.
+It counts content nodes and descendants, including nodes inside models. The view's own lights,
+camera, centering pivot and stage are excluded. It samples presented frames four times per second
+and sleeps after showing `idle` (over 1.2 seconds without a frame). A live AR camera normally
+keeps drawing. For a translucent surface use `SurfaceType.TextureSurface` so Compose stays on top.
+
+Use `DebugOverlay { stats -> Text("${stats.nodeCount} nodes") }` for custom UI. Each reading
+(`io.github.sceneview.utils.DebugStats`) has `fps: Float`, `frameTimeMs: Float` (interval between
+presentations), `nodeCount: Int` and `isIdle: Boolean`. Ignore the timing values when idle.
+This replaces the 4.87 sibling overlay, `rememberDebugStats()` and its manual `onFrame` call.
+
+```kotlin
+@OptIn(ExperimentalSceneViewApi::class)
+@Composable
+fun ProfiledARScene() {
+    ARSceneView {
+        DebugOverlay { stats -> Text(if (stats.isIdle) "idle" else "${stats.nodeCount} nodes") }
+    }
+}
+```
 
 ### Node — empty pivot/group
 ```kotlin
@@ -6412,7 +6443,6 @@ from automatic framing. In ARSceneView use `ShadowReceiverPlane(plane = plane)` 
 | `rememberOnGestureListener(...)` | `OnGestureListener` | Gesture callbacks for tap/drag/pinch |
 | `rememberViewNodeManager()` | `ViewNode.WindowManager` | Optional window override for ViewNode from 4.87 |
 | `rememberSceneRecorder()` | `SceneRecorder` | Photo (PixelCopy, JPEG/PNG) and MP4 video (1080p30, optional mic, time limit, watermark) of the rendered scene — pass `recorder.surfaceMirrorer` to the scene (see "Capture the scene") |
-| `rememberDebugStats()` | `DebugStats` | `@ExperimentalSceneViewApi`. Frame rate counter: call `stats.onFrame(it)` from the scene's `onFrame` and show `DebugOverlay(stats)` next to the scene, in the same `Box` |
 | `rememberInfiniteTransition().animatePosition(initialValue, targetValue, animationSpec)` | `State<Position>` | Compose animation of a vector, `import io.github.sceneview.animation.Transition.animatePosition`; also `animateRotation`, `animateScale`, `animateQuaternion`, `animateFloat3`, and all five on `updateTransition(…)` |
 | `rememberSurfaceMirrorer()` | `SurfaceMirrorer` | Lower level: mirror frames to your own encoder surface, no MediaProjection (see "Capture the scene") |
 | `rememberView(engine)` | `View` | Filament view (one per viewport), PBR Neutral tone mapper; disposal frees the view and the `ColorGrading` it built, never one you set (#5232) |
@@ -7390,7 +7420,7 @@ An HDR environment draws its own image behind the model, on the stage too. `crea
 - **Triangle budget**: <100K per model, <200K total scene (mid-tier devices).
 - **Textures**: use KTX2 with Basis Universal, max 2048x2048 on mobile. **WebP glTF textures (`EXT_texture_webp`) work on Android**: Filament's Android prebuilt has no `image/webp` decoder, so `ModelLoader` re-encodes WebP textures to PNG (via Android's own decoder) before handing them to Filament, embedded or in separate `.webp` files beside a `.gltf` — one decode + PNG encode per texture at load time, and no cost at all for a model without WebP. **The web build does the same** — `sceneview-web`'s `loadModel` re-encodes embedded WebP to PNG in the browser before `createAsset` (#3085), with the caveat that partial-alpha texels round-trip with rounding error (canvas 2D stores premultiplied color). Still unsupported on the web, and logged as an actionable `SceneView` error: WebP stored as separate `.webp` files beside a `.gltf`. Prefer PNG/JPEG/KTX2 when you control the asset (#2305, #3085).
 - **Draw calls**: aim for <100 per frame. Merge static geometry in Blender before export.
-- **Lists and grids of models**: show images from `rememberModelThumbnail` and open one live `SceneView` on tap. Every live scene has its own surface, its own model and its own rendering.
+- **Lists and grids of models**: use `ModelThumbnail(path, contentDescription = name)` (Android 4.88) and open one live `SceneView` on tap. Every live scene has its own surface, its own model and its own rendering.
 - **Lights**: 1 directional + IBL covers most cases. Max 2-3 additional point/spot lights.
 - **Post-processing**: SSAO costs the most, bloom less; measure on your target devices with Android GPU Inspector. Disable SSAO on low-end devices.
 - **Compose**: use `remember` for Position/Rotation/Scale — no allocations in composition body.
@@ -8849,29 +8879,39 @@ fun MultiModelScene() {
 
 ### Render a model thumbnail to a Bitmap (no visible view)
 
+On Android 4.88, import `io.github.sceneview.snapshot.ModelThumbnail`. Use it anywhere in Compose,
+outside the scene block. In a grid, each cell can call it directly.
+
 ```kotlin
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import io.github.sceneview.snapshot.ModelSnapshot
 import io.github.sceneview.snapshot.ModelSnapshotOptions
 import io.github.sceneview.snapshot.ModelThumbnailState
-import io.github.sceneview.snapshot.rememberModelSnapshot
-import io.github.sceneview.snapshot.rememberModelThumbnail
 
-// A library grid: every cell asks at once, the snapshot renders them one after the other.
-val paths = listOf("models/helmet.glb", "models/chair.glb", "models/lamp.glb")
-val engine = rememberEngine()
-val snapshot = rememberModelSnapshot(engine)          // one per screen: one queue, one cache
-LazyVerticalGrid(columns = GridCells.Adaptive(96.dp)) {
-    items(paths) { path ->
-        when (val thumbnail = rememberModelThumbnail(snapshot, path, size = 96.dp)) {
-            is ModelThumbnailState.Ready -> Image(thumbnail.bitmap, contentDescription = null)
-            is ModelThumbnailState.Failed -> Text("No preview")   // reason: thumbnail.reason
-            ModelThumbnailState.Loading -> CircularProgressIndicator()
-        }
-    }
-}
+@Composable fun ModelThumbnail(
+    fileLocation: String,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+    options: ModelSnapshotOptions = ModelSnapshotOptions(),
+    snapshot: ModelSnapshot? = null,
+    onState: ((ModelThumbnailState) -> Unit)? = null,
+    loading: (@Composable () -> Unit)? = null,
+    error: (@Composable () -> Unit)? = null,
+)
+```
+
+```kotlin
+import androidx.compose.foundation.layout.size
+import io.github.sceneview.snapshot.ModelSnapshot
+import io.github.sceneview.snapshot.ModelSnapshotOptions
+import io.github.sceneview.snapshot.ModelThumbnail
+import io.github.sceneview.snapshot.rememberModelSnapshot
+
+ModelThumbnail("models/chair.glb", contentDescription = "Chair", Modifier.size(120.dp))
+
+// Optional, above the grid, when the screen already has an engine and loader.
+val shots = rememberModelSnapshot(engine, modelLoader = modelLoader)
+ModelThumbnail("models/lamp.glb", "Lamp", snapshot = shots,
+    loading = { CircularProgressIndicator() }, error = { Text("No preview") })
 
 // Without Compose: a suspend call, from any coroutine (a ViewModel's, a worker's).
 suspend fun shareImages(snapshot: ModelSnapshot): List<Bitmap?> = listOf(
@@ -8884,6 +8924,8 @@ suspend fun shareImages(snapshot: ModelSnapshot): List<Bitmap?> = listOf(
 ```
 
 - **Experimental**: the whole API is `@ExperimentalSceneViewApi` — add `@OptIn(ExperimentalSceneViewApi::class)` where you call it.
+- **Sizing and sharing.** `ModelThumbnail` defaults to 96 dp square and uses the measured pixel dimensions, capped at 1024 px on the longest edge. Without `snapshot` it shares one renderer, queue and cache on the process engine. A cell leaving composition cancels its request. One second after the last cell leaves the renderer and cache are released. A supplied snapshot stays caller-owned.
+- **States.** Pass `onState` to observe each request. Android Studio previews show only the loading placeholder. For the image state alone, `rememberModelThumbnail(snapshot, path, size = 96.dp)` still works.
 - **Framing is automatic**: the model's bounding box is fitted whole into the picture, `padding` (default 8 %) of the frame on each side, seen from `yawDegrees`/`pitchDegrees` (default 30°/20°: three-quarter, slightly from above) through a `focalLength` lens (default 40 mm). Nothing to measure.
 - **Transparent background**: an immutable `ARGB_8888` bitmap, premultiplied alpha — composite it on any card.
 - **Explicit failures**: a model that cannot be loaded, an empty or non-finite bounding box, positions quantized with `KHR_mesh_quantization` (gltfio reports their box un-dequantized, ~32767× too large), a fully transparent image or a timeout (the GPU backend executing nothing for 30 s, or an executed frame never reaching the image — a merely slow backend only delays it) give `Failed(reason)` in Compose and `null` from `snapshot()`, logged under the `ModelSnapshot` tag and never cached. A failed cell is not retried until its file, size or options change.

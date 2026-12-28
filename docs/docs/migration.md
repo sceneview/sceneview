@@ -31,7 +31,7 @@ support the project on [Open Collective](https://opencollective.com/sceneview).
 
 ## SceneView 4.87.x → 4.88 (Android)
 
-### Confirmed taps
+### Tap to place, or to pick ([#6285](https://github.com/sceneview/sceneview/pull/6285))
 
 Replace the saved frame and placement listener with `ARSceneView(onTap = { hit -> hit.createAnchorOrNull()?.let { anchors.add(it) } })`.
 See [one object per tap](recipes/tap-to-place-ar-compose.md) for the anchor list and the floor filter.
@@ -40,6 +40,12 @@ In both scenes, existing listeners still work. If the last argument was a positi
 lambda inside the parentheses, name it `content =` or move it outside the parentheses.
 Use `SceneView(onTap = { hit -> println(hit.node?.name to hit.worldPosition) })` for a 3D pick.
 For a custom ray, a centre reticle or depth-only placement, keep your own hit test.
+
+### Frame stats and model thumbnails
+
+- Replace `rememberDebugStats()`, its `onFrame` call and the sibling `DebugOverlay(stats)` with [`DebugOverlay()`](recipes/debug-overlay.md) inside `SceneView` or `ARSceneView`. Remove the utility imports. Custom displays use `DebugOverlay { stats -> … }` and read `stats.isIdle` as a property.
+- The content of `SceneView { }` and `ARSceneView { }` is laid out over the surface. A `Text` written there, in a scene placed in a `Column`, used to land below the scene: it now shows on top of it.
+- For an image, replace the thumbnail state switch with [`ModelThumbnail(path, contentDescription = name, modifier)`](recipes/model-thumbnails.md). The lower-level snapshot functions remain available.
 
 ### Play a camera path
 

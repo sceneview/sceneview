@@ -266,13 +266,20 @@ describe("3D samples", () => {
   it("Android 3D samples render in a SceneView or offscreen for thumbnails", () => {
     for (const id of android3dIds) {
       if (id === "model-thumbnails") {
-        expect(SAMPLES[id].code).toContain("rememberModelSnapshot(");
-        expect(SAMPLES[id].code).toContain("rememberModelThumbnail(");
+        expect(SAMPLES[id].code).toContain("import io.github.sceneview.snapshot.ModelThumbnail");
+        expect(SAMPLES[id].code).toContain("ModelThumbnail(");
+        expect(SAMPLES[id].code).not.toMatch(/rememberEngine|rememberModel|BoxWithConstraints/);
         expect(SAMPLES[id].code).not.toContain("SceneView(");
       } else {
         expect(SAMPLES[id].code, id).toContain("SceneView(");
       }
     }
+  });
+
+  it("uses the scene's own frame and node counters", () => {
+    const { code } = SAMPLES["debug-overlay"];
+    expect(code).toMatch(/SceneView\(.*\) \{\s+DebugOverlay\(\)/);
+    expect(code).not.toMatch(/import .*DebugOverlay|rememberDebugStats|onFrame|nodeCount/);
   });
 
   it("all iOS 3D samples contain SceneView in code", () => {

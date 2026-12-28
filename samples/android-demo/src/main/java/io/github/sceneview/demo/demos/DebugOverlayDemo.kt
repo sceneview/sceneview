@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalSceneViewApi::class) // DebugStats
+@file:OptIn(ExperimentalSceneViewApi::class) // DebugOverlay
 
 package io.github.sceneview.demo.demos
 
@@ -91,8 +91,6 @@ import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberSceneCameraState
 import io.github.sceneview.sample.LifecycleAwareLaunchedEffect
 import io.github.sceneview.sample.rememberMaterialInstance
-import io.github.sceneview.utils.DebugStats
-import io.github.sceneview.utils.rememberDebugStats
 import io.github.sceneview.verticalFovDegreesForFocalLength
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -102,9 +100,9 @@ import kotlinx.coroutines.isActive
  * rate, and a test that grows the block from 1 to 1 000 spheres.
  *
  * What it shows a developer:
- * - **Reading the frame rate costs no frame.** `onFrame` feeds [DebugStats], which holds plain
- *   fields, and [DebugOverlayHud] looks at them four times a second. Compose state written from
- *   `onFrame` would recompose the screen on every frame to show its own frame rate.
+ * - **Reading the frame rate costs no frame.** [SceneScope.DebugOverlay] samples the scene
+ *   four times a second while it draws. Its custom content sends the reading to the scaffold's
+ *   top slot so the card and the scene agree on the space available for the spheres.
  * - **A scene at rest renders nothing.** The reading then says "idle". The card that says it keeps
  *   its height, because the scene is framed in the room the card leaves: see [DebugOverlayHud].
  * - [fitCameraToBounds] frames the completed block, so adding spheres never moves the camera.
@@ -127,7 +125,7 @@ fun DebugOverlayDemo(onBack: () -> Unit) {
     val engine = rememberEngine()
     val materialLoader = rememberMaterialLoader(engine)
     val firstFrame = rememberFirstFrameState(engine)
-    val stats = rememberDebugStats()
+    val hud = remember { mutableStateOf(HudReading()) }
     val camera = rememberSceneCameraState()
 
     var firstSlowCount by remember { mutableIntStateOf(0) }
@@ -141,7 +139,8 @@ fun DebugOverlayDemo(onBack: () -> Unit) {
         var candidateCount = 0
         while (stressRunning) {
             measuredCount = currentCount
-            if (stats.fps > 0f && stats.fps < 55f) {
+            val reading = hud.value
+            if (!reading.isIdle && reading.fps > 0f && reading.fps < 55f) {
                 if (slowSamples == 0) candidateCount = currentCount
                 slowSamples++
                 if (slowSamples >= 3 && firstSlowCount == 0) firstSlowCount = candidateCount
@@ -246,9 +245,8 @@ fun DebugOverlayDemo(onBack: () -> Unit) {
         },
         topOverlay = {
             DebugOverlayHud(
-                stats = stats,
+                reading = hud.value,
                 fpsHistory = fpsHistory,
-                fpsCursor = fpsCursor,
                 compact = compactHeight || LocalDensity.current.fontScale > 1f,
                 modifier = Modifier
                     .align(Alignment.Start)
@@ -362,13 +360,21 @@ fun DebugOverlayDemo(onBack: () -> Unit) {
                 ),
                 contentPadding = frame.contentPadding,
                 autoCenterContent = false,
-                onFrame = { frameTimeNanos ->
-                    firstFrame.onFrame(frameTimeNanos)
-                    stats.onFrame(frameTimeNanos, nodeCount = currentCount)
-                    fpsHistory[fpsCursor.head] = stats.fps
-                    fpsCursor.advance(fpsHistory.size)
-                },
+                onFrame = firstFrame.onFrame,
             ) {
+                DebugOverlay { stats ->
+                    LaunchedEffect(stats) {
+                        if (!stats.isIdle) {
+                            fpsHistory[fpsCursor.head] = stats.fps
+                            fpsCursor.advance(fpsHistory.size)
+                        }
+                        // The benchmark reports spheres only. Its one other content node is the shadow.
+                        hud.value = HudReading(
+                            stats.fps, stats.frameTimeMs, (stats.nodeCount - 1).coerceAtLeast(0),
+                            stats.isIdle, fpsCursor.head, fpsCursor.size,
+                        )
+                    }
+                }
                 LatticeShadow(lattice, currentCount, if (isDark) SHADOW_ON_DARK else SHADOW_ON_LIGHT)
                 repeat(currentCount) { i ->
                     key(i) {
@@ -404,7 +410,7 @@ private fun SceneScope.LatticeShadow(lattice: DebugOverlayLattice, count: Int, i
     )
 }
 
-/** Where the next frame rate goes in the history: plain fields, written on every rendered frame. */
+/** Where the next frame rate goes in the history: plain fields, written on each live reading. */
 private class FpsCursor {
     var head = 0
         private set
@@ -438,17 +444,16 @@ private fun DebugStatusPill(text: String, announce: Boolean) {
 
 /** What the card shows, as last read. */
 private data class HudReading(
-    val fps: Float,
-    val frameTimeMs: Float,
-    val nodeCount: Int,
-    val isIdle: Boolean,
-    val historyHead: Int,
-    val historySize: Int,
+    val fps: Float = 0f,
+    val frameTimeMs: Float = 0f,
+    val nodeCount: Int = 0,
+    val isIdle: Boolean = true,
+    val historyHead: Int = 0,
+    val historySize: Int = 0,
 )
 
 /**
- * The live card. It reads [stats] four times a second and is only drawn again when a value changed:
- * over a scene at rest, none does.
+ * The live card. The scene sends a final idle reading before going to sleep.
  *
  * Its height never depends on what it says: a line per reading, in every language and text size.
  * The scaffold measures the card and the scene is framed in the room it leaves, so a card that took
@@ -456,23 +461,11 @@ private data class HudReading(
  */
 @Composable
 private fun DebugOverlayHud(
-    stats: DebugStats,
+    reading: HudReading,
     fpsHistory: FloatArray,
-    fpsCursor: FpsCursor,
     compact: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    fun read() = HudReading(
-        stats.fps, stats.frameTimeMs, stats.nodeCount, stats.isIdle(), fpsCursor.head, fpsCursor.size,
-    )
-    var reading by remember { mutableStateOf(read()) }
-    LifecycleAwareLaunchedEffect(Unit) {
-        while (true) {
-            reading = read()
-            delay(250)
-        }
-    }
-
     val chrome = LocalStageChrome.current
     val shape = RoundedCornerShape(SceneViewTokens.Radius.md)
     val isIdle = reading.isIdle

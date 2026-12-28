@@ -30,6 +30,21 @@ describe("withKotlinImports", () => {
     );
   });
 
+  it("imports a thumbnail but leaves the debug overlay on the scene scope", () => {
+    const code = withKotlinImports(
+      block(
+        "@Composable",
+        "fun Screen() {",
+        '    ModelThumbnail("models/chair.glb", "Chair")',
+        "    SceneView { DebugOverlay { stats: DebugStats -> Text(stats.fps.toString()) } }",
+        "}"
+      )
+    );
+    expect(code).toContain("import io.github.sceneview.snapshot.ModelThumbnail");
+    expect(code).toContain("import io.github.sceneview.utils.DebugStats");
+    expect(code).not.toMatch(/import .*DebugOverlay/);
+  });
+
   it("keeps the block's own choice for a name", () => {
     const own = block(
       "import android.graphics.Color // not the one of Compose",

@@ -96,5 +96,3 @@ node.PhysicsNodeKt.PhysicsNode/7
 node.ReflectionProbeNodeKt.ReflectionProbeNode/6
 snapshot.ModelSnapshotKt.rememberModelSnapshot/3
 snapshot.ModelSnapshotKt.rememberModelThumbnail/4
-utils.DebugOverlayKt.DebugOverlay/2
-utils.DebugOverlayKt.rememberDebugStats/0

@@ -1053,6 +1053,24 @@ describe("migration/old-api", () => {
     expect(hasRule(`scene.addEntity(entity)`, RULE)).toBe(false);
   });
 
+  it("shows how the debug overlay is written since the scene feeds it", () => {
+    const old = `val stats = rememberDebugStats()
+SceneView(onFrame = { stats.onFrame(it, childNodes.size) }) { }
+DebugOverlay(stats = stats)`;
+    const [gone, parameter, ...others] = validateCode(old).filter(
+      ({ severity }) => severity === "error"
+    );
+    expect(others).toEqual([]);
+    expect(gone).toMatchObject({ rule: RULE, line: 1 });
+    expect(gone.message).toContain("`DebugOverlay()` inside `SceneView { }`");
+    expect(parameter).toMatchObject({ rule: "symbols/unknown-parameter", line: 3 });
+    expect(validateCode("SceneView { DebugOverlay() }")).toEqual([]);
+    // An app may have its own.
+    expect(hasRule("fun rememberDebugStats() = 1\nval stats = rememberDebugStats()", RULE)).toBe(
+      false
+    );
+  });
+
   it("fires on TransformableNode", () => {
     expect(hasRule(`val node = TransformableNode(system)`, RULE)).toBe(true);
   });

@@ -420,29 +420,39 @@ fun MultiModelScene() {
 
 ### Render a model thumbnail to a Bitmap (no visible view)
 
+On Android 4.88, import `io.github.sceneview.snapshot.ModelThumbnail`. Use it anywhere in Compose,
+outside the scene block. In a grid, each cell can call it directly.
+
 ```kotlin
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import io.github.sceneview.snapshot.ModelSnapshot
 import io.github.sceneview.snapshot.ModelSnapshotOptions
 import io.github.sceneview.snapshot.ModelThumbnailState
-import io.github.sceneview.snapshot.rememberModelSnapshot
-import io.github.sceneview.snapshot.rememberModelThumbnail
 
-// A library grid: every cell asks at once, the snapshot renders them one after the other.
-val paths = listOf("models/helmet.glb", "models/chair.glb", "models/lamp.glb")
-val engine = rememberEngine()
-val snapshot = rememberModelSnapshot(engine)          // one per screen: one queue, one cache
-LazyVerticalGrid(columns = GridCells.Adaptive(96.dp)) {
-    items(paths) { path ->
-        when (val thumbnail = rememberModelThumbnail(snapshot, path, size = 96.dp)) {
-            is ModelThumbnailState.Ready -> Image(thumbnail.bitmap, contentDescription = null)
-            is ModelThumbnailState.Failed -> Text("No preview")   // reason: thumbnail.reason
-            ModelThumbnailState.Loading -> CircularProgressIndicator()
-        }
-    }
-}
+@Composable fun ModelThumbnail(
+    fileLocation: String,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+    options: ModelSnapshotOptions = ModelSnapshotOptions(),
+    snapshot: ModelSnapshot? = null,
+    onState: ((ModelThumbnailState) -> Unit)? = null,
+    loading: (@Composable () -> Unit)? = null,
+    error: (@Composable () -> Unit)? = null,
+)
+```
+
+```kotlin
+import androidx.compose.foundation.layout.size
+import io.github.sceneview.snapshot.ModelSnapshot
+import io.github.sceneview.snapshot.ModelSnapshotOptions
+import io.github.sceneview.snapshot.ModelThumbnail
+import io.github.sceneview.snapshot.rememberModelSnapshot
+
+ModelThumbnail("models/chair.glb", contentDescription = "Chair", Modifier.size(120.dp))
+
+// Optional, above the grid, when the screen already has an engine and loader.
+val shots = rememberModelSnapshot(engine, modelLoader = modelLoader)
+ModelThumbnail("models/lamp.glb", "Lamp", snapshot = shots,
+    loading = { CircularProgressIndicator() }, error = { Text("No preview") })
 
 // Without Compose: a suspend call, from any coroutine (a ViewModel's, a worker's).
 suspend fun shareImages(snapshot: ModelSnapshot): List<Bitmap?> = listOf(
@@ -455,6 +465,8 @@ suspend fun shareImages(snapshot: ModelSnapshot): List<Bitmap?> = listOf(
 ```
 
 - **Experimental**: the whole API is `@ExperimentalSceneViewApi` — add `@OptIn(ExperimentalSceneViewApi::class)` where you call it.
+- **Sizing and sharing.** `ModelThumbnail` defaults to 96 dp square and uses the measured pixel dimensions, capped at 1024 px on the longest edge. Without `snapshot` it shares one renderer, queue and cache on the process engine. A cell leaving composition cancels its request. One second after the last cell leaves the renderer and cache are released. A supplied snapshot stays caller-owned.
+- **States.** Pass `onState` to observe each request. Android Studio previews show only the loading placeholder. For the image state alone, `rememberModelThumbnail(snapshot, path, size = 96.dp)` still works.
 - **Framing is automatic**: the model's bounding box is fitted whole into the picture, `padding` (default 8 %) of the frame on each side, seen from `yawDegrees`/`pitchDegrees` (default 30°/20°: three-quarter, slightly from above) through a `focalLength` lens (default 40 mm). Nothing to measure.
 - **Transparent background**: an immutable `ARGB_8888` bitmap, premultiplied alpha — composite it on any card.
 - **Explicit failures**: a model that cannot be loaded, an empty or non-finite bounding box, positions quantized with `KHR_mesh_quantization` (gltfio reports their box un-dequantized, ~32767× too large), a fully transparent image or a timeout (the GPU backend executing nothing for 30 s, or an executed frame never reaching the image — a merely slow backend only delays it) give `Failed(reason)` in Compose and `null` from `snapshot()`, logged under the `ModelSnapshot` tag and never cached. A failed cell is not retried until its file, size or options change.

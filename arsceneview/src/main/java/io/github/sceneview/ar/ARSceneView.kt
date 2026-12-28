@@ -80,6 +80,7 @@ import com.google.ar.core.TrackingState
 import io.github.sceneview.EngineRenderInvalidators
 import io.github.sceneview.FrameRateGate
 import io.github.sceneview.ProvideSceneAudio
+import io.github.sceneview.ProvideSceneStats
 import io.github.sceneview.ProvideViewNodeHost
 import io.github.sceneview.SceneScope
 import io.github.sceneview.RenderInvalidator
@@ -1675,6 +1676,34 @@ fun ARSceneView(
             )
         }
 
+        // ── DSL content ───────────────────────────────────────────────────────────────────────────────
+
+        // Keep this after the session-closing `DisposableEffect(lifecycle)` above: Compose forgets the
+        // content first, so its disposals still see an open session. `Compat2xARChildNodes` releases
+        // the 2.x `childNodes` anchors there; composed earlier, they would be detached through a closed
+        // session (#5216, crash class of #4026).
+        ProvideViewNodeHost(
+            viewNodeWindowManager, lifecycle, cameraNode,
+            trackedSession = { cameraNode.trackedSession },
+        ) {
+            if (content == null) return@ProvideViewNodeHost
+            val scope = remember(engine, modelLoader, materialLoader, environmentLoader, nodeManager) {
+                ARSceneScope(
+                    engine = engine,
+                    modelLoader = modelLoader,
+                    materialLoader = materialLoader,
+                    environmentLoader = environmentLoader,
+                    _nodes = scopeChildNodes,
+                    // Synchronous detach — see ARSceneScope KDoc on `nodeRemover`.
+                    nodeRemover = nodeManager::removeNode,
+                    groundContacts = groundContacts,
+                )
+            }
+            ProvideSceneStats(frameRateGate, frameActivity) {
+                sceneRenderer.ProvideSceneAudio(cameraNode, lifecycle) { scope.content() }
+            }
+        }
+
         // Compose draws above either surface type. Leave translucent/custom-background views
         // alone; permission and availability overlays below must remain above this cover.
         if (isOpaque && cameraStream != null && cameraCoverVisible(presentedCameraFrameCount)) {
@@ -1699,32 +1728,6 @@ fun ARSceneView(
         if (denial == null && availability == null) {
             ARCameraInUseOverlay(arCore.isCameraInUseByAnotherSession)
         }
-    }
-
-    // ── DSL content ───────────────────────────────────────────────────────────────────────────────
-
-    // Keep this after the session-closing `DisposableEffect(lifecycle)` above: Compose forgets the
-    // content first, so its disposals still see an open session. `Compat2xARChildNodes` releases
-    // the 2.x `childNodes` anchors there; composed earlier, they would be detached through a closed
-    // session (#5216, crash class of #4026).
-    ProvideViewNodeHost(
-        viewNodeWindowManager, lifecycle, cameraNode,
-        trackedSession = { cameraNode.trackedSession },
-    ) {
-        if (content == null) return@ProvideViewNodeHost
-        val scope = remember(engine, modelLoader, materialLoader, environmentLoader, nodeManager) {
-            ARSceneScope(
-                engine = engine,
-                modelLoader = modelLoader,
-                materialLoader = materialLoader,
-                environmentLoader = environmentLoader,
-                _nodes = scopeChildNodes,
-                // Synchronous detach — see ARSceneScope KDoc on `nodeRemover`.
-                nodeRemover = nodeManager::removeNode,
-                groundContacts = groundContacts,
-            )
-        }
-        sceneRenderer.ProvideSceneAudio(cameraNode, lifecycle) { scope.content() }
     }
 }
 

@@ -69,7 +69,7 @@ More recipes
 
 - [**Camera Paths with Playback Controls**](recipes/camera-path.md) Fly a camera through a row of gates and scrub back to any point in the flight.
 - [**Custom Geometry**](recipes/custom-geometry.md) Build a knotted ribbon from vertices and triangles and change its width as you drag.
-- [**Frame Rate and Node Count**](recipes/debug-overlay.md) Watch the frame rate as you add 3D objects and see when rendering goes idle.
+- [**Frame Rate and Node Count**](recipes/debug-overlay.md) Watch the frame rate and node count and see when rendering goes idle.
 - [**Finger Drawing in 3D**](recipes/finger-drawing.md) Draw a stroke with one finger, orbit it, then draw from another angle.
 - [**Model Thumbnails**](recipes/model-thumbnails.md) Show each GLB of a library as a transparent image in a Compose grid.
 - [**Spatial Audio**](recipes/spatial-audio.md) Hear a bell cross from left to right with a moving ball.
@@ -1187,7 +1187,7 @@ fun FaceFilterScreen() {
 
 Wrap the `SceneView` in a fixed-height container inside a `LazyColumn` (use `surfaceType = SurfaceType.TextureSurface` so it scrolls inline inside `Card`s).
 
-Every live scene has its own surface, its own model and its own rendering. For more than a few products, show images from [`rememberModelThumbnail`](cheatsheet.md#thumbnails-off-screen-no-view) and open one live viewer on tap.
+Every live scene has its own surface, its own model and its own rendering. For more than a few products, use [`ModelThumbnail`](recipes/model-thumbnails.md) and open one live viewer on tap.
 
 ```kotlin
 import androidx.compose.foundation.layout.Column

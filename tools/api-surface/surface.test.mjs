@@ -243,6 +243,8 @@ function checkCoverage(t, ref) {
     assert.match(viewNode, /rotation:Rotation\?=null/);
     assert.match(viewNode, /unlit:Boolean=true/);
     assert.match(viewNode, /viewContent:@Composable \(\)->Unit\)$/);
+    assert.match(text, /fun ModelThumbnail\(fileLocation:String,contentDescription:String\?,modifier:Modifier=/);
+    assert.match(text, /fun DebugOverlay\(modifier:Modifier=Modifier,/);
     assert.doesNotMatch(text, /fun (?:Wall)?PlacementScene\(/);
     assert.deepEqual(remaining.map(key).sort(), [...exclusions].sort(), "Review new or removed calls");
   }

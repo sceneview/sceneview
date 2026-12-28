@@ -543,6 +543,10 @@ public final class io/github/sceneview/SceneFrameActivity {
 	public final fun setRoots (Ljava/util/List;)V
 }
 
+public final class io/github/sceneview/SceneFrameActivityKt {
+	public static final fun ProvideSceneStats (Lio/github/sceneview/FrameRateGate;Lio/github/sceneview/SceneFrameActivity;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;I)V
+}
+
 public final class io/github/sceneview/SceneFrameDispatch {
 	public static final field $stable I
 	public fun <init> ()V
@@ -647,6 +651,7 @@ public class io/github/sceneview/SceneScope {
 	public final fun CubeNode-x4i-56E (Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;JFFLdev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
 	public final fun CylinderNode (FFLdev/romainguy/kotlin/math/Float3;ILcom/google/android/filament/MaterialInstance;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
 	public final fun CylinderNode-_7wVvh8 (FFLdev/romainguy/kotlin/math/Float3;IJFFLdev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
+	public final fun DebugOverlay (Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
 	public final fun GeometryNode (Lio/github/sceneview/geometries/Geometry;Lcom/google/android/filament/MaterialInstance;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
 	public final fun GeometryNode-DIANMbU (Lio/github/sceneview/geometries/Geometry;JFFLdev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
 	public final fun ImageNode (ILdev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
@@ -4534,6 +4539,10 @@ public final class io/github/sceneview/snapshot/ModelSnapshotOptions {
 public final class io/github/sceneview/snapshot/ModelSnapshotOptions$Companion {
 }
 
+public final class io/github/sceneview/snapshot/ModelThumbnailKt {
+	public static final fun ModelThumbnail (Ljava/lang/String;Ljava/lang/String;Landroidx/compose/ui/Modifier;Lio/github/sceneview/snapshot/ModelSnapshotOptions;Lio/github/sceneview/snapshot/ModelSnapshot;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
+}
+
 public abstract interface class io/github/sceneview/snapshot/ModelThumbnailState {
 	public fun bitmapOrNull ()Landroidx/compose/ui/graphics/ImageBitmap;
 }
@@ -4708,19 +4717,10 @@ public final class io/github/sceneview/utils/DebugOverlayKt {
 
 public final class io/github/sceneview/utils/DebugStats {
 	public static final field $stable I
-	public static final field Companion Lio/github/sceneview/utils/DebugStats$Companion;
-	public static final field IDLE_AFTER_MS J
-	public fun <init> ()V
 	public final fun getFps ()F
 	public final fun getFrameTimeMs ()F
 	public final fun getNodeCount ()I
-	public final fun isIdle (J)Z
-	public static synthetic fun isIdle$default (Lio/github/sceneview/utils/DebugStats;JILjava/lang/Object;)Z
-	public final fun onFrame (JI)V
-	public static synthetic fun onFrame$default (Lio/github/sceneview/utils/DebugStats;JIILjava/lang/Object;)V
-}
-
-public final class io/github/sceneview/utils/DebugStats$Companion {
+	public final fun isIdle ()Z
 }
 
 public final class io/github/sceneview/utils/DetachedSurfaceTextureKt {
