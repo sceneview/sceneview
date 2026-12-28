@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.google.android.filament.LightManager
 import com.google.android.filament.View
@@ -91,6 +92,7 @@ import io.github.sceneview.rememberScene
 import io.github.sceneview.rememberView
 import io.github.sceneview.sample.ui.LabeledSlider
 import io.github.sceneview.demo.demos.internal.formatMeasureLength
+import kotlin.math.roundToInt
 
 /**
  * **Lighting**: one subject on one stage, lit three ways.
@@ -247,17 +249,22 @@ fun LightingDemo(onBack: () -> Unit) {
         LightingRig.Studio -> STUDIO_IBL_INTENSITY
         LightingRig.Sun -> SUN_IBL_INTENSITY
     }
-    // Read here, not inside the `SideEffect` lambda (#3718).
+    // Read here: nothing runs the `SideEffect` again when a state only it reads changes (#3718).
     val cameraSensitivity = LightingStage.sensitivityFor(exposure)
+    val ambientOcclusion = ssaoEnabled
+    val multiSampling = msaaEnabled
+    val antiAliasing = if (fxaaEnabled) AntiAliasing.FXAA else AntiAliasing.NONE
+    val dithering = if (ditheringEnabled) Dithering.TEMPORAL else Dithering.NONE
+    val foggy = fogEnabled
     SideEffect {
         if (cameraNode.far != LightingStage.STAGE_FAR) cameraNode.far = LightingStage.STAGE_FAR
-        if (!fogEnabled) view.fogOptions = view.fogOptions.also { it.enabled = false }
-        view.ambientOcclusionOptions = view.ambientOcclusionOptions.apply { enabled = ssaoEnabled }
+        if (!foggy) view.fogOptions = view.fogOptions.also { it.enabled = false }
+        view.ambientOcclusionOptions = view.ambientOcclusionOptions.apply { enabled = ambientOcclusion }
         view.multiSampleAntiAliasingOptions = view.multiSampleAntiAliasingOptions.apply {
-            enabled = msaaEnabled
+            enabled = multiSampling
         }
-        view.antiAliasing = if (fxaaEnabled) AntiAliasing.FXAA else AntiAliasing.NONE
-        view.dithering = if (ditheringEnabled) Dithering.TEMPORAL else Dithering.NONE
+        view.antiAliasing = antiAliasing
+        view.dithering = dithering
         stage.environment.indirectLight?.let { light ->
             light.setRotation(LightingStage.iblRotation(effectiveRotation))
             light.intensity = iblIntensity
@@ -306,14 +313,18 @@ fun LightingDemo(onBack: () -> Unit) {
             LightingRig.Image -> stringResource(
                 R.string.demo_lighting_status_image,
                 stringResource(activeStage.environmentOption.label),
-                environmentRotation.toInt(),
+                effectiveRotation.roundToInt(),
             )
-            LightingRig.Studio -> stringResource(
-                R.string.demo_lighting_status_studio,
-                stringResource(keyColor.label),
-                (keyIntensity / 1000f).toInt(),
-                1 + (if (fillEnabled) 1 else 0) + (if (rimEnabled) 1 else 0),
-            )
+            LightingRig.Studio -> {
+                val lights = 1 + (if (fillEnabled) 1 else 0) + (if (rimEnabled) 1 else 0)
+                pluralStringResource(
+                    R.plurals.demo_lighting_status_studio,
+                    lights,
+                    stringResource(keyColor.label),
+                    (keyIntensity / 1000f).toInt(),
+                    lights,
+                )
+            }
             LightingRig.Sun -> stringResource(
                 R.string.demo_lighting_status_sun,
                 formatSolarTime(activeStage.hour, timeFormat),

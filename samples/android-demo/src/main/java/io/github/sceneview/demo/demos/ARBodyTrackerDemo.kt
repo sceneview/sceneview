@@ -118,7 +118,9 @@ fun ARBodyTrackerDemo(onBack: () -> Unit) {
 
     val shallowCue = stringResource(R.string.demo_squat_voice_shallow)
     val voice = remember { SquatVoice(context, shallowCue) }
-    SideEffect { voice.enabled = voiceOn }
+    // Read here: nothing runs a `SideEffect` again when a state only it reads changes.
+    val speaks = voiceOn
+    SideEffect { voice.enabled = speaks }
 
     var latest by remember { mutableStateOf(SquatFrame(BodyPose(emptyMap()), SquatCoachState())) }
     val pipeline = remember {

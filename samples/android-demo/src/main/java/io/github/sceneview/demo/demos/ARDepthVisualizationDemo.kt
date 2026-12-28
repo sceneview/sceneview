@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -382,12 +383,14 @@ private fun DemoBottomOverlayScope.MlDepthCard(state: MlDepthState, downloadProg
             } else {
                 stringResource(R.string.demo_ar_depth_ml_preparing)
             }
-            is MlDepthState.WaitingForAnchors -> stringResource(R.string.demo_ar_depth_ml_waiting, state.anchors)
+            is MlDepthState.WaitingForAnchors ->
+                pluralStringResource(R.plurals.demo_ar_depth_ml_waiting, state.anchors, state.anchors)
             is MlDepthState.Running -> if (state.stats.holding) {
                 stringResource(R.string.demo_ar_depth_ml_holding)
             } else {
-                stringResource(
-                    R.string.demo_ar_depth_ml_running,
+                pluralStringResource(
+                    R.plurals.demo_ar_depth_ml_running,
+                    state.stats.inliers,
                     state.stats.medianInferenceMs.roundToInt(),
                     state.stats.publishedHz,
                     state.stats.inliers,

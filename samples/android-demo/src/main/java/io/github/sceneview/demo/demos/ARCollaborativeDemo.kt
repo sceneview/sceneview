@@ -53,6 +53,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
@@ -216,7 +217,7 @@ fun ARCollaborativeDemo(onBack: () -> Unit) {
         peekHeader = if (syncedCount == 0) {
             stringResource(R.string.demo_ar_collaborative_hint)
         } else {
-            stringResource(R.string.demo_ar_collaborative_synced, syncedCount)
+            pluralStringResource(R.plurals.demo_ar_collaborative_synced, syncedCount, syncedCount)
         },
         dock = CollaborativePiece.entries.map { piece ->
             val label = stringResource(R.string.demo_ar_collaborative_stool, piece.label)
