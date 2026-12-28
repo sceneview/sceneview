@@ -64,9 +64,23 @@ Inside `SceneView`, the scope provides `modelLoader` and the `ModelNode` composa
 No node import is needed. `io.github.sceneview.node.ModelNode` is the underlying class.
 The path overload uses the scene's loader. Each call owns its own instance, even in a loop.
 The default HTTP cache shares the download. Change the path without `key(path)` to keep the last
-model while loading and on failure. Keep the path for `animationName`, `onPartTap` and `apply`.
+model while loading and on failure. Both forms take `animationName`, `onPartTap` and `apply`.
 Before 4.88 or to share the instance with the screen, import `io.github.sceneview.rememberModelInstance` and use
 `rememberModelInstance(modelLoader, path)?.let { ModelNode(modelInstance = it) }`.
+
+**Trailing blocks on Android from 4.88**
+
+| Call | What the block does |
+|---|---|
+| `ModelNode(path) { … }` or `ModelNode(instance) { … }` | Adds children and hotspots in `ModelScope`. |
+| `SplatNode(path) { … }` | Adds children in `NodeScope`. |
+| `AutoPlacementScene(path) { … }` | Adds children and hotspots to the placed model in `ModelScope`. |
+| `AutoPlacementScene(assetReady = ready) { placement -> … }` | Builds the placed content from an `AutoPlacementResult`. |
+| `ModelThumbnail(path, description) { … }` | Shows the error UI. Prefer `error = { … }` for clarity. |
+| `DebugOverlay { stats -> … }` | Draws a custom display of frame statistics. |
+| `Hotspot(position, text) { open -> … }` | Reports when the note opens or closes. |
+
+Use `onState = { state -> … }` for file loading and `onPartTap = { hit -> … }` for model parts.
 
 From 4.84, `stage = SceneStage.Studio` puts the model in your screen: its background shows behind
 the model, a soft shadow grounds it and the camera starts three-quarters above it. Without it, and
@@ -359,7 +373,7 @@ import io.github.sceneview.ar.xr.XrHandNode
 
 **Classes, functions and extensions, by package.** An extension needs its import like any function,
 such as `import io.github.sceneview.ar.arcore.cameraImage` for `frame.cameraImage()`.
-- `io.github.sceneview` (3D, with the imports above): `rememberARView`, `rememberCameraNode`, `rememberCollisionSystem`, `rememberEnvironment`, `rememberEnvironmentLoader`, `rememberFillLightNode`, `rememberMainLightNode`, `rememberMaterialLoader`, `rememberMediaPlayer`, `rememberRenderer`, `rememberRenderInvalidator`, `rememberScene`, `loadSplatCloud`, `rememberSplatCloud`, `rememberView`, `rememberViewNodeManager`, `Aabb`, `AssetLoadState`, `CameraFit`, `CinematicCameraProfile`, `CinematicHero`, `DEFAULT_FRAMING_ELEVATION_DEGREES`, `DEFAULT_FRAMING_FILL`, `DEFAULT_FRAMING_PADDING`, `DimensionMarks`, `DimensionMarksDefaults`, `DimensionTagClearance`, `ExperimentalSceneViewApi`, `FitMode`, `FrameRatePolicy`, `MediaPlayerState`, `NodeScope`, `RenderInvalidator`, `RenderQuality`, `SceneAutoFitState`, `SceneCameraState`, `SceneRenderer`, `SceneScope`, `SurfaceType`, `ViewportPadding`, `applyRenderQuality`, `createDefaultCameraManipulator`, `createEnvironment`, `fitCameraToBounds`, `fitDistanceForBounds`, `fitDistanceForContent`, `fitToBounds`, `frameToBounds`, `frameToContent`, `safeDestroyGeometry`, `toAabb`, `verticalFovDegreesForFocalLength`
+- `io.github.sceneview` (3D, with the imports above): `rememberARView`, `rememberCameraNode`, `rememberCollisionSystem`, `rememberEnvironment`, `rememberEnvironmentLoader`, `rememberFillLightNode`, `rememberMainLightNode`, `rememberMaterialLoader`, `rememberMediaPlayer`, `rememberRenderer`, `rememberRenderInvalidator`, `rememberScene`, `loadSplatCloud`, `rememberSplatCloud`, `rememberView`, `rememberViewNodeManager`, `Aabb`, `AssetLoadState`, `CameraFit`, `CinematicCameraProfile`, `CinematicHero`, `DEFAULT_FRAMING_ELEVATION_DEGREES`, `DEFAULT_FRAMING_FILL`, `DEFAULT_FRAMING_PADDING`, `DimensionMarks`, `DimensionMarksDefaults`, `DimensionTagClearance`, `ExperimentalSceneViewApi`, `FitMode`, `FrameRatePolicy`, `MediaPlayerState`, `ModelScope`, `NodeScope`, `RenderInvalidator`, `RenderQuality`, `SceneAutoFitState`, `SceneCameraState`, `SceneRenderer`, `SceneScope`, `SurfaceType`, `ViewportPadding`, `applyRenderQuality`, `createDefaultCameraManipulator`, `createEnvironment`, `fitCameraToBounds`, `fitDistanceForBounds`, `fitDistanceForContent`, `fitToBounds`, `frameToBounds`, `frameToContent`, `safeDestroyGeometry`, `toAabb`, `verticalFovDegreesForFocalLength`
 - `io.github.sceneview.ar` (AR, with the imports above): `rememberARCameraStream`, `rememberAREnvironment`, `rememberArGuidanceState`, `rememberAutoPlacementState`, `rememberHostLifecycle`, `ActivityARPermissionHandler`, `ARCameraPermissionOverlay`, `ARCameraPermissionState`, `ARCoachingOverlay`, `ARConfigDowngrade`, `ARCoreAvailability`, `ARCoreAvailabilityOverlay`, `ARCoreAvailabilityState`, `ARHapticFeedback`, `ARMotionSensorHealth`, `ARPermissionHandler`, `ARSceneScope`, `ARSessionFailure`, `ArGuidanceCue`, `ArTrackingHint`, `AutoPlacementModel`, `AutoPlacementNode`, `AutoPlacementResult`, `AutoPlacementScene`, `AutoPlacementState`, `CloudAnchorEntry`, `CloudAnchorRegistry`, `FloorWallSeam`, `PlacementBoundsFit`, `PlacementController`, `PlacementPhase`, `PlacementReticleStyle`, `PlacementSize`, `PlacementSurface`, `PlaneDiscoveryGuide`, `SharedPreferencesCloudAnchorRegistry`, `WallPlacementPhase`, `createARCameraStream`, `frontCameraConfig`, `highestResolutionCameraConfig`, `placementBoundsFit`, `probeARMotionSensors`
 - `io.github.sceneview.ar.fallback` (a model in the room without ARCore, experimental): `ARFallbackSceneView`, `rememberARFallbackState`, `ARFallbackState`, `ARFallbackGestures`, `ARFallbackTracking`, `ARFallbackCameraState`, `ARFallbackOverlay`
 - `io.github.sceneview.math`: `Transform`, `Position2`, `colorOf`, `toLinearSpace`, `toQuaternion`, `toRotation`, `lookAt`, `lerp`, `slerp`, `catmullRomSpline`

@@ -9,6 +9,9 @@ import androidx.compose.ui.unit.dp
 import com.google.android.filament.Engine
 import com.google.ar.core.TrackingFailureReason
 import io.github.sceneview.AssetLoadState
+import io.github.sceneview.ExperimentalSceneViewApi
+import io.github.sceneview.ModelScope
+import io.github.sceneview.NodeScope
 import io.github.sceneview.SceneView
 import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.SurfaceType
@@ -27,6 +30,32 @@ import io.github.sceneview.model.ModelInstance
 
 // Compile-only consumer fixtures: executing these would require Filament and an ARCore session.
 // testDebugUnitTest compiles this file, so an API change that rebinds a callback fails the build.
+
+@Composable
+private fun NodeScope.LegacyChildren() {
+    Node()
+    ViewNode { }
+}
+
+@OptIn(ExperimentalSceneViewApi::class)
+@Composable
+private fun ModelScope.Annotations() {
+    LegacyChildren()
+    ShadowGround()
+    Hotspot(Position(), "Seat")
+}
+
+@Composable
+private fun modelChildren(model: ModelInstance, children: @Composable NodeScope.() -> Unit) {
+    SceneView {
+        ModelNode(model, content = children)
+        ModelNode("chair.glb", content = children)
+        ModelNode(model) { Annotations() }
+        ModelNode("chair.glb") { Annotations() }
+    }
+    AutoPlacementScene("chair.glb", content = children)
+    AutoPlacementScene("chair.glb") { Annotations() }
+}
 
 @Composable
 private fun filesAndInstances(model: ModelInstance, scan: SplatCloud, observe: (AssetLoadState) -> Unit) {

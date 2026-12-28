@@ -2,6 +2,13 @@ package io.github.sceneview
 
 import androidx.annotation.RestrictTo
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import io.github.sceneview.core.model.ModelUnit
 import io.github.sceneview.environment.rememberRetainedResource
 import io.github.sceneview.loaders.ModelLoader
@@ -31,6 +38,34 @@ abstract class AssetLoadState private constructor() {
         /** The kind of failure only: the message may hold a private URL. */
         override fun toString(): String = "Failed(${error.javaClass.simpleName})"
     }
+}
+
+/**
+ * The retained asset, its display settings and whether it belongs to the current request.
+ *
+ * Give each request its own cell. It follows edits even during loading, then stops receiving
+ * writes when the path changes. Publish it alongside the resource, before notifying the app
+ * (which may immediately request another file). A failure leaves both where they were.
+ *
+ * Only retain values. Compose can update a content lambda in place, and callbacks may read
+ * live product state. Callers withhold those while the previous asset is on screen.
+ */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX)
+@Composable
+fun <T : Any, P> rememberDisplayedAsset(
+    fileLocation: String,
+    settings: P,
+    onState: ((AssetLoadState) -> Unit)?,
+    load: @Composable (observer: (AssetLoadState) -> Unit) -> T?,
+): Triple<T, P, Boolean>? {
+    val requested = key(fileLocation) { rememberUpdatedState(settings) }
+    var displayed by remember { mutableStateOf<State<P>?>(null) }
+    val asset = load { state ->
+        if (state === AssetLoadState.Available) displayed = requested
+        onState?.invoke(state)
+    } ?: return null
+    val shown = displayed ?: return null
+    return Triple(asset, shown.value, shown === requested)
 }
 
 /** One ownership and loading path for [rememberModelInstance], the scene DSL and arsceneview. */

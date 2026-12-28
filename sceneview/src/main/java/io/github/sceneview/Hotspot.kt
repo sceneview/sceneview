@@ -50,14 +50,13 @@ fun SceneRenderer.ProvideHotspots(content: @Composable () -> Unit) {
 
 @Composable
 internal fun ModelHotspot(
-    parent: Node,
+    parent: ModelNode,
     position: Position,
     text: String,
     number: Int?,
     part: String?,
     onOpenChange: (Boolean) -> Unit,
 ) {
-    require(parent is ModelNode) { "Declare Hotspot directly inside ModelNode { … }" }
     val layer = LocalHotspots.current
     val size = with(LocalDensity.current) { 48.dp.roundToPx() }
     val anchor = remember(layer, parent, part, position.x, position.y, position.z, size) {

@@ -33,6 +33,23 @@ support the project on [Open Collective](https://opencollective.com/sceneview).
 
 If you defined `fun SceneScope.ModelNode(path: String, …)`, rename it and its calls to keep your behavior. Kotlin now picks the built-in member for matching calls such as `ModelNode("chair.glb")`.
 
+### Shape colors and materials ([#6277](https://github.com/sceneview/sceneview/pull/6277))
+
+Shapes now default to light gray, with shading wherever the mesh has normals. Pass
+`materialInstance = null` for the previous flat gray. For a solid color, import
+`androidx.compose.ui.graphics.Color` and use `ShapeNode(polygonPath = points, color = Color.Red)`.
+
+If you passed vertex data of type `io.github.sceneview.math.Color`, rename `color` to
+`vertexColor` and supply `materialInstance`. Keep your custom material if you had one.
+
+```kotlin
+// 4.87
+ShapeNode(polygonPath = points, color = vertexData)
+
+// 4.88
+ShapeNode(polygonPath = points, vertexColor = vertexData, materialInstance = null)
+```
+
 ### Tap to place, or to pick ([#6285](https://github.com/sceneview/sceneview/pull/6285))
 
 Replace the saved frame and placement listener with `ARSceneView(onTap = { hit -> hit.createAnchorOrNull()?.let { anchors.add(it) } })`.

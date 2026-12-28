@@ -1,6 +1,5 @@
-// SceneScope is the base class for both 3D and AR scopes.
-// The class hierarchy (SceneScope -> ARSceneScope -> NodeScope) is designed so that arsceneview
-// extends sceneview without code duplication. Modules are kept separate intentionally:
+// ARSceneScope and NodeScope extend SceneScope. ModelScope specializes NodeScope for both 3D and AR.
+// Modules are kept separate intentionally:
 // sceneview = lightweight 3D-only (no ARCore dependency), arsceneview = opt-in AR.
 
 package io.github.sceneview
@@ -311,7 +310,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      *                       `onPartTap = { selected = it.part }`, then
      *                       `selected?.setColor(Color.Red)` and `selected?.reset()`. See [ModelPart].
      * @param apply          Additional imperative configuration applied once on creation.
-     * @param content        Optional child nodes declared in a [NodeScope].
+     * @param content        Child nodes and [ModelScope.Hotspot] annotations in a [ModelScope].
      */
     @Composable
     fun ModelNode(
@@ -332,7 +331,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         isEditable: Boolean = false,
         onPartTap: ((hit: ModelPartHit) -> Unit)? = null,
         apply: ModelNodeImpl.() -> Unit = {},
-        content: (@Composable NodeScope.() -> Unit)? = null
+        content: (@Composable ModelScope.() -> Unit)? = null
     ) {
         // A model destroyed under the composition (`ModelLoader.destroyModel`, `clear`, or a
         // `rememberModelInstance` that left first) has nothing left to show, and building or
@@ -400,7 +399,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
                 onDispose { node.stopAnimation(animationName) }
             }
         }
-        NodeLifecycle(node, content)
+        ModelNodeLifecycle(node, content)
     }
 
     /**
@@ -426,7 +425,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         isVisible: Boolean = true,
         isEditable: Boolean = false,
         apply: ModelNodeImpl.() -> Unit = {},
-        content: (@Composable NodeScope.() -> Unit)? = null
+        content: (@Composable ModelScope.() -> Unit)? = null
     ) = ModelNode(
         modelInstance = modelInstance,
         autoAnimate = autoAnimate,
@@ -451,7 +450,9 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      *
      * Each call owns a separate instance from this scene's loader. The HTTP cache shares the
      * download. No node or [content] appears until the first success. Change [fileLocation] in
-     * place to keep the last model while loading and on failure. Leaving releases the model.
+     * place to keep the last model, its transform and its animation while loading and on
+     * failure. Its [content] and [onPartTap] leave until the replacement succeeds, so a tap
+     * cannot select a part of the wrong product. Leaving releases the model.
      *
      * The same options as the instance overload, including [onPartTap] and [apply].
      * [apply] runs once per node. A new [animationName] starts that clip with [animationLoop]
@@ -481,25 +482,31 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         onPartTap: ((hit: ModelPartHit) -> Unit)? = null,
         apply: ModelNodeImpl.() -> Unit = {},
         onState: ((AssetLoadState) -> Unit)? = null,
-        content: (@Composable NodeScope.() -> Unit)? = null,
+        content: (@Composable ModelScope.() -> Unit)? = null,
     ) {
-        val instance = rememberModelForNode(modelLoader, fileLocation, onState) ?: return
+        val settings = ModelSettings(
+            autoAnimate, animationName, animationLoop, animationSpeed, isVisible, isEditable,
+            FileTransform(scaleToUnits, centerOrigin?.copy(), position.copy(), rotation.copy(), scale.copy()),
+        )
+        val (instance, shown, current) = rememberDisplayedAsset(fileLocation, settings, onState) {
+            rememberModelForNode(modelLoader, fileLocation, it)
+        } ?: return
         ModelNode(
             modelInstance = instance,
-            autoAnimate = autoAnimate,
-            animationName = animationName,
-            animationLoop = animationLoop,
-            animationSpeed = animationSpeed,
-            scaleToUnits = scaleToUnits,
-            centerOrigin = centerOrigin,
-            position = position,
-            rotation = rotation,
-            scale = scale,
-            isVisible = isVisible,
-            isEditable = isEditable,
-            onPartTap = onPartTap,
-            apply = apply,
-            content = content,
+            autoAnimate = shown.autoAnimate,
+            animationName = shown.animationName,
+            animationLoop = shown.animationLoop,
+            animationSpeed = shown.animationSpeed,
+            scaleToUnits = shown.transform.scaleToUnits,
+            centerOrigin = shown.transform.centerOrigin,
+            position = shown.transform.position,
+            rotation = shown.transform.rotation,
+            scale = shown.transform.scale,
+            isVisible = shown.isVisible,
+            isEditable = shown.isEditable,
+            onPartTap = if (current) onPartTap else null,
+            apply = { if (current) apply.invoke(this) },
+            content = if (current) content else null,
         )
     }
 
@@ -2507,15 +2514,18 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         onState: ((AssetLoadState) -> Unit)? = null,
         content: (@Composable NodeScope.() -> Unit)? = null,
     ) {
-        val cloud = rememberSplatForNode(fileLocation, onState) ?: return
+        val transform = FileTransform(scaleToUnits, centerOrigin?.copy(), position.copy(), rotation.copy(), scale.copy())
+        val (cloud, shown, current) = rememberDisplayedAsset(fileLocation, transform, onState) {
+            rememberSplatForNode(fileLocation, it)
+        } ?: return
         SplatNode(
             splatCloud = cloud,
-            scaleToUnits = scaleToUnits,
-            centerOrigin = centerOrigin,
-            position = position,
-            rotation = rotation,
-            scale = scale,
-            content = content,
+            scaleToUnits = shown.scaleToUnits,
+            centerOrigin = shown.centerOrigin,
+            position = shown.position,
+            rotation = shown.rotation,
+            scale = shown.scale,
+            content = if (current) content else null,
         )
     }
 
@@ -2804,6 +2814,17 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
 
     // ── Internal lifecycle helper ─────────────────────────────────────────────────────────────────
 
+    /** A model has the same lifetime and attachment rules as any other node. */
+    @Composable
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX)
+    fun ModelNodeLifecycle(
+        node: ModelNodeImpl,
+        content: (@Composable ModelScope.() -> Unit)?
+    ) {
+        NodeLifecycle(node, null)
+        if (content != null) ModelScope(node, this).content()
+    }
+
     /**
      * Internal helper shared by all node composables.
      *
@@ -2839,6 +2860,25 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         }
     }
 }
+
+// Copy the mutable vectors at the call site. A catalog can reuse them for its next product.
+private data class FileTransform(
+    val scaleToUnits: Float?,
+    val centerOrigin: Position?,
+    val position: Position,
+    val rotation: Rotation,
+    val scale: Scale,
+)
+
+private data class ModelSettings(
+    val autoAnimate: Boolean,
+    val animationName: String?,
+    val animationLoop: Boolean,
+    val animationSpeed: Float,
+    val isVisible: Boolean,
+    val isEditable: Boolean,
+    val transform: FileTransform,
+)
 
 // ── Effects shared by the node composables ───────────────────────────────────────────────────────
 
@@ -2905,8 +2945,8 @@ private fun MaterialEffect(node: RenderableNode, materialInstance: MaterialInsta
 /**
  * Composable DSL scope for declaring child nodes under a specific parent node.
  *
- * `NodeScope` is the receiver of the optional `content` trailing lambda accepted by every node
- * composable in [SceneScope]. Composables declared inside are attached as children of
+ * Node composables in [SceneScope] give their child block a `NodeScope`, specialized to
+ * [ModelScope] for a model. Composables declared inside are attached as children of
  * [parentNode] rather than the scene root, mirroring how nested `Column`/`Box` composables
  * work in standard Compose UI.
  *
@@ -2923,7 +2963,7 @@ private fun MaterialEffect(node: RenderableNode, materialInstance: MaterialInsta
  * @param scope      The parent [SceneScope] providing shared resources (engine, loaders, etc.).
  */
 @SceneDsl
-class NodeScope internal constructor(
+open class NodeScope internal constructor(
     val parentNode: NodeImpl,
     scope: SceneScope
 ) : SceneScope(
@@ -2941,6 +2981,37 @@ class NodeScope internal constructor(
 ) {
     override val container: Any get() = parentNode
 
+    /**
+     * Attaches [node] as a child of [parentNode].
+     */
+    override fun attach(node: NodeImpl) {
+        parentNode.addChildNode(node)
+    }
+
+    /**
+     * Removes [node] from [parentNode]'s children, then asks the parent scope's
+     * [nodeRemover] to detach the renderable entity from the Filament scene
+     * synchronously (see super [detach] for the lifecycle contract).
+     */
+    override fun detach(node: NodeImpl) {
+        parentNode.removeChildNode(node)
+        // super.detach also calls nodeRemover + removes from _nodes — but
+        // child nodes are NOT in _nodes (they're tracked via parentNode.children),
+        // so we only invoke nodeRemover directly to avoid a no-op _nodes.remove
+        // and keep the per-frame Filament-scene contract honest.
+        nodeRemover?.invoke(node)
+    }
+}
+
+/**
+ * Children of a model, including [Hotspot] annotations in the model's own coordinates.
+ * Inside a child such as `Node { }`, the receiver is that child's [NodeScope] again.
+ */
+@SceneDsl
+class ModelScope internal constructor(
+    private val model: ModelNodeImpl,
+    scope: SceneScope
+) : NodeScope(model, scope) {
     /**
      * A Compose button at [position] on this model. Tap to read [text], tap again to close. The
      * button has a 48 dp target at any zoom. TalkBack gets its text.
@@ -2976,27 +3047,6 @@ class NodeScope internal constructor(
         part: String? = null,
         onOpenChange: (open: Boolean) -> Unit = {},
     ) {
-        ModelHotspot(parentNode, position, text, number, part, onOpenChange)
-    }
-
-    /**
-     * Attaches [node] as a child of [parentNode].
-     */
-    override fun attach(node: NodeImpl) {
-        parentNode.addChildNode(node)
-    }
-
-    /**
-     * Removes [node] from [parentNode]'s children, then asks the parent scope's
-     * [nodeRemover] to detach the renderable entity from the Filament scene
-     * synchronously (see super [detach] for the lifecycle contract).
-     */
-    override fun detach(node: NodeImpl) {
-        parentNode.removeChildNode(node)
-        // super.detach also calls nodeRemover + removes from _nodes — but
-        // child nodes are NOT in _nodes (they're tracked via parentNode.children),
-        // so we only invoke nodeRemover directly to avoid a no-op _nodes.remove
-        // and keep the per-frame Filament-scene contract honest.
-        nodeRemover?.invoke(node)
+        ModelHotspot(model, position, text, number, part, onOpenChange)
     }
 }

@@ -89,11 +89,11 @@ describe("findNodeSection", () => {
 /** Every composable that a reader of the docs can ask for. */
 function publicNames(): Set<string> {
   // An internal helper, and the JVM name of a `TubeNode` overload.
-  const notPublic = new Set(["NodeLifecycle", "TubeNodeWithCaps"]);
+  const notPublic = new Set(["NodeLifecycle", "ModelNodeLifecycle", "TubeNodeWithCaps"]);
   const names = new Set(
     Object.keys(SYMBOLS.topLevel).filter((name) => /^remember[A-Z]|[a-z](?:Node|View)$/.test(name))
   );
-  for (const scope of ["SceneScope", "NodeScope", "ar.ARSceneScope"]) {
+  for (const scope of ["SceneScope", "NodeScope", "ModelScope", "ar.ARSceneScope"]) {
     for (const member of SYMBOLS.classes[`io.github.sceneview.${scope}`].members) {
       if (/^[A-Z]/.test(member) && !notPublic.has(member)) names.add(member);
     }
