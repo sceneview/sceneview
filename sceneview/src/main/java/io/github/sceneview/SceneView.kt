@@ -218,7 +218,8 @@ import io.github.sceneview.node.setEnvironmentLight
  *                              — attach a `MediaRecorder` input surface for clean in-app video
  *                              recording (no MediaProjection). Use [rememberSurfaceMirrorer].
  * @param onTap                 One confirmed single tap, including a miss. [SceneTap.node] and
- *                              [SceneTap.worldPosition] come from the collision at finger down.
+ *                              [SceneTap.worldPosition] come from the nearest visible, touchable
+ *                              collider at finger down.
  *                              Runs after [onGestureListener]. See [SceneScope.ModelNode] for
  *                              picking a part of a mesh with `onPartTap`.
  * @param onGestureListener     Gesture callbacks — tap, double-tap, drag, pinch, etc.
@@ -1027,8 +1028,8 @@ fun SceneView(
             autoFitState.reset()
             cameraSwapContinuity.cutTo(manipulator)
         }
-        // On one camera, the app's manipulator can be the same orbit wrapped anew at every
-        // recomposition, and a gesture goes on. An orbit of the stage always is another one.
+        // The detector handles a rebuilt default orbit on the same camera. A custom wrapper
+        // can change on each recomposition while still forwarding to the same orbit.
         val driver = cameraPath ?: if (manipulator === callerManipulator) cameraNode else manipulator
         val handsOver = driverRef.getAndSet(driver) !== driver
         cameraGestureDetectorRef.get()?.also {
@@ -1040,11 +1041,12 @@ fun SceneView(
         gestureDetector.listener = onGestureListener
         gestureDetector.collisionSystem = collisionSystem
     }
-    if (onTap != null) {
-        SceneTapEffect(gestureDetector, lifecycle) { down, hit ->
+    SceneTapEffect(
+        gestureDetector, lifecycle,
+        onTap = if (onTap == null) null else { down, hit ->
             onTap(SceneTap(down.x, down.y, hit?.node, hit?.getWorldPosition()))
-        }
-    }
+        },
+    )
     DisposableEffect(cameraNode) {
         onDispose { cameraNode.onViewportChanged = null }
     }
@@ -1070,7 +1072,7 @@ fun SceneView(
     val dispatchTouch = remember(gestureDetector) {
         SceneTouchDispatcher(
             gestureDetector,
-            hitTest = { event -> currentCollisionSystem.value.hitTest(event).firstOrNull { it.node.isTouchable } },
+            hitTest = { event -> currentCollisionSystem.value.hitTest(event) },
             onTouchEvent = { event, hit -> currentOnTouchEvent.value?.invoke(event, hit) == true },
             camera = cameraGestureDetectorRef::get,
         )
