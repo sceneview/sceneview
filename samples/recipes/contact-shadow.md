@@ -102,7 +102,7 @@ lighting — **not** this procedural, light-independent, per-context pool. So th
 
 | Need | Use |
 |---|---|
-| A **real** shadow with correct light-driven shape on a **floor** | `ShadowReceiverPlane` — see [Ground Shadow Catcher](ground-shadow-catcher.md) |
+| A **real** shadow with correct light-driven shape on a **floor** | [`ShadowGround()`](ground-shadow-catcher.md) in 3D or `ShadowReceiverPlane(plane)` in AR |
 | Grounding that survives **any** light direction — always on a **wall**, cheap deterministic fallback elsewhere | `ContactShadow` |
 
 They compose: nothing stops a floor from catching a real shadow while a wall gets a procedural
