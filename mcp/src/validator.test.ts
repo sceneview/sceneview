@@ -762,13 +762,27 @@ describe("Android file overloads from 4.88", () => {
     'SplatNode("a.spz") { Hotspot(Position(), "A") }',
     'SceneView { ModelNode(chair) { Node { Hotspot(Position(), "A") } } }',
     'AutoPlacementScene(assetReady = true) { placement -> Hotspot(Position(), "A") }',
+    'ModelNode(chair) { Hotspot(Position(), "A") { open -> setOpen(open) } }',
+    'ModelNode(chair) { Hotspot(Position(), "A") { notes += it } }',
+    '@Composable fun Watch(notes: MutableList<Boolean>) { Box(Modifier) { SceneView { ModelNode("a.glb") { if (ready) { Hotspot(Position(), "A") { notes += it } } } } } }',
     "ShapeNode(polygonPath = p, color = null)",
   ])("diagnoses %s", (code) => {
     expect(validateCode(code).some((issue) => issue.severity === "error")).toBe(true);
   });
 
   it.each([
-    'ModelNode(chair) { Hotspot(Position(), "A") { open -> setOpen(open) } }',
+    'ModelNode(chair) { Hotspot(Position(), "A") { showSheet = true } }',
+    "ModelNode(chair) { parts.forEach { Hotspot(it.point, it.name) { select(it) } } }",
+    'ModelNode(chair) { Hotspot(Position(), "A") { parts.forEach { select(it) } } }',
+    'part?.let { ModelNode(chair) { Hotspot(Position(), "A") { select(it) } } }',
+    'ModelNode("a.glb") { Hotspot(it.point, it.name) { select(it) } }',
+    'ModelNode(chair) { for (it in parts) { Hotspot(Position(), "A") { select(it) } } }',
+    'fun ModelScope.Note(it: Part) { Hotspot(Position(), "A") { select(it) } }',
+    "SceneView { ModelNode(it.path) }",
+    "SceneView { ModelNode(chair) { Text(it.name) } }",
+    "@Composable fun SceneScope.PartNode(part: Part, content: @Composable (Part) -> Unit) {}\nPartNode(part) { ModelNode(it.path) }",
+    'ModelNode(chair) { Hotspot(Position(), "A", onClick = { showSheet = true }) }',
+    'ModelNode(chair) { Hotspot(Position(), "A", onOpenChange = { open -> setOpen(open) }) }',
     'SceneView { Node { ModelNode("a.glb") { Hotspot(Position(), "A") } } }',
     'ModelNode(path) { Node { this@ModelNode.Hotspot(Position(), "A") } }',
     'SceneView { ModelNode(content = { Hotspot(Position(), "A") }, modelInstance = chair) }',

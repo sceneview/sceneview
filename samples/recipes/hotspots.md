@@ -44,6 +44,13 @@ by Darmstadt Graphics Group GmbH, adapted by Eric Chadwick from
 
 For automatic AR placement, put the same `Hotspot` calls in `AutoPlacementScene(url) { … }`. The block receives a `ModelScope`, just like `ModelNode`. Keep the points directly on the model. A nested `Node` has its own coordinate system. Use `onState = { … }` for file loading.
 
+## Run your code instead of a note
+
+Pass `onClick` to open a sheet or select a part: `Hotspot(position, "Crown", onClick = { showSheet = true })`.
+No note opens, and the text is only what TalkBack reads. The dot covers its point.
+For words in plain sight, such as a price, declare a `TextNode` a little higher:
+`TextNode("$129", position = position + Position(y = 0.3f))`.
+
 ## Find a point by touch
 
 1. Hold the model still. For a model with animation clips, set `autoAnimate = false` while choosing the point.
@@ -58,7 +65,7 @@ can move a vertex independently of the node.
 
 ## What stays on screen
 
-- Each button keeps a 48 dp touch target as you zoom. TalkBack reads the number and text. Use `onOpenChange = { open -> … }` to stop a turntable while a note is open.
+- Each button keeps a 48 dp touch target as you zoom. TalkBack reads the number and text. Use `onOpenChange = { open -> … }` to stop a turntable while a note is open, or to select the part as its note opens.
 - The note opens next to the button, preferably away from the model's center on screen. It leaves a margin inside `contentPadding`. As you orbit, it keeps its side while it fits, then switches sides if another has room for the full width and up to three lines.
 - On a small card, if no side has room for a readable line, the note can cover the button. Tap the note to close it. Long notes scroll and keep your place when the button passes behind the model.
 - The model's own triangles, including glass, hide the button and its note, which come back together. It also disappears when its touch target would cross the visible edge. Other objects and AR depth do not hide it.

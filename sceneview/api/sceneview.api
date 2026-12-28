@@ -470,7 +470,7 @@ public final class io/github/sceneview/ModelLoadStateKt {
 
 public final class io/github/sceneview/ModelScope : io/github/sceneview/NodeScope {
 	public static final field $stable I
-	public final fun Hotspot (Ldev/romainguy/kotlin/math/Float3;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)V
+	public final fun Hotspot (Ldev/romainguy/kotlin/math/Float3;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Landroidx/compose/runtime/Composer;II)V
 }
 
 public class io/github/sceneview/NodeScope : io/github/sceneview/SceneScope {

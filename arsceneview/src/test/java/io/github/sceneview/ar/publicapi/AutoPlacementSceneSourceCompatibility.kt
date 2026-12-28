@@ -43,6 +43,9 @@ private fun ModelScope.Annotations() {
     LegacyChildren()
     ShadowGround()
     Hotspot(Position(), "Seat")
+    Hotspot(Position(), "Seat", onOpenChange = { open -> check(open) })
+    Hotspot(Position(), "Seat", onClick = null)
+    Hotspot(Position(), "Seat", onClick = { println("Seat") })
 }
 
 @Composable

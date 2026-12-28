@@ -4,7 +4,7 @@ import { LLMS_TXT } from "./generated/llms-txt.js";
  * The Android toolchain part of the `## Setup` section of `llms.txt`, verbatim: the versions
  * `tools/consumer-floor` tests, the older combinations, and the usual build failures.
  */
-function between(text: string, start: string, end: string): string {
+export function between(text: string, start: string, end: string): string {
   const from = text.indexOf(start);
   const to = text.indexOf(end, from);
   if (from < 0 || to < 0) {

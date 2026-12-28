@@ -15,7 +15,7 @@ Add nodes inside the `SceneView { }` content block.
 - **Shapes and lights from 4.88** use `SphereNode(color = Color.Red)` and `LightNode(color = Color.Red)` with `import androidx.compose.ui.graphics.Color`.
 - **GLB and glTF** from 4.88 use `ModelNode("models/chair.glb")`. Earlier versions use `rememberModelInstance(modelLoader, "models/chair.glb")?.let { ModelNode(modelInstance = it) }`.
 - **Tap one part of a model and color it.** From 4.88 use `ModelNode(path, onPartTap = { hit -> hit.part.setColor(Color.Red) })`. From 4.84 the instance form accepts the same callback, where `hit.part` is an `io.github.sceneview.node.ModelPart` (one glTF mesh primitive). Call `hit.part.reset()` to undo. [3D product configurator](https://sceneview.dev/product-configurator.html).
-- **Annotate a 3D model on Android, from 4.88.** Inside `ModelNode(…) { }`, write `Hotspot(Position(2.13f, 0f, 0.99221f), "Crown")`. A 48 dp Compose button follows the point and opens a note. [Find coordinates by tapping the model](https://sceneview.dev/docs/recipes/hotspots/).
+- **Annotate a 3D model on Android, from 4.88.** Inside `ModelNode(…) { }`, write `Hotspot(Position(2.13f, 0f, 0.99221f), "Crown")`. A 48 dp Compose button follows the point and opens a note, or runs your code with `onClick = { … }`. [Find coordinates by tapping the model](https://sceneview.dev/docs/recipes/hotspots/).
 - **Light a model with a panorama, since 4.84:** pass `environment = rememberEnvironment(environmentLoader, url)` to `SceneView` for a 360° JPEG, PNG, WebP or Radiance HDR. Import `io.github.sceneview.rememberEnvironment` and opt in to `io.github.sceneview.ExperimentalSceneViewApi`. [Complete lighting example](https://sceneview.dev/docs/recipes/environment-lighting/).
 - **STL, OBJ, PLY and 3MF** use `ModelNode("models/part.stl")` from 4.88 or `rememberModelInstance(modelLoader, "models/part.stl")` since 4.35.0. SceneView converts the file in memory: no parser, converter or WebView to add. Units, axes, colors and limits: [STL and 3MF on Android](https://sceneview.dev/android-stl-3mf-viewer.html).
 - **Gaussian splats** use `SplatNode("splats/scan.splat")` from 4.88. It centers the scan. Use `SplatNode(cloud, centerOrigin = Position(0f))` for the same framing with a decoded cloud. Earlier versions use `rememberSplatCloud("splats/scan.splat")?.let { SplatNode(splatCloud = it) }`. Import `io.github.sceneview.rememberSplatCloud`; size the scan with `scaleToUnits = 0.5f` from 4.85, `scale = Scale(0.5f)` before. `.splat` files need 4.84; `.spz` and `.ply` load from a path since 4.45.0. [Show a scan](https://sceneview.dev/docs/gaussian-splats/).
@@ -65,9 +65,81 @@ Before 4.88 or to share the instance with the screen, import `io.github.scenevie
 | `AutoPlacementScene(assetReady = ready) { placement -> … }` | Builds the placed content from an `AutoPlacementResult`. |
 | `ModelThumbnail(path, description) { … }` | Shows the error UI. Prefer `error = { … }` for clarity. |
 | `DebugOverlay { stats -> … }` | Draws a custom display of frame statistics. |
-| `Hotspot(position, text) { open -> … }` | Reports when the note opens or closes. |
 
 Use `onState = { state -> … }` for file loading and `onPartTap = { hit -> … }` for model parts.
+On a `Hotspot`, `onClick = { … }` runs your code on a tap instead of opening the note, and
+`onOpenChange = { open -> … }` hears the note open and close.
+
+<!-- next-calls:start -->
+**The next calls, from 4.88.** The file comes first. If you name it, it is `fileLocation`. Nodes and `Hotspot` need no import. This is a whole file. Its [bicycle](https://sketchfab.com/3d-models/bicycle-197dd882a69846e0825e80566996cbba) (TheDrone, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 4 MB) is hosted on `sceneview.dev`:
+
+```kotlin
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import io.github.sceneview.AssetLoadState
+import io.github.sceneview.SceneStage
+import io.github.sceneview.SceneView
+import io.github.sceneview.math.Direction
+import io.github.sceneview.math.Position
+import io.github.sceneview.math.Size
+
+@Composable
+fun BikeScreen() {
+    var title by remember { mutableStateOf("City bike") }
+    var state by remember { mutableStateOf<AssetLoadState>(AssetLoadState.Loading) }
+    var attempt by remember { mutableIntStateOf(0) }
+    Box(contentAlignment = Alignment.Center) {
+        SceneView(
+            stage = SceneStage.Studio, // frames it all and lets your screen show through
+            onTap = { hit -> title = if (hit.node == null) "Background" else "City bike" },
+        ) {
+            key(attempt) { // a new key loads again
+                ModelNode("https://sceneview.dev/models/platforms/city_bike.glb", onState = { state = it }) {
+                    // In the units of the file: here meters, from the ground between the wheels
+                    Hotspot(Position(-0.22f, 0.87f, 0f), "Leather saddle") // a dot: a tap opens this note
+                    Hotspot(Position(-0.1f, 0.19f, 0.2f), "Pedals", onClick = { title = "Pedals" }) // a dot: a tap runs your code
+                    TextNode(title, height = 0.15f, position = Position(y = 1.45f)) // words you see without a tap
+                }
+            }
+            // A plinth under the wheels, and a warm light from the upper left in place of the default one
+            CubeNode(size = Size(1.9f, 0.1f, 0.7f), position = Position(y = -0.05f), color = Color.White)
+            LightNode(color = Color(0xFFFFD0A0), direction = Direction(1f, -1f, -1f), apply = { castShadows(true) })
+        }
+        if (state is AssetLoadState.Loading) CircularProgressIndicator()
+        if (state is AssetLoadState.Failed) Button(onClick = { attempt++ }) { Text("Retry") }
+    }
+}
+```
+
+`onTap` tests the box around a model. For its exact surface, use `onPartTap`. In a list or a grid, `ModelThumbnail(fileLocation, contentDescription = "City bike")` from `io.github.sceneview.snapshot` (experimental) draws a picture instead of one live scene per cell. A model turns about the origin of its file. To turn it about its own center, add `centerOrigin = Position(0f)` next to `rotation`.
+<!-- next-calls:end -->
+
+<!-- next-calls-ar:start -->
+**A tap that places a model in AR, from 4.88.** With the `arsceneview` dependency, this is a whole file. Its Khronos glTF Sample Assets **Sheen Chair** (CC0, 4 MB) is hosted on `sceneview.dev`:
+
+```kotlin
+import androidx.compose.runtime.*
+import com.google.ar.core.Anchor
+import io.github.sceneview.ar.ARSceneView
+import io.github.sceneview.math.Position
+
+@Composable
+fun PlaceChairScreen() {
+    var anchor by remember { mutableStateOf<Anchor?>(null) }
+    ARSceneView(onTap = { hit -> hit.createAnchorOrNull()?.let { anchor = it } }) { // needs a detected plane
+        anchor?.let {
+            AnchorNode(it) { // in meters, from the point you tapped
+                ModelNode("https://sceneview.dev/models/platforms/SheenChair.glb") // at the size of its file
+                TextNode("Sheen chair", position = Position(y = 0.85f)) // there at once, while the model loads
+            }
+        }
+    }
+}
+```
+<!-- next-calls-ar:end -->
 
 From 4.84, `stage = SceneStage.Studio` puts the model in your screen: its background shows behind
 the model, a soft shadow grounds it and the camera starts three-quarters above it. Without it, and
@@ -1893,6 +1965,7 @@ No import for `Hotspot`. Import `io.github.sceneview.math.Position`.
     number: Int? = null,                    // a plain dot without it
     part: String? = null,
     onOpenChange: (open: Boolean) -> Unit = {},
+    onClick: (() -> Unit)? = null,          // runs on a tap, instead of opening the note
 )
 ```
 
@@ -1916,7 +1989,12 @@ SceneView(stage = SceneStage.Studio) {
   follows that node's transform. It does not follow individual vertices during skinning or morphs.
 - TalkBack reads the text, after the number if there is one. Tap the 48 dp target to open or close
   a note inside `contentPadding`. `onOpenChange(open)` fires both ways. Replacing a model
-  with an open note calls the old model's `onOpenChange(false)`. The button observes
+  with an open note calls the old model's `onOpenChange(false)`. With `onClick`, a tap, a
+  key or TalkBack runs your code, no note opens and `text` is only what TalkBack reads: to open a
+  sheet, write `Hotspot(position, "Crown", onClick = { showSheet = true })`. A note can also select
+  its part: `onOpenChange = { open -> if (open) select("Crown") }`. For a price or a name in plain
+  sight, declare a `TextNode` away from the point, which the dot covers:
+  `TextNode("$129", position = position + Position(y = 0.3f))`. The button observes
   presented frames, so the scene can sleep. For a translucent view use `SurfaceType.TextureSurface`.
 - Only this model's triangles hide the point, including glass. A model without readable triangles
   (Draco, meshopt, a `Buffer` without `keepPartTriangles`) keeps the button in front, with a warning

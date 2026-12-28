@@ -256,6 +256,77 @@ the screen, use `rememberModelInstance(modelLoader, path)?.let { ModelNode(model
 From 4.88 the path takes the same options as the instance. Use `ModelNode(path, animationName = "Walk")`
 for one clip or `ModelNode(path, apply = { parts.firstOrNull()?.setColor(Color.Red) })` to tint a part on creation.
 
+<!-- next-calls:start -->
+**The next calls, from 4.88.** The file comes first. If you name it, it is `fileLocation`. Nodes and `Hotspot` need no import. This is a whole file. Its [bicycle](https://sketchfab.com/3d-models/bicycle-197dd882a69846e0825e80566996cbba) (TheDrone, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), 4 MB) is hosted on `sceneview.dev`:
+
+```kotlin
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import io.github.sceneview.AssetLoadState
+import io.github.sceneview.SceneStage
+import io.github.sceneview.SceneView
+import io.github.sceneview.math.Direction
+import io.github.sceneview.math.Position
+import io.github.sceneview.math.Size
+
+@Composable
+fun BikeScreen() {
+    var title by remember { mutableStateOf("City bike") }
+    var state by remember { mutableStateOf<AssetLoadState>(AssetLoadState.Loading) }
+    var attempt by remember { mutableIntStateOf(0) }
+    Box(contentAlignment = Alignment.Center) {
+        SceneView(
+            stage = SceneStage.Studio, // frames it all and lets your screen show through
+            onTap = { hit -> title = if (hit.node == null) "Background" else "City bike" },
+        ) {
+            key(attempt) { // a new key loads again
+                ModelNode("https://sceneview.dev/models/platforms/city_bike.glb", onState = { state = it }) {
+                    // In the units of the file: here meters, from the ground between the wheels
+                    Hotspot(Position(-0.22f, 0.87f, 0f), "Leather saddle") // a dot: a tap opens this note
+                    Hotspot(Position(-0.1f, 0.19f, 0.2f), "Pedals", onClick = { title = "Pedals" }) // a dot: a tap runs your code
+                    TextNode(title, height = 0.15f, position = Position(y = 1.45f)) // words you see without a tap
+                }
+            }
+            // A plinth under the wheels, and a warm light from the upper left in place of the default one
+            CubeNode(size = Size(1.9f, 0.1f, 0.7f), position = Position(y = -0.05f), color = Color.White)
+            LightNode(color = Color(0xFFFFD0A0), direction = Direction(1f, -1f, -1f), apply = { castShadows(true) })
+        }
+        if (state is AssetLoadState.Loading) CircularProgressIndicator()
+        if (state is AssetLoadState.Failed) Button(onClick = { attempt++ }) { Text("Retry") }
+    }
+}
+```
+
+`onTap` tests the box around a model. For its exact surface, use `onPartTap`. In a list or a grid, `ModelThumbnail(fileLocation, contentDescription = "City bike")` from `io.github.sceneview.snapshot` (experimental) draws a picture instead of one live scene per cell. A model turns about the origin of its file. To turn it about its own center, add `centerOrigin = Position(0f)` next to `rotation`.
+<!-- next-calls:end -->
+
+<!-- next-calls-ar:start -->
+**A tap that places a model in AR, from 4.88.** With the `arsceneview` dependency, this is a whole file. Its Khronos glTF Sample Assets **Sheen Chair** (CC0, 4 MB) is hosted on `sceneview.dev`:
+
+```kotlin
+import androidx.compose.runtime.*
+import com.google.ar.core.Anchor
+import io.github.sceneview.ar.ARSceneView
+import io.github.sceneview.math.Position
+
+@Composable
+fun PlaceChairScreen() {
+    var anchor by remember { mutableStateOf<Anchor?>(null) }
+    ARSceneView(onTap = { hit -> hit.createAnchorOrNull()?.let { anchor = it } }) { // needs a detected plane
+        anchor?.let {
+            AnchorNode(it) { // in meters, from the point you tapped
+                ModelNode("https://sceneview.dev/models/platforms/SheenChair.glb") // at the size of its file
+                TextNode("Sheen chair", position = Position(y = 0.85f)) // there at once, while the model loads
+            }
+        }
+    }
+}
+```
+<!-- next-calls-ar:end -->
+
 **Let the user tap one part of a model and color it.** Use `ModelNode(path, onPartTap = { hit -> selected = hit.part })`
 (from 4.84 with an instance),
 then `selected?.setColor(color)`; `keepTexture = true` keeps its texture, `reset()` undoes. A part is one
@@ -264,12 +335,13 @@ gives the whole `ModelNode`; write the materials of `modelNode.materialInstances
 the recipes "Tap a Part" and "3D Product Configurator" in [recipes](references/recipes.md).
 
 **Add annotations on a 3D model** (Android 4.88+). Write `Hotspot(position, "Crown")` inside
-`ModelNode { }` for a 48 dp button that opens a note and hides behind the model. In `onPartTap`,
+`ModelNode { }` for a 48 dp button that opens a note and hides behind the model. With
+`onClick = { … }` a tap runs your code instead, and the text is only what TalkBack reads. In `onPartTap`,
 when `hit.isExact`, copy `hit.part.node.getLocalPosition(hit.worldPosition)` for the position.
 See [Hotspots on a 3D Model](https://sceneview.dev/docs/recipes/hotspots/) for moving parts.
 
 From 4.88, use `AutoPlacementScene(path)` for a floor or table. Its trailing block adds children
-to the placed model, e.g. `AutoPlacementScene(path) { Hotspot(Position(y = 0.45f), "Seat") }`.
+to the placed model, like the one of `ModelNode`: `Hotspot`, `TextNode`, other nodes.
 Pass `state` to observe placement. For custom sessions, walls or earlier versions, use `AutoPlacementScene(assetReady = …)`
 with `AutoPlacementModel`.
 The model accepts gestures anywhere on screen. It keeps its authored size up to 10 m.
@@ -345,6 +417,7 @@ hit and plane. For automatic placement keep `AutoPlacementScene`.
 | `planeDetection` or `childNodes` on `ARSceneView` | Detection defaults to horizontal and vertical. Set `planeFindingMode = Config.PlaneFindingMode.HORIZONTAL` for horizontal surfaces. Declare nodes in the trailing block. |
 | `onViewCreated` on `SceneView`, to see through it | `stage = SceneStage.Studio` from 4.84, or `surfaceType = SurfaceType.TextureSurface, isOpaque = false` |
 | `ModelNode(…).apply { isEditable = true }` | `ModelNode(…, isEditable = true)`. Put other properties in `apply = { … }`. The call returns `Unit`. |
+| `ModelLoadState` in `onState` of `ModelNode(path)` | `AssetLoadState.Loading`, `AssetLoadState.Available`, `AssetLoadState.Failed` |
 | `ModelLoadState.Success`, `ModelLoadState.Error` | `ModelLoadState.Ready`, `ModelLoadState.Failed` |
 
 `rememberSplatCloud` and `rememberOnGestureListener` are in `io.github.sceneview`, in 3D and in AR.

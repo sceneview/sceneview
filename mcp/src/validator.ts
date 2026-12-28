@@ -10,6 +10,7 @@ import {
   headersAround,
   LIGHT_BUILDER_CALL,
   lineOf,
+  openingBracket,
   SCENE_VIEW_AS_VIEW,
   splitArguments,
   withoutCallbacks,
@@ -205,6 +206,32 @@ function trailingParameters(call: ComposableCall) {
     ...deprecatedOverloads(call.name),
   ]);
   return candidates.map((parameters) => parameters.at(-1));
+}
+
+/** A block that gives no `it` to what it holds. After another one, an `it` can be the outer one. */
+const GIVES_NO_IT =
+  /(?:\bfun\s+(?:\w+\.)?\w+|(?:^|[^\w.])(?:else|if|for|while|when|key|with|(?:AR)?SceneView|\w*Node|Column|Row|Box|Surface|setContent|\w*Theme))\s*$/;
+
+/**
+ * `Hotspot(point, "Crown") { notes += it }`, written for the note that opens. Only `Hotspot` once
+ * had such a block: elsewhere an `it` is the one of a lambda that the fragment leaves out, as it
+ * is in `Hotspot(it.point, it.name) { select(it) }`.
+ */
+function readsMissingIt(code: string, call: ComposableCall): boolean {
+  if (call.name !== "Hotspot" || /\bit\b/.test(call.args.join())) return false;
+  let own = call.lambda?.slice(1, -1) ?? "";
+  while (/\{[^{}]*\}/.test(own)) own = own.replace(/\{[^{}]*\}/g, "");
+  if (!/(?<![\w.@])it\b(?!\s*(?:\(|=(?!=)))/.test(own)) return false;
+  const blanked = blankCommentsAndStrings(code);
+  // `for (it in parts)`, `val it = …`, `fun show(it: Part)`: a name like any other.
+  if (/\bva[lr]\s+it\b|\bit\s*(?::|->|in\b)/.test(blanked)) return false;
+  const [, ...around] = headersAround(blanked, call.start);
+  return around.every((header) => {
+    const text = header.trimEnd();
+    return GIVES_NO_IT.test(
+      text.endsWith(")") ? text.slice(0, openingBracket(text, text.length - 1)) : text
+    );
+  });
 }
 
 /** What the closest overload still requires, `undefined` when one takes the call as it is. */
@@ -2121,11 +2148,14 @@ const RULES: Rule[] = [
             line: call.line,
           });
         const isNode = call.name.endsWith("Node");
-        if (/^\{\s*\w+\s*(?::\s*[\w.]+\??\s*)?(?:,\s*\w+\s*)*->/.test(call.lambda ?? "")) {
+        if (
+          /^\{\s*\w+\s*(?::\s*[\w.]+\??\s*)?(?:,\s*\w+\s*)*->/.test(call.lambda ?? "") ||
+          readsMissingIt(code, call)
+        ) {
           const blocks = trailingParameters(call);
           if (
             blocks[0] &&
-            blocks.every((p) => /^\(?@Composable (?:\w+\.)?\(\)->/.test(p?.type ?? ""))
+            blocks.every((p) => /^\(*(?:@Composable )?(?:\w+\.)?\(\)->/.test(p?.type ?? ""))
           ) {
             const hint =
               (parameters.has("onState")
@@ -2133,6 +2163,9 @@ const RULES: Rule[] = [
                 : "") +
               (parameters.has("onPartTap")
                 ? " Handle a part tap with `onPartTap = { hit -> … }`."
+                : "") +
+              (parameters.has("onOpenChange")
+                ? " Run code on a tap with `onClick = { … }`. Hear a note open and close with `onOpenChange = { open -> … }`."
                 : "");
             report(
               `The trailing block of \`${call.name}\` takes no parameter (\`${declared(blocks[0])}\`).${hint}`

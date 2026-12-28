@@ -56,6 +56,7 @@ internal fun ModelHotspot(
     number: Int?,
     part: String?,
     onOpenChange: (Boolean) -> Unit,
+    onClick: (() -> Unit)?,
 ) {
     val layer = LocalHotspots.current.value
     val size = with(LocalDensity.current) { 48.dp.roundToPx() }
@@ -86,7 +87,7 @@ internal fun ModelHotspot(
         }
     }
     HotspotOpenEffect(anchor.state, onOpenChange)
-    HotspotButton(anchor.state, text, number)
+    HotspotButton(anchor.state, text, number, onClick)
 }
 
 /** Closed by a tap, another note or leaving the screen. */

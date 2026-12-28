@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { SYMBOLS } from "./generated/symbols.js";
 import {
@@ -90,6 +91,19 @@ describe("getPlatformSetup", () => {
     expect(result).toContain("planeDepthOcclusion = false");
     expect(result).toContain("depthMode = Config.DepthMode.AUTOMATIC");
     expect(result).toContain("SceneUnderstanding(occlusion = true)");
+  });
+
+  it("shows the next calls of the README, each file with its own dependency", () => {
+    const readme = readFileSync(new URL("../../README.md", import.meta.url), "utf8");
+    const calls = (name: string) => {
+      const from = readme.indexOf("\n", readme.indexOf(`<!-- ${name}:start -->`)) + 1;
+      return readme.slice(from, readme.indexOf(`\n<!-- ${name}:end -->`));
+    };
+    expect(calls("next-calls")).toContain('"Pedals", onClick = ');
+    expect(getPlatformSetup("android", "3d")).toContain(calls("next-calls"));
+    expect(getPlatformSetup("android", "3d")).not.toContain("ARSceneView(");
+    expect(calls("next-calls-ar")).toContain("createAnchorOrNull()");
+    expect(getPlatformSetup("android", "ar")).toContain(calls("next-calls-ar"));
   });
 
   it("returns iOS 3D setup with SPM dependency", () => {

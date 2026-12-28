@@ -1,8 +1,9 @@
 /** The setup guide of each platform, in 3D and in AR. */
 
 import { androidStarterProject } from "./android-starter.js";
-import { ANDROID_TOOLCHAIN, ANDROID_TOOLCHAIN_SHORT } from "./android-toolchain.js";
+import { ANDROID_TOOLCHAIN, ANDROID_TOOLCHAIN_SHORT, between } from "./android-toolchain.js";
 import { SURFACE_HINT } from "./api-surface.js";
+import { LLMS_TXT } from "./generated/llms-txt.js";
 import {
   IOS_NODE_TYPE_COUNT,
   LATEST_FLUTTER_PUB_RELEASE,
@@ -11,6 +12,14 @@ import {
 import { withKotlinImports } from "./kotlin-imports.js";
 import { SAMPLES } from "./samples.js";
 import { WEB_SETUP } from "./web-setup.js";
+
+/** The calls after the first one, as the README shows them: one file per dependency. */
+const NEXT_CALLS = between(LLMS_TXT, "**The next calls, from 4.88.**", "<!-- next-calls:end -->");
+const NEXT_CALLS_AR = between(
+  LLMS_TXT,
+  "**A tap that places a model in AR",
+  "<!-- next-calls-ar:end -->"
+);
 
 const ANDROID_3D = `## SceneView Android — 3D Setup
 
@@ -44,6 +53,8 @@ Use \`rememberModelLoadState\` for texture progress. Pass \`animationName\`, \`o
 \`apply\` directly to \`ModelNode(path)\`. Before 4.88 or to share an instance with the screen, import
 \`io.github.sceneview.rememberModelInstance\` and use
 \`rememberModelInstance(modelLoader, path)?.let { ModelNode(modelInstance = it) }\`.
+
+${NEXT_CALLS}
 
 ### 4. Asset Location
 
@@ -93,7 +104,7 @@ The complete screen: \`get_sample("ar-without-arcore")\`.
 ### Place a Model Automatically
 
 From SceneView 4.88 use \`AutoPlacementScene("models/chair.glb")\`. The trailing block adds
-children to that model, e.g. \`AutoPlacementScene(path) { Hotspot(Position(y = 0.45f), "Seat") }\`.
+children to that model, like the one of \`ModelNode\` in the file below.
 The camera starts while the model loads. A failed first load offers a retry. A replacement keeps
 the current model and placement until it succeeds. Pass \`onState\` for file loading and
 \`state = state\` with \`val state = rememberAutoPlacementState()\` for placement.
@@ -111,7 +122,9 @@ Use \`surface = PlacementSurface.WALL\` for walls. \`ARHapticFeedback(state)\` s
 \`ARHapticEvent.InvalidMove\` when recentering fails.
 The internal ModelNode uses the default \`autoAnimate = true\`: every embedded clip starts
 when the model node is created. For one selected clip or playback controls, use a custom
-ARSceneView with AnchorNode and ModelNode(path, autoAnimate = false, animationName = "Walk").`;
+ARSceneView with AnchorNode and ModelNode(path, autoAnimate = false, animationName = "Walk").
+
+${NEXT_CALLS_AR}`;
 
 const AR_SESSION = `### Session Configuration Options
 

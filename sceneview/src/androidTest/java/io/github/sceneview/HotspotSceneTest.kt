@@ -82,7 +82,8 @@ class HotspotSceneTest {
                     // Typed by hand, 2 mm under the face.
                     if (annotate) Hotspot(
                         Position(0f, 0.5f, 0.498f), "Front", number = 1, part = "unit_cube_1m",
-                    ) { notes += it }
+                        onOpenChange = { notes += it },
+                    )
                 }
             }
         }
