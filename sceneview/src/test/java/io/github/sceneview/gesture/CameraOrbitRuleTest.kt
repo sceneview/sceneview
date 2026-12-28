@@ -23,7 +23,7 @@ class CameraOrbitRuleTest {
     @Test fun orbitFollowsTheFractionOfTheViewportAtAnyEventRate() {
         for (width in listOf(360, 1080, 1440, 2160)) for (steps in listOf(1, 30, 120)) {
             var pose = home
-            val scale = orbitPixelScale(width)
+            val scale = orbitPixelScale(width, width * 16 / 9)
             var previous = 0
             repeat(steps) { i ->
                 val x = width * (i + 1) / steps
@@ -36,8 +36,10 @@ class CameraOrbitRuleTest {
             assertEquals(home.pivot, pose.pivot)
             assertEquals(home.distance, pose.distance, 0f)
         }
-        assertEquals(1f, orbitPixelScale(0), 0f)
-        assertEquals(1f, orbitPixelScale(1080), 0f)
+        assertEquals(1f, orbitPixelScale(0, 0), 0f)
+        assertEquals(1f, orbitPixelScale(1080, 2400), 0f)
+        assertEquals("a phone on its side", 1f, orbitPixelScale(2400, 1080), 0f)
+        assertEquals("a card", 3f, orbitPixelScale(1080, 360), 0f)
     }
 
     @Test fun nearHomeRequiresBothDistanceAndPivot() {

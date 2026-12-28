@@ -1472,8 +1472,30 @@ ARSceneView {
   });
 
   it("recognizes measured text and catches the old pixel and ARGB arguments", () => {
-    expect(hasRule('TextNode("Hi", color = Color.Red, height = 0.1f, maxWidth = 1f, rotation = tilt)', RULE)).toBe(false);
-    expect(hasRule('TextNode("Hi", fontSize = 48f, textColor = argb)', RULE)).toBe(true);
+    expect(
+      hasRule(
+        'TextNode("Hi", color = Color.Red, height = 0.1f, maxWidth = 1f, rotation = tilt)',
+        RULE
+      )
+    ).toBe(false);
+    const said = (code: string) =>
+      validateCode(code)
+        .filter((issue) => issue.severity === "error")
+        .map((issue) => issue.message);
+    for (const old of [
+      'TextNode("Hi", fontSize = 48f, textColor = argb, widthMeters = 1f)',
+      'TextNode("Hi", 48f)',
+    ]) {
+      expect(said(old)).toHaveLength(1);
+      expect(said(old)[0]).toContain('TextNode("Hi", color = Color.Red, height = 0.2f)');
+    }
+    for (const argb of [
+      "color = android.graphics.Color.WHITE",
+      "backgroundColor = 0xCC000000.toInt()",
+    ]) {
+      expect(said(`TextNode("Hi", ${argb})`)[0]).toContain("androidx.compose.ui.graphics.Color");
+    }
+    expect(said("TextNode(name, tint, 0.2f, backgroundColor = Color(0xCC000000))")).toEqual([]);
   });
 
   it("does NOT judge a composable the snippet declares itself", () => {

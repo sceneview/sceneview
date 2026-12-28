@@ -194,8 +194,8 @@ open class CameraGestureDetector(
      *                           measures pointer moves: read the camera from [getTransform], not
      *                           from it, and move the camera through this class, not through it.
      *
-     * With the built-in orbit a drag across the viewport turns the camera 3.24 radians,
-     * about half a turn. A supplied Filament [Manipulator] keeps its own orbit speed.
+     * With the built-in orbit a drag across the shorter side of the viewport turns the camera
+     * 3.24 radians, about half a turn. A supplied Filament [Manipulator] keeps its own orbit speed.
      * The pinch follows the fingers: see [pinchZoomSensitivity].
      */
     open class DefaultCameraManipulator(
@@ -699,7 +699,7 @@ open class CameraGestureDetector(
         }
 
         override fun setViewport(width: Int, height: Int) {
-            viewportScale = orbitPixelScale(width)
+            viewportScale = orbitPixelScale(width, height)
             manipulator.setViewport(width, height)
             // First chance to read a still-truthful pose, and it always runs before any gesture —
             // `getLookAt` stops reporting the orbit radius after the first drag (see

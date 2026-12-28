@@ -26,7 +26,7 @@ import java.util.WeakHashMap
  * ) { ModelNode(modelInstance) }
  * ```
  *
- * A one-finger drag across the view turns the camera about half a turn at any resolution.
+ * A one-finger drag as long as the shorter side of the view turns the camera about half a turn.
  * Vertical drags have the same gain, within the pitch limits.
  *
  * ### Changing the radius or the target

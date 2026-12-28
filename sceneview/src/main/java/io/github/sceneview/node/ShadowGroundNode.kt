@@ -124,10 +124,15 @@ internal class GroundFit(val ground: ShadowGroundNode, roots: List<Node>) {
 
     init {
         fun collect(node: Node) {
-            if (node is RenderableNode && node !is ShadowGroundNode) casters.add(Caster(node))
+            // A label turns with the camera, and is no object to put on the ground.
+            if (node is RenderableNode && node !is ShadowGroundNode && node !is BillboardNode) {
+                casters.add(Caster(node))
+            }
             node.childNodes.forEach { collect(it) }
         }
-        (ground.parent?.childNodes ?: roots).forEach { collect(it) }
+        ground.parent?.childNodes?.forEach { collect(it) }
+        // Alone in a group, or at the root: the whole scene.
+        if (casters.isEmpty()) roots.forEach { collect(it) }
     }
 
     fun update() {

@@ -55,7 +55,14 @@ vertex {
         // strip. The additive form is safe for arbitrary meshes.
         material.groundPosition = float4(pos.xz * materialParams.groundScale, 0.0, 0.0);
         if (materialParams.groundScale.x == 0.0) pos.y += 0.005;
-        material.worldPosition = mulMat4x4Float3(getWorldFromModelMatrix(), pos);
+        float4 world = mulMat4x4Float3(getWorldFromModelMatrix(), pos);
+        // A 3D ground often lies exactly on a floor of the app. Bring it nearer by 0.2 % of its
+        // distance along the line of sight: it wins the depth test and stays put on screen, at any
+        // scale. A fixed lift would cut into a ring or a watch.
+        if (materialParams.groundScale.x != 0.0) {
+            world.xyz += (getWorldCameraPosition() - world.xyz) * 0.002;
+        }
+        material.worldPosition = world;
     }
 }
 

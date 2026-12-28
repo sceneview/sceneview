@@ -14,6 +14,7 @@ import io.github.sceneview.math.Size
 import io.github.sceneview.math.colorOf
 import io.github.sceneview.node.LightNode
 import io.github.sceneview.node.Node
+import io.github.sceneview.node.PlaneNode
 import io.github.sceneview.node.ShadowGroundNode
 import io.github.sceneview.node.SphereNode
 import org.junit.Assert.assertEquals
@@ -115,6 +116,25 @@ class ShadowGroundRenderTest {
                 dispatch.dispatch(roots, 2L)
             }
             assertTrue("auto-sized floor missed the ball", darkening(BALL_SHADOW_X, capture()) > 20)
+
+            // A visible floor of the app at the height of the ground, here a hair above it. It takes
+            // no shadow of its own, so the picture is dark only if the ground still wins.
+            lateinit var tiles: PlaneNode
+            harness.runOnMain {
+                tiles = PlaneNode(
+                    harness.engine, size = Size(6f, 0f, 6f),
+                    materialInstance = checkNotNull(loader).createColorInstance(colorOf(1f, 1f, 1f)),
+                    builderApply = { castShadows(false); receiveShadows(false) }
+                ).apply { position = Position(y = 0.002f) }
+                nodes += tiles
+                harness.scene.addEntity(tiles.entity)
+            }
+            val onTiles = capture()
+            val besideTheShadow = Color.green(onTiles.getPixel(SIZE / 2, SIZE / 2 + 30))
+            val inTheShadow = Color.green(onTiles.getPixel(BALL_SHADOW_X, SIZE / 2))
+            assertTrue("the floor hides the shadow: $besideTheShadow and $inTheShadow",
+                besideTheShadow - inTheShadow > 20)
+            harness.runOnMain { harness.scene.remove(tiles.entity) }
             harness.runOnMain {
                 automatic.place(null)
                 ball.position = Position(-1f, 0.8f, 0f)

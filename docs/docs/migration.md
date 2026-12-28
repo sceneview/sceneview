@@ -84,7 +84,8 @@ is now the one of a dark screen, with a faint light around the shadow, in the li
 Replace `TextNode("Hi", fontSize = 48f, textColor = argb, heightMeters = 0.2f, widthMeters = 0.6f)`
 with `TextNode("Hi", color = Color(argb), height = 0.2f, maxWidth = 0.6f)`. Convert `backgroundColor`
 to Compose `Color` too. Omit `maxWidth` to fit the line at full height. Labels now face the camera
-by default. Use `rotation = Rotation(0f)` to keep the previous fixed orientation. Recompile callers.
+by default. Use `rotation = Rotation(0f)` to keep the previous fixed orientation. A library compiled
+against the old call keeps working.
 The low-level bitmap constructor stays unchanged.
 
 ### Round shapes
@@ -96,7 +97,8 @@ Omit the counts to let Compose choose the detail level.
 ### Directional shadows
 
 Use `ShadowGround(size = Size(10f, 0f, 10f))` for the previous fixed extent at the origin.
-Omit `size` to fit the casters. Both modes fade at the edges.
+Omit `size` to fit the casters. Both modes fade at the edges. Without a `position`, the ground stays
+under the lowest caster, so it rises with an object that jumps: pass `position = Position(0f)` there.
 
 ### Another `cameraNode` is the one that gestures move ([#6269](https://github.com/sceneview/sceneview/pull/6269))
 

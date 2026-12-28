@@ -6461,7 +6461,8 @@ are compressed to keep bloom from spilling onto the model.
 
 From 4.88, `ShadowGround()` follows the lowest visible caster in its group and fades out
 near the edges. Use `position = Position(0f)` for a jumping model. A fixed `size` skips fitting
-and defaults to the origin. Pass `SceneStage(groundShadow = false)` to avoid a second shadow.
+and defaults to the origin. Alone in its group it follows the whole scene. It lies right on a visible
+floor at the same height without flicker. Pass `SceneStage(groundShadow = false)` to avoid a second shadow.
 It also works with ordinary HDR environments. Models must cast shadows. The ground is excluded
 from automatic framing. In ARSceneView use `ShadowReceiverPlane(plane = plane)` instead: it follows the real floor.
 
@@ -6696,8 +6697,8 @@ val manipulator = rememberCameraManipulator(orbitRadius = 3f)
 SceneView(cameraManipulator = manipulator)
 ```
 
-**Orbit (Android 4.88+).** Drag across the viewport after touch slop for about half a turn
-(3.24 radians) at any resolution. Pitch uses the same angle per pixel up to its limits.
+**Orbit (Android 4.88+).** After touch slop, a drag as long as the shorter side of the view makes
+about half a turn (3.24 radians), at any size or resolution. Pitch uses the same angle per pixel up to its limits.
 A supplied Filament `Manipulator` keeps its own speed.
 
 **Pinch (v4.85+).** The pinch follows the fingers on every screen: fingers spread by 1.4, orbit

@@ -1482,6 +1482,49 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
     // ── TextNode ──────────────────────────────────────────────────────────────────────────────────
 
     /**
+     * Binary-compatibility shim for the fixed panel of 4.87 and earlier: a library compiled against
+     * it keeps linking, with the same picture.
+     */
+    @Deprecated(
+        "Binary-compatibility overload. Use TextNode(text, color, height).",
+        level = DeprecationLevel.HIDDEN,
+    )
+    @Composable
+    fun TextNode(
+        text: String,
+        fontSize: Float = 48f,
+        textColor: Int = android.graphics.Color.WHITE,
+        backgroundColor: Int = 0xCC000000.toInt(),
+        typeface: android.graphics.Typeface = android.graphics.Typeface.DEFAULT_BOLD,
+        widthMeters: Float = 0.6f,
+        heightMeters: Float = 0.2f,
+        position: Position = Position(x = 0f),
+        scale: Scale = Scale(1f),
+        cameraPositionProvider: (() -> Position)? = null,
+        apply: TextNodeImpl.() -> Unit = {},
+        content: (@Composable NodeScope.() -> Unit)? = null
+    ) {
+        val node = remember(engine, materialLoader) {
+            TextNodeImpl(
+                materialLoader, text, fontSize, textColor, backgroundColor, typeface,
+                widthMeters, heightMeters, cameraPositionProvider
+            ).apply(apply)
+        }
+        SideEffect {
+            node.text = text
+            node.fontSize = fontSize
+            node.textColor = textColor
+            node.backgroundColor = backgroundColor
+            node.typeface = typeface
+            node.cameraPositionProvider = cameraPositionProvider
+        }
+        OnChangeEffect(text, fontSize, textColor, backgroundColor, typeface, first = true) { node.requestRender() }
+        PositionEffect(node, position)
+        ScaleEffect(node, scale)
+        NodeLifecycle(node, content)
+    }
+
+    /**
      * A single line on a rounded background. `TextNode("Hello")` faces the scene camera.
      * For a floor label use `TextNode("Here", rotation = Rotation(x = -90f))`.
      *
