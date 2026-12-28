@@ -25,11 +25,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextDecoration
+import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
 
 /**
- * A selectable capsule over the scene — the white-on-media language of the dock, readable on the
- * dark stage in both themes.
+ * A selectable capsule over the scene, in the glass of the dock: it takes its colors from
+ * [LocalStageChrome], so it reads on a dark stage, over media and on a themed studio alike.
  *
  * [swatch] is the colour of the thing the chip stands for; [icon] labels a mode. [toggle] picks
  * the semantics: a switch that is on or off, or one radio button of a group. [style] picks how
@@ -46,23 +47,24 @@ fun GlassChip(
     swatch: Color? = null,
     icon: ImageVector? = null,
 ) {
+    val chrome = LocalStageChrome.current
     val shape = RoundedCornerShape(SceneViewTokens.Radius.full)
     val solid = style == GlassChipStyle.Solid && selected
     val struck = style == GlassChipStyle.Legend && !selected
     val content = when {
-        solid -> SceneViewTokens.Stage.background
-        struck -> SceneViewTokens.Glass.onGlassMuted
-        else -> SceneViewTokens.Glass.onGlass
+        solid -> chrome.ground
+        struck -> chrome.onGlassMuted
+        else -> chrome.onGlass
     }
     Row(
         modifier = modifier
             .heightIn(min = SceneViewTokens.Layout.touchTarget)
-            .overMediaEdge(shape)
+            .overMediaEdge(shape, ring = chrome.edgeRing, halo = chrome.edgeHalo)
             .clip(shape)
             // The same ground every glass control paints under its fill (#3733): without it an
-            // unselected chip is white text on 14 % white over whatever the scene shows.
+            // unselected chip is unreadable over whatever the scene shows.
             .background(LocalGlassGround.current)
-            .background(if (solid) SceneViewTokens.Glass.onGlass else SceneViewTokens.Glass.surface)
+            .background(if (solid) chrome.onGlass else chrome.glass)
             .then(
                 if (toggle) {
                     Modifier.toggleable(value = selected, role = Role.Switch, onValueChange = { onClick() })
@@ -102,6 +104,7 @@ fun GlassChip(
 /** The colour dot of a [GlassChip]: filled, or a ring of the muted foreground when [hollow]. */
 @Composable
 private fun GlassChipSwatch(color: Color, hollow: Boolean) {
+    val chrome = LocalStageChrome.current
     Box(
         Modifier
             .size(SceneViewTokens.Space.md)
@@ -110,11 +113,13 @@ private fun GlassChipSwatch(color: Color, hollow: Boolean) {
                 if (hollow) {
                     Modifier.border(
                         SceneViewTokens.Glass.borderWidth * 2,
-                        SceneViewTokens.Glass.onGlassMuted,
+                        chrome.onGlassMuted,
                         CircleShape,
                     )
                 } else {
-                    Modifier.background(color)
+                    Modifier
+                        .background(color)
+                        .border(SceneViewTokens.Glass.borderWidth, chrome.edgeRing, CircleShape)
                 },
             ),
     )

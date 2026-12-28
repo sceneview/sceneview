@@ -1013,7 +1013,8 @@ function openToolPage(rel, options = {}) {
     navigator: { userAgent: options.userAgent || 'Desktop', platform: '', maxTouchPoints: 0 },
     location: { origin: 'https://sceneview.dev', hostname: 'sceneview.dev', pathname: '/' + rel, search, href: 'https://sceneview.dev/' + rel + search },
     matchMedia: () => ({ matches: !!options.reducedMotion }), getComputedStyle: () => ({ getPropertyValue: () => '#0b0f1a' }),
-    MutationObserver: class { observe() {} },
+    MutationObserver: class { observe() {} disconnect() {} },
+    Response,
     SVModelTools: TOOLS, SVSceneGate: { wait: async () => {} }, SceneView: engine,
     gtag: (...call) => log.events.push(call),
     fetch: async (url) => { log.fetches.push(url); return options.fetch(url); },
@@ -1022,7 +1023,25 @@ function openToolPage(rel, options = {}) {
       readyState: 'loading', activeElement: null, head: element(), body: Object.assign(element(), { getAttribute: name => (name === 'data-tool-mode' && (/<body[^>]*\bdata-tool-mode="([^"]*)"/.exec(html) || [])[1]) || null }), documentElement: { getAttribute: () => 'dark' },
       getElementById: id => ids.get(id) || null, querySelector: () => null,
       querySelectorAll: selector => byData.get((/^\[(data-vt-[\w-]+)\]$/.exec(selector) || [])[1]) || [],
-      createElement: () => { const el = element(); queueMicrotask(() => el.onload?.()); return el; }, createTextNode: text => ({ textContent: text }),
+      createElement(tag) {
+        const el = element();
+        if (tag === 'canvas') Object.assign(el, { clientWidth: 350, clientHeight: 450 });
+        if (tag === 'iframe') {
+          el.contentDocument = { ...scope.document, body: element(), head: element() };
+          el.contentWindow = { sceneview: { createViewerAutoRotate: async () => ({
+            async addSplatNode(url) {
+              const response = await el.contentWindow.fetch(url);
+              log.scan = { url, bytes: await response.arrayBuffer() };
+            },
+            setBackgroundColor() {}, setZoomLimits() {},
+            setCameraOrbit(theta, phi, distance) { log.distance = distance; },
+            setCameraTarget(...center) { log.center = center; },
+            dispose() { log.disposed = true; },
+          }) } };
+        }
+        queueMicrotask(() => el.onload?.());
+        return el;
+      }, createTextNode: text => ({ textContent: text }),
       get title() { return title; }, set title(value) { title = value; titles.push(value); },
     },
   };
@@ -1042,8 +1061,32 @@ function openToolPage(rel, options = {}) {
 }
 
 const bracket = () => TOOLS.createSampleBracketStl();
-const file = (name, buffer) => ({ name, arrayBuffer: async () => buffer });
+const file = (name, buffer) => ({ name, size: buffer.byteLength, arrayBuffer: async () => buffer });
 const answer = buffer => ({ ok: true, status: 200, headers: { get: () => null }, arrayBuffer: async () => buffer });
+
+test('a linked or dropped .splat goes to the scan renderer without mesh tools or a second download', async () => {
+  const buffer = new ArrayBuffer(32);
+  new Float32Array(buffer).set([1, 2, 3, 0.1, 0.1, 0.1]);
+  new Uint8Array(buffer, 24).set([255, 0, 0, 255, 255, 128, 128, 128]);
+  const url = 'https://example.com/my_scan.SPLAT?file=part.glb';
+  for (const linked of [true, false]) {
+    const page = openToolPage('view.html', linked ? { search: '?url=' + encodeURIComponent(url), fetch: () => answer(buffer) } : {});
+    if (linked) await page.settle(() => !page.el('vp-actions').hidden);
+    else await page.tools.openLocalFiles([file('My Scan.splat', buffer)]);
+    assert.deepEqual(page.log.fetches, linked ? [url] : []);
+    assert.deepEqual(page.log.scan, { url: 'scan.splat', bytes: buffer });
+    assert.deepEqual(page.log.center, [1, 2, 3]);
+    assert.ok(Number.isFinite(page.log.distance) && page.log.distance > 0);
+    assert.equal(page.el('vp-name').textContent, 'My Scan');
+    assert.equal(page.el('vt-size-pill').textContent, '32 B');
+    assert.equal(page.el('vp-actions').hidden, !linked);
+    for (const id of ['vp-error', 'vp-ar', 'vt-workbench', 'vt-stage-tools']) assert.ok(page.el(id).hidden, id);
+    await page.tools.openLocalFiles([file('bad.splat', new ArrayBuffer(31))]);
+    assert.ok(page.log.disposed);
+    assert.equal(page.el('vp-error').hidden, false);
+    assert.ok(page.el('vt-size-pill').hidden);
+  }
+});
 
 test('the name of a file, dropped or linked, reaches neither the page title nor analytics', async () => {
   const secret = 'confidential-part';

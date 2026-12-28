@@ -15,15 +15,17 @@ patterns name the demo to read before you write code.
 <!-- recipes-index:start -->
 - [Animated Model with Controls](https://github.com/sceneview/sceneview/blob/main/samples/recipes/animated-model.md): Display an animated 3D GLB model in Jetpack Compose with a button to pause and resume one animation. (demo: `animation-physics`)
 - [AR Face Filter](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ar-face.md): Build an Android AR face filter screen in Jetpack Compose using the front camera and ARCore face mesh tracking to render a translucent lit mask on the user's face. (demo: `ar-face`)
+- [AR Plane Node & Room Surfaces](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ar-plane-node.md): Build an Android AR screen in Jetpack Compose with ARSceneView and PlaneNode that detects horizontal and vertical surfaces, traces each plane's growing polygon perimeter with distinct floor vs wall colors without blocking taps, and anchors a 3D model with a size label onto the detected floor. (demo: `ar-plane-node`)
 - [AR Placement (automatic)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ar-tap-to-place.md): Build an Android AR screen in Jetpack Compose that detects a real surface and places a 3D GLB model at real size so the user can move and rotate it. (demo: `ar-placement`)
 - [AR Wall Placement](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ar-wall-placement.md): Build an Android AR screen in Jetpack Compose that hangs a framed picture on a wall automatically and lets the user drag it along the wall. (demo: `ar-placement`)
+- [AR When ARCore Is Missing (3D fallback)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ar-without-arcore.md): Build an Android screen in Jetpack Compose that shows a product in AR with ARCore, offers to install Google Play Services for AR when it is missing, and shows the same 3D model without the camera on a phone that does not support AR.
 - [Blender → SceneView Asset Pipeline](https://github.com/sceneview/sceneview/blob/main/samples/recipes/blender-to-sceneview.md): Export a 3D model from Blender as a GLB file and display it in an interactive Jetpack Compose viewer.
-- [AR Camera Exposure](https://github.com/sceneview/sceneview/blob/main/samples/recipes/camera-exposure.md): Build an Android AR camera screen in Jetpack Compose with a slider to adjust the camera preview exposure at runtime.
+- [Object Exposure in AR (not the camera image)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/camera-exposure.md): Build an Android AR screen in Jetpack Compose where I tap to place a 3D model, with a slider that makes the model brighter or darker, from -2 to +2 stops, and leaves the camera image as it is.
 - [Contact Shadow (procedural, works on walls)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/contact-shadow.md): Display a wall-mounted 3D TV model in Jetpack Compose with a soft procedural contact shadow behind it on the wall. (demo: `contact-shadow-preview`)
 - [Editable Model (Drag, Rotate, Scale)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/editable-model.md): Show a 3D model in Jetpack Compose that the user can drag, rotate with two fingers, and pinch to scale, with visual editing feedback. (demo: `camera-gestures`)
-- [Environment Lighting (HDR/IBL)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/environment-lighting.md): Render a 3D GLB model in Jetpack Compose lit by an HDR environment map for reflections and a shadow-casting directional light. (demo: `lighting`)
+- [Environment Lighting (360° photo or HDR)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/environment-lighting.md): Render a 3D GLB model in Jetpack Compose lit by a 360° panorama photo or an HDR file, with its reflections on the model, the panorama in the background and the shadow of the model on the ground. (demo: `lighting`)
 - [Ground Shadow Catcher (3D scene)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ground-shadow-catcher.md): Display a 3D GLB model in Jetpack Compose on a transparent background with a soft real cast shadow underneath it and no visible floor.
-- [Tap a Part of a Model (Color Configurator)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/model-parts.md): Build a 3D product configurator in Jetpack Compose: the user taps a part of a GLB model, sees its name, picks a color for that part only, and can undo. (demo: `picking-collision`)
+- [Tap a Part of a Model](https://github.com/sceneview/sceneview/blob/main/samples/recipes/model-parts.md): Build a Jetpack Compose 3D viewer using SceneView that detects which part of a GLB model was tapped with `onPartTap`, tints that part with `setColor`, shows its name and exact 3D hit coordinates when `hit.isExact` is true, places a marker on the surface, and lets the user reset. (demo: `picking-collision`)
 - [Display a 3D GLB model in Jetpack Compose (Model Viewer)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/model-viewer.md): Build a Jetpack Compose screen that loads and displays a 3D GLB model the user can orbit, zoom, and pan with touch gestures. (demo: `model-viewer`)
 - [Multi-Model Scene](https://github.com/sceneview/sceneview/blob/main/samples/recipes/multi-model.md): Create a Jetpack Compose 3D scene that loads three GLB models and arranges them at different positions and scales under studio lighting. (demo: `model-viewer`)
 - [Physics Simulation](https://github.com/sceneview/sceneview/blob/main/samples/recipes/physics.md): Build a Jetpack Compose 3D scene where tapping drops spheres that fall under gravity and bounce off a floor. (demo: `rolling-balls`)
@@ -40,7 +42,9 @@ patterns name the demo to read before you write code.
 ### Loading, error and your own background
 
 `rememberModelInstance` is `null` while the model loads and also when it fails.
-`rememberModelLoadState` tells them apart. The scene is black by default.
+`rememberModelLoadState` tells them apart. The scene is black by default: `stage = SceneStage.Studio` (4.84) shows
+your background. With your own `environment`, lights or camera, pass `surfaceType = SurfaceType.TextureSurface` and
+`isOpaque = false` instead.
 
 ```kotlin
 import androidx.compose.foundation.background
@@ -60,8 +64,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import io.github.sceneview.ModelLoadState
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
-import io.github.sceneview.SurfaceType
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberModelLoadState
 import io.github.sceneview.rememberModelLoader
@@ -83,8 +87,7 @@ fun ProductModel(url: String) {
             modifier = Modifier.fillMaxSize(),
             engine = engine,
             modelLoader = modelLoader,
-            surfaceType = SurfaceType.TextureSurface, // with isOpaque = false, shows what is behind
-            isOpaque = false,
+            stage = SceneStage.Studio, // shows what is behind, with a soft shadow under the model
         ) {
             if (state is ModelLoadState.Ready) ModelNode(modelInstance = state.instance, scaleToUnits = 1f)
         }
@@ -492,6 +495,10 @@ In a custom `ARSceneView`, add one `ShadowReceiverPlane` per tracked plane. The 
 
 Set `surface = PlacementSurface.WALL` for wall placement. For a host toolbar or bottom sheet,
 pass its occupied space as `coachingContentPadding` to keep built-in cards clear of it.
+
+For photos or MP4 video in 4.85 and later, create `val recorder = rememberSceneRecorder()` and
+pass `surfaceMirrorer = recorder.surfaceMirrorer` to `AutoPlacementScene`. Recording can start
+while the scene looks for a surface. It includes the camera feed and rendered nodes, never the coaching overlay.
 
 **Manual placement.** `PlacementScene` and `WallPlacementScene` are deprecated with a
 warning. For multiple objects placed by tap, see [One object per tap](#one-object-per-tap).

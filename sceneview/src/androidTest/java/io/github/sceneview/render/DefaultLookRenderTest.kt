@@ -9,6 +9,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -17,13 +21,17 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.google.android.filament.Scene
 import com.google.android.filament.View
 import io.github.sceneview.SceneStage
+import io.github.sceneview.StageGround
 import io.github.sceneview.RenderQuality
 import io.github.sceneview.SceneView
+import io.github.sceneview.core.splat.SplatCloud
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberScene
 import io.github.sceneview.rememberView
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
+import io.github.sceneview.math.Size
+import io.github.sceneview.node.ModelNode
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.render.StageScreen.Companion.distance
 import org.junit.Assert.assertEquals
@@ -157,7 +165,7 @@ class DefaultLookRenderTest {
     fun the_shadow_turns_with_the_model() {
         StageScreen(dark = false).use { screen ->
             val angle = mutableFloatStateOf(0f)
-            val before = screen.shoot("default_look_turn_0") { loaded ->
+            screen.shoot("default_look_turn_loaded") { loaded ->
                 SceneView(
                     Modifier.fillMaxSize(),
                     onFrame = shown(loaded),
@@ -173,10 +181,11 @@ class DefaultLookRenderTest {
                     }
                 }
             }
+            val before = screen.captureSettled().also { comparator.saveToDisk(it, "default_look_turn_0") }
             angle.floatValue = 90f
+            // The turn reaches the scene on the next frame.
             Thread.sleep(1_000)
-            val after = screen.captureWhenStill { true }
-                .also { comparator.saveToDisk(it, "default_look_turn_90") }
+            val after = screen.captureSettled().also { comparator.saveToDisk(it, "default_look_turn_90") }
 
             val (left0, right0) = shadowSpan(before)
             val (left90, right90) = shadowSpan(after)
@@ -190,6 +199,346 @@ class DefaultLookRenderTest {
                 "the shadow spans $left0..$right0 then $left90..$right90 of ${before.width}",
                 wide > narrow * 1.15f
             )
+        }
+    }
+
+    @Test
+    fun the_shadow_goes_with_a_model_moved_inside_its_node() {
+        StageScreen(dark = false).use { screen ->
+            lateinit var cube: ModelNode
+            screen.shoot("default_look_origin_loaded") { loaded ->
+                SceneView(
+                    Modifier.fillMaxSize(),
+                    onFrame = shown(loaded),
+                    stage = SceneStage.Studio
+                ) {
+                    rememberModelInstance(modelLoader, "unit_cube_1m.glb")?.let { instance ->
+                        LaunchedEffect(instance) { loaded.incrementAndGet() }
+                        ModelNode(modelInstance = instance, apply = { cube = this })
+                    }
+                }
+            }
+            val before = screen.captureSettled()
+                .also { comparator.saveToDisk(it, "default_look_origin_before") }
+            // The cube goes 30 cm to the left; its node, its size and the camera stay.
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                cube.centerOrigin(Position(x = 0.6f, y = -1f))
+            }
+            // The move reaches the shadow on the next frame.
+            Thread.sleep(1_000)
+            val after = screen.captureSettled()
+                .also { comparator.saveToDisk(it, "default_look_origin_after") }
+
+            val (_, right0) = shadowSpan(before)
+            val (_, right1) = shadowSpan(after)
+            assertTrue("no shadow", right0 > 0 && right1 > 0)
+            assertTrue(
+                "the shadow ended at $right0 and now at $right1 of ${before.width}: it stayed behind",
+                right0 - right1 > before.width / 14
+            )
+        }
+    }
+
+    @Test
+    fun an_object_that_turns_without_a_pause_gets_the_shadow_of_its_shape() {
+        StageScreen(dark = false).use { screen ->
+            val turning = mutableStateOf(true)
+            screen.show {
+                Box(Modifier.fillMaxSize().background(APP)) {
+                    var angle by remember { mutableFloatStateOf(20f) }
+                    if (turning.value) LaunchedEffect(Unit) {
+                        val start = withFrameNanos { it }
+                        // A plate: a turn every nine seconds, a new angle on every frame.
+                        while (true) angle = 20f + (withFrameNanos { it } - start) / 1e9f * 40f
+                    }
+                    SceneView(Modifier.fillMaxSize(), stage = SceneStage.Studio) {
+                        // One object of twelve thin bars. The ellipse under its box is darkest
+                        // in the middle of the floor; its own shadow leaves the middle clear.
+                        Node(rotation = Rotation(y = angle)) {
+                            val t = 0.03f
+                            for (a in listOf(-0.5f, 0.5f)) for (b in listOf(-0.5f, 0.5f)) {
+                                CubeNode(size = Size(1f, t, t), position = Position(0f, a + 0.5f, b))
+                                CubeNode(size = Size(t, 1f, t), position = Position(a, 0.5f, b))
+                                CubeNode(size = Size(t, t, 1f), position = Position(a, b + 0.5f, 0f))
+                            }
+                        }
+                    }
+                }
+            }
+            // It never stands still: a silhouette is taken on the way, if one can be.
+            awaitShadows(timeoutMillis = 60_000)
+            // The frame that shows it has still to reach the screen of a software GPU.
+            Thread.sleep(1_500)
+            val turned = screen.capture().also { comparator.saveToDisk(it, "default_look_wire_turning") }
+            turning.value = false
+            Thread.sleep(1_000)
+            val still = screen.captureSettled()
+                .also { comparator.saveToDisk(it, "default_look_wire_still") }
+            val onThePlate = floorMiddle(turned)
+            val atRest = floorMiddle(still)
+            assertTrue(
+                "the middle of the floor keeps $onThePlate of its light under the turning object " +
+                    "and $atRest once it stands: it had the ellipse, not its shadow",
+                kotlin.math.abs(onThePlate - atRest) < 0.06f
+            )
+        }
+    }
+
+    @Test
+    fun an_object_moved_inside_its_group_keeps_the_shadow_of_its_shape() {
+        StageScreen(dark = false).use { screen ->
+            val moving = mutableStateOf(true)
+            screen.show {
+                Box(Modifier.fillMaxSize().background(APP)) {
+                    var depth by remember { mutableFloatStateOf(0f) }
+                    if (moving.value) LaunchedEffect(Unit) {
+                        val start = withFrameNanos { it }
+                        // Dragged to and fro along the depth, a new place on every frame.
+                        while (true) {
+                            depth = 0.3f * kotlin.math.sin((withFrameNanos { it } - start) / 1e9f)
+                        }
+                    }
+                    SceneView(Modifier.fillMaxSize(), stage = SceneStage.Studio) {
+                        // The object is put away in a node that stays where it is, as an app
+                        // groups what it places: `Node { ModelNode(isEditable = true) }`.
+                        Node {
+                            Node(position = Position(z = depth)) {
+                                val t = 0.03f
+                                for (a in listOf(-0.5f, 0.5f)) for (b in listOf(-0.5f, 0.5f)) {
+                                    CubeNode(size = Size(1f, t, t), position = Position(0f, a + 0.5f, b))
+                                    CubeNode(size = Size(t, 1f, t), position = Position(a, 0.5f, b))
+                                    CubeNode(size = Size(t, t, 1f), position = Position(a, b + 0.5f, 0f))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            awaitShadows(timeoutMillis = 60_000)
+            // The frame that shows it has still to reach the screen of a software GPU.
+            Thread.sleep(1_500)
+            val moved = screen.capture().also { comparator.saveToDisk(it, "default_look_group_moving") }
+            moving.value = false
+            Thread.sleep(1_000)
+            val still = screen.captureSettled()
+                .also { comparator.saveToDisk(it, "default_look_group_still") }
+            val onTheWay = floorMiddle(moved)
+            val atRest = floorMiddle(still)
+            assertTrue(
+                "the middle of the floor keeps $onTheWay of its light under the object while it " +
+                    "moves and $atRest once it stands: it had the ellipse, not its shadow",
+                kotlin.math.abs(onTheWay - atRest) < 0.06f
+            )
+        }
+    }
+
+    @Test
+    fun a_marker_animated_beside_an_object_leaves_it_the_shadow_of_its_shape() {
+        StageScreen(dark = false).use { screen ->
+            val moving = mutableStateOf(true)
+            screen.show {
+                Box(Modifier.fillMaxSize().background(APP)) {
+                    var along by remember { mutableFloatStateOf(0f) }
+                    if (moving.value) LaunchedEffect(Unit) {
+                        val start = withFrameNanos { it }
+                        while (true) {
+                            along = 0.3f * kotlin.math.sin((withFrameNanos { it } - start) / 1e9f)
+                        }
+                    }
+                    SceneView(Modifier.fillMaxSize(), stage = SceneStage.Studio) {
+                        Node {
+                            // The object stands still.
+                            Node {
+                                val t = 0.03f
+                                for (a in listOf(-0.5f, 0.5f)) for (b in listOf(-0.5f, 0.5f)) {
+                                    CubeNode(size = Size(1f, t, t), position = Position(0f, a + 0.5f, b))
+                                    CubeNode(size = Size(t, 1f, t), position = Position(a, 0.5f, b))
+                                    CubeNode(size = Size(t, t, 1f), position = Position(a, b + 0.5f, 0f))
+                                }
+                            }
+                            // A node with nothing to see, moved on every frame: a marker, a
+                            // pivot, the target of a camera.
+                            Node(position = Position(x = along, y = 0.5f))
+                        }
+                    }
+                }
+            }
+            awaitShadows(timeoutMillis = 60_000)
+            // The frame that shows it has still to reach the screen of a software GPU.
+            Thread.sleep(1_500)
+            val animated = screen.capture().also { comparator.saveToDisk(it, "default_look_marker_moving") }
+            moving.value = false
+            Thread.sleep(1_000)
+            val still = screen.captureSettled()
+                .also { comparator.saveToDisk(it, "default_look_marker_still") }
+            val beside = floorMiddle(animated)
+            val atRest = floorMiddle(still)
+            assertTrue(
+                "the middle of the floor keeps $beside of its light while the marker moves and " +
+                    "$atRest once it stands: the object had the ellipse, not its shadow",
+                kotlin.math.abs(beside - atRest) < 0.06f
+            )
+        }
+    }
+
+    /**
+     * How much of the app's light is left in the middle of the shadow, about the screen's middle
+     * column: the object turns about it. The upper quartile of a small window, so that the line
+     * of a bar's shadow crossing it, or a bar in front of it, does not count.
+     */
+    private fun floorMiddle(shot: Bitmap): Float {
+        val app = APP.toArgb()
+        fun light(x: Int, y: Int): Float? {
+            val pixel = shot.getPixel(x, y)
+            val dim = luminance(pixel) / luminance(app).toFloat()
+            val tinted = (0xFF shl 24) or
+                ((app shr 16 and 0xFF) * dim).toInt().shl(16) or
+                ((app shr 8 and 0xFF) * dim).toInt().shl(8) or
+                ((app and 0xFF) * dim).toInt()
+            return dim.takeIf { it in 0.3f..1.02f && distance(pixel, tinted) <= 6 }
+        }
+        val x = shot.width / 2
+        val reach = shot.width / 30
+        val shaded = (0 until shot.height).filter { y ->
+            (x - reach..x + reach).any { column -> light(column, y)?.let { it < 0.93f } == true }
+        }
+        assertTrue("no shadow about the middle column", shaded.isNotEmpty())
+        val y = (shaded.first() + shaded.last()) / 2
+        val around = buildList {
+            for (dy in -reach / 3..reach / 3) for (dx in -reach..reach) light(x + dx, y + dy)?.let { add(it) }
+        }.sorted()
+        assertTrue("the middle of the shadow is hidden", around.isNotEmpty())
+        return around[around.size * 3 / 4]
+    }
+
+    @Test
+    fun two_objects_apart_each_have_their_shadow() {
+        StageScreen(dark = false).use { screen ->
+            screen.shoot("default_look_two_apart_before") { loaded ->
+                SceneView(
+                    Modifier.fillMaxSize(),
+                    onFrame = shown(loaded),
+                    stage = SceneStage.Studio
+                ) {
+                    LaunchedEffect(Unit) { loaded.incrementAndGet() }
+                    CubeNode(size = Size(0.4f), position = Position(x = -1.2f, y = 0.2f))
+                    CubeNode(size = Size(0.4f), position = Position(x = 1.2f, y = 0.2f))
+                }
+            }
+            val shot = screen.captureSettled()
+                .also { comparator.saveToDisk(it, "default_look_two_apart") }
+            // Under one box of the whole scene, the ground between the cubes is in shadow.
+            val shaded = shadowColumns(shot)
+            val first = shaded.indexOf(true)
+            val last = shaded.lastIndexOf(true)
+            assertTrue("no shadow", first >= 0)
+            var gap = 0
+            var widest = 0
+            for (x in first..last) {
+                gap = if (shaded[x]) 0 else gap + 1
+                widest = maxOf(widest, gap)
+            }
+            assertTrue(
+                "the shadow runs from $first to $last of ${shot.width} with no more than $widest clear",
+                widest > shot.width / 10
+            )
+        }
+    }
+
+    @Test
+    fun a_scan_given_a_size_stands_on_the_ground_with_the_rest() {
+        StageScreen(dark = false).use { screen ->
+            val shot = screen.shoot("default_look_scan") { loaded ->
+                SceneView(
+                    Modifier.fillMaxSize(),
+                    onFrame = shown(loaded),
+                    stage = SceneStage.Studio
+                ) {
+                    LaunchedEffect(Unit) { loaded.incrementAndGet() }
+                    // Held in the air on the left: the ground is under the foot of the scan.
+                    CubeNode(size = Size(0.4f), position = Position(x = -0.9f, y = 0.7f))
+                    SplatNode(
+                        splatCloud = remember { vase() },
+                        scaleToUnits = 1f,
+                        centerOrigin = Position(0f, -1f, 0f),
+                        position = Position(x = 0.5f),
+                        apply = { adaptiveDetail = false },
+                    )
+                }
+            }
+            val shaded = shadowColumns(shot)
+            val underTheScan = (shot.width / 2 until shot.width).count { shaded[it] }
+            assertTrue(
+                "the scan, on the right, has a shadow on $underTheScan columns of ${shot.width}",
+                underTheScan > shot.width / 10
+            )
+        }
+    }
+
+    /** The scan of an orange vase, narrow at its foot, 2 m high in its file. */
+    private fun vase(): SplatCloud {
+        val around = 40
+        val rows = 60
+        val count = around * rows
+        val positions = FloatArray(count * 3)
+        for (i in 0 until count) {
+            val angle = 2 * Math.PI * (i % around) / around
+            val height = i / around / (rows - 1f)
+            val radius = 0.15 + 0.35 * height
+            positions[3 * i] = (radius * kotlin.math.cos(angle)).toFloat()
+            positions[3 * i + 1] = 2f * height
+            positions[3 * i + 2] = (radius * kotlin.math.sin(angle)).toFloat()
+        }
+        return SplatCloud(
+            count = count,
+            positions = positions,
+            scales = FloatArray(count * 3) { 0.03f },
+            rotations = FloatArray(count * 4) { if (it % 4 == 3) 1f else 0f },
+            colors = FloatArray(count * 3) { floatArrayOf(1f, 0.35f, 0.05f)[it % 3] },
+            opacities = FloatArray(count) { 0.95f },
+        )
+    }
+
+    @Test
+    fun on_a_dark_screen_the_shadow_grounds_the_object_on_its_floor_pool() {
+        StageScreen(dark = false).use { screen ->
+            val darkApp = Color(0xFF14161B)
+            val loaded = AtomicInteger()
+            screen.show {
+                Box(Modifier.fillMaxSize().background(darkApp)) {
+                    SceneView(
+                        Modifier.fillMaxSize(),
+                        onFrame = shown(loaded),
+                        stage = SceneStage(darkBackground = true),
+                    ) {
+                        LaunchedEffect(Unit) { loaded.incrementAndGet() }
+                        // Four legs supporting a raised seat, so the floor pool shows under it
+                        // while the contact crease carves beneath each leg.
+                        for (lx in listOf(-0.35f, 0.35f)) for (lz in listOf(-0.35f, 0.35f)) {
+                            CubeNode(size = Size(0.06f, 0.4f, 0.06f), position = Position(lx, 0.2f, lz))
+                        }
+                        CubeNode(size = Size(0.85f, 0.08f, 0.85f), position = Position(y = 0.44f))
+                    }
+                }
+            }
+            val shot = screen.captureWhenStill(timeoutMillis = 120_000) {
+                loaded.get() >= MODEL_FRAMES && shadowsSettled()
+            }
+                .also { comparator.saveToDisk(it, "default_look_dark_grounded") }
+            val bgLum = luminance(darkApp.toArgb())
+            var poolBrighter = 0
+            var contactDarker = 0
+            for (y in shot.height / 2 until shot.height * 4 / 5 step 2) {
+                for (x in shot.width / 6 until shot.width * 5 / 6 step 2) {
+                    val pixel = shot.getPixel(x, y)
+                    val lum = luminance(pixel)
+                    // Neutral floor pixels only (exclude the white/grey table geometry).
+                    if (lum in (bgLum + 3)..(bgLum + 45)) poolBrighter++
+                    if (lum < bgLum - 4) contactDarker++
+                }
+            }
+            assertTrue("expected a studio floor pool brighter than dark bg ($poolBrighter px)", poolBrighter > 40)
+            assertTrue("expected a contact shadow darker than dark bg ($contactDarker px)", contactDarker > 20)
         }
     }
 
@@ -289,7 +638,7 @@ class DefaultLookRenderTest {
         StageScreen(dark = false).use { screen ->
             val swapped = mutableStateOf(false)
             lateinit var first: Scene
-            val before = screen.shoot("default_look_scene_first") { loaded ->
+            screen.shoot("default_look_scene_loaded") { loaded ->
                 val engine = rememberEngine()
                 first = rememberScene(engine)
                 val other = rememberScene(engine)
@@ -301,15 +650,48 @@ class DefaultLookRenderTest {
                     stage = SceneStage.Studio,
                 ) { Cube(loaded) }
             }
+            // Both pictures with the cube's own shadow: the ellipse it has first is another picture.
+            val before = screen.captureSettled()
+                .also { comparator.saveToDisk(it, "default_look_scene_first") }
             swapped.value = true
+            // The swap reaches the scene on the next frame.
             Thread.sleep(1_000)
-            val after = screen.captureWhenStill { true }
+            val after = screen.captureSettled()
                 .also { comparator.saveToDisk(it, "default_look_scene_other") }
 
             var left = 0
             InstrumentationRegistry.getInstrumentation().runOnMainSync { left = first.renderableCount }
             assertEquals("still in the first scene", 0, left)
             assertTrue("the picture changed with the scene", StageScreen.same(before, after))
+        }
+    }
+
+    @Test
+    fun a_stage_taken_away_and_given_back_is_the_same() {
+        StageScreen(dark = false).use { screen ->
+            val staged = mutableStateOf(true)
+            screen.shoot("default_look_back_loaded") { loaded ->
+                SceneView(
+                    Modifier.fillMaxSize(),
+                    onFrame = shown(loaded),
+                    // The see-through view stays: only the camera and the shadow go.
+                    stage = if (staged.value) SceneStage.Studio
+                    else SceneStage(groundShadow = false, framing = false),
+                ) { Cube(loaded) }
+            }
+            val before = screen.captureSettled()
+                .also { comparator.saveToDisk(it, "default_look_back_first") }
+            staged.value = false
+            Thread.sleep(1_000)
+            val without = screen.captureWhenStill { true }
+                .also { comparator.saveToDisk(it, "default_look_back_without") }
+            assertFalse("the stage is still there", StageScreen.same(before, without))
+
+            staged.value = true
+            assertTrue("the shadow did not come back", awaitShadows())
+            val after = screen.captureSettled()
+                .also { comparator.saveToDisk(it, "default_look_back_again") }
+            assertTrue("another picture once it is back", StageScreen.same(before, after))
         }
     }
 
@@ -341,11 +723,16 @@ class DefaultLookRenderTest {
 
     /** First and last column where the app is darkened without changing hue: the shadow. */
     private fun shadowSpan(shot: Bitmap): Pair<Int, Int> {
+        val shaded = shadowColumns(shot)
+        return (shaded.indexOf(true).takeIf { it >= 0 } ?: shot.width) to shaded.lastIndexOf(true)
+    }
+
+    /** For each column, whether the app is darkened there without changing hue: the shadow. */
+    private fun shadowColumns(shot: Bitmap): BooleanArray {
         val app = APP.toArgb()
-        var left = shot.width
-        var right = -1
+        val shaded = BooleanArray(shot.width)
         for (y in 0 until shot.height step 2) {
-            for (x in 0 until shot.width step 2) {
+            for (x in 0 until shot.width) {
                 val pixel = shot.getPixel(x, y)
                 val dim = luminance(pixel) / luminance(app).toFloat()
                 if (dim !in 0.6f..0.96f) continue
@@ -354,12 +741,37 @@ class DefaultLookRenderTest {
                     ((app shr 8 and 0xFF) * dim).toInt().shl(8) or
                     ((app and 0xFF) * dim).toInt()
                 if (distance(pixel, tinted) > 6) continue
-                if (x < left) left = x
-                if (x > right) right = x
+                shaded[x] = true
             }
         }
-        return left to right
+        return shaded
     }
+
+    /**
+     * Waits until every shadow is the one that stays: the silhouette is taken a quarter of a
+     * second after the object's shape holds and fades in, which a slow emulator stretches past
+     * two captures that look the same. False when it did not come in [timeoutMillis].
+     */
+    private fun awaitShadows(timeoutMillis: Long = 120_000): Boolean {
+        val deadline = System.currentTimeMillis() + timeoutMillis
+        while (System.currentTimeMillis() < deadline) {
+            if (shadowsSettled()) return true
+            Thread.sleep(250)
+        }
+        return false
+    }
+
+    private fun shadowsSettled(): Boolean {
+        var settled = false
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            settled = StageGround.live.isNotEmpty() && StageGround.live.all { it.settled }
+        }
+        return settled
+    }
+
+    /** The picture once every shadow is the one that stays and the scene has parked. */
+    private fun StageScreen.captureSettled(): Bitmap =
+        captureWhenStill(timeoutMillis = 120_000) { shadowsSettled() }
 
     private fun StageScreen.shoot(
         name: String,

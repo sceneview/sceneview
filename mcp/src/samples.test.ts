@@ -46,6 +46,8 @@ describe("SAMPLE_IDS", () => {
 
     const addedRecipeIds = [
       "animated-model",
+      "ar-plane-node",
+      "ar-without-arcore",
       "blender-to-sceneview",
       "camera-exposure",
       "contact-shadow",
@@ -60,7 +62,8 @@ describe("SAMPLE_IDS", () => {
       expect(ANDROID_IDS).toContain(id);
     }
 
-    expect(ANDROID_IDS).toHaveLength(39);
+    // 20 written by hand, and one for each file of samples/recipes.
+    expect(ANDROID_IDS).toHaveLength(20 + GENERATED_RECIPES.length);
   });
 
   it("contains all 8 iOS samples", () => {
@@ -75,9 +78,9 @@ describe("SAMPLE_IDS", () => {
     expect(IOS_IDS).toHaveLength(8);
   });
 
-  it("has 51 total samples (39 Android [19 CI recipes + 20 hand-written] + 8 iOS + 4 Web)", () => {
+  it("has one sample per recipe, 20 more for Android, 8 for iOS and 4 for the web", () => {
     expect(RECIPE_SAMPLE_IDS).toHaveLength(GENERATED_RECIPES.length);
-    expect(SAMPLE_IDS).toHaveLength(51);
+    expect(SAMPLE_IDS).toHaveLength(GENERATED_RECIPES.length + 20 + 8 + 4);
   });
 });
 
@@ -159,8 +162,9 @@ describe("AR samples", () => {
     }
   });
 
-  it("has 10 Android AR samples", () => {
-    expect(androidArIds).toHaveLength(10);
+  it("tags as AR the Android samples with an AR scene, and no other", () => {
+    const arScene = /\b(?:ARSceneView|AutoPlacementScene)\s*\(/;
+    expect(androidArIds).toEqual(ANDROID_IDS.filter((id) => arScene.test(SAMPLES[id].code)));
   });
 
   it("has 2 iOS AR samples", () => {
@@ -215,7 +219,8 @@ describe("AR samples", () => {
     // Apply the bitmap's aspect ratio inside the border, even for a panorama.
     expect(sample.code).toContain("Size(imageWidth, imageWidth * picture.height / picture.width)");
     expect(sample.code).toContain("Size(width, imageSize.y + 2 * border,");
-    expect(sample.code).toMatch(/key\(width\)\s*\{\s*ImageNode\(/);
+    // From 4.84 `ImageNode` follows its size: no `key(width)` around it.
+    expect(sample.code).not.toContain("key(");
     expect(sample.code).toContain("size = imageSize,");
   });
 

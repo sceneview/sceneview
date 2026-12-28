@@ -1126,6 +1126,30 @@ const RULES: Rule[] = [
     },
   },
 
+  // ─── The camera exposure that turns lit objects white ───────────────────
+  {
+    // Our own docs advised 0.5 and 2 up to 4.84: assistants still write them.
+    id: "ar/camera-exposure-scale",
+    severity: "warning",
+    check(code) {
+      const blanked = blankCommentsAndStrings(code);
+      return findCalls(blanked, "AR(?:Scene|SceneView)").flatMap((call): ValidationIssue[] => {
+        const value = argumentOf(blanked, call, "cameraExposure")?.trim();
+        // A wrapper that passes its own parameter on decides nothing.
+        if (!value || value === "null" || value === "cameraExposure") return [];
+        return [
+          {
+            severity: "warning",
+            rule: "ar/camera-exposure-scale",
+            message:
+              "Remove `cameraExposure`: every value draws lit objects at least 1,700 times too bright, and none changes the camera image. It is an absolute exposure, neither stops nor a multiplier. For brighter or darker objects, set the exposure of your own `cameraNode` in stops, as in `get_sample` `camera-exposure`.",
+            line: lineOf(code, call.start),
+          },
+        ];
+      });
+    },
+  },
+
   // ─── A lamp too far from what it lights ──────────────────────────────────
   {
     // Filament's default reach is 1 m: it compiles and lights nothing.

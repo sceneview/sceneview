@@ -2,10 +2,13 @@
 # Generated from samples/recipes/ground-shadow-catcher.md by tools/generate-recipes-index.mjs. Edit the recipe, not this page.
 recipe: samples/recipes/ground-shadow-catcher.md
 title: "Ground Shadow Catcher (3D scene)"
-description: "Show a soft contact shadow under a model in a non-AR SceneView, without a visible floor. A complete Jetpack Compose sample for SceneView {{ sceneview_version }}, imports included."
+description: "Show a soft contact shadow under a model in a non-AR SceneView, without a visible floor. Jetpack Compose code for SceneView {{ sceneview_version }}, imports included."
 ---
 
 # Ground Shadow Catcher (3D scene)
+
+<div class="sv-recipe-lead" markdown="1">
+<div class="sv-recipe-lead__meta" markdown="1">
 
 Show a soft contact shadow under a model in a non-AR `SceneView`, without a visible floor.
 
@@ -13,6 +16,21 @@ Add `implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")` 
 
 !!! example "Prompt for a coding agent"
     Display a 3D GLB model in Jetpack Compose on a transparent background with a soft real cast shadow underneath it and no visible floor.
+
+</div>
+<div class="sv-recipe-lead__media" markdown="1">
+
+![A brown motorcycle helmet on a white page, with only its shadow under it](../assets/images/recipes/ground-shadow-catcher.webp){ width=640 height=480 }
+
+Compose draws the white page. The floor shows nothing but the shadow.
+{ .sv-shot-cap }
+
+</div>
+</div>
+
+> **For one model in a screen, start with `SceneView(stage = SceneStage.Studio)`** (4.84): your background, a
+> soft shadow and the framing, in one argument. Use this recipe to keep your own light or camera, or for a
+> shadow with a direction.
 
 A ground shadow makes a model read as *grounded* instead of floating in a void. In a 3D
 scene you catch it with an **invisible flat quad** at the model's feet, rendered with a

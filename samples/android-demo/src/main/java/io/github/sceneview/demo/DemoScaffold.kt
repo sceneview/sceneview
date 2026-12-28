@@ -53,6 +53,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -146,7 +147,9 @@ import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
@@ -171,10 +174,12 @@ import io.github.sceneview.demo.recording.VIDEO_MIME
 import io.github.sceneview.demo.recording.formatElapsed
 import io.github.sceneview.demo.recording.openCapture
 import io.github.sceneview.demo.recording.shareCapture
+import io.github.sceneview.demo.demos.homeLockupFits
 import io.github.sceneview.demo.telemetry.LocalSampleId
 import io.github.sceneview.demo.telemetry.logSampleInteraction
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.ui.home.HomeChromeOverlayTheme
+import io.github.sceneview.demo.ui.home.HomeRailLap
 import io.github.sceneview.demo.ui.home.HomeViewerDock
 import io.github.sceneview.demo.ui.openAboutLink
 import io.github.sceneview.demo.ui.home.LocalHomeChromeState
@@ -225,8 +230,9 @@ enum class AssetSourceState { Streamed, Streaming, Bundled }
  * Rendered inside the floating toolbar as an icon over a visible [caption], on a
  * 48 dp-minimum touch target; [label] is its content description. [selected] puts
  * icon and caption on a filled `dock-selected` pill so a toggle (wireframe on, grid on)
- * reads as active. At most four items are shown before the auto-appended Controls item and
- * the optional accent.
+ * reads as active, and a screen reader says "selected". Set [toggle] on an item that is a switch,
+ * so that it also says when it is off. At most four items are shown before the auto-appended
+ * Controls item and the optional accent.
  *
  * **Why the caption (#3402).** Icon-only docks force the user to decode glyphs: the
  * viewer's Recenter reticle read as a zoom control, and "Models" and "View in AR"
@@ -250,6 +256,12 @@ data class DockItem(
     val dimmed: Boolean = false,
     /** Show the accent's label beside its icon; other dock items keep their captions. */
     val inlineLabel: Boolean = false,
+    /**
+     * The item is an on/off switch whose value is [selected]: a screen reader reads "on" or "off",
+     * as it does for the switches of the settings sheet. Leave it off for one choice among several,
+     * and for an action whose [label] already changes with the state ("Play", "Pause").
+     */
+    val toggle: Boolean = false,
 )
 
 /**
@@ -481,6 +493,9 @@ val LocalDemoSheetCover = androidx.compose.runtime.compositionLocalOf { 0.dp }
  * [DemoScaffold].
  */
 val LocalDemoBottomChromeCover = androidx.compose.runtime.compositionLocalOf { 0.dp }
+
+/** The dock and its gutter alone, measured: what a model stands above when the hint on the dock may cross it. */
+internal val LocalDemoDockBand = androidx.compose.runtime.compositionLocalOf { 0.dp }
 
 /**
  * What the scaffold draws **over the `scene` slot**, measured inwards from the slot's own top and
@@ -1296,6 +1311,7 @@ fun DemoScaffold(
                                     }
                                 },
                                 LocalDemoBottomChromeCover provides bottomChromeCover,
+                                LocalDemoDockBand provides dockBandClearance,
                                 LocalDemoSheetCover provides settingsSheetCover,
                                 LocalDemoSceneBottomCard provides reportSceneBottomCard,
                                 io.github.sceneview.ar.LocalAROverlayVisibility provides reportSdkOverlay,
@@ -2299,7 +2315,8 @@ private fun BoxScope.DemoDock(
                 onHeightChanged(it.height)
                 onWidthChanged(it.width)
             }
-            .padding(bottom = SceneViewTokens.Space.md),
+            // On Home the samples rail laps over the bottom of the scene.
+            .padding(bottom = SceneViewTokens.Space.md + if (accent?.inlineLabel == true && homeLockupFits()) HomeRailLap else 0.dp),
     ) {
         if (accent?.inlineLabel == true) {
             HomeViewerDock(items, accent)
@@ -2434,15 +2451,33 @@ private fun DockIconButton(item: DockItem, modifier: Modifier = Modifier) {
             .background(
                 if (selectedFill) chrome.accent else Color.Transparent
             )
-            .clickable(
-                interactionSource = interaction,
-                indication = ripple(),
-                enabled = item.enabled,
-                onClick = item.onClick,
+            .then(
+                if (item.toggle) {
+                    Modifier.toggleable(
+                        value = item.selected,
+                        interactionSource = interaction,
+                        indication = ripple(),
+                        enabled = item.enabled,
+                        role = Role.Switch,
+                        onValueChange = { item.onClick() },
+                    )
+                } else {
+                    Modifier.clickable(
+                        interactionSource = interaction,
+                        indication = ripple(),
+                        enabled = item.enabled,
+                        onClick = item.onClick,
+                    )
+                },
             )
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .padding(horizontal = SceneViewTokens.Space.xs)
-            .semantics(mergeDescendants = true) { contentDescription = item.label },
+            .semantics(mergeDescendants = true) {
+                contentDescription = item.label
+                // The pill says it to the eye. Only when it is lit: "not selected" on Reset would
+                // be noise.
+                if (selectedFill && !item.toggle) selected = true
+            },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {

@@ -60,6 +60,13 @@ internal class ReplayCameraProbe(val replay: ARReplayProbe) : ARSessionProbe {
     /** The last sight read while [holdWhen] was set: the held one once [held]. */
     @Volatile var modelSight: ReplayModelSight? = null
         private set
+    private var readSight: () -> ReplayModelSight? = { null }
+
+    /**
+     * The held sight where the model is now: a demo may move its model in answer to the frame that
+     * was held, after [modelSight] was read. Main thread only.
+     */
+    fun readHeldSight(): ReplayModelSight? = readSight().also { modelSight = it }
 
     // Only the overlay test needs continuity. Inspect the live session on its frame
     // thread, never via JNI from the instrumentation or PixelCopy thread.
@@ -89,7 +96,10 @@ internal class ReplayCameraProbe(val replay: ARReplayProbe) : ARSessionProbe {
             freshFrames++
         }
         replay.onSessionFrame(session, frame, nodes)
-        if (fresh) holdWhen?.let { accepts -> holdOnceSettled(ReplayModelSight.read(frame, nodes), accepts) }
+        if (fresh) holdWhen?.let { accepts ->
+            readSight = { ReplayModelSight.read(frame, nodes, session) }
+            holdOnceSettled(readSight(), accepts)
+        }
     }
 
     private fun holdOnceSettled(sight: ReplayModelSight?, accepts: (ReplayModelSight) -> Boolean) {

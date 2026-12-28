@@ -220,6 +220,7 @@ public final class io/github/sceneview/EngineKt {
 	public static final fun destroyTransformable (Lcom/google/android/filament/Engine;I)V
 	public static final fun drainFramePipeline (Lcom/google/android/filament/Engine;)V
 	public static final fun isValid (Lcom/google/android/filament/Engine;)Z
+	public static final fun releaseWhenBackendIdle (Lcom/google/android/filament/Engine;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;)V
 	public static final fun renderableGeneration (Lcom/google/android/filament/Engine;)I
 	public static final fun safeDestroy (Lcom/google/android/filament/Engine;)Ljava/lang/Object;
 	public static final fun safeDestroyCamera (Lcom/google/android/filament/Engine;Lcom/google/android/filament/Camera;)Ljava/lang/Object;
@@ -645,7 +646,8 @@ public class io/github/sceneview/SceneScope {
 	public final fun ShadowGround (Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;FLandroidx/compose/runtime/Composer;II)V
 	public final fun ShapeNode (Ljava/util/List;Ljava/util/List;Ljava/util/List;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float2;Ldev/romainguy/kotlin/math/Float4;Lcom/google/android/filament/MaterialInstance;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
 	public final fun SphereNode (FLdev/romainguy/kotlin/math/Float3;IILcom/google/android/filament/MaterialInstance;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
-	public final fun SplatNode (Lio/github/sceneview/core/splat/SplatCloud;Lkotlin/jvm/functions/Function0;I[ZLdev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
+	public final synthetic fun SplatNode (Lio/github/sceneview/core/splat/SplatCloud;Lkotlin/jvm/functions/Function0;I[ZLdev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
+	public final fun SplatNode (Lio/github/sceneview/core/splat/SplatCloud;Lkotlin/jvm/functions/Function0;I[ZLjava/lang/Float;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
 	public final fun TextNode (Ljava/lang/String;FIILandroid/graphics/Typeface;FFLdev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
 	public final fun TorusNode (FFLdev/romainguy/kotlin/math/Float3;IILcom/google/android/filament/MaterialInstance;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
 	public final fun TubeNode (Ljava/util/List;FIZLio/github/sceneview/geometries/Tube$CapStyle;Ljava/util/List;ILcom/google/android/filament/MaterialInstance;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;III)V
@@ -2360,6 +2362,7 @@ public class io/github/sceneview/gesture/CameraGestureDetector$DefaultCameraMani
 	public static final field DEFAULT_MIN_ZOOM_DISTANCE_FACTOR F
 	public static final field DEFAULT_ORBIT_ZOOM_SPEED F
 	public static final field DEFAULT_PINCH_ZOOM_DAMPING F
+	public static final field DEFAULT_PINCH_ZOOM_SENSITIVITY F
 	public static final field DEFAULT_PINCH_ZOOM_SPEED F
 	public fun <init> ()V
 	public fun <init> (F)V
@@ -2367,6 +2370,7 @@ public class io/github/sceneview/gesture/CameraGestureDetector$DefaultCameraMani
 	public fun <init> (FLdev/romainguy/kotlin/math/Float3;F)V
 	public fun <init> (FLdev/romainguy/kotlin/math/Float3;FF)V
 	public synthetic fun <init> (FLdev/romainguy/kotlin/math/Float3;FFILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (FLdev/romainguy/kotlin/math/Float3;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun <init> (Lcom/google/android/filament/utils/Manipulator;)V
 	public fun <init> (Lcom/google/android/filament/utils/Manipulator;F)V
 	public fun <init> (Lcom/google/android/filament/utils/Manipulator;FF)V
@@ -2377,6 +2381,7 @@ public class io/github/sceneview/gesture/CameraGestureDetector$DefaultCameraMani
 	public fun <init> (Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;F)V
 	public fun <init> (Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;FF)V
 	public synthetic fun <init> (Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;FFILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun doubleTapZoom (IIZ)V
 	public final fun getDoubleTapHitTest ()Lkotlin/jvm/functions/Function2;
 	public final fun getDoubleTapPolicy ()Lio/github/sceneview/gesture/DoubleTapPolicy;
@@ -2390,6 +2395,7 @@ public class io/github/sceneview/gesture/CameraGestureDetector$DefaultCameraMani
 	public final fun getModelBoundingRadius ()Ljava/lang/Float;
 	public final fun getOrbitPitchLimit ()Lio/github/sceneview/gesture/OrbitPitchLimit;
 	protected final fun getPinchZoomDamping ()F
+	public final fun getPinchZoomSensitivity ()F
 	protected final fun getPinchZoomSpeed ()F
 	public fun getTransform ()Ldev/romainguy/kotlin/math/Mat4;
 	public fun grabBegin (IIZ)V
@@ -2412,6 +2418,7 @@ public class io/github/sceneview/gesture/CameraGestureDetector$DefaultCameraMani
 	public final fun setMinZoomDistanceFactor (F)V
 	public final fun setModelBoundingRadius (Ljava/lang/Float;)V
 	public final fun setOrbitPitchLimit (Lio/github/sceneview/gesture/OrbitPitchLimit;)V
+	public final fun setPinchZoomSensitivity (F)V
 	public fun setViewport (II)V
 	public fun stopInertia ()V
 	public fun update (F)V
@@ -4260,12 +4267,16 @@ public class io/github/sceneview/node/SphereNode : io/github/sceneview/node/Geom
 
 public class io/github/sceneview/node/SplatNode : io/github/sceneview/node/Node {
 	public static final field $stable I
-	public fun <init> (Lio/github/sceneview/loaders/MaterialLoader;Lio/github/sceneview/core/splat/SplatCloud;Lkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Lio/github/sceneview/loaders/MaterialLoader;Lio/github/sceneview/core/splat/SplatCloud;Lkotlin/jvm/functions/Function0;)V
 	public synthetic fun <init> (Lio/github/sceneview/loaders/MaterialLoader;Lio/github/sceneview/core/splat/SplatCloud;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lio/github/sceneview/loaders/MaterialLoader;Lio/github/sceneview/core/splat/SplatCloud;Lkotlin/jvm/functions/Function0;Ljava/lang/Float;Ldev/romainguy/kotlin/math/Float3;)V
+	public synthetic fun <init> (Lio/github/sceneview/loaders/MaterialLoader;Lio/github/sceneview/core/splat/SplatCloud;Lkotlin/jvm/functions/Function0;Ljava/lang/Float;Ldev/romainguy/kotlin/math/Float3;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun destroy ()V
 	public final fun getAdaptiveDetail ()Z
 	public final fun getBatches ()Ljava/util/List;
+	public final fun getBoundingBox ()Lcom/google/android/filament/Box;
 	public final fun getCameraPositionProvider ()Lkotlin/jvm/functions/Function0;
+	public final fun getCenter ()Ldev/romainguy/kotlin/math/Float3;
 	public final fun getColorOpacityTexture ()Lcom/google/android/filament/Texture;
 	public final fun getDrawnSplatCount ()I
 	public final fun getMaterialInstances ()Ljava/util/List;
@@ -4277,6 +4288,7 @@ public class io/github/sceneview/node/SplatNode : io/github/sceneview/node/Node 
 	public final fun getSplatCloud ()Lio/github/sceneview/core/splat/SplatCloud;
 	public final fun getSplatCount ()I
 	public final fun getTextureSize ()I
+	public final fun getWorldBoundingBox ()Lcom/google/android/filament/Box;
 	public fun onFrame (J)V
 	public final fun setAdaptiveDetail (Z)V
 	public final fun setCameraPositionProvider (Lkotlin/jvm/functions/Function0;)V
@@ -4644,6 +4656,10 @@ public final class io/github/sceneview/utils/DebugStats {
 }
 
 public final class io/github/sceneview/utils/DebugStats$Companion {
+}
+
+public final class io/github/sceneview/utils/DetachedSurfaceTextureKt {
+	public static final fun detachedSurfaceTexture ()Landroid/graphics/SurfaceTexture;
 }
 
 public final class io/github/sceneview/utils/FileCache {

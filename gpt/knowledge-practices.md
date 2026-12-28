@@ -1,6 +1,6 @@
 <!--
   GENERATED FILE — DO NOT EDIT.
-  Source of truth: /llms.txt  (SceneView 4.84.0)
+  Source of truth: /llms.txt  (SceneView 4.85.0)
   Regenerate:      node tools/generate-gpt-knowledge.js
   Drift is caught in CI (ci.yml -> repo-hygiene). Edit llms.txt instead.
   See issue #2724.
@@ -9,7 +9,7 @@
 # SceneView — Best Practices & Troubleshooting
 
 > Threading, performance, error handling, debugging, recording, and media.
-> Auto-generated from `llms.txt` (SceneView 4.84.0). This is a slice of the machine-readable API reference — the same content an AI reads to generate SceneView code.
+> Auto-generated from `llms.txt` (SceneView 4.85.0). This is a slice of the machine-readable API reference — the same content an AI reads to generate SceneView code.
 
 ## Render Quality
 
@@ -60,7 +60,7 @@ The extension `View.applyRenderQuality(RenderQuality)` configures shadowing and 
 - `modelLoader.createModel*` and `modelLoader.createModelInstance*` (synchronous) — **main thread only**.
 - `materialLoader.createColorInstance(...)` — **main thread only**. Safe inside `remember { }` in SceneScope.
 - `environmentLoader.createHDREnvironment(...)` — **main thread only**.
-- In a coroutine, handle a failed read (missing asset, offline device) by checking `modelLoader.loadModelInstance(url)` or `loadModel(url)` for `null` and `loadInstancedModel(url, count)` for an empty list (since 4.84.0). Use `awaitModelInstance(url)` for the main file's `IOException`. For callbacks, use `loadModelInstanceAsync`.
+- In a coroutine, handle a failed read (missing asset, offline device) by checking `modelLoader.loadModelInstance(url)` or `loadModel(url)` for `null` and `loadInstancedModel(url, count)` for an empty list (since 4.84). Use `awaitModelInstance(url)` for the main file's `IOException`. For callbacks, use `loadModelInstanceAsync`.
 - Inside `SceneView { }` composable scope, you are on the main thread — safe for all Filament calls.
 - `EngineWarmUp.start()` — any thread. The `Engine` itself is still created on the main thread: Filament's job system adopts the creating thread, and `Engine.destroy()` must run on it.
 - `modelLoader.materialProvider` / `modelLoader.assetLoader` — the first read creates gltfio's material provider (a JNI call): **main thread only**, it throws elsewhere.
@@ -96,7 +96,7 @@ The extension `View.applyRenderQuality(RenderQuality)` configures shadowing and 
 | Model stays `null` / `onResult(null)` | Load failed: missing file or `.bin`, bad URL, unparsable payload | Read logcat tags `ModelLoader` and `rememberModelInstance`; the loader stays usable after a failure and after `clear()` |
 | Black screen | No environment / no light | Add `mainLightNode` and `environment` |
 | Crash on background thread | Filament JNI on wrong thread | Use `rememberModelInstance` or `Dispatchers.Main` |
-| AR not starting | Missing CAMERA permission or ARCore | Handle `onSessionFailure`, check `ArCoreApk.checkAvailability()` |
+| AR not starting | Missing CAMERA permission or ARCore | The scene asks for both, and shows a card with the button that repairs it. For your own screen, read `onARCoreAvailability`: `Unsupported` means no AR on this phone, show the model in `SceneView { }` ([recipe](https://sceneview.dev/docs/recipes/ar-without-arcore/)) |
 | Model too big/small | Model units mismatch | Use `scaleToUnits` parameter |
 | AR camera colors drift | Grading mismatches the camera materials | Use `rememberARView(engine)` or enable `.luminanceScaling(true)` on your custom Filmic grading (#1434, #5435) |
 | Crash on empty bounding box | Filament 1.70+ enforcement | SceneView auto-sanitizes; update to latest version |
@@ -334,15 +334,22 @@ bridge.requestSaveAndShare { result: RerunBridge.ShareResult ->
 ### Android — `rememberRerunBridge`
 
 ```kotlin
+import android.content.pm.ApplicationInfo
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.ar.rerun.rememberRerunBridge
 
 @Composable
 fun ARDebugScreen() {
+    val debuggable = (LocalContext.current.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
     val bridge = rememberRerunBridge(
         host = "127.0.0.1",          // paired with `adb reverse tcp:9876 tcp:9876`
         port = 9876,
         rateHz = 10,                  // throttle; 0 = unlimited
-        enabled = BuildConfig.DEBUG   // no-op in release builds
+        enabled = debuggable   // no-op in release builds
     )
 
     ARSceneView(
@@ -476,8 +483,18 @@ ARCore captures the **entire** AR session (camera frames, IMU, planes, depth, an
 ### Record a session
 
 ```kotlin
-import io.github.sceneview.ar.recording.rememberARRecorder
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import io.github.sceneview.ar.ARSceneView
+import io.github.sceneview.ar.recording.rememberARRecorder
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -804,6 +821,10 @@ directly: with *Touch feedback* off, **nothing vibrates**.
 ### Android (Jetpack Compose)
 
 ```kotlin
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import io.github.sceneview.haptic.rememberHapticFeedback
 
 @Composable

@@ -4,7 +4,7 @@
 // How the external is reached depends on how the bundle is loaded, and the
 // production bundle is a UMD library, so each branch gets its own request:
 //   - <script> tag: the global `Filament`, defined by a `filament.js` <script>
-//     placed BEFORE `sceneview-web.js` (see README.md, "JavaScript API").
+//     loaded before the first viewer is created (see README.md).
 //   - CommonJS / AMD (a bundler, Node — the `npm install sceneview-web` path):
 //     the `filament` npm package, which the published package.json depends on at
 //     the version pinned in build.gradle.kts (npm/assemble-package.sh).

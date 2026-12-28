@@ -52,8 +52,8 @@ until the finger lifts or the stream is canceled. The default (`false`) lets the
 intercept drags. Changes apply to the next touch stream. This option is specific to Android
 `SceneView` and works with both surface types.
 
-An `isEditable = true` node absorbs touches instead of moving the camera, including
-the close-up/home double-tap. Keep a display-only subject non-editable if dragging it should orbit the camera.
+An `isEditable = true` node absorbs touches, on it or on a node inside it, instead of moving the camera,
+including the close-up/home double-tap. Keep a display-only subject non-editable if dragging it should orbit the camera.
 
 ```kotlin
 val viewNodeManager = rememberViewNodeManager()
@@ -80,6 +80,24 @@ SceneView(
     // SceneScope — declare nodes here
 }
 ```
+
+### Put a model in your screen
+
+```kotlin
+SceneView(modifier = Modifier.fillMaxSize(), stage = SceneStage.Studio) {
+    rememberModelInstance(modelLoader, "models/chair.glb")?.let {
+        ModelNode(modelInstance = it, scaleToUnits = 1f)
+    }
+}
+```
+
+Your background shows behind the model, a soft shadow lies under it, and the camera starts
+three-quarters above it. Without `stage`, the scene is opaque black, front-on.
+
+The stage steps aside, without a message, when the call passes `environment`, `isOpaque`,
+`mainLightNode`, `fillLightNode`, `cameraNode` or `cameraManipulator`. Then use the parts:
+`surfaceType = SurfaceType.TextureSurface` with `isOpaque = false`, and `ShadowGround()` in the scene.
+If your app forces a dark or a light theme, say it: `SceneStage(darkBackground = true)`.
 
 ### Change the visible area without resizing
 
@@ -206,6 +224,7 @@ is the camera's world height in meters, or `null` until tracking starts.
 Pass either `size` or `scaleToUnits`. The fit uses the longest authored axis before
 `assetRotation`. The bottom-center stays on the contact point.
 
+- `state.hasPlacement` is `true` while an object is placed (there is no `isPlaced` property).
 - `state.baseSize` gives the width, height and depth in meters of the axis-aligned box
   after `assetRotation` at 100% scale. A 1 m cube at `FitInto(1f)` turned 45° about Y
   measures about 1.41 × 1 × 1.41 m. The value is `null` until the frame after the model
@@ -309,7 +328,7 @@ ARSceneView(
         // Override only to opt back into AMBIENT_INTENSITY for the cost profile.
     },
     sessionFeatures = setOf(),  // e.g., Session.Feature.FRONT_CAMERA
-    cameraExposure = null,      // null = default (recommended); absolute exposure scale, NOT EV stops
+    cameraExposure = null,      // leave it; see "Object exposure in AR" below
     flashMode = Config.FlashMode.OFF,  // v4.11+: Config.FlashMode.TORCH for low-light tracking
     // playbackDataset = file,      // v4.0.8+: replay a recorded MP4 (File)
     // playbackDatasetUri = uri,    // v4.11+ scoped-storage equivalent (mutually exclusive)
@@ -370,9 +389,11 @@ fun ARReplay(recording: Uri) {
 
 **Two different "recordings" — pick by what you capture:**
 
-- **`SceneRecorder`** (`sceneview`, works on `ARSceneView` too) — a **photo or MP4 of the rendered
-  scene**: exactly what Filament draws (in AR, camera feed + virtual content composited), no Compose
-  UI. In-app, no MediaProjection consent dialog / foreground service. Share-ready.
+- **`SceneRecorder`** (`sceneview`) saves a **photo or MP4** of what Filament renders in
+  `SceneView`, `ARSceneView` or `PlacementScene`. From 4.85, you can also pass
+  `surfaceMirrorer = recorder.surfaceMirrorer` to `AutoPlacementScene` to record the camera feed
+  before placement and the model as it appears. Coaching and other Compose overlays stay out of
+  the capture. No MediaProjection consent dialog or foreground service is needed.
 - **`ARRecorder`** (above, `arsceneview` only) — records an **ARCore session dataset** (raw sensor
   streams) for **replay** through `playbackDataset` — a debugging tool, not a video.
 
@@ -401,27 +422,29 @@ videos (API 29+).
 Lower level: `rememberSurfaceMirrorer()` + `startMirroring(surface, width = …, height = …)` (any thread) /
 `stopMirroring(surface)` (main thread) mirrors the frames to your own encoder surface.
 
-### Camera exposure override
+### Object exposure in AR
 
-`cameraExposure` is Filament's **absolute exposure scale** (the single-`Float` `setExposure`
-overload — `1.0 ≈ ISO 100 ≈ EV 0`). It is **NOT a signed EV-stop bias**: negative values clamp
-to zero and render a fully black framebuffer. Realistic range is roughly `0.05`–`16`.
+Exposure brightens or darkens the 3D objects, never the camera image. Set it in stops on your own
+`cameraNode`:
 
 ```kotlin
-// Brighten a too-dark camera preview
-ARSceneView(
-    cameraExposure = 2.0f   // > 1.0 = brighter, < 1.0 = darker, null = default (recommended)
-) { }
+import kotlin.math.pow
 
-// Darken a washed-out preview
-ARSceneView(
-    cameraExposure = 0.5f   // NEVER pass a negative value — it clamps to a black frame
-) { }
+var stops by remember { mutableFloatStateOf(0f) } // 1f: twice as bright, -1f: half as bright
+val cameraNode = rememberARCameraNode(engine)
+LaunchedEffect(cameraNode, stops) {
+    cameraNode.setExposure(
+        ARDefaultCameraNode.DEFAULT_APERTURE,
+        ARDefaultCameraNode.DEFAULT_SHUTTER_SPEED,
+        ARDefaultCameraNode.DEFAULT_ISO * 2f.pow(stops),
+    )
+}
+ARSceneView(engine = engine, cameraNode = cameraNode) { }
 ```
 
-Prefer leaving it `null` — the default AR camera tuning is correct for both back- and
-front-camera sessions. Note: the end-of-life **iOS** package's `ARSceneView(cameraExposure:)` is a
-different mechanism (EV-stop post-process via CIColorControls) — do not copy values across platforms.
+Leave `cameraExposure` at `null`: every other value draws the objects at least 1,700 times too
+bright. For a camera image that is too dark, see the
+[full recipe](recipes/camera-exposure.md#brighten-the-camera-image).
 
 ---
 
@@ -429,7 +452,7 @@ different mechanism (EV-stop post-process via CIColorControls) — do not copy v
 
 | Node | Key Parameters |
 |---|---|
-| `ModelNode` | `modelInstance`, `scaleToUnits`, `centerOrigin`, `position`, `rotation`, `isEditable`, `autoAnimate`, `animationName`, `animationLoop` |
+| `ModelNode` | `modelInstance`, `scaleToUnits`, `centerOrigin`, `position`, `rotation`, `isEditable`, `autoAnimate`, `animationName`, `animationLoop`, `onPartTap` |
 | `CubeNode` | `size: Size`, `materialInstance` |
 | `SphereNode` | `radius: Float`, `materialInstance` |
 | `CylinderNode` | `radius`, `height`, `materialInstance` |
@@ -478,6 +501,10 @@ node.editingInertia = Inertia.None     // stop dead on release (default: a flick
 node.isTouchable = true
 node.onSingleTapConfirmed = { event -> true }
 node.onFrame = { frameTimeNanos -> }
+
+// One part of a model: the seat of a chair, not the whole chair
+modelNode.onPartTap = { hit -> hit.part.setColor(Color.Red) }  // hit.part.reset() undoes it
+modelNode.parts.forEach { println(it.name) }
 
 // Smooth movement
 node.transform(position = Position(2f, 0f, 0f), smooth = true, smoothSpeed = 5f)
@@ -582,11 +609,16 @@ Stream ARCore frames into the [Rerun](https://rerun.io) viewer for
 scrub-and-replay debugging.
 
 ```kotlin
+import android.content.pm.ApplicationInfo
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
+import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.ar.rerun.rememberRerunBridge
 
 @Composable
 fun ARDebugScreen() {
-    val bridge = rememberRerunBridge(rateHz = 10, enabled = BuildConfig.DEBUG)
+    val debuggable = (LocalContext.current.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+    val bridge = rememberRerunBridge(rateHz = 10, enabled = debuggable)
     ARSceneView(onSessionUpdated = { s, f -> bridge.logFrame(s, f) })
 }
 ```

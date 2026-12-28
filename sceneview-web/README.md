@@ -119,12 +119,12 @@ viewer.fitToModels();
 - It draws at one canvas pixel per CSS pixel. `dispose()` does not release the WebGL context, and
   browsers keep about 16 of them: prefer `sceneview-web/viewer` for a page that opens and closes viewers.
 
-From a CDN, load Filament.js first, at the version the bundle was built against:
+From 4.85, `sceneview-web.js` alone provides `isThreeMf` and `threeMfToGlb`. Load the matching Filament.js before creating a viewer.
 
 ```html
 <canvas id="scene-canvas" style="width:100%;height:100vh"></canvas>
 <script src="https://cdn.jsdelivr.net/npm/filament@1.52.3/filament.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/sceneview-web@4.84.0/sceneview-web.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sceneview-web@4.85.0/sceneview-web.js"></script>
 <script>
   sceneview.modelViewer("scene-canvas", "https://sceneview.dev/models/platforms/ToyCar.glb").catch(console.error);
 </script>

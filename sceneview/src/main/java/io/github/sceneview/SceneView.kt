@@ -67,6 +67,7 @@ import io.github.sceneview.gesture.Inertia
 import io.github.sceneview.gesture.MoveGestureDetector
 import io.github.sceneview.gesture.RotateGestureDetector
 import io.github.sceneview.gesture.ScaleGestureDetector
+import io.github.sceneview.gesture.TouchStreamOwner
 import io.github.sceneview.gesture.replayHandedBackDown
 import io.github.sceneview.gesture.wakeOnMoves
 import io.github.sceneview.loaders.EnvironmentLoader
@@ -595,6 +596,7 @@ fun SceneView(
         isOpaque = isOpaque,
         engine = engine,
         materialLoader = materialLoader,
+        modelLoader = modelLoader,
         environment = environment,
         mainLightNode = mainLightNode,
         fillLightNode = fillLightNode,
@@ -863,7 +865,10 @@ fun SceneView(
 
     // Enabling auto-fit at runtime has to wake the loop too: the fit pass only runs from inside a
     // presented frame, so a parked scene would keep the old framing until something else woke it.
-    LaunchedEffect(autoFitContent, framingPadding, fitMode, animationEnvelope) {
+    // A stage that takes the camera, or gives it back, changes the lens: the old fit is not one.
+    LaunchedEffect(
+        autoFitContent, framingPadding, fitMode, animationEnvelope, stageState.plan.framing
+    ) {
         autoFitState.reset()
         frameRateGate.requestRender()
     }
@@ -997,11 +1002,14 @@ fun SceneView(
     // redundant JNI setViewport call every frame.
     val seededManipulatorRef = remember { AtomicReference<CameraGestureDetector.CameraManipulator?>(null) }
 
-    // True while the live touch stream is absorbed by an editable node. Double-tap recognition
-    // happens inside `gestureDetector`, which — unlike the camera detector — is fed even for
-    // editable nodes, so the built-in zoom needs this flag to honour the same gesture isolation
-    // the rest of the camera gestures get below (#3608).
-    val cameraGesturesAbsorbedRef = remember { AtomicBoolean(false) }
+    // Who has the live touch stream, an editable node or the camera, until the next ACTION_DOWN.
+    // Double-tap recognition happens inside `gestureDetector`, which — unlike the camera detector —
+    // is fed even for editable nodes, so the built-in zoom reads this to honour the same gesture
+    // isolation the rest of the camera gestures get below (#3608).
+    val touchStreamOwner = remember { TouchStreamOwner() }
+
+    // True while the scene's detectors hold a stream whose end they have not seen.
+    val detectorsMidStreamRef = remember { AtomicBoolean(false) }
 
     // True between ACTION_DOWN and ACTION_UP/ACTION_CANCEL. A *pull* source for the frame gate
     // (see [isSceneFrameActive]): a finger held still on the screen sends no MotionEvent at all,
@@ -1012,8 +1020,9 @@ fun SceneView(
     SideEffect {
         gestureDetector.listener = onGestureListener
         gestureDetector.collisionSystem = collisionSystem
+        gestureDetector.streamOwner = touchStreamOwner
         gestureDetector.onDoubleTapCamera = { event ->
-            if (!cameraGesturesAbsorbedRef.get()) {
+            if (touchStreamOwner.node == null) {
                 cameraGestureDetectorRef.get()?.onDoubleTap(event)
             }
         }
@@ -1069,7 +1078,8 @@ fun SceneView(
     // detector is skipped so the gesture is fully absorbed by the node. Without this,
     // dragging/twisting/pinching an editable helmet would also orbit/pan/zoom the camera
     // simultaneously (because both detectors received every event), making per-node
-    // editing feel "leaky" and unresponsive.
+    // editing feel "leaky" and unresponsive. `TouchStreamOwner` says which of the two has the
+    // stream, once for all of it.
     // Both surface listeners outlive changes to the collision system and the app's callback.
     val currentCollisionSystem = rememberUpdatedState(collisionSystem)
     val currentOnTouchEvent = rememberUpdatedState(onTouchEvent)
@@ -1086,38 +1096,54 @@ fun SceneView(
             // so no UP ever reached its owner). Let the old owner release its press, but never
             // let it consume this DOWN: the new gesture belongs to whatever it hits now.
             capturedTouchNodeRef.getAndSet(null)?.takeIf { it !== hitNode }?.onCapturedTouchEvent(event)
+            touchStreamOwner.reset()
         }
         val capturedNode = capturedTouchNodeRef.get()?.takeIf { it !== hitNode }
         var consumedByNode = false
+        var reachedDetectors = false
         // The raw callback keeps its absolute priority, capture or not.
         if (currentOnTouchEvent.value?.invoke(event, hitResult) != true) {
             consumedByNode = capturedNode?.onCapturedTouchEvent(event) == true ||
                     (hitResult != null && hitNode?.onTouchEvent(event, hitResult) == true)
             if (!consumedByNode) {
-                // Skip the camera detector when the touch is on an editable node — the node
-                // owns the gesture. We check the hit node's master `isEditable` (and not the
-                // per-axis flags) so a node that's "editable but with all axes locked" still
-                // absorbs the touch — locking an axis should freeze the node, not divert the
-                // gesture to the camera (that would surprise the user).
-                val absorbedByEditableNode = hitNode?.isEditable == true
-                // Published before `gestureDetector` runs: its double-tap callback fires from
-                // inside that call and reads this to apply the same isolation (#3608).
-                cameraGesturesAbsorbedRef.set(absorbedByEditableNode)
+                reachedDetectors = true
+                val cameraGestureDetector = cameraGestureDetectorRef.get()
+                // Before `gestureDetector` runs: its double-tap callback fires from inside that
+                // call and asks for the owner to apply the same isolation (#3608).
+                touchStreamOwner.onTouchEvent(event, hitNode, cameraGestureDetector)
+                val absorbedByEditableNode = touchStreamOwner.node != null
                 // A drag that started on an interactive ViewNode may just have been handed back
                 // (#4033): replay the DOWN the detectors never saw.
                 replayHandedBackDown(
                     event, capturedTouchNodeRef.get(), hitResult, gestureDetector,
-                    cameraGestureDetectorRef.get(), absorbedByEditableNode,
+                    cameraGestureDetector, absorbedByEditableNode,
                 )
                 gestureDetector.onTouchEvent(event, hitResult)
-                if (!absorbedByEditableNode) {
-                    cameraGestureDetectorRef.get()?.onTouchEvent(event)
-                } else if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-                    // The camera detector never sees this touch, but a finger on the screen still
-                    // stops a camera that is coasting from the previous flick.
-                    cameraGestureDetectorRef.get()?.stopInertia()
+                // The DOWN of an absorbed touch goes to the camera all the same: it closes what an
+                // earlier stream left open, and a finger on the screen stops a camera that is
+                // coasting from the previous flick.
+                if (!absorbedByEditableNode || event.actionMasked == MotionEvent.ACTION_DOWN) {
+                    cameraGestureDetector?.onTouchEvent(event)
                 }
             }
+        }
+        val streamEnds = event.actionMasked == MotionEvent.ACTION_UP ||
+                event.actionMasked == MotionEvent.ACTION_CANCEL
+        if (!reachedDetectors && event.actionMasked == MotionEvent.ACTION_DOWN) {
+            cameraGestureDetectorRef.get()?.forgetLanding()
+        }
+        if (reachedDetectors) {
+            detectorsMidStreamRef.set(!streamEnds)
+        } else if ((streamEnds || event.actionMasked == MotionEvent.ACTION_DOWN) &&
+            detectorsMidStreamRef.getAndSet(false)
+        ) {
+            // The app's callback or a node took the end of a stream the detectors had begun.
+            // They would wait for it for ever: a long press fires with no finger down, an
+            // editable node stays pressed. Tell them it is over.
+            val cancel = MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL }
+            gestureDetector.onTouchEvent(cancel, hitResult)
+            cameraGestureDetectorRef.get()?.onTouchEvent(cancel)
+            cancel.recycle()
         }
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
@@ -1443,7 +1469,8 @@ fun SceneView(
                         // The shadow goes where the content is this frame, framed or not.
                         stageState.followGround(
                             if (currentAutoCenterContent.value) {
-                                listOf(contentRoot)
+                                // Each object under the centring node has a shadow of its own.
+                                contentRoot.childNodes
                             } else {
                                 childNodesRef.get()
                             }
@@ -2269,12 +2296,15 @@ fun rememberCollisionSystem(
  * - [onDoubleTap] — double-tap on a node or empty space
  * - [onMove] / [onMoveBegin] / [onMoveEnd] — drag gesture on a node
  * - [onRotate] / [onRotateBegin] / [onRotateEnd] — two-finger rotate gesture
- * - [onScale] / [onScaleBegin] / [onScaleEnd] — pinch-to-scale gesture
+ * - [onScale] / [onScaleBegin] / [onScaleEnd] — pinch-to-scale gesture; `detector.scaleFactor` is
+ *   the step since the previous call: multiply the current size by it, not the size at the start.
+ *   To resize a node with a pinch, set `isEditable = true` and leave its scale alone here: SceneView
+ *   already resizes the editable node, the touched one or a node above it, and every step would count
+ *   twice
  *
  * ```kotlin
  * onGestureListener = rememberOnGestureListener(
  *     onDoubleTap  = { _, node -> node?.apply { scale *= 2.0f } },
- *     onScale      = { detector, _, node -> node?.apply { scale *= detector.scaleFactor } },
  *     onMove       = { _, e, node -> node?.apply { position += ... } }
  * )
  * ```

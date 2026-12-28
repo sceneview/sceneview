@@ -64,6 +64,15 @@ object SplatBuffers {
     /** Floats per texel in both data textures (RGBA). */
     private const val FLOATS_PER_TEXEL = 4
 
+    /** Below this count [subjectBox] keeps every splat: a share of so few means nothing. */
+    internal const val MIN_TRIMMED_SPLATS = 1_000
+
+    /** Splats [subjectBox] reads at most, so that a scan of a million does not hold the main thread. */
+    internal const val SUBJECT_SAMPLES = 16_384
+
+    /** Share of the splats [subjectBox] leaves out at each end of each axis. */
+    internal const val LOST_SHARE = 0.005f
+
     /**
      * Side of the square data texture needed to hold [count] texels:
      * the smallest `w` with `w * w >= count` (minimum 1 — Filament rejects 0-sized textures).
@@ -428,6 +437,39 @@ object SplatBuffers {
             max((maxY - minY) / 2f, 1e-4f),
             max((maxZ - minZ) / 2f, 1e-4f)
         )
+    }
+
+    /**
+     * Model-space box of the **subject** of [cloud], in the shape of [boundingBox]: what
+     * `scaleToUnits` and `centerOrigin` measure.
+     *
+     * A scan holds a few splats lost far from what was filmed or under its floor. A box around
+     * them too would shrink the subject and leave it floating, so this one spans the splat centres
+     * without the outermost [LOST_SHARE] at each end of each axis. It holds up to that share lost on
+     * one side, about twice as much when they are lost all around; past it the box grows to them.
+     *
+     * Read on [SUBJECT_SAMPLES] splats at a regular step, so the same cloud always gives the same
+     * box. A cloud under [MIN_TRIMMED_SPLATS] keeps its whole [boundingBox]. Culling needs that one
+     * too, whatever the count: a box that leaves splats out would make them vanish at the edges.
+     */
+    internal fun subjectBox(cloud: SplatCloud): FloatArray {
+        if (cloud.count < MIN_TRIMMED_SPLATS) return boundingBox(cloud)
+        val samples = min(cloud.count, SUBJECT_SAMPLES)
+        val lost = (samples * LOST_SHARE).toInt()
+        val values = FloatArray(samples)
+        val box = FloatArray(6)
+        for (axis in 0 until 3) {
+            for (i in 0 until samples) {
+                val splat = (i.toLong() * cloud.count / samples).toInt()
+                values[i] = cloud.positions[splat * 3 + axis]
+            }
+            values.sort()
+            val low = values[lost]
+            val high = values[samples - 1 - lost]
+            box[axis] = (low + high) / 2f
+            box[axis + 3] = (high - low) / 2f
+        }
+        return box
     }
 
     private fun maxScale(scales: FloatArray, splat: Int): Float {

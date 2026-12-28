@@ -28,7 +28,7 @@ object LightingFragment : DemoFragment {
         icon = Icons.Filled.Lightbulb,
         order = 8,
         addedIn = "4.0.0",
-        updatedIn = "4.77.0",
+        updatedIn = "4.85.0",
         tags = setOf(
             "light", "hdr", "ibl", "studio", "key", "sun", "shadow", "pbr",
             "skybox", "environment", "reflection", "exposure", "ssao", "fog", "post-fx",

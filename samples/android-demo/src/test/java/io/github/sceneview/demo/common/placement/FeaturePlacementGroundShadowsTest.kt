@@ -27,19 +27,16 @@ class FeaturePlacementGroundShadowsTest {
     }
 
     @Test
-    fun `surface guides can stay visible with one anchor-local contact shadow`() {
-        val source = File("src/main/java/io/github/sceneview/demo/demos/ARSurfacesDemo.kt").readText()
-        val anchorContent = source.substringAfter("placedAnchor?.let { anchor ->")
-        assertTrue(source.contains("planeRenderer = showcase.planesVisible"))
-        assertTrue(anchorContent.contains("applyContent = { isShadowCaster = false }"))
-        assertEquals(1, Regex("""\bContactShadow\(""").findAll(anchorContent).count())
-        assertEquals(1, Regex("""\bGroundContact\(""").findAll(anchorContent).count())
-        assertTrue(anchorContent.contains("decal.takeIf { !it.isDestroyed && it.isVisible }?.worldPosition"))
-        assertFalse(anchorContent.contains("onFrame ="))
-        assertTrue(anchorContent.contains("mutableFloatStateOf(model.scale.x)"))
-        assertTrue(anchorContent.contains("if (edit.applied) metresPerUnit = edit.scale.x"))
-        assertTrue(anchorContent.contains("onDispose { model.removeEditingListener(listener) }"))
-        assertTrue(anchorContent.contains("shadowContactRadius(size.x, size.z, metresPerUnit)"))
+    fun `surface marks stay depth-occluded and toggleable alongside local contact shadows`() {
+        val source = File("src/main/java/io/github/sceneview/demo/demos/ARPlaneNodeDemo.kt").readText()
+        assertTrue(source.contains("planeRenderer = showcase.surfacesVisible"))
+        assertTrue(source.contains("ContactShadowContext.Floor"))
+        assertTrue(source.contains("ContactShadowContext.TableTop"))
+        assertTrue(source.contains("ContactShadowContext.Wall"))
+        assertTrue(source.contains("ContactShadow("))
+        assertTrue(source.contains("GroundContact("))
+        assertTrue(source.contains("shadowContactRadius("))
+        assertTrue(source.contains("apply = { isShadowCaster = false }"))
     }
 
     @Test

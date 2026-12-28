@@ -175,15 +175,19 @@ class SceneScopeTransformTest {
     }
 
     @Test
-    fun `the position of a model adds to its centerOrigin offset`() = runTest {
-        // The unit box stands on its base: one half-extent up.
+    fun `the position of a model is where its centerOrigin point goes`() = runTest {
+        // The unit box stands on its base: it is moved one half-extent up inside its node, which
+        // the matrix given to Filament has and the node's own position and transform do not.
         val composition = composeModel(centerOrigin = Position(y = -1f))
-        assertNear(Position(1f, 3f, 3f), node.position)
+        assertNear(Position(1f, 2f, 3f), node.position)
+        assertNear(Position(1f, 2f, 3f), node.transform.position)
+        assertNear(Position(1f, 3f, 3f), node.contentTransform.position)
 
         position = Position(5f)
         composition.frame()
 
-        assertNear(Position(5f, 6f, 5f), node.position)
+        assertNear(Position(5f, 5f, 5f), node.position)
+        assertNear(Position(5f, 6f, 5f), node.contentTransform.position)
     }
 
     /** An asset whose box is centred on the origin, with a half-extent of 1. */

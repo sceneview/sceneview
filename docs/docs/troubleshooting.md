@@ -169,6 +169,9 @@ the camera.
 
 **Checklist:**
 
+- **Black around the model:** that is the default background. `SceneView(stage = SceneStage.Studio)` shows your
+  screen behind the model instead. It does nothing in a call that also passes `environment`, `isOpaque`, a light,
+  `cameraNode` or `cameraManipulator`.
 - **Environment and lighting:** `SceneView` provides a default neutral IBL environment and
   main/fill directional lights out of the box. If you explicitly override them with `null` lights
   and an empty environment, PBR materials render black. Give a custom HDR a fallback:
@@ -232,8 +235,9 @@ If the AR session never initializes or immediately throws an exception:
    `ComponentActivity`, `ARSceneView`'s default `permissionHandler` requests it automatically;
    request it yourself only if you pass `permissionHandler = null` or host outside a
    `ComponentActivity`.
-2. **ARCore installed.** The device needs *Google Play Services for AR*. On devices that do not
-   ship with it pre-installed, the user must install it from the Play Store.
+2. **ARCore installed.** The device needs *Google Play Services for AR*. When it is missing or too
+   old, `ARSceneView` shows a card with an **Install** or **Update** button. On a phone that cannot
+   run ARCore, show the model in 3D instead: [AR when ARCore is missing](recipes/ar-without-arcore.md).
 3. **Physical device required.** ARCore has very limited emulator support. Always test AR features
    on a physical device.
 4. **Manifest metadata.** `arsceneview` already declares `com.google.ar.core` as `optional`.
@@ -382,27 +386,37 @@ rememberModelInstance(modelLoader, "models/helmet.glb")?.let { instance ->
 }
 ```
 
-### Washed-out or too-dark AR camera preview
+### AR object too dark, too bright, or all white
 
-On some devices, ARCore's auto-exposure setting does not match what Camera2 actually delivers,
-producing a camera feed that looks overexposed (white / blown-out) or underexposed compared to the
-device's native camera app.
+**All white:** remove `cameraExposure` from `ARSceneView`. This page advised `0.5f` or `2f` up to
+4.84, but every value draws the objects at least 1,700 times too bright. Only `null` is right.
 
-**Fix — use `cameraExposure` to set Filament's linear exposure scale:**
+**Too dark or too bright in the room:** set the exposure of your own `cameraNode`, in stops. It
+changes the objects and leaves the camera image as it is:
 
 ```kotlin
-// Brighten a too-dark preview (> 1.0f) or darken a washed-out preview (< 1.0f)
-ARSceneView(
-    cameraExposure = 0.5f   // positive linear scale (~0.05f–16f); NEVER <= 0f (renders black)
-) { }
+import kotlin.math.pow
+
+var stops by remember { mutableFloatStateOf(0f) } // 1f: twice as bright, -1f: half as bright
+val cameraNode = rememberARCameraNode(engine)
+LaunchedEffect(cameraNode, stops) {
+    cameraNode.setExposure(
+        ARDefaultCameraNode.DEFAULT_APERTURE,
+        ARDefaultCameraNode.DEFAULT_SHUTTER_SPEED,
+        ARDefaultCameraNode.DEFAULT_ISO * 2f.pow(stops),
+    )
+}
+ARSceneView(engine = engine, cameraNode = cameraNode) { }
 ```
 
-`cameraExposure` is Filament's absolute positive exposure scale (forwarded to
-`Camera.setExposure(exposure)`, where `1.0f ≈ ISO 100 ≈ EV 0`), **not** a signed EV-stop bias —
-passing `0f` or a negative value clamps the framebuffer to solid black. `null` (the default) uses
-`ARDefaultCameraNode`'s physical exposure (`f/12, 1/200 s, ISO 200`). For stop-based tuning, pass
-a custom camera node:
-`cameraNode = rememberARCameraNode(engine) { createARCameraNode(engine).apply { setExposure(aperture, shutterSpeed, iso) } }`.
+The [recipe](recipes/camera-exposure.md) has the whole screen, with a slider, and shows how to keep the
+light constant when the room is dark.
+
+### AR camera image too dark
+
+No exposure setting of SceneView changes the camera image: ARCore sets the phone's camera by itself.
+Turn on the torch with `flashMode = Config.FlashMode.TORCH`, or
+[brighten the final picture](recipes/camera-exposure.md#brighten-the-camera-image), objects included.
 
 ---
 

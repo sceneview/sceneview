@@ -7,21 +7,53 @@
   </a>
 </p>
 
-> **Declarative 3D & AR for Jetpack Compose — and the web.**
+<p align="center"><strong>Declarative 3D &amp; AR for Jetpack Compose — and the web.</strong></p>
 
-**Current release: SceneView 4.x** — `implementation("io.github.sceneview:sceneview:4.84.0")`
-(`io.github.sceneview:arsceneview:4.84.0` for AR).
+<p align="center">
+  <a href="https://central.sonatype.com/artifact/io.github.sceneview/sceneview"><img src="https://img.shields.io/maven-central/v/io.github.sceneview/sceneview?label=Android%203D&logo=android&color=34a853" alt="Android 3D" height="19"></a>
+  <a href="https://central.sonatype.com/artifact/io.github.sceneview/arsceneview"><img src="https://img.shields.io/maven-central/v/io.github.sceneview/arsceneview?label=Android%20AR&logo=android&color=34a853" alt="Android AR" height="19"></a>
+  <a href="https://www.npmjs.com/package/sceneview-web"><img src="https://img.shields.io/npm/v/sceneview-web?label=sceneview-web&logo=javascript&color=f7df1e" alt="sceneview-web" height="19"></a>
+  <a href="https://www.npmjs.com/package/sceneview-mcp"><img src="https://img.shields.io/npm/v/sceneview-mcp?label=MCP&logo=npm&color=d97706" alt="MCP Server" height="19"></a>
+  <a href="https://github.com/sceneview/sceneview/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/sceneview/sceneview/ci.yml?branch=main&label=CI&logo=github" alt="CI" height="19"></a>
+  <a href="https://github.com/sceneview/sceneview/blob/main/LICENSE"><img src="https://img.shields.io/github/license/sceneview/sceneview?color=blue" alt="License" height="19"></a>
+  <a href="https://github.com/sceneview/sceneview"><img src="https://img.shields.io/github/stars/sceneview/sceneview?style=flat&color=yellow&logo=github" alt="GitHub Stars" height="19"></a>
+</p>
 
-**What it opens and does on Android** (the calls go inside `SceneView { }`):
+Render glTF/GLB models in Jetpack Compose and on the web, and place them in a real room on Android with shadows and depth occlusion — no game engine. Apache 2.0 successor to Sceneform, powered by Filament, with an official MCP server.
 
-- **GLB and glTF:** `rememberModelInstance(modelLoader, "models/chair.glb")?.let { ModelNode(modelInstance = it, scaleToUnits = 1.0f) }`. To change the color or the material of one part: [3D product configurator](https://sceneview.dev/product-configurator.html).
-- **STL, OBJ, PLY and 3MF, since 4.35.0:** the same call, `rememberModelInstance(modelLoader, "models/part.stl")`. SceneView converts the file in memory: no parser, converter or WebView to add. Units, axes, colors and limits: [STL and 3MF on Android](https://sceneview.dev/android-stl-3mf-viewer.html).
-- **Gaussian splats (`.ply`, `.spz`), since 4.22.0:** `rememberSplatCloud("splats/scan.spz")?.let { SplatNode(splatCloud = it) }`. Loading from a path needs 4.45.0, and raw `.splat` files need 4.84.
-- **AR with ARCore:** `AutoPlacementScene` puts any of these models on the floor or a table without a tap, since 4.39.0. `ARSceneView { }` takes the same nodes, splats included.
-- **Jetpack Compose only:** `SceneView { }` and `ARSceneView { }` are composables, with no View to wrap, no XML layout and no game engine.
+## Try it
 
-This screen loads a hosted model: no file to add.
-Drag to orbit, pinch to zoom and use two fingers to pan.
+<p>
+  <a href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo"><img src="website-static/assets/brand/stores/google-play-badge-trimmed.png" alt="Get it on Google Play" height="44"></a>
+  <a href="https://sceneview.dev/web-demo/"><img src="website-static/assets/brand/stores/web-demo.svg" alt="Open the web demo" height="44"></a>
+</p>
+
+Open a demo directly with `https://sceneview.dev/open?demo=<id>`. Try [Cosmos](https://sceneview.dev/open?demo=cosmos) or [Materials](https://sceneview.dev/open?demo=materials), nine physically based materials. The apps are built from [the samples](samples/README.md). [Report a problem](https://github.com/sceneview/sceneview/issues/new?labels=user-feedback) with a screen recording.
+
+| Building with | Entry point |
+|---|---|
+| [Jetpack Compose — 3D](#android) | `SceneView { }` |
+| [Jetpack Compose — AR](#ar-android) | `AutoPlacementScene` + `AutoPlacementModel` for placement, `ARSceneView { }` for custom AR |
+| [Android Views / XML](https://sceneview.dev/docs/quickstart/) | `SceneView { }` inside a `ComposeView` |
+| [Compose Multiplatform (Android, desktop)](https://sceneview.dev/docs/compose-multiplatform/) | `SceneViewer(model = ModelSource.Asset(…))` in `commonMain` — viewer, no AR |
+| [Web](#web) | `SceneView.modelViewer("canvas", "model.glb")` |
+
+## Quick start
+
+### Android
+
+```kotlin
+// app/build.gradle.kts
+implementation("io.github.sceneview:sceneview:4.85.0")
+```
+
+In a project created from Google's current Compose template, that line is all the setup: CI follows the [quickstart](https://sceneview.dev/docs/quickstart/) in a new one every week. In an older app, use `compileSdk` 37, Kotlin 2.3 or newer and AGP 9.0.1 or newer: see the [requirements](https://sceneview.dev/docs/quickstart/#requirements).
+
+<!-- BEGIN GENERATED README DEPENDENCIES -->
+Android builds with Filament 1.77.3, ARCore 1.57.0, Compose BOM 2026.09.00 and Kotlin 2.4.21.
+<!-- END GENERATED README DEPENDENCIES -->
+
+This screen loads the Khronos glTF Sample Assets **Toy Car** (CC0, 2 MB), hosted on `sceneview.dev`: no file to add. Drag to orbit, pinch to zoom and use two fingers to pan.
 
 ```kotlin
 import androidx.compose.runtime.Composable
@@ -29,34 +61,32 @@ import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
 import io.github.sceneview.rememberModelInstance
 
+private const val CAR = "https://sceneview.dev/models/platforms/ToyCar.glb"
+
 @Composable
 fun ModelScreen() {
     SceneView(stage = SceneStage.Studio) {
-        rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let { instance ->
+        rememberModelInstance(modelLoader, CAR)?.let { instance ->
             ModelNode(modelInstance = instance, scaleToUnits = 1.0f, autoAnimate = true)
         }
     }
 }
 ```
 
-Inside `SceneView`, the scope provides `modelLoader` and the `ModelNode` composable.
-No node import is needed. `io.github.sceneview.node.ModelNode` is the underlying class.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/docs/assets/images/recipes/model-viewer-dark.webp">
+    <img src="docs/docs/assets/images/recipes/model-viewer-light.webp" alt="ToyCar.glb rendered in Jetpack Compose with SceneStage.Studio" width="340">
+  </picture><br>
+  <sub><code>ToyCar.glb</code> rendered inside <code>SceneView(stage = SceneStage.Studio)</code>.</sub>
+</p>
 
-`stage = SceneStage.Studio` puts the model in your screen: its background shows behind the model,
-a soft shadow grounds it and the camera starts three-quarters above it. Without it the scene is an
-opaque black view, front-on.
+Inside `SceneView`, the scope provides `modelLoader` and the `ModelNode` composable. No node import is needed. `io.github.sceneview.node.ModelNode` is the underlying class. `stage = SceneStage.Studio` puts the model in your screen: its background shows behind the model, a soft shadow grounds it and the camera starts three-quarters above it. Without it the scene is an opaque black view, front-on.
 
-Use the 4.x Compose API for new code. Do not use 2.x or 3.x APIs such as
-`Scene`, `ARScene`, `rememberNodes` and `childNodes`.
-[Upgrade from 2.x or 3.x](https://sceneview.dev/docs/upgrading-from-2-3/).
-SceneView 2.2.1 is from June 2024, 2.3.0 from April 2025 and 4.0.0 from April 2026. None of them is current.
-SceneView 2.2.1 and older ship native libraries without the
-[16 KB page alignment](https://developer.android.com/guide/practices/page-sizes) required by Google Play from February 1, 2027 ([free browser 16 KB checker](https://sceneview.dev/16kb/)).
-An app on 2.0.1–2.2.1 can keep its 2.x code: [change the version to 2.3.5](https://sceneview.dev/docs/upgrading-from-2-3/#from-20-21-or-22).
+To ship a model in your app, save it as `app/src/main/assets/models/toy_car.glb` and pass `"models/toy_car.glb"`, as in the [quickstart](docs/docs/quickstart.md#use-your-own-model). `rememberModelInstance` returns `null` until the model is loaded, then recomposes. Never call `modelLoader.createModel*` from a background coroutine: Filament calls must run on the main thread, and `rememberModelInstance` handles that. For loading indicators and failure handling, use `rememberModelLoadState`: [loading state and errors](https://sceneview.dev/docs/quickstart/#loading-state-and-errors).
 
-<p align="center"><a href="https://central.sonatype.com/artifact/io.github.sceneview/sceneview"><img src="https://img.shields.io/maven-central/v/io.github.sceneview/sceneview?label=Android%203D&logo=android&color=34a853" alt="Android 3D"></a> <a href="https://central.sonatype.com/artifact/io.github.sceneview/arsceneview"><img src="https://img.shields.io/maven-central/v/io.github.sceneview/arsceneview?label=Android%20AR&logo=android&color=34a853" alt="Android AR"></a> <a href="https://www.npmjs.com/package/sceneview-web"><img src="https://img.shields.io/npm/v/sceneview-web?label=sceneview-web&logo=javascript&color=f7df1e" alt="sceneview-web"></a> <a href="https://www.npmjs.com/package/sceneview-mcp"><img src="https://img.shields.io/npm/v/sceneview-mcp?label=MCP&logo=npm&color=d97706" alt="MCP Server"></a> <a href="https://github.com/sceneview/sceneview/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/sceneview/sceneview/ci.yml?branch=main&label=CI&logo=github" alt="CI"></a> <a href="https://github.com/sceneview/sceneview/blob/main/LICENSE"><img src="https://img.shields.io/github/license/sceneview/sceneview?color=blue" alt="License"></a> <a href="https://github.com/sceneview/sceneview"><img src="https://img.shields.io/github/stars/sceneview/sceneview?style=flat&color=yellow&logo=github" alt="GitHub Stars"></a></p>
-
-This repository was `SceneView/sceneview-android`. Old links redirect here.
+<details>
+<summary>Android build requirements, older toolchains, and build troubleshooting</summary>
 
 **Android build requirements**
 
@@ -82,88 +112,17 @@ CI builds a standalone app with these settings in [tools/consumer-floor](tools/c
 - `incompatible version of Kotlin` or `source must not be null` — use Kotlin 2.3.20. Kotlin 2.2 can read SceneView 4.80.0 metadata, but Filament needs Kotlin 2.3+.
 - `Cannot inline bytecode built with JVM target 21` — set both Java and Kotlin targets to 21 for Filament's inline math. With SceneView 4.80.0, `rememberNode` and `Position` arithmetic work at target 11.
 
-Render glTF/GLB models, physically based materials, ARCore shadows, and depth occlusion straight
-inside Android Compose or the browser without embedding a game engine. SceneView is the maintained
-Apache 2.0 successor to Sceneform, powered by Google Filament, with an official MCP server for AI
-coding assistants.
-
-| Building with | Entry point | Start here |
-|---|---|---|
-| Jetpack Compose — 3D | `SceneView { }` | [Android quick start](#android) |
-| Jetpack Compose — AR | `AutoPlacementScene` + `AutoPlacementModel` for model placement, `ARSceneView { }` for custom AR | [AR quick start](#ar-android) |
-| Android Views / XML | `SceneView { }` inside a `ComposeView` | [Android setup](https://sceneview.dev/docs/quickstart/) |
-| Compose Multiplatform (Android, desktop) | `SceneViewer(model = ModelSource.Asset(…))` in `commonMain` — viewer, no AR | [Multiplatform guide](https://sceneview.dev/docs/compose-multiplatform/) |
-| Web | `SceneView.modelViewer("canvas", "model.glb")` | [Web quick start](#web) |
-
-## Try it
-
-<p>
-  <a href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo"><img src="website-static/assets/brand/stores/google-play-badge-trimmed.png" alt="Get it on Google Play" height="56"></a>&nbsp;
-  <a href="https://sceneview.dev/web-demo/"><img src="website-static/assets/brand/stores/web-demo.svg" alt="Open the web demo" height="56"></a>
-</p>
-
-Open a demo directly with `https://sceneview.dev/open?demo=<id>`.
-Try [Cosmos](https://sceneview.dev/open?demo=cosmos) or
-[Materials](https://sceneview.dev/open?demo=materials), nine physically based materials.
-The apps are built from [the samples](samples/README.md).
-[Report a problem](https://github.com/sceneview/sceneview/issues/new?labels=user-feedback) with a screen recording.
-
-## Quick start
-
-### Android
-
-```kotlin
-// app/build.gradle.kts
-implementation("io.github.sceneview:sceneview:4.84.0")
-```
-
-In a project created from Google's current Compose template, that line is all the setup: CI follows the
-[quickstart](https://sceneview.dev/docs/quickstart/) in a new one every week. In an older app, use `compileSdk` 37,
-Kotlin 2.3 or newer and AGP 9.0.1 or newer: see the [requirements](https://sceneview.dev/docs/quickstart/#requirements).
-
-<!-- BEGIN GENERATED README DEPENDENCIES -->
-Android builds with Filament 1.77.3, ARCore 1.57.0, Compose BOM 2026.09.00 and Kotlin 2.4.21.
-<!-- END GENERATED README DEPENDENCIES -->
-
-```kotlin
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import io.github.sceneview.SceneView
-import io.github.sceneview.rememberModelInstance
-
-@Composable
-fun ModelScreen() {
-    SceneView(modifier = Modifier.fillMaxSize()) {          // orbit camera + default lighting
-        rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/ToyCar.glb")?.let { instance ->
-            ModelNode(modelInstance = instance, scaleToUnits = 1.0f, autoAnimate = true)
-        }
-    }
-}
-```
-
-The URL is the Khronos glTF Sample Assets **Toy Car** (CC0, 2 MB), hosted on sceneview.dev.
-To ship a model in your app, save it as `app/src/main/assets/models/toy_car.glb` and pass
-`"models/toy_car.glb"`, as in the [quickstart](docs/docs/quickstart.md#use-your-own-model).
-
-`rememberModelInstance` returns `null` until the model is loaded, then recomposes.
-Never call `modelLoader.createModel*` from a background
-coroutine: Filament calls must run on the main thread, and `rememberModelInstance` handles that.
-
-For loading indicators and failure handling, use `rememberModelLoadState`:
-[loading state and errors](https://sceneview.dev/docs/quickstart/#loading-state-and-errors).
+</details>
 
 ### AR (Android)
 
-Replace the 3D dependency with the AR module, which includes it:
+Replace the 3D dependency with the AR module, which includes it, and add the [camera permission and AR manifest entries](https://sceneview.dev/docs/quickstart/#ar-manifest):
 
 ```kotlin
-implementation("io.github.sceneview:arsceneview:4.84.0")
+implementation("io.github.sceneview:arsceneview:4.85.0")
 ```
 
-Add the [camera permission and AR manifest entries](https://sceneview.dev/docs/quickstart/#ar-manifest).
-On an ARCore-supported device, this places the model on a floor or table without a tap,
-keeps its bottom on the surface, and enables move, rotate and scale gestures:
+On an ARCore-supported device, `AutoPlacementScene` places the model on a floor or table without a tap, keeps its bottom on the surface, and enables move, rotate and scale gestures:
 
 ```kotlin
 import androidx.compose.foundation.layout.fillMaxSize
@@ -176,11 +135,13 @@ import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
 
+private const val CHAIR = "https://sceneview.dev/models/platforms/SheenChair.glb"
+
 @Composable
 fun ARPlacementScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    val instance = rememberModelInstance(modelLoader, "https://sceneview.dev/models/platforms/SheenChair.glb")
+    val instance = rememberModelInstance(modelLoader, CHAIR)
     val state = rememberAutoPlacementState()
 
     AutoPlacementScene(
@@ -195,27 +156,12 @@ fun ARPlacementScreen() {
 }
 ```
 
-`AutoPlacementModel` uses the asset's actual size by default. Pass `scaleToUnits` to fit
-it to a preview size. The surface guide fades after placement. Gestures, including double tap,
-work anywhere on screen.
-On detected planes, drags stay inside the plane polygons by default. If your app knows
-the object is on the floor, set `state.allowsOffPolygonFloorDrag = true` to let it slide
-past the edges at the same height, up to 5 m from the camera. An estimated floor has no
-polygon and allows dragging up to 5 m from the camera even with the flag off. A soft contact
-shadow follows the object everywhere (on by default from 4.83.0; before, set
-`state.showsContactShadow = true`). For a model that fills its box, `state.hidesWhenTooClose = true`
-(from 4.83.0) hides it while the phone is within 15 cm or inside.
+<p align="center">
+  <img src="docs/docs/assets/images/guides/chair-ar-floor.webp" alt="Leather armchair standing on a real tiled floor in Android AR with SceneView" width="280"><br>
+  <sub>A 3D armchair on a real floor, filmed on a phone.</sub>
+</p>
 
-After 600 ms of tracked search without a usable surface, the scene tries ARCore Instant
-Placement on an estimated floor. The model can ease onto a plane or a refined world anchor.
-After five seconds of eligible tracking time without a match, it keeps its estimated height.
-Set `state.estimatedFallbackMillis = null` to wait for a detected surface. Call
-`state.recenter()` to queue a move in front of the camera on a tracked or estimated floor.
-
-See [automatic placement](docs/docs/cheatsheet.md#automatic-placement-recommended) and
-[the placement migration guide](https://sceneview.dev/docs/migration/#from-placementscene-to-autoplacementscene).
-For custom hit tests, anchors and session callbacks, use
-[`ARSceneView`](https://sceneview.dev/docs/quickstart/).
+`AutoPlacementModel` uses the asset's actual size by default; pass `scaleToUnits` to fit it to a preview size. The surface guide fades after placement, and gestures (including double tap) work anywhere on screen. For floor-drag bounds, contact shadows, fallback timing, and `recenter()`, see [automatic placement](docs/docs/cheatsheet.md#automatic-placement-recommended) and [the placement migration guide](https://sceneview.dev/docs/migration/#from-placementscene-to-autoplacementscene). For custom hit tests, anchors and session callbacks, use [`ARSceneView`](https://sceneview.dev/docs/quickstart/).
 
 ### Web
 
@@ -236,32 +182,68 @@ import { ModelViewer } from "sceneview-web/react";
 
 Without React, import `sceneview-web/viewer`. See the [web guide](https://sceneview.dev/docs/quickstart-web/).
 
-## Coming from SceneView 2.x
+<p align="center">
+  <a href="https://sceneview.dev/web-demo/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="website-static/assets/demos/web-demo-open-dark.webp">
+      <img src="website-static/assets/demos/web-demo-open-light.webp" alt="SceneView Web Demo rendering a KitchenAid stand mixer in Filament.js WebGL2" width="480">
+    </picture>
+  </a><br>
+  <sub>The <a href="https://sceneview.dev/web-demo/">Web demo</a> running on Filament.js (WebGL2/WASM).</sub>
+</p>
 
-Replace the old scene and node APIs with these 4.x composables.
+## What it opens and does on Android
 
-| 2.x | 4.x |
-|---|---|
-| `Scene(…)` / `ARScene(…)` | `SceneView { }` / `ARSceneView { }` |
-| `childNodes = …` | Declare node composables inside the scene block |
-| `modelLoader.loadModelInstance(…)` | `rememberModelInstance(modelLoader, path)` |
-| `anchorNode.addChildNode(modelNode)` | `AnchorNode(anchor = anchor) { ModelNode(…) }` |
+<table width="100%">
+  <tr>
+    <td width="33%" align="center" valign="top">
+      <a href="https://sceneview.dev/product-configurator.html">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="docs/docs/assets/images/recipes/model-parts-dark.webp">
+          <img src="docs/docs/assets/images/recipes/model-parts-light.webp" alt="SheenChair with its tapped seat tinted using ModelNode onPartTap and setColor" width="100%">
+        </picture>
+      </a><br>
+      <sub><strong>Part configurator:</strong> <code>onPartTap</code> + <code>hit.part.setColor()</code></sub>
+    </td>
+    <td width="33%" align="center" valign="top">
+      <a href="https://sceneview.dev/android-stl-3mf-viewer.html">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="website-static/assets/demos/icosahedron-3mf-dark.webp">
+          <img src="website-static/assets/demos/icosahedron-3mf-light.webp" alt="3MF geometric model rendered directly in SceneView without external conversion" width="100%">
+        </picture>
+      </a><br>
+      <sub><strong>3MF, STL, OBJ, PLY:</strong> converted in memory</sub>
+    </td>
+    <td width="33%" align="center" valign="top">
+      <a href="https://sceneview.dev/docs/gaussian-splats/">
+        <img src="website-static/assets/demos/splat-raccoon.webp" alt="Gaussian splat scan of two raccoons in a tree trunk, rendered by SplatNode" width="100%">
+      </a><br>
+      <sub><strong>Gaussian splats:</strong> <code>SplatNode</code></sub>
+    </td>
+  </tr>
+</table>
 
-[2.x / 3.x upgrade guide](https://sceneview.dev/docs/upgrading-from-2-3/) ·
-[Sceneform migration](https://sceneview.dev/docs/migration/).
+The calls go inside `SceneView { }`:
+
+- **GLB and glTF:** `rememberModelInstance(modelLoader, "models/chair.glb")?.let { ModelNode(modelInstance = it, scaleToUnits = 1.0f) }`.
+- **Tap one part of a model and color it, since 4.84:** `ModelNode(modelInstance = it, onPartTap = { hit -> hit.part.setColor(Color.Red) })`, and `hit.part.reset()` to undo. Before 4.84, a tap gives the whole model. [3D product configurator](https://sceneview.dev/product-configurator.html).
+- **STL, OBJ, PLY and 3MF, since 4.35.0:** the same call, `rememberModelInstance(modelLoader, "models/part.stl")`. SceneView converts the file in memory: no parser, converter or WebView to add. Units, axes, colors and limits: [STL and 3MF on Android](https://sceneview.dev/android-stl-3mf-viewer.html).
+- **Gaussian splats (`.splat`, `.spz`, `.ply`):** `rememberSplatCloud("splats/scan.splat")?.let { SplatNode(splatCloud = it) }`. Import `io.github.sceneview.rememberSplatCloud`; size the scan with `scaleToUnits = 0.5f` from 4.85, `scale = Scale(0.5f)` before. `.splat` files need 4.84; `.spz` and `.ply` load from a path since 4.45.0. [Show a scan](https://sceneview.dev/docs/gaussian-splats/).
+- **AR with ARCore:** `AutoPlacementScene` puts any of these models on the floor or a table without a tap, since 4.39.0. `ARSceneView { }` takes the same nodes, splats included.
+- **A phone without ARCore:** no crash and nothing to catch. The AR scene offers to install or update it, and `onARCoreAvailability` gets `ARCoreAvailability.Unsupported` on a phone that cannot run it: show the model in `SceneView { }` there. [Handle every phone](https://sceneview.dev/docs/recipes/ar-without-arcore/).
+- **Jetpack Compose only:** `SceneView { }` and `ARSceneView { }` are composables, with no View to wrap, no XML layout and no game engine.
 
 ## Runs on
 
-
-| Platform | Status | Install | Demo / capture |
-|---|---|---|---|
-| Android 3D / AR | Stable | `io.github.sceneview:sceneview:4.84.0` / `io.github.sceneview:arsceneview:4.84.0` | [Google Play](https://play.google.com/store/apps/details?id=io.github.sceneview.demo) · <picture><source media="(prefers-color-scheme: dark)" srcset="website-static/assets/demos/runs-on-android-dark.webp"><img src="website-static/assets/demos/runs-on-android-light.webp" alt="SceneView Android Demo rendering a 3D Phoenix model in Jetpack Compose" height="180"></picture> |
-| Web | Alpha | `npm install sceneview-web` or [script tags](#web) | [Web demo](https://sceneview.dev/web-demo/) · <img src="website-static/assets/demos/runs-on-web.jpg" alt="SceneView Web Demo rendering Mars Perseverance Rover in Filament.js WebGL2" height="100"> |
-| Compose Multiplatform / desktop (JVM) | Alpha — viewer subset | `io.github.sceneview:sceneview-compose:4.84.0` | [Desktop sample](samples/desktop-demo/) |
-| Android TV | Alpha | Android 3D artifact | [TV sample](samples/android-tv-demo/) |
-| Android XR | Preview — opt-in | AR artifact + XR dependency | [XR setup](https://sceneview.dev/docs/android-xr/) |
-| KMP core (math, collision, geometry, physics) | Shared library | `io.github.sceneview:sceneview-core:4.84.0`; JS: `io.github.sceneview:sceneview-core-js:4.84.0` | [Architecture](https://sceneview.dev/docs/architecture/) |
-| SwiftUI, Flutter, React Native | End of life at 4.68.0 | [What this means](DEPRECATION.md) | [Retained documentation](https://sceneview.dev/docs/end-of-life/) |
+| Platform | Status | Install &amp; docs |
+|---|---|---|
+| Android 3D / AR | Stable | `io.github.sceneview:sceneview:4.85.0` / `io.github.sceneview:arsceneview:4.85.0` · [Google Play](https://play.google.com/store/apps/details?id=io.github.sceneview.demo) |
+| Web | Alpha | `npm install sceneview-web` or [script tags](#web) · [Web demo](https://sceneview.dev/web-demo/) |
+| Compose Multiplatform / desktop (JVM) | Alpha — viewer subset | `io.github.sceneview:sceneview-compose:4.85.0` · [Desktop sample](samples/desktop-demo/) |
+| Android TV | Alpha | Android 3D artifact · [TV sample](samples/android-tv-demo/) |
+| Android XR | Preview — opt-in | AR artifact + XR dependency · [XR setup](https://sceneview.dev/docs/android-xr/) |
+| KMP core (math, collision, geometry, physics) | Shared library | `io.github.sceneview:sceneview-core:4.85.0` / `io.github.sceneview:sceneview-core-js:4.85.0` · [Architecture](https://sceneview.dev/docs/architecture/) |
+| SwiftUI, Flutter, React Native | End of life at 4.68.0 | [What this means](DEPRECATION.md) · [Retained documentation](https://sceneview.dev/docs/end-of-life/) |
 
 ## Use with AI
 
@@ -303,7 +285,27 @@ or load the [complete API reference](https://sceneview.dev/llms-full.txt) (about
 
 Also by the SceneView maintainers: **[SceneView 3D](https://sceneview.dev/shopify/)** ([Shopify App Store](https://apps.shopify.com/sceneview-3d)) turns a product photo into a 3D model for a store's product page. Its storefront viewer is model-viewer, not this SDK.
 
----
+## Coming from SceneView 2.x
+
+Use the 4.x Compose API for new code. Do not use 2.x or 3.x APIs such as
+`Scene`, `ARScene`, `rememberNodes` and `childNodes`.
+[Upgrade from 2.x or 3.x](https://sceneview.dev/docs/upgrading-from-2-3/).
+SceneView 2.2.1 is from June 2024, 2.3.0 from April 2025 and 4.0.0 from April 2026. None of them is current.
+SceneView 2.2.1 and older ship native libraries without the
+[16 KB page alignment](https://developer.android.com/guide/practices/page-sizes) required by Google Play from February 1, 2027 ([free browser 16 KB checker](https://sceneview.dev/16kb/)).
+An app on 2.0.1–2.2.1 can keep its 2.x code: [change the version to 2.3.5](https://sceneview.dev/docs/upgrading-from-2-3/#from-20-21-or-22).
+
+Replace the old scene and node APIs with these 4.x composables.
+
+| 2.x | 4.x |
+|---|---|
+| `Scene(…)` / `ARScene(…)` | `SceneView { }` / `ARSceneView { }` |
+| `childNodes = …` | Declare node composables inside the scene block |
+| `modelLoader.loadModelInstance(…)` | `rememberModelInstance(modelLoader, path)` |
+| `anchorNode.addChildNode(modelNode)` | `AnchorNode(anchor = anchor) { ModelNode(…) }` |
+
+[2.x / 3.x upgrade guide](https://sceneview.dev/docs/upgrading-from-2-3/) ·
+[Sceneform migration](https://sceneview.dev/docs/migration/).
 
 ## Documentation and contributing
 
@@ -317,7 +319,7 @@ Also by the SceneView maintainers: **[SceneView 3D](https://sceneview.dev/shopif
 - [Contributing](CONTRIBUTING.md) · [Repository agent instructions](AGENTS.md) · [Changelog](CHANGELOG.md) · [Discord](https://discord.gg/UbNDDBTNqb).
 - [For companies](https://sceneview.dev/companies.html) · [Paid support](https://sceneview.dev/teams.html) · [Production use](https://sceneview.dev/production.html).
 
-Maintained by [Thomas Gorisse](https://github.com/ThomasGorisse).
+This repository was `SceneView/sceneview-android`. Old links redirect here. Maintained by [Thomas Gorisse](https://github.com/ThomasGorisse).
 
 ## Paid support for production apps
 

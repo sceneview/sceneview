@@ -25,7 +25,7 @@ samples/
 │   ├── physics.md               # Gravity, bounce, collision
 │   ├── environment-lighting.md  # HDR lighting and skybox (IBL)
 │   ├── ar-tap-to-place.md       # Place an object on a real surface
-│   ├── camera-exposure.md       # Fix washed-out / dark AR camera preview
+│   ├── camera-exposure.md       # Brighter or darker objects in AR
 │   └── blender-to-sceneview.md  # Author a model in Blender → ship it
 │
 ├── android-demo/                # Android showcase — Kotlin + Jetpack Compose (Filament)
@@ -110,7 +110,7 @@ Android + iOS code):
 | Physics | `recipes/physics.md` | Gravity, bounce, collision |
 | Environment Lighting | `recipes/environment-lighting.md` | HDR lighting and skybox (IBL) |
 | AR Placement | `recipes/ar-tap-to-place.md` | Place an object on a real surface |
-| AR Camera Exposure | `recipes/camera-exposure.md` | Fix a washed-out / dark AR camera preview |
+| Object Exposure in AR | `recipes/camera-exposure.md` | Brighter or darker objects in AR, and what helps a dark camera image |
 | Blender → SceneView | `recipes/blender-to-sceneview.md` | Author a model in Blender and ship it |
 
 ## iOS node types (SceneViewSwift)

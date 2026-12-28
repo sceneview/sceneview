@@ -15,9 +15,12 @@ description: Instrument the AR drop-off — session created, tracking ready, fir
 
 ## The five steps worth counting
 
+![Three events in order, ar_session_created, ar_tracking_ready and ar_first_placement, and two that can come at any moment, ar_tracking_lost and ar_session_failed](../assets/images/recipes/diagram-measure-ar-funnel-light.svg){ .sv-theme-light width=460 height=438 loading=lazy }![Three events in order, ar_session_created, ar_tracking_ready and ar_first_placement, and two that can come at any moment, ar_tracking_lost and ar_session_failed](../assets/images/recipes/diagram-measure-ar-funnel-dark.svg){ .sv-theme-dark width=460 height=438 loading=lazy }
+{ .sv-diagram }
+
 <div class="funnel-steps" markdown="1">
 
-| Step | Signal | What a drop here means |
+| Step | Signal | What it tells you |
 |---|---|---|
 | `ar_session_created` | `onSessionCreated` | ARCore is installed and permission was granted. |
 | `ar_tracking_ready` | first `onSessionUpdated` with `frame.camera.trackingState == TrackingState.TRACKING` | The camera found enough of the world to anchor to. |
@@ -58,11 +61,22 @@ is a stall with a named cause, and a subsequent `null` is a recovery — it does
 a clean start that never had a failure).
 
 ```kotlin
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import com.google.ar.core.Anchor
 import com.google.ar.core.Frame
 import com.google.ar.core.Plane
 import com.google.ar.core.TrackingState
+import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.ar.arcore.createAnchorOrNull
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberOnGestureListener
 
 @Composable

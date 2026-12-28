@@ -23,7 +23,7 @@
  * The site pages generated from them (`recipe:` in the front matter) are the same
  * code, held to it by generate-recipes-index.mjs --check: they are left out.
  * On the pages of docs/docs that SOURCES does not name, compile the blocks that are
- * a complete file: a `package` line, or an import of `Composable`.
+ * a complete file.
  * On the site's HTML pages, compile every Kotlin block and every Copy button's text as a
  * complete file.
  * For other sources, classify every Kotlin block:
@@ -48,7 +48,8 @@
  *                  left alone (bodyless members are their legal form).
  *                  Leading `import` lines are hoisted above the wrapper and
  *                  evict a same-simple-name explicit preamble import.
- *                  Complete files use only their own imports.
+ *                  A complete file (a `package` line, or imports followed by a
+ *                  declaration that has its body) uses only its own imports.
  *   - `notest`   — explicitly opted out in the doc with ```kotlin notest
  *                  (for intentionally non-standalone fragments). Every
  *                  `notest` MUST carry a reason: ```kotlin notest <reason>.
@@ -136,7 +137,7 @@ for (const page of markdownPages("docs/docs", "page_", { completeFilesOnly: true
 for (const name of [
   "index.html", "playground.html", "ai-3d.html", "use-cases.html", "meshy/index.html",
   // The answer pages: an assistant quotes their code as it is.
-  "android-stl-3mf-viewer.html", "product-configurator.html",
+  "android-stl-3mf-viewer.html", "product-configurator.html", "gaussian-splats.html",
 ]) {
 
   SOURCES.push({
@@ -147,8 +148,17 @@ for (const name of [
   });
 }
 
-// A block that brings its imports, so they have to be complete.
-const COMPLETE_FILE_RE = /^(?:package\s|import androidx\.compose\.runtime\.Composable$)/m;
+// A block with imports and a declaration is pasted as a file, by a reader or by an assistant:
+// it compiles with the imports it shows and nothing else, so a forgotten one fails here first.
+// A block without imports, one that is only statements, and a list of signatures are excerpts.
+function isCompleteFile(code) {
+  if (/^(?:package\s|import androidx\.compose\.runtime\.Composable$)/m.test(code)) return true;
+  if (!/^import\s/m.test(code)) return false;
+  const body = code.split("\n").filter((line) => !/^import\s/.test(line));
+  const firstCode = body.find((line) => line.trim() !== "" && !/^\s*(?:\/\/|\/\*|\*)/.test(line));
+  return firstCode !== undefined && TOP_LEVEL_RE.test(firstCode.trim()) &&
+    stubUninitializedProps(stubBodylessFuns(body)).join("\n") === body.join("\n");
+}
 
 // ─── Preamble imports ───────────────────────────────────────────────────────
 // Documentation fragments omit imports, so the harness supplies the SDK
@@ -220,8 +230,6 @@ const PREAMBLE_IMPORTS = [
   "java.nio.ByteBuffer",
   "java.nio.FloatBuffer",
   "java.util.UUID",
-  // The module's own BuildConfig — llms.txt debug-gating snippets read .DEBUG.
-  "io.github.sceneview.docsnippets.BuildConfig",
   "io.github.sceneview.*",
   "io.github.sceneview.gesture.*",
   "io.github.sceneview.animation.*",
@@ -234,6 +242,8 @@ const PREAMBLE_IMPORTS = [
   "io.github.sceneview.ar.postprocessing.*",
   "io.github.sceneview.ar.recording.*",
   "io.github.sceneview.ar.rerun.*",
+  // ARFallbackSceneView and its state (no ARCore): every simple name starts with Room.
+  "io.github.sceneview.ar.fallback.*",
   "io.github.sceneview.ar.scene.*",
   "io.github.sceneview.audio.*",
   "io.github.sceneview.core.splat.*",
@@ -295,7 +305,7 @@ const FILE_SUPPRESS =
 // statements compile there too, and most fragments use remember*/Composable
 // APIs that REQUIRE it).
 const TOP_LEVEL_RE =
-  /^(@\w[\w.]*(\(.*\))?\s*$|(private\s+|internal\s+|public\s+|abstract\s+|sealed\s+|open\s+)*(fun|class|interface|object|enum\s+class|data\s+class|annotation\s+class|typealias)\b|@Composable\b)/;
+  /^(@\w[\w.]*(\(.*\))?\s*$|(private\s+|internal\s+|public\s+|abstract\s+|sealed\s+|open\s+)*(fun|class|interface|object|enum\s+class|data\s+class|annotation\s+class|typealias|const\s+val)\b|@Composable\b)/;
 
 // Heuristic for Gradle DSL blocks mistagged ```kotlin.
 const GRADLE_RE =
@@ -565,7 +575,7 @@ function emit(block, { slug, sharedPackage, sampleRecipe = false, ownImports = f
   // fragment's first lines, before any code; comments are not code).
   const hoisted = [];
   const body = [];
-  const completeFile = sampleRecipe || wholeFile || ownImports || COMPLETE_FILE_RE.test(block.code);
+  const completeFile = sampleRecipe || wholeFile || ownImports || isCompleteFile(block.code);
   let inHeader = true;
   for (const l of codeLines) {
     if (inHeader && /^package\s+/.test(l.trim())) {
@@ -680,9 +690,9 @@ function main() {
       if (!sample?.code.trim()) {
         throw new Error(`${src.path}: expected a Kotlin example under ## Android`);
       }
-      blocks = blocks.filter((block) => block === sample || COMPLETE_FILE_RE.test(block.code));
+      blocks = blocks.filter((block) => block === sample || isCompleteFile(block.code));
     }
-    if (src.completeFilesOnly) blocks = blocks.filter(({ code }) => COMPLETE_FILE_RE.test(code));
+    if (src.completeFilesOnly) blocks = blocks.filter(({ code }) => isCompleteFile(code));
     const perSource = { total: blocks.length, compile: 0, notest: 0, ellipsis: 0, nonkotlin: 0, otherplatform: 0, blocks: [] };
 
     blocks.forEach((block, i) => {

@@ -68,7 +68,7 @@
     "url": "https://sceneview.dev/web.html",
     "applicationCategory": "DeveloperApplication",
     "operatingSystem": "Web",
-    "softwareVersion": "4.84.0",
+    "softwareVersion": "4.85.0",
     "license": "https://github.com/sceneview/sceneview/blob/main/LICENSE",
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
     "author": {
@@ -147,7 +147,7 @@
 
       <div class="web-demo__canvas-wrap media" data-scene-in-view>
         <div class="web-demo__loading" id="demoLoading">
-          <p role="status">Loading the Mars Perseverance Rover model…</p>
+          <p role="status">Loading the rover… <progress aria-hidden="true"></progress></p>
         </div>
         <img class="scene-poster" src="/assets/posters/perseverance-web.webp" alt="Mars Perseverance Rover rendered from the model">
         <canvas id="demoCanvas"></canvas>
@@ -213,7 +213,7 @@
           </tr>
           <tr>
             <td data-label="Feature">3MF &amp; Gaussian splats</td>
-            <td class="web-compare__highlight" data-label="SceneView Web">Built-in (<code>.3mf</code>; <code>.ply</code>/<code>.spz</code> via <code>createViewer</code>)</td>
+            <td class="web-compare__highlight" data-label="SceneView Web"><code>.3mf</code>, <code>.splat</code>, <code>.spz</code> and <code>.ply</code> via <a href="/docs/quickstart-web/#gaussian-splats-3mf-and-picking"><code>createViewer</code></a></td>
             <td class="web-compare__dim" data-label="Three.js">Third-party loaders</td>
             <td class="web-compare__dim" data-label="model-viewer">No</td>
           </tr>
@@ -239,7 +239,7 @@
         </div>
         <div class="card">
           <h3>Choose SceneView Web (Alpha) when…</h3>
-          <p>You already ship SceneView on Android and want the same Filament PBR lighting and materials, need browser rendering of <strong>3MF print projects</strong> or <strong>Gaussian splats (<code>.ply</code>, <code>.spz</code>)</strong> from the same SDK, or want direct <code>addModel</code>, <code>setMaterial</code>, <code>setStudio</code>, and <code>hitTest</code> control. <a href="/product-configurator.html">Product configurator guide&nbsp;→</a> · <a href="/gaussian-splats.html">Gaussian splats guide&nbsp;→</a></p>
+          <p>You already ship SceneView on Android and want the same Filament PBR lighting and materials, need browser rendering of <strong>3MF print projects</strong> or <strong>Gaussian splats (<code>.splat</code>, <code>.spz</code>, <code>.ply</code>)</strong> from the same SDK, or want direct <code>addModel</code>, <code>setMaterial</code>, <code>setStudio</code>, and <code>hitTest</code> control. <a href="/product-configurator.html">Product configurator guide&nbsp;→</a> · <a href="/gaussian-splats.html">Gaussian splats guide&nbsp;→</a></p>
         </div>
       </div>
     </div>
@@ -267,7 +267,7 @@
 
           <h3 class="web-feature-card__title">Script tag or npm</h3>
           <p class="web-feature-card__text">
-            Two script tags on any page, or the sceneview-web npm package (from 4.83) with a bundler,
+            Two script tags on any page, or the sceneview-web npm package with a bundler,
             with TypeScript declarations.
           </p>
         </div>

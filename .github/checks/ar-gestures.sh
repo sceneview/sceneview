@@ -37,6 +37,9 @@ for test in $(grep -A1 '^    @Test$' "$kotlin" | grep -oE 'fun \w+' | cut -c5-);
   echo "| $test | $result | $((SECONDS - start)) | ${why:0:300} |" >> "$results"
   adb shell am force-stop "$app"
 done
+for image in photo video; do # Look at them.
+  adb exec-out run-as "$app" cat "files/$image.png" > "$AR_OUT/$image.png" || true
+done
 cat "$results"
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then cat "$results" >> "$GITHUB_STEP_SUMMARY"; fi
 echo "$verdict" > "$AR_OUT/verdict.txt"

@@ -138,6 +138,16 @@ open class RotateGestureDetector(
      */
     fun onTouchEvent(event: MotionEvent): Boolean {
         val actionCode = event.action and MotionEvent.ACTION_MASK
+        // A DOWN always starts a new gesture: end the twist whose stream never delivered its
+        // POINTER_UP or CANCEL, and drop the two-finger event it would be measured against. A
+        // twist left open reads a second pointer the new one-finger stream does not have.
+        if (actionCode == MotionEvent.ACTION_DOWN) {
+            if (isGestureInProgress) {
+                lastAngle = 0f
+                listener.onRotateEnd(this, event)
+            }
+            reset()
+        }
         if (!isGestureInProgress) {
             when (actionCode) {
                 MotionEvent.ACTION_MOVE -> {
@@ -180,7 +190,8 @@ open class RotateGestureDetector(
                 }
 
                 MotionEvent.ACTION_MOVE -> {
-                    if (event.pointerCount > 2) {
+                    // One finger too when the app consumed the POINTER_UP: no second one to read.
+                    if (event.pointerCount != 2) {
                         lastAngle = 0f
                         listener.onRotateEnd(this, event)
                         reset()
