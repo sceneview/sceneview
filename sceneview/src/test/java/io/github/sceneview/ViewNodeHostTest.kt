@@ -652,27 +652,103 @@ class ViewNodeHostTest {
         val late = Space(activity)
         val looper = shadowOf(Looper.getMainLooper())
         try {
-            shared.resume(host = "first", first)
+            shared.resume(owner = "first", first)
             looper.idle()
             assertTrue(shared.layout.isAttachedToWindow)
-            shared.resume(host = "late", late)
+            shared.resume(owner = "late", late)
             window.addView(late)
             looper.idle()
             window.removeView(late)
             looper.idle()
             assertTrue(shared.layout.isAttachedToWindow)
-            shared.pause(host = "late")
+            shared.pause(owner = "late")
             looper.idle()
             assertTrue(shared.layout.isAttachedToWindow)
-            shared.pause(host = "first")
+            shared.pause(owner = "first")
             looper.idle()
             assertFalse(shared.layout.isAttachedToWindow)
 
-            // The view to wait on is the one that leaves: the other scene takes over.
-            shared.resume(host = "first", first)
-            shared.resume(host = "late", late)
-            shared.pause(host = "late")
+            // A view that is ready attaches the window, even if a later one never does.
+            shared.resume(owner = "first", first)
+            shared.resume(owner = "late", late)
             looper.idle()
+            assertTrue(shared.layout.isAttachedToWindow)
+            shared.pause()
+
+            // None is ready: the first one in a window attaches it, whichever scene came last.
+            window.removeView(first)
+            looper.idle()
+            shared.resume(owner = "first", first)
+            shared.resume(owner = "late", late)
+            looper.idle()
+            assertFalse(shared.layout.isAttachedToWindow)
+            window.addView(first)
+            looper.idle()
+            assertTrue(shared.layout.isAttachedToWindow)
+        } finally {
+            shared.destroy()
+        }
+    }
+
+    @Test
+    @Suppress("DEPRECATION")
+    fun `closing an AR scene leaves the old panels of a 3D scene their window`() = runTest {
+        // An app that moves to 4.87 one scene at a time: only the AR scene is given the manager.
+        lateinit var manager: ViewNode.WindowManager
+        var showAR by mutableStateOf(true)
+        var copies = 0
+        compose {
+            manager = rememberViewNodeManager()
+            ProvideViewNodeHost(null, lifecycle, camera) {
+                scope.ViewNode(windowManager = manager) {
+                    Box(Modifier.size(48.dp).drawBehind { copies++ })
+                }
+            }
+            if (showAR) ProvideViewNodeHost(manager, lifecycle, camera, { session }) {}
+        }
+        val panel = scope._nodes.single() as ViewNode
+        panel.onAddedToScene(scene)
+        frame()
+        assertTrue(manager.layout.isAttachedToWindow)
+        var detached = false
+        manager.layout.doOnDetach { detached = true }
+        showAR = false
+        frame()
+        panel.layout.draw(Canvas())
+        assertTrue("The 3D panel still copies its UI", copies > 0)
+        assertFalse(detached)
+
+        // The activity stops: the manager detaches its window, as it always did.
+        controller.pause()
+        frame()
+        assertFalse(detached)
+        controller.stop()
+        frame()
+        assertTrue(detached)
+        controller.start().resume()
+        frame()
+        assertTrue(manager.layout.isAttachedToWindow)
+    }
+
+    @Test
+    fun `a pause by the app detaches the window until the next resume`() = runTest {
+        val shared = ViewNode.WindowManager(activity)
+        var showFirst by mutableStateOf(true)
+        try {
+            compose {
+                if (showFirst) ProvideViewNodeHost(shared, lifecycle, camera) { scope.ViewNode {} }
+                ProvideViewNodeHost(shared, lifecycle, camera) { scope.ViewNode {} }
+            }
+            assertTrue(shared.layout.isAttachedToWindow)
+            shared.pause()
+            frame()
+            assertFalse(shared.layout.isAttachedToWindow)
+            // A scene that leaves meanwhile must not bring the window back.
+            showFirst = false
+            frame()
+            assertFalse(shared.layout.isAttachedToWindow)
+            shared.resume(root)
+            frame()
             assertTrue(shared.layout.isAttachedToWindow)
         } finally {
             shared.destroy()
