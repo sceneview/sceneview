@@ -1279,8 +1279,8 @@ SceneView {
 ModelNode class properties (available via `apply` block):
 - `parts: List<ModelPart>` — one per glTF mesh primitive, to recolor one or undo it (see above)
 - `renderableNodes: List<RenderableNode>` — submesh nodes
-- `lightNodes: List<LightNode>` — embedded lights
-- `cameraNodes: List<CameraNode>` — embedded cameras, to pass as `cameraNode`; with `cameraManipulator = null` when the model animates them
+- `lightNodes: List<LightNode>` — embedded lights, each under its node of the file
+- `cameraNodes: List<CameraNode>` — embedded cameras, each under its node of the file, to pass as `cameraNode`; with `cameraManipulator = null` when the model animates them
 - `boundingBox: Box` — model AABB in its rest pose, skinning included (= `model.restPoseBoundingBox`, #4949)
 - A model whose animation moves its parts into place on the first frame (Android, from 4.86):
   `scaleToUnits`, `centerOrigin` and collision read the rest pose. Use the box of the first frame. It is
