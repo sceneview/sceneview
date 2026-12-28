@@ -41,8 +41,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.google.android.filament.LightManager
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
-import io.github.sceneview.SurfaceType
 import io.github.sceneview.demo.DemoPreviewPlaceholder
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoSettings
@@ -70,8 +70,6 @@ import io.github.sceneview.math.Size
 import io.github.sceneview.rememberCameraManipulator
 import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberEnvironment
-import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberRenderInvalidator
 import io.github.sceneview.rememberView
@@ -142,7 +140,6 @@ fun LinesPathsDemo(onBack: () -> Unit) {
     val engine = rememberEngine()
     val view = rememberView(engine)
     val materialLoader = rememberMaterialLoader(engine)
-    val environmentLoader = rememberEnvironmentLoader(engine)
     val firstFrame = rememberFirstFrameState(engine)
     val renderInvalidator = rememberRenderInvalidator()
     val recenter = rememberCameraRecenter()
@@ -292,7 +289,6 @@ fun LinesPathsDemo(onBack: () -> Unit) {
             SwitchRow(stringResource(R.string.demo_geometry_animate), animating) { animating = it }
         },
     ) {
-        val studioEnvironment = rememberEnvironment(environmentLoader, isOpaque = false)
         val cameraNode = rememberCameraNode(engine) { focalLength = LinesPathsScene.FOCAL_LENGTH_MM }
 
         val routeMaterial = rememberMaterialInstance(
@@ -354,12 +350,9 @@ fun LinesPathsDemo(onBack: () -> Unit) {
                 engine = engine,
                 view = view,
                 materialLoader = materialLoader,
-                environmentLoader = environmentLoader,
-                environment = studioEnvironment,
                 cameraNode = cameraNode,
                 cameraManipulator = cameraManipulator,
-                surfaceType = SurfaceType.TextureSurface,
-                isOpaque = false,
+                stage = SceneStage(groundShadow = false),
                 // The dashes move every frame: a bounding box that changes 60 times a second would
                 // have the library re-center the scene continuously. LinesPathsScene.SCENE_LIFT
                 // centers it instead, once.
