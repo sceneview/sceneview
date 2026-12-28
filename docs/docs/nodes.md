@@ -1404,7 +1404,8 @@ fun PlaneNode(
 ## ShadowGround
 
 **From SceneView 4.83.0.** Experimental, for `SceneView`; in `ARSceneView`, use `ShadowReceiverPlane(plane = plane)`. A horizontal surface that darkens the scene only where a model casts a
-directional-light shadow. Place it at the model's floor height. It does not intercept touches.
+directional-light shadow. From 4.88, it fits the visible shadow casters in its group,
+follows their lowest point and fades to transparent at its edges. It does not intercept touches.
 
 <div class="sv-node-demo" markdown="1">
 <div class="sv-node-demo__media" markdown="1">
@@ -1417,26 +1418,19 @@ directional-light shadow. Place it at the model's floor height. It does not inte
 <div class="sv-node-demo__code" markdown="1">
 
 ```kotlin
-SceneView {
+SceneView(stage = SceneStage(groundShadow = false)) {
     SphereNode(radius = 0.5f, color = Color.White)
-    LightNode(
-        type = LightManager.Type.DIRECTIONAL,
-        apply = {
-            direction(-0.5f, -1f, -0.5f)
-            intensity(100_000f)
-            castShadows(true)
-        }
-    )
-    ShadowGround(
-        size = Size(10f, 0f, 10f),
-        position = Position(0f, -0.5f, 0f),
-        shadowIntensity = 0.6f
-    )
+    ShadowGround()
 }
 ```
 
 </div>
 </div>
+
+Use `position = Position(0f)` to keep the floor still under a jumping object.
+A fixed `size = Size(10f, 0f, 10f)` skips fitting and defaults to the origin.
+Adjust `shadowIntensity` between 0 and 1 (default 0.6). For grazing light, choose a
+larger size to keep a long shadow fully visible.
 
 With a JPEG, PNG or WebP panorama loaded by
 `rememberEnvironment(environmentLoader, url)` (v4.84+; `rememberEquirectEnvironment` in 4.83), SceneView automatically

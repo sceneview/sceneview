@@ -39,6 +39,11 @@ to Compose `Color` too. Omit `maxWidth` to fit the line at full height. Labels n
 by default. Use `rotation = Rotation(0f)` to keep the previous fixed orientation. Recompile callers.
 The low-level bitmap constructor stays unchanged.
 
+### Directional shadows
+
+Use `ShadowGround(size = Size(10f, 0f, 10f))` for the previous fixed extent at the origin.
+Omit `size` to fit the casters. Both modes fade at the edges.
+
 ### `SceneStage.Studio` stays when you pass a camera or a light ([#6261](https://github.com/sceneview/sceneview/pull/6261))
 
 In a call with a `stage`, your `environment`, lights, `cameraNode`, `cameraManipulator` or `isOpaque`

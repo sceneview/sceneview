@@ -1334,6 +1334,8 @@ describe("symbols/unknown-parameter", () => {
   });
 
   it("checks a composable with an opt-in annotation", () => {
+    expect(hasRule("SceneView { ShadowGround() }", RULE)).toBe(false);
+    expect(hasRule("SceneView { ShadowGround(position = Position(0f)) }", RULE)).toBe(false);
     expect(hasRule("SceneView { ShadowGround(radius = 1f) }", RULE)).toBe(true);
     expect(hasRule("SceneView { ShadowGround(size = Size(1f, 0f, 1f)) }", RULE)).toBe(false);
   });

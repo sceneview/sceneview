@@ -1093,23 +1093,28 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
     }
 
     /**
-     * Invisible horizontal ground at [position]: only the shadow a directional light casts on it
-     * shows. It takes no touch and does not count when the camera frames the content.
+     * A horizontal surface showing only directional shadows, fading at its edges. By default
+     * it fits visible shadow casters in this group and follows their lowest point. The ground
+     * takes no touch and stays out of camera framing.
      *
-     * In AR, use one `ShadowReceiverPlane(plane)` per tracked plane instead: it follows the real floor.
+     * @param position Fixed local center in meters. Set it to keep a floor under a jumping object.
+     * @param size Fixed XZ dimensions in meters. Skips measuring and defaults [position] to the origin.
+     * @param shadowIntensity Opacity of full shadow, clamped to 0..1.
+     *
+     * In AR, use one `ShadowReceiverPlane(plane)` per tracked plane to follow the real floor.
      */
     @Composable
     @ExperimentalSceneViewApi
     fun ShadowGround(
-        size: Size = Size(10f, 0f, 10f),
-        position: Position = Position(0f),
+        size: Size? = null,
+        position: Position? = null,
         shadowIntensity: Float = 0.6f
     ) {
-        val node = remember(engine, materialLoader, size.x, size.z) {
+        val node = remember(engine, materialLoader, size?.x, size?.z) {
             io.github.sceneview.node.ShadowGroundNode(engine, materialLoader, size)
         }
-        DisposableEffect(node, position.x, position.y, position.z, shadowIntensity) {
-            node.position = position
+        DisposableEffect(node, position?.x, position?.y, position?.z, shadowIntensity) {
+            node.place(position)
             node.shadowIntensity = shadowIntensity
             onDispose {}
         }

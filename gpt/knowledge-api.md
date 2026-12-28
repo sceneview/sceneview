@@ -5953,12 +5953,15 @@ are compressed to keep bloom from spilling onto the model.
 ```kotlin
 @ExperimentalSceneViewApi
 @Composable fun ShadowGround(
-    size: Size = Size(10f, 0f, 10f),    // metres
-    position: Position = Position(0f),  // at the model's floor height
-    shadowIntensity: Float = 0.6f       // 0..1
+    size: Size? = null,           // fit the shadow casters, or fix XZ in metres
+    position: Position? = null,   // follow the bottom, or pin the local center
+    shadowIntensity: Float = 0.6f // 0..1
 )
 ```
 
+From 4.88, `ShadowGround()` follows the lowest visible caster in its group and fades out
+near the edges. Use `position = Position(0f)` for a jumping model. A fixed `size` skips fitting
+and defaults to the origin. Pass `SceneStage(groundShadow = false)` to avoid a second shadow.
 It also works with ordinary HDR environments. Models must cast shadows. The ground is excluded
 from automatic framing. In ARSceneView use `ShadowReceiverPlane(plane = plane)` instead: it follows the real floor.
 

@@ -16,8 +16,10 @@
 //             "Ground Shadow" sample material and the proven `plane_renderer_shadow.mat`,
 //             with the intensity exposed as a runtime parameter instead of a baked 60 %.
 //
-// Used by:    ShadowReceiverPlaneNode / the ARSceneScope `ShadowReceiverPlane` composable.
+// Used by:    ShadowReceiverPlaneNode and ShadowGroundNode.
 // Parameters:
+//   groundScale — inverse local half-size in XZ for a rectangular 3D ground. Zero for
+//                 AR, where the tracked polygon supplies the boundary and has no UVs.
 //   shadowIntensity — float [0..1], how much a fully-shadowed texel darkens the background
 //                     (0 = shadows invisible, 1 = fully black). Default set from Kotlin:
 //                     ShadowReceiverPlaneNode.DEFAULT_SHADOW_INTENSITY = 0.6 (matches both
@@ -30,8 +32,13 @@ material {
         {
             "type": "float",
             "name": "shadowIntensity"
+        },
+        {
+            "type": "float2",
+            "name": "groundScale"
         }
     ],
+    variables : [ "groundPosition" ],
     shadingModel : unlit,
     blending : transparent,
     shadowMultiplier : true
@@ -46,7 +53,8 @@ vertex {
         // NOTE: additive (`+=`), unlike plane_renderer_shadow.mat's `pos.y = 0.005`
         // which FORCES y and silently flattens any non-XZ geometry to a degenerate
         // strip. The additive form is safe for arbitrary meshes.
-        pos.y += 0.005;
+        material.groundPosition = float4(pos.xz * materialParams.groundScale, 0.0, 0.0);
+        if (materialParams.groundScale.x == 0.0) pos.y += 0.005;
         material.worldPosition = mulMat4x4Float3(getWorldFromModelMatrix(), pos);
     }
 }
@@ -60,6 +68,8 @@ fragment {
         // texels resolve fully transparent — the surface itself is invisible.
         // rgb is 0, so the straight-vs-premultiplied alpha pitfall documented in
         // plane_renderer.mat (#2224) cannot bite here (0 * a == 0 either way).
-        material.baseColor = float4(0.0, 0.0, 0.0, materialParams.shadowIntensity);
+        float2 p = abs(variable_groundPosition.xy);
+        float fade = 1.0 - smoothstep(0.75, 1.0, max(p.x, p.y));
+        material.baseColor = float4(0.0, 0.0, 0.0, materialParams.shadowIntensity * fade);
     }
 }
