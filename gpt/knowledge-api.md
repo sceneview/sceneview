@@ -6413,6 +6413,11 @@ cameraNode.contentPadding = ViewportPadding(bottom = 1200f)
 
 Rules:
 
+- **Draw or drag at a fixed depth (Android 4.88).** Import `io.github.sceneview.utils.screenToPlane`.
+  `fun View.screenToPlane(xPx: Float, yPx: Float, through: Position = Position()): Position?`
+  projects a touch onto the plane facing the camera through the origin or a point such as
+  `node.worldPosition`. A miss or an unready view returns `null`. In 3D and AR, use the Filament
+  `view` passed to the scene. For real surfaces in AR use `frame.hitTest`.
 - **Picking follows the padding.** `Camera.viewToRay` / `viewToWorld` / `worldToView` and
   `View.screenToRay` go through the projection that is drawn (lens × scaling × shift),
   so a touch on the shifted subject hits it. Filament's own `getProjectionMatrix` /

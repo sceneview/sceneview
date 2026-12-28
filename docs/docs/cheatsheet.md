@@ -79,6 +79,10 @@ SceneView(
 }
 ```
 
+**[Draw under a finger](recipes/finger-drawing.md) (4.88).** Import `io.github.sceneview.utils.screenToPlane`.
+`view.screenToPlane(x, y, through = node.worldPosition)` returns a world point at the node's depth or
+`null` on a miss. Omit `through` for the origin. Works in 3D and AR.
+
 ### Put a model in your screen
 
 ```kotlin

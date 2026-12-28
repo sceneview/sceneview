@@ -41,15 +41,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
-import dev.romainguy.kotlin.math.dot
 import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
 import io.github.sceneview.geometries.Tube
 import io.github.sceneview.math.Position
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberView
-import io.github.sceneview.utils.forwardDirection
-import io.github.sceneview.utils.screenToRay
+import io.github.sceneview.utils.screenToPlane
 
 @Composable
 fun Sketchpad() {
@@ -58,12 +56,7 @@ fun Sketchpad() {
     val strokes = remember { mutableStateListOf<List<Position>>() }
     var drawing by remember { mutableStateOf(true) }
 
-    // Where the finger meets the plane that faces the camera, through the center of the sketch.
-    fun inSpace(finger: Offset): Position? {
-        val ray = view.screenToRay(finger.x, finger.y) ?: return null
-        val forward = view.camera?.forwardDirection ?: return null
-        return ray.origin - ray.direction * (dot(ray.origin, forward) / dot(ray.direction, forward))
-    }
+    fun inSpace(finger: Offset) = view.screenToPlane(finger.x, finger.y)
 
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
@@ -84,7 +77,7 @@ fun Sketchpad() {
             }
             if (strokes.isEmpty()) Text("Draw a circle")
             // While it is there, this layer takes the drags instead of the camera.
-            if (drawing) Box(Modifier.fillMaxSize().pointerInput(Unit) {
+            if (drawing) Box(Modifier.fillMaxSize().pointerInput(view) {
                 detectDragGestures(
                     onDragStart = { strokes.add(listOfNotNull(inSpace(it))) },
                     onDrag = { finger, _ ->
@@ -106,7 +99,7 @@ fun Sketchpad() {
 
 ## Keeping the ink under your finger
 
-- `screenToRay` gives the line of sight under the finger. Each new viewing angle gives you a different drawing plane through the same center.
+- `screenToPlane` (4.88) draws through the origin facing the camera. Pass `through = node.worldPosition` to draw at that depth in 3D or AR.
 - `autoCenterContent = false` and `framing = false` leave the sketch and the camera where they are as strokes are added. The stage still lets your screen show behind the ink.
 - A tube needs two points. Each move replaces the stroke with a longer list, which is how `TubeNode` sees the change. `capacity` reserves space for the first 256 points so those moves reuse the buffers.
 

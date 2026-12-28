@@ -480,7 +480,7 @@ such as `import io.github.sceneview.ar.arcore.cameraImage` for `frame.cameraImag
 - `io.github.sceneview.gesture`: `CameraGestureDetector`, `DoubleTapPolicy` (v4.83+), `Inertia`
 - `io.github.sceneview.animation`: `Easing`, `AnimationState`, `PlaybackMode`, `animate`, `SpringAnimator`, `SpringConfig`, `LightCues`
 - `io.github.sceneview.audio`: `AudioFalloff`, `setSpatialAudioListenerPose`
-- `io.github.sceneview.utils`: `FileLoader`, `SurfaceMirrorer`, `readBuffer`, `toByteArray`
+- `io.github.sceneview.utils`: `FileLoader`, `SurfaceMirrorer`, `readBuffer`, `screenToPlane`, `toByteArray`
 - `io.github.sceneview.ar.postprocessing`: `ARDepthOfFieldOptions`, `depthFocusDistance`
 - `io.github.sceneview.ar.recording`: `ARRecorder`
 - `io.github.sceneview.ar.collaborative`: `CollaborativeSession`, `LoopbackCollaborativeTransport`, `NearbyCollaborativeTransport`
@@ -6830,6 +6830,11 @@ cameraNode.contentPadding = ViewportPadding(bottom = 1200f)
 
 Rules:
 
+- **Draw or drag at a fixed depth (Android 4.88).** Import `io.github.sceneview.utils.screenToPlane`.
+  `fun View.screenToPlane(xPx: Float, yPx: Float, through: Position = Position()): Position?`
+  projects a touch onto the plane facing the camera through the origin or a point such as
+  `node.worldPosition`. A miss or an unready view returns `null`. In 3D and AR, use the Filament
+  `view` passed to the scene. For real surfaces in AR use `frame.hitTest`.
 - **Picking follows the padding.** `Camera.viewToRay` / `viewToWorld` / `worldToView` and
   `View.screenToRay` go through the projection that is drawn (lens × scaling × shift),
   so a touch on the shifted subject hits it. Filament's own `getProjectionMatrix` /

@@ -4822,6 +4822,8 @@ public final class io/github/sceneview/utils/ViewKt {
 	public static synthetic fun pickNode$default (Lcom/google/android/filament/View;FFLjava/util/List;Ljava/lang/Object;Lkotlin/jvm/functions/Function3;ILjava/lang/Object;)Ljava/lang/Object;
 	public static synthetic fun pickNode$default (Lcom/google/android/filament/View;Landroid/view/MotionEvent;Ljava/util/List;Ljava/lang/Object;Lkotlin/jvm/functions/Function3;ILjava/lang/Object;)Ljava/lang/Object;
 	public static synthetic fun pickNode$default (Lcom/google/android/filament/View;Ldev/romainguy/kotlin/math/Float2;Ljava/util/List;Ljava/lang/Object;Lkotlin/jvm/functions/Function3;ILjava/lang/Object;)Ljava/lang/Object;
+	public static final fun screenToPlane (Lcom/google/android/filament/View;FFLdev/romainguy/kotlin/math/Float3;)Ldev/romainguy/kotlin/math/Float3;
+	public static synthetic fun screenToPlane$default (Lcom/google/android/filament/View;FFLdev/romainguy/kotlin/math/Float3;ILjava/lang/Object;)Ldev/romainguy/kotlin/math/Float3;
 	public static final fun screenToRay (Lcom/google/android/filament/View;FF)Ldev/romainguy/kotlin/math/Ray;
 	public static final fun screenToWorld (Lcom/google/android/filament/View;FFF)Ldev/romainguy/kotlin/math/Float3;
 	public static synthetic fun screenToWorld$default (Lcom/google/android/filament/View;FFFILjava/lang/Object;)Ldev/romainguy/kotlin/math/Float3;

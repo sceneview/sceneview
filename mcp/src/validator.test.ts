@@ -1773,6 +1773,15 @@ fun Screen() { DebugOverlay() }`;
 describe("symbols/unknown-import", () => {
   const RULE = "symbols/unknown-import";
 
+  it("recognizes the same screen projection in 3D and AR", () => {
+    const code = "import io.github.sceneview.utils.screenToPlane\nview.screenToPlane(x, y)";
+    expect(validateCode(code)).toEqual([]);
+    const issues = validateCode("import io.github.sceneview.ar.screenToPlane");
+    expect(issues.find((issue) => issue.rule === RULE)?.message).toContain(
+      "io.github.sceneview.utils.screenToPlane"
+    );
+  });
+
   it("rejects an import of a nonexistent SceneView class", () => {
     const code = `import io.github.sceneview.node.ShadowNode`;
     expect(hasRule(code, RULE)).toBe(true);
