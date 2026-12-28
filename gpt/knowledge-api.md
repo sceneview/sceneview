@@ -1,6 +1,6 @@
 <!--
   GENERATED FILE — DO NOT EDIT.
-  Source of truth: /llms.txt  (SceneView 4.84.0)
+  Source of truth: /llms.txt  (SceneView 4.85.0)
   Regenerate:      node tools/generate-gpt-knowledge.js
   Drift is caught in CI (ci.yml -> repo-hygiene). Edit llms.txt instead.
   See issue #2724.
@@ -9,7 +9,7 @@
 # SceneView — API Reference
 
 > Composables, node types, resource loading, camera, math, and per-platform APIs.
-> Auto-generated from `llms.txt` (SceneView 4.84.0). This is a slice of the machine-readable API reference — the same content an AI reads to generate SceneView code.
+> Auto-generated from `llms.txt` (SceneView 4.85.0). This is a slice of the machine-readable API reference — the same content an AI reads to generate SceneView code.
 
 ## Docs
 
@@ -41,13 +41,14 @@ Every page below is also served as Markdown: replace the trailing `/` with `.md`
   - [Camera Paths with Playback Controls](https://github.com/sceneview/sceneview/blob/main/samples/recipes/camera-path.md): Build a Jetpack Compose camera flight through 3D rings with SceneView. Place the camera keyframes at the ring centers, add a pause and play button, and let me drag a slider to inspect any frame. (demo: `camera-path`)
   - [Contact Shadow (procedural, works on walls)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/contact-shadow.md): Display a wall-mounted 3D TV model in Jetpack Compose with a soft procedural contact shadow behind it on the wall. (demo: `contact-shadow-preview`)
   - [Custom Geometry](https://github.com/sceneview/sceneview/blob/main/samples/recipes/custom-geometry.md): Draw a trefoil knot in Jetpack Compose with SceneView. Generate a ribbon mesh in Kotlin, give it smooth normals, and update its width with a slider without reloading the geometry. (demo: `custom-geometry`)
-  - [Frame Rate and Node Count](https://github.com/sceneview/sceneview/blob/main/samples/recipes/debug-overlay.md): Show a live frame rate, frame time and sphere count over a SceneView in Jetpack Compose. Switch between 27 and 125 spheres and let the scene stop drawing when the camera rests. (demo: `debug-overlay`)
+  - [Frame Rate and Node Count](https://github.com/sceneview/sceneview/blob/main/samples/recipes/debug-overlay.md): Show a live frame rate, frame time and node count with DebugOverlay inside a Jetpack Compose SceneView. Let the scene stop drawing when the camera rests. (demo: `debug-overlay`)
   - [Editable Model (Drag, Rotate, Scale)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/editable-model.md): Show a 3D model in Jetpack Compose that the user can drag, rotate with two fingers, and pinch to scale, with visual editing feedback. (demo: `camera-gestures`)
   - [Environment Lighting (360° photo or HDR)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/environment-lighting.md): Render a 3D GLB model in Jetpack Compose lit by a 360° panorama photo or an HDR file, with its reflections on the model, the panorama in the background and the shadow of the model on the ground. (demo: `lighting`)
   - [Finger Drawing in 3D](https://github.com/sceneview/sceneview/blob/main/samples/recipes/finger-drawing.md): Build a Jetpack Compose 3D sketchpad with SceneView. Turn each drag into a rounded TubeNode under my finger and let me switch between drawing and orbiting the sketch. (demo: `finger-drawing`)
   - [Ground Shadow Catcher (3D scene)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ground-shadow-catcher.md): Display a 3D GLB model in Jetpack Compose on a transparent background with a soft real cast shadow underneath it and no visible floor.
+  - [Hotspots on a 3D Model](https://github.com/sceneview/sceneview/blob/main/samples/recipes/hotspots.md): Show a watch with two accessible hotspots in SceneView. Tap a dot to read a note, orbit and pinch to zoom, and tap the model to find coordinates for a new point of interest. (demo: `product-configurator`)
   - [Tap a Part of a Model](https://github.com/sceneview/sceneview/blob/main/samples/recipes/model-parts.md): Build a Jetpack Compose 3D viewer using SceneView that detects which part of a GLB model was tapped with `onPartTap`, tints that part with `setColor`, shows its name and exact 3D hit coordinates when `hit.isExact` is true, places a marker on the surface, and lets the user reset. (demo: `picking-collision`)
-  - [Model Thumbnails](https://github.com/sceneview/sceneview/blob/main/samples/recipes/model-thumbnails.md): Build a Jetpack Compose gallery of GLB thumbnails with SceneView. Share one offscreen renderer across the grid and handle loading and failed previews in each cell. (demo: `model-thumbnails`)
+  - [Model Thumbnails](https://github.com/sceneview/sceneview/blob/main/samples/recipes/model-thumbnails.md): Show a grid of GLB thumbnails in Jetpack Compose with ModelThumbnail. Share one offscreen renderer and cache across the cells. (demo: `model-thumbnails`)
   - [Display a 3D GLB model in Jetpack Compose (Model Viewer)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/model-viewer.md): Build a Jetpack Compose screen that loads and displays a 3D GLB model the user can orbit, zoom, and pan with touch gestures. (demo: `model-viewer`)
   - [Multi-Model Scene](https://github.com/sceneview/sceneview/blob/main/samples/recipes/multi-model.md): Create a Jetpack Compose 3D scene that loads three GLB models and arranges them at different positions and scales under studio lighting. (demo: `model-viewer`)
   - [Physics Simulation](https://github.com/sceneview/sceneview/blob/main/samples/recipes/physics.md): Build a Jetpack Compose 3D scene where tapping drops spheres that fall under gravity and bounce off a floor. (demo: `rolling-balls`)
@@ -55,7 +56,7 @@ Every page below is also served as Markdown: replace the trailing `/` with `.md`
   - [Procedural Geometry](https://github.com/sceneview/sceneview/blob/main/samples/recipes/procedural-geometry.md): Render a 3D cube, sphere, cylinder, and floor plane in a Jetpack Compose screen using procedural geometry and colored materials. (demo: `geometry`)
   - [3D Product Configurator](https://github.com/sceneview/sceneview/blob/main/samples/recipes/product-configurator.md): Build a 3D product configurator in Jetpack Compose with SceneView: load a hosted GLB model, let the user tap a part via ModelNode.onPartTap, customize its color, metallic roughness finish, or custom MaterialInstance, switch KHR_materials_variants editions, and reset parts safely. (demo: `product-configurator`)
   - [Product Page (3D Hero + View in Your Space AR)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/product-page.md): Build an e-commerce product page in Jetpack Compose with a 3D GLB hero that orbits as the user scrolls, product details below it, and a View in your space button that switches to AR placement. (demo: `product-page`)
-  - [Spatial Audio](https://github.com/sceneview/sceneview/blob/main/samples/recipes/spatial-audio.md): Build a Jetpack Compose scene with a ball orbiting a listener. Make a looping mono sound follow the ball, turn the listener with the camera, and pause playback when the app goes into the background. (demo: `spatial-audio`)
+  - [Spatial Audio](https://github.com/sceneview/sceneview/blob/main/samples/recipes/spatial-audio.md): Build a Jetpack Compose scene with a ball moving from left to right. Make a looping mono bell follow the ball, listen from the camera, and pause playback when the screen stops. (demo: `spatial-audio`)
   - [Gaussian Splat Viewer](https://github.com/sceneview/sceneview/blob/main/samples/recipes/splat-preview.md): Build a Jetpack Compose Gaussian splat viewer with SceneView. Load a PLY, SPZ or SPLAT file, frame the subject, and use a slider to limit the number of splats without decoding the file again. (demo: `splat-preview`)
   - [3D Text Labels](https://github.com/sceneview/sceneview/blob/main/samples/recipes/text-labels.md): Place camera-facing 3D text pills, custom bitmap billboards, and scene-anchored floor text in a Jetpack Compose 3D scene. (demo: `lines-paths`)
   - [Interactive Compose UI in 3D](https://github.com/sceneview/sceneview/blob/main/samples/recipes/two-d-in-three-d.md): Use SceneView and Jetpack Compose to place a button above a 3D sphere, inside the scene. Tap the button to switch the sphere between blue and gold and drag to orbit. (demo: `two-d-in-three-d`)
@@ -114,7 +115,7 @@ The home page carries live 3D, but every word on it is static HTML: an agent rea
 
 ## Start here — complete Android screens
 
-These examples compile as they are against `io.github.sceneview:arsceneview:4.84.0` (CI builds every
+These examples compile as they are against `io.github.sceneview:arsceneview:4.85.0` (CI builds every
 Kotlin block of this file). For a blank app, use the hosted Toy Car (Guido Odendahl
 and Eric Chadwick, CC0 1.0) over HTTPS. For your own file, put the `.glb` under
 `src/main/assets/models/` and use the relative asset path. MCP `search_models` returns
@@ -382,7 +383,8 @@ fun SceneView(
     onAnimationFrame: ((frameTimeNanos: Long) -> Unit)? = null, // drives animation; keeps OnDemand awake until null
     disallowParentIntercept: Boolean = false, // true keeps drags from a scrolling/draggable Compose parent (Android)
     stage: SceneStage = SceneStage.None,   // SceneStage.Studio: see-through, grounded, framed — see "Stage"
-    cameraState: SceneCameraState? = null, // from 4.86, rememberSceneCameraState() for camera.recenter()
+    cameraState: SceneCameraState? = null, // rememberSceneCameraState() for camera.recenter()
+    cameraPath: CameraPathPlayer? = null, // from 4.88, plays and scrubs in world space
     content: (@Composable SceneScope.() -> Unit)? = null
 )
 ```
@@ -467,7 +469,7 @@ presented frame and never keeps the scene awake by itself. The existing overload
 compatibility and hidden from source calls. This callback is Android `SceneView`-specific: `ARSceneView` uses
 its ARCore session loop, and other platforms have separate render loops and callback APIs.
 
-**A camera pose written from `onFrame` is overwritten on the next frame while a `cameraManipulator` is installed:** the loop updates the manipulator, calls its `getTransform()` exactly once, passes that pose through the camera-swap continuity resolver, and applies the resolved transform when it differs from `cameraNode.transform`. Pass `cameraManipulator = null` while a script owns the camera (as `applyCinematicOrbit` requires), or install a manipulator whose `getTransform()` returns the scripted pose—for example, a wrapper around the default manipulator that returns `cameraNode.transform` while the script owns it.
+**Play a camera path** with `val player = rememberCameraPathPlayer(path)` and `SceneView(cameraPath = player)`. The player advances before `onAnimationFrame`, so read `player.seconds` there to animate other objects in sync. For manual camera control such as `applyCinematicOrbit`, pass `cameraManipulator = null` or the manipulator overwrites the pose on the next frame.
 
 **`SceneView(onFrame = …)` and `node.onFrame = { … }` are opposites, despite the name.** `SceneView`'s runs *after* its frame was presented and holds the loop open for nothing — it is an observer. Only a change it writes asks for another frame: a node, a light, or a new material value (materials from 4.83.1). So a motion written there plays until its first half second without a change (a blink that stays on, a fade that starts later), then the scene parks, `onFrame` stops with it, and nothing resumes: drive motion from `onAnimationFrame`. `Node.onFrame` runs *before* the frame is drawn and **pins the loop**: `Node.isFrameActive` reads a non-null slot as a standing request for a frame every tick, because a driver that only runs when a frame happens could never produce the first one. So `node.onFrame = null` is how a node stops asking, and a transform written in it is on screen in the same frame, not one late. Do not generate a `node.onFrame` that merely observes — hold the value in Compose state instead, or the scene never parks. The library's own per-frame work does not use that slot and pins nothing: `BillboardNode` and `TextNode` re-orient only when the camera actually moved, `PhysicsNode` steps internally and reports itself idle once the body sleeps, `rememberModelAnimationState` observes for free.
 
@@ -1156,6 +1158,37 @@ every recomposition). To change such a value later:
 - or keep the node in a plain remembered holder (`apply = { nodeRef[0] = this }`) and change it from a click or effect, as in "Animated model with pause and resume";
 - to resize a model, scale a parent: `Node(scale = Scale(factor)) { ModelNode(modelInstance = it, scaleToUnits = 1f) }`.
 
+### DebugOverlay — frame rate and node count (Android 4.88, experimental)
+
+```kotlin
+@Composable fun DebugOverlay(
+    modifier: Modifier = Modifier,
+    content: (@Composable (DebugStats) -> Unit)? = null,
+)
+```
+
+Write `SceneView { DebugOverlay() }` or `ARSceneView { DebugOverlay() }` with
+`@OptIn(ExperimentalSceneViewApi::class)`. This is a scope member, with no import.
+It counts content nodes and descendants, including nodes inside models. The view's own lights,
+camera, centering pivot and stage are excluded. It samples presented frames four times per second
+and sleeps after showing `idle` (over 1.2 seconds without a frame). A live AR camera normally
+keeps drawing. For a translucent surface use `SurfaceType.TextureSurface` so Compose stays on top.
+
+Use `DebugOverlay { stats -> Text("${stats.nodeCount} nodes") }` for custom UI. Each reading
+(`io.github.sceneview.utils.DebugStats`) has `fps: Float`, `frameTimeMs: Float` (interval between
+presentations), `nodeCount: Int` and `isIdle: Boolean`. Ignore the timing values when idle.
+This replaces the 4.87 sibling overlay, `rememberDebugStats()` and its manual `onFrame` call.
+
+```kotlin
+@OptIn(ExperimentalSceneViewApi::class)
+@Composable
+fun ProfiledARScene() {
+    ARSceneView {
+        DebugOverlay { stats -> Text(if (stats.isIdle) "idle" else "${stats.nodeCount} nodes") }
+    }
+}
+```
+
 ### Node — empty pivot/group
 ```kotlin
 @Composable fun Node(
@@ -1383,6 +1416,47 @@ clearing their handles, so the node guards each of its members that reaches them
   `materialInstances` getter), which throw.
 
 Check `isModelDestroyed` first when the model's lifetime is not yours.
+
+### Hotspot — annotations on a 3D model
+
+Android from 4.88. Call directly inside `ModelNode(…) { }` in `SceneView` or `ARSceneView`.
+No import for `Hotspot`. Import `io.github.sceneview.math.Position`.
+
+```kotlin
+@Composable fun Hotspot(
+    position: Position,
+    text: String,
+    number: Int? = null,                    // a plain dot without it
+    part: String? = null,
+    onOpenChange: (open: Boolean) -> Unit = {},
+)
+```
+
+```kotlin
+SceneView(stage = SceneStage.Studio) {
+    val url = "https://sceneview.dev/models/platforms/ChronographWatch.glb"
+    rememberModelInstance(modelLoader, url)?.let { watch ->
+        ModelNode(watch, scaleToUnits = 1f) {
+            Hotspot(Position(2.13f, 0f, 0.99221f), "Crown", part = "Button Metal")
+            Hotspot(Position(-0.72f, 1.65f, 1.13335f), "Bezel")
+        }
+    }
+}
+```
+
+- Find the point with `onPartTap` on a stationary model. When `hit.isExact`, copy
+  `hit.part.node.getLocalPosition(hit.worldPosition)` for a model-local position. Scaling,
+  centering, rotating and moving the model preserve it.
+- To follow a moving piece, use `hit.part.renderableNode.getLocalPosition(hit.worldPosition)`
+  and pass `part = hit.part.name`. The unique glTF node name can also identify a joint. The button
+  follows that node's transform. It does not follow individual vertices during skinning or morphs.
+- TalkBack reads the text, after the number if there is one. Tap the 48 dp target to open or close
+  a note inside `contentPadding`. `onOpenChange(open)` fires both ways. The button observes
+  presented frames, so the scene can sleep. For a translucent view use `SurfaceType.TextureSurface`.
+- Only this model's triangles hide the point, including glass. A model without readable triangles
+  (Draco, meshopt, a `Buffer` without `keepPartTriangles`) keeps the button in front, with a warning
+  in Logcat. [Copy the complete recipe](https://sceneview.dev/docs/recipes/hotspots/) or ask the MCP
+  server for `get_sample("hotspots")`.
 
 ### LightNode — light source
 **CRITICAL: `apply` is a named parameter (`apply = { ... }`), NOT a trailing lambda.**
@@ -5996,7 +6070,6 @@ from automatic framing. In ARSceneView use `ShadowReceiverPlane(plane = plane)` 
 | `rememberOnGestureListener(...)` | `OnGestureListener` | Gesture callbacks for tap/drag/pinch |
 | `rememberViewNodeManager()` | `ViewNode.WindowManager` | Optional window override for ViewNode from 4.87 |
 | `rememberSceneRecorder()` | `SceneRecorder` | Photo (PixelCopy, JPEG/PNG) and MP4 video (1080p30, optional mic, time limit, watermark) of the rendered scene — pass `recorder.surfaceMirrorer` to the scene (see "Capture the scene") |
-| `rememberDebugStats()` | `DebugStats` | `@ExperimentalSceneViewApi`. Frame rate counter: call `stats.onFrame(it)` from the scene's `onFrame` and show `DebugOverlay(stats)` next to the scene, in the same `Box` |
 | `rememberInfiniteTransition().animatePosition(initialValue, targetValue, animationSpec)` | `State<Position>` | Compose animation of a vector, `import io.github.sceneview.animation.Transition.animatePosition`; also `animateRotation`, `animateScale`, `animateQuaternion`, `animateFloat3`, and all five on `updateTransition(…)` |
 | `rememberSurfaceMirrorer()` | `SurfaceMirrorer` | Lower level: mirror frames to your own encoder surface, no MediaProjection (see "Capture the scene") |
 | `rememberView(engine)` | `View` | Filament view (one per viewport), PBR Neutral tone mapper; disposal frees the view and the `ColorGrading` it built, never one you set (#5232) |
@@ -6427,6 +6500,12 @@ cameraNode.contentPadding = ViewportPadding(bottom = 1200f)
 
 Rules:
 
+- **Draw or drag at a fixed depth (Android 4.88).** Import `io.github.sceneview.utils.screenToPlane`.
+  `fun View.screenToPlane(xPx: Float, yPx: Float, through: Position): Position?`
+  projects a touch in the scene's Filament view onto a camera-facing plane. Pass
+  `through = node.worldPosition` for a node's depth or `through = Position()` for a centered 3D sketch.
+  In AR use `through = cameraNode.worldPosition + cameraNode.forwardDirection * 0.35f` to draw
+  35 cm ahead of the phone. A miss or an unready view returns `null`. For real surfaces use `frame.hitTest`.
 - **Picking follows the padding.** `Camera.viewToRay` / `viewToWorld` / `worldToView` and
   `View.screenToRay` go through the projection that is drawn (lens × scaling × shift),
   so a touch on the shifted subject hits it. Filament's own `getProjectionMatrix` /
@@ -6693,15 +6772,11 @@ Button(onClick = { animator.play(CameraPath.tour(home)) }) { Text("Tour") }   //
   on the first touch and carries on at that speed; any other manipulator (the default orbit one
   included) gets a 350 ms glide from the move's last frame onto its own pose.
 
-**Pose keyframes — `CameraPosePath` and `CameraPathPlayer`.** Where `CameraPath` keys orbit
-parameters, `CameraPosePath` keys free camera poses (`CameraPose(position, quaternion)`), so a
-move can be a straight line through space — a tracking shot, a dolly — not only an arc around a
-subject. Both implement `CameraTimeline` (`durationSeconds`, `loop`, `poseAt(seconds)`), a
-pure function of time: the same time always gives the same pose, which is what a scrubber and
-a fixed-step offline render rely on. The pose API is `@ExperimentalSceneViewApi` (opt in with
-`@OptIn(ExperimentalSceneViewApi::class)`); `CameraPath` stays stable, and so does reading a
-`CameraTimeline`'s `durationSeconds` and `loop`, but calling its `poseAt` requires the opt-in, and
-so does implementing one (`@SubclassOptInRequired`).
+**Camera paths (Android, 4.88).** Pass `cameraPath = player` to `SceneView`. A paused
+`seekTo` updates the picture and lets the scene sleep. While attached, even at the end, the player
+owns the camera. For an intro, `cameraPath = player.takeUnless { it.isFinished }` releases the
+camera and glides back to the orbit. Use one player per view. ARCore owns the AR camera.
+Use `@OptIn(ExperimentalSceneViewApi::class)` for camera poses.
 
 ```kotlin
 import io.github.sceneview.camera.*
@@ -6717,16 +6792,14 @@ BoxWithConstraints {
             durationSeconds = 12f,
         )
     }
-    val player = rememberCameraPathPlayer(path)            // play(), pause(), toggle(), restart(), seekTo(s), speed, loop
-    SceneView(
-        cameraNode = cameraNode,
-        cameraManipulator = null,                          // the path owns the camera
-        frameRatePolicy = FrameRatePolicy.Continuous(),
-        onFrame = { nanos -> cameraNode.applyPose(player.advanceFrame(nanos)) },
-    ) {
+    val player = rememberCameraPathPlayer(path)  // play(), pause(), toggle(), restart(), speed, loop
+    SceneView(cameraPath = player, autoCenterContent = false) {
         ModelNode(modelInstance = modelInstance)
     }
-    Slider(value = player.progress, onValueChange = { player.seekTo(it * player.durationSeconds) })
+    Slider(value = player.progress, onValueChange = {
+        player.pause()
+        player.seekTo(it * player.durationSeconds)
+    })
 }
 ```
 
@@ -6747,8 +6820,8 @@ BoxWithConstraints {
   number of turns, each lap of 1.5 turns starting where the last one ended), `travelling(from, distance, durationSeconds)` (along the camera's right axis, rotation
   held), `dolly(target, from, toDistance, durationSeconds)` (along the line of sight).
 - `CameraPathPlayer` owns the playhead (`seconds`, `progress`, `isPlaying`, `isFinished`,
-  Compose state) and the count of whole laps played; `advance(dt)` / `advanceFrame(nanos)` move it by wall-clock time, so 30 and
-  120 fps reach the same pose at the same time. A new `timeline` keeps the playhead, wrapped or
+  Compose state). Only call `advance(dt)` or `advanceFrame(nanos)` for a standalone player.
+  A new `timeline` (`CameraPath` or `CameraPosePath`) keeps the playhead, wrapped or
   clamped into its duration at once, and sets `loop` only when the timeline's loop mode differs
   from the old one's. The player keeps a whole lap count and the time within the lap, so a
   `CameraPath.tour(turns = 1.5f)` or an `orbit(turns = 1.5f)` carries on lap after lap with no
@@ -7275,7 +7348,7 @@ cube.updateCollisionShape()              // opt back in: re-derive, and resume t
 ## Compose Multiplatform (sceneview-compose)
 
 One composable from `commonMain`, several renderers underneath. Artifact:
-`io.github.sceneview:sceneview-compose:4.84.0` — on Maven Central since 4.27.0, released
+`io.github.sceneview:sceneview-compose:4.85.0` — on Maven Central since 4.27.0, released
 in lock-step with `sceneview`. 4.26.0 and earlier do NOT contain this module — never
 emit a version below 4.27.0 for it.
 
@@ -7492,7 +7565,7 @@ Full rationale: `docs/docs/compose-multiplatform.md`.
 
 ## SceneView Web (JavaScript + Filament.js)
 
-Package: `sceneview-web` v4.84.0 — npm `sceneview-web`
+Package: `sceneview-web` v4.85.0 — npm `sceneview-web`
 Renderer: **Filament.js (WebGL2/WASM)** — same Filament engine as SceneView Android, compiled to WebAssembly.
 Requires: Chrome 79+, Edge 79+, Firefox 78+ (WebGL2). Safari 15+ (WebGL2).
 
@@ -7563,7 +7636,7 @@ A page without a bundler. Filament comes first, at the version the package was b
 ```html
 <canvas id="viewer" style="display:block;width:100%;height:100vh"></canvas>
 <script src="https://cdn.jsdelivr.net/npm/filament@1.52.3/filament.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/sceneview-web@4.84.0/sceneview-web.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sceneview-web@4.85.0/sceneview-web.js"></script>
 <script>
   sceneview
     .modelViewer("viewer", "https://sceneview.dev/models/platforms/Duck.glb")

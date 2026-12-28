@@ -14,6 +14,7 @@ import com.google.android.filament.Camera
 import com.google.android.filament.utils.Bookmark
 import com.google.android.filament.utils.Float2
 import com.google.android.filament.utils.Manipulator
+import dev.romainguy.kotlin.math.length
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -582,6 +583,22 @@ open class CameraGestureDetector(
         internal fun recenter(fit: CameraFit) {
             homePose = orbitPoseFromLookAt(fit.eye, fit.target, fit.distance)
             recenter()
+        }
+
+        /** Return to the suspended orbit without changing where a later recenter takes it. */
+        internal fun resumeFromPath(shown: Transform): Boolean {
+            val destination = currentPose() ?: return false
+            // An upright orbit cannot reproduce roll or a vertical shot. Let the usual
+            // transform blend keep the full orientation in those cases.
+            if (abs(shown.x.y) > 1e-4f || shown.y.y <= 1e-4f) return false
+            val eye = shown.position
+            val radius = length(eye - destination.pivot).takeIf { it.isFinite() && it > 1e-5f }
+                ?: destination.distance
+            val start = orbitPoseFromBack(eye, shown.z.xyz, radius)
+            stopInertia()
+            orbitPose = start
+            animateTo(start, destination, DEFAULT_CLOSE_UP_HOME_DURATION_SECONDS)
+            return true
         }
 
         /** A staged orbit reports input even between a return request and its first frame. */

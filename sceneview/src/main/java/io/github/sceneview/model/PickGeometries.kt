@@ -110,6 +110,13 @@ internal class PickGeometryStore<K : Any>(
 
     fun isReading(model: K): Boolean = entries[model]?.reading?.isActive == true
 
+    /** A parked scene can show its annotations as soon as the shared read finishes. */
+    suspend fun await(model: K): PickGeometry? {
+        request(model)
+        entries[model]?.reading?.join()
+        return get(model)
+    }
+
     /** Whether [model] can be read and nobody asked yet. */
     fun isUnread(model: K): Boolean = entries[model]?.open != null
 
@@ -157,6 +164,8 @@ internal object PickGeometries {
     fun read(model: Model, source: PickSource) = store.read(model, model.reading(source, mayHaveMoved = false))
 
     fun request(model: Model) = store.request(model)
+
+    suspend fun await(model: Model) = store.await(model)
 
     fun forget(model: Model) = store.forget(model)
 

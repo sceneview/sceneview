@@ -51,11 +51,10 @@ import io.github.sceneview.demo.demos.internal.SteadyPen
 import io.github.sceneview.demo.demos.internal.onFailure
 import io.github.sceneview.demo.isDemoShortAndNarrow
 import io.github.sceneview.demo.recording.rememberDemoSceneRecorder
-import io.github.sceneview.math.Position
 import io.github.sceneview.rememberARView
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
-import io.github.sceneview.utils.screenToRay
+import io.github.sceneview.utils.screenToPlane
 
 /**
  * Finger Drawing, AR mode — the same paint as [FingerDrawingDemo], left hanging in the room
@@ -149,17 +148,10 @@ private fun FingerDrawingArScene(onBack: () -> Unit, brush: FingerBrush) {
     }
 
     /** The point under the finger on the plane an arm's reach in front of the phone. */
-    fun paintPoint(x: Float, y: Float): Position? {
-        val forward = cameraNode.forwardDirection
-        val ray = view.screenToRay(x, y) ?: return null
-        val depth = FingerDrawingPlacement.AR_PAINT_DEPTH_METERS
-        return FingerDrawingPlacement.planeHit(
-            rayOrigin = ray.origin,
-            rayDirection = ray.direction,
-            planePoint = cameraNode.worldPosition + forward * depth,
-            planeNormal = forward,
-        )
-    }
+    fun paintPoint(x: Float, y: Float) = view.screenToPlane(
+        x, y,
+        through = cameraNode.worldPosition + cameraNode.forwardDirection * FingerDrawingPlacement.AR_PAINT_DEPTH_METERS,
+    )
 
     fun startStroke(session: Session, frameNanos: Long) {
         val point = paintPoint(pen.x, pen.y) ?: return

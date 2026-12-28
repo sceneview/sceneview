@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- **An object whose model is replaced under the fingers is placed again.** When the model changed during a drag, a twist, a pinch or the glide after it, `AutoPlacementScene` stayed in `PlacementPhase.ADJUSTING`, and a dragged object no longer followed its anchor. The node that took the start of a gesture now always gets its end, in 3D too: a group gets its `onMoveEnd`, `onRotateEnd` or `onScaleEnd` even when the child under the fingers has left it.

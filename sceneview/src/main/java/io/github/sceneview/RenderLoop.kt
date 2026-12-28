@@ -5,9 +5,11 @@
 package io.github.sceneview
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.snapshotFlow
+import io.github.sceneview.camera.CameraPathPlayer
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 
@@ -71,6 +73,23 @@ internal fun isSceneRenderingEnabled(
 internal fun AnimationFrameInvalidationEffect(gate: FrameRateGate, hasAnimationFrame: Boolean) {
     LaunchedEffect(gate, hasAnimationFrame) {
         if (hasAnimationFrame) gate.requestRender()
+    }
+}
+
+/** Attach a clock only while this scene owns the player. A paused seek wakes a parked scene. */
+@OptIn(ExperimentalSceneViewApi::class)
+@Composable
+internal fun CameraPathEffect(gate: FrameRateGate, player: CameraPathPlayer?) {
+    if (player == null) return
+    DisposableEffect(gate, player) {
+        player.resetFrameClock()
+        onDispose {
+            player.resetFrameClock()
+            gate.requestRender()
+        }
+    }
+    LaunchedEffect(gate, player) {
+        snapshotFlow { player.idlePose }.collect { gate.requestRender() }
     }
 }
 

@@ -35,7 +35,8 @@ so new SDK calls get reviewed before release.
 
 ## Coverage and limits
 
-The size check warns above 40 KiB and fails above 48 KiB. The snapshot
+The size check warns above 40 KiB and fails above 56 KiB. The MCP server answers with an index,
+then by name, so only a reader of the raw file pays for all of it. The snapshot
 prioritizes the scene DSLs, automatic placement, resource loading,
 materials, gestures and anchor creation. The remaining space goes to core node constructors,
 aliases, enums and state types. The scanner preserves parameter and default

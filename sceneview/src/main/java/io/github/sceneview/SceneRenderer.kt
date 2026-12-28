@@ -20,6 +20,7 @@ import com.google.android.filament.Viewport
 import com.google.android.filament.android.DisplayHelper
 import com.google.android.filament.android.UiHelper
 import dev.romainguy.kotlin.math.inverse
+import io.github.sceneview.audio.SpatialAudioEngine
 import io.github.sceneview.managers.getTransform
 import io.github.sceneview.managers.setTransform
 import io.github.sceneview.math.Transform
@@ -61,6 +62,8 @@ class SceneRenderer(
     val view: View,
     private val renderer: Renderer
 ) {
+    internal var spatialAudio: SpatialAudioEngine? = null
+
     // ── Surface / SwapChain state ────────────────────────────────────────────────────────────────
 
     /** Current swap chain — set when the surface is ready, cleared when destroyed. */
@@ -173,6 +176,8 @@ class SceneRenderer(
 
     // Read on DOWN so recomposition does not change ownership partway through a touch stream.
     internal var disallowParentIntercept: Boolean = false
+
+    internal var hotspots: HotspotLayer? = null
 
     // ── Surface attachment ───────────────────────────────────────────────────────────────────────
 
@@ -317,6 +322,7 @@ class SceneRenderer(
         }
 
         onBeforeRender()
+        spatialAudio?.updateListener()
 
         if (shouldPresent?.invoke() == false) {
             // Still drain: the queue's grace periods are counted in frames of the engine, and a
@@ -331,6 +337,8 @@ class SceneRenderer(
             renderer.renderUnscaled(view)
             renderer.endFrame()
             presentedFrameCount++
+            // Observe the pose that actually reached the surface. Never drive the render loop.
+            hotspots?.presented(view)
             // Mirror the scene onto any mirrored surfaces (in-app video recording), as a second
             // render pass on its own renderer. Deliberately AFTER endFrame: mirroring must never
             // touch the window swap chain's frame — `Renderer.copyFrame`, which ran between
@@ -528,6 +536,7 @@ class SceneRenderer(
             // throws, and the next surface starts from no vote at all.
             votableSurfaceRef.set(null)
             votedFrameRate = 0f
+            hotspots?.clear()
             onSurfaceDestroyed?.invoke()
             // Surface teardown can trigger a refresh-rate change. Unregister the display listener
             // before destroying the swap chain and waiting for the engine, so the queued

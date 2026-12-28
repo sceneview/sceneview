@@ -22,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCompositionContext
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.colorspace.ColorSpaces
 import androidx.compose.ui.graphics.takeOrElse
@@ -97,6 +98,8 @@ import io.github.sceneview.node.VideoNode as VideoNodeImpl
 import io.github.sceneview.node.ViewNode as ViewNodeImpl
 import io.github.sceneview.node.measureLabel
 import io.github.sceneview.node.ownedComposeView
+import io.github.sceneview.utils.DebugStats
+import io.github.sceneview.utils.SceneDebugOverlay
 
 /**
  * DSL marker annotation that prevents implicit access to outer [SceneScope] from inside a
@@ -187,6 +190,25 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         nodeRemover?.invoke(node)
         _nodes.remove(node)
     }
+
+    /**
+     * Show frame rate, frame time and content node count over this 3D or AR surface.
+     *
+     * `SceneView { DebugOverlay() }` and `ARSceneView { DebugOverlay() }` observe presented
+     * frames without taking over the app's callbacks. The count includes descendants (also
+     * those inside a model), excluding the camera, lights and stage supplied by the view.
+     * After 1.2 seconds without a frame the reading says idle and sleeps until the next one.
+     *
+     * @param modifier Applied to the overlay at the top start of the scene.
+     * @param content Optional replacement for the three lines, updated four times a second
+     * while rendering. For example, `DebugOverlay { Text("${it.nodeCount} nodes") }`.
+     */
+    @ExperimentalSceneViewApi
+    @Composable
+    fun DebugOverlay(
+        modifier: Modifier = Modifier,
+        content: (@Composable (DebugStats) -> Unit)? = null,
+    ) = SceneDebugOverlay(modifier, content)
 
     // ── Base Node ─────────────────────────────────────────────────────────────────────────────────
 
@@ -2787,6 +2809,44 @@ class NodeScope internal constructor(
     nodeRemover = scope.nodeRemover
 ) {
     override val container: Any get() = parentNode
+
+    /**
+     * A Compose button at [position] on this model. Tap to read [text], tap again to close. The
+     * button has a 48 dp target at any zoom. TalkBack gets its text.
+     *
+     * ```kotlin
+     * ModelNode(modelInstance = watch, scaleToUnits = 1f) {
+     *     Hotspot(Position(z = 0.97f), "Crystal")
+     * }
+     * ```
+     *
+     * Write the point in the model file's coordinates, before scaling or centering. To find it,
+     * hold the model still and print `hit.part.node.getLocalPosition(hit.worldPosition)` in
+     * `onPartTap` when `hit.isExact`. For a moving piece, pass its unique glTF node name as
+     * [part] and use `hit.part.renderableNode.getLocalPosition(hit.worldPosition)` instead.
+     * A named node follows its animation, including a named joint, but not vertex deformations.
+     *
+     * The model's own triangles hide the point, including glass, and an open note comes back with
+     * it. Other models and real-world AR depth do not hide it. When the triangles cannot be read,
+     * the button stays in front, and the log says so: as with [ModelNodeImpl.onPartTap], the file
+     * must be readable again or loaded with `ModelLoader.keepPartTriangles`, and Draco, meshopt
+     * and very large models have none. For a translucent surface use [SurfaceType.TextureSurface]
+     * so Compose can draw on top.
+     *
+     * @param number Printed on the button, and read by TalkBack. A plain dot without it.
+     * @param onOpenChange `true` when the note opens, `false` when it closes, whatever closed it:
+     *   to pause a turntable while someone reads, for example.
+     */
+    @Composable
+    fun Hotspot(
+        position: Position,
+        text: String,
+        number: Int? = null,
+        part: String? = null,
+        onOpenChange: (open: Boolean) -> Unit = {},
+    ) {
+        ModelHotspot(parentNode, position, text, number, part, onOpenChange)
+    }
 
     /**
      * Attaches [node] as a child of [parentNode].

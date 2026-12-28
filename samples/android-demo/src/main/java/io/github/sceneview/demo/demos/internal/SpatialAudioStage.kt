@@ -153,8 +153,7 @@ internal object SpatialAudioStage {
      * The part of the bell that reaches the left ear, then the right one, for a listener turned by
      * [headingDegrees] around the vertical axis (0 faces -Z, as a camera does).
      *
-     * `SpatialAudioNode` pans by itself, from the pose given to `setSpatialAudioListenerPose`. This is
-     * the same equal-power law, written out to draw what is heard.
+     * The listener follows the figure's head. The meter uses the same equal-power pan as the sound.
      */
     fun earShares(bell: Position, headingDegrees: Float): Pair<Float, Float> {
         val heading = headingDegrees / 360f * TAU

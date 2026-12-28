@@ -38,6 +38,7 @@ Interaction and lighting
 
 - [![An orange lounge chair in 3D above its name, a sentence and a View in your space button](assets/images/recipes/product-page-light.webp){ .sv-theme-light width=640 height=757 loading=lazy }![An orange lounge chair in 3D above its name, a sentence and a View in your space button](assets/images/recipes/product-page-dark.webp){ .sv-theme-dark width=640 height=757 loading=lazy } **Product Page**](recipes/product-page.md) Build a product page with a 3D hero that rotates as the page scrolls and a View in your space AR button.
 - [![A gold and black watch whose face is now blue, above buttons that change its colors](assets/images/recipes/product-configurator.webp){ width=640 height=885 loading=lazy } **3D Product Configurator**](recipes/product-configurator.md) Build a 3D product configurator in Jetpack Compose: tap a part to change its color or finish, and switch the glTF variants.
+- [**Hotspots on a 3D Model**](recipes/hotspots.md) Add numbered, tappable annotations to a 3D model in Jetpack Compose and hide them when the model turns away.
 - [![A chair whose fabric has turned blue while its wood keeps its color](assets/images/recipes/model-parts-light.webp){ .sv-theme-light width=640 height=480 loading=lazy }![A chair whose fabric has turned blue while its wood keeps its color](assets/images/recipes/model-parts-dark.webp){ .sv-theme-dark width=640 height=480 loading=lazy } **Tap a Part of a Model**](recipes/model-parts.md) Tell which part of a 3D glTF model the user tapped, tint it, show its name and exact hit coordinates, and place a surface marker.
 - [![A Compose card with a Tap me button above spheres and cubes](assets/images/nodes/view-node-light.webp){ .sv-theme-light width=560 height=420 loading=lazy }![A Compose card with a Tap me button above spheres and cubes](assets/images/nodes/view-node-dark.webp){ .sv-theme-dark width=560 height=420 loading=lazy } **Interactive Compose UI in 3D**](recipes/two-d-in-three-d.md) Switch a sphere's material by tapping a Compose button in the 3D scene.
 - [![An orange chair being turned, with a ring around its legs and a badge that reads minus 29 degrees](assets/images/recipes/editable-model.webp){ width=640 height=480 loading=lazy } **Editable Model**](recipes/editable-model.md) Let the user drag, rotate, and scale a 3D model with gestures.
@@ -69,10 +70,10 @@ More recipes
 
 - [**Camera Paths with Playback Controls**](recipes/camera-path.md) Fly a camera through a row of gates and scrub back to any point in the flight.
 - [**Custom Geometry**](recipes/custom-geometry.md) Build a knotted ribbon from vertices and triangles and change its width as you drag.
-- [**Frame Rate and Node Count**](recipes/debug-overlay.md) Watch the frame rate as you add 3D objects and see when rendering goes idle.
+- [**Frame Rate and Node Count**](recipes/debug-overlay.md) Watch the frame rate and node count and see when rendering goes idle.
 - [**Finger Drawing in 3D**](recipes/finger-drawing.md) Draw a stroke with one finger, orbit it, then draw from another angle.
 - [**Model Thumbnails**](recipes/model-thumbnails.md) Show each GLB of a library as a transparent image in a Compose grid.
-- [**Spatial Audio**](recipes/spatial-audio.md) Hear a sound move from ear to ear as its source circles you in 3D.
+- [**Spatial Audio**](recipes/spatial-audio.md) Hear a bell cross from left to right with a moving ball.
 - [**Gaussian Splat Viewer**](recipes/splat-preview.md) Orbit a Gaussian splat capture and adjust how many splats the phone draws.
 
 </div>
@@ -1188,7 +1189,7 @@ fun FaceFilterScreen() {
 
 Wrap the `SceneView` in a fixed-height container inside a `LazyColumn` (use `surfaceType = SurfaceType.TextureSurface` so it scrolls inline inside `Card`s).
 
-Every live scene has its own surface, its own model and its own rendering. For more than a few products, show images from [`rememberModelThumbnail`](cheatsheet.md#thumbnails-off-screen-no-view) and open one live viewer on tap.
+Every live scene has its own surface, its own model and its own rendering. For more than a few products, use [`ModelThumbnail`](recipes/model-thumbnails.md) and open one live viewer on tap.
 
 ```kotlin
 import androidx.compose.foundation.layout.Column

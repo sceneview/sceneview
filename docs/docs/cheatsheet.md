@@ -79,6 +79,14 @@ SceneView(
 }
 ```
 
+**[Fly the camera](recipes/camera-path.md) (4.88).** Use `val player = rememberCameraPathPlayer(path)`
+and `SceneView(cameraPath = player)`. A paused `player.seekTo(seconds)` redraws the view.
+Use `cameraPath = player.takeUnless { it.isFinished }` to glide back to orbit controls after an intro.
+
+**[Draw under a finger](recipes/finger-drawing.md) (4.88).** Import `io.github.sceneview.utils.screenToPlane`.
+`view.screenToPlane(x, y, through = node.worldPosition)` returns a world point at the node's depth or
+`null` on a miss in 3D or AR. For a centered 3D sketch use `through = Position()`.
+
 ### Put a model in your screen
 
 ```kotlin
@@ -557,14 +565,14 @@ export `.glb` from Blender and load it on Android, Android TV, web or desktop.
 
 ```kotlin
 import io.github.sceneview.snapshot.ModelSnapshotOptions
+import io.github.sceneview.snapshot.ModelThumbnail
 import io.github.sceneview.snapshot.rememberModelSnapshot
-import io.github.sceneview.snapshot.rememberModelThumbnail
 
 // @OptIn(ExperimentalSceneViewApi::class)
-val snapshot = rememberModelSnapshot(engine)                  // one per screen: queue + cache
-val thumb = rememberModelThumbnail(snapshot, "models/file.glb", size = 96.dp)
-thumb.bitmapOrNull()?.let { Image(it, contentDescription = null) }   // Loading / Ready / Failed
+ModelThumbnail("models/file.glb", contentDescription = "Chair") // Android 4.88
 
+// To export a bitmap
+val snapshot = rememberModelSnapshot(engine)
 LaunchedEffect(snapshot) {
     val bitmap: Bitmap? = snapshot.snapshot(
         "models/file.glb",
@@ -574,10 +582,15 @@ LaunchedEffect(snapshot) {
 }
 ```
 
-Framed whole on its bounding box, three-quarter view from slightly above, transparent
-background. Requests render one model at a time; each costs the main thread a model load
-(texture upload included), so a grid drops frames while it fills. Results are cached;
-failures (unloadable, empty box, `KHR_mesh_quantization`, nothing drawn) are `Failed(reason)`.
+The image has a transparent background and a three-quarter view from slightly above.
+Cells share a renderer and cache. Pass `loading` and `error` to replace the placeholders.
+Requests render one model at a time. Texture uploads can still drop frames as a grid fills.
+
+### Frame stats (Android 4.88)
+
+With the same opt-in, put [`DebugOverlay()`](recipes/debug-overlay.md) in `SceneView` or
+`ARSceneView`. It counts descendants, shows `idle` when presentations stop and leaves
+your frame callbacks alone.
 
 ---
 
@@ -647,7 +660,7 @@ allows `https://sceneview.dev`.
 
 | Feature | Android | Web (`sceneview-web`) |
 |---|---|---|
-| **Spatial audio** | `SpatialAudioNode(source = …)`. You move the listener: `setSpatialAudioListenerPose(…)` from `onFrame` | Not in the npm package: use the browser's Web Audio API |
+| **Spatial audio** | [`SpatialAudioNode(source = …)`](recipes/spatial-audio.md) listens from the 3D or AR camera and pauses with the screen (4.88) | Not in the npm package: use the browser's Web Audio API |
 | **Haptics** | `rememberHapticFeedback()` returns a `SceneViewHaptic` | `sceneview.haptic.light()`, `.success()`, `.continuous(intensity, durationMs)`. No effect in a browser without the [Vibration API](https://developer.mozilla.org/docs/Web/API/Navigator/vibrate), and the intensity is ignored |
 
 ---

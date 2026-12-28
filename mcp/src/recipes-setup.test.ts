@@ -16,6 +16,7 @@ describe("served recipes carry their setup", () => {
 
   it.each([
     ["custom-geometry", "4.86"],
+    ["hotspots", "4.88"],
     ["splat-preview", "4.85"],
     ["two-d-in-three-d", "4.88"],
     ["procedural-geometry", "4.88"],

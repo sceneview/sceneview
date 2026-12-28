@@ -12,18 +12,20 @@ START HERE
 
 WHAT THE SAMPLES SHOW
 
-- 3D models — load GLB and glTF files, play their animations, and orbit, pinch and zoom the camera. Tap "Surprise me" for the next model.
-- Augmented reality — place a toy car, a sofa or a coffee mug on the floor or a table, hang something flat against a wall, track images and faces, and measure distances, walls, doors and windows.
-- Real-world blending — real furniture and people stay in front of virtual objects, and the room's own light lights the model.
-- Lighting and materials — swap HDR environments and watch reflections and shadows change in real time.
+- 3D models — load GLB and glTF files, play animations, and orbit, pinch and zoom. Tap "Surprise me" for the next model.
+- Configurator and product page — customize parts and finishes on a 3D watch under 360° light, or scroll a product page with colorways, sizes and AR handoff.
+- Photographic 3D — open Gaussian splats (.splat, .spz and .ply) with a live point budget.
+- Augmented reality — place a toy car, sofa or coffee mug on floors or tables, hang items on walls, track images and faces, and measure distances, walls, doors and windows.
+- Real-world blending — real furniture and people stay in front of virtual objects, lit by the room.
+- Lighting and materials — swap HDR environments to see reflections and shadows update live.
 - Anchors, depth, physics, geometry, spatial audio and more.
-- Your own files — open a GLB, glTF, OBJ, STL or PLY file and see how the SDK renders it.
+- Your own files — open GLB, glTF, 3MF, OBJ, STL, PLY, .splat or .spz files from your phone.
 
 Every screen follows your phone's light or dark theme.
 
 FOR DEVELOPERS
 
-A 3D model on screen is one composable, and AR placement is one call. Find the screen that looks like what you want to build, find its code on GitHub, and copy it into your project. The SDK, the samples and this app are open source: SceneView has more than 1,400 stars on GitHub.
+A 3D model on screen is one composable, and AR placement is one call. Find a screen close to what you want, copy its code from GitHub into your project—open source with 1,400+ stars.
 
 github.com/sceneview/sceneview
 

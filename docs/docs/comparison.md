@@ -279,7 +279,7 @@ Compare release builds of your app with and without SceneView to measure the dif
     </tr>
     <tr>
       <td data-label="Capability">Effects &amp; Compose UI in 3D</td>
-      <td data-label="SceneView"><strong>Bloom, DOF, SSAO, dynamic sky, Compose <code>ViewNode</code></strong></td>
+      <td data-label="SceneView"><strong>Bloom, DOF, SSAO, dynamic sky, Compose <code>ViewNode</code></strong>, <a href="../recipes/hotspots/">Compose hotspots on Android</a> (4.88+)</td>
       <td data-label="model-viewer / WebView">PBR + IBL lighting, HTML hotspots</td>
       <td data-label="Direct Filament">Full Filament post-processing (manual Compose bridge)</td>
       <td data-label="Unity">Full Unity post-processing stack</td>
