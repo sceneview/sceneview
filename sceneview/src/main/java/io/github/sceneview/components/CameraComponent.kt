@@ -304,9 +304,7 @@ interface CameraComponent : Component {
         }
 
     /**
-     * Retrieves the camera's view matrix. The view matrix is the inverse of the model matrix.
-     *
-     * Transform containing the camera's column-major view matrix.
+     * The view SceneView draws, with the camera's world position and rotation and no scale.
      */
     val viewTransform: Transform get() = camera.viewTransform
 

@@ -5,6 +5,7 @@ import com.google.android.filament.Camera
 import com.google.android.filament.Camera.Projection
 import com.google.android.filament.Engine
 import com.google.android.filament.View
+import dev.romainguy.kotlin.math.Float2
 import dev.romainguy.kotlin.math.Float3
 import dev.romainguy.kotlin.math.Float4
 import dev.romainguy.kotlin.math.Ray as MathRay
@@ -14,8 +15,8 @@ import io.github.sceneview.ViewportPadding
 import io.github.sceneview.paddedViewport
 import io.github.sceneview.utils.renderedProjectionTransform
 import io.github.sceneview.utils.scaling
+import io.github.sceneview.utils.setCustomProjection
 import io.github.sceneview.collision.HitResult
-import io.github.sceneview.collision.MathHelper
 import io.github.sceneview.collision.Matrix
 import io.github.sceneview.collision.Preconditions
 import io.github.sceneview.collision.Ray
@@ -26,10 +27,11 @@ import io.github.sceneview.surfaceWidth
 import io.github.sceneview.surfaceHeight
 import io.github.sceneview.components.CameraComponent
 import io.github.sceneview.math.Transform
+import io.github.sceneview.math.toCollisionRay
 import io.github.sceneview.math.toMatrix
 import java.lang.ref.WeakReference
 
-/** The lens of a camera nobody gave one, in millimetres. */
+/** The lens of a camera nobody gave one, in millimeters. */
 internal const val DEFAULT_FOCAL_LENGTH = 28.0
 
 /**
@@ -49,7 +51,10 @@ open class CameraNode(engine: Engine, entity: Entity) : Node(engine, entity), Ca
      */
     override fun onComponentChanged() = requestRender()
 
-    // A caller can explicitly choose either default, even while the stage owns the pose.
+    /**
+     * In millimeters. The caller's choice, or the file's for a glTF camera: a stage that owns the
+     * pose never replaces either, even when it is the default.
+     */
     private var callerFocalLength: Double? = null
     internal var stageFocalLength: Double? = null
         set(value) {
@@ -74,27 +79,36 @@ open class CameraNode(engine: Engine, entity: Entity) : Node(engine, entity), Ca
     /** Whether [mover] left this camera where it stands: nothing else has placed it since. */
     internal fun isWhereLeftBy(mover: Any): Boolean = lastMover?.get() === mover && lastMoverPose == transform
 
-    /** Reads Filament's focal length in metres. Assign a lens in millimetres, as in [setLensProjection]. */
+    /**
+     * Reads the effective vertical focal length in meters, including any adjustment to fit a
+     * glTF frame. An orthographic file camera has parallel rays and returns positive infinity.
+     * Assign a perspective lens in millimeters, as in [setLensProjection].
+     */
     override var focalLength: Double
-        get() = super.focalLength
+        get() {
+            val fileLens = callerFocalLength.takeIf { modelProjection != null }
+            return if (fileLens != null && (view == null || fileLens.isInfinite())) fileLens / 1000.0
+            else super.focalLength
+        }
         set(value) {
+            if (modelProjection != null) {
+                return setLensProjection(value, getViewPortAspect(), perspectiveNear(_near, _far), _far.toDouble())
+            }
             callerFocalLength = value
             updateProjection(focalLength = value)
         }
 
-    // Near = 5 cm
-    private var _near = 0.01f//0.05f
+    private var _near = 0.01f
     override var near: Float
-        get() = super.near
+        get() = if (modelProjection != null && view == null) _near else super.near
         set(value) {
             _near = value
             updateProjection(near = value)
         }
 
-    // Far = 1 km
     private var _far = 1000.0f
     override var far: Float
-        get() = super.far
+        get() = if (modelProjection != null && view == null) _far else super.far
         set(value) {
             _far = value
             updateProjection(far = value)
@@ -293,12 +307,8 @@ open class CameraNode(engine: Engine, entity: Entity) : Node(engine, entity), Ca
         replaceWith = ReplaceWith(expression = "view.screenToRay(x,y)")
     )
     fun screenPointToRay(x: Float, y: Float): Ray {
-        val startPoint = Vector3()
-        val endPoint = Vector3()
-        unproject(Vector3(x, y, 0.0f), startPoint)
-        unproject(Vector3(x, y, 1.0f), endPoint)
-        val direction = Vector3.subtract(endPoint, startPoint)
-        return Ray(startPoint, direction)
+        val view = view ?: return Ray(Vector3(), Vector3())
+        return viewToRay(Float2(x / view.surfaceWidth, 1f - y / view.surfaceHeight)).toCollisionRay()
     }
 
     /**
@@ -350,40 +360,9 @@ open class CameraNode(engine: Engine, entity: Entity) : Node(engine, entity), Ca
         return screenPoint
     }
 
-    private fun unproject(point: Vector3, dest: Vector3): Boolean {
-        var x = point.x
-        var y = point.y
-        var z = point.z
-        Preconditions.checkNotNull(dest, "Parameter \"dest\" was null.")
-        val m = Matrix()
-        Matrix.multiply(camera.renderedProjectionTransform.toMatrix(), viewTransform.toMatrix(), m)
-        Matrix.invert(m, m)
-
-        // Invert Y because screen Y points down and Sceneform Y points up.
-        val vp = viewport ?: return false
-        x -= vp.left
-        y = (view?.surfaceHeight ?: vp.height) - vp.bottom - y
-
-        // Normalize between -1 and 1.
-        x = x / vp.width * 2.0f - 1.0f
-        y = y / vp.height * 2.0f - 1.0f
-        z = 2.0f * z - 1.0f
-        var w = 1.0f
-        dest.x = x * m.data[0] + y * m.data[4] + z * m.data[8] + w * m.data[12]
-        dest.y = x * m.data[1] + y * m.data[5] + z * m.data[9] + w * m.data[13]
-        dest.z = x * m.data[2] + y * m.data[6] + z * m.data[10] + w * m.data[14]
-        w = x * m.data[3] + y * m.data[7] + z * m.data[11] + w * m.data[15]
-        if (MathHelper.almostEqualRelativeAndAbs(w, 0.0f)) {
-            dest.set(0f, 0f, 0f)
-            return false
-        }
-        w = 1.0f / w
-        dest.set(dest.scaled(w))
-        return true
-    }
-
     /**
-     * Sets the projection matrix from the focal length.
+     * Updates the projection for a new viewport. A [ModelNode.cameraNodes] camera fits the
+     * original frame or reapplies the app's projection unless given a new focal length.
      *
      * @param focalLength lens's focal length in millimeters. `focalLength` > 0
      * @param aspect aspect ratio width/height. `aspect` > 0
@@ -406,7 +385,16 @@ open class CameraNode(engine: Engine, entity: Entity) : Node(engine, entity), Ca
         far: Float = _far,
         aspect: Double = getViewPortAspect()
     ) {
-        if (view != null) {
+        val projection = modelProjection
+        if (projection != null) {
+            if (focalLength != callerFocalLength) {
+                return setLensProjection(focalLength, aspect, perspectiveNear(near, far), far.toDouble())
+            }
+            _near = near
+            _far = far
+            projection.project(camera, aspect, near.toDouble(), far.toDouble())
+            onComponentChanged()
+        } else if (view != null) {
             setLensProjection(focalLength, aspect, near.toDouble(), far.toDouble())
         }
         // The lens built this projection, not a caller: a later padding may rebuild it.
@@ -430,6 +418,11 @@ open class CameraNode(engine: Engine, entity: Entity) : Node(engine, entity), Ca
         near: Double,
         far: Double
     ) {
+        if (modelProjection != null) {
+            return setModelProjection(near, far, projection == Projection.ORTHO) { lens, _, n, f ->
+                lens.setProjection(projection, left, right, bottom, top, n, f)
+            }
+        }
         super.setProjection(projection, left, right, bottom, top, near, far)
         rebuildCallerProjection = {}
     }
@@ -441,6 +434,12 @@ open class CameraNode(engine: Engine, entity: Entity) : Node(engine, entity), Ca
         far: Double,
         direction: Camera.Fov
     ) {
+        if (modelProjection != null) {
+            val followsViewport = aspect == getViewPortAspect()
+            return setModelProjection(near, far) { lens, viewport, n, f ->
+                lens.setProjection(fovInDegrees, if (followsViewport) viewport else aspect, n, f, direction)
+            }
+        }
         super.setProjection(fovInDegrees, aspect, near, far, direction)
         // Built for this camera's own aspect ratio, the default: a new one keeps the field of view.
         val followsViewport = aspect == getViewPortAspect()
@@ -450,6 +449,12 @@ open class CameraNode(engine: Engine, entity: Entity) : Node(engine, entity), Ca
     }
 
     override fun setLensProjection(focalLength: Double, aspect: Double, near: Double, far: Double) {
+        if (modelProjection != null) {
+            val followsViewport = aspect == getViewPortAspect()
+            return setModelProjection(near, far) { lens, viewport, n, f ->
+                lens.setLensProjection(focalLength, if (followsViewport) viewport else aspect, n, f)
+            }
+        }
         super.setLensProjection(focalLength, aspect, near, far)
         rebuildCallerProjection = {}
     }
@@ -460,6 +465,11 @@ open class CameraNode(engine: Engine, entity: Entity) : Node(engine, entity), Ca
         far: Double,
         inProjectionForCulling: Transform
     ) {
+        if (modelProjection != null) {
+            return setModelProjection(near, far, inProjection.w.w == 1f) { lens, _, n, f ->
+                lens.setCustomProjection(inProjection, n, f, inProjectionForCulling)
+            }
+        }
         super.setCustomProjection(inProjection, near, far, inProjectionForCulling)
         rebuildCallerProjection = {}
     }
@@ -497,10 +507,10 @@ open class CameraNode(engine: Engine, entity: Entity) : Node(engine, entity), Ca
      *   the scaling and the shift are applied on top, so rebuild it at [getViewPortAspect] when
      *   the padding changes that ratio, or it is drawn stretched.
      *
-     * A projection written straight to the Filament [camera] cannot be seen from here and is
-     * treated as the default lens.
+     * A projection written straight to the Filament [camera] is lost on the next rebuild.
      *
-     * **Kept across a padding, not across a resize.** When the view changes size — the first
+     * **On [ModelNode.cameraNodes]** the file lens or its replacement survives both padding and
+     * resize. On other cameras, when the view changes size — the first
      * layout, a rotation, split-screen — `SceneView` calls [updateProjection], which rebuilds the
      * default lens for the new size, as it did before this property existed. A projection you set
      * yourself is gone from there: set it again after a resize.
@@ -542,7 +552,39 @@ open class CameraNode(engine: Engine, entity: Entity) : Node(engine, entity), Ca
      * What gltfio wrote as the scaling of a camera of a glTF file: the aspect ratio of that file. The lens
      * has the one of the view, so [setView] takes it away. Any other scaling is the app's, and stays.
      */
-    internal var fileScaling: Float4? = null
+    private var fileScaling: Float4? = null
+
+    // Only a model camera owns a persistent projection. Keep the two clip planes independent
+    // so changing either one leaves the current field of view or orthographic bounds alone.
+    private var modelProjection: ModelProjection? = null
+
+    internal fun useFileLens(lens: GltfCameraLens) {
+        fileScaling = lens.scaling
+        _near = lens.near
+        _far = lens.far
+        callerFocalLength = lens.focalMillimeters
+        modelProjection = lens
+    }
+
+    private fun setModelProjection(
+        near: Double,
+        far: Double,
+        orthographic: Boolean = false,
+        projection: ModelProjection,
+    ) {
+        val lens = camera
+        projection.project(lens, getViewPortAspect(), near, far)
+        _near = near.toFloat()
+        _far = far.toFloat()
+        callerFocalLength = if (orthographic) Double.POSITIVE_INFINITY else lens.focalLength * 1000.0
+        modelProjection = projection
+        onComponentChanged()
+        applyContentPadding()
+    }
+
+    // A glTF orthographic camera can start at zero. Perspective requires a positive distance.
+    private fun perspectiveNear(near: Float, far: Float): Double =
+        if (modelProjection != null && near == 0f) minOf(0.01, far * 0.5) else near.toDouble()
 
     /** `true` once a non-zero [contentPadding] wrote the camera's scaling and shift. */
     private var ownsPostProjection = false
@@ -592,8 +634,8 @@ open class CameraNode(engine: Engine, entity: Entity) : Node(engine, entity), Ca
         direction: Camera.Fov = Camera.Fov.VERTICAL,
         aspect: Double = getViewPortAspect(),
     ) {
-        if (view != null) {
-            setProjection(fovInDegrees, aspect, near.toDouble(), far.toDouble(), direction)
+        if (view != null || modelProjection != null) {
+            setProjection(fovInDegrees, aspect, perspectiveNear(near, far), far.toDouble(), direction)
         }
     }
 

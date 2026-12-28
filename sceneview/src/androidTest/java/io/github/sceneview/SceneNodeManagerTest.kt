@@ -3,10 +3,16 @@ package io.github.sceneview
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.android.filament.Scene
 import com.google.android.filament.View
+import com.google.android.filament.Viewport
 import io.github.sceneview.collision.CollisionSystem
 import io.github.sceneview.node.CameraNode
+import io.github.sceneview.node.ModelNode
 import io.github.sceneview.node.Node
+import io.github.sceneview.render.ModelHierarchyRenderTest
+import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -73,6 +79,38 @@ class SceneNodeManagerTest {
 
         hud.destroy()
         camera.destroy()
+    }
+
+    @Test
+    fun switchingAwayFromAnOrthographicCameraLeavesItsLampInTheModel() = onMain {
+        val file = JSONObject(ModelHierarchyRenderTest.RIG)
+        val nodes = file.getJSONArray("nodes")
+        nodes.getJSONObject(1).getJSONArray("children").remove(0)
+        nodes.getJSONObject(4).put("children", JSONArray().put(2))
+        file.getJSONArray("cameras").put(0, JSONObject("""
+            {"type":"orthographic","orthographic":{"xmag":4,"ymag":2,"znear":0,"zfar":40}}
+        """))
+        val model = ModelNode(engineRule.modelLoader.createModelInstance(ModelHierarchyRenderTest.rig(file.toString())))
+        val camera = model.cameraNodes.single()
+        val lamp = model.renderableNodes.single { it.name == "Lamp" }
+        assertSame(camera, lamp.parent)
+        nodeManager.addNode(model)
+        nodeManager.addNode(camera)
+        filamentView.viewport = Viewport(0, 0, 800, 400)
+        camera.setView(filamentView)
+        assertEquals(1f, camera.projectionTransform.w.w, 0f)
+        assertEquals(0.25f, camera.projectionTransform.x.x, 1e-5f)
+        assertEquals(0.5f, camera.projectionTransform.y.y, 1e-5f)
+        assertEquals(0f, camera.near, 0f)
+        assertEquals(40f, camera.far, 0f)
+        filamentView.viewport = Viewport(0, 0, 400, 800)
+        camera.updateProjection()
+        assertEquals(0.125f, camera.projectionTransform.y.y, 1e-5f)
+        nodeManager.removeNode(camera)
+        assertManaged(lamp)
+        nodeManager.removeNode(model)
+        assertNotManaged(lamp)
+        model.destroy()
     }
 
     @Test

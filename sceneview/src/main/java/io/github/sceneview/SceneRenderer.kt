@@ -19,17 +19,14 @@ import com.google.android.filament.View
 import com.google.android.filament.Viewport
 import com.google.android.filament.android.DisplayHelper
 import com.google.android.filament.android.UiHelper
-import dev.romainguy.kotlin.math.inverse
 import io.github.sceneview.audio.SpatialAudioEngine
 import io.github.sceneview.managers.getTransform
 import io.github.sceneview.managers.setTransform
-import io.github.sceneview.math.Transform
-import io.github.sceneview.math.quaternion
 import io.github.sceneview.math.toTransform
 import io.github.sceneview.utils.SurfaceMirrorer
+import io.github.sceneview.utils.readUnscaledPose
 import java.lang.ref.WeakReference
 import java.util.concurrent.atomic.AtomicReference
-import kotlin.math.abs
 
 /**
  * Encapsulates the Filament surface lifecycle and render-frame pipeline.
@@ -632,7 +629,7 @@ internal const val SURFACE_RESIZE_WAIT_NANOS = 250_000_000L
 internal const val MIRROR_RELEASE_RESERVE_NANOS = 250_000_000L
 
 /** Where [renderUnscaled] reads the camera, at every frame of every scene. Main thread only. */
-private val cameraMatrix = FloatArray(16)
+private val cameraMatrix = DoubleArray(16)
 
 /**
  * Renders [view] from where its camera stands, without the scale of the nodes that carry it.
@@ -644,24 +641,12 @@ private val cameraMatrix = FloatArray(16)
 @MainThread
 internal fun Renderer.renderUnscaled(view: View) {
     val camera = view.camera ?: return render(view)
+    val pose = camera.readUnscaledPose(cameraMatrix) ?: return render(view)
     val transforms = engine.transformManager
     val instance = transforms.getInstance(camera.entity)
     if (instance == 0) return render(view)
-    transforms.getWorldTransform(instance, cameraMatrix)
-    var isScaled = false
-    for (axis in 0..8 step 4) {
-        val x = cameraMatrix[axis]
-        val y = cameraMatrix[axis + 1]
-        val z = cameraMatrix[axis + 2]
-        val squaredLength = x * x + y * y + z * z
-        // A scale of zero leaves no direction to look in.
-        if (squaredLength == 0f) return render(view)
-        if (abs(squaredLength - 1f) > 2e-3f) isScaled = true
-    }
-    if (!isScaled) return render(view)
-    val world = cameraMatrix.toTransform()
     val local = transforms.getTransform(instance)
-    transforms.setTransform(instance, local * inverse(world) * Transform(world.position, world.quaternion))
+    transforms.setTransform(instance, local * cameraMatrix.toTransform() * pose)
     try {
         render(view)
     } finally {
