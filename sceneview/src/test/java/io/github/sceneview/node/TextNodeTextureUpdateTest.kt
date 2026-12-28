@@ -201,6 +201,7 @@ class TextNodeTextureUpdateTest {
         val textureBindings = HashMap<Pair<Long, String>, TextureBinding>()
         val renderableBuilders = HashMap<Long, RenderableState>()
         val renderables = HashMap<Int, RenderableState>()
+        val finish = HashMap<Pair<Long, String>, Float>()
 
         fun handle() = nextHandle++
         fun sampler() = nextSampler++
@@ -216,6 +217,7 @@ class TextNodeTextureUpdateTest {
             textureBindings.clear()
             renderableBuilders.clear()
             renderables.clear()
+            finish.clear()
         }
     }
 
@@ -332,6 +334,12 @@ class TextNodeTextureUpdateTest {
         companion object {
             @JvmStatic
             @Implementation
+            fun nSetParameter(materialInstance: Long, name: String, value: Float) {
+                Gpu.finish[materialInstance to name] = value
+            }
+
+            @JvmStatic
+            @Implementation
             fun nSetParameter(
                 materialInstance: Long,
                 name: String,
@@ -395,6 +403,11 @@ class TextNodeTextureUpdateTest {
     @Suppress("UnusedParameter")
     @Implements(RenderableManager::class)
     class GpuRenderables {
+        @Implementation
+        fun destroy(entity: Int) {
+            Gpu.renderables.remove(entity)
+        }
+
         companion object {
             @JvmStatic
             @Implementation

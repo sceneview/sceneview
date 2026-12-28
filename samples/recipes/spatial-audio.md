@@ -8,6 +8,8 @@
 
 ## Android (Kotlin + Jetpack Compose)
 
+Needs SceneView 4.88 or later for `color`.
+
 Save [this mono bell sound](https://raw.githubusercontent.com/sceneview/sceneview/main/assets/audio/bell.wav) as `app/src/main/assets/audio/bell.wav`. With headphones on, you sit at the small ball in the center and the bell circles you. Drag to turn the camera and listen for the change in stereo balance.
 
 ```kotlin
@@ -61,8 +63,6 @@ fun OrbitingSound() {
             setSpatialAudioListenerPose(Position(), camera.forwardDirection, camera.upDirection)
         },
     ) {
-        val blue = remember(materialLoader) { materialLoader.createColorInstance(Color(0xFF1346D1)) }
-        val gold = remember(materialLoader) { materialLoader.createColorInstance(Color(0xFFFFB443)) }
         val angle by rememberInfiniteTransition().animateFloat(
             initialValue = 0f, targetValue = 2f * PI.toFloat(),
             animationSpec = infiniteRepeatable(tween(8000, easing = LinearEasing)),
@@ -71,10 +71,10 @@ fun OrbitingSound() {
 
         CylinderNode(
             radius = 0.5f, height = 0.02f, sideCount = 96,
-            materialInstance = blue, position = Position(y = -0.1f),
+            color = Color(0xFF1346D1), position = Position(y = -0.1f),
         )
-        SphereNode(radius = 0.05f, materialInstance = gold)
-        SphereNode(radius = 0.09f, materialInstance = gold, position = position)
+        SphereNode(radius = 0.05f, color = Color(0xFFFFB443))
+        SphereNode(radius = 0.09f, color = Color(0xFFFFB443), position = position)
         bell?.let {
             SpatialAudioNode(source = it, position = position, loop = true, apply = { player = this })
         }

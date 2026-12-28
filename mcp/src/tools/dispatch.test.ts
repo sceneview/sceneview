@@ -123,6 +123,14 @@ describe("tools library — dispatchTool", () => {
     expect(result.content[0]?.text).toMatch(/ModelNode/);
   });
 
+  it("shows both ways to color a shape when asked about one node", async () => {
+    const result = await dispatchTool("get_node_reference", { nodeType: "SphereNode" });
+    const text = result.content[0].text;
+    expect(text).toContain("SphereNode(color = Color.Red)");
+    expect(text).toContain("materialInstance: MaterialInstance? = null");
+    expect(text).toContain("from 4.88");
+  });
+
   it("wires generate_3d_model and surfaces the BYOK missing-key guidance", async () => {
     // Ensure the BYOK env var is absent so no network is attempted.
     const originalKey = process.env.TRIPO_API_KEY;
@@ -151,9 +159,9 @@ describe("tools library — dispatchTool", () => {
 });
 
 it("says which version a sample needs, next to a dependency that may be older", async () => {
-  // `onPartTap` came with 4.84: on 4.83.1 the sample did not compile, and nothing said so.
+  // ModelPart arrived in 4.84, but the marker now uses the color overload.
   const parts = await dispatchTool("get_sample", { scenario: "model-parts" });
-  expect(parts.content[0].text).toContain("- SceneView 4.84 or later: `onPartTap`");
+  expect(parts.content[0].text).toContain("- SceneView 4.88 or later for the marker color");
   const viewer = await dispatchTool("get_sample", { scenario: "model-viewer" });
   expect(viewer.content[0].text).not.toContain("or later:");
 });

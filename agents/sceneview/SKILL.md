@@ -401,10 +401,9 @@ Every other name: the "Imports" section of `llms.txt`.
    to those that play, so call `node.playingAnimations.clear()` first. For the others, rebuild:
    `key(value) { … }`. Each listing of `llms.txt` names its own ("Read once by").
 
-10. **Create each material once, in `remember`.** There is no `rememberMaterialInstance`: with
-    `val materialLoader = rememberMaterialLoader(engine)`, write
-    `remember(materialLoader) { materialLoader.createColorInstance(Color.Red, metallic = 0f, roughness = 0.4f) }`
-    and pass it as `materialInstance` to `CubeNode`, `SphereNode` or `PlaneNode`
+10. **Color shapes directly from 4.88.** Start with `SphereNode(color = Color.Red)`.
+    Use `metallic`, `roughness` and `reflectance` for the finish. SceneView handles animation,
+    transparency and cleanup. For a custom material pass `materialInstance` instead
     ([complete screen](references/recipes.md#shapes-and-colors)).
 
 ## Performance / hot paths

@@ -1892,6 +1892,23 @@ const RULES: Rule[] = [
             `The \`${call.name}\` composable takes no \`engine\`: \`SceneView { }\` provides it.`
           );
         }
+        if (isNode && call.names.includes("materialInstance") && parameters.has("color")) {
+          // ShapeNode also accepts a vertex color alongside a custom material.
+          const custom = call.overloads
+            .filter((overload) => overload.some((p) => p.name === "materialInstance"))
+            .flat();
+          const conflict = call.names.find(
+            (name) =>
+              ["color", "metallic", "roughness", "reflectance"].includes(name) &&
+              parameters.has(name) &&
+              !custom.some((p) => p.name === name)
+          );
+          if (custom.length && conflict) {
+            report(
+              `Use \`color = Color.Red\` on \`${call.name}\` or pass a custom \`materialInstance\` without \`${conflict}\`.`
+            );
+          }
+        }
         for (const name of call.names) {
           if (parameters.has(name) || (isNode && name === "engine")) continue;
           // Only deprecated overloads take these arguments. Their own rules explain the migration.

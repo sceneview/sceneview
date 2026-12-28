@@ -1404,30 +1404,11 @@ fun ViewNodeScreen() {
 
 ## Materials
 
-### Create a solid color material
+### Color a shape
 
-Use `materialLoader.createColorInstance()` to create a solid PBR color material
-(or `createUnlitColorInstance()` for a flat, unlit color). Use `colorOf()` to convert from Compose `Color`.
-
-```kotlin
-val engine = rememberEngine()
-val materialLoader = rememberMaterialLoader(engine)
-
-val redMaterial = remember(materialLoader) {
-    materialLoader.createColorInstance(colorOf(Color.Red))
-}
-
-val customMaterial = remember(materialLoader) {
-    materialLoader.createColorInstance(
-        colorOf(r = 0.2f, g = 0.6f, b = 1.0f, a = 1.0f)
-    )
-}
-```
-
-### Apply a material to geometry nodes
-
-Pass the `materialInstance` to any geometry node: `CubeNode`, `SphereNode`,
-`CylinderNode`, `PlaneNode`, `LineNode`, or `PathNode`.
+From 4.88, use `SphereNode(color = Color.Red)` in `SceneView` or `ARSceneView`.
+Change the color from state, including its alpha. SceneView updates and releases the material.
+For a polished metal, try `SphereNode(color = Color.LightGray, metallic = 1f, roughness = 0.15f)`.
 
 <div class="sv-node-demo" markdown="1">
 <div class="sv-node-demo__media" markdown="1">
@@ -1438,51 +1419,21 @@ Pass the `materialInstance` to any geometry node: `CubeNode`, `SphereNode`,
 <div class="sv-node-demo__code" markdown="1">
 
 ```kotlin
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import io.github.sceneview.SceneView
+import io.github.sceneview.math.Position
+import io.github.sceneview.math.Size
+
 @Composable
 fun MaterialDemoScreen() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-    val materialLoader = rememberMaterialLoader(engine)
-
-    val redMaterial = remember(materialLoader) {
-        materialLoader.createColorInstance(colorOf(Color.Red))
-    }
-    val blueMaterial = remember(materialLoader) {
-        materialLoader.createColorInstance(colorOf(Color.Blue))
-    }
-    val greenMaterial = remember(materialLoader) {
-        materialLoader.createColorInstance(colorOf(Color.Green))
-    }
-
-    SceneView(
-        modifier = Modifier.fillMaxSize(),
-        engine = engine,
-        modelLoader = modelLoader,
-        materialLoader = materialLoader
-    ) {
-        CubeNode(
-            size = Size(0.5f, 0.5f, 0.5f),
-            materialInstance = redMaterial,
-            position = Position(x = -1f, z = -2f)
-        )
-        SphereNode(
-            radius = 0.3f,
-            materialInstance = blueMaterial,
-            position = Position(x = 0f, z = -2f)
-        )
-        CylinderNode(
-            radius = 0.2f,
-            height = 0.8f,
-            materialInstance = greenMaterial,
-            position = Position(x = 1f, z = -2f)
-        )
-        PlaneNode(
-            size = Size(x = 5f, z = 5f),
-            materialInstance = remember(materialLoader) {
-                materialLoader.createColorInstance(colorOf(rgb = 0.3f))
-            },
-            position = Position(y = -0.5f)
-        )
+    SceneView(Modifier.fillMaxSize()) {
+        CubeNode(size = Size(0.5f), color = Color.Red, position = Position(x = -1f, z = -2f))
+        SphereNode(radius = 0.3f, color = Color.Blue, position = Position(z = -2f))
+        CylinderNode(radius = 0.2f, height = 0.8f, color = Color.Green, position = Position(x = 1f, z = -2f))
+        PlaneNode(size = Size(x = 5f, z = 5f), color = Color.DarkGray, position = Position(y = -0.5f))
     }
 }
 ```

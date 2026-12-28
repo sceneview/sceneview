@@ -108,12 +108,12 @@ private const val LABEL_FACING_DISTANCE = 100f
  *   `cameraPositionProvider`, so it foreshortens and turns with the geometry when you orbit.
  *
  * ```kotlin
- * SceneView(engine = engine, materialLoader = materialLoader) {
+ * SceneView {
  *     TubeNode(
  *         points = catmullRomSpline(controlPoints, segments = 24),
  *         radius = 0.011f,
  *         closed = true,
- *         materialInstance = rememberMaterialInstance(materialLoader, color),
+ *         color = Color.Blue,
  *     )
  *     TextNode(
  *         text = "Spline · 4.23 m",
@@ -295,13 +295,6 @@ fun LinesPathsDemo(onBack: () -> Unit) {
         val studioEnvironment = rememberEnvironment(environmentLoader, isOpaque = false)
         val cameraNode = rememberCameraNode(engine) { focalLength = LinesPathsScene.FOCAL_LENGTH_MM }
 
-        val routeMaterial = rememberMaterialInstance(
-            materialLoader,
-            routeColor,
-            metallic = if (isDark) 0.05f else 0.14f,
-            roughness = 0.20f,
-            reflectance = 0.68f,
-        )
         val markerMaterial = rememberMaterialInstance(
             materialLoader,
             if (isDark) MARKER_DARK else MARKER_LIGHT,
@@ -429,7 +422,10 @@ fun LinesPathsDemo(onBack: () -> Unit) {
                         radius = strokeRadius,
                         radialSegments = LinesPathsScene.TUBE_SEGMENTS,
                         closed = true,
-                        materialInstance = routeMaterial,
+                        color = routeColor,
+                        metallic = if (isDark) 0.05f else 0.14f,
+                        roughness = 0.20f,
+                        reflectance = 0.68f,
                         apply = { isShadowCaster = true },
                     )
 

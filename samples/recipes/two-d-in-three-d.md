@@ -8,7 +8,7 @@
 
 ## Android (Kotlin + Jetpack Compose)
 
-Needs SceneView 4.87 or later for `ViewNode { … }`.
+Needs SceneView 4.88 or later for `color`. `ViewNode { … }` is available from 4.87.
 
 Tap **Use gold** to change the sphere's finish. Drag to orbit and the button stays
 above the sphere, facing you. Pinch to zoom and the button grows with the sphere.
@@ -38,11 +38,11 @@ fun FinishPicker() {
         modifier = Modifier.fillMaxSize(),
         stage = SceneStage.Studio,
     ) {
-        val blue = remember(materialLoader) { materialLoader.createColorInstance(Color(0xFF1346D1)) }
-        val gold = remember(materialLoader) {
-            materialLoader.createColorInstance(Color(0xFFFFB443), metallic = 0.8f)
-        }
-        SphereNode(radius = 0.32f, materialInstance = if (golden) gold else blue)
+        SphereNode(
+            radius = 0.32f,
+            color = if (golden) Color(0xFFFFB443) else Color(0xFF1346D1),
+            metallic = if (golden) 0.8f else 0f,
+        )
         ViewNode(position = Position(y = 0.55f)) {
             Button(onClick = { golden = !golden }, modifier = Modifier.size(160.dp, 56.dp)) {
                 Text(if (golden) "Use blue" else "Use gold")

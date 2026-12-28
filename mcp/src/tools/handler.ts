@@ -147,7 +147,18 @@ function referenceOf(asked: string): string | undefined {
   if (signature && !declared.test(section?.content ?? "")) {
     lines.push("```kotlin", signature, "```", ``);
   }
-  if (section) return [...lines, section.content].join("\n");
+  if (section) {
+    lines.push(section.content);
+    // The color and custom-material overloads share one guide across all shapes.
+    if (
+      heading.endsWith("Node") &&
+      section.content.includes("color: androidx.compose.ui.graphics.Color,")
+    ) {
+      const guide = findNodeSection(NODE_SECTIONS, "Colored shapes");
+      if (guide) lines.push("", guide.content);
+    }
+    return lines.join("\n");
+  }
 
   const android = findMentions(ANDROID_DOCS, name);
   const mentions = android.length || signature ? android : findMentions(LLMS_TXT, name);

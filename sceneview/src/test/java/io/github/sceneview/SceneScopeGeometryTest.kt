@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
 import com.google.android.filament.Engine
 import com.google.android.filament.IndexBuffer
 import com.google.android.filament.MaterialInstance
@@ -22,7 +23,9 @@ import io.github.sceneview.geometries.Geometry
 import io.github.sceneview.loaders.EnvironmentLoader
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.loaders.ModelLoader
+import io.github.sceneview.material.materialOrNull
 import io.github.sceneview.math.Position
+import io.github.sceneview.math.Position2
 import io.github.sceneview.math.Scale
 import io.github.sceneview.math.Size
 import io.github.sceneview.node.CubeNode
@@ -83,10 +86,152 @@ class SceneScopeGeometryTest {
     @Implements(Engine::class)
     class RecordingEngine : ShadowFilamentEngine() {
         val released = mutableListOf<Any>()
+        val stillBound = mutableListOf<Long>()
 
         @Implementation fun destroyVertexBuffer(buffer: VertexBuffer) { released += buffer }
         @Implementation fun destroyIndexBuffer(buffer: IndexBuffer) { released += buffer }
-        @Implementation fun destroyMaterialInstance(instance: MaterialInstance) { released += instance }
+        @Implementation fun destroyMaterialInstance(instance: MaterialInstance) {
+            released += instance
+            if (TextNodeTextureUpdateTest.Gpu.renderables.values.any { instance.nativeObject in it.materials.values }) {
+                stillBound += instance.nativeObject
+            }
+        }
+    }
+
+    @Test
+    @Config(shadows = [SleepingSceneWakesTest.SceneEntities::class])
+    fun `a sleeping sphere changes color and finish in place and switches shaders before release`() = runTest {
+        var tint by mutableStateOf(Color.Red)
+        var polish by mutableStateOf(0f)
+        var builds = 0
+        val composition = HeadlessComposition(this) {
+            scope.SphereNode(
+                color = tint,
+                metallic = polish,
+                roughness = 1f - polish,
+                reflectance = 0.5f + polish / 2f,
+                apply = { builds++ }
+            ) {
+                CubeNode(materialInstance = material)
+            }
+        }
+        val sphere = scope._nodes.single() as GeometryNode
+        val child = sphere.childNodes.single()
+        val scene = Scene.wrap(1L)
+        val gate = FrameRateGate()
+        val invalidator = RenderInvalidator().apply { attach(gate) }
+        SceneRenderInvalidators.register(scene, invalidator)
+        EngineRenderInvalidators.register(engine, invalidator)
+        scene.addEntities(intArrayOf(sphere.entity))
+        sphere.attachedScene = scene
+        var time = 0L
+        fun park() {
+            repeat(60) {
+                time += 100_000_000L
+                if (gate.shouldRender(false, time)) gate.didRender(time)
+            }
+            assertTrue(gate.isSettled)
+        }
+        val first = sphere.materialInstance
+        val opaque = first.materialOrNull
+        val finish = TextNodeTextureUpdateTest.Gpu.finish
+        assertEquals(0.5f, finish[first.nativeObject to "reflectance"])
+        try {
+            park()
+            tint = Color.Blue
+            composition.frame()
+            assertTrue("color wakes the scene", gate.isDirty)
+            park()
+            polish = 0.75f
+            composition.frame()
+            assertTrue("finish wakes the scene", gate.isDirty)
+            assertEquals(0.75f, finish[first.nativeObject to "metallic"])
+            assertEquals(0.25f, finish[first.nativeObject to "roughness"])
+            assertEquals(0.875f, finish[first.nativeObject to "reflectance"])
+            repeat(20) {
+                tint = Color(it / 20f, 0f, 1f)
+                composition.frame()
+                assertEquals(first.nativeObject, sphere.materialInstance.nativeObject)
+            }
+            assertTrue(released.isEmpty())
+            park()
+            tint = Color.Cyan.copy(alpha = 0.5f)
+            composition.frame()
+            assertTrue("switching to a transparent material wakes the scene", gate.isDirty)
+            val transparent = sphere.materialInstance
+            assertTrue(opaque !== transparent.materialOrNull)
+            assertEquals(0.75f, finish[transparent.nativeObject to "metallic"])
+            assertFalse(scope.materialLoader.tracks(first))
+            assertTrue(scope.materialLoader.tracks(transparent))
+            tint = Color.Blue.copy(alpha = 0.2f)
+            composition.frame()
+            assertEquals(transparent.nativeObject, sphere.materialInstance.nativeObject)
+            tint = Color.White
+            composition.frame()
+            assertFalse(scope.materialLoader.tracks(transparent))
+            assertEquals(2, released.size)
+            assertSame(opaque, sphere.materialInstance.materialOrNull)
+            assertSame(sphere, scope._nodes.single())
+            assertSame(child, sphere.childNodes.single())
+            assertEquals(1, builds)
+        } finally {
+            sphere.attachedScene = null
+            SceneRenderInvalidators.unregister(scene, invalidator)
+            EngineRenderInvalidators.unregister(engine, invalidator)
+            composition.dispose()
+        }
+        assertEquals(3, released.filterIsInstance<MaterialInstance>().size)
+        assertTrue(Shadow.extract<RecordingEngine>(engine).stillBound.isEmpty())
+        assertTrue(scope.materialLoader.tracks(material))
+    }
+
+    @Test
+    fun `each colored shape owns one material even for identical colors`() = runTest {
+        val outline = listOf(Position2(0f, 0f), Position2(1f, 0f), Position2(0f, 1f))
+        val composition = HeadlessComposition(this) {
+            with(scope) {
+                CubeNode(color = Color.Red)
+                SphereNode(color = Color.Red)
+                CylinderNode(color = Color.Red)
+                ConeNode(color = Color.Red)
+                TorusNode(color = Color.Red)
+                CapsuleNode(color = Color.Red)
+                PlaneNode(color = Color.Red)
+                ShapeNode(polygonPath = outline, color = Color.Red)
+                TubeNode(color = Color.Red)
+                LineNode(color = Color.Red)
+                PathNode(color = Color.Red)
+                val triangle = rememberGeometry(
+                    outline.map { Geometry.Vertex(Position(it.x, it.y)) }, listOf(0, 1, 2)
+                )
+                GeometryNode(triangle, color = Color.Red)
+            }
+        }
+        val instances = scope._nodes.map { (it as GeometryNode).materialInstance }
+        val paints = instances.map { it.nativeObject }.toSet()
+        instances.take(9).forEach {
+            assertEquals(0f, TextNodeTextureUpdateTest.Gpu.finish[it.nativeObject to "metallic"])
+        }
+        instances.takeLast(3).forEach { assertSame(material.materialOrNull, it.materialOrNull) }
+        assertEquals(12, paints.size)
+        composition.dispose()
+        assertEquals(paints, released.filterIsInstance<MaterialInstance>().map { it.nativeObject }.toSet())
+    }
+
+    @Test
+    fun `abandoning a colored node releases its material before the loader goes away`() = runTest {
+        val recomposer = Recomposer(backgroundScope.coroutineContext)
+        val composition = PausableComposition(NoNodes(), recomposer)
+        try {
+            val pending = composition.setPausableContent { scope.CubeNode(color = Color.Blue) }
+            assertTrue(pending.resume { false })
+            pending.cancel()
+        } finally {
+            composition.dispose()
+            recomposer.cancel()
+        }
+        assertEquals(1, released.filterIsInstance<MaterialInstance>().size)
+        assertTrue(Shadow.extract<RecordingEngine>(engine).stillBound.isEmpty())
     }
 
     @Test

@@ -8,6 +8,8 @@
 
 ## Android (Kotlin + Jetpack Compose)
 
+Needs SceneView 4.88 or later for `color`.
+
 Draw a circle. Tap Orbit, drag until the circle looks like a line, then tap Draw and add a second circle. Orbit again to see the two rings cross in space.
 
 ```kotlin
@@ -66,11 +68,10 @@ fun Sketchpad() {
                 autoCenterContent = false,
                 stage = SceneStage(framing = false, groundShadow = false),
             ) {
-                val ink = remember(materialLoader) { materialLoader.createColorInstance(Color(0xFF1346D1)) }
                 for (points in strokes) {
                     if (points.size >= 2) TubeNode(
                         points = points, radius = 0.012f, capStyle = Tube.CapStyle.Round,
-                        capacity = 256, materialInstance = ink,
+                        capacity = 256, color = Color(0xFF1346D1),
                     )
                 }
             }

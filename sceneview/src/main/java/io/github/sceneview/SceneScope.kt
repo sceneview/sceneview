@@ -48,6 +48,9 @@ import io.github.sceneview.geometries.UvScale
 import io.github.sceneview.loaders.EnvironmentLoader
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.loaders.ModelLoader
+import io.github.sceneview.material.kMaterialDefaultMetallic
+import io.github.sceneview.material.kMaterialDefaultReflectance
+import io.github.sceneview.material.kMaterialDefaultRoughness
 import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
@@ -122,6 +125,10 @@ annotation class SceneDsl
  *     LightNode(type = LightManager.Type.DIRECTIONAL)
  * }
  * ```
+ *
+ * Pass a Compose color directly to a shape, e.g. `SphereNode(color = Color.Red)`.
+ * SceneView owns that material. Color and finish follow state, including changes to alpha.
+ * Pass `materialInstance` instead for a shared or custom material you own.
  *
  * **Naming convention:** Composable functions in this scope (e.g. `ModelNode`, `CubeNode`) share
  * their names with the underlying imperative node classes they wrap (e.g. `io.github.sceneview.node.ModelNode`).
@@ -565,6 +572,27 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         NodeLifecycle(node, content)
     }
 
+    /** A lit box in a Compose [color]. The material follows state and is released on exit. */
+    @Composable
+    @NonSkippableComposable
+    fun CubeNode(
+        size: Size = Cube.DEFAULT_SIZE,
+        center: Position = Cube.DEFAULT_CENTER,
+        color: androidx.compose.ui.graphics.Color,
+        metallic: Float = kMaterialDefaultMetallic,
+        roughness: Float = kMaterialDefaultRoughness,
+        reflectance: Float = kMaterialDefaultReflectance,
+        position: Position = Position(x = 0f),
+        rotation: Rotation = Rotation(x = 0f),
+        scale: Scale = Scale(1f),
+        apply: CubeNodeImpl.() -> Unit = {},
+        content: (@Composable NodeScope.() -> Unit)? = null
+    ) {
+        ColoredShape(color, metallic, roughness, reflectance, apply = apply) { material, initialize ->
+            CubeNode(size, center, material, position, rotation, scale, initialize, content)
+        }
+    }
+
     // ── SphereNode ────────────────────────────────────────────────────────────────────────────────
 
     /**
@@ -611,6 +639,32 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         MaterialEffect(node, materialInstance)
         TransformEffects(node, position, rotation, scale)
         NodeLifecycle(node, content)
+    }
+
+    /** A lit sphere, e.g. `SphereNode(color = Color.Red, metallic = 1f, roughness = 0.2f)`. */
+    @Composable
+    @NonSkippableComposable
+    fun SphereNode(
+        radius: Float = Sphere.DEFAULT_RADIUS,
+        center: Position = Sphere.DEFAULT_CENTER,
+        stacks: Int = Sphere.DEFAULT_STACKS,
+        slices: Int = Sphere.DEFAULT_SLICES,
+        color: androidx.compose.ui.graphics.Color,
+        metallic: Float = kMaterialDefaultMetallic,
+        roughness: Float = kMaterialDefaultRoughness,
+        reflectance: Float = kMaterialDefaultReflectance,
+        position: Position = Position(x = 0f),
+        rotation: Rotation = Rotation(x = 0f),
+        scale: Scale = Scale(1f),
+        apply: SphereNodeImpl.() -> Unit = {},
+        content: (@Composable NodeScope.() -> Unit)? = null
+    ) {
+        ColoredShape(color, metallic, roughness, reflectance, apply = apply) { material, initialize ->
+            SphereNode(
+                radius, center, stacks, slices,
+                material, position, rotation, scale, initialize, content
+            )
+        }
     }
 
     // ── CylinderNode ──────────────────────────────────────────────────────────────────────────────
@@ -663,6 +717,32 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         NodeLifecycle(node, content)
     }
 
+    /** A lit cylinder in a Compose [color]. The material follows state and is released on exit. */
+    @Composable
+    @NonSkippableComposable
+    fun CylinderNode(
+        radius: Float = Cylinder.DEFAULT_RADIUS,
+        height: Float = Cylinder.DEFAULT_HEIGHT,
+        center: Position = Cylinder.DEFAULT_CENTER,
+        sideCount: Int = Cylinder.DEFAULT_SIDE_COUNT,
+        color: androidx.compose.ui.graphics.Color,
+        metallic: Float = kMaterialDefaultMetallic,
+        roughness: Float = kMaterialDefaultRoughness,
+        reflectance: Float = kMaterialDefaultReflectance,
+        position: Position = Position(x = 0f),
+        rotation: Rotation = Rotation(x = 0f),
+        scale: Scale = Scale(1f),
+        apply: CylinderNodeImpl.() -> Unit = {},
+        content: (@Composable NodeScope.() -> Unit)? = null
+    ) {
+        ColoredShape(color, metallic, roughness, reflectance, apply = apply) { material, initialize ->
+            CylinderNode(
+                radius, height, center, sideCount,
+                material, position, rotation, scale, initialize, content
+            )
+        }
+    }
+
     // ── ConeNode ─────────────────────────────────────────────────────────────────────────────────
 
     /**
@@ -709,6 +789,32 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         MaterialEffect(node, materialInstance)
         TransformEffects(node, position, rotation, scale)
         NodeLifecycle(node, content)
+    }
+
+    /** A lit cone in a Compose [color]. The material follows state and is released on exit. */
+    @Composable
+    @NonSkippableComposable
+    fun ConeNode(
+        radius: Float = Cone.DEFAULT_RADIUS,
+        height: Float = Cone.DEFAULT_HEIGHT,
+        center: Position = Cone.DEFAULT_CENTER,
+        sideCount: Int = Cone.DEFAULT_SIDE_COUNT,
+        color: androidx.compose.ui.graphics.Color,
+        metallic: Float = kMaterialDefaultMetallic,
+        roughness: Float = kMaterialDefaultRoughness,
+        reflectance: Float = kMaterialDefaultReflectance,
+        position: Position = Position(x = 0f),
+        rotation: Rotation = Rotation(x = 0f),
+        scale: Scale = Scale(1f),
+        apply: ConeNodeImpl.() -> Unit = {},
+        content: (@Composable NodeScope.() -> Unit)? = null
+    ) {
+        ColoredShape(color, metallic, roughness, reflectance, apply = apply) { material, initialize ->
+            ConeNode(
+                radius, height, center, sideCount,
+                material, position, rotation, scale, initialize, content
+            )
+        }
     }
 
     // ── TorusNode ────────────────────────────────────────────────────────────────────────────────
@@ -765,6 +871,33 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         NodeLifecycle(node, content)
     }
 
+    /** A lit torus in a Compose [color]. The material follows state and is released on exit. */
+    @Composable
+    @NonSkippableComposable
+    fun TorusNode(
+        majorRadius: Float = Torus.DEFAULT_MAJOR_RADIUS,
+        minorRadius: Float = Torus.DEFAULT_MINOR_RADIUS,
+        center: Position = Torus.DEFAULT_CENTER,
+        majorSegments: Int = Torus.DEFAULT_MAJOR_SEGMENTS,
+        minorSegments: Int = Torus.DEFAULT_MINOR_SEGMENTS,
+        color: androidx.compose.ui.graphics.Color,
+        metallic: Float = kMaterialDefaultMetallic,
+        roughness: Float = kMaterialDefaultRoughness,
+        reflectance: Float = kMaterialDefaultReflectance,
+        position: Position = Position(x = 0f),
+        rotation: Rotation = Rotation(x = 0f),
+        scale: Scale = Scale(1f),
+        apply: TorusNodeImpl.() -> Unit = {},
+        content: (@Composable NodeScope.() -> Unit)? = null
+    ) {
+        ColoredShape(color, metallic, roughness, reflectance, apply = apply) { material, initialize ->
+            TorusNode(
+                majorRadius, minorRadius, center, majorSegments, minorSegments,
+                material, position, rotation, scale, initialize, content
+            )
+        }
+    }
+
     // ── CapsuleNode ──────────────────────────────────────────────────────────────────────────────
 
     /**
@@ -819,6 +952,33 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         NodeLifecycle(node, content)
     }
 
+    /** A lit capsule in a Compose [color]. The material follows state and is released on exit. */
+    @Composable
+    @NonSkippableComposable
+    fun CapsuleNode(
+        radius: Float = Capsule.DEFAULT_RADIUS,
+        height: Float = Capsule.DEFAULT_HEIGHT,
+        center: Position = Capsule.DEFAULT_CENTER,
+        capStacks: Int = Capsule.DEFAULT_CAP_STACKS,
+        sideSlices: Int = Capsule.DEFAULT_SIDE_SLICES,
+        color: androidx.compose.ui.graphics.Color,
+        metallic: Float = kMaterialDefaultMetallic,
+        roughness: Float = kMaterialDefaultRoughness,
+        reflectance: Float = kMaterialDefaultReflectance,
+        position: Position = Position(x = 0f),
+        rotation: Rotation = Rotation(x = 0f),
+        scale: Scale = Scale(1f),
+        apply: CapsuleNodeImpl.() -> Unit = {},
+        content: (@Composable NodeScope.() -> Unit)? = null
+    ) {
+        ColoredShape(color, metallic, roughness, reflectance, apply = apply) { material, initialize ->
+            CapsuleNode(
+                radius, height, center, capStacks, sideSlices,
+                material, position, rotation, scale, initialize, content
+            )
+        }
+    }
+
     // ── PlaneNode ─────────────────────────────────────────────────────────────────────────────────
 
     /**
@@ -864,6 +1024,32 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         MaterialEffect(node, materialInstance)
         TransformEffects(node, position, rotation, scale)
         NodeLifecycle(node, content)
+    }
+
+    /** A lit quad in a Compose [color]. The material follows state and is released on exit. */
+    @Composable
+    @NonSkippableComposable
+    fun PlaneNode(
+        size: Size = Plane.DEFAULT_SIZE,
+        center: Position = Plane.DEFAULT_CENTER,
+        normal: Direction = Plane.DEFAULT_NORMAL,
+        uvScale: UvScale = UvScale(1.0f),
+        color: androidx.compose.ui.graphics.Color,
+        metallic: Float = kMaterialDefaultMetallic,
+        roughness: Float = kMaterialDefaultRoughness,
+        reflectance: Float = kMaterialDefaultReflectance,
+        position: Position = Position(x = 0f),
+        rotation: Rotation = Rotation(x = 0f),
+        scale: Scale = Scale(1f),
+        apply: PlaneNodeImpl.() -> Unit = {},
+        content: (@Composable NodeScope.() -> Unit)? = null
+    ) {
+        ColoredShape(color, metallic, roughness, reflectance, apply = apply) { material, initialize ->
+            PlaneNode(
+                size, center, normal, uvScale,
+                material, position, rotation, scale, initialize, content
+            )
+        }
     }
 
     /**
@@ -1574,11 +1760,10 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      *
      * ```kotlin
      * SceneView {
-     *     val mat = remember(materialLoader) { materialLoader.createColorInstance(Color.Red) }
      *     LineNode(
      *         start = Position(0f, 0f, 0f),
      *         end   = Position(1f, 0f, 0f),
-     *         materialInstance = mat
+     *         color = Color.Red
      *     )
      * }
      * ```
@@ -1617,6 +1802,23 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         NodeLifecycle(node, content)
     }
 
+    /** An unlit hairline in a Compose [color]. For a thicker stroke use [TubeNode]. */
+    @Composable
+    fun LineNode(
+        start: Position = io.github.sceneview.geometries.Line.DEFAULT_START,
+        end: Position = io.github.sceneview.geometries.Line.DEFAULT_END,
+        color: androidx.compose.ui.graphics.Color,
+        position: Position = Position(x = 0f),
+        rotation: Rotation = Rotation(x = 0f),
+        scale: Scale = Scale(1f),
+        apply: LineNodeImpl.() -> Unit = {},
+        content: (@Composable NodeScope.() -> Unit)? = null
+    ) {
+        ColoredShape(color, unlit = true, apply = apply) { material, initialize ->
+            LineNode(start, end, material, position, rotation, scale, initialize, content)
+        }
+    }
+
     // ── PathNode ──────────────────────────────────────────────────────────────────────────────────
 
     /**
@@ -1627,11 +1829,10 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      *
      * ```kotlin
      * SceneView {
-     *     val mat = remember(materialLoader) { materialLoader.createColorInstance(Color.Green) }
      *     PathNode(
      *         points = spiralPoints,
      *         closed = false,
-     *         materialInstance = mat
+     *         color = Color.Green
      *     )
      * }
      * ```
@@ -1670,6 +1871,23 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         NodeLifecycle(node, content)
     }
 
+    /** An unlit path in a Compose [color]. For a thicker stroke use [TubeNode]. */
+    @Composable
+    fun PathNode(
+        points: List<Position> = io.github.sceneview.geometries.Path.DEFAULT_POINTS,
+        closed: Boolean = false,
+        color: androidx.compose.ui.graphics.Color,
+        position: Position = Position(x = 0f),
+        rotation: Rotation = Rotation(x = 0f),
+        scale: Scale = Scale(1f),
+        apply: PathNodeImpl.() -> Unit = {},
+        content: (@Composable NodeScope.() -> Unit)? = null
+    ) {
+        ColoredShape(color, unlit = true, apply = apply) { material, initialize ->
+            PathNode(points, closed, material, position, rotation, scale, initialize, content)
+        }
+    }
+
     // ── TubeNode ─────────────────────────────────────────────────────────────────────────────────
 
     /**
@@ -1682,14 +1900,11 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      *
      * ```kotlin
      * SceneView {
-     *     val mat = remember(materialLoader) {
-     *         materialLoader.createColorInstance(Color(0.16f, 0.44f, 0.96f))
-     *     }
      *     TubeNode(
      *         points = catmullRomSpline(controlPoints, segments = 24),
      *         radius = 0.015f,
      *         closed = true,
-     *         materialInstance = mat
+     *         color = Color(0.16f, 0.44f, 0.96f)
      *     )
      * }
      * ```
@@ -1753,6 +1968,34 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         MaterialEffect(node, materialInstance)
         TransformEffects(node, position, rotation, scale)
         NodeLifecycle(node, content)
+    }
+
+    /** A lit tube in a Compose [color]. The material follows state and is released on exit. */
+    @Composable
+    fun TubeNode(
+        points: List<Position> = Tube.DEFAULT_POINTS,
+        radius: Float = Tube.DEFAULT_RADIUS,
+        radialSegments: Int = Tube.DEFAULT_RADIAL_SEGMENTS,
+        closed: Boolean = Tube.DEFAULT_CLOSED,
+        capStyle: Tube.CapStyle = Tube.DEFAULT_CAP_STYLE,
+        radii: List<Float>? = null,
+        capacity: Int = 0,
+        color: androidx.compose.ui.graphics.Color,
+        metallic: Float = kMaterialDefaultMetallic,
+        roughness: Float = kMaterialDefaultRoughness,
+        reflectance: Float = kMaterialDefaultReflectance,
+        position: Position = Position(x = 0f),
+        rotation: Rotation = Rotation(x = 0f),
+        scale: Scale = Scale(1f),
+        apply: TubeNodeImpl.() -> Unit = {},
+        content: (@Composable NodeScope.() -> Unit)? = null
+    ) {
+        ColoredShape(color, metallic, roughness, reflectance, apply = apply) { material, initialize ->
+            TubeNode(
+                points, radius, radialSegments, closed, capStyle, radii, capacity,
+                material, position, rotation, scale, initialize, content
+            )
+        }
     }
 
     /**
@@ -1854,6 +2097,23 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         MaterialEffect(node, materialInstance)
         TransformEffects(node, position, rotation, scale)
         NodeLifecycle(node, content)
+    }
+
+    /** An unlit [color] for every submesh, including geometry without normals. */
+    @Composable
+    @NonSkippableComposable
+    fun GeometryNode(
+        geometry: Geometry,
+        color: androidx.compose.ui.graphics.Color,
+        position: Position = Position(x = 0f),
+        rotation: Rotation = Rotation(x = 0f),
+        scale: Scale = Scale(1f),
+        apply: GeometryNodeImpl.() -> Unit = {},
+        content: (@Composable NodeScope.() -> Unit)? = null
+    ) {
+        ColoredShape(color, unlit = true, apply = apply) { material, initialize ->
+            GeometryNode(geometry, material, position, rotation, scale, initialize, content)
+        }
     }
 
     // Keep a remembered geometry alive with no nodes, and a node's next geometry alive until
@@ -2123,7 +2383,6 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      *
      * ```kotlin
      * SceneView {
-     *     val mat = remember(materialLoader) { materialLoader.createColorInstance(Color.Blue) }
      *     ShapeNode(
      *         polygonPath = listOf(
      *             Position2(-0.5f, -0.5f),
@@ -2131,7 +2390,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      *             Position2( 0.5f,  0.5f),
      *             Position2(-0.5f,  0.5f)
      *         ),
-     *         materialInstance = mat,
+     *         color = Color.Blue,
      *         position = Position(0f, 0f, -2f)
      *     )
      * }
@@ -2145,7 +2404,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * @param normal           Shading normal assigned to every vertex. Default +Z. It does not rotate
      *                         the mesh, which always lies in the local XY plane: use [rotation].
      * @param uvScale          UV texture coordinate scale.
-     * @param color            Optional vertex colour.
+     * @param color            Optional vertex color for a custom material that reads it.
      * @param materialInstance The material instance to apply.
      * @param position         World-space position.
      * @param rotation         World-space rotation (Euler angles in degrees).
@@ -2195,6 +2454,32 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
         NodeLifecycle(node, content)
     }
 
+    /** A lit polygon. The Compose [color] sets its material, leaving the vertex data alone. */
+    @Composable
+    fun ShapeNode(
+        polygonPath: List<Position2> = listOf(),
+        polygonHoles: List<Int> = listOf(),
+        delaunayPoints: List<Position2> = listOf(),
+        normal: Direction = io.github.sceneview.geometries.Shape.DEFAULT_NORMAL,
+        uvScale: UvScale = UvScale(1.0f),
+        color: androidx.compose.ui.graphics.Color,
+        metallic: Float = kMaterialDefaultMetallic,
+        roughness: Float = kMaterialDefaultRoughness,
+        reflectance: Float = kMaterialDefaultReflectance,
+        position: Position = Position(x = 0f),
+        rotation: Rotation = Rotation(x = 0f),
+        scale: Scale = Scale(1f),
+        apply: ShapeNodeImpl.() -> Unit = {},
+        content: (@Composable NodeScope.() -> Unit)? = null
+    ) {
+        ColoredShape(color, metallic, roughness, reflectance, apply = apply) { material, initialize ->
+            ShapeNode(
+                polygonPath, polygonHoles, delaunayPoints, normal, uvScale, null,
+                material, position, rotation, scale, initialize, content
+            )
+        }
+    }
+
     // ── PhysicsNode ──────────────────────────────────────────────────────────────────────────────────
 
     /**
@@ -2205,11 +2490,10 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      *
      * ```kotlin
      * SceneView {
-     *     val mat = remember(materialLoader) { materialLoader.createColorInstance(Color.Red) }
      *     var sphereNode by remember { mutableStateOf<io.github.sceneview.node.SphereNode?>(null) }
      *     SphereNode(
      *         radius = 0.15f,
-     *         materialInstance = mat,
+     *         color = Color.Red,
      *         position = Position(0f, 3f, -2f),
      *         apply = { sphereNode = this }
      *     )

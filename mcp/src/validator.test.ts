@@ -1278,6 +1278,47 @@ describe("symbols/deprecated-parameter", () => {
 describe("symbols/unknown-parameter", () => {
   const RULE = "symbols/unknown-parameter";
 
+  it("accepts Compose colors on shapes and still checks the chosen material", () => {
+    for (const shape of [
+      "Cube",
+      "Sphere",
+      "Cylinder",
+      "Cone",
+      "Torus",
+      "Capsule",
+      "Plane",
+      "Tube",
+    ]) {
+      expect(
+        validateCode(
+          `SceneView { ${shape}Node(color = Color.Red, metallic = 1f, roughness = 0.2f) }`
+        )
+      ).toEqual([]);
+    }
+    expect(
+      validateCode(`ARSceneView {
+      ShapeNode(polygonPath = outline, color = Color.Blue)
+      LineNode(color = Color.White)
+      PathNode(points = route, color = tint)
+      GeometryNode(mesh, color = Color.Red)
+      SphereNode(materialInstance = paint)
+    }`)
+    ).toEqual([]);
+    expect(
+      hasRule("SceneView { SphereNode(materialInstance = paint, color = Color.Red) }", RULE)
+    ).toBe(true);
+    expect(hasRule("SceneView { CubeNode(materialInstance = paint, metallic = 1f) }", RULE)).toBe(
+      true
+    );
+    expect(
+      hasRule("SceneView { ShapeNode(materialInstance = paint, color = vertexColor) }", RULE)
+    ).toBe(false);
+    expect(hasRule("SceneView { SphereNode(colour = Color.Red) }", RULE)).toBe(true);
+    expect(hasRule("SceneView { SphereNode(roughness = 1f) }", "symbols/missing-argument")).toBe(
+      true
+    );
+  });
+
   it("fires on a named argument the composable does not have", () => {
     const issue = validateCode(`SceneView { ModelNode(modelInstance = model, onTap = { }) }`).find(
       (i) => i.rule === RULE
