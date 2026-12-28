@@ -1,15 +1,25 @@
 package io.github.sceneview
 
+import androidx.compose.ui.platform.AndroidUiDispatcher
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.sceneview.core.splat.SplatCloud
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Size
 import io.github.sceneview.node.CubeNode
+import io.github.sceneview.node.ModelNode
 import io.github.sceneview.node.Node
 import io.github.sceneview.node.ShadowGroundNode
 import io.github.sceneview.node.SplatNode
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -112,6 +122,54 @@ class StageGroundTest {
         val shadow = shadowsUnder(cube(y = 0.2f), ground).single()
 
         assertEquals("the ground is under the cube", 0f, shadow.worldPosition.y, NEAR)
+    }
+
+    @Test
+    fun aSceneAtRestWakesNobodyUntilItsNextFrame() = runBlocking {
+        val scan = withContext(Dispatchers.Main) {
+            scan(scaleToUnits = 1f, centerOrigin = Position(0f, -1f, 0f)).also { shadowsUnder(it) }
+        }
+        val ground = grounds.last()
+        val job = launch(AndroidUiDispatcher.Main) { ground.keepSilhouettes() }
+        try {
+            val asleep = looksOnceAsleep(ground)
+            assertNotNull("a scene at rest is still looked at", asleep)
+
+            withContext(Dispatchers.Main) { ground.follow(listOf(scan)) }
+
+            val awake = withTimeoutOrNull(10_000) { while (ground.looks == asleep) delay(50) }
+            assertNotNull("a frame wakes it", awake)
+        } finally {
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test
+    fun aSceneEmptiedBeforeItSettlesSleepsToo() = runBlocking {
+        val ground = withContext(Dispatchers.Main) {
+            val model = ModelNode(rule.modelLoader.createModelInstance("unit_cube_1m.glb"))
+            assertEquals("the model has its shadow", 1, shadowsUnder(model).size)
+            // What the stage does when the last object leaves: nothing is framed any more.
+            grounds.last().hide()
+            model.destroy()
+            grounds.last()
+        }
+        val job = launch(AndroidUiDispatcher.Main) { ground.keepSilhouettes() }
+        try {
+            assertNotNull("an empty scene is still looked at", looksOnceAsleep(ground))
+        } finally {
+            job.cancelAndJoin()
+        }
+    }
+
+    /** How often [ground] looked at its objects once it left them alone for a second, or null. */
+    private suspend fun looksOnceAsleep(ground: StageGround): Int? = withTimeoutOrNull(15_000) {
+        var looks = 0
+        while (looks == 0 || looks != ground.looks) {
+            looks = ground.looks
+            delay(1_000)
+        }
+        looks
     }
 
     private companion object {
