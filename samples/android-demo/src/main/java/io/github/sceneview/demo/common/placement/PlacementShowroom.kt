@@ -1,5 +1,3 @@
-@file:OptIn(io.github.sceneview.ExperimentalSceneViewApi::class)
-
 package io.github.sceneview.demo.common.placement
 
 import androidx.compose.foundation.Image
@@ -33,16 +31,16 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.SceneScope
+import io.github.sceneview.SceneStage
 import io.github.sceneview.SceneView
-import io.github.sceneview.SurfaceType
 import io.github.sceneview.demo.common.ModelRetry
+import io.github.sceneview.demo.common.rememberModelDemoEnvironment
 import io.github.sceneview.demo.common.rememberModelSelection
 import io.github.sceneview.demo.demos.internal.DemoMath
 import io.github.sceneview.demo.theme.demoAccent
 import io.github.sceneview.demo.theme.demoDarkTheme
 import io.github.sceneview.demo.ui.explore.components.AsyncNetworkImage
 import io.github.sceneview.demo.ui.viewer.ShowroomMath
-import io.github.sceneview.environment.rememberHDREnvironment
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
 import io.github.sceneview.math.Scale
@@ -51,7 +49,6 @@ import io.github.sceneview.node.ContactShadowContext
 import io.github.sceneview.rememberCameraManipulator
 import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberEnvironment
 import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberRenderInvalidator
@@ -122,14 +119,11 @@ private fun BoxScope.LivePlacementShowroom(
     val modelLoader = rememberModelLoader(engine)
     val environmentLoader = rememberEnvironmentLoader(engine)
     val renderInvalidator = rememberRenderInvalidator()
-    val hdrPath = ShowroomMath.hdrPath(dark)
-    val studio = rememberHDREnvironment(environmentLoader, hdrPath, createSkybox = false)
-    val litHdrPath = remember(studio) { hdrPath }
-    LaunchedEffect(studio) {
-        studio?.indirectLight?.intensity = ShowroomMath.baseIntensity(litHdrPath)
-        renderInvalidator.requestRender()
-    }
-    val fallback = rememberEnvironment(environmentLoader, isOpaque = false)
+    val studio = rememberModelDemoEnvironment(
+        environmentLoader,
+        assetPath = ShowroomMath.hdrPath(dark),
+        requestRender = renderInvalidator::requestRender,
+    )
 
     var retry by remember { mutableIntStateOf(0) }
     // A thumbnail can arrive independently of the model and must not restart its load.
@@ -168,12 +162,11 @@ private fun BoxScope.LivePlacementShowroom(
     var hasFrame by remember { mutableStateOf(false) }
     SceneView(
         modifier = Modifier.fillMaxSize(),
-        surfaceType = SurfaceType.TextureSurface,
-        isOpaque = false,
+        stage = SceneStage(groundShadow = false),
         engine = engine,
         modelLoader = modelLoader,
         environmentLoader = environmentLoader,
-        environment = studio ?: fallback,
+        environment = studio,
         mainLightNode = null,
         fillLightNode = null,
         cameraNode = cameraNode,
@@ -212,6 +205,7 @@ private fun SceneScope.ShowroomFloor(extent: Size, radius: Float, modelRotation:
     val accent = MaterialTheme.demoAccent
     val ring = remember(materialLoader, accent) { materialLoader.createUnlitColorInstance(accent) }
     val ground = Position(y = -extent.y / 2f)
+    // The model alone casts a shadow. The placement ring stays bright and wall art has no floor.
     ContactShadow(
         size = Size(maxOf(0.12f, extent.x * 1.08f), 0f, maxOf(0.12f, extent.z * 1.08f)),
         context = ContactShadowContext.Floor,
