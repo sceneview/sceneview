@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.SceneStage
 import io.github.sceneview.demo.demos.internal.CommittedLightingStage
 import io.github.sceneview.demo.demos.internal.LightingStage
 import io.github.sceneview.demo.demos.internal.resolveCommittedLightingStage
@@ -37,6 +38,7 @@ class LightingDemoStageSyncTest {
             presentedFile = studio.file,
         )
         assertEquals(initialImage, waitingForSun)
+        assertEquals(SceneStage.Studio, waitingForSun.sceneStage(fogEnabled = false))
 
         // The exact frame sunset HDR lands: rig, sky file and hour commit atomically together.
         val committedSun = resolveCommittedLightingStage(
@@ -64,6 +66,7 @@ class LightingDemoStageSyncTest {
             presentedFile = sunsetFile,
         )
         assertEquals(committedSun, waitingForImage)
+        assertEquals(SceneStage(groundShadow = false), waitingForImage.sceneStage(fogEnabled = false))
 
         // The frame studio HDR is presented again: Image commits atomically.
         val backToImage = resolveCommittedLightingStage(
@@ -77,6 +80,17 @@ class LightingDemoStageSyncTest {
         )
         assertEquals(LightingRig.Image, backToImage.rig)
         assertEquals(studio.file, backToImage.environmentFile)
+    }
+
+    @Test
+    fun `fog and directional lights each supply their own ground`() {
+        val image = CommittedLightingStage(LightingRig.Image, studio, studio.file, 16.5f, showSky = true)
+        val ownGround = SceneStage(groundShadow = false)
+        assertEquals(SceneStage.Studio, image.sceneStage(fogEnabled = false))
+        assertEquals(ownGround, image.copy(rig = LightingRig.Studio).sceneStage(fogEnabled = false))
+        for (rig in LightingRig.entries) {
+            assertEquals(ownGround, image.copy(rig = rig).sceneStage(fogEnabled = true))
+        }
     }
 
     @Test

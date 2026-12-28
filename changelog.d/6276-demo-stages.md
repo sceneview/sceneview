@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- **Android demo scenes keep the app background while studio lighting loads.** The watch under image lighting now casts a contact shadow that adapts to dark mode. The path of the lines demo casts its shadow on the ground in the dark theme too, and the object of the spatial answer demo fills its card. The ground shadow recipe shows how to cast a directional shadow with `ShadowGround()` using the 3D library alone.
