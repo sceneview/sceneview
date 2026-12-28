@@ -343,13 +343,13 @@ class SplatDetailTest {
 
         // The app was still starting up: slow, but not because of 8 192 splats.
         for (delay in listOf(second, 2 * second, 4 * second)) {
-            assertFalse(governor.sample(16, 390, 390))
+            assertFalse(governor.sample(16, 300, 300))
             assertEquals(delay, governor.takeRetryDelayNanos())
             assertEquals("Asked once per hold", -1L, governor.takeRetryDelayNanos())
             now += delay
             assertTrue(governor.wantsSample(now))
         }
-        assertFalse(governor.sample(16, 390, 390))
+        assertFalse(governor.sample(16, 300, 300))
         assertEquals("A phone that is simply slow is left alone", -1L, governor.takeRetryDelayNanos())
     }
 
@@ -369,102 +369,6 @@ class SplatDetailTest {
         assertFalse(governor.sample(16, 70, 80))
 
         assertEquals(SplatDetailGovernor.WATCH_INTERVAL_NANOS, governor.takeRetryDelayNanos())
-    }
-
-    /** A budget held at the floor by two slow samples, and judged again a second later. */
-    private fun SplatDetailGovernor.holdAtFloor(latencyMs: Long) {
-        assertFalse("Slow once: it may be the app starting up", sample(16, latencyMs, latencyMs))
-        assertFalse(isJudging)
-        now += SplatDetailGovernor.WATCH_INTERVAL_NANOS
-        assertTrue(wantsSample(now))
-    }
-
-    @Test
-    fun `a scene slow without its splats gets all of them`() {
-        val governor = SplatDetailGovernor(scan)
-        governor.draw()
-        governor.holdAtFloor(200)
-
-        val budgets = mutableListOf(governor.budget)
-        while (governor.budget < scan) {
-            // The splats add next to nothing, and one late frame proves nothing against them.
-            assertTrue("at ${governor.budget}", governor.sample(16, 390, 210, 205))
-            budgets += governor.budget
-            governor.draw()
-        }
-
-        assertEquals(listOf(8_192, 16_384, 32_768, 65_536, 131_072, scan), budgets)
-        assertFalse(governor.sample(16, 230, 230))
-        assertFalse("It holds, and the scene may park", governor.isJudging)
-    }
-
-    @Test
-    fun `a scene slow because of its splats keeps few`() {
-        val governor = SplatDetailGovernor(scan)
-        governor.draw()
-        governor.holdAtFloor(125)
-
-        assertTrue(governor.sample(16, 125, 125))
-        assertEquals(16_384, governor.budget)
-        governor.draw()
-        assertTrue("Twice the splats cost two thirds more", governor.sample(16, 213, 213))
-
-        assertTrue("${governor.budget}", governor.budget in 8_192 until 16_384)
-        governor.draw()
-        assertFalse(governor.sample(16, 170, 170))
-        assertFalse(governor.isJudging)
-    }
-
-    @Test
-    fun `a phone where more splats never work stops trying`() {
-        val governor = SplatDetailGovernor(scan)
-        governor.draw()
-        governor.holdAtFloor(200)
-        var tries = 0
-        repeat(10) {
-            if (governor.sample(16, 200, 200)) {
-                tries++
-                governor.draw()
-                governor.sample(16, 399, 1_200, 1_200)
-                assertEquals(8_192, governor.budget)
-                governor.draw()
-            }
-            now += SplatDetailGovernor.WATCH_INTERVAL_NANOS
-            governor.wantsSample(now)
-        }
-
-        assertEquals(2, tries)
-    }
-
-    @Test
-    fun `a cost read while the app was starting up corrects itself`() {
-        val governor = SplatDetailGovernor(scan)
-        governor.draw()
-        governor.holdAtFloor(290)
-        assertTrue(governor.sample(16, 290, 290))
-        governor.draw()
-
-        // The app is up: the scene takes 20 ms, and 290 is no longer what it may cost.
-        assertTrue(governor.sample(16, 20, 20))
-        governor.draw()
-        assertTrue("Back to a tenth of a second at most", governor.sample(16, 150))
-    }
-
-    @Test
-    fun `a watched budget in a slow scene is cut when the splats become the cost`() {
-        val governor = SplatDetailGovernor(20_000)
-        governor.draw()
-        governor.holdAtFloor(200)
-        assertTrue(governor.sample(16, 200, 200))
-        governor.draw()
-        assertTrue(governor.sample(16, 200, 200))
-        assertEquals(20_000, governor.budget)
-        governor.draw()
-
-        // The camera goes in: the probe reports a fence still pending as 400 ms, and that is over.
-        val overdue = BackendLatencyProbe.OVERDUE_NANOS / ms
-        assertTrue(governor.sample(16, overdue, overdue))
-        assertTrue(governor.budget < 20_000)
     }
 
     @Test
@@ -713,16 +617,6 @@ class SplatDetailTest {
 
         assertTrue("slowest frame ${a05s.slowestFrameMs} ms", a05s.slowestFrameMs < 500)
         assertTrue("It still draws something: ${a05s.drawn}", a05s.drawn >= SplatDetailGovernor.START_BUDGET)
-    }
-
-    @Test
-    fun `a scene that takes a fifth of a second by itself still shows the whole scan`() {
-        // The emulator of our films: 180 ms a frame with 8 192 splats, and hardly more with all.
-        val slowScene = Phone(scan, tickMs = 16) { splats -> 180.0 + 40.0 * splats / scan }
-
-        slowScene.run(seconds = 15)
-
-        assertEquals(scan, slowScene.drawn)
     }
 
     @Test

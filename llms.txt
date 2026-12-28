@@ -2208,10 +2208,9 @@ it starts with 8 192 splats, measures how far behind the GPU is, and adds splats
 responsive. A phone that keeps up draws the whole cloud a few frames later, exactly as before; a
 phone that does not settles on what it sustains and is checked again about once a second while the
 scene renders. From 4.87 fewer splats means softer, not thinner: neighbors are merged into larger
-splats of their mean color, so the subject stays whole at a tenth of its splats, and a scene that is
-slow without them gets them all. `splatCount` does the same with the count you choose; to hide a part
-of the scan, use `shownSplats`. Merging saves vertices and sorting, but few blended pixels. Both still
-apply among the splats the GPU sustains. `SplatNode.drawnSplatCount` reads how many splats are
+splats of their mean color, so the subject stays whole at a tenth of its splats. `splatCount` does the
+same with the count you choose; to hide a part of the scan, use `shownSplats`. Merging saves vertices
+and sorting, but few blended pixels. Both still apply among the splats the GPU sustains. `SplatNode.drawnSplatCount` reads how many splats are
 on screen; because it ramps up across frames (starting at 0 before frame 1), read it in `SceneView(onFrame = { … })`, not inside `apply = { … }`.
 ```kotlin
 val cloud = rememberSplatCloud("splats/scan.spz")
