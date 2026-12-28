@@ -16,6 +16,8 @@ internal data class SplatOrderUpload(
     val level: SplatLevel? = null,
     /** `true` when some of the budget's splats were left out for the pixels they take. */
     val isThinned: Boolean = false,
+    /** About how many pixels a frame blends to draw it; 0 when nobody counted. */
+    val pixels: Double = 0.0,
 )
 
 /**

@@ -468,23 +468,43 @@ class SplatDetailTest {
     }
 
     @Test
-    fun `the pixels of the first frames are bounded until one came back in time`() {
+    fun `the pixels follow the speed the GPU showed`() {
+        val first = SplatDetailGovernor.FIRST_PIXELS
         val governor = SplatDetailGovernor(scan)
-        governor.draw()
-        assertEquals(24_576_000.0, governor.pixelBudget, 0.0)
+        governor.onDrawn(governor.budget, pixels = 20e6)
+        assertEquals("Nothing measured yet", first, governor.pixelBudget, 0.0)
         assertFalse(governor.sample(16, 2_000, 2_000))
-        assertEquals("Late: no more of them", 24_576_000.0, governor.pixelBudget, 0.0)
+        assertEquals("Late, by an unknown time", first, governor.pixelBudget, 0.0)
 
         now += SplatDetailGovernor.WATCH_INTERVAL_NANOS
         governor.wantsSample(now)
-        governor.sample(16, 390, 390)
-        assertEquals(4 * 24_576_000.0, governor.pixelBudget, 0.0)
+        governor.sample(16, 350, 390)
+        assertEquals("20 million in 390 ms at worst, so in a second", 20e6 / 0.39, governor.pixelBudget, 1.0)
 
-        val whole = SplatDetailGovernor(10_000)
-        whole.draw()
-        whole.sample(16, 16, 16)
-        assertEquals(10_000, whole.budget)
-        assertEquals("The whole cloud was measured on the way", Double.MAX_VALUE, whole.pixelBudget, 0.0)
+        now += SplatDetailGovernor.WATCH_INTERVAL_NANOS
+        governor.wantsSample(now)
+        governor.onDrawn(governor.budget, pixels = 1e6)
+        governor.sample(16, 350, 390)
+        assertEquals("A distant cloud proves nothing against it", 20e6 / 0.39, governor.pixelBudget, 1.0)
+    }
+
+    @Test
+    fun `frames that do not show the cloud say nothing about its pixels`() {
+        val governor = SplatDetailGovernor(scan)
+        governor.onDrawn(governor.budget, pixels = 20e6)
+
+        governor.sample(16, 20, 20, limits = false)
+
+        assertEquals(SplatDetailGovernor.FIRST_PIXELS, governor.pixelBudget, 0.0)
+    }
+
+    @Test
+    fun `the whole cloud was measured on the way, and has no bound`() {
+        val governor = SplatDetailGovernor(10_000)
+        governor.onDrawn(governor.budget, pixels = 20e6)
+        governor.sample(16, 16, 16)
+        assertEquals(10_000, governor.budget)
+        assertEquals(Double.MAX_VALUE, governor.pixelBudget, 0.0)
     }
 
     @Test

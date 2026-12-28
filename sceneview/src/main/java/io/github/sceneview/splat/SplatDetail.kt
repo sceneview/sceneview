@@ -52,19 +52,16 @@ internal class SplatDetailGovernor(private val total: Int, start: Int = START_BU
 
     /**
      * Pixels the splats of the next sort may blend. Merged splats are fewer but not smaller, so a
-     * budget in splats alone would let the first frame of a scan seen from inside hold the GPU for
-     * seconds. It starts under what the scan of #6058 took in a frame, and opens up once a frame
-     * came back in time; past the first budget it follows the number of splats.
+     * budget in splats alone would let a camera close to a scan, or inside it, hold the GPU for
+     * seconds. It is [FIRST_PIXELS] until frames came back in time, then what the GPU blends in
+     * [LONGEST_FRAME_NANOS] at the best speed they showed.
      */
     val pixelBudget: Double
-        get() = when {
-            budget == total -> Double.MAX_VALUE
-            isProven -> budget.toDouble() * PROVEN_PIXELS_PER_SPLAT
-            else -> budget.toDouble() * FIRST_PIXELS_PER_SPLAT
-        }
+        get() = if (budget == total) Double.MAX_VALUE else max(FIRST_PIXELS, pixelsPerNano * LONGEST_FRAME_NANOS)
 
-    /** Whether two frames in a row with splats came back in time. */
-    private var isProven = false
+    /** The best speed seen, the rest of the frame included: less than what the GPU can do. */
+    private var pixelsPerNano = 0.0
+    private var drawnPixels = 0.0
 
     /** A cloud no larger than [floor] is drawn whole from the first frame: nothing to adapt. */
     val canAdapt: Boolean get() = total > floor
@@ -107,12 +104,14 @@ internal class SplatDetailGovernor(private val total: Int, start: Int = START_BU
         get() = max(LIMIT_NANOS, min(sceneCost + sceneCost / 2, BackendLatencyProbe.OVERDUE_NANOS - 1))
 
     /**
-     * An order sorted for [budget] reached the GPU: the frames from here on draw it.
+     * An order sorted for [budget] reached the GPU: the frames from here on draw it, and blend
+     * about [pixels] (0 when nobody counted them).
      *
      * @return `true` when that is another budget than the one drawn so far, and the samples
      * start again.
      */
-    fun onDrawn(budget: Int): Boolean {
+    fun onDrawn(budget: Int, pixels: Double = 0.0): Boolean {
+        drawnPixels = pixels
         if (drawn == budget) return false
         drawn = budget
         samples = 0
@@ -163,7 +162,9 @@ internal class SplatDetailGovernor(private val total: Int, start: Int = START_BU
         previous = latencyNanos
         if (isPair) {
             sceneCost = min(sceneCost, slower)
-            if (slower < BackendLatencyProbe.OVERDUE_NANOS) isProven = true
+            if (limits && slower < BackendLatencyProbe.OVERDUE_NANOS) {
+                pixelsPerNano = max(pixelsPerNano, drawnPixels / slower)
+            }
         }
         // At the floor there is nothing to cut: a slow sample there only delays growth. It is
         // usually the first frame, which also compiled the splat shader. In a scene slow by
@@ -236,11 +237,14 @@ internal class SplatDetailGovernor(private val total: Int, start: Int = START_BU
          */
         const val START_BUDGET = 8192
 
-        /** 24 million pixels with [START_BUDGET]: nine screens of 1080 x 2400. */
-        const val FIRST_PIXELS_PER_SPLAT = 3_000
+        /**
+         * Nine screens of 1080 x 2400: a scan that fills the frame, and under half of the pixels
+         * of the frame that took the phone of #6058 up to 2.5 s.
+         */
+        const val FIRST_PIXELS = 24_000_000.0
 
-        /** Four times more, once two frames came back within [BackendLatencyProbe.OVERDUE_NANOS]. */
-        const val PROVEN_PIXELS_PER_SPLAT = 12_000
+        /** Half of what the Adreno driver takes for a hang: better a slow frame than no process. */
+        const val LONGEST_FRAME_NANOS = 1_000_000_000.0
 
         /** Over this, the scene no longer answers a finger: the budget is cut. */
         const val LIMIT_NANOS = 100_000_000L
