@@ -12,6 +12,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import com.google.android.filament.Engine
+import dev.romainguy.kotlin.math.dot
 import io.github.sceneview.environment.Environment
 import io.github.sceneview.gesture.CameraGestureDetector
 import io.github.sceneview.loaders.MaterialLoader
@@ -194,6 +195,62 @@ internal fun stageOrbitSlack(smallestSideDp: Float): Float = when {
 
 /** [stageFill] as the `padding` the framing functions take (`fill = 1 / (1 + padding)`). */
 internal fun stagePadding(smallestSideDp: Float): Float = 1f / stageFill(smallestSideDp) - 1f
+
+/** Fit the opening angle and keep the stage's share of the distance needed for a turn. */
+internal fun fitStage(
+    bounds: Aabb,
+    points: List<Position>?,
+    verticalFovDegrees: Double,
+    aspect: Double,
+    padding: Float,
+    smallestSideDp: Float,
+    fitMode: FitMode,
+    envelope: AnimationEnvelope?,
+    fixedCamera: Boolean = false,
+): CameraFit? {
+    val direction = stageViewDirection(StageLook.cameraAzimuthDegrees, StageLook.cameraElevationDegrees)
+    val margin = when {
+        padding != DEFAULT_FRAMING_PADDING -> max(0f, padding)
+        points == null -> stagePadding(smallestSideDp)
+        smallestSideDp < 160f -> 1f / 0.92f - 1f
+        else -> DEFAULT_FRAMING_PADDING
+    }
+    val fill = 1f / (1f + margin)
+    val tight = if (points != null) {
+        fitCameraToPoints(bounds, points, direction, verticalFovDegrees, aspect, fill, fill)
+    } else {
+        fitCameraToBounds(bounds, direction, verticalFovDegrees, aspect, fill, fill, fitMode, envelope)
+    } ?: return null
+    var target = if (points != null) tight.target
+        else tight.target + Position(y = bounds.extents.y * StageLook.targetLift)
+    val slack = stageOrbitSlack(smallestSideDp)
+    if (slack == 0f) return CameraFit(target - direction * tight.distance, target)
+
+    val sweep = framingSweep(
+        points ?: bounds.framingProbes(FitMode.Corners), bounds.center, verticalFovDegrees,
+        aspect, StageLook.cameraElevationDegrees.toDouble(),
+    )
+    val turn = sweep.centeredDistance * (1f + StageLook.orbitPadding)
+    val opening = max(tight.distance, turn * slack)
+    // With gestures disabled the model can still turn, and the viewer cannot zoom out.
+    val distance = if (fixedCamera) max(opening, sweep.minimumDistance) else opening
+    if (distance >= sweep.minimumDistance) {
+        // Keep the opening composition within the space left by the turn. Sliding the
+        // target up or down balances unequal top and bottom margins without moving back.
+        val c = sqrt(1f - direction.y * direction.y)
+        val right = Position(-direction.z, 0f, direction.x) / c
+        val up = Position(-direction.y * right.z, c, direction.y * right.x)
+        val offset = target - bounds.center
+        val room = (distance - sweep.side) / sweep.invX
+        val x = dot(offset, right).coerceIn(-room, room)
+        val low = (sweep.top - distance) / sweep.invY
+        val high = (distance - sweep.bottom) / sweep.invY
+        val y = dot(offset, up).coerceIn(low, max(low, high))
+        target = bounds.center + right * x + up * y
+    }
+    val padded = if (fixedCamera) max(opening, sweep.minimumDistance * (1f + StageLook.orbitPadding)) else opening
+    return CameraFit(target - direction * padded, target)
+}
 
 /** From the camera to the content, for a camera [azimuthDegrees] right of front and above it. */
 internal fun stageViewDirection(azimuthDegrees: Float, elevationDegrees: Float): Direction {
@@ -564,43 +621,15 @@ internal class StageState {
             cameraTaken = false
             homeEye = null
         }
-        val padding = if (framingPadding == DEFAULT_FRAMING_PADDING) {
-            stagePadding(min(viewportWidth, viewportHeight) / density)
-        } else {
-            framingPadding
-        }
-        val direction = stageViewDirection(
-            StageLook.cameraAzimuthDegrees, StageLook.cameraElevationDegrees
+        val framed = fitState.maybeFit(
+            cameraNode, contentRoots, framingPadding, fitMode, animationEnvelope,
+            tracksAutomaticCenter = autoCentered, stageSizeDp = min(viewportWidth, viewportHeight) / density,
+            fixedCamera = !plan.orbit,
         )
-        val framed = if (autoCentered) {
-            fitState.maybeFitAutoCentered(
-                cameraNode, contentRoots.first(), padding, fitMode, animationEnvelope, direction
-            )
-        } else {
-            fitState.maybeFitFrom(
-                cameraNode, contentRoots, padding, fitMode, animationEnvelope, direction
-            )
-        }
         if (!framed) return false
-        val tight = fitState.lastFit ?: return false
+        val fit = fitState.lastFit ?: return false
         val bounds = fitState.lastFitBounds
-
-        // The tight fit is for this side of the content. An orbit must not push a long object far
-        // out of the view, so the camera stands no closer than a share of the distance that holds
-        // every side.
-        val orbitSafe = fitDistanceForBounds(
-            bounds = bounds,
-            verticalFovDegrees = framingVerticalFovDegrees(cameraNode.focalLength),
-            aspect = cameraNode.getViewPortAspect(),
-            padding = StageLook.orbitPadding,
-            elevationDegrees = StageLook.cameraElevationDegrees.toDouble(),
-        )
-        val smallestSideDp = min(viewportWidth, viewportHeight) / density
-        val distance = max(tight.distance, orbitSafe * stageOrbitSlack(smallestSideDp))
-        // Looking a little above the middle: the content sits lower, where its shadow is, and
-        // leaves the top of a card to what the app writes there.
-        val target = tight.target + Position(y = bounds.extents.y * StageLook.targetLift)
-        val fit = CameraFit(eye = target - direction * distance, target = target)
+        val distance = fit.distance
 
         // A resize during the return can still change its destination. Another subject is framed at
         // once: a touch would stop the glide on its way there.

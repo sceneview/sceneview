@@ -174,21 +174,17 @@ import io.github.sceneview.node.setEnvironmentLight
  *                            mode this overrides the computed envelope without changing mode
  *                            selection. Compute with `Model.animationEnvelope`, then transform by
  *                            the model node's world transform after centering/scaling.
- * @param fitMode              Points fitted by [autoFitContent]. Automatic (`null`) selects
+ * @param fitMode              Points fitted by [autoFitContent] or a framing stage. Automatic
+ *                              (`null`) uses the shapes of static meshes when available. It selects
  *                              [FitMode.Silhouette] and the playing clip's envelope (or all clips
  *                              sampled separately, up to eight, when none plays) when every
  *                              rendered model is fully skinned and animated and nothing else renders.
- *                              Retained or concurrent clip channels are sampled as a composed pose;
- *                              a fully overriding clip replaces the earlier one. Other content or
- *                              incomplete channel coverage uses [FitMode.Corners] while retaining
- *                              measured bounds. Pass [FitMode.Corners] to opt out.
- * @param framingPadding        Extra air the [autoFitContent] pass leaves around the content, as a
- *                              *fraction* of the fit distance — `0.15` (the default,
- *                              [DEFAULT_FRAMING_PADDING]) adds 15% of distance, `0` frames the
- *                              bounds exactly tangent. Clamped to `>= 0`. Per-scene counterpart of
- *                              `CameraNode.frameToContent(padding = …)` (#2946). Not the iOS
- *                              `framingMargin` *multiplier*: `margin == 1 + padding`, so iOS
- *                              `1.15` is `0.15` here. No effect when [autoFitContent] is `false`.
+ *                              Retained or concurrent clip channels are sampled as a composed pose.
+ *                              Pass [FitMode.Corners] to frame the scene box explicitly.
+ * @param framingPadding        Extra margin for [autoFitContent] and a framing stage. The default
+ *                              [DEFAULT_FRAMING_PADDING] adds 15% to the auto-fit distance.
+ *                              A stage adapts the default margin to the view size and leaves
+ *                              room for a turn. Negative values are clamped to zero.
  * @param contentPadding        The part of this view covered by a sheet, a panel or a bar. The
  *                              camera projects into what is left — optical centre and field of
  *                              view — without resizing the surface or moving the camera, and
@@ -414,19 +410,13 @@ fun SceneView(
      */
     autoFitContent: Boolean = false,
     /**
-     * Extra air the [autoFitContent] pass leaves around the content, as a *fraction* of the fit
-     * distance: `0.15` (the default, [DEFAULT_FRAMING_PADDING]) adds 15% of distance, `0` frames
-     * the bounds exactly tangent. Clamped to `>= 0`. Same unit as
-     * `CameraNode.frameToContent(padding = …)` — and **not** the iOS `framingMargin` multiplier
-     * (`margin == 1 + padding`, so iOS `1.15` is `0.15` here) (#2946). Ignored unless
-     * [autoFitContent] is `true`.
+     * Extra margin for [autoFitContent] or a framing stage. A stage adapts the default to
+     * the view size. Auto-fit adds this fraction to the distance needed for a horizontal turn.
      */
     framingPadding: Float = DEFAULT_FRAMING_PADDING,
     /**
-     * `null` automatically uses silhouette fitting and sampled clip envelopes only when all
-     * rendered content is fully skinned and animated and its channels can be sampled;
-     * retained clip channels are composed. Otherwise it uses corners. Pass [FitMode.Corners]
-     * to opt out of automatic selection.
+     * `null` uses static mesh shapes or a fully skinned character's sampled poses when
+     * available. Pass [FitMode.Corners] to use the scene box.
      */
     fitMode: FitMode? = null,
     /** Overrides the computed world-space envelope without disabling automatic mode selection. */
