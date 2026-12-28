@@ -1,3 +1,2 @@
 <!-- category: Fixed -->
-- **An object placed in AR keeps its size when you lift your fingers in motion.** With `AutoPlacementScene`, spreading two fingers fast and lifting them without a pause brought the object back to the size it had before the pinch.
 - **An object whose model is replaced under the fingers is placed again.** When the model changed during a drag, a twist, a pinch or the glide after it, `AutoPlacementScene` stayed in `PlacementPhase.ADJUSTING`, and a dragged object no longer followed its anchor. The node that took the start of a gesture now always gets its end, in 3D too: a group gets its `onMoveEnd`, `onRotateEnd` or `onScaleEnd` even when the child under the fingers has left it.

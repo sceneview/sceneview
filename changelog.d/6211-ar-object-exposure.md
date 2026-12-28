@@ -1,3 +1,0 @@
-<!-- category: Docs -->
-- **Brighter or darker objects in AR, in stops.** The docs, `llms.txt` and the MCP server advised `cameraExposure = 0.5f` or `2f` for a camera preview that is too bright or too dark. Both draw every lit object entirely white and leave the camera image as it is. Keep `cameraExposure` at `null`. The [recipe](https://sceneview.dev/docs/recipes/camera-exposure/) now places an object and sets its exposure from −2 to +2 stops on your own `cameraNode`, keeps the light constant in a dark room, and brightens the camera image itself with the torch or the view's color grading.
-- **`validate_code` flags `cameraExposure`,** and `debug_issue` tells an AR object that is too dark from a camera image that is too dark.
